@@ -36,6 +36,7 @@ import type { ProjectileDef } from "./types";
 import { gateFor } from "../portals/transit";
 import { mirrorFor } from "../melee/reflect";
 import { groundGrip } from "../areas/ground";
+import type { Known } from "../known";
 
 /** How far ahead (s) a flight thrown back by a plate is predicted again (its `incoming`). */
 const RESTRIKE = 30;
@@ -119,7 +120,7 @@ const WIRE_KEEP = -0.015;
  * Seconds of flight left this tick on a wire `tether` m long: a whole tick while it has more than a tick's flight of
  * wire to spare, else only as long as the wire lasts (0 when it has run out).
  */
-function wireLeft(tether: number, p: Readonly<ProjectileEntity>): number {
+function wireLeft(tether: number, p: Readonly<Known<ProjectileEntity>>): number {
   const left = tether - p.travelled;
   if (left <= 0) return 0;
   const speed = smath.hypot3(p.vx, p.vy, p.vz);

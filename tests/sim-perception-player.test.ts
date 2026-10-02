@@ -355,7 +355,7 @@ describe("a device it sits at", () => {
     const me = at(s, 18.5, 16.5, 0);
     const walled = at(s, 28.5, 16.5);
     expect(sees(s, me, walled)).toBe(false);
-    const tower = s.world.spawn<Tower>(TOWER, { x: 18.5, y: 16.5, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 0, seats: [me.id] });
+    const tower = s.world.spawn(TOWER, { x: 18.5, y: 16.5, z: 0, vx: 0, vy: 0, vz: 0, angle: 0, owner: -1, team: 0, seats: [me.id] });
     me.seat = tower.id;
     me.seatIndex = 0;
     const v = playerView(s, me.id);

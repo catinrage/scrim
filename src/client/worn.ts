@@ -12,12 +12,12 @@
  * Its place is given in the world (the draw scale applied).
  */
 import { ITEMS } from "../sim/content";
-import type { Soldier } from "../sim/state";
 import { anchorsOf, lookOf, type ModelId, type WornLook } from "./looks";
 import type { TeamLook } from "./looks/team-looks";
 import type { Anchor } from "./rig/anchors";
 import type { RigPose } from "./rig/body";
 import { DRAW_SCALE } from "./rig/space";
+import type { KnownSoldier } from "../sim/known";
 
 /** Where a worn thing is drawn (world), and how it is turned. */
 export interface WornPlace {
@@ -30,7 +30,7 @@ export interface WornPlace {
 }
 
 /** What `wornNow` needs of a soldier: what it carries, and whether its light is on. */
-type Wearer = Readonly<Pick<Soldier, "items" | "flashlight">>;
+type Wearer = Readonly<Pick<KnownSoldier, "items" | "flashlight">>;
 
 /**
  * The model worn look `w` shows on `s` now, whose rig shows `shown` in its hands (null: nothing): an item's — one it
@@ -43,7 +43,8 @@ export function wornNow(w: WornLook, s: Wearer, shown: string | null): ModelId |
       const def = ITEMS.find(it.def);
       if (!def?.tags.includes(w.tag)) continue;
       // The one in the hands is not at the belt too (a stack: one of it is).
-      const left = it.count - (it.def === shown ? 1 : 0);
+      // (How many are left of a stack is its bearer's to know: of anyone else's a client takes it for one.)
+      const left = (it.count ?? 1) - (it.def === shown ? 1 : 0);
       if (left < (w.nth ?? 1)) return null;
       return lookOf(it.def)?.model ?? null;
     }

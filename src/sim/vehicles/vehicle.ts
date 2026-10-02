@@ -24,10 +24,9 @@ import type { EntityPlacement } from "../map-placements";
 import { placementTeam } from "../map-placements";
 import { newMount } from "../seats/mount";
 import { canSit, placeInSeat, seatHeld, takeSeat } from "../seats/seats";
-import type { Soldier } from "../state";
 import { teamOfGroup } from "../teams/teams";
 import { TICK_DT } from "../types";
-import { LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";
+import { gone, LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";
 import { circleOut, obb, obbDistance, obbOverlap, tileOut } from "../world/obb";
 import { solidBox } from "../world/blockers";
 import { collide, hullOf } from "./collide";
@@ -35,6 +34,7 @@ import { releaseDrive } from "./drive-control";
 import { DRIVES } from "./drive";
 import { burn, crashHarm, damageVehicle } from "./harm";
 import { VEHICLE_STATE, type VehicleDef, type VehicleEntity } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** The farthest any vehicle is boarded from, centre to soldier (m): each definition's own reach is tested in `can`. */
 const BOARD_REACH = 5;
@@ -56,9 +56,15 @@ function bodyOf(def: VehicleDef): BodyShape {
 const hull = obb();
 
 /** How far soldier `s` is from the hull of `e` (m; 0 inside). */
-export function toHull(e: Readonly<VehicleEntity>, s: Readonly<Pick<Soldier, "x" | "y">>): number {
+export function toHull(e: Readonly<Known<VehicleEntity>>, s: Readonly<Pick<KnownSoldier, "x" | "y">>): number {
   return obbDistance(hullOf(e, VEHICLES.get(e.def), hull), s.x, s.y);
 }
+
+/**
+ * Hull `e` stands: not blown up — which makes a wreck of it, and takes it out of the world. Its hit points are its
+ * crew's to know (sim/field-groups.ts): of a hull whose hit points a client was not told, that it is there says so.
+ */
+const stands = (e: Known<VehicleEntity>): boolean => !gone(e) && (e.hp === undefined || e.hp > 0);
 
 export const VEHICLE: EntityKindDef<VehicleEntity> = {
   id: "vehicle",
@@ -68,7 +74,7 @@ export const VEHICLE: EntityKindDef<VehicleEntity> = {
   interpolate: true,
   roundScoped: false,
   step: stepVehicle,
-  body: (e) => (e.hp > 0 ? bodyOf(VEHICLES.get(e.def)) : null),
+  body: (e) => (stands(e) ? bodyOf(VEHICLES.get(e.def)) : null),
   damage: damageVehicle,
   crew: (e) => VEHICLES.get(e.def),
   mass: (e) => VEHICLES.get(e.def).mass,
@@ -76,7 +82,7 @@ export const VEHICLE: EntityKindDef<VehicleEntity> = {
     reach: BOARD_REACH,
     hold: 0,
     prompt: "enter",
-    can: (_ctx, s, e) => canSit(s) && e.hp > 0 && boardingSeat(e, s) >= 0 && toHull(e, s) <= VEHICLES.get(e.def).reach,
+    can: (_ctx, s, e) => canSit(s) && stands(e) && boardingSeat(e, s) >= 0 && toHull(e, s) <= VEHICLES.get(e.def).reach,
     use: (ctx, s, e) => void takeSeat(ctx, s, e, boardingSeat(e, s)),
   },
 };
@@ -84,7 +90,7 @@ export const VEHICLE: EntityKindDef<VehicleEntity> = {
 const door = { x: 0, y: 0 };
 
 /** The seat E puts `s` in: the wheel when it is free, else the free seat whose door is nearest (-1: all taken). */
-export function boardingSeat(e: Readonly<VehicleEntity>, s: Readonly<Pick<Soldier, "x" | "y">>): number {
+export function boardingSeat(e: Readonly<Known<VehicleEntity>>, s: Readonly<Pick<KnownSoldier, "x" | "y">>): number {
   const def = VEHICLES.get(e.def);
   let best = -1;
   let bestD = Infinity;
@@ -107,7 +113,7 @@ export function boardingSeat(e: Readonly<VehicleEntity>, s: Readonly<Pick<Soldie
 }
 
 /** Who sits at its wheel (-1: nobody). */
-export function driverOf(e: Readonly<VehicleEntity>, def: VehicleDef = VEHICLES.get(e.def)): number {
+export function driverOf(e: Readonly<Known<VehicleEntity>>, def: VehicleDef = VEHICLES.get(e.def)): number {
   for (let i = 0; i < def.seats.length; i++) if (def.seats[i]!.control === "drive") return e.seats[i]!;
   return -1;
 }

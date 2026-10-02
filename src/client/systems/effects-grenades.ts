@@ -19,7 +19,6 @@ import { PROJECTILE, type ProjectileEntity } from "../../sim/projectiles/project
 import type { SimEventMap } from "../../sim/events";
 import type { RGB } from "../../core/math";
 import type { GameMap } from "../../sim/game-map";
-import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { lookOf, type GrenadeLook } from "../looks";
 import { ownItemUp } from "../mounts";
@@ -30,6 +29,8 @@ import { sunShadowAt } from "./effects-arc-shadow";
 import type { FrameInfo } from "../system";
 import { TIER, type FxEnv } from "./effects-core";
 import { DUST, SPARK } from "./effects-palette";
+import type { Known, KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Entity draw order: shadows under everything that stands, grenades over bodies (as renderers/thrown.ts THROWN_ORDER). */
 const ORDER_SHADOW = 1;
@@ -56,7 +57,7 @@ const THROUGH = new PortalGate();
  * lies on the ground as it will (`ground`: the sim's, sim/areas/ground.ts `groundGrip`; null while nothing does — and
  * only then is the last prediction kept: ice spreads and melts under a throw held still).
  */
-export function predicted(map: GameMap, pairs: readonly Link[], s: Soldier, kind: string, aim: number, dist: number, ground: GroundGrip | null = null): ArcPrediction {
+export function predicted(map: GameMap, pairs: readonly Link[], s: KnownSoldier, kind: string, aim: number, dist: number, ground: GroundGrip | null = null): ArcPrediction {
   const c = last;
   const z = throwHeight(s, THROW.height);
   if (ground === null && !c.iced && c.arc && c.map === map && c.pairs === pairs && c.x === s.x && c.y === s.y && c.z === z && c.aim === aim && c.dist === dist && c.kind === kind) return c.arc;
@@ -166,7 +167,7 @@ export function grenadeTrails(fx: FxEnv): void {
  */
 export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
-  const s = ctx.sim.soldier(ctx.localId);
+  const s = ownSoldier(ctx.sim, ctx.localId);
   // A throw in hand (a grenade on the belt), up and ready — never from a seat (its hands are the gun's) —: the arc of
   // what it throws, in its look's colour.
   const up = s && s.alive ? ownItemUp(s) : null;
@@ -200,7 +201,7 @@ export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
 export function onBounce(fx: FxEnv, e: SimEventMap["bounce"]): void {
   fx.count("bounce");
   const { ctx, rng } = fx;
-  const g = ctx.sim.world.get(e.grenadeId) as ProjectileEntity | undefined;
+  const g = ctx.sim.world.get(e.grenadeId) as Known<ProjectileEntity> | undefined;
   if (fx.hidden(g ? fx.ownerOf(g) : null, e.x, e.y, e.z)) return;
   const k = Math.min(1, e.speed / 8);
   const hard = e.surface === "stone" || e.surface === "metal";

@@ -235,9 +235,14 @@ export class MatchServer {
     return this.filter(seat, { state: this.sim.state, events }, this.sim);
   }
 
-  /** A state as a snapshot a replica loads (sim/snapshot.ts): a copy; nothing of the server's own waits in it. */
+  /**
+   * A state as a snapshot a replica loads (sim/snapshot.ts): a copy; nothing of the server's own waits in it. The seed
+   * the match's dice start from goes with the whole state alone: a client sent its share is sent none of the dice,
+   * and not their start either.
+   */
   private snapshotOf(state: Readonly<SimState>): SimSnapshot {
-    return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed: this.sim.seed, modeOptions: { ...this.sim.modeOptions }, state: clonePlain(state) as SimState, queued: [], seq: 0 };
+    const seed = state === this.sim.state ? this.sim.seed : 0;
+    return { version: SNAPSHOT_VERSION, map: this.sim.map.data.def.id, seed, modeOptions: { ...this.sim.modeOptions }, state: clonePlain(state) as SimState, queued: [], seq: 0 };
   }
 
   /** A client's link closed: it leaves once nothing is under way — between two ticks, where its soldier may be taken out. */

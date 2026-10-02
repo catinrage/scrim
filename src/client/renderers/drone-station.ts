@@ -16,6 +16,7 @@ import { modelRow } from "../looks/models";
 import { darkness } from "../sky";
 import { inFrame } from "../../sim/seats/mount";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Draw orders: the table among the props on the floor, its drone on it. */
 export const STATION_ORDER = { table: 2.4, drone: 2.6, light: 6.5 } as const;
@@ -33,7 +34,7 @@ const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
 const P2 = [0, 0, 0, 0];
 
-export function stationRenderer(): EntityRenderer<StationEntity> {
+export function stationRenderer(): EntityRenderer<Known<StationEntity>> {
   return {
     kind: DRONE_STATION.id,
     visible: () => true,

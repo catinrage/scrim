@@ -6,9 +6,9 @@
 import type { Point } from "../client/camera";
 import type { Pose } from "../client/interpolate";
 import type { ClientContext, FrameInfo } from "../client/system";
-import type { Soldier } from "../sim/state";
 import { tagAnchor, type Projector } from "./floaters";
 import type { WatchFrame } from "./watch-marks";
+import type { KnownSoldier } from "../sim/known";
 
 /** A frame with nothing to mark. */
 export const IDLE_WATCH: WatchFrame = { project: () => ({ x: 0, y: 0 }), pose: (_id, x, y) => ({ x, y }), tag: () => null, me: null, w: 0, h: 0, metre: 1, rem: 16, fade: 1 };
@@ -24,7 +24,7 @@ export class WatchFrames {
    * This frame's: `me` the local soldier (none: the marks have nobody to point at), `proj` the overlay's projector
    * (name tags), a w × h view, `fade` how much of what is pinned to the world shows (a whiteout fades it).
    */
-  of(ctx: ClientContext, frame: FrameInfo, me: Readonly<Soldier> | undefined, proj: Projector, w: number, h: number, fade: number): WatchFrame {
+  of(ctx: ClientContext, frame: FrameInfo, me: Readonly<KnownSoldier> | undefined, proj: Projector, w: number, h: number, fade: number): WatchFrame {
     const aspect = ctx.aspect();
     const body = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.body) : null;
     if (body) {

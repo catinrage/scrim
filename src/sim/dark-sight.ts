@@ -66,8 +66,9 @@ import { builtLamps } from "./build/work-light";
 import { eyeLine } from "./perception/look";
 import { groundUnder, roofBetween } from "./roofs";
 import { eyeHeight } from "./stance";
-import type { SimRules, Soldier } from "./state";
+import type { SimRules } from "./state";
 import { LAYER } from "./world/entity";
+import type { Known, KnownSoldier, OwnSoldier } from "./known";
 
 export const DARK_SIGHT = {
   /** How far (m) an unlit soldier is still made out on the darkest night (gloom 1); gloom g: near / g. */
@@ -111,7 +112,7 @@ export function darkSightRange(rules: Readonly<Pick<SimRules, "gloom">>): number
 }
 
 /** Something `s` wears on lets it see in the dark (`Passive.darkSight`: night vision). */
-export function seesInDark(s: Readonly<Pick<Soldier, "items">>): boolean {
+export function seesInDark(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
   for (const it of s.items) if (it.on && ITEMS.get(it.def).worn?.passive?.darkSight) return true;
   return false;
 }
@@ -121,7 +122,7 @@ export function seesInDark(s: Readonly<Pick<Soldier, "items">>): boolean {
  * range, or when the target is lit (`Soldier.lit`, this tick's), or when the viewer sees in the dark. The line of sight
  * and the screen are the caller's.
  */
-export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<Soldier>, target: Readonly<Soldier>, dx: number, dy: number): boolean {
+export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>, dx: number, dy: number): boolean {
   const range = darkSightRange(rules);
   if (range === Number.POSITIVE_INFINITY || target.lit) return true;
   return dx * dx + dy * dy <= range * range || seesInDark(viewer);
@@ -153,7 +154,7 @@ export const moonlit = (rules: Readonly<Pick<SimRules, "gloom">>): number => 1 -
  * light fading out round it — a lamp's pool, a beam, an area's light, a light that is carried (see the file's
  * comment). `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (carriedReach).
  */
-export function dimExposure(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules), carried = carriedReach()): number {
+export function dimExposure(ctx: SimContext, s: Readonly<KnownSoldier>, reach = areaLightReach(), moon = moonlit(ctx.state.rules), carried = carriedReach()): number {
   let e = moon;
   if (e < 1) e = Math.max(e, lampEdge(ctx, s, e));
   if (e < 1) e = Math.max(e, beamSpill(ctx, s, e));
@@ -166,7 +167,7 @@ export function dimExposure(ctx: SimContext, s: Readonly<Soldier>, reach = areaL
  * `s` shows in the dark now: its own light, a flash, a glow, or a light that reaches it (see the file's comment).
  * `reach`: how far any area's light goes (areaLightReach); `carried`: any carried light's (sim/carried-lights.ts).
  */
-export function litNow(ctx: SimContext, s: Readonly<Soldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
+export function litNow(ctx: SimContext, s: Readonly<OwnSoldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
   return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || carriedLit(ctx, s, carried);
 }
 
@@ -178,14 +179,14 @@ export function areaLightReach(): number {
 }
 
 /** It fired a moment ago, not through a suppressor. */
-function muzzleLit(s: Readonly<Soldier>): boolean {
+function muzzleLit(s: Readonly<OwnSoldier>): boolean {
   if (s.sinceShot >= DARK_SIGHT.muzzle) return false;
   const it = held(s);
   return !it || !tagsOf(ITEMS.get(it.def), it).includes("silenced");
 }
 
 /** It wears a status that glows (burning). */
-function glows(s: Readonly<Soldier>): boolean {
+function glows(s: Readonly<KnownSoldier>): boolean {
   for (const inst of s.status) if (inst.amount > 0 && STATUSES.get(inst.id).glows) return true;
   return false;
 }
@@ -194,7 +195,7 @@ function glows(s: Readonly<Soldier>): boolean {
 const ids: number[] = [];
 
 /** In a flare's or a fire's light (`AreaDef.light` × its strength), a line from it reaching its eyes. */
-function inAreaLight(ctx: SimContext, s: Readonly<Soldier>, reach: number): boolean {
+function inAreaLight(ctx: SimContext, s: Readonly<KnownSoldier>, reach: number): boolean {
   if (reach <= 0) return false;
   for (const id of ctx.world.near(s.x, s.y, reach, LAYER.Area, ids)) {
     const a = ctx.world.get(id);
@@ -216,7 +217,7 @@ const SKY = 100;
  * the sky (its definition's `sky`) from that far over where it lands (the floor, a block's top, the roof), and never
  * through a roof (sim/roofs.ts).
  */
-function areaLightReaches(ctx: SimContext, a: Readonly<AreaEntity>, def: AreaDef, s: Readonly<Soldier>): boolean {
+function areaLightReaches(ctx: SimContext, a: Readonly<Known<AreaEntity>>, def: AreaDef, s: Readonly<KnownSoldier>): boolean {
   const eye = eyeHeight(s);
   if (!def.sky) return lightLine(ctx, a.x, a.y, DARK_SIGHT.areaZ, s.x, s.y, eye);
   const z = groundUnder(ctx.map, Math.floor(a.x), Math.floor(a.y), SKY) + DARK_SIGHT.areaZ;
@@ -233,7 +234,7 @@ interface Lamp {
 }
 
 /** `s` stands in lamp `l`'s bright pool (inside its cone, the cosine of whose half-angle is `cos`), a line from it reaching its eyes. */
-function inPool(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number): boolean {
+function inPool(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number): boolean {
   const dx = s.x - l.x;
   const dy = s.y - l.y;
   const d2 = dx * dx + dy * dy;
@@ -247,7 +248,7 @@ function inPool(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number): bo
  * In the pool of a lamp that burns — the map's (sim/lamps/lamps.ts: its switch on, its power not cut), or one
  * someone built (sim/build/work-light.ts) —, a line from it reaching its eyes.
  */
-function inLampLight(ctx: SimContext, s: Readonly<Soldier>): boolean {
+function inLampLight(ctx: SimContext, s: Readonly<KnownSoldier>): boolean {
   const lamps = mapLamps(ctx.map);
   for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i) && inPool(ctx, s, lamps[i]!, DARK_SIGHT.floodCos)) return true;
   for (const l of builtLamps(ctx)) if (inPool(ctx, s, l, l.cos)) return true;
@@ -255,7 +256,7 @@ function inLampLight(ctx: SimContext, s: Readonly<Soldier>): boolean {
 }
 
 /** How much lamp `l`'s fading edge shows of `s`, when that is over `least` (else `least`): between its bright pool and EXPOSURE.lampEdge of its radius, a line reaching. */
-function edgeOf(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number, least: number): number {
+function edgeOf(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number, least: number): number {
   const dx = s.x - l.x;
   const dy = s.y - l.y;
   const d2 = dx * dx + dy * dy;
@@ -268,7 +269,7 @@ function edgeOf(ctx: SimContext, s: Readonly<Soldier>, l: Lamp, cos: number, lea
 }
 
 /** The most a lamp's fading edge shows of `s` (over `least`: what it has already): the map's lamps that burn, and the built ones. */
-function lampEdge(ctx: SimContext, s: Readonly<Soldier>, least: number): number {
+function lampEdge(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): number {
   const lamps = mapLamps(ctx.map);
   let best = least;
   for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i)) best = edgeOf(ctx, s, lamps[i]!, DARK_SIGHT.floodCos, best);
@@ -277,7 +278,7 @@ function lampEdge(ctx: SimContext, s: Readonly<Soldier>, least: number): number 
 }
 
 /** The most the spill of another's flashlight shows of `s` (over `least`): just outside its cone, or just past its reach, eye to eye. */
-function beamSpill(ctx: SimContext, s: Readonly<Soldier>, least: number): number {
+function beamSpill(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): number {
   const { range, half } = DARK_SIGHT.beam;
   const far = range + EXPOSURE.beamFade;
   let best = least;
@@ -296,7 +297,7 @@ function beamSpill(ctx: SimContext, s: Readonly<Soldier>, least: number): number
 }
 
 /** The most the fading edge of an area's light (a flare, a fire) shows of `s` (over `least`), a line from it reaching its eyes. */
-function areaEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number, least: number): number {
+function areaEdge(ctx: SimContext, s: Readonly<KnownSoldier>, reach: number, least: number): number {
   let best = least;
   for (const id of ctx.world.near(s.x, s.y, reach * EXPOSURE.areaEdge, LAYER.Area, ids)) {
     const a = ctx.world.get(id);
@@ -313,7 +314,7 @@ function areaEdge(ctx: SimContext, s: Readonly<Soldier>, reach: number, least: n
 }
 
 /** In another living soldier's flashlight beam, eye to eye (dense smoke swallows it). */
-function inBeam(ctx: SimContext, s: Readonly<Soldier>): boolean {
+function inBeam(ctx: SimContext, s: Readonly<KnownSoldier>): boolean {
   const { range, half } = DARK_SIGHT.beam;
   for (const o of ctx.state.soldiers) {
     if (o === s || !o.alive || !o.flashlight) continue;

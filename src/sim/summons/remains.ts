@@ -14,6 +14,7 @@ import { canSeePoint } from "../perception";
 import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
 import type { Fallen } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** s a body lies where it fell for something to raise it. */
 export const REMAINS_TIME = 30;
@@ -26,7 +27,7 @@ export function noteFall(ctx: Pick<SimContext, "state">, victim: Soldier, angle:
 }
 
 /** The body `s` left, while it still lies there: not raised, not too long ago. */
-export function bodyOf(ctx: Pick<SimContext, "state">, s: Readonly<Soldier>): Fallen | null {
+export function bodyOf(ctx: { readonly state: { readonly time: number } }, s: Readonly<Pick<KnownSoldier, "fell">>): Fallen | null {
   const f = s.fell;
   return f && !f.raised && ctx.state.time - f.at <= REMAINS_TIME ? f : null;
 }
@@ -46,7 +47,7 @@ export interface BodyFound {
  * not (`why`): no body there ("body"), too far ("range"), out of sight ("unseen"), something stands built on it
  * ("blocked"). Deterministic: the roster's order breaks a tie. Into `out`.
  */
-export function bodyFor(ctx: SimContext, by: Readonly<Soldier>, x: number, y: number, reach: number, range: number, out: BodyFound): BodyFound {
+export function bodyFor(ctx: SimContext, by: Readonly<KnownSoldier>, x: number, y: number, reach: number, range: number, out: BodyFound): BodyFound {
   out.soldier = null;
   out.why = "body";
   let best = reach;

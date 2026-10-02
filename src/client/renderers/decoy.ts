@@ -11,10 +11,11 @@ import { itemModelRow } from "../looks/model-items";
 import { fromTurn, quat } from "./orient";
 import { drawThrown } from "./thrown";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 const lying = quat();
 
-export function decoyRenderer(): EntityRenderer<DecoyEntity> {
+export function decoyRenderer(): EntityRenderer<Known<DecoyEntity>> {
   return {
     kind: DECOY_KIND.id,
     draw(ctx, _frame, e, pose, out, cam) {

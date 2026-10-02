@@ -23,13 +23,14 @@ import type { SimContext } from "../context";
 import { heistOf } from "../heist/state";
 import type { SimState, Soldier } from "../state";
 import { hostile } from "../teams/teams";
+import type { KnownSoldier } from "../known";
 
 /** The guards whose meter is up, in roster order, and whom each one's is of (a soldier id; -1: nobody): one tick's, reused. */
 const noticing: Soldier[] = [];
 const whom: number[] = [];
 
 /** Whom the meter of a guard nobody thinks for is of: the nearest it could notice (see the file's comment); -1: nobody. */
-function nearestTo(st: SimState, g: Readonly<Soldier>): number {
+function nearestTo(st: SimState, g: Readonly<KnownSoldier>): number {
   const caught = heistOf(st)?.caught;
   let best = -1;
   let bestD = Number.POSITIVE_INFINITY;

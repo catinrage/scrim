@@ -21,7 +21,7 @@
  */
 import * as smath from "../../core/smath";
 import { ITEMS, STATUSES } from "../content";
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { DARK_SIGHT } from "../dark-sight";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
@@ -81,7 +81,7 @@ const BEAM = { rays: [0, -0.3, 0.3], step: 2, from: 1.2, floor: 0.1, face: 1 } a
 export const LIGHT = { through: true } as const;
 
 /** The view has the point (x, y), `z` up, lit before it: on its screen (`LIGHT.through`), or in its eyes' line. */
-export const litBefore = (ctx: SimRead, view: Readonly<PlayerView>, x: number, y: number, z: number): boolean => (LIGHT.through ? viewHolds(view, x, y) : viewSeesPoint(ctx, view, x, y, z));
+export const litBefore = (ctx: SimWhole, view: Readonly<PlayerView>, x: number, y: number, z: number): boolean => (LIGHT.through ? viewHolds(view, x, y) : viewSeesPoint(ctx, view, x, y, z));
 /** A light carried over a head is judged on the floor round its bearer: this many points at its rim and half way. */
 const GLOW = { points: 6, rings: [0.5, 0.95] } as const;
 
@@ -97,7 +97,7 @@ function statusLight(s: Readonly<Soldier>): number {
  * the light it carries round it. (Its own lines are traced for the beam — a beam stops at the first wall —, not for
  * a glow.)
  */
-export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
+export function lightShows(ctx: SimWhole, view: Readonly<PlayerView>, s: Readonly<Soldier>): boolean {
   if (!s.alive || s.hidden || view.blind) return false;
   const glow = statusLight(s);
   if (glow > 0 && viewHolds(view, s.x, s.y, glow)) {
@@ -136,7 +136,7 @@ export function lightShows(ctx: SimRead, view: Readonly<PlayerView>, s: Readonly
  * The field groups the view gets of soldier `s` (0: it does not know its body), with BY_EAR when it knows it by ear
  * alone and BY_LIGHT when by its light alone. `ear`: where the player hears from (null: nowhere).
  */
-export function bodyGroups(ctx: SimRead, view: Readonly<PlayerView>, ear: Readonly<Ear> | null, s: Readonly<Soldier>): number {
+export function bodyGroups(ctx: SimWhole, view: Readonly<PlayerView>, ear: Readonly<Ear> | null, s: Readonly<Soldier>): number {
   if (view.id < 0) return OWN;
   if (s.id === view.id) return OWN;
   const st = ctx.state;

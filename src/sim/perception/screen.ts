@@ -31,9 +31,9 @@ import { BUILDINGS } from "../content";
 import type { SimRead } from "../context";
 import type { Lookout } from "../map-types";
 import type { CrewDef, CrewedEntity } from "../seats/types";
-import type { Soldier } from "../state";
 import { kindOf } from "../world/kinds";
 import { VIEW, type BotView } from "./view";
+import type { KnownSoldier } from "../known";
 
 export const SCREEN = {
   /** How tall a soldier's view on foot is (m) under the default rules: what a seat's `screen.height` is measured against. */
@@ -58,7 +58,7 @@ const buildingDef = (id: string): BuildingDef => BUILDINGS.get(id);
 export const scopePush = (level: number): number => SCREEN.scope[Math.max(0, Math.min(SCREEN.scope.length - 1, Math.floor(level)))] ?? 0;
 
 /** What soldier `s` sits in, and its crew's definition (null: nothing, or it is gone). */
-function seatOf(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; crew: CrewDef } | null {
+function seatOf(ctx: SimRead, s: Readonly<KnownSoldier>): { e: CrewedEntity; crew: CrewDef } | null {
   if (s.seat < 0) return null;
   const e = ctx.world.get(s.seat);
   const crew = e ? kindOf(e).crew?.(e) : undefined;
@@ -69,14 +69,14 @@ function seatOf(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; crew: Cr
  * The thing soldier `s` looks through from afar (a remote seat's entity: the drone it flies), or null: it looks with
  * its own eyes.
  */
-export function flownBy(ctx: SimRead, s: Readonly<Soldier>): CrewedEntity | null {
+export function flownBy(ctx: SimRead, s: Readonly<KnownSoldier>): CrewedEntity | null {
   if (!s.alive) return null;
   const seat = seatOf(ctx, s);
   return seat?.crew.seats[s.seatIndex]?.remote === true ? seat.e : null;
 }
 
 /** The screen of the player who is soldier `s` (see the file's comment), into `out`. */
-export function playerScreen(ctx: SimRead, s: Readonly<Soldier>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
+export function playerScreen(ctx: SimRead, s: Readonly<KnownSoldier>, out: BotView = { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }): BotView {
   const rules = ctx.state.rules;
   let x = s.x;
   let y = s.y;

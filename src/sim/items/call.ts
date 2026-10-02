@@ -25,6 +25,7 @@ import { startChannel } from "./channel";
 import { stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { CallAction, ItemDef } from "./types";
+import type { KnownSoldier, OwnSoldier } from "../known";
 
 /** How far over its ground (m) a point is judged seen: just off the floor, so the floor itself does not hide it. */
 const SEEN_Z = 0.05;
@@ -40,7 +41,7 @@ export interface CallPoint {
 }
 
 /** Where `s`'s hands aim now: the point a call would come down on (written into `out`). */
-export function callPoint(ctx: Pick<SimContext, "map">, s: Readonly<Soldier>, out: CallPoint = { x: 0, y: 0, z: 0 }): CallPoint {
+export function callPoint(ctx: Pick<SimContext, "map">, s: Readonly<Pick<OwnSoldier, "x" | "y" | "aim" | "aimDist" | "punch">>, out: CallPoint = { x: 0, y: 0, z: 0 }): CallPoint {
   const aim = s.aim + s.punch;
   out.x = s.x + smath.cos(aim) * s.aimDist;
   out.y = s.y + smath.sin(aim) * s.aimDist;
@@ -52,7 +53,7 @@ export function callPoint(ctx: Pick<SimContext, "map">, s: Readonly<Soldier>, ou
  * Why `s` cannot call what `action` names down on `at`, or null: it can. "range": further off than its range, or off
  * the map; "unseen": not a point it sees now.
  */
-export function callBlocked(ctx: SimContext, s: Readonly<Soldier>, action: CallAction, at: Readonly<CallPoint>): string | null {
+export function callBlocked(ctx: SimContext, s: Readonly<KnownSoldier>, action: CallAction, at: Readonly<CallPoint>): string | null {
   if (!ctx.map.inBounds(Math.floor(at.x), Math.floor(at.y)) || smath.hypot(at.x - s.x, at.y - s.y) > action.range) return "range";
   return canSeePoint(ctx, s, at.x, at.y, at.z + SEEN_Z) ? null : "unseen";
 }

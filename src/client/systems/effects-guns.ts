@@ -11,7 +11,6 @@
 import type { SimEventMap } from "../../sim/events";
 import type { GameMap } from "../../sim/game-map";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import type { ItemId } from "../../sim/items/types";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { TRACER_SPEED } from "../tracer";
@@ -22,6 +21,8 @@ import { keepLightOut } from "../rig/draw";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { casingDelay, FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale } from "./effects-palette";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
 export { TRACER_SPEED };
@@ -168,7 +169,7 @@ function wideBurst(fx: FxEnv, look: GunLook, burst: NonNullable<GunLook["burst"]
 }
 
 /** Brass (or a shotgun hull) out of the port, to the right, tumbling. */
-export function ejectCasing(fx: FxEnv, s: Soldier, weapon: ItemId, look: GunLook): void {
+export function ejectCasing(fx: FxEnv, s: KnownSoldier, weapon: ItemId, look: GunLook): void {
   const c = look.casing;
   const { ctx, rng } = fx;
   if (!c || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
@@ -200,7 +201,7 @@ export function ejectCasing(fx: FxEnv, s: Soldier, weapon: ItemId, look: GunLook
 }
 
 /** A belt's link, out of the gun's side with its brass: thrown out lower and slower, it drops, rattles and lies. */
-function ejectLink(fx: FxEnv, s: Soldier, weapon: ItemId, link: NonNullable<GunLook["links"]>): void {
+function ejectLink(fx: FxEnv, s: KnownSoldier, weapon: ItemId, link: NonNullable<GunLook["links"]>): void {
   const { ctx, rng } = fx;
   if (fx.budget(ctx.lit, 1, TIER.Cosmetic) === 0) return;
   const p = ejectAnchor(s, weapon);
@@ -318,7 +319,7 @@ export function onWhizz(fx: FxEnv, e: SimEventMap["whizz"]): void {
 
 function flinch(fx: FxEnv, e: SimEventMap["whizz"]): void {
   const { ctx, rng } = fx;
-  const me = ctx.sim.soldier(ctx.localId);
+  const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me) return;
   // Flinch away from where it passed, and a touch of shake.
   const ax = me.x - e.x;
@@ -375,7 +376,7 @@ export function onReload(fx: FxEnv, e: SimEventMap["reload"]): void {
 }
 
 /** A revolver's empties, out of its swung cylinder (the model's port anchor) all at once: a spill of brass tumbling down. */
-function dumpEmpties(fx: FxEnv, s: Soldier, weapon: ItemId, dump: NonNullable<GunLook["dump"]>): void {
+function dumpEmpties(fx: FxEnv, s: KnownSoldier, weapon: ItemId, dump: NonNullable<GunLook["dump"]>): void {
   const { ctx, rng } = fx;
   const n = fx.budget(ctx.lit, dump.count, TIER.Normal);
   const p = ejectAnchor(s, weapon);

@@ -6,7 +6,7 @@
 import type { Action, InputSource } from "../core/input";
 import { BUTTON, IMPULSE_BUTTONS, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
-import type { Soldier } from "../sim/state";
+import type { KnownSoldier } from "../sim/known";
 
 /** Actions → Command button bits (every BUTTON bit has one). */
 export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
@@ -61,13 +61,13 @@ export interface Aim {
 }
 
 /** The soldier holds a grenade with its pin pulled (letting go of Fire would throw it): a throw in hand, pinned. */
-export const pinOut = (s: Soldier | undefined): boolean => !!s && s.alive && s.grenadeHold > 0 && heldDef(s).fire?.kind === "throw";
+export const pinOut = (s: KnownSoldier | undefined): boolean => !!s && s.alive && s.grenadeHold > 0 && heldDef(s).fire?.kind === "throw";
 
 /**
  * What the soldier holds fires once for each press of Fire (a pistol, a bolt-action, a burst: sim/items/trigger.ts) —
  * what a player who cannot press fast holds Fire down for instead (Settings › Accessibility › Hold to fire).
  */
-export function firesPerPress(s: Soldier | undefined): boolean {
+export function firesPerPress(s: KnownSoldier | undefined): boolean {
   if (!s || !s.alive) return false;
   const fire = heldDef(s).fire as { readonly trigger?: { readonly press: string } } | undefined;
   return fire?.trigger?.press === "press" || fire?.trigger?.press === "burst";

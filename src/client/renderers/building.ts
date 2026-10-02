@@ -35,6 +35,7 @@ import { drawShadow, NO_PAINT, RING } from "../rig/draw";
 import { darkness } from "../sky";
 import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Draw orders: the site's stakes and the building among the bodies (a vehicle's body is 4.9). */
 export const BUILDING_ORDER = { site: 4.6, body: 4.85 } as const;
@@ -67,7 +68,7 @@ const hurt = placeOf();
 const TOP_FROM = 0.72;
 
 /** The model building `e` is dressed in: its look's, or one of its variants by where it stands. */
-function variantOf(look: BuildingLook, e: Readonly<BuildingEntity>): string {
+function variantOf(look: BuildingLook, e: Readonly<Known<BuildingEntity>>): string {
   const n = look.variants?.length ?? 0;
   if (n === 0) return look.model!;
   const i = spotHash(e) % (n + 1);
@@ -75,19 +76,19 @@ function variantOf(look: BuildingLook, e: Readonly<BuildingEntity>): string {
 }
 
 /** A number from where building `e` stands: the same for it always, different for its neighbours. */
-const spotHash = (e: Readonly<BuildingEntity>): number => Math.abs((Math.floor(e.x) * 73856093) ^ (Math.floor(e.y) * 19349663)) >>> 3;
+const spotHash = (e: Readonly<Known<BuildingEntity>>): number => Math.abs((Math.floor(e.x) * 73856093) ^ (Math.floor(e.y) * 19349663)) >>> 3;
 
 /** What lies on a tile is laid one way or the other by where it stands: half a turn for every other one. */
-const flipOf = (e: Readonly<BuildingEntity>): number => ((spotHash(e) >> 4) & 1) * Math.PI;
+const flipOf = (e: Readonly<Known<BuildingEntity>>): number => ((spotHash(e) >> 4) & 1) * Math.PI;
 const NO_STATE: Readonly<WorkState> = {};
 
 /** How hurt a building shows, 0 sound .. 1 at its end: from its definition's `damaged` share of what it has built down. */
-export function hurtOf(e: Readonly<BuildingEntity>, damaged: number, hp: number): number {
+export function hurtOf(e: Readonly<Known<BuildingEntity>>, damaged: number, hp: number): number {
   const share = e.hp / Math.max(1e-6, hp * Math.max(e.progress, SITE.start));
   return damaged <= 0 ? 0 : Math.min(1, Math.max(0, (damaged - share) / damaged));
 }
 
-export function buildingRenderer(): EntityRenderer<BuildingEntity> {
+export function buildingRenderer(): EntityRenderer<Known<BuildingEntity>> {
   const shows = new Map<number, Show>();
   const drawers = new Map<string, WorkDrawer>();
   for (const make of WORK_DRAWERS) {
@@ -96,7 +97,7 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
   }
   const offs: (() => void)[] = [];
   const view = {} as BuildingView;
-  const showOf = (e: Readonly<BuildingEntity>): Show => {
+  const showOf = (e: Readonly<Known<BuildingEntity>>): Show => {
     let s = shows.get(e.id);
     if (!s) {
       s = { extra: new Float32Array(12), shadow: new Float32Array(64), anim: [0, 0, 0, 0], shake: 0, there: 1 };
@@ -109,7 +110,7 @@ export function buildingRenderer(): EntityRenderer<BuildingEntity> {
     attach(ctx) {
       offs.push(
         ctx.sim.events.on("buildingHit", (ev) => {
-          const e = ctx.sim.world.get(ev.entityId) as BuildingEntity | undefined;
+          const e = ctx.sim.world.get(ev.entityId) as Known<BuildingEntity> | undefined;
           if (e?.kind === BUILDING.id) showOf(e).shake = 1;
         }),
       );

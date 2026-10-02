@@ -19,6 +19,7 @@ import { NO_ANIM2, drawModel, placeOf } from "../looks/model-draw";
 import type { ProjectileLook } from "../looks/types";
 import { fromTurn, quat, rotate } from "./orient";
 import { footprint, THROWN_ORDER } from "./thrown";
+import type { Known } from "../../sim/known";
 
 /** m/s: slower than this its heading is kept from the pose (it has all but stopped). */
 const HEADING_SPEED = 0.5;
@@ -54,7 +55,7 @@ const q = quat();
 const off = { x: 0, y: 0, z: 0 };
 
 /** Draw `p` in flight at its interpolated `pose` with its look: its model along its flight, and its footprint on `ground`. */
-export function drawFlying(out: DrawLists, cam: CameraView, p: ProjectileEntity, look: ProjectileLook, pose: Pose, ground: number): void {
+export function drawFlying(out: DrawLists, cam: CameraView, p: Known<ProjectileEntity>, look: ProjectileLook, pose: Pose, ground: number): void {
   const row = flyingRow(look, p.age);
   const size = sizeOf(row);
   if (!size) return;

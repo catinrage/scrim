@@ -27,16 +27,17 @@
  */
 import * as smath from "../../core/smath";
 import { MINES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { traceLine } from "../hitscan";
 import { setOff, type PayloadSource } from "../projectiles/payloads";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { LAYER, PHASE, type BodyShape, type DeploySpot, type EntityKindDef } from "../world/entity";
+import { gone, LAYER, PHASE, type BodyShape, type DeploySpot, type EntityKindDef } from "../world/entity";
 import { spotMine, teamBit } from "./spotting";
 import { triggeredBy } from "./triggers";
 import type { MineDef, MineEntity } from "./types";
+import type { Known } from "../known";
 
 export type { MineEntity } from "./types";
 
@@ -60,10 +61,10 @@ export const MINE: EntityKindDef<MineEntity> = {
 };
 
 /** A mine of `def` at `at` would be closer to another mine (of anyone's) than either's spacing: "too-close". */
-function tooClose(ctx: SimContext, _by: Soldier, def: string, at: DeploySpot): string | null {
+function tooClose(ctx: SimRead, _by: unknown, def: string, at: DeploySpot): string | null {
   const spacing = MINES.get(def).spacing;
   for (const m of ctx.world.all(MINE)) {
-    if (m.dead) continue;
+    if (gone(m)) continue;
     if (smath.hypot(m.x - at.x, m.y - at.y) < Math.max(spacing, mineDef(m).spacing)) return "too-close";
   }
   return null;
@@ -120,8 +121,8 @@ export function beamLength(ctx: SimContext, x: number, y: number, z: number, nx:
  * What blasts meet — and rounds, but for a land mine (`roundsPass`): its disc in its band over where it sits (a leaping
  * charge's with it); nothing once it went off.
  */
-function bodyOf(m: MineEntity): BodyShape | null {
-  if (m.dead) return null;
+function bodyOf(m: Known<MineEntity>): BodyShape | null {
+  if (gone(m)) return null;
   const b = mineDef(m).body;
   const z0 = m.z + m.lift + b.z0;
   const z1 = m.z + m.lift + b.z1;

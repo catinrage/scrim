@@ -33,6 +33,7 @@ import { say } from "./say";
 import { riseRefusal, syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type WorkName } from "./types";
 import { workOf, type Fitting } from "./works";
+import type { Known, KnownSoldier } from "../known";
 
 /** A channel's clock never runs out by itself while its crew works (the building ends it): it keeps this much (s). */
 const KEEP = TICK_DT * 4;
@@ -41,13 +42,13 @@ const KEEP = TICK_DT * 4;
 export const isLabour = (what: string): what is WorkName => what === WORK.build || what === WORK.repair || what === WORK.dismantle || what === WORK.fit;
 
 /** Is soldier `s` at work on building `e` now (what it does: its `busy.what`)? */
-export const labouring = (s: Readonly<Pick<Soldier, "busy">>, e: Readonly<Pick<BuildingEntity, "id">>): boolean => s.busy !== null && s.busy.entity === e.id && isLabour(s.busy.what);
+export const labouring = (s: Readonly<Pick<KnownSoldier, "busy">>, e: Readonly<Pick<BuildingEntity, "id">>): boolean => s.busy !== null && s.busy.entity === e.id && isLabour(s.busy.what);
 
 /** What `n` pairs of hands do together, in single builders' work. */
 export const crewSpeed = (n: number): number => (n <= 0 ? 0 : 1 + (n - 1) * SITE.help);
 
 /** Hit points building `e` is short of whole: its own, and its works' parts' (a lamp's head). */
-export function wornOf(e: Readonly<BuildingEntity>, def: BuildingDef): number {
+export function wornOf(e: Readonly<Known<BuildingEntity>>, def: BuildingDef): number {
   let worn = Math.max(0, def.hp - e.hp);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
@@ -57,7 +58,7 @@ export function wornOf(e: Readonly<BuildingEntity>, def: BuildingDef): number {
 }
 
 /** What a wrench would fit to building `e` next — the first of its works that takes something more —, or null: nothing. */
-export function fitting(e: Readonly<BuildingEntity>, def: BuildingDef): Fitting | null {
+export function fitting(e: Readonly<Known<BuildingEntity>>, def: BuildingDef): Fitting | null {
   if (e.progress < 1) return null;
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;
@@ -71,7 +72,7 @@ export function fitting(e: Readonly<BuildingEntity>, def: BuildingDef): Fitting 
 const mendRate = (def: BuildingDef): number => (def.hp / def.buildTime) * SITE.repair;
 
 /** Seconds work `what` on building `e` takes one soldier from now. */
-export function workTime(e: Readonly<BuildingEntity>, def: BuildingDef, what: WorkName): number {
+export function workTime(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, what: WorkName): number {
   if (what === WORK.build) return (1 - e.progress) * def.buildTime;
   if (what === WORK.repair) return wornOf(e, def) / mendRate(def);
   if (what === WORK.fit) return fitting(e, def)?.time ?? 0;
@@ -79,7 +80,7 @@ export function workTime(e: Readonly<BuildingEntity>, def: BuildingDef, what: Wo
 }
 
 /** Does work `what` still make sense on building `e` (a site to build, a damaged one to mend; dismantling always)? */
-export function workLeft(e: Readonly<BuildingEntity>, def: BuildingDef, what: string): boolean {
+export function workLeft(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, what: string): boolean {
   if (what === WORK.build) return e.progress < 1;
   if (what === WORK.repair) return e.progress >= 1 && wornOf(e, def) > 0;
   // A hurt building is mended before anything more goes on it.
@@ -167,7 +168,7 @@ const NOBODY: readonly { s: Soldier; tool: number; button: number }[] = [];
  * laid in lines, nearest the piece it finished among those within its reach — with the same tool, the same button
  * still held. None in reach: it is done, and gets up.
  */
-function goOn(ctx: SimContext, s: Soldier, done: Readonly<BuildingEntity>, tool: number, button: number): void {
+function goOn(ctx: SimContext, s: Soldier, done: Readonly<Known<BuildingEntity>>, tool: number, button: number): void {
   if (!s.alive || s.busy) return;
   let next: BuildingEntity | null = null;
   let best = Infinity;
@@ -261,6 +262,6 @@ export function fit(ctx: SimContext, e: BuildingEntity, by: number): void {
 }
 
 /** Building `e` is going: whoever is at work on it lets go. */
-export function release(ctx: SimContext, e: Readonly<BuildingEntity>): void {
+export function release(ctx: SimContext, e: Readonly<Known<BuildingEntity>>): void {
   for (const s of ctx.state.soldiers) if (labouring(s, e)) cancelChannel(ctx, s, "moved");
 }

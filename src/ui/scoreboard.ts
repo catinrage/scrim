@@ -8,10 +8,10 @@
  */
 import { teamCss } from "../client/looks/team-looks";
 import { rosterOf } from "../sim/interest/roster";
-import type { SimState } from "../sim/state";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 import { el, fromHtml, part, show, Writer } from "./dom";
+import type { KnownState } from "../sim/known";
 
 export interface ScoreRow {
   id: number;
@@ -38,7 +38,7 @@ export interface TeamScore {
  * (sim/interest/roster.ts): what a server sent with it — everyone in the match, whether or not the state holds
  * their body — or, in a match that is stepped where it is shown, its soldiers'.
  */
-export type ScoreView = Readonly<Pick<SimState, "soldiers" | "teams" | "relations" | "roster">>;
+export type ScoreView = Readonly<Pick<KnownState, "soldiers" | "teams" | "relations" | "roster">>;
 
 /** Every team's rows and totals, best first, in team order. */
 export function scoreRows(state: ScoreView, localId: number): TeamScore[] {

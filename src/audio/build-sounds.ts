@@ -18,9 +18,9 @@ import { isLabour } from "../sim/build/labour";
 import { WORK } from "../sim/build/types";
 import { CLIMB } from "../sim/build/work-platform";
 import { BUILDINGS } from "../sim/content";
-import type { Soldier } from "../sim/state";
 import { makeCue, type Cue } from "./cue-table";
 import { buildingSurface, soundHeight } from "./cues-build";
+import type { KnownSoldier } from "../sim/known";
 
 /** Only hands this close to the listener are heard (m). */
 const EARSHOT = 34;
@@ -54,7 +54,7 @@ export class BuildSounds {
    * One frame of `dt` real s: the listener at (lx, ly), `localId` the local soldier's id; `defOf`: the definition of
    * the building entity `id` (null: gone).
    */
-  follow(soldiers: readonly Readonly<Soldier>[], defOf: (id: number) => string | null, localId: number, lx: number, ly: number, dt: number, play: Play): void {
+  follow(soldiers: readonly Readonly<KnownSoldier>[], defOf: (id: number) => string | null, localId: number, lx: number, ly: number, dt: number, play: Play): void {
     for (const s of soldiers) {
       const b = s.alive ? s.busy : null;
       const climbing = b !== null && isClimb(b.what);

@@ -15,7 +15,7 @@
  * says when a new one begins (`beginPass`: sim/interest/filter.ts does, by the tick and the order it is asked in).
  * What a pass hands out is to be read, never written — as everything a share holds.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { entityUnchanged, GROUPS, projectEntity } from "../field-groups";
 import type { PlayerView } from "../perception/player";
 import type { RosterRow, Soldier } from "../state";
@@ -69,7 +69,7 @@ export function beginPass(pass: Pass): void {
 }
 
 /** The world's things for this pass (made once). */
-export function briefsOf(pass: Pass, ctx: SimRead): readonly Brief[] {
+export function briefsOf(pass: Pass, ctx: SimWhole): readonly Brief[] {
   if (pass.briefs) return pass.briefs;
   const out: Brief[] = [];
   for (const e of ctx.state.entities) {
@@ -111,7 +111,7 @@ export function bodyOf(pass: Pass, s: Readonly<Soldier>, groups: number): Soldie
 }
 
 /** Everyone's row as the player with view `view` may know it (sim/interest/roster.ts): one list for every player the mode hides nothing from. */
-export function rosterIn(pass: Pass, ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): RosterRow[] {
+export function rosterIn(pass: Pass, ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): RosterRow[] {
   if (view.id >= 0 && modeById(ctx.state.mode.id).hidesDead === true) return rosterFor(ctx, view);
   return (pass.roster ??= rosterFor(ctx, view));
 }

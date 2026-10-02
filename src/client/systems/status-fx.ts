@@ -28,7 +28,6 @@
 import { clamp01, type RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import { eyeHeight } from "../../sim/stance";
-import type { Soldier } from "../../sim/state";
 import { friendly } from "../../sim/teams/teams";
 import { windAt, type WindNow } from "../../sim/weather";
 import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
@@ -46,6 +45,8 @@ import { spawnEmber } from "./fire-embers";
 import { shockArcs, shockLight, shockSparks } from "./status-shock";
 import { breathe, drawIce, iceOn, type IceOn } from "./status-ice";
 import { muzzleAnchor, type Anchor } from "../rig/anchors";
+import type { KnownSoldier } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** A body's own clocks: what is owed of each effect (fractions carry), its fire's light, where it was last frame. */
 interface BodyFx {
@@ -106,7 +107,7 @@ export function statusFxSystem(): ClientSystem {
   const offs: (() => void)[] = [];
   let dark = 0;
 
-  const fxOf = (s: Soldier): BodyFx => {
+  const fxOf = (s: KnownSoldier): BodyFx => {
     let b = bodies.get(s.id);
     if (!b) {
       b = {
@@ -173,7 +174,7 @@ export function statusFxSystem(): ClientSystem {
   }
 
   /** The flames round a burning body (its fire volume) this frame: trailing it as it runs, leaning on the wind. */
-  function flamesOn(ctx: ClientContext, out: DrawLists, cam: CameraView, s: Soldier, look: Extract<BodyLook, { kind: "fire" }>, a: number, x: number, y: number, top: number): void {
+  function flamesOn(ctx: ClientContext, out: DrawLists, cam: CameraView, s: KnownSoldier, look: Extract<BodyLook, { kind: "fire" }>, a: number, x: number, y: number, top: number): void {
     const t = ctx.sim.state.time;
     const fl = fireFlicker(t * 1.3, s.id + 101);
     windAt(ctx.sim.rules, t, wind);
@@ -232,7 +233,7 @@ export function statusFxSystem(): ClientSystem {
     }
   }
 
-  function haze(ctx: ClientContext, b: BodyFx, look: Extract<BodyLook, { kind: "haze" }>, a: number, s: Soldier, x: number, y: number, top: number, dt: number): void {
+  function haze(ctx: ClientContext, b: BodyFx, look: Extract<BodyLook, { kind: "haze" }>, a: number, s: KnownSoldier, x: number, y: number, top: number, dt: number): void {
     const lit = ctx.lit;
     b.wisps += look.wisps * a * dt;
     while (b.wisps >= 1) {
@@ -270,7 +271,7 @@ export function statusFxSystem(): ClientSystem {
   }
 
   /** The arcs over a shocked soldier `s` the local eye can see (`me`: the local soldier). */
-  function arcsOver(ctx: ClientContext, frame: FrameInfo, s: Soldier, me: Soldier | undefined): void {
+  function arcsOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, me: KnownSoldier | undefined): void {
     if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
     frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
     const top = TOP - CROUCH_DROP * s.crouch;
@@ -281,7 +282,7 @@ export function statusFxSystem(): ClientSystem {
   }
 
   /** The ice on soldier `s` (its shell, its crust), where the local eye sees it (`me`: the local soldier). */
-  function iceOver(ctx: ClientContext, frame: FrameInfo, s: Soldier, me: Soldier | undefined, out: DrawLists): void {
+  function iceOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, me: KnownSoldier | undefined, out: DrawLists): void {
     if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
     frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
     const top = TOP - CROUCH_DROP * s.crouch;
@@ -308,7 +309,7 @@ export function statusFxSystem(): ClientSystem {
       dark = darkness(ctx.settings.timeOfDay);
       const dt = frame.dt;
       const st = ctx.sim.state;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       for (const s of st.soldiers) {
         const b = fxOf(s);
         b.lit = 0;
@@ -340,7 +341,7 @@ export function statusFxSystem(): ClientSystem {
     },
     draw(ctx, frame, out) {
       const st = ctx.sim.state;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const cam = ctx.camera.view();
       fires.begin();
       for (const s of st.soldiers) {
@@ -380,7 +381,7 @@ export function statusFxSystem(): ClientSystem {
 }
 
 /** How hard a body convulses from what it carries (the `shock` looks: a taser's stun), 0..1 at the rig (rig/shock.ts). */
-export function convulsionOf(s: Pick<Soldier, "status" | "alive">): number {
+export function convulsionOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   if (!s.alive) return 0;
   let k = 0;
   for (const inst of s.status) {
@@ -391,7 +392,7 @@ export function convulsionOf(s: Pick<Soldier, "status" | "alive">): number {
 }
 
 /** How far a body sways from what it carries (the `wobble` looks: dazed), in radians at the rig. */
-export function swayOf(s: Pick<Soldier, "status" | "alive">): number {
+export function swayOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   if (!s.alive) return 0;
   let sway = 0;
   for (const inst of s.status) {

@@ -17,6 +17,7 @@ import type { ClientContext } from "../system";
 import { HeardShots, legTime, RoundLegs, TRACER_SOURCES, tracerTime } from "../tracer";
 import { DecalQueue } from "./effects-decals";
 import { Fireballs } from "./fireballs";
+import { ownSoldier } from "../../sim/view";
 
 /** Delays shorter than this show at once (a quarter of a 60 Hz frame). */
 const AT_ONCE = 1 / 240;
@@ -383,7 +384,7 @@ export class FxEnv {
   private hides(side: Readonly<Side> | null, x: number, y: number, z: number, soldier: boolean): boolean {
     const vis = this.ctx.visibility;
     if (!vis.enabled || side === null) return false;
-    const me = this.ctx.sim.soldier(this.ctx.localId);
+    const me = ownSoldier(this.ctx.sim, this.ctx.localId);
     if (!me || friendly(this.ctx.sim.state, me, side)) return false;
     if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined, side.id >= 0 ? side.id : undefined) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;

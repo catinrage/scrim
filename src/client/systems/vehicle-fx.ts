@@ -41,6 +41,8 @@ import { fireFlicker, fireSeen } from "./area-fire";
 import { darkness } from "../sky";
 import { spawnEmber } from "./fire-embers";
 import { Fireballs } from "./fireballs";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
 const COLUMN = { share: 0.6, least: 1.6 } as const;
@@ -118,7 +120,7 @@ export function vehicleFxSystem(): ClientSystem {
   };
   const range = (a: number, b: number): number => a + (b - a) * rand();
 
-  const trackOf = (e: VehicleEntity, look: VehicleLook): Track => {
+  const trackOf = (e: Known<VehicleEntity>, look: VehicleLook): Track => {
     let t = tracks.get(e.id);
     if (!t) {
       t = { last: look.contacts.map(() => ({ x: NaN, y: NaN })), run: look.contacts.map(() => 0), exhaust: 0, dust: 0, smoke: 0, seen: true };
@@ -132,7 +134,7 @@ export function vehicleFxSystem(): ClientSystem {
    * its middle or any corner of it is in sight)? One rule with its model: a vehicle that shows makes its dust, its
    * smoke and its tracks; one that does not makes none.
    */
-  function seen(ctx: ClientContext, e: VehicleEntity): boolean {
+  function seen(ctx: ClientContext, e: Known<VehicleEntity>): boolean {
     return hullSeenByEye(ctx, e.owner, e.team, e.x, e.y, e.angle, VEHICLES.get(e.def).hull);
   }
 
@@ -146,7 +148,7 @@ export function vehicleFxSystem(): ClientSystem {
   };
   const pt = { x: 0, y: 0 };
 
-  function moving(ctx: ClientContext, e: VehicleEntity, look: VehicleLook, dt: number): void {
+  function moving(ctx: ClientContext, e: Known<VehicleEntity>, look: VehicleLook, dt: number): void {
     const t = trackOf(e, look);
     t.seen = seen(ctx, e);
     const map = ctx.sim.map;
@@ -241,7 +243,7 @@ export function vehicleFxSystem(): ClientSystem {
   }
 
   /** Smoke from the engine once it is hurt; fire and black smoke once it burns. */
-  function hurt(ctx: ClientContext, e: VehicleEntity, look: VehicleLook, t: Track, dt: number): void {
+  function hurt(ctx: ClientContext, e: Known<VehicleEntity>, look: VehicleLook, t: Track, dt: number): void {
     if (e.state === VEHICLE_STATE.Fine) return;
     const wind = lean(ctx);
     const lit = ctx.lit;
@@ -270,7 +272,7 @@ export function vehicleFxSystem(): ClientSystem {
   }
 
   /** A wreck: burning — flames and a column of black smoke on the wind — then smouldering, a thin grey smoke. */
-  function wreck(ctx: ClientContext, w: WreckEntity, dt: number): void {
+  function wreck(ctx: ClientContext, w: Known<WreckEntity>, dt: number): void {
     const def = VEHICLES.get(w.def);
     const lit = ctx.lit;
     const wind = lean(ctx);
@@ -403,7 +405,7 @@ export function vehicleFxSystem(): ClientSystem {
 
   function onCrash(ctx: ClientContext, e: SimEventMap["vehicleCrash"]): void {
     const hard = Math.min(1, e.speed / 14);
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     if (me && me.seat === e.entityId) ctx.camera.shake(0.15 + 0.55 * hard);
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 0.8)) return;
     const n = budgeted(ctx.glow, Math.round(4 + 20 * hard), TIER.Normal);
@@ -425,7 +427,7 @@ export function vehicleFxSystem(): ClientSystem {
     // The fire's light and the flash, never hidden.
     lights.push({ x: e.x, y: e.y, z: 2.5, color: [0, 0, 0], base: [9, 3.6, 0.9], radius: 22, shadows: true, priority: 7, age: 0, life: 1.6 });
     stamps.push({ x: e.x, y: e.y, z: 0, radius: def.hull.length * 0.62, rot: e.angle, kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.95, seed: rand() });
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const d = me ? Math.hypot(me.x - e.x, me.y - e.y) : Math.hypot(ctx.camera.x - e.x, ctx.camera.y - e.y);
     ctx.camera.shake(0.35 + 0.65 * Math.max(0, 1 - d / 28));
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1.5)) return;

@@ -33,12 +33,13 @@ import { RUIN } from "../build/ruin";
 import { PULSE_KIND } from "../pulse";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND } from "../forces/held";
-import type { Entity, EntityKindDef, EntityKindId } from "./entity";
+import type { KnownEntity } from "../known";
+import type { AnyKindDef, Entity, EntityKindDef, EntityKindId } from "./entity";
 
-const KINDS: Record<EntityKindId, EntityKindDef> = {};
+const KINDS: Record<EntityKindId, AnyKindDef> = {};
 let filled = false;
 
-function add(def: EntityKindDef): void {
+function add(def: AnyKindDef): void {
   if (Object.hasOwn(KINDS, def.id)) throw new Error(`Duplicate entity kind "${def.id}"`);
   KINDS[def.id] = def;
 }
@@ -87,24 +88,29 @@ function fill(): void {
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */
-export function entityKinds(): Readonly<Record<EntityKindId, EntityKindDef>> {
+export function entityKinds(): Readonly<Record<EntityKindId, AnyKindDef>> {
   fill();
   return KINDS;
 }
 
-/** The kind of an entity (throws on a kind nobody registered: the state and the code disagree). */
-export function kindOf<E extends Entity>(e: E): EntityKindDef<E> {
+/**
+ * The kind of an entity (throws on a kind nobody registered: the state and the code disagree) — of the sim's own
+ * record `e`, or of what a client knows of one (sim/known.ts): the kind's questions take either.
+ */
+export function kindOf<E extends Entity>(e: E): EntityKindDef<E>;
+export function kindOf<V extends KnownEntity>(e: V): EntityKindDef<Entity, V>;
+export function kindOf(e: Pick<Entity, "kind">): AnyKindDef {
   if (!filled) fill();
   const def = KINDS[e.kind];
   if (!def) throw new Error(`Unknown entity kind "${e.kind}" (known: ${Object.keys(KINDS).join(", ")})`);
-  return def as unknown as EntityKindDef<E>;
+  return def;
 }
 
 /** A test's own kind (id starting with `test-`); adding the same one again is a no-op. */
 export function addTestKind<E extends Entity>(def: EntityKindDef<E>): EntityKindDef<E> {
   if (!def.id.startsWith("test-")) throw new Error(`Test entity kinds start with "test-" (got "${def.id}")`);
   fill();
-  if (KINDS[def.id] !== (def as unknown as EntityKindDef)) add(def as unknown as EntityKindDef);
+  if (KINDS[def.id] !== def) add(def);
   return def;
 }
 

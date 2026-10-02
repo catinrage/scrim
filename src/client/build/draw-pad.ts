@@ -9,6 +9,7 @@ import { exitOf, padCharge, type PadState } from "../../sim/build/work-pad";
 import type { LightInput } from "../frame-builder";
 import { darkness } from "../sky";
 import type { WorkDrawer } from "./view";
+import type { Known } from "../../sim/known";
 
 /** Its light by its role (HDR at full), its reach by night (m), its height (m). */
 const GLOW = { in: [0.25, 0.9, 2.6], out: [2.6, 0.85, 0.12], reach: 3.2, z: 0.5 } as const;
@@ -23,7 +24,7 @@ export function padDrawer(): WorkDrawer<PadWork> {
     kind: "pad",
     pose(ctx, frame, v, work, state, anim) {
       const st = state as PadState;
-      const e = v.e as BuildingEntity;
+      const e = v.e as Known<BuildingEntity>;
       let k: number = BREATH.dead;
       if (v.whole) {
         // The exit is lit while it stands; the entrance only while it has an exit to send to.

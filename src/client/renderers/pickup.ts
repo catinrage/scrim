@@ -28,6 +28,7 @@ import { ORDER } from "../rig/draw";
 import type { ClientContext } from "../system";
 import { TracerClock } from "../tracer";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Entity draw order of a racked gun: over its rack (props.ts ORDER.ground 2), under the loose weapons (rig/draw.ts ORDER.drop 3). */
 export const RACKED_ORDER = 2.5;
@@ -38,14 +39,14 @@ export const lyingAnim2 = (item: Pick<ItemInstance, "def" | "mag">): Float32Arra
 /** A lagged gun's interpolated pose (scratch). */
 const at = { x: 0, y: 0, z: 0, angle: 0 };
 
-export function pickupRenderer(): EntityRenderer<PickupEntity> {
+export function pickupRenderer(): EntityRenderer<Known<PickupEntity>> {
   /** The fall of each soldier waits for the killing tracer (key `s<id>`), as the soldier system's does. */
   const tracers = new TracerClock();
   const lagged = new DropLag();
   const offs: (() => void)[] = [];
 
   /** The top of the rack prop a racked gun lies on (-1: loose, or an item spawn's, which lies on the ground). */
-  function rackTop(ctx: ClientContext, rack: RackEntity | undefined): number {
+  function rackTop(ctx: ClientContext, rack: Known<RackEntity> | undefined): number {
     const prop = rack && rack.prop >= 0 ? ctx.sim.map.data.props[rack.prop] : undefined;
     return prop ? (PROP_INFO[prop.kind].top ?? -1) : -1;
   }
@@ -85,7 +86,7 @@ export function pickupRenderer(): EntityRenderer<PickupEntity> {
     draw(ctx, frame, d, pose, out, cam) {
       // A gun on the floor keeps its mode (a USP-S dropped with its can off lies without it).
       const row = itemModelRow(d.item.def, d.item.mode);
-      const rack = d.rack >= 0 ? (ctx.sim.world.get(d.rack) as RackEntity | undefined) : undefined;
+      const rack = d.rack >= 0 ? (ctx.sim.world.get(d.rack) as Known<RackEntity> | undefined) : undefined;
       const top = rackTop(ctx, rack);
       if (rack && top >= 0) {
         // On its top, along its planks (the rack's facing turned a quarter), as the rack's shader laid its gun before.

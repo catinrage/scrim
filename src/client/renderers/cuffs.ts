@@ -19,6 +19,8 @@ import { wristsOf } from "../rig/bound";
 import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
+import { ownSoldier } from "../../sim/view";
 
 /** Drawn just after their wearer; they lie this far over the wrists (body m: on the sleeves, not in them). */
 const AFTER = 0.035;
@@ -27,14 +29,14 @@ const OVER = 0.03;
 const place = placeOf();
 const wrists = { x: 0, y: 0, z: 0 };
 
-export function cuffsRenderer(): EntityRenderer<CuffsEntity> {
+export function cuffsRenderer(): EntityRenderer<Known<CuffsEntity>> {
   return {
     kind: CUFFS.id,
     visible(ctx, e) {
       const s = ctx.sim.soldier(e.on);
       if (!s) return false;
       if (s.id === ctx.localId) return true;
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
     },
     draw(ctx, _frame, e, _pose, out, cam) {

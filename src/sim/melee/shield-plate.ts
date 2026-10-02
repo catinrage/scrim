@@ -18,10 +18,11 @@ import { angleDiff } from "../../core/math";
 import * as smath from "../../core/smath";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import type { ItemInstance } from "../items/inventory";
+import type { Carrying, ItemInstance, ItemLike } from "../items/inventory";
 import type { PlateDef, PlateStance } from "../items/types";
 import { bodyTop } from "../stance";
 import type { Soldier } from "../state";
+import type { KnownSoldier, OwnSoldier } from "../known";
 
 /** Heights this close to the plate's edges count as on it (m). */
 const EDGE_EPS = 1e-9;
@@ -29,16 +30,16 @@ const EDGE_EPS = 1e-9;
 const MAX_REACH = 1;
 
 /** The shield `s` carries (in hand or on the back), or null. */
-export function shieldOf(s: Pick<Soldier, "items">): ItemInstance | null {
+export function shieldOf<I extends ItemLike>(s: Carrying<I>): I | null {
   for (const it of s.items) if (ITEMS.get(it.def).shield) return it;
   return null;
 }
 
 /** The plate of shield `it`. */
-export const plateOf = (it: ItemInstance): PlateDef => ITEMS.get(it.def).shield!.plate;
+export const plateOf = (it: Pick<ItemInstance, "def">): PlateDef => ITEMS.get(it.def).shield!.plate;
 
 /** Where `s`'s shield `it` stands: its mode's stance in hand once drawn (the hands not on a seat's gun); on the back otherwise. */
-export function stanceOf(s: Pick<Soldier, "hand" | "drawTimer" | "seat">, it: ItemInstance): PlateStance {
+export function stanceOf(s: Pick<OwnSoldier, "hand" | "drawTimer" | "seat">, it: Pick<ItemInstance, "uid" | "def" | "mode">): PlateStance {
   const def = ITEMS.get(it.def);
   const inHand = s.hand === it.uid && s.drawTimer <= 0 && s.seat < 0;
   return (inHand ? def.modes?.[it.mode]?.plate : undefined) ?? def.shield!.back;
@@ -69,13 +70,13 @@ export function guardOf(s: Soldier): Guard | null {
 }
 
 /** The height of a plate's bottom edge on `s` (m): its stance's `low` standing, down to the floor crouched. */
-export const plateLow = (s: Pick<Soldier, "crouch">, stance: PlateStance): number => stance.low * (1 - s.crouch);
+export const plateLow = (s: Pick<KnownSoldier, "crouch">, stance: PlateStance): number => stance.low * (1 - s.crouch);
 
 /** The height of a plate's top edge on `s` (m): the top of the body, standing or crouched. */
 export const plateTop = (s: Soldier): number => bodyTop(s);
 
 /** A blow travelling along `angle` comes at `s` from where stance `stance` puts the plate (its middle ± `arc`). */
-export const facesBlow = (s: Pick<Soldier, "aim">, stance: PlateStance, angle: number): boolean => Math.abs(angleDiff(s.aim + stance.at, angle + Math.PI)) <= stance.arc;
+export const facesBlow = (s: Pick<KnownSoldier, "aim">, stance: PlateStance, angle: number): boolean => Math.abs(angleDiff(s.aim + stance.at, angle + Math.PI)) <= stance.arc;
 
 /** `s`'s plate covers a blow travelling along `angle` at height `z` (a blade's, a fist's: no line to meet it). */
 export function shieldCovers(s: Soldier, angle: number, z: number): boolean {

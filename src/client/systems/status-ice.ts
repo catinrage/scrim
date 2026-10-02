@@ -14,10 +14,10 @@
  */
 import { clamp01 } from "../../core/math";
 import type { Rng } from "../../core/rng";
-import type { Soldier } from "../../sim/state";
 import type { DrawLists } from "../frame-builder";
 import { statusLookOf, type IceBody } from "../looks/status-looks";
 import { LIT_KIND, type Particles } from "../particles";
+import type { KnownSoldier } from "../../sim/known";
 
 /** Draw orders: the crust under the soldier (its shadow's 4, the corpses' 4.5), the shell over it (the local soldier's 6.5). */
 const CRUST_ORDER = 4.2;
@@ -40,7 +40,7 @@ export interface IceOn {
 }
 
 /** The strongest ice look on `s` now (a freeze over a chill), into `out`; false when it has none. */
-export function iceOn(s: Pick<Soldier, "status" | "alive">, out: IceOn): boolean {
+export function iceOn(s: Pick<KnownSoldier, "status" | "alive">, out: IceOn): boolean {
   let found = false;
   out.amount = 0;
   if (!s.alive) return false;
@@ -59,7 +59,7 @@ export function iceOn(s: Pick<Soldier, "status" | "alive">, out: IceOn): boolean
 }
 
 /** Its rig holds its pose (frozen solid: an ice look's `still`). */
-export function stillOf(s: Pick<Soldier, "status" | "alive">): boolean {
+export function stillOf(s: Pick<KnownSoldier, "status" | "alive">): boolean {
   if (!s.alive) return false;
   for (const inst of s.status) {
     const look = statusLookOf(inst.id)?.body;
@@ -69,7 +69,7 @@ export function stillOf(s: Pick<Soldier, "status" | "alive">): boolean {
 }
 
 /** How much colder the thermal view sees the body than a living one (< 0: an ice look's `thermal`, the coldest; 0: none). */
-export function chillOf(s: Pick<Soldier, "status" | "alive">): number {
+export function chillOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   if (!s.alive) return 0;
   let k = 0;
   for (const inst of s.status) {

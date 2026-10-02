@@ -10,7 +10,7 @@
  * It is the match's own state: a new match starts with a new one.
  */
 import type { InputSource } from "../core/input";
-import type { SimView } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 import { cursorAimHeight } from "./aim";
 import { pickAirTarget, type AirAim } from "./air-aim";
 import type { Camera, Point } from "./camera";
@@ -68,7 +68,7 @@ export class LocalAim {
    */
   update(host: AimHost, dt: number, me: Pose, alpha: number): void {
     const { input, camera } = host;
-    const soldier = host.sim.soldier(host.localId);
+    const soldier = ownSoldier(host.sim, host.localId);
     const forced = host.aimOverride;
     let fromCursor = false;
     this.air = null;

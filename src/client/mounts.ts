@@ -11,12 +11,11 @@ import { sentryOf } from "../sim/build/work-sentry";
 import { AMMO, BUILDINGS, ITEMS, PROJECTILES } from "../sim/content";
 import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
-import { held, heldDef, type ItemInstance } from "../sim/items/inventory";
+import { held, heldDef, type Holding, type ItemLike } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
 import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
 import type { SimView } from "../sim/view";
-import type { Soldier } from "../sim/state";
 import type { CrewedEntity, EmplacementEntity, MountDef, MountState } from "../sim/seats/types";
 import type { WPoint } from "./rig/holds";
 import { DRAW_SCALE } from "./rig/space";
@@ -25,9 +24,10 @@ import { BUILDING_LOOKS } from "./looks/buildings";
 import type { HeadLook } from "./looks/buildings/types";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
 import { VEHICLE_LOOKS } from "./looks/vehicle-looks";
+import type { Known, KnownSoldier } from "../sim/known";
 
 /** Something with mounts and a definition (an emplacement, a vehicle: sim/seats/). */
-export type Crewed = CrewedEntity & { readonly def: string };
+export type Crewed = Known<CrewedEntity> & { readonly def: string };
 
 /** Mount `index`'s definition on `e` (its kind's crew). */
 const mountDef = (e: Crewed, index: number): MountDef => crewOf(e)!.mounts[index]!;
@@ -102,7 +102,7 @@ function pitchedHead(def: string, index: number): HeadLook | undefined {
 function elevationOf(e: Crewed, index: number, head: HeadLook, aimDist: number): number {
   const rest = head.elevates?.rest ?? 0;
   const def = BUILDINGS.find(e.def);
-  const st = def ? sentryOf(e as unknown as BuildingEntity, def, index)?.state : undefined;
+  const st = def ? sentryOf(e as unknown as Known<BuildingEntity>, def, index)?.state : undefined;
   if (!st || st.mode === SENTRY.rest || st.tz < 0) return rest;
   return Math.atan2(st.tz - head.z, Math.max(0.3, aimDist));
 }
@@ -116,7 +116,7 @@ export function launchLook(def: string, index: number): MountLook["launch"] {
 }
 
 const hull: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-const posed = { x: 0, y: 0, angle: 0, mounts: [] as CrewedEntity["mounts"] };
+const posed = { x: 0, y: 0, angle: 0, mounts: [] as Known<CrewedEntity>["mounts"] };
 
 /**
  * Mount `index` of `e` this frame (`alpha`: the frame between ticks), into `out`: its pivot where the entity is drawn
@@ -130,7 +130,7 @@ export function mountAt(e: Crewed, index: number, interp: Interpolator, alpha: n
   posed.y = hull.y;
   posed.angle = hull.angle;
   posed.mounts = e.mounts;
-  pivotOf(posed as unknown as CrewedEntity, def, pivot);
+  pivotOf(posed as unknown as Known<CrewedEntity>, def, pivot);
   interp.pose(mountKey(e.id, index), pivot.x, pivot.y, m.aimDist, m.yaw, alpha, blend);
   out.x = pivot.x;
   out.y = pivot.y;
@@ -237,7 +237,7 @@ const hands = mountFrame();
  * Where soldier `s`'s hands go while it mans a gun (null: it mans nothing, or the mount has no look): the mount's grips
  * this frame, in body space (client/rig/space.ts), into `out`.
  */
-export function handsOnMount(sim: SimView, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+export function handsOnMount(sim: SimView, s: Readonly<KnownSoldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
   // A remote seat (the drone's pilot): both hands on its controller, in front of the chest.
   if (pilotHands(sim, s, interp, alpha, out)) return out;
   const seat = seatWeapon(sim, s);
@@ -247,14 +247,14 @@ export function handsOnMount(sim: SimView, s: Readonly<Soldier>, interp: Interpo
   mountAt(e, seat.index, interp, alpha, hands);
   const [l, r] = look.grips;
   toBodyPoint(onGun(hands, l, hands.pitch, out.left));
-  if (look.rounds) loaderHand(e as EmplacementEntity, seat.index, hands, look, out.right);
+  if (look.rounds) loaderHand(e as Known<EmplacementEntity>, seat.index, hands, look, out.right);
   else onGun(hands, r, hands.pitch, out.right);
   toBodyPoint(out.right);
   return out;
 }
 
 /** How far a loader is through its cycle after a round: 0 as it fires .. 1 ready again (a mount that never fired: 1). */
-export function loaderCycle(e: EmplacementEntity, index: number): number {
+export function loaderCycle(e: Known<EmplacementEntity>, index: number): number {
   const m = e.mounts[index]!;
   const fire = ITEMS.get(m.item.def).fire;
   const cycle = fire && "trigger" in fire ? 60 / fire.trigger.rpm : 1;
@@ -270,7 +270,7 @@ const low = { x: 0, y: 0, z: 0 };
  * goes, away from the blast and down, then to the nearest round at hand, and back up over the muzzle with it.
  * Whether it holds a round: `holding` (the round drawn in its hand).
  */
-export function loaderHand(e: EmplacementEntity, index: number, f: Readonly<MountFrame>, look: MountLook, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+export function loaderHand(e: Known<EmplacementEntity>, index: number, f: Readonly<MountFrame>, look: MountLook, out: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   const t = loaderCycle(e, index);
   onGun(f, look.grips[1], f.pitch, muzzle);
   if (t >= 0.85) return copyTo(out, muzzle);
@@ -284,12 +284,12 @@ export function loaderHand(e: EmplacementEntity, index: number, f: Readonly<Moun
 }
 
 /** Whether a loader's hand holds a round now (on its way back from the crates, and over the muzzle). */
-export const loaderHolds = (e: EmplacementEntity, index: number): boolean => loaderCycle(e, index) >= 0.45;
+export const loaderHolds = (e: Known<EmplacementEntity>, index: number): boolean => loaderCycle(e, index) >= 0.45;
 
 const spotAt = { x: 0, y: 0 };
 
 /** The round at hand nearest the loader's side of the tube (world, into `out`). */
-function nearestRound(e: EmplacementEntity, index: number, look: MountLook, f: Readonly<MountFrame>, out: { x: number; y: number; z: number }): void {
+function nearestRound(e: Known<EmplacementEntity>, index: number, look: MountLook, f: Readonly<MountFrame>, out: { x: number; y: number; z: number }): void {
   const spots = look.rounds?.spots ?? [];
   const def = mountDef(e, index);
   pivotOf(e, def, pivot);
@@ -347,9 +347,9 @@ export function mountNow(e: Crewed, index: number, out: MountFrame): MountFrame 
 }
 
 /** The crewed thing (an emplacement, a vehicle) and the mount a hand event came from (`mountId`, and the item it fired), or null. */
-export function eventMount(sim: SimView, mountId: number | undefined, item: string): { e: EmplacementEntity; index: number } | null {
+export function eventMount(sim: SimView, mountId: number | undefined, item: string): { e: Known<EmplacementEntity>; index: number } | null {
   if (mountId === undefined) return null;
-  const e = sim.world.get(mountId) as EmplacementEntity | undefined;
+  const e = sim.world.get(mountId) as Known<EmplacementEntity> | undefined;
   if (!e || !Array.isArray(e.mounts)) return null;
   const index = e.mounts.findIndex((m) => m.item.def === item);
   return index >= 0 ? { e, index } : null;
@@ -360,10 +360,10 @@ export function eventMount(sim: SimView, mountId: number | undefined, item: stri
  * hip-spread ring — or null: seated, its hands are the seat's (the sim puts the item away; this also covers the frame
  * an item is raised while it sits, before the next tick puts that away too).
  */
-export const ownItemUp = (s: Readonly<Soldier>): ItemInstance | null => (s.seat >= 0 ? null : held(s));
+export const ownItemUp = <I extends ItemLike>(s: Holding<I> & { readonly seat: number }): I | null => (s.seat >= 0 ? null : held(s));
 
 /** What `s` aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/aim.ts `cursorAimHeight`). */
-export function aimedItem(sim: SimView, s: Readonly<Soldier>): ItemDef {
+export function aimedItem(sim: SimView, s: Readonly<KnownSoldier>): ItemDef {
   const seat = s.alive ? seatWeapon(sim, s) : null;
   return seat ? ITEMS.get(seat.e.mounts[seat.index]!.item.def) : heldDef(s);
 }
@@ -378,7 +378,7 @@ const blend2: Pose = { x: 0, y: 0, z: 0, angle: 0 };
  * Where soldier `s`'s hands hold a remote seat's controller (the drone's pilot), in body space, into `out`; null: it
  * sits in no remote seat.
  */
-export function pilotHands(sim: SimView, s: Readonly<Soldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
+export function pilotHands(sim: SimView, s: Readonly<KnownSoldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
   if (s.seat < 0 || !s.alive) return null;
   const seated = seatedIn(sim, s);
   if (!seated?.crew.seats[s.seatIndex]?.remote) return null;

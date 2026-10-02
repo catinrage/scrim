@@ -31,7 +31,7 @@
  *
  * Not sim state: a filter writes nothing into the sim it reads.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import { newPlayerView, playerView, type PlayerView } from "../perception/player";
 import type { SimState } from "../state";
 import type { TickEvent } from "./events-for";
@@ -60,7 +60,7 @@ export class Interest {
   private tick = -1;
   private last = Number.POSITIVE_INFINITY;
 
-  constructor(private readonly ctx: SimRead) {
+  constructor(private readonly ctx: SimWhole) {
     this.base = createKnowledge(ctx);
   }
 
@@ -122,7 +122,7 @@ export interface WholeOf {
 
 /** A match's interest filter in the shape of a server's seam: the filter itself, what to call when a client has left, and the `Interest` behind both. */
 export interface InterestFilter<S extends SeatOf = SeatOf> {
-  (seat: S, whole: WholeOf, sim?: SimRead): Share;
+  (seat: S, whole: WholeOf, sim?: SimWhole): Share;
   /** Client `seat` has left (a server's `left`): what it knew is dropped. */
   readonly left: (seat: SeatOf) => void;
   /** The `Interest` behind it (null until the first share is asked for, when no sim was handed in). */
@@ -135,9 +135,9 @@ export interface InterestFilter<S extends SeatOf = SeatOf> {
  * seam hands it at its first call (see the file's comment for how a server is made with it). `exempt`: the seats that
  * are sent the whole as it is (none by default).
  */
-export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimRead, exempt?: (seat: S) => boolean): InterestFilter<S> {
+export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimWhole, exempt?: (seat: S) => boolean): InterestFilter<S> {
   let interest: Interest | null = ctx ? new Interest(ctx) : null;
-  const filter = (seat: S, whole: WholeOf, sim?: SimRead): Share => {
+  const filter = (seat: S, whole: WholeOf, sim?: SimWhole): Share => {
     const from = interest ? null : (sim ?? null);
     if (!interest) {
       if (!from) throw new Error("interestFilter: no sim to filter — hand one in, or call it as a server's seam does (seat, whole, sim)");

@@ -30,6 +30,7 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import type { Step } from "./tasks";
 import type { GuardDef, GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 export const ARREST = {
   /** It fires from within this share of its taser's reach (the wire is no longer than that). */
@@ -68,7 +69,7 @@ export interface Kit {
 const kit: Kit = { taser: null, stuns: null, reach: 0, near: 0, speed: 0, drive: null, cuffs: null };
 
 /** What `s` carries for an arrest (one record, read at once: the next call rewrites it). */
-export function kitOf(s: Readonly<Soldier>): Readonly<Kit> {
+export function kitOf(s: Readonly<Pick<Soldier, "items">>): Readonly<Kit> {
   kit.taser = null;
   kit.stuns = null;
   kit.reach = 0;
@@ -94,13 +95,13 @@ export function kitOf(s: Readonly<Soldier>): Readonly<Kit> {
 }
 
 /** A press: the button down this tick only if it was up last tick. */
-const edge = (s: Readonly<Soldier>, bit: number): number => (hasButton(s.buttons, bit) ? 0 : bit);
+const edge = (s: Readonly<Pick<Soldier, "buttons">>, bit: number): number => (hasButton(s.buttons, bit) ? 0 : bit);
 
 /**
  * After the thief at a run, looking along `aim`: along its path — or, close by with nothing between them, straight
  * at it, no nearer than `keep` m (a path ends half a metre short of where the thief was a moment ago).
  */
-function chase(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<Soldier>, aim: number, d: number, buttons: number, keep: number): Step {
+function chase(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<KnownSoldier>, aim: number, d: number, buttons: number, keep: number): Step {
   const step: Step = { mx: 0, my: 0, aim, aimDist: Math.max(1, d), buttons, run: true };
   if (d <= ARREST.direct && walkClear(ctx.map, s.x, s.y, t.x, t.y)) {
     if (d > keep) {
@@ -124,7 +125,7 @@ function chase(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readon
 }
 
 /** The thief is down: up to it, to a stop (a run breaks the cuffs' work), and the cuffs — E pressed, then held while they go on. */
-function cuff(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<Soldier>, cuffs: RestrainAction, aim: number, d: number): Step {
+function cuff(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonly<KnownSoldier>, cuffs: RestrainAction, aim: number, d: number): Step {
   const mine = s.busy !== null;
   const near = cuffs.reach - ARREST.inside;
   if (!mine && (d > near || restrainTarget(ctx, s, cuffs) !== t)) return chase(ctx, s, b, g, t, aim, d, 0, near - 0.1);
@@ -133,7 +134,7 @@ function cuff(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, t: Readonl
 }
 
 /** Guard `s` and thief `t`, in its clear sight this tick: after it, its taser, its cuffs (see the file's comment). */
-export function arrest(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, t: Readonly<Soldier>): Step {
+export function arrest(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: GuardDef, t: Readonly<KnownSoldier>): Step {
   b.mode = "engage";
   const k = kitOf(s);
   const dx = t.x - s.x;
@@ -169,4 +170,4 @@ export function arrest(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, d
 }
 
 /** The item a guard keeps in hand (its taser's uid; -1: it carries none). */
-export const inHand = (s: Readonly<Soldier>): number => kitOf(s).taser?.uid ?? -1;
+export const inHand = (s: Readonly<Pick<Soldier, "items">>): number => kitOf(s).taser?.uid ?? -1;

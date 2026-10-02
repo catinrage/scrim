@@ -29,6 +29,7 @@ import { AREA, areaDef, areaExtent } from "./area";
 import { moveArea } from "./drift";
 import type { AreaEntity } from "./types";
 import { TICK_DT } from "../types";
+import type { Known } from "../known";
 
 export const PUSH = {
   /** The share of its push velocity an area keeps each tick. */
@@ -58,7 +59,7 @@ export interface AreaPush {
 const extent: SmokeExtent = { radius: 0, density: 0 };
 
 /** How much of push `p` reaches area `a` (0..1; 0: out of its cone, or a wall between). */
-export function pushShare(ctx: Pick<SimRead, "map">, a: Readonly<AreaEntity>, p: AreaPush): number {
+export function pushShare(ctx: Pick<SimRead, "map">, a: Readonly<Known<AreaEntity>>, p: AreaPush): number {
   areaExtent(a, extent);
   if (extent.radius <= 0 || extent.density <= 0) return 0;
   const share = coneShare(p.x, p.y, smath.cos(p.angle), smath.sin(p.angle), p.arc, p.length, a.x, a.y, extent.radius);

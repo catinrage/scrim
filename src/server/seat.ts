@@ -22,7 +22,7 @@
 import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../net/protocol";
-import type { SimRead } from "../sim/context";
+import type { SimWhole } from "../sim/context";
 import type { SimState } from "../sim/state";
 import { CommandBuffer } from "./command-buffer";
 
@@ -55,7 +55,7 @@ export interface ClientShare {
  * What of the whole a client may be sent (see the header). `whole.state` is the sim's own state: read it, never write
  * it — a cut is a copy (`projectState`); `sim` answers what the cut needs (who sees whom).
  */
-export type ShareFilter = (seat: SeatView, whole: ClientShare, sim: SimRead) => ClientShare;
+export type ShareFilter = (seat: SeatView, whole: ClientShare, sim: SimWhole) => ClientShare;
 
 /** Everything: the whole state and every event. */
 export const SHARE_ALL: ShareFilter = (_seat, whole) => whole;

@@ -9,10 +9,10 @@
  */
 import { angleDiff, lerp } from "../core/math";
 import type { SimEventMap } from "../sim/events";
-import type { SimState } from "../sim/state";
 import { kindOf } from "../sim/world/kinds";
 import type { CrewedEntity } from "../sim/seats/types";
 import type { SimEvents } from "../sim/view";
+import type { Known, KnownState } from "../sim/known";
 
 /** The key a crewed entity's mount `index` is interpolated under (never a soldier's or an entity's id). */
 export const mountKey = (entityId: number, index: number): number => -(entityId * 8 + index + 1);
@@ -32,7 +32,7 @@ export class Interpolator {
   private spare = new Map<number, Pose>();
 
   /** Record the state as "previous" — call right before each sim step. */
-  capture(state: SimState): void {
+  capture(state: KnownState): void {
     const next = this.spare;
     next.clear();
     const put = (id: number, x: number, y: number, z: number, angle: number) => {
@@ -50,7 +50,7 @@ export class Interpolator {
       // A crewed thing's mounts (an MG's gun, a mortar's tube: sim/seats/): where each points (its `angle`) and how
       // far off its aim point is (its `z`), by `mountKey`.
       if (kind.crew) {
-        const mounts = (e as CrewedEntity).mounts;
+        const mounts = (e as Known<CrewedEntity>).mounts;
         for (let i = 0; i < mounts.length; i++) put(mountKey(e.id, i), e.x, e.y, mounts[i]!.aimDist, mounts[i]!.yaw);
       }
     }

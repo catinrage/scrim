@@ -49,6 +49,7 @@ import { searFrom } from "./swallow";
 import { emptyFlood, floodFrom, floodReach } from "./flood";
 import { stepRaise } from "./raise";
 import type { AreaDef, AreaEntity, AreaSpread } from "./types";
+import type { Known } from "../known";
 
 export type { AreaEntity } from "./types";
 
@@ -79,7 +80,7 @@ function gatherSmotherers(ctx: SimContext): void {
 export const areaDef = (a: Readonly<Pick<AreaEntity, "def">>): AreaDef => AREAS.get(a.def);
 
 /** Its size and density now (written into `out` when given): its definition's swell and fade over its life (sim/smoke.ts extentAt). */
-export function areaExtent(a: Readonly<AreaEntity>, out: SmokeExtent = { radius: 0, density: 0 }): SmokeExtent {
+export function areaExtent(a: Readonly<Known<AreaEntity>>, out: SmokeExtent = { radius: 0, density: 0 }): SmokeExtent {
   const def = areaDef(a);
   return extentAt(a.age, a.duration, a.radius, def.swell, def.fade, out);
 }

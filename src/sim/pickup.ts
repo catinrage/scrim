@@ -17,7 +17,7 @@ import * as smath from "../core/smath";
 import { CATEGORIES, ITEMS } from "./content";
 import { isPrediction, type SimContext } from "./context";
 import { PICKUP, RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
-import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type ItemInstance } from "./items/inventory";
+import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type Carrying, type CountedItem, type ItemInstance } from "./items/inventory";
 import { tilesClear } from "./los";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
@@ -28,6 +28,7 @@ import { setScope } from "./loadout";
 import type { Soldier } from "./state";
 import { LAYER } from "./world/entity";
 import { interact } from "./world/interact";
+import type { Known } from "./known";
 
 /** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
 const TOSS = { speed: 3, up: 1.2 } as const;
@@ -41,8 +42,8 @@ export const AUTO_PICKUP_RADIUS = 0.5;
 /** Seconds before a soldier takes the weapon it let go of back up (G would be undone at its feet, a swap by E undone). */
 export const OWN_DROP_WAIT = 1.5;
 
-/** Did soldier `id` let go of `d` less than OWN_DROP_WAIT s ago? */
-export const justDropped = (d: Pick<PickupEntity, "owner" | "age" | "rack">, id: number): boolean => d.rack < 0 && d.owner === id && d.age < OWN_DROP_WAIT;
+/** Did soldier `id` let go of `d` less than OWN_DROP_WAIT s ago? (How long it has lain is its to know: whoever let go of it.) */
+export const justDropped = (d: Pick<Known<PickupEntity>, "owner" | "age" | "rack">, id: number): boolean => d.rack < 0 && d.owner === id && d.age !== undefined && d.age < OWN_DROP_WAIT;
 
 /** G: toss the item in hand forward (if it can be dropped: a gun) and raise the next best. */
 export function dropHeld(ctx: SimContext, s: Soldier): void {
@@ -135,7 +136,7 @@ function roomFor(s: Soldier, id: ItemId): boolean {
  * carried): what worn equipment in its slot, else the one last held in a full category. The swap's, and the HUD's
  * "Replace … with …".
  */
-export function letGoFor(s: Soldier, id: ItemId): ItemInstance | null {
+export function letGoFor<I extends CountedItem>(s: Carrying<I> & { readonly picks: readonly number[] }, id: ItemId): I | null {
   const def = ITEMS.get(id);
   const category = CATEGORIES.get(def.category);
   if (category.cycles && s.items.some((x) => x.def === id)) return null;

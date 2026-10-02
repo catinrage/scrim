@@ -18,7 +18,6 @@ import { hash2, Rng } from "../../../core/rng";
 import { STATUSES } from "../../../sim/content";
 import { PROJECTILE } from "../../../sim/projectiles/projectile";
 import { bodyTop } from "../../../sim/stance";
-import type { Soldier } from "../../../sim/state";
 import type { DrawLists } from "../../frame-builder";
 import type { Pose } from "../../interpolate";
 import { LightShadows } from "../../light-shadows";
@@ -29,13 +28,14 @@ import { seenByEye } from "../../renderers/fog";
 import { seenByLocal } from "../../seen";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
+import type { KnownSoldier } from "../../../sim/known";
 
 const TAU = Math.PI * 2;
 const luma = (c: RGB): number => 0.3 * c[0] + 0.5 * c[1] + 0.2 * c[2];
 const scaled = (c: RGB, k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
 
 /** The orb `s` bears: the look of what dosed a status of its that carries a light (null: none). */
-export function orbOver(s: Readonly<Pick<Soldier, "alive" | "status">>): OrbLook | null {
+export function orbOver(s: Readonly<Pick<KnownSoldier, "alive" | "status">>): OrbLook | null {
   if (!s.alive) return null;
   for (const inst of s.status) {
     if (inst.amount <= 0 || !STATUSES.get(inst.id).light) continue;
@@ -85,7 +85,7 @@ export function wispFxSystem(): ClientSystem {
   }
 
   /** Where the orb hangs over soldier `s` at `time`: over its head, bobbing. */
-  const hangsAt = (ctx: ClientContext, s: Readonly<Soldier>, L: OrbLook, time: number, x: number, y: number): number =>
+  const hangsAt = (ctx: ClientContext, s: Readonly<KnownSoldier>, L: OrbLook, time: number, x: number, y: number): number =>
     ctx.sim.map.groundAt(x, y) + s.lift + bodyTop(s) + L.over + L.bob * Math.sin(time * TAU * L.bobRate + s.id);
 
   return {
