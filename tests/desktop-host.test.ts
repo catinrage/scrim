@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { CHANNEL, HOST_GAP_MS, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
 import { GameHost, hostArgs, START_WAIT_MS, STOP_WAIT_MS, TOKEN_ENV, type HostChild } from "../desktop/host";
+import { DO_MOST, doScript, NET_STATUS, netAnswer, netDo, netReport } from "../desktop/net-report";
 import { parseArgs } from "../desktop/args";
 import { failedLine, listeningLine } from "../server/announce";
 import { configOf, parseArgs as serverArgs } from "../server/config";
@@ -374,6 +375,61 @@ describe("the bridge, hosting", () => {
     expect(bridged(false).ipc.handlers.get(CHANNEL.host)!(PAGE, SETUP)).toEqual({ ok: false, reason: "missing", message: "This app cannot host a game." });
     s.release();
     expect([s.ipc.handlers.has(CHANNEL.host), s.ipc.listeners.has(CHANNEL.stopHost)]).toEqual([false, false]);
+  });
+});
+
+describe("a check drives the page as a player would (desktop/net-report.ts)", () => {
+  const read = (file: string): Promise<string> => Bun.file(new URL(`../${file}`, import.meta.url)).text();
+
+  test("an answer's steps are a few named ones with arguments of their kinds; anything else is no step", () => {
+    const steps = [{ op: "nav", action: "down" }, { op: "step", row: 2, dir: -1 }, { op: "press", row: 8 }, { op: "port", port: 4478 }, { op: "pick", side: 0 }, { op: "pick", side: null }, { op: "key", key: "pause" }, { op: "leave" }];
+    expect(netAnswer({ do: steps, shot: true })).toEqual({ do: steps, shot: true } as never);
+    const bad = [null, "leave", { op: "eval", code: "alert(1)" }, { op: "nav", action: "quit" }, { op: "step", row: 2, dir: 5 }, { op: "step", row: -1, dir: 1 }, { op: "press", row: 1e9 }, { op: "port", port: "4478); alert(1" }, { op: "port", port: 0 }, { op: "pick", side: "0" }, { op: "key", key: "F12" }];
+    for (const none of bad) expect(netDo(none)).toBeNull();
+    expect(netAnswer({ do: bad, shot: "yes" })).toEqual({});
+    expect(netAnswer({ do: Array.from({ length: 40 }, () => ({ op: "leave" })) }).do).toHaveLength(DO_MOST);
+  });
+
+  test("each step is a fixed call of the page's debug API — what the page registers under those names", async () => {
+    expect(doScript({ op: "nav", action: "accept" })).toBe('window.__scrim && window.__scrim.ext && window.__scrim.ext.shell && window.__scrim.ext.shell.act("accept")');
+    expect(doScript({ op: "step", row: 2, dir: -1 })).toEndWith(".shell.step(2, -1)");
+    expect(doScript({ op: "press", row: 8 })).toEndWith(".shell.press(8)");
+    expect(doScript({ op: "port", port: 4478 })).toEndWith('.shell.type("port", "4478")');
+    expect([doScript({ op: "pick", side: 1 }), doScript({ op: "pick", side: null })].map((s) => s.slice(s.lastIndexOf(".server.")))).toEqual([".server.pick(1)", ".server.pick(null)"]);
+    expect(doScript({ op: "key", key: "pause" })).toEndWith('.ui.key("pause")');
+    expect(doScript({ op: "leave" })).toEndWith(".session.leave()");
+    const shell = await read("src/ui/shell/shell.ts");
+    for (const name of ["act: (action: NavAction)", "step: (row: number, dir: 1 | -1)", "press: (row: number)", 'type: (field: "address" | "name" | "port", text: string)', "state: () => ({ level:"]) expect(shell).toContain(name);
+    expect(shell).toContain('registerDebug("shell", {');
+    const main = await read("src/main.ts");
+    expect(main).toContain("pick: (side: number | null = null) => session.pickSide(side)");
+    expect(main).toContain("leave: () => session.leave()");
+    expect(await read("src/client/systems/hud.ts")).toContain('key: (k: "pause" | "panel" | "back") => ui?.key(k)');
+    // What the page says of itself comes with where its menu stands, while it is up.
+    expect(NET_STATUS).toContain("window.__scrim.ext.shell");
+    expect(NET_STATUS).toContain("m.state()");
+  });
+
+  test("the steps an answer asks for are run in order, and the picture taken when asked", async () => {
+    const ran: string[] = [];
+    const answers: unknown[] = [{ do: [{ op: "nav", action: "down" }, { op: "nav", action: "accept" }] }, { shot: true }, { do: [{ op: "leave" }], end: true }];
+    let shots = 0;
+    await netReport(
+      (code) => {
+        if (code !== NET_STATUS) ran.push(code);
+        return Promise.resolve(code === NET_STATUS ? "{}" : undefined);
+      },
+      () => Promise.resolve(answers.shift()),
+      30,
+      () => false,
+      () => {
+        shots++;
+        ran.push("shot");
+        return Promise.resolve();
+      },
+    );
+    expect(ran).toEqual([doScript({ op: "nav", action: "down" }), doScript({ op: "nav", action: "accept" }), "shot", doScript({ op: "leave" })]);
+    expect(shots).toBe(1);
   });
 });
 

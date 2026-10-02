@@ -334,7 +334,9 @@ export class Game implements ClientContext {
     const s = this.settings;
     this.requests.apply();
     this.weather.request(s);
-    this.driver.timeScale = this.pausedFlag ? 0 : s.slowMotion;
+    // (A match on a server elsewhere is everyone's: a player's own menu — its host's too — does not stop it. The pace
+    // its operator sets on purpose, slow motion, is still asked for.)
+    this.driver.timeScale = this.pausedFlag && !this.remote ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
     this.camera.baseViewHeight = s.viewHeight;
     this.camera.height = s.cameraHeight;
