@@ -14,7 +14,7 @@ import { ITEMS } from "../src/sim/content";
 import { held } from "../src/sim/items/inventory";
 import { DEFAULT_RULES } from "../src/sim/state";
 import { sandboxStatus } from "../src/ui/format";
-import { pickPrefs, sanitizePrefs } from "../src/ui/prefs";
+import { keptFields } from "../src/client/config/store";
 import { addAt, arm, cmd, hold, of, rangeSim } from "./sim-fixtures";
 
 const UP = -Math.PI / 2;
@@ -37,8 +37,8 @@ describe("no reloads", () => {
     expect(optionsFromQuery(new URLSearchParams("noreload=1")).settings?.noReloads).toBe(true);
     expect(optionsFromQuery(new URLSearchParams("noreload=0")).settings?.noReloads).toBe(false);
     expect(optionsFromQuery(new URLSearchParams("")).settings?.noReloads).toBeUndefined();
-    expect(pickPrefs({ ...DEFAULT_SETTINGS, noReloads: true }).noReloads).toBe(true);
-    expect(sanitizePrefs({ noReloads: true }).noReloads).toBe(true);
+    expect(keptFields({ ...DEFAULT_SETTINGS, noReloads: true }).noReloads).toBe(true);
+    expect(keptFields({ noReloads: "yes" }).noReloads).toBeUndefined();
     expect(sandboxStatus(DEFAULT_SETTINGS)).not.toContain("No reloads");
     expect(sandboxStatus({ ...DEFAULT_SETTINGS, noReloads: true })).toContain("No reloads");
   });
