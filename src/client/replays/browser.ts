@@ -134,19 +134,27 @@ export function laterTapes(made: Promise<TapeFiles>): TapeFiles {
   };
 }
 
-/** Hand `bytes` to the player as a file named `name`: the browser's own download. False where there is no page to do it from. */
+/** `bytes` as base64 (a few thousand at a time: an argument list has its limits). */
+export function base64Of(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x6000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x6000));
+  return btoa(binary);
+}
+
+/**
+ * Hand `bytes` to the player as a file named `name`: the browser's own download, from a link whose address is the
+ * file itself (`data:` — the page's policy grants no `blob:`, and a download needs none: it loads nothing into the
+ * page). False where there is no page to do it from.
+ */
 export function downloadTape(name: string, bytes: Uint8Array): boolean {
-  if (typeof document === "undefined" || typeof URL === "undefined" || typeof Blob === "undefined") return false;
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/octet-stream" }));
+  if (typeof document === "undefined" || typeof btoa !== "function") return false;
   const link = document.createElement("a");
-  link.href = url;
+  link.href = `data:application/octet-stream;base64,${base64Of(bytes)}`;
   link.download = isTapeName(name) ? name : `replay${TAPE_EXT}`;
   link.hidden = true;
   document.body.append(link);
   link.click();
   link.remove();
-  // (The download has the blob by now; the address is let go a moment later.)
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
 }
 
