@@ -311,8 +311,9 @@ const THORNSEED_THROWN: GrenadeLook = {
 
 /**
  * The hedge: deep green leaves (brown when they die), brown canes, the sand's own colour for the earth it breaks;
- * five sprigs a tile, each up to 34 cm; nine leaves off a tile at each step of its growing, twenty-two leaves and
- * twigs when one is cut down; burning, a fire's flames along it and a warm light 6 m round it.
+ * seven sprigs a tile, each up to 36 cm; nine leaves off a tile at each step of its growing (half as many shaken
+ * off by a blow), twenty-two leaves and twigs when one is cut down; burning, a fire's flames along it and a warm
+ * light 6 m round it.
  */
 const THORN: HedgeLook = {
   sound: "thorn",
@@ -320,8 +321,8 @@ const THORN: HedgeLook = {
   dead: [0.2, 0.13, 0.05],
   cane: [0.15, 0.085, 0.045],
   earth: [0.55, 0.44, 0.3],
-  sprigs: 5,
-  sprig: 0.34,
+  sprigs: 7,
+  sprig: 0.36,
   burst: 9,
   cut: 22,
   flame: 1.5,

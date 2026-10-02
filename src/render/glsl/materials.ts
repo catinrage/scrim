@@ -266,7 +266,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
 #endif
   } else if (wm == WALL_HEDGE) {
 #if HAS_PART(PART_WORKS)
-    m = hedgeSurface(q, nIn, T, B);
+    m = hedgeSurface(q, nIn, T, B, isTop ? e : 1.0);
 #endif
   } else if (top < LOW_TOP) {
 #if HAS_PART(PART_WORKS)

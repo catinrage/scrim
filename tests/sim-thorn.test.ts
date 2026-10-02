@@ -10,7 +10,7 @@ import { ringTiles, stepsWanted } from "../src/sim/areas/raise";
 import type { AreaEntity } from "../src/sim/areas/types";
 import { botGrid } from "../src/sim/bot-nav";
 import { BUTTON } from "../src/sim/command";
-import { AREAS, ITEMS } from "../src/sim/content";
+import { AREAS, ITEMS, PROFILES } from "../src/sim/content";
 import { THORN_HEDGE, THORN_LIFE, THORNSEED, THORNSEED_PROJECTILE } from "../src/sim/content/arcana/nature";
 import { raiseTile, tilesOf } from "../src/sim/damage/owned-tiles";
 import { changeTile, damageTile } from "../src/sim/damage/tiles";
@@ -49,7 +49,8 @@ describe("the Thornseed", () => {
   test("its definition: a grenade whose seed splits where it first lands; the hedge an area that raises a ring of low cover for 15 s", () => {
     expect(THORNSEED).toMatchObject({ category: "grenade", fire: { kind: "throw", projectile: "thornseed" } });
     expect(THORNSEED_PROJECTILE).toMatchObject({ trigger: "impact", fuse: -1, payload: { kind: "area", area: HEDGE } });
-    expect(AREAS.get(HEDGE)).toMatchObject({ duration: 15, swell: 1.2, fade: 1.5, max: 3, raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, steps: 5, burn: 0.8 } });
+    expect(AREAS.get(HEDGE)).toMatchObject({ duration: 15, swell: 1.2, fade: 1.5, max: 3, raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, profile: "thicket", steps: 5, burn: 0.8 } });
+    expect(PROFILES.get("thicket").scale).toMatchObject({ bullet: 0.3, pellet: 0.3, explosive: 1.5 });
     expect(THORN_LIFE).toBe(15);
     expect(ITEMS.get(THORNSEED.id)).toBe(THORNSEED);
   });
@@ -206,8 +207,9 @@ describe("an area that raises tiles", () => {
     const sim = sim0();
     const a = grow(sim);
     runTicks(sim, ticks(2));
-    expect(damageTile(sim, 22, 4, blow({ damage: 100, type: "bullet" }))).toBe(100);
-    expect(sim.state.tiles.find((c) => c.i === sim.map.index(22, 4))!.hp).toBe(R.hp - 100);
+    // (A thicket: 30 % of a round comes off it.)
+    expect(damageTile(sim, 22, 4, blow({ damage: 100, type: "bullet" }))).toBe(30);
+    expect(sim.state.tiles.find((c) => c.i === sim.map.index(22, 4))!.hp).toBe(R.hp - 30);
     damageTile(sim, 22, 4, blow({ damage: 500, type: "explosive" }));
     expect(sim.map.isSolid(22, 4)).toBe(false);
     expect(owned(sim, a)).toHaveLength(11);

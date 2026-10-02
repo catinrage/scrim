@@ -11,7 +11,7 @@
  *  - hedge (what grows: sim/areas/raise.ts): a thicket of thorn — clumps of
  *    deep green leaf, the dark of the thicket between them, brown canes
  *    winding through and pale thorns along them, on its sides and its top
- *    alike.
+ *    alike; its top's open edges ragged, the clumps thinning out there.
  * One function each for faces and tops (q: surface coordinates in metres,
  * nIn: its normal, T and B the directions q runs in; e, eg: a top's distance
  * to its exposed edge and its gradient), one call site each in solidMat().
@@ -127,11 +127,12 @@ Mat concreteSurface(bool isTop, vec2 q, vec3 nIn, vec3 T, vec3 B, float e, vec2 
 
 // ------------------------------------------------------------------ hedge ---
 
-Mat hedgeSurface(vec2 q, vec3 nIn, vec3 T, vec3 B) {
-  // Leaves in clumps: their own greens, the dark of the thicket where there are none.
+Mat hedgeSurface(vec2 q, vec3 nIn, vec3 T, vec3 B, float e) {
+  // Leaves in clumps: their own greens, the dark of the thicket where there are none — and along a top's open
+  // edge (e: how far in from it, m), where the clumps thin out raggedly: no ruled line round a thicket.
   vec3 l = vnoiseD(q * 13.0);
   float fine = vnoise(q * 37.0 + 11.0);
-  float leaf = smoothstep(0.3, 0.6, l.x * 0.75 + fine * 0.25);
+  float leaf = smoothstep(0.3, 0.6, l.x * 0.75 + fine * 0.25) * smoothstep(0.0, 0.16, e + (fine - 0.5) * 0.2);
   vec3 c = mix(vec3(0.012, 0.022, 0.01), mix(vec3(0.045, 0.11, 0.028), vec3(0.13, 0.2, 0.05), fine), leaf);
   // Canes: two sets of stems winding through; pale thorns along them.
   float w = vnoise(q * 2.3);

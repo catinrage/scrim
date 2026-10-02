@@ -8,8 +8,9 @@
  *   round it; at every step, leaves bursting up out of it.
  * - **Standing**: sprigs — canes and leaves — standing ragged out of each tile's top and its sides, each in its own
  *   place and stirring a little, so its outline is no straight edge.
- * - **Cut down** (a tile of its ring broken by blows): leaves and twigs flying. **Sinking** (its last seconds, or its
- *   strength going): leaves gone brown, falling.
+ * - **Struck** (a tile of its ring that took a blow and stands): a few leaves shaken off it. **Cut down** (broken
+ *   by blows): leaves and twigs flying. **Sinking** (its last seconds, or its strength going): leaves gone brown,
+ *   falling.
  * - **Burning** (its area's strength falling: something hot beside it): flames along what still stands, embers
  *   going up, smoke, a light; burned away (`areaEnd` "burned"), a last gust of embers and ash off every tile.
  *
@@ -51,6 +52,8 @@ interface Hedge {
   y: number;
   tiles: number[];
   heights: number[];
+  /** The hit points each tile was last said to have (a blow that leaves it standing takes some). */
+  hps: number[];
   /** Flames owed (fractions of one), and when its light was last lit (frame time). */
   owed: number;
   lit: number;
@@ -185,18 +188,22 @@ export function hedgeSystem(): ClientSystem {
       const out = side ? 0.5 : 0.3 + 0.16 * r2;
       const stir = Math.sin(time * SPRIG.pace * (0.7 + 0.6 * r2) + r1 * TAU) * SPRIG.stir;
       const dir = a + (r2 - 0.5) * 0.9 + stir;
-      const len = L.sprig * (0.6 + 0.7 * r1) * full;
+      // A cane is thinner and longer than a leaf; either is a blade `len` m long (a slab's stretch is its extra
+      // length, in units of its size).
+      const cane = j % 3 === 0;
+      const width = SPRIG.width * (cane ? 0.55 : 0.8 + 0.5 * r2);
+      const len = L.sprig * (cane ? 1.15 : 0.6 + 0.7 * r1) * full;
       ctx.lit.emit({
         x: tx + 0.5 + Math.cos(a) * out,
         y: ty + 0.5 + Math.sin(a) * out,
         z: side ? z * (0.35 + 0.5 * r2) : z + 0.03,
-        size: SPRIG.width * (0.8 + 0.5 * r2),
-        color: j % 3 === 0 ? L.cane : mixed(scaled(L.leaf, 0.7 + 0.6 * r2), L.dead, dying),
+        size: width,
+        color: cane ? L.cane : mixed(scaled(L.leaf, 0.7 + 0.6 * r2), L.dead, dying),
         alpha: 1,
         kind: LIT_KIND.Slab,
         dirX: Math.cos(dir),
         dirY: Math.sin(dir),
-        stretch: len,
+        stretch: Math.max(0, len / width - 1),
         seed: r1,
       });
     }
@@ -216,7 +223,13 @@ export function hedgeSystem(): ClientSystem {
       const k = h.tiles.indexOf(i);
       if (k < 0) continue;
       const was = h.heights[k]!;
-      if (Math.abs(now - was) < 1e-4) continue;
+      const hp = h.hps[k]!;
+      h.hps[k] = e.hp;
+      if (Math.abs(now - was) < 1e-4) {
+        // Struck, and standing: leaves shaken off it.
+        if (now > 0 && e.hp < hp && seen(ctx, h, e.tx, e.ty, now)) leaves(ctx, h.look, e.tx, e.ty, now * 0.4, now, Math.ceil(h.look.burst / 2), h.look.leaf, 2.2, true);
+        continue;
+      }
       h.heights[k] = now;
       changed(ctx, h, k, was, now, e.broke);
     }
@@ -232,7 +245,7 @@ export function hedgeSystem(): ClientSystem {
           const raises = AREAS.find(e.def)?.raises;
           if (!L || !raises) return;
           const tiles = ringTiles(ctx.sim, { originX: e.x, originY: e.y }, raises).slice();
-          hedges.set(e.areaId, { id: e.areaId, look: L, owner: e.owner, team: ctx.sim.soldier(e.owner)?.team ?? -1, x: e.x, y: e.y, tiles, heights: tiles.map(() => 0), owed: 0, lit: -1 });
+          hedges.set(e.areaId, { id: e.areaId, look: L, owner: e.owner, team: ctx.sim.soldier(e.owner)?.team ?? -1, x: e.x, y: e.y, tiles, heights: tiles.map(() => 0), hps: tiles.map(() => 0), owed: 0, lit: -1 });
         }),
         ev.on("tile", (e) => onTile(ctx, e)),
         ev.on("areaEnd", (e) => {

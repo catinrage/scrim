@@ -21,6 +21,10 @@
  *                     half way up off the floor in a ring of green light, motes climbing round it
  *   bones-hunt:       a few seconds on: the skeleton, on its feet — a skull, ribs, bare limbs, the caller's ring
  *                     round its feet —, at the next enemy with its knife
+ *   thorn-growing:    golden hour — the seed thrown for real, split 0.55 s ago: the first tiles of the ring standing,
+ *                     the next ones half up, earth thrown aside, leaves in the air
+ *   thorn-cover:      the hedge grown, a friend crouched inside it; an enemy 7 m off firing at him: its rounds
+ *                     stopping in the thorns
  *
  * ARCANA_DRY=1: the run and its log, no stills (the shaders built, the systems run: any console error fails it).
  * ARCANA_ITEM=<starfall|bloodthirst|…>: that item's stills alone.
@@ -164,6 +168,48 @@ async function bones(page: Page, snap: Snap, me: number): Promise<void> {
   await run(page, `(() => { const g = __scrim.game; __scrim.setAim(null); g.puppets.delete(${cobra}); g.sim.removeSoldier(${cobra}); Object.assign(g.settings, { botsAi: false }); g.applySettings(); })()`);
 }
 
+/** Button bit: crouch (sim/command.ts BUTTON.Crouch). */
+const CROUCH = 1 << 11;
+
+async function thorn(page: Page, snap: Snap, me: number): Promise<void> {
+  await run(page, `__scrim.timeOfDay("golden")`);
+  // The seed thrown for real at a spot six metres east; the frame half a second after it splits.
+  await put(page, me, 29.5, 23.0, 0, "thornseed");
+  await run(page, `__scrim.setAim(35.5, 23.0)`);
+  await hold(page, 0.3, { aimAngle: 0, aimDist: 6 });
+  await hold(page, 0.3, { buttons: FIRE, aimAngle: 0, aimDist: 6 });
+  const hedge = `__scrim.game.sim.state.entities.find((e) => e.kind === "area" && e.def === "thorn-hedge")`;
+  await stepUntil(page, `${hedge} !== undefined`, 4, { aimAngle: 0, aimDist: 6 });
+  // (The thrower's hands on a rifle from here: no next seed's arc over the picture.)
+  await run(page, `(() => { __scrim.arm("carbine", { reserve: 90 }, ${me}); __scrim.setAim(null); })()`);
+  console.log(`[arcana-nature] the hedge: ${await run(page, `JSON.stringify((({ x, y, age }) => ({ x: +x.toFixed(2), y: +y.toFixed(2), age }))(${hedge}))`)}`);
+  const [hx, hy] = (await run(page, `(() => { const a = ${hedge}; return [a.x, a.y]; })()`)) as [number, number];
+  const t0 = (await run(page, "performance.now()")) as number;
+  await hold(page, 0.55, { aimAngle: 0, aimDist: 6 });
+  // (A ring of timed tiles rising: what a frame of it costs, drawn — the level's textures follow each change.)
+  console.log(`[arcana-nature] 0.55 s of growing (35 ticks, one frame drawn): ${Math.round(((await run(page, "performance.now()")) as number) - t0)} ms; tiles owned: ${await run(page, "__scrim.game.sim.state.owned.length")}`);
+  await frameAt(page, snap, "thorn-growing", [hx, hy + 0.2, 6.4]);
+  // Grown. A friend crouched inside it, an enemy seven metres west firing at him (the thrower out of the way).
+  await hold(page, 1.2, { aimAngle: 0, aimDist: 6 });
+  await run(page, `__scrim.teleport(${hx + 4}, ${hy + 6.5}, ${me})`);
+  const friend = await recruit(page, 0, "Kestrel");
+  const foe = await recruit(page, 1, "Viper");
+  await put(page, friend, hx - 0.6, hy, Math.PI);
+  await put(page, foe, hx - 7.5, hy + 0.3, 0);
+  await run(
+    page,
+    `(() => { const g = __scrim.game; g.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; });
+      g.puppets.set(${friend}, { aimAngle: Math.PI, buttons: ${CROUCH} }); g.puppets.set(${foe}, { aimAngle: Math.atan2(-0.3, 6.9), buttons: ${CROUCH} }); })()`,
+  );
+  await hold(page, 0.7, { aimAngle: 0, aimDist: 6 });
+  await run(page, `__scrim.game.puppets.set(${foe}, { aimAngle: Math.atan2(-0.3, 6.9), buttons: ${CROUCH | FIRE} })`);
+  await hold(page, 0.62, { aimAngle: 0, aimDist: 6 });
+  await logState(page, "cover");
+  console.log(`[arcana-nature] the hedge's tiles: ${await run(page, "JSON.stringify(__scrim.game.sim.state.tiles.map((c) => c.hp))")}`);
+  await frameAt(page, snap, "thorn-cover", [hx - 3.2, hy + 0.2, 6.6]);
+  await run(page, `(() => { const g = __scrim.game; __scrim.setAim(null); g.puppets.delete(${friend}); g.puppets.delete(${foe}); g.sim.removeSoldier(${friend}); g.sim.removeSoldier(${foe}); })()`);
+}
+
 export const ARCANA_NATURE_SCENARIOS: Scenarios = {
   "arcana-nature": async (page, shoot) => {
     const snap: Snap = process.env.ARCANA_DRY ? async () => {} : shoot;
@@ -176,5 +222,6 @@ export const ARCANA_NATURE_SCENARIOS: Scenarios = {
     if (!only || only === "bloodthirst") await bloodthirst(page, snap, me!);
     if (!only || only === "mirror") await mirror(page, snap, me!);
     if (!only || only === "bones") await bones(page, snap, me!);
+    if (!only || only === "thorn") await thorn(page, snap, me!);
   },
 };

@@ -33,7 +33,8 @@
  *   that raises tiles: sim/areas/raise.ts) — the ring of tiles 1.6 to 2.6 m from it, twelve on open ground, each the
  *   hedge's own (sim/damage/owned-tiles.ts: never through a wall, a body or a prop), up over 1.2 s one after
  *   another, 0.95 m tall: low cover — nobody walks through it, a round or a look passes over it, a crouched body
- *   behind it is covered. Each tile takes 220 points of blows before it is cut down. It stands 15 s in all, sinking
+ *   behind it is covered. Each tile takes 220 points of blows before it is cut down — a round does 30 % to a
+ *   thicket, a blast 150 % —. It stands 15 s in all, sinking
  *   over its last 1.5; fire on a tile beside it burns the lot away in 1¼ s. Gone, every tile is exactly what it
  *   was. Three hedges at once.
  *
@@ -274,11 +275,18 @@ export const BONECALLER: ItemDef = {
 export const THORN_LIFE = 15;
 
 /**
+ * A thicket: most of a round goes between its canes (a bullet or a pellet takes 30 % off it), a blast tears it up
+ * (150 %); nothing in it bleeds, chokes or takes a current.
+ */
+export const THICKET: ResistanceProfile = { id: "thicket", scale: { bullet: 0.3, pellet: 0.3, explosive: 1.5, gas: 0, bleed: 0, shock: 0, cold: 0 } };
+
+/**
  * The hedge: the ring of tiles whose middles lie 1.6 to 2.6 m from where the seed landed (twelve on open ground: 5 m
  * across, the nine tiles inside it clear), each raised 0.95 m — a low solid: cover to crouch behind, to shoot and
  * see over, not to walk through — in five steps over 1.2 s, one tile after another round the ring; 220 hit points
- * a tile. It sinks the same way over its last 1.5 s, 15 s after it began. Something hot on a tile beside it takes
- * 0.8 of it a second. Three at once: a fourth, and the oldest is gone.
+ * of thicket a tile (some two dozen rifle rounds, or one HE grenade). It sinks the same way over its last 1.5 s,
+ * 15 s after it began. Something hot on a tile beside it takes 0.8 of it a second. Three at once: a fourth, and the
+ * oldest is gone.
  */
 export const THORN_HEDGE = {
   id: "thorn-hedge",
@@ -287,7 +295,7 @@ export const THORN_HEDGE = {
   swell: 1.2,
   fade: 1.5,
   pool: true,
-  raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, steps: 5, burn: 0.8 },
+  raises: { inner: 1.6, outer: 2.6, height: 0.95, wall: "hedge", hp: 220, profile: THICKET.id, steps: 5, burn: 0.8 },
   max: 3,
 } as const satisfies AreaDef;
 
@@ -327,6 +335,6 @@ export const NATURE: ArcanaBatch = {
   items: [STARFALL_SCROLL, BLOODTHIRST_BLADE, MIRROR_WARD, BONECALLER, THORNSEED],
   projectiles: [STARFALL_METEOR, THORNSEED_PROJECTILE],
   areas: [STARFALL_FIRE, THORN_HEDGE],
-  profiles: [BONE],
+  profiles: [BONE, THICKET],
   actors: [SKELETON],
 };
