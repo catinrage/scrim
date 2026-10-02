@@ -19,7 +19,8 @@ import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { isDesktopApp, prepareShell } from "../src/ui/shell/open";
 import { userSettings } from "../src/ui/shell/settings-page";
-import { PREFS_KEY } from "../src/ui/prefs";
+import { SettingsHost } from "../src/client/config/host";
+import { SettingsStore, V1_KEY } from "../src/client/config/store";
 import { backdropOptions } from "../src/client/backdrop/director";
 import { adjustSetup, baselineOf, defaultSetup, matchUrl, setupChoices, setupPlan, setupRows, withoutSetup, type MatchSetup } from "../src/ui/shell/setup";
 import { versionLine } from "../src/ui/shell/shell";
@@ -45,13 +46,13 @@ describe("the gate", () => {
   });
 
   test("the player's own settings are the defaults under what the page remembers, and the backdrop's scene never becomes theirs", () => {
-    const kept: Record<string, string> = { [PREFS_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
+    // (As an older page saved them, by the settings' field names: read once and moved.)
+    const kept: Record<string, string> = { [V1_KEY]: JSON.stringify({ volumeMaster: 0.25, weather: "snow", graphicsQuality: "low" }) };
     const store = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) };
-    const user = userSettings(store);
+    const user = userSettings(new SettingsHost(new SettingsStore(store)));
     expect([user.volumeMaster, user.weather, user.graphicsQuality, user.timeOfDay]).toEqual([0.25, "snow", "low", DEFAULT_SETTINGS.timeOfDay]);
-    // The shot harness's page remembers nothing; no storage at all is the defaults too.
-    expect(userSettings(store, false)).toEqual(DEFAULT_SETTINGS);
-    expect(userSettings(null)).toEqual(DEFAULT_SETTINGS);
+    // The shot harness's page remembers nothing (no storage at all): the defaults.
+    expect(userSettings(new SettingsHost(new SettingsStore(null)))).toEqual(DEFAULT_SETTINGS);
     // The game behind the menu takes the player's volumes and quality, and the stage's own hour and weather; the
     // player's settings are left as they were (what the settings page saves is theirs, not the scene's).
     const before = { ...user };
