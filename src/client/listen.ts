@@ -24,7 +24,7 @@
  * a fallback and as what the tests compare the server's path with; a driver
  * handed in (`driver`: a test's) steps a local sim too.
  */
-import { loopback } from "../net/loopback";
+import { loopback, type LoopbackCopy } from "../net/loopback";
 import type { ClientMessage, ServerMessage } from "../net/protocol";
 import { MatchServer, type ServerOptions } from "../server/match-server";
 import type { SeatView } from "../server/seat";
@@ -54,7 +54,7 @@ export interface OpenOptions {
   /** Play this replay: the recipe is its own. */
   readonly replay?: Replay;
   /** What every message between the game and its server goes through (net/loopback.ts): nothing by default. */
-  readonly wire?: "none" | "json" | "clone";
+  readonly wire?: LoopbackCopy;
   /** Tests: fail when something writes to the replica (client/replica-driver.ts `watch`). */
   readonly watchReplica?: boolean;
   /** The page's own client is sent only what its player may know, as any other client of its match (see the header). */
@@ -101,7 +101,8 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
     return { sim: match.sim, driver, you: match.players[0] ?? -1 };
   }
   const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
-  const link = loopback<ClientMessage, ServerMessage>({ copy: o.wire ?? "none", ...(o.net ? lagLink(o.net) : {}) });
+  // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
+  const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;
