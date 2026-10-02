@@ -26,11 +26,20 @@
  *   seen; one of `SNAP` or more is no slip of a prediction but a move by
  *   fiat — a respawn, a jump, a seat — and is taken at once.
  *
+ * - **what the body says.** The step's own events — a footstep, a change of
+ *   stance, the torch's click (`BODY_EVENTS`) — are kept the first time a
+ *   tick is stepped (`said`: a replay says nothing twice) and handed to the
+ *   replica's listeners at once, so the feet are heard as they land; the
+ *   server's own copies of them, a round trip later, are not heard again
+ *   (`says`: client/replica-driver.ts). Every other event of the soldier is
+ *   the server's.
+ *
  * The picture draws the body between its last two predicted ticks, by the
  * command clock's own blend (`own`: client/interpolate.ts).
  */
 import { sanitizeCommand, type Command } from "../../sim/command";
 import type { SimWhole } from "../../sim/context";
+import type { SimEventMap, SimEventType } from "../../sim/events";
 import { InertContext, predictSoldier } from "../../sim/predict";
 import { clonePlain } from "../../sim/snapshot";
 import type { Soldier } from "../../sim/state";
@@ -38,6 +47,16 @@ import { EASE, EASED, HISTORY, LEAP, SNAP } from "./tuning";
 
 /** The fields of a soldier its own step writes without its hands (tests/sim-predict.test.ts `BODY`), less the buttons: what is shown of a prediction. */
 export const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "walking", "stride", "foot", "flashlight"] as const;
+
+/** The events a soldier's own step says of its body, without its hands (sim/soldier-step.ts, sim/stance.ts): what a prediction lets be heard at once. */
+export const BODY_EVENTS: ReadonlySet<SimEventType> = new Set<SimEventType>(["step", "stance", "flashlight"]);
+
+/** An event of a predicted step, as it is handed to the replica's listeners: its fields, and the sim's tick it is of. */
+export interface Said {
+  readonly type: SimEventType;
+  readonly payload: SimEventMap[SimEventType];
+  readonly tick: number;
+}
 
 type Body = { -readonly [K in (typeof BODY)[number]]: Soldier[K] };
 type BodyRecord = Record<(typeof BODY)[number], unknown>;
@@ -84,6 +103,11 @@ export class Prediction {
   replayed = 0;
   /** Told each correction's size as it is found (tests, a measuring tool). */
   onCorrection: ((metres: number) => void) | null = null;
+  /** What the copy's newest steps said of its body, not handed out yet (`BODY_EVENTS`): whoever keeps the timeline hands them to the replica's listeners and empties this. */
+  readonly said: Said[] = [];
+  /** The ticks whose own events were, or will be, said here and not by the server: after `saidFrom`, up to `saidTo`. */
+  private saidFrom = Number.POSITIVE_INFINITY;
+  private saidTo = 0;
 
   /**
    * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in one
@@ -125,6 +149,8 @@ export class Prediction {
       this.at = Math.max(step, upTo);
       return;
     }
+    // From here on its body's events are said here: those of the ticks sampled from now (the ones before are the server's).
+    if (!was) this.saidFrom = this.saidTo = Math.max(step, upTo);
     const copy = clonePlain(s);
     // A state a server cut for its player holds no last command (it is the server's own): the one it took last is here.
     if (copy.lastCommand == null && ack > 0 && step - ack <= this.ctx.state.rules.commandHold) {
@@ -180,8 +206,19 @@ export class Prediction {
   private one(copy: Soldier, tick: number): void {
     this.before(copy);
     const { x, y, vx, vy, aim } = copy;
-    predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, this.baseTick + (tick - this.base));
-    this.ctx.events.length = 0;
+    const simTick = this.baseTick + (tick - this.base);
+    predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, simTick);
+    // What it said of its body, the first time this tick is stepped (a replay says nothing twice).
+    const events = this.ctx.events;
+    if (tick > this.saidTo) {
+      this.saidTo = tick;
+      for (const e of events) {
+        if (!BODY_EVENTS.has(e.type)) continue;
+        const { type, ...payload } = e;
+        this.said.push({ type, payload: payload as SimEventMap[SimEventType], tick: simTick });
+      }
+    }
+    events.length = 0;
     // Carried further than a step goes (a portal took it): not the prediction's to show — it waits where it stood for the server's word.
     const dx = copy.x - x;
     const dy = copy.y - y;
@@ -215,6 +252,15 @@ export class Prediction {
       // (No glide either: it is there, as after any jump.)
       if (this.copy) this.before(this.copy);
     }
+  }
+
+  /**
+   * Are soldier `id`'s own events of the server's tick `step` said here (`BODY_EVENTS`: the server's copies of them are
+   * then not heard again)? Those of the ticks stepped since the prediction began — whether or not the server's soldier
+   * did the same then: what the player hears of its own feet is what its picture shows.
+   */
+  says(id: number, step: number): boolean {
+    return id === this.own.id && step > this.saidFrom && step <= this.saidTo;
   }
 
   /** The copy's body into the replica's record, in place of the server's (which is kept for `restore`). */

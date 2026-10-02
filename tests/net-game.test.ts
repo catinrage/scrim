@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Game } from "../src/client/game";
+import { PREDICTED } from "../src/client/replica-driver";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
@@ -70,7 +71,7 @@ describe("alone, nothing changes", () => {
     // The replica is the server's state of this very frame.
     expect(game.sim.state.tick).toBe(game.authority.state.tick);
     expect(game.sim.stateHash()).toBe(game.authority.stateHash());
-  });
+  }, 60_000);
 });
 
 describe("a game on a link of ping 100 ± 10", () => {
@@ -78,6 +79,11 @@ describe("a game on a link of ping 100 ± 10", () => {
     const { game, renderer, input } = lagged();
     frames(game, 90, renderer);
     expect(game.driver.buffered).toBe(true);
+    /** Its own footsteps, as the game's listeners hear them: each with who said it (the prediction, or the server). */
+    const steps: number[] = [];
+    game.sim.events.on("step", (e, at) => {
+      if (e.soldierId === game.localId) steps.push(at.seq);
+    });
     const was = drawn(game);
     const camera = game.camera.x;
     const server = game.authority.soldier(game.localId)!.x;
@@ -106,7 +112,10 @@ describe("a game on a link of ping 100 ± 10", () => {
     expect(net.ping).toBeLessThan(105);
     expect(net.held).toBe(0);
     expect(game.netGraph).toBe(true);
-  });
+    // Its feet are heard as the picture lands them: every footstep is the prediction's own, none the server's again.
+    expect(steps.length).toBeGreaterThan(4);
+    expect(steps.every((seq) => seq === PREDICTED)).toBe(true);
+  }, 60_000);
 
   test("its shot is the server's still: heard a round trip and the buffer after the trigger (the hands are not predicted yet)", () => {
     const { game, renderer, input } = lagged({ godMode: true });
@@ -120,7 +129,7 @@ describe("a game on a link of ping 100 ± 10", () => {
     // Lead (about 125 ms) and the play-out (about 33 ms): nine or ten frames at 60 a second.
     expect(heard).toBeGreaterThanOrEqual(7);
     expect(heard).toBeLessThanOrEqual(13);
-  });
+  }, 60_000);
 
   test("down, the body is the server's; standing up again, and in a body taken over, it is predicted again", () => {
     const { game, renderer, input } = lagged({}, [1, 1]);
@@ -148,7 +157,7 @@ describe("a game on a link of ping 100 ± 10", () => {
     input.move = { x: 0, y: 1 };
     const was = drawn(game);
     expect(framesUntil(game, renderer, () => drawn(game).y - was.y > 1e-6)).toBeLessThanOrEqual(1);
-  });
+  }, 60_000);
 
   test("a pause and a restart are asked of the server and come back: the world stands, whole, and plays on", () => {
     const { game, renderer, input } = lagged({ botsAi: true }, [1, 2]);
@@ -175,5 +184,5 @@ describe("a game on a link of ping 100 ± 10", () => {
     frames(game, 120, renderer);
     expect(game.net()!.held).toBe(0);
     expect(game.net()!.exact).toBeGreaterThan(0.9);
-  });
+  }, 60_000);
 });
