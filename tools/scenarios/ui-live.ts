@@ -176,7 +176,7 @@ async function menus(page: Page, snap: (name: string) => Promise<void>): Promise
   // A drag that starts on the drawer and ends over the game does not fire either.
   const knob = await get<{ x: number; y: number }>(
     page,
-    `(() => { const b = document.querySelector('[data-ui="sandbox"] input[data-control="hour"]').getBoundingClientRect(); return { x: b.left + 8, y: b.top + b.height / 2 }; })()`,
+    `(() => { const b = document.querySelector('[data-ui="sandbox"] .k-slider[data-control="hour"]').getBoundingClientRect(); return { x: b.left + 8, y: b.top + b.height / 2 }; })()`,
   );
   n = await shots(page);
   await page.mouse.move(knob.x, knob.y);

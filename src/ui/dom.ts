@@ -102,10 +102,3 @@ export function replay(node: HTMLElement, cls: string): void {
   node.classList.add(cls);
 }
 
-/** Paint a range input's filled part (Sonic Sense sliders read --fill). */
-export function paintSlider(input: HTMLInputElement): void {
-  const min = Number(input.min || 0);
-  const max = Number(input.max || 100);
-  const t = max > min ? (Number(input.value) - min) / (max - min) : 0;
-  input.style.setProperty("--fill", `${(t * 100).toFixed(1)}%`);
-}

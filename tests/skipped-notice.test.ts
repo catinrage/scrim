@@ -1,6 +1,6 @@
 /**
  * Fail visible (plan principle 7): when an optional program is skipped the player is told once, on screen — which
- * effects are off, and where the detail is (ui/skipped-notice.ts). The list the notice is built from is the
+ * effects are off, and where the detail is (ui/skipped-notice.ts: one of the kit's toasts). The list the notice is built from is the
  * renderer's `skippedEffects` (render/renderer-programs.ts): the player's words for what each skipped program drew.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -12,7 +12,9 @@ import { RAIN_FS } from "../src/render/glsl/weather-precip";
 import { SNOW_FS } from "../src/render/glsl/weather-snow";
 import { HEAT_FS } from "../src/render/glsl/heat";
 import { withoutWeather } from "../src/render/weather-free";
-import { newlySkipped, NOTICE_SECONDS, skippedNotice, skippedNoticeHtml } from "../src/ui/skipped-notice";
+import { KitToasts, type Toast } from "../src/ui/kit/toast";
+import { newlySkipped, NOTICE_SECONDS, SkippedNotice, skippedNotice, skippedToast } from "../src/ui/skipped-notice";
+import { installFakeDom, type FakeElement } from "./fake-dom";
 import { fakeRenderer, pumpToIdle } from "./fake-gl";
 import { D3D11_RENDERER } from "./null-renderer";
 
@@ -102,11 +104,43 @@ describe("the notice (ui/skipped-notice.ts)", () => {
     expect(skippedNotice(newlySkipped(told, ["bloom", "rain", "frost on the ground"]))).toBeNull();
   });
 
-  test("its markup is escaped, and it stays about 8 seconds", () => {
-    const html = skippedNoticeHtml(skippedNotice(["<b>bloom</b>"])!);
-    expect(html).toContain("&lt;b&gt;bloom&lt;/b&gt;");
-    expect(html).toContain("<kbd>F12</kbd>");
-    expect(html).toContain('class="notice-title"');
+  test("it is one of the kit's toasts: a warning that stays about 8 seconds, its key named as a cap", () => {
+    const toast = skippedToast(skippedNotice(["bloom", "rain"])!);
+    expect(toast).toEqual({ title: "Some effects are off", text: "Bloom · rain", hint: "Their shaders failed on this GPU. Details in the console", key: "F12", seconds: 8, alarm: true });
     expect(NOTICE_SECONDS).toBe(8);
+  });
+
+  test("shown through the page's toasts: its words are text, never markup; told once", () => {
+    const dom = installFakeDom();
+    try {
+      const toasts = new KitToasts(dom.document.body as unknown as HTMLElement);
+      const notice = new SkippedNotice(toasts);
+      notice.show(["<b>bloom</b>", "rain"]);
+      const root = toasts.root as unknown as FakeElement;
+      const card = root.querySelector(".k-toast")!;
+      expect([root.className, card.classList.contains("is-alarm"), toasts.shown]).toEqual(["kit k-toasts", true, 1]);
+      expect(card.querySelector(".k-toast-title")!.textContent).toBe("Some effects are off");
+      // (Set as text: a name that looks like markup is printed as it is, and makes no element.)
+      expect(card.querySelector(".k-toast-text")!.textContent).toBe("<b>bloom</b> · rain");
+      expect(card.querySelector("b")).toBeNull();
+      expect(card.querySelector(".k-toast-hint .k-key")!.textContent).toBe("F12");
+      expect(notice.last?.title).toBe("Some effects are off");
+      // The same effects again: nothing new, nothing shown; one more: only that one.
+      notice.show(["<b>bloom</b>", "rain"]);
+      expect(toasts.shown).toBe(1);
+      notice.show(["rain", "frost on the ground"]);
+      expect([toasts.shown, toasts.last?.text, toasts.last?.title]).toEqual([2, "Frost on the ground", "An effect is off"]);
+      toasts.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+
+  test("it asks nothing of the toasts but to be shown", () => {
+    const shown: Toast[] = [];
+    const notice = new SkippedNotice({ show: (t) => void shown.push(t) });
+    notice.show([]);
+    notice.show(["bloom"]);
+    expect(shown.map((t) => [t.title, t.text, t.alarm])).toEqual([["An effect is off", "Bloom", true]]);
   });
 });

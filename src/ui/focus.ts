@@ -2,52 +2,37 @@
  * The DOM's own focus, for the panels that still walk it (the sandbox panel,
  * the take-control picker: ui/game-ui.ts gives them the arrows and a gamepad's
  * d-pad): the controls that can take it, the next one round, and a step on
- * the one that has it — a kit slider or choice (ui/kit) by its own step, a
- * native range by a twentieth of it.
+ * the one that has it — a kit slider or choice (ui/kit, on ui/form.ts's rows)
+ * by its own step.
  *
  * The kit's screens keep their focus in a model instead (ui/kit/README.md).
  */
 
-/** Buttons, inputs and the kit's sliders that can take focus in `root`, in order. */
+/** The buttons, inputs and kit sliders that can take the focus in `root`, in order: a choice's one stop is its chosen option. */
 export function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>("button, input, .k-slider")].filter((n) => !(n as HTMLButtonElement).disabled && n.tabIndex >= 0 && n.offsetParent !== null);
 }
 
-/** Slider steps per full range for a key press or a d-pad tap. */
-const NUDGE_STEPS = 24;
-
-/** What a kit control hears when it is to step by itself (the panels' sliders listen for it). */
+/** What a kit control hears when it is to step by itself (ui/form.ts: a panel's slider listens for it). */
 export const STEP_EVENT = "kit:step";
 
 /**
- * ← / → (or the d-pad) on a focused control: a slider moves by a step of its own (a kit slider is told to, a native
- * range moves by 1/24 of its range, snapped to its step, firing "input" as a drag does); in a choice the next option
- * is focused and chosen. Returns false for anything else.
+ * ← / → (or the d-pad) on a focused control: a slider steps by itself (it is told to); in a choice the next option
+ * takes the focus and is chosen — or only takes the focus, where a pick acts at once (the game mode: it starts
+ * another match; `data-no-nudge`), so Space, Enter or a click picks it. Returns false for anything else.
  */
 export function nudge(node: HTMLElement, dir: 1 | -1): boolean {
   if (node.classList.contains("k-slider")) {
     node.dispatchEvent(new CustomEvent(STEP_EVENT, { detail: dir }));
     return true;
   }
-  if (node instanceof HTMLInputElement && node.type === "range") {
-    const min = Number(node.min);
-    const max = Number(node.max);
-    const step = Number(node.step) || 1;
-    const by = Math.max(step, Math.round((max - min) / NUDGE_STEPS / step) * step);
-    const value = Math.min(max, Math.max(min, Number(node.value) + dir * by));
-    if (value === Number(node.value)) return true;
-    node.value = String(value);
-    node.dispatchEvent(new Event("input", { bubbles: true }));
-    return true;
-  }
-  // A choice that acts at once (the game mode: it starts another match) is pressed, never nudged into.
-  const row = node.closest(".k-choice, .segmented");
-  if (!row || row.closest("[data-no-nudge]")) return false;
-  const options = [...row.querySelectorAll<HTMLElement>(".k-seg, .segment")];
+  const row = node.closest(".k-choice");
+  if (!row) return false;
+  const options = [...row.querySelectorAll<HTMLElement>(".k-seg")];
   const next = options[options.indexOf(node) + dir];
   if (next) {
     next.focus({ preventScroll: false });
-    next.click();
+    if (!row.closest("[data-no-nudge]")) next.click();
   }
   return true;
 }

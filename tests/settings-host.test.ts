@@ -12,6 +12,7 @@ import { SettingsHost, standaloneHost } from "../src/client/config/host";
 import { SETTINGS_KEY, SettingsStore, type SettingStorage } from "../src/client/config/store";
 import { QUALITY, QUALITY_PARTS } from "../src/client/quality";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
+import { PRESET_WIND } from "../src/client/weather";
 import { DEFAULT_BINDINGS, type BindingTable } from "../src/core/bindings";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { headlessGame } from "./game-fixtures";
@@ -111,21 +112,27 @@ describe("a setting of the world", () => {
     host.set("rules.god", true);
     expect([stage.settings.volumeMaster, stage.settings.fogOfWar, stage.settings.weather, stage.settings.godMode, stage.applied]).toEqual([0.1, true, "mist", false, 1]);
     // The remembered ones are the player's for the next match; they read as the player keeps them, not as the stage is.
-    expect(storage.kept).toEqual({ "audio.master": 0.1, "rules.fog": false, "env.weather": "snow" });
+    // (The weather brings its wind with it.)
+    expect(storage.kept).toEqual({ "audio.master": 0.1, "rules.fog": false, "env.weather": "snow", "env.wind": PRESET_WIND.snow });
     expect([host.get("rules.fog"), host.get("env.weather"), host.get("env.hour"), host.get("rules.god")]).toEqual([false, "snow", DEFAULT_SETTINGS.timeOfDay, false]);
     expect(host.fields(true)).toEqual({ volumeMaster: 0.1 });
-    expect(host.fields()).toEqual({ volumeMaster: 0.1, fogOfWar: false, weather: "snow" });
+    expect(host.fields()).toEqual({ volumeMaster: 0.1, fogOfWar: false, weather: "snow", windStrength: PRESET_WIND.snow });
   });
 
-  test("settings written straight into an object are adopted: kept, and applied to the world that runs", () => {
-    const storage = new Memory();
-    const host = new SettingsHost(new SettingsStore(storage));
+  test("a pick that brings other settings with it sets them once, one way: the weather its wind, which may then be changed", () => {
+    const host = new SettingsHost(new SettingsStore(new Memory()));
     const w = world();
     host.attach(w);
-    host.adopt({ ...DEFAULT_SETTINGS, volumeMaster: 0.6, graphicsQuality: "low", godMode: true, timeOfDay: 4 });
-    expect(storage.kept).toMatchObject({ "audio.master": 0.6, "video.quality": "low" });
-    expect(Object.keys(storage.kept)).not.toContain("rules.god");
-    expect([w.settings.volumeMaster, w.settings.graphicsQuality, w.settings.godMode]).toEqual([0.6, "low", false]);
+    host.set("env.weather", "storm");
+    expect([w.settings.weather, w.settings.windStrength]).toEqual(["storm", PRESET_WIND.storm]);
+    // The wind changed by itself: the weather stays what it is (it is no preset of its parts).
+    host.set("env.wind", 2);
+    expect([host.get("env.weather"), host.get("env.wind")]).toEqual(["storm", 2]);
+    // Picked again, it brings its wind again.
+    host.set("env.weather", "storm");
+    expect(host.get("env.wind")).toBe(PRESET_WIND.storm);
+    host.set("env.weather", "clear");
+    expect(host.get("env.wind")).toBe(PRESET_WIND.clear);
   });
 });
 

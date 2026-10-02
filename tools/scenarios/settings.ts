@@ -307,6 +307,26 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     await page.keyboard.press("Escape");
     check((await run(page, "__scrim.ext.shell.state().settings")) === false && (await run(page, "document.getElementById('shell').dataset.layer")) === "menu", "Escape closes the page: the menu again");
 
+    // ---------------------------------------------------------------- the first loading screen (put back for a look at its boxes)
+    await run(page, "(() => { const l = document.getElementById('loading'); l.hidden = false; l.querySelector('.loading-first').hidden = false; l.querySelector('.loading-note').textContent = 'Compiling shaders 12/56…'; l.querySelector('.loading-detail').textContent = 'composite'; l.querySelector('.loading-bar').style.setProperty('--progress', '0.4'); })()");
+    await settle(page);
+    const brand = await json<Record<string, number[]>>(
+      page,
+      `Object.fromEntries([".loading-brand", ".shell-brand", ".loading-logo", ".shell-logo", ".loading-wordmark", ".shell-wordmark"].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, [b.left, b.top, b.width, b.height]]; }))`,
+    );
+    const same = (a: string, b: string): boolean => brand[a]!.every((v, i) => Math.abs(v - brand[b]![i]!) < 1);
+    check(same(".loading-logo", ".shell-logo") && same(".loading-wordmark", ".shell-wordmark"), `the loading screen's S and name stand where the menu's do (${brand[".loading-logo"]!.map((v) => v.toFixed(0)).join(",")} / ${brand[".shell-logo"]!.map((v) => v.toFixed(0)).join(",")})`);
+    const loadParts = await boxes(page, [".loading-brand", ".loading-card", ".loading-title", ".loading-bar", ".loading-note", ".loading-detail", ".loading-first"]);
+    inside(loadParts, `loading ${size}`);
+    apart(loadParts.filter((b) => b.name === ".loading-brand" || b.name === ".loading-card"), `loading ${size}`);
+    const card = loadParts.find((b) => b.name === ".loading-card")!;
+    const curtainCard = await json<number[]>(page, "(() => { const b = document.querySelector('.curtain-card').getBoundingClientRect(); return [b.left, b.top, b.width]; })()");
+    check(Math.abs(card.x - curtainCard[0]!) < 1 && Math.abs(card.y - curtainCard[1]!) < 1 && Math.abs(card.w - curtainCard[2]!) < 1, "its card stands where the curtain's does");
+    const loadPrint = await boxes(page, [".loading-title", ".loading-note", ".loading-detail", ".loading-first", ".loading-first b", ".loading-eyebrow"]);
+    check(loadPrint.length === 6 && loadPrint.every((b) => !b.cut && b.font >= 11 * (h / 720) - 0.6), `its print is whole and no smaller than 11 px at 720p (${loadPrint.map((b) => b.font.toFixed(1)).join(", ")})`);
+    check((await run(page, 'getComputedStyle(document.querySelector(".loading-title")).fontFamily')) !== "" && (await run(page, 'document.fonts.check(\'800 40px "Tektur"\')')) === true, "its title is in the display face");
+    await run(page, "(() => { const l = document.getElementById('loading'); l.hidden = true; l.querySelector('.loading-first').hidden = true; })()");
+
     // ---------------------------------------------------------------- over a match: the pause menu
     const layer = (): Promise<string> => run(page, "__scrim.ext.ui.layer()") as Promise<string>;
     const held = (): Promise<number> => run(page, "__scrim.game.builder.lists.post.hold ?? 0") as Promise<number>;

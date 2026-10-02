@@ -222,6 +222,38 @@
   }
 }
 
+/*
+ * Over a screen of the kit — the main menu, a match's pause menu, the settings page: their column is the left side —
+ * the toasts stand at the right edge instead, over the scene, mirrored: their stroke at the right.
+ */
+body.shell-on .k-toasts,
+body:has(#ui.has-screen) .k-toasts {
+  left: auto;
+  right: 2.3em;
+  top: 13em;
+  align-items: flex-end;
+}
+
+body.shell-on .k-toast,
+body:has(#ui.has-screen) .k-toast {
+  padding: 0.55em 1.25em 0.7em 2.4em;
+  background: linear-gradient(270deg, rgba(var(--k-ink-rgb), 0.84), rgba(var(--k-ink-rgb), 0.6) 68%, rgba(var(--k-ink-rgb), 0));
+  animation-name: k-toast-in-right;
+}
+
+body.shell-on .k-toast::before,
+body:has(#ui.has-screen) .k-toast::before {
+  left: auto;
+  right: 0;
+}
+
+@keyframes k-toast-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(0.9em);
+  }
+}
+
 /* ---------------------------------------------------------------- tooltip */
 
 .k-tip {

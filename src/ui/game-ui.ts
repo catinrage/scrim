@@ -185,8 +185,7 @@ export class GameUi {
     this.droneFeed = new DroneFeedView(root);
     this.airLock = new AirLockView(root);
     this.scoreboard = new Scoreboard(root, mapName);
-    this.panel = new SandboxPanel(root, ctx.settings, () => ctx.sim, {
-      changed: () => this.settingsChanged(),
+    this.panel = new SandboxPanel(root, this.profile, () => ctx.sim, {
       dispatch: (a) => ctx.dispatch(a),
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
@@ -455,11 +454,6 @@ export class GameUi {
     // (Off the roster: whoever killed the player need not be a body its state holds.)
     const team = this.events.teamOf(id);
     return name === null ? null : { name, team, color: teamCss(ctx.sim.state, team) };
-  }
-
-  private settingsChanged(): void {
-    this.ctx.applySettings();
-    this.profile.adopt(this.ctx.settings);
   }
 
   /** The sandbox's restart, in place (the panel's "Restart the yard"): the sim goes back to its first tick, its roster and rules as they are. */
