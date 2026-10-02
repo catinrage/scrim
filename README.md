@@ -243,7 +243,8 @@ A gamepad works too: left stick moves, right stick aims, triggers fire and throw
 bun run test             # the whole suite (sim determinism, physics, sight, render contracts, UI logic, …): 8 workers
 bun test <file>          # one test file
 bun run typecheck        # tsc --noEmit, for the game and for the desktop app
-bun run build            # production bundle in dist/
+bun run build            # type check, then the production bundle in dist/
+bun run start            # serves dist/ as it was built
 bun run check            # typecheck + test + build: what "green" means (the nightly check on GitHub runs it)
 bun tools/shot.ts <scenario> <outDir>   # headless screenshots of a scenario
 ```
