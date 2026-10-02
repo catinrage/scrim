@@ -14,7 +14,7 @@
  */
 import * as smath from "../../core/smath";
 import { SWITCHES } from "../content";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { traceTiles } from "../hitscan";
 import { NO_ITEM } from "../items/inventory";
 import type { EntityPlacement } from "../map-placements";
@@ -23,6 +23,7 @@ import type { Soldier } from "../state";
 import { LAYER, type EntityKindDef, type HoldDef } from "../world/entity";
 import { allDark, lampsOn, LAMP, setLamps, type LampBit } from "./lamps";
 import type { SwitchDef, SwitchEntity } from "./types";
+import type { Known } from "../known";
 
 /** How near a soldier's centre must be to throw one (m). */
 export const SWITCH_REACH = 1.3;
@@ -50,7 +51,7 @@ export const SWITCH: EntityKindDef<SwitchEntity> = {
 };
 
 /** Is it on: does any lamp of its burn as far as it is concerned? (One with no lamp at all is on, and stays so.) */
-export function switchOn(ctx: Pick<SimContext, "state" | "map">, e: Readonly<SwitchEntity>): boolean {
+export function switchOn(ctx: Pick<SimRead, "state" | "map">, e: Readonly<Known<SwitchEntity>>): boolean {
   return !allDark(ctx.state, lampsOn(ctx.map, e.circuit), bitOf(SWITCHES.get(e.def)));
 }
 

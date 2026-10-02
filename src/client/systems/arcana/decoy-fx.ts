@@ -20,6 +20,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 import { DUST } from "../effects-palette";
 import { FRONT_AT } from "../hud-pings";
+import { ownSoldier } from "../../../sim/view";
 
 /** How it is drawn awake. */
 export const AWAKE = {
@@ -65,7 +66,7 @@ export function decoyFxSystem(): ClientSystem {
 
   function onDecoy(ctx: ClientContext, e: SimEventMap["decoy"]): void {
     const look = lookOf(e.item)?.sonic?.decoy;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     // Its owner's side's (no local player: everyone's).
     if (!look || (me && !pingSeenBy(ctx.sim.state, me, { by: e.ownerId, team: e.team }))) return;
     if (e.what === "start") {

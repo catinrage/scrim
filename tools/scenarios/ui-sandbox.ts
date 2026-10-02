@@ -86,9 +86,11 @@ async function lightAndWorld(page: Page, snap: (name: string) => Promise<void>):
 
 /** God mode, infinite ammo and grenades, armour, and the bots' switches, each seen in the sim. */
 async function rulesAndBots(page: Page): Promise<void> {
-  // Viper four metres east of the player, in plain sight, thinking; bots hold fire first.
+  // Viper four metres east of the player, in plain sight, thinking; bots hold fire first. The player's spawn
+  // protection ends here: a bot picks nobody under it as a target (sim/spawn-guard.ts), and with what is left of its
+  // 3 s Viper would be off on his patrol, his back turned, before he could see anyone.
   const me = await game<{ x: number; y: number }>(page, `({ x: ${ME}.x, y: ${ME}.y })`);
-  await run(page, `(() => { const g = __scrim.game; g.teleport(${me.x + 4}, ${me.y}, ${VIPER}.id); __scrim.setAim(${me.x + 4}, ${me.y}); })()`);
+  await run(page, `(() => { const g = __scrim.game; ${ME}.spawnGuard = 0; g.teleport(${me.x + 4}, ${me.y}, ${VIPER}.id); __scrim.setAim(${me.x + 4}, ${me.y}); })()`);
   await control(page, "sandbox", "god-mode");
   check((await text(page, '[data-ui="status"]')).includes("God mode"), "the HUD shows a God mode chip");
   await control(page, "sandbox", "bots-fire");
@@ -196,8 +198,8 @@ async function rosterTimeRestart(page: Page, snap: (name: string) => Promise<voi
   check((await layer(page)) === "none", "Restart closes the panel");
   check((await game<number>(page, "g.sim.state.tick")) < 20, `the yard restarts (tick ${await game<number>(page, "g.sim.state.tick")})`);
   check((await game(page, `${ME}.armour`)) === 100, "after the restart the player spawns armoured");
-  await press(page, "Backquote");
-  check((await layer(page)) === "panel", "` opens it too");
+  await press(page, "F1");
+  check((await layer(page)) === "panel", "F1 opens it again");
   await press(page, "Escape");
   check((await layer(page)) === "none" && (await get<boolean>(page, "__scrim.game.controls.enabled")), "Esc closes it and hands the controls back");
 }

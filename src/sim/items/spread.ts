@@ -26,7 +26,8 @@ import { wielded, wieldedDef, type ItemInstance } from "./inventory";
 import { fireOf } from "./modes";
 import { runSpeedOf } from "./scoped-speed";
 import { steadiness } from "../stance";
-import { SINCE_SHOT_CAP, type Soldier } from "../state";
+import { SINCE_SHOT_CAP } from "../state";
+import type { OwnSoldier } from "../known";
 
 /**
  * Below this fraction of the weapon's run speed there is no moving penalty
@@ -70,7 +71,7 @@ export function baseSpread(spread: SpreadDef, scoped: boolean, aimDist = 0): num
  * `steadiness`; 1 standing, which multiplies nothing away), the pointer
  * `aimDist` m away (a hip spread widens with it).
  */
-export function coneOf(h: HandState, aimed: Aimed, speed: number, runSpeed: number, steady = 1, aimDist = 0): number {
+export function coneOf(h: Readonly<Pick<HandState, "burst" | "scope" | "spread">>, aimed: Aimed, speed: number, runSpeed: number, steady = 1, aimDist = 0): number {
   // (Summed in this order, × 1 for a cone that never tightens: every other gun's cone to the last bit as before.)
   const k = steady * tightness(aimed.spread, h.burst);
   return baseSpread(aimed.spread, h.scope > 0, aimDist) * k + aimed.spread.moving * movingFactor(speed, runSpeed) + h.spread * k;
@@ -86,8 +87,8 @@ export function tightness(spread: SpreadDef, burst: number): number {
   return 1 - (1 - t.to) * clamp01((burst - t.after) / Math.max(1, t.over));
 }
 
-/** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows. */
-export function spreadCone(s: Soldier): number {
+/** Current spread cone half-angle (radians) of what a soldier holds: what the crosshair shows (its own: the bloom and the burst are its bearer's to know). */
+export function spreadCone(s: Readonly<OwnSoldier>): number {
   // What the hands fire (a pistol held with a riot shield: sim/items/inventory.ts `wielded`).
   const def = wieldedDef(s);
   const aimed = aimedOf(def, wielded(s));

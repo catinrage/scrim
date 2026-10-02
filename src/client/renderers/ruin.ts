@@ -12,13 +12,14 @@ import { BUILDING_LOOKS } from "../looks/buildings";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelAt, modelRow } from "../looks/models";
 import type { EntityRenderer } from "./types";
+import type { Known } from "../../sim/known";
 
 /** Its draw order (under the bodies: rubble), and the seconds over which it goes at the end of its life. */
 const RUBBLE = { order: 4.4, fade: 4 } as const;
 
 const place = placeOf();
 
-export function ruinRenderer(): EntityRenderer<RuinEntity> {
+export function ruinRenderer(): EntityRenderer<Known<RuinEntity>> {
   const extras = new Map<number, Float32Array>();
   return {
     kind: RUIN.id,

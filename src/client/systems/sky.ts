@@ -19,6 +19,7 @@ import { darkness, FULL_MOON, moonScale, moonShare, skyAt, skyExposure } from ".
 import type { ClientSystem } from "../system";
 import { distToRect, viewRect } from "../world-props";
 import { worldStats } from "./world-debug";
+import { ownSoldier } from "../../sim/view";
 
 /** Haze shocks the sky may add at noon (of the frame's MAX_SHOCKS; explosions need the rest). */
 export const HAZE_SHOCKS = 2;
@@ -80,7 +81,7 @@ export function skySystem(): ClientSystem {
       spots = hotSpots(ctx.sim.map);
     },
     update(ctx, frame) {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       const x = me?.x ?? ctx.camera.x;
       const y = me?.y ?? ctx.camera.y;
       const target = targetExposure(ctx.settings.timeOfDay, coverAround(ctx.sim.map, x, y));

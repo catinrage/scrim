@@ -12,6 +12,7 @@ import type { ClientContext, ClientSystem } from "../system";
 import { modeHudOf } from "../looks/mode-huds";
 import { spawnPingRings } from "./hud-pings";
 import { OwnNoiseRings } from "./own-noise";
+import { ownSoldier } from "../../sim/view";
 
 /** What the pings ask of the game: the local ear and eye. */
 export function listenerFor(ctx: ClientContext): Listener {
@@ -24,7 +25,7 @@ export function listenerFor(ctx: ClientContext): Listener {
       return ctx.sim.rules.soundPings;
     },
     ear() {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       return me ? { x: me.x, y: me.y } : null;
     },
     canSee: (x, y, z) => ctx.visibility.canSee(x, y, z),
@@ -65,7 +66,9 @@ export function hudSystem(): ClientSystem {
         /** A soldier's health, armour and life as the HUD shows them (a blow counts when its tracer lands). */
         vitals: (id?: number) => {
           const s = ctx.sim.soldier(id ?? ctx.localId);
-          return s ? { hp: ev.vitals.hp(s), armour: ev.vitals.armour(s), alive: ev.vitals.alive(s) } : null;
+          // (Its armour is its side's to know: of anyone else's a client is told none.)
+          const armour = s?.armour;
+          return s ? { hp: ev.vitals.hp(s), armour: armour === undefined ? 0 : ev.vitals.armour({ id: s.id, hp: s.hp, alive: s.alive, armour }), alive: ev.vitals.alive(s) } : null;
         },
         /** The crosshair's drawn gap and the spread's gap it eases toward (px). */
         crosshairGap: () => ui?.crosshair.currentGap ?? -1,

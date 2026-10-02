@@ -15,19 +15,20 @@
  * The roster is the players: something a soldier summoned (`Soldier.summon`: sim/summons/) is no player — it is in
  * no score and no mode counts it — and has no row. Who meets one knows it by its body.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { PlayerView } from "../perception/player";
-import type { RosterRow, SimState, Soldier } from "../state";
+import type { RosterRow } from "../state";
 import { modeById } from "../teams/modes";
 import { friendly } from "../teams/teams";
+import type { KnownState } from "../known";
 
 export type { RosterRow } from "../state";
 
 /** Soldier `s`'s row. */
-export const rowOf = (s: Readonly<Soldier>): RosterRow => ({ id: s.id, name: s.name, team: s.team, isBot: s.isBot, alive: s.alive, kills: s.kills, deaths: s.deaths, assists: s.assists, skin: s.skin, actor: s.actor, radius: s.radius });
+export const rowOf = (s: Readonly<RosterRow>): RosterRow => ({ id: s.id, name: s.name, team: s.team, isBot: s.isBot, alive: s.alive, kills: s.kills, deaths: s.deaths, assists: s.assists, skin: s.skin, actor: s.actor, radius: s.radius });
 
 /** Everyone's row as the player with view `view` may know it, in roster order. */
-export function rosterFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): RosterRow[] {
+export function rosterFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): RosterRow[] {
   const st = ctx.state;
   const hides = view.id >= 0 && modeById(st.mode.id).hidesDead === true;
   const out: RosterRow[] = [];
@@ -46,7 +47,7 @@ export function rosterFor(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView
 }
 
 /** The roster of `state`: what a server sent with it, else its own soldiers' rows (see the file's comment). */
-export function rosterOf(state: Readonly<Pick<SimState, "roster" | "soldiers">>): readonly RosterRow[] {
+export function rosterOf(state: Readonly<Pick<KnownState, "roster" | "soldiers">>): readonly RosterRow[] {
   if (state.roster) return state.roster;
   const out: RosterRow[] = [];
   for (const s of state.soldiers) if (!s.summon) out.push(rowOf(s));
@@ -54,7 +55,7 @@ export function rosterOf(state: Readonly<Pick<SimState, "roster" | "soldiers">>)
 }
 
 /** The row of soldier `id` in `state`'s roster. */
-export function rosterRow(state: Readonly<Pick<SimState, "roster" | "soldiers">>, id: number): RosterRow | undefined {
+export function rosterRow(state: Readonly<Pick<KnownState, "roster" | "soldiers">>, id: number): RosterRow | undefined {
   const rows = state.roster;
   if (rows) {
     for (const r of rows) if (r.id === id) return r;

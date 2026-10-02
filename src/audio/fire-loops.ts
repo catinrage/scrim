@@ -18,7 +18,7 @@ import { lookOf, type StreamVoice } from "../client/looks";
 import { areaLookOf } from "../client/looks/area-looks";
 import type { ClientContext } from "../client/system";
 import { AREA, areaExtent } from "../sim/areas/area";
-import { held } from "../sim/items/inventory";
+import { held, spent } from "../sim/items/inventory";
 import type { SmokeExtent } from "../sim/smoke";
 import { makeCue, type Cue } from "./cues";
 import type { AudioCore } from "./engine";
@@ -247,7 +247,7 @@ export class FireLoops {
       else this.pouring.delete(s.id);
       if (streams >= MAX_STREAMS) continue;
       streams++;
-      heard.push({ key: s.id, x: s.x, y: s.y, d: Math.hypot(s.x - lx, s.y - ly), voice, roar: pours ? 1 : 0, hiss: it.mag > 0 ? 1 : 0 });
+      heard.push({ key: s.id, x: s.x, y: s.y, d: Math.hypot(s.x - lx, s.y - ly), voice, roar: pours ? 1 : 0, hiss: spent(it) ? 0 : 1 });
     }
     // Streams poured from a mount (a sentry's nozzle): the roar from where it pours, while its pulses come; the
     // tail's sputter as it stops. One quiet for a while is forgotten.

@@ -243,10 +243,16 @@ export class Session implements MatchHost {
 
   /**
    * Join a server elsewhere, in the place of whatever runs: the one way in (see the header) — the menu's Join, the
-   * page's address, the console's `connect`. `leave` is the way out.
+   * page's address, the console's `connect` (an address alone: as the player the page remembers). `leave` is the way
+   * out; `disconnect`, the same for whoever must not leave a match that is the page's own.
    */
-  join(request: JoinRequest): void {
-    this.play({ join: request });
+  join(request: JoinRequest | string): void {
+    this.play({ join: typeof request === "string" ? { address: request } : request });
+  }
+
+  /** Leave the server the page is on — asked, failed, or its match played — for the menu; nothing when it is on none. */
+  disconnect(): void {
+    if (this.attempt) this.leave();
   }
 
   /** The address of the server being asked for its match, as it is shown (null: none is). */
@@ -264,14 +270,24 @@ export class Session implements MatchHost {
     return this.state.screen === "failed" ? this.failure : null;
   }
 
-  /** The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand. */
-  restart(): void {
+  /**
+   * The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand.
+   * `over`: with these of its options changed, from now on (the console's `record`: recorded, this match and the
+   * ones that take its place).
+   */
+  restart(over?: Partial<MatchPlan>): void {
     const game = this.current;
     // (A server's match is its server's to start again.)
     if (!game || !this.plan || game.backdrop || game.remote) return;
     const teams = game.sim.state.teams.length;
     const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
-    this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
+    const spec = restartSpec(this.plan, { settings: game.settings, bots });
+    this.send({ type: "play", spec: over ? { options: { ...spec.options, ...over }, plan: { ...spec.plan, ...over } } : spec });
+  }
+
+  /** The match that runs is a replay being watched (its plan brought one: client/replay-driver.ts): its inputs are the recorded ones. */
+  get replaying(): boolean {
+    return this.current !== null && !this.current.backdrop && this.plan?.replay !== undefined;
   }
 
   /** Another mode or map in the match's place (the sandbox panel's pickers). */

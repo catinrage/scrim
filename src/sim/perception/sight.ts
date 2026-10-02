@@ -38,17 +38,18 @@ import { COVERED_ROOF_HEIGHT } from "../map-types";
 import { bodyThrough, spotX, spotY } from "../portals/sight";
 import { links, type Link } from "../portals/transit";
 import { eyeHeight } from "../stance";
-import type { SimRules, SimState, SmokeCloud, Soldier } from "../state";
+import type { SimRules, SimState, SmokeCloud } from "../state";
 import { NO_SMOKE } from "../thermal-sight";
 import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
 import { eyeLine, eyeOf, heatOf, onScreen, type Eye } from "./look";
+import type { KnownSoldier } from "../known";
 
 /**
  * `target` is in the view of `eye` (`viewer`'s): on its screen as its whiteout leaves it, within the weather's
  * visibility, made out in the dark. Everything but the line, which costs the most and is asked last.
  */
-export function makesOut(rules: Readonly<SimRules>, eye: Readonly<Eye>, viewer: Readonly<Soldier>, target: Readonly<Soldier>): boolean {
+export function makesOut(rules: Readonly<SimRules>, eye: Readonly<Eye>, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   if (eye.scale <= 0 || !onScreen(eye, target.x, target.y)) return false;
   const dx = target.x - viewer.x;
   const dy = target.y - viewer.y;
@@ -56,24 +57,24 @@ export function makesOut(rules: Readonly<SimRules>, eye: Readonly<Eye>, viewer: 
 }
 
 /** The line between their eyes is clear to `viewer`'s: no wall, tall block or thin post — nor dense smoke, unless its eyes see heat. */
-export function eyeToEye(ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>, target: Readonly<Soldier>): boolean {
+export function eyeToEye(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   return eyeLine(ctx, viewer, target, !heatOf(ctx, eye, viewer));
 }
 
 /** `viewer` (its eyes: `eye`) sees `target` straight: in its view, eye to eye. */
-export function seesDirect(ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>, target: Readonly<Soldier>): boolean {
+export function seesDirect(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   return makesOut(ctx.state.rules, eye, viewer, target) && eyeToEye(ctx, eye, viewer, target);
 }
 
 /** The smoke `viewer`'s own lines cross: the world's sight blockers — none for eyes that see heat. */
-const smokesFor = (ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>): readonly SmokeCloud[] => (heatOf(ctx, eye, viewer) ? NO_SMOKE : ctx.world.sightBlockers());
+const smokesFor = (ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>): readonly SmokeCloud[] => (heatOf(ctx, eye, viewer) ? NO_SMOKE : ctx.world.sightBlockers());
 
 /**
  * The linked pair of portals `viewer` sees `target` through (the first, in order; null: none): the entry's window on
  * its screen and within the weather's visibility, the target inside the exit's window and seen from it eye to eye,
  * made out in the dark from the entry (sim/portals/sight.ts).
  */
-export function seesThrough(ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>, target: Readonly<Soldier>): Link | null {
+export function seesThrough(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): Link | null {
   const pairs = links(ctx.world);
   if (pairs.length === 0 || eye.scale <= 0) return null;
   const l = bodyThrough(ctx.map, smokesFor(ctx, eye, viewer), pairs, viewer.x, viewer.y, eye.z, target.x, target.y, eyeHeight(target), eye, eye.scale);
@@ -86,7 +87,7 @@ export function seesThrough(ctx: SimContext, eye: Eye, viewer: Readonly<Soldier>
 }
 
 /** Soldier `viewer` sees soldier `target` now: the whole rule (see the file's comment), straight or through portals. */
-export function canSee(ctx: SimContext, viewer: Readonly<Soldier>, target: Readonly<Soldier>): boolean {
+export function canSee(ctx: SimContext, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   if (!viewer.alive || !target.alive) return false;
   const eye = eyeOf(ctx, viewer);
   return seesDirect(ctx, eye, viewer, target) || seesThrough(ctx, eye, viewer, target) !== null;
@@ -96,7 +97,7 @@ export function canSee(ctx: SimContext, viewer: Readonly<Soldier>, target: Reado
  * Soldier `viewer` sees the point (x, y), `z` above the floor (the floor itself by default): on its screen, within
  * the weather's visibility, the line from its eye clear — up in the sky (a drone), by the sky's rule.
  */
-export function canSeePoint(ctx: SimContext, viewer: Readonly<Soldier>, x: number, y: number, z = 0): boolean {
+export function canSeePoint(ctx: SimContext, viewer: Readonly<KnownSoldier>, x: number, y: number, z = 0): boolean {
   if (!viewer.alive) return false;
   const eye = eyeOf(ctx, viewer);
   if (eye.scale <= 0) return false;
@@ -119,4 +120,4 @@ export function canSeePoint(ctx: SimContext, viewer: Readonly<Soldier>, x: numbe
  * Soldier `a` has `b` in view: on its screen (shrunk by a whiteout), within the weather's visibility, made out in the
  * dark — `makesOut` for a caller with the state alone. The line of sight is the caller's.
  */
-export const inView = (state: Readonly<SimState>, a: Readonly<Soldier>, b: Readonly<Soldier>): boolean => makesOut(state.rules, eyeOf({ state }, a), a, b);
+export const inView = (state: Readonly<SimState>, a: Readonly<KnownSoldier>, b: Readonly<KnownSoldier>): boolean => makesOut(state.rules, eyeOf({ state }, a), a, b);

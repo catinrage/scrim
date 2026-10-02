@@ -15,6 +15,7 @@ import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
 import type { JoinRequest } from "./join/join";
 import type { MatchOpener } from "./listen";
+import type { LagOptions } from "./net/lag";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
 import type { MatchHost } from "./system";
@@ -127,4 +128,13 @@ export interface GameOptions {
    * page's storage itself.
    */
   profile?: SettingsHost;
+  // appended (the client's timing on a link that takes time: client/net/lag.ts)
+  /**
+   * The link between the game and its server takes time (`?ping=…&jitter=…&loss=…`): the round trip (ms), how much it
+   * varies, how much is lost. The server still runs in the page, on real time; the game keeps time as it does on a
+   * socket — the world a little in the past, its own soldier predicted. Default: none — nothing waits.
+   */
+  net?: LagOptions;
+  /** Show the net graph (`?netgraph=1`; on by itself when `net` is given): ui/net-graph.ts. */
+  netGraph?: boolean;
 }

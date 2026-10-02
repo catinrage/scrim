@@ -21,6 +21,7 @@ import { friendly } from "../sim/teams/teams";
 import { fromHtml, part, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import { CONTACT_MEMORY, type Inbound, type TargetingModel } from "./targeting-model";
+import type { Known } from "../sim/known";
 
 const MARKUP = `
 <div class="targeting" aria-hidden="true">
@@ -96,7 +97,7 @@ export class TargetingView {
     this.offs.push(
       ev.on("launch", (e: SimEventMap["launch"]) => {
         if (e.mountId === undefined || !mine(e.soldierId)) return;
-        const p = sim.world.get(e.projectileId) as ProjectileEntity | undefined;
+        const p = sim.world.get(e.projectileId) as Known<ProjectileEntity> | undefined;
         const at = p && p.kind === PROJECTILE.id ? predictStrike(sim, p) : null;
         if (at) this.inbound.set(e.projectileId, { x: at.x, y: at.y, at: sim.state.time + at.t - p!.age });
       }),

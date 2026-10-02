@@ -13,6 +13,7 @@ import type { ProjectileDef } from "../../sim/projectiles/types";
 import type { DrawLists } from "../frame-builder";
 import type { Pose } from "../interpolate";
 import { THROWN_ORDER } from "./thrown";
+import type { Known } from "../../sim/known";
 
 /** The grenade shader's canister (its kind 2): the plain shell. */
 const SHELL_KIND = 2;
@@ -32,7 +33,7 @@ const P0 = [0, 0, 0, 0];
 const P1 = [0, 0, 0, 0];
 
 /** The shell of `p` (definition `def`) at its interpolated pose, along its flight, and its shadow on the `ground` under it. */
-export function drawShell(out: DrawLists, p: ProjectileEntity, def: ProjectileDef, pose: Pose, ground: number): void {
+export function drawShell(out: DrawLists, p: Known<ProjectileEntity>, def: ProjectileDef, pose: Pose, ground: number): void {
   const { half, radius } = shellSize(def);
   const level = Math.hypot(p.vx, p.vy);
   const heading = level > 0.5 ? Math.atan2(p.vy, p.vx) : pose.angle;

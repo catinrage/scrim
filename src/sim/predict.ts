@@ -38,6 +38,13 @@
  * hands too — their timers, switching, reloading, firing, throwing), then
  * its own statuses' tick (they slow and hold it).
  *
+ * A prediction may be taken on a **copy** of the soldier (`refresh(standIn)`):
+ * the context's roster then holds the copy in the soldier's place, and not
+ * even the soldier is written in the replica — whoever predicts shows what it
+ * likes of the copy (client/net/prediction.ts: the body, eased). And a tick
+ * that brought no command is predicted as the sim takes one (`command` null:
+ * its last command held a while, then idle — `rules.commandHold`).
+ *
  * WHAT REMAINS outside a prediction, and comes with the server's states: a
  * blow it takes and its death and respawn; a status someone doses it with;
  * the separation pass (two bodies eased apart); what E did (a gun taken up,
@@ -47,12 +54,12 @@
  * heard twice) is the hands' prediction's work (M8b).
  */
 import { sanitizeCommand, type Command } from "./command";
-import type { SimContext, SimRead } from "./context";
+import type { SimContext, SimWhole } from "./context";
 import { tickBearer } from "./damage/status-phase";
 import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import { createHooks, type SimHooks } from "./hooks";
-import { standStill, stepSoldier } from "./soldier-step";
+import { missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { endGuardOn } from "./spawn-guard";
 import type { SimState, Soldier } from "./state";
 import { isFrozen } from "./teams/modes";
@@ -72,7 +79,7 @@ export class InertContext implements SimContext {
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
 
-  constructor(private readonly replica: SimRead) {
+  constructor(private readonly replica: SimWhole) {
     this.state = { ...replica.state };
     this.map = replica.map;
     this.world = new World(this, true);
@@ -80,9 +87,14 @@ export class InertContext implements SimContext {
     this.hooks.heal.add(() => 0);
   }
 
-  /** The replica loaded a state (or anything in it changed): take its top level again and index its world afresh. */
-  refresh(): void {
+  /**
+   * The replica loaded a state (or anything in it changed): take its top level again and index its world afresh.
+   * `standIn`: a copy of one of its soldiers, which takes that soldier's place in this context's roster — a prediction
+   * of it then writes the copy, and nothing of the replica at all.
+   */
+  refresh(standIn?: Soldier): void {
     Object.assign(this.state, this.replica.state);
+    if (standIn) this.state.soldiers = this.replica.state.soldiers.map((s) => (s.id === standIn.id ? standIn : s));
     this.world.rebuild();
   }
 
@@ -97,19 +109,21 @@ export class InertContext implements SimContext {
 
 /**
  * Soldier `id`'s own step for tick `tick` under `command`, on the replica `ctx` reads: what the server will do with
- * that command, as far as the soldier's own step goes (see the header). `hands`: its hands too. False when there is
+ * that command, as far as the soldier's own step goes (see the header). `command` null: the tick brings none (it came
+ * late, or never), and the soldier is given what the sim gives one then. `hands`: its hands too. False when there is
  * nothing to predict: no such soldier, or it is down, or seated (its command drives what it mans).
  */
-export function predictSoldier(ctx: InertContext, id: number, command: Command, tick: number, hands = false): boolean {
+export function predictSoldier(ctx: InertContext, id: number, command: Command | null, tick: number, hands = false): boolean {
   const s: Soldier | undefined = ctx.state.soldiers.find((o) => o.id === id);
   if (!s || !s.alive || s.seat >= 0) return false;
-  const cmd = sanitizeCommand(command);
+  const hold = ctx.state.rules.commandHold;
+  const cmd = sanitizeCommand(command ?? missingCommand(s, hold));
   ctx.state.tick = tick;
   ctx.state.time = tick * TICK_DT;
   ctx.predicting = id;
   try {
     // As the sim does for a human given a command: it is the one held if the next goes missing (sim/sim.ts).
-    if (!s.isBot && ctx.state.rules.commandHold > 0) {
+    if (command && !s.isBot && hold > 0) {
       s.lastCommand = cmd;
       s.missed = 0;
     }

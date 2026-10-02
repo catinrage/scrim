@@ -19,9 +19,9 @@ import { noteDose } from "../assists";
 import { STATUSES } from "../content";
 import { mayWrite, type SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
-import type { Soldier } from "../state";
 import { guardRefuses } from "../spawn-guard";
 import type { StatusId, StatusInstance, StatusMods } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** A flashbang's light: the whiteout (content/statuses.ts). */
 export const BLINDED = "blinded";
@@ -57,13 +57,13 @@ export function statusOf(bearer: Readonly<StatusBearer>, id: StatusId): StatusIn
 export const statusAmount = (bearer: Readonly<StatusBearer>, id: StatusId): number => statusOf(bearer, id)?.amount ?? 0;
 
 /** A soldier's flash whiteout, 0..1 (the `blinded` status). */
-export const blindness = (s: Readonly<Soldier>): number => statusAmount(s, BLINDED);
+export const blindness = (s: Readonly<KnownSoldier>): number => statusAmount(s, BLINDED);
 
 /** Seconds the whiteout still holds at full before it fades. */
-export const blindHold = (s: Readonly<Soldier>): number => statusOf(s, BLINDED)?.hold ?? 0;
+export const blindHold = (s: Readonly<KnownSoldier>): number => statusOf(s, BLINDED)?.hold ?? 0;
 
 /** How deaf a bang left a soldier, 0..1 (the `deafened` status): the ringing and the muffle. */
-export const deafness = (s: Readonly<Soldier>): number => statusAmount(s, DEAFENED);
+export const deafness = (s: Readonly<KnownSoldier>): number => statusAmount(s, DEAFENED);
 
 /** A status the bearer carries keeps doses of status `id` off (its `blocks`: a stun while stunned, or numb after one). */
 export function resists(bearer: Readonly<StatusBearer>, id: StatusId): boolean {

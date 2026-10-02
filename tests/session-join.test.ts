@@ -55,6 +55,9 @@ function world(config: Readonly<Record<string, unknown>> = {}) {
           waits.push(fn);
           return () => void waits.splice(waits.indexOf(fn), 1);
         },
+        // (In step with a server the test steps: each state is shown as it arrives. A link that takes time keeps its
+        // own: tests/net-socket-timing.test.ts.)
+        timed: false,
       }),
     show: (view) => void views.push(view),
   };

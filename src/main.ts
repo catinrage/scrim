@@ -243,8 +243,9 @@ async function boot(): Promise<void> {
     /** Hold the curtain down when it next closes (true), or let it go on (false): the loading state, to look at. */
     hold: (on: boolean) => curtain.hold(on),
   });
-  // `__scrim.ext.net`: the server the page is on, and where everyone its client knows of stands (a test run posts it).
-  registerDebug("net", { status: () => netStatus(session), join: () => joinScreen.shown });
+  // `__scrim.ext.server`: the server the page is on, and where everyone its client knows of stands (a test run posts
+  // it); `screen()`: what the join screen says (`__scrim.ext.net` is the link's own figures: client/systems/net-graph.ts).
+  registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on

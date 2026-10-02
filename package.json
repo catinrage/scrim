@@ -1,5 +1,6 @@
 {
   "name": "scrim",
+  "version": "0.1.0",
   "module": "index.ts",
   "type": "module",
   "private": true,
@@ -11,13 +12,13 @@
     "dev": "bun --hot index.ts",
     "start": "NODE_ENV=production bun index.ts",
     "server": "bun server/main.ts",
-    "build": "bun tools/build.ts",
+    "build": "bun run typecheck && bun tools/build.ts",
     "test": "bun test --parallel=8 --timeout 20000",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
-    "check": "bun run typecheck && bun run test && bun run build",
+    "check": "bun run typecheck && bun run test && bun tools/build.ts",
     "gate": "bash tools/merge-gate.sh",
     "shot": "bun tools/shot.ts",
-    "desktop:build": "tsc --noEmit -p desktop && bun run build && bun desktop/build.ts",
+    "desktop:build": "bun run build && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
     "desktop:check": "bun desktop/boot-check.ts"
   },

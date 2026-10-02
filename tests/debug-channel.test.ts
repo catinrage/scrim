@@ -81,9 +81,10 @@ describe("the debug channel", () => {
     const api = createDebugApi(game);
     expect(api.game.sim.state).toBe(game.sim.state);
     expect(api.soldier()?.id).toBe(game.localId);
-    // What its client was sent holds nothing of the server's own: no mind, no dice.
+    // What its client was sent holds nothing of the server's own: no mind, no dice — nor the seed they start from.
     for (const s of game.sim.state.soldiers) expect(s.bot).toBeNull();
-    expect(game.sim.state.rng).toBe(0);
+    expect([game.sim.state.rng, game.sim.state.rngBots, game.sim.seed]).toEqual([0, 0, 0]);
+    expect(server!.sim.seed).toBe(4);
     server!.close();
   });
 

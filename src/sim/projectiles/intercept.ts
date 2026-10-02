@@ -21,14 +21,16 @@ import type { SimContext, SimRead } from "../context";
 import type { Target } from "../hitscan";
 import { groundUnder } from "../roofs";
 import { friendly, type Side } from "../teams/teams";
+import { gone } from "../world/entity";
 import { endProjectile, goOff, PROJECTILE, type ProjectileEntity } from "./projectile";
+import type { Known } from "../known";
 
 /** A projectile is in the air this far (m) over what is under it. */
 export const ALOFT = 0.4;
 
 /** Projectile `p` is in the air now: flying — not at rest, no dud — and clear of the ground (or the roof) under it. */
-export function aloft(ctx: SimRead, p: Readonly<ProjectileEntity>): boolean {
-  if (p.dead || p.resting || p.dudAt >= 0) return false;
+export function aloft(ctx: SimRead, p: Readonly<Known<ProjectileEntity>>): boolean {
+  if (gone(p) || p.resting || p.dudAt >= 0) return false;
   return p.z - groundUnder(ctx.map, Math.floor(p.x), Math.floor(p.y), p.z) >= ALOFT;
 }
 

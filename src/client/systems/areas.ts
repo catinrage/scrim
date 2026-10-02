@@ -30,6 +30,7 @@ import { drawFlare, stepFlare } from "./area-flare";
 import { drawGas } from "./area-gas";
 import { FrostField } from "./area-frost";
 import { drawMark } from "./area-mark";
+import type { Known } from "../../sim/known";
 
 export type { AreaSpec };
 
@@ -62,10 +63,10 @@ export function areasSystem(): ClientSystem {
         add: (o: AreaSpec): Answered<number> => debugOp(ctx, "areas.add", o),
         start: (def: string, x: number, y: number, owner = -1): Answered<number> => debugOp(ctx, "areas.start", def, x, y, owner),
         clear: (def?: string): Answered<number> => debugOp(ctx, "areas.clear", def ?? null),
-        list: (): AreaEntity[] => sim.world.all(AREA).map((a) => JSON.parse(JSON.stringify(a)) as AreaEntity),
-        get: (id: number): AreaEntity | null => {
+        list: (): Known<AreaEntity>[] => sim.world.all(AREA).map((a) => JSON.parse(JSON.stringify(a)) as Known<AreaEntity>),
+        get: (id: number): Known<AreaEntity> | null => {
           const x = sim.world.get(id);
-          return x?.kind === AREA.id ? (x as AreaEntity) : null;
+          return x?.kind === AREA.id ? (x as Known<AreaEntity>) : null;
         },
         // The first projectile whose payload is a blast unless one is named (content, not an id in code).
         blast: (x: number, y: number, item?: string, z = 0): Answered<boolean> => debugOp(ctx, "areas.blast", x, y, item ?? null, z),

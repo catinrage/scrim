@@ -30,6 +30,7 @@ import { BACKDROPS, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
 import type { WeatherKind } from "../../client/weather";
+import { BUILD, buildLabel } from "../../core/build-info";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
@@ -72,8 +73,8 @@ export interface ShellOptions {
   readonly named?: (name: string) => void;
 }
 
-/** The version line: the name, the stage of the work, the content the build holds, where it runs. */
-export const versionLine = (desktop: boolean): string => `Scrim · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
+/** The version line: the name and the build's number (core/build-info.ts: "dev" on the dev server), the stage of the work, the content the build holds, where it runs. */
+export const versionLine = (desktop: boolean): string => `Scrim ${buildLabel(BUILD)} · Pre-alpha · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")} · ${desktop ? "Desktop" : "Web"}`;
 
 export class Shell implements ClientSystem, MenuHandle {
   readonly name = "shell";

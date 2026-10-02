@@ -25,12 +25,13 @@ import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import type { GuardDef, GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 /** `x` is within `fov` of where `s` faces, or within `near` m of it (how far off its aim: `off`, how far: `d`). */
 const inField = (def: GuardDef, d: number, off: number, scale: number): boolean => off <= def.fov || d <= def.near * scale;
 
 /** The point (x, y) is in guard `s`'s field of view (its difficulty's `fov`, or `near`): the way it looks, not what is in the way. */
-export function facing(s: Readonly<Soldier>, def: GuardDef, x: number, y: number): boolean {
+export function facing(s: Readonly<KnownSoldier>, def: GuardDef, x: number, y: number): boolean {
   const dx = x - s.x;
   const dy = y - s.y;
   const d = smath.hypot(dx, dy);
@@ -41,7 +42,7 @@ export function facing(s: Readonly<Soldier>, def: GuardDef, x: number, y: number
  * How fast guard `s` (its eyes this look: `eye`) notices `o` now (1/s; 0: `o` is not in its view): see the file's
  * comment. The line between their eyes is asked last, and once a pair a look.
  */
-export function noticeRate(ctx: SimContext, s: Readonly<Soldier>, eye: Eye, o: Readonly<Soldier>, def: GuardDef): number {
+export function noticeRate(ctx: SimContext, s: Readonly<KnownSoldier>, eye: Eye, o: Readonly<KnownSoldier>, def: GuardDef): number {
   if (eye.scale <= 0 || !makesOut(ctx.state.rules, eye, s, o)) return 0;
   const dx = o.x - s.x;
   const dy = o.y - s.y;

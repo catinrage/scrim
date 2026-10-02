@@ -102,7 +102,7 @@ export class World {
    * fields and the kind's own, in the order the caller wrote them (one
    * factory per kind keeps the record's shape fixed). Emits `entity`.
    */
-  spawn<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>): E {
+  spawn<E extends Entity, V>(kind: EntityKindDef<E, V>, fields: EntityFields<E>): E {
     return this.add(kind, fields, this.host.state.nextId++);
   }
 
@@ -112,11 +112,11 @@ export class World {
    * range (`state.nextMapId`, MAP_IDS). The dummies keep theirs from
    * `nextId`, as they had them before the store.
    */
-  place<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>): E {
+  place<E extends Entity, V>(kind: EntityKindDef<E, V>, fields: EntityFields<E>): E {
     return this.add(kind, fields, this.host.state.nextMapId++);
   }
 
-  private add<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>, id: number): E {
+  private add<E extends Entity, V>(kind: EntityKindDef<E, V>, fields: EntityFields<E>, id: number): E {
     const { x, y, z, vx, vy, vz, angle, owner, team, ...own } = fields as EntityFields<Entity> & Record<string, unknown>;
     const e = { id, kind: kind.id, x, y, z, vx, vy, vz, angle, owner, team, dead: false, ...own } as unknown as E;
     // An inert store's spawn is made, and no more: it joins nothing and nobody hears of it.
@@ -152,7 +152,7 @@ export class World {
   }
 
   /** Every live entity of a kind, in id order. Do not keep it: a spawn or a removal makes a new list. */
-  all<E extends Entity>(kind: EntityKindDef<E>): readonly E[] {
+  all<E extends Entity, V>(kind: EntityKindDef<E, V>): readonly E[] {
     if (this.listed !== this.version) {
       this.lists.clear();
       this.listed = this.version;

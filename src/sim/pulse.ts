@@ -24,6 +24,7 @@ import type { ItemId, PulseDef, StatusId } from "./items/types";
 import { hostile } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { PHASE, type Entity, type EntityKindDef } from "./world/entity";
+import type { Known } from "./known";
 
 export const PULSE = {
   /** m behind its front a soldier still counts as passed this tick (a tick of the front's run and of his own). */
@@ -78,7 +79,7 @@ export function startPulse(ctx: SimContext, at: PulseStart): PulseEntity {
 }
 
 /** How far the front of `e` has run (m). */
-export const frontOf = (e: Readonly<PulseEntity>): number => e.radius;
+export const frontOf = (e: Readonly<Known<PulseEntity>>): number => e.radius;
 
 /** One tick of a wave: its front runs on, marks whom it passes, and is gone at its reach. */
 function stepPulse(ctx: SimContext, e: PulseEntity): void {

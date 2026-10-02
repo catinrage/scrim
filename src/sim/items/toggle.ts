@@ -21,7 +21,7 @@ import type { SimContext } from "../context";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
 import { startChannel } from "./channel";
-import type { ItemInstance } from "./inventory";
+import type { Carrying, ItemInstance, ItemLike } from "./inventory";
 import { canSwitchOn } from "./regen";
 import { useWorn } from "./worn-use";
 import { WORN_SLOTS, type ItemDef, type ToggleAction } from "./types";
@@ -61,7 +61,7 @@ export function toggleNow(ctx: SimContext, soldierId: number, item: ItemInstance
 }
 
 /** The equipment `s` wears in worn slot `slot` (an index into WORN_SLOTS), or null. */
-export function wornIn(s: Pick<Soldier, "items">, slot: number): ItemInstance | null {
+export function wornIn<I extends ItemLike>(s: Carrying<I>, slot: number): I | null {
   const name = WORN_SLOTS[slot];
   if (name === undefined) return null;
   for (const it of s.items) if (ITEMS.get(it.def).worn?.slot === name) return it;

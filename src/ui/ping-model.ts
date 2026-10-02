@@ -7,8 +7,8 @@
 import { pingLookOf } from "../client/looks/ping-looks";
 import type { IconId } from "../client/looks";
 import { pingSeenBy } from "../sim/pings";
-import type { SimState } from "../sim/state";
 import type { Side } from "../sim/teams/teams";
+import type { KnownState } from "../sim/known";
 
 /** Seconds a marker takes to fade out at the end of its ping. */
 export const PING_FADE = 0.5;
@@ -39,7 +39,7 @@ export interface PingMark {
  * The marks of the pings `viewer` sees (none: nobody to see them), measured from `from` (the local eye), at sim time
  * `now`; `itemIcon` names the look's icon of a thing a ping rides (null: none).
  */
-export function pingMarks(st: Readonly<SimState>, viewer: Readonly<Side> | null, from: { x: number; y: number }, now: number, itemIcon: (target: number) => IconId | null): PingMark[] {
+export function pingMarks(st: Readonly<KnownState>, viewer: Readonly<Side> | null, from: { x: number; y: number }, now: number, itemIcon: (target: number) => IconId | null): PingMark[] {
   const out: PingMark[] = [];
   if (!viewer) return out;
   for (const p of st.pings) {

@@ -27,6 +27,7 @@ import { tilesClear } from "../los";
 import { kindOf } from "../world/kinds";
 import { inFrame, seatSpot } from "./mount";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** The seats and mounts of `e`'s kind (null: nobody sits in it). */
 export function crewOf(e: Entity): CrewDef | null {
@@ -34,7 +35,7 @@ export function crewOf(e: Entity): CrewDef | null {
 }
 
 /** The entity `s` sits in, and its crew (null: it sits in nothing, or what it sat in is gone). */
-export function seatedIn(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; crew: CrewDef } | null {
+export function seatedIn(ctx: SimRead, s: Readonly<KnownSoldier>): { e: CrewedEntity; crew: CrewDef } | null {
   if (s.seat < 0) return null;
   const e = ctx.world.get(s.seat);
   const crew = e ? crewOf(e) : null;
@@ -42,10 +43,10 @@ export function seatedIn(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity;
 }
 
 /** The first empty seat of `e` (-1: all taken). */
-export const freeSeat = (e: Readonly<CrewedEntity>): number => e.seats.indexOf(-1);
+export const freeSeat = (e: Readonly<Known<CrewedEntity>>): number => e.seats.indexOf(-1);
 
 /** `s` may take a seat now: alive and sitting in nothing (whatever its hands hold is put away as it sits). */
-export const canSit = (s: Readonly<Soldier>): boolean => s.alive && s.seat < 0;
+export const canSit = (s: Readonly<KnownSoldier>): boolean => s.alive && s.seat < 0;
 
 const spot = { x: 0, y: 0 };
 
@@ -220,7 +221,7 @@ export function seatHeld(ctx: SimContext, e: CrewedEntity, index: number): boole
 export const isMounted = (item: string): boolean => ITEMS.find(item)?.tags.includes("mounted") ?? false;
 
 /** What a seated soldier's HUD shows in hand: the first mount of its seat (null: it sits in nothing, or the seat has none). */
-export function seatWeapon(ctx: SimRead, s: Readonly<Soldier>): { e: CrewedEntity; index: number } | null {
+export function seatWeapon(ctx: SimRead, s: Readonly<KnownSoldier>): { e: CrewedEntity; index: number } | null {
   const seated = seatedIn(ctx, s);
   const first = seated?.crew.seats[s.seatIndex]?.mounts[0];
   return seated && first !== undefined ? { e: seated.e, index: first } : null;

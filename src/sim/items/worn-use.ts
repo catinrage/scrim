@@ -64,7 +64,7 @@ const WORN_USES: { readonly [K in WornUse["kind"]]: Use<Extract<WornUse, { kind:
 };
 
 /** Is worn equipment `it` charged to be used (anything without a battery always is)? */
-export function useReady(it: Readonly<ItemInstance>, def: ItemDef): boolean {
+export function useReady(it: Readonly<Pick<ItemInstance, "mag">>, def: ItemDef): boolean {
   const capacity = def.worn?.passive.battery;
   return capacity === undefined || it.mag >= capacity;
 }

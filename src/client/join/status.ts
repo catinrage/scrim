@@ -1,5 +1,5 @@
 /**
- * What a page says of the server it is on (`__scrim.ext.net.status()`; a test run of the desktop app posts it:
+ * What a page says of the server it is on (`__scrim.ext.server.status()`; a test run of the desktop app posts it:
  * desktop/boot-report.ts): where its session stands, which server, who its player is, and where everyone its client
  * holds a body of stands — what a check of two clients in one match compares (one's own soldier with the other's
  * picture of it, at the server's tick both name).

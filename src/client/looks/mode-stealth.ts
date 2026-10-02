@@ -9,12 +9,12 @@
  * far): a mark is made only for a guard it sees, a marker only for a thing it has seen — a HUD model never says
  * where something is that the player has no way to know of.
  */
-import type { Soldier } from "../../sim/state";
+import type { KnownSoldier } from "../../sim/known";
 
 /** What the local player sees and has seen (client/seen-things.ts builds one from the fog of war). */
 export interface ModeEye {
   /** The local eye sees soldier `s` now: the fog of war's rule (client/visibility.ts `canSeeSoldier`). */
-  sees(s: Readonly<Soldier>): boolean;
+  sees(s: Readonly<KnownSoldier>): boolean;
   /** Where entity `id` was when the local eye last saw it (m); null: it never has. */
   seen(id: number): { readonly x: number; readonly y: number } | null;
 }

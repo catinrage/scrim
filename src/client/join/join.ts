@@ -96,6 +96,12 @@ export interface JoinEnv {
   readonly answerWaitMs?: number;
   /** How a wait is timed (tests; default `setTimeout`): returns the way to call it off. */
   readonly later?: (fn: () => void, ms: number) => () => void;
+  /**
+   * Does the joined match's driver keep time of its own (client/replica-driver.ts `timed`: the world a little in the
+   * past, the player's own soldier predicted)? Default: it does — a game's link takes time. False: a client that
+   * plays in step with a server stepped by hand (tests, a headless client): states are shown as they arrive.
+   */
+  readonly timed?: boolean;
 }
 
 /** An attempt under way, or a match joined. */
@@ -221,6 +227,8 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       if (!parsed) throw new Error("The server's hello named no map this game has");
       return parsed;
     },
+    // A socket takes time: the driver keeps its own (the world a little in the past, the player's soldier predicted).
+    timed: env.timed !== false,
   });
   const answered = later(() => {
     if (joined || over) return;

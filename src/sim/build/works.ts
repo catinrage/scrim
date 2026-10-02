@@ -33,6 +33,7 @@ import { SENTRY_WORK } from "./work-sentry";
 import { SHELTER } from "./work-shelter";
 import { SNARE } from "./work-snare";
 import { STORE } from "./work-supply";
+import type { Known, KnownSoldier } from "../known";
 
 /** What a wrench would fit to a work next: what the HUD calls it, and how long the work takes (s). */
 export interface Fitting {
@@ -47,7 +48,7 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   /** One tick of a building that stands whole; `powered`: it has the power it needs (sim/build/power.ts). */
   step?(ctx: SimContext, e: BuildingEntity, def: BuildingDef, work: W, state: S, powered: boolean): void;
   /** What E would do to it for `s`, a friend, now ("switch-off": the hint's word), or null: nothing. */
-  usable?(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>): string | null;
+  usable?(ctx: SimRead, s: Readonly<KnownSoldier>, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: W, state: Readonly<S>): string | null;
   /** E pressed on it by `s`, a friend. */
   use?(ctx: SimContext, s: Soldier, e: BuildingEntity, def: BuildingDef, work: W, state: S): void;
   /** A blow landed on it (after its armour, a foe's): true when this work took it itself (its head) and the structure is spared. */
@@ -64,7 +65,7 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   /** Its gun on a pivot (the building's frame), if it has one: the building's record carries a mount for it. */
   mount?(work: W): MountDef | null;
   /** The lamp it burns now for the dark rule (a spotlight along its gun), or null: none, or dark. */
-  lamp?(e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>): BuiltLamp | null;
+  lamp?(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: W, state: Readonly<S>): BuiltLamp | null;
   /** What a wrench's Fire would fit to it next, or null: nothing more. */
   fits?(work: W, state: Readonly<S>): Fitting | null;
   /** A wrench has fitted it (`by`: whose). */
@@ -73,9 +74,9 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   /** It holds a tile building's tiles down now (a gate open: sim/build/tiles.ts): they stay its own, as the floor they were. */
   lowered?(work: W, state: Readonly<S>): boolean;
   /** Its box stops soldier `s` now though it stops no one else (an open gate's doorway, to those not of its side). */
-  bars?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  bars?(ctx: SimRead, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<KnownSoldier>): boolean;
   /** Soldier `s` may count on walking through it though its tiles stand (a shut gate of its side: it opens for it) — a bot's path. */
-  passes?(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<Soldier>): boolean;
+  passes?(ctx: SimRead, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: W, state: Readonly<S>, s: Readonly<KnownSoldier>): boolean;
   /** What walking through it costs a bot's path, in tiles a tile of it (wire: it goes round where that is about as short). Absent: nothing. */
   hazard?(work: W): number;
   /** Anyone may work it with E, not its side alone (a ladder is a ladder). Absent: its side only. */
@@ -83,7 +84,7 @@ export interface WorkBehaviour<W extends WorkDef = WorkDef, S extends WorkState 
   /** What E does to it comes before what a wrench in hand would (a ladder: E at it climbs, kit in hand or not). */
   readonly first?: boolean;
   /** What `usable` names is a held E: for how long (s). Null, or absent: a press (`use`). */
-  hold?(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>, def: BuildingDef, work: W, state: Readonly<S>): { readonly what: string; readonly time: number } | null;
+  hold?(ctx: SimRead, s: Readonly<KnownSoldier>, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: W, state: Readonly<S>): { readonly what: string; readonly time: number } | null;
   /** A held E of its own (`what`: what its `hold` named) ran its time. */
   held?(ctx: SimContext, s: Soldier, e: BuildingEntity, def: BuildingDef, work: W, state: S, what: string): void;
 }
@@ -131,7 +132,7 @@ export function eachWork(e: BuildingEntity, def: BuildingDef, fn: (b: WorkBehavi
 }
 
 /** The state of the first work of `kind` building `e` has, or null: it has none. */
-export function stateOf<S extends WorkState>(e: Readonly<BuildingEntity>, def: BuildingDef, kind: WorkKind): S | null {
+export function stateOf<S extends WorkState>(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, kind: WorkKind): S | null {
   const i = def.works.findIndex((w) => w.kind === kind);
   return i < 0 ? null : ((e.work[i] as S | undefined) ?? null);
 }

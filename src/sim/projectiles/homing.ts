@@ -24,14 +24,15 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import type { ProjectileEntity } from "./projectile";
 import type { HomingDef } from "./types";
+import type { Known } from "../known";
 
 const foes: Soldier[] = [];
 
 /** The eye of projectile `p`, seeing `sight` m all round: its launcher's side decides who is a foe. */
-const eyeOf = (p: Readonly<ProjectileEntity>, sight: number): Viewer => ({ x: p.x, y: p.y, z: p.z, facing: 0, arc: Math.PI, range: sight, owner: p.owner, team: p.team });
+const eyeOf = (p: Readonly<Known<ProjectileEntity>>, sight: number): Viewer => ({ x: p.x, y: p.y, z: p.z, facing: 0, arc: Math.PI, range: sight, owner: p.owner, team: p.team });
 
 /** The soldier `p` steers for now: the nearest foe it sees (null: none). */
-export function homingTarget(ctx: SimContext, p: Readonly<ProjectileEntity>, h: HomingDef): Soldier | null {
+export function homingTarget(ctx: SimContext, p: Readonly<Known<ProjectileEntity>>, h: HomingDef): Soldier | null {
   let best: Soldier | null = null;
   let near = Number.POSITIVE_INFINITY;
   for (const s of viewerFoes(ctx, eyeOf(p, h.sight), foes)) {

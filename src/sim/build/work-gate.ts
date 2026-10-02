@@ -25,6 +25,7 @@ import { say } from "./say";
 import { syncTiles } from "./tiles";
 import type { BuildingDef, BuildingEntity, GateWork, WorkState } from "./types";
 import type { WorkBehaviour } from "./works";
+import type { Known } from "../known";
 
 /**
  * A gate's state: how far its leaf has slid (0 shut — its tile wall — .. 1 open), how long since a friend was by it
@@ -43,7 +44,7 @@ const near: number[] = [];
 const at = { x: 0, y: 0 };
 
 /** The living friend of gate `e`'s side by it — within the work's reach of its tile, the floor clear to its edge —, the first by id; -1: none. */
-function friendBy(ctx: SimRead, e: Readonly<BuildingEntity>, def: BuildingDef, work: GateWork): number {
+function friendBy(ctx: SimRead, e: Readonly<Known<BuildingEntity>>, def: BuildingDef, work: GateWork): number {
   const side = { id: e.owner, team: e.team };
   for (const id of ctx.world.near(e.x, e.y, work.reach + 1, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);

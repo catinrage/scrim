@@ -1,7 +1,7 @@
 /**
  * The DOM overlay (PLAN §5: "The HUD and panels are a DOM overlay"): builds
  * every view inside #ui and drives them from the client system in
- * client/systems/hud.ts — update() reads the input (Esc, F1 / `, Tab, a
+ * client/systems/hud.ts — update() reads the input (Esc, F1, Tab, a
  * gamepad in menus) and moves timers; draw() places everything pinned to the
  * world after the camera has moved, and draws the radar and debug views.
  *
@@ -33,7 +33,7 @@ import { smokeDisc } from "../client/sight-carve";
 import { eyeSight } from "../client/visibility";
 import { tagVeil } from "../client/smoke-veil";
 import { aimedOf, spreadCone } from "../sim/items/spread";
-import type { RosterRow, Soldier } from "../sim/state";
+import type { RosterRow } from "../sim/state";
 import { eyeHeight } from "../sim/stance";
 import { sightingOf } from "../sim/team-sight";
 import { friendly, teamOfGroup } from "../sim/teams/teams";
@@ -82,6 +82,8 @@ import { ChannelBar } from "./channel-bar";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 import { ControlPicker } from "./take-control";
+import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
+import { ownSoldier } from "../sim/view";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -184,7 +186,7 @@ export class GameUi {
     this.crosshair = new Crosshair(root);
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
-    this.targeting = new TargetingView(root, ctx.sim, () => ctx.sim.soldier(ctx.localId)?.team ?? null);
+    this.targeting = new TargetingView(root, ctx.sim, () => ownSoldier(ctx.sim, ctx.localId)?.team ?? null);
     // The drone's feed HUD (ui/drone-feed.ts): over the world, under the menus.
     this.droneFeed = new DroneFeedView(root);
     this.airLock = new AirLockView(root);
@@ -290,7 +292,7 @@ export class GameUi {
     this.radar.tick(frame.realDt);
     this.debug.record(frame.realDt);
     this.gpu.update(frame.realDt, ctx.settings.showStats);
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     this.crosshair.setLook(ctx.settings.crosshairStyle, ctx.settings.crosshairColor, ctx.settings.crosshairSize);
     if (me) {
       this.callout.watch(me);
@@ -309,7 +311,7 @@ export class GameUi {
   }
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     const hold = this.screens.hold;
     if (hold > 0) out.post.hold = Math.max(out.post.hold ?? 0, hold);
     // Measure the view before this frame's writes: a size read after them forces a style recalc.
@@ -371,7 +373,7 @@ export class GameUi {
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null);
     // Friends' tags always (the local player's side: sim/teams/teams.ts), anyone else's only while seen.
-    const friend = (s: Soldier): boolean => me !== undefined && friendly(st, me, s);
+    const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
     const aspect = ctx.aspect();
     const seen = (x: number, y: number): boolean => {
@@ -417,7 +419,7 @@ export class GameUi {
   /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
   private controlStatus(ctx: ClientContext): string[] {
     const home = ctx.homeId ?? ctx.localId;
-    const now = home === ctx.localId ? undefined : ctx.sim.soldier(ctx.localId);
+    const now = home === ctx.localId ? undefined : ownSoldier(ctx.sim, ctx.localId);
     return now ? [`As ${now.name}`] : [];
   }
 
@@ -462,7 +464,7 @@ export class GameUi {
     const clouds = ctx.sim.world.sightBlockers();
     // Eyes that see heat (thermal: client/visibility.ts) see through it.
     if (clouds.length === 0 || ctx.visibility.heat) return 1;
-    const me = ctx.sim.soldier(ctx.localId);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     return tagVeil(clouds, friend, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
   }
 
@@ -493,7 +495,7 @@ export class GameUi {
    * The radar: enemies only while the team sees them (the sim's team sight, or the local eye on this screen), then
    * where they were last seen; washed out by a flashbang's whiteout as the world is.
    */
-  private drawRadar(ctx: ClientContext, frame: FrameInfo, me: Soldier, out: DrawLists): void {
+  private drawRadar(ctx: ClientContext, frame: FrameInfo, me: KnownSoldier, out: DrawLists): void {
     const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
     const st = ctx.sim.state;
     const glare = blindness(me);
@@ -535,7 +537,7 @@ export class GameUi {
    * lookout — not the sim's 16:9 view), shrunk by a whiteout as the sim shrinks anyone's (`scale`: sightScale),
    * not behind the scope's black, and drawn by the fog of war (eye to eye, not lost in smoke).
    */
-  private seesOnScreen(ctx: ClientContext, me: Soldier, s: Soldier, aspect: number, scale: number, out: DrawLists): boolean {
+  private seesOnScreen(ctx: ClientContext, me: KnownSoldier, s: KnownSoldier, aspect: number, scale: number, out: DrawLists): boolean {
     if (scale <= 0) return false;
     const p = ctx.camera.worldToScreen(s.x, s.y, aspect, AIM_HEIGHT);
     const half = 0.5 * scale;
@@ -543,7 +545,7 @@ export class GameUi {
     return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
   }
 
-  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: Soldier | undefined, w: number, h: number): void {
+  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: KnownSoldier | undefined, w: number, h: number): void {
     const s = ctx.settings;
     const flags = this.debugFlags;
     flags.hitboxes = s.showHitboxes;
@@ -586,7 +588,7 @@ export class GameUi {
    * floor). A hit's punch moves it where the next round goes — the aim point turned round the soldier — and it eases
    * back with the punch (client/shown-punch.ts).
    */
-  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number, me: Soldier): Point | null {
+  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number, me: KnownSoldier): Point | null {
     const input = ctx.input;
     const at = input.mouseInside ? { x: input.mouseX, y: input.mouseY } : proj.toScreen(frame.aim.x, frame.aim.y, height);
     const punch = livePunch(me.id);
@@ -607,7 +609,7 @@ export class GameUi {
    * swaps them; with the slot empty, walking over it picks it up) —: the sim's own rule for what E reaches (sim/world/interact.ts);
    * "[E] Man the M2" near a gun it may man, how to leave it while it mans one (ui/seat-hud.ts).
    */
-  private pickupHint(ctx: ClientContext, me: Soldier): string {
+  private pickupHint(ctx: ClientContext, me: OwnSoldier): string {
     const e = me.seat >= 0 ? null : interactable(ctx.sim, me);
     // A drone flown, a station's table or a drone lying switched off in reach (ui/drone-hints.ts).
     const drone = droneHint(ctx.sim, me, e);
@@ -623,7 +625,7 @@ export class GameUi {
     // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
     const building = buildingHint(ctx.sim, me, e);
     if (building) return building;
-    return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
+    return e?.kind === PICKUP.id ? pickupText(me, (e as Known<PickupEntity>).item.def) : "";
   }
 
   /** A gamepad in a menu: d-pad moves, A presses, B backs out. */

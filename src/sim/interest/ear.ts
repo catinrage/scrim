@@ -18,7 +18,7 @@
  *
  * Pure questions: nothing written.
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { PlayerView } from "../perception/player";
 import { heardThrough } from "../portals/hearing";
 import { links } from "../portals/transit";
@@ -30,7 +30,7 @@ export interface Ear {
 }
 
 /** Where the player with view `view` hears from: its soldier's place — alive, or where it fell (null: it has none — a spectator, who is sent everything). */
-export function earOf(ctx: Pick<SimRead, "state">, view: Readonly<PlayerView>): Ear | null {
+export function earOf(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): Ear | null {
   if (view.id < 0) return null;
   for (const s of ctx.state.soldiers) if (s.id === view.id) return { x: s.x, y: s.y };
   return null;
@@ -41,7 +41,7 @@ const SOURCE_Z = 0.5;
 const through = { x: 0, y: 0 };
 
 /** Is a sound at (x, y), `z` up, that carries `reach` m within earshot of `ear`: straight, or by the way through a linked pair of portals? */
-export function inEarshot(ctx: Pick<SimRead, "map" | "world">, ear: Readonly<Ear>, x: number, y: number, z: number, reach: number): boolean {
+export function inEarshot(ctx: Pick<SimWhole, "map" | "world">, ear: Readonly<Ear>, x: number, y: number, z: number, reach: number): boolean {
   if (!(reach > 0)) return false;
   const dx = x - ear.x;
   const dy = y - ear.y;

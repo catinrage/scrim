@@ -11,12 +11,12 @@
  */
 import * as smath from "../../core/smath";
 import type { SimContext, SimRead } from "../context";
-import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import type { AreaEntity, AreaFollow } from "./types";
+import type { Known, KnownSoldier } from "../known";
 
 /** The point soldier `s` aims at, no further than `range` m from it; written into `out`. */
-export function aimSpot(s: Readonly<Pick<Soldier, "x" | "y" | "aim" | "aimDist">>, range: number, out: { x: number; y: number } = { x: 0, y: 0 }): { x: number; y: number } {
+export function aimSpot(s: Readonly<Pick<KnownSoldier, "x" | "y" | "aim" | "aimDist">>, range: number, out: { x: number; y: number } = { x: 0, y: 0 }): { x: number; y: number } {
   const d = Math.min(range, Math.max(0, Number.isFinite(s.aimDist) ? s.aimDist : 0));
   out.x = s.x + smath.cos(s.aim) * d;
   out.y = s.y + smath.sin(s.aim) * d;
@@ -26,7 +26,7 @@ export function aimSpot(s: Readonly<Pick<Soldier, "x" | "y" | "aim" | "aimDist">
 const spot = { x: 0, y: 0 };
 
 /** Where area `a` would go this tick (its owner's aim point, held to the map), or null: its owner is dead or gone. */
-function targetOf(ctx: SimRead, a: Readonly<AreaEntity>, f: AreaFollow): { x: number; y: number } | null {
+function targetOf(ctx: SimRead, a: Readonly<Known<AreaEntity>>, f: AreaFollow): { x: number; y: number } | null {
   const s = ctx.world.soldier(a.owner);
   if (!s || !s.alive) return null;
   aimSpot(s, f.range, spot);

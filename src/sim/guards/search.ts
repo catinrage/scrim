@@ -17,10 +17,10 @@ import { botGrid } from "../bot-nav";
 import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
 import { nearestWalkable } from "../pathfinding";
-import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { POST_KIND, STOP_KIND } from "./route";
 import type { GuardMind } from "./types";
+import type { KnownSoldier } from "../known";
 
 export const SEARCH = {
   /** Spots within this of where the thief was last seen are searched (m). */
@@ -72,13 +72,13 @@ export function searchSpots(map: GameMap): readonly Spot[] {
 }
 
 /** Another living guard of `s`'s side heads for spot `i`. */
-function taken(ctx: SimContext, s: Readonly<Soldier>, i: number): boolean {
+function taken(ctx: SimContext, s: Readonly<KnownSoldier>, i: number): boolean {
   for (const o of ctx.state.soldiers) if (o.id !== s.id && o.alive && o.bot?.guard?.spot === i && friendly(ctx.state, s, o)) return true;
   return false;
 }
 
 /** The search spot guard `s` goes to next (see the file's comment), or NO_SPOT: none is left. */
-export function nextSpot(ctx: SimContext, s: Readonly<Soldier>, g: Readonly<GuardMind>): number {
+export function nextSpot(ctx: SimContext, s: Readonly<KnownSoldier>, g: Readonly<GuardMind>): number {
   const spots = searchSpots(ctx.map);
   let best = NO_SPOT;
   let bestD = Number.POSITIVE_INFINITY;
@@ -98,7 +98,7 @@ export function nextSpot(ctx: SimContext, s: Readonly<Soldier>, g: Readonly<Guar
  * The `n`-th spot guard `s` makes up round where the thief was last seen (`g.x`, `g.y`): on rings that widen, each
  * a golden angle on from the last and from another guard's, on the nearest floor it can stand on.
  */
-export function madeSpot(ctx: SimContext, s: Readonly<Soldier>, g: Readonly<GuardMind>, n: number, out: { x: number; y: number }): void {
+export function madeSpot(ctx: SimContext, s: Readonly<KnownSoldier>, g: Readonly<GuardMind>, n: number, out: { x: number; y: number }): void {
   const r = SEARCH.ring + SEARCH.grow * (n % SEARCH.rings);
   const a = (n + s.id * 0.37) * SEARCH.turn;
   const x = Math.min(ctx.map.w - 1, Math.max(1, g.x + smath.cos(a) * r));
@@ -109,7 +109,7 @@ export function madeSpot(ctx: SimContext, s: Readonly<Soldier>, g: Readonly<Guar
 }
 
 /** Guard `s` is one of the `n` guards of its side nearest (x, y): those who answer an alarm there (the lower id on a tie). */
-export function answers(ctx: SimContext, s: Readonly<Soldier>, x: number, y: number, n: number): boolean {
+export function answers(ctx: SimContext, s: Readonly<KnownSoldier>, x: number, y: number, n: number): boolean {
   const d = smath.hypot(s.x - x, s.y - y);
   let nearer = 0;
   for (const o of ctx.state.soldiers) {

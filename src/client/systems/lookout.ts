@@ -21,6 +21,7 @@ import type { Lookout } from "../../sim/map-types";
 import { lookoutAt, SCREEN } from "../../sim/perception/screen";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
 import type { ClientSystem } from "../system";
+import { ownSoldier } from "../../sim/view";
 
 export { lookoutAt };
 
@@ -41,7 +42,7 @@ export function lookoutSystem(): ClientSystem {
   return {
     name: "lookout",
     update(ctx, frame) {
-      const me = ctx.sim.soldier(ctx.localId);
+      const me = ownSoldier(ctx.sim, ctx.localId);
       // On a platform's deck (a watchtower: sim/build/work-platform.ts) the camera reaches as far as its definition says.
       const perch = me?.alive ? perchOf(ctx.sim, me, (id) => BUILDINGS.get(id)) : null;
       const want = perch ? { lean: LOOKOUT.lean, max: perch.work.reach } : me?.alive ? leanAt(ctx.sim.map.data.def.lookouts, me.x, me.y) : { lean: LOOK_AHEAD, max: LOOK_AHEAD_MAX };

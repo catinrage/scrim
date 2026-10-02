@@ -43,6 +43,7 @@ import { wieldedDef } from "./items/inventory";
 import { BLIND_LIMIT } from "./perception/view";
 import type { BotBrain, Soldier } from "./state";
 import { TICK_DT } from "./types";
+import type { KnownSoldier } from "./known";
 
 export { sightScale } from "./perception/view";
 
@@ -83,7 +84,7 @@ export const blindAimError = (amount: number): number => BLIND.aimError * clamp0
 export const turnScale = (amount: number): number => 1 - BLIND.turnLoss * clamp01(amount / BLIND.limit);
 
 /** Blinded past the limit: it sees nothing and panics. */
-export const isBlinded = (s: Readonly<Soldier>): boolean => blindness(s) >= BLIND.limit;
+export const isBlinded = (s: Readonly<KnownSoldier>): boolean => blindness(s) >= BLIND.limit;
 
 /** How hard a blinded bot panics, BLIND.panicLeast (just past the limit) .. 1 (a full whiteout). */
 export const panicOf = (amount: number): number => BLIND.panicLeast + (1 - BLIND.panicLeast) * clamp01((amount - BLIND.limit) / (1 - BLIND.limit));

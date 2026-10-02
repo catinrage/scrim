@@ -13,6 +13,7 @@ import { newItem, type ItemUids } from "../items/inventory";
 import type { Wielder } from "../items/wielder";
 import type { Soldier } from "../state";
 import type { CrewedEntity, MountDef, MountState, Point3, SeatDef } from "./types";
+import type { Known } from "../known";
 
 /** A fresh mount of `def`'s item, pointing along `yaw`: its magazine full, its hands at rest. */
 export function newMount(uids: ItemUids, def: MountDef, yaw: number): MountState {
@@ -49,13 +50,13 @@ export function inFrame(x: number, y: number, angle: number, p: Readonly<Pick<Po
 }
 
 /** Where mount `def` of entity `e` pivots (world, on the floor plane). */
-export const pivotOf = (e: Readonly<CrewedEntity>, def: MountDef, out = { x: 0, y: 0 }): { x: number; y: number } => inFrame(e.x, e.y, e.angle, def.at, out);
+export const pivotOf = (e: Readonly<Known<CrewedEntity>>, def: MountDef, out = { x: 0, y: 0 }): { x: number; y: number } => inFrame(e.x, e.y, e.angle, def.at, out);
 
 /**
  * Where a seat's soldier stands (world): in its first mount's frame — the pivot, turned with the gun, so a gunner
  * stays behind the grips as it traverses — or the entity's, for a seat with no mount.
  */
-export function seatSpot(e: Readonly<CrewedEntity>, mounts: readonly MountDef[], seat: SeatDef, out = { x: 0, y: 0 }): { x: number; y: number } {
+export function seatSpot(e: Readonly<Known<CrewedEntity>>, mounts: readonly MountDef[], seat: SeatDef, out = { x: 0, y: 0 }): { x: number; y: number } {
   const first = seat.mounts[0];
   if (first === undefined) return inFrame(e.x, e.y, e.angle, seat.at, out);
   const pivot = pivotOf(e, mounts[first]!, out);

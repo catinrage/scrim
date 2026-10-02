@@ -32,7 +32,7 @@ import { rosterRow } from "../sim/interest/roster";
 import { hearsAt, SOUNDS, type Sound } from "../sim/perception/hearing";
 import { pingSeenBy } from "../sim/pings";
 import { soundKind, soundRow } from "../sim/sounds";
-import type { SimView } from "../sim/view";
+import { ownSoldier, type SimView } from "../sim/view";
 import { eyeHeight } from "../sim/stance";
 import { EYE_HEIGHT, type TeamId } from "../sim/types";
 import { ShownVitals } from "../client/shown-vitals";
@@ -485,7 +485,7 @@ export class UiEvents {
   /** A decoy of the local player's side says the next sound, there, is its own (sim/decoys/decoy.ts; a side's event, as a ping is). */
   private onDecoy(e: SimEventMap["decoy"]): void {
     if (e.what !== "sound") return;
-    const me = this.sim.soldier(this.listener.localId);
+    const me = ownSoldier(this.sim, this.listener.localId);
     this.falseAt = me && pingSeenBy(this.sim.state, me, { by: e.ownerId, team: e.team }) ? { x: e.x, y: e.y } : null;
   }
 
@@ -520,7 +520,7 @@ export class UiEvents {
    * deafness, and — `masked`: a footstep — by rain and wind; `loud`: the share of the walls' cut it defies (a noise's own).
    */
   private heard(ear: { x: number; y: number }, x: number, y: number, reach: number, masked = false, loud?: number): boolean {
-    const me = this.sim.soldier(this.listener.localId);
+    const me = ownSoldier(this.sim, this.listener.localId);
     return hearsAt(this.sim, ear.x, ear.y, { x, y, reach, masked, ...(loud !== undefined ? { loud } : {}) }, me ? statusMod(me, "hearing") : 1) > 0;
   }
 

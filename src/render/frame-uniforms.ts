@@ -42,44 +42,47 @@ export const EYE_SIGHT_LIMIT = 48;
 const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
-/** [name, array size (null: a single vec4), comment]. APPEND-ONLY. */
+/**
+ * [name, array size (null: a single vec4)], and beside each what its four floats hold — a note of this file, not of
+ * the GLSL block (it would ship in every program: tools/glsl-strip.ts keeps comments out of the bundle). APPEND-ONLY.
+ */
 const LAYOUT = [
-  ["uCam", null, "camera centre xy, half view size xy (floor plane, tiles)"],
-  ["uCam2", null, "camera height, time, map width, map height"],
-  ["uCam3", null, "px size (tiles), loop zero, light count, shock count"],
-  ["uSunDir", null, "unit vector toward the sun xyz, time of day (hours)"],
-  ["uSunCol", null, "sun radiance rgb, penumbra softness"],
-  ["uSky", null, "sky ambient rgb, fraction reaching covered floors"],
-  ["uGround", null, "ground bounce rgb, AO strength"],
-  ["uEye", null, "eye xyz (fog of war), fog enabled 0..1"],
-  ["uFog", null, "outside: dim, desaturate, cool; focus cone cos"],
-  ["uFog2", null, "aim angle, focus dim, smoke count, 0"],
-  ["uEnv", null, "wind xy (m/s), gust 0..1, heat shimmer 0..1"],
-  ["uLightA", "MAX_LIGHTS", "position xy, height, radius"],
-  ["uLightB", "MAX_LIGHTS", "colour rgb (HDR), occlusion row (-1 = unshadowed)"],
-  ["uLightC", "MAX_LIGHTS", "cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT"],
-  ["uShockA", "MAX_SHOCKS", "centre xy, radius, strength"],
-  ["uShockB", "MAX_SHOCKS", "width, kind (0 ring, 1 haze), a fan's direction over the cosine of its half angle (zero: the whole ring)"],
-  ["uSmoke", "MAX_SMOKES", "centre xy, radius (m), density 0..1"],
-  ["uWorld", null, "sun-shadow caster count, 0, 0, 0"],
-  ["uCasterA", "MAX_CASTERS", "caster base xy, top height (m), body radius (m)"],
-  ["uCasterB", "MAX_CASTERS", "caster kind (0 cylinder, 1 palm), seed, crown radius (m), sway (rad)"],
-  ["uArcs", "MAX_ARCS", "damage arcs: world angle toward the source (y down), strength 0..1, 0, 0"],
-  ["uCarve", null, "smoke carve count, 0, 0, 0"],
-  ["uCarveA", "MAX_CARVES", "smoke carve axis: end a xy, end b xy (m; a = b for a blast)"],
-  ["uCarveB", "MAX_CARVES", "smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0"],
-  ["uLightD", "MAX_LIGHTS", "light falloff: distance² coefficient (LIGHT_FALLOFF by default); smoke rows 1/0, its clouds' ground (m), their mask (bits of uSmoke)"],
-  ["uWeather", null, "weather: rain, snow, mist (0..1), extinction of the air (1/m)"],
-  ["uWeather2", null, "ground: wet, puddles, snow cover (0..1); the eye's sight limit (m)"],
-  ["uWeather3", null, "blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)"],
-  ["uWeather4", null, "lightning: unit vector toward the strike (xyz, z up), overcast (0..1)"],
-  ["uWeather5", null, "drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)"],
-  ["uSmokeLit", null, "lights whose light crosses smoke (their smoke rows: uLightD.y), the clouds that swallow light (bits of uSmoke), 0, 0"],
-  ["uSmokeFloodA", "MAX_SMOKES", "smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)"],
-  ["uSmokeFloodB", "MAX_FLOOD_ROWS", "smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number"],
-  ["uMelt", null, "heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies"],
-  ["uEyeView", null, "the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)"],
-] as const satisfies readonly (readonly [string, ArraySize | null, string])[];
+  ["uCam", null], // camera centre xy, half view size xy (floor plane, tiles)
+  ["uCam2", null], // camera height, time, map width, map height
+  ["uCam3", null], // px size (tiles), loop zero, light count, shock count
+  ["uSunDir", null], // unit vector toward the sun xyz, time of day (hours)
+  ["uSunCol", null], // sun radiance rgb, penumbra softness
+  ["uSky", null], // sky ambient rgb, fraction reaching covered floors
+  ["uGround", null], // ground bounce rgb, AO strength
+  ["uEye", null], // eye xyz (fog of war), fog enabled 0..1
+  ["uFog", null], // outside: dim, desaturate, cool; focus cone cos
+  ["uFog2", null], // aim angle, focus dim, smoke count, 0
+  ["uEnv", null], // wind xy (m/s), gust 0..1, heat shimmer 0..1
+  ["uLightA", "MAX_LIGHTS"], // position xy, height, radius
+  ["uLightB", "MAX_LIGHTS"], // colour rgb (HDR), occlusion row (-1 = unshadowed)
+  ["uLightC", "MAX_LIGHTS"], // cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT
+  ["uShockA", "MAX_SHOCKS"], // centre xy, radius, strength
+  ["uShockB", "MAX_SHOCKS"], // width, kind (0 ring, 1 haze), a fan's direction over the cosine of its half angle (zero: the whole ring)
+  ["uSmoke", "MAX_SMOKES"], // centre xy, radius (m), density 0..1
+  ["uWorld", null], // sun-shadow caster count, 0, 0, 0
+  ["uCasterA", "MAX_CASTERS"], // caster base xy, top height (m), body radius (m)
+  ["uCasterB", "MAX_CASTERS"], // caster kind (0 cylinder, 1 palm), seed, crown radius (m), sway (rad)
+  ["uArcs", "MAX_ARCS"], // damage arcs: world angle toward the source (y down), strength 0..1, 0, 0
+  ["uCarve", null], // smoke carve count, 0, 0, 0
+  ["uCarveA", "MAX_CARVES"], // smoke carve axis: end a xy, end b xy (m; a = b for a blast)
+  ["uCarveB", "MAX_CARVES"], // smoke carve: open radius (m), its cloud's index in uSmoke, fill 0 fresh .. 1 closed, 0
+  ["uLightD", "MAX_LIGHTS"], // light falloff: distance² coefficient (LIGHT_FALLOFF by default); smoke rows 1/0, its clouds' ground (m), their mask (bits of uSmoke)
+  ["uWeather", null], // weather: rain, snow, mist (0..1), extinction of the air (1/m)
+  ["uWeather2", null], // ground: wet, puddles, snow cover (0..1); the eye's sight limit (m)
+  ["uWeather3", null], // blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)
+  ["uWeather4", null], // lightning: unit vector toward the strike (xyz, z up), overcast (0..1)
+  ["uWeather5", null], // drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)
+  ["uSmokeLit", null], // lights whose light crosses smoke (their smoke rows: uLightD.y), the clouds that swallow light (bits of uSmoke), 0, 0
+  ["uSmokeFloodA", "MAX_SMOKES"], // smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)
+  ["uSmokeFloodB", "MAX_FLOOD_ROWS"], // smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number
+  ["uMelt", null], // heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies
+  ["uEyeView", null], // the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)
+] as const satisfies readonly (readonly [string, ArraySize | null])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
 
@@ -103,7 +106,7 @@ export const FRAME_BLOCK_GLSL = `${Object.entries(ARRAY_SIZES)
   .map(([define, n]) => `#define ${define} ${n}`)
   .join("\n")}
 layout(std140) uniform Frame {
-${LAYOUT.map(([name, size, note]) => `  vec4 ${name}${size ? `[${size}]` : ""}; // ${note}`).join("\n")}
+${LAYOUT.map(([name, size]) => `  vec4 ${name}${size ? `[${size}]` : ""};`).join("\n")}
 };`;
 
 export interface PackDims {

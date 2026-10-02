@@ -8,6 +8,13 @@
  *
  * What the type rules out, at any depth:
  *
+ * - **what a client is not sent** (docs/plan principle 6): the state the
+ *   view shows is the state as a client may know it (sim/known.ts, cut by
+ *   the field groups a server's filter sends by) — a bot's mind, the dice, a
+ *   shot counter, a decoy's script are not on it, and a side's or an owner's
+ *   field is there perhaps absent. One's own soldier and one's own things are
+ *   known with theirs (`ownSoldier`, `ownThing`). In single player the client
+ *   happens to hold the whole match; its code cannot tell;
  * - the sim's own mutators: `step`, `dispatch`, `addSoldier`, `reset`, `emit`,
  *   the hooks … are simply not on the view;
  * - writes into the state: every field is read-only (`Frozen`), and an
@@ -17,11 +24,13 @@
  *   there) and what they return is frozen; the map's `setTile` and
  *   `applyTiles` cannot be called.
  *
- * A frozen value is still assignable to its plain type, so the sim's query
- * functions — `friendly(st, a, b)`, `eyeHeight(s)`, `links(world)` … — take
- * it as it is: the read side of the sim is called as before. A sim function
- * that changes the sim takes its whole context (`SimContext`: its `emit`,
- * its hooks) or its entity store (`World`), neither of which a view is:
+ * A frozen value is still assignable to its plain type — the plain type of
+ * what a client may know —, so the sim's query functions — `friendly(st, a,
+ * b)`, `eyeHeight(s)`, `links(world)` … —, which are written against that,
+ * take it as it is: the read side of the sim is called as before. A sim
+ * function that changes the sim takes its whole context (`SimContext`: its
+ * `emit`, its hooks) or its entity store (`World`), and one that reads the
+ * whole takes the whole (`SimWhole`, a `Soldier`), none of which a view is:
  * `SimRead` and `WorldRead` (sim/context.ts) are all a query may ask for.
  * (What is left open: a function that writes a soldier or an entity it is
  * handed — `restock(s)` — takes a frozen one too. None is called from the
@@ -31,8 +40,10 @@ import type { AreaEntity } from "./areas/types";
 import type { LoggedAction } from "./actions";
 import type { TileChange } from "./damage/types";
 import type { EventStamp, SimEvent, SimEventMap } from "./events";
+import type { WorldRead } from "./context";
 import type { GameMap } from "./game-map";
-import type { SimRules, SimState, Soldier } from "./state";
+import type { Known, KnownEntity, KnownSoldier, KnownState, Own, OwnSoldier } from "./known";
+import type { SimRules } from "./state";
 import type { ModeOptions } from "./teams/modes";
 import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
@@ -85,28 +96,32 @@ export interface GameMapView extends GameMap {
   resetTile(this: never, i: number): boolean;
 }
 
-// (`any`: the kind's own entity type is read off it below.)
-type AnyKind = EntityKindDef<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type EntityOf<K> = K extends EntityKindDef<infer E> ? E : never;
-/** `World.all`, its entities frozen: the signature a call picks first (the store's own stays behind it, so the view still passes where the store's queries are asked for). */
-type FrozenAll = <K extends AnyKind>(kind: K) => readonly Frozen<EntityOf<K>>[];
+// (`any`: what a client may know of the kind's entities is read off it below.)
+type AnyKind = EntityKindDef<any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+/** What a client may know of an entity of kind `K` (the kind's own word: sim/world/entity.ts `EntityKindDef`'s `V`). */
+type KnownOf<K> = K extends EntityKindDef<any, infer V> ? V : never; // eslint-disable-line @typescript-eslint/no-explicit-any
+/**
+ * The store's `all`, what it finds frozen: the signature a call picks first (the queries' own stays behind it, so the
+ * view still passes where the store's queries are asked for).
+ */
+type FrozenAll = <K extends AnyKind>(kind: K) => readonly Frozen<KnownOf<K>>[];
 
 /**
- * The entity store, to query: its queries alone (sim/context.ts `WorldRead`), and what they find is frozen. It is no
- * `World`: nothing is spawned, removed or re-indexed through it, and no sim function that takes the store can be
- * handed it.
+ * The entity store, to query: its queries alone (sim/context.ts `WorldRead`), and what they find is frozen, and is
+ * what a client may know (sim/known.ts: nothing of the server's). It is no `World`: nothing is spawned, removed or
+ * re-indexed through it, and no sim function that takes the store can be handed it.
  */
 export interface WorldView extends Pick<World, "hasFootprints" | "hasBlockers" | "near" | "along"> {
-  get(id: number): Frozen<Entity> | undefined;
-  all: FrozenAll & World["all"];
-  sightBlockers(): readonly Frozen<AreaEntity>[];
-  soldier(id: number): Frozen<Soldier> | undefined;
+  get(id: number): Frozen<KnownEntity> | undefined;
+  all: FrozenAll & WorldRead["all"];
+  sightBlockers(): readonly Frozen<Known<AreaEntity>>[];
+  soldier(id: number): Frozen<KnownSoldier> | undefined;
 }
 
 /** The sim, to read (see the header). */
 export interface SimView {
-  /** The whole state, frozen. */
-  readonly state: Frozen<SimState>;
+  /** The state as a client may know it (sim/known.ts: nothing of the server's in it), frozen. */
+  readonly state: Frozen<KnownState>;
   readonly map: GameMapView;
   readonly world: WorldView;
   /** Subscribe to what happens (handlers run once each tick is whole; they read, never write). */
@@ -117,11 +132,39 @@ export interface SimView {
   readonly log: readonly Frozen<SimEvent>[];
   /** Every action taken, with the tick it took effect on (sim/actions.ts). */
   readonly actionLog: readonly Frozen<LoggedAction>[];
-  readonly seed: number;
+  // (Not on the view: the seed the match's dice start from. It is the server's, as the dice are.)
   readonly modeOptions: ModeOptions;
-  soldier(id: number): Frozen<Soldier> | undefined;
+  soldier(id: number): Frozen<KnownSoldier> | undefined;
   /** FNV hash of the whole state. */
   stateHash(): number;
+}
+
+/**
+ * Soldier `id` of the view as its own player knows it: its side's and its own fields there (sim/known.ts
+ * `OwnSoldier`: its ammunition, its timers, what it picked, who is noticing it). `id` is the soldier the client's
+ * player is (`ClientContext.localId`) — the one body a client is sent whole but for the server's own
+ * (sim/interest/bodies.ts) —, so this is where client code says "mine"; tests/boundary-known.test.ts holds every
+ * call to that id. Anyone else's soldier a client knows without those fields: read them off `view.soldier(id)`, where
+ * the type has them perhaps absent, and say what is done without them.
+ */
+export function ownSoldier(view: Pick<SimView, "soldier">, id: number): Frozen<OwnSoldier> | undefined {
+  return view.soldier(id) as Frozen<OwnSoldier> | undefined;
+}
+
+/** Is `s` the client's own soldier (`id`: `ClientContext.localId`)? Then it is known as its own player knows it (`ownSoldier`). */
+export function isOwn(s: Frozen<KnownSoldier>, id: number): s is Frozen<OwnSoldier> {
+  return s.id === id;
+}
+
+/**
+ * Thing `e` (a record of kind `E`: name it) as its owner knows it — its owner's fields there (sim/known.ts `Own`: a
+ * drone's battery and link, a hull's hit points) — when `mine`, the client's own soldier, owns it or sits in it: whom
+ * a server sends them to (sim/interest/knowledge.ts). Else undefined: a client knows it without them.
+ */
+export function ownThing<E extends Entity>(e: Frozen<Known<E>> | undefined | null, mine: Readonly<OwnSoldier>): Frozen<Own<E>> | undefined {
+  if (!e) return undefined;
+  const thing = e as unknown as { readonly owner: number; readonly seats?: readonly number[] };
+  return thing.owner === mine.id || thing.seats?.includes(mine.id) === true ? (e as unknown as Frozen<Own<E>>) : undefined;
 }
 
 export type { SimRead, WorldRead } from "./context";

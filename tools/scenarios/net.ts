@@ -1,216 +1,85 @@
 /**
- * Joining a server (docs/plan M8a): the menu's Join a server, the join screen
- * while a server is asked and when it would not have the client, and a match
- * on a real server with another client in it — the page a real client, the
- * server a real one on a port of this machine (server/dedicated.ts behind
- * server/ws-host.ts, on its own 64 Hz loop), the other client a headless one
- * (tools/net-client.ts).
+ * net track scenarios (the client's timing on a link that takes time:
+ * client/net/, `?ping=…`):
  *
- *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts net [outDir]
- *
- * What it checks through the page, as a player would go: the main list has
- * Join a server and still fits; the address is typed on its line by the
- * keyboard itself; a server that never answers is waited for behind the join
- * screen, and given up on by Escape; a server that is full says so, and the
- * way back is the menu as it stood; a real server lets the page in — it is a
- * guest there: no sandbox panel, no Restart —, the other client's coming is
- * said in the feed, and the pause menu's way out is the menu again, the
- * server told. A check that fails, fails the run.
- *
- * Stills (NET_STILLS=join,match limits them; NET_STILLS=none takes none):
- * `join` (the address line, the addresses remembered), `connecting`,
- * `failed`, `match` (two clients in one match: the scoreboard up).
+ * - `net-graph`: Team Deathmatch on Dust Yard over a link of ping 100 ± 10
+ *   (the server still in the page, on its own clock), the player running
+ *   among bots that fight: a few seconds in, with the net graph up. Fails
+ *   when the link reads wrong (the ping, the states a second, the buffer),
+ *   when the server held more than a handful of ticks, or when the player's
+ *   own soldier is not where its keys put it (it must be ahead of the
+ *   server's).
+ * - `net-duel`: a duel at ping 100 ± 10, seen from each side: the player and
+ *   an enemy exchange fire in the yard — a still from the player's side, then
+ *   (the sandbox's take-over) from the enemy's, both through the same link.
  */
 import type { Page } from "playwright-core";
-import { configOf } from "../../server/config";
-import { Dedicated } from "../../server/dedicated";
-import { startLoop } from "../../server/loop";
-import { listenWs, type WsHost } from "../../server/ws-host";
-import type { DoorEnd } from "../../src/server/door";
-import { HeadlessClient, wander } from "../net-client";
-import { asDesktop, fail, reopenLive, run, type Scenarios } from "./common";
-import { settle } from "./ui-kit";
+import { fail, reopen, run, type Scenarios } from "./common";
+import { check, get, shot, step } from "./ui-kit";
 
-const check = (ok: boolean, what: string): void => {
-  if (ok) console.log(`[net] ok: ${what}`);
-  else fail(what);
-};
-
-const json = async <T>(page: Page, js: string): Promise<T> => JSON.parse((await run(page, `JSON.stringify(${js})`)) as string) as T;
-const until = (page: Page, js: string, timeout = 60_000): Promise<unknown> => page.waitForFunction(js, null, { timeout, polling: 50 });
-
-interface Served {
-  readonly dedicated: Dedicated;
-  readonly host: WsHost;
-  readonly address: string;
-  readonly log: string[];
-  stop(): void;
+interface Net {
+  ping: number;
+  jitter: number;
+  states: number;
+  behind: number;
+  room: number;
+  rate: number;
+  lead: number;
+  correction: number;
+  exact: number;
+  replayed: number;
+  held: number;
 }
 
-/** A server as `bun run server` makes one, on a free port, on its own clock. */
-function serve(config: Readonly<Record<string, unknown>>): Served {
-  const made = configOf({ port: 0, host: "127.0.0.1", logEvery: 0, ...config });
-  if (made.errors.length > 0) throw new Error(made.errors.join("; "));
-  const log: string[] = [];
-  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line), seed: 11 });
-  const host = listenWs({ port: 0, hostname: "127.0.0.1", origins: made.config.origins, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
-  const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds) });
-  return {
-    dedicated,
-    host,
-    address: `localhost:${host.port}`,
-    log,
-    stop() {
-      loop.stop();
-      host.stop();
-    },
-  };
+const net = (page: Page): Promise<Net | null> => get<string>(page, "JSON.stringify(__scrim.ext.net.stats())").then((s) => JSON.parse(s) as Net | null);
+
+async function graph(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await reopen(page, "mode=tdm&map=dust-yard&bots=2v3&ai=1&ping=100&jitter=10");
+  await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true }); g.applySettings(); })()`);
+  // Six seconds of running about: a turn every second and a half, firing as it goes.
+  for (let i = 0; i < 4; i++) await step(page, 1.5, { moveX: Math.cos(i * 1.9), moveY: Math.sin(i * 1.9), buttons: i % 2 });
+  const n = await net(page);
+  if (!n) return fail("no net stats: the link takes no time");
+  console.log(`[net] ${JSON.stringify(n)}`);
+  check(n.ping > 85 && n.ping < 106, `the ping reads about 100 ms (${n.ping.toFixed(1)})`);
+  check(n.states >= 60 && n.states <= 68, `64 states a second arrive (${n.states})`);
+  check(n.behind >= 31 && n.behind < 50, `the world is drawn about two states behind (${n.behind.toFixed(1)} ms)`);
+  check(n.lead > n.ping && n.lead < n.ping + 80, `commands are stamped a round trip and a little ahead (${n.lead.toFixed(1)} ms)`);
+  check(n.held <= 2, `the server held hardly a tick (${n.held} in the last second)`);
+  check(n.exact > 0.95, `the prediction is exact (${(n.exact * 100).toFixed(1)} %)`);
+  // The player's own body is ahead of the server's: running, by about the lead's worth of ground.
+  // (`game.sim` is the server's sim here, the stepped one; `game.driver.view` is the replica the picture draws.)
+  await step(page, 0.5, { moveX: 1, moveY: 0 });
+  const ahead = await get<number>(page, `(() => { const g = __scrim.game; const mine = g.driver.view.soldier(g.localId); const truth = g.sim.soldier(g.localId); return mine.x - truth.x; })()`);
+  console.log(`[net] running east, the picture's own soldier is ${ahead.toFixed(3)} m ahead of the server's`);
+  check(ahead > 0.1 && ahead < 1.2, `running, the player's own soldier is drawn ahead of the server's (${ahead.toFixed(2)} m)`);
+  await shot(page, snap, "net-graph");
 }
 
-interface NetStatus {
-  screen: string;
-  server: string | null;
-  remote: boolean;
-  guest: boolean;
-  you: number;
-  tick: number;
-  players: string[];
-  bots: number;
-  failure: { kind: string; title: string; message: string } | null;
+async function duel(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await reopen(page, "map=dust-yard&bots=0v1&ai=0&ping=100&jitter=10");
+  const who = await get<{ me: number; enemy: number }>(page, `(() => { const g = __scrim.game; const me = g.localId; return { me, enemy: g.sim.state.soldiers.find((s) => s.id !== me).id }; })()`);
+  await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, fogOfWar: true }); g.applySettings(); __scrim.timeOfDay("noon"); })()`);
+  // Face to face on the courtyard's open sand, seven metres apart, both firing.
+  const [ax, bx, y] = [24.5, 31.5, 14.5];
+  await run(page, `__scrim.teleport(${ax}, ${y}, ${who.me}); __scrim.teleport(${bx}, ${y}, ${who.enemy}); __scrim.setAim(${bx}, ${y})`);
+  await run(page, `__scrim.game.puppets.set(${who.enemy}, { aimAngle: Math.PI, aimDist: ${bx - ax}, buttons: __scrim.BUTTON.Fire })`);
+  await step(page, 1.2, { buttons: 1 });
+  const seen = await get<boolean>(page, `(() => { const g = __scrim.game; return g.driver.view.soldier(${who.enemy}) !== undefined && g.visibility.canSeeSoldier(${bx}, ${y}, 1.5, ${who.enemy}); })()`);
+  check(seen, "from the player's side, the enemy is in sight");
+  await shot(page, snap, "duel-player-side");
+  const mine = await net(page);
+  // The other side: the sandbox's take-over puts the player in the enemy's body, through the same link.
+  await run(page, `__scrim.game.puppets.clear(); __scrim.game.takeControl(${who.enemy}); __scrim.game.puppets.set(${who.me}, { aimAngle: 0, aimDist: ${bx - ax}, buttons: __scrim.BUTTON.Fire }); __scrim.setAim(${ax}, ${y})`);
+  await step(page, 1.2, { buttons: 1 });
+  const local = await get<number>(page, "__scrim.game.localId");
+  check(local === who.enemy, `the player is the other soldier now (${local})`);
+  const theirs = await net(page);
+  check(!!mine && !!theirs && theirs.ping > 85 && theirs.ping < 106, `the same link from the other side (ping ${theirs?.ping.toFixed(1)})`);
+  // Both heard the other's fire through the link: the shots are the server's, a ping and a buffer late.
+  const shots = await get<number>(page, `__scrim.game.sim.soldier(${who.me}).shotCount + __scrim.game.sim.soldier(${who.enemy}).shotCount`);
+  check(shots > 8, `both fired (${shots} rounds)`);
+  await shot(page, snap, "duel-enemy-side");
 }
 
-const status = (page: Page): Promise<NetStatus> => json<NetStatus>(page, "__scrim.ext.net.status()");
-const joinScreen = (page: Page): Promise<{ title: string; text: string; answers: { id: string; label: string }[] } | null> => json(page, "__scrim.ext.net.join()");
-
-export const NET_SCENARIOS: Scenarios = {
-  async net(page, snap) {
-    const wanted = (process.env.NET_STILLS ?? "join,connecting,failed,match").split(",");
-    // (A busy GPU draws this page's frames far apart: what is still moving in is finished before a still is taken.)
-    const still = async (name: string): Promise<void> => {
-      if (!wanted.includes(name)) return;
-      await settle(page);
-      await page.waitForTimeout(400);
-      await snap(name);
-    };
-    // A server that takes a socket and never says a word (the connecting screen is looked at while it is waited for),
-    // one that is full, and one to play on.
-    const silent = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
-    const full = serve({ bots: "1v1", maxPlayers: 1, name: "Full house" });
-    const real = serve({ bots: "3v3", maxPlayers: 4, name: "Friday night" });
-    const others: HeadlessClient[] = [];
-    try {
-      others.push(await HeadlessClient.join(full.address, "Holder"));
-      // The page as the desktop app's (its main list has Quit: four entries), on the real-time loop, remembering two servers.
-      await asDesktop(page);
-      await page.addInitScript(`localStorage.setItem("scrim:servers:recent", ${JSON.stringify(JSON.stringify(["ws://192.168.1.20:4477", "ws://scrim.example.org:4500"]))}); localStorage.setItem("scrim:player:name", "Ada");`);
-      await reopenLive(page, "menu=1");
-      await until(page, "__scrim.screen === 'menu' && document.querySelector('#shell')?.dataset.state === 'in'");
-      await page.waitForTimeout(1800);
-
-      // The main list: Play, Join a server, Settings, Quit — all of it inside the screen.
-      const entries = await json<{ label: string; bottom: number }[]>(page, `[...document.querySelectorAll(".shell-list--main .k-entry")].map((b) => ({ label: b.querySelector(".k-entry-label").textContent, bottom: b.getBoundingClientRect().bottom }))`);
-      check(entries.map((e) => e.label).join("|") === "Play|Join a server|Settings|Quit", `the main list is Play, Join a server, Settings, Quit (${entries.map((e) => e.label).join(", ")})`);
-      const foot = (await run(page, `document.querySelector(".shell-foot").getBoundingClientRect().top`)) as number;
-      const blurb = (await run(page, `document.querySelector(".shell-panel[data-level=main] .shell-blurb").getBoundingClientRect().bottom`)) as number;
-      check(blurb <= foot, `the main list and its blurb end above the foot (${Math.round(blurb)} ≤ ${Math.round(foot)} px)`);
-
-      // Down to Join a server, in: the address line has the keyboard, and what is typed is its text.
-      await page.keyboard.press("ArrowDown");
-      await page.keyboard.press("Enter");
-      await until(page, "__scrim.ext.shell.state().level === 'join'");
-      await page.keyboard.type(`localhost:${silent.port}`);
-      const typed = await json<{ level: string; focus: number; join: { address: string } | null }>(page, "__scrim.ext.shell.state()");
-      check(typed.join?.address === `localhost:${silent.port}` && typed.focus === 0, `the address typed on the keyboard is on its line (${typed.join?.address})`);
-      const name = (await run(page, `document.querySelectorAll(".k-input-text")[1].value`)) as string;
-      const recents = await json<string[]>(page, `[...document.querySelectorAll(".shell-recent-address")].map((n) => n.textContent)`);
-      check(name === "Ada" && recents.join("|") === "192.168.1.20:4477|scrim.example.org:4500", `the name and the addresses the page remembers are listed (${name}; ${recents.join(", ")})`);
-      await page.waitForTimeout(500);
-      await still("join");
-
-      // An address that is none is said under the lines, and nothing is asked.
-      await run(page, `__scrim.ext.shell.type("address", "two words")`);
-      await page.keyboard.press("Enter");
-      const refused = await json<{ join: { error: string } }>(page, "__scrim.ext.shell.state()");
-      check(refused.join.error.includes("is not an address") && (await status(page)).screen === "menu", `an address that is none is said, and nothing is asked ("${refused.join.error}")`);
-
-      // A server that does not answer: the join screen says it is being asked; Escape gives up, and the menu is as it stood.
-      await run(page, `__scrim.ext.shell.type("address", "localhost:${silent.port}")`);
-      await page.keyboard.press("Enter");
-      await until(page, "__scrim.ext.net.status().screen === 'connecting'");
-      const asking = await joinScreen(page);
-      check(asking?.title === "Connecting" && asking.text.includes(`localhost:${silent.port}`) && asking.answers.map((a) => a.id).join() === "cancel", `the join screen says the server is being asked, with the way to give up (${asking?.title}: ${asking?.text})`);
-      await page.waitForTimeout(600);
-      await still("connecting");
-      await page.keyboard.press("Escape");
-      await until(page, "__scrim.ext.net.status().screen === 'menu'");
-      check((await joinScreen(page)) === null && (await json<{ level: string }>(page, "__scrim.ext.shell.state()")).level === "join", "Escape gives up: the menu is as it stood, on Join a server");
-
-      // A server that is full: its own words, and the ways on.
-      await run(page, `__scrim.ext.shell.type("address", "${full.address}")`);
-      await page.keyboard.press("Enter");
-      await until(page, "__scrim.ext.net.status().screen === 'failed'");
-      const failed = await joinScreen(page);
-      const why = (await status(page)).failure;
-      check(why?.kind === "refused" && failed?.title === "Server full" && failed.text === "The server is full." && failed.answers.map((a) => a.id).join() === "retry,leave", `a full server says so, with the ways on (${failed?.title}: ${failed?.text})`);
-      await page.waitForTimeout(600);
-      await still("failed");
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("Enter");
-      await until(page, "__scrim.ext.net.status().screen === 'menu'");
-      check((await joinScreen(page)) === null, "Main menu: the menu again, as it stood");
-
-      // The real server: the page is in its match, a guest — and another client comes.
-      await run(page, `__scrim.ext.shell.type("address", "${real.address}")`);
-      await page.keyboard.press("Enter");
-      await until(page, "__scrim.ready && __scrim.screen === 'playing' && __scrim.ext.net.status().you >= 0", 180_000);
-      const mine = await status(page);
-      check(mine.remote && mine.guest && mine.server === real.address && mine.players.join() === "Ada" && mine.bots === 5, `the page plays on the server as Ada, a guest, in a bot's place (${JSON.stringify({ players: mine.players, bots: mine.bots })})`);
-      check(real.log.some((l) => l.startsWith('ready: "Ada"')), "the server says she is in");
-      const bo = await HeadlessClient.join(real.address, "Bo");
-      others.push(bo);
-      bo.enter();
-      const play = wander(3);
-      const walking = setInterval(() => bo.advance(1 / 64, play), 1000 / 64);
-      try {
-        await until(page, `__scrim.ext.net.status().players.join() === "Ada,Bo"`);
-        await until(page, `__scrim.ext.ui.feed().some((r) => r.note === "joined" && r.victim === "Bo")`);
-        check(true, "the other client's coming is in the roster and said in the feed");
-        // A guest has no sandbox panel, and no Restart.
-        await page.keyboard.press("F1");
-        await page.waitForTimeout(200);
-        const layer = (await run(page, "__scrim.ext.ui.layer()")) as string;
-        const sandboxKey = (await run(page, `document.querySelector('[data-ui="keys-sandbox"]').hidden`)) as boolean;
-        check(layer === "none" && sandboxKey, `F1 opens no sandbox panel for a guest, and its key is off the reminder (layer ${layer})`);
-        // Both clients move in the one match: the page walks, and the server has her where the page has her.
-        await page.keyboard.down("KeyD");
-        await page.waitForTimeout(1500);
-        await page.keyboard.up("KeyD");
-        const after = await status(page);
-        const truth = real.dedicated.match.sim.soldier(after.you);
-        check(after.tick > mine.tick + 60 && truth !== undefined && truth.name === "Ada", `the match goes on at the page (tick ${mine.tick} → ${after.tick})`);
-        await page.keyboard.down("Tab");
-        await page.waitForTimeout(700);
-        await still("match");
-        await page.keyboard.up("Tab");
-        // The pause menu: no Restart on a server; Main menu leaves it, and the server hears.
-        await page.keyboard.press("Escape");
-        await until(page, "__scrim.ext.ui.layer() === 'pause'");
-        const pause = await json<string[]>(page, `[...document.querySelectorAll(".pause .k-entry-label")].map((n) => n.textContent)`);
-        check(pause.join("|") === "Resume|Settings|Main menu|Quit", `the pause menu on a server: ${pause.join(", ")}`);
-        await run(page, "__scrim.ext.session.leave()");
-        await until(page, "__scrim.screen === 'menu'", 120_000);
-        await page.waitForTimeout(300);
-        check(real.log.some((l) => l.startsWith('leave: "Ada"') && l.includes("is back")), `the server heard her leave, and her bot is back (${real.log.filter((l) => l.startsWith("leave")).join(" / ")})`);
-        const back = await json<string[]>(page, `[...document.querySelectorAll(".shell-recent-address")].map((n) => n.textContent)`);
-        check(back[0] === real.address, `the server she played on is the first of the addresses remembered (${back.join(", ")})`);
-      } finally {
-        clearInterval(walking);
-      }
-    } finally {
-      for (const c of others) c.leave();
-      silent.stop(true);
-      full.stop();
-      real.stop();
-    }
-  },
-};
+export const NET_SCENARIOS: Scenarios = { "net-graph": graph, "net-duel": duel };

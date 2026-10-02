@@ -18,7 +18,7 @@
  * client that is sent every death keeps its corpses by: client/systems/soldier-corpses.ts). A body the player's
  * client holds that goes so is taken away at once (`gone`: how many have fallen since is everyone's to know).
  */
-import type { SimRead } from "../context";
+import type { SimWhole } from "../context";
 import type { SimEventMap } from "../events";
 import { viewSeesFallen } from "../perception/player";
 import type { Soldier } from "../state";
@@ -47,7 +47,7 @@ export interface Fall {
   capped: boolean;
 }
 
-function soldierOf(ctx: SimRead, id: number): Soldier | undefined {
+function soldierOf(ctx: SimWhole, id: number): Soldier | undefined {
   for (const s of ctx.state.soldiers) if (s.id === id) return s;
   return undefined;
 }
