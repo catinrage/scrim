@@ -9,13 +9,34 @@
 owner: servers are self-hosted only for now (D21), so M9.4 is "connect by address" (LAN discovery optional) with no
 master list service; and the server records every match as a replay file that players can download and share (D23).
 
-**Status (2026-10-02).** The headless server exists since M8a (`bun run server`: `server/main.ts`). Under way,
-`track/net-host`, the part that lets two people play: the server compiled to a program of its own (Windows and Linux),
-"Host a game" in the app (the app starts that program as a child, joins it as its operator and shows the addresses to
-give), a team pick in the ready step, an empty server that pauses. **Decided by the lead:** one server program for
-everything — the app does not serve from its page (a hidden window would stall everyone) nor from a second
-implementation on Node; by address only (D21: no list, no relay); a mode says as data whether it can be played over a
-link (Team Deathmatch, Deathmatch and the sandbox can; Heist not until its design for more than one human is made).
+**Status (2026-10-02).** The headless server exists since M8a (`bun run server`: `server/main.ts`), and since
+`track/net-host` two people can play:
+- **The server is a program of its own** (`bun run server:build`): `scrim-server.exe` (Windows, 83 MB) and
+  `scrim-server` (Linux, 78 MB), each with its maps, modes and content inside; the Linux one was run alone in an empty
+  folder with two clients (`bun tools/server-check.ts`). The app ships the Windows one in its resources (the app:
+  76 files, 454 MB).
+- **Host a game, in the app:** a menu entry with the Play setup plus the seats, the most players and the port. The app
+  starts the server as a child (an argument list it writes itself, no shell; a fresh token in the child's environment
+  alone makes the host its operator), waits for its "listening" line (a taken port, a missing program and a server
+  that stops each say so), and the page joins it. The pause menu shows the address to give, with Copy and the
+  sentence about forwarding the port; leaving or quitting stops the server (the child ends when its stdin closes: a
+  crash of the app stops it too), and the guests are back at their menu with "The host ended the game". The page may
+  ask the app only to host a validated setup and to stop.
+- **A team pick** in the ready step (`ready {side}`): the sides with their head counts, "auto" first (the side with
+  fewest people, then fewest bodies); a full side or a free-for-all refuses in words. A restart keeps sides.
+- **An empty dedicated server pauses** its match (`--idle=run` keeps it going).
+- **Checked** (`bun run desktop:host`): one packaged app hosts through its menu, a second joins the address shown, both
+  on one side at the same spots, each sees the other walk; the host leaves and the guest is told at its menu.
+- **Found by its security review and fixed:** any guest could end the server with one message; a guest who never
+  readied held a seat for good; a guest could forge log lines; two servers could be spawned by a double ask.
+- **Not tried by anyone:** the LAN and a second machine (the check binds the loopback; Windows' firewall prompt has
+  not been met). The host has no Restart yet. The host's menu is still headed "Paused", though it pauses nothing.
+- **Decided by the lead:** one server program for everything — the app does not serve from its page (a hidden window
+  would stall everyone) nor from a second implementation on Node; by address only (D21: no list, no relay); Heist is
+  not hosted until its design for more than one human is made. A cap of connections per address and a kick for the
+  host come with the admin commands (M9.2). The app's Electron fuses (no `RunAsNode`) and what a public release owes
+  for the server's runtime (Bun carries JavaScriptCore, LGPL: notices are in; relinking instructions are Bun's own)
+  are checked before anything is published — the owner's call. A hosted match is live: the host's menu pauses nothing.
 
 ---
 

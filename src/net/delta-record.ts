@@ -8,7 +8,9 @@
  * **The second** takes the fields that move by themselves, in the plan's order, each against where its step takes
  * the client's own from the record as the first pass left it (a step reads only fields that have none, or that
  * stepped before it): met there, nothing is said. One that did not move at all is sent as the value the client
- * already has, and rests from then on, on both sides (net/delta-steps.ts), until it is next sent.
+ * already has, and rests from then on, on both sides (net/delta-steps.ts), until it is next sent. (A step that did
+ * not move its field — a thing that stands, a timer run out — is not worked out again until something of the record
+ * changes: most of a state stands still.)
  *
  * Reading a record's fields by their names instead — a function made ahead for each plan from the sim's tables —
  * was built and measured (M8a): two to four times quicker on one record walked over and over, and no quicker, or
@@ -40,6 +42,8 @@ let live64 = new Float64Array(512);
 /** What the client had of each before the tick (a step that follows may read it: a path's axes). */
 let was64 = new Float64Array(512);
 const odd = new Map<number, Plain>();
+
+/** Room on the stacks for `steps` more values. */
 function room(steps: number): void {
   const grown = new Float64Array((walk.top + steps) * 2);
   grown.set(live64);
@@ -82,8 +86,10 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     const a = vals[p];
     const bit = layout.stepBit[j]!;
     let want = a;
-    // (One that rests takes no step: it was held where it was, and stays until it is next sent.)
-    if (ticks > 0 && (kept.r & bit) === 0) {
+    // (One that rests takes no step: it was held where it was, and stays until it is next sent. And one whose step
+    // did not move it is not asked again while the record stands as it did: `Kept.q`.)
+    const asked = ticks > 0 && ((kept.r | kept.q) & bit) === 0;
+    if (asked) {
       const by = layout.stepBy[j]!;
       const on = layout.stepWhile[j]!;
       const of = layout.stepOf[j]!;
@@ -94,7 +100,10 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     // What the client had here before the tick, for a step that follows and reads it.
     was64[base + j] = typeof a === "number" ? a : Number.NaN;
     if (want === b || (want !== want && b !== b)) {
-      if (a !== b) vals[p] = b;
+      if (a !== b) {
+        vals[p] = b;
+        kept.q &= ~(bit | layout.stepDeps[j]!);
+      } else if (asked) kept.q |= bit;
       continue;
     }
     const slack = layout.slack[p]!;
@@ -102,11 +111,15 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     if (slack !== 0 && typeof b === "number" && typeof want === "number" && b === b) {
       // Where the client's own step takes it is near enough: it holds that.
       if (Math.abs(b - want) <= slack) {
-        if (a !== want) vals[p] = want;
+        if (a !== want) {
+          vals[p] = want;
+          kept.q &= ~(bit | layout.stepDeps[j]!);
+        } else if (asked) kept.q |= bit;
         continue;
       }
       sent = vals[p] = rounded(b, layout.scale[p]!);
     } else sent = setAt(vals, p, b, undefined);
+    kept.q &= ~(bit | layout.stepDeps[j]!);
     (o ??= {})[layout.keys[p]!] = sent;
     // Sent where the client had it already: its step would have moved it, and it did not move. It rests from here
     // on, on both sides, until it is sent anywhere else.
@@ -152,6 +165,8 @@ export function diffRecord(kept: Kept, live: Rec): ObjectPatch | typeof REORDERE
   const base = walk.top;
   walk.top = base + stepping;
   let o = byKeys(kept, layout, live, base);
+  // (Something of the record changed: any of its steps may move it now.)
+  if (o !== undefined) kept.q = 0;
   if (o !== REORDERED && stepping > 0) o = steps(kept, layout, base, o);
   if (odd.size > 0) for (let j = base; j < walk.top; j++) odd.delete(j);
   walk.top = base;
