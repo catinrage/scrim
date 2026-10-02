@@ -14,6 +14,8 @@ import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { registerDebug } from "./client/debug-ext";
 import { registerPerfDebug } from "./client/perf-debug";
+import { RecentServers } from "./client/join/recent";
+import { netStatus } from "./client/join/status";
 import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
@@ -26,6 +28,7 @@ import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { showBootOverlay } from "./ui/boot-overlay";
 import { fatalView, showFatalScreen } from "./ui/fatal-screen";
+import { UiSounds } from "./ui/kit/sounds";
 import { KitToasts } from "./ui/kit/toast";
 import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
@@ -33,6 +36,8 @@ import { ShaderHistory } from "./client/boot/shader-history";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 import { Curtain } from "./ui/shell/curtain";
 import { menuRequested } from "./ui/shell/gate";
+import { joinPort } from "./ui/shell/join-port";
+import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
 
 BOOT.end("modules");
@@ -159,11 +164,17 @@ async function boot(): Promise<void> {
   // opens on the main menu, over a match nobody plays (ui/shell/open.ts); one that names a match opens it as ever,
   // and comes to the menu by "Main menu".
   const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
+  // Joining a server elsewhere (the menu's Join a server, `?join=ws://host:port`): what the page remembers of servers,
+  // and the screen that says how a join goes (ui/shell/join-screen.ts), over whatever is up.
+  const servers = new RecentServers(manual ? null : browserStorage());
+  const uiSounds = new UiSounds(() => audio);
+  const joinScreen = new JoinScreen(document.body, { sound: (sound) => uiSounds.play(sound) });
   const session: Session = new Session({
     renderer: r,
     input,
     audio,
-    menu: prepareShell(params, profile),
+    menu: prepareShell(params, profile, servers),
+    join: joinPort(joinScreen, servers),
     menuFirst: menuRequested(params),
     firstShaders: () => shaders.firstTime,
     profile,
@@ -190,18 +201,22 @@ async function boot(): Promise<void> {
       settle();
     },
   });
-  // The shaders' progress on the loading screen, until the first frame is drawn.
+  // The shaders' progress on the loading screen, until the first frame is drawn — and before that, on a page that
+  // opened with a server's address, that the server is being asked.
   const track = (): void => {
     if (loaded) return;
+    const asking = session.connecting;
     const p = r.buildProgress();
-    loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
+    if (asking) loading.show(`Connecting to ${asking}…`, 0.06);
+    else loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
     requestAnimationFrame(track);
   };
   // The first world, under the loading screen: on the shot harness's page every program is built, one whole frame is
   // drawn and the clock never starts; else the game's own loop runs from here.
   BOOT.run("game", () => session.boot());
-  // (It could not be made: the error screen is up, and there is nothing to drive.)
-  if (!session.started) return;
+  // (It could not be made: the error screen is up, and there is nothing to drive. A page that opened with a server's
+  // address has no world yet either, and goes on: the server is being asked.)
+  if (!session.started && session.screen !== "connecting" && session.screen !== "failed") return;
   track();
   // The debug API follows the match that runs (the session's): the harness and the console hold one `__scrim`.
   window.__scrim = createDebugApi(() => session.game, report, session);
@@ -223,9 +238,13 @@ async function boot(): Promise<void> {
     restart: () => session.restart(),
     /** Back to the main menu (a page opened with one). */
     leave: () => session.leave(),
+    /** Join the server at `address` (as the menu's Join a server does), under `name` (default: the one the page remembers). */
+    join: (address: string, name?: string) => session.join({ address, ...(name ? { name } : {}) }),
     /** Hold the curtain down when it next closes (true), or let it go on (false): the loading state, to look at. */
     hold: (on: boolean) => curtain.hold(on),
   });
+  // `__scrim.ext.net`: the server the page is on, and where everyone its client knows of stands (a test run posts it).
+  registerDebug("net", { status: () => netStatus(session), join: () => joinScreen.shown });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on

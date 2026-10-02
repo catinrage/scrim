@@ -100,6 +100,11 @@ export interface MatchLink {
   rules(): Readonly<SimRules>;
   env(): Readonly<EnvState> | null;
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined;
+  /**
+   * The player does not run the match (a server's elsewhere): nothing is asked of it, and the settings that are rules
+   * of the match follow what the match holds — what the HUD and the settings page print is the server's.
+   */
+  readonly guest?: boolean;
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -122,14 +127,23 @@ export class MatchRequests {
 
   /** The panel changed (applySettings): every rule it names that the sim does not hold as named, the hour and the moon. */
   apply(): void {
-    this.rules(true);
+    if (this.link.guest) this.mirror();
+    else this.rules(true);
     this.environment();
   }
 
   /** Once a frame, before its ticks: what was written into the settings since they were last asked for. */
   follow(): void {
-    this.rules(false);
+    if (this.link.guest) this.mirror();
+    else this.rules(false);
     this.environment();
+  }
+
+  /** A guest's settings follow the match: each rule the panel names is as the match holds it (nothing is asked). */
+  private mirror(): void {
+    const rules = this.link.rules();
+    const s = this.settings as unknown as Record<RuleSetting, boolean | string>;
+    for (const key of RULE_SETTINGS) if (s[key] !== rules[key]) s[key] = this.asked[key] = rules[key];
   }
 
   /**
@@ -151,7 +165,7 @@ export class MatchRequests {
   /** The hour and the moon: asked for when the settings changed, then read back as the sim holds them. */
   private environment(): void {
     const s = this.settings;
-    if (s.timeOfDay !== this.hour || s.moonlight !== this.moon) {
+    if (!this.link.guest && (s.timeOfDay !== this.hour || s.moonlight !== this.moon)) {
       this.hour = s.timeOfDay;
       this.moon = s.moonlight;
       this.link.dispatch({ type: "setTimeOfDay", hour: s.timeOfDay, moonlight: s.moonlight });

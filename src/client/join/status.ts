@@ -1,0 +1,75 @@
+/**
+ * What a page says of the server it is on (`__scrim.ext.net.status()`; a test run of the desktop app posts it:
+ * desktop/boot-report.ts): where its session stands, which server, who its player is, and where everyone its client
+ * holds a body of stands — what a check of two clients in one match compares (one's own soldier with the other's
+ * picture of it, at the server's tick both name).
+ */
+import type { Game } from "../game";
+import type { Screen } from "../session/machine";
+import { rosterOf } from "../../sim/interest/roster";
+import type { JoinFailure } from "./join";
+
+export interface NetBody {
+  readonly id: number;
+  readonly name: string;
+  readonly team: number;
+  readonly bot: boolean;
+  readonly alive: boolean;
+  /** Where it stands (m), to a millimetre. */
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface NetStatus {
+  /** What the session shows: connecting, loading, playing, failed … */
+  readonly screen: Screen;
+  /** The server the page is on, as it is shown (null: none — a match of its own). */
+  readonly server: string | null;
+  /** The match is a server's elsewhere, and the player does not run it. */
+  readonly remote: boolean;
+  readonly guest: boolean;
+  /** The player's soldier (-1: none yet), the sim's tick and the mode and map its replica is of. */
+  readonly you: number;
+  readonly tick: number;
+  readonly mode: string;
+  readonly map: string;
+  /** The bodies the client's state holds: its own, and whoever its player knows of. */
+  readonly bodies: readonly NetBody[];
+  /** Everyone in the match by name: the players first say who is a player. */
+  readonly players: readonly string[];
+  readonly bots: number;
+  /** Why the server's match is not there, when the failure screen is up. */
+  readonly failure: Pick<JoinFailure, "kind" | "title" | "message"> | null;
+}
+
+/** What `net.status()` reads of the session. */
+export interface NetSession {
+  readonly screen: Screen;
+  readonly started: boolean;
+  readonly game: Game;
+  readonly server: string | null;
+  readonly failed: JoinFailure | null;
+}
+
+const mm = (v: number): number => Math.round(v * 1000) / 1000;
+
+export function netStatus(session: NetSession): NetStatus {
+  const game = session.started ? session.game : null;
+  const state = game?.sim.state;
+  const roster = state ? rosterOf(state) : [];
+  const failure = session.failed;
+  return {
+    screen: session.screen,
+    server: session.server,
+    remote: game?.remote === true,
+    guest: game?.guest === true,
+    you: game?.localId ?? -1,
+    tick: state?.tick ?? -1,
+    mode: state?.mode.id ?? "",
+    map: game?.sim.map.data.def.id ?? "",
+    bodies: (state?.soldiers ?? []).map((s) => ({ id: s.id, name: s.name, team: s.team, bot: s.isBot, alive: s.alive, x: mm(s.x), y: mm(s.y) })),
+    players: roster.filter((r) => !r.isBot).map((r) => r.name),
+    bots: roster.filter((r) => r.isBot).length,
+    failure: failure ? { kind: failure.kind, title: failure.title, message: failure.message } : null,
+  };
+}

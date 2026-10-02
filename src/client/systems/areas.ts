@@ -20,7 +20,7 @@
  */
 import { AREA, type AreaEntity } from "../../sim/areas/area";
 import type { AreaSpec } from "../../sim/debug-ops";
-import { debugOp, registerDebug } from "../debug-ext";
+import { debugOp, registerDebug, type Answered } from "../debug-ext";
 import { areaLookOf } from "../looks/area-looks";
 import { darkness } from "../sky";
 import type { ClientContext, ClientSystem } from "../system";
@@ -58,16 +58,17 @@ export function areasSystem(): ClientSystem {
       );
       registerDebug("areas", {
         // What changes the sim is a debug operation of the sim's (sim/debug-ops.ts), dispatched like any action.
-        add: (o: AreaSpec): number => debugOp(ctx, "areas.add", o),
-        start: (def: string, x: number, y: number, owner = -1): number => debugOp(ctx, "areas.start", def, x, y, owner),
-        clear: (def?: string): number => debugOp(ctx, "areas.clear", def ?? null),
+        // (What each answers is the operation's, when it is known: at once here, a promise from a server elsewhere.)
+        add: (o: AreaSpec): Answered<number> => debugOp(ctx, "areas.add", o),
+        start: (def: string, x: number, y: number, owner = -1): Answered<number> => debugOp(ctx, "areas.start", def, x, y, owner),
+        clear: (def?: string): Answered<number> => debugOp(ctx, "areas.clear", def ?? null),
         list: (): AreaEntity[] => sim.world.all(AREA).map((a) => JSON.parse(JSON.stringify(a)) as AreaEntity),
         get: (id: number): AreaEntity | null => {
           const x = sim.world.get(id);
           return x?.kind === AREA.id ? (x as AreaEntity) : null;
         },
         // The first projectile whose payload is a blast unless one is named (content, not an id in code).
-        blast: (x: number, y: number, item?: string, z = 0): boolean => debugOp(ctx, "areas.blast", x, y, item ?? null, z),
+        blast: (x: number, y: number, item?: string, z = 0): Answered<boolean> => debugOp(ctx, "areas.blast", x, y, item ?? null, z),
         stats: () => ({ ...drawn, held: e.held + frosts.held }),
       });
     },

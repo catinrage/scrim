@@ -11,7 +11,7 @@
 import { backdropOptions } from "../src/client/backdrop/director";
 import type { Game } from "../src/client/game";
 import { MENU_STAGE } from "../src/client/looks/backdrops";
-import { Session, type CurtainPort, type FencePort, type MenuPort, type SessionOptions } from "../src/client/session/session";
+import { Session, type CurtainPort, type FencePort, type JoinPort, type MenuPort, type SessionOptions } from "../src/client/session/session";
 import type { MatchPlan, WorldLabel } from "../src/client/session/spec";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { AudioCore } from "../src/audio/engine";
@@ -173,6 +173,8 @@ export interface HeadlessSessionOptions {
   fence?: FencePort;
   /** Are the shaders being prepared for the first time on this machine (none: not known)? */
   firstShaders?: () => boolean;
+  /** How the session joins a server elsewhere (none: it joins none). */
+  join?: JoinPort;
 }
 
 /** The sessions made and not ended yet (`endSessions`). */
@@ -206,6 +208,7 @@ export function headlessSession(opts: HeadlessSessionOptions = {}): HeadlessSess
     curtain,
     ...(opts.fence ? { fence: opts.fence } : {}),
     ...(opts.firstShaders ? { firstShaders: opts.firstShaders } : {}),
+    ...(opts.join ? { join: opts.join } : {}),
     manual: opts.manual ?? true,
     onFatal: (message) => void fatal.push(message),
     onReady: (first) => void ready.push(first),

@@ -27,6 +27,17 @@
  * A match asks for what only the session can do through `MatchHost`
  * (client/system.ts): itself again, another mode or map, the way back to the
  * menu. The menu asks for a match through `play`.
+ *
+ * **A server elsewhere** (docs/plan M8a) is joined through `join` — the one
+ * way in, whoever asks: the menu's Join, the page's address
+ * (`?join=ws://host:port`), the console. The server is asked for its match
+ * (client/join/join.ts) while whatever ran goes on behind the join screen;
+ * once it has answered, its match is opened as any other is — the same game,
+ * on the driver the join hands over — and the server is told the client is
+ * ready as the match shows (`Game.enter`). If it does not answer, refuses, or
+ * its link is lost while the match loads or is played, the join screen says
+ * why, with the ways on: again, or the menu. `leave` is the way out of a
+ * server's match as of any (the game's end closes its link).
  */
 import type { AudioCore } from "../../audio/engine";
 import type { Renderer } from "../../render/renderer";
@@ -34,9 +45,11 @@ import type { FadeCut } from "../fade";
 import { Game } from "../game";
 import type { GameInput, GameOptions, StepTimer } from "../game-options";
 import type { SettingsHost } from "../config/host";
+import { serverUrl, shownAddress } from "../../net/address";
+import type { JoinFailure, JoinHearers, JoinRequest, JoinedMatch, Joining } from "../join/join";
 import type { MatchChange, MatchHost } from "../system";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
-import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
+import { changedSpec, joinedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
 
 /** The input devices, as the session needs them: the game's, and a switch (nobody has the input while a world is made). */
 export interface SessionInput extends GameInput {
@@ -65,6 +78,19 @@ export interface CurtainPort {
   close(label: WorldLabel, done: () => void): void;
   /** Lift, once it has been down its least time: the world behind is ready. `then`: as it starts to lift. */
   open(then: () => void): void;
+}
+
+/** What the join screen says (ui/shell/join-screen.ts): a server is being asked, or why its match is not there, with the ways on. */
+export type JoinView =
+  | { readonly kind: "connecting"; readonly address: string; cancel(): void }
+  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null };
+
+/** How the session joins a server elsewhere, and says how that goes (ui/shell/join-port.ts: the page's; a test's own). */
+export interface JoinPort {
+  /** Ask the server for its match (client/join/join.ts `joinServer`). */
+  join(request: JoinRequest, hear: JoinHearers): Joining;
+  /** The screen over the page while a server is asked, and when that failed; null: it goes. */
+  show(view: JoinView | null): void;
 }
 
 /** The GPU's own word on what it was asked to draw (render/frame-fence.ts). */
@@ -103,6 +129,8 @@ export interface SessionOptions {
   readonly menuFirst?: boolean;
   /** The match the page opens when it does not open on the menu: its address's options. */
   readonly first: MatchPlan;
+  /** How a server elsewhere is joined (absent: this page joins none, and says so when asked). */
+  readonly join?: JoinPort;
   readonly curtain: CurtainPort;
   /** The curtain lifts once the GPU has drawn the new world's first frame (none: once the frame is asked for). */
   readonly fence?: FencePort;
@@ -134,8 +162,20 @@ const SOUND_OUT = 0.3;
 export const FENCE_PATIENCE = 600;
 /** What the curtain says while the menu's backdrop is made. */
 const MENU_LABEL: WorldLabel = { title: "Main menu", note: "Scrim" };
+/** What a page that joins no server says when asked to. */
+const NO_JOIN: JoinFailure = { kind: "unreachable", title: "Not here", message: "This page cannot join a server." };
+
+/** A server asked for its match: whom, the attempt itself, and the match once it has answered. */
+interface Attempt {
+  readonly spec: MatchSpec;
+  readonly request: JoinRequest;
+  handle: Joining | null;
+  match: JoinedMatch | null;
+}
 
 const messageOf = (err: unknown): string => (err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+/** A server's address as it is shown: as a socket takes it without its scheme, or as it was typed when it is none. */
+const addressOf = (request: JoinRequest): string => shownAddress(serverUrl(request.address) ?? request.address.trim());
 
 export class Session implements MatchHost {
   private state: SessionState;
@@ -151,6 +191,13 @@ export class Session implements MatchHost {
   private built = false;
   /** The world whose first frame is asked for and not yet drawn, the fence put after it, the frames waited (null: none waits). */
   private landing: { readonly game: Game; readonly fence: FencePort; frames: number } | null = null;
+  /** The world last shown (a world that is made and lost before it shows is not one the player ever saw). */
+  private shown: Game | null = null;
+  /** The server being joined, or the one whose match runs (null: none). */
+  private attempt: Attempt | null = null;
+  /** Why the last join failed, or the server's match was lost. */
+  private failure: JoinFailure | null = null;
+  private booted = false;
 
   constructor(private readonly o: SessionOptions) {
     this.state = initialSession(o.menu !== null, o.menuFirst === false ? "playing" : "menu");
@@ -178,21 +225,50 @@ export class Session implements MatchHost {
     return this.current;
   }
 
-  /** Open the page's first world, under the page's own loading screen: the menu's backdrop, or the match of its address. */
+  /**
+   * Open the page's first world, under the page's own loading screen: the menu's backdrop, or the match of its
+   * address — a server's, when the address names one: it is asked first, and its match opened once it has answered.
+   */
   boot(): void {
-    if (this.current) return;
+    if (this.current || this.booted) return;
+    this.booted = true;
+    if (this.state.to !== "menu" && this.o.first.join) return this.send({ type: "join", spec: specOf(this.o.first) });
     this.build(this.state.to === "menu" ? null : specOf(this.o.first));
   }
 
-  /** A match in the place of whatever runs (the menu's Start). */
+  /** A match in the place of whatever runs (the menu's Start) — a server's, when the plan says whom to join. */
   play(plan: MatchPlan): void {
-    this.send({ type: "play", spec: specOf(plan) });
+    this.send({ type: plan.join ? "join" : "play", spec: specOf(plan) });
+  }
+
+  /**
+   * Join a server elsewhere, in the place of whatever runs: the one way in (see the header) — the menu's Join, the
+   * page's address, the console's `connect`. `leave` is the way out.
+   */
+  join(request: JoinRequest): void {
+    this.play({ join: request });
+  }
+
+  /** The address of the server being asked for its match, as it is shown (null: none is). */
+  get connecting(): string | null {
+    return this.state.screen === "connecting" && this.attempt ? addressOf(this.attempt.request) : null;
+  }
+
+  /** The address of the server that is being asked, whose match runs, or that failed, as it is shown (null: the page is on no server). */
+  get server(): string | null {
+    return this.attempt ? addressOf(this.attempt.request) : null;
+  }
+
+  /** Why the server's match is not there, while the failure screen says so (null: no failure shows). */
+  get failed(): JoinFailure | null {
+    return this.state.screen === "failed" ? this.failure : null;
   }
 
   /** The match again (the pause menu's Restart, the results' Play again): its roster and settings as they stand. */
   restart(): void {
     const game = this.current;
-    if (!game || !this.plan || game.backdrop) return;
+    // (A server's match is its server's to start again.)
+    if (!game || !this.plan || game.backdrop || game.remote) return;
     const teams = game.sim.state.teams.length;
     const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
     this.send({ type: "play", spec: restartSpec(this.plan, { settings: game.settings, bots }) });
@@ -200,7 +276,7 @@ export class Session implements MatchHost {
 
   /** Another mode or map in the match's place (the sandbox panel's pickers). */
   change(to: MatchChange): void {
-    if (!this.plan || this.current?.backdrop) return;
+    if (!this.plan || this.current?.backdrop || this.current?.remote) return;
     let spec: MatchSpec;
     try {
       spec = changedSpec(this.plan, to);
@@ -247,16 +323,90 @@ export class Session implements MatchHost {
 
   private carryOut(effect: SessionEffect<MatchSpec>): void {
     if (effect.type === "show") return this.show(effect.screen);
+    if (effect.type === "connect") return this.connect(effect.spec);
+    if (effect.type === "fail") return this.fail();
+    if (effect.type === "resume") return this.resume();
     const spec = effect.world === "match" ? effect.spec : null;
+    // Another world than the server's that was asked for: that attempt is given up (its game's end closes a link that was joined).
+    const joined = this.attempt?.match;
+    if (!spec || !joined || spec.options.open !== joined.open) this.drop();
+    this.o.join?.show(null);
     const opening = ++this.opening;
     this.built = false;
     // The world that shows goes under the curtain: its sound with it, the menu's parts on their own way out.
     this.handle?.leave();
     this.handle = null;
+    // No world has shown yet: the page's own loading screen is still up, and is the curtain.
+    if (this.first) return this.build(spec);
     this.o.audio.fade(SOUND_OUT);
     this.o.curtain.close(spec ? matchLabel(spec.options) : MENU_LABEL, () => {
       if (opening === this.opening && this.state.screen === "loading") this.build(spec);
     });
+  }
+
+  // ----------------------------------------------------------------- joining
+  /** Ask the server of `spec` for its match: the join screen says so, and `joined` or `lost` follows. */
+  private connect(spec: MatchSpec): void {
+    this.drop();
+    const request = spec.plan.join!;
+    const attempt: Attempt = { spec, request, handle: null, match: null };
+    this.attempt = attempt;
+    this.failure = null;
+    const port = this.o.join;
+    if (!port) {
+      this.failure = NO_JOIN;
+      return this.send({ type: "lost" });
+    }
+    // (A page still under its own loading screen says it there: `connecting`.)
+    if (!this.first) port.show({ kind: "connecting", address: addressOf(request), cancel: () => this.leave() });
+    attempt.handle = port.join(request, {
+      joined: (match) => {
+        if (this.attempt !== attempt || attempt.match) return;
+        attempt.match = match;
+        this.send({ type: "joined", spec: joinedSpec(spec.plan, match) });
+      },
+      failed: (why) => {
+        if (this.attempt !== attempt) return;
+        this.failure = why;
+        this.send({ type: "lost" });
+      },
+    });
+  }
+
+  /** The server's match is not there: what was being made of it and never showed ends here; the join screen says why, with the ways on. */
+  private fail(): void {
+    const attempt = this.attempt;
+    const game = this.current;
+    if (game && game.remote) {
+      if (game !== this.shown) {
+        // (Under the curtain still: nothing of it was seen.)
+        this.current = null;
+        this.landing = null;
+        for (const line of game.dispose()) console.error(`[session] the match did not end cleanly: ${line}`);
+      } else game.setControlsEnabled(false);
+    }
+    const request = attempt?.request ?? { address: "" };
+    const plan = attempt?.spec.plan ?? { join: request };
+    this.o.join?.show({
+      kind: "failed",
+      address: addressOf(request),
+      failure: this.failure ?? NO_JOIN,
+      retry: () => this.play(plan),
+      leave: this.state.menu ? () => this.leave() : null,
+    });
+  }
+
+  /** The menu again, as it stood behind the join screen. */
+  private resume(): void {
+    this.drop();
+    this.o.join?.show(null);
+  }
+
+  /** Let go of the server that was asked: an attempt under way is given up (a match that was joined ends with its game). */
+  private drop(): void {
+    const attempt = this.attempt;
+    this.attempt = null;
+    if (attempt && !attempt.match) attempt.handle?.cancel();
   }
 
   /** End the world that runs and build the next on the same renderer: a match (`spec`), or the menu's backdrop (null). */
@@ -349,6 +499,9 @@ export class Session implements MatchHost {
     if (!game) return;
     const first = this.first;
     this.first = false;
+    this.shown = game;
+    // The match shows, its player at the controls: a server that waited for this client is told it is ready.
+    if (screen !== "menu") game.enter();
     if (screen !== "menu") {
       // Whatever was pressed while it loaded is not a command.
       this.o.input.endFrame();

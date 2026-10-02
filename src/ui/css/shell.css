@@ -203,8 +203,9 @@ body.shell-on #view {
   width: 100%;
 }
 
+/* The main list: as large as its length allows (three entries at this size; the desktop app's four a little smaller). */
 .shell-list--main {
-  font-size: 4.5em;
+  font-size: min(4.5em, calc(17em / var(--k-n, 3)));
 }
 
 /* The games: as large as the list's length allows (three at this size; ten still fit the page). */
@@ -256,6 +257,95 @@ body.shell-on #view {
 
 .shell-panel[data-level="setup"] .shell-facts {
   margin-top: 1.3em;
+}
+
+/* ------------------------------------------------------------- join a server */
+
+/* Two lines to type on (ui/kit/input.ts), Connect, what goes on the first line — or what was wrong with it — and the addresses remembered. */
+.shell-lines {
+  margin-top: -0.5em;
+}
+
+.shell-blurb--join {
+  min-height: 2.9em;
+  margin-top: 1.1em;
+}
+
+/* An address that is none: said in the alarm's colour, where the hint stood. */
+.shell-blurb--join.is-alarm {
+  color: var(--k-alarm);
+}
+
+/* (Clear of the hint above it: a block of its own, under a little air.) */
+.shell-recents {
+  margin: 1.5em 0 0 0.3em;
+  text-shadow: var(--k-legible);
+}
+
+.shell-recents-title {
+  margin: 0 0 0.5em;
+}
+
+/* A server joined before: its number in small print, its address in the display face; a click connects. */
+.shell-recent {
+  display: flex;
+  align-items: baseline;
+  gap: 1.1em;
+  width: 100%;
+  height: 1.62em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--k-bone);
+  opacity: 0.56;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.shell-recent-index {
+  flex: none;
+  width: 1.9em;
+  color: inherit;
+}
+
+.shell-recent-address {
+  overflow: hidden;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.24em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-recent.is-focus {
+  opacity: 1;
+  color: var(--k-gold);
+  transform: translateX(0.3em);
+}
+
+.shell-recent:active {
+  color: var(--k-gold-hot);
+}
+
+/* The join screen (ui/shell/join-screen.ts): the kit's confirm over the whole page — the menu, a match, the page's own
+   loading screen — while a server is asked for its match, and when it would not answer. */
+.join-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.join-screen[hidden] {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ feed */

@@ -21,7 +21,7 @@ import type { SettingsHost } from "../client/config/host";
 import { HOUR_PRESETS } from "../client/config/defs-sandbox";
 import type { WeatherKind } from "../client/weather";
 import { teamCss } from "../client/looks/team-looks";
-import type { Dispatch } from "../sim/actions";
+import { requestBy, type Dispatch, type Request } from "../sim/actions";
 import type { SimView } from "../sim/view";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
@@ -37,8 +37,13 @@ import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from 
 import { intensityText, windFromText, windText } from "./weather-format";
 
 export interface PanelHandlers {
-  /** Ask the sim for something (ClientContext.dispatch): the bots' rows, the Give and Vehicles groups. */
+  /** Ask the sim for something (ClientContext.dispatch). */
   dispatch: Dispatch;
+  /**
+   * Ask it and hear what came of it once that is known (ClientContext.request): the bots' rows, the Give and Vehicles
+   * groups show what a click did when the match has answered. Absent: `dispatch`'s answer, at once.
+   */
+  request?: Request;
   close(): void;
   restart(): void;
   /** The player's soldier id (the Give group gives to it). */
@@ -76,6 +81,8 @@ const noteOf = (def: SettingDef): string | undefined => def.help.replace(/ A rul
 export class SandboxPanel {
   readonly root: HTMLElement;
   private readonly controls: Control[] = [];
+  /** The way its groups ask the match and hear the answer. */
+  private readonly request: Request;
 
   constructor(
     mount: HTMLElement,
@@ -84,6 +91,7 @@ export class SandboxPanel {
     private readonly sim: () => SimView,
     private readonly h: PanelHandlers,
   ) {
+    this.request = h.request ?? requestBy((action) => h.dispatch(action));
     this.root = fromHtml(`
       <aside class="kit sandbox" data-ui="sandbox" aria-label="Sandbox" hidden>
         <header class="sandbox-head">
@@ -117,9 +125,9 @@ export class SandboxPanel {
       modeGroup(() => this.sim().state.mode.id, h.change),
       mapGroup(() => this.sim().map.data.def.id, h.change, this.sim().state.mode.id),
       group("Bots", [...this.sim().state.teams.map((_, t) => this.team(t)), ...rows("Bots"), this.control()]),
-      this.keep([givePicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
+      this.keep([givePicker(sim, () => h.localId?.() ?? -1, this.request)])[0]!.node,
       // Phase 8: spawn a pickup or a Humvee ahead of the player, take them all away (ui/vehicles-picker.ts).
-      this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1, h.dispatch)])[0]!.node,
+      this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1, this.request)])[0]!.node,
       group("Debug views", rows("Debug views")),
     );
     mount.append(this.root);
@@ -211,15 +219,16 @@ export class SandboxPanel {
         min: 0,
         max: MAX_BOTS_PER_TEAM,
         get: () => botCount(this.sim(), team, this.home()),
-        add: () => addBot(this.roster(), team, this.home()),
-        remove: () => removeBot(this.roster(), team, this.home()),
+        // (The count is read again once the match has answered: its state is then the one that shows the change.)
+        add: () => addBot(this.roster(), team, this.home(), () => this.sync()),
+        remove: () => removeBot(this.roster(), team, this.home(), () => this.sync()),
       }),
     ])[0]!;
   }
 
-  /** The match as the bots' rows ask it: its state now, and the way to dispatch. */
+  /** The match as the bots' rows ask it: its state now, and the way to ask. */
   private roster(): RosterHost {
-    return { state: this.sim().state, dispatch: this.h.dispatch };
+    return { state: this.sim().state, dispatch: this.h.dispatch, request: this.request };
   }
 
   /** The player's own soldier (-1: none given). */

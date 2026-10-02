@@ -25,7 +25,7 @@ import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { PROJECTILES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { friendly } from "../../sim/teams/teams";
-import { debugOp, registerDebug } from "../debug-ext";
+import { debugOp, registerDebug, type Answered } from "../debug-ext";
 import { lookOf } from "../looks";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
@@ -261,13 +261,13 @@ function satchelLeds(ctx: ClientContext, time: number): void {
 function debugApi(ctx: ClientContext, stats: DeployableStats) {
   const sim = ctx.sim;
   return {
-    plant: (def: string, x: number, y: number, o: { owner?: number; angle?: number; arming?: boolean; item?: string } = {}): number =>
+    plant: (def: string, x: number, y: number, o: { owner?: number; angle?: number; arming?: boolean; item?: string } = {}): Answered<number> =>
       debugOp(ctx, "mines.plant", def, o.owner ?? ctx.localId, x, y, o.angle ?? 0, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
-    wall: (def: string, x: number, y: number, aim: number, o: { owner?: number; arming?: boolean; item?: string } = {}): number =>
+    wall: (def: string, x: number, y: number, aim: number, o: { owner?: number; arming?: boolean; item?: string } = {}): Answered<number> =>
       debugOp(ctx, "mines.wall", def, o.owner ?? ctx.localId, x, y, aim, { arming: o.arming === true, ...(o.item !== undefined ? { item: o.item } : {}) }),
     list: () => sim.world.all(MINE).map((m) => JSON.parse(JSON.stringify(m)) as MineEntity),
     /** Take every mine out of the world (a sandbox action). */
-    clear: (): number => debugOp(ctx, "mines.clear"),
+    clear: (): Answered<number> => debugOp(ctx, "mines.clear"),
     stats: () => ({ ...stats }),
     /** What the local player has in hand, and whether it is planting. */
     busy: () => {

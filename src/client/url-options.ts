@@ -39,7 +39,10 @@
  *  - `?local=1` — the sim is stepped in the page, with no server (client/listen.ts): the fallback of one release;
  *    `?wire=json|clone` — every message between the game and its server goes through a JSON round trip or a
  *    structured clone (debug: net/loopback.ts); `?filtered=1` — the page's own client is sent only what its player
- *    may know, as a guest of its match would be (the interest filter: sim/interest/).
+ *    may know, as a guest of its match would be (the interest filter: sim/interest/);
+ *  - `?join=ws://host:port` — the page opens straight into that server's match (client/session `join`; the address
+ *    as the menu's Join a server takes it: net/address.ts), `&name=Ada` as that player (default: the name the page
+ *    remembers), `&admin=WORD` with the server's admin token: its operator.
  */
 import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
@@ -53,7 +56,7 @@ import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
  * of them the page opens that match directly; with none it opens on the main menu (ui/shell/gate.ts). An option that
  * only looks at the page (`?boot=1`, `?gldebug=1`) is not one.
  */
-export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay"] as const;
+export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay", "join"] as const;
 
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
@@ -103,5 +106,11 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (params.get("filtered") === "1") opts.filtered = true;
   const wire = params.get("wire");
   if (wire === "json" || wire === "clone") opts.wire = wire;
+  const join = params.get("join");
+  if (join) {
+    const name = params.get("name");
+    const token = params.get("admin");
+    opts.join = { address: join, ...(name ? { name } : {}), ...(token ? { token } : {}) };
+  }
   return opts;
 }
