@@ -135,6 +135,8 @@ export class Input implements InputSource {
   anyKeyPressed = false;
   /** When false, game actions are ignored (menus open). */
   enabled = true;
+  /** How many overlays hold the devices (`hold`: the console): while one does, nothing is pressed for the game. */
+  private holds = 0;
 
   /** The target's CSS size, measured only after it changes (no forced layout per frame). */
   private readonly size: ElementSize;
@@ -194,7 +196,7 @@ export class Input implements InputSource {
   moveVector(): { x: number; y: number } {
     let x = (this.isDown("right") ? 1 : 0) - (this.isDown("left") ? 1 : 0);
     let y = (this.isDown("down") ? 1 : 0) - (this.isDown("up") ? 1 : 0);
-    const pad = this.gamepad();
+    const pad = this.holds > 0 ? null : this.gamepad();
     if (pad) {
       const ax = pad.axes[0] ?? 0;
       const ay = pad.axes[1] ?? 0;
@@ -208,7 +210,7 @@ export class Input implements InputSource {
   }
 
   aimStick(): { x: number; y: number } | null {
-    const pad = this.gamepad();
+    const pad = this.holds > 0 ? null : this.gamepad();
     if (!pad) return null;
     const x = pad.axes[2] ?? 0;
     const y = pad.axes[3] ?? 0;
@@ -224,14 +226,38 @@ export class Input implements InputSource {
     this.mouseMoved = false;
   }
 
+  /**
+   * Take the devices from the game and from every screen that reads them here — the console is up, over whatever
+   * the page shows: what is held comes up now, and until the hold is let go no key, button, wheel notch or gamepad
+   * gives anything. Returns the way to let go (a second call of it does nothing).
+   */
+  hold(): () => void {
+    this.holds++;
+    this.letGo();
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      this.holds--;
+    };
+  }
+
+  /** Is an overlay holding the devices (`hold`)? */
+  get held(): boolean {
+    return this.holds > 0;
+  }
+
   /** Poll gamepad buttons once per frame (before reading input). */
   pollGamepad(): void {
     const pad = this.gamepad();
     if (!pad) return;
     const now = new Set<Action>();
     for (const [button, action] of this.table.pad) if (pad.buttons[button]?.pressed) now.add(action);
-    for (const a of now) if (!this.padPrev.has(a)) this.press(a);
-    for (const a of this.padPrev) if (!now.has(a)) this.release(a);
+    // Held: nothing is pressed for the game — and a button still down as the hold is let go is no press until it has come up.
+    if (this.holds === 0) {
+      for (const a of now) if (!this.padPrev.has(a)) this.press(a);
+      for (const a of this.padPrev) if (!now.has(a)) this.release(a);
+    }
     this.padPrev = now;
   }
 
@@ -270,6 +296,7 @@ export class Input implements InputSource {
   private onKeyDown = (e: KeyboardEvent): void => {
     for (const claim of this.keyClaims) if (claim(e)) return;
     const actions = this.table.keys.get(e.code);
+    if (this.holds > 0) return;
     if (PREVENT_DEFAULT.has(e.code) || (actions !== undefined && PREVENT_WHEN_BOUND.has(e.code))) e.preventDefault();
     if (!this.enabled || e.repeat) return;
     this.keysDown.add(e.code);
@@ -343,7 +370,7 @@ export class Input implements InputSource {
   private setMouseAction(action: Action, down: boolean): void {
     if (down === this.mouseHeld.has(action)) return;
     if (down) {
-      if (!this.enabled) return;
+      if (!this.enabled || this.holds > 0) return;
       this.mouseHeld.add(action);
       this.anyKeyPressed = true;
       this.press(action);
@@ -356,7 +383,7 @@ export class Input implements InputSource {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    if (!this.enabled || e.deltaY === 0) return;
+    if (!this.enabled || this.holds > 0 || e.deltaY === 0) return;
     for (const action of e.deltaY > 0 ? this.table.wheelDown : this.table.wheelUp) {
       this.press(action);
       this.release(action);

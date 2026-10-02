@@ -19,6 +19,10 @@
  *
  * It logs who came, who was refused, who is in and who left, and when a match
  * ends and begins. No DOM, no client code, no clock and no socket of its own.
+ *
+ * (Not turned on yet: `ServerOptions.known` and `.precise` — a client sent the
+ * state as a client may know it, at each field's precision — which come with
+ * the binary wire on the socket: src/net/ws-link.ts.)
  */
 import { mapById } from "../src/maps";
 import type { Closing } from "../src/net/link";

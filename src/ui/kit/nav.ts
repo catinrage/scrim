@@ -181,6 +181,24 @@ export class PadExtras {
   }
 }
 
+/** How many overlays hold every screen's devices (`holdNav`). */
+let navHolds = 0;
+
+/**
+ * Take the devices from every screen of the kit — the console is up, over whatever screen shows: until the hold is
+ * let go no screen's `NavDevices` acts on a key, a button or a stick (each is as if its screen were not live).
+ * Returns the way to let go (a second call of it does nothing).
+ */
+export function holdNav(): () => void {
+  navHolds++;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    navHolds--;
+  };
+}
+
 /** Who a screen's devices speak to. */
 export interface NavSink {
   /** An action, as a device gave it. */
@@ -230,7 +248,7 @@ export class NavDevices {
   update(input: Pick<InputSource, "pressed">, dt: number): void {
     const actions = this.actions;
     actions.length = 0;
-    if (!this.sink.live()) {
+    if (!this.live()) {
       // (The shoulders' edges and the stick are still read: a button held, a stick pushed as the screen comes up is
       // not a press of it.)
       this.extras.poll(firstPad(), actions);
@@ -271,6 +289,11 @@ export class NavDevices {
     this.target?.removeEventListener("pointerdown", this.onPointerDown);
   }
 
+  /** May the screen take input now: it is live, and no overlay holds the devices? */
+  private live(): boolean {
+    return navHolds === 0 && this.sink.live();
+  }
+
   private use(device: NavDevice): void {
     if (device === this.current) return;
     this.current = device;
@@ -282,13 +305,13 @@ export class NavDevices {
    * input: core/input.ts `claimKeys`).
    */
   claims(e: Pick<KeyboardEvent, "code" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">): boolean {
-    if (!this.sink.live() || e.altKey || e.ctrlKey || e.metaKey) return false;
+    if (!this.live() || e.altKey || e.ctrlKey || e.metaKey) return false;
     const action = keyAction(e.code, e.shiftKey);
     return action !== null && this.sink.takes?.(action, "keys") !== false;
   }
 
   private onKey = (e: KeyboardEvent): void => {
-    if (!this.sink.live()) {
+    if (!this.live()) {
       this.down.clear();
       return;
     }
@@ -319,8 +342,10 @@ export class NavDevices {
   private onBlur = (): void => this.down.clear();
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (e.movementX !== 0 || e.movementY !== 0) this.use("pointer");
+    if (navHolds === 0 && (e.movementX !== 0 || e.movementY !== 0)) this.use("pointer");
   };
 
-  private onPointerDown = (): void => this.use("pointer");
+  private onPointerDown = (): void => {
+    if (navHolds === 0) this.use("pointer");
+  };
 }

@@ -24,6 +24,7 @@
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";
 @import "./ui/css/mode-kit.css";
+@import "./ui/css/console.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,
@@ -83,6 +84,21 @@
   font-weight: 400 900;
   font-stretch: 75% 100%;
   src: url("./ui/fonts/tektur-latin-wdth-normal.woff2") format("woff2");
+}
+
+/*
+ * Martian Mono, the console's face (ui/kit/tokens.css --k-mono; ui/css/console.css): a monospaced grotesque with
+ * squared curves — the print of a label on kit, beside Tektur's cut corners. One static file: the latin subset of
+ * @fontsource-variable/martian-mono, set to its narrowest width (75 %, where it is as wide as a monospaced face
+ * usually is) and a weight a little under regular, which light print on ink wants (fontTools varLib.instancer:
+ * wdth=75, wght=350); SIL OFL, see ui/fonts/MARTIAN MONO-OFL.txt.
+ */
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("./ui/fonts/martian-mono-latin-wdth75-normal.woff2") format("woff2");
 }
 
 /*

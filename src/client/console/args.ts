@@ -16,6 +16,7 @@ import { rosterOf } from "../../sim/interest/roster";
 import { TEST_PREFIX } from "../../sim/registry";
 import { modes } from "../../sim/teams/modes";
 import { teamDef } from "../../sim/teams/teams";
+import { familyOf } from "../../ui/give-picker";
 import { formatSetting, SETTINGS, settingById, type SettingDef } from "../config";
 import { COMMANDS, offered, usageOf, type ArgDef, type ArgValue, type CommandDef } from "./defs";
 import type { ConsoleEnv, Standing } from "./env";
@@ -118,10 +119,11 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
     },
     offer: (_scope, arg) => (arg.choices ?? []).map((c) => ({ value: c, hint: "", help: "" })),
   },
+  // (An item's family is the Give group's: ui/give-picker.ts.)
   item: listed(
     "item",
     () => ITEMS.all.filter((d) => !d.tags.includes("mounted")),
-    (d) => d.category,
+    (d) => familyOf(d),
   ),
   vehicle: listed("vehicle", () => VEHICLES.all),
   /** A map: offered, those the match's mode is played on (every one where no match is). */

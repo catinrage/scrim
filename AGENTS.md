@@ -28,6 +28,9 @@ bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenar
 bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match as a replay file; `check <file>` plays it back
 bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
 SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what was built, without installing it
+bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless match server (--help lists the rest);
+                       # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477
+SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net    # two apps join one server and report what each sees of the other
 ```
 
 ## The rules, in short (full text: docs/plan/README.md §5)

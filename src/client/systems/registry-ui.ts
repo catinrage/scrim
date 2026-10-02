@@ -8,9 +8,13 @@
  * (systems/net-graph.ts).
  */
 import type { SystemFactory } from "../system";
+import { consoleLogSystem } from "./console-log";
 import { hudSystem } from "./hud";
 import { netGraphSystem } from "./net-graph";
 import { pingsSystem } from "./pings";
 
-/** The team pings (systems/pings.ts) after the HUD: its markers and wheel go over the HUD's tags and numbers. */
-export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem];
+/**
+ * The team pings (systems/pings.ts) after the HUD: its markers and wheel go over the HUD's tags and numbers. The
+ * game's log (systems/console-log.ts) draws nothing: the console prints it.
+ */
+export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, consoleLogSystem];

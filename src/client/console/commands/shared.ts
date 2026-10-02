@@ -35,7 +35,7 @@ export const SHARED_RUNS: Readonly<Record<string, CommandRun>> = { set, switch: 
  */
 export function askAndSay<A extends SimAction>(c: ConsoleContext, action: A, taken: (result: ActionResult<A>) => boolean, done: string, refused: string): void {
   c.ask(action, (result) => {
-    if (result === undefined) c.say(`${done} (asked: the match's word is on its way.)`);
+    if (result === undefined) c.say(`${done} (Asked: it is taken with the match's next tick.)`);
     else if (taken(result)) c.say(done);
     else c.fail(refused);
   });

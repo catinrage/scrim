@@ -29,6 +29,9 @@ function sessionOf(c: ConsoleContext, what: string): ConsoleSession | null {
   return c.env.session;
 }
 
+/** Said where a line would put another match in a replay's place by its own setup: a replay has none to change. */
+const REPLAYING = "This is a replay — a match as it was recorded: menu leaves it, restart plays it again.";
+
 /** A replay's length and size, as print: "42 s, 18 KB". */
 const sizeOf = (replay: Replay): string => `${(replay.steps / TICK_RATE).toFixed(1)} s, ${Math.max(1, Math.round(encodeReplay(replay).length / 1024))} KB`;
 
@@ -41,9 +44,10 @@ function playTape(c: ConsoleContext, session: ConsoleSession, replay: Replay, na
 }
 
 export const SESSION_COMMANDS: readonly DefinedCommand[] = [
-  define({ id: "map", group: "session", may: "operator", args: [{ name: "map", type: "map" }], help: "Another map in the match's place. On the main menu: a match on it." }, (c, [id]) => {
+  define({ id: "map", group: "session", may: "operator", local: true, args: [{ name: "map", type: "map" }], help: "Another map in the match's place. On the main menu: a match on it." }, (c, [id]) => {
     const session = sessionOf(c, "map");
     if (!session) return;
+    if (session.replaying) return c.fail(REPLAYING);
     const map = mapById(String(id));
     const match = c.standing.match;
     if (match) {
@@ -57,9 +61,10 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     c.say(`${map.name}.`);
     c.close();
   }),
-  define({ id: "mode", group: "session", may: "operator", args: [{ name: "mode", type: "mode" }], help: "Another game mode in the match's place. On the main menu: a match of it." }, (c, [id]) => {
+  define({ id: "mode", group: "session", may: "operator", local: true, args: [{ name: "mode", type: "mode" }], help: "Another game mode in the match's place. On the main menu: a match of it." }, (c, [id]) => {
     const session = sessionOf(c, "mode");
     if (!session) return;
+    if (session.replaying) return c.fail(REPLAYING);
     const mode = modeById(String(id));
     const match = c.standing.match;
     if (match) {
@@ -69,7 +74,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     c.say(`${mode.name}.`);
     c.close();
   }),
-  define({ id: "restart", group: "session", may: "operator", match: true, args: [], help: "The match again, from its first second." }, (c) => {
+  define({ id: "restart", group: "session", may: "operator", match: true, local: true, args: [], help: "The match again, from its first second." }, (c) => {
     const session = c.env.session;
     if (session) session.restart();
     else c.match()?.restart();
@@ -94,6 +99,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
       group: "session",
       may: "operator",
       match: true,
+      local: true,
       args: [
         { name: "what", type: "word", choices: ["start", "stop"], optional: true },
         { name: "name", type: "tape", optional: true },
