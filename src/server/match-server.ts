@@ -37,8 +37,11 @@
  *   with the state that shows it.
  * - **The clock** is the server's: slow motion and pause are requests it
  *   honours from an operator.
- * - **Replays**: it records the match it steps (`record`), or plays one back
- *   (`playback`: the ticks take the replay's inputs, and clients only watch).
+ * - **Replays**: it records the match it steps (`record`: the tape, from its
+ *   first tick — src/replay/recorder.ts), or plays one back (`playback`: the
+ *   ticks take the replay's inputs, and clients only watch) — with a head
+ *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
+ *   every client is sent the world afresh, whole, with a `reset` to say so.
  *
  * A message that arrives while a tick is made or a state is being sent waits
  * for that to end (a loopback's client answers inside the server's own send):
@@ -51,18 +54,20 @@ import { PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type Com
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
-import { ReplayRecorder, type Replay } from "../sim/replay";
+import { TapeRecorder, type TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
+import type { Replay } from "../sim/replay";
+import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { act, deal, placesOf } from "./acting";
 import { isCommands, isRecord } from "./checks";
 import { judgedBy } from "./command-buffer";
-import { Playing, type PlaybackInfo } from "./playing";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
 
-export type { PlaybackInfo } from "./playing";
+export type { PlaybackInfo } from "../sim/replay-seek";
 export type { ServerOptions } from "./server-options";
 
 /** The fastest pace a client may ask for. */
@@ -71,6 +76,11 @@ const MAX_SCALE = 8;
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
 const NO_REPEATS: readonly TickCommands[] = [];
+/** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
+const SEEK_STEPS = 64;
+/** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
+const SEEK_SLICE = 8;
+const SEEK_MS = 9;
 /** A client's link closed: what stands in the inbox for it, so that it leaves between two ticks like everything else it does. */
 const GONE = { t: "gone" } as const;
 type Taken = ClientMessage | typeof GONE;
@@ -97,9 +107,13 @@ export class MatchServer {
   /** A tick is being made, a state sent or a message taken: nothing nests in it. */
   private busy = false;
   private closed = false;
-  private recorder: ReplayRecorder | null = null;
-  /** The replay it plays (server/playing.ts); null: a match that is played. */
-  private readonly playing: Playing | null = null;
+  private recorder: TapeRecorder | null = null;
+  /** The replay it plays (sim/replay-seek.ts); null: a match that is played. */
+  private readonly playing: ReplayRun | null = null;
+  /** The clock a jump in a replay is budgeted by (`ServerOptions.seekClock`). */
+  private readonly seekClock: (() => number) | undefined;
+  /** A jump is being run: what the sim says on the way is told to nobody. */
+  private jumping = false;
   /** The last entry of the sim's action log a send has covered (`dirty`). */
   private logged: unknown;
   private nextSeat = 1;
@@ -127,13 +141,15 @@ export class MatchServer {
     this.compensate = options.compensate !== false;
     this.now = options.now;
     this.advancedAt = this.now?.() ?? 0;
+    this.seekClock = options.seekClock;
     // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new ReplayRecorder(this.sim, options.record);
-    if (options.playback) this.playing = new Playing(options.playback);
+    if (options.record) this.recorder = new TapeRecorder(this.sim, options.record, options.tapeLimits);
+    if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
     this.off = this.sim.events.onAny((type, payload, stamp) => {
-      this.pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload });
+      // (On the way of a jump in a replay nothing is told: the world is sent afresh where it lands.)
+      if (!this.jumping) this.pending.push({ type, tick: stamp.tick, seq: stamp.seq, payload });
       if (type === "control") this.follow(payload as { soldierId: number; fromId: number });
     });
   }
@@ -230,6 +246,11 @@ export class MatchServer {
     if (this.closed) return 0;
     // (The host's clock as the time passed is counted — before the ticks' own work, which takes a moment of it.)
     if (this.now) this.advancedAt = this.now();
+    // A jump in a replay under way: it runs on, a share at a time, and the clock's own ticks wait for it to land.
+    if (this.playing?.seeking) {
+      this.jump();
+      return 0;
+    }
     const due = this.clock.advance(realSeconds);
     let made = 0;
     for (; made < due && !this.over; made++) {
@@ -279,15 +300,7 @@ export class MatchServer {
     try {
       const playing = this.playing;
       if (playing) {
-        const player = playing.inputs;
-        const inputs = player.next();
-        if (inputs) {
-          this.sim.step(inputs.commands, inputs.actions);
-          this.made++;
-          // What was done after the last step (a rule changed while it stood paused) comes with it: the end is the recorded one.
-          if (player.done) for (const action of player.trailing()) this.sim.dispatch(action);
-          playing.check(this.sim);
-        }
+        if (playing.step(this.sim)) this.made++;
       } else {
         const commands = this.gather(this.made + 1);
         this.sim.step(commands);
@@ -350,9 +363,27 @@ export class MatchServer {
 
   // ------------------------------------------------------------------ replays
 
-  /** The match so far as a replay, when it is being recorded (`ServerOptions.record`); else null. */
+  /** The match so far as a replay, when it is being recorded (`ServerOptions.record`) and can be replayed; else null. */
   replay(): Replay | null {
     return this.recorder?.replay() ?? null;
+  }
+
+  /** The match's tape so far (src/replay/tape.ts: what a file is made of), when it is being recorded and can be replayed; else null. */
+  tape(): Tape | null {
+    return this.recorder?.tape() ?? null;
+  }
+
+  /** How the tape stands — its length, whether it is full, why the match cannot be replayed from it —; null: the match is not recorded. */
+  get taping(): TapeStatus | null {
+    return this.recorder?.status ?? null;
+  }
+
+  /**
+   * The match can no longer be replayed from its inputs (`why`, in a sentence): its state was written by hand — the
+   * debug API's (client/replica-driver.ts `authority`). There is no tape of it from here on, and its recorder says so.
+   */
+  spoil(why: string): void {
+    this.recorder?.spoil(why);
   }
 
   /** How the replay being played stands (`ServerOptions.playback`); null: a match that is played. */
@@ -361,7 +392,54 @@ export class MatchServer {
   }
 
   private get over(): boolean {
-    return this.playing?.inputs.done === true;
+    return this.playing?.over === true;
+  }
+
+  /**
+   * Put the head of the replay being played at recorded step `step` (nothing for a match that is played): the sim
+   * jumps there by its keyframes (sim/replay-seek.ts) — at once when that is a short way; else a share of the way now
+   * and the rest with the `advance`s to come, the clients' picture standing meanwhile — and every client is then sent
+   * the world as it is there, whole, after a `reset`: what happened on the way is told to nobody. Asked again before
+   * it has landed, it goes to the step asked for last.
+   */
+  seek(step: number): void {
+    const playing = this.playing;
+    if (!playing || this.closed || this.busy || !Number.isFinite(step)) return;
+    // (Where it stands already: nothing to do, and nothing to send.)
+    const to = Math.max(0, Math.min(playing.replay.steps, Math.floor(step)));
+    if (!playing.seeking && to === playing.inputs.step) return;
+    this.jump(to);
+  }
+
+  /** A share of a jump (`seek`): on toward `step` — or toward the step it is already on its way to — and, landed, the world afresh for every client. */
+  private jump(step?: number): void {
+    const playing = this.playing;
+    if (!playing) return;
+    this.busy = true;
+    this.jumping = true;
+    let landed = false;
+    try {
+      const clock = this.seekClock;
+      if (!clock) landed = playing.seek(this.sim, step, SEEK_STEPS);
+      else {
+        const until = clock() + SEEK_MS;
+        landed = playing.seek(this.sim, step, SEEK_SLICE);
+        while (!landed && clock() < until) landed = playing.seek(this.sim, undefined, SEEK_SLICE);
+      }
+      if (landed) this.afresh();
+    } finally {
+      this.jumping = false;
+      this.busy = false;
+    }
+    this.drain();
+  }
+
+  /** The sim stands somewhere a client's copy cannot be patched to (a jump in a replay): every client is sent it whole, after a `reset`. */
+  private afresh(): void {
+    this.pending = [{ type: "reset", tick: this.sim.state.tick, seq: 0, payload: { seed: this.sim.seed } }];
+    for (const seat of this.seats) seat.shadow = null;
+    this.clock.reset();
+    this.send();
   }
 
   // ------------------------------------------------------------------ what clients say

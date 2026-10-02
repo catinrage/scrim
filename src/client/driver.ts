@@ -15,8 +15,11 @@
  * the server's path with.
  */
 import type { SidesInfo } from "../net/protocol";
+import type { TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
 import type { Dispatch, Request } from "../sim/actions";
 import type { Replay } from "../sim/replay";
+import type { PlaybackInfo } from "../sim/replay-seek";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import { FixedStep } from "./loop";
@@ -108,6 +111,22 @@ export interface SimDriver {
    */
   readonly sides?: (SidesInfo & { readonly refused?: string }) | null;
   readonly sidesSaid?: number;
+  // appended (replays kept and watched: src/replay/, sim/replay-seek.ts)
+  /**
+   * The match's tape so far (src/replay/tape.ts: what a file is made of), when whoever steps it is in this page and
+   * records it, and it can be replayed; null: there is none (`taping` says why).
+   */
+  tape?(): Tape | null;
+  /**
+   * How the match's tape stands: its length, whether it is full, and — `lost` — why the match cannot be replayed
+   * from it: its state was written by hand, or its server is elsewhere (the server has the tape, not this page).
+   * Null or absent: the match is not recorded, and nothing is to be said of it (a backdrop, a replay being watched).
+   */
+  taping?(): TapeStatus | null;
+  /** How the replay being played stands; null or absent: a match that is played. */
+  playback?(): PlaybackInfo | null;
+  /** Put the head of the replay being played at recorded step `step` (nothing for a match that is played): the world is shown afresh there, after a `reset`. */
+  seek?(step: number): void;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */
@@ -116,12 +135,22 @@ export type DriverFactory = (sim: Sim) => SimDriver;
 /** Past this many logged actions the driver keeps the newest half (sim/sim.ts `actionLog`): a replay's recorder keeps its own record. */
 const LOG_CAP = 4096;
 
-/** What is told every step a driver makes, with the commands it gave the sim (a replay's recorder: sim/replay.ts). */
+/** What is told every step a driver makes, with the commands it gave the sim (a match's tape: src/replay/recorder.ts). */
 export interface StepRecorder {
   record(commands: CommandSet): void;
-  /** What it has recorded so far, when that is a replay. */
-  replay?(): Replay;
+  /** What it has recorded so far, when that is a replay (null: the match cannot be replayed). */
+  replay?(): Replay | null;
+  /** The same as a tape, and how it stands (src/replay/recorder.ts). */
+  tape?(): Tape | null;
+  readonly status?: TapeStatus;
+  /** The match can no longer be replayed from its inputs: its state was written by hand. */
+  spoil?(why: string): void;
 }
+
+/** Why a match whose state was written by hand has no tape (the debug API's `game.authority`, a test's). */
+export const WRITTEN_BY_HAND = "This match cannot be replayed: its state was written by hand (the debug API), and a replay holds only what was played.";
+/** Why a guest of a server elsewhere has no tape. */
+export const SERVERS_TAPE = "This match is a server's: the server has its tape, not this page.";
 
 /** The sim stepped in the page, with no server: the fallback (see the header). */
 export class LocalDriver implements SimDriver {
@@ -140,8 +169,9 @@ export class LocalDriver implements SimDriver {
     return this.sim.events;
   }
 
-  /** The sim it steps is the one it shows. */
-  authority(): Sim {
+  /** The sim it steps is the one it shows: handed out to be written to (`writing`), its tape is lost. */
+  authority(writing = true): Sim {
+    if (writing) this.recorder?.spoil?.(WRITTEN_BY_HAND);
     return this.sim;
   }
 
@@ -159,6 +189,14 @@ export class LocalDriver implements SimDriver {
 
   recording(): Replay | null {
     return this.recorder?.replay?.() ?? null;
+  }
+
+  tape(): Tape | null {
+    return this.recorder?.tape?.() ?? null;
+  }
+
+  taping(): TapeStatus | null {
+    return this.recorder?.status ?? null;
   }
 
   advance(realSeconds: number, commands: () => CommandSet): number {

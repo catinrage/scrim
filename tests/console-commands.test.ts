@@ -206,7 +206,8 @@ describe("what only the session can do", () => {
   });
 
   test("record starts the match again, recorded; record stop keeps the tape; replay plays it in the page", () => {
-    const c = yard();
+    // (A match that was told not to be recorded: every other is, from its first tick.)
+    const c = sessionConsole({ map: mapById("dust-yard"), record: false });
     expect(c.run("record stop")).toEqual(["error This match is not being recorded: record starts one that is."]);
     expect(c.run("replay")).toEqual(["error No tape is kept: record starts a match that is recorded."]);
     const first = c.game();

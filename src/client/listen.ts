@@ -26,6 +26,11 @@
  * (client/driver.ts) — stays for one release behind `local` (`?local=1`), as
  * a fallback and as what the tests compare the server's path with; a driver
  * handed in (`driver`: a test's) steps a local sim too.
+ *
+ * **Every match is recorded** from its first tick by whoever steps it
+ * (docs/plan D23; src/replay/recorder.ts): the page's server keeps the tape
+ * of the match it makes, unless it is told not to (`record: false`), plays a
+ * replay, or the match is nobody's (a backdrop, which asks for it).
  */
 import { loopback, type LoopbackCopy } from "../net/loopback";
 import type { ClientMessage, ServerMessage } from "../net/protocol";
@@ -33,8 +38,9 @@ import { MatchServer, type ServerOptions } from "../server/match-server";
 import type { SeatView } from "../server/seat";
 import { interestFilter } from "../sim/interest";
 import type { MapData } from "../sim/map-types";
+import { TapeRecorder } from "../replay/recorder";
 import { createMatch, type MatchRecipe } from "../sim/recipe";
-import { ReplayRecorder, type Replay, type ReplayRecipe } from "../sim/replay";
+import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
 import { LocalDriver, type DriverFactory, type SimDriver } from "./driver";
 import { LagHost, lagLink, type LagOptions } from "./net/lag";
@@ -52,8 +58,10 @@ export interface OpenOptions {
   readonly local?: boolean;
   /** A driver for a sim made in the page (a test's). */
   readonly driver?: DriverFactory;
-  /** Record the match as it is stepped. */
+  /** Record the match as it is stepped (default: yes — `recorded`). */
   readonly record?: boolean;
+  /** A match nobody plays (the menu's backdrop): not recorded unless it asks. */
+  readonly backdrop?: boolean;
   /** Play this replay: the recipe is its own. */
   readonly replay?: Replay;
   /** What every message between the game and its server goes through (net/loopback.ts): nothing by default. */
@@ -93,19 +101,25 @@ export interface OpenedMatch {
  */
 export type MatchOpener = (recipe: MatchRecipe & { readonly map: MapData }) => OpenedMatch;
 
+/** Is the match `o` opens recorded? Unless it says: every match that is played — not a replay being watched, not a backdrop. */
+export const recorded = (o: Pick<OpenOptions, "record" | "replay" | "backdrop">): boolean => !o.replay && (o.record ?? o.backdrop !== true);
+
 /** Open the match `recipe` makes, on its parsed map (see the header). */
 export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: OpenOptions = {}): OpenedMatch {
   if (o.open) return o.open(recipe);
   const mapId = recipe.map.def.id;
-  const recorded: ReplayRecipe = { ...recipe, map: mapId };
+  const taped: ReplayRecipe = { ...recipe, map: mapId };
+  const record = recorded(o);
   if (o.driver || o.local) {
     const match = createMatch(recipe);
     const driver = o.driver ? o.driver(match.sim) : o.replay ? new ReplayDriver(match.sim, o.replay) : new LocalDriver(match.sim);
-    // Recorded as it is played (sim/replay.ts): the recipe it was made from, then every step the local driver makes.
-    if (o.record && driver instanceof LocalDriver) driver.recorder = new ReplayRecorder(match.sim, recorded);
+    // Recorded as it is played (src/replay/recorder.ts): the recipe it was made from, then every step the local driver makes.
+    if (record && driver instanceof LocalDriver) driver.recorder = new TapeRecorder(match.sim, taped);
     return { sim: match.sim, driver, you: match.players[0] ?? -1 };
   }
-  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(o.record ? { record: recorded } : {}), ...(o.replay ? { playback: o.replay } : {}) });
+  // (A replay's jumps are run a few milliseconds a frame: the page's clock says when to stop.)
+  const playback = o.replay ? { playback: o.replay, ...(typeof performance === "undefined" ? {} : { seekClock: () => performance.now() }) } : {};
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback });
   // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
   const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
   const map = (id: string): MapData => {

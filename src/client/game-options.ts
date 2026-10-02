@@ -83,7 +83,11 @@ export interface GameOptions {
   match?: Omit<MatchRecipe, "map">;
   /** With no player in the match: the soldier (by its place in the roster) the camera and the HUD follow, as if it were the player's. */
   spectate?: number;
-  /** Record the match as it is played (`Game.replay()` gives the replay so far): its server records what it steps. */
+  /**
+   * Record the match as it is played (`Game.tape()` gives the tape so far, `Game.replay()` the replay it is): its
+   * server records what it steps. Default: every match that is played is recorded (docs/plan D23) — not the menu's
+   * backdrop, unless it asks. False: not this one.
+   */
   record?: boolean;
   // appended (single player through a server: client/listen.ts)
   /**

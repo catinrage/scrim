@@ -27,6 +27,8 @@ import { requestBy, type ActionResult, type Answer, type SimAction } from "../si
 import { idleCommand, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
 import { addBots, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
+import type { TapeStatus } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
 import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import { DEFAULT_MODE, isFrozen } from "../sim/teams/modes";
@@ -361,9 +363,19 @@ export class Game implements ClientContext {
     if (me && me.skin !== kit) this.dispatch({ type: "setSkin", id: me.id, skin: kit });
   }
 
-  /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`); else null. */
+  /** The match so far as a replay (sim/replay.ts), when it is being recorded (`GameOptions.record`) and can be replayed; else null. */
   replay(): Replay | null {
     return this.driver.recording?.() ?? null;
+  }
+
+  /** The match's tape so far (src/replay/tape.ts: what a replay file is made of), when it is being recorded and can be replayed; else null — `taping` says why. */
+  tape(): Tape | null {
+    return this.driver.tape?.() ?? null;
+  }
+
+  /** How the match's tape stands: its length, whether it is full, why the match cannot be replayed (`SimDriver.taping`); null: it is not recorded. */
+  taping(): TapeStatus | null {
+    return this.driver.taping?.() ?? null;
   }
 
   /**
