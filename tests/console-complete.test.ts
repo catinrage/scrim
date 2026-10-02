@@ -111,6 +111,10 @@ describe("an argument", () => {
     expect(putWord("give ak", end, "ak4", false)).toEqual({ line: "give ak4", caret: 8 });
     // A name with a space in it is written in quotes, and reads back as one word.
     expect(putWord("control ", c.core.complete("control ", 8), "Old Viper", true)).toEqual({ line: 'control "Old Viper" ', caret: 20 });
+    // A part of a word (what several names share) leaves the caret where the word goes on: inside its quotes, when it has them.
+    expect(putWord("control ", c.core.complete("control ", 8), "Old ", false, true)).toEqual({ line: 'control "Old "', caret: 13 });
+    expect(putWord("control ", c.core.complete("control ", 8), "Old Viper", false)).toEqual({ line: 'control "Old Viper"', caret: 19 });
+    expect(putWord("give a", c.core.complete("give a", 6), "ak", false, true)).toEqual({ line: "give ak", caret: 7 });
     const quoted = c.core.complete('map "du', 7);
     expect([quoted.typed, values(quoted), putWord('map "du', quoted, "dust-yard", true).line]).toEqual(["du", ["dust-yard", "dust-valley"], "map dust-yard "]);
   });
@@ -140,6 +144,16 @@ describe("the history", () => {
     h.step(-1, "x");
     h.push("clear");
     expect(h.step(-1, "")).toBe("clear");
+  });
+
+  test("typing ends the walk: the next step back starts from the newest line, with what was typed at the near end", () => {
+    const h = new ConsoleHistory();
+    for (const line of ["help", "give ak47", "time 21"]) h.push(line);
+    // Back to the oldest; then the line is emptied and another typed: a step back is the newest again, not "no further".
+    expect([h.step(-1, ""), h.step(-1, "time 21"), h.step(-1, "give ak47")]).toEqual(["time 21", "give ak47", "help"]);
+    expect([h.step(-1, "find moon"), h.step(1, "time 21")]).toEqual(["time 21", "find moon"]);
+    // A line of the history, edited, is a line being typed too: nothing is newer than it, and the newest is one step back.
+    expect([h.step(-1, "find moon"), h.step(1, "time 22"), h.step(-1, "time 22"), h.step(1, "time 21")]).toEqual(["time 21", null, "time 21", "time 22"]);
   });
 
   test("it is kept between sessions, the newest hundred lines of it; what storage holds is not trusted", () => {

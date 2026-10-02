@@ -263,8 +263,11 @@ export class Shell implements MenuHandle {
     if (director.show(id)) return;
     const stage = stageOf(id);
     if (!stage || stage.map === this.stageDef.map || !this.opts.restage) return;
-    // (Not now — the session's join screen is up, a world is being made —: asked again once it has rested as long.)
-    if (!this.opts.restage(stage.map)) this.feed.want(id, director.shown, false, true);
+    this.opts.restage(stage.map);
+    // Asked again once the focus has rested as long, until the stage is there: where it could not be made now (the
+    // session's join screen is up, a world is being made), and where the change was taken and given up on its way (a
+    // server was asked while the scene was dark). A stage that came has said what the feed wants (`stage`).
+    if (this.director === director) this.feed.want(id, director.shown, false, true);
   }
 
   dispose(): void {

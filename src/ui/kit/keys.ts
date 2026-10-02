@@ -9,9 +9,12 @@
  *   pointer: over a slot, a click on it, a right click to clear it.
  * - `KeyCapture` hears the next key, mouse button, wheel notch or gamepad
  *   button — before anything else on the page does, and instead of it — and
- *   hands over its token (core/bindings.ts). Escape cancels.
+ *   hands over its token (core/bindings.ts). Escape cancels. While an overlay
+ *   holds the screens' devices (nav.ts `holdNav`: the console, over the
+ *   settings page) it hears nothing: the wait goes on once the overlay has gone.
  */
 import { el } from "../dom";
+import { navHeld } from "./nav";
 
 export type SlotState = "rest" | "focus" | "capture";
 
@@ -104,6 +107,8 @@ export class KeyCapture {
   private swallowUntil = 0;
   /** When the wait began (the page's clock): the key that began it is not the key waited for. */
   private since = 0;
+  /** An overlay held the devices as the gamepad was last read: a button that goes down as it lets go was the overlay's (its B closed it). */
+  private overlaid = false;
 
   constructor(
     private readonly handlers: CaptureHandlers,
@@ -138,7 +143,9 @@ export class KeyCapture {
     const now = held(pad);
     const fresh = now & ~this.padHeld;
     this.padHeld = now;
-    if (!this.on || fresh === 0) return;
+    const was = this.overlaid;
+    this.overlaid = navHeld();
+    if (!this.on || fresh === 0 || was || this.overlaid) return;
     this.handlers.token(`Pad${31 - Math.clz32(fresh & -fresh)}`);
   }
 
@@ -155,9 +162,14 @@ export class KeyCapture {
     e.stopImmediatePropagation();
   }
 
+  /** Is it waiting, with the devices its own (no overlay holds them)? */
+  private get hearing(): boolean {
+    return this.on && !navHeld();
+  }
+
   /** Is `e` an event of the wait: made after it began (Enter on a slot begins it, and is still on its way through the page)? */
   private mine(e: Event): boolean {
-    return this.on && !(typeof e.timeStamp === "number" && e.timeStamp < this.since);
+    return this.hearing && !(typeof e.timeStamp === "number" && e.timeStamp < this.since);
   }
 
   private onKey = (e: KeyboardEvent): void => {
@@ -185,7 +197,7 @@ export class KeyCapture {
 
   /** The click of a button just captured goes nowhere. */
   private onClick = (e: Event): void => {
-    if (this.on || this.clock() < this.swallowUntil) this.take(e);
+    if (this.hearing || this.clock() < this.swallowUntil) this.take(e);
   };
 }
 

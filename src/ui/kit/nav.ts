@@ -199,6 +199,9 @@ export function holdNav(): () => void {
   };
 }
 
+/** Does an overlay hold every screen's devices now (`holdNav`)? For what hears a device outside a screen's `NavDevices` (keys.ts `KeyCapture`). */
+export const navHeld = (): boolean => navHolds > 0;
+
 /** Who a screen's devices speak to. */
 export interface NavSink {
   /** An action, as a device gave it. */

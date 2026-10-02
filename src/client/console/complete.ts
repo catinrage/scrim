@@ -125,12 +125,14 @@ export interface Edited {
 
 /**
  * `line` with `value` in the place of the completion's word (in quotes where it needs them); `done`: the word is
- * whole, so a space follows it (unless one is there already).
+ * whole, so a space follows it (unless one is there already). `part`: it is only the start of a word (what several
+ * candidates share) — the caret stays where the word goes on: inside its quotes, when it has them.
  */
-export function putWord(line: string, c: Pick<Completion, "start" | "end">, value: string, done: boolean): Edited {
+export function putWord(line: string, c: Pick<Completion, "start" | "end">, value: string, done: boolean, part = false): Edited {
   const word = quoteWord(value);
   const rest = line.slice(c.end);
   const gap = done && !/^\s/.test(rest) ? " " : "";
   const head = line.slice(0, c.start) + word + gap;
+  if (part && !done && word !== value) return { line: head + rest, caret: head.length - 1 };
   return { line: head + rest, caret: head.length + (done && gap === "" && rest !== "" ? 1 : 0) };
 }

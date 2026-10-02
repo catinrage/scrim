@@ -19,6 +19,8 @@ import { modeChoices } from "../../looks/mode-huds";
 import { replayOptions } from "../../replay-driver";
 import { define, type ConsoleContext, type DefinedCommand } from "../defs";
 import type { ConsoleSession } from "../env";
+import { quoteWord } from "../parse";
+import { sessionTook } from "./shared";
 
 /** The name a tape is kept by when none is given. */
 export const LAST_TAPE = "last";
@@ -35,11 +37,11 @@ const REPLAYING = "This is a replay — a match as it was recorded: menu leaves 
 /** A replay's length and size, as print: "42 s, 18 KB". */
 const sizeOf = (replay: Replay): string => `${(replay.steps / TICK_RATE).toFixed(1)} s, ${Math.max(1, Math.round(encodeReplay(replay).length / 1024))} KB`;
 
-/** Play `replay` in the page: what may keep it from playing as it was recorded is said first. */
+/** Play `replay` in the page, where the session takes it: what may keep it from playing as it was recorded is said with it. */
 function playTape(c: ConsoleContext, session: ConsoleSession, replay: Replay, name: string): void {
+  if (!sessionTook(c, session, session.play(replayOptions(replay)))) return;
   for (const problem of replayProblems(replay)) c.warn(`This tape is ${problem}: it may part from what was recorded.`);
   c.say(`Playing ${name}: ${modeById(replay.recipe.mode ?? DEFAULT_MODE).name} on ${mapById(replay.recipe.map).name}, ${sizeOf(replay)}.`);
-  session.play(replayOptions(replay));
   c.close();
 }
 
@@ -52,11 +54,11 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     const match = c.standing.match;
     if (match) {
       if (match.sim.map.data.def.id === map.id) return c.say(`The match is on ${map.name} already.`);
-      session.change({ map: map.id });
+      if (!sessionTook(c, session, session.change({ map: map.id }))) return;
     } else {
       // The sandbox where the ground suits it, else the first game it is offered for (the Depot: a heist).
       const mode = [DEFAULT_MODE, ...modeChoices().map((m) => m.id)].find((m) => mapSuits(map, m)) ?? DEFAULT_MODE;
-      session.play({ map, mode });
+      if (!sessionTook(c, session, session.play({ map, mode }))) return;
     }
     c.say(`${map.name}.`);
     c.close();
@@ -69,15 +71,15 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     const match = c.standing.match;
     if (match) {
       if (match.sim.state.mode.id === mode.id) return c.say(`The match is ${mode.name} already.`);
-      session.change({ mode: mode.id });
-    } else session.play({ mode: mode.id });
+      if (!sessionTook(c, session, session.change({ mode: mode.id }))) return;
+    } else if (!sessionTook(c, session, session.play({ mode: mode.id }))) return;
     c.say(`${mode.name}.`);
     c.close();
   }),
   define({ id: "restart", group: "session", may: "operator", match: true, local: true, args: [], help: "The match again, from its first second." }, (c) => {
     const session = c.env.session;
-    if (session) session.restart();
-    else c.match()?.restart();
+    if (!session) c.match()?.restart();
+    else if (!sessionTook(c, session, session.restart())) return;
     c.say("The match starts again.");
     c.close();
   }),
@@ -85,9 +87,9 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     const session = sessionOf(c, "menu");
     if (!session) return;
     if (!session.menu) return c.fail("This page has no main menu to go back to.");
-    if (!c.standing.match) return c.say("This is the main menu.");
-    session.leave();
-    c.close();
+    if (session.screen === "menu") return c.say("This is the main menu.");
+    // (From a match, and from a server that is being asked or would not have it: the menu is the way back from both.)
+    if (sessionTook(c, session, session.leave())) c.close();
   }),
   define({ id: "quit", group: "session", may: "anyone", args: [], help: "Close Scrim." }, (c) => {
     if (!c.env.quit) return c.warn("Only the desktop app can close itself: a browser's tab is yours to close.");
@@ -118,7 +120,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
         return c.say(`Kept as "${as}": ${sizeOf(tape)}. replay${as === LAST_TAPE ? "" : ` ${as}`} plays it.`);
       }
       if (tape && what === undefined) return c.say(`Recording: ${sizeOf(tape)} so far. record stop keeps the tape; record start begins again.`);
-      session.restart({ record: true });
+      if (!sessionTook(c, session, session.restart({ record: true }))) return;
       c.say("The match starts again, recorded from its first tick.");
       c.close();
     },
@@ -141,11 +143,14 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     if (!/[/.]/.test(address)) return c.fail(`No tape is kept as "${address}"${c.env.tapes.size > 0 ? `: ${[...c.env.tapes.keys()].join(", ")}` : ""}.`);
     if (typeof fetch !== "function") return c.fail("A replay file cannot be fetched here.");
     c.say(`Fetching ${address} …`);
+    const asked = c.env.world();
     fetch(address)
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`no replay at ${address} (${res.status})`))))
       .then((text) => {
         const tape = parseReplay(text);
         c.env.tapes.set(address, tape);
+        // (The page went on to another world while the file was on its way: the tape is kept, not put in its place unasked.)
+        if (c.env.world() !== asked) return c.say(`Fetched ${address}: replay ${quoteWord(address)} plays it.`);
         playTape(c, session, tape, address);
       })
       .catch((err: unknown) => c.fail(`replay: ${err instanceof Error ? err.message : String(err)}`));

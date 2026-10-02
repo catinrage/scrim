@@ -112,6 +112,48 @@ describe("the sandbox's tools, by the panel's own actions", () => {
     expect(c.game().driver.timeScale).toBe(1);
   });
 
+  test("on a link that takes time, bots and control wait for the match's word: a bot at a time, each once the one before is answered", () => {
+    const c = yard();
+    const bots = (): number[] => truth(c).state.teams.map((_, t) => truth(c).state.soldiers.filter((s) => s.isBot && s.team === t).length);
+    // As on a server elsewhere: `dispatch` answers nothing, and each `request` is answered in its own time (`next`).
+    const waiting: (() => void)[] = [];
+    const slow = new ConsoleCore(
+      {
+        ...c.env,
+        world: () => Object.create(c.game(), { dispatch: { value: () => undefined } }) as ReturnType<ConsoleEnv["world"]>,
+        request: (action, answer) => void waiting.push(() => c.env.request(action, answer)),
+      } as ConsoleEnv,
+      { log: c.core.log },
+    );
+    const next = (): void => waiting.shift()!();
+    const said = (line: string): (() => string[]) => {
+      const from = c.core.log.lines.length + 1;
+      slow.run(line);
+      return () => c.core.log.lines.slice(from).map((l) => `${l.kind} ${l.tag ? `${l.tag} | ` : ""}${l.text}`);
+    };
+    const three = said("bots taskforce 3");
+    expect([three(), waiting.length, bots()]).toEqual([[], 1, [0, 1]]);
+    next();
+    expect([three(), waiting.length, bots()]).toEqual([[], 1, [0, 2]]);
+    next();
+    expect([three(), waiting.length, bots()]).toEqual([["row Task Force | 3 bots"], 0, [0, 3]]);
+    // Every team at once: one team after the other, and the count when the last is answered.
+    const all = said("bots 1v1");
+    for (let i = 0; i < 3; i++) {
+      expect([all(), waiting.length]).toEqual([[], 1]);
+      next();
+    }
+    expect([all(), waiting.length, bots()]).toEqual([["row Raiders | 1 bot", "row Task Force | 1 bot"], 0, [1, 1]]);
+    expect(said("bots 1v1 3")()).toEqual(["error bots 1v1 sets every team's: it takes no count after it."]);
+    // A body is the player's once the match says so.
+    const home = c.game().localId;
+    const viper = truth(c).state.soldiers.find((s) => s.name === "Viper")!;
+    const taken = said("control viper");
+    expect([taken(), c.game().localId, waiting.length]).toEqual([[], home, 1]);
+    next();
+    expect([taken(), c.game().localId]).toEqual([["say You are Viper now."], viper.id]);
+  });
+
   test("the debug views switch as the panel's switches do; reset starts the yard again in place", () => {
     const c = yard();
     expect(c.run("hitboxes")).toEqual(["row debug.hitboxes | On"]);
@@ -198,6 +240,38 @@ describe("what only the session can do", () => {
     const steps = c.env.recording()!.steps;
     expect(c.run("replay")[0]).toStartWith("say Playing last: ");
     expect([c.h.session.replaying, c.env.tapes.get("last")?.steps]).toEqual([true, steps]);
+  });
+
+  test("while a world is being made or a server asked, the session takes no other: the line says so, and the console stays", () => {
+    const asked: string[] = [];
+    const port: JoinPort = { join: (request) => (asked.push(request.address), { url: null, cancel: () => {} }), show: () => {} };
+    const c = sessionConsole({ map: mapById("dust-yard") }, { menu: true, menuFirst: false, join: port });
+    c.run("record");
+    frames(c, 4);
+    c.run("record stop demo");
+    // The curtain is still coming down over the match a line asked for: the one that runs is still the yard's.
+    c.h.curtain.hold = true;
+    expect(c.run("map dust-valley")).toEqual(["say Dust Valley."]);
+    const closed = c.closed;
+    expect([c.h.session.screen, c.game().sim.map.data.def.id]).toEqual(["loading", "dust-yard"]);
+    for (const line of ["mode tdm", "map depot", "restart", "menu", "record start", "replay demo", "connect 10.0.0.2:4433"]) expect({ line, said: c.run(line) }).toEqual({ line, said: ["error Not now: the game is loading."] });
+    expect([c.h.session.screen, c.closed, asked]).toEqual(["loading", closed, []]);
+    c.h.curtain.hold = false;
+    c.h.curtain.finish();
+    expect([c.h.session.screen, c.game().sim.map.data.def.id, c.h.session.replaying]).toEqual(["playing", "dust-valley", false]);
+    // A server is being asked, over the main menu: no second one, and no match — until it is given up.
+    c.run("menu");
+    expect(c.run("connect 10.0.0.2:4433")).toEqual(["say Joining 10.0.0.2:4433 …"]);
+    expect(c.h.session.screen).toBe("connecting");
+    expect(c.run("connect 10.0.0.3:4433")).toEqual(["error Not now: a server is being asked."]);
+    expect(c.run("mode dm")).toEqual(["error Not now: a server is being asked."]);
+    expect(c.run("replay demo")).toEqual(["error Not now: a server is being asked."]);
+    expect([c.h.session.screen, asked]).toEqual(["connecting", ["10.0.0.2:4433"]]);
+    // `menu` is the way back from it, as the join screen's own is: the menu again, the server let go.
+    const before = c.closed;
+    expect(c.run("menu")).toEqual([]);
+    expect([c.h.session.screen, c.h.session.server, c.closed]).toEqual(["menu", null, before + 1]);
+    expect(c.run("menu")).toEqual(["say This is the main menu."]);
   });
 
   test("connect asks the session to join the server at that address, disconnect to leave it; a game on its own has no session", () => {
