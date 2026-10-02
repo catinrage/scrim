@@ -168,6 +168,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.alive = true;
   s.hp = actorOf(s).hp;
   s.armour = armour ? 100 : 0;
+  s.helmet = false;
   s.stride = 0;
   s.respawnTimer = 0;
   clearStatuses(s);

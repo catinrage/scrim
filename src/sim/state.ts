@@ -26,14 +26,14 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Noticing, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -312,6 +312,21 @@ export interface Soldier {
    * match nobody plays over a link that takes time holds none.
    */
   trail?: Trail;
+
+  // ------------------------------------------------------------- appended (Strike: money and what it buys — sim/strike/)
+  /**
+   * Its money, in a mode with an economy (Strike: what a kill and a round pay, what buying takes — sim/strike/economy.ts);
+   * 0 in every other. Its own to know: its side is told the side's total alone (the mode's state).
+   */
+  money: number;
+  /** What it bought this round, in the order it did (sim/strike/buy.ts): what a refund gives back. Emptied as a round begins. */
+  bought: Purchase[];
+  /**
+   * It wears a helmet with its kevlar (bought with it: sim/strike/buy.ts): while it has armour left, a round through
+   * the centre of its body is taken as its profile's armour says of a helmet (sim/damage/profiles.ts). Gone with the
+   * life it was bought in.
+   */
+  helmet: boolean;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -678,6 +693,9 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     fell: null,
     summon: null,
     noticedBy: [],
+    money: 0,
+    bought: [],
+    helmet: false,
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

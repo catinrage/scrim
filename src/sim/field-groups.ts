@@ -140,6 +140,7 @@ export const SOLDIER_GROUPS = {
   hp: B, // the bar over its head, and every blow's number
   // Its side's.
   armour: T,
+  helmet: T, // worn with its armour: as its armour is
   // Its player's own: timers, the hands' counters, what it picked.
   buttons: O,
   drawTimer: O,
@@ -164,6 +165,8 @@ export const SOLDIER_GROUPS = {
   plan: O, // the plan it holds up (a builder's ghost): nobody else's to see until it is a site
   planFrom: O, // the line it is staking out: its own until it is laid
   noticedBy: O, // the guards noticing it, each with its notice of it: what the noticed may know — a guard's mind stays the server's
+  money: O, // its own purse: its side is told its total alone (a mode's state, cut for each side — sim/strike/secrets.ts)
+  bought: O, // what it bought this round: what it may give back
   // (What is raised, sim/summons/: seen with the body, as the rest of it is. Where a body fell is not everyone's to
   // know — a death out of sight is told with no place —, and something summoned is in no roster to be public in.)
   fell: B, // where its body lies and whether it has been raised: whoever sees the body may raise it, and predicts its own raise by it
