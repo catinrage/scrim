@@ -71,4 +71,5 @@ export const SANDBOX: GameModeDef<SandboxState> = {
   respawnDelay: rulesDelay,
   onKill: (ctx, victim, info, _st, assist) => scoreEnemyKill(ctx, victim, info, assist),
   onDeath: flingGun,
+  link: true,
 };

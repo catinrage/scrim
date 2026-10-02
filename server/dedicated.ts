@@ -9,8 +9,9 @@
  * - **the door** (src/server/door.ts): a link that opens says hello — its
  *   protocol, its content, a name — and is let in to wait, or told why not;
  * - **the seats** (src/server/seating.ts): the match is its recipe's bots; a
- *   client that is ready takes a bot's place on the smaller side, and one
- *   that leaves gives it back;
+ *   client that is ready takes a bot's place — on the side its player asked
+ *   for (the team pick), else on the smaller one — and one that leaves gives
+ *   it back;
  * - **the next match**: a mode that plays match after match begins the next
  *   by itself (sim/teams/match.ts); one that ends and stands (a heist) is
  *   started over after `restartAfter` seconds;
@@ -33,6 +34,7 @@ import type { SeatView } from "../src/server/seat";
 import { Seating } from "../src/server/seating";
 import { contentHash } from "../src/sim/content";
 import { hashValue } from "../src/sim/hash";
+import type { Sim } from "../src/sim/sim";
 import { interestFilter } from "../src/sim/interest";
 import type { LinkEnd } from "../src/net/link";
 import { matchOf } from "../src/sim/teams/match";
@@ -77,7 +79,7 @@ const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart
 
 export class Dedicated {
   readonly match: MatchServer;
-  private readonly seating = new Seating();
+  private readonly seating: Seating;
   private readonly content = contentHash();
   private readonly mapHash: number;
   /** Each client's link, by the server's number for it (for the log): where it came from, and why it closed once it has. */
@@ -92,6 +94,7 @@ export class Dedicated {
   ) {
     const map = mapById(config.map);
     this.mapHash = hashValue(map);
+    this.seating = new Seating({ seats: config.bots, maxPlayers: config.maxPlayers });
     const filter = interestFilter<SeatView>();
     this.match = new MatchServer(
       {
@@ -107,7 +110,8 @@ export class Dedicated {
         // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
         known: true,
         precise: !config.exact,
-        seated: (seat) => this.seat(seat),
+        seated: (seat, sim, side) => this.seat(seat, sim, side),
+        sides: (sim) => this.seating.sides(sim),
         left: (seat) => {
           filter.left(seat);
           this.leave(seat);
@@ -140,16 +144,19 @@ export class Dedicated {
     );
   }
 
-  /** A client is ready: its player takes a bot's place on the smaller side (src/server/seating.ts). */
-  private seat(seat: SeatView): number {
-    const sim = this.match.sim;
-    const seated = this.seating.join(sim, seat.id, seat.name ?? "");
+  /** A client is ready: its player takes a bot's place on the side it asked for, or on the smaller one (src/server/seating.ts). */
+  private seat(seat: SeatView, sim: Sim, side: unknown): number | { readonly refused: string } {
+    const seated = this.seating.join(sim, seat.id, seat.name ?? "", side);
     if (!seated) {
       this.o.log(`ready: "${seat.name}" (client ${seat.id}) could not be put in the match`);
       return -1;
     }
-    const side = teamDef(sim.state, seated.team).name;
-    this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${side}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
+    if (seated.refused !== undefined) {
+      this.o.log(`ready: "${seat.name}" (client ${seat.id}) was not given the side it asked for (${seated.refused})`);
+      return { refused: seated.message };
+    }
+    const plays = teamDef(sim.state, seated.team).name;
+    this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${this.seating.count} playing`);
     return seated.soldier;
   }
 

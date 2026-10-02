@@ -144,6 +144,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * and the console and the sandbox panel offer none.
    */
   readonly tools?: boolean;
+  // appended (M9: a game hosted for friends — docs/plan D2, D21)
+  /**
+   * It can be played by more than one person, over a link: a game hosted from the desktop app offers it (the host
+   * screen lists the modes that say so). Absent: it cannot yet — its design for more than one human is not made.
+   */
+  readonly link?: boolean;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
@@ -177,6 +183,9 @@ export function modeById(id: string): GameModeDef {
 
 /** Does mode `id` have the sandbox's tools (`GameModeDef.tools`: docs/plan D22)? A mode nobody knows has. */
 export const modeHasTools = (id: string): boolean => modes()[id]?.tools !== false;
+
+/** Can mode `id` be played over a link (`GameModeDef.link`)? A mode nobody knows cannot. */
+export const modeLinks = (id: string): boolean => modes()[id]?.link === true;
 
 /** The mode in play. */
 export const modeOf = (ctx: { readonly state: Pick<SimState, "mode"> }): GameModeDef => modeById(ctx.state.mode.id);
