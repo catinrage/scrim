@@ -22,7 +22,7 @@ import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
 
 /** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
-export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "takeControl" | "remote">>;
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "remote">>;
 
 /** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
 export interface ConsoleSession {
@@ -32,17 +32,20 @@ export interface ConsoleSession {
   readonly menu: boolean;
   /** The match that runs is a replay being watched. */
   readonly replaying: boolean;
-  /** A match in the place of whatever runs. */
-  play(plan: MatchPlan): void;
+  /**
+   * A match in the place of whatever runs. False — as from every one of these — where the session did not take it:
+   * a world is being made, a server is being asked (client/session/machine.ts refuses what a screen has no use for).
+   */
+  play(plan: MatchPlan): boolean;
   /** The match again; `over`: with these of its options changed (recorded, from now on). */
-  restart(over?: Partial<MatchPlan>): void;
+  restart(over?: Partial<MatchPlan>): boolean;
   /** Another mode or map in the match's place. */
-  change(to: MatchChange): void;
+  change(to: MatchChange): boolean;
   /** Back to the main menu. */
-  leave(): void;
+  leave(): boolean;
   /** Join a server by its address, and leave it again (client/session `join`, `disconnect`); absent: this build has no way to. */
-  join?(address: string): void;
-  disconnect?(): void;
+  join?(address: string): boolean;
+  disconnect?(): boolean;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
   readonly server?: string | null;
 }

@@ -7,6 +7,7 @@
  * here opens a socket, and there is no remote console.
  */
 import { define, type DefinedCommand } from "../defs";
+import { sessionTook } from "./shared";
 
 const UNAVAILABLE = "is not available in this build.";
 
@@ -14,15 +15,14 @@ export const NET_COMMANDS: readonly DefinedCommand[] = [
   define({ id: "connect", group: "net", may: "anyone", args: [{ name: "address", type: "text", rest: true }], help: "Join a server by its address." }, (c, [address]) => {
     const session = c.env.session;
     if (!session?.join) return c.fail(`connect ${UNAVAILABLE}`);
+    if (!sessionTook(c, session, session.join(String(address)))) return;
     c.say(`Joining ${address} …`);
-    session.join(String(address));
     c.close();
   }),
   define({ id: "disconnect", group: "net", may: "anyone", args: [], help: "Leave the server." }, (c) => {
     const session = c.env.session;
     if (!session?.disconnect) return c.fail(`disconnect ${UNAVAILABLE}`);
     if (session.server === null) return c.fail("Not on a server.");
-    session.disconnect();
-    c.close();
+    if (sessionTook(c, session, session.disconnect())) c.close();
   }),
 ];

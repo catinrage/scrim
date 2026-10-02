@@ -11,6 +11,7 @@
 import type { ActionResult, SimAction } from "../../../sim/actions";
 import { settingById } from "../../config";
 import type { CommandRun, ConsoleContext } from "../defs";
+import type { ConsoleSession } from "../env";
 import { printVariable, setVariable } from "../variables";
 
 const set: CommandRun = (c, [value], def) => {
@@ -28,6 +29,24 @@ const flip: CommandRun = (c, [state], def) => {
 
 /** The shared behaviours, by the name a definition gives (`does`). */
 export const SHARED_RUNS: Readonly<Record<string, CommandRun>> = { set, switch: flip };
+
+/** Why the session takes no other world now, by what is on screen (client/session/machine.ts). */
+const BUSY: Readonly<Record<string, string>> = {
+  boot: "the game is loading",
+  loading: "the game is loading",
+  connecting: "a server is being asked",
+  halted: "the game has stopped",
+};
+
+/**
+ * Did the session take what a line asked of it (`took`: what its `play`, `change`, `restart`, `leave` or `join`
+ * answered)? Where it did not — a world is being made, a server is being asked — the line says so, and nothing else:
+ * it changed nothing, and the console stays.
+ */
+export function sessionTook(c: ConsoleContext, session: ConsoleSession, took: boolean): boolean {
+  if (!took) c.fail(`Not now: ${BUSY[session.screen] ?? "the session did not take it"}.`);
+  return took;
+}
 
 /**
  * Ask the match for `action` and say what came of it: `done` when it was taken, `refused` when it was not — and, where

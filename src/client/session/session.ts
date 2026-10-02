@@ -256,13 +256,17 @@ export class Session implements MatchHost {
   boot(): void {
     if (this.current || this.booted) return;
     this.booted = true;
-    if (this.state.to !== "menu" && this.o.first.join) return this.send({ type: "join", spec: specOf(this.o.first) });
+    if (this.state.to !== "menu" && this.o.first.join) return void this.send({ type: "join", spec: specOf(this.o.first) });
     this.build(this.state.to === "menu" ? null : specOf(this.o.first));
   }
 
-  /** A match in the place of whatever runs (the menu's Start) — a server's, when the plan says whom to join. */
-  play(plan: MatchPlan): void {
-    this.send({ type: plan.join ? "join" : "play", spec: specOf(plan) });
+  /**
+   * A match in the place of whatever runs (the menu's Start) — a server's, when the plan says whom to join. False, and
+   * nothing changes, where the screen has no use for it (machine.ts: a world is being made, a server is being asked):
+   * so it is with `join`, `restart`, `change` and `leave` — whoever must say so asks (the console).
+   */
+  play(plan: MatchPlan): boolean {
+    return this.send({ type: plan.join ? "join" : "play", spec: specOf(plan) });
   }
 
   /**
@@ -270,13 +274,13 @@ export class Session implements MatchHost {
    * page's address, the console's `connect` (an address alone: as the player the page remembers). `leave` is the way
    * out; `disconnect`, the same for whoever must not leave a match that is the page's own.
    */
-  join(request: JoinRequest | string): void {
-    this.play({ join: typeof request === "string" ? { address: request } : request });
+  join(request: JoinRequest | string): boolean {
+    return this.play({ join: typeof request === "string" ? { address: request } : request });
   }
 
   /** Leave the server the page is on — asked, failed, or its match played — for the menu; nothing when it is on none. */
-  disconnect(): void {
-    if (this.attempt) this.leave();
+  disconnect(): boolean {
+    return this.attempt !== null && this.leave();
   }
 
   /** The address of the server being asked for its match, as it is shown (null: none is). */
@@ -299,14 +303,14 @@ export class Session implements MatchHost {
    * `over`: with these of its options changed, from now on (the console's `record`: recorded, this match and the
    * ones that take its place).
    */
-  restart(over?: Partial<MatchPlan>): void {
+  restart(over?: Partial<MatchPlan>): boolean {
     const game = this.current;
     // (A server's match is its server's to start again.)
-    if (!game || !this.plan || game.backdrop || game.remote) return;
+    if (!game || !this.plan || game.backdrop || game.remote) return false;
     const teams = game.sim.state.teams.length;
     const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
     const spec = restartSpec(this.plan, { settings: game.settings, bots });
-    this.send({ type: "play", spec: over ? { options: { ...spec.options, ...over }, plan: { ...spec.plan, ...over } } : spec });
+    return this.send({ type: "play", spec: over ? { options: { ...spec.options, ...over }, plan: { ...spec.plan, ...over } } : spec });
   }
 
   /** The match that runs is a replay being watched (its plan brought one: client/replay-driver.ts): its inputs are the recorded ones. */
@@ -315,22 +319,22 @@ export class Session implements MatchHost {
   }
 
   /** Another mode or map in the match's place (the sandbox panel's pickers). */
-  change(to: MatchChange): void {
-    if (!this.plan || this.current?.backdrop || this.current?.remote) return;
+  change(to: MatchChange): boolean {
+    if (!this.plan || this.current?.backdrop || this.current?.remote) return false;
     let spec: MatchSpec;
     try {
       spec = changedSpec(this.plan, to);
     } catch (err) {
       // A mode or a map the registries do not have: nothing changes (the pickers offer only what they have).
       console.error(`[session] ${err instanceof Error ? err.message : String(err)}`);
-      return;
+      return false;
     }
-    this.send({ type: "play", spec });
+    return this.send({ type: "play", spec });
   }
 
   /** Back to the main menu (nothing on a page without one). */
-  leave(): void {
-    this.send({ type: "leave" });
+  leave(): boolean {
+    return this.send({ type: "leave" });
   }
 
   /**
@@ -410,12 +414,14 @@ export class Session implements MatchHost {
   }
 
   // ----------------------------------------------------------------- machine
-  private send(event: SessionEvent<MatchSpec>): void {
+  /** Hand the machine an event and carry out what it decides. False: the screen has no use for it — nothing changed. */
+  private send(event: SessionEvent<MatchSpec>): boolean {
     const step = reduce(this.state, event);
-    if (step.state === this.state) return;
+    if (step.state === this.state) return false;
     this.state = step.state;
     this.o.input.enabled = inputOf(this.state) !== "none";
     for (const effect of step.effects) this.carryOut(effect);
+    return true;
   }
 
   private carryOut(effect: SessionEffect<MatchSpec>): void {
@@ -452,7 +458,7 @@ export class Session implements MatchHost {
     const port = this.o.join;
     if (!port) {
       this.failure = NO_JOIN;
-      return this.send({ type: "lost" });
+      return void this.send({ type: "lost" });
     }
     // (A page still under its own loading screen says it there: `connecting`.)
     if (!this.first) port.show({ kind: "connecting", address: addressOf(request), cancel: () => this.leave() });
@@ -583,7 +589,7 @@ export class Session implements MatchHost {
   /** `game` has drawn its first whole frame: the curtain may lift (the page's loading screen, the first time, goes at once). */
   private ready(game: Game): void {
     if (game !== this.current) return;
-    if (this.first) return this.send({ type: "ready", paused: game.paused });
+    if (this.first) return void this.send({ type: "ready", paused: game.paused });
     // Its clock waits for the curtain, which stays down a moment: nothing of the match happens unseen.
     game.driver.timeScale = 0;
     const fence = this.o.manual ? undefined : this.o.fence;
