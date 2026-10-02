@@ -237,6 +237,35 @@
   color: var(--text-soft);
 }
 
+/* The round trip (PING): a narrow column at the right, a little apart, in the board's own print; amber and red where
+   the corner readout's are (ui/net-info.ts); a bot's BOT and what is no figure dim. */
+.score-table .c-ping {
+  width: 3.6rem;
+  padding-left: 1.1rem;
+}
+
+.score-table td.c-ping {
+  color: var(--text-soft);
+}
+
+.score-table td.c-ping[data-tone="none"],
+.score-table td.c-ping[data-tone="bot"] {
+  color: var(--faint);
+}
+
+.score-table td.c-ping[data-tone="bot"] {
+  font-size: 0.64rem;
+  letter-spacing: 0.2em;
+}
+
+.score-table td.c-ping[data-tone="warn"] {
+  color: var(--amber);
+}
+
+.score-table td.c-ping[data-tone="bad"] {
+  color: #ff6b6b;
+}
+
 .score-row.is-local {
   background: linear-gradient(90deg, rgba(255, 179, 92, 0.18), rgba(255, 179, 92, 0.03));
 }

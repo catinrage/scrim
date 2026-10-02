@@ -335,6 +335,11 @@ export class Game implements ClientContext {
     return this.driver.net?.() ?? null;
   }
 
+  /** Every player's round trip as the match's server said it (`ClientContext.latency`); null: it has no link to time. */
+  get latency(): ReadonlyMap<number, number> | null {
+    return this.driver.latency ?? null;
+  }
+
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
     return this.driver.dispatch(action);
