@@ -8,11 +8,12 @@
  * APPEND-ONLY: a new batch at the end of BUILDING_BATCHES, a new definition at the end of its batch's lists.
  */
 import type { BuildingDef } from "../../build/types";
-import type { ResistanceProfile } from "../../damage/types";
+import type { ResistanceProfile, StatusDef } from "../../damage/types";
 import type { AmmoDef, ItemDef } from "../../items/types";
 import type { ProjectileDef } from "../../projectiles/types";
 import { BASE } from "./base";
 import { SENTRIES } from "./sentries";
+import { GROUND } from "./ground";
 
 /** What a batch adds to the content registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface BuildingBatch {
@@ -23,12 +24,14 @@ export interface BuildingBatch {
   readonly ammo?: readonly AmmoDef[];
   readonly projectiles?: readonly ProjectileDef[];
   readonly profiles?: readonly ResistanceProfile[];
+  readonly statuses?: readonly StatusDef[];
 }
 
 /** The batches, in the order they are registered: one line each. */
 export const BUILDING_BATCHES: readonly BuildingBatch[] = [
   BASE, // batch 1: the builder's kit, the structures' armour; the Floodlight Tower, the Supply Depot, the Med Tent
   SENTRIES, // batch 2: guns that think for themselves
+  GROUND, // batch 3: walls and ground — the Sandbag Line, the Blast Wall, the Team Gate, Barbed Wire, the Watchtower, the Teleporter Pads
 ];
 
 const all = <T>(pick: (b: BuildingBatch) => readonly T[] | undefined): readonly T[] => BUILDING_BATCHES.flatMap((b) => pick(b) ?? []);
@@ -38,3 +41,4 @@ export const BUILDING_ITEMS: readonly ItemDef[] = all((b) => b.items);
 export const BUILDING_AMMO: readonly AmmoDef[] = all((b) => b.ammo);
 export const BUILDING_PROJECTILES: readonly ProjectileDef[] = all((b) => b.projectiles);
 export const BUILDING_PROFILES: readonly ResistanceProfile[] = all((b) => b.profiles);
+export const BUILDING_STATUSES: readonly StatusDef[] = all((b) => b.statuses);

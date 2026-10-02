@@ -12,7 +12,7 @@ import { makeCue as cue, type Cue, type CueWorld } from "./cue-table";
 /** A building's material as the recipes hear it (null: a building nobody dressed — it sounds of timber). */
 export function buildingSurface(def: string): Surface | null {
   const made = BUILDING_LOOKS.find(def)?.surface;
-  return made === undefined ? null : made === "canvas" ? "cloth" : made;
+  return made === undefined ? null : made === "canvas" ? "cloth" : made === "concrete" ? "stone" : made;
 }
 
 /** What a `building` event's `what` sounds as (a `build` cue's variant); the rest are silent or another cue's. */

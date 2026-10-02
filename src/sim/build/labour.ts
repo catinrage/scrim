@@ -21,10 +21,13 @@
 import { BUILDINGS } from "../content";
 import type { SimContext } from "../context";
 import { cancelChannel, completeChannel, startChannel } from "../items/channel";
-import type { ItemInstance } from "../items/inventory";
+import { itemOf, type ItemInstance } from "../items/inventory";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
+import { friendly } from "../teams/teams";
 import { HOLD } from "../world/interact";
+import { BUILDING } from "./building";
+import { toBox } from "./geometry";
 import { endBuilding } from "./harm";
 import { say } from "./say";
 import { riseRefusal, syncTiles } from "./tiles";
@@ -147,11 +150,38 @@ function raise(ctx: SimContext, e: BuildingEntity, def: BuildingDef, crew: reado
   if (e.progress >= 1) {
     const by = crew.find((s) => s.busy!.what === WORK.build)!.id;
     complete(ctx, e, def, by);
+    // A piece of a line: its builders go on to the next in reach, their buttons still down (the tool and the button of each).
+    const on = def.line ? crew.filter((s) => s.busy!.what === WORK.build).map((s) => ({ s, tool: s.busy!.ref, button: s.busy!.hold })) : NOBODY;
     finish(ctx, crew, WORK.build);
+    for (const b of on) goOn(ctx, b.s, e, b.tool, b.button);
     return;
   }
   syncTiles(ctx, e, def);
   keep(crew, WORK.build, (1 - e.progress) * total, total);
+}
+
+const NOBODY: readonly { s: Soldier; tool: number; button: number }[] = [];
+
+/**
+ * Builder `s` has finished piece `done` of a line: it sets to work on the next — the site of its side, of what is
+ * laid in lines, nearest the piece it finished among those within its reach — with the same tool, the same button
+ * still held. None in reach: it is done, and gets up.
+ */
+function goOn(ctx: SimContext, s: Soldier, done: Readonly<BuildingEntity>, tool: number, button: number): void {
+  if (!s.alive || s.busy) return;
+  let next: BuildingEntity | null = null;
+  let best = Infinity;
+  for (const o of ctx.world.all(BUILDING)) {
+    if (o.dead || o.progress >= 1) continue;
+    const odef = BUILDINGS.get(o.def);
+    if (!odef.line || !friendly(ctx.state, { id: o.owner, team: o.team }, s) || toBox(odef, o, s.x, s.y) > SITE.reach) continue;
+    const d = (o.x - done.x) * (o.x - done.x) + (o.y - done.y) * (o.y - done.y);
+    if (d < best) {
+      best = d;
+      next = o;
+    }
+  }
+  if (next) startWork(ctx, s, next, WORK.build, itemOf(s, tool) ?? null, button);
 }
 
 /** The site is whole: it stands, and what it does starts. */

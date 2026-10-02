@@ -96,8 +96,8 @@ export interface BuildingLook {
   /** Its sun shadow (capsules, cut off at the height it is built to), and its contact shadow's strength. */
   readonly shadow: readonly ShadowCapsule[];
   readonly contact: number;
-  /** What a blow knocks off it and how it rings: sheet metal, timber, cloth. */
-  readonly surface: "metal" | "wood" | "canvas";
+  /** What a blow knocks off it and how it rings: sheet metal, timber, cloth — bags of sand, cast concrete. */
+  readonly surface: "metal" | "wood" | "canvas" | "sand" | "concrete";
   /** How charred its wreck is drawn (0..1): steel burns black, cloth and timber keep a little of their colour. */
   readonly char: number;
   /** How tall the flames over its wreck stand while it smoulders (m; 0: it only smokes). */
