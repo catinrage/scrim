@@ -46,10 +46,8 @@ export interface ShellOptions {
   readonly user: SandboxSettings;
   /** The page's settings, live: what the settings page changes. */
   readonly profile: SettingsHost;
-  /** Inside the desktop app: Quit is offered. */
+  /** Inside the desktop app (its bridge is there: client/desktop-bridge.ts): Quit is offered, and the settings page shows the window's row. */
   readonly desktop: boolean;
-  /** The desktop app's bridge is there (client/desktop-bridge.ts): the settings page shows the window's row. */
-  readonly windowed?: boolean;
   /** The shot harness's page: no entrance, nothing animated. */
   readonly still: boolean;
   /** The S logo's address; null: none. */
@@ -62,7 +60,7 @@ export interface ShellOptions {
   readonly state?: ShellState;
   /** Called as the menu ends, with where it was: what the next one opens from. */
   readonly keep?: (state: ShellState) => void;
-  /** Close the app (the window, by default). */
+  /** Close the app (the desktop app's bridge does it; without one there is nothing to close). */
   readonly quit?: () => void;
 }
 
@@ -226,7 +224,7 @@ export class Shell implements ClientSystem, MenuHandle {
         (this.settings ??= this.makeSettings()).show();
         return;
       case "quit":
-        (this.opts.quit ?? (() => window.close()))();
+        this.opts.quit?.();
         return;
       case "start":
         // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.
@@ -255,7 +253,7 @@ export class Shell implements ClientSystem, MenuHandle {
       sounds: this.sounds,
       back: "Main",
       mark: `§ ${String(this.data.main.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
-      desktop: this.opts.desktop && this.opts.windowed === true,
+      desktop: this.opts.desktop,
       still: this.opts.still,
       close: () => this.closeSettings(),
       facts: videoFacts,

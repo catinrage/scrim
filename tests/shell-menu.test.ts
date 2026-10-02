@@ -17,7 +17,7 @@ import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
 import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
 import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
-import { isDesktopApp, prepareShell, userSettings } from "../src/ui/shell/open";
+import { prepareShell, userSettings } from "../src/ui/shell/open";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore, V1_KEY } from "../src/client/config/store";
 import { backdropOptions } from "../src/client/backdrop/director";
@@ -71,10 +71,7 @@ describe("the gate", () => {
     expect(user.weather).toBe("snow");
   });
 
-  test("Quit is for the desktop app: Electron names itself in the user agent", () => {
-    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Scrim/1.0.0 Chrome/140.0.0.0 Electron/44.5.1 Safari/537.36")).toBe(true);
-    expect(isDesktopApp("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")).toBe(false);
-    expect(isDesktopApp("")).toBe(false);
+  test("the version line says where the page runs: the desktop app (its bridge is there: tests/desktop-page.test.ts), or the web", () => {
     expect([versionLine(true).endsWith("· Desktop"), versionLine(false).endsWith("· Web")]).toEqual([true, true]);
     expect(versionLine(true)).toMatch(/^Scrim · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
   });

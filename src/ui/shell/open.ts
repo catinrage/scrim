@@ -8,6 +8,7 @@
  */
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
+import { canQuit, quitApp } from "../../client/desktop-bridge";
 import { MENU_STAGE } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
@@ -21,9 +22,6 @@ import { Shell } from "./shell";
 export function userSettings(profile: Pick<SettingsHost, "fields">): SandboxSettings {
   return { ...DEFAULT_SETTINGS, ...profile.fields() };
 }
-
-/** Inside the desktop app (Electron names itself in the user agent): a page there can close its window. */
-export const isDesktopApp = (userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean => /\bElectron\/\d/.test(userAgent);
 
 /** The S logo the loading screen already shows (src/index.html): the page's own copy of the artwork, loaded once. */
 const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("#loading .loading-logo")?.src || null;
@@ -48,7 +46,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost): M
       return backdropOptions(MENU_STAGE, user);
     },
     open(game, play) {
-      const shell = new Shell(game, { stage: MENU_STAGE, user, profile: host, desktop: isDesktopApp(), still: manual, logo: pageLogo(), play, page, state, keep: (s) => (state = s) });
+      // Inside the desktop app (its bridge is there: client/desktop-bridge.ts) the menu has Quit, the settings the window's row.
+      const shell = new Shell(game, { stage: MENU_STAGE, user, profile: host, desktop: canQuit(), quit: quitApp, still: manual, logo: pageLogo(), play, page, state, keep: (s) => (state = s) });
       game.addSystem(shell);
       return shell;
     },

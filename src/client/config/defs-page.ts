@@ -10,6 +10,7 @@ import { GRAPHICS_QUALITIES, QUALITY_PARTS, type QualityParts } from "../quality
 import { TEAM_LOOKS } from "../looks/team-looks";
 import { CROSSHAIR_COLORS, CROSSHAIR_STYLES, DETAILS, TEAM_PALETTES } from "../settings";
 import { TEAMS } from "../../sim/content";
+import { WINDOW_MODES, type WindowMode } from "../desktop-api";
 import { choice, named, pageRange, pageToggle, range, toggle, windowChoice } from "./build";
 import { CUSTOM, type SettingDef, type SettingValue } from "./registry";
 
@@ -29,9 +30,7 @@ const presetParts = (parts: QualityParts): Record<string, SettingValue> => Objec
 /** The frame rates a cap may name (0: the display's own). */
 export const FRAME_CAPS = [0, 30, 60, 90, 120, 144, 165, 240] as const;
 
-/** The desktop app's window modes (desktop/window-mode.ts). */
-export const WINDOW_MODES = ["windowed", "borderless", "fullscreen"] as const;
-export type WindowMode = (typeof WINDOW_MODES)[number];
+export { WINDOW_MODES, type WindowMode };
 
 export const VIDEO_SETTINGS: readonly SettingDef[] = [
   choice("graphicsQuality", {
@@ -63,7 +62,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     tab: "video",
     group: "Display",
     label: "Window",
-    help: "A window, a window without its frame over the whole screen, or the screen itself.",
+    help: "A window; the whole screen, without a frame; or the screen as the game's own, which steps aside when another window takes over.",
     value: "windowed",
     choices: named(WINDOW_MODES),
   }),
