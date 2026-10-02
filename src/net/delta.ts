@@ -26,7 +26,11 @@
  * - a field that **moves by itself** (a clock, a timer, a place at its speed:
  *   sim/field-steps.ts) is held against where its step takes the client's
  *   own, over the ticks gone by since the client's state (`ticks`): met
- *   there, it is not in the patch — the client takes the step itself;
+ *   there, it is not in the patch — the client takes the step itself. One
+ *   that did not move at all is sent as the value the client already has,
+ *   which no patch says otherwise: by that both ends know it **rests**, and
+ *   neither steps it again until it is next sent (a timer that stopped, a
+ *   body remembered where it was last seen with the speed it had);
  * - a field with a **precision** is sent when the client's has come more
  *   than half a step from it, rounded: the shadow holds what the client
  *   holds, not the truth.
@@ -104,6 +108,9 @@ export type StatePatch = ObjectPatch | WholePatch;
  * `l`: its plan laid over those keys (null: it has none — plain data).
  */
 class Kept {
+  /** Of its fields that move by themselves, those that rest (a bit each, by their order among them: see `diffRecord`). */
+  r = 0;
+
   constructor(
     public k: readonly string[],
     public v: unknown[],
@@ -302,8 +309,10 @@ function diffRecord(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | und
     const p = at[j]!;
     const b = stepping[base + j]!;
     const a = vals[p];
+    const bit = 1 << j;
     let want = a;
-    if (ticks > 0) {
+    // (One that rests takes no step: it was held where it was, and stays until it is next sent.)
+    if (ticks > 0 && (kept.r & bit) === 0) {
       const by = layout.stepBy[j]!;
       const on = layout.stepWhile[j]!;
       const of = layout.stepOf[j]!;
@@ -318,18 +327,19 @@ function diffRecord(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | und
       continue;
     }
     const slack = layout.slack[p]!;
-    if (slack !== 0 && typeof b === "number" && typeof want === "number") {
+    let sent: PatchNode;
+    if (slack !== 0 && typeof b === "number" && typeof want === "number" && b === b) {
       // Where the client's own step takes it is near enough: it holds that.
       if (Math.abs(b - want) <= slack) {
         vals[p] = want;
         continue;
       }
-      if (b === b) {
-        (o ??= {})[keys[p]!] = vals[p] = rounded(b, layout.scale[p]!);
-        continue;
-      }
-    }
-    (o ??= {})[keys[p]!] = setAt(vals, p, b, undefined);
+      sent = vals[p] = rounded(b, layout.scale[p]!);
+    } else sent = setAt(vals, p, b, undefined);
+    (o ??= {})[keys[p]!] = sent;
+    // Sent where the client had it already: its step would have moved it, and it did not move. It rests from here
+    // on, on both sides (net/delta-apply.ts), until it is sent anywhere else.
+    if (ticks > 0) kept.r = sent === a && typeof a === "number" ? kept.r | bit : kept.r & ~bit;
   }
   top = base;
   return o ? { o } : undefined;

@@ -22,6 +22,7 @@ import type { SeatView } from "../src/server/seat";
 import { idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { Sim } from "../src/sim/sim";
+import { TICK_DT } from "../src/sim/types";
 
 export interface WireMatch {
   readonly name: string;
@@ -67,6 +68,12 @@ export interface PlayOptions {
   readonly server?: ServerOptions;
   /** A human's commands, as `WireMatch.drive`. */
   readonly drive?: WireMatch["drive"];
+  /**
+   * Every client says something each tick, as a game does — a tick's commands, empty for one seated at a bot (the bot
+   * goes on thinking) — a little before the tick is due, by a clock that is never quite even: so each state tells it
+   * how its commands arrived (`of`, `lead`), as a real client's does.
+   */
+  readonly talk?: boolean;
   /** A message has reached client `seat` (its place in `seats`). */
   readonly onDown?: (seat: number, message: ServerMessage) => void;
   /** A client's message is on its way up. */
@@ -84,7 +91,9 @@ export interface Played {
 
 /** A server for `recipe` with its clients joined (see the header). */
 export function play(recipe: MatchRecipe, o: PlayOptions = {}): Played {
-  const server = new MatchServer(recipe, { ...(o.whole ? {} : shares(true)), ...o.server });
+  // (A clock the fixture moves: with it the server knows a command came part of the way through a tick.)
+  let ms = 0;
+  const server = new MatchServer(recipe, { ...(o.whole ? {} : shares(true)), ...(o.talk ? { now: () => ms } : {}), ...o.server });
   const roster = server.sim.state.soldiers;
   const places = o.seats ?? roster.map((_, i) => i);
   const seats: SeatView[] = [];
@@ -101,11 +110,18 @@ export function play(recipe: MatchRecipe, o: PlayOptions = {}): Played {
     });
     if (soldier >= 0) of.set(soldier, seat);
   });
+  let beat = 0;
   const step = (): void => {
     const tick = server.steps + 1;
     const driven = o.drive?.(server.sim, tick);
     if (driven) for (const [id, command] of driven) ups[of.get(id) ?? -1]?.({ t: "cmd", tick, commands: [[id, command]] });
-    server.step();
+    if (!o.talk) return server.step();
+    // A part of the tick passes, the clients speak, the rest passes: the tick is made with their word in hand.
+    const early = 0.2 + 0.6 * (((beat++ * 7919) % 97) / 97);
+    ms += TICK_DT * 1000 * early;
+    for (const [seat, up] of ups.entries()) if (!driven || ![...driven.keys()].some((id) => of.get(id) === seat)) up({ t: "cmd", tick, commands: [] });
+    ms += TICK_DT * 1000 * (1 - early);
+    server.advance(TICK_DT);
   };
   return {
     server,

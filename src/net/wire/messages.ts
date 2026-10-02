@@ -17,7 +17,10 @@
  *   stand to its `step` (flags: the tick is the step, the acknowledgement is,
  *   nothing held, no events), its patch by the patch's own tags, its events
  *   each as its type's word, its tick's distance from the state's, its number
- *   and its fields.
+ *   and its fields. On a link — where every message arrives, in order — a
+ *   state is **the next one** (5): its step and its number as they stand to
+ *   those of the state before it (`Session`), a byte each however long the
+ *   match has run.
  * - **commands** (4): a `CommandsMessage`: each command's usual fields in
  *   their order with no key (a bit says which of the optional ones are there).
  *
@@ -31,7 +34,19 @@ import { folds, WireFault } from "./bytes";
 import { FORMAT, type Dictionary } from "./dictionary";
 import { fieldsOf, type Packer, type Unpacker } from "./values";
 
-export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4 } as const;
+export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4, StateNext: 5 } as const;
+
+/**
+ * What the states of one way of a link stand to (see the header: "a state"): the step and the number of the last one
+ * that went that way. Each end of a link keeps one for what it sends on the reliable lane and one for what it is
+ * sent: a state then travels as the next one — a byte for how far its step is on, a byte for its number.
+ */
+export interface Session {
+  step: number;
+  n: number;
+}
+
+export const newSession = (): Session => ({ step: 0, n: 0 });
 
 type Rec = Record<string, unknown>;
 
@@ -144,8 +159,8 @@ function shaped(payload: Rec, shape: readonly string[]): boolean {
   return i === shape.length;
 }
 
-/** A state's frame; false (nothing written): it does not fit one. */
-export function packState(p: Packer, m: Rec): boolean {
+/** A state's frame — the next one of `session`, when the link keeps one —; false (nothing written): it does not fit one. */
+export function packState(p: Packer, m: Rec, session: Session | null): boolean {
   const f = fit(m, STATE_KEYS);
   if (!f || (f.mask & STATE_NEEDS) !== STATE_NEEDS || m.t !== "state") return false;
   const { mask, extras } = f;
@@ -155,10 +170,15 @@ export function packState(p: Packer, m: Rec): boolean {
   const w = p.w;
   const fields = (mask & S.patch) !== 0 ? fieldsOf(m.patch) : null;
   const flags = (events.length === 0 ? SF.NoEvents : 0) | (tick === step ? SF.TickIsStep : 0) | (ack === step ? SF.AckIsStep : 0) | (held === 0 ? SF.NoneHeld : 0);
-  w.u8(FRAME.State | (flags << 4));
+  w.u8((session ? FRAME.StateNext : FRAME.State) | (flags << 4));
   w.u8(((mask & S.of) !== 0 ? SO.of : 0) | ((mask & S.lead) !== 0 ? SO.lead : 0) | ((mask & S.patch) !== 0 ? SO.patch : 0) | ((mask & S.snapshot) !== 0 ? SO.snapshot : 0) | ((mask & S.answers) !== 0 ? SO.answers : 0) | (extras ? SO.extras : 0) | (fields ? SO.fields : 0) | ((mask & S.you) !== 0 ? SO.you : 0));
-  w.varuint(step);
-  w.fold(n - step);
+  if (session) {
+    w.fold(step - session.step);
+    w.fold(n - session.n - 1);
+  } else {
+    w.varuint(step);
+    w.fold(n - step);
+  }
   if (tick !== step) w.fold(tick - step);
   if (ack !== step) w.fold(ack - step);
   if (held !== 0) w.varuint(held);
@@ -194,14 +214,20 @@ export function packState(p: Packer, m: Rec): boolean {
   if ((mask & S.answers) !== 0) p.value(m.answers, 1);
   if ((mask & S.you) !== 0) p.value(m.you, 1);
   if (extras) packExtras(p, extras);
+  // (Written whole: the next one stands to this.)
+  if (session) {
+    session.step = step;
+    session.n = n;
+  }
   return true;
 }
 
-export function unpackState(u: Unpacker, flags: number): Rec {
+export function unpackState(u: Unpacker, flags: number, session: Session | null): Rec {
   const r = u.r;
   const has = r.u8();
-  const step = r.varuint();
-  const n = r.fold() + step;
+  const step = session ? session.step + r.fold() : r.varuint();
+  const n = session ? session.n + 1 + r.fold() : r.fold() + step;
+  if (!count(step) || !whole(n)) throw new WireFault("a state out of step");
   const tick = (flags & SF.TickIsStep) !== 0 ? step : r.fold() + step;
   const ack = (flags & SF.AckIsStep) !== 0 ? step : r.fold() + step;
   const held = (flags & SF.NoneHeld) !== 0 ? 0 : r.varuint();
@@ -265,7 +291,13 @@ export function unpackState(u: Unpacker, flags: number): Rec {
     mask |= S.you;
     values[12] = u.value(1);
   }
-  return unfit(STATE_KEYS, mask, values, (has & SO.extras) !== 0 ? unpackExtras(u) : null);
+  const out = unfit(STATE_KEYS, mask, values, (has & SO.extras) !== 0 ? unpackExtras(u) : null);
+  // (Read whole: the next one stands to this.)
+  if (session) {
+    session.step = step;
+    session.n = n;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- commands
@@ -375,13 +407,22 @@ export interface HelloHead {
   readonly protocol: number;
 }
 
-export function packHello(p: Packer, m: Rec, dictionary: Dictionary): void {
+export function packHello(p: Packer, m: Rec, dictionary: Dictionary, session: Session | null): void {
+  // (A server's hello is the first of its messages: the states that follow stand to its step and its number.)
+  if (session) seed(session, m);
   const w = p.w;
   w.u8(FRAME.Hello);
   w.u8(FORMAT);
   w.u32(dictionary.hash);
   w.fold(whole(m.protocol) ? m.protocol : -1);
   p.value(m, 0);
+}
+
+/** A hello that names a step and a number (a server's) is what the next state stands to. */
+export function seed(session: Session, hello: unknown): void {
+  if (!plain(hello) || !count(hello.step) || !whole(hello.n)) return;
+  session.step = hello.step;
+  session.n = hello.n;
 }
 
 /** A hello's head (the value after it is read only by an end whose dictionary is the sender's). */
