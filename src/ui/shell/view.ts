@@ -49,8 +49,6 @@ const grid = (m: number): string => m.toFixed(1).padStart(5, "0");
 
 export class ShellView {
   readonly root: HTMLElement;
-  /** Where the settings page mounts (settings-page.ts). */
-  readonly legacy: HTMLElement;
   private readonly panels: Record<Level, HTMLElement>;
   private readonly main: KitList;
   private readonly games: KitList;
@@ -150,8 +148,7 @@ export class ShellView {
     this.hints = el("p", "shell-hints");
     foot.append(el("p", "shell-version k-label k-label--dim", opts.version), this.hints);
 
-    this.legacy = el("div", "shell-legacy");
-    root.append(brand, column, feed, foot, this.legacy);
+    root.append(brand, column, feed, foot);
     parent.append(root);
   }
 

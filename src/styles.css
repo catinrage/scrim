@@ -19,6 +19,7 @@
 @import "./ui/kit/kit.css";
 @import "./ui/css/shell.css";
 @import "./ui/css/curtain.css";
+@import "./ui/css/settings.css";
 @import "./ui/css/build.css";
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";
@@ -126,9 +127,12 @@
   box-sizing: border-box;
 }
 
-/* The whole overlay scales with the window: 16px at 1280 × 720, down to 11px, up to 19px. */
+/*
+ * The whole overlay scales with the window: 16px at 1280 × 720, down to 11px, up to 19px — and with the player's HUD
+ * scale (Settings › Game, --hud-scale on the root: client/config).
+ */
 html {
-  font-size: clamp(11px, 0.75vw + 0.5vh + 2.8px, 19px);
+  font-size: calc(clamp(11px, 0.75vw + 0.5vh + 2.8px, 19px) * var(--hud-scale, 1));
 }
 
 html,
@@ -473,4 +477,13 @@ kbd {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* The same for a player who asked the game itself (Settings › Accessibility › Reduce motion: a flag on the root). */
+:root[data-motion] *,
+:root[data-motion] *::before,
+:root[data-motion] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
 }

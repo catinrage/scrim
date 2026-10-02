@@ -14,8 +14,9 @@
  * client/session builds the game from it inside the page, the backdrop ended
  * behind the curtain); the menu then leaves, and it ends with its backdrop.
  * When the player comes back, a new one opens where this one was left
- * (`ShellOptions.state`). Settings opens the game's existing page
- * (settings-page.ts).
+ * (`ShellOptions.state`). Settings opens the settings page over the menu
+ * (ui/settings: the same page a match's pause menu opens), the scene live
+ * behind it.
  */
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
@@ -27,25 +28,28 @@ import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../client/system";
 import type { WeatherKind } from "../../client/weather";
 import { contentHash } from "../../sim/content";
-import { keyAction, leftStick, padActions, repeats, StickRepeat, type NavAction, type NavDevice } from "../kit/nav";
+import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
 import { focusOf, gameOf, initialState, reduce, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
-import { SettingsPage } from "./settings-page";
+import { SettingsScreen } from "../settings/screen";
+import { videoFacts } from "../settings/gpu";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
 import { ShellView } from "./view";
 
 export interface ShellOptions {
   /** The stage the game was built on (client/looks/backdrops.ts). */
   readonly stage: StageDef;
-  /** The player's own settings — the defaults under what the page remembers: what the settings page edits. */
+  /** The player's own settings — the defaults under what the page remembers: where a match's setup starts from. */
   readonly user: SandboxSettings;
   /** The page's settings, live: what the settings page changes. */
   readonly profile: SettingsHost;
   /** Inside the desktop app: Quit is offered. */
   readonly desktop: boolean;
+  /** The desktop app's bridge is there (client/desktop-bridge.ts): the settings page shows the window's row. */
+  readonly windowed?: boolean;
   /** The shot harness's page: no entrance, nothing animated. */
   readonly still: boolean;
   /** The S logo's address; null: none. */
@@ -75,9 +79,10 @@ export class Shell implements ClientSystem, MenuHandle {
   private readonly director: BackdropDirector;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
-  private readonly settings: SettingsPage;
-  private readonly stick = new StickRepeat();
-  private readonly actions: NavAction[] = [];
+  /** The settings page: built when first asked for. */
+  private settings: SettingsScreen | null = null;
+  /** The keyboard, the gamepad and which device is in hand (ui/kit/nav.ts). */
+  private readonly nav: NavDevices;
   private readonly cameras: readonly string[];
   /** Which camera the feed shows as the menu moves. */
   private readonly feed: FeedSwitch;
@@ -102,18 +107,17 @@ export class Shell implements ClientSystem, MenuHandle {
       .filter((b) => b.map === opts.stage.map)
       .map((b) => b.id);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
-    this.settings = new SettingsPage(this.view.legacy, opts.user, opts.profile, { changed: () => {}, close: () => this.closeSettings() });
     document.body.classList.add("shell-on");
     // Nobody plays the match behind: its controls stay off (no ping wheel under a held key).
     game.setControlsEnabled(false);
     this.view.render(this.state);
     this.printFeed();
-    window.addEventListener("keydown", this.onKey);
+    // (While the settings page waits for a key to bind, the keys are its alone.)
+    this.nav = new NavDevices({ act: (a) => this.act(a), device: (d) => this.setDevice(d), live: () => !this.leaving && !this.disposed && this.settings?.capturing !== true });
     window.addEventListener("pointermove", this.onPointer, { passive: true });
-    window.addEventListener("pointerdown", this.onPointerDown, { passive: true });
     this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, the camera shown. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director.shown, settings: this.settings.open }),
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), setup: this.state.setup, backdrop: this.director.shown, settings: this.settings?.open === true }),
       /** An action, as a device would give it. */
       act: (action: NavAction) => this.act(action),
       /** The address that opens the match Start would start now (null before a game is picked). */
@@ -144,22 +148,15 @@ export class Shell implements ClientSystem, MenuHandle {
   /** A device's action. */
   act(action: NavAction): void {
     if (this.leaving || this.disposed) return;
-    if (this.settings.open) return this.settings.act(action);
+    if (this.settings?.open) return this.settings.act(action);
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
 
   // ----------------------------------------------------------- client system
   update(ctx: ClientContext, frame: FrameInfo): void {
     if (this.disposed) return;
-    const actions = this.actions;
-    actions.length = 0;
-    padActions(ctx.input, actions);
-    const stick = leftStick();
-    this.stick.update(stick.x, stick.y, frame.realDt, actions);
-    if (actions.length > 0) {
-      this.view.setDevice("pad");
-      for (const a of actions) this.act(a);
-    }
+    this.nav.update(ctx.input, frame.realDt);
+    this.settings?.update();
     const cut = this.feed.tick(frame.realDt, this.director.shown);
     if (cut) this.director.show(cut);
     this.director.update(frame.realDt, frame.dt);
@@ -171,39 +168,27 @@ export class Shell implements ClientSystem, MenuHandle {
     this.disposed = true;
     this.opts.keep?.(this.state);
     this.offDebug();
-    window.removeEventListener("keydown", this.onKey);
+    this.nav.dispose();
     window.removeEventListener("pointermove", this.onPointer);
-    window.removeEventListener("pointerdown", this.onPointerDown);
-    this.settings.dispose();
+    this.settings?.dispose();
+    this.settings = null;
     this.view.dispose();
     document.body.classList.remove("shell-on");
   }
 
   // ------------------------------------------------------------------ inputs
-  private onKey = (e: KeyboardEvent): void => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const action = keyAction(e.code, e.shiftKey);
-    if (!action) return;
-    e.preventDefault();
-    if (e.repeat && !repeats(action)) return;
-    this.view.setDevice("keys");
-    this.act(action);
-  };
-
   private onPointer = (e: PointerEvent): void => {
-    // The camera leans toward the pointer; a pointer that moves is the device in hand.
+    // The camera leans toward the pointer.
     this.director.lean((e.clientX / Math.max(1, window.innerWidth)) * 2 - 1, (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-    if (e.movementX !== 0 || e.movementY !== 0) this.setDevice("pointer");
   };
-
-  private onPointerDown = (): void => this.setDevice("pointer");
 
   private setDevice(device: NavDevice): void {
     this.view.setDevice(device);
+    this.settings?.setDevice(device);
   }
 
   private pointer(action: ShellAction): void {
-    if (this.leaving || this.disposed || this.settings.open) return;
+    if (this.leaving || this.disposed || this.settings?.open) return;
     this.apply(action, action.type === "step" ? action.dir : action.type === "press" ? 1 : 0);
   }
 
@@ -238,7 +223,7 @@ export class Shell implements ClientSystem, MenuHandle {
         return;
       case "settings":
         this.view.setLayer("settings");
-        this.settings.show();
+        (this.settings ??= this.makeSettings()).show();
         return;
       case "quit":
         (this.opts.quit ?? (() => window.close()))();
@@ -263,10 +248,25 @@ export class Shell implements ClientSystem, MenuHandle {
     return { mode: plan.mode ?? "", map: plan.map?.id ?? null, bots: plan.bots ?? null, settings: plan.settings ?? {} };
   }
 
+  /** The settings page, over the menu: the same one a match's pause menu opens (ui/settings). */
+  private makeSettings(): SettingsScreen {
+    const screen = new SettingsScreen(this.view.root, {
+      profile: this.opts.profile,
+      sounds: this.sounds,
+      back: "Main",
+      mark: `§ ${String(this.data.main.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
+      desktop: this.opts.desktop && this.opts.windowed === true,
+      still: this.opts.still,
+      close: () => this.closeSettings(),
+      facts: videoFacts,
+    });
+    screen.setDevice(this.nav.device);
+    return screen;
+  }
+
   private closeSettings(): void {
-    this.settings.hide();
+    this.settings?.hide();
     this.view.setLayer("menu");
-    this.sounds.play("back");
     this.view.render(this.state);
   }
 

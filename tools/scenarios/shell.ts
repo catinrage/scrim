@@ -182,10 +182,10 @@ export const SHELL_SCENARIOS: Scenarios = {
     await page.keyboard.press("Escape");
     s = await state(page);
     check(s.level === "main" && s.focus === 0, "and again to the main list");
-    // Settings opens the game's page over the menu, and Escape closes it.
+    // Settings opens the settings page over the menu (ui/settings: the `settings` scenario is its own), and Escape closes it.
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
-    check((await state(page)).settings && (await run(page, "!!document.querySelector('.shell-legacy [data-ui=settings]:not([hidden])')")) === true, "Settings opens the settings page");
+    check((await state(page)).settings && (await run(page, "!!document.querySelector('#shell > [data-ui=settings]:not([hidden])')")) === true, "Settings opens the settings page");
     await page.keyboard.press("Escape");
     check(!(await state(page)).settings, "Escape closes it");
     // The pointer alone: over an entry it takes the focus.

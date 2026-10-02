@@ -38,7 +38,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     id: "video.quality",
     tab: "video",
     group: "Quality",
-    label: "Quality",
+    label: "Preset",
     help: "A preset for everything under it. High is the game as it was made.",
     choices: [...named(GRAPHICS_QUALITIES), { value: CUSTOM, label: "Custom" }],
     presets: { low: presetParts(QUALITY_PARTS.low), medium: presetParts(QUALITY_PARTS.medium), high: presetParts(QUALITY_PARTS.high) },

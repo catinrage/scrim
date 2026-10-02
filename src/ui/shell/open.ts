@@ -10,13 +10,17 @@ import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
 import { MENU_STAGE } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
-import { DEFAULT_SETTINGS } from "../../client/settings";
+import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
 import { browserStorage, SettingsStore } from "../../client/config/store";
 import type { ShellState } from "./model";
-import { userSettings } from "./settings-page";
 import { withoutSetup } from "./setup";
 import { Shell } from "./shell";
+
+/** The player's settings: the defaults under what the page's settings keep (client/config/store.ts). */
+export function userSettings(profile: Pick<SettingsHost, "fields">): SandboxSettings {
+  return { ...DEFAULT_SETTINGS, ...profile.fields() };
+}
 
 /** Inside the desktop app (Electron names itself in the user agent): a page there can close its window. */
 export const isDesktopApp = (userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean => /\bElectron\/\d/.test(userAgent);
