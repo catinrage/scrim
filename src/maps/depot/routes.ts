@@ -14,17 +14,21 @@
  *  3. **dock** (69 m, 39 s): the apron, the passage's mouth — where it
  *     crosses the yard patrol —, the walkway, through the warehouse's east
  *     door, the north aisle, down the west one and out by the dock.
- *  4. **office** (46 m, 31 s): the lobby — eight seconds watching the front
+ *  4. **office** (47 m, 33 s): the lobby — eight seconds watching the front
  *     door, his back to the corridor's door —, through that door (which he
- *     shuts behind him) to the corridor's far end, and back.
+ *     shuts behind him) to the corridor's far end, and back by the back
+ *     door, which he stops to look at.
  *  5. **back** (126 m, about a minute): the fuse box, down the fence past
  *     the gap, along the warehouse's front, up the passage and east along the
  *     back strip to the back gate, then the whole strip back.
  *
- * The windows these leave: the lobby guard gives the corridor ten seconds
- * behind a shut door on every round; the back strip sees its guard for a few
- * seconds a minute; the passage's mouth, where three routes meet, is the
- * place to watch before crossing to the office's front.
+ * The windows these leave: at his post the lobby guard has his back to the
+ * corridor's door and the lobby's north wall; on his round the lobby is
+ * nobody's, and the door behind its desk leads on; the back strip sees its
+ * guard twice a minute, and has a skip to stand behind; the passage's mouth,
+ * where three routes meet, is the place to watch before crossing to the
+ * office's front. (How long each lasts is the guards' pace: sim/guards/. The
+ * level's tests find them, whatever it is: tests/depot-thief.ts.)
  */
 import * as smath from "../../core/smath";
 import type { MapBuilder } from "../builder";
@@ -67,6 +71,8 @@ export const ROUTES = {
   office: [
     { x: DEPOT_SPOTS.lobbyPost.x, y: DEPOT_SPOTS.lobbyPost.y, wait: 8, look: SOUTH },
     { x: 57.5, y: 10.5, wait: 4, look: WEST },
+    // On his way back he tries the back door (and so his round is no half of the back guard's: the two drift apart).
+    { x: 45.5, y: 10.8, wait: 2, look: NORTH },
   ],
   back: [
     { x: 11.5, y: 6.5, wait: 4, look: SOUTH },

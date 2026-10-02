@@ -3,10 +3,11 @@
  * buildings.ts): the street and the lanes round the block, the perimeter —
  * concrete slabs, a corrugated fence along the alley with a sheet missing,
  * the gate —, the yard's surfaces (gravel, the dock's concrete apron, the
- * asphalt drive, the office's paved forecourt with its painted bays) and its cover:
- * shipping containers, crate stacks, drums and palms. A container is a
- * wall-height block of corrugated steel — it hides a body from a guard and
- * from a lamp behind it —, two stacked are tall: they throw the long shadows.
+ * asphalt drive, the office's paved forecourt with its painted bays) and
+ * its cover: shipping containers, crate stacks, drums and palms. A container
+ * is a wall-height block of corrugated steel — it hides a body from a guard
+ * and from a lamp behind it —, two stacked are tall: they throw the long
+ * shadows.
  */
 import { TILE_FLAG } from "../../sim/map-types";
 import { parkingBay, rect, wallRing, type MapBuilder } from "../builder";
@@ -49,7 +50,7 @@ export function perimeter(b: MapBuilder): void {
   b.block(rect(GATE.x + GATE.width, GATE.y - 1, 1, 1), "low", { wall: "concrete" });
 }
 
-/** The yard's surfaces: what tells the dock from the drive from the parking at a glance. */
+/** The yard's surfaces: what tells the dock from the drive from the office's forecourt at a glance. */
 export function surfaces(b: MapBuilder): void {
   const back = BLOCKS.backStrip;
   b.ground(back, "earth");

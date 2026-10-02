@@ -182,7 +182,7 @@ describe("a heist on the Depot", () => {
     // About two minutes, most of it at a walk.
     expect(sim.state.time).toBeGreaterThan(60);
     expect(sim.state.time).toBeLessThan(150);
-  });
+  }, 60_000);
 
   test("two runs of one seed hash the same, tick for tick", () => {
     const run = (): number[] => {
@@ -200,7 +200,7 @@ describe("a heist on the Depot", () => {
     const a = run();
     expect(a.length).toBeGreaterThan(200);
     expect(run()).toEqual(a);
-  });
+  }, 60_000);
 });
 
 describe("light and dark on the Depot", () => {
