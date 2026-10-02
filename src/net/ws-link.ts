@@ -43,7 +43,7 @@ export const CLOSE = {
   Malformed: 4002,
   /** Too many messages. */
   Flood: 4003,
-  /** Nothing was said in time (no hello). */
+  /** Nothing was said in time: no hello — or, let in, no word that it is ready (server/dedicated.ts `READY_WAIT_MS`). */
   Silent: 4004,
   /** The match's host ended it: a game hosted from the desktop app goes with its host (server/config.ts `hosted`). */
   HostEnded: 4005,

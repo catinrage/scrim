@@ -167,7 +167,8 @@ export function closedFailure(why: Closing, joined: boolean): JoinFailure {
   if (why.code === CLOSE.HostEnded) return HOST_ENDED;
   if (why.code === CLOSE.Away) return { kind: "closed", title: "Server closed", message: "The server is shutting down." };
   if (why.code === CLOSE.Flood) return { kind: "closed", title: "Disconnected", message: "The server closed the connection: this game sent it too much at once." };
-  if (why.code === CLOSE.Silent) return { kind: "closed", title: "Disconnected", message: "The server gave up waiting for this game to say hello." };
+  // (Before the match showed: its hello was waited for. After: its word that it is ready — the match loaded, a side picked.)
+  if (why.code === CLOSE.Silent) return { kind: "closed", title: "Disconnected", message: joined ? "The server gave up waiting for this game to come in: it took too long to load, or to pick a side. Join again." : "The server gave up waiting for this game to say hello." };
   if (why.code === CLOSE.Broken) return { kind: "closed", title: "Connection lost", message: joined ? "The connection to the server was lost." : "The connection was lost before the match began." };
   if (why.code === CLOSE.Refused) {
     // (Its words were lost on the way: the close still says which refusal it was.)
