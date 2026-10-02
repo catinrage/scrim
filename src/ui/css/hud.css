@@ -98,13 +98,17 @@
   animation: pulse 0.9s var(--ease-in-out) infinite;
 }
 
-/* The stance (the crouch round): a small figure, standing (dim bone) or crouched (lit amber), and its key. */
+/*
+ * The stance (the crouch round): a small figure, standing (dim bone) or crouched (lit amber), and its key. They
+ * stand on the line the figures of health and armour stand on (the row's baseline: the figure's box gives the
+ * stance's own), the key's foot level with the figure's — not centred in the row, which sat them above the numbers.
+ */
 .stance {
   --crouch: 0;
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.35rem;
-  align-self: center;
+  align-self: baseline;
   opacity: 0.55;
   transition: opacity var(--dur) ease;
 }
