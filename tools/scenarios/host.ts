@@ -19,6 +19,9 @@
  * its menu and told when that host ends it. A check that fails, fails the
  * run.
  *
+ * `host-drive` is the same page driven as the two-app check drives the desktop app's (desktop/host-check.ts, by the
+ * steps of desktop/net-report.ts): the very calls the app runs in its page, proved here before an app is started.
+ *
  * Stills (HOST_STILLS=host,pick limits them; HOST_STILLS=none takes none):
  * `host` (the setup, the notes in the margin), `pick` (the sides, a friend
  * on one) and `pick-720` (the same at 1280 × 720), `addresses` (the pause
@@ -30,6 +33,7 @@ import { configOf } from "../../server/config";
 import { Dedicated } from "../../server/dedicated";
 import { startLoop } from "../../server/loop";
 import { listenWs, type WsHost } from "../../server/ws-host";
+import { doScript, NET_STATUS, type NetDo } from "../../desktop/net-report";
 import type { HostAnswer, HostSetup } from "../../src/client/desktop-api";
 import { CLOSE } from "../../src/net/ws-link";
 import type { DoorEnd } from "../../src/server/door";
@@ -309,6 +313,72 @@ export const HOST_SCENARIOS: Scenarios = {
     } finally {
       if (beat) clearInterval(beat);
       for (const c of others) c.leave();
+      for (const s of servers) s.stop();
+    }
+  },
+
+  /** The page driven by the two-app check's own steps (desktop/host-check.ts): each the call the app runs in its page. */
+  async "host-drive"(page) {
+    const servers: Served[] = [];
+    const asked: HostSetup[] = [];
+    await page.exposeFunction("__hostStart", (setup: HostSetup): HostAnswer => {
+      asked.push(setup);
+      const served = serve({ mode: setup.mode, map: setup.map, bots: setup.bots, maxPlayers: setup.maxPlayers, difficulty: setup.difficulty, time: setup.hour, weather: setup.weather, name: setup.name });
+      servers.push(served);
+      return { ok: true, port: served.host.port, addresses: ["127.0.0.1"], token: TOKEN };
+    });
+    await page.exposeFunction("__hostStop", () => void servers.at(-1)?.stop());
+    await page.addInitScript(`(() => {
+      window.scrimDesktop = {
+        quit() {},
+        windowMode: () => Promise.resolve("windowed"),
+        setWindowMode: (m) => Promise.resolve(m),
+        onWindowMode() { return () => {}; },
+        host: (setup) => window.__hostStart(setup),
+        stopHost() { void window.__hostStop(); },
+      };
+    })()`);
+    interface Said extends NetStatus {
+      shell: (ShellSaid & { host: (NonNullable<ShellSaid["host"]> & { players: number }) | null }) | null;
+    }
+    const said = async (): Promise<Said> => JSON.parse((await run(page, NET_STATUS)) as string) as Said;
+    const drive = async (...steps: NetDo[]): Promise<Said> => {
+      for (const step of steps) await run(page, doScript(step));
+      await page.waitForTimeout(250);
+      return said();
+    };
+    const wait = async (done: (s: Said) => boolean, what: string, seconds = 180): Promise<Said> => {
+      const t0 = performance.now();
+      for (;;) {
+        const s = await said();
+        if (done(s)) return s;
+        if (performance.now() - t0 > seconds * 1000) throw new Error(`${what}: not after ${seconds} s (${JSON.stringify({ screen: s.screen, level: s.shell?.level, you: s.you })})`);
+        await page.waitForTimeout(100);
+      }
+    };
+    try {
+      await reopenLive(page, "menu=1");
+      await wait((s) => s.screen === "menu" && s.shell?.level === "main", "the page is on its main menu");
+      const hosts = await drive({ op: "nav", action: "down" }, { op: "nav", action: "down" }, { op: "nav", action: "accept" });
+      check(hosts.shell?.level === "hosts", `down, down, accept: the menu is on Host a game (${hosts.shell?.level})`);
+      const opened = await drive({ op: "nav", action: "down" }, { op: "nav", action: "accept" });
+      check(opened.shell?.level === "host" && opened.shell.host?.setup.mode === "tdm", `down, accept: Team Deathmatch's setup (${opened.shell?.host?.setup.mode}, seats ${opened.shell?.host?.setup.bots.join("v")})`);
+      const seats = opened.shell!.host!.setup.bots;
+      const less = (row: number, n: number): NetDo[] => Array.from({ length: Math.max(0, n) }, () => ({ op: "step", row, dir: -1 }) as NetDo);
+      const set = await drive(...less(1, (seats[0] ?? 0) - 2), ...less(2, seats[1] ?? 0), { op: "port", port: 4478 });
+      check(set.shell?.host?.port === "4478" && set.shell.host.setup.bots.join("v") === "2v0", `the rows stepped and the port typed: seats ${set.shell?.host?.setup.bots.join("v")}, port ${set.shell?.host?.port}`);
+      await drive({ op: "press", row: set.shell!.rows - 1 });
+      const up = await wait((s) => s.screen === "playing" && s.pick !== null, "the game is up, and the page is asked its side");
+      check(asked.at(-1)?.port === 4478 && asked.at(-1)?.bots.join("v") === "2v0" && up.remote && !up.guest, `Host pressed: the app was asked for seats ${asked.at(-1)?.bots.join("v")} on port ${asked.at(-1)?.port}; the page is the game's host`);
+      await drive({ op: "pick", side: 0 });
+      const seated = await wait((s) => s.you >= 0 && s.hosting !== null && s.pick === null, "the host is in its match", 60);
+      check(seated.bodies.find((b) => b.id === seated.you)?.team === 0 && seated.hosting!.addresses.length === 1, `side 0 picked: the host plays for it, and gives ${seated.hosting!.addresses.join(", ")}`);
+      await drive({ op: "key", key: "pause" });
+      check(((await run(page, "__scrim.ext.ui.layer()")) as string) === "pause", "the pause key brings the pause menu up");
+      await drive({ op: "leave" });
+      const back = await wait((s) => s.screen === "menu" && s.hosting === null, "the host is back at its menu", 120);
+      check(servers.at(-1)!.stopped && back.shell?.level === "main", `leave: the menu again, on its main list (${back.shell?.level}), and the server stopped (${servers.at(-1)!.stopped})`);
+    } finally {
       for (const s of servers) s.stop();
     }
   },

@@ -25,7 +25,8 @@
     "desktop:build": "bun run build && bun tools/server-build.ts windows && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
     "desktop:check": "bun desktop/boot-check.ts",
-    "desktop:net": "bun desktop/net-check.ts"
+    "desktop:net": "bun desktop/net-check.ts",
+    "desktop:host": "bun desktop/host-check.ts"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
