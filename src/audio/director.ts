@@ -54,7 +54,7 @@ import { emptyWeatherMix, splashLevel, weatherSoundMix } from "./weather-mix";
 import { WeatherSound } from "./weather-sound";
 import { SpinLoops } from "./spin-loops";
 import { heardThrough } from "./portal-hearing";
-import { RoundLegs, type RoundLeg } from "../client/tracer";
+import { HeardShots, RoundLegs, type RoundLeg } from "../client/tracer";
 import { pingSeenBy } from "../sim/pings";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
@@ -184,6 +184,8 @@ export class AudioDirector implements CueWorld {
   private readonly muzzles = new Map<number, Point>();
   /** Rounds on a leg out of a portal (the portal gun, client/tracer.ts): what they strike is heard as their tracer gets there. */
   private readonly legs = new RoundLegs();
+  /** Shots heard and not seen this frame (a server's `sound`, client/tracer.ts): what their rounds strike is heard as a tracer from there would get there. */
+  private readonly heard = new HeardShots();
   private readonly counts: Record<string, number> = {};
   private readonly clock = new TickClock();
   private readonly gate = new RepeatGate();
@@ -297,11 +299,11 @@ export class AudioDirector implements CueWorld {
   }
 
   muzzleOf(id: number): Point | null {
-    return this.muzzles.get(id) ?? null;
+    return this.heard.from(id) ?? this.muzzles.get(id) ?? null;
   }
 
   legOf(id: number): RoundLeg | undefined {
-    return this.legs.of(id);
+    return this.heard.from(id) ? undefined : this.legs.of(id);
   }
 
   /** The local player sees this ping: it is theirs, or their side's (sim/pings.ts `pingSeenBy`). */
@@ -377,6 +379,7 @@ export class AudioDirector implements CueWorld {
       if (e.soldierId >= 0) {
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
+        this.heard.onShot(e.soldierId);
       }
       // Only a spinning gun's own rounds drive its roar: a rifle fired with a minigun slung must not sound like one.
       if (spinVoiceOf(e.weapon)) this.spins.onShot(e.soldierId, this.game?.sim.state.time ?? 0);
@@ -385,6 +388,7 @@ export class AudioDirector implements CueWorld {
     // that body's roar as the shot itself would — its loop is the only voice such a gun's fire has.
     if (type === "sound") {
       const e = payload as SimEventMap["sound"];
+      this.heard.onSound(e);
       if (e.of === "shot" && e.by >= 0 && e.item !== undefined && spinVoiceOf(e.item)) this.spins.onShot(e.by, this.game?.sim.state.time ?? 0);
     }
     // A running saw's teeth in a body or a wall: its engine bogs and chatters.
@@ -517,6 +521,7 @@ export class AudioDirector implements CueWorld {
     this.lastShot.clear();
     this.muzzles.clear();
     this.legs.clear();
+    this.heard.turn();
     this.gate.reset();
     this.clock.reset();
   }
@@ -525,6 +530,7 @@ export class AudioDirector implements CueWorld {
   /** Once per rendered frame: listener, volumes, flash muffle, ambience. No allocation. */
   update(): void {
     const game = this.game;
+    this.heard.turn();
     if (!game) return;
     this.clock.mark(game.sim.state.time);
     const me = this.local(game);

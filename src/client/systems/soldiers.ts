@@ -35,8 +35,9 @@
  * A state with holes (a server sends a client only what its player may know:
  * sim/interest/): a soldier may go out of the state and come back into it
  * with no word said (soldier-presence.ts). One that showed as it went fades
- * where it stood; one that lay dead stays as its corpse; one that comes in
- * fades in — lying where it is, if it comes in dead: nobody saw it fall.
+ * where it stood; one that lay dead lies on, its own body until its soldier
+ * is up again (soldier-corpses.ts); one that comes in fades in — lying where
+ * it is, if it comes in dead: nobody saw it fall.
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
  * registers __scrim.ext.soldier.
  *
@@ -58,7 +59,7 @@ import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import type { Soldier } from "../../sim/state";
-import { friendly as friendlyTo, type Side, type TeamsView } from "../../sim/teams/teams";
+import { friendly as friendlyTo, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf } from "../looks";
 import { bodyRow, teamLook, teamRing } from "../looks/team-looks";
@@ -72,6 +73,8 @@ import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, 
 import { layFall } from "../rig/fall-room";
 import { BLAST_FALL } from "../rig/death";
 import { beginFallen, clearFallen, endFallen, fallenKey, lyingPoint, publishFallen } from "../rig/fallen";
+import { rosterRow } from "../../sim/interest/roster";
+import { ageCorpses, corpseFade, keepCorpse, takeCorpse, type Corpse } from "./soldier-corpses";
 import { Presence } from "./soldier-presence";
 import { Ghosts, ghostSpots } from "../rig/ghosts";
 import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
@@ -94,10 +97,6 @@ import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } 
 import { wornLight } from "../worn";
 import { clearCues, cueBody } from "../rig/cues";
 
-/** Bodies of the fallen kept after their soldier respawns, and for how long (s). */
-const MAX_CORPSES = 10;
-const CORPSE_TIME = 30;
-const CORPSE_FADE = 2;
 /** A body nobody saw fall is laid down as one that fell this long ago (s): its fall is over. */
 const LONG_FALLEN = 60;
 /** How fast a soldier fades in and out of the fog of war (1/s). */
@@ -111,27 +110,10 @@ const raised = (s: Soldier): boolean => s.fell !== null && s.fell.raised && s.fe
 const taken = (s: Soldier): boolean => !s.alive && raised(s);
 
 /** How thin soldier `s`'s limbs are drawn (its row's kit: bare bones), for its shadow's capsules. */
-const thinOf = (s: Soldier): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
+const thinOf = (s: Pick<Soldier, "actor">): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
 /** Rim light: every soldier's, and the local player's (the shader grows both at night). */
 const RIM = 0.2;
 const RIM_LOCAL = 0.26;
-
-interface Corpse {
-  /** The body's key in rig/fallen.ts (the soldier and its death count). */
-  key: string;
-  /** Whose body it is: the soldier and its team (the fog of war shows a friend's). */
-  side: Side;
-  /**
-   * The body as it fell, taken whole from its soldier: the rig that owns its fall (it plays on to its end), its
-   * motion (a blast's shove, the fling of the blast that killed it), the pose drawn and its buffers.
-   */
-  body: Body;
-  /** The palette row it died in (its team look's kit) and its ring's paint; how thin its limbs' shadows are (bare bones). */
-  row: number;
-  ring: Rgb;
-  thin: number;
-  at: number;
-}
 
 interface Body {
   rig: SoldierRig;
@@ -197,7 +179,7 @@ function wornRow(s: Soldier): number {
 
 export function soldierSystem(): ClientSystem {
   const bodies = new Map<number, Body>();
-  const corpses: Corpse[] = [];
+  const corpses: Corpse<Body>[] = [];
   const stats: SoldierStats = { drawn: 0, hidden: 0, corpses: 0, flashlights: 0 };
   const interp: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const look: SoldierLook = { row: 0, ring: NO_PAINT, local: false, seed: 0, alpha: 1, rim: RIM, flashlight: false, lie: null, held: 0, crouch: 0, spin: 0, heat: 0, worn: 0, kit: null, thin: 1 };
@@ -244,34 +226,30 @@ export function soldierSystem(): ClientSystem {
   /** Who the state held last frame: a soldier may go out of it and come back with no word said (soldier-presence.ts). */
   const presence = new Presence();
   const left: Soldier[] = [];
+  /** Whose bodies left behind were drawn last frame, and whose torches' light (the debug helpers' `corpsesShown`, `torches`). */
+  const shownCorpses: number[] = [];
+  const shownTorches: number[] = [];
   /** Bodies gone from the state while they still showed: each fades where it stood, as the fog of war fades one. */
   const fading: { body: Body; soldier: Soldier }[] = [];
 
+  const newBody = (rig: SoldierRig, seen: number, judged: boolean): Body => ({ rig, buf: bodyBuffers(), seen, judged, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() });
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
       // Back in the state, dead as it was when it went out of it: its own corpse, if that still lies there.
-      b = s.alive ? undefined : takeCorpse(fallenKey(s.id, s.deaths));
-      if (!b) {
-        const rig = new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim);
-        // (One that comes into the state mid-match fades in; one made as the match opens is taken as it is.)
-        b = { rig, buf: bodyBuffers(), seen: 0, judged: presence.started, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() };
-      }
+      // Else the one that still fades where it went out of the state a moment ago; else a new one (one that comes into
+      // the state mid-match fades in; one made as the match opens is taken as it is).
+      const faded = fading.findIndex((f) => f.soldier.id === s.id);
+      b = (s.alive ? undefined : takeCorpse(corpses, fallenKey(s.id, s.deaths))) ?? (faded < 0 ? newBody(new SoldierRig(s.id, toBody(s.x), toBody(s.y), s.aim), 0, presence.started) : fading.splice(faded, 1)[0]!.body);
       bodies.set(s.id, b);
     }
     return b;
   };
 
-  /** The corpse kept under `key`, taken back out of the corpses: its soldier is in the state again, still dead. */
-  function takeCorpse(key: string): Body | undefined {
-    const i = corpses.findIndex((c) => c.key === key);
-    return i < 0 ? undefined : corpses.splice(i, 1)[0]!.body;
-  }
-
   /**
    * Soldier `last` is gone from the state with no word of its leaving (it is out of what the local player knows): a
-   * body that lay dead stays as its corpse, where it fell; one that showed fades where it stood; nothing else of it
-   * is kept.
+   * body that lies dead lies on where it fell, that soldier's still (its corpse, once the roster says the soldier is
+   * up again: soldier-corpses.ts); one that showed fades where it stood; nothing else of it is kept.
    */
   function depart(last: Soldier): void {
     const id = last.id;
@@ -284,8 +262,12 @@ export function soldierSystem(): ClientSystem {
     barrels.forget(id);
     publishPose(id, null);
     if (!b) return;
-    if (b.rig.dead) keepCorpse(b, last, fallenKey(id, last.deaths));
-    else if (b.seen >= 0.02) fading.push({ body: b, soldier: last });
+    // (Felled in the very tick it went out of the state, it is held as it stood: that death is one more.)
+    const fell = b.rig.dead && last.alive ? { ...last, alive: false, deaths: last.deaths + 1 } : last;
+    // A body lies on — but one something raised (it is gone), and what something summoned leaves (it goes by itself).
+    if (b.rig.dead && !fell.summon) {
+      if (!raised(fell)) keep(b, fell, true);
+    } else if (b.seen >= 0.02) fading.push({ body: b, soldier: fell });
   }
 
   function attach(ctx: ClientContext): void {
@@ -312,7 +294,7 @@ export function soldierSystem(): ClientSystem {
       const fell = bodies.get(s.id);
       if (fell?.rig.dead) {
         // (A body something raised meanwhile is gone: it leaves no corpse.)
-        if (!raised(s)) keepCorpse(fell, s, fallenKey(s.id, s.deaths));
+        if (!raised(s)) keep(fell, s);
         bodies.delete(s.id);
       }
       const b = bodyOf(s);
@@ -406,13 +388,26 @@ export function soldierSystem(): ClientSystem {
     on("raise", (e) => {
       const up = soldier(e.summonId);
       if (up) bodyOf(up).rig.onRise(t(), e.angle, e.rise, layFall(ctx.sim.map, e.x, e.y, e.angle));
-      const key = fallenKey(e.bodyId, e.life);
-      const i = corpses.findIndex((c) => c.key === key);
-      if (i >= 0) corpses.splice(i, 1);
+      takeCorpse(corpses, fallenKey(e.bodyId, e.life));
+    });
+    // A body the local player sees only now, where it fell out of its sight — its soldier long back on its feet
+    // elsewhere (a server's word: sim/interest/remains.ts): a corpse laid there, its fall over, as old as it is. Or
+    // (`gone`) one it holds that lies there no more.
+    on("remains", (e) => {
+      const key = fallenKey(e.soldierId, e.life);
+      const had = takeCorpse(corpses, key);
+      const row = rosterRow(ctx.sim.state, e.soldierId);
+      if (e.gone || !row) return;
+      const rig = had?.rig ?? new SoldierRig(e.soldierId, toBody(e.x), toBody(e.y), e.angle + Math.PI);
+      if (!had) rig.onDeath(now - LONG_FALLEN, e.angle, layFall(ctx.sim.map, e.x, e.y, e.angle));
+      const body = had ?? { ...newBody(rig, 1, true), shown: rig.fall(now) };
+      keepCorpse(corpses, { key, side: { id: row.id, team: row.team }, life: e.life, body, row: bodyRow(teams, row), ring: teamRing(teams, row.team) ?? NO_PAINT, thin: thinOf(row), at: now - e.ago, down: null });
     });
     on("blind", (e) => flashes.set(e.soldierId, { x: e.fromX, y: e.fromY }));
     // Blasts shove the fallen once the tick's deaths are in (a body the blast killed flies too).
     on("explode", (e) => blasts.push({ x: e.x, y: e.y, z: e.z }));
+    // (One heard and not seen — a server's word for it, sim/interest/ — shoves them all the same.)
+    on("heard", (e) => e.of === "explode" && blasts.push({ x: e.x, y: e.y, z: e.z }));
     on("leave", (e) => {
       tracers.cancel(`s${e.soldierId}`);
       punches.forget(e.soldierId);
@@ -445,11 +440,15 @@ export function soldierSystem(): ClientSystem {
       shown: (id?: number) => bodies.get(id ?? ctx.localId)?.shown ?? null,
       corpses: () => corpses.length,
       /** Does the rig show soldier `id` fallen? (Its fall waits for the killing tracer.) */
-      fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
+      fallen: (id: number) => bodies.get(id)?.rig.dead ?? corpses.some((c) => c.down?.id === id),
       /** How much of soldier `id` shows through the fog of war (0 hidden .. 1 seen; null: no body of it is kept). */
       seen: (id: number) => bodies.get(id)?.seen ?? null,
-      /** The bodies gone from the state that still fade where they stood: whose, and how much of each shows. */
-      fading: () => fading.map((f) => ({ id: f.soldier.id, seen: f.body.seen })),
+      /** The bodies gone from the state that still show — fading where they stood, lying dead where they fell —: whose, and how much of each. */
+      fading: () => [...fading.map((f) => ({ id: f.soldier.id, seen: f.body.seen })), ...corpses.filter((c) => c.down).map((c) => ({ id: c.side.id, seen: c.body.seen }))],
+      /** Whose bodies left behind were drawn in the last frame (the soldiers' ids: a corpse the eye sees where it lies). */
+      corpsesShown: () => shownCorpses.slice(),
+      /** Whose flashlights threw their light into the last frame (the soldiers' ids). */
+      torches: () => shownTorches.slice(),
       /** How much soldier `id` breathes idly (rig/breath.ts: 0 moving or busy .. 1 standing still). */
       breathing: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.breathing ?? 0,
       /** The ghosts there are now: how solid each is (rig/ghosts.ts). */
@@ -485,10 +484,9 @@ export function soldierSystem(): ClientSystem {
     return look;
   }
 
-  /** Body `b` of soldier `s`, fallen, stays where it fell: the corpse takes it whole (the soldier gets another). */
-  function keepCorpse(b: Body, s: Soldier, key: string): void {
-    corpses.push({ key, side: { id: s.id, team: s.team }, body: b, row: rowOf(s), ring: ringOf(s), thin: thinOf(s), at: now });
-    if (corpses.length > MAX_CORPSES) corpses.shift();
+  /** Body `b` of soldier `s`, fallen, stays where it fell: the corpse takes it whole (the soldier gets another). `down`: its soldier lies dead still. */
+  function keep(b: Body, s: Soldier, down = false): void {
+    keepCorpse(corpses, { key: fallenKey(s.id, s.deaths), side: { id: s.id, team: s.team }, life: s.deaths, body: b, row: rowOf(s), ring: ringOf(s), thin: thinOf(s), at: now, down: down ? s : null });
   }
 
   /** Shove every fallen body the blasts since the last frame reach (sim/blast-push.ts's rule, PUSH.corpse). */
@@ -560,13 +558,13 @@ export function soldierSystem(): ClientSystem {
    */
   function settle(ctx: ClientContext, s: Soldier, b: Body): Body {
     if (!s.alive && !b.rig.dead && !tracers.pending(`s${s.id}`)) {
-      // Along the way it faced: nobody knows which way the blow went.
-      const angle = s.aim + Math.PI;
+      // Along the blow that felled it, as its remains say (sim/summons/remains.ts); with none, back the way it faced.
+      const angle = s.fell && s.fell.life === s.deaths ? s.fell.angle : s.aim + Math.PI;
       b.rig.snap(toBody(s.x), toBody(s.y), s.aim);
       b.rig.onDeath(now - LONG_FALLEN, angle, layFall(ctx.sim.map, s.x, s.y, angle));
       resetMotion(b.motion);
     } else if (s.alive && b.rig.dead) {
-      keepCorpse(b, s, fallenKey(s.id, s.deaths));
+      keep(b, s);
       bodies.delete(s.id);
       return bodyOf(s);
     }
@@ -679,8 +677,12 @@ export function soldierSystem(): ClientSystem {
     }
     ghosts.update(frame.dt);
     // The bodies left behind: each one's own rig plays its fall on (a soldier back early leaves one still going down).
-    for (const { body: b } of corpses) b.shown = carry(b.rig.fall(frame.time), b.motion, map, frame.dt);
-    while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
+    for (const c of corpses) {
+      c.body.shown = carry(c.body.rig.fall(frame.time), c.body.motion, map, frame.dt);
+      // (One whose soldier lies dead still, out of the state, goes in and out of the fog as a body in the state does.)
+      if (c.down) judge(ctx, c.down, c.body, frame.realDt);
+    }
+    ageCorpses(corpses, now, ctx.sim.state);
     // Where each fallen body lies now, so the blood it bleeds can follow it (rig/fallen.ts).
     beginFallen();
     for (const s of ctx.sim.state.soldiers) {
@@ -696,10 +698,19 @@ export function soldierSystem(): ClientSystem {
     const state = ctx.sim.state;
     const me = ctx.sim.soldier(ctx.localId);
     stats.drawn = stats.hidden = stats.corpses = stats.flashlights = 0;
+    shownCorpses.length = 0;
+    shownTorches.length = 0;
     for (const c of corpses) {
-      const fade = Math.min(1, Math.max(0, (CORPSE_TIME + CORPSE_FADE - (now - c.at)) / CORPSE_FADE));
-      const friendly = !me || friendlyTo(state, me, c.side);
       const body = c.body;
+      if (c.down) {
+        // Its soldier lies dead still, out of the state: the body it is, drawn as that soldier's.
+        if (body.seen < 0.02) continue;
+        drawSoldier(out, cam, body.shown, lookFor(ctx, c.down, body), body.buf, frame.time, ORDER.corpse);
+        stats.drawn++;
+        continue;
+      }
+      const fade = corpseFade(c, now);
+      const friendly = !me || friendlyTo(state, me, c.side);
       if (!lyingPoint(body.shown, canSee, lie) && !friendly) continue;
       look.row = c.row;
       look.ring = c.ring;
@@ -716,6 +727,7 @@ export function soldierSystem(): ClientSystem {
       look.kit = null;
       drawSoldier(out, cam, body.shown, look, body.buf, frame.time, ORDER.corpse);
       stats.corpses++;
+      shownCorpses.push(c.side.id);
     }
     for (const s of state.soldiers) {
       // Inside a hull (a vehicle's driver or passenger): not seen. Down, its body raised (sim/summons/): none to see.
@@ -729,6 +741,7 @@ export function soldierSystem(): ClientSystem {
         if (wornLight(teamLook(teams, s.team), s, b.rig.pose, b.buf.muzzle)) addFlashlight(out, b.buf.muzzle, b.buf.light, ctx.sim.map, s.x, s.y, 0);
         else addFlashlight(out, muzzleAnchor(s, inHands(ctx.sim, s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
         stats.flashlights++;
+        shownTorches.push(s.id);
       }
       if (b.seen < 0.02) {
         stats.hidden++;

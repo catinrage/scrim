@@ -71,6 +71,7 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"]): void {
   fx.count("shot");
   // A new round flies from the muzzle again (not from where the last one came out of a portal).
   fx.legs.forget(e.soldierId);
+  fx.heard.onShot(e.soldierId);
   const { ctx, rng } = fx;
   const s = ctx.sim.soldier(e.soldierId);
   const item = lookOf(e.weapon, e.mode);

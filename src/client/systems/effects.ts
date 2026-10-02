@@ -55,6 +55,7 @@ export function effectsSystem(): ClientSystem {
       offs.push(
         shown.follow(ev),
         ev.on("shot", (e) => onShot(env, e)),
+        ev.on("sound", (e) => env.heard.onSound(e)),
         ev.on("bullet", (e) => onBullet(env, e)),
         ev.on("whizz", (e) => onWhizz(env, e)),
         ev.on("reload", (e) => onReload(env, e)),

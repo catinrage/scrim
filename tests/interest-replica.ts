@@ -38,6 +38,8 @@ export interface FilteredDriver extends SimDriver {
   seat: number;
   /** What the client was sent last: the state and the events. */
   last: Share | null;
+  /** What the filter was given then: every event of the match since the send before. */
+  raw: readonly TickEvent[];
   /** Every event the client has been sent, by type: how often. */
   readonly sent: Map<string, number>;
 }
@@ -65,6 +67,7 @@ export function filteredDriver(replica: Sim): FilteredDriver {
     // The player: the first soldier that is no bot.
     seat: server.state.soldiers.find((s) => !s.isBot)?.id ?? -1,
     last: null,
+    raw: [],
     sent,
     get view() {
       return replica;
@@ -106,8 +109,10 @@ export function filteredDriver(replica: Sim): FilteredDriver {
 
   /** The client is sent what its player may have now: the state as a patch, then the events. */
   function sync(): void {
-    const share = interest.share(0, driver.seat, pending.splice(0));
+    const raw = pending.splice(0);
+    const share = interest.share(0, driver.seat, raw);
     driver.last = share;
+    driver.raw = raw;
     if (!shadow) {
       shadow = shadowOf(share.state);
       replica.loadState({ ...opened, state: clonePlain(share.state), queued: [], seq: 0 }, true);
