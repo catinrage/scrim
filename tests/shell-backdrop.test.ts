@@ -4,7 +4,7 @@
  * guard's beat is walkable), the match nobody plays, the guards on their
  * beats, and the director's camera, hour, weather and cuts.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { backdropOptions, BackdropDirector, DIRECTOR, hoursBetween } from "../src/client/backdrop/director";
 import { CameraLoop } from "../src/client/backdrop/path";
 import { SENTRY } from "../src/client/backdrop/sentries";
@@ -14,9 +14,13 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { mapById } from "../src/maps";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
-import { headlessGame } from "./game-fixtures";
+import { gamesToEnd } from "./game-fixtures";
 
-const stageGame = (stage: StageDef = MENU_STAGE) => headlessGame(backdropOptions(stage, DEFAULT_SETTINGS));
+/** The games a test makes end with it. */
+const games = gamesToEnd();
+afterEach(() => games.end());
+
+const stageGame = (stage: StageDef = MENU_STAGE) => games.make(backdropOptions(stage, DEFAULT_SETTINGS));
 
 /** Run `seconds` of frames at 30 a second, the director first each frame (as the shell's system does). */
 function play(game: ReturnType<typeof stageGame>["game"], director: BackdropDirector, seconds: number, render = false): void {
@@ -136,7 +140,7 @@ describe("the match behind the menu", () => {
   });
 
   test("a game that is played is as it was: the player joins, and it is no backdrop", () => {
-    const { game } = headlessGame({ map: mapById(MENU_STAGE.map) });
+    const { game } = games.make({ map: mapById(MENU_STAGE.map) });
     expect(game.backdrop).toBe(false);
     expect(game.sim.soldier(game.localId)?.name).toBe("Player");
   });
@@ -220,23 +224,37 @@ describe("the director", () => {
     expect(game.camera.view()).toEqual(first);
   });
 
-  test("a scene asked for eases the hour the short way round the clock and sets the weather; null goes back to the stage's", () => {
+  test("a scene asked for is one action: the sim eases the hour the short way round the clock; the weather is set; null goes back to the stage's", () => {
     const { game } = stageGame();
     const director = new BackdropDirector(game, MENU_STAGE);
+    const hours = () => game.sim.actionLog.filter((l) => l.action.type === "setTimeOfDay");
     expect(game.settings.timeOfDay).toBe(MENU_STAGE.hour);
     expect(game.weather.ground.wet).toBe(MENU_STAGE.ground.wet);
+    play(game, director, 1);
+    expect(hours()).toHaveLength(0);
     director.preview({ hour: 2, weather: "snow", weatherIntensity: 0.8 });
     expect([game.settings.weather, game.settings.weatherIntensity]).toEqual(["snow", 0.8]);
-    director.update(1 / 30, 1 / 30);
-    // On past midnight (dusk → 2 is the shorter way forward), not back through the afternoon.
+    // The sim was asked once, with the ease; nothing has moved before its next tick.
+    expect(hours().map((l) => l.action)).toEqual([{ type: "setTimeOfDay", hour: 2, ease: DIRECTOR.hourRate }]);
+    expect(game.settings.timeOfDay).toBe(MENU_STAGE.hour);
+    play(game, director, 0.2);
+    // On past midnight (dusk → 2 is the shorter way forward), not back through the afternoon: the settings show
+    // the sim's hour as it turns (as each frame begins: a frame behind its own ticks).
     expect(MENU_STAGE.hour).toBeGreaterThan(14);
     expect(game.settings.timeOfDay).toBeGreaterThan(MENU_STAGE.hour);
+    expect(game.settings.timeOfDay).toBeLessThanOrEqual(game.sim.state.env!.hour);
+    expect(game.sim.state.env!.hour).toBeLessThan(24);
     play(game, director, 6);
     expect(game.settings.timeOfDay).toBe(2);
     expect(director.readout()).toMatchObject({ hour: 2, weather: "snow", map: "Dust Yard", guards: MENU_STAGE.guards.length });
+    // All of those frames, and still the one action: the director asks again only for another hour.
+    director.preview({ hour: 2, weather: "rain", weatherIntensity: 0.5 });
+    expect(hours()).toHaveLength(1);
     director.preview(null);
+    expect(hours()).toHaveLength(2);
     play(game, director, 6);
     expect([game.settings.timeOfDay, game.settings.weather, game.settings.weatherIntensity]).toEqual([MENU_STAGE.hour, MENU_STAGE.weather, MENU_STAGE.weatherIntensity]);
+    expect(hours()).toHaveLength(2);
     expect([hoursBetween(23, 1), hoursBetween(1, 23), hoursBetween(19.4, 18), hoursBetween(5, 5)]).toEqual([2, -2, -1.3999999999999986, 0]);
   });
 

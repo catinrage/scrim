@@ -1,6 +1,6 @@
 /**
  * The switches' models (the model atlas, P7b; sim/lamps/switch.ts): a box on a wall, in two states — its lamps on,
- * or off — built from the atlas's existing materials (it holds its 64: nothing new).
+ * or off.
  *
  * The frame: origin where the switch hangs (a few centimetres off the wall's face, at its height), x out of the
  * wall, y along it, z up.

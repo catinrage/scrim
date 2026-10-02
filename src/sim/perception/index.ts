@@ -14,6 +14,10 @@
  *   sim/perception/hearing.ts has the rule in full: the sound's reach — SOUNDS, the one table —, the weather, the
  *   ear, and the walls and shut doors between). `hearsAt` for an ear that is no soldier's.
  *
+ * - `viewerSees(ctx, viewer, target)`, `viewerSeesPoint`, `viewerFoes`: a viewer that is no soldier — a turret's,
+ *   a camera's or a tower's eye, as a place, a height, a facing and an arc, a team, and optional thermal or night
+ *   sight (sim/perception/viewer.ts) — by the soldiers' rules: the weather, the dark, the line, the smoke.
+ *
  * What is not behind it yet, each with its own rule: what a drone's camera spots (sim/drone/spot.ts), who knows of
  * a mine (sim/deployables/spotting.ts), and the player's fog of war (client/visibility.ts: M2.4).
  */
@@ -22,3 +26,4 @@ export { closeLook, eyeLine, eyeOf, heatOf, onScreen, openLook, type Eye } from 
 export { HEARING, hears, hearsAt, SOUNDS, soundThrough, type HearingContext, type Sound, type SoundDef } from "./hearing";
 export { BLIND_LIMIT, botView, inBotView, sightScale, VIEW, type BotView } from "./view";
 export { sightingOf, teamSees as seenBy } from "../team-sight";
+export { inArc, viewerFoes, viewerMakesOut, viewerSees, viewerSeesPoint, type Viewer } from "./viewer";

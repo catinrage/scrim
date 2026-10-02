@@ -18,7 +18,7 @@
  * theirs; each is a `vehicleCrash` event (the client's bang, sparks and dust).
  */
 import * as smath from "../../core/smath";
-import { resolveTiles } from "../collision";
+import { resolveTiles, tileRange } from "../collision";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { EMPLACEMENT, footprintOf } from "../seats/emplacement";
@@ -141,6 +141,8 @@ function solids(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     const tx1 = Math.floor(box.x + reach);
     const ty0 = Math.floor(box.y - reach);
     const ty1 = Math.floor(box.y + reach);
+    // A hull that is nowhere (its place no number) meets no solid: the loop over its tiles would never end.
+    if (!tileRange(tx0, tx1, ty0, ty1)) return;
     let best = SLOP;
     let bx = 0;
     let by = 0;
@@ -188,7 +190,7 @@ function props(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
 /** A solid box of another entity (a hull, a wreck), into `out`; false when it is none now. */
 function solidOf(t: Entity, out: Obb): boolean {
   const shape = kindOf(t).body?.(t);
-  if (!shape || shape.shape !== "box") return false;
+  if (!shape || shape.shape !== "box" || shape.open) return false;
   out.x = t.x;
   out.y = t.y;
   out.angle = t.angle;

@@ -15,7 +15,7 @@ const SPACING = 0.6;
 /** Entity `e`'s hull as posts (null: its body is no box now). */
 export function hullPosts(e: Entity): Post[] | null {
   const shape = kindOf(e).body?.(e);
-  if (!shape || shape.shape !== "box") return null;
+  if (!shape || shape.shape !== "box" || shape.open) return null;
   const r = shape.hw;
   // Centres from one end's to the other's, the end ones a radius in from the ends.
   const run = Math.max(0, shape.r - r);

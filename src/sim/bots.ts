@@ -49,7 +49,8 @@ import { unstick } from "./bot-traffic";
 import { steerClear } from "./bot-hazards";
 import { doorPress } from "./bot-doors";
 import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
-import { visibleEnemy } from "./bot-senses";
+import { investigate, visibleEnemy } from "./bot-senses";
+import { brainOf, type BrainDef } from "./brains";
 import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
@@ -63,6 +64,7 @@ import { botStance } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
+import { structureIntent, structureThreat } from "./bot-buildings";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
 import { BUTTON, idleCommand, type Command } from "./command";
@@ -77,7 +79,7 @@ import { heldItem } from "./loadout";
 import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
-import { nextRandom, randomRange } from "./random";
+import { botRandom, botRange } from "./random";
 import { botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -159,7 +161,8 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   try {
     for (const s of ctx.state.soldiers) {
       if (!s.bot || !s.alive || given.has(s.id)) continue;
-      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, think(ctx, s, s.bot));
+      // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
+      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
       else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
     }
   } finally {
@@ -167,6 +170,18 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   }
   return out;
 }
+
+/**
+ * The soldier brain (BRAINS "soldier", sim/brains.ts): this file's state machine. A sound it has heard sends it to
+ * look, unless it is fighting.
+ */
+export const SOLDIER_BRAIN: BrainDef = {
+  id: "soldier",
+  think,
+  heard(_ctx, _s, b) {
+    if (b.mode !== "engage") investigate(b);
+  },
+};
 
 function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
@@ -190,6 +205,14 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
     const drone = droneThreat(ctx, s);
     if (drone) {
       const aimed = droneIntent(ctx, s, b, drone, d, arms);
+      const out = command(ctx, s, b, aimed, null, arms, d);
+      out.aimZ = aimed.aimZ;
+      return out;
+    }
+    // A building that shot it, in its sight (sim/bot-buildings.ts: none unless one hurt it): it shoots back.
+    const built = structureThreat(ctx, s, b);
+    if (built) {
+      const aimed = structureIntent(ctx, s, b, built, d, arms);
       const out = command(ctx, s, b, aimed, null, arms, d);
       out.aimZ = aimed.aimZ;
       return out;
@@ -258,7 +281,7 @@ function acquire(ctx: SimContext, b: BotBrain, t: Soldier, d: BotDifficultyDef):
   b.targetId = t.id;
   const react = again ? d.reactAgain : d.react;
   // Just over a flash: the daze comes on top, once.
-  b.reactTimer = randomRange(ctx.state, react[0], react[1]) + b.dazeTimer;
+  b.reactTimer = botRange(ctx.state, react[0], react[1]) + b.dazeTimer;
   b.dazeTimer = 0;
   b.aimError = again ? Math.max(b.aimError, d.aimErrorReacquire) : d.aimErrorStart;
   b.burstLeft = 0;
@@ -309,7 +332,7 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   // The burst clock: a shot last tick uses up a round of the burst; an empty burst starts a pause.
   if (b.burstLeft > 0 && s.sinceShot === 0) {
     b.burstLeft--;
-    if (b.burstLeft === 0) b.burstTimer = randomRange(st, d.pause[0], d.pause[1]);
+    if (b.burstLeft === 0) b.burstTimer = botRange(st, d.pause[0], d.pause[1]);
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
@@ -385,9 +408,9 @@ const TAP: Span = [1, 1];
 function strafe(ctx: SimContext, s: Soldier, b: BotBrain, ux: number, uy: number, dist: number, def: ItemDef, arms: Armoury, d: BotDifficultyDef): Vec2 {
   b.strafeTimer -= TICK_DT;
   if (b.strafeTimer <= 0) {
-    const r = nextRandom(ctx.state);
+    const r = botRandom(ctx.state);
     b.strafe = r < d.strafe / 2 ? -1 : r < d.strafe ? 1 : 0;
-    b.strafeTimer = randomRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
+    b.strafeTimer = botRange(ctx.state, BOT.strafe[0], BOT.strafe[1]);
   }
   // On a backup gun while the better one is out of reach, it keeps closing in to the better one's range.
   const better = backup(arms);
@@ -489,7 +512,7 @@ function patrol(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): 
 function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
   const points = patrolPoints(ctx.map);
   const n = points.length;
-  const first = Math.floor(nextRandom(ctx.state) * n);
+  const first = Math.floor(botRandom(ctx.state) * n);
   for (let k = 0; k < n; k++) {
     const i = (first + k) % n;
     const p = points[i]!;
@@ -539,4 +562,4 @@ function tidy(s: Soldier, rules: SimRules): number {
   return edge(s, BUTTON.Reload);
 }
 
-const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(nextRandom(ctx.state) * (hi - lo + 1));
+const randomSpan = (ctx: SimContext, [lo, hi]: Span): number => lo + Math.floor(botRandom(ctx.state) * (hi - lo + 1));

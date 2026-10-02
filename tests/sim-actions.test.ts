@@ -117,6 +117,26 @@ describe("Sim.dispatch", () => {
     expect(sim.stateHash()).toBe(hash);
   });
 
+  test("a checked action is checked again to itself: what a replay hands back in is what was logged", () => {
+    const actions: SimAction[] = [
+      // A wind past the limit, which is held to it: held once, it is not scaled again.
+      { type: "setWeatherTarget", target: { rain: 2, snow: -1, mist: 0.3, storm: 0.1, overcast: 1, windX: 31.7, windY: -44.3 } },
+      { type: "setWeatherTarget", target: { rain: 0, snow: 0, mist: 0, storm: 0, overcast: 0, windX: 1e9, windY: 3 } },
+      { type: "setRules", rules: { respawnDelay: -5, commandHold: 12.6, windX: 1e9, botDifficulty: "hard", visibility: 1e12 } },
+      { type: "setTimeOfDay", hour: 31.5, moonlight: 7 },
+      { type: "settleWeather", ground: { wet: 3, puddles: -1 } },
+      { type: "addSoldier", init: { name: "x".repeat(200), team: 1, isBot: true, x: 3, y: 4, skin: 2.5 } },
+      { type: "spawnVehicle", def: "pickup", x: 5, y: 5, angle: 100, roomy: true },
+      debugAction("kit.arm", 1, "longshot", { mag: 2 }),
+    ];
+    for (const action of actions) {
+      const once = cleanAction(action)!;
+      expect(once).not.toBeNull();
+      expect(cleanAction(once)).toEqual(once);
+      expect(cleanAction(JSON.parse(JSON.stringify(once)) as SimAction)).toEqual(once);
+    }
+  });
+
   test("the log keeps its own copy of an action: changing what was handed in changes nothing", () => {
     const sim = fresh();
     const rules: Partial<SimRules> = { godMode: true };
@@ -168,7 +188,8 @@ describe("setRules is checked and clamped", () => {
     sim.dispatch({ type: "setRules", rules: { respawnDelay: 1e12, friendlyFire: true, nope: 1 } as Partial<SimRules> });
     expect(sim.rules.respawnDelay).toBe(1e9);
     expect(sim.rules.friendlyFire).toBe(true);
-    expect(sim.rules).toEqual({ ...DEFAULT_RULES, ...OPTS.rules, respawnDelay: 1e9, friendlyFire: true });
+    // (The sandbox's own rule on top of the defaults: building is allowed there.)
+    expect(sim.rules).toEqual({ ...DEFAULT_RULES, building: true, ...OPTS.rules, respawnDelay: 1e9, friendlyFire: true });
   });
 });
 

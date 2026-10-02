@@ -184,8 +184,13 @@ function carryOf(v: ModeView, id: number): ModeCarry | undefined {
 
 // ------------------------------------------------------------------ the guards' attention
 
-/** The thief in play nearest to guard `g`: the one its notice is of (the sim keeps how far it has filled, not of whom). */
+/**
+ * The thief guard `g`'s notice is of: its mind's own word (sim/guards/types.ts `GuardMind.thief`); a guard with no
+ * mind yet (it does not think: a puppet, a test's) notices the thief in play nearest to it.
+ */
 function noticedBy(v: ModeView, st: Readonly<HeistState>, g: Readonly<Soldier>): number {
+  const mind = g.bot?.guard;
+  if (mind) return mind.thief;
   let best = -1;
   let bestD = Infinity;
   for (const s of v.soldiers) {
@@ -223,9 +228,6 @@ function cuffedBy(v: ModeView, id: number): string {
   return v.soldiers.find((s) => s.id === cuffs?.owner)?.name ?? "";
 }
 
-/** The keys that act on a heist that is over. */
-const END_KEYS: readonly (readonly [string, string])[] = [["Space", "Again"], ["Esc", "Menu"]];
-
 /**
  * The banner of a heist that is over, for player `id` of side `team`: won, the kit's print at the centre — its stars
  * and its score; a thief caught, a caption under the picture: who has him.
@@ -246,9 +248,8 @@ function banner(v: ModeView, st: Readonly<HeistState>, team: number, id: number)
     podium: [],
     rating: { earned: st.stars, of: HEIST_STARS },
     facts: heistFacts(v.time, st),
+    hint: "Esc · Restart",
     look: thief && !won ? "caption" : "kit",
-    keys: END_KEYS,
-    again: true,
   };
 }
 

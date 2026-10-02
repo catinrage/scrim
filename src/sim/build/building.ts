@@ -1,0 +1,197 @@
+/**
+ * The `building` entity kind (docs/plan/milestones/buildings.md; README.md beside this file): what a builder's kit
+ * puts up, configured by its definition (BUILDINGS, content/buildings/). One kind for all of them: no per-id code.
+ *
+ * - **A site is a building from its first moment**: placed (sim/build/place.ts) SITE.start built, with that share
+ *   of its hit points, it is a thing in the world at once — it can be shot, it is in the way — and it blocks as
+ *   much as is built: an object stands as tall as its share of its height, a tile building's tiles rise with it
+ *   (sim/build/tiles.ts).
+ * - **As a body** (an object building): its box from the floor to how tall it stands, under its definition's armour
+ *   (PROFILES), as a vehicle's hull is one — rounds, rockets and blasts meet it, soldiers walk round it, hulls stop
+ *   at it, grenades bounce off it. An `open` one (a tent) is canvas: bodies walk in, rounds pass, a blast and what
+ *   flies still meet it. A tile building has no body: its tiles are what stands there.
+ * - **Its tick** (the deployed phase, after the soldiers): the hands at it build it on or mend it
+ *   (sim/build/labour.ts); once it stands whole, each of its works steps (WORKS, sim/build/works.ts), told whether
+ *   it has the power it needs (sim/build/power.ts).
+ * - **E** (its kind's InteractDef; `eWould` says which): a friend with the kit in hand takes it down (held: the
+ *   dial); one without helps build a site (held); else E works it — whatever its works make of that (a lamp's
+ *   switch). An enemy's E does nothing: it has its gun.
+ * - **Hurt** (sim/build/harm.ts): its hit points, its works' weak spots, and at 0 its wreck.
+ */
+import * as smath from "../../core/smath";
+import { BUILDINGS } from "../content";
+import type { SimContext, SimRead } from "../context";
+import { heldDef, NO_ITEM, held } from "../items/inventory";
+import type { Soldier } from "../state";
+import { friendly } from "../teams/teams";
+import { LAYER, PHASE, type BodyShape, type EntityKindDef, type HoldDef } from "../world/entity";
+import { nearestOn, reachOf, toBox } from "./geometry";
+import { damageBuilding } from "./harm";
+import { dismantle, gatherCrews, isLabour, labouring, stepLabour, workLeft, workTime } from "./labour";
+import { powered } from "./power";
+import { syncTiles } from "./tiles";
+import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot } from "./types";
+import { initWorks, workOf } from "./works";
+
+/** The farthest any building is worked from, centre to soldier (m): each one's own reach is tested in `can`. */
+const KIND_REACH = 6;
+/** The hand reaches for a building this far outside its box (m): the floor there is never the building's own. */
+const EDGE = 0.02;
+/** Bodies as tall as a site stands are kept in steps this fine (a share of its height): one shape a step, made once. */
+const STEPS = 32;
+
+/** Every object building's body by its definition and how far it is built (a step of STEPS): made once each. */
+const shapes = new WeakMap<BuildingDef, (BodyShape | undefined)[]>();
+
+/** What rounds, blasts and bodies meet of building `e`: its box, as tall as it is built; a tile building has none. */
+function bodyOf(e: BuildingEntity): BodyShape | null {
+  if (e.dead) return null;
+  const def = BUILDINGS.get(e.def);
+  const g = def.geometry;
+  if (g.kind !== "object") return null;
+  const step = Math.min(STEPS, Math.max(0, Math.round(e.progress * STEPS)));
+  let list = shapes.get(def);
+  if (!list) shapes.set(def, (list = []));
+  let shape = list[step];
+  if (!shape) {
+    const z1 = Math.max(SITE.low, g.height * (step / STEPS));
+    const box = { shape: "box" as const, r: g.length / 2, hw: g.width / 2, z0: 0, z1, profile: def.profile };
+    shape = g.open ? { ...box, roundsPass: true, open: true } : box;
+    list[step] = shape;
+  }
+  return shape;
+}
+
+export const BUILDING: EntityKindDef<BuildingEntity> = {
+  id: "building",
+  phase: PHASE.Deployed,
+  layers: LAYER.Body | LAYER.Interact | LAYER.Blocker,
+  extent: (e) => reachOf(BUILDINGS.get(e.def)),
+  interpolate: false,
+  roundScoped: true,
+  begin: gatherCrews,
+  step: stepBuilding,
+  body: bodyOf,
+  damage: damageBuilding,
+  foe: true,
+  interact: {
+    reach: KIND_REACH,
+    hold: 0,
+    prompt: "building",
+    can: (ctx, s, e) => s.alive && inReach(e, s) && (labouring(s, e) || eWould(ctx, s, e) !== null),
+    use: useBuilding,
+    at: handAt,
+    channel: holdFor,
+    done: (ctx, s, e, what) => {
+      if (what === WORK.dismantle) dismantle(ctx, e, s.id);
+    },
+  },
+};
+
+/** Every building in the world (sites too), in id order. */
+export const buildings = (ctx: Pick<SimRead, "world">): readonly BuildingEntity[] => ctx.world.all(BUILDING);
+
+/** Is soldier `s` near enough to building `e` to work on it, or to work it (SITE.reach from its box)? */
+export const inReach = (e: Readonly<BuildingEntity>, s: Readonly<Pick<Soldier, "x" | "y">>): boolean => toBox(BUILDINGS.get(e.def), e, s.x, s.y) <= SITE.reach;
+
+/** Is `s` of building `e`'s side (its owner, a teammate, an ally)? */
+export const ofSide = (ctx: Pick<SimRead, "state">, e: Readonly<BuildingEntity>, s: Readonly<Pick<Soldier, "id" | "team">>): boolean => friendly(ctx.state, { id: e.owner, team: e.team }, s);
+
+/** Does `s` have a builder's kit in hand (an item whose Fire builds)? */
+export const hasWrench = (s: Readonly<Pick<Soldier, "items" | "hand">>): boolean => heldDef(s).fire?.kind === "build";
+
+/**
+ * What E would do to building `e` for soldier `s` now, or null: nothing (an enemy's, or a building with nothing to
+ * work). "dismantle": a held E with the kit in hand; "build": a held E that helps build its site; else what one of
+ * its works makes of a press ("switch-off", "switch-on": WORKS `usable`).
+ */
+export function eWould(ctx: SimRead, s: Readonly<Soldier>, e: Readonly<BuildingEntity>): string | null {
+  if (!ofSide(ctx, e, s)) return null;
+  if (hasWrench(s)) return WORK.dismantle;
+  if (e.progress < 1) return WORK.build;
+  const def = BUILDINGS.get(e.def);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    const would = workOf(work).usable?.(ctx, s, e, def, work, e.work[i]!);
+    if (would) return would;
+  }
+  return null;
+}
+
+/** The held E building `e` asks of `s` now: the work it is at (its channel kept), or what E would start; null: a press. */
+function holdFor(ctx: SimContext, s: Soldier, e: BuildingEntity): HoldDef | null {
+  const def = BUILDINGS.get(e.def);
+  const b = s.busy;
+  // At work on it already (a wrench's Fire, or this very hold): the same work, while there is any left of it.
+  if (b && labouring(s, e) && isLabour(b.what) && workLeft(e, def, b.what) && ofSide(ctx, e, s)) return { what: b.what, time: b.left, tool: b.ref };
+  const would = eWould(ctx, s, e);
+  if (would === WORK.dismantle) return { what: WORK.dismantle, time: workTime(e, def, WORK.dismantle), tool: held(s)?.uid ?? NO_ITEM };
+  if (would === WORK.build) return { what: WORK.build, time: workTime(e, def, WORK.build), tool: NO_ITEM };
+  return null;
+}
+
+/** E pressed on a building that stands whole: its works' own (a lamp's switch). */
+function useBuilding(ctx: SimContext, s: Soldier, e: BuildingEntity): void {
+  if (e.progress < 1 || !ofSide(ctx, e, s)) return;
+  const def = BUILDINGS.get(e.def);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    const b = workOf(work);
+    if (!b.use || !b.usable?.(ctx, s, e, def, work, e.work[i]!)) continue;
+    b.use(ctx, s, e, def, work, e.work[i]!);
+    return;
+  }
+}
+
+const hand = { x: 0, y: 0 };
+
+/** Where the hand reaches for it: the point of its box nearest the soldier, a little outside it (inside it: where it stands). */
+function handAt(s: Soldier, e: BuildingEntity, out: { x: number; y: number }): void {
+  nearestOn(BUILDINGS.get(e.def), e, s.x, s.y, hand);
+  const dx = s.x - hand.x;
+  const dy = s.y - hand.y;
+  const d = smath.hypot(dx, dy);
+  out.x = d > EDGE ? hand.x + (dx / d) * EDGE : s.x;
+  out.y = d > EDGE ? hand.y + (dy / d) * EDGE : s.y;
+}
+
+/** One tick of a building, after the soldiers: the hands at it; whole, its works. */
+function stepBuilding(ctx: SimContext, e: BuildingEntity): void {
+  const def = BUILDINGS.get(e.def);
+  stepLabour(ctx, e, def);
+  if (e.dead || e.progress < 1) return;
+  const on = powered(ctx, e, def);
+  for (let i = 0; i < def.works.length; i++) {
+    const work = def.works[i]!;
+    workOf(work).step?.(ctx, e, def, work, e.work[i]!, on);
+    if (e.dead) return;
+  }
+}
+
+/**
+ * A building of `def` at `spot`, `by`'s (and its team's), `progress` built (SITE.start: a site just laid; 1: whole)
+ * with that share of its hit points: the kind's one factory (the record's keys in a fixed order). Its tiles follow.
+ */
+export function spawnBuilding(ctx: SimContext, def: BuildingDef, spot: BuildSpot, by: Readonly<Pick<Soldier, "id" | "team">>, progress: number = SITE.start): BuildingEntity {
+  const built = Math.min(1, Math.max(SITE.start, progress));
+  const e = ctx.world.spawn(BUILDING, {
+    x: spot.x,
+    y: spot.y,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    angle: spot.angle,
+    owner: by.id,
+    team: by.team,
+    def: def.id,
+    progress: built,
+    hp: Math.max(1, def.hp * built),
+    work: initWorks(def),
+    lastBy: -1,
+    lastSource: "",
+    raised: 0,
+  });
+  syncTiles(ctx, e, def);
+  return e;
+}

@@ -39,7 +39,7 @@ import { TICK_DT } from "../src/sim/types";
 import { interactable } from "../src/sim/world/interact";
 import { sandboxStatus, statusBeyond } from "../src/ui/format";
 import { heistHint } from "../src/ui/heist-hints";
-import { bannerHtml, keysHtml, ratingHtml, showsBar } from "../src/ui/mode-hud";
+import { bannerHtml, ratingHtml, showsBar } from "../src/ui/mode-hud";
 import { alertHtml } from "../src/ui/stealth-hud";
 import { LASTING, statusChips } from "../src/ui/status-row";
 import { blow } from "./damage-fixtures";
@@ -49,8 +49,9 @@ import { cmd, runTicks } from "./sim-fixtures";
 const MAP = parseMap(mapById("test-heist"));
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
+/** A heist with one guard who stands at his post (the HUD's model is asked, not his brain). */
 function heist(): { sim: Sim; thief: Soldier; guard: Soldier } {
-  const sim = new Sim(MAP, { seed: 4, mode: "heist" });
+  const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { guardsAi: 0 } });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
   const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
   return { sim, thief, guard };
@@ -88,7 +89,7 @@ describe("the heist's HUD model", () => {
   });
 
   test("the alarm: a strip across the top with its clock; then caution, for the rest of the night", () => {
-    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20 } });
+    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20, guardsAi: 0 } });
     const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
     const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     runTicks(sim, 1);
@@ -119,7 +120,7 @@ describe("the heist's HUD model", () => {
     expect([hunting.gem, hunting.watch]).toEqual([undefined, undefined]);
   });
 
-  test("won clean: the banner in the kit's print, three stars, the score line by line, the keys — and confirm starts it again", () => {
+  test("won clean: the banner in the kit's print, three stars, the score line by line, and what to do next", () => {
     const { sim, thief } = heist();
     put(thief, HEIST_SPOTS.atSafe);
     use(sim, thief, 8.1);
@@ -130,8 +131,7 @@ describe("the heist's HUD model", () => {
     expect(st.result).toBe(HEIST_RESULT.Won);
     const m = heistHud(sim.state, thief.id)!;
     const b = m.banner!;
-    expect(b).toMatchObject({ eyebrow: "The heist is done", title: "A clean job", outcome: "win", next: null, podium: [], color: teamCss(sim.state, HEIST_SIDE.Thieves), look: "kit", again: true });
-    expect(b.keys).toEqual([["Space", "Again"], ["Esc", "Menu"]]);
+    expect(b).toMatchObject({ eyebrow: "The heist is done", title: "A clean job", outcome: "win", next: null, podium: [], color: teamCss(sim.state, HEIST_SIDE.Thieves), look: "kit", hint: "Esc · Restart" });
     // The line stops asking for the way out; the instruments are put away.
     expect([m.goal, m.objective!.line]).toEqual(["Out with the loot", "Out with the loot"]);
     expect(m.objective!.steps.every((s) => s.state === "done")).toBe(true);
@@ -151,12 +151,9 @@ describe("the heist's HUD model", () => {
     expect(html).toContain('aria-label="3 of 3 stars"');
     expect(html).toContain("<dt>Alarms</dt><dd>none</dd>");
     expect(html).not.toContain("Next match");
-    // The keys: each a key cap that can be clicked — the first is what confirm does.
-    expect(html).toContain('<button type="button" class="mode-key" data-act="again" tabindex="-1"><span class="k-key">Space</span><span class="k-label">Again</span></button>');
-    expect(html).toContain('data-act="menu" tabindex="-1"><span class="k-key">Esc</span>');
-    expect(keysHtml({ ...b, keys: undefined })).toBe("");
-    // The deathmatches' banner has no keys, and its markup is as it was.
-    expect(bannerHtml({ ...b, keys: undefined, look: undefined, again: undefined, hint: "Esc · Restart" })).toContain('<p class="mode-next mode-hint">Esc · Restart</p>');
+    expect(html).toContain("Esc · Restart");
+    // The print is the banner's `look`; its markup is the deathmatches' own.
+    expect(bannerHtml({ ...b, look: undefined })).toBe(html);
   });
 
   test("lost: a thief reads a caption under the picture — who has him in cuffs — a guard the plain result; a getaway under alarms earns fewer stars", () => {
@@ -165,7 +162,7 @@ describe("the heist's HUD model", () => {
     applyDamage(sim, thief.id, blow({ damage: 500 }));
     runTicks(sim, 2);
     const b = heistHud(sim.state, thief.id)!.banner!;
-    expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 }, look: "caption", detail: "Every thief is in cuffs", again: true });
+    expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 }, look: "caption", detail: "Every thief is in cuffs" });
     expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["none", "1", "1 time"]);
     expect(bannerHtml(b)).not.toContain("is-earned");
     // The guard's side won it: the kit's print at the centre.
@@ -277,8 +274,16 @@ describe("the page ?mode=heist opens", () => {
     expect(sim.rules.gloom).toBeCloseTo(0.85, 9);
     expect(game.settings).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false });
     for (let i = 0; i < 90; i++) game.advance(1 / 60, false);
-    // The guards have no brain yet: they keep their posts, their lights on.
-    expect(guards.map((g) => [g.x, g.y, g.flashlight])).toEqual(POSTS.map((p) => [p.at.x, p.at.y, true]));
+    // The guards think: their lights on, calm — the thief unseen in the dark where he starts.
+    expect(guards.map((g) => [g.flashlight, g.alert])).toEqual(POSTS.map(() => [true, 0]));
+    expect(heistOf(sim.state)!.phase).toBe(HEIST_PHASE.Stealth);
+    // The gate's guard keeps his post (he has no route); the others leave theirs for their rounds.
+    const left = guards.map(() => false);
+    for (let i = 0; i < 60 * 14; i++) {
+      game.advance(1 / 60, false);
+      guards.forEach((g, k) => (left[k] ||= Math.hypot(g.x - POSTS[k]!.at.x, g.y - POSTS[k]!.at.y) > 1.5));
+    }
+    expect(left).toEqual(POSTS.map((p) => "route" in p && p.route !== undefined));
     expect(heistHud(sim.state, me!.id)!.goal).toBe("Crack the safe");
   });
 });
@@ -297,7 +302,8 @@ describe("the heist's things are drawn", () => {
   });
 
   test("a frame of the game: the safe in its room, the way out's mark and its light, the bag in the open safe, then on the back", () => {
-    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist")));
+    // (The guards stand at their posts — `ai=0`: what is drawn is asked, not what they would do about a thief at the safe.)
+    const { game, renderer } = headlessGame(optionsFromQuery(new URLSearchParams("mode=heist&map=test-heist&ai=0")));
     const sim = game.sim;
     const me = sim.soldier(game.localId)!;
     const frame = (): EntityDraw[] => {

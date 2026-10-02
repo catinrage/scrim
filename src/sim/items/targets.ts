@@ -92,7 +92,8 @@ function hullsAmong(ctx: SimContext, shooter: Shooter, ids: readonly number[], o
     if (id === rides || ctx.world.soldier(id)) continue;
     const e = ctx.world.get(id);
     const shape = e ? kindOf(e).body?.(e) : null;
-    if (!e || !shape || shape.shape !== "box") continue;
+    // (A box rounds pass through — canvas on poles: `roundsPass` — is no target of theirs.)
+    if (!e || !shape || shape.shape !== "box" || shape.roundsPass) continue;
     out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
   }
 }

@@ -1,0 +1,316 @@
+/**
+ * No leaks, proven (docs/plan/milestones/shell.md SH.3): twenty matches are
+ * started and left — different maps and modes, the main menu's backdrop in
+ * between — on the real session, renderer, input, audio engine, shell and
+ * HUD, over the fake GL (tests/fake-gl.ts), the fake audio context
+ * (fake-audio.ts) and the fake page (fake-dom.ts). After each cycle, back at
+ * the menu, what the page holds is counted:
+ *
+ * - **listeners** on the window and the document, and on the page's elements;
+ * - **DOM nodes** under the document;
+ * - **GL objects** made and not freed (textures, framebuffers, buffers …);
+ * - **audio nodes** that feed the output, the ones still sounding among
+ *   them, and sources nobody asked to stop;
+ * - **the heap's match objects**: every game, sim, state, map, shell and HUD
+ *   root ever made, held only weakly here — how many the collector still
+ *   finds.
+ *
+ * None of them grows from the second cycle on: the page's counts are the
+ * same number after every cycle, and of the fifty-odd games made the
+ * collector finds the one that runs (a collector that scans the stack may
+ * take a turn longer to let the one before it go: never more than that, and
+ * in the end exactly one world is left).
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { AudioCore } from "../src/audio/engine";
+import { DEBUG_EXT } from "../src/client/debug-ext";
+import type { Game } from "../src/client/game";
+import { Session, type MenuPort } from "../src/client/session/session";
+import type { MatchPlan } from "../src/client/session/spec";
+import { Input } from "../src/core/input";
+import { mapById } from "../src/maps";
+import { applyDamage } from "../src/sim/damage/damage";
+import { BUTTON } from "../src/sim/command";
+import { modeById } from "../src/sim/teams/modes";
+import { Curtain } from "../src/ui/shell/curtain";
+import { prepareShell } from "../src/ui/shell/open";
+import { blow } from "./damage-fixtures";
+import { FakeAudioContext, withFakeAudio } from "./fake-audio";
+import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
+import { fakeRenderer, pumpToIdle } from "./fake-gl";
+
+let dom: FakeDom | null = null;
+/** The page a test opened (ended after it: nothing of it stays in the process for the next test file). */
+let opened: { readonly session: Session } | null = null;
+
+afterEach(() => {
+  // The world that still runs ends too: its systems, and the debug helpers registered for it.
+  if (opened?.session.started) opened.session.game.dispose();
+  opened = null;
+  dom?.restore();
+  dom = null;
+});
+
+/** Let the event loop turn (what a weak reference kept alive for the job under way is let go). */
+const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Everything a cycle is counted by. */
+interface Count {
+  readonly nodes: number;
+  readonly pageListeners: number;
+  readonly elementListeners: number;
+  readonly gl: number;
+  readonly audioLive: number;
+  readonly audioSounding: number;
+  readonly audioEndless: number;
+  readonly simListeners: number;
+  readonly debugTracks: number;
+}
+
+/** The page: what main.ts makes, on the fakes. */
+function page() {
+  const d = (dom = installFakeDom("?manual&menu=1"));
+  const { renderer, fake } = fakeRenderer({ eager: true });
+  pumpToIdle(renderer);
+  const input = new Input(d.document.getElementById("view") as unknown as HTMLElement);
+  const audio = new AudioCore();
+  audio.unlock();
+  /** Games built so far (counted, not kept: nothing here may hold one). */
+  const built = { games: 0 };
+  /** Every match object ever made, held weakly, with what it is: games, their sims, states and maps, each shell, each HUD's root. */
+  const made: { readonly kind: string; readonly ref: WeakRef<object> }[] = [];
+  const track = (kind: string, object: object): void => void made.push({ kind, ref: new WeakRef(object) });
+  const shell = prepareShell(new URLSearchParams("menu=1&manual"))!;
+  const menu: MenuPort = {
+    backdrop: () => shell.backdrop(),
+    open(game, play) {
+      const handle = shell.open(game, play);
+      track("shell", handle);
+      track("shell root", d.document.getElementById("shell")!);
+      return handle;
+    },
+  };
+  const fatal: string[] = [];
+  const session: Session = new Session({
+    renderer,
+    input,
+    audio,
+    menu,
+    first: {},
+    curtain: new Curtain(d.document.body as unknown as HTMLElement, { progress: () => session.progress(), still: true }),
+    manual: true,
+    onFatal: (message) => void fatal.push(message),
+    onMatch: (game) => {
+      built.games++;
+      track("game", game);
+      track("sim", game.sim);
+      track("state", game.sim.state);
+      track("map", game.sim.map);
+      track("scope", game.scope);
+      const hud = d.document.getElementById("ui")!.firstElementChild;
+      if (hud) track("hud root", hud);
+    },
+  });
+  return { d, renderer, fake, input, audio, session, built, made, fatal };
+}
+
+type Page = ReturnType<typeof page>;
+
+/** What the collector finds of the menu's world alone: its game and what hangs on it, its shell, and what it mounted in the match's layer. */
+const ONE_WORLD = "game 1, hud root 1, map 1, scope 1, shell 1, shell root 1, sim 1, state 1";
+
+/** The match objects the collector still finds, by kind, as print ("game 1, sim 1, …") — or how many of one kind. */
+function aliveOf(p: Page): string;
+function aliveOf(p: Page, kind: string): number;
+function aliveOf(p: Page, kind?: string): string | number {
+  const by = new Map<string, number>();
+  for (const m of p.made) if (m.ref.deref() !== undefined) by.set(m.kind, (by.get(m.kind) ?? 0) + 1);
+  if (kind !== undefined) return by.get(kind) ?? 0;
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k} ${n}`).join(", ");
+}
+
+/** A key pressed and let go, as the page's devices hear it. */
+function key(p: Page, code: string): void {
+  p.d.window.fire(fakeEvent("keydown", { code }));
+  p.d.window.fire(fakeEvent("keyup", { code }));
+}
+
+/** Frames of the world that runs, drawn. */
+function frames(p: Page, n: number): void {
+  for (let i = 0; i < n; i++) {
+    p.audio.ctx && (p.audio.ctx as unknown as FakeAudioContext).advance(1 / 30);
+    p.session.game.advance(1 / 30);
+  }
+}
+
+const click = (p: Page, selector: string): void => {
+  const node = p.d.document.querySelector<FakeElement>(selector);
+  if (!node) throw new Error(`nothing matches ${selector}`);
+  node.click();
+};
+
+/** The menu's own way to a match: Play, a game, its setup's map stepped to `map`, Start — by the keyboard. */
+function startFromMenu(p: Page, game: number, map: string): void {
+  const shell = DEBUG_EXT.shell!;
+  const act = shell.act as (action: string) => void;
+  const picked = (): string => (shell.state as () => { setup: { map: string } | null })().setup?.map ?? "";
+  act("accept");
+  for (let i = 0; i < game; i++) act("down");
+  act("accept");
+  // From Start, down wraps to the first row (the map); back up to Start afterwards.
+  act("down");
+  for (let i = 0; i < 8 && picked() !== map; i++) act("right");
+  expect(picked()).toBe(map);
+  act("up");
+  key(p, "Enter");
+}
+
+/** How a match is left for the menu, in turn: what the page offers. */
+const WAYS_OUT = ["pause", "restart-then-pause", "results", "another-mode-then-pause", "another-map-then-pause"] as const;
+
+/** Play the match a moment and leave it for the menu, by this cycle's way out. Returns what still listens on the sim of the match left (nothing may). */
+function leave(p: Page, cycle: number): number {
+  const ended = play(p, cycle);
+  return ended.sim.events.listeners;
+}
+
+/** Returns the game that was left for the menu. */
+function play(p: Page, cycle: number): Game {
+  expect([p.fatal, p.session.screen]).toEqual([[], "playing"]);
+  const game = p.session.game;
+  game.forced = { buttons: BUTTON.Fire };
+  frames(p, 5);
+  const way = WAYS_OUT[cycle % WAYS_OUT.length]!;
+  const pauseAndLeave = (): Game => {
+    const last = p.session.game;
+    key(p, "Escape");
+    frames(p, 2);
+    expect(p.session.screen).toBe("paused");
+    // The pause menu says where the player is and what is played there.
+    const said = (part: string): string => p.d.document.querySelector<FakeElement>(`[data-ui="pause"] [data-ui="${part}"]`)!.textContent;
+    expect([said("map-name"), said("mode-name")]).toEqual([last.sim.map.data.def.name, modeById(last.sim.state.mode.id).name]);
+    click(p, '[data-ui="pause"] [data-action="leave"]');
+    expect(last.disposed).toBe(true);
+    return last;
+  };
+  if (way === "restart-then-pause") {
+    key(p, "Escape");
+    frames(p, 2);
+    click(p, '[data-ui="pause"] [data-action="restart"]');
+    expect(p.session.game).not.toBe(game);
+    frames(p, 4);
+  } else if (way === "another-mode-then-pause") {
+    key(p, "F1");
+    frames(p, 2);
+    click(p, p.session.game.sim.state.mode.id === "dm" ? '[data-control="play-tdm"]' : '[data-control="play-dm"]');
+    expect(p.session.game).not.toBe(game);
+    frames(p, 4);
+  } else if (way === "another-map-then-pause") {
+    key(p, "F1");
+    frames(p, 2);
+    click(p, p.session.game.sim.map.data.def.id === "dust-yard" ? '[data-control="ground-depot"]' : '[data-control="ground-dust-yard"]');
+    expect(p.session.game).not.toBe(game);
+    frames(p, 4);
+  } else if (way === "results") {
+    // The match ends (its plan asks for one point: the player scores it), and its results offer the way back.
+    const victim = game.sim.state.soldiers.find((s) => s.id !== game.localId && s.alive)!;
+    applyDamage(game.sim, victim.id, blow({ damage: 500, attackerId: game.localId }));
+    frames(p, 4);
+    expect([game.matchOver, p.session.screen]).toEqual([true, "results"]);
+    expect(p.d.document.querySelector<FakeElement>('[data-ui="mode-actions"]')?.hidden).toBe(false);
+    // Play again has the focus (Enter plays again), whichever came first: the way on, or the banner it stands under.
+    expect(p.d.document.activeElement.dataset.action).toBe("again");
+    click(p, '[data-ui="mode-actions"] [data-action="leave"]');
+    expect(game.disposed).toBe(true);
+    return game;
+  }
+  return pauseAndLeave();
+}
+
+describe("no leaks", () => {
+  test(
+    "twenty matches started and left, the backdrop in between: listeners, DOM nodes, GL objects, audio nodes and the heap's match objects do not grow from the second cycle on",
+    async () => {
+      await withFakeAudio(async () => {
+        const p = (opened = page());
+        p.session.boot();
+        expect([p.session.screen, p.fatal]).toEqual(["menu", []]);
+        const ctx = FakeAudioContext.made[0]!;
+        // Plans the menu could not make itself (the heist, a test's map) …
+        const direct: readonly MatchPlan[] = [{ mode: "heist" }, { map: mapById("test-yard") }, { map: mapById("test-annex"), mode: "dm" }, { map: mapById("depot"), mode: "heist" }];
+        // … and matches that end at their first point, for the results' way back.
+        const short: readonly MatchPlan[] = [
+          { map: mapById("dust-valley"), mode: "tdm" },
+          { map: mapById("test-yard"), mode: "dm" },
+          { map: mapById("depot"), mode: "tdm" },
+          { map: mapById("dust-yard"), mode: "dm" },
+        ];
+        const counts: Count[] = [];
+        /** Games the collector still finds after each cycle (of all those made so far). */
+        const alive: number[] = [];
+        const worlds: string[] = [];
+        for (let cycle = 0; cycle < 20; cycle++) {
+          // The menu a moment: its backdrop runs, the camera drifts, the guards walk.
+          frames(p, 3);
+          // Start: through the menu's own keys (its games, a map stepped), or a plan handed to the session.
+          const quick = { spawnProtection: 0, settings: { botsAi: true } };
+          if (WAYS_OUT[cycle % WAYS_OUT.length] === "results") p.session.play({ ...short[Math.floor(cycle / WAYS_OUT.length) % short.length]!, modeOptions: { scoreLimit: 1 }, ...quick });
+          else if (cycle % 2 === 0) startFromMenu(p, (cycle / 2) % 3, cycle % 4 === 0 ? "dust-yard" : "depot");
+          else p.session.play({ ...direct[((cycle - 1) / 2) % direct.length]!, ...quick });
+          worlds.push(`${p.session.game.sim.state.mode.id}@${p.session.game.sim.map.data.def.id}`);
+          const simListeners = leave(p, cycle);
+          expect([p.session.screen, p.session.game.backdrop, p.fatal]).toEqual(["menu", true, []]);
+          // Counted here, back at the menu, before its backdrop has made a sound (the UI's own short sounds aside:
+          // they play on the engine's bus, and are the browser's to collect once they have rung out).
+          const audio = ctx.census(p.audio.ui);
+          const page = p.d.census();
+          // (The fake GL's own record of every call is the test's to drop: its count of live objects stays.)
+          p.fake.calls.length = 0;
+          await turn();
+          Bun.gc(true);
+          await turn();
+          counts.push({
+            nodes: page.nodes,
+            pageListeners: page.page,
+            elementListeners: page.elements,
+            gl: p.fake.objects().total,
+            audioLive: audio.live,
+            audioSounding: audio.sounding,
+            audioEndless: audio.endless,
+            simListeners,
+            debugTracks: Object.keys(DEBUG_EXT).length,
+          });
+          alive.push(aliveOf(p, "game"));
+          await turn();
+        }
+        // Different maps and modes, and every way out, were exercised.
+        expect(new Set(worlds).size).toBeGreaterThanOrEqual(8);
+        expect([...new Set(worlds.map((w) => w.split("@")[1]))].sort()).toEqual(["depot", "dust-valley", "dust-yard", "test-annex", "test-yard"]);
+        expect(new Set(worlds.map((w) => w.split("@")[0])).size).toBe(4);
+        // Twenty matches and their backdrops, and those made by a restart or a change of mode or map on the way.
+        expect(p.built.games).toBeGreaterThanOrEqual(41 + 12);
+        expect(p.made.length).toBeGreaterThan(300);
+        // From the second cycle on, nothing has grown: every count is the second cycle's.
+        const second = counts[1]!;
+        for (const [i, c] of counts.entries()) if (i >= 1) expect({ cycle: i + 1, ...c }).toEqual({ cycle: i + 1, ...second });
+        // And what is left is one world's worth: the menu's backdrop that runs now.
+        expect([second.simListeners, second.audioSounding, second.audioEndless]).toEqual([0, 0, 0]);
+        // The heap: of every game made, the collector finds the one that runs — and at most the one or two before it,
+        // which a stale word on the stack may hold a turn longer (it scans the stack as it finds it). Never more as
+        // the cycles go by; and given a few turns, exactly one world is left: the menu's backdrop, its shell, and
+        // what it put in the match's layer.
+        expect(Math.max(...alive.slice(1))).toBeLessThanOrEqual(3);
+        let left = aliveOf(p);
+        for (let i = 0; i < 20 && left !== ONE_WORLD; i++) {
+          await turn();
+          Bun.gc(true);
+          await turn();
+          left = aliveOf(p);
+        }
+        expect(left).toBe(ONE_WORLD);
+        expect(second.pageListeners).toBeLessThan(24);
+      });
+    },
+    120_000,
+  );
+});

@@ -1,16 +1,22 @@
 /**
- * Entry point: create the renderer, input and game, expose window.__scrim,
- * and start the loop (unless the page was opened with ?manual).
+ * Entry point: create what lives as long as the page — the renderer, the
+ * input devices, the audio engine — and the session that runs matches on
+ * them (client/session), expose window.__scrim, and open the page's first
+ * world: the match its address names, or the main menu over its backdrop.
  *
  * URL options: client/url-options.ts (`?manual`, `?live`, `?ai`, `?bots`, `?map`); `?menu=1`: the main menu
- * (ui/shell).
+ * (ui/shell); `?replay=<file>`: a recorded match played back (client/replay-driver.ts).
  */
 // First: the boot timeline starts as the bundle does (client/boot/start.ts).
 import { BOOT, heapBytes } from "./client/boot/start";
+import { AudioCore } from "./audio/engine";
 import { Input } from "./core/input";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
-import { Game } from "./client/game";
+import { registerDebug } from "./client/debug-ext";
 import { registerPerfDebug } from "./client/perf-debug";
+import { replayFromQuery, replayOptions } from "./client/replay-driver";
+import { FrameFence } from "./render/frame-fence";
+import { Session } from "./client/session/session";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import { ContextLostError } from "./render/gl-errors";
@@ -20,6 +26,8 @@ import { fatalView, showFatalScreen } from "./ui/fatal-screen";
 import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
+import { Curtain } from "./ui/shell/curtain";
+import { menuRequested } from "./ui/shell/gate";
 import { prepareShell } from "./ui/shell/open";
 
 BOOT.end("modules");
@@ -96,7 +104,8 @@ async function boot(): Promise<void> {
     const guard = { glDebug: params.get("gldebug") === "1", probe: params.get("glprobe") !== "0" };
     renderer = BOOT.run(
       "renderer",
-      () => new Renderer(canvas, { eager: manual, serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
+      // (`staged`: the page opens on its main menu — where builds block, the optional programs are left for the menu's time.)
+      () => new Renderer(canvas, { eager: manual, staged: menuRequested(params), serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
     );
   } catch (err) {
     showFatal(err instanceof Error ? err.message : String(err), err);
@@ -119,29 +128,46 @@ async function boot(): Promise<void> {
   await nextFrame();
   BOOT.begin("shaders");
   const input = new Input(canvas);
+  // The page's audio engine: every match plays through it, and the menu's own sounds (it outlives them all).
+  const audio = new AudioCore();
   registerTestDefs(params);
-  // `?menu=1`: the main menu over a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
-  const menu = prepareShell(params);
-  const game = BOOT.run("game", () => new Game(r, input, { ...(menu ? menu.options : optionsFromQuery(params)), timeline: BOOT, deferLevel: !manual }));
-  const shell = menu?.open(game) ?? null;
-  let loaded = false;
-  // (In the HUD's layer, which the game's UI has just built.)
+  // In the HUD's layer (`#ui`: a match's own, cleared as it ends), put back there for each match.
   const ui = document.getElementById("ui");
   const notice = ui ? new SkippedNotice(ui) : null;
+  let loaded = false;
   announceSkipped = () => {
     if (loaded) notice?.show(r.skippedEffects());
   };
-  game.onFatal = showFatal;
-  game.onReady = () => {
-    loaded = true;
-    BOOT.end("shaders");
-    BOOT.markFirstFrame();
-    BOOT.sampleHeap(heapBytes());
-    overlay?.refresh();
-    loading.hide();
-    shell?.enter();
-    announceSkipped();
-  };
+  // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
+  const replay = await replayFromQuery(params);
+  // The session: one match at a time on the renderer, the input and the audio above. `?menu=1`: the main menu over
+  // a match nobody plays (ui/shell/open.ts); any other address opens its match as ever.
+  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
+  const session: Session = new Session({
+    renderer: r,
+    input,
+    audio,
+    menu: prepareShell(params),
+    first: replay ? replayOptions(replay) : optionsFromQuery(params),
+    curtain,
+    fence: new FrameFence(r.gl),
+    manual,
+    timeline: BOOT,
+    onFatal: showFatal,
+    onMatch: () => {
+      if (ui && notice) ui.append(notice.root);
+    },
+    onReady: (first) => {
+      if (!first) return;
+      loaded = true;
+      BOOT.end("shaders");
+      BOOT.markFirstFrame();
+      BOOT.sampleHeap(heapBytes());
+      overlay?.refresh();
+      loading.hide();
+      announceSkipped();
+    },
+  });
   // The shaders' progress on the loading screen, until the first frame is drawn.
   const track = (): void => {
     if (loaded) return;
@@ -149,44 +175,43 @@ async function boot(): Promise<void> {
     loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
     requestAnimationFrame(track);
   };
+  // The first world, under the loading screen: on the shot harness's page every program is built, one whole frame is
+  // drawn and the clock never starts; else the game's own loop runs from here.
+  BOOT.run("game", () => session.boot());
+  // (It could not be made: the error screen is up, and there is nothing to drive.)
+  if (!session.started) return;
   track();
-  window.__scrim = createDebugApi(game, report);
+  // The debug API follows the match that runs (the session's): the harness and the console hold one `__scrim`.
+  window.__scrim = createDebugApi(() => session.game, report, session);
   // `&bootshot=<frames>` (dev): the picture that many frames after the page plays, to the dev server too.
   const bootShot = Number(params.get("bootshot") ?? 0);
   if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);
-  registerPerfDebug(game, r);
+  registerPerfDebug(() => session.game, r);
+  // `__scrim.ext.session`: the page's own way from one match to the next, for the scenarios and the console.
+  registerDebug("session", {
+    /** What is on screen: boot, menu, loading, playing, paused, results — or halted. */
+    screen: () => session.screen,
+    /** A match by its address's options, in the page: `play("mode=tdm&map=dust-yard&bots=2v3")`. */
+    play: (query: string = "") => {
+      const asked = new URLSearchParams(query);
+      // (On the shot harness's page a match is the harness's: a still world, its bots idle, unless the query says otherwise.)
+      if (manual && !asked.has("manual")) asked.set("manual", "");
+      session.play(optionsFromQuery(asked));
+    },
+    restart: () => session.restart(),
+    /** Back to the main menu (a page opened with one). */
+    leave: () => session.leave(),
+    /** Hold the curtain down when it next closes (true), or let it go on (false): the loading state, to look at. */
+    hold: (on: boolean) => curtain.hold(on),
+  });
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
     // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
     // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
-    game.haltOn(new ContextLostError());
+    session.haltOn(new ContextLostError());
   });
   canvas.focus({ preventScroll: true });
-  if (manual) {
-    // Deterministic mode for the shot harness: every program built (eager), one whole frame drawn, the clock never
-    // started.
-    const poll = () => {
-      try {
-        r.pump();
-        if (r.buildsIdle) {
-          game.render();
-          if (r.frameWhole) {
-            r.markBooted();
-            game.onReady();
-            return;
-          }
-        }
-      } catch (err) {
-        game.haltOn(err);
-        return;
-      }
-      requestAnimationFrame(poll);
-    };
-    poll();
-    return;
-  }
-  game.start();
 }
 
 boot().catch((err: unknown) => {

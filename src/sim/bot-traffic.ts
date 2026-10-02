@@ -26,7 +26,7 @@ import * as smath from "../core/smath";
 import { botGrid, NAV, replan, roomFor } from "./bot-nav";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
-import { nextRandom } from "./random";
+import { botRandom } from "./random";
 import type { BotBrain, Soldier } from "./state";
 import { spacing } from "./teams/actors";
 import { TICK_DT } from "./types";
@@ -97,7 +97,7 @@ export function unstick(ctx: SimContext, s: Soldier, b: BotBrain, mx: number, my
     [dx, dy] = pass.first ? [pass.first[0] + 0.5 - s.x, pass.first[1] + 0.5 - s.y] : giveWay(ctx.map, s, o, mx, my);
     b.dodgeTimer = NAV.yieldTime * Math.min(NAV.yieldMost, Math.max(1, pass.depth / NAV.yieldTiles));
   } else {
-    const side = nextRandom(ctx.state) < 0.5 ? 1 : -1;
+    const side = botRandom(ctx.state) < 0.5 ? 1 : -1;
     dx = -0.5 * mx - my * side;
     dy = -0.5 * my + mx * side;
     b.dodgeTimer = NAV.dodgeTime;

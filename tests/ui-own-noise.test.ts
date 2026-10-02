@@ -203,7 +203,7 @@ describe("which of the local player's sounds ring", () => {
   });
 
   test("a raised alarm changes nothing of it", () => {
-    const sim = new Sim(parseMap(mapById("test-heist")), { seed: 4, mode: "heist" });
+    const sim = new Sim(parseMap(mapById("test-heist")), { seed: 4, mode: "heist", modeOptions: { guardsAi: 0 } });
     const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
     const yard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     runTicks(sim, 1);

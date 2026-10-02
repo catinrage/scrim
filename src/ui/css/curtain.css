@@ -1,0 +1,130 @@
+/*
+ * The curtain between two worlds (ui/shell/curtain.ts; docs/plan/milestones/shell.md SH.3): ink over everything while
+ * one match ends and the next is made, and on it — a page of the same field manual as the menu — where the player is
+ * going and how far the making has come: the game in small print, the place in the display face, a hairline that
+ * fills as it goes, the step under it.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u), laid out on the menu's own column and margins, so the
+ * card stands where the menu's entries stood a moment before. Its motion is opacity and transform only; the times
+ * match ui/shell/curtain.ts CURTAIN.
+ */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: var(--k-ink);
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Down, or coming down: it takes the pointer (nothing under it is the player's meanwhile). */
+.curtain[data-state="closing"],
+.curtain[data-state="closed"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  cursor: default;
+}
+
+/*
+ * Coming down eases; down is whole at once, whatever is left of the easing (a page whose frames are long starts it
+ * late): the worlds are swapped under "closed", and nothing may show through it.
+ */
+.curtain[data-state="closing"] {
+  transition: opacity 320ms ease;
+}
+
+/* Lifting: the ink thins over the new world, which comes up out of black behind it. */
+.curtain[data-state="opening"] {
+  opacity: 0;
+  visibility: visible;
+  transition: opacity 460ms ease;
+}
+
+.curtain > * {
+  position: absolute;
+}
+
+.curtain-marks {
+  inset: 2.3em;
+}
+
+/* The card: on the menu's column, a little under the middle of the page. */
+.curtain-card {
+  left: 5.6em;
+  top: 18.4em;
+  width: 31em;
+}
+
+.curtain-card p {
+  margin: 0;
+}
+
+.curtain-title {
+  margin-top: 0.16em !important;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 4.5em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+/* How far: a hairline, gold as far as the making has come (--progress, 0..1), never backwards. */
+.curtain-rule {
+  position: relative;
+  display: block;
+  height: var(--k-hair);
+  margin: 1.5em 0 1.1em;
+  background: var(--k-rule);
+}
+
+.curtain-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--k-gold);
+  box-shadow: 0 0 0.9em var(--k-gold-glow);
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 260ms var(--k-ease);
+}
+
+.curtain-detail {
+  min-height: 1.3em;
+  margin-top: 0.5em !important;
+  /* A program's label is a name, not a sentence. */
+  text-transform: none;
+  letter-spacing: 0.12em;
+}
+
+/* The card comes in with the ink, from the margin, and goes a little ahead of it. */
+.curtain[data-state="closing"] .curtain-card,
+.curtain[data-state="closed"] .curtain-card {
+  animation: curtain-card 520ms 120ms var(--k-ease) both;
+}
+
+.curtain[data-state="opening"] .curtain-card {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+@keyframes curtain-card {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5em);
+  }
+}
+
+/* The shot harness's page, and a player who asked for less motion: the picture as it settles. */
+.curtain.is-still,
+.curtain.is-still *,
+.curtain.is-still *::before,
+.curtain.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}

@@ -1,7 +1,7 @@
 /*
  * A mode's banner in the UI kit's print (ui/mode-hud.ts: a banner whose model asks for it — `look`; Heist's result):
- * near-black ink, bone, the logo's gold; Tektur condensed for the title, small print for the rest, hairline rules, key
- * caps for what to do next. Two settings of it:
+ * near-black ink, bone, the logo's gold; Tektur condensed for the title, small print for the rest, hairline rules.
+ * Two settings of it:
  *
  *  - `kit`: at the centre, as the deathmatches' banner stands — the stars, the score line by line;
  *  - `caption`: a caption under the scene, which is left to be seen (a thief in cuffs, the guards over him): the rest
@@ -125,57 +125,49 @@
   color: var(--k-bone);
 }
 
-/* The keys that act on it: a key cap and what it does, each a button for the pointer too. */
-.mode-keys {
-  display: flex;
-  justify-content: center;
-  gap: 2em;
+/* What to do next, in small print. */
+.mode-banner[data-look] .mode-hint {
   margin: 1.5em 0 0;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  margin-right: -0.26em;
+  color: var(--k-bone-dim);
 }
 
-.mode-key {
-  display: inline-flex;
-  align-items: center;
-  margin: 0;
-  padding: 0.3em 0.4em;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
-  outline: none;
-  transition: transform var(--k-fast, 130ms) ease;
+/* The way on from the match's end (ui/mode-hud.ts `offer`: the page's session's), in the kit's print: hairline
+   plates with cut corners, the one in focus in gold. */
+.mode-banner[data-look] .mode-actions {
+  gap: 0.8em;
+  margin-top: 1.5em;
 }
 
-.mode-key .k-key {
-  font-size: 0.66em;
-  transition:
-    color var(--k-fast, 130ms) ease,
-    border-color var(--k-fast, 130ms) ease;
+.mode-banner[data-look] .mode-actions .text-button {
+  min-width: 10.5em;
+  padding: 0.7em 1em 0.66em 1.26em;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  border-radius: 0;
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  background: rgba(var(--k-ink-rgb), 0.78);
+  box-shadow: none;
+  font-family: var(--k-text);
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  color: var(--k-bone-soft);
 }
 
-.mode-key .k-label {
-  transition: color var(--k-fast, 130ms) ease;
-}
-
-/* The first key is what a confirm does: it stands in gold. */
-.mode-key[data-act="again"] .k-key {
+.mode-banner[data-look] .mode-actions .text-button:hover,
+.mode-banner[data-look] .mode-actions .text-button:focus-visible,
+.mode-banner[data-look] .mode-actions .text-button:focus {
   border-color: var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.9);
+  box-shadow: none;
   color: var(--k-gold);
 }
 
-.mode-key:hover .k-key,
-.mode-key:focus-visible .k-key {
-  border-color: var(--k-gold-hot);
+.mode-banner[data-look] .mode-actions .text-button:active {
   color: var(--k-gold-hot);
-}
-
-.mode-key:hover .k-label,
-.mode-key:focus-visible .k-label {
-  color: var(--k-bone);
-}
-
-.mode-key:active {
-  transform: scale(0.96);
 }
 
 /* ------------------------------------------------------------ the caption */
@@ -212,9 +204,11 @@
 }
 
 .mode-banner[data-look="caption"] .mode-banner-body {
+  /* The room under the words: the screen's gutter, or less when the way on stands under them. */
+  --foot: calc(var(--gutter) + 0.4em);
   position: relative;
   align-items: flex-start;
-  padding: 0 calc(var(--gutter) + 1.6em) calc(var(--gutter) + 0.4em);
+  padding: 0 calc(var(--gutter) + 1.6em) var(--foot);
   text-align: left;
 }
 
@@ -224,7 +218,7 @@
   position: absolute;
   left: calc(var(--gutter) + 0.3em);
   top: 0.2em;
-  bottom: calc(var(--gutter) + 0.6em);
+  bottom: calc(var(--foot) + 0.2em);
   width: 0.32em;
   background: var(--st-alarm);
   clip-path: polygon(0 0.3em, 100% 0, 100% calc(100% - 0.3em), 0 100%);
@@ -261,10 +255,20 @@
   padding-left: 1.4em;
 }
 
-.mode-banner[data-look="caption"] .mode-keys {
-  justify-content: flex-start;
+.mode-banner[data-look="caption"] .mode-hint {
   margin-top: 1.1em;
-  margin-left: -0.4em;
+}
+
+/* The way on stands under the caption's words, from their left edge (a hidden one takes no room: [hidden]). */
+.mode-banner[data-look="caption"] .mode-actions {
+  justify-content: flex-start;
+  margin: -0.2em 0 calc(var(--gutter) + 0.4em);
+  padding-left: calc(var(--gutter) + 1.6em);
+}
+
+/* With the way on under them, the words give up their own foot. */
+.mode-banner[data-look="caption"]:has(.mode-actions:not([hidden])) .mode-banner-body {
+  --foot: 1.4em;
 }
 
 /* The picture is left to be seen: the rest of the HUD steps back from it. */

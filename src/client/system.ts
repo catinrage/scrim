@@ -33,11 +33,12 @@ import type { VisibilityQuery } from "./visibility";
 import type { WeatherState } from "./weather";
 import type { SubViews } from "./sub-views";
 import type { SimView } from "../sim/view";
-import type { PingCommand } from "../sim/command";
+import type { BuildOrder, PingCommand } from "../sim/command";
 import type { Dispatch } from "../sim/actions";
 import type { Releasable, Scope } from "../core/scope";
 import type { AudioCore } from "../audio/engine";
 import type { AirAim } from "./air-aim";
+import type { Screen } from "./session/machine";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -105,6 +106,12 @@ export interface ClientContext {
   sendPing?(ping: PingCommand): void;
   /** The player's controls are live: no menu or panel holds them (appended, team pings). Absent: live. */
   readonly controlsLive?: boolean;
+  /**
+   * The plan the local player's builder's kit holds up (appended, Buildings: `Command.build`, client/systems/build/):
+   * sent with every command while it is given (null: none); `turning`: the wheel turns the plan, so its next and prev
+   * do not change the weapon in hand. Absent in tests' bare contexts.
+   */
+  holdPlan?(plan: BuildOrder | null, turning: boolean): void;
   /**
    * A match with no local player, shown behind the shell's menus (appended, the shell: GameOptions.backdrop): the HUD
    * is not built, and nothing is hidden by a fog of war. Absent: a match being played.
@@ -178,6 +185,8 @@ export interface MatchChange {
 
 /** What a match asks of the page's session (see `ClientContext.host`). */
 export interface MatchHost {
+  /** What the session says is on screen (client/session/machine.ts): the match's UI shows what belongs to it — the results' way on while it reads "results". */
+  readonly screen: Screen;
   /** The page has a main menu to go back to (`leave`). */
   readonly menu: boolean;
   /** The match again, from its setup: a new one in its place. */

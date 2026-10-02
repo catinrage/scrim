@@ -16,6 +16,8 @@
 import type { SimState } from "../../sim/state";
 import { DEFAULT_MODE, modes } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
+import type { NightEye } from "../night-eye";
+import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
@@ -63,17 +65,14 @@ export interface ModeBanner {
   readonly facts?: readonly ModeFact[];
   /** What to do now, where no next match comes by itself ("Esc · Restart"). Absent: nothing. */
   readonly hint?: string;
-  // appended (Heist's result in the kit's print, and the picture a loss is)
+  // appended (Heist's result in the kit's print, and the picture a loss is; the way on from it is the page's session's:
+  // ui/mode-hud.ts `offer`)
   /**
    * How it is set: `kit` — the UI kit's print (ui/kit: its display face, its gold, hairline rules) at the centre;
    * `caption` — the same print as a caption under the scene, which is left to be seen (a thief in cuffs). Absent:
    * the HUD's own, as the deathmatches have it.
    */
   readonly look?: "kit" | "caption";
-  /** The keys that act on it, each with what it does: [["Space", "Again"], ["Esc", "Menu"]]. Absent: none shown. */
-  readonly keys?: readonly (readonly [string, string])[];
-  /** Confirm (Space, Enter, a gamepad's A, a click on its key) starts the match again. Absent: it does not. */
-  readonly again?: boolean;
 }
 
 /** One line of a result: what was counted, and what it came to (as it is printed). */
@@ -130,6 +129,9 @@ export interface ModeHud {
   // appended (the shell: the main menu's list of games, ui/shell/games.ts)
   /** Its entry in the main menu; absent: the menu does not offer it. */
   readonly menu?: ModeMenu;
+  // appended (Heist: a night played in the dark has to be read)
+  /** How its night is drawn for an eye used to the dark (client/night-eye.ts): the picture only. Absent: as the sky has it. */
+  readonly nightEye?: NightEye;
   // appended (Heist: what the HUD remembers and rings for the local player)
   /**
    * The kinds of entity whose place the local eye remembers once it has seen one (client/seen-things.ts: `ModeEye.seen`
@@ -175,7 +177,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'). Not in
   // the main menu until its guards' brain is in. Its HUD remembers where the safe and the loot were seen, and draws
   // the thief's own noise at its true reach.
-  heist: { id: "heist", bots: [0, 5], map: "depot", remembers: HEIST_REMEMBERS, ownNoise: true, model: heistHud },
+  heist: { id: "heist", bots: [0, 5], map: "depot", nightEye: HEIST_NIGHT_EYE, remembers: HEIST_REMEMBERS, ownNoise: true, model: heistHud },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

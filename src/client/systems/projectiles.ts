@@ -71,10 +71,12 @@ const glint: FrameParticle = { x: 0, y: 0, z: 0, size: GLINT.size, color: [...GL
 
 /**
  * It has a grenade look (its trail is effects-grenades'), or is an energy bolt (the portal gun's: its own effects), and
- * no projectile look of its own; else these effects are its.
+ * no projectile look of its own — or it falls out of the sky as a picture of its own (a meteor: its look's `fall`,
+ * client/systems/arcana/fall-fx.ts); else these effects are its.
  */
 const thrown = (p: ProjectileEntity): boolean => {
-  if (projectileLookOf(p.def)) return false;
+  const flies = projectileLookOf(p.def);
+  if (flies) return flies.fall !== undefined;
   const look = lookOf(p.item);
   return look?.grenade !== undefined || look?.fire === "energy";
 };

@@ -5,7 +5,8 @@
  * UP" and "SHIELD ASIDE". It says what the HUD's chip then says (format.ts `modeName`: the mode's label), a moment
  * larger. Generic: any item with modes. A trigger pulled while a shield's stance keeps the pistol quiet (up in front)
  * flashes the stance again (`stoppedCalloutOf`): that is why nothing fired. A jump of the local soldier's that could not
- * happen (the sim's `warpFail`: no room where it would land …) says so here too, with its item's icon (`refusedCalloutOf`).
+ * happen (the sim's `warpFail`: no room where it would land …) says so here too, with its item's icon (`refusedCalloutOf`);
+ * so does a call it could not make (the sim's `callRefused`: a point out of its sight or its reach — `uncalledCalloutOf`).
  */
 import { lookOf, type IconId } from "../client/looks";
 import { BUTTON } from "../sim/command";
@@ -62,6 +63,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   "no-room": "No room there",
   seated: "Not from a seat",
   empty: "Nothing to go back to",
+  charging: "Not ready yet",
 };
 
 /** The callout for a `warpFail` of `localId`'s (null: someone else's, or a reason that needs no words). */
@@ -71,8 +73,21 @@ export function refusedCalloutOf(e: SimEventMap["warpFail"], localId: number): M
   return { label, icon: lookOf(e.item)?.icon ?? null };
 }
 
-/** Subscribe to the sim's `toggle` and `warpFail` events (its `events.on`). */
-type On = <K extends "toggle" | "warpFail">(type: K, fn: (e: SimEventMap[K]) => void) => () => void;
+/** What a call that could not be made says, by its reason (sim/items/call.ts). */
+const UNCALLED: Readonly<Record<string, string>> = {
+  unseen: "Out of sight",
+  range: "Out of reach",
+};
+
+/** The callout for a `callRefused` of `localId`'s (null: someone else's, or a reason that needs no words). */
+export function uncalledCalloutOf(e: SimEventMap["callRefused"], localId: number): ModeCalloutModel | null {
+  const label = UNCALLED[e.reason];
+  if (e.soldierId !== localId || label === undefined) return null;
+  return { label, icon: lookOf(e.item)?.icon ?? null };
+}
+
+/** Subscribe to the sim's `toggle`, `warpFail` and `callRefused` events (its `events.on`). */
+type On = <K extends "toggle" | "warpFail" | "callRefused">(type: K, fn: (e: SimEventMap[K]) => void) => () => void;
 
 export class ModeCallout {
   readonly root: HTMLElement;
@@ -96,6 +111,10 @@ export class ModeCallout {
       }),
       on("warpFail", (e) => {
         const m = refusedCalloutOf(e, localId());
+        if (m) this.show(m);
+      }),
+      on("callRefused", (e) => {
+        const m = uncalledCalloutOf(e, localId());
         if (m) this.show(m);
       }),
     ];

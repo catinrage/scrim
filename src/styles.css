@@ -18,6 +18,8 @@
 @import "./ui/css/notice.css";
 @import "./ui/kit/kit.css";
 @import "./ui/css/shell.css";
+@import "./ui/css/curtain.css";
+@import "./ui/css/build.css";
 @import "./ui/css/stealth.css";
 @import "./ui/css/watch.css";
 @import "./ui/css/mode-kit.css";

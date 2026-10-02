@@ -30,7 +30,8 @@ const MAP = parseMap(mapById("test-heist"));
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
 function heist(): { sim: Sim; thief: Soldier; yard: Soldier; hall: Soldier } {
-  const sim = new Sim(MAP, { seed: 4, mode: "heist" });
+  // The guards stand at their posts (their brain is another suite's): what they attend to is set by hand.
+  const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { guardsAi: 0 } });
   const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
   const yard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
   const hall = sim.addSoldier({ name: "Ortiz", team: HEIST_SIDE.Guards, isBot: true });
@@ -132,7 +133,7 @@ describe("the guards' attention", () => {
     expect(watchOf(sim.state, st, thief, eye)).toEqual([]);
   });
 
-  test("a guard's notice is of the thief nearest him: another thief sees the mark, not the fan", () => {
+  test("a guard's notice is of one thief — the nearest, until its mind says which: another thief sees the mark, not the fan", () => {
     const { sim, thief, yard } = heist();
     const st = heistOf(sim.state)!;
     const other = sim.addSoldier({ name: "Second", team: HEIST_SIDE.Thieves });
@@ -143,6 +144,10 @@ describe("the guards' attention", () => {
     const eye = eyeOn(sim, [yard]);
     expect(watchOf(sim.state, st, thief, eye)[0]).toMatchObject({ mark: "?", notice: 0.6 });
     expect(watchOf(sim.state, st, other, eye)[0]).toMatchObject({ mark: "?", notice: 0 });
+    // A guard that thinks says whom it notices itself (its mind's `thief`): the farther thief, if that is the one.
+    yard.bot!.guard = { thief: other.id } as NonNullable<NonNullable<Soldier["bot"]>["guard"]>;
+    expect(watchOf(sim.state, st, thief, eye)[0]).toMatchObject({ mark: "?", notice: 0 });
+    expect(watchOf(sim.state, st, other, eye)[0]).toMatchObject({ mark: "?", notice: 0.6 });
   });
 
   test("the fan: a wedge from the guard toward the thief that fills from his end; its last quarter burns", () => {

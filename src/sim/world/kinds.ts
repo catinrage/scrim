@@ -28,6 +28,8 @@ import { DOOR } from "../doors/door";
 import { LOOT } from "../heist/loot";
 import { SAFE } from "../heist/safe";
 import { CUFFS } from "../heist/cuffs";
+import { BUILDING } from "../build/building";
+import { RUIN } from "../build/ruin";
 import type { Entity, EntityKindDef, EntityKindId } from "./entity";
 
 const KINDS: Record<EntityKindId, EntityKindDef> = {};
@@ -70,6 +72,9 @@ function fill(): void {
   add(SAFE);
   // appended (Heist: cuffs locked on a soldier, riding with him)
   add(CUFFS);
+  // appended (Buildings: what a builder's kit puts up, stepping with the deployed things; the ruin a wrecked one leaves)
+  add(BUILDING);
+  add(RUIN);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

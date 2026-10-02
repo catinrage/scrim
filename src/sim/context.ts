@@ -15,7 +15,7 @@ import type { World } from "./world/world";
  * one; so is the frozen store of the client's view (sim/view.ts `WorldView`) — which is no `World`, so nothing that
  * spawns or removes can be handed it.
  */
-export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "soldier" | "near" | "along">;
+export type WorldRead = Pick<World, "get" | "all" | "sightBlockers" | "hasFootprints" | "hasBlockers" | "soldier" | "near" | "along">;
 
 /**
  * What a query of the sim asks for: the state, the map and the entity store's queries — no event channel, no hooks,
@@ -37,4 +37,22 @@ export interface SimContext {
   /** Where a mode (later a script) may change what happens: a blow, a heal … (sim/hooks.ts). */
   readonly hooks: SimHooks;
   emit<K extends keyof SimEventMap>(type: K, payload: SimEventMap[K]): void;
+  // appended (prediction's seam, sim/predict.ts)
+  /**
+   * The one soldier this context may write, by id: a prediction's own (its events, its spawns, its blows and its dice
+   * are kept from the world by the context itself; the few places that write another body or an entity directly — what
+   * E acts on, a status dosed on someone else, a hole carved through smoke, a detonator — ask this and do nothing).
+   * Absent: the sim's own context, which writes everything.
+   */
+  readonly predicting?: number;
 }
+
+/** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */
+export const isPrediction = (ctx: Pick<SimContext, "predicting">): boolean => ctx.predicting !== undefined;
+
+/**
+ * May `ctx` write the body `id` — shove it, hold it, wear its plate down, dose it? Any body, unless it is a
+ * prediction's context, which writes its own soldier alone. What writes a body it was not handed as its own (another
+ * soldier in a blast's cone, the bearer of a plate a round stopped on) asks first.
+ */
+export const mayWrite = (ctx: Pick<SimContext, "predicting">, id: number): boolean => ctx.predicting === undefined || ctx.predicting === id;

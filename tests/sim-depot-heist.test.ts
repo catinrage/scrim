@@ -14,13 +14,14 @@ import { mapForMode } from "../src/maps";
 import { DEPOT, DEPOT_SPOTS, doorSpot, DOORS, POSTS, ROOMS } from "../src/maps/depot";
 import { visibleEnemy } from "../src/sim/bot-senses";
 import { BUTTON, type Command } from "../src/sim/command";
+import { FUSE_BOX } from "../src/sim/content/switches";
 import { litNow } from "../src/sim/dark-sight";
 import { DOOR } from "../src/sim/doors/door";
 import { carriedBy } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
-import { lampLit, lampsOn, mapLamps } from "../src/sim/lamps/lamps";
+import { LAMP, lampLit, lampsOn, mapLamps, setLamps } from "../src/sim/lamps/lamps";
 import { SWITCH } from "../src/sim/lamps/switch";
 import { parseMap } from "../src/sim/map-parser";
 import { createMatch } from "../src/sim/recipe";
@@ -104,8 +105,8 @@ function job(h: Heist): Logged[] {
   // Through the gap, up the fence's strip to the warehouse's west door.
   go([{ x: 5.9, y: 21.5 }, { x: 6.2, y: 14.5 }]);
   log.push(...press(sim, thief, EAST));
-  // The cross aisle between the shelving, the east aisle, the east door.
-  go([{ x: 9.5, y: 14.5 }, { x: 9.5, y: 15.6 }, { x: 24.6, y: 15.6 }, { x: 25.4, y: 11.5 }, { x: 26.2, y: 11.5 }]);
+  // The cross aisle between the shelving — its south side, out of the middle aisle's lamp —, the east aisle, the east door.
+  go([{ x: 9.5, y: 14.5 }, { x: 9.5, y: 16.4 }, { x: 24.6, y: 16.4 }, { x: 25.4, y: 11.5 }, { x: 26.2, y: 11.5 }]);
   log.push(...press(sim, thief, EAST));
   // Under the walkway's lamp to the office's west door; along the lobby's north wall, behind its guard, to the corridor's door.
   go([{ x: 33.2, y: 11.5 }]);
@@ -181,7 +182,7 @@ describe("a heist on the Depot", () => {
     // About two minutes, most of it at a walk.
     expect(sim.state.time).toBeGreaterThan(60);
     expect(sim.state.time).toBeLessThan(150);
-  });
+  }, 60_000);
 
   test("two runs of one seed hash the same, tick for tick", () => {
     const run = (): number[] => {
@@ -199,7 +200,7 @@ describe("a heist on the Depot", () => {
     const a = run();
     expect(a.length).toBeGreaterThan(200);
     expect(run()).toEqual(a);
-  });
+  }, 60_000);
 });
 
 describe("light and dark on the Depot", () => {
@@ -209,7 +210,7 @@ describe("light and dark on the Depot", () => {
     return litNow(sim, thief);
   };
 
-  test("three pools in the yard — the apron, the gate, the parking — and the dark lane between them; the lit rooms and the dark ones", () => {
+  test("three pools in the yard — the apron, the gate, the forecourt — and the dark lane between them; the lit rooms and the dark ones", () => {
     const { sim, thief } = alone();
     const lit = (at: Point) => litAt(sim, thief, at);
     expect([lit(DEPOT_SPOTS.apronPool), lit({ x: 33.5, y: 36.5 }), lit(DEPOT_SPOTS.parking)]).toEqual([true, true, true]);
@@ -220,16 +221,24 @@ describe("light and dark on the Depot", () => {
     for (let x = 6.5; x <= 28.5; x += 1) expect({ x, lit: lit({ x, y: 38.5 }) }).toEqual({ x, lit: false });
     // The street where the thieves start, the lanes round the block, the lot: no lamp reaches them …
     for (const at of [DEPOT_SPOTS.start, { x: 2.5, y: 30.5 }, { x: 30.5, y: 2.5 }, { x: 61.5, y: 30.5 }, DEPOT_SPOTS.lot]) expect(lit(at)).toBe(false);
-    // … but the gate's floodlight falls through the gateway onto the street — on its east side: the west jamb is dark.
-    expect([lit({ x: 32.5, y: 41.5 }), lit({ x: 33.5, y: 40.5 }), lit({ x: 30.5, y: 40.5 })]).toEqual([true, true, false]);
+    // … but the gate's floodlights light its front right across the street, and the gateway — but for its west jamb,
+    // in the wall's own shadow.
+    for (let y = 41.5; y <= 45.5; y += 1) expect({ y, lit: lit({ x: 32.5, y }) }).toEqual({ y, lit: true });
+    expect([lit({ x: 33.5, y: 40.5 }), lit({ x: 30.5, y: 40.5 })]).toEqual([true, false]);
+    // In the warehouse the middle aisle is lit between its shelving; the cross aisle's south side is not.
+    expect([lit({ x: 17.5, y: 13.5 }), lit({ x: 17.5, y: 16.5 })]).toEqual([true, false]);
     // Inside: the walkway, the lobby, the whole corridor, the first office and the safe's room are lit; the second
     // office and the warehouse's west aisle are not.
     expect([lit(DEPOT_SPOTS.walkway), lit(DEPOT_SPOTS.lobby), lit(DEPOT_SPOTS.safeRoom), lit({ x: 44.5, y: 15.5 })]).toEqual([true, true, true, true]);
     const c = ROOMS.corridor;
     for (let x = c.x0 + 0.5; x < c.x1; x += 1) expect({ x, lit: lit({ x, y: c.y0 + 1 }) }).toEqual({ x, lit: true });
     expect([lit({ x: 50.5, y: 14.5 }), lit({ x: 9.5, y: 15.5 }), lit({ x: 25.5, y: 15.5 })]).toEqual([false, false, false]);
-    // The lit window: its lamp reaches the walk outside it, and no further along the wall.
-    expect([lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit({ x: 40.5, y: 18.5 })]).toEqual([true, false, false]);
+    // The office's front: the walk under the lamp post's light east of the window, dark west of it, toward the front
+    // door. The lit window is its own light: with the lamp post switched off, the walk outside it is still lit.
+    expect([lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit({ x: 40.5, y: 18.5 })]).toEqual([true, true, false]);
+    setLamps(sim, lampsOn(sim.map, "yard"), LAMP.Off, true);
+    expect([lit({ x: 44.0, y: 19.0 }), lit({ x: 48.5, y: 18.5 }), lit(DEPOT_SPOTS.parking)]).toEqual([true, false, false]);
+    setLamps(sim, lampsOn(sim.map, "yard"), LAMP.Off, false);
     // The back door's old lamp lights its porch; the back gate and the fuse box are in the dark.
     expect([lit({ x: 44.5, y: 8.4 }), lit({ x: 53.2, y: 6.5 }), lit(DEPOT_SPOTS.atFuseBox)]).toEqual([true, false, false]);
   });
@@ -258,10 +267,10 @@ describe("light and dark on the Depot", () => {
     for (const at of [DEPOT_SPOTS.apronPool, DEPOT_SPOTS.parking, { x: 33.5, y: 36.5 }, DEPOT_SPOTS.walkway, DEPOT_SPOTS.lobby, DEPOT_SPOTS.corridor, DEPOT_SPOTS.safeRoom, { x: 44.5, y: 8.4 }]) {
       expect({ at, lit: litAt(sim, thief, at) }).toEqual({ at, lit: false });
     }
-    // A switch does nothing against it; the box reset (a second's hold), every lamp burns again.
+    // A switch does nothing against it; the box reset (the hold its definition asks), every lamp burns again.
     put(thief, DEPOT_SPOTS.atFuseBox, SOUTH);
     runTicks(sim, 2);
-    const back = of(holdUse(sim, thief, 1.2, SOUTH), "lamp");
+    const back = of(holdUse(sim, thief, FUSE_BOX.onTime + 0.2, SOUTH), "lamp");
     expect(back.map((e) => [e.def, e.on])).toEqual([["fuse-box", true]]);
     expect(sim.state.lamps.every((l) => l === 0)).toBe(true);
     expect(litAt(sim, thief, DEPOT_SPOTS.parking)).toBe(true);

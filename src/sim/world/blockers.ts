@@ -18,7 +18,7 @@ const p: Push = { nx: 0, ny: 0, depth: 0 };
 /** Entity `e`'s solid box now, into `out` (false: it is none — not a box, or not a body now). */
 export function solidBox(e: Entity, out: Obb): boolean {
   const shape = kindOf(e).body?.(e);
-  if (!shape || shape.shape !== "box") return false;
+  if (!shape || shape.shape !== "box" || shape.open) return false;
   out.x = e.x;
   out.y = e.y;
   out.angle = e.angle;

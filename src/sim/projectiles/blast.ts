@@ -23,8 +23,11 @@
  *   what went off.
  * - The wall tiles it reaches take `tiles` of that (sim/damage/tiles.ts):
  *   none for today's HE, and nothing breaks until a material has hp.
+ * - What it `leaves` burning starts round it (sim/projectiles/blast-leaves.ts:
+ *   a meteor's patches of fire), when the definition says so.
  */
 import * as smath from "../../core/smath";
+import { tileRange } from "../collision";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { damageTile } from "../damage/tiles";
@@ -39,6 +42,7 @@ import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { obb, obbNearest } from "../world/obb";
 import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";
+import { leaveBehind } from "./blast-leaves";
 import { deafenAround } from "./bang";
 import { pushLoose } from "./blast-push";
 import type { PayloadSource } from "./payloads";
@@ -96,6 +100,8 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
     });
   }
   if (def.tiles > 0) blastTiles(ctx, at, def, oz);
+  // What it leaves burning behind it (a meteor's patches of fire: sim/projectiles/blast-leaves.ts).
+  if (def.leaves) leaveBehind(ctx, at, def.leaves, oz);
 }
 
 const near: number[] = [];
@@ -191,8 +197,14 @@ const FACE_GAP = 0.01;
 function blastTiles(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: number): void {
   const map = ctx.map;
   const r = def.radius;
-  for (let ty = Math.floor(at.y - r); ty <= Math.floor(at.y + r); ty++) {
-    for (let tx = Math.floor(at.x - r); tx <= Math.floor(at.x + r); tx++) {
+  const tx0 = Math.floor(at.x - r);
+  const tx1 = Math.floor(at.x + r);
+  const ty0 = Math.floor(at.y - r);
+  const ty1 = Math.floor(at.y + r);
+  // A blast that is nowhere (its place no number) reaches no wall: the loop over its tiles would never end.
+  if (!tileRange(tx0, tx1, ty0, ty1)) return;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.inBounds(tx, ty) || !map.isSolid(tx, ty)) continue;
       const px = Math.min(tx + 1, Math.max(tx, at.x));
       const py = Math.min(ty + 1, Math.max(ty, at.y));

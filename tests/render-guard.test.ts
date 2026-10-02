@@ -110,6 +110,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:soldier-shadow"),
     ...both("entity:pool"),
     ...both("entity:model-custom"),
+    ...both("entity:tent"), // a tent's canvas
     "faceDecals",
     "decals",
     "weather-rain",
@@ -307,6 +308,133 @@ describe("no build during play where a build blocks (E3)", () => {
     const blocking = load(MESA, false);
     expect(blocking.atFirstFrame.ready).toBe(blocking.prewarmed);
     expect(play(blocking.renderer, blocking.fake)).toBe(0);
+  });
+
+  /** Run `fn` on a clock the test moves (`performance.now`), and put the real one back. */
+  function onClock<T>(fn: (clock: { now: number }) => T): T {
+    const real = performance.now;
+    const clock = { now: 1000 };
+    performance.now = () => clock.now;
+    try {
+      return fn(clock);
+    } finally {
+      performance.now = real;
+    }
+  }
+
+  test("the menu as the first screen (staged), where a build blocks: the required programs before it, the optional ones behind it, the rest before a match — none in play", () => {
+    onClock((clock) => {
+      const made = fakeRenderer({ staged: true }, { renderer: VULKAN, parallel: false });
+      const { renderer, fake } = made;
+      renderer.setLevel(new LevelTextures(fake.gl, MAP, { deferDistances: true }));
+      const linked = (): number => fake.named("linkProgram").length;
+      const specs = renderer.programSpecs();
+      const required = specs.filter((s) => s.required).length;
+      const prewarmed = specs.length - specs.filter((s) => s.label.includes("-custom")).length;
+      // Load as the game does: pump and draw until a frame is whole — the menu's own first frame.
+      let frames = 0;
+      do {
+        renderer.pump();
+        frame(renderer, fake);
+        if (++frames > 2000) throw new Error("no whole frame");
+      } while (!renderer.frameWhole);
+      const atMenu = renderer.buildProgress();
+      // Every program the game cannot draw without, and what this frame itself showed (the bloom, the shock pass …):
+      // more than the required ones, fewer than all — and nothing is waited for.
+      expect(atMenu.ready).toBeGreaterThan(required);
+      expect(atMenu.ready).toBeLessThan(prewarmed);
+      expect([atMenu.pending, renderer.buildsIdle]).toEqual([0, true]);
+      const failures = renderer.programFailures();
+      expect(failures).toEqual([]);
+      const builtLabels = new Set(renderer.programTimings().filter((t) => t.readyAt >= 0).map((t) => t.label));
+      for (const s of specs) if (s.required) expect({ label: s.label, built: builtLabels.has(s.label) }).toEqual({ label: s.label, built: true });
+      renderer.markBooted();
+      expect(renderer.ready).toBe(true);
+
+      // Behind the menu: the rest is queued, and held back while the menu comes in — its frames stay whole.
+      const left = prewarmed - atMenu.ready;
+      expect(renderer.buildProgress()).toMatchObject({ wanted: prewarmed, pending: 0 });
+      const before = linked();
+      for (let i = 0; i < 30; i++) {
+        clock.now += 16;
+        renderer.pump();
+        frame(renderer, fake);
+        expect(renderer.frameWhole).toBe(true);
+      }
+      expect(linked()).toBe(before);
+      // Then one build every few frames, each of them still whole.
+      clock.now += 2000;
+      for (let i = 0; i < 24; i++) {
+        clock.now += 16;
+        renderer.pump();
+        frame(renderer, fake);
+        expect(renderer.frameWhole).toBe(true);
+      }
+      expect(linked() - before).toBe(4);
+      expect(left).toBeGreaterThan(6);
+      expect(renderer.ready).toBe(true);
+
+      // Start: whatever is left is wanted now, and the page waits for it — a build a pump, no whole frame until the last.
+      renderer.requireAll();
+      const waiting = renderer.buildProgress().pending;
+      expect(waiting).toBe(left - 4);
+      let pumps = 0;
+      do {
+        renderer.pump();
+        frame(renderer, fake);
+        if (++pumps > 2000) throw new Error("no whole frame");
+      } while (!renderer.frameWhole);
+      expect(pumps).toBeGreaterThanOrEqual(waiting);
+      expect(renderer.buildProgress()).toMatchObject({ ready: prewarmed, pending: 0 });
+      expect([renderer.buildsIdle, renderer.probed]).toEqual([true, prewarmed]);
+      // In play: nothing is handed to the driver, whatever the frames show; asking again asks for nothing.
+      renderer.requireAll();
+      expect(play(renderer, fake)).toBe(0);
+      expect(renderer.frameWhole).toBe(true);
+    });
+  });
+
+  test("staged, the player is quicker than the builds: Start before any optional program was built behind the menu still builds them all first", () => {
+    onClock(() => {
+      const { renderer, fake } = fakeRenderer({ staged: true }, { renderer: VULKAN, parallel: false });
+      renderer.setLevel(new LevelTextures(fake.gl, MAP, { deferDistances: true }));
+      do {
+        renderer.pump();
+        frame(renderer, fake);
+      } while (!renderer.frameWhole);
+      renderer.markBooted();
+      const atMenu = renderer.buildProgress();
+      renderer.requireAll();
+      expect(renderer.buildProgress().pending).toBe(atMenu.wanted - atMenu.ready);
+      // (Read through a function: the loop above left the compiler sure it is true.)
+      const whole = (): boolean => renderer.frameWhole;
+      frame(renderer, fake);
+      expect(whole()).toBe(false);
+      pumpToIdle(renderer);
+      frame(renderer, fake);
+      expect([whole(), play(renderer, fake)]).toEqual([true, 0]);
+    });
+  });
+
+  test("staging changes nothing where builds do not block a frame, nor on the shot harness's page", () => {
+    // With parallel compilation: the first frame's programs, the rest in the background, as without the option.
+    const plain = load(MESA, true);
+    const staged = fakeRenderer({ staged: true }, { renderer: MESA, parallel: true });
+    staged.renderer.setLevel(new LevelTextures(staged.fake.gl, MAP, { deferDistances: true }));
+    do {
+      staged.renderer.pump();
+      frame(staged.renderer, staged.fake);
+    } while (!staged.renderer.frameWhole);
+    const first = staged.renderer.buildProgress();
+    expect([first.ready, first.wanted]).toEqual([plain.atFirstFrame.ready, plain.atFirstFrame.wanted]);
+    // (Nothing more is wanted for a match: its builds run in the background, off the frame.)
+    staged.renderer.requireAll();
+    expect(staged.renderer.buildProgress().wanted).toBe(first.wanted);
+    // Eager (`?manual`): every program before the first frame, the on-demand ones too.
+    const eager = fakeRenderer({ staged: true, eager: true }, { renderer: VULKAN, parallel: false });
+    pumpToIdle(eager.renderer);
+    const p = eager.renderer.buildProgress();
+    expect([p.ready, p.pending]).toEqual([p.total, 0]);
   });
 
   test("a program built in play draws its first draw there only on FXC's backend, where that compiles nothing; elsewhere it would block the frame", () => {

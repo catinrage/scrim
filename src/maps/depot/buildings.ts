@@ -11,13 +11,15 @@
  *  - **The walkway**: a tin canopy from that door to the office's west door.
  *  - **The office**: plaster. A lobby behind the front door; from it, through
  *    a door, the corridor along the north wall with the back door in it;
- *    south of the corridor two offices — a door between them, a window each
- *    onto the yard — and, at the far end, the safe's room. Paving in the
- *    lobby and the corridor, boards in the offices, concrete under the safe.
+ *    south of the corridor two offices — the first also reached from the
+ *    lobby, by a door behind its desk; a door between them, a window each
+ *    onto the forecourt (a sill to look over: sight and light pass, a body
+ *    does not) — and, at the far end, the safe's room. Paving in the lobby
+ *    and the corridor, boards in the offices, concrete under the safe.
  *  - **The guard hut**: a booth by the gate, open toward it.
  */
 import { building, partition, rect, type MapBuilder } from "../builder";
-import { BLOCKS, DOORS, ROOMS, type DoorName } from "./layout";
+import { BLOCKS, DOORS, ROOMS, type DoorName, type DoorPlan } from "./layout";
 
 /** Shelving: its rows' columns, and the two runs of each (the cross aisle between them). */
 const SHELVES = { columns: [11, 15, 19, 23], runs: [[12, 3], [17, 3]] } as const;
@@ -50,7 +52,8 @@ export function office(b: MapBuilder): void {
   b.ground(ROOMS.officeA, "planks", { covered: true });
   b.ground(ROOMS.officeB, "planks", { covered: true });
   b.ground(ROOMS.safeRoom, "concrete", { covered: true });
-  // Windows onto the yard: sills to look over (and for a lamp's light to fall out of).
+  // Windows onto the forecourt: sills to look over. The first office's lamp hangs by its window: whoever stands
+  // outside it stands in its light.
   b.block(rect(43, R.y1 - 1, 2, 1), "low", { wall: "plaster", covered: true });
   b.block(rect(50, R.y1 - 1, 1, 1), "low", { wall: "plaster", covered: true });
   // The lobby's desk, against the corridor's wall; a desk and a cabinet in the first office; the second is a store.
@@ -59,8 +62,10 @@ export function office(b: MapBuilder): void {
   b.block(rect(46, 13, 1, 1), "wall", { wall: "crate", covered: true });
   b.block(rect(48, 16, 2, 1), "wall", { wall: "crate", covered: true });
   b.block(rect(52, 13, 1, 1), "low", { wall: "crate", covered: true });
-  // The safe's room: a strongbox crate in its corner.
+  // The safe's room: a cabinet beside its door, a strongbox crate in one corner, a bench along the south wall.
+  b.block(rect(54, 13, 1, 1), "wall", { wall: "crate", covered: true });
   b.block(rect(54, 16, 1, 1), "low", { wall: "crate", covered: true });
+  b.block(rect(57, 16, 2, 1), "low", { wall: "crate", covered: true });
   // The porch over the back door.
   b.ground(rect(43, R.y0 - 1, 3, 1), "paving", { covered: true });
 }
@@ -78,9 +83,7 @@ export function hut(b: MapBuilder): void {
 /** The doorways: each door's tile is floor (the door makes it wall while it is shut), roofed like the room it leads to. */
 export function doorways(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
-    const d = DOORS[name];
-    const outdoors = name === "backGate";
-    const floor = name === "warehouseWest" || name === "warehouseEast" ? "concrete" : outdoors ? "gravel" : "paving";
-    b.ground(rect(d.tx, d.ty, 1, 1), floor, { covered: !outdoors });
+    const d: DoorPlan = DOORS[name];
+    b.ground(rect(d.tx, d.ty, 1, 1), d.floor ?? "paving", { covered: !d.outdoors });
   }
 }

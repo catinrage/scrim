@@ -45,6 +45,9 @@ import { hipTarget, limitTwist, spring1, spring2, stepSpring1, stepSpring2, type
 import { inFrameTo, normTo, offsetTo, set3, type MutV3 } from "./vec";
 import { easeShake, easeShield, shakeAt, thrustAt } from "./shield-arm";
 
+/** The channels that are work on a building (sim/build/types.ts WORK): the hands go at it the same way for each. */
+const BUILDING_WORK: ReadonlySet<string> = new Set(["build", "repair", "dismantle"]);
+
 export type { RigInput } from "./body";
 
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
@@ -229,7 +232,8 @@ export class SoldierRig {
       this.actions.windup = state === "start" ? { at, dur: time } : state === "cancel" ? null : this.actions.windup;
       return;
     }
-    const hands = lookOf(item)?.channel?.hands;
+    // Work on a building is done the same way with or without a tool in the hand (sim/build/labour.ts).
+    const hands = BUILDING_WORK.has(what) ? "work" : lookOf(item)?.channel?.hands;
     if (hands) {
       this.actions.kit = state === "start" ? { at, dur: time, hands, off: on } : null;
       return;

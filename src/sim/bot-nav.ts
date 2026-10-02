@@ -7,7 +7,8 @@
  *
  * Bots walk the tiles a soldier can stand on: floor, minus the tiles taken by
  * a blocking prop (a barrel, a palm's trunk, the well) or a training dummy —
- * and, at a cost, the shut doors they can open (sim/bot-doors.ts).
+ * and, at a cost, the shut doors they can open (sim/bot-doors.ts); nor the tiles beside a building a body cannot
+ * stand on (sim/bot-buildings.ts).
  * A bot stuck NAV.giveUp times on the way to one goal gives the goal up
  * (`navigate` fails: patrol picks another point, search ends).
  */
@@ -17,9 +18,10 @@ import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
 import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
-import type { CircleObstacle } from "./collision";
+import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
-import { doorGrid } from "./bot-doors";
+import { doorGrid, KEYS, keysOf } from "./bot-doors";
+import { buildingGrid, buildingsClear, pathBlocked } from "./bot-buildings";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -73,6 +75,9 @@ export const NAV = {
   /** A step back or aside that has not got this far (m) in this long (s) has run into a wall: it ends. */
   stallDist: 0.1,
   stallTime: 0.2,
+  // appended (Buildings: sim/bot-buildings.ts)
+  /** A leg of its path longer than this (m) is checked against what has been built since it was planned. */
+  recheck: 1.6,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -157,11 +162,15 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
     return FAILED;
   }
   if (b.path.length === 0 && !plan(ctx, s, b)) return FAILED;
+  // A building has gone up across the way since the path was planned (sim/bot-buildings.ts): planned again, round it.
+  // (Only a leg long enough to have been a short cut: a step to the next tile is the grid's own, clear when it was made.)
+  const next = b.path[b.pathIndex];
+  if (next && dist(s, next) > NAV.recheck && pathBlocked(ctx, s, next.x, next.y) && !plan(ctx, s, b)) return FAILED;
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
     const p = path[b.pathIndex + 1]!;
-    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y)) break;
+    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y) || !buildingsClear(ctx, s.x, s.y, p.x, p.y)) break;
     b.pathIndex++;
   }
   const p = path[b.pathIndex]!;
@@ -174,9 +183,17 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
+  // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is).
+  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)));
+  // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors). A guard
+  // on its rounds keeps its keys for where there is no other way: the way without unlocking anything first.
+  if (keysOf(s) === KEYS.LastResort && planOn(ctx, s, b, doorGrid(ctx, s, base, false))) return true;
+  return planOn(ctx, s, b, doorGrid(ctx, s, base));
+}
+
+/** Plan the brain's path over `grid` (false: no way). */
+function planOn(ctx: SimContext, s: Soldier, b: BotBrain, grid: WalkGrid): boolean {
   const map = ctx.map;
-  // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors).
-  const grid = doorGrid(ctx, s, hazardGrid(ctx, s, botGrid(map)));
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;
@@ -208,8 +225,14 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
 /** A body could stand at (x, y): no solid tile, blocking prop or dummy overlapping it (touching is fine). */
 export function roomFor(map: GameMap, x: number, y: number): boolean {
   const r = SOLDIER_RADIUS - 0.02;
-  for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
-    for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+  const tx0 = Math.floor(x - r);
+  const tx1 = Math.floor(x + r);
+  const ty0 = Math.floor(y - r);
+  const ty1 = Math.floor(y + r);
+  // No body stands at a place that is none (a position that is no number: sim/collision.ts `tileRange`).
+  if (!tileRange(tx0, tx1, ty0, ty1)) return false;
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.isSolid(tx, ty)) continue;
       const cx = Math.min(tx + 1, Math.max(tx, x));
       const cy = Math.min(ty + 1, Math.max(ty, y));

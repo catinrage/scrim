@@ -44,11 +44,12 @@ const extent: SmokeExtent = { radius: 0, density: 0 };
 const other: SmokeExtent = { radius: 0, density: 0 };
 
 /**
- * How wet an area is (0..1): the ground's wetness where it started (sim/areas/ground.ts `wetAt`) — the rain falling on
- * it and what soaked in, none under a roof (covered floors stay dry), or the water an area lying there left.
+ * How wet an area is (0..1): the ground's wetness at its heart (sim/areas/ground.ts `wetAt`) — the rain falling on
+ * it and what soaked in, none under a roof (covered floors stay dry), or the water an area lying there left. Where it
+ * is now: a fire fanned onto wet ground (sim/areas/push.ts) is damped there.
  */
 export function wetness(ctx: SimRead, a: Readonly<AreaEntity>): number {
-  return wetAt(ctx, a.originX, a.originY);
+  return wetAt(ctx, a.x, a.y);
 }
 
 /**

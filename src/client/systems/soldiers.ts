@@ -33,6 +33,10 @@
  * drawn in its team look's palette row and ring (client/looks/team-looks.ts).
  * Publishes each pose for the effects track's anchors (rig/anchors.ts) and
  * registers __scrim.ext.soldier.
+ *
+ * A jump that says the way it came (a rewind) leaves the soldier's ghosts
+ * along it, as its item's look has them (rig/ghosts.ts). The forces that
+ * hold (sim/forces/forces.ts: a pull) drag the fallen too (rig/corpse-pull.ts).
  */
 import { damp } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
@@ -41,6 +45,7 @@ import { blindness, isHeld, statusMod } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import type { SimRead } from "../../sim/context";
+import { openFields, type Field } from "../../sim/forces/forces";
 import { held, wielded } from "../../sim/items/inventory";
 import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
@@ -55,10 +60,12 @@ import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
 import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
+import { pullCorpse } from "../rig/corpse-pull";
 import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
 import { BLAST_FALL } from "../rig/death";
 import { beginFallen, clearFallen, endFallen, fallenKey, lyingPoint, publishFallen } from "../rig/fallen";
+import { Ghosts, ghostSpots } from "../rig/ghosts";
 import { addFlashlight, bodyBuffers, drawSoldier, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
 import { SoldierRig } from "../rig/rig";
 import type { Rgb } from "../rig/skins";
@@ -197,6 +204,10 @@ export function soldierSystem(): ClientSystem {
   const aimAt = { x: 0, y: 0 };
   /** A seated soldier's hands on its mount's grips (reused). */
   const mountHands = seatedHands();
+  /** The ghosts soldiers left along a way they came back (rig/ghosts.ts). */
+  const ghosts = new Ghosts();
+  /** The forces that hold this frame (they drag the fallen). */
+  const fields: Field[] = [];
 
   const bodyOf = (s: Soldier): Body => {
     let b = bodies.get(s.id);
@@ -244,7 +255,20 @@ export function soldierSystem(): ClientSystem {
       if (e.what === "soldier") bodies.get(e.id)?.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), e.turn);
     });
     // A jump (a teleport, a swap, a rewind: sim/warp.ts): carried there as it stood, stride and all, nothing turned.
-    on("warp", (e) => bodies.get(e.soldierId)?.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0));
+    // One that says the way it came leaves its ghosts along it — as it was drawn when it went, where the eye sees.
+    on("warp", (e) => {
+      const b = bodies.get(e.soldierId);
+      if (!b) return;
+      const s = soldier(e.soldierId);
+      const trail = lookOf(e.item)?.warp?.ghosts;
+      if (trail && e.path && s && !b.rig.dead) {
+        const me = soldier(ctx.localId);
+        const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
+        const spots = ghostSpots([...e.path, e.x, e.y], trail);
+        ghosts.leave(b.shown, lookFor(ctx, s, b), spots, trail, (x, y) => friendly || ctx.visibility.canSeeSoldier(x, y, eyeHeight(s), s.id));
+      }
+      b.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0);
+    });
     on("shot", (e) => {
       bodies.get(e.soldierId)?.rig.onShot(t(), e.weapon);
       barrels.onShot(e, soldier(e.soldierId));
@@ -258,6 +282,13 @@ export function soldierSystem(): ClientSystem {
     });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));
+    // A fan's beat (a gust) is swung as a blade is.
+    on("gust", (e) => bodies.get(e.soldierId)?.rig.onMelee(t(), false, e.item));
+    // A beam let go a bolt at a time (one tick a press: a storm's) kicks as a shot does; a held one is steady.
+    on("beam", (e) => {
+      const fire = ITEMS.find(e.item)?.fire;
+      if (e.hop === 0 && fire?.kind === "beam" && fire.trigger.press !== "hold") bodies.get(e.soldierId)?.rig.onShot(t(), e.item);
+    });
     on("charge", (e) => bodies.get(e.soldierId)?.rig.onCharge(t(), e.stage, e.item));
     on("busy", (e) => {
       const s = soldier(e.soldierId);
@@ -305,6 +336,7 @@ export function soldierSystem(): ClientSystem {
       punches.clear();
       barrels.clear();
       bodies.clear();
+      ghosts.clear();
       corpses.length = 0;
       blasts.length = 0;
       flashes.clear();
@@ -322,7 +354,31 @@ export function soldierSystem(): ClientSystem {
       fallen: (id: number) => bodies.get(id)?.rig.dead ?? false,
       /** How much soldier `id` breathes idly (rig/breath.ts: 0 moving or busy .. 1 standing still). */
       breathing: (id?: number) => bodies.get(id ?? ctx.localId)?.rig.breathing ?? 0,
+      /** The ghosts there are now: how solid each is (rig/ghosts.ts). */
+      ghosts: () => ghosts.alphas,
     });
+  }
+
+  /** How soldier `s`'s body `b` is drawn now (the one `look`, reused). */
+  function lookFor(ctx: ClientContext, s: Soldier, b: Body): SoldierLook {
+    const local = s.id === ctx.localId;
+    look.row = rowOf(s);
+    look.ring = ringOf(s);
+    look.local = local;
+    look.seed = b.rig.seed;
+    look.alpha = b.seen;
+    look.rim = local ? RIM_LOCAL : RIM;
+    look.flashlight = s.alive && s.flashlight;
+    look.lie = b.rig.dead ? b.lie : null;
+    look.held = wieldedRow(s.id);
+    look.crouch = s.alive ? s.crouch : 0;
+    // Its gun's barrels (turned, hot), and what it wears for what it carries (a minigun's ammo pack).
+    const barrel = barrels.of(s.id);
+    look.spin = barrel?.angle ?? 0;
+    look.heat = barrel?.heat ?? 0;
+    look.worn = s.alive ? wornRow(s) : 0;
+    look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
+    return look;
   }
 
   /** Body `b` of soldier `s`, fallen, stays where it fell: the corpse takes it whole (the soldier gets another). */
@@ -459,12 +515,18 @@ export function soldierSystem(): ClientSystem {
     }
     const map = ctx.sim.map;
     shoveBodies(map);
+    // The forces that hold drag the fallen (the sim's own rule: rig/corpse-pull.ts).
+    if (openFields(ctx.sim, fields).length > 0) {
+      for (const b of bodies.values()) if (b.rig.dead) pullCorpse(map, fields, b.rig.pose, b.motion, b.rig.seed, frame.dt);
+      for (const { body: b } of corpses) pullCorpse(map, fields, b.rig.pose, b.motion, b.rig.seed, frame.dt);
+    }
     for (const b of bodies.values()) if (b.rig.dead) b.shown = carry(b.rig.pose, b.motion, map, frame.dt);
     // Seen or not, judged on the pose as drawn (a fallen body where it lies now).
     for (const s of ctx.sim.state.soldiers) {
       const b = bodies.get(s.id);
       if (b) judge(ctx, s, b, frame.realDt);
     }
+    ghosts.update(frame.dt);
     // The bodies left behind: each one's own rig plays its fall on (a soldier back early leaves one still going down).
     for (const { body: b } of corpses) b.shown = carry(b.rig.fall(frame.time), b.motion, map, frame.dt);
     while (corpses.length > 0 && now - corpses[0]!.at > CORPSE_TIME + CORPSE_FADE) corpses.shift();
@@ -518,25 +580,10 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const local = s.id === ctx.localId;
-      look.row = rowOf(s);
-      look.ring = ringOf(s);
-      look.local = local;
-      look.seed = b.rig.seed;
-      look.alpha = b.seen;
-      look.rim = local ? RIM_LOCAL : RIM;
-      look.flashlight = s.alive && s.flashlight;
-      look.lie = b.rig.dead ? b.lie : null;
-      look.held = wieldedRow(s.id);
-      look.crouch = s.alive ? s.crouch : 0;
-      // Its gun's barrels (turned, hot), and what it wears for what it carries (a minigun's ammo pack).
-      const barrel = barrels.of(s.id);
-      look.spin = barrel?.angle ?? 0;
-      look.heat = barrel?.heat ?? 0;
-      look.worn = s.alive ? wornRow(s) : 0;
-      look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
-      drawSoldier(out, cam, b.shown, look, b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
+      drawSoldier(out, cam, b.shown, lookFor(ctx, s, b), b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
       stats.drawn++;
     }
+    ghosts.draw(out, cam, frame.time);
   }
 
   return {

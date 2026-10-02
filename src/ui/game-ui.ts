@@ -4,6 +4,12 @@
  * client/systems/hud.ts — update() reads the input (Esc, F1 / `, Tab, a
  * gamepad in menus) and moves timers; draw() places everything pinned to the
  * world after the camera has moved, and draws the radar and debug views.
+ *
+ * What only the page can do it asks of the page's session (`ctx.host`,
+ * client/session): the match again (the pause menu's Restart), another mode
+ * or map (the sandbox panel's pickers), the way back to the main menu (the
+ * pause menu, and the results' way on while the session says the match is
+ * over). A game on its own (no host) restarts in place and offers no way out.
  */
 import { cursorAimHeight } from "../client/aim";
 import { aimedItem, ownItemUp } from "../client/mounts";
@@ -35,7 +41,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { respawnDelayOf } from "../sim/teams/modes";
+import { modeById, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -43,6 +49,7 @@ import { IDLE_WATCH, WatchFrames } from "./watch-frame";
 import { WatchMarks } from "./watch-marks";
 import { HudView } from "./hud-view";
 import { deployHint } from "./deploy-hint";
+import { buildingHint, kitHint, planHint } from "./build-hints";
 import { seatedCone, seatedHud, seatHint } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
@@ -56,7 +63,7 @@ import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, nextLayer, type Layer, type LayerKey } from "./layers";
-import { Menus, moveFocus, nudge } from "./menus";
+import { Menus, moveFocus, nudge, type MenuHandlers } from "./menus";
 import { browserStore, savePrefs } from "./prefs";
 import { Radar } from "./radar";
 import { RadarContacts } from "./radar-contacts";
@@ -72,8 +79,6 @@ import { ControlPicker } from "./take-control";
 const KEYS_FADE_AFTER = 14;
 /** Keep projected points this far outside the screen (px) before dropping them. */
 const SCREEN_MARGIN = 60;
-/** A result's "again" takes a confirm only after it has stood this long (s). */
-const AGAIN_AFTER = 0.8;
 
 
 export class GameUi {
@@ -130,8 +135,6 @@ export class GameUi {
   private controlsDue = false;
   private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
   private readonly offReset: () => void;
-  /** Real seconds the mode's banner has been up with "again" on it (0: it is not): confirm starts the match again after a moment. */
-  private againFor = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -157,7 +160,7 @@ export class GameUi {
     // Under the mode's banner: a guard's mark never stands over a result.
     this.watch = new WatchMarks(root);
     this.stealth = new StealthHud(root);
-    this.mode = new ModeHudView(root, { again: () => this.again(), menu: () => this.key("pause") });
+    this.mode = new ModeHudView(root);
     this.offReset = ctx.sim.events.on("reset", () => this.seen.clear());
     this.crosshair = new Crosshair(root);
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
@@ -176,16 +179,27 @@ export class GameUi {
       homeId: () => ctx.homeId ?? ctx.localId,
       pickControl: () => this.setLayer("pick"),
       backHome: () => this.take(ctx.homeId ?? ctx.localId),
+      ...(ctx.host ? { change: (to) => ctx.host?.change(to) } : {}),
     });
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
-    this.menus = new Menus(root, ctx.settings, mapName, {
+    const host = ctx.host;
+    const handlers: MenuHandlers = {
       resume: () => this.setLayer("none"),
-      restart: () => this.restart(),
+      restart: () => this.restartMatch(),
       openSettings: () => this.setLayer("settings"),
       openSandbox: () => this.setLayer("panel"),
       back: () => this.key("back"),
       changed: () => this.settingsChanged(),
-    });
+      ...(host?.menu ? { leave: () => host.leave() } : {}),
+    };
+    this.menus = new Menus(root, ctx.settings, mapName, handlers, modeById(ctx.sim.state.mode.id).name);
+    // The way on from a match's end, where the page has a main menu to go back to.
+    if (host?.menu) {
+      this.mode.offer([
+        { id: "again", label: "Play again", act: () => this.restartMatch() },
+        { id: "leave", label: "Main menu", act: () => host.leave() },
+      ]);
+    }
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
   }
@@ -208,6 +222,7 @@ export class GameUi {
     this.menus.settingsScreen.hidden = layer !== "settings";
     this.panel.show(layer === "panel");
     this.picker.show(layer === "pick");
+    this.mode.showActions(layer === "results");
     this.root.classList.toggle("has-panel", layer === "panel");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
@@ -227,11 +242,11 @@ export class GameUi {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
     if (input.pressed("panel")) this.key("panel");
+    // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
+    const over = ctx.host?.menu === true && ctx.host.screen === "results";
+    if (over && this.layer === "none") this.setLayer("results");
+    else if (!over && this.layer === "results") this.setLayer("none");
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
-    // A result that offers it (a heist's): confirm — Space, Enter, a gamepad's A — starts the match again, once the
-    // banner has stood a moment (a key still held as it ended is not a wish to go again).
-    this.againFor = this.mode.offersAgain && this.layer === "none" ? this.againFor + frame.realDt : 0;
-    if (this.againFor > AGAIN_AFTER && input.pressed("confirm")) this.again();
     if (this.layer !== "none") this.padMenu(ctx);
     const dt = ctx.paused ? 0 : frame.realDt;
     this.played += dt;
@@ -293,7 +308,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       this.hud.render(model, {
-        hint: me.alive ? this.pickupHint(ctx, me) || deployHint(ctx.sim, me) : "",
+        hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: up || banner ? null : respawnModel(me, respawnDelayOf(ctx.sim, me) ?? 0),
         killer: up || banner ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -345,13 +360,6 @@ export class GameUi {
     this.drawDebug(ctx, frame, out, me, w, h);
   }
 
-  /** The mode's result offers another go, and the player took it: the match starts again. */
-  private again(): void {
-    if (!this.mode.offersAgain) return;
-    this.againFor = 0;
-    this.restart();
-  }
-
   /** Take control of soldier `id` (enemy or ally; the player's own: back to it) and close whatever was open. */
   private take(id: number): void {
     this.ctx.takeControl?.(id);
@@ -387,7 +395,6 @@ export class GameUi {
     this.offReset();
     this.watch.dispose();
     this.stealth.dispose();
-    this.mode.dispose();
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.gpu.dispose();
@@ -437,10 +444,19 @@ export class GameUi {
     savePrefs(this.store, this.ctx.settings);
   }
 
+  /** The sandbox's restart, in place (the panel's "Restart the yard"): the sim goes back to its first tick, its roster and rules as they are. */
   private restart(): void {
     this.setLayer("none");
     this.ctx.restart();
     this.played = 0;
+  }
+
+  /** The match again (the pause menu's Restart, the results' Play again): a new one in its place, through the page's session — in place where there is none. */
+  private restartMatch(): void {
+    const host = this.ctx.host;
+    if (!host) return this.restart();
+    this.setLayer("none");
+    host.restart();
   }
 
   /**
@@ -569,6 +585,9 @@ export class GameUi {
     // The heist's safe and loot (ui/heist-hints.ts).
     const heist = heistHint(ctx.sim, me, e);
     if (heist) return heist;
+    // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
+    const building = buildingHint(ctx.sim, me, e);
+    if (building) return building;
     return e?.kind === PICKUP.id ? pickupText(me, (e as PickupEntity).item.def) : "";
   }
 
@@ -581,8 +600,10 @@ export class GameUi {
     }
     const screen = this.layerRoot();
     if (!screen) return;
-    if (input.pressed("menuUp")) moveFocus(screen, -1);
-    if (input.pressed("menuDown")) moveFocus(screen, 1);
+    // (The results' actions stand in a row: left and right move between them too.)
+    const row = this.layer === "results";
+    if (input.pressed("menuUp") || (row && input.pressed("menuLeft"))) moveFocus(screen, -1);
+    if (input.pressed("menuDown") || (row && input.pressed("menuRight"))) moveFocus(screen, 1);
     const active = document.activeElement as HTMLElement | null;
     if (!active || !screen.contains(active)) return;
     if (input.pressed("menuLeft")) nudge(active, -1);
@@ -595,6 +616,7 @@ export class GameUi {
     if (this.layer === "settings") return this.menus.settingsScreen;
     if (this.layer === "panel") return this.panel.root;
     if (this.layer === "pick") return this.picker.root;
+    if (this.layer === "results") return this.mode.actions;
     return null;
   }
 
@@ -618,11 +640,18 @@ export class GameUi {
       if (!e.repeat) active!.click();
       return;
     }
-    if ((e.code === "ArrowLeft" || e.code === "ArrowRight") && inside) {
-      if (nudge(active!, e.code === "ArrowRight" ? 1 : -1)) e.preventDefault();
+    const side = e.code === "ArrowLeft" ? -1 : e.code === "ArrowRight" ? 1 : 0;
+    if (side !== 0 && this.layer === "results") {
+      // The results' actions stand in a row: ← → move between them.
+      e.preventDefault();
+      moveFocus(screen, side);
       return;
     }
-    const letters = this.layer !== "panel";
+    if (side !== 0 && inside) {
+      if (nudge(active!, side)) e.preventDefault();
+      return;
+    }
+    const letters = this.layer !== "panel" && this.layer !== "results";
     const up = e.code === "ArrowUp" || (letters && e.code === "KeyW");
     const down = e.code === "ArrowDown" || (letters && e.code === "KeyS");
     if (!up && !down) return;

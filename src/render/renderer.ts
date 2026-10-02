@@ -24,7 +24,7 @@ import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import { RendererPrograms, type ProgramRegistry, type RendererOptions } from "./renderer-programs";
 import type { BuildFailure, ProgramBuild } from "./program-builds";
 import { GpuTimer, type GpuPass } from "./gpu-timer";
-import { ModelAtlas, packAtlas } from "./model-atlas";
+import { ModelAtlas } from "./model-atlas";
 import { MATERIALS, MODELS } from "../client/looks/models";
 import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type EntityGroup } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -34,9 +34,10 @@ import { GasPass } from "./gas";
 import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
 import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
-import { BodyScratch, quadPixels, type PixelBox } from "./body-scratch";
+import { BodyScratch, drawPrePasses, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { partDepth, SceneTrace } from "./scene-trace";
+import { SceneVariants } from "./scene-variants";
 import { ContextLostError, GlErrorLog, PassErrors, type GlErrorEntry } from "./gl-errors";
 import { ProgramProbe } from "./program-probe";
 import { BLOOM_LEVELS, BloomChain } from "./bloom";
@@ -129,9 +130,9 @@ export class Renderer {
   skipEntities: ReadonlySet<string> | null = null;
   /** Debug (perf experiments): a variant of the scene program drawn instead (see sceneVariant). */
   private sceneOverride: Program | null = null;
+  private readonly sceneVariants: SceneVariants;
   /** The scene programs this frame draws with, one per part (render: the weather's variants, or the debug override). */
   private readonly scenePrograms: Program[] = [];
-  private readonly sceneVariants = new Map<string, Program>();
   /** The entities drawn in one blend pass (reused every frame). */
   private readonly entityList: EntityDraw[] = [];
   /** Entities skipped last frame because their quad misses the view (debug). */
@@ -214,8 +215,9 @@ export class Renderer {
     this.gas = new GasPass(gl, registry);
     this.frost = new FrostPass(gl, registry);
     this.heat = new HeatMap(gl, registry);
-    this.models = new ModelAtlas(gl, packAtlas(MODELS.all, MATERIALS.all));
+    this.models = new ModelAtlas(gl, MODELS.all, MATERIALS.all);
     this.bodyScratch = new BodyScratch(gl);
+    this.sceneVariants = new SceneVariants(gl, (p) => this.bindWorldSamplers(p));
     this.sceneTrace = new SceneTrace(gl);
     this.programs.start();
 
@@ -329,9 +331,14 @@ export class Renderer {
     this.programs.markBooted();
   }
 
-  /** How far the builds have come (the loading screen): built / asked for so far, of all. */
-  buildProgress(): { ready: number; wanted: number; total: number; building: string } {
-    return this.programs.progress();
+  /** How far the builds have come (the loading screen): built / asked for so far, of all; `pending`: the ones the page waits for before its next screen. */
+  buildProgress(): { ready: number; wanted: number; total: number; building: string; pending: number } {
+    return { ...this.programs.progress(), pending: this.programs.pending };
+  }
+
+  /** A match is about to play: where builds block, whatever was left for the menu's time is wanted now (render/renderer-programs.ts `requireAll`). */
+  requireAll(): void {
+    this.programs.requireAll();
   }
 
   /** The programs being built now, and since when (performance.now() ms): the boot overlay's "compiling …". */
@@ -369,6 +376,8 @@ export class Renderer {
     const decals = this.decals;
     this.frameWhole = false;
     if (!level) return;
+    // (A model added since the last frame — a scenario's own — is in the atlas before anything draws it.)
+    this.models.sync(MODELS.all, MATERIALS.all);
     const programs = this.programs;
     const misses = programs.misses;
     // Nothing is drawn until the frame's core programs (the post chain, the hooks' passes) and a scene are built.
@@ -377,6 +386,9 @@ export class Renderer {
     // then it waits, whole (the weather-free programs draw the frame).
     const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);
     this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));
+    // What is stamped on the ground (an ice sheet, standing water: render/melt.ts) lies in the weather's layers: its
+    // programs draw it, under any sky.
+    if (!weather && view.melt?.frostAny === true) this.weatherShows = programs.weatherReady(view, this.weather.programsFor(view.weather));
     // Every part of the scene (glsl/scene-parts.ts), or the debug override alone.
     const scenes = this.scenePrograms;
     scenes.length = 0;
@@ -625,25 +637,9 @@ export class Renderer {
     gl.colorMask(true, true, true, true);
   }
 
-  /**
-   * Debug (perf experiments): draw the scene with this fragment shader
-   * instead (built at once, blocking, and kept for the next switch to the same
-   * source), or null for the real one again. Drivers may optimise a new
-   * program in the background for seconds: let it run before timing it.
-   */
+  /** Debug (perf experiments): draw the scene with this fragment shader instead, or null for the real one again (render/scene-variants.ts). */
   sceneVariant(fs: string | null): void {
-    if (fs === null) {
-      this.sceneOverride = null;
-      return;
-    }
-    let p = this.sceneVariants.get(fs);
-    if (!p) {
-      p = new Program(this.gl, FULLSCREEN_VS, fs, "scene-variant");
-      p.finalize();
-      this.bindWorldSamplers(p);
-      this.sceneVariants.set(fs, p);
-    }
-    this.sceneOverride = p;
+    this.sceneOverride = fs === null ? null : this.sceneVariants.get(fs);
   }
 
   /**
@@ -721,7 +717,7 @@ export class Renderer {
       // Its passes are asked for with its own program, so they all build at once.
       if (passes) for (const pass of passes) pass.get();
       if (!prog) continue;
-      if (passes && !this.drawPrePasses(e, passes, cam, aspect, target)) continue;
+      if (passes && !drawPrePasses(gl, this.bodyScratch, e, passes, cam, aspect, target, this.bodyBox)) continue;
       if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
@@ -733,42 +729,6 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.depthMask(false);
-  }
-
-  /**
-   * The passes before entity `e`'s own (render/body-scratch.ts): each lays its stretch of the body into the scratch
-   * over what the one before left there; then the target, its viewport and blending are back, and the last scratch
-   * is bound for the look's own program (the last pass) to read. False when a pass is still building, or the body
-   * is off the target: then it is not drawn (it waits, whole).
-   */
-  private drawPrePasses(e: EntityDraw, passes: readonly ProgramBuild<Program>[], cam: CameraView, aspect: number, target: RenderTarget): boolean {
-    const { gl } = this;
-    for (const pass of passes) if (!pass.get()) return false;
-    const box = quadPixels(e, cam, aspect, target.width, target.height, this.bodyBox);
-    if (!box) return false;
-    const scratch = this.bodyScratch;
-    gl.disable(gl.BLEND);
-    for (let k = 0; k < passes.length; k++) {
-      scratch.begin(k & 1, box, target.width, target.height);
-      if (k > 0) this.bindScratch(scratch.texture((k - 1) & 1));
-      const p = passes[k]!.program!;
-      p.use();
-      p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
-      if (e.extra) p.f4v("uExtra[0]", e.extra);
-      if (k > 0) p.f2("uScratchOrigin", 0, 0);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      scratch.end();
-    }
-    target.bind();
-    gl.enable(gl.BLEND);
-    this.bindScratch(scratch.texture((passes.length - 1) & 1));
-    return true;
-  }
-
-  private bindScratch(tex: WebGLTexture): void {
-    const { gl } = this;
-    gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.bodyScratch);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
   }
 
   private bindQuadCorners(): void {

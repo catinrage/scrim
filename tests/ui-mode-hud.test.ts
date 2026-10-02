@@ -7,22 +7,27 @@
  * (`?mode=`, `?limit=`, `?minutes=`), the panel's mode links, and the Game
  * made in each mode with its roster.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { dmHud, goalText, ordinal, ranks, tdmHud } from "../src/client/looks/mode-hud-match";
 import { MODE_HUDS, modeChoices, modeHudOf } from "../src/client/looks/mode-huds";
 import { teamCss } from "../src/client/looks/team-looks";
 import { optionsFromQuery } from "../src/client/url-options";
-import { mapById } from "../src/maps";
+import { mapById, MAPS } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { barHtml, bannerHtml, clockText } from "../src/ui/mode-hud";
-import { modeUrl } from "../src/ui/mode-picker";
+import { actionsHtml, barHtml, bannerHtml, clockText, ModeHudView } from "../src/ui/mode-hud";
+import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
-import { headlessGame } from "./game-fixtures";
+import { installFakeDom } from "./fake-dom";
+import { gamesToEnd } from "./game-fixtures";
 import { addAt, RANGE, RANGE_DEF, runTicks } from "./sim-fixtures";
+
+/** The games a test makes end with it. */
+const games = gamesToEnd();
+afterEach(() => games.end());
 
 const kill = (sim: Sim, victim: Soldier, by: Soldier) => applyDamage(sim, victim.id, blow({ damage: 500, attackerId: by.id }));
 
@@ -176,8 +181,62 @@ describe("the page and the Game in a mode", () => {
     expect(modeUrl("http://x/?mode=dm", "tdm")).toBe("http://x/?mode=tdm");
   });
 
+  test("the panel's maps: the game's own in the registry's order, none of a test's; a page without a session reopens at the map's address", () => {
+    expect(mapChoices().map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
+    expect(mapChoices().find((m) => m.id === "dust-yard")?.name).toBe("Dust Yard");
+    expect(mapUrl("http://x/?mode=dm&bots=4", "dust-valley")).toBe("http://x/?mode=dm&bots=4&map=dust-valley");
+    expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");
+  });
+
+  test("the way on from a match's end: a row of the overlay's buttons, each named for what it does, escaped", () => {
+    expect(actionsHtml([])).toBe("");
+    const html = actionsHtml([
+      { id: "again", label: "Play again" },
+      { id: "leave", label: "Main <menu>" },
+    ]);
+    expect(html).toBe('<button class="text-button mode-action" type="button" data-action="again">Play again</button><button class="text-button mode-action" type="button" data-action="leave">Main &lt;menu&gt;</button>');
+  });
+
+  test("the way on takes the focus as soon as it can: asked for before the banner is up, its first action is focused as the banner comes up", () => {
+    const dom = installFakeDom();
+    try {
+      const view = new ModeHudView(dom.document.getElementById("ui") as unknown as HTMLElement);
+      const acted: string[] = [];
+      view.offer([
+        { id: "again", label: "Play again", act: () => void acted.push("again") },
+        { id: "leave", label: "Main menu", act: () => void acted.push("leave") },
+      ]);
+      const active = (): string => dom.document.activeElement.dataset.action ?? dom.document.activeElement.tagName.toLowerCase();
+      // A match over: the layer changes in the frame's update, the banner is drawn after it — nothing hidden takes the focus.
+      const sim = new Sim(RANGE, { mode: "tdm", modeOptions: { scoreLimit: 1 } });
+      const me = addAt(sim, 5.5, 3.5, { name: "Player" });
+      const viper = addAt(sim, 20.5, 3.5, { team: 1, name: "Viper" });
+      view.render(tdmHud(sim.state, me.id));
+      view.showActions(true);
+      expect([view.bannerShown, view.actions.hidden, active()]).toEqual([false, false, "body"]);
+      kill(sim, viper, me);
+      runTicks(sim, 2);
+      view.render(tdmHud(sim.state, me.id));
+      expect([view.bannerShown, active()]).toEqual([true, "again"]);
+      // Focused once: a player who moved on to "Main menu" is not pulled back by the next frame.
+      dom.document.querySelector('[data-action="leave"]')!.focus();
+      view.render(tdmHud(sim.state, me.id));
+      view.showActions(true);
+      expect(active()).toBe("leave");
+      dom.document.querySelector('[data-action="leave"]')!.click();
+      expect(acted).toEqual(["leave"]);
+      // Taken away and shown again (the pause menu was up in between): the first action has it again.
+      view.showActions(false);
+      dom.document.body.focus();
+      view.showActions(true);
+      expect(active()).toBe("again");
+    } finally {
+      dom.restore();
+    }
+  });
+
   test("a Game in each mode: its teams and roster (TDM 2 v 3 with the player, DM five bots on everyone), its knobs", () => {
-    const tdm = headlessGame({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
+    const tdm = games.make({ map: RANGE_DEF, mode: "tdm", modeOptions: { scoreLimit: 7 }, settings: { botsAi: false } }).game;
     expect(tdm.sim.state.mode.id).toBe("tdm");
     expect(tdm.sim.state.soldiers.map((s) => [s.name, s.team])).toEqual([
       ["Player", 0],
@@ -188,13 +247,13 @@ describe("the page and the Game in a mode", () => {
       ["Jackal", 1],
     ]);
     expect((tdm.sim.state.mode.state as { scoreLimit: number }).scoreLimit).toBe(7);
-    const dm = headlessGame({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
+    const dm = games.make({ map: RANGE_DEF, mode: "dm", settings: { botsAi: false } }).game;
     expect(dm.sim.state.teams.map((t) => t.def)).toEqual(["everyone"]);
     expect(dm.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper", "Hawk", "Cobra", "Falcon", "Jackal"]);
     // ?ffa in a mode of one team: its own count.
-    expect(headlessGame({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
+    expect(games.make({ map: RANGE_DEF, mode: "dm", freeForAll: true, bots: [1], settings: { botsAi: false } }).game.sim.state.relations).toEqual([1]);
     // The sandbox is today's: Viper alone.
-    expect(headlessGame({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
+    expect(games.make({ map: RANGE_DEF, settings: { botsAi: false } }).game.sim.state.soldiers.map((s) => s.name)).toEqual(["Player", "Viper"]);
   });
 });
 

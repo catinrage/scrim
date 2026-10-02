@@ -22,6 +22,11 @@
  * Everything here but `state.entities` is derived (the id map, the per-kind
  * lists, the hash): rebuilt on construction, `reset()` and a snapshot load
  * (`rebuild`). The sim holds one World (`ctx.world`).
+ *
+ * An inert store (`new World(host, true)`: a prediction's, sim/predict.ts)
+ * answers every query over its host's state and changes nothing in it: what
+ * it is asked to spawn is made and handed back but never joins the world,
+ * and what it is asked to remove stays.
  */
 import type { AreaEntity } from "../areas/types";
 import type { SimContext } from "../context";
@@ -67,6 +72,9 @@ export class World {
   /** `hasFootprints()`'s answer, valid while `version` is `footed`. */
   private footprints = false;
   private footed = -1;
+  /** `hasBlockers()`'s answer, valid while `version` is `boxed`. */
+  private boxes = false;
+  private boxed = -1;
   /** Something was removed and waits for the compaction. */
   private pending = false;
   /** Inside `Sim.step` (a removal outside it compacts at once: `dead` is never true between ticks). */
@@ -80,7 +88,11 @@ export class World {
   /** A query's candidates (reused). */
   private readonly found: HashSlot<Thing>[] = [];
 
-  constructor(private readonly host: WorldHost) {
+  /** `inert`: a store that changes nothing in its host's state (see the header). */
+  constructor(
+    private readonly host: WorldHost,
+    private readonly inert = false,
+  ) {
     this.hash = new SpatialHash(host.map.w, host.map.h);
     this.rebuild();
   }
@@ -107,6 +119,8 @@ export class World {
   private add<E extends Entity>(kind: EntityKindDef<E>, fields: EntityFields<E>, id: number): E {
     const { x, y, z, vx, vy, vz, angle, owner, team, ...own } = fields as EntityFields<Entity> & Record<string, unknown>;
     const e = { id, kind: kind.id, x, y, z, vx, vy, vz, angle, owner, team, dead: false, ...own } as unknown as E;
+    // An inert store's spawn is made, and no more: it joins nothing and nobody hears of it.
+    if (this.inert) return e;
     // In id order: after everything with a lower id (a spawn goes before the map's range at the end).
     const list = this.host.state.entities;
     let at = list.length;
@@ -122,7 +136,7 @@ export class World {
 
   /** Take an entity out of the world (`reason`: "went-off", "picked-up", "expired" …). Emits `entityEnd`. */
   remove(e: Entity, reason: string): void {
-    if (e.dead) return;
+    if (e.dead || this.inert) return;
     e.dead = true;
     this.pending = true;
     this.version++;
@@ -180,6 +194,18 @@ export class World {
       this.footprints = this.host.state.entities.some((e) => !e.dead && kindOf(e).footprint !== undefined);
     }
     return this.footprints;
+  }
+
+  /**
+   * Is there anything under `LAYER.Blocker` — a hull, a wreck, a building: what may be a solid box soldiers walk
+   * round (sim/world/blockers.ts)? A world without one skips that query as they move.
+   */
+  hasBlockers(): boolean {
+    if (this.boxed !== this.version) {
+      this.boxed = this.version;
+      this.boxes = this.host.state.entities.some((e) => !e.dead && (kindOf(e).layers & LAYER.Blocker) !== 0);
+    }
+    return this.boxes;
   }
 
   /** Forget everything derived and index `state.entities` and the soldiers afresh (construction, reset, a snapshot load). */
@@ -352,7 +378,7 @@ export class World {
 
   /** Drop the removed entities from `state.entities` (stable: the rest keep their order). */
   compact(): void {
-    if (!this.pending) return;
+    if (!this.pending || this.inert) return;
     this.pending = false;
     const list = this.host.state.entities;
     let n = 0;
