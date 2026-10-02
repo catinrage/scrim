@@ -5,7 +5,8 @@
  *
  *   brand            the S and the wordmark                      the feed: which camera, where, the hour, the sky
  *   section          where the player is, and the way back
- *   a level's panel  main: the entries · games: the list from the mode registry · setup: the rows and Start
+ *   a level's panel  main: the entries · games: the list from the mode registry · setup: the rows and Start ·
+ *                    join: two lines to type on, Connect, the addresses remembered
  *   foot             the version line                             the keys of the device in hand
  *
  * A level change swaps the panels with the kit's transition (the way the
@@ -15,6 +16,7 @@
 import { el, Writer } from "../dom";
 import { clockText } from "../format";
 import { keyHint, setFocusMark, slabButton, textButton } from "../kit/button";
+import { KitInput } from "../kit/input";
 import { KitList } from "../kit/list";
 import { focusQuietly, type NavDevice } from "../kit/nav";
 import { KitOption } from "../kit/option";
@@ -22,7 +24,9 @@ import { swapPanels, type Direction } from "../kit/transitions";
 import { skyText } from "../weather-format";
 import type { BackdropReadout } from "../../client/backdrop/director";
 import type { GameEntry } from "./games";
-import { blurbOf, focusOf, gameOf, LEVELS, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
+import { ADDRESS_MAX, shownAddress } from "../../net/address";
+import { PLAYER_NAME_MAX } from "../../net/protocol";
+import { blurbOf, draftOf, focusOf, gameOf, JOIN_ROW, joinName, LEVELS, recentOf, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
 
 export interface ViewHandlers {
   /** The pointer did something to the menu. */
@@ -59,7 +63,12 @@ export class ShellView {
   private readonly back: HTMLButtonElement;
   private readonly mark: HTMLElement;
   private readonly title: HTMLElement;
-  private readonly blurbs: Record<"main" | "games", HTMLElement>;
+  private readonly blurbs: Record<"main" | "games" | "join", HTMLElement>;
+  /** Join a server: the two lines to type on, Connect, and the addresses remembered. */
+  private readonly address: KitInput;
+  private readonly name: KitInput;
+  private readonly connect: HTMLButtonElement;
+  private readonly recents: HTMLButtonElement[];
   private readonly facts: Record<"games" | "setup", HTMLElement>;
   private readonly feed: { cam: HTMLElement; place: HTMLElement; data: HTMLElement };
   private readonly hints: HTMLElement;
@@ -112,7 +121,29 @@ export class ShellView {
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.games.setItems(data.games.map((g, i) => ({ index: two(i + 1), label: g.title })));
-    this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb") };
+    this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join") };
+    // Join a server: what is typed goes to the model as it is typed; the lines' own keys move the focus as any device does.
+    const line = (field: "address" | "name", row: number, max: number): KitInput =>
+      new KitInput({ point: () => act({ type: "point", row }), change: (text) => act({ type: "type", field, text }), key: (action) => act({ type: "nav", action }) }, max);
+    this.address = line("address", JOIN_ROW.address, ADDRESS_MAX);
+    this.name = line("name", JOIN_ROW.name, PLAYER_NAME_MAX);
+    this.connect = slabButton("Connect");
+    this.connect.classList.add("shell-start", "shell-connect");
+    this.connect.addEventListener("pointermove", () => act({ type: "point", row: JOIN_ROW.connect }));
+    this.connect.addEventListener("click", () => act({ type: "press", row: JOIN_ROW.connect }));
+    const lines = el("div", "shell-rows shell-lines");
+    lines.append(this.address.root, this.name.root);
+    const recent = el("div", "shell-recents");
+    this.recents = recentOf(data).map((url, i) => {
+      const b = el("button", "shell-recent");
+      b.type = "button";
+      b.tabIndex = -1;
+      b.append(el("span", "shell-recent-index k-label", two(i + 1)), el("span", "shell-recent-address", shownAddress(url)));
+      b.addEventListener("pointermove", () => act({ type: "point", row: JOIN_ROW.recent + i }));
+      b.addEventListener("click", () => act({ type: "press", row: JOIN_ROW.recent + i }));
+      return b;
+    });
+    if (this.recents.length > 0) recent.append(el("p", "shell-recents-title k-label k-label--dim", "Last joined"), ...this.recents);
     this.facts = { games: el("p", "shell-facts"), setup: el("p", "shell-facts") };
     this.rows = el("div", "shell-rows");
     this.start = slabButton("Start");
@@ -131,6 +162,7 @@ export class ShellView {
       main: panel("main", this.main.root, this.blurbs.main),
       games: panel("games", this.games.root, this.blurbs.games, this.facts.games),
       setup: panel("setup", this.rows, this.start, this.facts.setup),
+      join: panel("join", lines, this.connect, this.blurbs.join, recent),
     };
     const stage = el("div", "shell-stage shell-rise");
     stage.append(...LEVELS.map((l) => this.panels[l]));
@@ -168,6 +200,9 @@ export class ShellView {
     if (level === "setup") this.printSetup(state, stepped, grab);
     if (level !== "setup") this.writer.text(this.blurbs[level], blurbOf(state, this.data));
     if (level !== this.level) this.swap(state, level);
+    // (Once its panel is the one shown: a line of it takes the keyboard with the focus, and only while it is up.)
+    if (level === "join") this.printJoin(state, row, grab);
+    else this.letGo();
     this.printHints();
   }
 
@@ -196,6 +231,11 @@ export class ShellView {
   leave(): void {
     this.root.dataset.state = "out";
     for (const l of LEVELS) this.panels[l].inert = true;
+  }
+
+  /** A line of Join a server has the keyboard: what is typed is its text, and the menu's own keys stand back. */
+  get typing(): boolean {
+    return this.address.typing || this.name.typing;
   }
 
   /** The menu itself, or the settings page over it. */
@@ -244,6 +284,26 @@ export class ShellView {
     this.printFacts(this.facts.setup, gameOf(state, this.data));
   }
 
+  /** Join a server: the lines as typed, the one in focus with the keyboard; what was wrong with the address in the alarm's colour. */
+  private printJoin(state: ShellState, row: number, grab: boolean): void {
+    const draft = draftOf(state);
+    this.address.render({ label: "Address", text: draft.address, hint: "host:port" });
+    this.name.render({ label: "Your name", text: joinName(state, this.data), hint: "Player" });
+    // (A line takes the keyboard with the focus whatever device moved it there: a click into it is the pointer's own.)
+    this.address.setFocus(row === JOIN_ROW.address, true);
+    this.name.setFocus(row === JOIN_ROW.name, true);
+    setFocusMark(this.connect, row === JOIN_ROW.connect);
+    this.recents.forEach((b, i) => setFocusMark(b, row === JOIN_ROW.recent + i));
+    if (grab && row >= JOIN_ROW.connect) focusQuietly(row === JOIN_ROW.connect ? this.connect : this.recents[row - JOIN_ROW.recent]);
+    this.blurbs.join.classList.toggle("is-alarm", draft.error !== "");
+  }
+
+  /** No line has the keyboard (another level is up). */
+  private letGo(): void {
+    this.address.setFocus(false, false);
+    this.name.setFocus(false, false);
+  }
+
   private printFacts(node: HTMLElement, game: GameEntry | undefined): void {
     const text = game ? game.facts.join("|") : "";
     if (node.dataset.facts === text) return;
@@ -260,7 +320,7 @@ export class ShellView {
     const pad = this.device === "pad";
     const hints = [keyHint(pad ? ["D-pad"] : ["up", "down"], "Select")];
     if (setup) hints.push(keyHint(["left", "right"], "Change"));
-    hints.push(keyHint([pad ? "A" : "Enter"], "Confirm"));
+    hints.push(keyHint([pad ? "A" : "Enter"], this.level === "join" ? "Connect" : "Confirm"));
     if (this.level !== "main") hints.push(keyHint([pad ? "B" : "Esc"], "Back"));
     this.hints.replaceChildren(...hints);
   }

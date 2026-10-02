@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { COMMANDS, type ConsoleEnv } from "../src/client/console";
 import { ConsoleCore } from "../src/client/console/core";
+import type { JoinPort } from "../src/client/session/session";
 import { mapById } from "../src/maps";
 import { heldDef } from "../src/sim/items/inventory";
 import { modeById } from "../src/sim/teams/modes";
@@ -197,11 +198,20 @@ describe("what only the session can do", () => {
     expect([c.h.session.replaying, c.env.tapes.get("last")?.steps]).toEqual([true, steps]);
   });
 
-  test("connect and disconnect say that this build has no way to a server; a game on its own has no session", () => {
-    const c = yard();
-    expect(c.run("connect 10.0.0.2:4433")).toEqual(["error connect is not available in this build."]);
-    expect(c.run("disconnect")).toEqual(["error disconnect is not available in this build."]);
+  test("connect asks the session to join the server at that address, disconnect to leave it; a game on its own has no session", () => {
+    // (The page's way to a server, as its session is given it: here it only says who was asked.)
+    const asked: string[] = [];
+    const port: JoinPort = { join: (request) => (asked.push(request.address), { url: null, cancel: () => {} }), show: () => {} };
+    const c = sessionConsole({ map: mapById("dust-yard") }, { menu: true, menuFirst: false, join: port });
+    expect(c.run("disconnect")).toEqual(["error Not on a server."]);
+    expect(c.run("connect 10.0.0.2:4433")).toEqual(["say Joining 10.0.0.2:4433 …"]);
+    expect([c.h.session.screen, c.h.session.server, asked]).toEqual(["connecting", "10.0.0.2:4433", ["10.0.0.2:4433"]]);
+    // Leaving it is the session's `leave`: the menu is the way back, and the server is let go.
+    expect(c.run("disconnect")).toEqual([]);
+    expect([c.h.session.screen, c.h.session.server]).toEqual(["menu", null]);
     const alone = gameConsole({ map: mapById("dust-yard") });
+    expect(alone.run("connect 10.0.0.2:4433")).toEqual(["error connect is not available in this build."]);
+    expect(alone.run("disconnect")).toEqual(["error disconnect is not available in this build."]);
     games.push(alone.game);
     expect(alone.run("map dust-valley")).toEqual(["error map is the page's session's to do: this game has none."]);
     expect(alone.run("give ak47")).toEqual(["say AK-47 given."]);

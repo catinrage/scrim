@@ -11,7 +11,12 @@
  *  - `json`      the same as `server` with every message through a JSON round
  *                trip (what a text socket would add);
  *  - `predict`   (b) the server on its own clock, its states a frame behind, the
- *                local soldier predicted (tools/loopback-predict.ts).
+ *                local soldier predicted (tools/loopback-predict.ts);
+ *  - `lag`       the game on a link that takes time (`GameOptions.net`: ping
+ *                100 ± 10): the server on real time behind the loopback, the
+ *                world played out behind it, the player's own soldier
+ *                predicted and put right against every state
+ *                (client/net/timeline.ts) — what a networked frame costs.
  *
  *   bun tools/loopback-bench.ts [seconds=20] [bots=5v5] [map=dust-valley] [mode=tdm]
  *   bun tools/loopback-bench.ts --node …        # the same under V8 (Node): the desktop app's engine
@@ -51,7 +56,7 @@ import type { MatchRecipe } from "../src/sim/recipe";
 import { headlessGame, type ScriptedInput } from "../tests/game-fixtures";
 import { openPredicting } from "./loopback-predict";
 
-const WAYS = ["local", "server", "full", "json", "predict"] as const;
+const WAYS = ["local", "server", "full", "json", "predict", "lag"] as const;
 type Way = (typeof WAYS)[number];
 const LABEL: Record<Way, string> = {
   local: "local: stepped in the page (before)",
@@ -59,6 +64,7 @@ const LABEL: Record<Way, string> = {
   full: "(a) with whole states",
   json: "(a) with a JSON round trip",
   predict: "(b) server on its own clock + prediction",
+  lag: "ping 100 ± 10: play-out + prediction",
 };
 
 const MARK_START = "@@bench-start";
@@ -87,6 +93,7 @@ function optionsOf(way: Way, s: Setup): GameOptions {
   if (way === "full") return { ...base, open: openWhole };
   if (way === "json") return { ...base, wire: "json" };
   if (way === "predict") return { ...base, open: openPredicting };
+  if (way === "lag") return { ...base, net: { ping: 100, jitter: 10 } };
   return base;
 }
 

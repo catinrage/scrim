@@ -33,6 +33,12 @@ export const PLAY_FASTER = 0.5;
 /** Further behind than this (ticks: three eighths of a second) it does not catch up, it jumps: everything is where the server has it, at once. */
 export const PLAY_JUMP = 24;
 /**
+ * The most states kept waiting to be shown (two seconds' worth). A client whose frames have stopped — a hidden tab —
+ * still hears its server: what waits beyond this is shown as it arrives, so the wait never grows, and a client that
+ * comes back is two seconds behind at most (and jumps).
+ */
+export const PLAY_KEEP = 128;
+/**
  * The bridge: with less than this much known ahead of what is drawn (ticks), the play-out slows in proportion, down
  * to `BRIDGE_LEAST` of real time — a state that is a little late is met by a picture that eases, not one that stops —
  * and it never draws past the newest state: no body is carried on where nothing said it went.

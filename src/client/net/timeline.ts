@@ -31,7 +31,7 @@ import type { CommandSet } from "../../sim/sim";
 import { TICK_DT } from "../../sim/types";
 import { CommandClock } from "./command-clock";
 import { playBehind, Playout } from "./playout";
-import type { OwnPose, Prediction } from "./prediction";
+import type { OwnPose, Prediction, Said } from "./prediction";
 import { ServerClock } from "./server-clock";
 import { REPEATS } from "./tuning";
 
@@ -74,6 +74,8 @@ export interface TimelineHost {
   /** The commands of the tick about to be sent, sampled now. */
   commands(): CommandSet;
   send(message: CommandsMessage): void;
+  /** What the player's own predicted steps said of its body (client/net/prediction.ts `said`): to the replica's listeners, now. */
+  hear(said: readonly Said[]): void;
 }
 
 export class Timeline {
@@ -110,13 +112,21 @@ export class Timeline {
     this.since = now;
   }
 
-  /** A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have been coming. */
-  arrive(message: StateMessage, now: number): void {
+  /**
+   * A state arrived at `now` (ms): it waits for its time, and tells of the server's clock and of how the commands have
+   * been coming. Should more wait than are kept — no frame has shown them for a while —, the oldest are shown at once.
+   */
+  arrive(message: StateMessage, now: number, host: TimelineHost): void {
     this.clock.arrive(message.step, now);
     this.playout.push(message);
     if (message.of !== undefined && message.lead !== undefined) this.commands.heard(message.of, message.lead);
     this.held = message.held;
     this.arrived++;
+    for (let m = this.playout.spill(); m; m = this.playout.spill()) {
+      this.prediction?.restore();
+      if (this.playout.fresh) host.capture();
+      host.show(m);
+    }
   }
 
   /** The match's pace changed (the server's word, as it arrives). */
@@ -163,6 +173,11 @@ export class Timeline {
     if (prediction) {
       prediction.ease(realSeconds, commands.alpha);
       prediction.show();
+      // Its own feet, heard as they land (the record shows the body they belong to).
+      if (prediction.said.length > 0) {
+        host.hear(prediction.said);
+        prediction.said.length = 0;
+      }
     }
     if (now - this.since >= 1000) {
       this.lately.states = this.arrived;
@@ -183,7 +198,9 @@ export class Timeline {
     for (let i = 0; i < recent.length && recent[i]!.tick === tick - 1 - i; i++) back.push(recent[i]!.commands);
     recent.unshift({ tick, commands });
     if (recent.length > REPEATS) recent.length = REPEATS;
-    return back.length > 0 ? { t: "cmd", tick, commands, back } : { t: "cmd", tick, commands };
+    // (With what the picture showed of the others as they were sampled: lag compensation's to rewind to, M8b.)
+    const seen = this.playout.time;
+    return back.length > 0 ? { t: "cmd", tick, commands, back, seen } : { t: "cmd", tick, commands, seen };
   }
 
   /** How far the picture stands between the state shown before and the one shown, 0..1. */

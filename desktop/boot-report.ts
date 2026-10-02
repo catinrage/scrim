@@ -10,10 +10,14 @@
  *
  * With `--boot-offscreen` the window is off the screen (window.ts): no frames, no screenshot — the boot alone. With
  * `--boot-offscreen=boot` it is on the screen only while its frames are counted.
+ *
+ * With `--boot-net` the page joined a server: in the place of the frames, what it says of that server is posted as
+ * `"net"`, again and again, and the answers say when it is enough (desktop/net-report.ts) — then the screenshot.
  */
 import { app, type BrowserWindow } from "electron";
 import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
 import type { Log } from "./log";
+import { NET_STATUS, netReport, netStatusOf } from "./net-report";
 
 const POLL_MS = 250;
 /** Between the last program built and the frames being counted: a few frames drawn with everything ready. */
@@ -50,6 +54,8 @@ export interface BootReportOptions extends FrameReportOptions {
   readonly frames: boolean | (() => void);
   /** Give up after this long without every program built (ms). */
   readonly timeoutMs: number;
+  /** The page joined a server (`--boot-net`): post what it says of it for this long (s) in the place of the frames; null: no. */
+  readonly net: number | null;
 }
 
 export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
@@ -60,6 +66,20 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     } catch (err) {
       log(`boot report "${String(body.stage)}" not sent: ${err instanceof Error ? err.message : String(err)}`);
     }
+  };
+  /** A post whose answer is heard (its JSON; null: none, or none that reads). */
+  const ask = async (body: Record<string, unknown>): Promise<unknown> => {
+    try {
+      const res = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      return res.ok ? await res.json().catch(() => null) : null;
+    } catch {
+      return null;
+    }
+  };
+  /** The window's picture, as it is now. */
+  const shot = async (): Promise<void> => {
+    const image = await win.webContents.capturePage();
+    await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
   };
   // A page time (ms since its navigation) as ms since the app's process was created.
   const launched = launchedAt();
@@ -94,6 +114,17 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
       return;
     }
     if (!seen.report) continue;
+    if (o.net !== null && !first) {
+      // A server that is not there, or would not have the client: the page says why, and there is no match to wait for.
+      const status = netStatusOf(await read(NET_STATUS));
+      if (status?.screen === "failed") {
+        await post({ stage: "net", at: Date.now(), status });
+        await shot();
+        await post({ stage: "gpu", ...(await gpuSetup(log)) });
+        await post({ stage: "done" });
+        return;
+      }
+    }
     if (!first && seen.report.firstFrameMs !== null) {
       first = true;
       const storageRuns = await read(COUNT_RUN);
@@ -110,7 +141,12 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
     }
     if (first && seen.report.programs.allDoneMs !== null) {
       await post({ stage: "all", sinceLaunchMs: sinceLaunch(seen, seen.report.programs.allDoneMs), report: seen.report });
-      if (o.frames) {
+      if (o.net !== null) {
+        await netReport(read, ask, o.net, () => win.isDestroyed());
+        if (win.isDestroyed()) return;
+        await shot();
+        win.hide();
+      } else if (o.frames) {
         if (typeof o.frames === "function") o.frames();
         await sleep(SETTLE_MS);
         if (win.isDestroyed()) return;

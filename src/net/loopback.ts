@@ -9,9 +9,10 @@
  * it behave like the transports that will take its place:
  *
  * - `copy`: every message goes through a JSON round trip (what a text socket
- *   does to it) or a structured clone (a worker's port) — the proof that the
- *   messages are plain data, and that neither end leans on sharing objects
- *   with the other;
+ *   does to it), a structured clone (a worker's port) or the wire (net/wire:
+ *   packed to bytes and unpacked, what a binary socket does to it) — the
+ *   proof that the messages are plain data, and that neither end leans on
+ *   sharing objects with the other;
  * - `deferred`: what is sent waits for `flush()`, as a socket's messages wait
  *   for a later turn of the event loop — neither end may count on an answer
  *   inside its own call;
@@ -25,13 +26,30 @@
  */
 import { RESEND_AFTER, Way, type LaneModel, type LinkConditions } from "./conditions";
 import { GOODBYE, type Closing, type Lane, type Link, type LinkEnd } from "./link";
+import { pack, unpack } from "./wire";
 
 /** Which end a message is on its way to. */
 export type Toward = "client" | "server";
 
+/** What a loopback's messages go through on their way (`LoopbackOptions.copy`). */
+export type LoopbackCopy = "none" | "json" | "clone" | "wire";
+
+let usual: LoopbackCopy = "none";
+
+/**
+ * Tests: what the messages of a loopback made with no `copy` of its own go through from now on — "wire", and every
+ * test that plays through a loopback plays "as on a wire" (tests/as-on-a-wire.ts). The game never calls it: single
+ * player hands its objects over as they are. Returns what it was.
+ */
+export function loopbackCopy(copy: LoopbackCopy): LoopbackCopy {
+  const was = usual;
+  usual = copy;
+  return was;
+}
+
 export interface LoopbackOptions {
-  /** What a message goes through on its way: nothing (the default), a JSON round trip, a structured clone. */
-  readonly copy?: "none" | "json" | "clone";
+  /** What a message goes through on its way: nothing (the default), a JSON round trip, a structured clone, the wire's bytes. */
+  readonly copy?: LoopbackCopy;
   /** Hold what is sent until `flush()`; default: delivered before `send` returns. */
   readonly deferred?: boolean;
   /** Is this message of the unreliable lane lost on its way? (A reliable one is never asked about.) */
@@ -51,13 +69,16 @@ export interface LoopbackOptions {
   readonly seed?: number;
 }
 
-/** What went over a loopback: messages each way, and their size as JSON text when they went through it. */
+/** What went over a loopback: messages each way, and their size as JSON text or as the wire's bytes when they went through either. */
 export interface LoopbackStats {
   up: number;
   down: number;
   /** Characters of JSON sent each way (`copy: "json"` only; 0 otherwise). */
   upChars: number;
   downChars: number;
+  /** Bytes sent each way (`copy: "wire"` only; 0 otherwise). */
+  upBytes: number;
+  downBytes: number;
   /** Unreliable messages lost (`lose`; a link that takes time: its datagrams' losses). */
   lost: number;
   /** Messages a stream lost and sent again: each came late, and held up what followed (a link that takes time). */
@@ -146,7 +167,8 @@ class Hub {
   open = true;
   /** Why it closed, once it has. */
   why: Closing = GOODBYE;
-  readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, lost: 0, resent: 0 };
+  readonly stats: LoopbackStats = { up: 0, down: 0, upChars: 0, downChars: 0, upBytes: 0, downBytes: 0, lost: 0, resent: 0 };
+  private readonly copy: LoopbackCopy;
   readonly client = new End(this, "client");
   readonly server = new End(this, "server");
   /** What waits for `flush` (`deferred`): the end it goes to, the message, its lane. */
@@ -160,6 +182,7 @@ class Hub {
   constructor(private readonly options: LoopbackOptions) {
     this.client.peer = this.server;
     this.server.peer = this.client;
+    this.copy = options.copy ?? usual;
     const { up, down } = options;
     if (up || down) {
       const model = options.lanes ?? "stream";
@@ -178,12 +201,21 @@ class Hub {
       return;
     }
     let sent = message;
-    if (o.copy === "json") {
+    const copy = this.copy;
+    if (copy === "json") {
       const text = JSON.stringify(message);
       if (up) this.stats.upChars += text.length;
       else this.stats.downChars += text.length;
       sent = JSON.parse(text) as unknown;
-    } else if (o.copy === "clone") sent = structuredClone(message);
+    } else if (copy === "clone") sent = structuredClone(message);
+    else if (copy === "wire") {
+      const bytes = pack(message);
+      if (up) this.stats.upBytes += bytes.length;
+      else this.stats.downBytes += bytes.length;
+      const got = unpack(bytes);
+      if (got.bad !== undefined) throw new Error(`A loopback's own message did not survive the wire: ${got.bad}`);
+      sent = got.message;
+    }
     if (up) this.stats.up++;
     else this.stats.down++;
     if (this.ways) this.fly(up ? this.ways.up : this.ways.down, to, sent, lane);

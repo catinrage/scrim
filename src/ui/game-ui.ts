@@ -24,7 +24,7 @@ import type { DrawLists } from "../client/frame-builder";
 import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
 import { livePunch, punchedPoint } from "../client/shown-punch";
-import type { ClientContext, FrameInfo } from "../client/system";
+import { requestOf, type ClientContext, type FrameInfo } from "../client/system";
 import { sightScale } from "../sim/bot-blind";
 import { ITEMS } from "../sim/content";
 import { blindness } from "../sim/damage/status";
@@ -193,6 +193,7 @@ export class GameUi {
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, this.profile, () => ctx.sim, {
       dispatch: (a) => ctx.dispatch(a),
+      request: requestOf(ctx),
       close: () => this.setLayer("none"),
       restart: () => this.restart(),
       localId: () => ctx.localId,
@@ -206,6 +207,8 @@ export class GameUi {
     this.screens = new MatchScreens(root, ctx, { profile: this.profile, mode: this.mode, still: manual }, { layer: () => this.layer, setLayer: (layer) => this.setLayer(layer), restartMatch: () => this.restartMatch() });
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
+    // (A guest of a server has no sandbox panel: its key is not on the reminder.)
+    if (ctx.guest) this.hud.sandboxKey = false;
     // The keys the HUD prints follow the bindings (ui/key-labels.ts): now, and as the player rebinds one.
     this.printKeys();
     this.offKeys = this.profile.on((def) => {
@@ -257,8 +260,11 @@ export class GameUi {
   update(ctx: ClientContext, frame: FrameInfo): void {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
-    if (input.pressed("panel")) this.key("panel");
+    // (The sandbox's panel is its match's operator's: a guest of a server has none to open.)
+    if (input.pressed("panel") && !ctx.guest) this.key("panel");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
+    // The session's join screen is over the match (its server's link is lost): whatever menu was up here steps away.
+    if (ctx.host?.screen === "failed" && this.layer !== "none") this.setLayer("none");
     const over = ctx.host?.menu === true && ctx.host.screen === "results";
     if (over && this.layer === "none") this.setLayer("results");
     else if (!over && this.layer === "results") this.setLayer("none");

@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { CommandClock } from "../src/client/net/command-clock";
 import { playBehind, Playout } from "../src/client/net/playout";
 import { ServerClock } from "../src/client/net/server-clock";
-import { BRIDGE, BRIDGE_LEAST, BURST, LEAD_SPARE, LEAD_START, PLAY_BEHIND, PLAY_FASTER, PLAY_JUMP, STALL } from "../src/client/net/tuning";
+import { BRIDGE, BRIDGE_LEAST, BURST, LEAD_SPARE, LEAD_START, PLAY_BEHIND, PLAY_FASTER, PLAY_JUMP, PLAY_KEEP, STALL } from "../src/client/net/tuning";
 import { Rng } from "../src/core/rng";
 
 /** A tick in ms. */
@@ -160,6 +160,25 @@ describe("the play-out, behind the server's clock", () => {
     playout.drain();
     expect(playout.next()).toEqual({ step: 60, n: 1 });
     expect([playout.alpha, playout.room]).toEqual([1, 0]);
+  });
+});
+
+describe("the play-out, with nobody showing it", () => {
+  test("states that arrive while no frame runs do not pile up: past two seconds' worth, the oldest are handed out as they come", () => {
+    const playout = new Playout<{ step: number }>(0);
+    const spilled: number[] = [];
+    for (let s = 1; s <= 1000; s++) {
+      playout.push({ step: s });
+      for (let m = playout.spill(); m; m = playout.spill()) spilled.push(m.step);
+      expect(playout.waiting).toBeLessThanOrEqual(PLAY_KEEP);
+    }
+    expect(spilled).toEqual(Array.from({ length: 1000 - PLAY_KEEP }, (_, i) => i + 1));
+    // A frame comes at last: it is far behind, jumps, and the rest are shown in order.
+    playout.advance(1, 1000 - PLAY_BEHIND);
+    const shown: number[] = [];
+    for (let m = playout.next(); m; m = playout.next()) shown.push(m.step);
+    expect(shown).toEqual(Array.from({ length: PLAY_KEEP - 1 }, (_, i) => 1000 - PLAY_KEEP + 1 + i));
+    expect(playout.waiting).toBe(1);
   });
 });
 

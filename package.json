@@ -1,6 +1,8 @@
 {
   "name": "scrim",
   "version": "0.1.0",
+  "author": "",
+  "license": "UNLICENSED",
   "module": "index.ts",
   "type": "module",
   "private": true,
@@ -12,15 +14,17 @@
     "dev": "bun --hot index.ts",
     "start": "NODE_ENV=production bun index.ts",
     "server": "bun server/main.ts",
-    "build": "bun tools/build.ts",
+    "build": "bun run typecheck && bun tools/build.ts",
     "test": "bun test --parallel=8 --timeout 20000",
+    "test:wire": "bun test --preload ./tests/as-on-a-wire.ts --timeout 120000 tests/net-loopback.test.ts tests/net-conditions.test.ts tests/server-match.test.ts tests/server-commands.test.ts tests/server-interest.test.ts tests/server-golden.test.ts tests/replica-driver.test.ts tests/replay-driver.test.ts tests/boundary-driver.test.ts tests/boundary-debug-ops.test.ts tests/debug-channel.test.ts tests/interest-wired.test.ts tests/loopback-game.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p desktop",
-    "check": "bun run typecheck && bun run test && bun run build",
+    "check": "bun run typecheck && bun run test && bun tools/build.ts",
     "gate": "bash tools/merge-gate.sh",
     "shot": "bun tools/shot.ts",
-    "desktop:build": "tsc --noEmit -p desktop && bun run build && bun desktop/build.ts",
+    "desktop:build": "bun run build && bun desktop/build.ts",
     "desktop:install": "bun desktop/install.ts",
-    "desktop:check": "bun desktop/boot-check.ts"
+    "desktop:check": "bun desktop/boot-check.ts",
+    "desktop:net": "bun desktop/net-check.ts"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { APP_HOST } from "../desktop/args";
-import { bundleHandler, contentType, resolveBundleFile } from "../desktop/bundle";
+import { bundleHandler, cacheControl, contentType, resolveBundleFile } from "../desktop/bundle";
 
 describe("the bundled game on app://scrim/ (desktop/bundle.ts)", () => {
   test("a URL path names a file under the bundle; / is index.html", () => {
@@ -29,6 +29,12 @@ describe("the bundled game on app://scrim/ (desktop/bundle.ts)", () => {
     expect(contentType("C:\\g\\chunk-abc.js")).toStartWith("text/javascript");
     expect(contentType("/g/chunk-abc.css")).toStartWith("text/css");
     expect(contentType("/g/blob.bin")).toBe("application/octet-stream");
+    expect(contentType("/g/THIRD-PARTY-NOTICES.md")).toStartWith("text/markdown");
+  });
+
+  test("how long a file may be kept: for good when the bundler named it after its content, else asked for anew", () => {
+    for (const hashed of ["/g/chunk-ngj6xk3k.js", "/g/chunk-ztjmf4nj.css", "C:\\g\\scrim-256-kabn9d08.png"]) expect(cacheControl(hashed)).toBe("public, max-age=31536000, immutable");
+    for (const named of ["/g/index.html", "/g/build.json", "/g/THIRD-PARTY-NOTICES.md", "/g/chunk-short.js", "/g/third-party-notices.md"]) expect(cacheControl(named)).toBe("no-cache");
   });
 
   describe("the protocol handler", () => {
@@ -57,6 +63,21 @@ describe("the bundled game on app://scrim/ (desktop/bundle.ts)", () => {
       expect((await handle(new Request("app://scrim/..%2Fsecret.txt"))).status).toBe(404);
       expect((await handle(new Request("app://scrim/__bench", { method: "POST", body: "{}" }))).status).toBe(405);
       expect(misses.some((m) => m.includes("nope.js"))).toBe(true);
+    });
+
+    test("each file says how long it may be kept", async () => {
+      expect((await handle(new Request("app://scrim/"))).headers.get("cache-control")).toBe("no-cache");
+      expect((await handle(new Request("app://scrim/chunk-a.js"))).headers.get("cache-control")).toBe("no-cache");
+    });
+
+    test("with no host named — the production web server's (index.ts) — the bundle answers under any name, and still nothing outside it", async () => {
+      const web = bundleHandler(join(root, "game"), null);
+      for (const origin of ["http://localhost:3000", "http://192.168.1.20:4433", "https://scrim.example"]) {
+        const page = await web(new Request(`${origin}/?menu=1`));
+        expect([page.status, page.headers.get("content-type")]).toEqual([200, "text/html; charset=utf-8"]);
+        expect((await web(new Request(`${origin}/..%2Fsecret.txt`))).status).toBe(404);
+        expect((await web(new Request(`${origin}/src/main.ts`))).status).toBe(404);
+      }
     });
   });
 });

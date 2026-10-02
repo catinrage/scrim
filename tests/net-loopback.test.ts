@@ -34,12 +34,13 @@ describe("a loopback link", () => {
 
   test("by default the very object is handed over; told to copy, an equal one that shares nothing", () => {
     const sent: Note = { n: 1, body: { at: [1, 2, 3], who: null } };
-    const plain = loopback<Note, Note>();
+    // (Said outright: the tests' own default may be the wire — tests/as-on-a-wire.ts.)
+    const plain = loopback<Note, Note>({ copy: "none" });
     const got: Note[] = [];
     plain.server.receive((m) => void got.push(m));
     plain.client.send(sent);
     expect(got[0]).toBe(sent);
-    for (const copy of ["json", "clone"] as const) {
+    for (const copy of ["json", "clone", "wire"] as const) {
       const link = loopback<Note, Note>({ copy });
       const others: Note[] = [];
       link.server.receive((m) => void others.push(m));

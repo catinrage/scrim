@@ -78,11 +78,13 @@ const host = listenWs({
   fetch: (req) => {
     const path = new URL(req.url).pathname;
     if (path !== "/status") return undefined;
+    // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts.)
+    if (process.env.SCRIM_SERVER_GC === "1") Bun.gc(true);
     const memory = process.memoryUsage();
     return Response.json({
       ...dedicated.status(),
       uptime: Math.round((performance.now() - started) / 1000),
-      ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000 },
+      ticks: { budgetMs: TICK_MS, made: times.total, over: times.totalOver, worstMs: Math.round(times.worst * 1000) / 1000, cpuOver: times.cpuOver, cpuWorstMs: Math.round(times.cpuWorst * 1000) / 1000 },
       traffic: host.traffic,
       memory: { rss: memory.rss, heapUsed: memory.heapUsed },
     });
@@ -90,7 +92,7 @@ const host = listenWs({
 });
 log(`listening on ws://${config.host}:${host.port}${config.adminToken ? "; an admin token is set" : ""}${config.compress ? "; compressing" : ""}`);
 
-const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds), timed: (took, late) => times.add(took, late) });
+const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds), timed: (took, late, cpu) => times.add(took, late, cpu) });
 
 // Every `logEvery` seconds: what the ticks took, and what went over the sockets since the last line.
 let sent = 0;
@@ -106,7 +108,8 @@ const report =
         received = host.traffic.receivedChars;
         const each = status.players > 0 ? ` (${(out / status.players).toFixed(1)} a player)` : "";
         log(
-          `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER` : ""}; late ${t.late.p99} ms p99; ` +
+          `ticks: ${t.took.mean} ms mean, ${t.took.p99} p99, ${t.took.max} max of ${TICK_MS.toFixed(1)}${t.took.over > 0 ? `, ${t.took.over} OVER` : ""}; ` +
+            `cpu ${t.cpu.mean} ms mean, ${t.cpu.max} max${t.cpu.over > 0 ? `, ${t.cpu.over} OVER` : ""}; late ${t.late.p99} ms p99; ` +
             `${status.players} playing, ${status.bots} bots; out ${out.toFixed(1)} KB/s${each}, in ${into.toFixed(1)} KB/s; heap ${(process.memoryUsage().heapUsed / 1048576).toFixed(0)} MB`,
         );
       }, config.logEvery * 1000)

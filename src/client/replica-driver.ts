@@ -54,7 +54,7 @@ import type { Replay } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
-import { Prediction, type OwnPose } from "./net/prediction";
+import { BODY_EVENTS, Prediction, type OwnPose, type Said } from "./net/prediction";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 
 /** A match's server in this process, as its client's driver uses it (server/match-server.ts `MatchServer` is one). */
@@ -101,6 +101,9 @@ export interface ReplicaOptions {
    */
   readonly pass?: (realSeconds: number) => void;
 }
+
+/** The number within its tick of an event the client's own prediction said (`EventStamp.seq`): the server's count from 0. */
+export const PREDICTED = -1;
 
 /** With `watch`: every one of the first states is checked, then one in this many. */
 const WATCH_ALL = 48;
@@ -185,6 +188,7 @@ export class ReplicaDriver implements SimDriver {
       },
       commands: () => this.sample!(),
       send: (message) => this.link.send(message, "unreliable"),
+      hear: (said) => this.hearOwn(said),
     };
     link.receive((message) => this.take(message));
   }
@@ -266,6 +270,11 @@ export class ReplicaDriver implements SimDriver {
   /** The server in this process (tests; undefined: it is elsewhere). */
   get server(): ListenServer | undefined {
     return this.o.server;
+  }
+
+  /** The match's server is elsewhere (`SimDriver.remote`). */
+  get remote(): boolean {
+    return this.o.server === undefined;
   }
 
   advance(realSeconds: number, commands: () => CommandSet): number {
@@ -413,7 +422,7 @@ export class ReplicaDriver implements SimDriver {
   private apply(message: ServerMessage): void {
     if (message.n !== this.seen + 1) throw new Error(`The server's message ${message.n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
     this.seen = message.n;
-    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now()) : this.show(message);
+    if (message.t === "state") return this.timeline ? this.timeline.arrive(message, this.now(), this.host) : this.show(message);
     if (message.t === "clock") {
       this.scale = this.loop.timeScale = message.scale;
       this.timeline?.pace(message.scale, this.now());
@@ -443,7 +452,7 @@ export class ReplicaDriver implements SimDriver {
       throw new Error(WRITTEN);
     }
     if (message.snapshot) loadWhole(replica, message.snapshot);
-    else if (message.patch) applyState(replica, message.patch);
+    else applyState(replica, message.patch ?? null, message.tick);
     if (this.o.watch) this.sealed = this.seen < WATCH_ALL || this.seen % WATCH_EVERY === 0 ? replica.stateHash() : null;
     this.ack = message.ack;
     this.step = message.step;
@@ -454,7 +463,7 @@ export class ReplicaDriver implements SimDriver {
     // (server/match-server.ts `follow`: the server says `you` only for what no event tells).
     for (const e of message.events) if (e.type === "control" && (e as WireEvent<"control">).payload.fromId === this.you) this.you = (e as WireEvent<"control">).payload.soldierId;
     if (message.answers) for (const answer of message.answers) if (this.awaited.has(answer.seq)) this.answers.set(answer.seq, answer);
-    hearEvents(replica, message.events, fresh);
+    hearEvents(replica, this.unsaid(message), fresh);
     // Whoever asked to hear an answer hears it now: the state that shows what the action did is here, and its events were heard.
     if (message.answers && this.hearers.size > 0) {
       for (const answer of message.answers) {
@@ -463,6 +472,31 @@ export class ReplicaDriver implements SimDriver {
         this.hearers.delete(answer.seq);
         hear(answer.error === undefined ? answer.result : undefined, answer.error);
       }
+    }
+  }
+
+  /**
+   * A state's events, less what the player's own predicted steps have said already (client/net/prediction.ts: its
+   * footsteps, its stance, its torch — heard as its picture made them, not again a round trip later).
+   */
+  private unsaid(message: StateMessage): readonly WireEvent[] {
+    const prediction = this.timeline?.prediction;
+    const events = message.events;
+    if (!prediction || events.length === 0) return events;
+    // (An event's tick is the sim's; the prediction counts the server's: the state names both.)
+    const said = (e: WireEvent): boolean => BODY_EVENTS.has(e.type) && prediction.says((e.payload as { soldierId: number }).soldierId, message.step - (message.tick - e.tick));
+    return events.some(said) ? events.filter((e) => !said(e)) : events;
+  }
+
+  /** The player's own predicted steps said these (`TimelineHost.hear`): the replica's listeners hear them now, each with the tick it is of. */
+  private hearOwn(said: readonly Said[]): void {
+    const replica = this.replica;
+    if (!replica) return;
+    try {
+      for (const e of said) replica.events.publish(e.type, e.payload, { tick: e.tick, seq: PREDICTED });
+      replica.events.rethrow();
+    } catch (error) {
+      this.failed ??= { error };
     }
   }
 
