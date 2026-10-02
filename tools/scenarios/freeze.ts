@@ -21,15 +21,15 @@ type Snap = (n: string) => Promise<void>;
 const drop = (page: Page, by: number, x: number, y: number, fuse: number): Promise<unknown> =>
   run(
     page,
-    `(() => { const s = __echo.game.sim.soldier(${by}); __echo.ext.projectiles.launch({ soldierId: ${by}, def: "freeze-grenade", item: "freeze-grenade", owner: ${by}, team: s.team, x: ${x}, y: ${y}, z: 0.06, vx: 0.4, vy: -0.2, vz: 0, fuse: ${fuse}, spinRate: 3 }); })()`,
+    `(() => { const s = __scrim.game.sim.soldier(${by}); __scrim.ext.projectiles.launch({ soldierId: ${by}, def: "freeze-grenade", item: "freeze-grenade", owner: ${by}, team: s.team, x: ${x}, y: ${y}, z: 0.06, vx: 0.4, vy: -0.2, vz: 0, fuse: ${fuse}, spinRate: 3 }); })()`,
   );
 
 /** What the areas and the statuses are doing (the run's log). */
 async function logState(page: Page, label: string): Promise<void> {
   const s = await run(
     page,
-    `JSON.stringify({ areas: __echo.ext.areas.stats(), frost: __echo.ext.areas.list().filter((a) => a.def === "frost").map((a) => ({ age: +a.age.toFixed(2), strength: +a.strength.toFixed(2) })),
-      soldiers: __echo.game.sim.state.soldiers.map((s) => ({ id: s.id, hp: s.hp, status: s.status.map((i) => i.id + ":" + i.hold.toFixed(2)).join(",") })) })`,
+    `JSON.stringify({ areas: __scrim.ext.areas.stats(), frost: __scrim.ext.areas.list().filter((a) => a.def === "frost").map((a) => ({ age: +a.age.toFixed(2), strength: +a.strength.toFixed(2) })),
+      soldiers: __scrim.game.sim.state.soldiers.map((s) => ({ id: s.id, hp: s.hp, status: s.status.map((i) => i.id + ":" + i.hold.toFixed(2)).join(",") })) })`,
   );
   console.log(`[freeze] ${label}: ${s}`);
 }
@@ -48,7 +48,7 @@ export const FREEZE_SCENARIOS: Scenarios = {
     await put(page, chilled, 32.6, 25.6, -0.3);
     await put(page, later, 40.7, 24.0, Math.PI * 0.85);
     // Past their spawn protection (it keeps a freeze off).
-    await run(page, `__echo.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
+    await run(page, `__scrim.game.sim.state.soldiers.forEach((s) => { s.spawnGuard = 0; })`);
     await hold(page, 0.3);
     // The first: by the south wall, south of the sandbags — the frozen soldier a metre off it, the chilled one in its frost.
     await drop(page, me!, 35.0, 25.4, 0.25);

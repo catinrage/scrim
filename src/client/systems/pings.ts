@@ -4,7 +4,7 @@
  * the wheel (ui/ping-wheel.ts); the pings the player's side sees as markers in the world and at the screen's edge
  * (ui/ping-marks.ts), and as their list for the radar (`shownPings`: ui/game-ui.ts draws it); the rings a new ping sends
  * across the floor (glow fronts: drawn over the fog of war); "Too many pings". Its chime is the audio director's
- * (audio/cues.ts). Registers __echo.ext.pings.
+ * (audio/cues.ts). Registers __scrim.ext.pings.
  */
 import { PINGS } from "../../sim/content";
 import { blindness } from "../../sim/damage/status";

@@ -3,12 +3,13 @@
  * ui/status-row.ts): what they show of the sim's generic channel
  * (`Soldier.busy`), of the statuses a soldier carries and of what it wears.
  */
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { applyStatus } from "../src/sim/damage/status";
 import { TICK_DT } from "../src/sim/types";
-import { BREAK_LABELS, channelOf } from "../src/ui/channel-bar";
+import { BREAK_LABELS, ChannelBar, channelOf } from "../src/ui/channel-bar";
 import { statusChips, statusLeft, wornChips } from "../src/ui/status-row";
+import { installFakeDom, type FakeDom } from "./fake-dom";
 import { addAt, cmd, hold, rangeSim, runTicks } from "./sim-fixtures";
 
 const from = { source: "world", by: -1 };
@@ -39,6 +40,32 @@ describe("the channel dial", () => {
     runTicks(sim, 2, (i) => new Map([[s.id, cmd(i === 0 ? { equip: 0 } : {})]]));
     expect(channelOf(s)!.label).toBe("Mask off");
     expect(BREAK_LABELS.hurt).toMatch(/Hit/);
+  });
+});
+
+describe("the channel dial on the page", () => {
+  let dom: FakeDom;
+  beforeAll(() => {
+    dom = installFakeDom();
+  });
+  afterAll(() => dom.restore());
+
+  test("a dial that does not change writes nothing: its phase goes to the DOM when it changes (an attribute written is a restyle, whatever it says)", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 3.5, 4.5);
+    sim.give(s.id, "bandage");
+    s.drawTimer = 0;
+    const bar = new ChannelBar(document.body, (type, fn) => sim.events.on(type, fn), () => s.id);
+    // Every write of a data-* attribute of the dial, as the page would see it (a MutationObserver counts each).
+    const writes: string[] = [];
+    const data = bar.root.dataset;
+    Object.defineProperty(bar.root, "dataset", { value: new Proxy(data, { set: (t, key, value) => (writes.push(`${String(key)}=${String(value)}`), Reflect.set(t, key, value)) }) });
+    for (let frame = 0; frame < 5; frame++) bar.render(s, 1);
+    expect(writes).toEqual(["phase=idle"]);
+    hold(sim, s.id, cmd({ buttons: BUTTON.Fire }), 0.5);
+    for (let frame = 0; frame < 5; frame++) bar.render(s, 1);
+    expect(writes).toEqual(["phase=idle", "phase=running"]);
+    bar.dispose();
   });
 });
 

@@ -169,7 +169,8 @@ export class ChannelBar {
     } else if (this.phase === "running") {
       this.phase = "idle";
     }
-    this.root.dataset.phase = this.phase;
+    // (Through the writer: an attribute set to what it already says is still a write, and a restyle.)
+    this.w.data(this.root, "phase", this.phase);
     this.w.prop(this.root, "--fade", clamp01(this.fade / (this.phase === "done" ? DONE_HOLD : BROKEN_HOLD)).toFixed(3));
   }
 
