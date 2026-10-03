@@ -17,7 +17,7 @@ export const GAME_FILES: readonly RegExp[] = [
   /^index\.html$/,
   /^chunk-[a-z0-9]{8}\.(?:js|css)$/,
   // What the page and the stylesheet name that is not inlined: an image, by its content's hash (the faces are inlined).
-  /^[\w.-]+-[a-z0-9]{8}\.(?:png|jpg|webp|svg|woff2)$/,
+  /^[\w.-]+-[a-z0-9]{8}\.(?:png|jpg|webp|svg|woff2|mp3)$/,
   // The build's number (tools/build-info.ts) and the third-party notices (tools/notices.ts).
   /^build\.json$/,
   /^THIRD-PARTY-NOTICES\.md$/,
