@@ -45,6 +45,7 @@ import { BUILD, buildLabel } from "../../core/build-info";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
+import { playThemeMusic, stopThemeMusic } from "../kit/theme";
 import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
@@ -129,6 +130,7 @@ export class Shell implements MenuHandle {
   private disposed = false;
   /** What the feed last printed, in short. */
   private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
+  private musicStarted = false;
 
   constructor(
     game: Game,
@@ -232,6 +234,7 @@ export class Shell implements MenuHandle {
   leave(): void {
     if (this.disposed) return;
     this.leaving = true;
+    stopThemeMusic();
     this.view.leave();
   }
 
@@ -251,6 +254,12 @@ export class Shell implements MenuHandle {
   private update(ctx: ClientContext, frame: FrameInfo): void {
     const director = this.director;
     if (this.disposed || !director) return;
+    
+    if (this.audio && this.audio.uiReady && !this.musicStarted) {
+      this.musicStarted = true;
+      playThemeMusic(this.audio);
+    }
+    
     this.nav.update(ctx.input, frame.realDt);
     this.settings?.update();
     const cut = this.feed.tick(frame.realDt, director.shown);
@@ -281,6 +290,7 @@ export class Shell implements MenuHandle {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    stopThemeMusic();
     this.opts.keep?.(this.state);
     this.offDebug();
     this.offProfile();
