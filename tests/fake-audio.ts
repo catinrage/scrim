@@ -8,8 +8,10 @@
  *
  * Its clock is the test's (`currentTime`, moved with `advance`); its state
  * and its suspend / resume / close are real and settle a moment later, in
- * the order asked, as a browser's do (`settled`). Nodes do nothing else:
- * any param can be read, set and automated.
+ * the order asked, as a browser's do (`settled`). As a browser's, a node
+ * cannot be connected to a node (or a param) of another context: the
+ * connect throws. Nodes do nothing else: any param can be read, set and
+ * automated, and a file decodes to a second of silence.
  */
 
 type Listener = () => void;
@@ -71,7 +73,10 @@ export class FakeNode {
   }
 
   connect(to: FakeNode | FakeParam): FakeNode | FakeParam {
-    this.outputs.add(to instanceof FakeParam ? to.owner : to);
+    const node = to instanceof FakeParam ? to.owner : to;
+    // (A browser's words: the interface's bus has a context of its own, and the world's nodes are refused it.)
+    if (node.ctx !== this.ctx) throw new DOMException("Failed to execute 'connect' on 'AudioNode': cannot connect to an AudioNode belonging to a different audio context.", "InvalidAccessError");
+    this.outputs.add(node);
     return to;
   }
 
@@ -155,10 +160,8 @@ export class FakeAudioContext {
   private pending: Promise<void> = Promise.resolve();
 
   constructor() {
-    FakeAudioContext.made.push(this);
-    this.destination = new FakeNode(this, "destination");
     // Every node it is asked to create is one of the fake's.
-    return new Proxy(this, {
+    const self = new Proxy(this, {
       get: (target, key, receiver) => {
         if (typeof key === "string" && key.startsWith("create") && !(key in target)) {
           return () => {
@@ -170,6 +173,10 @@ export class FakeAudioContext {
         return Reflect.get(target, key, receiver);
       },
     });
+    // (The context is the proxy — what the page is given: its nodes, its destination and `made` all name that one.)
+    FakeAudioContext.made.push(self);
+    this.destination = new FakeNode(self, "destination");
+    return self;
   }
 
   private later(state: FakeAudioContext["state"]): Promise<void> {
@@ -222,6 +229,12 @@ export class FakeAudioContext {
   createBuffer(channels: number, length: number, sampleRate: number): unknown {
     const data = Array.from({ length: channels }, () => new Float32Array(length));
     return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (c: number) => data[c]! };
+  }
+
+  /** A file decoded (whatever its bytes): a second of stereo silence, a moment later — a browser's decode is never at once. */
+  async decodeAudioData(_data: ArrayBuffer): Promise<unknown> {
+    await Promise.resolve();
+    return this.createBuffer(2, this.sampleRate, this.sampleRate);
   }
 
   /**
