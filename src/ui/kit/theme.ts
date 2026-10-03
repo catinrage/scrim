@@ -1,5 +1,8 @@
 import type { AudioCore } from "../../audio/engine";
 
+// @ts-ignore
+import themeUrl from "../../../assets/sounds/theme.mp3";
+
 let themeBuffer: AudioBuffer | null = null;
 let loadPromise: Promise<void> | null = null;
 let currentSource: AudioBufferSourceNode | null = null;
@@ -14,7 +17,7 @@ export function playThemeMusic(core: AudioCore) {
   } else if (!loadPromise) {
     loadPromise = (async () => {
       try {
-        const res = await fetch("../assets/sounds/theme.mp3");
+        const res = await fetch(themeUrl);
         if (!res.ok) throw new Error("Missing theme music");
         const ctx = core.ctx;
         if (!ctx) return;
