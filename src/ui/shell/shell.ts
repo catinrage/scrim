@@ -257,7 +257,7 @@ export class Shell implements MenuHandle {
     
     if (this.audio && this.audio.uiReady && !this.musicStarted) {
       this.musicStarted = true;
-      playThemeMusic(this.audio);
+      void playThemeMusic(this.audio);
     }
     
     this.nav.update(ctx.input, frame.realDt);

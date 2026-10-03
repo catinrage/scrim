@@ -17,6 +17,7 @@ import type { Game } from "../src/client/game";
 import { mapById } from "../src/maps";
 import { BUTTON } from "../src/sim/command";
 import { UiSounds } from "../src/ui/kit/sounds";
+import { playThemeMusic, stopThemeMusic } from "../src/ui/kit/theme";
 import { FakeAudioContext, withFakeAudio, type FakeNode } from "./fake-audio";
 import { headlessGame } from "./game-fixtures";
 
@@ -128,6 +129,55 @@ describe("the interface's sound has a context of its own", () => {
       expect(face.nodes.length).toBe(idle);
       game.dispose();
       expect(face.nodes.length).toBe(idle);
+    });
+  });
+
+  test("the main menu's theme is made in the interface's context and loops on its bus until the menu leaves — the world's nodes cannot be connected to it", async () => {
+    await withFakeAudio(async () => {
+      const { core, world, face } = engine();
+      const fetched: string[] = [];
+      let status = 503;
+      const realFetch = globalThis.fetch;
+      const realWarn = console.warn;
+      globalThis.fetch = (async (url: string | URL | Request) => {
+        fetched.push(String(url));
+        return new Response(new Uint8Array(16), { status });
+      }) as typeof fetch;
+      // (The load that fails says so in the console: not this test's to print.)
+      console.warn = () => {};
+      try {
+        const themes = (): FakeNode[] => started(face).filter((n) => n.kind === "BufferSource");
+        const quiet = face.census();
+        const idle = world.nodes.length;
+        // A load that fails plays nothing, and the next menu tries again.
+        await playThemeMusic(core);
+        expect(themes()).toHaveLength(0);
+        status = 200;
+        await playThemeMusic(core);
+        expect(fetched).toHaveLength(2);
+        expect(themes()).toHaveLength(1);
+        const source = themes()[0]!;
+        expect([(source as unknown as AudioBufferSourceNode).loop, reaches(source, core.ui), reaches(source, face.destination)]).toEqual([true, true, true]);
+        expect(source.startedAt).toBeGreaterThanOrEqual(face.currentTime);
+        expect(face.census().endless).toBe(1);
+        // Nothing of it in the world's context.
+        expect(world.nodes.length).toBe(idle);
+        // Asked again (every frame of the menu may): the one already playing goes on.
+        await playThemeMusic(core);
+        expect(themes()).toHaveLength(1);
+        // The menu leaves: it stops, and nothing of it is left on the bus.
+        stopThemeMusic();
+        expect(source.stopAt).toBeDefined();
+        expect(face.census()).toMatchObject({ live: quiet.live, endless: 0 });
+        // A menu that comes back after a match plays it again, from the buffer decoded the first time.
+        await playThemeMusic(core);
+        expect(themes()).toHaveLength(2);
+        expect(fetched).toHaveLength(2);
+      } finally {
+        stopThemeMusic();
+        globalThis.fetch = realFetch;
+        console.warn = realWarn;
+      }
     });
   });
 
