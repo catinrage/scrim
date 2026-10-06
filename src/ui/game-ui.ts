@@ -371,7 +371,9 @@ export class GameUi {
       this.root.classList.toggle("is-feed", feed !== null && feed.up > 0.5);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null && !(feed && feed.up > 0.5);
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
-      this.drawRadar(ctx, frame, me, out);
+      // (A match played without a radar shows none: its rule, sim/state.ts `radar`.)
+      this.radar.root.hidden = !ctx.sim.rules.radar;
+      if (ctx.sim.rules.radar) this.drawRadar(ctx, frame, me, out);
       // Manning a mortar: its targeting view over the world (ui/targeting-model.ts).
       const tg = this.menuOpen ? null : targetingModel(ctx.sim, me, ctx.camera, ctx.aspect(), w, h, at ?? { x: w / 2, y: h / 2 }, this.targeting.shells);
       this.targeting.render(tg, w, h, frame.time);
@@ -387,6 +389,8 @@ export class GameUi {
     // Friends' tags where the eye sees them (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
     // — but under the sandbox's debug view (its operator's, in a mode that has the tools), and for a watcher with no body.
     const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
+    // (Allies' tags are the match's rule: `nameTags`, on unless its host says otherwise.)
+    const tagged = (s: KnownSoldier): boolean => friend(s) && ctx.sim.rules.nameTags;
     const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && toolsOn(st));
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
     const aspect = ctx.aspect();
@@ -396,7 +400,7 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => tagOver({ own: s.id === ctx.localId, friend: friend(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
+      (s) => tagOver({ own: s.id === ctx.localId, friend: tagged(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),

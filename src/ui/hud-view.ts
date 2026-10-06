@@ -135,6 +135,9 @@ export class HudView {
     w.prop(p["hp-bar"]!, "--fill", m.hpFill.toFixed(3));
     w.prop(p["armour-bar"]!, "--fill", m.armourFill.toFixed(3));
     p["hp-bar"]!.classList.toggle("is-low", m.alive && m.hp <= LOW_HP);
+    // Health coming back by itself (the rules' regeneration): a slow light along the bar, the cross breathing.
+    p["hp-bar"]!.classList.toggle("is-mending", m.mending);
+    p.hp!.classList.toggle("is-mending", m.mending);
 
     this.renderStrip(m);
     p.ammo!.classList.toggle("is-none", !m.hasAmmo);
