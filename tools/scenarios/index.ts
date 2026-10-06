@@ -146,6 +146,8 @@ export function pageMapFor(name: string): string {
   if (name in HEIST_LEVEL_SCENARIOS) return "depot";
   // Strike's first map (src/maps/dust-strike).
   if (name in STRIKE_MAP_SCENARIOS) return "dust-strike";
+  // Strike over a link: its page warmed up on the map its server plays (tools/scenarios/strike-online.ts).
+  if (name in STRIKE_ONLINE_SCENARIOS) return "dust-strike";
   return name in VALLEY_SCENARIOS || name in EMPLACEMENT_SCENARIOS || name in DRONE_SCENARIOS || name in VEHICLE_SCENARIOS || name in BOOT_SCENARIOS || name in FIRE_LOOK_SCENARIOS ? "dust-valley" : "dust-yard";
 }
 
