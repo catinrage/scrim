@@ -570,3 +570,112 @@ body.shell-on #view {
   animation: none !important;
   transition: none !important;
 }
+
+/* ------------------------------------------------------------ a setup's rules */
+
+/*
+ * A setup's Rules (ui/shell/rules-view.ts): the header among the setup's own rows, its label lit while they are open,
+ * and the rules' rows in a column of their own in the margin — where Host a game's notes stand — on a pool of shade,
+ * under their groups' headings, scrolled with its edges fading where more of it lies beyond.
+ */
+.shell-rules-head .k-option-label > span:first-child {
+  transition: color var(--k-mid) ease;
+}
+
+.shell-rules-head.is-open .k-option-label > span:first-child {
+  color: var(--k-gold);
+}
+
+.shell-rules {
+  position: absolute;
+  left: 34.4em;
+  top: 0.15em;
+  width: 24.5em;
+  z-index: 0;
+  text-shadow: var(--k-legible);
+}
+
+.shell-rules[hidden] {
+  display: none;
+}
+
+/* (The pool ends inside its own box, as the notes' does.) */
+.shell-rules::before {
+  content: "";
+  position: absolute;
+  inset: -4em -6em -4.5em -5.5em;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.78), rgba(var(--k-ink-rgb), 0.6) 52%, rgba(var(--k-ink-rgb), 0.24) 80%, rgba(var(--k-ink-rgb), 0) 100%);
+}
+
+.shell-rules-title {
+  position: relative;
+  margin: 0 0 0.5em;
+  padding-left: 1.5em;
+}
+
+/* (The gold tick of a game's facts.) */
+.shell-rules-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.24em;
+  width: 0.58em;
+  height: 0.58em;
+  background: var(--k-gold);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.shell-rules-box {
+  position: relative;
+  max-height: 22.5em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.shell-rules-box::-webkit-scrollbar {
+  display: none;
+}
+
+.shell-rules-box[data-above="true"] {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 2.6em);
+}
+
+.shell-rules-box[data-below="true"] {
+  mask-image: linear-gradient(to top, transparent 0, #000 2.6em);
+}
+
+.shell-rules-box[data-above="true"][data-below="true"] {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 2.6em, #000 calc(100% - 2.6em), transparent 100%);
+}
+
+.shell-rules-group {
+  margin: 1.1em 0 0.15em !important;
+}
+
+.shell-rules-group:first-child {
+  margin-top: 0.2em !important;
+}
+
+/* A rule's row: the kit's option row, a step smaller, with room for its longer names. */
+.shell-rule-row {
+  grid-template-columns: 12.4em minmax(0, 1fr) 1.5em 1.5em;
+  height: 2.05em;
+}
+
+.shell-rule-row .k-option-value {
+  font-size: 1.34em;
+}
+
+/* "changed": in gold, beside the name — what differs from the game's own. */
+.shell-rule-row .k-option-note {
+  color: var(--k-gold);
+  opacity: 0.85;
+}
+
+/* Host a game: its notes step back while the rules stand in their place. */
+.shell-host-notes.is-behind {
+  visibility: hidden;
+}

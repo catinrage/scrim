@@ -23,6 +23,14 @@ export interface SettingsWorld {
   readonly backdrop?: boolean;
   /** The player does not run it (a server's match elsewhere): its rules are its server's, and the page changes none. */
   readonly guest?: boolean;
+  /** Its match rules (sim/match-rules/), as it plays them and as they are asked for (client/match-rule-port.ts); absent: none to ask. */
+  readonly matchRules?: MatchRulePort;
+}
+
+/** A world's match rules: one as it is now (undefined: no such rule in its match), and the way to ask for another (false: not taken). */
+export interface MatchRulePort {
+  get(id: string): SettingValue | undefined;
+  set(id: string, value: SettingValue): boolean;
 }
 
 /** The page's root, as far as a setting touches it (the document's element). */
@@ -80,6 +88,13 @@ const APPLIERS: Readonly<Record<ApplyKind, Applier>> = {
     if (!t.window) return false;
     t.window.setMode(String(value));
     return true;
+  },
+  // A match rule: through its field of the world's settings where it is one (the game's own requests ask for it), else
+  // asked of the match itself.
+  rule(def, value, t) {
+    if (def.field) return APPLIERS.field(def, value, t);
+    if (!def.rule || !worldTakes(t.world, def)) return false;
+    return t.world.matchRules?.set(def.rule, value) ?? false;
   },
 };
 

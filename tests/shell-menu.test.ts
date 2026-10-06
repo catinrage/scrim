@@ -12,6 +12,7 @@ import { GAME_OPTIONS, optionsFromQuery } from "../src/client/url-options";
 import { PRESET_WIND } from "../src/client/weather";
 import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
+import { rulesOf } from "../src/sim/match-rules";
 import { modeById, modes } from "../src/sim/teams/modes";
 import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
 import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
@@ -160,6 +161,8 @@ describe("a match's setup", () => {
       ["difficulty", "Difficulty", "", "Normal"],
       ["hour", "Time", "", "18:00 · Golden hour"],
       ["weather", "Weather", "", "Clear"],
+      // The match rules it offers, closed (ui/shell/rules.ts).
+      ["rules", "Rules", "", `${rulesOf("tdm").length} rules`],
     ]);
     // A free-for-all has one row of bots, plainly named.
     const dm = menuGames().find((g) => g.id === "dm")!;
@@ -227,6 +230,7 @@ describe("a match's setup", () => {
       ["difficulty", "Difficulty", "", "Normal"],
       ["hour", "Time", "", "01:00 · Night"],
       ["weather", "Weather", "", "Clear"],
+      ["rules", "Rules", "", `${rulesOf("heist").length} rules`],
     ]);
     // As the page opens it by itself: the mode alone, in the address and in the plan — its night is the mode's own.
     expect(matchUrl("http://localhost:4433/?menu=1", job, heist())).toBe("http://localhost:4433/?mode=heist");
@@ -376,8 +380,8 @@ describe("the menu's navigation", () => {
     const setup = run(initialState(), [nav("accept"), ...Array.from({ length: at }, () => nav("down")), nav("accept")]).state;
     const rows = rowsOf(setup, data);
     const row = (field: string): number => rows.findIndex((r) => r.field === field);
-    // Up from Start: the weather; round the top: Start again.
-    const weather = run(setup, [nav("up")]);
+    // Up from Start: the Rules (closed), then the weather; round the top: Start again.
+    const weather = run(setup, [nav("up"), nav("up")]);
     expect(focusOf(weather.state)).toBe(row("weather"));
     const rain = run(weather.state, [nav("right"), nav("right"), nav("right")]);
     expect(rain.state.setup?.weather).toBe("rain");

@@ -204,7 +204,7 @@ export const gameOf = (state: ShellState, data: ShellData): GameEntry | undefine
 /** The setup's rows as printed (empty before a game is picked). */
 export function rowsOf(state: ShellState, data: ShellData): SetupRow[] {
   const game = gameOf(state, data);
-  return state.setup && game ? setupRows(state.setup, game, data.choices) : [];
+  return state.setup && game ? setupRows(state.setup, game, data.choices, data.baseline) : [];
 }
 
 /** Rows that can take the focus at the state's level: the entries, the games, or the setup's rows and Start after them. */
@@ -258,7 +258,7 @@ function move(state: ShellState, dir: 1 | -1, data: ShellData): Step {
 function adjustHosted(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   const row = hostRowsOf(state, data)[focusOf(state)];
   if (!state.host || !row) return same(state);
-  const host = adjustHost(state.host, row.field, dir, data.choices);
+  const host = adjustHost(state.host, row.field, dir, data.choices, hostGameOf(state, data));
   return host === state.host ? same(state, sound("deny")) : { state: { ...state, host }, effects: [sound("adjust")] };
 }
 
@@ -266,9 +266,12 @@ function adjustHosted(state: ShellState, dir: 1 | -1, data: ShellData): Step {
 function host(state: ShellState, data: ShellData): Step {
   const game = hostGameOf(state, data);
   if (!state.host || !game) return same(state);
-  const made = hostSetup(state.host, data.name ?? "");
-  // (What is wrong is said beside the rows, and the focus goes to the line it is about.)
-  if (made.error !== undefined) return { state: { ...withFocus(state, hostRowsOf(state, data).length), host: { ...state.host, error: made.error } }, effects: [sound("deny")] };
+  const made = hostSetup(state.host, data.name ?? "", game);
+  // (What is wrong is said beside the rows — the rules, open there, close to say it —, and the focus goes to the line it is about.)
+  if (made.error !== undefined) {
+    const told: ShellState = { ...state, host: { ...state.host, setup: { ...state.host.setup, rulesOpen: false }, error: made.error } };
+    return { state: withFocus(told, hostRowsOf(told, data).length), effects: [sound("deny")] };
+  }
   return { state: { ...state, host: { ...state.host, error: "" } }, effects: [sound("start"), { type: "host", setup: made.setup, game, draft: state.host }] };
 }
 
@@ -279,7 +282,7 @@ function adjust(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   const row = rowsOf(state, data)[focusOf(state)];
   // On Start there is nothing to step.
   if (!row) return same(state);
-  const setup = adjustSetup(state.setup, row.field, dir, data.choices, gameOf(state, data));
+  const setup = adjustSetup(state.setup, row.field, dir, data.choices, gameOf(state, data), data.baseline);
   return setup === state.setup ? same(state, sound("deny")) : { state: { ...state, setup }, effects: [sound("adjust")] };
 }
 

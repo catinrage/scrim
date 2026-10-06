@@ -5,6 +5,7 @@
  * is a form of Strike and not a second game.
  */
 import { describe, expect, test } from "bun:test";
+import { rulesOf } from "../src/sim/match-rules";
 import { backdropById, stageOf } from "../src/client/looks/backdrops";
 import { MODE_HUDS, type ModeHud } from "../src/client/looks/mode-huds";
 import { optionsFromQuery } from "../src/client/url-options";
@@ -71,6 +72,7 @@ describe("Strike's setup", () => {
       ["difficulty", "Difficulty", "Normal"],
       ["hour", "Time", "18:00 · Golden hour"],
       ["weather", "Weather", "Clear"],
+      ["rules", "Rules", `${rulesOf("strike").length} rules`],
     ]);
     expect(setupRows(setup, g)[0]).toMatchObject({ less: true, more: true });
     const c = setupChoices();

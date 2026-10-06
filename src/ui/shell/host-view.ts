@@ -16,6 +16,8 @@ import { KitInput } from "../kit/input";
 import { focusQuietly, type NavAction } from "../kit/nav";
 import { KitOption } from "../kit/option";
 import { HOST_NOTES, type HostDraft, type HostRow } from "./host";
+import { RULES_FIELD } from "./rules";
+import { RulesColumn } from "./rules-view";
 
 export interface HostPanelHandlers {
   /** The pointer moved over row `row` (the rows, then the port's line, then Host). */
@@ -37,6 +39,9 @@ export class HostPanel {
   private readonly port: KitInput;
   private readonly slab: HTMLButtonElement;
   private readonly error: HTMLElement;
+  /** The margin's notes, and the rules that take their place there while open (rules-view.ts). */
+  private readonly notes: HTMLElement;
+  private readonly rules = new RulesColumn();
   private options: KitOption[] = [];
   private fields = "";
 
@@ -56,7 +61,8 @@ export class HostPanel {
     this.error.hidden = true;
     aside.append(this.error);
     for (const note of HOST_NOTES) aside.append(el("p", "shell-host-note-title k-label k-label--gold", note.title), el("p", "shell-host-note", note.text));
-    this.parts = [lines, this.slab, aside];
+    this.notes = aside;
+    this.parts = [lines, this.slab, aside, this.rules.root];
   }
 
   /** A line of it has the keyboard: what is typed is its text. */
@@ -74,12 +80,16 @@ export class HostPanel {
       // Another game's rows (their number goes with its sides).
       this.fields = fields;
       this.options = rows.map((_, i) => new KitOption({ point: () => this.handlers.point(i), step: (dir) => this.handlers.step(i, dir) }));
-      this.rows.replaceChildren(...this.options.map((o) => o.root));
+      this.rules.place(this.rows, rows.map((r) => r.field), this.options);
     }
     rows.forEach((r, i) => {
       this.options[i]!.render(r, i === focus ? stepped : 0);
       this.options[i]!.setFocus(i === focus);
     });
+    // The rules, open, stand in the margin in the notes' place (what is wrong with the draft is still said there).
+    const open = draft.setup.rulesOpen === true;
+    this.rules.update(open, this.options[rows.findIndex((r) => r.field === RULES_FIELD)]?.root ?? null, this.options[focus]?.root ?? null);
+    this.notes.classList.toggle("is-behind", open);
     this.port.render({ label: "Port", text: draft.port, hint: "4477" });
     // (The line takes the keyboard with the focus whatever device moved it there, as Join a server's do.)
     this.port.setFocus(focus === rows.length, true);

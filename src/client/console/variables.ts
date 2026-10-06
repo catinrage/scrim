@@ -23,12 +23,23 @@ import type { ConsoleContext } from "./defs";
 import type { Standing } from "./env";
 import { keyToken } from "./key-names";
 import { numberOf } from "./parse";
+import { flagOf, liveIn, offered, ruleById, ruleDefault, takesOf, type MatchRuleDef } from "../../sim/match-rules";
 
 /** Is `def` one of the sandbox's tools: what its panel lists (the registry's `sandbox` and `debug` tabs)? */
 export const isToolSetting = (def: Pick<SettingDef, "tab">): boolean => def.tab === "sandbox" || def.tab === "debug";
 
-/** Is `def` there at all where the player stands? Not a tool where the mode has none. */
-export const variableOffered = (def: SettingDef, s: Standing): boolean => !(isToolSetting(def) && !s.tools);
+/** The match rule `def` is (the console's `mp.*`: sim/match-rules/), or undefined. */
+const matchRuleOf = (def: Pick<SettingDef, "rule">): MatchRuleDef | undefined => (def.rule !== undefined ? ruleById(def.rule) : undefined);
+
+/** The mode of the match that is played ("": none). */
+const modeIdOf = (s: Standing): string => s.match?.sim.state.mode.id ?? "";
+
+/** Is `def` there at all where the player stands? Not a tool where the mode has none, nor a match rule its mode does not offer. */
+export function variableOffered(def: SettingDef, s: Standing): boolean {
+  if (isToolSetting(def) && !s.tools) return false;
+  const rule = matchRuleOf(def);
+  return !rule || !s.match || offered(rule, modeIdOf(s));
+}
 
 /** Why `def` cannot be set where the player stands, in a sentence — or null: it can. */
 export function variableRefusal(def: SettingDef, s: Standing): string | null {
@@ -39,6 +50,10 @@ export function variableRefusal(def: SettingDef, s: Standing): string | null {
   if (!s.match) return def.scope === "match" && def.remembered ? null : `${def.id} is ${what}: none is being played.`;
   if (!s.operator) return `${def.id} is ${what}: only who runs the match sets it.`;
   if (s.replaying) return `${def.id} is ${what}: a replay only plays what was recorded.`;
+  // A match rule: one its mode offers, and one that changes in play (a knob is the match's from its start).
+  const rule = matchRuleOf(def);
+  if (rule && !offered(rule, modeIdOf(s))) return `${def.id} is not a rule of ${s.mode}.`;
+  if (rule && !liveIn(rule, modeIdOf(s))) return `${def.id} is fixed when a match starts: the setup's Rules, Host a game or the server's --${flagOf(rule)} set it.`;
   return null;
 }
 
@@ -50,8 +65,11 @@ export function takes(def: SettingDef): string {
   switch (def.type) {
     case "toggle":
       return "on or off";
-    case "range":
-      return `${formatNumber(def.format, def.min ?? 0)} to ${formatNumber(def.format, def.max ?? 1)}`;
+    case "range": {
+      // (A match rule's, in its own units: sim/match-rules/ `takesOf`.)
+      const rule = matchRuleOf(def);
+      return rule ? takesOf(rule) : `${formatNumber(def.format, def.min ?? 0)} to ${formatNumber(def.format, def.max ?? 1)}`;
+    }
     case "choice": {
       const words = (def.choices ?? []).map(choiceWord);
       return words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}` : (words[0] ?? "nothing");
@@ -150,12 +168,15 @@ export function valueWord(def: SettingDef, value: SettingValue): string {
   return String(value) === "" ? "none" : String(value);
 }
 
-/** What a variable is, in one line: its value as the settings page prints it and as it is written, its default, what it takes. */
-export function describe(def: SettingDef, value: SettingValue): string {
+/**
+ * What a variable is, in one line: its value as the settings page prints it and as it is written, its default (`own`:
+ * the one where the player stands — a match rule's, its mode's), what it takes.
+ */
+export function describe(def: SettingDef, value: SettingValue, own: SettingValue = def.default): string {
   const print = formatSetting(def, value);
   const word = valueWord(def, value);
   const shown = print.toLowerCase() === word.toLowerCase() ? print : `${print} (${word})`;
-  const facts = [shown, `default ${formatSetting(def, def.default)}`];
+  const facts = [shown, `default ${formatSetting(def, own)}`];
   if (def.type !== "key") facts.push(takes(def));
   if (def.scope === "match") facts.push("a rule of the match");
   return facts.join("  ·  ");
@@ -163,7 +184,11 @@ export function describe(def: SettingDef, value: SettingValue): string {
 
 /** Print variable `def`: what it is, then its help. */
 export function printVariable(c: ConsoleContext, def: SettingDef): void {
-  c.row(def.id, describe(def, c.env.settings.get(def.id)));
+  // (A match rule's default is its mode's, in a match that offers it.)
+  const rule = matchRuleOf(def);
+  const mode = modeIdOf(c.standing);
+  const own = rule && mode !== "" && offered(rule, mode) ? ruleDefault(rule, mode) : def.default;
+  c.row(def.id, describe(def, c.env.settings.get(def.id), own));
   c.row("", def.help);
 }
 
