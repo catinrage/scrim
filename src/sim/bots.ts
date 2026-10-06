@@ -60,7 +60,7 @@ import { lobStep } from "./bot-lobs";
 import { avoidMines, mineInWay, plantStep } from "./bot-mines";
 import { heldShield, shieldBash, shieldLetsFire, shieldSwing } from "./bot-shield";
 import { goggled, kitEquip, kitStep } from "./bot-kit";
-import { botStance } from "./bot-stance";
+import { botStance, inLineOfFire } from "./bot-stance";
 import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
@@ -346,7 +346,8 @@ function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armo
   const inRange = dist <= hints.fireRange;
   // A launcher: never point-blank, never with a wall or a friend behind its tube (sim/bot-launchers.ts).
   const block = launchClear(ctx, s, def);
-  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear";
+  // (A round that would only strike the cover between — a low wall, a car's bonnet — starts no burst: it strafes instead.)
+  const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && inRange && dist <= strikeReach(def, hints) && dist >= (hints.minRange ?? 0) && block === "clear" && inLineOfFire(ctx, s, t);
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) b.burstLeft = randomSpan(ctx, burstOf(d, hints.burst, dist, hints.range));
   const shooting = ready && b.burstLeft > 0;
   const slow = smath.hypot(s.vx, s.vy) <= runSpeedOf(heldDef(s), s.scope) * d.fireSpeed;

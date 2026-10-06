@@ -214,7 +214,7 @@ describe("actors", () => {
       eye: EYE_HEIGHT,
       chest: AIM_HEIGHT,
       top: 1.8,
-      crouch: { time: 0.18, eyeDrop: 0.5, chestDrop: 0.4, topDrop: 0.6, speed: 0.34, stride: 0.55, spread: 0.6 },
+      crouch: { time: 0.18, eyeDrop: 0.85, chestDrop: 0.55, topDrop: 0.9, speed: 0.34, stride: 0.55, spread: 0.6 },
     });
     expect(CROUCH).toBe(a.stance.crouch);
     expect(BODY_TOP).toBe(1.8);
@@ -228,8 +228,8 @@ describe("actors", () => {
     expect(s.actor).toBe("soldier");
     expect(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map((t) => t.actor)).toEqual(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map(() => "soldier"));
     expect(actorOf({})).toBe(SOLDIER_ACTOR);
-    expect(eyeHeight({ crouch: 1 })).toBe(1.1);
-    expect(chestHeight({ crouch: 1 })).toBeCloseTo(0.8, 12);
+    expect(eyeHeight({ crouch: 1 })).toBeCloseTo(0.75, 12);
+    expect(chestHeight({ crouch: 1 })).toBeCloseTo(0.65, 12);
   });
 
   test("another actor moves its soldiers' heights, crouch, speed, hit points and radius", () => {

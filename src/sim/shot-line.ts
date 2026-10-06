@@ -10,13 +10,13 @@
  * - Standing to standing (and to a dummy) both ends are at AIM_HEIGHT: the
  *   line is level, exactly today's `traceRay` — over crates, sandbags and low
  *   walls (0.95 m), into walls — to the bit (tests/golden/).
- * - A crouched soldier (chest 0.8 m) right behind a low wall is covered: a
+ * - A crouched soldier (chest 0.65 m) right behind a low wall is covered: a
  *   standing enemy's round comes down from 1.2 m into the wall — its face, or
- *   its top where it comes down inside it. Far enough behind it (about 3/8 of
+ *   its top where it comes down inside it. Far enough behind it (over half
  *   the distance to the shooter) he is exposed again, as geometry says.
- * - His own round rises from 0.8 m into the same wall: he must stand up to
- *   shoot over it. He still sees over it (sight is eye to eye, 1.1 m crouched:
- *   sim/los.ts `soldiersSee`), and is seen.
+ * - His own round rises from 0.65 m into the same wall: he must stand up to
+ *   shoot over it. Nor does he see over it (sight is eye to eye, 0.75 m
+ *   crouched: sim/los.ts `soldiersSee`), nor is he seen: crouch cover.
  * - On open ground a round finds a crouched body as it finds a standing one.
  * - A car's low bonnet or bed (a hull's steps: sim/world/steps.ts) is that low wall: no chest to aim at (`aimEntry`),
  *   crossed by a level round, in the way of one coming down to a crouched chest behind it.
@@ -26,7 +26,7 @@
  * mine on the floor. The line keeps going past it and ends at the first thing
  * it meets: a solid it passes below, the floor (coming down), or a body whose
  * band of heights it crosses inside the body's circle — the floor to the top
- * of its stance (sim/stance.ts: 1.8 m standing, 1.2 crouched), through its
+ * of its stance (sim/stance.ts: 1.8 m standing, 0.9 crouched), through its
  * side or down through its top; a round passing over a crouched body flies on.
  * Chest to chest is this rule with the aim point on the first body, so both
  * agree wherever the chest is the point aimed at.

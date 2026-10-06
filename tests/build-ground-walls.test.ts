@@ -197,7 +197,7 @@ describe("sandbags are cover", () => {
     expect(of(back, "buildingHit")).toHaveLength(0);
   });
 
-  test("crouched behind it he is covered: the rounds aimed at him strike the bags, which take them — and he is still seen over them", () => {
+  test("crouched behind it he is covered: the rounds aimed at him strike the bags, which take them — and he is not seen over them", () => {
     const { sim, def, foe } = berm();
     runTicks(sim, 20, () => new Map([[def.id, cmd({ aimAngle: north, buttons: BUTTON.Crouch })]]));
     expect(def.crouch).toBe(1);
@@ -213,8 +213,9 @@ describe("sandbags are cover", () => {
     const e = built(sim).find((b) => b.x === 14.5)!;
     expect(e.hp).toBe(tileHp(sim, 14, 12));
     expect(e.hp).toBeLessThan(SANDBAGS.hp);
-    // A crouched eye (1.1 m) clears the bags (0.95 m): he peeks over, and is seen.
-    expect(canSee(sim, foe, def)).toBe(true);
+    // A crouched eye (0.75 m) is under the bags' top (0.95 m): crouch cover, he is not seen, nor does he see.
+    expect(canSee(sim, foe, def)).toBe(false);
+    expect(canSee(sim, def, foe)).toBe(false);
     // His own rounds, from a crouch, rise into the bags: he stands up to shoot.
     const own = runTicks(sim, 30, () => new Map([[def.id, cmd({ aimAngle: north, aimDist: 6.9, buttons: BUTTON.Fire | BUTTON.Crouch })]]));
     expect(of(own, "hit").filter((h) => h.targetId === foe.id)).toHaveLength(0);

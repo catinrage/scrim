@@ -209,7 +209,9 @@ describe("a filtered client is whole: every mode, the real HUD and the real audi
         const [heard, kept] = [cues(all.played), cues(part.played)];
         for (const name of new Set([...heard.keys(), ...kept.keys()])) {
           const [a, b] = [heard.get(name) ?? 0, kept.get(name) ?? 0];
-          const same = name === "step" ? b <= a + 1 && b >= a * 0.75 : Math.abs(a - b) <= 1;
+          // (A ricochet is a die thrown for each wall strike heard, from the audio's own sequence: a client that hears
+          // fewer far strikes throws its dice for others — a couple either way.)
+          const same = name === "step" ? b <= a + 1 && b >= a * 0.75 : Math.abs(a - b) <= (name === "ricochet" ? 2 : 1);
           if (!same) expect({ cue: name, filtered: b }).toEqual({ cue: name, filtered: a });
         }
         expect(heard.size).toBeGreaterThan(c.cues);

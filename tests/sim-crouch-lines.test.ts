@@ -5,8 +5,8 @@
  * On the lanes (tests/sim-yards.ts) a low wall (0.95 m) stands at x 10–11 on
  * row 6 and row 7 is open sand: a crouched soldier just behind the wall
  * (x 11.5) is covered from a standing enemy at x 2.5 — whose round comes down
- * into the wall — sees him over it and is seen, and must stand up to shoot
- * back over it. Out in the open nothing covers a crouched body. Between
+ * into the wall —, neither sees him nor is seen (crouch cover), and must stand
+ * up to see and shoot back over it. Out in the open nothing covers a crouched body. Between
  * standing soldiers every line is level, exactly as before (the golden master
  * holds that to the bit; here, 400 random shots agree with `traceRay`).
  */
@@ -92,13 +92,15 @@ describe("chest to chest: the low-wall duel", () => {
     expect(of(log, "bullet")[0]!.z1).toBe(AIM_HEIGHT);
   });
 
-  test("he sees over the wall and is seen (eye to eye, mutual), crouched or standing", () => {
+  test("crouched right behind it, he neither sees nor is seen (eye to eye, mutual: crouch cover); standing, he sees and is seen over it", () => {
     const d = duel(2.5, false, 11.5, true);
     const { s, t, sim } = d;
-    expect(soldiersSee(sim.map, [], s.x, s.y, t.x, t.y, eyeHeight(s), eyeHeight(t))).toBe(true);
-    expect(soldiersSee(sim.map, [], t.x, t.y, s.x, s.y, eyeHeight(t), eyeHeight(s))).toBe(true);
-    // Two crouched soldiers see each other over it too (1.1 m eyes over a 0.95 m wall).
-    expect(soldiersSee(sim.map, [], s.x, s.y, t.x, t.y, eyeHeight({ crouch: 1 }), eyeHeight({ crouch: 1 }))).toBe(true);
+    expect(soldiersSee(sim.map, [], s.x, s.y, t.x, t.y, eyeHeight(s), eyeHeight(t))).toBe(false);
+    expect(soldiersSee(sim.map, [], t.x, t.y, s.x, s.y, eyeHeight(t), eyeHeight(s))).toBe(false);
+    // Two crouched soldiers see nothing of each other across it (0.75 m eyes under a 0.95 m wall).
+    expect(soldiersSee(sim.map, [], s.x, s.y, t.x, t.y, eyeHeight({ crouch: 1 }), eyeHeight({ crouch: 1 }))).toBe(false);
+    const up = duel(2.5, false, 11.5, false);
+    expect(soldiersSee(up.sim.map, [], up.s.x, up.s.y, up.t.x, up.t.y, eyeHeight(up.s), eyeHeight(up.t))).toBe(true);
   });
 
   test("crouched, his own round rises into the wall: he must stand up to shoot over it", () => {
@@ -123,10 +125,11 @@ describe("chest to chest: the low-wall duel", () => {
   });
 
   test("far enough behind the wall a crouched soldier is exposed again, as the geometry says", () => {
-    // From 2.5, the line to a crouched chest clears the wall's far top edge (x 11) once the body is about 5 m behind it.
+    // From 2.5, the line to a crouched chest (0.65 m) clears the wall's far top edge (x 11) once the body is about
+    // 11 m behind it.
     const near = duel(2.5, false, 13.5, true);
     expect(of(shoot(near), "hit")).toEqual([]);
-    const far = duel(2.5, false, 16.5, true);
+    const far = duel(2.5, false, 24.5, true);
     expect(of(shoot(far), "hit")).toEqual([expect.objectContaining({ targetId: far.t.id })]);
   });
 

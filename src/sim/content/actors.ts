@@ -25,13 +25,15 @@ export const ACTOR_DEFS: readonly ActorDef[] = [
     hp: MAX_HP,
     profile: "soldier",
     speed: 1,
-    // The crouch round's numbers: standing eye 1.6, chest 1.2, top 1.8 m; a full crouch 1.1, 0.8, 1.2 in 0.18 s,
-    // a third of the run speed, short steps, 0.6 of the spread.
+    // The crouch round's numbers: standing eye 1.6, chest 1.2, top 1.8 m — over a low wall (0.95 m: sim/map-types.ts
+    // SOLID_HEIGHT) every one of them; a full crouch 0.75, 0.65, 0.9 — under it every one, so a soldier crouched
+    // against a low wall is hidden from, blind to and out of the line of fire of what is beyond it (crouch cover, as in
+    // CS: the owner, 2026-10-06) — in 0.18 s, a third of the run speed, short steps, 0.6 of the spread.
     stance: {
       eye: EYE_HEIGHT,
       chest: AIM_HEIGHT,
       top: 1.8,
-      crouch: { time: 0.18, eyeDrop: 0.5, chestDrop: 0.4, topDrop: 0.6, speed: 0.34, stride: 0.55, spread: 0.6 },
+      crouch: { time: 0.18, eyeDrop: 0.85, chestDrop: 0.55, topDrop: 0.9, speed: 0.34, stride: 0.55, spread: 0.6 },
     },
     carries: CATEGORY_DEFS.map((c) => c.id),
     brain: "soldier",

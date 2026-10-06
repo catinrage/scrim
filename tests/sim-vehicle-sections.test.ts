@@ -14,7 +14,7 @@ import { BUTTON } from "../src/sim/command";
 import { PICKUP } from "../src/sim/content/vehicles";
 import { hullPosts } from "../src/sim/projectiles/hull-posts";
 import type { Sim } from "../src/sim/sim";
-import { chestAt } from "../src/sim/stance";
+import { chestAt, eyeAt, topAt } from "../src/sim/stance";
 import type { Soldier } from "../src/sim/state";
 import { AIM_HEIGHT } from "../src/sim/types";
 import { segmentEnters, type BodyHit } from "../src/sim/world/bodies";
@@ -68,7 +68,8 @@ describe("the pickup's sections, as data", () => {
       [expect.closeTo(1.15, 9), 2.65, LOW],
     ]);
     expect(LOW).toBeLessThan(AIM_HEIGHT);
-    expect(LOW).toBeGreaterThan(chestAt(1));
+    // Crouch cover: a whole crouched body — its chest, its eyes, its top — is under the bonnet and the bed.
+    for (const h of [chestAt(1), eyeAt(1), topAt(1)]) expect(LOW).toBeGreaterThan(h);
     const sim = vehicleSim();
     const pickup = vehicle(sim, "pickup");
     expect(kindOf(pickup).body!(pickup)!.steps).toEqual(steps);
