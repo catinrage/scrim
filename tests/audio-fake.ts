@@ -79,6 +79,7 @@ const PARAMS: Readonly<Record<string, readonly string[]>> = {
   bufferSource: ["playbackRate", "detune"],
   biquadFilter: ["frequency", "Q", "gain", "detune"],
   stereoPanner: ["pan"],
+  panner: ["positionX", "positionY", "positionZ", "orientationX", "orientationY", "orientationZ"],
   delay: ["delayTime"],
   dynamicsCompressor: ["threshold", "knee", "ratio", "attack", "release"],
 };
@@ -163,6 +164,16 @@ export class FakeContext {
   createBufferSource = (): FakeNode => this.make("bufferSource");
   createBiquadFilter = (): FakeNode => this.make("biquadFilter");
   createStereoPanner = (): FakeNode => this.make("stereoPanner");
+  createPanner = (): FakeNode => this.make("panner");
+  /** The listener: where it faces (forward) and which way is up (audio/around.ts turns it to the screen). */
+  readonly listener = {
+    forwardX: new FakeParam(0),
+    forwardY: new FakeParam(0),
+    forwardZ: new FakeParam(-1),
+    upX: new FakeParam(0),
+    upY: new FakeParam(1),
+    upZ: new FakeParam(0),
+  };
   createDelay = (): FakeNode => this.make("delay");
   createDynamicsCompressor = (): FakeNode => this.make("dynamicsCompressor");
   createWaveShaper = (): FakeNode => this.make("waveShaper");
