@@ -40,6 +40,10 @@
  * How well it does all this is its difficulty (sim/bot-difficulty.ts, data:
  * reaction, aim, spray control, awareness, utility, strafing and crouching);
  * Normal is the bots as they were before the table.
+ *
+ * A mode's brain may lay a plan over this one (`soldierThink`'s `plan`,
+ * sim/bot-plan.ts: Strike's bomb, sim/strike/bot-brain.ts): what it must finish
+ * before a fight, and an errand instead of patrolling.
  */
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import * as smath from "../core/smath";
