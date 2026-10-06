@@ -35,8 +35,8 @@ export interface ActionState {
   reload: ReloadAction | null;
   /** Last shot (pump / bolt cycle). */
   shot: { at: number; weapon: ItemId } | null;
-  /** Weapon switch: lower the old, swap, raise the new over `dur`. */
-  draw: { at: number; dur: number; from: ItemId | null; to: ItemId } | null;
+  /** Weapon switch: lower the old, swap, raise the new over `dur` (`to` null: put away — the hands empty, holstered). */
+  draw: { at: number; dur: number; from: ItemId | null; to: ItemId | null } | null;
   melee: { at: number; heavy: boolean } | null;
   /** Grenade pin pulled (lob: an underhand throw is coming). */
   pin: { at: number; lob: boolean } | null;
@@ -223,7 +223,8 @@ export function actionLayer(st: ActionState, now: number, inHand: ItemId | null,
   const d = st.draw;
   if (d && now < d.at + d.dur) {
     const t = Math.max(0, now - d.at) / Math.max(d.dur, 1e-3);
-    const lower = d.from !== null && d.from !== d.to ? LOWER_SHARE : 0;
+    // (Put away — holstered —, the whole of it is the lowering: nothing comes up.)
+    const lower = d.to === null ? 1 : d.from !== null && d.from !== d.to ? LOWER_SHARE : 0;
     if (t < lower) {
       out.shown = d.from;
       blendOffsetTo(out.gun, NO_OFFSET, LOWERED, keyNum(t / lower, LINEAR));

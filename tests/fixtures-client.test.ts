@@ -472,7 +472,7 @@ describe("a noise's ring", () => {
 describe("the noise maker", () => {
   test("it is content: an item on the grenade belt thrown as one, a projectile that makes a noise where it rests", () => {
     expect(ITEMS.get("noise-maker")).toBe(NOISE_MAKER);
-    expect(NOISE_MAKER).toMatchObject({ category: "grenade", stack: 3, droppable: false, fire: { kind: "throw", projectile: "noise-maker" } });
+    expect(NOISE_MAKER).toMatchObject({ category: "grenade", stack: 3, droppable: "hand", fire: { kind: "throw", projectile: "noise-maker" } });
     expect(NOISE_MAKER.tags).toContain("noise");
     expect(NOISE_MAKER.bot).toBeUndefined();
     expect(PROJECTILES.get("noise-maker")).toBe(NOISE_MAKER_PROJECTILE);

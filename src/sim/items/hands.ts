@@ -22,7 +22,8 @@
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { autoPickup, dropHeld, tryPickup } from "../pickup";
+import { autoPickup, tryPickup } from "../pickup";
+import { dropGear, dropHeld } from "../drop-hand";
 import { settlePunch } from "../punch";
 import { canReload, startReload, stepReload } from "./reload";
 import { recoverAccuracy } from "./spread";
@@ -59,6 +60,8 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   // E manned a gun (sim/seats/seats.ts): its hands put away, they are the seat's from the next tick.
   if (s.seat >= 0) return;
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
+  // The drop-gear key: worn equipment taken off and put down (sim/drop-hand.ts).
+  if (cmd.dropGear !== undefined) dropGear(ctx, s, cmd.dropGear);
   // Walking over a weapon whose slot is empty picks it up (CS's rule: sim/pickup.ts).
   autoPickup(ctx, s);
   // V: the detonators carried, whatever is in hand (sim/items/gadget.ts: a satchel's remote).

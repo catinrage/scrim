@@ -8,14 +8,14 @@
  *           face where its pilot points; its link checked (sim/drone/link.ts), its camera looking (spot.ts) and its
  *           clamp dropping (drop.ts); let go (no pilot), it flies home;
  *   home:   back over its home spot at its height, slowing as it nears it; then
- *   land:   straight down onto it — at a station, back on the pad (docked: gone from the world); a kit's goes back
- *           into its owner's kit (gone from the world: `backInKit`), or — its owner dead — lies there switched off
- *           (idle) until E picks it up (or it is cleared away after IDLE_TIME);
+ *   land:   straight down onto it — at a station, back on the pad (docked: gone from the world); a kit's lies there
+ *           switched off (idle) until E picks it up (or it is cleared away after IDLE_TIME): set-down.ts;
  *   fall:   out of the sky, spinning, until it breaks on what is under it; then
  *   wreck:  smoking on the ground for `wreckTime` s.
  *
- * Flying drains its battery (a flat one falls). It never leaves the map, and flies above every block (3 m), roof and
- * crown: its height is at least `minAlt` once it has climbed.
+ * Flying drains its battery: flat, or its link lost, a kit's sets itself down where it is, a station's falls
+ * (set-down.ts). It never leaves the map, and flies above every block (3 m), roof and crown: its height is at least
+ * `minAlt` once it has climbed.
  */
 import { angleDiff, wrapAngle } from "../../core/math";
 import * as smath from "../../core/smath";
@@ -24,10 +24,11 @@ import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
 import { groundUnder } from "../roofs";
 import { TICK_DT } from "../types";
-import { backInKit, bringDown, droneEvent, flying, LEG, pilotOf } from "./drone";
+import { droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
 import { setFeedMode } from "./feed";
-import { linkOf, linkView } from "./link";
+import { linkOf, linkView, radioReach } from "./link";
+import { setDown } from "./set-down";
 import { spotStep } from "./spot";
 import { dock } from "./station";
 import type { DroneDef, DroneEntity } from "./types";
@@ -50,10 +51,12 @@ export function stepDrone(ctx: SimContext, e: DroneEntity): void {
   // Its feed's night vision (or thermal) goes off once nobody flies it (back to the soldier, or its link gone).
   if ((e.nv || e.thermal) && !pilotOf(ctx, e)) setFeedMode(e, "off");
   if (flying(e.mode)) {
+    const had = e.battery > 0;
     e.battery = Math.max(0, e.battery - TICK_DT);
-    if (e.battery <= 0) {
-      bringDown(ctx, e, "flat");
-      return;
+    // Flat as it flies: a kit's sets itself down where it is (on what it has left), a station's falls (set-down.ts).
+    if (had && e.battery <= 0) {
+      setDown(ctx, e, "flat");
+      if (!flying(e.mode)) return;
     }
   }
   switch (e.mode) {
@@ -158,9 +161,8 @@ function land(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   if (e.station >= 0 && dock(ctx, e)) return;
   e.mode = "idle";
   e.timer = 0;
+  // Down: a kit's drone lies there switched off until E picks it up (sim/drone/set-down.ts), whoever it is.
   droneEvent(ctx, e, "land");
-  // Down: a kit's drone goes back into its owner's kit by itself, ready to launch again.
-  backInKit(ctx, e);
 }
 
 function idle(ctx: SimContext, e: DroneEntity): void {
@@ -202,17 +204,17 @@ function wreck(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
 }
 
 /**
- * The link to its pilot this tick: how clear (`signal`), and beyond its reach for `lostAfter` s the link is lost and
- * it falls.
+ * The link to its pilot this tick: how clear (`signal`), and beyond its reach for `lostAfter` s the link is lost: a
+ * kit's sets itself down, a station's falls (set-down.ts).
  */
 function keepLink(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   const pilot = pilotOf(ctx, e);
   if (!pilot) return;
   const z = e.station >= 0 ? CONTROLLER_Z.stand : CONTROLLER_Z.kneel;
-  linkOf(ctx.map, def, pilot.x, pilot.y, z, e.x, e.y, e.z, link);
+  linkOf(ctx.map, def, pilot.x, pilot.y, z, e.x, e.y, e.z, link, radioReach(ctx.state.env));
   e.signal = link.quality;
   e.beyond = link.distance > link.reach ? e.beyond + TICK_DT : 0;
-  if (e.beyond >= def.lostAfter) bringDown(ctx, e, "lost");
+  if (e.beyond >= def.lostAfter) setDown(ctx, e, "lost");
 }
 
 /** Close on velocity (wx, wy) with its response, pushing at most its `accel`; move; keep off the map's edge. */

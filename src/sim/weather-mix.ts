@@ -210,6 +210,21 @@ export function stepHearingOf(m: Readonly<WeatherMix>): number {
   return Math.max(0.3, Math.min(1, 1 - masked));
 }
 
+/**
+ * What the weather does to a radio link (a drone's: sim/drone/link.ts), as data: the share of its reach each part takes
+ * off at its full strength — a storm's lightning, rain, falling snow —, and a gale (its speed from `gale[0]` to
+ * `gale[1]` m/s) `wind` more, as much again where snow is driven on it (a blizzard). Never more than `most` together.
+ * A full storm or blizzard leaves about half the reach; heavy rain or snow a tenth less; a windy day a little less.
+ */
+export const RADIO = { storm: 0.3, rain: 0.1, snow: 0.1, gale: [6, 16], wind: 0.25, most: 0.6 } as const;
+
+/** The share of a radio link's reach the weather leaves (1 − RADIO's cut): 1 in clear air, RADIO.most less at worst. */
+export function radioReachOf(m: Readonly<WeatherMix>): number {
+  const gale = smoothstep(RADIO.gale[0], RADIO.gale[1], windSpeed(m));
+  const cut = RADIO.storm * m.storm + RADIO.rain * m.rain + RADIO.snow * m.snow + RADIO.wind * gale * (1 + m.snow);
+  return 1 - Math.min(RADIO.most, cut);
+}
+
 /** The rules that follow from the weather: the wind, how far anyone sees and hears, what damps a fire. */
 export type WeatherRules = Pick<SimRules, "windX" | "windY" | "visibility" | "stepHearing" | "rain" | "wet">;
 

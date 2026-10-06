@@ -99,7 +99,7 @@ export const RIME_FLASK: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: RIME_FLASK_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };
@@ -185,7 +185,7 @@ export const TIDE_ORB: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: TIDE_ORB_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

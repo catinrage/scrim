@@ -35,7 +35,7 @@ export const DEFUSE_KIT: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
 };
 

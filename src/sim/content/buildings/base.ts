@@ -47,7 +47,7 @@ export const BUILDER_KIT: ItemDef = {
   runSpeed: 4.7,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "build", hold: 1 },
 };

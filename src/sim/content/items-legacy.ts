@@ -154,7 +154,7 @@ export const KNIFE: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0.3,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   // Fire slashes; Alt stabs, harder and slower.
   fire: { kind: "melee", trigger: { press: "hold", rpm: 150 }, damage: 45, ...BLADE, heavy: false },
@@ -173,7 +173,7 @@ const grenade = (id: ItemId, name: string, projectile: ProjectileId): ItemDef =>
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 });
