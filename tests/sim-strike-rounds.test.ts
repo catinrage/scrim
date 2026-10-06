@@ -39,7 +39,7 @@ describe("a match of Strike as it begins", () => {
   test("the mode: two sides, no sandbox tools, the dead watch their side; practice is the same game with the tools, free money and no clock", () => {
     const [game, practice] = [modeById(STRIKE_MODE), modeById(STRIKE_PRACTICE_MODE)];
     expect([game.teams, game.dead, game.tools, modeHasTools(STRIKE_MODE), modeHasTools(STRIKE_PRACTICE_MODE)]).toEqual([["raiders", "taskforce"], "team", false, false, true]);
-    expect([game.rules?.infiniteAmmo, game.rules?.spawnProtection, game.bots, modeLinks(STRIKE_MODE)]).toEqual([false, 0, [4, 5], false]);
+    expect([game.rules?.infiniteAmmo, game.rules?.spawnProtection, game.bots, modeLinks(STRIKE_MODE), modeLinks(STRIKE_PRACTICE_MODE)]).toEqual([false, 0, [4, 5], true, true]);
     expect(practice.options).toEqual(STRIKE_PRACTICE_OPTIONS);
     const st = strike(new Sim(STRIKE_YARD, { mode: STRIKE_PRACTICE_MODE }));
     expect([st.freeMoney, st.buyAnywhere, st.roundTime, st.buyTime, st.buyUntil, st.freezeTime]).toEqual([1, 1, 0, 0, -1, 3]);
