@@ -13,6 +13,7 @@ import { escapeHtml, formatKeys, fromHtml, part, show, Writer } from "./dom";
 import { priceText } from "./buy-menu-model";
 import type { KeyLabels } from "./key-labels";
 import { clockText } from "./mode-hud";
+import type { BombLine } from "./bomb-model";
 
 /** What the purse shows. */
 export interface PurseModel {
@@ -25,6 +26,8 @@ export interface PurseModel {
   /** It may buy here and now; and the seconds of buy time left (Infinity: all round). */
   readonly buy: boolean;
   readonly left: number;
+  /** What it knows of the bomb (ui/bomb-model.ts), or null: nothing to say of it. */
+  readonly bomb?: BombLine | null;
 }
 
 /** The buy line: the key that opens the list and what is left of buy time ("": it may not buy now). */
@@ -37,6 +40,7 @@ export function buyLine(m: Pick<PurseModel, "buy" | "left">, labels: KeyLabels |
 const MARKUP = /* html */ `
 <section class="strike-purse" data-ui="strike-purse" aria-label="Money" hidden>
   <p class="strike-place" data-ui="strike-place"></p>
+  <p class="strike-bomb" data-ui="strike-bomb" data-tone="" hidden></p>
   <p class="strike-money" data-ui="strike-money"></p>
   <p class="strike-buy" data-ui="strike-buy"></p>
 </section>`;
@@ -51,7 +55,7 @@ export class StrikeHud {
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["strike-place", "strike-money", "strike-buy"]) this.p[name] = part(this.root, name);
+    for (const name of ["strike-place", "strike-bomb", "strike-money", "strike-buy"]) this.p[name] = part(this.root, name);
   }
 
   /** Show the purse (null: none — no local soldier in a match that has one). */
@@ -59,6 +63,10 @@ export class StrikeHud {
     show(this.root, purse !== null);
     if (!purse) return;
     this.w.text(this.p["strike-place"]!, purse.place);
+    const bomb = this.p["strike-bomb"]!;
+    show(bomb, !!purse.bomb);
+    this.w.text(bomb, purse.bomb?.text ?? "");
+    this.w.data(bomb, "tone", purse.bomb?.tone ?? "");
     this.w.text(this.p["strike-money"]!, purse.free ? "" : priceText(purse.money));
     this.w.html(this.p["strike-buy"]!, buyLine(purse, this.keys));
   }

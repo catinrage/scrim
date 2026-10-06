@@ -9,7 +9,7 @@ import { C4, DEFUSE_TAG } from "../src/sim/content/strike-bomb";
 import { applyDamage } from "../src/sim/damage/damage";
 import { applyStatus } from "../src/sim/damage/status";
 import { putIn } from "../src/sim/loadout";
-import { beepGap, defusable, defuseTime } from "../src/sim/strike/bomb-read";
+import { beepGap, defusable, defuseTime, lastBeep } from "../src/sim/strike/bomb-read";
 import { BOMB_STATE, DEFUSE_BOMB } from "../src/sim/strike/bomb-types";
 import { buy, refund } from "../src/sim/strike/buy";
 import { strikeProblems } from "../src/sim/strike/invariants";
@@ -203,6 +203,27 @@ describe("the fuse", () => {
     expect(shielded!.hp).toBe(hp);
   });
 
+  test("the schedule a client blinks and rings by is the sim's: every beep that sounded is the one `lastBeep` names at its tick", () => {
+    const { sim, bomb } = plantedRound();
+    const def = C4;
+    const beeps: number[] = [];
+    sim.events.on("noise", (e) => {
+      if (e.source === "c4") beeps.push(sim.state.time);
+    });
+    // (The first beep sounded as it was planted, before the listener was there: it is the planting's tick.)
+    let last = lastBeep(def, bomb.plantedAt, bomb.until, sim.state.time);
+    expect(last).toBe(bomb.plantedAt);
+    for (let i = 0; i < ticks(FUSE - 1); i++) {
+      runTicks(sim, 1);
+      const was = last;
+      last = lastBeep(def, bomb.plantedAt, bomb.until, sim.state.time);
+      // A tick on which a beep sounded is the one on which the schedule moves to it.
+      expect({ tick: sim.state.tick, moved: last !== was }).toEqual({ tick: sim.state.tick, moved: beeps.includes(sim.state.time) });
+    }
+    expect(beeps.length).toBeGreaterThan(60);
+    expect(lastBeep(def, bomb.plantedAt, bomb.until, bomb.plantedAt - 1)).toBe(-1);
+  });
+
   test("a defuse that finishes on the very tick the fuse runs out loses to it; one tick before, it wins", () => {
     const run = (margin: number) => {
       const { sim, bomb, d } = atTheBomb();
@@ -251,6 +272,16 @@ describe("the edges of a planted round", () => {
     expect(strikeProblems(sim.state)).toEqual([]);
     until(sim, STRIKE_PHASE.Freeze);
     expect(bomb.dead).toBe(true);
+  });
+
+  test("the match's last round won on a planted bomb by killing the defenders: the bomb goes with the match, and what it said", () => {
+    const { sim, def, carrier } = plantedRound(2, 5, { ...QUICK, scoreLimit: 1 });
+    for (const s of def) kill(sim, s, carrier);
+    runTicks(sim, 1);
+    expect(strike(sim)).toMatchObject({ phase: STRIKE_PHASE.Over, winner: 0, reason: "eliminated" });
+    until(sim, STRIKE_PHASE.End);
+    expect([bombsOf(sim).length, strike(sim).objective.side, strike(sim).objective.what]).toEqual([0, -1, ""]);
+    expect(strikeProblems(sim.state)).toEqual([]);
   });
 
   test("the invariants name what is wrong with a bomb: two of them, a planted one the objective does not know, a fuse overrun", () => {

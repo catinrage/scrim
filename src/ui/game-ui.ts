@@ -64,6 +64,7 @@ import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
 import { heistHint } from "./heist-hints";
+import { bombHint } from "./bomb-model";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
 import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
@@ -628,6 +629,9 @@ export class GameUi {
     // The heist's safe and loot (ui/heist-hints.ts).
     const heist = heistHint(ctx.sim, me, e);
     if (heist) return heist;
+    // Strike's bomb (ui/bomb-model.ts): plant it, defuse it, pick it up.
+    const bomb = bombHint(ctx.sim, me, e);
+    if (bomb) return bomb;
     // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
     const building = buildingHint(ctx.sim, me, e);
     if (building) return building;

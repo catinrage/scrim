@@ -33,7 +33,7 @@ import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
 import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
 import { ARCANA_ICONS, ARCANA_ITEM_LOOKS, ARCANA_PROJECTILE_LOOKS } from "./arcana";
 import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "./buildings";
-import { STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
+import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -101,6 +101,8 @@ PROJECTILE_LOOKS.add(...BUILDING_PROJECTILE_LOOKS);
 // appended (Strike's bomb: client/looks/strike/): the defenders' defuse kit and the icons of it and of the bomb
 ICONS.add(...STRIKE_ICONS);
 ITEM_LOOKS.add(...STRIKE_LOOKS);
+// (and what its blast adds to the stock one: a column of smoke and dust, as a satchel's and an AT mine's)
+BLAST_EXTRAS.add(...STRIKE_BLAST_EXTRAS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

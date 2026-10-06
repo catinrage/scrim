@@ -19,6 +19,7 @@ import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
+import { bombBeepCues } from "./cues-strike";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -573,7 +574,11 @@ const HANDLERS: Handlers = {
   // where it lies (its look's). A door's and a switch's own events sound theirs.
   noise(e, w, out) {
     if (lookOf(e.source)?.sound.noise === "rattle") out.push(cue("rattle", e.x, e.y, { z: e.z, weapon: e.source, echo: true, local: e.by === w.localId }));
-    else noiseCues(e, w, out);
+    else {
+      noiseCues(e, w, out);
+      // The bomb's fuse: a beep (audio/cues-strike.ts).
+      bombBeepCues(e, w, out);
+    }
   },
   // appended (Heist's world pieces: sim/lamps/) — a switch thrown, as its look says: a click, a breaker's clack.
   lamp(e, w, out) {

@@ -11,6 +11,7 @@ import { statusAmount } from "../damage/status";
 import { STANDBY } from "./reset";
 import { siteAt, STRIKE_SIDE } from "./map";
 import { roundLive, sideOf, strikeOf } from "./state";
+import { TICK_DT } from "../types";
 import { BOMB_STATE, type BombDef, type BombEntity } from "./bomb-types";
 
 /** A bomb's definition. */
@@ -62,3 +63,25 @@ export function beepGap(def: Pick<BombDef, "beeps">, left: number): number {
   }
   return rows[rows.length - 1]![1];
 }
+
+/**
+ * The sim time of the last beep at or before `now` of a bomb planted at `plantedAt` whose fuse runs out at `until` (-1:
+ * it has not beeped yet) — the sim's own schedule (bomb-fuse.ts): the first beep as it is planted, each next on the
+ * first tick at or after the last one's time and the table's gap. What a client blinks the bomb's light by, and rings
+ * the floor with, as the beeps come.
+ */
+export function lastBeep(def: Pick<BombDef, "beeps">, plantedAt: number, until: number, now: number): number {
+  if (now < plantedAt) return -1;
+  let t = plantedAt;
+  for (let i = 0; i < MOST_BEEPS; i++) {
+    const gap = beepGap(def, until - t);
+    if (!(gap > 0)) return t;
+    const next = Math.ceil((t + gap - 1e-9) / TICK_DT) * TICK_DT;
+    if (next > now) return t;
+    t = next;
+  }
+  return t;
+}
+
+/** No fuse beeps more often than this over its life: the schedule's walk is bounded by it. */
+const MOST_BEEPS = 4096;

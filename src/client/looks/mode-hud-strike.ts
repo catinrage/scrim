@@ -27,11 +27,15 @@ export const ROUND_URGENT = 10;
 /** A side, in a word. */
 export const sideWord = (side: number): string => (side === STRIKE_SIDE.Attackers ? "Attack" : side === STRIKE_SIDE.Defenders ? "Defend" : "");
 
-/** Why a round ended, in words: the round machine's own reasons, else the objective's word as it gave it. */
+/** The bomb's words (sim/strike/bomb.ts: what it says through the objective's hooks), in the HUD's: a word it is not given prints as it is. */
+const OBJECTIVE_WORDS: Readonly<Record<string, string>> = { planted: "Bomb planted" };
+const REASON_WORDS: Readonly<Record<string, string>> = { exploded: "the bomb went off", defused: "the bomb was defused" };
+
+/** Why a round ended, in words: the round machine's own reasons, the bomb's (`REASON_WORDS`), else the objective's word as it gave it. */
 export function reasonWords(reason: string): string {
   if (reason === STRIKE_REASON.Eliminated) return "the other side is down";
   if (reason === STRIKE_REASON.Time) return "time ran out";
-  return reason;
+  return REASON_WORDS[reason] ?? reason;
 }
 
 /** The caption's line: the round and what it is doing. */
@@ -42,7 +46,7 @@ export function phaseLine(v: ModeView, st: Readonly<StrikeState>): string {
       // The half's first round says so: the sides have just swapped.
       return st.half > 1 && st.round === halfRounds(st) + 1 ? `${round} · Sides swapped · Buy` : `${round} · Buy`;
     case STRIKE_PHASE.Live:
-      return st.objective.side >= 0 && st.objective.what !== "" ? `${round} · ${st.objective.what}` : `${round} · First to ${st.scoreLimit}`;
+      return st.objective.side >= 0 && st.objective.what !== "" ? `${round} · ${OBJECTIVE_WORDS[st.objective.what] ?? st.objective.what}` : `${round} · First to ${st.scoreLimit}`;
     case STRIKE_PHASE.Over:
       return `${round} · ${teamDef(v, st.winner).name} take it · ${reasonWords(st.reason)}`;
     default:

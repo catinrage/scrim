@@ -173,6 +173,8 @@ function endMatch(ctx: SimContext, st: StrikeState, team: number, why: string): 
   st.phaseEnds = -1;
   st.champion = team;
   st.endedBy = why;
+  // The bomb goes with its last round, and so does what it said: nothing is live in a match that is over.
+  st.objective = noObjective();
   clearBombs(ctx);
   announce(ctx, st, "match", { team, side: team >= 0 ? sideOf(ctx.state, team) : -1, value: team >= 0 ? ctx.state.teams[team]!.score : 0, note: why });
   ctx.emit("mode", { mode: ctx.state.mode.id, what: "end", winner: team, match: 1 });

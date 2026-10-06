@@ -4,7 +4,8 @@
  * the bomb is drawn (client/renderers/bomb.ts), by its definition's id (BOMBS): lying, slung on its carrier's back,
  * planted — its light blinking with its beeps.
  */
-import type { IconDef, ItemLook, ModelId } from "../types";
+import type { BlastExtra } from "../deployables/looks";
+import type { BlastLook, IconDef, ItemLook, ModelId } from "../types";
 
 export const STRIKE_LOOKS: readonly ItemLook[] = [
   {
@@ -26,27 +27,30 @@ export interface BombLook {
   /** How much larger than life it lies (it reads from the camera's height), and its contact shadow's strength. */
   readonly scale: number;
   readonly shadow: number;
-  /** How large it is on a back (the model's own scale against the carrier's chest). */
+  /** How large it is on a back (< 0: as the soldiers are drawn, as every item on a body is). */
   readonly worn: number;
   /** Its light: colour (HDR), how far it shines (m) when it blinks, how long a blink holds (s), and how much brighter the last seconds are. */
   readonly light: { readonly color: readonly [number, number, number]; readonly radius: number; readonly hold: number; readonly urgent: number };
   /** The ring its beeps leave on the floor: its colour (HDR), and how large (m) it grows to. */
   readonly ring: { readonly color: readonly [number, number, number]; readonly size: number };
-  /** The scorch it leaves where it blew: how large (m) and how dark. */
-  readonly scorch: { readonly size: number; readonly alpha: number };
+  /** Its blast (client/systems/effects-blasts.ts `blastLookOf`): a size, a light and a few burning bits — beside the column of smoke and dust every big charge throws (BLAST_EXTRAS). */
+  readonly blast: BlastLook;
 }
 
 export const BOMB_LOOKS: Readonly<Record<string, BombLook>> = {
   c4: {
     model: "bomb",
-    scale: 1.45,
+    scale: 2,
     shadow: 0.8,
-    worn: 1,
+    worn: -1,
     light: { color: [3.6, 0.22, 0.1], radius: 3.4, hold: 0.09, urgent: 1.7 },
     ring: { color: [2.6, 0.2, 0.08], size: 2.4 },
-    scorch: { size: 6.5, alpha: 0.85 },
+    blast: { size: 2.3, light: 1.7, burning: 6, smoke: 1.3, boom: true },
   },
 };
+
+/** What its blast adds to the stock one (client/systems/deployables-blasts.ts), by what went off: the bomb's id. */
+export const STRIKE_BLAST_EXTRAS: readonly BlastExtra[] = [{ id: "c4", column: true }];
 
 const R = (x: number, y: number, w: number, h: number): string => `M${x} ${y}h${w}v${h}h${-w}z`;
 

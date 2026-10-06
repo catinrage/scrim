@@ -29,6 +29,8 @@ describe("Strike's bar", () => {
     expect(strikeHud(new Sim(STRIKE_YARD, { mode: "tdm" }).state, 0)).toBeNull();
     expect([sideWord(0), sideWord(1), sideWord(-1)]).toEqual(["Attack", "Defend", ""]);
     expect([reasonWords("eliminated"), reasonWords("time"), reasonWords("the bomb went off")]).toEqual(["the other side is down", "time ran out", "the bomb went off"]);
+    // The bomb's own words (sim/strike/bomb.ts) are put in the HUD's.
+    expect([reasonWords("exploded"), reasonWords("defused")]).toEqual(["the bomb went off", "the bomb was defused"]);
   });
 
   test("a tile a team — rounds won, its side, who of it is alive — with the phase's clock between them and the round in the caption", () => {
