@@ -77,8 +77,8 @@ export class Interest {
     if (tick !== this.tick || client <= this.last) beginPass(this.pass);
     this.tick = tick;
     this.last = client;
-    // A restart: whoever joins from now on knows the match as it opened again.
-    if (events.some((e) => e.type === "reset")) this.base = createKnowledge(this.ctx);
+    // A restart, or a round's world reset: whoever joins from now on knows the match as it opened again.
+    if (events.some((e) => e.type === "reset" || e.type === "roundReset")) this.base = createKnowledge(this.ctx);
     let p = this.players.get(client);
     if (!p) {
       p = { knowledge: copyKnowledge(this.base), view: newPlayerView() };

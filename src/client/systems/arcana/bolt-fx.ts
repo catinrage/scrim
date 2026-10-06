@@ -49,6 +49,11 @@ export function boltSystem(): ClientSystem {
     at.z = z + Math.cos(phase) * L.twist;
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, what the bolts laid. */
+  const clear = (): void => {
+    lights.clear();
+    laid.clear();
+  };
   return {
     name: "bolts",
     attach(ctx) {
@@ -78,10 +83,7 @@ export function boltSystem(): ClientSystem {
           }
         }),
         ev.on("entityEnd", (e) => laid.delete(e.entityId)),
-        ev.on("reset", () => {
-          lights.clear();
-          laid.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -138,6 +140,7 @@ export function boltSystem(): ClientSystem {
         }
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

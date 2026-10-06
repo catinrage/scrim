@@ -88,6 +88,11 @@ export function wispFxSystem(): ClientSystem {
   const hangsAt = (ctx: ClientContext, s: Readonly<KnownSoldier>, L: OrbLook, time: number, x: number, y: number): number =>
     ctx.sim.map.groundAt(x, y) + s.lift + bodyTop(s) + L.over + L.bob * Math.sin(time * TAU * L.bobRate + s.id);
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): what is owed, the wisps flying. */
+  const clear = (): void => {
+    owed.clear();
+    flying.clear();
+  };
   return {
     name: "wisp-fx",
     attach(ctx) {
@@ -109,10 +114,7 @@ export function wispFxSystem(): ClientSystem {
           // Gone unspent (its time run out): it goes out where it was.
           if (e.reason === "lapsed") scatter(ctx, was.look, was.x, was.y, was.z, false);
         }),
-        ev.on("reset", () => {
-          owed.clear();
-          flying.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -156,6 +158,7 @@ export function wispFxSystem(): ClientSystem {
         orb(ctx, out, L, pose.x, pose.y, hangsAt(ctx, s, L, frame.time, pose.x, pose.y), orbFlicker(L, frame.time, hash2(s.id, 2, 9)));
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

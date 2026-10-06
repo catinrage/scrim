@@ -126,6 +126,12 @@ export function darkFxSystem(): ClientSystem {
   /** How much of a darkness's radius is left when it is burnt away: where its last embers rise. */
   const lastRadius = new Map<number, number>();
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the dark closing, what is owed. */
+  const clear = (): void => {
+    closing.clear();
+    owed.clear();
+    lastRadius.clear();
+  };
   return {
     name: "dark-fx",
     attach(ctx) {
@@ -145,11 +151,7 @@ export function darkFxSystem(): ClientSystem {
           owed.delete(e.areaId);
           lastRadius.delete(e.areaId);
         }),
-        ev.on("reset", () => {
-          closing.clear();
-          owed.clear();
-          lastRadius.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -185,6 +187,7 @@ export function darkFxSystem(): ClientSystem {
         out.shocks.push(rim);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

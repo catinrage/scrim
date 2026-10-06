@@ -266,6 +266,13 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * the match). Absent: no item lies as this kind.
    */
   letGo?(ctx: SimContext, s: Soldier, item: ItemInstance, why: string): void;
+  // appended (rounds: sim/round-restore.ts — a new round puts the map back as its match began)
+  /**
+   * How one of its entities that stood in the world as the match began (`was`: its record then; one not round-scoped)
+   * goes back to how it was as a round begins; true: something of it changed. Absent: it is set back field for field
+   * (a door shut and locked again, a dummy standing whole, a truck where the map parked it).
+   */
+  restore?(ctx: SimContext, e: E, was: Readonly<E>): boolean;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

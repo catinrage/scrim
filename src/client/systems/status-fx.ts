@@ -290,6 +290,11 @@ export function statusFxSystem(): ClientSystem {
     drawIce(out, ice, pose.x, pose.y, pose.angle, top, ctx.sim.map.groundAt(pose.x, pose.y), gun, (s.id * 0.6180339) % 1);
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): what bodies showed of their states, the hazes. */
+  const clear = (): void => {
+    bodies.clear();
+    hazes.clear();
+  };
   return {
     name: "status-fx",
     attach(ctx) {
@@ -298,10 +303,7 @@ export function statusFxSystem(): ClientSystem {
           bodies.delete(e.soldierId);
           hazes.delete(e.soldierId);
         }),
-        ctx.sim.events.on("reset", () => {
-          bodies.clear();
-          hazes.clear();
-        }),
+        ctx.sim.events.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -369,6 +371,7 @@ export function statusFxSystem(): ClientSystem {
         ctx.glow.emit({ x: pose.x + fx * 0.2, y: pose.y + fy * 0.2, z: eyeHeight(s) + 0.05, size: 0.09, color, alpha: 1, kind: GLOW_KIND.Glow });
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

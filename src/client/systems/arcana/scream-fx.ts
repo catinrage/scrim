@@ -305,15 +305,17 @@ export function screamFxSystem(): ClientSystem {
     });
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the screams. */
+  const clear = (): void => {
+    screams.length = 0;
+  };
   return {
     name: "scream-fx",
     attach(ctx) {
       const ev = ctx.sim.events;
       offs.push(
         ev.on("scream", (e) => onScream(ctx, e)),
-        ev.on("reset", () => {
-          screams.length = 0;
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -356,6 +358,7 @@ export function screamFxSystem(): ClientSystem {
         if (seen || s.struck) ripple(ctx, s, out);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

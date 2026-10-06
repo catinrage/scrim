@@ -117,6 +117,11 @@ export function hudSystem(): ClientSystem {
       own.draw(ctx.glow);
       ui?.draw(ctx, frame, out);
     },
+    // A new round: the rings, the numbers, the markers and the rays of the round before go; the feed ages out.
+    clearRound() {
+      events?.clearRound();
+      own.clear();
+    },
     dispose() {
       offReset();
       own.clear();

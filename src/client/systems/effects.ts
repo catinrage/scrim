@@ -44,6 +44,13 @@ export function effectsSystem(): ClientSystem {
   const pools = new Pools();
   const offs: (() => void)[] = [];
   const drawn = { arcDots: 0, smokePuffs: 0, pools: 0 };
+  /** What a restart, or a new round, takes: lights, shocks, fireballs, the marks waiting to be drawn or seen, smoke off barrels, the post layers, blood still spreading. */
+  const clear = (): void => {
+    fx?.reset();
+    resetBarrelSmoke();
+    post.reset();
+    pools.reset();
+  };
   return {
     name: "effects",
     attach(ctx) {
@@ -85,12 +92,7 @@ export function effectsSystem(): ClientSystem {
           env.muzzles.delete(e.soldierId);
           env.nearMiss.delete(e.soldierId);
         }),
-        ev.on("reset", () => {
-          env.reset();
-          resetBarrelSmoke();
-          post.reset();
-          pools.reset();
-        }),
+        ev.on("reset", clear),
       );
       registerDebug("effects", {
         stats: () => ({ ...debugStats(env, ctx), ...drawn, bleeding: pools.counts }),
@@ -132,6 +134,7 @@ export function effectsSystem(): ClientSystem {
       drawn.arcDots = drawArc(fx, frame, out);
       post.draw(fx, frame, out.post, vitals ?? undefined);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

@@ -108,6 +108,11 @@ export function lightningSystem(): ClientSystem {
     land(ctx, L, e.x1, e.y1, e.z1, L.arc, e.soldierId, team);
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the bolts, the shocks. */
+  const clear = (): void => {
+    bolts.length = 0;
+    shocks.clear();
+  };
   return {
     name: "lightning",
     attach(ctx) {
@@ -115,10 +120,7 @@ export function lightningSystem(): ClientSystem {
       offs.push(
         ev.on("beam", (e) => onBeam(ctx, e)),
         ev.on("arc", (e) => onArc(ctx, e)),
-        ev.on("reset", () => {
-          bolts.length = 0;
-          shocks.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(_ctx, frame) {
@@ -180,6 +182,7 @@ export function lightningSystem(): ClientSystem {
         }
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

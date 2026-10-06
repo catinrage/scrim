@@ -293,6 +293,11 @@ export class UiEvents {
 
   clear(): void {
     this.feed.length = 0;
+    this.clearRound();
+  }
+
+  /** A new round (client/round-clean.ts): what was heard, struck and shown of the round before goes; the kill feed stays, to age out. */
+  clearRound(): void {
     this.droneHits.clear();
     this.numbers.length = 0;
     this.pings.length = 0;

@@ -30,6 +30,12 @@ export function snowMeltSystem(): ClientSystem {
   const blasts: Blast[] = [];
   const beams: MeltStamp[] = [];
   const offs: (() => void)[] = [];
+  /** What a restart, or a new round, takes (client/round-clean.ts): what melts the snow: blasts, beams. */
+  const clear = (): void => {
+    blasts.length = 0;
+    beams.length = 0;
+    any = false;
+  };
   return {
     name: "snow-melt",
     attach(ctx) {
@@ -41,11 +47,7 @@ export function snowMeltSystem(): ClientSystem {
         ev.on("beam", (e) => {
           if (beams.length < MAX_BEAMS) beamMelt(e, beams);
         }),
-        ev.on("reset", () => {
-          blasts.length = 0;
-          beams.length = 0;
-          any = false;
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx, frame) {
@@ -80,6 +82,7 @@ export function snowMeltSystem(): ClientSystem {
       if (stamps.length > 0) any = true;
       m.any = any;
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
