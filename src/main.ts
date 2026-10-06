@@ -20,12 +20,12 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { pageReplays } from "./client/replays";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
-import { matchLabel } from "./client/session/spec";
-import { SettingsHost } from "./client/config/host";
+import { SettingsHost, storedBindings } from "./client/config/host";
 import { canHost, desktopBridge, DesktopWindow, hostGame, laneSocket, stopHosting } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
+import { DEFAULT_MODE } from "./sim/teams/modes";
 import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { GAME_LOG } from "./client/console";
@@ -118,6 +118,16 @@ async function boot(): Promise<void> {
   if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   const loading = new LoadingScreen(document.getElementById("loading"));
   loading.show("Starting the graphics…", 0.02);
+  // What the player keeps (client/config): nothing on the shot harness's page. Read first, for the tips' keys.
+  const store = new SettingsStore(manual ? null : browserStorage());
+  // The tips on every loading screen (ui/tips): one deck for the page, so each wait goes on through them — from a
+  // random one, or the first on the shot harness's page —, each key printed with the player's binding.
+  const tips = { deck: new TipDeck(TIPS, manual ? () => 0 : (n) => Math.random() * n), bindings: () => storedBindings(store) };
+  // The first loading screen's: the mode the address names — none for the menu, a replay, or a server (its mode is
+  // not known until it answers).
+  const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
+  const firstMode = menuRequested(params) || params.has("join") || params.has("replay") ? null : (params.get("mode") ?? DEFAULT_MODE);
+  loadingTip.start(firstMode);
   await nextFrame();
   try {
     // `?fxc=1` / `?fxc=0` (debug): FXC's program set or every other backend's, whatever the GPU (render/backend.ts).
@@ -133,6 +143,7 @@ async function boot(): Promise<void> {
       () => new Renderer(canvas, { eager: manual, staged: menuRequested(params), serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
     );
   } catch (err) {
+    loadingTip.stop();
     showFatal(err instanceof Error ? err.message : String(err), err);
     return;
   }
@@ -166,12 +177,9 @@ async function boot(): Promise<void> {
   // Inside the desktop app its window is there too (client/desktop-bridge.ts): its mode is a setting the app keeps.
   const bridge = desktopBridge();
   const appWindow = bridge ? new DesktopWindow(bridge, (mode, before) => profile.windowChanged(mode, before)) : null;
-  const profile: SettingsHost = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement, window: appWindow });
+  const profile: SettingsHost = new SettingsHost(store, { input, root: document.documentElement, window: appWindow });
   profile.start();
   registerTestDefs(params);
-  // The tips on every loading screen (ui/tips): one deck for the page, so each wait goes on through them — from a
-  // random one, or the first on the shot harness's page —, each key printed with the player's binding.
-  const tips = { deck: new TipDeck(TIPS, manual ? () => 0 : (n) => Math.random() * n), bindings: () => profile.bindings() };
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
   // (Each effect that is off, and each program that failed under it, has its line in the game's log.)
   const toasts = new KitToasts(document.body);
@@ -189,12 +197,6 @@ async function boot(): Promise<void> {
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
-  const first = replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params);
-  // The first loading screen's tips: the mode of the match the address names — none for the menu, or a server's
-  // (its mode is not known until it answers).
-  const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
-  const firstMode = menuRequested(params) || first.join ? null : (matchLabel(first).mode ?? null);
-  loadingTip.start(firstMode);
   // The player's replays (client/replays): every match's tape is kept as a file as it ends — in the app's profile
   // through its bridge, in a browser's own storage (in memory on the shot harness's page, which remembers nothing).
   const replays = pageReplays({ bridge, manual, bound: () => Number(profile.store.get("game.replays_kept")), note: (text) => GAME_LOG.note("Replay", text), warn: (text) => GAME_LOG.warn(text) });
@@ -223,7 +225,7 @@ async function boot(): Promise<void> {
     menuFirst: menuRequested(params),
     firstShaders: () => shaders.firstTime,
     profile,
-    first,
+    first: replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params),
     tapes: replays.keeper,
     curtain,
     fence: new FrameFence(r.gl),
