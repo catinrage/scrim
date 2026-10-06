@@ -24,7 +24,7 @@ const HERE = "http://localhost:4433/?menu=1";
 describe("Strike in the list of games", () => {
   test("one game: its title, its words, its camera, its sides — and practice a form of it, not a game of its own", () => {
     const g = game();
-    expect(g).toMatchObject({ id: "strike", title: "Strike", backdrop: "yard-east", facts: ["5 v 5", "First to 13", "Rounds · money", "Dust Yard"], map: "dust-yard", bots: [4, 5], link: false });
+    expect(g).toMatchObject({ id: "strike", title: "Strike", backdrop: "yard-east", facts: ["5 v 5", "First to 13", "Rounds · money", "Dust Yard"], map: "dust-yard", bots: [4, 5], link: true });
     expect(g.teams.map((t) => t.name)).toEqual(["Raiders", "Task Force"]);
     expect(g.blurb.length).toBeGreaterThan(20);
     expect(g.blurb.length).toBeLessThan(110);

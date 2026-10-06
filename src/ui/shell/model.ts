@@ -258,7 +258,7 @@ function move(state: ShellState, dir: 1 | -1, data: ShellData): Step {
 function adjustHosted(state: ShellState, dir: 1 | -1, data: ShellData): Step {
   const row = hostRowsOf(state, data)[focusOf(state)];
   if (!state.host || !row) return same(state);
-  const host = adjustHost(state.host, row.field, dir, data.choices);
+  const host = adjustHost(state.host, row.field, dir, data.choices, hostGameOf(state, data));
   return host === state.host ? same(state, sound("deny")) : { state: { ...state, host }, effects: [sound("adjust")] };
 }
 
@@ -266,7 +266,7 @@ function adjustHosted(state: ShellState, dir: 1 | -1, data: ShellData): Step {
 function host(state: ShellState, data: ShellData): Step {
   const game = hostGameOf(state, data);
   if (!state.host || !game) return same(state);
-  const made = hostSetup(state.host, data.name ?? "");
+  const made = hostSetup(state.host, data.name ?? "", game);
   // (What is wrong is said beside the rows, and the focus goes to the line it is about.)
   if (made.error !== undefined) return { state: { ...withFocus(state, hostRowsOf(state, data).length), host: { ...state.host, error: made.error } }, effects: [sound("deny")] };
   return { state: { ...state, host: { ...state.host, error: "" } }, effects: [sound("start"), { type: "host", setup: made.setup, game, draft: state.host }] };

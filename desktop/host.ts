@@ -108,6 +108,9 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     `--max-players=${setup.maxPlayers}`,
     `--time=${setup.hour}`,
     `--weather=${setup.weather}`,
+    // The form picked: its score and time limits (numbers, held to their ranges).
+    ...(setup.limit !== undefined ? [`--limit=${setup.limit}`] : []),
+    ...(setup.minutes !== undefined ? [`--minutes=${setup.minutes}`] : []),
     ...(setup.name !== "" ? [`--name=${setup.name}`] : []),
     // (Its periodic line on its ticks is a dedicated server's operator's to read: nobody reads this one's.)
     "--log-every=0",

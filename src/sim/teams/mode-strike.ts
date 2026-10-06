@@ -81,6 +81,8 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),
     ...(tools ? {} : { tools: false }),
+    // Five against five over a link: a game hosted for friends offers it, practice too.
+    link: true,
     // A player away: a bot keeps its place and hands it back; gone for good, the bot has it — the sides stay five.
     away: "bot",
     gone: "bot",
