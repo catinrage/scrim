@@ -38,7 +38,7 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
   {
     id: "offscreenDamage",
     name: "Off-screen damage",
-    help: "Off: nobody hurts what is outside its own screen, by any means (CS2D's mp_offscreendamage).",
+    help: "Off: a soldier's rounds, blades and what it throws or launches do nothing off its screen; mines, buildings and burns still hurt (CS2D's mp_offscreendamage).",
     group: "Combat",
     type: "toggle",
     rule: "offscreenDamage",

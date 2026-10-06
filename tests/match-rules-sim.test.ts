@@ -1,14 +1,15 @@
 /**
  * The match's rules in the sim (sim/damage/ruled.ts, sim/damage/regen.ts; SimRules): every new rule's default is
  * today's behaviour; friendly fire's share and the damage scale; off-screen damage off — a shot at a target just inside
- * and just outside the attacker's screen, a blast it set off far away —; health that comes back after a while unhurt,
+ * and just outside the attacker's screen, a grenade bursting off it; a mine, a satchel, a building's shell and a burn
+ * still hurting —; health that comes back after a while unhurt,
  * at its rate, to its cap, broken by a blow, kept off by a bleed; the map's vehicles; the sandbox's tools; the radar.
  */
 import { describe, expect, test } from "bun:test";
 import { HE_BLAST } from "../src/sim/content/projectiles";
 import { applyDamage } from "../src/sim/damage/damage";
 import { REGEN } from "../src/sim/damage/regen";
-import { onAttackerScreen } from "../src/sim/damage/ruled";
+import { onAttackerScreen, struckDirectly } from "../src/sim/damage/ruled";
 import { applyStatus, statusOf } from "../src/sim/damage/status";
 import { mapById } from "../src/maps";
 import { parseMap } from "../src/sim/map-parser";
@@ -113,18 +114,36 @@ describe("off-screen damage off: nothing hurts what is outside its attacker's sc
     expect(shoot(0.5, true)).toBeGreaterThan(0);
   });
 
-  test("a grenade gone off far from its thrower hurts nobody there; on its screen, it does", () => {
-    const go = (x: number): number => {
-      const s = sim({ offscreenDamage: false });
-      const thrower = addAt(s, 2.5, 4.5);
-      const there = addAt(s, x + 1, 4.5, { team: 1 });
-      blast(s, { id: 999, owner: thrower.id, team: thrower.team, item: "he", x, y: 4.5, z: 0 }, HE_BLAST);
-      return 100 - there.hp;
-    };
-    expect(go(50)).toBe(0);
-    expect(go(10)).toBeGreaterThan(0);
+  test("a grenade bursting at a target off its thrower's screen does nothing; on its screen, it hurts", () => {
+    expect(burst("he", 50)).toBe(0);
+    expect(burst("he", 10)).toBeGreaterThan(0);
+  });
+
+  test("what was set down earlier still hurts off its owner's screen: a mine, a satchel set off later, a building's mortar", () => {
+    expect(burst("ap-mine", 50)).toBeGreaterThan(0);
+    expect(burst("satchel", 50)).toBeGreaterThan(0);
+    expect(burst("spotter-tube", 50)).toBeGreaterThan(0);
+    expect([struckDirectly(blow({ source: "carbine" })), struckDirectly(blow({ source: "he" })), struckDirectly(blow({ source: "ap-mine" })), struckDirectly(blow({ source: "knife", pulse: true }))]).toEqual([true, true, false, false]);
+  });
+
+  test("a burn its attacker set still ticks off that attacker's screen", () => {
+    const s = sim({ offscreenDamage: false });
+    const a = addAt(s, 2.5, 4.5);
+    const far = addAt(s, 60.5, 4.5, { team: 1 });
+    applyStatus(s, far, "burning", 1, { source: "molotov", by: a.id });
+    runTicks(s, 64);
+    expect(far.hp).toBeLessThan(100);
   });
 });
+
+/** A blast of item `item`'s set off at (x, 4.5) by a soldier at (2.5, 4.5), off-screen damage off: what the body beside it lost. */
+function burst(item: string, x: number): number {
+  const s = sim({ offscreenDamage: false });
+  const owner = addAt(s, 2.5, 4.5);
+  const there = addAt(s, x + 1, 4.5, { team: 1 });
+  blast(s, { id: 999, owner: owner.id, team: owner.team, item, x, y: 4.5, z: 0 }, HE_BLAST);
+  return 100 - there.hp;
+}
 
 /** Run `seconds` of the sim; the heal events it made. */
 const heals = (s: Sim, seconds: number) => of(runTicks(s, Math.round(seconds * 64)), "heal");

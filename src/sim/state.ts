@@ -451,8 +451,9 @@ export interface SimRules {
   friendlyFireScale: number;
   /**
    * A soldier may hurt a target outside its own screen (sim/perception/screen.ts `playerScreen`: the box the server's
-   * interest uses). Off — CS2D's `mp_offscreendamage 0` —: by any means it causes, a blow at a body off its screen does
-   * nothing (sim/damage/ruled.ts).
+   * interest uses). Off — CS2D's `mp_offscreendamage 0` —: what it strikes with directly (its rounds and beams, its
+   * blade, what it throws or launches) does nothing to a body off its screen as it hits; what it set down earlier and
+   * a status's ticks still hurt (sim/damage/ruled.ts).
    */
   offscreenDamage: boolean;
   /** Every blow at a soldier scaled by this (1: as made). */
