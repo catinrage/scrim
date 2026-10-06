@@ -125,6 +125,13 @@ export const PLACEMENT_KINDS = {
    * zone's. The HUD's place line and the bots read them: where several lie over a point, the smallest is the place.
    */
   callout: disc("fixture", 0),
+  // appended (Beacon: where the light may stand — sim/beacon/map.ts; the mode puts a lantern on each)
+  /**
+   * A beacon spot (Beacon): where the beacon's lantern stands, its ring round it. `params.name` what the HUD calls the
+   * place ("Well", "Market"; absent: the map's callout there, else none). Open floor under open sky, out of the spawn
+   * yards: `beaconMapProblems` holds a map's spots to it.
+   */
+  beacon: disc("fixture", 0),
   // appended (Capture the Flag: a team's base — read as a region, sim/map-regions.ts and sim/ctf/map.ts; the mode
   // spawns the flag on its stand, nothing else is spawned for it, and nothing of it is drawn on the radar's plan)
   /**

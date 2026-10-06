@@ -68,6 +68,7 @@ import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
 import type { BombEntity } from "./strike/bomb-types";
+import type { BeaconEntity } from "./beacon/types";
 import type { FlagEntity } from "./ctf/types";
 import type { Entity } from "./world/entity";
 
@@ -350,6 +351,8 @@ const FORCE = { item: B, force: B, age: B, time: B } as const satisfies Own<Forc
 // The bomb lying in the world is what it looks like and how long it has to run (a planted one is everyone's to know:
 // sim/interest/kinds.ts); when it beeps next is the server's. (Carried, it is an item: what is carried shows on a body.)
 const BOMB = { def: B, state: B, by: B, site: B, plantedAt: B, until: B, defuser: B, beepAt: S, droppedAt: S } as const satisfies Own<BombEntity>;
+// Beacon's lanterns: where the light burns and where it goes next are everyone's (objective information).
+const BEACON = { def: P, spot: P, state: P, since: P } as const satisfies Own<BeaconEntity>;
 // A flag is everyone's to know wherever it is (sim/interest/kinds.ts): its state, who carries it, its stand, its clock;
 // whether its carrier held Drop last tick is the server's.
 const FLAG = { def: B, state: B, carrier: B, homeX: B, homeY: B, homeAngle: B, since: B, until: B, by: B, dropHeld: S } as const satisfies Own<FlagEntity>;
@@ -384,6 +387,7 @@ export interface KindRecords {
   decoy: DecoyEntity;
   force: ForceEntity;
   bomb: BombEntity;
+  beacon: BeaconEntity;
   flag: FlagEntity;
 }
 
@@ -413,6 +417,7 @@ export const KIND_TABLES = {
   decoy: DECOY,
   force: FORCE,
   bomb: BOMB,
+  beacon: BEACON,
   flag: FLAG,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 

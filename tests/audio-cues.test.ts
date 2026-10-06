@@ -83,6 +83,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   money: { soldierId: ME, amount: 300, money: 1100, why: "kill", item: "ak47" },
   bomb: { what: "planted", entityId: 9, by: BOT, team: 1, x: 15, y: 5, note: "A" },
   roundReset: { mode: "strike", cleared: 4, restored: 2 },
+  beacon: { what: "taken", match: 1, spot: 2, next: -1, team: 1, value: 2, x: 15, y: 5 },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
@@ -216,6 +217,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   money: [],
   bomb: [],
   roundReset: [],
+  // Beacon's light taken by the other side: its sting in the head (audio/cues-beacon.ts).
+  beacon: ["beacon"],
   backblast: [],
   seat: [],
   supply: ["equip"],

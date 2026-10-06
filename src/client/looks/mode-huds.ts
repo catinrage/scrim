@@ -22,6 +22,7 @@ import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import { strikeHud } from "./mode-hud-strike";
+import { BEACON_HUD } from "./mode-hud-beacon";
 import { ctfHud } from "./mode-hud-ctf";
 import { CTF_LONG, CTF_QUICK } from "../../sim/content/ctf";
 import { CTF_MODE } from "../../sim/ctf/types";
@@ -240,6 +241,8 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     model: strikeHud,
   },
   [STRIKE_PRACTICE_MODE]: { id: STRIKE_PRACTICE_MODE, bots: [4, 5], map: "dust-yard", model: strikeHud },
+  // appended (Beacon, sim/teams/mode-beacon.ts: client/looks/mode-hud-beacon.ts)
+  [BEACON_HUD.id]: BEACON_HUD,
   // appended (Capture the Flag, sim/teams/mode-ctf.ts): four a side on the yard, a flag in each spawn room. Its setup
   // offers the match, a quick one and a long one (the captures that win and the clock: content/ctf.ts).
   [CTF_MODE]: {

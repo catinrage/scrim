@@ -71,7 +71,7 @@ import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
-import type { BotPlan } from "./bot-plan";
+import type { BotPlan, Errand } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -85,7 +85,7 @@ import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { botRandom, botRange } from "./random";
-import { botThinks } from "./teams/modes";
+import { botLampsOn, botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
 import { isClip } from "./items/clip";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -169,7 +169,7 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
       if (!s.bot || !s.alive || given.has(s.id)) continue;
       // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
       if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
-      else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
+      else if (s.flashlight !== botLampsOn(ctx)) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(ctx, s) });
     }
   } finally {
     closeLook(ctx);
@@ -241,11 +241,14 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   const planted = urgent ? null : (thrown ?? plantStep(ctx, s, b, target));
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
   const ordered = urgent || planted || target ? null : orderIntent(ctx, s, b);
+  // Out of a fight: the plan's errand (sim/bot-plan.ts) — a firm one (the bomb carried, a light raced to) comes before
+  // a gun to man or a seat to take.
+  const errand = urgent || planted || target || ordered || !plan ? null : plan.errand(ctx, s, b, d);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
   // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
-  const man = urgent || planted || target || ordered ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
+  const man = urgent || planted || target || ordered || errand?.firm ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const planned = urgent ?? planted ?? (target ? combat(ctx, s, b, target, arms, d) : (ordered ?? manned ?? roam(ctx, s, b, d, plan)));
+  const planned = urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? manned ?? roam(ctx, s, b, d, errand)));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
@@ -259,10 +262,17 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
  * Out of a fight with nothing else to do: the plan's errand (sim/bot-plan.ts) — before a search when it is firm, and
  * always before a patrol —, else its search or its patrol.
  */
-function roam(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, plan: BotPlan | null): Intent {
-  const errand = plan?.errand(ctx, s, b, d) ?? null;
+function roam(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, errand: Errand | null): Intent {
   if (errand && (errand.firm || b.mode !== "search")) return errand.intent;
   return b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d);
+}
+
+/** The fight with `target` — its feet where the plan pushes them, if it does (sim/bot-plan.ts `push`: into a ring under fire). */
+function fight(ctx: SimContext, s: Soldier, b: BotBrain, target: Soldier, arms: Armoury, d: BotDifficultyDef, plan: BotPlan | null): Intent {
+  const intent = combat(ctx, s, b, target, arms, d);
+  const push = plan?.push?.(ctx, s, b, target, d) ?? null;
+  if (push) intent.move = push;
+  return intent;
 }
 
 /** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger, the weapon. */
@@ -281,7 +291,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const shot = intent.pull ? aim - intent.pull : aim;
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
-  buttons |= lamp(s, rules);
+  buttons |= lamp(ctx, s);
   // A shut door in its way that it can open: E (and, on patrol, E again behind it — sim/bot-doors.ts).
   buttons |= doorPress(ctx, s, b, move.x, move.y);
   const dist = target ? smath.hypot(target.x - s.x, target.y - s.y) : 0;
@@ -580,8 +590,8 @@ function trigger(s: Soldier): number {
 /** A press: the button down this tick only if it was up last tick. */
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
 
-/** Press F until the flashlight agrees with the rule (on at night; off behind night vision, sim/bot-kit.ts). */
-const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== (rules.botFlashlights && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
+/** Press F until the flashlight agrees with the rule (on at night, where the mode lets it; off behind night vision, sim/bot-kit.ts). */
+const lamp = (ctx: SimContext, s: Soldier): number => (s.flashlight !== (botLampsOn(ctx) && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
 
 /** Out of a fight: reload a gun that is running low (an en-bloc clip only once it is empty: its rounds would go with it). */
 function tidy(s: Soldier, rules: SimRules): number {

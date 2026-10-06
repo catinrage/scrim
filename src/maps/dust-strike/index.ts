@@ -17,7 +17,8 @@
  */
 import type { MapDef } from "../../sim/map-types";
 import { encodeMap, MapBuilder } from "../builder";
-import { CTF_MODES, STRIKE_MODES } from "../modes";
+import { BEACON_MODES, CTF_MODES, STRIKE_MODES } from "../modes";
+import { beacons } from "./beacons";
 import { long, outsideLong, outsideTunnels, sideAlley } from "./flanks";
 import { lanes } from "./lanes";
 import { STRIKE_SIZE } from "./layout";
@@ -41,7 +42,7 @@ export const STRIKE_RADAR_RANGE = 28;
  * (places.ts) — and the deathmatches: a two-site town is a ground for them too. Not the sandbox, which has its yards:
  * an address still opens it in any mode (`?map=dust-strike`).
  */
-const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm", ...CTF_MODES];
+const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm", ...BEACON_MODES, ...CTF_MODES];
 
 export function buildDustStrike(): MapDef {
   const b = new MapBuilder(STRIKE_SIZE.w, STRIKE_SIZE.h, STRIKE_SIZE.seed, "sand");
@@ -61,6 +62,7 @@ export function buildDustStrike(): MapDef {
   lamps(b);
   roofs(b, lots);
   places(b);
+  beacons(b);
   // Capture the Flag's two bases (flags.ts): a base in each side's yard.
   flags(b);
   return encodeMap(b, { id: "dust-strike", name: "Dust Strike", radarRange: STRIKE_RADAR_RANGE, modes: SUITS });

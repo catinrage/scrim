@@ -49,6 +49,7 @@ import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
 import { flag } from "./synth-ctf";
 import { clip } from "./synth-clip";
+import { beacon } from "./synth-beacon";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -192,6 +193,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   bomb,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
+  // appended (Beacon: the lantern, the light's stings and ticks)
+  beacon,
   // appended (Capture the Flag's stings)
   flag,
 };
