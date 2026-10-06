@@ -65,7 +65,7 @@ export const FREEZE_GRENADE: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: FREEZE_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
   bot: { range: 12, fireRange: 18, minRange: 6, burst: [1, 1], role: "lob", lob: { group: 2, radius: 3.5, spot: 1.5, camp: 3 } },

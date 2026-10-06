@@ -197,7 +197,7 @@ export const DEPLOYABLE_PROJECTILES: readonly ProjectileDef[] = [SATCHEL_PROJECT
 
 
 /** What they all share: a deployable on key 6, not dropped, drawn quickly. */
-const deployable = { category: "deployable", runSpeed: 4.9, droppable: false } as const;
+const deployable = { category: "deployable", runSpeed: 4.9, droppable: "hand" } as const;
 
 export const AP_MINE_ITEM: ItemDef = {
   ...deployable,
@@ -258,7 +258,7 @@ export const FLARE_ITEM: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 2,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   // Struck to light it (the pin's time), then thrown.
   fire: { kind: "throw", projectile: "flare", pin: 0.35, swing: 0.35, redraw: 0.6 },

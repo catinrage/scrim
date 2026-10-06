@@ -46,6 +46,8 @@ export const FLAG: EntityKindDef<FlagEntity> = {
   // A match's own pieces: a new match puts it back on its stand (sim/round-restore.ts), never takes it away.
   roundScoped: false,
   step: stepFlag,
+  // One its carrier may let go of takes G (stepCarried), not the hands (sim/drop-hand.ts).
+  takesDrop: (_ctx, e, s) => e.carrier === s.id && flagDef(e).droppable,
 };
 
 /** A flag's definition. */

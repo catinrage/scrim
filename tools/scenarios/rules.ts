@@ -4,7 +4,8 @@
  *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts rules [outDir]
  *
  * - `rules`: the menu's setup of Team Deathmatch with its Rules open in the margin (two of them stepped: "changed"),
- *   then Host a game's (the page is the desktop app's, which can host: its bridge never answers, nothing is hosted);
+ *   then Host a game's for Strike, its forms' Match row too (the page is the desktop app's, which can host: its bridge
+ *   never answers, nothing is hosted);
  *   Start and Host each keep their air over the version line. Stills `rules-setup`, `rules-host` (RULES_STILLS limits
  *   them).
  * - `rules-regen`: a match played with health regenerating (`?rules=regen:1`): the player hurt, a moment on — the
@@ -60,9 +61,13 @@ export const RULES_SCENARIOS: Scenarios = {
     check(host > 0, `Host a game is in the main list (${entries.join(", ")})`);
     await act(page, ...Array.from({ length: host }, () => "down"), "accept");
     const hosts = (await run(page, `[...document.querySelectorAll('.shell-panel[data-level=hosts] .k-entry-label')].map((n) => n.textContent)`)) as string[];
-    await act(page, ...Array.from({ length: Math.max(0, hosts.indexOf("Team Deathmatch")) }, () => "down"), "accept");
-    // From Host: up past the port's line to the Rules, open; off-screen damage off, health regenerating.
-    await act(page, "up", "up", "accept", "down", "down", "down", "left", "down", "down", "down", "down", "down", "down", "right");
+    // Strike, the game with the most rows (its forms: the Match row) — Team Deathmatch where it cannot be hosted.
+    const strike = hosts.indexOf("Strike");
+    await act(page, ...Array.from({ length: Math.max(0, strike >= 0 ? strike : hosts.indexOf("Team Deathmatch")) }, () => "down"), "accept");
+    // From Host: up past the port's line to the Rules, open; off-screen damage off, health regenerating (Strike offers
+    // no infinite ammo nor spawn armour: four rows on, not six).
+    const on = strike >= 0 ? 4 : 6;
+    await act(page, "up", "up", "accept", "down", "down", "down", "left", ...Array.from({ length: on }, () => "down"), "right");
     await step(page, 2);
     await settle(page);
     check(((await run(page, `document.querySelectorAll('.shell-panel[data-level=host] .shell-rule-row').length`)) as number) > 15, "Host a game's rules stand in the margin");

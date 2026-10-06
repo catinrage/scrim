@@ -67,7 +67,7 @@ export const ECHO_BELL: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.4,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   ammo: { types: [BELL_TOLL.id], magazine: 1, reserve: 0, reload: { kind: "none" }, regen: 1 / ECHO_GATHERS },
   fire: ECHO_RING,
@@ -122,7 +122,7 @@ export const WHISPER_STONE: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.4,
   stack: 2,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: WHISPER_STONE_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

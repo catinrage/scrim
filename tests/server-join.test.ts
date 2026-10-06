@@ -111,7 +111,7 @@ describe("the seats", () => {
     expect(side(0)).toBe(-1);
   });
 
-  test("it takes the place of that side's newest bot, at its mode's spawn; leaving, the bot is back as it was", () => {
+  test("it takes the place of that side's newest bot, at its mode's spawn; leaving, that bot has its body from now on", () => {
     const server = new MatchServer(TDM);
     const sim = server.sim;
     const seating = new Seating();
@@ -132,11 +132,22 @@ describe("the seats", () => {
     const d = seating.join(sim, 4, "Di")!;
     const e = seating.join(sim, 5, "Eve")!;
     expect([d.replaced !== null, e.replaced, sim.state.soldiers.length]).toEqual([true, null, 5]);
-    // Leaving: each bot back under its own name and with its own gun; one who took nobody's place leaves a seat less.
+    // Leaving (Team Deathmatch: a bot takes the body, its mode's `gone`, and the sides stay even): the bot whose place
+    // each took has its body from now on, where it stands, under the bot's own name; one who took nobody's place goes.
     expect(seating.leave(sim, 5, e.soldier)).toBeNull();
-    for (const [client, seated] of [[4, d], [3, c], [2, b], [1, a]] as const) expect(seating.leave(sim, client, seated.soldier)).toBe(seated.replaced);
+    expect(sim.soldier(e.soldier)).toBeUndefined();
+    for (const [client, seated] of [[4, d], [3, c], [2, b], [1, a]] as const) {
+      expect(seating.leave(sim, client, seated.soldier)).toBe(seated.replaced);
+      expect(sim.soldier(seated.soldier)).toMatchObject({ isBot: true, name: seated.replaced, team: seated.team });
+    }
     expect([names().sort(), seating.count]).toEqual([[...before].sort(), 0]);
-    expect(sim.state.soldiers.find((s) => s.name === newest.name)!.spawnPrimary).toBe(newest.spawnPrimary);
+    // Where a mode's body goes with its player (the sandbox's `gone: "out"`), the bot comes back as it was, with its own gun.
+    const sandbox = new MatchServer({ ...TDM, mode: "sandbox" }).sim;
+    const own = new Seating();
+    const was = sandbox.state.soldiers.filter((s) => s.team === 0).at(-1)!;
+    const x = own.join(sandbox, 1, "Ada")!;
+    expect(own.leave(sandbox, 1, x.soldier)).toBe(was.name);
+    expect([sandbox.soldier(x.soldier), sandbox.state.soldiers.find((s) => s.name === was.name)!.spawnPrimary]).toEqual([undefined, was.spawnPrimary]);
     // Leaving twice does nothing.
     expect(seating.leave(sim, 1, a.soldier)).toBeNull();
     expect(names()).toHaveLength(4);

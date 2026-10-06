@@ -17,15 +17,15 @@
   margin-top: 0;
 }
 
-/* Host a game has more rows than Play's (the most players, the Rules, the port's line): each a little closer, so Host
-   keeps its air over the version line. (The rules' own rows stand in the margin, at theirs.) */
+/* Host a game has more rows than Play's (a game's forms, the most players, the Rules, the port's line): each a little
+   closer, so Host keeps its air over the version line. (The rules' own rows stand in the margin, at theirs.) */
 .shell-host-lines .k-option,
 .shell-host-lines .k-input {
-  height: 2.1em;
+  height: 1.95em;
 }
 
 .shell-host-lines .shell-rules-head {
-  height: 1.7em;
+  height: 1.6em;
 }
 
 /* The margin beside the rows: over the scene itself, on a pool of shade as the feed's print is. (Join a server has one

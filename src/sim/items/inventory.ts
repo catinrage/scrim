@@ -199,6 +199,12 @@ export const HANDS: ItemDef = deepFreeze({
   aim: "chest",
 });
 
+/** May the hands let go of an item of `def` — G, a swap (`ItemDef.droppable`: anything but a part of a mount or a body)? */
+export const mayDrop = (def: ItemDef): boolean => def.droppable !== false;
+
+/** Does a death fling an item of `def` (`droppable` true: a gun)? What else is carried stays with the body. */
+export const flungAtDeath = (def: ItemDef): boolean => def.droppable === true;
+
 /** The definition of what is in hand (HANDS when nothing is). */
 export function heldDef(s: Holding): ItemDef {
   const it = held(s);

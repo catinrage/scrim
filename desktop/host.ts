@@ -108,6 +108,9 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     `--max-players=${setup.maxPlayers}`,
     `--time=${setup.hour}`,
     `--weather=${setup.weather}`,
+    // The form picked: its score and time limits (numbers, held to their ranges).
+    ...(setup.limit !== undefined ? [`--limit=${setup.limit}`] : []),
+    ...(setup.minutes !== undefined ? [`--minutes=${setup.minutes}`] : []),
     ...(setup.name !== "" ? [`--name=${setup.name}`] : []),
     // The match rules that differ from the game's own (sim/match-rules/): each its flag, its value a number or 1/0.
     ...Object.entries(setup.rules ?? {}).map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),

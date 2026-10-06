@@ -225,15 +225,18 @@ export class Dedicated {
     return seated.soldier;
   }
 
-  /** A client has left: its soldier is taken out and its bot is back (not once the match has ended). */
+  /** A client has left: its body is the bot's whose place it took, or goes and that bot is back, as its mode says (not once the match has ended). */
   private leave(seat: SeatView): void {
-    const back = this.match.ended ? null : this.seating.leave(this.match.sim, seat.id, seat.soldier);
+    const sim = this.match.sim;
+    const back = this.match.ended ? null : this.seating.leave(sim, seat.id, seat.soldier);
+    // (Its body stayed, the bot's from now on; or it went, and the bot came back.)
+    const stays = back !== null && seat.soldier >= 0 && sim.soldier(seat.soldier) !== undefined;
     const why = this.links.get(seat.id)?.why;
     this.links.delete(seat.id);
     if (this.closing) return;
     // (The words a link closed with are its client's own: one line of the log, whatever they hold.)
     const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
-    this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? `; ${back} is back` : ""}; ${this.seating.count} playing`);
+    this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${this.seating.count} playing`);
     // (The last player: the match waits.)
     this.settle();
     // A hosted game goes with its host.

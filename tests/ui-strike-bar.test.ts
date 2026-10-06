@@ -18,7 +18,7 @@ import { goLive, kill, QUICK, sides, strike, STRIKE_YARD, strikeSim, ticks, unti
 describe("Strike's bar", () => {
   test("both modes of the game have it; the caption names the practice", () => {
     expect([MODE_HUDS[STRIKE_MODE]!.model, MODE_HUDS[STRIKE_PRACTICE_MODE]!.model]).toEqual([strikeHud, strikeHud]);
-    expect([modeHudOf(STRIKE_MODE).map, modeHudOf(STRIKE_MODE).bots]).toEqual(["dust-yard", [4, 5]]);
+    expect([modeHudOf(STRIKE_MODE).map, modeHudOf(STRIKE_MODE).bots]).toEqual(["dust-strike", [4, 5]]);
     const sim = strikeSim();
     const [[a]] = sides(sim);
     expect(strikeHud(sim.state, a!.id)!.title).toBe("Strike");

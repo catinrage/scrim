@@ -41,7 +41,7 @@ export const BANDAGE: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0.35,
   stack: 3,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   fire: { kind: "consume", time: 2, heal: 20, healOver: 2, cleanse: ["bandage"], refill: false, breaks: STEADY },
 };
@@ -55,7 +55,7 @@ export const MEDKIT: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.5,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   fire: { kind: "consume", time: 4, heal: 50, healOver: 6, cleanse: ["medkit"], refill: false, breaks: STEADY },
 };
@@ -69,7 +69,7 @@ export const AMMO_BOX: ItemDef = {
   runSpeed: 4.7,
   drawTime: 0.5,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "deploy", entity: "supply", def: "ammo-box", place: "floor", reach: 0.6, time: 1.2, maxOwned: 1, breaks: { hurt: true } },
 };
@@ -83,7 +83,7 @@ export const GAS_MASK: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   worn: { slot: "face", toggle: 0.9, passive: { immune: ["gas-mask"] } },
 };
@@ -97,7 +97,7 @@ export const NIGHT_VISION: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 1.6 }, battery: 150, recharge: 1 / 3, darkSight: true } },
 };
@@ -111,7 +111,7 @@ export const THERMAL_GOGGLES: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 0.5 }, battery: 120, recharge: 1 / 3, darkSight: true, thermal: true } },
 };

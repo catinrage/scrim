@@ -46,6 +46,10 @@ export interface HostSetup {
   readonly port: number;
   /** The game's name, as whoever joins is told it. */
   readonly name: string;
+  // appended (a game played in more than one form: the host screen's "Match" row — ui/shell/host.ts)
+  /** The rounds or points that win it, and its minutes, where the form picked says (absent: the mode's own). */
+  readonly limit?: number;
+  readonly minutes?: number;
   // appended (match rules: sim/match-rules/ — each the server's flag `--<name>=<value>`)
   /** The match rules that differ from the game's own, by their flags' names ("friendly-fire": true); absent: none. */
   readonly rules?: Readonly<Record<string, number | boolean>>;
@@ -62,6 +66,9 @@ export const HOST_LIMITS = {
   portMin: 1024,
   portMax: 65535,
   name: 40,
+  /** A form's score limit, and its minutes. */
+  limit: 1000,
+  minutes: 240,
   /** A match rule's flag (the server's: `--friendly-fire`), and how many a setup may name. */
   rule: /^[a-z][a-z0-9-]{0,31}$/,
   rules: 64,
@@ -90,6 +97,10 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   if (!Array.isArray(bots) || bots.length < 1 || bots.length > HOST_LIMITS.sides || !bots.every((n) => whole(n, 0, HOST_LIMITS.seats))) return null;
   if (typeof r.hour !== "number" || !Number.isFinite(r.hour) || r.hour < 0 || r.hour > 24) return null;
   if (!whole(r.maxPlayers, 1, HOST_LIMITS.players) || !whole(r.port, HOST_LIMITS.portMin, HOST_LIMITS.portMax)) return null;
+  // (A form's limits: a whole score, minutes in quarters — each absent, or within its range.)
+  if (r.limit !== undefined && !whole(r.limit, 0, HOST_LIMITS.limit)) return null;
+  if (r.minutes !== undefined && !(typeof r.minutes === "number" && whole(r.minutes * 4, 0, HOST_LIMITS.minutes * 4))) return null;
+  const limits = { ...(r.limit !== undefined ? { limit: r.limit } : {}), ...(r.minutes !== undefined ? { minutes: r.minutes as number } : {}) };
   const rules = r.rules === undefined ? {} : cleanHostRules(r.rules);
   if (!rules) return null;
   return {
@@ -102,6 +113,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
     maxPlayers: r.maxPlayers,
     port: r.port,
     name: cleanHostName(r.name),
+    ...limits,
     ...(Object.keys(rules).length > 0 ? { rules } : {}),
   };
 }
