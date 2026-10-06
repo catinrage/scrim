@@ -42,6 +42,16 @@ export function bombSite(ctx: SimContext, e: BombEntity): number {
   return named >= 0 ? named : nearestSite(ctx.map, e.x, e.y);
 }
 
+/**
+ * Bot `s`'s place among its side's living bots that play at `site` this round — by the rank each was given, then by
+ * id —: which watch it takes there (those that came from elsewhere fall in behind, and the gap one leaves is filled).
+ */
+export function rankAt(ctx: SimContext, s: Soldier, site: number): number {
+  const at = livingOf(ctx, sideOf(ctx.state, s.team)).filter((o) => o.bot?.strike?.site === site && o.bot.strike.round === s.bot?.strike?.round);
+  at.sort((a, b) => a.bot!.strike!.rank - b.bot!.strike!.rank || a.id - b.id);
+  return Math.max(0, at.findIndex((o) => o.id === s.id));
+}
+
 /** Bot `s`'s mind for this round of `st`: made now, with its team's plan, if it has none (null: no plan can be made). */
 export function mindOf(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, b: BotBrain): StrikeMind | null {
   if (b.strike && b.strike.round === st.round) return b.strike;

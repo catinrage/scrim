@@ -21,7 +21,7 @@ import { bombCarried } from "./bomb-read";
 import { BOMB_STATE, type BombEntity } from "./bomb-types";
 import { BLAST, blastCall, flee, goTo, hold, plant, standHere, still } from "./bot-acts";
 import { mapPlan, nearestSite, watchSpot, wayTo, type Point, type SitePlan } from "./bot-spots";
-import { bombIn, bombSite, foesSeenAt, livingOf } from "./bot-team";
+import { bombIn, bombSite, foesSeenAt, livingOf, rankAt } from "./bot-team";
 import { STRIKE_BOTS, type StrikeMind } from "./bot-types";
 import { STRIKE_SIDE } from "./map";
 import { phaseLeft } from "./state";
@@ -41,9 +41,10 @@ export function attackErrand(ctx: SimContext, st: Readonly<StrikeState>, s: Sold
     m.y = lying.y;
     return firm(goTo(ctx, s, b, d, lying.x, lying.y).intent);
   }
-  const site = plan.sites[m.site >= 0 ? m.site : m.goal];
+  const index = m.site >= 0 ? m.site : m.goal;
+  const site = plan.sites[index];
   if (!site) return null;
-  return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, m.rank));
+  return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, rankAt(ctx, s, index)));
 }
 
 /** Holding side `side`'s `rank`th watch on `site` (away from `avoid`; the site's middle where it has none). */
@@ -79,7 +80,9 @@ function carry(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, b: BotBra
   const it = s.items.find((x) => x.uid === uid)!;
   const action = ITEMS.get(it.def).fire;
   const plantTime = action?.kind === "deploy" ? action.time : 0;
+  // (Turned to the nearest, it keeps to it: the way back is longer still.)
   const index = carrierSite(ctx, st, s, m, plantTime);
+  m.goal = index;
   const site = mapPlan(ctx.map).sites[index]!;
   const r = site.region;
   if (m.plantAt !== index) {

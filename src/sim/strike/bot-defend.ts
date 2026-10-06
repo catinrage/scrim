@@ -20,7 +20,7 @@ import { BOMB_STATE, DEFUSE_BOMB, type BombEntity } from "./bomb-types";
 import { BLAST, blastCall, defuse, flee, hold, standHere, still, timeTo } from "./bot-acts";
 import { holdWay } from "./bot-attack";
 import { mapPlan } from "./bot-spots";
-import { bombIn, bombSite, livingOf } from "./bot-team";
+import { bombIn, bombSite, livingOf, rankAt } from "./bot-team";
 import { ROLE, STRIKE_BOTS, type StrikeMind } from "./bot-types";
 import { STRIKE_SIDE } from "./map";
 
@@ -32,7 +32,7 @@ export function defendErrand(ctx: SimContext, s: Soldier, b: BotBrain, m: Strike
   // (The news of it taken in: an easy bot leaves its post later.)
   if (planted && !(m.next >= 0 && m.site !== m.next)) return retake(ctx, s, b, m, d, planted);
   const site = plan.sites[m.site];
-  if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, m.rank));
+  if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, rankAt(ctx, s, m.site)));
   if (!plan.mid) return null;
   return loose(hold(ctx, s, b, m, d, { ...plan.mid, face: plan.midFace }));
 }
