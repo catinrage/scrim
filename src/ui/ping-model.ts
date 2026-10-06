@@ -77,7 +77,12 @@ export interface MarkPlace {
 }
 
 /** The place of a marker whose spot falls at (px, py) on a w × h view: there, or `inset` px in from the edge toward it. */
-export function markPlace(px: number, py: number, w: number, h: number, inset: number): MarkPlace {
+export function markPlace(px: number, py: number, w: number, h: number, inset: number, keepOut?: KeepOut): MarkPlace {
+  const at = edgePlace(px, py, w, h, inset);
+  return keepOut ? keptOut(at, px, py, w, inset, keepOut) : at;
+}
+
+function edgePlace(px: number, py: number, w: number, h: number, inset: number): MarkPlace {
   if (px >= inset && px <= w - inset && py >= inset && py <= h - inset) return { x: px, y: py, off: false, angle: 0 };
   const cx = w / 2;
   const cy = h / 2;
@@ -85,6 +90,41 @@ export function markPlace(px: number, py: number, w: number, h: number, inset: n
   const dy = py - cy;
   const k = Math.min(dx !== 0 ? Math.max(0, cx - inset) / Math.abs(dx) : Infinity, dy !== 0 ? Math.max(0, cy - inset) / Math.abs(dy) : Infinity);
   return { x: cx + dx * k, y: cy + dy * k, off: true, angle: Math.atan2(dy, dx) };
+}
+
+/** A box on the screen (CSS px). */
+export interface ScreenBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * What a marker's tag keeps out of (CSS px): the HUD's boxes along the top — the mode's bar, its chips, its cards and
+ * its news (ui/ping-marks.ts measures them) —, and the tag's reach round its place: left and right of it, above it
+ * at its spot (it stands over the spot), and half its height either side held at an edge.
+ */
+export interface KeepOut {
+  readonly boxes: readonly ScreenBox[];
+  readonly tag: { readonly left: number; readonly right: number; readonly above: number; readonly half: number };
+}
+
+/**
+ * A marker whose tag would lie over one of the HUD's boxes is held just under it instead, as at the screen's edge: its
+ * arrow pointing the way to its spot. (The boxes hang from the top of the screen: under is always clear of them.)
+ */
+function keptOut(at: MarkPlace, px: number, py: number, w: number, inset: number, k: KeepOut): MarkPlace {
+  let place = at;
+  for (const b of k.boxes) {
+    const top = place.off ? place.y - k.tag.half : place.y - k.tag.above;
+    const bottom = place.off ? place.y + k.tag.half : place.y;
+    if (place.x + k.tag.right < b.left || place.x - k.tag.left > b.right || bottom < b.top || top > b.bottom) continue;
+    const x = Math.min(Math.max(place.x, inset), w - inset);
+    const y = b.bottom + k.tag.half + 4;
+    place = { x, y, off: true, angle: Math.atan2(py - y, px - x) };
+  }
+  return place;
 }
 
 /** "23 m" (under a metre: "here"). */

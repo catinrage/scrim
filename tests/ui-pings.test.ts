@@ -183,6 +183,30 @@ describe("what the markers show", () => {
     expect(corner.y).toBeCloseTo(40, 6);
     expect(corner.angle).toBeCloseTo(Math.atan2(-600, -800), 6);
   });
+
+  test("a marker whose tag would lie over the HUD's boxes along the top is held under them, its arrow pointing the way", () => {
+    // The mode's bar, and its cards under it (CSS px), on an 800 × 600 view; a tag reaches 20 left, 160 right, 60 over its spot.
+    const keepOut = {
+      boxes: [
+        { left: 300, top: 16, right: 500, bottom: 70 },
+        { left: 260, top: 74, right: 540, bottom: 110 },
+      ],
+      tag: { left: 20, right: 160, above: 60, half: 20 },
+    };
+    // Clear of them: where it is.
+    expect(markPlace(400, 300, 800, 600, 40, keepOut)).toEqual({ x: 400, y: 300, off: false, angle: 0 });
+    expect(markPlace(80, 90, 800, 600, 40, keepOut)).toEqual({ x: 80, y: 90, off: false, angle: 0 });
+    // Its tag over the cards: held under the lowest box it meets, pointing up to its spot.
+    const under = markPlace(400, 120, 800, 600, 40, keepOut);
+    expect([under.x, under.y, under.off]).toEqual([400, 134, true]);
+    expect(under.angle).toBeCloseTo(-Math.PI / 2, 6);
+    // Off the top of the screen, toward the bar: held under the boxes instead of at the edge.
+    const above = markPlace(420, -200, 800, 600, 40, keepOut);
+    expect([above.y, above.off]).toEqual([134, true]);
+    expect(above.angle).toBeLessThan(0);
+    // The page could not say where its HUD is: the screen's edge alone.
+    expect(markPlace(400, 120, 800, 600, 40, undefined)).toEqual({ x: 400, y: 120, off: false, angle: 0 });
+  });
 });
 
 describe("pings' looks and chime", () => {

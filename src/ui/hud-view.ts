@@ -57,7 +57,7 @@ const MARKUP = /* html */ `
     </div>
   </section>
   <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
-  <p class="hud-status" data-ui="status" aria-label="Sandbox rules in force"></p>
+  <p class="hud-status" data-ui="status" data-hud-band aria-label="Sandbox rules in force"></p>
   <section class="respawn" data-ui="respawn" hidden aria-live="polite">
     <p class="eyebrow respawn-eyebrow">Down</p>
     <p class="respawn-by" data-ui="respawn-by"></p>
