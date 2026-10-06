@@ -30,12 +30,15 @@ export function defendErrand(ctx: SimContext, s: Soldier, b: BotBrain, m: Strike
   if (plan.sites.length === 0) return null;
   const planted = bombIn(ctx, BOMB_STATE.Planted);
   // (The news of it taken in: an easy bot leaves its post later.)
-  if (planted && !(m.next >= 0 && m.site !== m.next)) return retake(ctx, s, b, m, d, planted);
+  if (planted && !pending(m)) return retake(ctx, s, b, m, d, planted);
   const site = plan.sites[m.site];
   if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, rankAt(ctx, s, m.site)));
   if (!plan.mid) return null;
   return loose(hold(ctx, s, b, m, d, { ...plan.mid, face: plan.midFace }));
 }
+
+/** News it has yet to act on calls it to another site. */
+const pending = (m: Readonly<StrikeMind>): boolean => m.next >= 0 && m.site !== m.next;
 
 /** Who defuses `bomb`: whoever is at it already, else the bot that would finish soonest; and whether that one can before the blast (-1: nobody can try). */
 function defuserOf(ctx: SimContext, bomb: Readonly<BombEntity>): { id: number; can: boolean } {
@@ -45,7 +48,8 @@ function defuserOf(ctx: SimContext, bomb: Readonly<BombEntity>): { id: number; c
   let best = -1;
   let soonest = Number.POSITIVE_INFINITY;
   for (const o of defenders) {
-    if (!o.bot) continue;
+    // (A bot that has yet to take the news in holds its post: not it.)
+    if (!o.bot || (o.bot.strike && pending(o.bot.strike))) continue;
     // (One on the bomb already has it: the choice holds as they come near.)
     const t = (smath.hypot(o.x - bomb.x, o.y - bomb.y) <= STRIKE_BOTS.approach ? 0 : timeTo(o, bomb.x, bomb.y)) + defuseTime(o, bomb);
     if (t < soonest) {
