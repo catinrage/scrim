@@ -76,11 +76,13 @@ export interface WorldLabel {
   readonly title: string;
   /** Small, over it: what ("Team Deathmatch"). */
   readonly note: string;
+  /** The mode being made, whose tips show meanwhile (ui/tips); none: the general ones (the menu). */
+  readonly mode?: string;
 }
 
 /** The label of the match `plan` makes: its map's name (the mode's own map when it names none) and its mode's. */
 export function matchLabel(plan: MatchPlan): WorldLabel {
   const mode = plan.mode ?? DEFAULT_MODE;
   const map = plan.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID);
-  return { title: map.name, note: modeById(mode).name };
+  return { title: map.name, note: modeById(mode).name, mode };
 }

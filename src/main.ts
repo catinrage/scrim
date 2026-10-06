@@ -20,6 +20,7 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { pageReplays } from "./client/replays";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
+import { matchLabel } from "./client/session/spec";
 import { SettingsHost } from "./client/config/host";
 import { canHost, desktopBridge, DesktopWindow, hostGame, laneSocket, stopHosting } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
@@ -45,6 +46,9 @@ import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
 import { SoundNotice } from "./ui/sound-notice";
+import { TipDeck } from "./ui/tips/deck";
+import { TipLine } from "./ui/tips/tip-line";
+import { TIPS } from "./ui/tips/tips";
 
 BOOT.end("modules");
 
@@ -165,6 +169,9 @@ async function boot(): Promise<void> {
   const profile: SettingsHost = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement, window: appWindow });
   profile.start();
   registerTestDefs(params);
+  // The tips on every loading screen (ui/tips): one deck for the page, so each wait goes on through them — from a
+  // random one, or the first on the shot harness's page —, each key printed with the player's binding.
+  const tips = { deck: new TipDeck(TIPS, manual ? () => 0 : (n) => Math.random() * n), bindings: () => profile.bindings() };
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
   // (Each effect that is off, and each program that failed under it, has its line in the game's log.)
   const toasts = new KitToasts(document.body);
@@ -182,18 +189,24 @@ async function boot(): Promise<void> {
   };
   // `?replay=<file>`: a recorded match played back, with everything a live one shows (client/replay-driver.ts).
   const replay = await replayFromQuery(params);
+  const first = replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params);
+  // The first loading screen's tips: the mode of the match the address names — none for the menu, or a server's
+  // (its mode is not known until it answers).
+  const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
+  const firstMode = menuRequested(params) || first.join ? null : (matchLabel(first).mode ?? null);
+  loadingTip.start(firstMode);
   // The player's replays (client/replays): every match's tape is kept as a file as it ends — in the app's profile
   // through its bridge, in a browser's own storage (in memory on the shot harness's page, which remembers nothing).
   const replays = pageReplays({ bridge, manual, bound: () => Number(profile.store.get("game.replays_kept")), note: (text) => GAME_LOG.note("Replay", text), warn: (text) => GAME_LOG.warn(text) });
   // The session: one match at a time on the renderer, the input and the audio above. An address that names no match
   // opens on the main menu, over a match nobody plays (ui/shell/open.ts); one that names a match opens it as ever,
   // and comes to the menu by "Main menu".
-  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
+  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual, tips });
   // Joining a server elsewhere (the menu's Join a server, `?join=ws://host:port`): what the page remembers of servers,
   // and the screen that says how a join goes (ui/shell/join-screen.ts), over whatever is up.
   const servers = new RecentServers(manual ? null : browserStorage());
   const uiSounds = new UiSounds(() => audio);
-  const joinScreen = new JoinScreen(document.body, { sound: (sound) => uiSounds.play(sound) });
+  const joinScreen = new JoinScreen(document.body, { sound: (sound) => uiSounds.play(sound), tips: { ...tips, still: manual } });
   const session: Session = new Session({
     renderer: r,
     input,
@@ -210,7 +223,7 @@ async function boot(): Promise<void> {
     menuFirst: menuRequested(params),
     firstShaders: () => shaders.firstTime,
     profile,
-    first: replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params),
+    first,
     tapes: replays.keeper,
     curtain,
     fence: new FrameFence(r.gl),
@@ -225,6 +238,7 @@ async function boot(): Promise<void> {
       BOOT.sampleHeap(heapBytes());
       overlay?.refresh();
       loading.hide();
+      loadingTip.stop();
       announceSkipped();
       // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
       const settle = (): void => {
@@ -251,6 +265,9 @@ async function boot(): Promise<void> {
     const p = r.buildProgress();
     if (asking) loading.show(`Connecting to ${asking}…`, 0.06);
     else loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
+    // (While the server is asked the join screen is over the page, with a tip of its own.)
+    if (asking) loadingTip.stop();
+    else loadingTip.start(firstMode);
     requestAnimationFrame(track);
   };
   // The first world, under the loading screen: on the shot harness's page every program is built, one whole frame is
