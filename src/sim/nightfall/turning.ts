@@ -14,6 +14,7 @@
  * its flashlight out — then a moment's stagger up (`rising`, held as a stun holds) and the news: `rise` where it stands,
  * `nightfall` "turned" to everyone. A new night (`unturn`) gives the turned their side and body back.
  */
+import { ITEMS } from "../content";
 import { HOLLOW_KIT, HOLLOW_LIGHT } from "../content/nightfall";
 import type { SimContext } from "../context";
 import { applyStatus } from "../damage/status";
@@ -48,9 +49,13 @@ function lightOut(ctx: SimContext, s: Soldier): void {
   ctx.emit("flashlight", { soldierId: s.id, on: false });
 }
 
-/** The stagger up, and the news of it: `rise` where it stands, "turned" to everyone, the night's record. */
+/** The stagger up, and the news of it: `rise` where it stands, "turned" to everyone, the night's record; its shriek dazes the survivors near. */
 function stoodUp(ctx: SimContext, st: NightfallState, s: Soldier, how: string, by: number): void {
   applyStatus(ctx, s, HOLLOW_LIGHT.rise.status, 1, { source: "hollow-claws", by: -1, hold: HOLLOW_LIGHT.rise.hold });
+  const { status, reach, amount } = HOLLOW_LIGHT.shriek;
+  for (const o of ctx.state.soldiers) {
+    if (o.alive && isSurvivor(o) && (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) <= reach * reach) applyStatus(ctx, o, status, amount, { source: "hollow-claws", by: s.id, fromX: s.x, fromY: s.y });
+  }
   st.turns.push({ id: s.id, by, at: ctx.state.time, how });
   ctx.emit("rise", { soldierId: s.id, x: s.x, y: s.y, angle: s.aim, how });
   announce(ctx, "turned", { soldierId: s.id, by, note: how });
@@ -146,6 +151,12 @@ export function joined(ctx: SimContext, st: NightfallState, s: Soldier): void {
   respawn(ctx, s);
   st.turns.push({ id: s.id, by: -1, at: ctx.state.time, how: TURN_HOW.Joined });
   announce(ctx, "turned", { soldierId: s.id, note: TURN_HOW.Joined });
+}
+
+/** A survivor's guns carry the night's share of a full reserve (`ammo`): what it has must last. */
+export function ration(st: Readonly<NightfallState>, s: Soldier): void {
+  if (!isSurvivor(s)) return;
+  for (const it of s.items) if (ITEMS.get(it.def).ammo) it.reserve = Math.round(it.reserve * st.ammo);
 }
 
 /** A new night: soldier `s`, if it turned in the last, is a survivor again (its body, its look, its light at rest). */

@@ -90,6 +90,8 @@ export type NightfallState = {
   wakeShare: number;
   /** Seconds from a night's end to the next night (0: none comes by itself). */
   intermission: number;
+  /** The share of a full reserve a survivor's guns carry. */
+  ammo: number;
   /** NIGHTFALL_RESULT, and the side that won (a team index; -1 while it runs). */
   result: string;
   winner: number;

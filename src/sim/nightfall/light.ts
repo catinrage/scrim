@@ -7,7 +7,8 @@
  *   burn is credited to whoever lit it;
  * - **glare**: else, a light that is not its own falls on it — a flashlight's beam, a lamp's pool, a fire's light (the
  *   dark rule's own, sim/dark-sight.ts `lightOn`: one rule for what light falls on a body) — slowed;
- * - **mending**: else, in the dark (its exposure no more than `mend.exposure`) and unhurt for `mend.calm` s, it heals.
+ * - **shrouded**: else, in the dark (its exposure no more than `shroud.exposure`): blows find little of it;
+ * - **mending**: in the dark (its exposure no more than `mend.exposure`) and unhurt for `mend.calm` s, it heals.
  *
  * Each is a status of its own (content/nightfall.ts), held a moment past the light: a dose when it begins (the
  * `status` event says so), its hold kept up while it lasts (no event a tick). Deterministic; nothing drawn.
@@ -64,7 +65,7 @@ const calmFor = (ctx: SimContext, s: Soldier): number => (s.lastHit ? (ctx.state
 
 /** What light and dark do to each living Hollow this tick (see the header). */
 export function stepHollowLight(ctx: SimContext): void {
-  const { glare, sear, mend } = HOLLOW_LIGHT;
+  const { glare, sear, mend, shroud } = HOLLOW_LIGHT;
   for (const s of ctx.state.soldiers) {
     if (!s.alive || !isHollow(s)) continue;
     const flare = searedBy(ctx, s);
@@ -76,7 +77,8 @@ export function stepHollowLight(ctx: SimContext): void {
       keepOn(ctx, s, glare.status, glare.hold, "world", -1);
       continue;
     }
-    // (Only what is hurt mends.)
+    // In the dark: shrouded; and, unhurt a while, it mends (only what is hurt mends).
+    if (s.exposure <= shroud.exposure) keepOn(ctx, s, shroud.status, shroud.hold, "world", -1);
     if (s.hp < actorOf(s).hp && s.exposure <= mend.exposure && calmFor(ctx, s) >= mend.calm) keepOn(ctx, s, mend.status, mend.hold, "world", -1);
   }
 }

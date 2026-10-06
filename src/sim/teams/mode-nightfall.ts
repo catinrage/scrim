@@ -32,7 +32,7 @@ import { count, nextNight, stepResult } from "../nightfall/result";
 import { nightfallFor } from "../nightfall/secrets";
 import { darkEdge, placeNear } from "../nightfall/spawns";
 import { announce, hollowAwake, isHollow, isSurvivor, nightOn } from "../nightfall/state";
-import { bringBack, fell, joined, wake, waitingOf } from "../nightfall/turning";
+import { bringBack, fell, joined, ration, wake, waitingOf } from "../nightfall/turning";
 import { NIGHTFALL_MODE, NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, type NightfallState } from "../nightfall/types";
 import { spawnInTurn, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
@@ -62,6 +62,7 @@ export function startNight(ctx: SimContext, o: ModeOptions, night = 1): Nightfal
     hollowBack: Math.max(0, knob(o, "hollowBack")),
     wakeShare: Math.min(1, Math.max(0, knob(o, "wakeShare"))),
     intermission: Math.max(0, knob(o, "intermission")),
+    ammo: Math.min(1, Math.max(0, knob(o, "ammo"))),
     result: NIGHTFALL_RESULT.Playing,
     winner: -1,
     turns: [],
@@ -86,6 +87,7 @@ const knobsOf = (st: Readonly<NightfallState>): ModeOptions => ({
   hollowBack: st.hollowBack,
   wakeShare: st.wakeShare,
   intermission: st.intermission,
+  ammo: st.ammo,
 });
 
 /** The long gun a survivor carries: the one it asked for when it is one of the night's, else the list's in turn. */
@@ -165,6 +167,7 @@ export const NIGHTFALL: GameModeDef<NightfallState> = {
   // One who comes into a night under way is Hollow at once, at the dark edge (and on a server, seated with them).
   onJoin: (ctx, s, st) => {
     if (nightOn(st) && hollowAwake(st)) joined(ctx, st, s);
+    else ration(st, s);
   },
   seat: (_ctx, st) => (nightOn(st) && hollowAwake(st) ? NIGHTFALL_SIDE.Hollow : NIGHTFALL_SIDE.Survivors),
   home: (st, s) => (st.turns.some((t) => t.id === s.id) ? NIGHTFALL_SIDE.Survivors : s.team),

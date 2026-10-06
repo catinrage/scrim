@@ -15,7 +15,7 @@ import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
 import { untilDawn } from "./night";
 import { announce, isSurvivor, nightCounts } from "./state";
-import { unturn } from "./turning";
+import { ration, unturn } from "./turning";
 import { NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, type NightfallState } from "./types";
 
 /** The counts as they stand: into the state. */
@@ -54,6 +54,7 @@ export function nextNight(ctx: SimContext, st: NightfallState, fresh: NightfallS
   resetForRound(ctx, (s) => {
     unturn(ctx, last, s);
     respawn(ctx, s);
+    ration(st, s);
   });
   count(ctx, st);
   announce(ctx, "night", { value: st.night });

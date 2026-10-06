@@ -9,7 +9,8 @@
  *   felt more; a third faster on their feet than a soldier with a knife; claws and nothing else (they take nothing up);
  *   no flashlight; eyes that make a body out in the dark at 13 m, where a soldier's do at 5 to 10.
  * - **Light hurts them**: in a beam, a lamp's pool or a fire's light they are glared (slowed); in a flare's they sear
- *   (slowed more, and burned). In the dark, unhurt a while, they mend.
+ *   (slowed more, and burned). In the dark they are shrouded — rounds find little of them —, and unhurt a while, they
+ *   mend: light them up to hurt them.
  * - **The rise**: a Hollow that turns or rises is held a moment as it staggers up (`rising`, a hold like a stun's).
  *
  * APPEND-ONLY, like every content list.
@@ -28,8 +29,8 @@ import { BODY_ZONES } from "./profiles";
  * The night's knobs (the mode's `options`, numbers all; `SimOptions.modeOptions` go over them): its length (s: the
  * menu's "length of the night", `?minutes=`), when the Hollow wake (s in), the hours of dusk and dawn, the moon's light
  * at the edges and in the middle (the darkest stretch), how long a fallen survivor lies before it rises and a fallen
- * Hollow waits before it comes back (s), the share of the survivors that turn as the Hollow wake (one in eight), and
- * the pause before the next night (s).
+ * Hollow waits before it comes back (s), the share of the survivors that turn as the Hollow wake (one in eight), the
+ * pause before the next night (s), and the share of a full reserve a survivor's guns carry (what it has must last).
  */
 export const NIGHTFALL_OPTIONS = {
   timeLimit: 420,
@@ -39,9 +40,10 @@ export const NIGHTFALL_OPTIONS = {
   moonEdge: 0.45,
   moonMiddle: 0.06,
   riseAfter: 4,
-  hollowBack: 9,
+  hollowBack: 6,
   wakeShare: 0.125,
   intermission: 15,
+  ammo: 0.5,
 } as const;
 
 /** The lengths of the night the menu offers (s): the usual one first. */
@@ -60,8 +62,11 @@ export const HOLLOW_LIGHT = {
   glare: { status: "glare", hold: 0.3 },
   sear: { status: "searing", hold: 0.35, areas: ["flare"] as readonly string[] },
   mend: { status: "night-mend", exposure: 0.35, calm: 3, hold: 0.3 },
-  /** The stagger up of one who turns or rises (s held). */
+  /** In the dark (no light on it, its exposure no more than `exposure`): shrouded — blows find little of it. */
+  shroud: { status: "shrouded", exposure: 0.35, hold: 0.25 },
+  /** The stagger up of one who turns or rises (s held); its shriek dazes the survivors this near (m), unnerved. */
   rise: { status: "rising", hold: 1.4 },
+  shriek: { status: "dazed", reach: 4.5, amount: 1 },
 } as const;
 
 // ------------------------------------------------------------------ the Hollow's body
@@ -75,7 +80,7 @@ export const HOLLOW_ACTOR: ActorDef = {
   name: "Hollow",
   radius: SOLDIER_RADIUS,
   crowdRadius: 0.4,
-  hp: 150,
+  hp: 240,
   profile: HOLLOW_FLESH.id,
   speed: 1.3,
   stance: ACTOR_DEFS[0]!.stance,
@@ -100,7 +105,7 @@ export const HOLLOW_CLAWS: ItemDef = {
   stack: 1,
   droppable: false,
   aim: "chest",
-  fire: { kind: "melee", trigger: { press: "hold", rpm: 140 }, damage: 30, damageType: "blade", reach: 1.15, arc: 0.85, height: 1.1, heavy: false },
+  fire: { kind: "melee", trigger: { press: "hold", rpm: 140 }, damage: 34, damageType: "blade", reach: 1.15, arc: 0.85, height: 1.1, heavy: false },
   alt: { kind: "melee", trigger: { press: "hold", rpm: 45 }, damage: 60, damageType: "blade", reach: 1.3, arc: 0.6, height: 1.1, heavy: true, windup: 0.3, daze: 0.5 },
   bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.1 },
 };
@@ -109,13 +114,15 @@ export const HOLLOW_CLAWS: ItemDef = {
 
 export const NIGHTFALL_STATUSES: readonly StatusDef[] = [
   // In strong light (a beam on it, a lamp's pool, a fire's light): a third slower, and slower to turn.
-  { id: "glare", stack: "max", maxAmount: 1, hold: 0.3, decay: 4, mods: { speed: 0.68, turn: 0.8 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  { id: "glare", stack: "max", maxAmount: 1, hold: 0.3, decay: 4, mods: { speed: 0.85, turn: 0.85 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
   // In a flare's light: half as fast, and it burns (14 a second: 150 hit points last ten seconds of it).
   { id: "searing", stack: "max", maxAmount: 1, hold: 0.35, decay: 3, damage: { type: "fire", perSecond: 14, pulse: 0.25 }, mods: { speed: 0.5, turn: 0.7 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
   // In the dark, unhurt a while: 4 a second back.
   { id: "night-mend", stack: "max", maxAmount: 1, hold: 0.3, decay: 0, heal: { perSecond: 4, pulse: 0.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
   // Staggering up as it turns or rises: held as a stun holds (down on its knees, then up), its hands still.
   { id: "rising", stack: "max", maxAmount: 1, hold: 1.4, decay: 0, holds: true, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  // Wrapped in the dark (no light on it): rounds, pellets and blades find little of it — light it up to hurt it.
+  { id: "shrouded", stack: "max", maxAmount: 1, hold: 0.25, decay: 6, scale: { bullet: 0.55, pellet: 0.55, blade: 0.7, melee: 0.7 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
 ];
 
 // ------------------------------------------------------------------ the sides
@@ -179,9 +186,9 @@ export interface NightSkill {
 
 export const NIGHT_SKILL: Readonly<Record<string, NightSkill>> = {
   easy: { flank: false, rush: false, swarm: 3, cut: 0, fix: false },
-  normal: { flank: false, rush: true, swarm: 2, cut: 0.25, fix: true },
-  hard: { flank: true, rush: true, swarm: 2, cut: 0.4, fix: true },
-  expert: { flank: true, rush: true, swarm: 2, cut: 0.5, fix: true },
+  normal: { flank: false, rush: true, swarm: 2, cut: 0.5, fix: true },
+  hard: { flank: true, rush: true, swarm: 2, cut: 0.7, fix: true },
+  expert: { flank: true, rush: true, swarm: 2, cut: 0.8, fix: true },
 };
 
 /** The skill of a difficulty (Normal's for one not listed). */

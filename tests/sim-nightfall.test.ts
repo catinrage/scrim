@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnArea } from "../src/sim/areas/area";
 import { AREAS } from "../src/sim/content";
-import { HOLLOW_CLAWS, NIGHTFALL_OPTIONS } from "../src/sim/content/nightfall";
+import { HOLLOW_ACTOR, HOLLOW_CLAWS, NIGHTFALL_OPTIONS } from "../src/sim/content/nightfall";
 import { spawnDrop } from "../src/sim/drops";
 import { newItem } from "../src/sim/items/inventory";
 import { applyDamage } from "../src/sim/damage/damage";
@@ -70,7 +70,7 @@ describe("the Hollow wake", () => {
     const turned = sim.state.soldiers.filter((s) => s.team === NIGHTFALL_SIDE.Hollow);
     expect(turned.length).toBe(2);
     for (const s of turned) {
-      expect([s.actor, s.items.map((i) => i.def), s.flashlight, s.hp, s.alive]).toEqual(["hollow", [HOLLOW_CLAWS.id], false, 150, true]);
+      expect([s.actor, s.items.map((i) => i.def), s.flashlight, s.hp, s.alive]).toEqual(["hollow", [HOLLOW_CLAWS.id], false, HOLLOW_ACTOR.hp, true]);
       expect(statusOf(s, "rising")?.amount).toBe(1);
     }
     expect(st.turns.map((t) => [t.id, t.how])).toEqual(turned.map((s) => [s.id, "wake"]).sort((x, y) => st.turns.findIndex((t) => t.id === x[0]) - st.turns.findIndex((t) => t.id === y[0])));
