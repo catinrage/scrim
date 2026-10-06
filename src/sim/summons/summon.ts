@@ -17,6 +17,7 @@
 import { isPrediction, type SimContext } from "../context";
 import { killSoldier } from "../death";
 import type { ItemId } from "../items/types";
+import { letGoOfAll } from "../items/lies";
 import { leaveSeat } from "../seats/seats";
 import { createSoldier, type Soldier } from "../state";
 import { TICK_DT } from "../types";
@@ -62,6 +63,8 @@ export function strike(ctx: SimContext, id: number): boolean {
   const i = list.findIndex((s) => s.id === id);
   if (i < 0) return false;
   leaveSeat(ctx, list[i]!, "gone");
+  // What lies as a thing of its own (the bomb) stays where it stood (sim/items/lies.ts).
+  letGoOfAll(ctx, list[i]!, "gone");
   list.splice(i, 1);
   ctx.world.forgetSoldier(id);
   bereave(ctx, id);

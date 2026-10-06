@@ -1,11 +1,13 @@
 /**
- * Strike's bomb, as data (docs/plan M6.4; the rules are sim/strike/bomb*.ts): how long it takes to plant and to
- * defuse, how long its fuse runs, the tempo of its beeps, the blast. CS2's numbers are the first ones: tune them
- * here.
+ * Strike's bomb, as data (docs/plan M6.4; the rules are sim/strike/bomb*.ts): the item an attacker carries — its own
+ * slot, taken in hand and used in a site as a medkit is used —, how long it takes to plant and to defuse, how long its
+ * fuse runs, the tempo of its beeps, the blast. CS2's numbers are the first ones: tune them here.
  *
- * - **Plant** 3.2 s, E held in a site; **fuse** 40 s; **defuse** 10 s, 5 s with the kit (CS2: the same);
+ * - **The bomb in hand**: Fire held 3.2 s in a site plants it (the `deploy` action: the channel a medkit's use is —
+ *   moving, a blow or letting go breaks it off); G drops it; it lies as a thing of its own (`lies`: sim/strike/bomb.ts);
+ * - **fuse** 40 s; **defuse** 10 s, 5 s with the kit, E held (CS2: the same);
  * - **the beeps**: one a second as the fuse starts, quickening to eleven a second at the end (CS2's whine; the
- *   table is a piece-wise line: the gap in seconds at so many seconds left);
+ *   table is a piece-wise line: the gap in seconds at so many seconds left); heard, and drawn as nothing (`ring` false);
  * - **the blast**: 500 at its heart falling off over 14 m — a man standing in the open is dead within about 11 m of
  *   it, armour and all —, as a wall or a block holds it (the 2.5D line rule of every blast), deafening everyone
  *   within 30 m; it breaks no wall (Strike's are the map's, and the map's are whole). CS2's radius is 500 units, 12.7 m
@@ -37,14 +39,37 @@ export const DEFUSE_KIT: ItemDef = {
   aim: "chest",
 };
 
+/** How long a plant takes (s), and how far ahead of its planter the bomb is put down (m). */
+const PLANT = { time: 3.2, ahead: 0.45 } as const;
+
+/**
+ * The bomb as an attacker carries it: its own slot (`bomb`), taken in hand and planted with Fire held in a site — the
+ * channel breaks on a step, a blow, or Fire let go —; G drops it, and it lies as the `bomb` entity, which only an
+ * attacker takes up. Heavy enough to slow its carrier a little.
+ */
+export const BOMB_ITEM: ItemDef = {
+  id: "c4",
+  name: "Bomb",
+  category: "bomb",
+  tags: ["objective"],
+  weight: 1.4,
+  runSpeed: 5.0,
+  drawTime: 0.6,
+  stack: 1,
+  droppable: true,
+  aim: "floor",
+  fire: { kind: "deploy", entity: "bomb", def: "c4", place: "floor", reach: PLANT.ahead, time: PLANT.time, breaks: { speed: 0.9, hurt: true } },
+  lies: "bomb",
+};
+
 /** Strike's items besides the arsenal's, in the registry's order. */
-export const STRIKE_ITEMS: readonly ItemDef[] = [DEFUSE_KIT];
+export const STRIKE_ITEMS: readonly ItemDef[] = [DEFUSE_KIT, BOMB_ITEM];
 
 /** The bomb: a block of plastic explosive with a timer and a blinking light. */
 export const C4: BombDef = {
   id: "c4",
   name: "Bomb",
-  plantTime: 3.2,
+  item: BOMB_ITEM.id,
   fuse: 40,
   defuse: { time: 10, kit: 5, tool: DEFUSE_TAG },
   beeps: [
@@ -56,8 +81,7 @@ export const C4: BombDef = {
     [1, 0.09],
   ],
   // Made out from 70 m in the open (the audio's reach for it), a bot goes to look from 16 m.
-  beep: { reach: 16, audible: 70, z: 0.2 },
-  ahead: 0.45,
+  beep: { reach: 16, audible: 70, z: 0.2, ring: false },
   blast: { kind: "blast", damage: 500, radius: 14, lift: 0.3, bodyZ: 1.0, penetration: 1, push: true, carve: true, tiles: 0, bang: { near: 8, far: 30, throughWall: 0.5, min: 0.05, z: 1 } },
 };
 

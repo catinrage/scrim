@@ -1,16 +1,20 @@
 /**
  * The bomb's renderer (client/renderers/bomb.ts) through the entities system, headless: a planted one is its model
  * on the floor where it lies with a red light that shows for a moment after each beep of its fuse's schedule — the last
- * seconds' brighter — and a ring on the floor with each; a defused one a steady green; a dropped one its model and its
- * side's ring; a carried one nothing of its own where no rig stands (it is slung on a body's back).
+ * seconds' brighter —; a defused one a steady green; a dropped one its model; and nothing ever round it — no ring, no
+ * wave. Carried — an item —, it is slung on its carrier's back; in his hands it is the rig's to draw, and not on his back.
  */
 import { describe, expect, test } from "bun:test";
 import { BOMB_LOOKS } from "../src/client/looks/strike/looks";
+import { livePose } from "../src/client/rig/anchors";
+import { BOMB_ITEM } from "../src/sim/content/strike-bomb";
+import { putIn } from "../src/sim/loadout";
 import { modelRow } from "../src/client/looks/models";
 import { BOMB } from "../src/sim/strike/bomb";
 import { BOMB_STATE, type BombEntity } from "../src/sim/strike/bomb-types";
 import type { EntityDraw } from "../src/render/frame";
 import { harness } from "./effects-fixtures";
+import { headlessGame } from "./game-fixtures";
 
 const models = (list: readonly EntityDraw[]) => list.filter((e) => e.shader === "model");
 
@@ -29,13 +33,13 @@ function bomb(h: ReturnType<typeof harness>, state: string, over: Partial<BombEn
     team: 0,
     def: "c4",
     state,
-    carrier: state === BOMB_STATE.Carried ? 0 : -1,
     by: planted ? 0 : -1,
     site: planted ? "A" : "",
     plantedAt: planted ? 0 : -1,
     until: planted ? 40 : -1,
     defuser: -1,
     beepAt: -1,
+    droppedAt: -1,
     ...over,
   });
 }
@@ -80,18 +84,28 @@ describe("the bomb's renderer", () => {
     expect(found).toBe(true);
   });
 
-  test("a ring runs out across the floor with each beep, once", () => {
+  test("nothing is drawn round it: a planted one's beeps and a dropped one leave no ring, no wave on the floor", () => {
     const h = harness({ entities: true });
-    bomb(h, BOMB_STATE.Planted);
+    const emitted: unknown[] = [];
+    const emit = h.ctx.glow.emit.bind(h.ctx.glow);
+    h.ctx.glow.emit = (p) => {
+      emitted.push(p);
+      emit(p);
+    };
+    const b = bomb(h, BOMB_STATE.Planted);
+    for (let t = 0; t < 3; t += 1 / 64) {
+      h.ctx.sim.state.time = t;
+      h.tick();
+      h.build();
+    }
+    h.ctx.sim.world.remove(b, "test");
+    bomb(h, BOMB_STATE.Dropped);
     h.tick();
-    const rings = (): number => h.ctx.glow.count;
-    const first = rings();
-    expect(first).toBeGreaterThan(0);
-    h.tick();
-    expect(rings()).toBeLessThanOrEqual(first);
+    h.build();
+    expect([h.ctx.glow.count, emitted.length]).toEqual([0, 0]);
   });
 
-  test("defused: a steady green, no blink; dropped: its model with no light; carried with no body to ride: nothing", () => {
+  test("defused: a steady green, no blink; dropped: its model with no light", () => {
     const h = harness({ entities: true });
     const b = bomb(h, BOMB_STATE.Defused);
     h.tick();
@@ -105,4 +119,33 @@ describe("the bomb's renderer", () => {
     expect(view.lights.filter((l) => Math.abs(l.x - 20) < 1 && Math.abs(l.y - 10) < 1)).toEqual([]);
     expect(models(view.entities).length).toBeGreaterThan(0);
   });
+
+  test("carried: slung on its carrier's back; in his hands, the rig's to draw — none on his back", () => {
+    const made = headlessGame({ settings: { botsAi: false, fogOfWar: false } });
+    // (The scene is set by hand in the sim that is stepped, the server's.)
+    const sim = made.game.authority;
+    const me = sim.soldier(made.game.localId)!;
+    const it = putIn(sim.state, me, BOMB_ITEM.id)!;
+    const run = (seconds: number): void => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) made.game.advance(1 / 60, false);
+    };
+    const bombs = (): EntityDraw[] => {
+      made.game.advance(1 / 60);
+      const view = made.renderer.frames.at(-1)!;
+      return view.entities.filter((d) => d.params[4] === modelRow(BOMB_LOOKS.c4!.model) && Math.hypot(d.params[0]! - me.x, d.params[1]! - me.y) < 0.8);
+    };
+    run(1);
+    const slung = bombs();
+    expect(slung.length).toBe(1);
+    // On his back: behind his chest, away from where he faces.
+    const pose = livePose(me.id)!;
+    const facing = Math.atan2(pose.chestForward.y, pose.chestForward.x);
+    expect((slung[0]!.params[0]! - me.x) * Math.cos(facing) + (slung[0]!.params[1]! - me.y) * Math.sin(facing)).toBeLessThan(0);
+    me.hand = it.uid;
+    me.drawTimer = 0;
+    run(1);
+    // In his hands: the rig's (a held item is drawn with the body, not as a model of its own) — nothing on his back.
+    expect(livePose(me.id)!.weapon.id).toBe(BOMB_ITEM.id);
+    expect(bombs()).toEqual([]);
+  }, 20_000);
 });

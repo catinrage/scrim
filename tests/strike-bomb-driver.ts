@@ -1,19 +1,22 @@
 /**
  * Plays the objective for a match of Strike while its bots do not (their tactics are another track's): not by touching
  * the bomb, but as a player does — the carrier is brought to a site (a `teleport` action: the way there is the bots'
- * to learn) and holds E; once it is planted a defender is brought to it and holds E, or none is, and it goes off. Used
- * by the soak and the replay of a match with a bomb in it (not a test file itself).
+ * to learn), takes the bomb in hand with key 8 and, once it is drawn, holds Fire (pressed again if the plant was broken
+ * off); once it is planted a defender is brought to it and holds E, or none is, and it goes off. Used by the soak and
+ * the replay of a match with a bomb in it (not a test file itself).
  */
 import { idleCommand, type Command } from "../src/sim/command";
 import type { GameMap } from "../src/sim/game-map";
 import { inRegion, type Region } from "../src/sim/map-regions";
 import type { CommandSet, Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
+import { bombCarriers } from "../src/sim/strike/bomb-issue";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { sitesOf } from "../src/sim/strike/map";
 import { sideOf, strikeOf } from "../src/sim/strike/state";
 import { STRIKE_PHASE } from "../src/sim/strike/types";
-import { bombsOf, soldierOf, useCmd } from "./strike-bomb-fixtures";
+import { cmd } from "./sim-fixtures";
+import { BOMB_SLOT, bombsOf, fireCmd, inHand, useCmd } from "./strike-bomb-fixtures";
 
 /** Which site the carrier goes to and whether the defenders try to defuse, by the round. */
 export interface ObjectivePlan {
@@ -40,22 +43,23 @@ const living = (sim: Sim, side: number): Soldier[] => sim.state.soldiers.filter(
 export function objectiveCommands(sim: Sim, plan: ObjectivePlan): CommandSet {
   const out = new Map<number, Command>();
   const st = strikeOf(sim.state);
+  if (!st || st.phase !== STRIKE_PHASE.Live) return out;
   const bomb = bombsOf(sim)[0];
-  if (!st || st.phase !== STRIKE_PHASE.Live || !bomb) return out;
   const map = sim.map;
-  if (bomb.state === BOMB_STATE.Carried) {
-    const carrier = soldierOf(sim, bomb.carrier);
-    if (!carrier.alive) return out;
+  const carrier = bomb ? undefined : bombCarriers(sim).find((s) => s.alive);
+  if (carrier) {
     const sites = sitesOf(map.data);
     const site = sites[plan.site(st.round) % sites.length]!;
     if (!inRegion(site, carrier.x, carrier.y)) {
       const spot = openSpot(map, site.x, site.y, 8, site);
       if (!spot) return out;
       sim.dispatch({ type: "teleport", id: carrier.id, x: spot.x, y: spot.y });
-      // (E is pressed on the next tick, with the bomb on his back where he stands: a held E is no new press.)
       out.set(carrier.id, idleCommand(carrier.aim));
-    } else out.set(carrier.id, useCmd(carrier));
-  } else if (bomb.state === BOMB_STATE.Planted && plan.defuse(st.round)) {
+    } else if (!inHand(carrier)) out.set(carrier.id, cmd({ aimAngle: carrier.aim, slot: BOMB_SLOT }));
+    // Drawn: Fire held through the plant; broken off, let go a tick and pressed again (a held Fire is no new press).
+    else if (carrier.drawTimer > 0 || (carrier.busy?.what !== "deploy" && sim.state.tick % 2 === 1)) out.set(carrier.id, idleCommand(carrier.aim));
+    else out.set(carrier.id, fireCmd(carrier));
+  } else if (bomb?.state === BOMB_STATE.Planted && plan.defuse(st.round)) {
     const defenders = living(sim, 1).sort((a, b) => Math.hypot(a.x - bomb.x, a.y - bomb.y) - Math.hypot(b.x - bomb.x, b.y - bomb.y));
     const d = defenders[0];
     if (!d) return out;

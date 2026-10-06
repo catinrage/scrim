@@ -4,6 +4,7 @@
  * `refund` actions, and the bots' simple rule (sim/strike/bots.ts).
  */
 import { describe, expect, test } from "bun:test";
+import { BOMB_ITEM } from "../src/sim/content/strike-bomb";
 import { BUTTON } from "../src/sim/command";
 import { BUYS, ITEMS } from "../src/sim/content";
 import { STRIKE_ECONOMY } from "../src/sim/content/strike";
@@ -30,7 +31,8 @@ function shop(money = 16000, options = QUICK): { sim: Sim; a: Soldier; b: Soldie
   return { sim, a: a!, b: b! };
 }
 
-const carries = (s: Soldier): string[] => s.items.map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
+/** What `s` carries, by id (a stack: with its count) — not the round's bomb: an attacker's at the dice's pick, it is no kit (tests/sim-strike-bomb*.test.ts). */
+const carries = (s: Soldier): string[] => s.items.filter((it) => it.def !== BOMB_ITEM.id).map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
 const buys = (sim: Sim, s: Soldier, ...ids: string[]): string[] => ids.map((id) => buy(sim, strike(sim), s, id));
 
 describe("the catalogue", () => {

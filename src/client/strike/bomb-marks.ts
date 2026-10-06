@@ -1,9 +1,10 @@
 /**
  * The bomb's markers (docs/plan M6.4: "radar and HUD markers"): the planted bomb is marked for everyone — its site, the
  * seconds its fuse has left —, and a dropped one for its own side, which is the only side that is told where it lies
- * (sim/interest/kinds.ts). They are the pings' own marks (ui/ping-model.ts `PingMark`): the same ring on the floor, the
- * same tag over it, held at the screen's edge toward it when it is off the screen, and the same dot on the radar —
- * the list the pings system hands both (client/systems/pings.ts).
+ * (sim/interest/kinds.ts). They are the pings' own marks (ui/ping-model.ts `PingMark`): the same tag over it, held at
+ * the screen's edge toward it when it is off the screen, and the same dot on the radar — the list the pings system
+ * hands both (client/systems/pings.ts) —, but still (`pulse` false): nothing on the floor round it or over it (its own
+ * blinking light shows), no ring pulsing on the radar.
  */
 import type { Known } from "../../sim/known";
 import { BOMB } from "../../sim/strike/bomb";
@@ -33,5 +34,5 @@ export function bombMarks(sim: SimView, from: { readonly x: number; readonly y: 
 }
 
 function mark(e: Known<BombEntity>, kind: string, label: string, color: string, from: { readonly x: number; readonly y: number }, age: number): PingMark {
-  return { id: MARK_ID - e.id, kind, x: e.x, y: e.y, label, color, icon: ICON, rides: false, item: null, dist: Math.hypot(e.x - from.x, e.y - from.y), age: Math.max(0, age), fade: 1, mine: false };
+  return { id: MARK_ID - e.id, kind, x: e.x, y: e.y, label, color, icon: ICON, rides: false, item: null, dist: Math.hypot(e.x - from.x, e.y - from.y), age: Math.max(0, age), fade: 1, mine: false, pulse: false };
 }

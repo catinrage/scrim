@@ -1,7 +1,7 @@
 /**
- * What may be asked of the bomb by a server and a client alike (docs/plan M6.4; the bomb is bomb.ts): whose it is to
- * plant and to defuse, how long a defuse takes this soldier, how fast it beeps — questions of the state as a client
- * may know it (sim/context.ts `SimRead`), so the HUD's hint says what the server would do.
+ * What may be asked of the bomb by a server and a client alike (docs/plan M6.4; the bomb is bomb.ts): who carries it,
+ * whose it is to plant — and why not here — and to defuse, how long a defuse takes this soldier, how fast it beeps —
+ * questions of the state as a client may know it (sim/context.ts `SimRead`), so the HUD says what the server would do.
  */
 import { BOMBS } from "../content";
 import type { SimRead } from "../context";
@@ -29,9 +29,27 @@ export function roundOn(ctx: SimRead): boolean {
   return st !== null && roundLive(st);
 }
 
-/** Could attacker `s`, carrying bomb `e`, plant it where it stands: a live round, a site under it? */
-export function plantable(ctx: SimRead, s: Readonly<OwnSoldier>, e: Readonly<Known<BombEntity>>): boolean {
-  return e.state === BOMB_STATE.Carried && e.carrier === s.id && s.alive && attacks(ctx, s) && roundOn(ctx) && siteAt(ctx.map.data, s.x, s.y) !== null;
+/** The bomb an item is carried as (its definition: `BombDef.item`), or undefined: the item is no bomb. */
+export const bombOfItem = (item: string): BombDef | undefined => BOMBS.all.find((b) => b.item === item);
+
+/** The bomb soldier `s` carries (its item), if it carries one — what everyone who knows its body sees on its back. */
+export function bombCarried<I extends { readonly def: string }>(s: { readonly items: readonly I[] }): I | undefined {
+  for (const it of s.items) if (bombOfItem(it.def)) return it;
+  return undefined;
+}
+
+/** Why the bomb may not be put down: not an attacker, no live round, no site under the planter or the spot. */
+export const PLANT_REFUSED = { Side: "not-attacker", Round: "round", Site: "no-site" } as const;
+
+/**
+ * Why `s` may not plant the bomb at `at` (the deploy's spot: a step ahead of it): its side, the round, a site under
+ * both — or null: it may.
+ */
+export function plantRefusal(ctx: SimRead, s: Readonly<Pick<OwnSoldier, "team" | "x" | "y">>, at: { readonly x: number; readonly y: number }): string | null {
+  if (!attacks(ctx, s)) return PLANT_REFUSED.Side;
+  if (!roundOn(ctx)) return PLANT_REFUSED.Round;
+  const map = ctx.map.data;
+  return siteAt(map, s.x, s.y) && siteAt(map, at.x, at.y) ? null : PLANT_REFUSED.Site;
 }
 
 /** Could defender `s` defuse planted bomb `e`: alive, not standing by, a live round? */

@@ -31,7 +31,7 @@ import { removeRacks } from "../drops";
 import type { Soldier } from "../state";
 import type { ModeOptions } from "../teams/modes";
 import { score } from "../teams/teams";
-import { bombCarrier, clearBombs, issueBomb } from "./bomb-issue";
+import { clearBombs, issueBomb } from "./bomb-issue";
 import { botsBuy } from "./bots";
 import { countFunds, halfMoney, payRound, startMoney } from "./economy";
 import { otherSide, STRIKE_SIDE } from "./map";
@@ -107,10 +107,9 @@ function beginRound(ctx: SimContext, st: StrikeState, fresh: boolean): void {
   st.reason = "";
   st.objective = noObjective();
   st.botsBought = 0;
-  // The bomb a survivor carries through the round is his still, unless the sides have swapped (nobody keeps anything then).
-  const keeper = fresh ? -1 : bombCarrier(ctx);
   resetRound(ctx, st, fresh);
-  issueBomb(ctx, keeper);
+  // The bomb a survivor carries through the round is his still (nobody keeps anything when the sides swap); else it is handed out.
+  issueBomb(ctx, true);
   announce(ctx, st, "freeze", { value: st.freezeTime });
 }
 
