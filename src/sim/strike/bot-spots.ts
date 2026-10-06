@@ -34,16 +34,21 @@ export interface Spot extends Point {
   readonly face: number;
 }
 
+/** How one side holds a site: the ways in it watches, the other side's first, and spots on each, its own side's first. */
+export interface Watch {
+  /** The ways in (indices into `ways`), the other side's first. */
+  readonly order: readonly number[];
+  /** Watch spots for each way in (`spots[i]` watches `ways[i]`), the best first. */
+  readonly spots: readonly (readonly Spot[])[];
+}
+
 export interface SitePlan {
   readonly region: Region;
   /** The way to the site (m) from each tile (row-major; -1: no way). */
   readonly dist: Float64Array;
   readonly ways: readonly Way[];
-  /** Watch spots for each way in (`watch[i]` watches `ways[i]`), the best first. */
-  readonly watch: readonly (readonly Spot[])[];
-  /** The ways in (indices), the attackers' first — and the defenders' first. */
-  readonly attackersFirst: readonly number[];
-  readonly defendersFirst: readonly number[];
+  /** How each side holds it, by side (STRIKE_SIDE). */
+  readonly holds: readonly [attackers: Watch, defenders: Watch];
   /** Where the bomb goes down best, the best first (never empty). */
   readonly plants: readonly Point[];
 }
@@ -74,7 +79,32 @@ const SPOTS = {
   plantEdge: 1.1,
   /** The height a way is watched at (m). */
   chest: 1.0,
+  /** What a metre farther from its own side's spawns costs a watch spot (its cover is worth 0–4), and each other way in that sees it. */
+  home: 0.1,
+  open: 0.75,
 } as const;
+
+/** Two watchers stand at least this far apart (m). */
+const APART = 1.5;
+
+/**
+ * A watch spot of `site` for side `side`'s `rank`th watcher there: the ways in by its order, in turn, each watcher at
+ * a spot of its way apart from those taken by the watchers before it — and from `avoid` (the bomb) —, or, every spot
+ * taken, sharing one (null: the site has none).
+ */
+export function watchSpot(site: SitePlan, side: number, rank: number, avoid?: Point): Spot | null {
+  const { order, spots } = site.holds[side === STRIKE_SIDE.Attackers ? 0 : 1];
+  const n = order.length;
+  const taken: Point[] = avoid ? [avoid] : [];
+  let spot: Spot | null = null;
+  for (let r = 0; r <= rank; r++) {
+    spot = null;
+    for (let k = 0; k < n && !spot; k++) spot = spots[order[(r + k) % n]!]!.find((p) => taken.every((q) => smath.hypot(q.x - p.x, q.y - p.y) >= APART)) ?? null;
+    for (let k = 0; k < n && !spot; k++) spot = spots[order[(r + k) % n]!]![0] ?? null;
+    if (spot) taken.push(spot);
+  }
+  return spot;
+}
 
 const PLANS = new WeakMap<GameMap, MapPlan>();
 
@@ -126,7 +156,11 @@ function makePlan(map: GameMap): MapPlan {
     // (A way is the more a side's the nearer it is to that side's spawns than to the other's.)
     const lead = (w: Way): number => (Number.isFinite(w.attackers) && Number.isFinite(w.defenders) ? w.attackers - w.defenders : Number.isFinite(w.attackers) ? -1e3 : 1e3);
     const order = (sign: number): number[] => ways.map((_, i) => i).sort((a, b) => sign * (lead(ways[a]!) - lead(ways[b]!)) || a - b);
-    return { region, dist, ways, watch: ways.map((w) => watchSpots(map, grid, region, w)), attackersFirst: order(1), defendersFirst: order(-1), plants: plantSpots(map, grid, region) };
+    const holds: [Watch, Watch] = [
+      { order: order(-1), spots: ways.map((w) => watchSpots(map, grid, region, w, ways, fromA)) },
+      { order: order(1), spots: ways.map((w) => watchSpots(map, grid, region, w, ways, fromD)) },
+    ];
+    return { region, dist, ways, holds, plants: plantSpots(map, grid, region) };
   });
   const mid = midPost(map, grid, sites);
   const midFace = mid ? smath.atan2(attackers.y - mid.y, attackers.x - mid.x) : 0;
@@ -178,16 +212,23 @@ function pick<T extends Point>(scored: { p: T; score: number }[], apart: number,
   return out;
 }
 
-/** Watch spots on way `way` into region `r` (see the header): none, where nothing in reach sees it. */
-function watchSpots(map: GameMap, grid: WalkGrid, r: Region, way: Way): Spot[] {
+/**
+ * Watch spots on way `way` into region `r` (see the header), for the side whose spawns are `home` away (a field): the
+ * nearer its own side, the better — it gets there first, and has its friends behind it —, and the fewer of the other
+ * ways in (`all`) that see it, the better: it holds one angle, not all of them at once. None, where nothing sees it.
+ */
+function watchSpots(map: GameMap, grid: WalkGrid, r: Region, way: Way, all: readonly Way[], home: Float64Array): Spot[] {
   const scored: { p: Spot; score: number }[] = [];
-  forTiles(grid, (tx, ty) => {
+  forTiles(grid, (tx, ty, i) => {
     const x = tx + 0.5;
     const y = ty + 0.5;
     if (!nearRegion(r, x, y, SPOTS.outside) || !roomFor(map, x, y)) return;
     const d = smath.hypot(way.lx - x, way.ly - y);
     if (d < SPOTS.near || d > SPOTS.far || !clearLine(map, x, y, EYE_HEIGHT, way.lx, way.ly, SPOTS.chest)) return;
-    const score = cover(map, tx, ty) - 0.25 * Math.abs(d - SPOTS.best) + (inRegion(r, x, y) ? 0.5 : 0);
+    const back = home[i]! < 0 ? 0 : SPOTS.home * home[i]!;
+    let seen = 0;
+    for (const o of all) if (o !== way && smath.hypot(o.lx - x, o.ly - y) <= SPOTS.far && clearLine(map, x, y, EYE_HEIGHT, o.lx, o.ly, SPOTS.chest)) seen++;
+    const score = cover(map, tx, ty) - 0.25 * Math.abs(d - SPOTS.best) + (inRegion(r, x, y) ? 0.5 : 0) - back - SPOTS.open * seen;
     scored.push({ p: { x, y, face: smath.atan2(way.ly - y, way.lx - x) }, score });
   });
   return pick(scored, SPOTS.apart, SPOTS.keep);

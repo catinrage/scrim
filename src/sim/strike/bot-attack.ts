@@ -20,7 +20,7 @@ import type { Soldier } from "../state";
 import { bombCarried } from "./bomb-read";
 import { BOMB_STATE, type BombEntity } from "./bomb-types";
 import { BLAST, blastCall, flee, goTo, hold, plant, standHere, still } from "./bot-acts";
-import { mapPlan, nearestSite, wayTo, type Point, type SitePlan, type Spot } from "./bot-spots";
+import { mapPlan, nearestSite, watchSpot, wayTo, type Point, type SitePlan } from "./bot-spots";
 import { bombIn, bombSite, foesSeenAt, livingOf } from "./bot-team";
 import { STRIKE_BOTS, type StrikeMind } from "./bot-types";
 import { STRIKE_SIDE } from "./map";
@@ -43,45 +43,12 @@ export function attackErrand(ctx: SimContext, st: Readonly<StrikeState>, s: Sold
   }
   const site = plan.sites[m.site >= 0 ? m.site : m.goal];
   if (!site) return null;
-  return loose(holdWay(ctx, s, b, m, d, site, site.defendersFirst, m.rank));
+  return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, m.rank));
 }
 
-/** Holding way `rank` of `order` into `site` (a spot of its, away from `avoid`; the site's middle where it has none). */
-export function holdWay(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: BotDifficultyDef, site: SitePlan, order: readonly number[], rank: number, avoid?: Point): ReturnType<typeof hold> {
-  return hold(ctx, s, b, m, d, watchOf(site, order, rank + m.skip, avoid) ?? { x: site.region.x, y: site.region.y, face: m.face });
-}
-
-/**
- * A watch spot of `site` for its `rank`th watcher: the ways in by `order`, in turn, each watcher at a spot of its way
- * apart from those taken by the watchers before it — and from `avoid` (the bomb) — (null: the site has none).
- */
-export function watchOf(site: SitePlan, order: readonly number[], rank: number, avoid?: Point): Spot | null {
-  const n = order.length;
-  const taken: Point[] = avoid ? [avoid] : [];
-  let spot: Spot | null = null;
-  for (let r = 0; r <= rank; r++) {
-    spot = null;
-    for (let k = 0; k < n && !spot; k++) {
-      const list = site.watch[order[(r + k) % n]!]!;
-      spot = list.find((p) => taken.every((q) => smath.hypot(q.x - p.x, q.y - p.y) >= APART)) ?? null;
-    }
-    // (Every spot taken: the next watcher shares one, round the list again.)
-    spot ??= firstSpot(site, order, r);
-    if (spot) taken.push(spot);
-  }
-  return spot;
-}
-
-/** Two watchers stand at least this far apart (m). */
-const APART = 1.5;
-
-/** The first spot of the `r`th way by `order` that has any. */
-function firstSpot(site: SitePlan, order: readonly number[], r: number): Spot | null {
-  for (let k = 0; k < order.length; k++) {
-    const list = site.watch[order[(r + k) % order.length]!]!;
-    if (list.length > 0) return list[0]!;
-  }
-  return null;
+/** Holding side `side`'s `rank`th watch on `site` (away from `avoid`; the site's middle where it has none). */
+export function holdWay(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: BotDifficultyDef, site: SitePlan, side: number, rank: number, avoid?: Point): ReturnType<typeof hold> {
+  return hold(ctx, s, b, m, d, watchSpot(site, side, rank + m.skip, avoid) ?? { x: site.region.x, y: site.region.y, face: m.face });
 }
 
 /** The living attacking bot nearest the bomb lying (by id among equals): it fetches it (-1: none). */
@@ -159,5 +126,5 @@ function afterPlant(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: 
   if (call === BLAST.Out) return firm(standHere(s, m, smath.atan2(bomb.y - s.y, bomb.x - s.x)));
   const site = mapPlan(ctx.map).sites[bombSite(ctx, bomb)]!;
   const rank = livingOf(ctx, STRIKE_SIDE.Attackers).filter((o) => o.bot).findIndex((o) => o.id === s.id);
-  return firm(holdWay(ctx, s, b, m, d, site, site.defendersFirst, Math.max(0, rank), bomb));
+  return firm(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, Math.max(0, rank), bomb));
 }

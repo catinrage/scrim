@@ -54,7 +54,7 @@ describe("Strike's bots and the bomb on Dust Strike", () => {
     expect(plan.sites.map((p) => p.region.name)).toEqual(["A", "B"]);
     for (const p of plan.sites) {
       expect(p.ways.length).toBeGreaterThanOrEqual(3);
-      expect(p.watch.every((w) => w.length > 0)).toBe(true);
+      for (const side of p.holds) expect(side.spots.every((w) => w.length > 0)).toBe(true);
       expect(p.plants.every((q) => siteAt(MAP, q.x, q.y) === p.region)).toBe(true);
     }
     expect(plan.mid).not.toBeNull();

@@ -32,7 +32,7 @@ export function defendErrand(ctx: SimContext, s: Soldier, b: BotBrain, m: Strike
   // (The news of it taken in: an easy bot leaves its post later.)
   if (planted && !(m.next >= 0 && m.site !== m.next)) return retake(ctx, s, b, m, d, planted);
   const site = plan.sites[m.site];
-  if (site) return loose(holdWay(ctx, s, b, m, d, site, site.attackersFirst, m.rank));
+  if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, m.rank));
   if (!plan.mid) return null;
   return loose(hold(ctx, s, b, m, d, { ...plan.mid, face: plan.midFace }));
 }
@@ -67,7 +67,7 @@ function retake(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: BotD
   }
   const site = mapPlan(ctx.map).sites[bombSite(ctx, bomb)]!;
   const rank = livingOf(ctx, STRIKE_SIDE.Defenders).filter((o) => o.bot && o.id !== who.id).findIndex((o) => o.id === s.id);
-  return firm(holdWay(ctx, s, b, m, d, site, site.attackersFirst, Math.max(0, rank) + (m.role === ROLE.Rotator ? 1 : 0), bomb));
+  return firm(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, Math.max(0, rank) + (m.role === ROLE.Rotator ? 1 : 0), bomb));
 }
 
 /** Nobody can finish a defuse before the blast: out of its reach (and, out of it, staying out). */
