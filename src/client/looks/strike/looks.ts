@@ -1,8 +1,8 @@
 /**
  * Strike's looks (P7a's recipe: a definition, a look, a model — the models are models.ts): the defenders' defuse kit,
- * a tool that is carried and never raised, what the channel bar calls the work done with it; the bomb's icon; and how
- * the bomb is drawn (client/renderers/bomb.ts), by its definition's id (BOMBS): lying, slung on its carrier's back,
- * planted — its light blinking with its beeps.
+ * a tool that is carried and never raised; the bomb as an item — held as a grenade is, set down with both hands while
+ * it is planted —; the bomb's icon; and how the bomb is drawn (client/renderers/bomb.ts), by its definition's id
+ * (BOMBS): lying, slung on its carrier's back, planted — its light blinking with its beeps. Nothing rings around it.
  */
 import type { BlastExtra } from "../deployables/looks";
 import type { BlastLook, IconDef, ItemLook, ModelId } from "../types";
@@ -18,6 +18,20 @@ export const STRIKE_LOOKS: readonly ItemLook[] = [
     icon: "defuse-kit",
     short: "Kit",
   },
+  {
+    // The bomb in hand: held up as a grenade is; planting, both hands set it down (the channel's own words).
+    id: "c4",
+    model: "bomb",
+    hold: "grenade",
+    reload: "none",
+    fire: "deploy",
+    sound: { draw: "grenade", clatter: 0.5 },
+    icon: "c4",
+    short: "Bomb",
+    channel: { label: "Planting the bomb", hands: "set-down" },
+    // Laid on the floor, not dug in; no marker where it goes — nothing is drawn round the bomb (its hint says where).
+    deploy: { mark: false, dust: false },
+  },
 ];
 
 /** How a kind of bomb is drawn (client/renderers/bomb.ts). */
@@ -31,8 +45,6 @@ export interface BombLook {
   readonly worn: number;
   /** Its light: colour (HDR), how far it shines (m) when it blinks, how long a blink holds (s), and how much brighter the last seconds are. */
   readonly light: { readonly color: readonly [number, number, number]; readonly radius: number; readonly hold: number; readonly urgent: number };
-  /** The ring its beeps leave on the floor: its colour (HDR), and how large (m) it grows to. */
-  readonly ring: { readonly color: readonly [number, number, number]; readonly size: number };
   /** Its blast (client/systems/effects-blasts.ts `blastLookOf`): a size, a light and a few burning bits — beside the column of smoke and dust every big charge throws (BLAST_EXTRAS). */
   readonly blast: BlastLook;
 }
@@ -44,7 +56,6 @@ export const BOMB_LOOKS: Readonly<Record<string, BombLook>> = {
     shadow: 0.8,
     worn: -1,
     light: { color: [1.7, 0.1, 0.045], radius: 3.6, hold: 0.09, urgent: 1.6 },
-    ring: { color: [0.95, 0.07, 0.03], size: 2.2 },
     blast: { size: 2.3, light: 1.7, burning: 6, smoke: 1.3, boom: true },
   },
 };

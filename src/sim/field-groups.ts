@@ -346,9 +346,9 @@ const PULSE = { item: B, speed: B, reach: B, mark: B, hold: B, radius: B, touche
 const DECOY = { item: B, age: S, life: S, script: S, beat: S, left: S, wait: S, gun: S, mode: S, speed: S, axis: S, lo: S, hi: S, at: S, way: S, foot: S } as const satisfies Own<DecoyEntity>;
 // A force left standing is felt by whoever stands in it: what it is and how long it has held are as plain as the thing.
 const FORCE = { item: B, force: B, age: B, time: B } as const satisfies Own<ForceEntity>;
-// The bomb is what it looks like and how long it has to run (a planted one is everyone's to know: sim/interest/kinds.ts);
-// when it beeps next is the server's.
-const BOMB = { def: B, state: B, carrier: B, by: B, site: B, plantedAt: B, until: B, defuser: B, beepAt: S } as const satisfies Own<BombEntity>;
+// The bomb lying in the world is what it looks like and how long it has to run (a planted one is everyone's to know:
+// sim/interest/kinds.ts); when it beeps next is the server's. (Carried, it is an item: what is carried shows on a body.)
+const BOMB = { def: B, state: B, by: B, site: B, plantedAt: B, until: B, defuser: B, beepAt: S, droppedAt: S } as const satisfies Own<BombEntity>;
 
 /**
  * Each entity kind's record, by the kind's id (sim/world/kinds.ts): a new kind names its record here and brings its

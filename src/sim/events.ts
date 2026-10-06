@@ -633,6 +633,8 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
     loud?: number;
     /** How far its sound is still made out by an ear, m (appended: sim/noise.ts `audible`; absent: as far as it carries, and a little). */
     audible?: number;
+    /** False: a client draws no ring for it — heard, and seen as nothing (appended: a bomb's beep, sim/noise.ts `ring`; absent: its ring is drawn). */
+    ring?: boolean;
   };
   // appended (Heist's world pieces: lamps as state, sim/lamps/)
   /**

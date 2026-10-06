@@ -33,6 +33,8 @@ export interface PingMark {
   readonly fade: number;
   /** The local player's own. */
   readonly mine: boolean;
+  /** False: nothing on the ground round it or over it, and no ring pulsing on the radar — its tag alone (the bomb's: it is drawn itself, its beeps heard). */
+  readonly pulse?: false;
 }
 
 /**

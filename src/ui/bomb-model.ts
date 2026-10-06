@@ -1,12 +1,15 @@
 /**
  * What the HUD says of the bomb (docs/plan M6.4: "the bomb's state in Strike's HUD"; pure, tested): from what the local
- * player knows of it — carried: its side's —, one line: who carries it, where it lies and how far, planted and for how
- * long its fuse has still to run, defused. And the hint by it, when E would act on it (ui/game-ui.ts `pickupHint`).
+ * player knows of it, one line: who of its side carries it, where it lies and how far, planted and for how long its fuse
+ * has still to run, defused. And the hint: the bomb in hand — Fire held to plant it here, or why not —, or by what E
+ * would act on (ui/game-ui.ts `pickupHint`): pick it up, defuse it.
  */
 import { BOMBS } from "../sim/content";
 import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 import { BOMB } from "../sim/strike/bomb";
-import { defuseTime, plantable } from "../sim/strike/bomb-read";
+import { deploySpot } from "../sim/items/deploy";
+import { heldDef } from "../sim/items/inventory";
+import { bombCarried, bombOfItem, defuseTime, plantRefusal, PLANT_REFUSED } from "../sim/strike/bomb-read";
 import { BOMB_STATE, type BombEntity } from "../sim/strike/bomb-types";
 import { strikeOf } from "../sim/strike/state";
 import { STRIKE_PHASE } from "../sim/strike/types";
@@ -34,14 +37,15 @@ const metres = (m: number): string => (m < 1 ? "here" : `${Math.round(m)} m`);
 export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | "team" | "x" | "y">> | undefined, now: number): BombLine | null {
   const st = strikeOf(sim.state);
   const e = knownBomb(sim);
-  if (!st || !e || st.phase === STRIKE_PHASE.End) return null;
-  switch (e.state) {
-    case BOMB_STATE.Carried: {
-      if (viewer && e.carrier === viewer.id) return { text: "You carry the bomb", tone: "carry" };
-      // (An enemy who sees the carrier sees it on his back, and the HUD says nothing of it: who carries it is his side's to be told.)
-      if (viewer && !friendly(sim.state, viewer, { id: e.owner, team: e.team })) return null;
-      const name = sim.state.soldiers.find((s) => s.id === e.carrier)?.name;
-      return { text: name ? `${name} carries the bomb` : "The bomb is carried", tone: "carry" };
+  if (!st || st.phase === STRIKE_PHASE.End) return null;
+  switch (e?.state) {
+    case undefined: {
+      // Carried (its item on a body: what is carried shows to whoever knows the body) — told to its own side alone.
+      const carrier = sim.state.soldiers.find((s) => bombCarried(s) !== undefined);
+      if (!carrier) return null;
+      if (viewer && carrier.id === viewer.id) return { text: "You carry the bomb", tone: "carry" };
+      if (viewer && !friendly(sim.state, viewer, carrier)) return null;
+      return { text: `${carrier.name} carries the bomb`, tone: "carry" };
     }
     case BOMB_STATE.Dropped:
       return { text: viewer ? `Bomb dropped · ${metres(Math.hypot(e.x - viewer.x, e.y - viewer.y))}` : "Bomb dropped", tone: "drop" };
@@ -55,9 +59,27 @@ export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | 
   }
 }
 
-/** The hint for `s` by what E would act on (`near`): plant it, defuse it, pick it up — "" for anything else, or while its hands are busy (the dial says). */
+/** What the hint says of a plant that may not be made here (sim/strike/bomb-read.ts PLANT_REFUSED). */
+const REFUSED: Readonly<Record<string, string>> = {
+  [PLANT_REFUSED.Site]: "Plant the bomb in a site",
+  [PLANT_REFUSED.Round]: "The round is not on",
+  [PLANT_REFUSED.Side]: "Only an attacker plants it",
+};
+
+/**
+ * The hint for `s`: the bomb in hand — hold Fire to plant it here (and how long), or why not —; else by what E would act
+ * on (`near`): pick it up, defuse it. "" for anything else, or while its hands are busy (the dial says).
+ */
 export function bombHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntity | null): string {
-  if (s.busy || near?.kind !== BOMB.id) return "";
+  if (s.busy) return "";
+  const inHand = heldDef(s);
+  const plant = inHand.fire?.kind === "deploy" && bombOfItem(inHand.id) ? inHand.fire : null;
+  if (plant) {
+    const at = deploySpot(sim, s, plant);
+    const why = at ? plantRefusal(sim, s, at) : PLANT_REFUSED.Site;
+    return why === null ? `Hold [LMB] Plant the bomb · ${plant.time} s` : (REFUSED[why] ?? "");
+  }
+  if (near?.kind !== BOMB.id) return "";
   const e = near as Known<BombEntity>;
   const def = BOMBS.get(e.def);
   if (e.state === BOMB_STATE.Dropped) return "[E] Pick up the bomb";
@@ -65,5 +87,5 @@ export function bombHint(sim: SimView, s: Readonly<OwnSoldier>, near: KnownEntit
     const time = defuseTime(s, e);
     return `Hold [E] Defuse the bomb · ${time} s${time < def.defuse.time ? " · kit" : ""}`;
   }
-  return plantable(sim, s, e) ? `Hold [E] Plant the bomb · ${def.plantTime} s` : "";
+  return "";
 }

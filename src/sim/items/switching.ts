@@ -139,7 +139,8 @@ export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void
 export function useUp(ctx: SimContext, s: Soldier, it: ItemInstance, redraw: number): void {
   const rules = ctx.state.rules;
   if (!rules.infiniteAmmo) it.count = Math.max(0, it.count - 1);
-  if (carried(it, rules)) {
+  // (One gone from the inventory as it was used — the bomb, planted whole — is never raised again, whatever the rules.)
+  if (carried(it, rules) && s.items.includes(it)) {
     s.drawTimer = redraw;
     return;
   }

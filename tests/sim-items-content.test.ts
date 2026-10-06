@@ -64,17 +64,18 @@ describe("the content registries", () => {
       ...ARCANA_ITEMS.map((d) => d.id),
       // The buildings' (content/buildings/: the builder's kit).
       ...BUILDING_ITEMS.map((d) => d.id),
-      // Strike's (content/strike-bomb.ts: the defuse kit).
+      // Strike's (content/strike-bomb.ts: the defuse kit, the bomb).
       ...STRIKE_ITEMS.map((d) => d.id),
     ]);
   });
 
-  test("the categories: indices 0..7 in order, 0–3 today's slots, one key each", () => {
-    expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  test("the categories: indices 0..8 in order, 0–3 today's slots, one key each", () => {
+    expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     // Keys 1–4 as they always were (the slots P3b's categories replaced: primary, sidearm, knife, grenades).
     expect(["primary", "secondary", "melee", "grenade"].map((id) => CATEGORIES.get(id).index)).toEqual([0, 1, 2, 3]);
     const keys = CATEGORIES.all.filter((c) => !c.worn).map((c) => c.key);
-    expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    // (Strike's bomb on 8: its own slot, after the worn equipment's index.)
+    expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
     expect(CATEGORIES.all.filter((c) => c.worn).map((c) => c.key)).toEqual([""]);
     for (const c of CATEGORIES.all) expect({ id: c.id, capacity: c.capacity >= 1 }).toEqual({ id: c.id, capacity: true });
   });

@@ -21,6 +21,7 @@ import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, typ
 import { tilesClear } from "./los";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
+import { letGoOf, liesAlone } from "./items/lies";
 import { restrainOnUse } from "./items/restrain";
 import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
@@ -52,8 +53,12 @@ export function dropHeld(ctx: SimContext, s: Soldier): void {
   cancelChannel(ctx, s);
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
-  unstow(s, it.uid);
-  spawnDrop(ctx, s, it, s.aim, TOSS);
+  // (One that lies as a thing of its own — the bomb — is put down as that: sim/items/lies.ts.)
+  if (liesAlone(it.def)) letGoOf(ctx, s, it, "dropped");
+  else {
+    unstow(s, it.uid);
+    spawnDrop(ctx, s, it, s.aim, TOSS);
+  }
   const next = bestItem(s, ctx.state.rules);
   if (next) equip(ctx, s, next, it);
   else s.hand = NO_ITEM;

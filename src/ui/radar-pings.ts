@@ -1,6 +1,7 @@
 /**
  * The team's pings on the radar (ui/ping-model.ts marks, the world markers' list): the ping's icon in its colour on a
- * dark disc ringed in it, a ring pulsing out of it as the marker's does on the ground; a ping past the rim is held on
+ * dark disc ringed in it, a ring pulsing out of it as the marker's does on the ground (not one that does not pulse:
+ * `PingMark.pulse` false); a ping past the rim is held on
  * it, toward the spot. Drawn in the canvas's pixels over the map and the blips, inside the disc's clip.
  */
 import type { PingMark } from "./ping-model";
@@ -42,13 +43,15 @@ export function drawRadarPings(g: CanvasRenderingContext2D, marks: readonly Ping
     const x = half + dx;
     const y = half + dy;
     const a = m.fade * (held ? 0.7 : 1);
-    const t = (m.age % PULSE) / PULSE;
     g.strokeStyle = m.color;
-    g.globalAlpha = a * (1 - t) * 0.85;
-    g.lineWidth = 1.5 * k;
-    g.beginPath();
-    g.arc(x, y, (DISC + REACH * t) * k, 0, Math.PI * 2);
-    g.stroke();
+    if (m.pulse !== false) {
+      const t = (m.age % PULSE) / PULSE;
+      g.globalAlpha = a * (1 - t) * 0.85;
+      g.lineWidth = 1.5 * k;
+      g.beginPath();
+      g.arc(x, y, (DISC + REACH * t) * k, 0, Math.PI * 2);
+      g.stroke();
+    }
     g.globalAlpha = a;
     g.fillStyle = "rgba(14, 9, 4, 0.85)";
     g.beginPath();

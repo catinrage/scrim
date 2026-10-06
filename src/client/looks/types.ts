@@ -642,6 +642,13 @@ export interface ItemLook {
   // appended (sound made visible — a wave that sweeps out and its echoes …: looks/types-sonic.ts)
   /** What sound shows and sounds for it: the wave it sends out and the echoes that wave leaves. */
   readonly sonic?: SonicLooks;
+  // appended (Strike's bomb: client/systems/deployables.ts)
+  /**
+   * A deployable put down otherwise than a mine is (absent: as a mine is): `mark` false — no marker on the floor where it
+   * would go, in hand (its hint says where it may); `dust` false — no dust kicked up while it is put down (laid on the
+   * floor, not dug in).
+   */
+  readonly deploy?: { readonly mark: boolean; readonly dust: boolean };
 }
 
 /**

@@ -134,13 +134,13 @@ describe("defusing", () => {
 });
 
 describe("the fuse", () => {
-  test("the bomb beeps from the moment it is planted, quickening as the fuse runs down: each a noise put down to its planter, heard from far", () => {
+  test("the bomb beeps from the moment it is planted, quickening as the fuse runs down: each a noise put down to its planter, heard from far, drawn as no ring", () => {
     const { sim, bomb, carrier } = plantedRound();
     // (The first beep sounded as it was planted; the rest come with the fuse.)
     const beeps: number[] = [];
     sim.events.on("noise", (e) => {
       if (e.source === "c4") beeps.push(sim.state.time);
-      expect([e.by, e.sourceId, e.reach, e.audible, e.x, e.y]).toEqual([carrier.id, bomb.id, C4.beep.reach, C4.beep.audible, bomb.x, bomb.y]);
+      expect([e.by, e.sourceId, e.reach, e.audible, e.x, e.y, e.ring]).toEqual([carrier.id, bomb.id, C4.beep.reach, C4.beep.audible, bomb.x, bomb.y, false]);
     });
     runTicks(sim, ticks(FUSE - 0.5));
     expect(beeps.length).toBeGreaterThan(60);

@@ -38,7 +38,8 @@ export const WORN_ACTIONS: readonly (readonly [Action, number])[] = [
 
 /**
  * Actions → Command.slot, a category's index (sim/content/categories.ts: its `key`): 1–4 the primary, the sidearm,
- * the knife, the grenades; 5–7 a heavy weapon, the deployables, the consumables.
+ * the knife, the grenades; 5–7 a heavy weapon, the deployables, the consumables; 8 the bomb (Strike's: category 8 —
+ * category 7 is the worn equipment, which has no key).
  */
 export const SLOT_ACTIONS: readonly (readonly [Action, number])[] = [
   ["slot1", 0],
@@ -48,6 +49,7 @@ export const SLOT_ACTIONS: readonly (readonly [Action, number])[] = [
   ["slot5", 4],
   ["slot6", 5],
   ["slot7", 6],
+  ["slot8", 8],
 ];
 
 export interface Aim {

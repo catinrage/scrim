@@ -1,7 +1,8 @@
 /**
  * What the HUD says of the bomb (docs/plan M6.4; ui/bomb-model.ts, client/strike/bomb-marks.ts, ui/strike-hud.ts): the
- * line for each state — carried, dropped, planted with its seconds, being defused, defused —, the hint by what E would
- * do, the markers a side is shown (the planted bomb everyone's, a dropped one its own side's), and the line's DOM.
+ * line for each state — carried, dropped, planted with its seconds, being defused, defused —, the hint — the bomb in
+ * hand: hold Fire to plant it, or why not here; else by what E would do —, the markers a side is shown (the planted bomb
+ * everyone's, a dropped one its own side's; still: no ring pulses round them), and the line's DOM.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { iconOf } from "../src/client/looks";
@@ -14,8 +15,8 @@ import { strikeHud } from "../src/client/looks/mode-hud-strike";
 import { StrikeHud } from "../src/ui/strike-hud";
 import { installFakeDom, type FakeDom } from "./fake-dom";
 import { runTicks } from "./sim-fixtures";
-import { bombOf, DEFUSE, FUSE, holdUse, KIT, liveRound, PLANT, plantedRound, stand } from "./strike-bomb-fixtures";
-import { kill, SPOT } from "./strike-fixtures";
+import { bombOf, DEFUSE, FUSE, holdFire, holdUse, KIT, liveRound, PLANT, plantedRound, stand, takeInHand } from "./strike-bomb-fixtures";
+import { kill, SPOT, winRound } from "./strike-fixtures";
 
 describe("the HUD's line for the bomb", () => {
   test("carried: by you, or by a team mate by name; nothing to the other side", () => {
@@ -71,17 +72,32 @@ describe("the match's bar", () => {
   });
 });
 
-describe("the hint by what E would do", () => {
-  test("a carrier in a site: hold E to plant, with the time; outside it nothing; a dropped bomb: pick it up", () => {
-    const { sim, carrier, mate, def } = liveRound(2);
-    const bomb = bombOf(sim);
-    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe("");
+describe("the hint", () => {
+  test("the bomb in hand: hold Fire to plant it in a site, with the time — outside one, or out of a live round, why not; nothing while it is on his back, or planting", () => {
+    const { sim, carrier } = liveRound(2);
     stand(sim, carrier, SPOT.site.x, SPOT.site.y);
-    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe(`Hold [E] Plant the bomb · ${PLANT} s`);
+    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe("");
+    takeInHand(sim, carrier);
+    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe(`Hold [LMB] Plant the bomb · ${PLANT} s`);
+    holdFire(sim, carrier, 0.2);
+    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe("");
+    runTicks(sim, 1);
+    stand(sim, carrier, SPOT.mid.x, SPOT.mid.y);
+    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe("Plant the bomb in a site");
+    stand(sim, carrier, SPOT.site.x, SPOT.site.y);
+    winRound(sim, 0);
+    expect(bombHint(sim, carrier, interactable(sim, carrier))).toBe("The round is not on");
+  });
+
+  test("a dropped bomb: an attacker may pick it up with E; a defender is told nothing", () => {
+    const { sim, carrier, mate, def } = liveRound(2);
     kill(sim, carrier, def[0]!);
     runTicks(sim, 1);
+    const bomb = bombOf(sim);
     stand(sim, mate!, bomb.x + 1, bomb.y);
     expect(bombHint(sim, mate!, interactable(sim, mate!))).toBe("[E] Pick up the bomb");
+    stand(sim, def[1]!, bomb.x - 1, bomb.y);
+    expect(bombHint(sim, def[1]!, interactable(sim, def[1]!))).toBe("");
   });
 
   test("a defender at a planted one: hold E to defuse, with the kit's shorter time said; nothing while its hands are busy", () => {
@@ -97,7 +113,7 @@ describe("the hint by what E would do", () => {
 });
 
 describe("the bomb's markers", () => {
-  test("planted: everyone's, with the site and the seconds; dropped: its side's, for the side that knows; carried: none", () => {
+  test("planted: everyone's, with the site and the seconds; dropped: its side's, for the side that knows; carried: none — and none pulses", () => {
     const { sim, carrier, mate, def } = liveRound(2);
     expect(bombMarks(sim, carrier, sim.state.time)).toEqual([]);
     const at = { x: 10, y: 10 };
@@ -105,11 +121,11 @@ describe("the bomb's markers", () => {
     kill(sim, carrier, def[0]!);
     runTicks(sim, 1);
     const [dropped] = bombMarks(sim, at, sim.state.time);
-    expect(dropped).toMatchObject({ kind: "bomb-dropped", label: "Bomb dropped", x: SPOT.site.x, y: SPOT.site.y, rides: false, mine: false, fade: 1 });
+    expect(dropped).toMatchObject({ kind: "bomb-dropped", label: "Bomb dropped", x: SPOT.site.x, y: SPOT.site.y, rides: false, mine: false, fade: 1, pulse: false });
     expect(dropped!.dist).toBeCloseTo(Math.hypot(SPOT.site.x - at.x, SPOT.site.y - at.y), 9);
     const planted = plantedRound(2);
     const [mark] = bombMarks(planted.sim, at, planted.sim.state.time);
-    expect(mark).toMatchObject({ kind: "bomb", label: `Bomb A · ${Math.ceil(planted.bomb.until - planted.sim.state.time)}`, x: planted.bomb.x, y: planted.bomb.y });
+    expect(mark).toMatchObject({ kind: "bomb", label: `Bomb A · ${Math.ceil(planted.bomb.until - planted.sim.state.time)}`, x: planted.bomb.x, y: planted.bomb.y, pulse: false });
     expect(mark!.id).toBeLessThan(0);
     expect(mate).toBeDefined();
   });

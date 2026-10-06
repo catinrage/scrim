@@ -46,6 +46,9 @@ export interface Noise {
    * as it carries, and a little.
    */
   readonly audible?: number;
+  // appended (a sound that is only a sound: a bomb's beep)
+  /** False: it is heard, and a client draws no ring for it (absent: its ring is drawn, out to its reach). */
+  readonly ring?: boolean;
 }
 
 /** Make `n` heard (`noise`); a reach of nothing makes no sound. */
@@ -61,6 +64,7 @@ export function makeNoise(ctx: SimContext, n: Noise): void {
     sourceId: n.sourceId ?? -1,
     ...(n.loud !== undefined ? { loud: n.loud } : {}),
     ...(n.audible !== undefined ? { audible: n.audible } : {}),
+    ...(n.ring === false ? { ring: false } : {}),
   });
 }
 

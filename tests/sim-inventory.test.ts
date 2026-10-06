@@ -56,7 +56,7 @@ describe("the kit", () => {
     expect(held(s)!.def).toBe("carbine");
     // Q goes to the knife, as it always did; each category's first item is its pick; nothing channelled.
     expect(lastSlot(s)).toBe(SLOT.knife);
-    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM]);
+    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM]);
     expect(s.busy).toBeNull();
     const bare = addAt(sim, 7.5, 4.5, { primary: null });
     expect(bare.items.map((i) => i.def)).toEqual(["sidearm", "knife", "he", "flash", "smoke"]);
@@ -113,12 +113,13 @@ describe("keys, belts, the wheel and Q", () => {
     expect(belt(s)).toEqual({ he: 1, flash: 0, smoke: 1 });
   });
 
-  test("keys 5–7 raise nothing while nothing is carried there; the worn category is never raised; a slot out of range is none", () => {
+  test("keys 5–8 raise nothing while nothing is carried there; the worn category is never raised; a slot out of range is none", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
-    for (const slot of [4, 5, 6, 7]) expect(press(sim, s.id, { slot })).toEqual([]);
+    for (const slot of [4, 5, 6, 7, 8]) expect(press(sim, s.id, { slot })).toEqual([]);
     expect(categoryAt(7)!.worn).toBe(true);
-    expect(sanitizeCommand(cmd({ slot: 8 })).slot).toBe(-1);
+    expect(sanitizeCommand(cmd({ slot: 8 })).slot).toBe(8);
+    expect(sanitizeCommand(cmd({ slot: 9 })).slot).toBe(-1);
     expect(sanitizeCommand(cmd({ slot: 2.5 })).slot).toBe(-1);
     expect(sanitizeCommand(cmd({ slot: 6 })).slot).toBe(6);
     expect(handSlot(s)).toBe(SLOT.primary);

@@ -108,6 +108,13 @@ export interface ItemDef {
    * but not held, slung on the back (its `back` stance).
    */
   readonly shield?: ShieldDef;
+  // appended (Strike's bomb: an item that lies in the world as a thing of its own)
+  /**
+   * What it lies as when it is let go of — by G, by a death (at every death, not only from the hand), by its carrier
+   * leaving the match: an entity of this kind, made by the kind's `letGo` (sim/items/lies.ts), never a weapon on the
+   * floor. Absent: it is let go of as any item is.
+   */
+  readonly lies?: EntityKindId;
 }
 
 /**

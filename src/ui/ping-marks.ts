@@ -1,7 +1,8 @@
 /**
  * The pings in the world (a DOM layer over the canvas, so over the fog of war: an ally's ping shows in a fogged
  * spot — that is its point): at each spot a ring pulsing on the ground in the ping's colour round a small dot, and
- * over it the ping's icon (an item's own icon for "Item here"), its short label and the distance; a ping off the screen
+ * over it the ping's icon (an item's own icon for "Item here"), its short label and the distance (a mark that does not
+ * pulse — `PingMark.pulse` false — has nothing on the ground, only its tag); a ping off the screen
  * is held at the screen's edge, an arrow pointing to it. And "Too many pings", softly, when the sim refused one.
  * Pooled by ping id; moved by transforms only; text written only when it changes.
  */
@@ -107,7 +108,7 @@ export class PingMarksView {
   private nodeFor(m: PingMark): MarkNode {
     let n = this.nodes.get(m.id);
     if (n) return n;
-    const root = el("div", `pingmark${m.mine ? " is-mine" : ""}${m.rides ? " is-rides" : ""}`);
+    const root = el("div", `pingmark${m.mine ? " is-mine" : ""}${m.rides ? " is-rides" : ""}${m.pulse === false ? " is-still" : ""}`);
     root.dataset.kind = m.kind;
     root.style.setProperty("--ping", m.color);
     const ground = el("div", "pingmark-ground");

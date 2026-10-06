@@ -201,8 +201,8 @@ describe("the half, and the match's end", () => {
       ["raiders", 0, 1],
     ]);
     expect([a!.team, b!.team, sideOf(sim.state, a!.team), sideOf(sim.state, b!.team)]).toEqual([0, 1, STRIKE_SIDE.Defenders, STRIKE_SIDE.Attackers]);
-    // Each starts the half at its new side's spawns, with its new side's pistol.
-    expect([a!.x, b!.x, a!.items.map((i) => i.def), b!.items.map((i) => i.def)]).toEqual([31.5, 2.5, ["usp-s", "knife"], ["glock-18", "knife"]]);
+    // Each starts the half at its new side's spawns, with its new side's pistol — and the attacker, alone on his side, the bomb.
+    expect([a!.x, b!.x, a!.items.map((i) => i.def), b!.items.map((i) => i.def)]).toEqual([31.5, 2.5, ["usp-s", "knife"], ["glock-18", "knife", "c4"]]);
     // The clock is the defenders': the team that defends now takes a round the clock ends.
     goLive(sim);
     until(sim, STRIKE_PHASE.Over);
@@ -349,8 +349,8 @@ describe("people come and go", () => {
     expect(sim.dispatch({ type: "away", id: a!.id })).toBe(true);
     expect([a!.isBot, a!.away]).toEqual([true, true]);
     runTicks(sim, ticks(2));
-    // The bots' rule with $5,000: the dearest rifle that leaves kevlar and a helmet.
-    expect([a!.items.map((it) => it.def), a!.armour, a!.helmet, a!.money]).toEqual([["sg553", "glock-18", "knife"], 100, true, 1000]);
+    // The bots' rule with $5,000: the dearest rifle that leaves kevlar and a helmet. (The bomb is his: the one attacker.)
+    expect([a!.items.map((it) => it.def), a!.armour, a!.helmet, a!.money]).toEqual([["sg553", "glock-18", "knife", "c4"], 100, true, 1000]);
     // It stood through the freeze, as every bot does; the one who never left bought nothing.
     expect([a!.x, a!.y, b!.bought]).toEqual([3.5, 2.5, []]);
     expect(sim.dispatch({ type: "back", id: a!.id })).toBe(true);
