@@ -102,6 +102,19 @@ bun tools/shot.ts <scenario> <outDir>   # Playwright screenshot harness (see bel
 | `tools/` | `build.ts`, `shot.ts` and `scenarios/`, `fxc-bench.ts` (Windows shader compile benchmark), `glsl-cost.ts`, `render-sounds`, `crowd.ts`, `perf-diff.ts` |
 | `docs/` | `ARCHITECTURE.md` (contracts, 157 KB), `ROADMAP.md`, `design/foundation.md` (the registry design, 259 KB), `tracks/*.md` (per-area notes with "Open issues"), `plan-status.md` (stale) |
 
+**Added since the audit (the lead, 2026-10-06; search for the rest):**
+
+| Path | What |
+| --- | --- |
+| `src/sim/strike/` | Strike: the round machine (`round.ts`), sides, reset, economy, buying, the objective's hooks (`objective.ts`), invariants, secrets; the bomb (`bomb*.ts`, data in `content/strike-bomb.ts`); the bots' plans (`bot-*.ts`, the "strike" brain; `src/sim/bot-plan.ts`) |
+| `src/maps/dust-strike/` | Dust Strike, Strike's map: two sites, buy zones and callouts as regions (`sim/map-regions.ts`) |
+| `src/sim/round-reset.ts`, `round-restore.ts`, `world/start.ts` | A new round (`resetForRound`, the `roundReset` event): round-scoped things cleared, the map's pieces put back as the match began; the client forgets its marks (`client/round-clean.ts`, a `clearRound` hook on every system that keeps marks) |
+| `src/sim/events-*.ts` | Parts of the event map (`events.ts` is at its size): sonic, light, nature, air, interest, presence, strike, round, build |
+| `src/sim/field-groups.ts`, `src/sim/interest/` | What each client may know: every state field's group, every event's class (M7) |
+| `src/server/`, `src/net/` | The match server, the loopback and WebSocket links, the wire format (M7, M8) |
+| `src/ui/shell/`, `src/ui/tips/` | The shell (menu, settings, console, pause, results, join and host) and the loading screens' tips (data) |
+| `src/audio/around.ts` | HRTF placement of sounds marked `around` (footsteps, D28) |
+
 ### 2.4 Key concepts and contracts
 
 - **The 2.5D line rule.**

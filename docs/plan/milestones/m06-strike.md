@@ -4,6 +4,13 @@
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
 
+**Status (2026-10-06): A, B and C done; E's first piece (the bots play the bomb) done.** The bomb was reworked
+after the owner played it: an item on key 8, planted by holding Fire in a site, the beep heard through walls and
+drawn as nothing, keypad presses while planting; E defuses. A new round clears the map's marks and puts its pieces
+back. Next: D (the buy menu), the rest of E (eco and force buys, roles, timings, balance: attackers win 60–80 % of
+rounds today), F, G. Bots plant by `Command.slot` 8, the 0.6 s draw, then Fire held 3.2 s standing in a site, and
+defuse by holding `BUTTON.Use` at the bomb.
+
 **Status (2026-10-02, evening): started.** The owner said go ("can we start scrim strike now ?"). The three choices
 below stand as the lead proposed them (the owner changed none): our own map in that family, CS2's rules as data with
 a short match on offer, no sandbox tools outside practice. Under way: **A** with the buying's rules from **D**
