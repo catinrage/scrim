@@ -18,6 +18,9 @@
  * waited for is the shaders, prepared for the first time on this machine, it
  * says so (as the page's first loading screen does: ui/loading-screen.ts).
  *
+ * While it is down a tip shows in the page's margin, the match's mode's own
+ * when it has some (ui/tips/tip-line.ts), and changes every few seconds.
+ *
  * It is the page's (one element for its life), and it never takes the
  * keyboard: nobody has the input while it is down.
  */
@@ -26,6 +29,7 @@ import type { WorldLabel } from "../../client/session/spec";
 import { el, Writer } from "../dom";
 import { prefersReducedMotion } from "../kit/transitions";
 import { FIRST_TIME } from "../loading-screen";
+import { TipLine, type TipLineOptions } from "../tips/tip-line";
 
 export const CURTAIN = {
   /** The ink comes down in this long, and lifts in this long (ms; ui/css/curtain.css has the same). */
@@ -42,6 +46,8 @@ export interface CurtainOptions {
   progress(): LoadProgress;
   /** The shot harness's page: nothing waits and nothing moves — it is closed and open again at once. */
   readonly still: boolean;
+  /** The tips shown while it is down (none: no tips). */
+  readonly tips?: Omit<TipLineOptions, "still">;
 }
 
 export class Curtain implements CurtainPort {
@@ -53,6 +59,7 @@ export class Curtain implements CurtainPort {
   /** The first time this machine prepares the shaders: said under the step (ui/css/loading.css). */
   private readonly first: HTMLElement;
   private readonly fill: HTMLElement;
+  private readonly tip: TipLine | null;
   private readonly writer = new Writer();
   private state: State = "open";
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -91,6 +98,7 @@ export class Curtain implements CurtainPort {
     this.first.hidden = true;
     card.append(this.note, this.title, rule, this.step, this.detail, this.first);
     root.append(marks, card);
+    this.tip = o.tips ? new TipLine(root, { ...o.tips, still: o.still }) : null;
     parent.append(root);
   }
 
@@ -103,6 +111,9 @@ export class Curtain implements CurtainPort {
     this.cancel();
     this.writer.text(this.note, label.note);
     this.writer.text(this.title, label.title);
+    // (A tip of the mode being made, or a general one: a new one each time it comes down.)
+    if (this.state === "open" || this.state === "opening") this.tip?.stop();
+    this.tip?.start(label.mode ?? null);
     this.shown = 0;
     this.print();
     const go = (): void => {
@@ -160,6 +171,7 @@ export class Curtain implements CurtainPort {
 
   private set(state: State): void {
     this.state = state;
+    if (state === "open") this.tip?.stop();
     this.root.dataset.state = state;
     this.root.classList.toggle("is-still", this.instant);
   }
