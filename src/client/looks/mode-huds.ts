@@ -15,6 +15,7 @@
  */
 import { STRIKE_SHORT } from "../../sim/content/strike";
 import { STRIKE_MODE, STRIKE_PRACTICE_MODE } from "../../sim/strike/types";
+import { NIGHTFALL_MODE } from "../../sim/nightfall/types";
 import { DEFAULT_MODE, modes, type ModeOptions } from "../../sim/teams/modes";
 import type { BotRoster } from "../game";
 import type { NightEye } from "../night-eye";
@@ -23,6 +24,7 @@ import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
+import { NIGHTFALL_HUD } from "./nightfall/hud";
 import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 import type { KnownState } from "../../sim/known";
 
@@ -240,6 +242,9 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   [STRIKE_PRACTICE_MODE]: { id: STRIKE_PRACTICE_MODE, bots: [4, 5], map: "dust-yard", model: strikeHud },
   // appended (Beacon, sim/teams/mode-beacon.ts: client/looks/mode-hud-beacon.ts)
   [BEACON_HUD.id]: BEACON_HUD,
+  // appended (Nightfall, sim/teams/mode-nightfall.ts): survive until dawn — seven survivors with the player on the Depot,
+  // the night's length the setup's "Match" row; its night drawn for an eye used to the dark (client/looks/nightfall/night.ts).
+  [NIGHTFALL_MODE]: NIGHTFALL_HUD,
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

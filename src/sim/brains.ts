@@ -23,6 +23,8 @@ import { HUNTER_BRAIN_ID, hunterThink } from "./summons/brain";
 import { STRIKE_BRAIN_ID, STRIKE_PLAN, strikeHeard } from "./strike/bot-brain";
 import { BEACON_BRAIN_ID, BEACON_PLAN, beaconHeard } from "./beacon/bot-brain";
 import { soldierThink } from "./bots";
+import { nightHeard, nightPlan } from "./nightfall/bots/brain";
+import { NIGHTFALL_BRAIN_ID } from "./nightfall/bots/types";
 import { actorOf } from "./teams/actors";
 import { brainFor } from "./teams/modes";
 
@@ -48,11 +50,14 @@ export const BEACON_BRAIN: BrainDef = { id: BEACON_BRAIN_ID, think: (ctx, s, b) 
 /** The hunter brain (sim/summons/brain.ts): a sound means nothing to it. */
 export const HUNTER_BRAIN: BrainDef = { id: HUNTER_BRAIN_ID, think: hunterThink, heard() {} };
 
+/** The night's brain (sim/nightfall/bots/brain.ts): the soldier's, with each side's plan laid over it. */
+export const NIGHTFALL_BRAIN: BrainDef = { id: NIGHTFALL_BRAIN_ID, think: (ctx, s, b) => soldierThink(ctx, s, b, nightPlan(s)), heard: nightHeard };
+
 /** Every brain by id (filled on first use: the brains' modules lead back here through the bots'). */
 let registry: Record<string, BrainDef> | null = null;
 
 export function brains(): Readonly<Record<string, BrainDef>> {
-  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [BEACON_BRAIN.id]: BEACON_BRAIN };
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [BEACON_BRAIN.id]: BEACON_BRAIN, [NIGHTFALL_BRAIN.id]: NIGHTFALL_BRAIN };
   return registry;
 }
 

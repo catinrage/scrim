@@ -19,10 +19,11 @@ export type WorkStyleId = "pick" | "cuff";
 /**
  * How a team's members carry themselves (client/rig/bearing.ts BEARINGS; a team look's `bearing`): `prowler` a thief —
  * loose empty hands that swing with the stride, a low sneak with the hands out for balance, the arms pumping at a run
- * —; `watchman` a guard — upright, a torch in the off hand, the sidearm at the belt until he is alarmed. Absent: a
- * soldier's, as ever.
+ * —; `watchman` a guard — upright, a torch in the off hand, the sidearm at the belt until he is alarmed; `stalker` one of
+ * Nightfall's Hollow — stooped whatever the pace, the head low and forward, lower still at a run, loose arms hanging
+ * long. Absent: a soldier's, as ever.
  */
-export type BearingId = "prowler" | "watchman";
+export type BearingId = "prowler" | "watchman" | "stalker";
 
 /**
  * Something a team's members wear or carry that the sim's hands do not hold (a team look's `wears`;

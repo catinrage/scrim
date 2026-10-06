@@ -222,11 +222,11 @@ describe("actors", () => {
     expect(Object.isFrozen(a.stance.crouch)).toBe(true);
   });
 
-  test("every soldier is its team's actor — a soldier today — and a plain {crouch} is one too", () => {
+  test("every soldier is its team's actor — a soldier, but for Nightfall's Hollow — and a plain {crouch} is one too", () => {
     const sim = rangeSim();
     const s = sim.addSoldier({ name: "a", team: 1 });
     expect(s.actor).toBe("soldier");
-    expect(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map((t) => t.actor)).toEqual(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map(() => "soldier"));
+    expect(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map((t) => t.actor)).toEqual(TEAMS.all.filter((t) => !t.id.startsWith("test-")).map((t) => (t.id === "hollow" ? "hollow" : "soldier")));
     expect(actorOf({})).toBe(SOLDIER_ACTOR);
     expect(eyeHeight({ crouch: 1 })).toBeCloseTo(0.75, 12);
     expect(chestHeight({ crouch: 1 })).toBeCloseTo(0.65, 12);

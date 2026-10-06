@@ -49,6 +49,7 @@ import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
 import { clip } from "./synth-clip";
 import { beacon } from "./synth-beacon";
+import { dread, hollow } from "./synth-nightfall";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -194,6 +195,9 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   clip,
   // appended (Beacon: the lantern, the light's stings and ticks)
   beacon,
+  // appended (Nightfall: a Hollow's shriek and breath, the night's stings)
+  hollow,
+  dread,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

@@ -11,6 +11,7 @@ import { BUTTON } from "../src/sim/command";
 import { DAMAGE_TYPES, STATUSES } from "../src/sim/content";
 import { ARCANA_STATUSES } from "../src/sim/content/arcana";
 import { BUILDING_STATUSES } from "../src/sim/content/buildings";
+import { NIGHTFALL_STATUSES } from "../src/sim/content/nightfall";
 import { applyDamage } from "../src/sim/damage/damage";
 import { heal } from "../src/sim/damage/heal";
 import { applyStatus, BLINDED, cleanse, DEAFENED, statusAmount, statusMod, statusOf } from "../src/sim/damage/status";
@@ -53,6 +54,8 @@ describe("the statuses as data", () => {
       ...ARCANA_STATUSES.map((d) => d.id),
       // The buildings' (sim/content/buildings/: snared, caught in wire).
       ...BUILDING_STATUSES.map((d) => d.id),
+      // Nightfall's (sim/content/nightfall.ts: light and dark on the Hollow, and their stagger up).
+      ...NIGHTFALL_STATUSES.map((d) => d.id),
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

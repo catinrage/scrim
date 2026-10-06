@@ -127,6 +127,9 @@ function bombClass(e: SimEventMap["bomb"]): EventClass {
   return e.what === "dropped" ? "seen" : "public";
 }
 
+/** How far a Hollow's shriek as it stands up carries (m: the audio's `rise` cue). */
+const RISE_SOUND = 44;
+
 /** How high the bomb lies off the floor (m): where the place of its doings is judged. */
 const BOMB_Z = 0.2;
 
@@ -429,6 +432,10 @@ export const EVENT_RULES: Rules = {
   roundReset: PUBLIC,
   // Beacon: where the light burns, where it goes next and who holds its ring are everyone's (objective information).
   beacon: PUBLIC,
+  // Nightfall: its news is everyone's — who turned, the wake, dawn — and says nothing of where; a body standing up
+  // Hollow is seen with the body or at its place, its shriek heard round it (src/audio/cue-table.ts `rise`).
+  nightfall: PUBLIC,
+  rise: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1), sound: RISE_SOUND, hush: { soldierId: NOBODY } },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

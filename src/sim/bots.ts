@@ -86,6 +86,7 @@ import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { botRandom, botRange } from "./random";
 import { botLampsOn, botThinks } from "./teams/modes";
+import { actorOf } from "./teams/actors";
 import { canReload, isReloading } from "./items/reload";
 import { isClip } from "./items/clip";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -585,8 +586,11 @@ function trigger(s: Soldier): number {
 /** A press: the button down this tick only if it was up last tick. */
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
 
-/** Press F until the flashlight agrees with the rule (on at night, where the mode lets it; off behind night vision, sim/bot-kit.ts). */
-const lamp = (ctx: SimContext, s: Soldier): number => (s.flashlight !== (botLampsOn(ctx) && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
+/**
+ * Press F until the flashlight agrees with the rule (on at night, where the mode lets it; off behind night vision,
+ * sim/bot-kit.ts) — never, for a body that carries none.
+ */
+const lamp = (ctx: SimContext, s: Soldier): number => (s.flashlight !== (botLampsOn(ctx) && !goggled(s)) && actorOf(s).flashlight !== false ? edge(s, BUTTON.Flashlight) : 0);
 
 /** Out of a fight: reload a gun that is running low (an en-bloc clip only once it is empty: its rounds would go with it). */
 function tidy(s: Soldier, rules: SimRules): number {

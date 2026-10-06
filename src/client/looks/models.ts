@@ -40,6 +40,7 @@ import { STRIKE_MODELS } from "./strike/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
+import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -92,6 +93,9 @@ MODELS.add(...GARAND_MODELS).add(...BINOCULAR_MODELS);
 // appended (Beacon's lantern on its tripod, and its materials: client/looks/beacon/models.ts)
 MATERIALS.add(...BEACON_MATERIALS);
 MODELS.add(...BEACON_MODELS);
+// appended (Nightfall: the Hollow's claws, client/looks/nightfall/claws.ts)
+MATERIALS.add(...NIGHTFALL_MATERIALS);
+MODELS.add(...NIGHTFALL_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

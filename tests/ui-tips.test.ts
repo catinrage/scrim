@@ -64,8 +64,8 @@ describe("a tip's keys", () => {
 describe("the tips themselves", () => {
   test("a few dozen, each with its own id, naming only keys and modes that exist; every pool a wait can show has some", () => {
     expect(TIPS.length).toBeGreaterThanOrEqual(25);
-    // (A few more with every game that brings its own: Beacon's five.)
-    expect(TIPS.length).toBeLessThanOrEqual(60);
+    // (Each game mode brings a handful of its own — Beacon's five, Nightfall's six: a few dozen a pool, not a few dozen in all.)
+    expect(TIPS.length).toBeLessThanOrEqual(80);
     expect(new Set(TIPS.map((t) => t.id)).size).toBe(TIPS.length);
     for (const tip of TIPS) {
       expect({ id: tip.id, keys: tipNames(tip.text).filter((name) => keyOf(name, DEFAULT_BINDINGS) === null) }).toEqual({ id: tip.id, keys: [] });
