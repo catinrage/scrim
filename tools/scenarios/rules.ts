@@ -5,7 +5,8 @@
  *
  * - `rules`: the menu's setup of Team Deathmatch with its Rules open in the margin (two of them stepped: "changed"),
  *   then Host a game's (the page is the desktop app's, which can host: its bridge never answers, nothing is hosted);
- *   stills `rules-setup`, `rules-host`.
+ *   Start and Host each keep their air over the version line. Stills `rules-setup`, `rules-host` (RULES_STILLS limits
+ *   them).
  * - `rules-regen`: a match played with health regenerating (`?rules=regen:1`): the player hurt, a moment on — the
  *   health bar climbing back, its quiet light; still `rules-regen`.
  */
@@ -17,10 +18,17 @@ const check = (ok: boolean, what: string): void => {
   else fail(what);
 };
 const step = (page: Parameters<Scenarios[string]>[0], seconds: number): Promise<unknown> => run(page, `__scrim.debugStep(${seconds})`);
+/** The air between the action (Start, Host) and the version line under it, in the menu's units. */
+const air = async (page: Parameters<Scenarios[string]>[0], action: string): Promise<number> =>
+  (await run(
+    page,
+    `(() => { const u = parseFloat(getComputedStyle(document.getElementById('shell')).fontSize); const a = document.querySelector('.shell-panel:not([hidden]) ${action}').getBoundingClientRect(); const v = document.querySelector('.shell-version').getBoundingClientRect(); return (v.top - a.bottom) / u; })()`,
+  )) as number;
 const act = (page: Parameters<Scenarios[string]>[0], ...actions: string[]): Promise<unknown> => run(page, `(${JSON.stringify(actions)}).forEach((a) => __scrim.ext.shell.act(a))`);
 
 export const RULES_SCENARIOS: Scenarios = {
   async rules(page, snap) {
+    const wanted = (process.env.RULES_STILLS ?? "rules-setup,rules-host").split(",");
     await asDesktop(page);
     // (The app's bridge can host, as the desktop app's does: Host a game is in the main list. It never answers.)
     await page.addInitScript(`(() => { window.scrimDesktop.host = () => new Promise(() => {}); window.scrimDesktop.stopHost = () => {}; })()`);
@@ -41,7 +49,9 @@ export const RULES_SCENARIOS: Scenarios = {
     check(url.includes("rules="), `Start's address carries them (${url})`);
     await step(page, 2);
     await settle(page);
-    await snap("rules-setup");
+    const setupAir = await air(page, ".shell-start");
+    check(setupAir >= 1.8, `Start keeps its air over the version line (${setupAir.toFixed(2)} em)`);
+    if (wanted.includes("rules-setup")) await snap("rules-setup");
 
     // Back to the main list, Host a game → Team Deathmatch → its Rules open, regen on.
     await act(page, "back", "back");
@@ -56,7 +66,9 @@ export const RULES_SCENARIOS: Scenarios = {
     await step(page, 2);
     await settle(page);
     check(((await run(page, `document.querySelectorAll('.shell-panel[data-level=host] .shell-rule-row').length`)) as number) > 15, "Host a game's rules stand in the margin");
-    await snap("rules-host");
+    const hostAir = await air(page, ".shell-host-start");
+    check(hostAir >= 1.8, `Host keeps its air over the version line (${hostAir.toFixed(2)} em)`);
+    if (wanted.includes("rules-host")) await snap("rules-host");
   },
 
   async "rules-regen"(page, snap) {
