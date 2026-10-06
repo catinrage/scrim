@@ -44,6 +44,9 @@ export const BUTTON = {
   // appended (the vehicles, sim/vehicles/): the driver's horn (H). The handbrake is Space: the Respawn bit, which only
   // the dead read otherwise.
   Horn: 1 << 13,
+  // appended (the owner's ask, 2026-10-07): 0 puts the hands away (sim/items/switching.ts `holster`)
+  /** Holster: the hands hold nothing — no weapon, Fire does nothing; a slot's key, Q or the wheel takes one up again. */
+  Holster: 1 << 14,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
 
@@ -102,7 +105,16 @@ export interface Command {
    * blade — is judged against the other bodies as they stood that long ago. Absent: at the present.
    */
   rewind?: number;
+  // appended (every item droppable: sim/drop-hand.ts `dropGear`)
+  /**
+   * Take off and drop equipment this tick: what is worn in this slot (WORN_SLOTS: 0 face, 1 eyes, 2 arm), or
+   * DROP_GEAR_ANY — the first piece of equipment carried, worn in a slot or not (a lockpick, a defuse kit). Absent: none.
+   */
+  dropGear?: number;
 }
+
+/** `Command.dropGear`'s "the first piece of equipment carried" (0..WORN_SLOTS.length - 1 name a worn slot). */
+export const DROP_GEAR_ANY = WORN_SLOTS.length;
 
 /** A plan held up (`Command.build`): which building (an index into BUILDINGS) and how it is turned (steps of its definition's `turns`). */
 export interface BuildOrder {
@@ -181,7 +193,15 @@ export function sanitizeCommand(c: Command): Command {
     ...buildOf(c.build),
     // appended (lag compensation): only a tick at least, and no more than the oldest allowed
     ...rewindOf(c.rewind),
+    // appended (every item droppable): a worn slot there is, or the first piece carried — else none
+    ...dropGearOf(c.dropGear),
   };
+}
+
+/** A command's equipment to drop, checked: a worn slot, or DROP_GEAR_ANY (anything else: none). */
+function dropGearOf(v: number | undefined): { dropGear?: number } {
+  const at = indexIn(v, DROP_GEAR_ANY + 1);
+  return at >= 0 ? { dropGear: at } : {};
 }
 
 /** A command's rewind, checked: a tick at least, `REWIND_MOST` at most (anything else: none — the present). */

@@ -19,6 +19,7 @@
  * Everything else is a dropped gun's: the drop wait (sim/pickup.ts OWN_DROP_WAIT), the interest rules (a pickup, seen
  * as any), a round taking what lies loose (the pickup kind is round-scoped), E and walking over it to take it up.
  */
+import { DROP_GEAR_ANY } from "./command";
 import { CATEGORIES, ITEMS } from "./content";
 import type { SimContext } from "./context";
 import { spawnDrop } from "./drops";
@@ -29,7 +30,7 @@ import { cancelReload } from "./items/reload";
 import { equip } from "./items/switching";
 import { boundOut, boundThrow } from "./items/throw";
 import { wornIn } from "./items/toggle";
-import { WORN_SLOTS, type ItemDef } from "./items/types";
+import type { ItemDef } from "./items/types";
 import { setScope } from "./loadout";
 import type { Soldier } from "./state";
 import { entityKinds } from "./world/kinds";
@@ -37,9 +38,6 @@ import { entityKinds } from "./world/kinds";
 /** Throw speeds (m/s): G tosses what is in hand forward, and what is worn a little less far (it is taken off first). */
 export const TOSS = { speed: 3, up: 1.2 } as const;
 const TOSS_WORN = { speed: 1.8, up: 1 } as const;
-
-/** `Command.dropGear`'s value for "whatever is worn first" (the key tapped on its own); 0..2 name a worn slot. */
-export const DROP_GEAR_ANY = WORN_SLOTS.length;
 
 /** Does `s` carry something G lets go of before the item in hand (a bag of loot: `EntityKindDef.takesDrop`)? */
 export function dropTaken(ctx: SimContext, s: Soldier): boolean {
