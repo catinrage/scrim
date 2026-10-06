@@ -17,7 +17,7 @@ import { DRONES } from "../sim/content";
 import { dropArc } from "../sim/drone/drop";
 import type { FeedMode } from "../sim/drone/feed";
 import { CONTROLLER_Z } from "../sim/drone/flight";
-import { linkOf, linkView } from "../sim/drone/link";
+import { linkOf, linkView, radioReach } from "../sim/drone/link";
 import { droneSees } from "../sim/drone/spot";
 import type { DroneEntity } from "../sim/drone/types";
 import { ownSoldier, type SimView } from "../sim/view";
@@ -112,7 +112,7 @@ export function droneFeedModel(sim: SimView, f: FeedState | null, localId: numbe
   const ground = sim.map.groundAt(p.x, p.y);
   // The link (the sim's own reckoning, from the pilot's controller).
   const z = e.station >= 0 ? CONTROLLER_Z.stand : CONTROLLER_Z.kneel;
-  if (me) linkOf(sim.map, def, me.x, me.y, z, p.x, p.y, p.z, link);
+  if (me) linkOf(sim.map, def, me.x, me.y, z, p.x, p.y, p.z, link, radioReach(sim.state.env));
   // Where a drop would strike now, and how long it falls.
   const arc = dropArc(sim.map, def, p.x, p.y, p.z, e.vx, e.vy);
   const impact = arc.struck ? { ...toScreen(arc.end.x, arc.end.y, arc.end.z), t: (arc.points.length - 1) / 64 } : null;
@@ -164,6 +164,8 @@ export function droneFeedModel(sim: SimView, f: FeedState | null, localId: numbe
   const warnings: string[] = [];
   if (e.beyond > 0 || link.distance > link.reach) warnings.push("Link lost — turn back");
   else if (e.signal < 0.45) warnings.push("Signal weak");
+  // The weather cuts the reach (a storm, a blizzard: sim/weather-mix.ts RADIO): said while it takes a tenth or more.
+  if (link.weather < 0.9) warnings.push(`Interference — reach ${Math.round(link.weather * 100)} %`);
   if (battery < LOW_BATTERY) warnings.push("Low battery — return");
   if (e.hp < e.maxHp * 0.5) warnings.push("Airframe damaged");
   const hit = me?.lastHit;

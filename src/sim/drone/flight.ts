@@ -27,7 +27,7 @@ import { TICK_DT } from "../types";
 import { droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
 import { setFeedMode } from "./feed";
-import { linkOf, linkView } from "./link";
+import { linkOf, linkView, radioReach } from "./link";
 import { setDown } from "./set-down";
 import { spotStep } from "./spot";
 import { dock } from "./station";
@@ -211,7 +211,7 @@ function keepLink(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   const pilot = pilotOf(ctx, e);
   if (!pilot) return;
   const z = e.station >= 0 ? CONTROLLER_Z.stand : CONTROLLER_Z.kneel;
-  linkOf(ctx.map, def, pilot.x, pilot.y, z, e.x, e.y, e.z, link);
+  linkOf(ctx.map, def, pilot.x, pilot.y, z, e.x, e.y, e.z, link, radioReach(ctx.state.env));
   e.signal = link.quality;
   e.beyond = link.distance > link.reach ? e.beyond + TICK_DT : 0;
   if (e.beyond >= def.lostAfter) setDown(ctx, e, "lost");
