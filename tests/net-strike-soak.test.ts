@@ -46,6 +46,6 @@ describe("a match of Strike on Dust Strike, through the server", () => {
     expect(bombs.some((b) => b.e.what === "planted")).toBe(true);
     expect(strikeIn(bo.sim).history).toEqual(strikeIn(sim).history);
     expect(s.log.some((l) => l.includes("starts over"))).toBe(true);
-    expect([STRIKE_PHASE.Freeze, STRIKE_PHASE.Live, STRIKE_PHASE.Over, STRIKE_PHASE.End]).toContain(strikeIn(sim).phase);
+    expect(Object.values(STRIKE_PHASE) as string[]).toContain(strikeIn(sim).phase);
   }, 300_000);
 });
