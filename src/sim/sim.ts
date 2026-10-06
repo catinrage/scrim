@@ -42,6 +42,7 @@ import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
 import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
+import { stepRegen } from "./damage/regen";
 import { stepStatuses } from "./damage/status-phase";
 import { sweepOwners } from "./damage/owned-tiles";
 import { markStart } from "./world/start";
@@ -131,7 +132,11 @@ export type CommandSet = ReadonlyMap<number, Command>;
  * flash's whiteout fading), grenades, areas (smoke: sim/areas/); the mode last.
  */
 const PHASE_STEPS: Readonly<Partial<Record<Phase, (ctx: SimContext) => void>>> = {
-  [PHASE.Status]: stepStatuses,
+  // (Then the health the rules give back, once the statuses that hurt have had their pulse: sim/damage/regen.ts.)
+  [PHASE.Status]: (ctx) => {
+    stepStatuses(ctx);
+    stepRegen(ctx);
+  },
   // The game mode's clocks and win checks (sim/teams/modes.ts), after everything else has moved.
   [PHASE.Mode]: stepMode,
 };
@@ -342,7 +347,8 @@ export class Sim implements SimContext {
       }
       case "spawnVehicle": {
         const d = VEHICLES.find(a.def);
-        if (!d || (a.roomy && !roomForHull(this, d, a.x, a.y, a.angle))) return -1;
+        // (A match played without vehicles has none, the sandbox's either.)
+        if (!d || !this.state.rules.vehicles || (a.roomy && !roomForHull(this, d, a.x, a.y, a.angle))) return -1;
         return spawnVehicle(this, d, a.x, a.y, a.angle).id;
       }
       case "removeVehicles":

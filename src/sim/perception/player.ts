@@ -182,7 +182,8 @@ export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayer
   out.sight = sightReach(st.rules);
   out.id = me ? me.id : -1;
   out.team = me ? me.team : NO_TEAM;
-  out.shares = me !== undefined && sharesSight(st, me.team);
+  // (What its team sees beyond its eyes is the radar's: with no radar in the match, nothing of it — fail closed.)
+  out.shares = me !== undefined && st.rules.radar && sharesSight(st, me.team);
   out.all = !me || !st.rules.fogOfWar;
   // (The whiteout stays on one who is down, as its status does: its screen is as white.)
   out.blind = me !== undefined && blindness(me) >= WHITEOUT;

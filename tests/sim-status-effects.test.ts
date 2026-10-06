@@ -59,6 +59,8 @@ describe("the statuses as data", () => {
       ...NIGHTFALL_STATUSES.map((d) => d.id),
       // Capture the Flag's (sim/content/ctf.ts: a flag's carrier, slower).
       ...CTF_STATUSES.map((d) => d.id),
+      // The match rules' (sim/content/statuses.ts RULE_STATUSES: health coming back).
+      "recovering",
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

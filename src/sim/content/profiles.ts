@@ -29,7 +29,7 @@ export const HELMET_ZONES: Readonly<Record<string, number>> = { centre: 1 };
  * damage on average is what it was.
  */
 export const BODY_ZONES = [
-  { id: "centre", within: 1 / 3, scale: 1.25 },
+  { id: "centre", within: 1 / 3, scale: 1.25, headshot: true },
   { id: "body", within: 2 / 3, scale: 1 },
   { id: "graze", within: 1, scale: 0.75 },
 ] as const;
