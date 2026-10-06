@@ -11,16 +11,15 @@
  *   on it instead of the body (`scale` of it getting through), a blast from
  *   its side reaches the body at `blast` of its force. From anywhere else, or
  *   under or over its band, everything gets through.
- * - What the plate takes wears it down (`ItemInstance.mag` holds its hit
- *   points): at 0 it shatters — the `block` event says `broke`, and its bearer
- *   no longer carries it.
+ * - It never breaks (the owner, 2026-10-06): whatever it blocks, it blocks for
+ *   good. The `block` event says what it took.
  * - In hand, its bearer moves at its stance's `speed` (sim/soldiers.ts
  *   `maxSpeed`): 80 % behind it in front, 95 % with it aside.
  */
 import * as smath from "../../core/smath";
 import { mayWrite, type SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
-import { unstow, type ItemInstance } from "../items/inventory";
+import type { ItemInstance } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 import type { Wielder } from "../items/wielder";
 import type { Soldier } from "../state";
@@ -37,17 +36,11 @@ interface Blow {
   readonly angle: number;
 }
 
-/**
- * Shield `it` on `bearer` takes `damage` of a blow at (x, y, z) on its face (nx, ny): its hit points go down, the
- * `block` event says so, and at 0 it shatters and is gone from its bearer.
- */
+/** Shield `it` on `bearer` takes `damage` of a blow at (x, y, z) on its face (nx, ny): the `block` event says so. */
 function plateTakes(ctx: SimContext, bearer: Soldier, it: ItemInstance, damage: number, blow: Blow, x: number, y: number, z: number, nx: number, ny: number): void {
-  // A prediction's round wears nobody's plate down (sim/predict.ts): the server says what it took.
+  // A prediction's round says nothing of anybody's plate (sim/predict.ts): the server says what it took.
   if (!mayWrite(ctx, bearer.id)) return;
   const took = Math.max(0, Math.round(damage));
-  const hp = plateOf(it).hp;
-  if (hp !== undefined) it.mag = Math.max(0, it.mag - took);
-  const broke = hp !== undefined && it.mag <= 0;
   ctx.emit("block", {
     soldierId: bearer.id,
     attackerId: blow.attackerId,
@@ -61,10 +54,10 @@ function plateTakes(ctx: SimContext, bearer: Soldier, it: ItemInstance, damage: 
     ny,
     angle: blow.angle,
     damage: took,
-    hpLeft: it.mag,
-    broke,
+    // (A plate has no hit points: nothing is left to count, and it never breaks.)
+    hpLeft: 0,
+    broke: false,
   });
-  if (broke) unstow(bearer, it.uid);
 }
 
 /** A round of `def` (its `damage` where it met the plate, of its damage type) stopped on the plate `hit`, fired by `w` along `angle`. */

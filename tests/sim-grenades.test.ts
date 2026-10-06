@@ -127,7 +127,7 @@ describe("throwing", () => {
     expect(arc.rested).toBe(true);
   });
 
-  test("a soldier who dies holding a grenade never throws it", () => {
+  test("a soldier who dies with the pin out never throws it: it goes live at his feet (tests/sim-death-throw.test.ts)", () => {
     const sim = yardSim();
     const s = addAt(sim, 3.5, 7.5);
     const enemy = addAt(sim, 6.5, 7.5, { team: 1, aim: Math.PI });
@@ -146,7 +146,10 @@ describe("throwing", () => {
     );
     expect(s.alive).toBe(false);
     expect(of(log, "throw")).toHaveLength(0);
-    expect(grenades(sim)).toHaveLength(0);
+    const fell = of(log, "death")[0]!;
+    const live = grenades(sim);
+    expect(live.map((g) => [g.def, g.owner])).toEqual([["he", s.id]]);
+    expect(Math.hypot(live[0]!.x - fell.x, live[0]!.y - fell.y)).toBeLessThan(0.6);
   });
 });
 

@@ -34,5 +34,4 @@ export const MELEE_SOUNDS: readonly SoundSpec[] = [
   },
   one("shield-pellets", { name: "block", weapon: "riot-shield", variant: "pellet" }, 0.5, 3),
   one("shield-blade", { name: "block", weapon: "riot-shield", variant: "blade" }, 0.5, 2),
-  one("shield-break", { name: "block", weapon: "riot-shield", variant: "break" }, 0.9, 3),
 ];

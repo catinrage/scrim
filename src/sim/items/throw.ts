@@ -5,7 +5,8 @@
  * throw (`throw`) at the aim point: one throw, whose strength is how far
  * away the aim point is (sim/projectiles/throw.ts). Alt does nothing with a
  * grenade in hand. A tap throws as soon as the pin is out. Switching away
- * (or dying) puts the pin back. The fuse starts at the throw. The next
+ * puts the pin back; dying with it out lets the grenade go live where the
+ * body falls (`letGoOnDeath`). The fuse starts at the throw. The next
  * grenade is in hand `redraw` seconds later; after the last of a kind the
  * next kind comes up, after the last grenade the previous weapon. Infinite
  * ammo (the sandbox default) never uses one up. What a grenade does once it
@@ -24,14 +25,14 @@
  * does too, sim/items/gadget.ts) instead of pulling another pin.
  */
 import * as smath from "../../core/smath";
-import { PROJECTILES } from "../content";
+import { ITEMS, PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
 import { PROJECTILE, spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviours";
-import { carried, type ItemInstance } from "./inventory";
+import { carried, held, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { ItemDef, ThrowAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -115,6 +116,29 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: Item
   // (A bound throw uses nothing up: the item itself is out there, and back once that is gone.)
   if (!action.bound) useUp(ctx, s, item, action.redraw);
   w.hands.actionTimer = action.swing;
+  return g;
+}
+
+/** The throw of item `def` (Fire's or Alt's), if it has one. */
+const throwOf = (def: ItemDef): ThrowAction | null => (def.fire?.kind === "throw" ? def.fire : def.alt?.kind === "throw" ? def.alt : null);
+
+/**
+ * Soldier `s` dies (sim/death.ts) — winding a throw, the pin out (`grenadeHold`): what was in his hand goes live
+ * where he falls, as if thrown that moment with no force behind it (the owner, 2026-10-06: "like in real life"). It
+ * drops from his hand, its fuse running from now (a fuse starts at the throw: nothing is cooked), and does what its
+ * own definition says — a frag bursts, a flash flashes, a bottle breaks on the floor. It is his, as a thrown one is:
+ * what it kills is his kill, by it. One fewer on the belt (a bound throw uses nothing up, as its throw does not);
+ * nobody threw it (no `throw`). Merely held, nothing is let go: null.
+ */
+export function letGoOnDeath(ctx: SimContext, s: Soldier): ProjectileEntity | null {
+  if (s.grenadeHold === 0) return null;
+  const item = held(s);
+  const action = item ? throwOf(ITEMS.get(item.def)) : null;
+  if (!item || !action || !carried(item, ctx.state.rules)) return null;
+  const flies = PROJECTILES.get(action.projectile);
+  const g = spawnProjectile(ctx, { def: flies.id, item: item.def, owner: s.id, team: s.team, x: s.x, y: s.y, z: throwHeight(s, THROW.height), vx: 0, vy: 0, vz: 0 });
+  if (action.maxOwned !== undefined) replaceOldest(ctx, s.id, flies.id, action.maxOwned);
+  if (!action.bound && !ctx.state.rules.infiniteAmmo) item.count = Math.max(0, item.count - 1);
   return g;
 }
 

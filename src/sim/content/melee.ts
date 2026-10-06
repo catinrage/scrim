@@ -136,8 +136,8 @@ export const RIOT_SHIELD: ItemDef = {
     { id: "aside", label: "Shield aside", tags: [], plate: SHIELD_ASIDE },
   ],
   shield: {
-    // 650 hit points; blades and fists land on it; a blast from its side at 40 %.
-    plate: { types: ["melee", "blade"], scale: 0, hp: 650, blast: 0.4 },
+    // It never breaks; blades and fists land on it; a blast from its side at 40 %.
+    plate: { types: ["melee", "blade"], scale: 0, blast: 0.4 },
     pair: "secondary",
     back: SHIELD_BACK,
     bash: BASH,

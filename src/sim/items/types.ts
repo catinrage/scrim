@@ -587,14 +587,11 @@ export interface ShieldDef {
 /**
  * A shield's plate (sim/melee/shield.ts): rounds meet it in their line (the one line rule) and stop there, whatever
  * their type; a blow of one of `types` from where it stands (a blade, a fist) lands on it instead of the body, `scale`
- * of it getting through; a blast from its side reaches the body at `blast` of its force. What it takes wears it down
- * from `hp`: at 0 it breaks.
+ * of it getting through; a blast from its side reaches the body at `blast` of its force. It never breaks.
  */
 export interface PlateDef {
   readonly types: readonly DamageTypeId[];
   readonly scale: number;
-  /** Its hit points: what it takes before it breaks (the item's `mag` holds what is left). Absent: it never breaks. */
-  readonly hp?: number;
   /** Share of a blast from its side that reaches the body (absent: all of it). */
   readonly blast?: number;
   // appended (plates that reflect: sim/melee/reflect.ts)

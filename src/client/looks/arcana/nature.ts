@@ -14,8 +14,8 @@
  *   arc off its edge. Each blow that takes something tears motes of red light out of the wound (`leech`): thrown
  *   out along the blow, then drawn across into the chest of whoever swung it, which pulses with their colour as
  *   they arrive.
- * - **Mirror Ward**: carried, swung and shoved with as a riot shield is; blades crack it, and a ward worn through
- *   bursts into bright shards. What it throws back (`mirror`): where the round's tracer meets the glass, a hard
+ * - **Mirror Ward**: carried, swung and shoved with as a riot shield is; blades crack it (it never breaks). What it
+ *   throws back (`mirror`): where the round's tracer meets the glass, a hard
  *   glint of moonlight — a star laid along the way the round leaves —, a ring racing out, sparks down that way, a
  *   blink of cold light on the ground; the tracer itself bends there (its next leg). A rocket turned is all of that
  *   larger, with a ripple in the air.
@@ -214,7 +214,7 @@ const MIRROR_WARD_LOOK: ItemLook = {
     { mode: "front", channel: "Bringing the ward up" },
     { mode: "aside", channel: "Swinging the ward aside" },
   ],
-  // What blades (and a round past its limit of bounces) leave on the glass; its shards, bright silver.
+  // What blades (and a round past its limit of bounces) leave on the glass; the dust off it, bright silver.
   shield: { marks: ["shield-splat", "shield-crack"], sparks: 8, shards: [0.8, 0.88, 1.0] },
   nature: { mirror: MOONLIGHT },
   sound: { draw: "rifle", clatter: 1.1, swing: "bash", toggle: "shield", block: "shield" },

@@ -96,9 +96,9 @@ export function roundOn(
       from = via.to.id;
       hops++;
     } else if (off && m) {
-      // Off the plate, mirrored; the plate wears, and says so.
+      // Off the plate, mirrored; the plate says so.
       bounces++;
-      throwBack(ctx, off, m, { attackerId: w.id, source: def.id, what: "round", angle: heading, damage: falloffDamage(action, flown) }, bounces);
+      throwBack(ctx, off, m, { attackerId: w.id, source: def.id, what: "round", angle: heading }, bounces);
       if (left <= 1e-6) return;
       x = off.x + off.nx * OFF_PLATE;
       y = off.y + off.ny * OFF_PLATE;
