@@ -327,13 +327,12 @@ const HANDLERS: Handlers = {
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   block(e, w, out) {
     // A blow on a riot shield (Phase 4), as its look says: a round's thunk and ping when its tracer gets there, a
-    // blade's scrape, a fist's thud — and its shattering. A blast has its own boom; a running saw's teeth, its engine.
+    // blade's scrape, a fist's thud (it never shatters). A blast has its own boom; a running saw's teeth, its engine.
     if (!lookOf(e.item)?.sound.block || e.damageType === "explosive" || strikesOnAndOn(e.source)) return;
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     const variant = e.damageType === "bullet" ? "round" : e.damageType === "pellet" ? "pellet" : e.damageType === "blade" ? "blade" : "blunt";
     const local = e.soldierId === w.localId || e.attackerId === w.localId;
     out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant, local, delay }));
-    if (e.broke) out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant: "break", local, delay: delay + 0.01 }));
   },
   // The deployables (Phase 5, audio/synth-deployables.ts): a mine's arming click and beep; set off, a bounding charge's
   // pop out of the ground, a tripwire's click; a round pinging off one. Finding one is silent (its team's HUD shows it).

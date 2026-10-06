@@ -8,8 +8,8 @@
  *   thing leaves, its heart white-hot, a ring racing out from it, and a blink of its light on the ground round it.
  * - **Sparks** thrown down the way it leaves: a round's a handful, a pellet's a few, a rocket's a spray.
  * - **Something big** (a rocket, a shell) is all of that larger, with a ripple in the air.
- * - **A mirror worn through** bursts as it throws its last one back: shards of it (the shield's own colour for them)
- *   thrown out and falling, glittering, in a flash.
+ *
+ * (A mirror never wears through: a plate never breaks.)
  *
  * The tracer bent off the plate is the tracers' own: the round's next leg (`bullet` with `off`, client/systems/
  * effects-guns.ts). Drawn where the local eye sees the plate, or for its bearer's side (the rule the other effects
@@ -30,8 +30,6 @@ import { PRIORITY, TimedLights, TimedShocks } from "../effects-core";
 /** How much larger a flying thing's glint is than a round's, and a pellet's smaller. */
 export const BIG = 1.9;
 export const SMALL = 0.55;
-/** Shards a mirror bursts into. */
-export const SHARDS = 38;
 /** How white-hot the glint's heart is drawn (the lit core's own measure, 0..1). */
 const WHITE = 0.85;
 
@@ -51,7 +49,7 @@ export function mirrorSystem(): ClientSystem {
   /** How bright an additive glow shows now: fuller by night, held back against the sun. */
   const glowScale = (): number => 0.45 + 0.55 * dark;
 
-  /** What the plate threw back is there: the glint, the ring, the sparks, the light; its shards if that broke it. */
+  /** What the plate threw back is there: the glint, the ring, the sparks, the light. */
   function thrown(ctx: ClientContext, e: SimEventMap["reflect"], L: MirrorLook): void {
     const bearer = ctx.sim.soldier(e.soldierId);
     if (!seenByEye(ctx, e.soldierId, bearer?.team ?? -1, e.x, e.y, e.z)) return;
@@ -91,46 +89,6 @@ export function mirrorSystem(): ClientSystem {
     }
     lights.add({ x: x + e.nx * 0.15, y: y + e.ny * 0.15, z: e.z, color: L.light, radius: L.reach * (big ? 1.5 : 1), shadows: false, priority: PRIORITY.muzzle, life: L.time * 1.6, hold: 0.3 });
     if (big) shocks.ring(e.x, e.y, 2.4, 0.16, 0.3);
-    if (e.broke) burst(ctx, e, L);
-  }
-
-  /** The mirror gives: its shards thrown out behind and to the sides and falling, glittering; a flash of its light. */
-  function burst(ctx: ClientContext, e: SimEventMap["reflect"], L: MirrorLook): void {
-    const shard = lookOf(e.item)?.shield?.shards ?? L.color;
-    const back = Math.atan2(e.ny, e.nx) + Math.PI;
-    for (let i = 0; i < SHARDS; i++) {
-      const a = back + rng.range(-1.5, 1.5);
-      const v = rng.range(1, 4.5);
-      ctx.lit.spawn({
-        x: e.x,
-        y: e.y,
-        z: rng.range(0.4, 1.7),
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        vz: rng.range(0, 2.6),
-        life: rng.range(3, 6),
-        size: rng.range(0.02, 0.055),
-        color: scaled(shard, rng.range(0.8, 1.3)),
-        gravity: 9.8,
-        kind: LIT_KIND.Slab,
-        stretch: rng.range(0, 1.2),
-        walls: true,
-        restitution: 0.25,
-        friction: 0.5,
-        slide: 9,
-        angle: rng.range(0, Math.PI * 2),
-        spin: rng.range(-15, 15),
-        fadeIn: 1e-4,
-        fadeOut: 1,
-      });
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = rng.range(0, Math.PI * 2);
-      const v = rng.range(2, 5);
-      ctx.glow.spawn({ x: e.x, y: e.y, z: rng.range(0.5, 1.5), vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rng.range(0, 2.2), life: rng.range(0.25, 0.5), size: 0.014, color: mixed(L.color, L.core, rng.next()), kind: GLOW_KIND.Spark, stretch: 0.035, gravity: 6, walls: true });
-    }
-    ctx.glow.spawn({ x: e.x, y: e.y, z: e.z, life: L.time * 2, size: L.size * 2.6, color: scaled(L.color, 0.6 * glowScale()), kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: L.time * 1.6 });
-    lights.add({ x: e.x, y: e.y, z: e.z, color: L.light, radius: L.reach * 1.6, shadows: false, priority: PRIORITY.flash, life: L.time * 2.5, hold: 0.3 });
   }
 
   function clear(): void {
