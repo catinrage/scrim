@@ -1,7 +1,7 @@
 /**
  * What goes into a soldier's inventory from the world, and back (PLAN §4;
  * docs/design/foundation.md §3.5 "Rules"). G tosses the item in hand forward
- * — one that can be dropped: a gun — and raises the next best; E picks up
+ * (sim/drop-hand.ts: anything a soldier carries) and raises the next best; E picks up
  * the nearest item on the floor or a rack within reach (PICKUP_RADIUS, and
  * not behind a wall, however close) into its category, letting go of what a
  * full category held (a swap: it lies where the one taken lay), and raises
@@ -17,23 +17,19 @@ import * as smath from "../core/smath";
 import { CATEGORIES, ITEMS } from "./content";
 import { isPrediction, type SimContext } from "./context";
 import { PICKUP, RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
-import { bestItem, held, inCategory, newItem, NO_ITEM, pickOf, stow, unstow, type Carrying, type CountedItem, type ItemInstance } from "./items/inventory";
+import { held, inCategory, mayDrop, newItem, pickOf, stow, unstow, type Carrying, type CountedItem, type ItemInstance } from "./items/inventory";
 import { tilesClear } from "./los";
-import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
-import { letGoOf, liesAlone } from "./items/lies";
 import { restrainOnUse } from "./items/restrain";
 import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
-import { setScope } from "./loadout";
 import type { Soldier } from "./state";
 import { mayCarry } from "./teams/actors";
 import { LAYER } from "./world/entity";
 import { interact } from "./world/interact";
 import type { Known } from "./known";
 
-/** Throw speeds (m/s): G tosses the gun forward; a swap just lets go (a death flings it: sim/death.ts DEATH_FLING). */
-const TOSS = { speed: 3, up: 1.2 } as const;
+/** Throw speeds (m/s): a swap just lets go (G tosses: sim/drop-hand.ts; a death flings: sim/death.ts DEATH_FLING). */
 const SWAP = { speed: 1.2, up: 0.8 } as const;
 /** A swap's weapon put down where the one taken lay. */
 const STILL = { speed: 0, up: 0 } as const;
@@ -47,24 +43,6 @@ export const OWN_DROP_WAIT = 1.5;
 /** Did soldier `id` let go of `d` less than OWN_DROP_WAIT s ago? (How long it has lain is its to know: whoever let go of it.) */
 export const justDropped = (d: Pick<Known<PickupEntity>, "owner" | "age" | "rack">, id: number): boolean => d.rack < 0 && d.owner === id && d.age !== undefined && d.age < OWN_DROP_WAIT;
 
-/** G: toss the item in hand forward (if it can be dropped: a gun) and raise the next best. */
-export function dropHeld(ctx: SimContext, s: Soldier): void {
-  const it = held(s);
-  if (!it || !ITEMS.get(it.def).droppable) return;
-  cancelChannel(ctx, s);
-  cancelReload(ctx, s);
-  setScope(ctx, s, 0);
-  // (One that lies as a thing of its own — the bomb — is put down as that: sim/items/lies.ts.)
-  if (liesAlone(it.def)) letGoOf(ctx, s, it, "dropped");
-  else {
-    unstow(s, it.uid);
-    spawnDrop(ctx, s, it, s.aim, TOSS);
-  }
-  const next = bestItem(s, ctx.state.rules);
-  if (next) equip(ctx, s, next, it);
-  else s.hand = NO_ITEM;
-}
-
 /**
  * E: an enemy in reach that a restraint carried can be put on comes first (cuffs on a stunned thief:
  * sim/items/restrain.ts); else act on the nearest thing in reach (sim/world/interact.ts) — pick up an item
@@ -77,15 +55,40 @@ export function tryPickup(ctx: SimContext, s: Soldier): void {
   interact(ctx, s);
 }
 
-/** Pick item `d` up into its category — a full one lets go of what it held — and raise it (the pickup kind's E, sim/drops.ts PICKUP). */
+/**
+ * Pick item `d` up into its category — a full one lets go of what it held — and raise it (the pickup kind's E,
+ * sim/drops.ts PICKUP): a gun or a blade. What is worn goes on (switched off: its key switches it), and a belt's kind
+ * onto its belt, as CS takes a grenade up: neither comes into a hand that holds something.
+ */
 export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
   const from = held(s);
+  const it = takeUp(ctx, s, d);
+  const category = CATEGORIES.get(ITEMS.get(it.def).category);
+  if (category.worn || (category.cycles && from !== null)) return;
   cancelReload(ctx, s);
-  equip(ctx, s, takeUp(ctx, s, d), from);
+  equip(ctx, s, it, from);
+}
+
+/**
+ * How many more of `it`'s kind `s` has room for on its stack: a belt's kind already carried up to its definition's
+ * `stack` (Infinity: anything else — a category with room, or one E swaps from).
+ */
+export function stackRoom(s: Carrying<CountedItem>, it: Pick<ItemInstance, "def">): number {
+  const def = ITEMS.get(it.def);
+  if (!CATEGORIES.get(def.category).cycles) return Infinity;
+  const same = s.items.find((x) => x.def === it.def);
+  return same ? Math.max(0, def.stack - same.count) : Infinity;
 }
 
 /** Take `d` off the floor or its rack (`pickup`) into its category: what that let go of lies where a loose `d` lay. */
 function takeUp(ctx: SimContext, s: Soldier, d: PickupEntity): ItemInstance {
+  // A stack that does not all fit on the one carried: what fits is taken, the rest lies where it lay.
+  const room = stackRoom(s, d.item);
+  if (room < d.item.count) {
+    d.item.count -= room;
+    ctx.emit("pickup", { soldierId: s.id, dropId: d.id, weapon: d.item.def });
+    return receive(ctx, s, { ...d.item, uid: ctx.state.nextItemUid++, count: room });
+  }
   ctx.world.remove(d, "picked-up");
   const racked = d.rack >= 0;
   if (racked) {
@@ -214,7 +217,7 @@ function receive(ctx: SimContext, s: Soldier, it: ItemInstance, at?: { x: number
   const out = letGoFor(s, it.def);
   if (out) {
     unstow(s, out.uid);
-    if (ITEMS.get(out.def).droppable) spawnDrop(ctx, s, out, s.aim, at ? STILL : SWAP, at && { x: at.x, y: at.y, z: at.z });
+    if (mayDrop(ITEMS.get(out.def))) spawnDrop(ctx, s, out, s.aim, at ? STILL : SWAP, at && { x: at.x, y: at.y, z: at.z });
   }
   stow(s, it);
   return it;

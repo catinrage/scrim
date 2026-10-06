@@ -57,6 +57,8 @@ export const LOOT: EntityKindDef<LootEntity> = {
     can: canTake,
     use: takeLoot,
   },
+  // G is its carrier's to put it down with (stepLoot), not the hands' (sim/drop-hand.ts).
+  takesDrop: (_ctx, e, s) => e.carrier === s.id,
 };
 
 /** A bag's definition. */

@@ -22,7 +22,8 @@
 import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { autoPickup, dropHeld, tryPickup } from "../pickup";
+import { autoPickup, tryPickup } from "../pickup";
+import { dropHeld } from "../drop-hand";
 import { settlePunch } from "../punch";
 import { canReload, startReload, stepReload } from "./reload";
 import { recoverAccuracy } from "./spread";

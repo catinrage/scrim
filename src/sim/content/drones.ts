@@ -73,7 +73,7 @@ export const DRONE_KIT: ItemDef = {
   runSpeed: 4.8,
   drawTime: 0.5,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "deploy", entity: "drone", def: "quad", place: "ahead", reach: 0.9, time: 0.9, maxOwned: 1, pilot: true, breaks: { hurt: true }, sky: true },
 };

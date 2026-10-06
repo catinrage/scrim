@@ -44,7 +44,7 @@ export const NOISE_MAKER: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.4,
   stack: 3,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: NOISE_MAKER_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

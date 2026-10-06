@@ -110,7 +110,7 @@ export const DUSK_LANTERN: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: DUSK_LANTERN_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };
@@ -191,7 +191,7 @@ export const NIGHTVEIL: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   worn: { slot: "arm", toggle: 0, fixed: true, passive: { veil: NIGHTVEIL_VEIL } },
 };
@@ -260,7 +260,7 @@ export const WILL_O_WISP: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: WISP_ORB.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

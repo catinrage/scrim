@@ -74,7 +74,7 @@ function throwable(id: string, name: string, projectile: string, tags: readonly 
     runSpeed: 4.9,
     drawTime: 0.45,
     stack: 1,
-    droppable: false,
+    droppable: "hand",
     aim: "floor",
     fire: { kind: "throw", projectile, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
   };
