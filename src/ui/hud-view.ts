@@ -249,6 +249,12 @@ export class HudView {
         chip.node.classList.toggle("is-empty", g.count <= 0);
         this.w.text(chip.count, countText(g.count));
       }
+      // A kind no longer carried (dropped: sim/drop-hand.ts) leaves its belt.
+      for (const [key, chip] of this.chips) {
+        if (!key.startsWith(`${b.index}:`) || b.chips.some((g) => key === `${b.index}:${g.kind}`)) continue;
+        chip.node.remove();
+        this.chips.delete(key);
+      }
     }
   }
 
