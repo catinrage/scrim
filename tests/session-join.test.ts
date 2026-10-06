@@ -119,7 +119,7 @@ describe("joining from the menu", () => {
     w.flush();
     const game = h.session.game;
     expect([h.session.screen, h.games.length, h.menu!.left, view(w)]).toEqual(["playing", 2, 1, null]);
-    expect(h.curtain.labels.at(-1)).toEqual({ title: "Dust Yard", note: "Team Deathmatch" });
+    expect(h.curtain.labels.at(-1)).toEqual({ title: "Dust Yard", note: "Team Deathmatch", mode: "tdm" });
     expect([game.remote, game.guest, game.backdrop, game.sim.state.mode.id, game.sim.map.data.def.id]).toEqual([true, true, false, "tdm", "dust-yard"]);
     // Shown, it said it was ready: the server put Ada in the match, and the next frame she is the player.
     expect([w.log.some((l) => l.startsWith('ready: "Ada"')), w.sim.state.soldiers.filter((s) => !s.isBot).map((s) => s.name)]).toEqual([true, ["Ada"]]);

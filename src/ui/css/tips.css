@@ -1,0 +1,96 @@
+/*
+ * A tip on a loading screen (ui/tips/tip-line.ts): the page's first loading screen (ui/css/loading.css), the curtain
+ * between two worlds (ui/css/curtain.css), the join screen while it waits (ui/shell/join-screen.ts). A note in the
+ * page's lower margin, across from the card: under a hairline of its own, "Tip" in small gold print and its place in
+ * the pool in dim figures, the sentence in the text face as the menu's blurbs (ui/css/shell.css `.shell-blurb`), and
+ * each key it names as the kit's key cap, set into the line.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u). Changing, the words go out and the next come in: opacity
+ * and transform only, in TIP_SWAP_MS.
+ */
+.tip {
+  position: absolute;
+  right: 5.6em;
+  bottom: 4.2em;
+  /* (Over the join screen's sheet of ink: ui/kit/overlays.css .k-modal.) */
+  z-index: 9;
+  width: 27em;
+  padding-top: 1.05em;
+  border-top: var(--k-hair) solid var(--k-rule);
+  pointer-events: none;
+  user-select: none;
+}
+
+.tip[hidden] {
+  display: none;
+}
+
+.tip p {
+  margin: 0;
+}
+
+.tip-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.8em !important;
+}
+
+.tip-count {
+  color: var(--k-bone-dim);
+}
+
+/* Two lines' room, so a short tip does not move the rule. */
+.tip-text {
+  min-height: 2.9em;
+  font-size: 1em;
+  font-weight: 300;
+  line-height: 1.45;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+  text-wrap: pretty;
+}
+
+.tip-count,
+.tip-text {
+  transition:
+    opacity 240ms ease,
+    transform 240ms var(--k-ease);
+}
+
+.tip.is-out .tip-count,
+.tip.is-out .tip-text {
+  opacity: 0;
+  transform: translateY(0.3em);
+}
+
+/* The kit's key cap (ui/kit/tokens.css .k-key), the size of the line's own letters. */
+.tip-key {
+  height: 1.85em;
+  min-width: 1.85em;
+  margin: 0 0.25em;
+  padding: 0 0.5em;
+  /* (Square, as the kit's: not the HUD's rounded cap, src/styles.css `kbd`.) */
+  border-radius: 0;
+  font-size: 0.66em;
+  line-height: 1;
+  vertical-align: 0.12em;
+  color: var(--k-bone);
+}
+
+/* On the curtain (ui/css/curtain.css): it comes in a beat after the card, and goes with it as the ink lifts. */
+.curtain[data-state="closing"] .tip,
+.curtain[data-state="closed"] .tip {
+  animation: tip-in 520ms 200ms var(--k-ease) both;
+}
+
+.curtain[data-state="opening"] .tip {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
