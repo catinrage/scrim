@@ -40,7 +40,7 @@ const STRAPPED = { back: -0.17, down: -0.34 } as const;
 /** The run speed a cloth streams fully at (m/s). */
 const FULL_STREAM = 5;
 /** A cloth on a back is this share of its size on the stand. */
-const WORN_CLOTH = 0.75;
+const WORN_CLOTH = 0.68;
 
 interface Spot {
   x: number;
