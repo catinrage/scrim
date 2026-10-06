@@ -9,10 +9,11 @@
  * - **What wins**: first to the score limit (200), or the most when the clock (10 min) runs out; level, sudden death
  *   (sim/beacon/rules.ts). Kills score nothing for the team (the killer's own tally counts them).
  * - **The hour**: dusk by default (its `env`): the beacon's light is what shows its holders from afar, and what does
- *   not stand in it is lost in the dusk past a dozen metres — the dark rule's, as for every light (sim/dark-sight.ts).
+ *   not stand in it is lost in the dusk past eight or nine metres — the dark rule's, as for every light (sim/dark-sight.ts).
  * - **Kit and respawn**: Team Deathmatch's kit; the dead come back in 5 s at their team's spawns.
  * - **The bots** play the light (`brain`: sim/beacon/bot-brain.ts): race to it and to the next spot, hold it from its
- *   edge in cover, push into it to contest, flank, retake.
+ *   edge in cover, push into it to contest, flank, retake. Their torches stay off (`botLamps`): the dark round the
+ *   light is the game.
  * - **Everyone knows** where the light burns, where it goes next and who holds it (its state is public: no `project`);
  *   bodies are drawn only where seen.
  * - **People come and go** as in Team Deathmatch: a bot keeps the place of one who is away, and has it for good.
@@ -52,6 +53,8 @@ export const BEACON: GameModeDef<BeaconState> = {
   tick: (ctx, st) => tickBeacon(ctx, st),
   // They play the light (sim/beacon/bot-brain.ts); something summoned keeps its own mind.
   brain: (_ctx, s) => (s.summon === null ? BEACON_BRAIN_ID : undefined),
+  // The dark round the light is the game: the bots' torches stay off, as a player's does unless it is switched on.
+  botLamps: false,
   link: true,
   // A player away: a bot keeps its place and hands it back; gone, the bot has it for good — the sides stay even.
   away: "bot",

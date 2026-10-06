@@ -85,7 +85,7 @@ import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { botRandom, botRange } from "./random";
-import { botThinks } from "./teams/modes";
+import { botLampsOn, botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
 import { isClip } from "./items/clip";
 import { runSpeedOf } from "./items/scoped-speed";
@@ -169,7 +169,7 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
       if (!s.bot || !s.alive || given.has(s.id)) continue;
       // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
       if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
-      else if (s.flashlight !== rules.botFlashlights) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(s, rules) });
+      else if (s.flashlight !== botLampsOn(ctx)) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(ctx, s) });
     }
   } finally {
     closeLook(ctx);
@@ -291,7 +291,7 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const shot = intent.pull ? aim - intent.pull : aim;
   if (intent.fire && Math.abs(angleDiff(shot, intent.exact)) <= intent.tolerance) buttons |= trigger(s);
   if (!target) buttons |= tidy(s, rules);
-  buttons |= lamp(s, rules);
+  buttons |= lamp(ctx, s);
   // A shut door in its way that it can open: E (and, on patrol, E again behind it — sim/bot-doors.ts).
   buttons |= doorPress(ctx, s, b, move.x, move.y);
   const dist = target ? smath.hypot(target.x - s.x, target.y - s.y) : 0;
@@ -585,8 +585,8 @@ function trigger(s: Soldier): number {
 /** A press: the button down this tick only if it was up last tick. */
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
 
-/** Press F until the flashlight agrees with the rule (on at night; off behind night vision, sim/bot-kit.ts). */
-const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== (rules.botFlashlights && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
+/** Press F until the flashlight agrees with the rule (on at night, where the mode lets it; off behind night vision, sim/bot-kit.ts). */
+const lamp = (ctx: SimContext, s: Soldier): number => (s.flashlight !== (botLampsOn(ctx) && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
 
 /** Out of a fight: reload a gun that is running low (an en-bloc clip only once it is empty: its rounds would go with it). */
 function tidy(s: Soldier, rules: SimRules): number {

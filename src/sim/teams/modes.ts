@@ -188,6 +188,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * print). Absent: the mode sells nothing.
    */
   shop?(ctx: SimContext, s: Soldier, what: "buy" | "refund", item: string, st: S): string;
+  // appended (Beacon: the dark round the light is the game — sim/teams/mode-beacon.ts)
+  /**
+   * Do its bots light their flashlights at night (sim/bots.ts: as the rules' `botFlashlights` says)? false: they keep
+   * them off whatever the hour — a game whose dark is the point. Absent: they do.
+   */
+  readonly botLamps?: boolean;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
@@ -260,6 +266,9 @@ export const brainFor = (ctx: SimContext, s: Soldier): string | undefined => mod
 
 /** Soldier `s` joined under the mode in play (its `onJoin`: sim/sim.ts, once it is in the roster). */
 export const joinedMode = (ctx: SimContext, s: Soldier): void => modeOf(ctx).onJoin?.(ctx, s, ctx.state.mode.state);
+
+/** Do bots light their flashlights now: the night says so (`rules.botFlashlights`), and the mode in play lets them (`botLamps`)? */
+export const botLampsOn = (ctx: SimContext): boolean => ctx.state.rules.botFlashlights && modeOf(ctx).botLamps !== false;
 
 /** What a mode that sells nothing answers a purchase or a refund. */
 export const NO_SHOP = "mode";
