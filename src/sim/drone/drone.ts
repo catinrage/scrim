@@ -10,9 +10,9 @@
  * - **A body** at altitude: a disc of its radius, `band` m above and below its airframe (`z`): lines aimed up at it
  *   (`Command.aimZ`), rockets and shells meet it; its hit points go with every blow (its `drone` profile), and at none
  *   it falls, spinning, and breaks on the ground.
- * - **Back in the kit**: a kit's drone that lands where it rose from goes back into its owner's kit by itself, ready
- *   to launch again (the playtest), wherever its owner is — alive, with room for it (`backInKit`). Else (its owner
- *   dead) it lies there switched off, and **E** on it picks it up: the kit is carried again.
+ * - **Picked up by hand** (the owner's ask, 2026-10-07): a kit's drone that comes back — recalled, its battery flat,
+ *   its link lost — lands and lies there switched off (sim/drone/set-down.ts), and **E** on it picks it up: the kit
+ *   is carried again, ready to launch. Until then the kit is used up.
  */
 import { DRONES, ITEMS } from "../content";
 import type { SimContext } from "../context";
@@ -208,25 +208,13 @@ function roomForKit(s: Carrying<CountedItem>, infinite: boolean): boolean {
   return !kit || infinite || kit.count < ITEMS.get(KIT).stack;
 }
 
-/** E on a kit's drone lying switched off (or its owner's, as it lands): the kit is carried again, the drone gone. */
+/** E on a kit's drone lying switched off: the kit is carried again, the drone gone. */
 function pickUpDrone(ctx: SimContext, s: Soldier, e: DroneEntity): void {
   const kit = s.items.find((it) => it.def === KIT);
   if (kit) kit.count = Math.min(ITEMS.get(KIT).stack, kit.count + 1);
   else stow(s, newItem(ctx.state, KIT));
   droneEvent(ctx, e, "pickup", s.id);
   ctx.world.remove(e, "picked-up");
-}
-
-/**
- * A kit's drone just landed where it rose from: it goes back into its owner's kit by itself (the owner alive, with
- * room for it — wherever it is), ready to launch again; true if it did (it left the world).
- */
-export function backInKit(ctx: SimContext, e: DroneEntity): boolean {
-  if (e.station >= 0) return false;
-  const s = ctx.world.soldier(e.owner);
-  if (!s?.alive || !roomForKit(s, ctx.state.rules.infiniteAmmo)) return false;
-  pickUpDrone(ctx, s, e);
-  return true;
 }
 
 /** Every mode a drone flies in (its rotors turn). */
