@@ -21,12 +21,13 @@
  * killing blow when there is room, else turned along the wall, lying flat
  * with a shorter slide or crumpled against it (rig/fall-room.ts layFall).
  *
- * Fog of war: an enemy the local eye cannot see eye to eye
- * (ctx.visibility.canSeeSoldier, the bots' own rule: over low walls, not
- * through walls) is not drawn — nor its shadow or its body — never the
- * local player or a friend (a teammate, an ally: sim/teams/teams.ts). A
- * fallen body is judged where it lies (its pelvis, chest or head:
- * rig/fallen.ts lyingPoint), not where it stood. A body fades in and out of
+ * Fog of war: the world shows what the player's own eyes see. A soldier the
+ * local eye cannot see eye to eye (ctx.visibility.canSeeSoldier, the bots'
+ * own rule: over low walls, not through walls) is not drawn — nor its shadow
+ * or its body —, an enemy or a friend (a teammate, an ally: the radar shows
+ * friends), never the local player. A fallen body is judged where it lies
+ * (its pelvis, chest or head: rig/fallen.ts lyingPoint), at the height it
+ * lies at, not where it stood. A body fades in and out of
  * the fog, but is judged at once the first time it is shown and as it
  * respawns: an enemy added or respawned out of sight starts hidden. A
  * flashlight's light is kept (like explosion light, it spills). Each body is
@@ -277,7 +278,8 @@ export function soldierSystem(): ClientSystem {
   function attach(ctx: ClientContext): void {
     const ev = ctx.sim.events;
     teams = ctx.sim.state;
-    canSee = (x, y) => ctx.visibility.canSeeSoldier(x, y);
+    // A fallen body's parts, each at the height it lies at (rig/fallen.ts lyingPoint): the line rule from the eye to it.
+    canSee = (x, y, z) => ctx.visibility.canSee(x, y, z);
     const soldier = (id: number) => ctx.sim.soldier(id);
     const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => unsub.push(ev.on(type, fn));
     const t = () => ctx.sim.state.time;
@@ -320,10 +322,9 @@ export function soldierSystem(): ClientSystem {
       const s = soldier(e.soldierId);
       const trail = lookOf(e.item)?.warp?.ghosts;
       if (trail && e.path && s && !b.rig.dead) {
-        const me = soldier(ctx.localId);
-        const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
+        const own = s.id === ctx.localId;
         const spots = ghostSpots([...e.path, e.x, e.y], trail);
-        ghosts.leave(b.shown, lookFor(ctx, s, b), spots, trail, (x, y) => friendly || ctx.visibility.canSeeSoldier(x, y, eyeHeight(s), s.id));
+        ghosts.leave(b.shown, lookFor(ctx, s, b), spots, trail, (x, y) => own || ctx.visibility.canSeeSoldier(x, y, eyeHeight(s), s.id));
       }
       b.rig.onTransit(toBody(e.x), toBody(e.y), toBody(e.x2), toBody(e.y2), 0);
     });
@@ -537,16 +538,16 @@ export function soldierSystem(): ClientSystem {
   }
 
   /**
-   * Can the local player see soldier s (itself and its friends always — teammates, allies: sim/teams/teams.ts; others
-   * eye to eye, as they see the player)? Fallen, it is judged where it lies (and `b.lie` says where that is).
+   * Can the local player see soldier s — itself always; anyone else, friend or foe, eye to eye, as they see the player
+   * (the world under the fog shows what the player's own eyes see)? Fallen, it is judged where it lies, at the height
+   * it lies at (and `b.lie` says where that is).
    */
   function visible(ctx: ClientContext, s: KnownSoldier, b: Body): boolean {
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    const friendly = s.id === ctx.localId || (me !== undefined && friendlyTo(ctx.sim.state, me, s));
-    if (b.rig.dead) return lyingPoint(b.shown, canSee, b.lie) || friendly;
-    return friendly || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+    const own = s.id === ctx.localId;
+    if (b.rig.dead) return own || lyingPoint(b.shown, canSee, b.lie);
+    return own || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
   }
-  let canSee: (x: number, y: number) => boolean = () => true;
+  let canSee: (x: number, y: number, z: number) => boolean = () => true;
 
   /**
    * How much of soldier `s` shows now: easing in and out of the fog of war — but taken at once the first time it is
@@ -719,8 +720,8 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const fade = corpseFade(c, now);
-      const friendly = !me || friendlyTo(state, me, c.side);
-      if (!lyingPoint(body.shown, canSee, lie) && !friendly) continue;
+      // (A friend's as an enemy's: drawn where the eye sees it — with nobody to look, everything is.)
+      if (me && !lyingPoint(body.shown, canSee, lie)) continue;
       look.row = c.row;
       look.ring = c.ring;
       look.thin = c.thin;

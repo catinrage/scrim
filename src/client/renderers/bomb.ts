@@ -19,7 +19,6 @@ import { BOMB_STATE, type BombEntity } from "../../sim/strike/bomb-types";
 import { roundLive, strikeOf } from "../../sim/strike/state";
 import { BOMBS } from "../../sim/content";
 import type { Known, KnownSoldier } from "../../sim/known";
-import { eyeHeight } from "../../sim/stance";
 import { ownSoldier } from "../../sim/view";
 import { BOMB_LOOKS } from "../looks/strike/looks";
 import { BOMB_LIGHT } from "../looks/strike/models";
@@ -35,6 +34,7 @@ import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import { seenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
+import { seenByLocal } from "../seen";
 
 /** Where a carried bomb rides (body space, the chest's frame): behind the chest, between the shoulder blades, its length across the back. */
 export const SLUNG = { back: -0.2, down: -0.08, lean: -0.7 } as const;
@@ -73,11 +73,9 @@ export function slungOn(rig: RigPose, out: Spot): Spot {
   return out;
 }
 
-/** Is carrier `s` drawn for the local player: itself and its friends always, anyone else eye to eye (the soldiers' own fog of war). */
+/** Is carrier `s` drawn for the local player: itself always, anyone else — friend or foe — eye to eye (the soldiers' own fog of war). */
 function carrierSeen(ctx: ClientContext, s: KnownSoldier): boolean {
-  if (s.id === ctx.localId) return true;
-  const me = ownSoldier(ctx.sim, ctx.localId);
-  return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  return seenByLocal(ctx, s);
 }
 
 /** Does the fuse tick: the round is live (a world that is no match of Strike's — a test's — says nothing against it)? One that is won stands silent. */

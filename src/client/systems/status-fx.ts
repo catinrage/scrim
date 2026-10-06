@@ -28,7 +28,6 @@
 import { clamp01, type RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { windAt, type WindNow } from "../../sim/weather";
 import { FIRE_MODE, fireVolume, FireVolumes, solidsNear } from "../fire-volume";
 import type { DrawLists, LightInput } from "../frame-builder";
@@ -46,7 +45,7 @@ import { shockArcs, shockLight, shockSparks } from "./status-shock";
 import { breathe, drawIce, iceOn, type IceOn } from "./status-ice";
 import { muzzleAnchor, type Anchor } from "../rig/anchors";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** A body's own clocks: what is owed of each effect (fractions carry), its fire's light, where it was last frame. */
 interface BodyFx {
@@ -270,9 +269,9 @@ export function statusFxSystem(): ClientSystem {
     }
   }
 
-  /** The arcs over a shocked soldier `s` the local eye can see (`me`: the local soldier). */
-  function arcsOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, me: KnownSoldier | undefined): void {
-    if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
+  /** The arcs over a shocked soldier `s` the local eye can see. */
+  function arcsOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier): void {
+    if (!seenByLocal(ctx, s)) return;
     frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
     const top = TOP - CROUCH_DROP * s.crouch;
     for (const inst of s.status) {
@@ -281,9 +280,9 @@ export function statusFxSystem(): ClientSystem {
     }
   }
 
-  /** The ice on soldier `s` (its shell, its crust), where the local eye sees it (`me`: the local soldier). */
-  function iceOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, me: KnownSoldier | undefined, out: DrawLists): void {
-    if (s.id !== ctx.localId && !(me && friendly(ctx.sim.state, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return;
+  /** The ice on soldier `s` (its shell, its crust), where the local eye sees it. */
+  function iceOver(ctx: ClientContext, frame: FrameInfo, s: KnownSoldier, out: DrawLists): void {
+    if (!seenByLocal(ctx, s)) return;
     frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
     const top = TOP - CROUCH_DROP * s.crouch;
     const m = muzzleAnchor(s, undefined, pose.angle, undefined, muzzle);
@@ -309,7 +308,6 @@ export function statusFxSystem(): ClientSystem {
       dark = darkness(ctx.settings.timeOfDay);
       const dt = frame.dt;
       const st = ctx.sim.state;
-      const me = ownSoldier(ctx.sim, ctx.localId);
       for (const s of st.soldiers) {
         const b = fxOf(s);
         b.lit = 0;
@@ -319,7 +317,7 @@ export function statusFxSystem(): ClientSystem {
         b.lastX = pose.x;
         b.lastY = pose.y;
         if (!s.alive || dt <= 0 || s.status.length === 0) continue;
-        const seen = s.id === ctx.localId || (me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+        const seen = seenByLocal(ctx, s);
         const top = TOP - CROUCH_DROP * s.crouch;
         for (const inst of s.status) {
           const look = statusLookOf(inst.id)?.body;
@@ -341,14 +339,13 @@ export function statusFxSystem(): ClientSystem {
     },
     draw(ctx, frame, out) {
       const st = ctx.sim.state;
-      const me = ownSoldier(ctx.sim, ctx.localId);
       const cam = ctx.camera.view();
       fires.begin();
       for (const s of st.soldiers) {
         const b = bodies.get(s.id);
         if (b && b.lit > 0.01) out.lights.add(b.light);
-        // Its flames, where the local eye sees it (a friend always).
-        if (b && b.lit > 0 && s.alive && (s.id === ctx.localId || (me && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id))) {
+        // Its flames, where the local eye sees it (a friend's as an enemy's).
+        if (b && b.lit > 0 && s.alive && seenByLocal(ctx, s)) {
           for (const inst of s.status) {
             const look = statusLookOf(inst.id)?.body;
             if (look?.kind !== "fire" || inst.amount <= 0) continue;
@@ -358,12 +355,12 @@ export function statusFxSystem(): ClientSystem {
         }
         if (b && b.zapLit > 0.01) out.lights.add(b.zap);
         // A current through it: the arcs crackling over it, where the local eye sees it (client/systems/status-shock.ts).
-        if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s, me);
+        if (b && b.zapLit > 0 && s.alive) arcsOver(ctx, frame, s);
         // Ice on it: its shell and the crust round its feet, where the local eye sees it (client/systems/status-ice.ts).
-        if (s.alive && !s.hidden && iceOn(s, ice)) iceOver(ctx, frame, s, me, out);
+        if (s.alive && !s.hidden && iceOn(s, ice)) iceOver(ctx, frame, s, out);
         // Night vision's lenses by night: a green spark at the brow that reads at play zoom (thermal's: a dull amber).
         if (!s.alive || dark < 0.2 || wornKit(s, kit)[2]! < 0.05) continue;
-        if (s.id !== ctx.localId && !(me && friendly(st, me, s)) && !ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) continue;
+        if (!seenByLocal(ctx, s)) continue;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const g = kit[2]! * dark * (kit[1]! - 1);
         const fx = Math.cos(pose.angle);

@@ -16,7 +16,6 @@ import { AREAS, ITEMS, STATUSES, VEHICLES } from "../../sim/content";
 import { skyClear } from "../../sim/drone/sky";
 import { wielded } from "../../sim/items/inventory";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { NO_SMOKE } from "../../sim/thermal-sight";
 import { VEHICLE_STATE } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
@@ -33,7 +32,6 @@ import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../the
 import { chillOf } from "./status-ice";
 import { handsOn } from "../mounts";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
 
 /** Something hot for a moment, where it was (a blast, a pop, a beam's or a stream's stretch, a footprint). */
 interface Moment {
@@ -157,9 +155,9 @@ export function thermalSystem(): ClientSystem {
       // From a drone's camera, nothing under a roof or a crown shows (as nothing does to it by day).
       const open = (x: number, y: number, z: number): boolean => !eye || z >= eye.z || skyClear(map, NO_SMOKE, eye.x, eye.y, eye.z, x, y, z);
       const vis = ctx.visibility;
-      const me = ownSoldier(ctx.sim, ctx.localId);
       const st = ctx.sim.state;
-      const ours = (s: KnownSoldier): boolean => s.id === ctx.localId || (me !== undefined && friendly(st, me, s));
+      // (The player's own body always; a friend's, as an enemy's, where the eye sees it: the fog shows no ally out of sight.)
+      const ours = (s: KnownSoldier): boolean => s.id === ctx.localId;
       for (const s of st.soldiers) {
         if (!s.alive) {
           corpse(s);

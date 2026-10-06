@@ -9,7 +9,6 @@
 import { CUFFS } from "../../sim/heist/cuffs";
 import type { CuffsEntity } from "../../sim/heist/types";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { lookOf } from "../looks";
 import { CUFFS_WORN } from "../looks/heist/looks";
 import { drawModel, placeOf } from "../looks/model-draw";
@@ -20,7 +19,7 @@ import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import type { EntityRenderer } from "./types";
 import type { Known } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** Drawn just after their wearer; they lie this far over the wrists (body m: on the sleeves, not in them). */
 const AFTER = 0.035;
@@ -35,9 +34,7 @@ export function cuffsRenderer(): EntityRenderer<Known<CuffsEntity>> {
     visible(ctx, e) {
       const s = ctx.sim.soldier(e.on);
       if (!s) return false;
-      if (s.id === ctx.localId) return true;
-      const me = ownSoldier(ctx.sim, ctx.localId);
-      return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+      return seenByLocal(ctx, s);
     },
     draw(ctx, _frame, e, _pose, out, cam) {
       const s = ctx.sim.soldier(e.on);

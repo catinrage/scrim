@@ -26,7 +26,6 @@ import { DRONES } from "../../sim/content";
 import { DRONE, flying, LEG } from "../../sim/drone/drone";
 import { CLEAR_HEIGHT } from "../../sim/drone/flight";
 import type { DroneEntity, DroneMode } from "../../sim/drone/types";
-import { eyeHeight } from "../../sim/stance";
 import { friendly } from "../../sim/teams/teams";
 import type { CameraView } from "../../render/frame";
 import type { DrawLists } from "../frame-builder";
@@ -43,6 +42,7 @@ import { feedShows } from "../systems/drone-view";
 import type { EntityRenderer } from "./types";
 import type { Known, KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** Draw orders: its shadow on the ground (with the soldiers' shadows), the airframe and its grenades over the soldiers. */
 export const DRONE_ORDER = { shadow: 4.2, body: 6.4, grenade: 6.39, controller: 6.1, glow: 6.5 } as const;
@@ -155,13 +155,9 @@ export function droneAloft(mode: DroneMode, z: number, overheadTop: number): boo
   return (flying(mode) || mode === "fall") && z > Math.max(CLEAR_HEIGHT, overheadTop);
 }
 
-/** Its pilot is drawn for the local player (itself, a friend; an enemy only where the eye sees it, eye to eye). */
+/** Its pilot is drawn for the local player: itself; anyone else, friend or foe, only where the eye sees it, eye to eye. */
 function pilotShown(ctx: ClientContext, s: KnownSoldier): boolean {
-  const vis = ctx.visibility;
-  if (!vis.enabled || s.id === ctx.localId) return true;
-  const me = ownSoldier(ctx.sim, ctx.localId);
-  if (!me || friendly(ctx.sim.state, me, s)) return true;
-  return vis.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  return seenByLocal(ctx, s);
 }
 
 /** An enemy's drone is drawn where the local eye sees it; a friend's always. */

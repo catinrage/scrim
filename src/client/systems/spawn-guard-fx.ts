@@ -12,7 +12,6 @@
 import type { RGB } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { TICK_DT } from "../../sim/types";
 import type { Pose } from "../interpolate";
 import { teamRing } from "../looks/team-looks";
@@ -20,7 +19,7 @@ import { GLOW_KIND } from "../particles";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { TracerClock } from "../tracer";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** The halo's look. */
 export const GUARD_LOOK = {
@@ -87,11 +86,9 @@ export function spawnGuardFxSystem(): ClientSystem {
     return seed / 233280;
   };
 
-  /** Seen by the local eye as the soldiers system shows it: the local player and friends always, else eye to eye. */
+  /** Seen by the local eye as the soldiers system shows it: the local player always, else — friend or foe — eye to eye. */
   function seen(ctx: ClientContext, s: KnownSoldier): boolean {
-    if (s.id === ctx.localId) return true;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+    return seenByLocal(ctx, s);
   }
 
   const tint = (ctx: ClientContext, s: KnownSoldier): RGB => teamRing(ctx.sim.state, s.team) ?? NO_TEAM;

@@ -6,10 +6,11 @@
 import { clamp, damp } from "../core/math";
 import { gnoise1 } from "../core/noise";
 import type { CameraView } from "../render/frame";
+import { BOX_ASPECT, shownViewHeight } from "./view-box";
 
 /** Camera height above the floor (m). Sonic Sense uses 17 over a 12.5-tile view (~40° vertical FOV). */
 export const CAMERA_HEIGHT = 20.4;
-/** Tiles visible vertically on the floor plane. */
+/** Tiles visible vertically on the floor plane: the view box's height (16:9 — a window of another shape crops it: client/view-box.ts). */
 export const BASE_VIEW_HEIGHT = 15;
 export const LOOK_AHEAD = 0.3;
 export const LOOK_AHEAD_MAX = 5;
@@ -79,6 +80,11 @@ export class Camera {
    */
   leadX = 0;
   leadY = 0;
+  /**
+   * The window's shape (width / height; the game sets it each frame): `viewHeight` is a box's, 16:9, which `view()`
+   * scales to cover the window — a wider window shows less of its height, never more of the world (client/view-box.ts).
+   */
+  aspect = BOX_ASPECT;
   private ledX = 0;
   private ledY = 0;
   private trauma = 0;
@@ -134,7 +140,7 @@ export class Camera {
     return {
       x: o?.x ?? this.x + this.offX + this.kickX * k,
       y: o?.y ?? this.y + this.offY + this.kickY * k,
-      viewHeight: o?.viewHeight ?? this.viewHeight,
+      viewHeight: shownViewHeight(o?.viewHeight ?? this.viewHeight, this.aspect),
       height: o?.height ?? this.height,
     };
   }

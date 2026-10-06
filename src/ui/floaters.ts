@@ -1,6 +1,6 @@
 /**
  * Things pinned to the world: name tags over soldiers (their teams' colours,
- * the team looks'; friends always, and nobody else — `tagOver`; fading with their body in smoke; a
+ * the team looks'; friends where the eye sees them, and nobody else — `tagOver`; fading with their body in smoke; a
  * white star while flashed) and the
  * floating damage numbers of the local player's hits (settings.damageNumbers). DOM pools positioned with
  * transforms from Camera.worldToScreen every frame. A flashbang's whiteout on
@@ -16,14 +16,15 @@ import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 import type { KnownSoldier } from "../sim/known";
 
 /**
- * Does a name and a health bar stand over a body? Over a friend's, always: where a friend is and how it fares is its
- * side's knowledge. Never over the player's own, and never over an enemy's (the owner, 2026-10-02: "why would i see
- * enemies tag or health at all ?") — a name over an enemy gives it away in the dark and behind cover's edge, and its
- * bar tells what no eye can see. `foes`: enemies in sight are tagged too — the sandbox's debug view for trying
- * weapons, or a watcher with no side of its own (`seen`: the eye sees the body now).
+ * Does a name and a health bar stand over a body? Over a friend's where the eye sees it (`seen`: the eye sees the body
+ * now) — with its body: the fog of war shows no ally the player's own eyes do not see (the owner, 2026-10-06), and the
+ * radar still shows where friends are. Never over the player's own, and never over an enemy's (the owner, 2026-10-02:
+ * "why would i see enemies tag or health at all ?") — a name over an enemy gives it away in the dark and behind
+ * cover's edge, and its bar tells what no eye can see. `foes`: enemies in sight are tagged too — the sandbox's debug
+ * view for trying weapons, or a watcher with no side of its own.
  */
 export const tagOver = (o: { readonly own: boolean; readonly friend: boolean; readonly foes: boolean; readonly seen: () => boolean }): boolean =>
-  !o.own && (o.friend || (o.foes && o.seen()));
+  !o.own && (o.friend || o.foes) && o.seen();
 
 /**
  * Where a tag sits: just north ("up the screen": the camera looks straight

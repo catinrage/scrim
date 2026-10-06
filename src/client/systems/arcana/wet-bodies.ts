@@ -7,8 +7,6 @@
  */
 import { clamp01 } from "../../../core/math";
 import { Rng } from "../../../core/rng";
-import { eyeHeight } from "../../../sim/stance";
-import { friendly } from "../../../sim/teams/teams";
 import { statusLookOf, type WetBody } from "../../looks/status-looks";
 import { GLOW_KIND, LIT_KIND } from "../../particles";
 import type { Pose } from "../../interpolate";
@@ -16,7 +14,7 @@ import { darkness } from "../../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../../system";
 import { budgeted, TIER } from "../effects-core";
 import type { KnownSoldier } from "../../../sim/known";
-import { ownSoldier } from "../../../sim/view";
+import { seenByLocal } from "../../seen";
 
 /** A standing body's top (m), how much lower crouched, and its radius for what runs off it (client/systems/status-fx.ts's). */
 const TOP = 1.75;
@@ -48,8 +46,6 @@ export function wetBodiesSystem(): ClientSystem {
   const owed = new Map<number, number>();
   let dark = 0;
 
-  const seen = (ctx: ClientContext, s: KnownSoldier, me: KnownSoldier | undefined): boolean =>
-    s.id === ctx.localId || (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
 
   return {
     name: "wet-bodies",
@@ -62,11 +58,10 @@ export function wetBodiesSystem(): ClientSystem {
     update(ctx: ClientContext, frame: FrameInfo) {
       dark = darkness(ctx.settings.timeOfDay);
       if (frame.dt <= 0) return;
-      const me = ownSoldier(ctx.sim, ctx.localId);
       for (const s of ctx.sim.state.soldiers) {
         if (s.status.length === 0 || s.hidden) continue;
         const wet = wetOn(s);
-        if (!wet || !seen(ctx, s, me)) continue;
+        if (!wet || !seenByLocal(ctx, s)) continue;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const top = TOP - CROUCH_DROP * s.crouch;
         // Drops off its clothes and its kit, falling round its feet (a little of its own motion in them).
@@ -81,12 +76,11 @@ export function wetBodiesSystem(): ClientSystem {
       }
     },
     draw(ctx, frame) {
-      const me = ownSoldier(ctx.sim, ctx.localId);
       const k = 0.45 + 0.4 * (1 - dark);
       for (const s of ctx.sim.state.soldiers) {
         if (s.status.length === 0 || s.hidden) continue;
         const wet = wetOn(s);
-        if (!wet || !seen(ctx, s, me)) continue;
+        if (!wet || !seenByLocal(ctx, s)) continue;
         frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, pose);
         const top = TOP - CROUCH_DROP * s.crouch;
         const cos = Math.cos(pose.angle);

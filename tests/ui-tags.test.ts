@@ -61,8 +61,8 @@ describe("name tags stand clear of the soldier", () => {
 describe("whose name and health stand over its body", () => {
   const over = (own: boolean, friend: boolean, foes: boolean, seen: boolean): boolean => tagOver({ own, friend, foes, seen: () => seen });
 
-  test("a friend's always, seen or not; the player's own never", () => {
-    expect([over(false, true, false, true), over(false, true, false, false)]).toEqual([true, true]);
+  test("a friend's where the eye sees it, as its body is drawn (the fog of war shows no ally out of sight); the player's own never", () => {
+    expect([over(false, true, false, true), over(false, true, false, false)]).toEqual([true, false]);
     expect([over(true, true, false, true), over(true, false, true, true)]).toEqual([false, false]);
   });
 
@@ -78,7 +78,6 @@ describe("whose name and health stand over its body", () => {
     let asked = 0;
     const seen = (): boolean => (asked++, true);
     tagOver({ own: true, friend: false, foes: true, seen });
-    tagOver({ own: false, friend: true, foes: true, seen });
     tagOver({ own: false, friend: false, foes: false, seen });
     expect(asked).toBe(0);
   });
