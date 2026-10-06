@@ -6,10 +6,10 @@
  * plate lays over him); the marks rounds and blades leave on its plate, each a
  * small model on the face where it struck; and what a blow on it throws off
  * when its tracer gets there (the sim's `block`): sparks off the plate, a puff
- * of pale dust; a shield that breaks bursts into shards.
+ * of pale dust. (A shield never breaks.)
  *
- * A soldier the fog of war hides (the soldiers system's rule: friends always,
- * enemies eye to eye) hides his shield too. `__scrim.ext.shields.stats()`.
+ * A soldier the fog of war hides (the soldiers system's rule: the local
+ * player always, anyone else eye to eye) hides his shield too. `__scrim.ext.shields.stats()`.
  */
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";
@@ -78,18 +78,17 @@ export function shieldsSystem(): ClientSystem {
     registerDebug("shields", { stats: () => ({ ...stats }) });
   }
 
-  /** A blow landed on a shield (its tracer is there): its mark, its sparks and dust; its shards if it broke. */
+  /** A blow landed on a shield (its tracer is there): its mark, its sparks and dust. */
   function struck(ctx: ClientContext, e: SimEventMap["block"]): void {
     const s = ctx.sim.soldier(e.soldierId);
     const look = lookOf(e.item)?.shield;
     const pose = livePose(e.soldierId);
     if (!s || !look || !pose) return;
     const h = held.get(s.id);
-    if (h && !e.broke) addMark(h.marks, markOf(e, shieldPlace(pose, at), s.x, s.y, rand()));
+    if (h) addMark(h.marks, markOf(e, shieldPlace(pose, at), s.x, s.y, rand()));
     if (!visible(ctx, s)) return;
     if (e.damageType === "explosive") return;
     sparks(ctx, e, look);
-    if (e.broke) shatter(ctx, e, look);
   }
 
   /** Sparks off the plate out of the face it was struck on, a puff of pale dust, lead flecks. */
@@ -104,19 +103,6 @@ export function shieldsSystem(): ClientSystem {
     }
     ctx.glow.spawn({ x: e.x + e.nx * 0.03, y: e.y + e.ny * 0.03, z: e.z, life: 0.07, size: pellet ? 0.05 : 0.09, color: [3.2, 2.9, 2.4], kind: GLOW_KIND.Glow, fadeIn: 1e-4, fadeOut: 0.06 });
     ctx.lit.spawn({ x: e.x + e.nx * 0.04, y: e.y + e.ny * 0.04, z: e.z, vx: e.nx * 0.7, vy: e.ny * 0.7, vz: 0.2, life: 0.5 + rand() * 0.4, size: 0.04, sizeEnd: pellet ? 0.14 : 0.24, color: look.shards, alpha: 0.28, drag: 3.5, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.02 });
-  }
-
-  /** The plate gives: shards of it burst out and fall, glittering. */
-  function shatter(ctx: ClientContext, e: SimEventMap["block"], look: ShieldLook): void {
-    for (let i = 0; i < 34; i++) {
-      const a = Math.atan2(e.ny, e.nx) + Math.PI + (rand() - 0.5) * 2.6;
-      const v = 1 + rand() * 3.5;
-      ctx.lit.spawn({ x: e.x, y: e.y, z: 0.4 + rand() * 1.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand() * 2.5, life: 3 + rand() * 3, size: 0.02 + rand() * 0.035, color: scale(look.shards, 0.8 + rand() * 0.5), gravity: 9.8, kind: LIT_KIND.Slab, stretch: rand() * 1.2, walls: true, restitution: 0.25, friction: 0.5, slide: 9, angle: rand() * Math.PI * 2, spin: (rand() - 0.5) * 30, fadeIn: 1e-4, fadeOut: 1 });
-    }
-    for (let i = 0; i < 12; i++) {
-      const a = rand() * Math.PI * 2;
-      ctx.glow.spawn({ x: e.x, y: e.y, z: 0.5 + rand(), vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, vz: rand() * 2, life: 0.35, size: 0.012, color: [2.4, 2.6, 3.0], kind: GLOW_KIND.Spark, stretch: 0.03, gravity: 6, walls: true });
-    }
   }
 
   /** The soldiers system's fog of war: the local player always, anyone else — friend or foe — seen eye to eye. */

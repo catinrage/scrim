@@ -41,15 +41,15 @@ export const EMPLACEMENT_AMMO: readonly AmmoDef[] = [
 const SHELL_PACE = 2;
 
 /**
- * A mortar shell's body in flight: a finned bomb on a ballistic arc, a little drag, armed after 12 m, announced 0.9 s
- * out (the same stretch of its fall as 1.8 s at the old pace).
+ * A mortar shell's body in flight: a finned bomb on a ballistic arc, a little drag, armed from the tube (it goes off on
+ * whatever it strikes, however close: no dud — the owner, 2026-10-06), announced 0.9 s out (the same stretch of its
+ * fall as 1.8 s at the old pace).
  */
 const SHELL = {
   motion: "ballistic",
   radius: 0.045,
   gravity: 9.8 * SHELL_PACE * SHELL_PACE,
   drag: 0.004 * SHELL_PACE,
-  arm: { distance: 12, time: 0 },
   fuse: -1,
   trigger: "impact",
   hitsBodies: true,

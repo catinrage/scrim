@@ -2,18 +2,53 @@
  * What must hold of a match of Strike after every tick (docs/plan M6
  * "acceptance": "no invariant violations — money ≥ 0, round state
  * consistent"): `strikeProblems` says what does not, in words; an empty list
- * is a sound match. The tests and the soak (tools/strike-soak.ts) hold every
- * tick of whole matches to it; the bomb's author adds what the bomb must
- * keep ("one bomb") beside it.
+ * is a sound match. The tests and the soaks (tests/sim-dust-strike-soak.test.ts, tests/sim-strike-bomb-soak.test.ts) hold
+ * every tick of whole matches to it — the bomb's too (`bombProblems`).
  */
 import { TEAMS } from "../content";
 import type { SimState } from "../state";
 import { TICK_DT } from "../types";
+import { BOMB_KIND, BOMB_STATE, type BombEntity } from "./bomb-types";
 import { STRIKE_SIDE } from "./map";
-import { halfRounds, strikeOf } from "./state";
-import { STRIKE_PHASE } from "./types";
+import { halfRounds, sideOf, strikeOf } from "./state";
+import { STRIKE_PHASE, type StrikeState } from "./types";
 
 const PHASES: readonly string[] = Object.values(STRIKE_PHASE);
+
+/**
+ * What is wrong with the bomb (docs/plan M6 "acceptance": "one bomb"): never more than one in the world; one from a
+ * round's first tick while an attacker lives to carry it, until it goes off (a round that is over, a match that is
+ * not, may have none); none once the match is over; a planted one exactly when the objective says "planted", its
+ * fuse never overrun; one defused only in a round that is over; a carried one carried by an attacker.
+ */
+function bombProblems(state: Readonly<SimState>, st: Readonly<StrikeState>): string[] {
+  const out: string[] = [];
+  const bombs = state.entities.filter((e) => e.kind === BOMB_KIND && e.dead !== true) as BombEntity[];
+  if (bombs.length > 1) out.push(`${bombs.length} bombs are in the world`);
+  const attackers = state.soldiers.filter((s) => s.summon === null && sideOf(state, s.team) === STRIKE_SIDE.Attackers);
+  const living = attackers.some((s) => s.alive);
+  const playing = st.phase === STRIKE_PHASE.Freeze || st.phase === STRIKE_PHASE.Live;
+  if (state.tick > 0 && playing && living && bombs.length === 0) out.push(`no bomb in "${st.phase}", with an attacker alive to carry it`);
+  if (st.phase === STRIKE_PHASE.End && bombs.length > 0) out.push("a bomb is left in a match that is over");
+  const planted = bombs.filter((b) => b.state === BOMB_STATE.Planted);
+  const said = st.objective.what === "planted";
+  if (planted.length !== (said ? 1 : 0)) out.push(`${planted.length} bombs are planted, and the objective says "${st.objective.what}"`);
+  for (const b of bombs) {
+    if (![b.x, b.y, b.z].every(Number.isFinite)) out.push(`the bomb is at (${b.x}, ${b.y}, ${b.z})`);
+    if (b.state === BOMB_STATE.Planted) {
+      if (!(b.until > b.plantedAt) || b.plantedAt < 0 || b.by < 0) out.push(`a planted bomb with its fuse at ${b.until} (planted at ${b.plantedAt} by ${b.by})`);
+      if (st.phase === STRIKE_PHASE.Live && state.time > b.until + TICK_DT) out.push(`the fuse should have run out at ${b.until} (it is ${state.time})`);
+      if (b.carrier !== -1) out.push("a planted bomb has a carrier");
+    }
+    if (b.state === BOMB_STATE.Defused && st.phase !== STRIKE_PHASE.Over) out.push(`a defused bomb in "${st.phase}"`);
+    if (b.state === BOMB_STATE.Carried) {
+      const carrier = state.soldiers.find((s) => s.id === b.carrier);
+      if (!carrier) out.push(`the bomb is carried by ${b.carrier}, who is not there`);
+      else if (sideOf(state, carrier.team) !== STRIKE_SIDE.Attackers) out.push(`${carrier.name} carries the bomb, and is not an attacker`);
+    } else if (b.carrier !== -1) out.push(`a ${b.state} bomb has a carrier`);
+  }
+  return out;
+}
 
 /** What is wrong with the match in `state` (an empty list: nothing; one line: it is no match of Strike). */
 export function strikeProblems(state: Readonly<SimState>): string[] {
@@ -62,5 +97,6 @@ export function strikeProblems(state: Readonly<SimState>): string[] {
   }
   // As a round begins everyone is there: alive and whole (nobody is left out of it).
   if (st.phase === STRIKE_PHASE.Freeze && now === st.phaseAt) for (const s of players) if (!s.alive || s.hp <= 0) out.push(`${s.name} is not alive as round ${st.round} begins`);
+  out.push(...bombProblems(state, st));
   return out;
 }

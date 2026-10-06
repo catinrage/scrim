@@ -18,6 +18,8 @@
  *   shoot over it. He still sees over it (sight is eye to eye, 1.1 m crouched:
  *   sim/los.ts `soldiersSee`), and is seen.
  * - On open ground a round finds a crouched body as it finds a standing one.
+ * - A car's low bonnet or bed (a hull's steps: sim/world/steps.ts) is that low wall: no chest to aim at (`aimEntry`),
+ *   crossed by a level round, in the way of one coming down to a crouched chest behind it.
  *
  * **A given aim point** (`Command.aimZ`, foundation P3c: `aimZ` m up,
  * `aimDist` along the aim) replaces the default — at a drone overhead, at a
@@ -34,9 +36,10 @@
  */
 import * as smath from "../core/smath";
 import type { Target } from "./hitscan";
-import { rayTarget, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
+import { rayStepsAt, rayTarget, traceLine, traceRay, type HeightQuery, type RayResult } from "./hitscan";
 import { BODY_TOP, chestAt, topAt } from "./stance";
 import type { Span } from "./world/obb";
+import { stepTarget } from "./world/steps";
 
 /** A round's path: `traceRay`'s result, and the line's height where it ended and its climb (m per m along the floor). */
 export interface ShotLine extends RayResult {
@@ -64,6 +67,16 @@ export const chestOf = (t: Target): number => (t.lift ?? 0) + chestAt(t.crouch ?
 export const topOf = (t: Target): number => t.top ?? (t.lift ?? 0) + (t.crouch === undefined ? BODY_TOP : topAt(t.crouch));
 
 const hullSpan: Span = { enter: 0, exit: 0 };
+
+/**
+ * Where the aim from (x0, y0) along (dx, dy) enters body `b` in plan, as a chest to aim at (its far side in
+ * `hullSpan`), or null. A box whose top steps along it (a car) is aimed at only where it is chest-high: where the aim
+ * crosses only its low stretches (the bonnet, the bed), they are a low wall in front of what is behind them.
+ */
+function aimEntry(x0: number, y0: number, dx: number, dy: number, b: Target): number | null {
+  const t = rayTarget(x0, y0, dx, dy, b, hullSpan);
+  return t === null || !b.steps ? t : rayStepsAt(x0, y0, dx, dy, b, chestOf(b));
+}
 
 /**
  * One round from (x0, y0), `z0` above the floor (the shooter's chest), along
@@ -94,7 +107,7 @@ export function traceShot(
     for (const b of targets) {
       // Chest to chest aims at bodies with a chest: a mine in the dirt is struck only when aimed at (aimZ).
       if (b.band) continue;
-      const t = rayTarget(x0, y0, dx, dy, b, hullSpan);
+      const t = aimEntry(x0, y0, dx, dy, b);
       if (t !== null && t < dist) {
         dist = t;
         first = b;
@@ -184,6 +197,15 @@ const BAND_EPS = 1e-9;
  * where it drops through the top inside the circle.
  */
 function bandEntry(b: Target, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number): number | null {
+  // A box whose top steps along it: the first of its stretches the line is inside (each one to its own top).
+  if (b.steps) {
+    let best: number | null = null;
+    for (const s of b.steps) {
+      const t = bandEntry(stepTarget(b, s), x0, y0, z0, dx, dy, rise);
+      if (t !== null && (best === null || t < best)) best = t;
+    }
+    return best;
+  }
   const enter = rayTarget(x0, y0, dx, dy, b, bandSpan);
   if (enter === null) return null;
   // A body in a band of heights (a mine, a box on a wall: Target.band); a gunner up on a hull (its `lift`); else the

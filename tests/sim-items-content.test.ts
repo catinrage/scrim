@@ -21,6 +21,7 @@ import { HEIST_ITEMS } from "../src/sim/content/heist";
 import { NOISE_ITEMS } from "../src/sim/content/noise";
 import { ARCANA_ITEMS } from "../src/sim/content/arcana";
 import { BUILDING_ITEMS } from "../src/sim/content/buildings";
+import { STRIKE_ITEMS } from "../src/sim/content/strike-bomb";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -63,6 +64,8 @@ describe("the content registries", () => {
       ...ARCANA_ITEMS.map((d) => d.id),
       // The buildings' (content/buildings/: the builder's kit).
       ...BUILDING_ITEMS.map((d) => d.id),
+      // Strike's (content/strike-bomb.ts: the defuse kit).
+      ...STRIKE_ITEMS.map((d) => d.id),
     ]);
   });
 

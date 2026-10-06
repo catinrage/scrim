@@ -5,7 +5,7 @@
  *
  * Heard at the plate when what it threw back reaches it — a round, as its tracer arrives (as a blow on a body or a
  * shield is): `<sound>-round`, a shell's pellets `<sound>-pellet` (merged into one, as their blows are); what
- * flies, at once: `<sound>-rocket` — and, when throwing it back broke the mirror, `<sound>-break` right after.
+ * flies, at once: `<sound>-rocket`. (A mirror never breaks.)
  */
 import { firesPellets, lookOf } from "../client/looks";
 import { legTime } from "../client/tracer";
@@ -22,5 +22,4 @@ export function reflectCues(e: SimEventMap["reflect"], w: CueWorld, out: Cue[]):
   const delay = muzzle ? legTime(w.legOf?.(e.attackerId), muzzle.x, muzzle.y, e.x, e.y) : 0;
   const variant = !round ? "rocket" : firesPellets(e.source) ? "pellet" : "round";
   out.push(makeCue("reflect", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-${variant}`, local, delay, source: e.soldierId }));
-  if (e.broke) out.push(makeCue("reflect", e.x, e.y, { z: e.z, weapon: e.item, variant: `${sound}-break`, local, delay: delay + 0.01, source: e.soldierId }));
 }

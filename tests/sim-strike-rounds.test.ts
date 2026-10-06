@@ -311,7 +311,7 @@ describe("the objective's word", () => {
     // 800 to start; the winners an objective's 3,500, the losers the ladder's second rung.
     expect([a!.money, b!.money]).toEqual([800 + 1900, 800 + 3500]);
     // Once the round is won an objective has no more to say; a bonus nobody named pays nothing.
-    expect([objectiveEnds(sim, STRIKE_SIDE.Attackers, "exploded"), objectiveLive(sim, 0, "planted"), objectiveBonus(sim, a!.id, "planted")]).toEqual([false, false, 0]);
+    expect([objectiveEnds(sim, STRIKE_SIDE.Attackers, "exploded"), objectiveLive(sim, 0, "planted"), objectiveBonus(sim, a!.id, "test-no-such")]).toEqual([false, false, 0]);
     // The next round's slate is clean; live and then off again, the round ends by its clock.
     until(sim, STRIKE_PHASE.Freeze);
     expect(strike(sim).objective.side).toBe(-1);

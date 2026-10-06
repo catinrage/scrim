@@ -6,10 +6,9 @@
  *
  * - **RPG-7**: one PG-7V rocket in the tube and a slow reload (3 s, loaded at
  *   the muzzle); 7 kg. The rocket leaves at 35 m/s and its motor pushes it to
- *   125 m/s within half a second (P4's rocket motion, its small wobble); it arms
- *   after 2 m (the PG-7's fuze: anything it strikes past that, it blows up on;
- *   point-blank it strikes as a dud and drops) — and self-destructs
- *   after 4.5 s. On impact a big blast, bigger than an HE (150 at the body, out
+ *   125 m/s within half a second (P4's rocket motion, its small wobble); it
+ *   blows up on anything it strikes, however close (no arming distance, no dud:
+ *   the owner, 2026-10-06) — and self-destructs after 4.5 s. On impact a big blast, bigger than an HE (150 at the body, out
  *   to 5.5 m), with an anti-tank warhead's penetration (0.95: it beats a tank's
  *   side) and full damage to the wall tiles it reaches (nothing breaks yet). Its
  *   backblast (sim/items/backblast.ts): a 6 m cone of hot gas out of the back of
@@ -18,40 +17,17 @@
  * - **M32 MGL**: a six-round revolving cylinder, semi-automatic, reloaded
  *   round by round (the shell reload: a press with a round in it cuts it short).
  *   Its 40 mm HE rounds leave at 32 m/s on a low arc solved to come down on the
- *   aim point (P4's `solve-low`), arm after 5 m — a dud before that bounces off
- *   harmlessly — and burst on impact: a medium blast, smaller than an HE's (80
- *   out to 3.2 m).
+ *   aim point (P4's `solve-low`) and burst on any impact, however close: a
+ *   medium blast, smaller than an HE's (80 out to 3.2 m).
  *
  * Bots use them at range against groups and into cover (`BotHints.splash`),
  * never closer than their blast reaches (`minRange`), and never with a wall or a
  * friend behind the tube (sim/bot-launchers.ts).
  */
 import type { AmmoDef, ItemDef } from "../../items/types";
-import type { BlastPayload, BounceDef, ProjectileDef } from "../../projectiles/types";
+import type { BlastPayload, ProjectileDef } from "../../projectiles/types";
 
 // ------------------------------------------------------------------ projectiles
-
-/** How a rocket that struck unarmed tumbles on: a long heavy body that crumples, drops off a wall and scrapes along. */
-const ROCKET_DUD = {
-  substeps: 4,
-  wallRestitution: 0.12,
-  wallFriction: 0.5,
-  floorRestitution: 0.15,
-  floorFriction: 1.1,
-  rollSpeed: 1,
-  quietImpact: 0.4,
-} as const satisfies BounceDef;
-
-/** How a 40 mm round that struck unarmed bounces off harmlessly (a small, hard body). */
-const ROUND_DUD = {
-  substeps: 4,
-  wallRestitution: 0.3,
-  wallFriction: 0.35,
-  floorRestitution: 0.25,
-  floorFriction: 0.9,
-  rollSpeed: 1,
-  quietImpact: 0.4,
-} as const satisfies BounceDef;
 
 /**
  * The PG-7V's HEAT warhead: 150 at the body, nothing from 5.5 m (an HE's 95 and 4.5 m); its centre 0.3 m off where it
@@ -88,11 +64,11 @@ export const GRENADE_40MM_BLAST = {
 
 /**
  * The RPG's rocket: out of the tube at 35 m/s, its motor pushing 180 m/s² for 0.55 s up to 125 m/s with a slight
- * wobble, then coasting; armed after 2 m (closer, it strikes as a dud and drops); it goes off on whatever it strikes
- * past that (walls, floors, props, bodies), or by itself after 4.5 s.
+ * wobble, then coasting; armed from the tube: it goes off on whatever it strikes (walls, floors, props, bodies, hulls),
+ * however close, or by itself after 4.5 s.
  * It flies true over its fighting range — its fins and motor hold it up against 0.9 of gravity (`lift`): it sinks at a
- * tenth of a free fall, 0.5 m in its first 100 m, and meets flat ground some 160 m out; a dud falls whole — and
- * announces its strike 0.4 s before (`incoming`: the hiss arriving).
+ * tenth of a free fall, 0.5 m in its first 100 m, and meets flat ground some 160 m out — and announces its strike
+ * 0.4 s before (`incoming`: the hiss arriving).
  */
 export const RPG_ROCKET: ProjectileDef = {
   id: "rpg-rocket",
@@ -100,9 +76,7 @@ export const RPG_ROCKET: ProjectileDef = {
   radius: 0.04,
   gravity: 9.8,
   drag: 0.03,
-  bounce: ROCKET_DUD,
   thrust: { accel: 180, burn: 0.55, top: 125, wobble: 0.008, wobbleRate: 2.6, lift: 0.9 },
-  arm: { distance: 2, time: 0 },
   fuse: 4.5,
   trigger: "impact",
   hitsBodies: true,
@@ -113,15 +87,13 @@ export const RPG_ROCKET: ProjectileDef = {
   intercept: "detonate",
 };
 
-/** The 40 mm HE round: a low ballistic arc, armed after 5 m (a dud before, bouncing off harmlessly), no fuse of its own. */
+/** The 40 mm HE round: a low ballistic arc, armed from the muzzle (it bursts on any impact), no fuse of its own. */
 export const ROUND_40MM_HE: ProjectileDef = {
   id: "40mm-he",
   motion: "ballistic",
   radius: 0.02,
   gravity: 9.8,
   drag: 0.015,
-  bounce: ROUND_DUD,
-  arm: { distance: 5, time: 0 },
   fuse: -1,
   trigger: "impact",
   hitsBodies: true,

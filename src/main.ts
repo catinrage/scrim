@@ -20,11 +20,12 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { pageReplays } from "./client/replays";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
-import { SettingsHost } from "./client/config/host";
+import { SettingsHost, storedBindings } from "./client/config/host";
 import { canHost, desktopBridge, DesktopWindow, hostGame, laneSocket, stopHosting } from "./client/desktop-bridge";
 import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
+import { DEFAULT_MODE } from "./sim/teams/modes";
 import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { GAME_LOG } from "./client/console";
@@ -45,6 +46,9 @@ import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
 import { SoundNotice } from "./ui/sound-notice";
+import { TipDeck } from "./ui/tips/deck";
+import { TipLine } from "./ui/tips/tip-line";
+import { TIPS } from "./ui/tips/tips";
 
 BOOT.end("modules");
 
@@ -114,6 +118,16 @@ async function boot(): Promise<void> {
   if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   const loading = new LoadingScreen(document.getElementById("loading"));
   loading.show("Starting the graphics…", 0.02);
+  // What the player keeps (client/config): nothing on the shot harness's page. Read first, for the tips' keys.
+  const store = new SettingsStore(manual ? null : browserStorage());
+  // The tips on every loading screen (ui/tips): one deck for the page, so each wait goes on through them — from a
+  // random one, or the first on the shot harness's page —, each key printed with the player's binding.
+  const tips = { deck: new TipDeck(TIPS, manual ? () => 0 : (n) => Math.random() * n), bindings: () => storedBindings(store) };
+  // The first loading screen's: the mode the address names — none for the menu, a replay, or a server (its mode is
+  // not known until it answers).
+  const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
+  const firstMode = menuRequested(params) || params.has("join") || params.has("replay") ? null : (params.get("mode") ?? DEFAULT_MODE);
+  loadingTip.start(firstMode);
   await nextFrame();
   try {
     // `?fxc=1` / `?fxc=0` (debug): FXC's program set or every other backend's, whatever the GPU (render/backend.ts).
@@ -129,6 +143,7 @@ async function boot(): Promise<void> {
       () => new Renderer(canvas, { eager: manual, staged: menuRequested(params), serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
     );
   } catch (err) {
+    loadingTip.stop();
     showFatal(err instanceof Error ? err.message : String(err), err);
     return;
   }
@@ -162,7 +177,7 @@ async function boot(): Promise<void> {
   // Inside the desktop app its window is there too (client/desktop-bridge.ts): its mode is a setting the app keeps.
   const bridge = desktopBridge();
   const appWindow = bridge ? new DesktopWindow(bridge, (mode, before) => profile.windowChanged(mode, before)) : null;
-  const profile: SettingsHost = new SettingsHost(new SettingsStore(manual ? null : browserStorage()), { input, root: document.documentElement, window: appWindow });
+  const profile: SettingsHost = new SettingsHost(store, { input, root: document.documentElement, window: appWindow });
   profile.start();
   registerTestDefs(params);
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
@@ -188,12 +203,12 @@ async function boot(): Promise<void> {
   // The session: one match at a time on the renderer, the input and the audio above. An address that names no match
   // opens on the main menu, over a match nobody plays (ui/shell/open.ts); one that names a match opens it as ever,
   // and comes to the menu by "Main menu".
-  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual });
+  const curtain = new Curtain(document.body, { progress: () => session.progress(), still: manual, tips });
   // Joining a server elsewhere (the menu's Join a server, `?join=ws://host:port`): what the page remembers of servers,
   // and the screen that says how a join goes (ui/shell/join-screen.ts), over whatever is up.
   const servers = new RecentServers(manual ? null : browserStorage());
   const uiSounds = new UiSounds(() => audio);
-  const joinScreen = new JoinScreen(document.body, { sound: (sound) => uiSounds.play(sound) });
+  const joinScreen = new JoinScreen(document.body, { sound: (sound) => uiSounds.play(sound), tips: { ...tips, still: manual } });
   const session: Session = new Session({
     renderer: r,
     input,
@@ -225,6 +240,7 @@ async function boot(): Promise<void> {
       BOOT.sampleHeap(heapBytes());
       overlay?.refresh();
       loading.hide();
+      loadingTip.stop();
       announceSkipped();
       // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
       const settle = (): void => {
@@ -251,6 +267,9 @@ async function boot(): Promise<void> {
     const p = r.buildProgress();
     if (asking) loading.show(`Connecting to ${asking}…`, 0.06);
     else loading.show(shaderStep(p.ready, p.wanted), loadFraction(1, p.ready, p.wanted), p.building);
+    // (While the server is asked the join screen is over the page, with a tip of its own.)
+    if (asking) loadingTip.stop();
+    else loadingTip.start(firstMode);
     requestAnimationFrame(track);
   };
   // The first world, under the loading screen: on the shot harness's page every program is built, one whole frame is

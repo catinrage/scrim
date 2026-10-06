@@ -67,6 +67,7 @@ import { clonePlain } from "./snapshot";
 import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
+import type { BombEntity } from "./strike/bomb-types";
 import type { Entity } from "./world/entity";
 
 export type FieldGroup = "public" | "presence" | "team" | "owner" | "server";
@@ -345,6 +346,9 @@ const PULSE = { item: B, speed: B, reach: B, mark: B, hold: B, radius: B, touche
 const DECOY = { item: B, age: S, life: S, script: S, beat: S, left: S, wait: S, gun: S, mode: S, speed: S, axis: S, lo: S, hi: S, at: S, way: S, foot: S } as const satisfies Own<DecoyEntity>;
 // A force left standing is felt by whoever stands in it: what it is and how long it has held are as plain as the thing.
 const FORCE = { item: B, force: B, age: B, time: B } as const satisfies Own<ForceEntity>;
+// The bomb is what it looks like and how long it has to run (a planted one is everyone's to know: sim/interest/kinds.ts);
+// when it beeps next is the server's.
+const BOMB = { def: B, state: B, carrier: B, by: B, site: B, plantedAt: B, until: B, defuser: B, beepAt: S } as const satisfies Own<BombEntity>;
 
 /**
  * Each entity kind's record, by the kind's id (sim/world/kinds.ts): a new kind names its record here and brings its
@@ -375,6 +379,7 @@ export interface KindRecords {
   pulse: PulseEntity;
   decoy: DecoyEntity;
   force: ForceEntity;
+  bomb: BombEntity;
 }
 
 /** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
@@ -402,6 +407,7 @@ export const KIND_TABLES = {
   pulse: PULSE,
   decoy: DECOY,
   force: FORCE,
+  bomb: BOMB,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

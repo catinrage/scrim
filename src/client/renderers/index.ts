@@ -24,8 +24,9 @@ import { HEIST_RENDERERS } from "./renderers-heist";
 import { FIXTURE_RENDERERS } from "./renderers-fixtures";
 import { BUILDING_RENDERERS } from "./renderers-buildings";
 import { ARCANA_RENDERERS } from "./renderers-arcana";
+import { STRIKE_RENDERERS } from "./renderers-strike";
 import type { RendererFactory } from "./types";
 
-export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS, ...PORTAL_RENDERERS, ...DRONE_RENDERERS, ...VEHICLE_RENDERERS, ...HEIST_RENDERERS, ...FIXTURE_RENDERERS, ...BUILDING_RENDERERS, ...ARCANA_RENDERERS];
+export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS, ...PORTAL_RENDERERS, ...DRONE_RENDERERS, ...VEHICLE_RENDERERS, ...HEIST_RENDERERS, ...FIXTURE_RENDERERS, ...BUILDING_RENDERERS, ...ARCANA_RENDERERS, ...STRIKE_RENDERERS];
 
 export type { EntityRenderer, RendererFactory } from "./types";

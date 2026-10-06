@@ -20,8 +20,7 @@
  *   (`PlateDef.reflect`: sim/melee/reflect.ts). A round or a rocket that meets its face is thrown back at the
  *   mirrored angle — about the way the ward faces: its bearer aims what comes back by turning —, its shooter's
  *   still: it flies on to whatever it meets, he among them. What has been thrown back three times already it
- *   stops. Each one it throws back costs it half that one's damage of its 400 hit points; blades and fists land on
- *   it, a blast from its side reaches its bearer at 40 %.
+ *   stops. It never breaks; blades and fists land on it, a blast from its side reaches its bearer at 40 %.
  * - **Bonecaller** (sidearm, key 2): Fire held 0.7 s with the aim on a body an enemy left where it fell — within
  *   2.2 m of the aim, no further than 14 m off, in sight, fallen in the last half minute — raises it (a `raise`:
  *   sim/items/raise.ts): a skeleton stands up there over 0.9 s, its caller's, a knife in its hand. It goes for the
@@ -167,8 +166,8 @@ export const BLOODTHIRST_BLADE: ItemDef = {
 
 // ------------------------------------------------------------------ the Mirror Ward
 
-/** Its mirror: it throws back what has been thrown back fewer than three times, at half that one's damage off its own hit points. */
-export const MIRROR_REFLECT = { bounces: 3, wear: 0.5 } as const satisfies PlateReflect;
+/** Its mirror: it throws back what has been thrown back fewer than three times. */
+export const MIRROR_REFLECT = { bounces: 3 } as const satisfies PlateReflect;
 
 /** Its shove: a little lighter than a riot shield's — 10, 1.05 m past the body's edge, a daze and a push. */
 const WARD_BASH: MeleeAction = {
@@ -210,8 +209,8 @@ export const MIRROR_WARD: ItemDef = {
     { id: "aside", label: "Ward aside", tags: [], plate: WARD_ASIDE },
   ],
   shield: {
-    // 400 hit points; blades and fists land on it; a blast from its side at 40 %; rounds and rockets it throws back.
-    plate: { types: ["melee", "blade"], scale: 0, hp: 400, blast: 0.4, reflect: MIRROR_REFLECT },
+    // It never breaks; blades and fists land on it; a blast from its side at 40 %; rounds and rockets it throws back.
+    plate: { types: ["melee", "blade"], scale: 0, blast: 0.4, reflect: MIRROR_REFLECT },
     pair: "secondary",
     back: WARD_BACK,
     bash: WARD_BASH,

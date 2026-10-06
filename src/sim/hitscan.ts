@@ -23,7 +23,9 @@ import * as smath from "../core/smath";
 import type { BodyKind } from "./events";
 import type { Surface } from "./map-types";
 import { AIM_HEIGHT } from "./types";
+import type { BodyStep } from "./world/entity";
 import { rayObb, type Obb, type Span } from "./world/obb";
+import { stepTarget } from "./world/steps";
 
 export interface TileQuery {
   isSolid(tx: number, ty: number): boolean;
@@ -105,6 +107,9 @@ export interface Target {
    */
   readonly dx?: number;
   readonly dy?: number;
+  // appended (a car's low bonnet and bed: sim/world/steps.ts)
+  /** A box whose top steps along its length (`BodyShape.steps`): each stretch is met only below its own top. */
+  readonly steps?: readonly BodyStep[];
 }
 
 const span: Span = { enter: 0, exit: 0 };
@@ -137,6 +142,20 @@ export function rayTarget(x0: number, y0: number, dx: number, dy: number, b: Tar
     out.exit = span.exit;
   }
   return span.enter;
+}
+
+/**
+ * Where the unit ray from (x0, y0) along (dx, dy) first enters, in plan, a step of stepped box `b` at least `z` tall
+ * (a level line at `z` passes over the lower ones), or null: it passes over them all, or misses the box.
+ */
+export function rayStepsAt(x0: number, y0: number, dx: number, dy: number, b: Target, z: number): number | null {
+  let best: number | null = null;
+  for (const s of b.steps!) {
+    if (s.z1 < z) continue;
+    const t = rayTarget(x0, y0, dx, dy, stepTarget(b, s));
+    if (t !== null && (best === null || t < best)) best = t;
+  }
+  return best;
 }
 
 /** Whether a level line at height `z` passes within body `b`'s band of heights (bodies without one: always). */
@@ -379,7 +398,8 @@ export function traceRay(map: HeightQuery, targets: readonly Target[], x0: numbe
     // A body in a band of heights (a mine; a gunner up in a hull's ring, a hull) is met only by a line at a height inside it.
     if (b.band && (z < b.band.z0 || z > b.band.z1)) continue;
     if ((b.lift !== undefined || b.top !== undefined) && !levelMeets(b, z)) continue;
-    const t = b.box ? rayTarget(x0, y0, dx, dy, b) : rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
+    // (A box whose top steps along it — a car's low bonnet — at the first of its steps the line is below the top of.)
+    const t = b.steps ? rayStepsAt(x0, y0, dx, dy, b, z) : b.box ? rayTarget(x0, y0, dx, dy, b) : rayCircle(x0, y0, dx, dy, b.x, b.y, b.r);
     if (t !== null && t < best) {
       best = t;
       target = b;

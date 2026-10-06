@@ -121,6 +121,15 @@ function heistClass(e: SimEventMap["heist"]): EventClass {
   }
 }
 
+/** A `bomb` event by what it says: who may know. */
+function bombClass(e: SimEventMap["bomb"]): EventClass {
+  if (e.what === "issued" || e.what === "taken") return "team";
+  return e.what === "dropped" ? "seen" : "public";
+}
+
+/** How high the bomb lies off the floor (m): where the place of its doings is judged. */
+const BOMB_Z = 0.2;
+
 const HEIST_GUARDS = HEIST_SIDE.Guards;
 /** How far a heist's doings are heard (m): a safe's bolts and door, a bag, cuffs. */
 const HEIST_SOUND: Readonly<Record<string, number>> = { safe: 34, loot: 22, lootDropped: 22, cuffing: 18, caught: 18 };
@@ -411,6 +420,8 @@ export const EVENT_RULES: Rules = {
   // A match of rounds moving on is everyone's news; what a soldier is paid, and what it pays, is its own.
   strike: PUBLIC,
   money: { to: "owner", of: (e) => [e.soldierId] },
+  // The bomb: who has it is its side's to know, where it fell is seen by whoever sees the place; its planting and its end are everyone's.
+  bomb: { to: bombClass, of: (e) => [e.by], side: (e) => ({ id: e.by, team: e.team }), at: (e, o) => put(o, e.x, e.y, BOMB_Z), sound: 0 },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

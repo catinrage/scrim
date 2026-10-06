@@ -7,6 +7,7 @@
 import * as smath from "../../core/smath";
 import { kindOf } from "../world/kinds";
 import type { Entity } from "../world/entity";
+import { topAlong } from "../world/steps";
 import type { Post } from "./posts";
 
 /** How far apart the posts are, as a share of the hull's width: close enough that the roof between them is whole. */
@@ -25,7 +26,8 @@ export function hullPosts(e: Entity): Post[] | null {
   const out: Post[] = [];
   for (let i = 0; i < n; i++) {
     const u = n === 1 ? 0 : -run + (2 * run * i) / (n - 1);
-    out.push({ x: e.x + c * u, y: e.y + s * u, r, top: shape.z1, surface: "metal" });
+    // (Each as tall as the hull is there: a car's low bonnet and bed, sim/world/steps.ts.)
+    out.push({ x: e.x + c * u, y: e.y + s * u, r, top: topAlong(shape, u), surface: "metal" });
   }
   return out;
 }

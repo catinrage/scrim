@@ -41,9 +41,9 @@ describe("the catalogue", () => {
     const price = (id: string): number => BUYS.get(id).price;
     expect([price("glock-18"), price("deagle"), price("mac10"), price("p90"), price("ak47"), price("m4a4"), price("awp"), price("nova"), price("negev")]).toEqual([200, 700, 1050, 2350, 2700, 2900, 4750, 1050, 1700]);
     expect([price("he"), price("flash"), price("smoke"), price("molotov"), price("incendiary"), price("kevlar"), price("kevlar-helmet"), price("defuse-kit")]).toEqual([300, 200, 300, 400, 500, 650, 1000, 400]);
-    // Every entry sells an item the content has — but the defuse kit, whose item the bomb brings.
+    // Every entry sells an item the content has (the defuse kit's is the bomb's: content/strike-bomb.ts).
     const missing = BUYS.all.filter((b) => b.item !== undefined && !ITEMS.has(b.item)).map((b) => b.id);
-    expect(missing).toEqual(["defuse-kit"]);
+    expect(missing).toEqual([]);
     // Ours that CS2 never priced take their family's.
     expect([price("f2000"), price("m134")]).toEqual([price("m4a1s"), price("m249")]);
   });
@@ -108,7 +108,7 @@ describe("what is refused", () => {
     const { sim, a, b } = shop(1000);
     expect(buys(sim, b, "ak47", "molotov")).toEqual([BUY.Side, BUY.Side]);
     expect(buys(sim, a, "m4a4", "defuse-kit", "incendiary")).toEqual([BUY.Side, BUY.Side, BUY.Side]);
-    expect(buys(sim, b, "defuse-kit", "no-such-thing", "toString")).toEqual([BUY.None, BUY.None, BUY.None]);
+    expect(buys(sim, b, "no-such-thing", "toString")).toEqual([BUY.None, BUY.None]);
     expect(buys(sim, a, "glock-18", "ak47", "p250")).toEqual([BUY.Room, BUY.Money, BUY.Done]);
     expect([a.money, carries(a)]).toEqual([700, ["p250", "knife"]]);
     // Nothing was taken for what was refused.

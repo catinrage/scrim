@@ -10,7 +10,8 @@
  *
  * Its clocks are real seconds (the director's frame); each soldier's its own. Allocates nothing but the cues it plays.
  */
-import { WORK_SOUNDS } from "../client/looks/heist/sounds";
+import { WORK_SOUNDS, type WorkSound } from "../client/looks/heist/sounds";
+import { BOMB_WORK_SOUNDS } from "../client/looks/strike/sounds";
 import { makeCue, type Cue } from "./cue-table";
 import type { KnownSoldier } from "../sim/known";
 
@@ -31,6 +32,9 @@ interface Work {
 
 type Play = (cue: Cue) => void;
 
+/** The cue a work's sounds are: a lock's, unless the work says (the bomb's). */
+const cueOf = (sound: { readonly cue?: "lock" | "bomb" }): "lock" | "bomb" => sound.cue ?? "lock";
+
 export class WorkSounds {
   private readonly works = new Map<number, Work>();
 
@@ -43,7 +47,7 @@ export class WorkSounds {
   follow(soldiers: readonly Readonly<KnownSoldier>[], localId: number, lx: number, ly: number, dt: number, play: Play): void {
     for (const s of soldiers) {
       const b = s.alive ? s.busy : null;
-      const sound = b ? WORK_SOUNDS[b.what] : undefined;
+      const sound: (WorkSound & { readonly cue?: "lock" | "bomb" }) | undefined = b ? (BOMB_WORK_SOUNDS[b.what] ?? WORK_SOUNDS[b.what]) : undefined;
       if (!b || !sound || Math.hypot(s.x - lx, s.y - ly) > EARSHOT) {
         if (this.works.size > 0) this.works.delete(s.id);
         continue;
@@ -63,13 +67,13 @@ export class WorkSounds {
       if (passed > w.step) {
         w.step = passed;
         w.tick = Math.max(w.tick, sound.every[0]);
-        play(makeCue("lock", x, y, { z: HANDS.z, variant: sound.step, amount: progress, gain, local, source: s.id }));
+        play(makeCue(cueOf(sound), x, y, { z: HANDS.z, variant: sound.step, amount: progress, gain, local, source: s.id }));
         continue;
       }
       w.tick -= dt;
       if (w.tick > 0) continue;
       w.tick = sound.every[0] + Math.random() * (sound.every[1] - sound.every[0]);
-      play(makeCue("lock", x, y, { z: HANDS.z, variant: sound.rake, amount: progress, gain: gain * 0.8, local, source: s.id }));
+      play(makeCue(cueOf(sound), x, y, { z: HANDS.z, variant: sound.rake, amount: progress, gain: gain * 0.8, local, source: s.id }));
     }
   }
 }
