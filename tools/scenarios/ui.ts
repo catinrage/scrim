@@ -366,7 +366,8 @@ export const UI_SCENARIOS: Scenarios = patient({
     await run(page, `__scrim.game.sim.events.emit("step", { soldierId: 998, x: ${spot.x + 2.5}, y: ${spot.y + 0.5}, foot: 0, surface: "sand", speed: 4.6, loud: true })`);
     await step(page, 0.2);
     const mid = await get<{ pings: number; rings: number }>(page, "__scrim.ext.ui.stats()");
-    check(mid.pings === before.pings + 2 && mid.rings > before.rings, `a shot and a running step out of sight: 2 pings, ${mid.rings - before.rings} rings in the world`);
+    // (A running step is heard, never drawn: ui/ui-events.ts PING_RINGS.)
+    check(mid.pings === before.pings + 1 && mid.rings > before.rings, `a shot and a running step out of sight: 1 ping (the shot's), ${mid.rings - before.rings} rings in the world`);
     await shot(page, snap, "rings");
     await clip(page, "radar", 0, 0, 240, 240);
     await emit("explode", `grenadeId: 998, ownerId: 999, z: 0.1, radius: 4.5`);

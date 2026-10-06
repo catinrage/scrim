@@ -48,7 +48,8 @@ async function tunnelFight(page: Page, snap: (n: string) => Promise<void>, label
   await frameAt(page, snap, `${label}-fronts-spreading`, view);
   await run(page, `__scrim.game.puppets.delete(${viper})`);
   const n1 = await pings(page);
-  check(n1 - n0 >= 2, `${label}: unseen gunfire and running steps ping (${n1 - n0})`);
+  // (Its running steps are heard and ring nowhere: ui/ui-events.ts PING_RINGS. The gunfire rings.)
+  check(n1 - n0 >= 1, `${label}: unseen gunfire pings (${n1 - n0})`);
   await hold(page, 1.5);
 }
 

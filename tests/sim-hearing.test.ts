@@ -229,7 +229,7 @@ describe("the HUD's sound pings ask the same rule", () => {
   const unseen = (id: number, at: { x: number; y: number }): Listener => ({ localId: id, soundPings: true, ear: () => ({ x: at.x, y: at.y }), canSee: () => false, canSeeSoldier: () => false });
   const step = (s: Sim, x: number, y: number): void => s.events.emit("step", { soldierId: 77, x, y, foot: 0, surface: "sand", speed: 5, loud: true });
 
-  test("a running step out of sight rings within its reach — nearer through a wall, nearer in the rain, not at all for a deafened ear", () => {
+  test("a running step out of sight rings nowhere, though the local ear hears it (told by ear alone); a shot from there rings", () => {
     const s = house();
     const me = addAt(s, 3.5, 6.5);
     const ui = new UiEvents(s, unseen(me.id, me));
@@ -238,24 +238,17 @@ describe("the HUD's sound pings ask the same rule", () => {
       fn();
       return ui.counts.pings - before;
     };
-    // In the open (north along the yard).
-    expect(rings(() => step(s, 3.5, 1.5))).toBe(1);
-    // Through the room's wall: half of it.
-    ui.update(1);
-    expect(rings(() => step(s, 3.5 + PING_REACH.step * PLASTER - 0.5, 6.5))).toBe(1);
-    ui.update(1);
-    expect(rings(() => step(s, 3.5 + PING_REACH.step * PLASTER + 0.5, 6.5))).toBe(0);
-    // Rain and wind mask a step for the player as for a bot (the rule the match plays by).
-    s.dispatch({ type: "setRules", rules: { stepHearing: 0.25 } });
-    ui.update(1);
-    expect(rings(() => step(s, 3.5, 6.5 - 3))).toBe(1);
-    ui.update(1);
-    expect(rings(() => step(s, 3.5, 1.2))).toBe(0);
-    s.dispatch({ type: "setRules", rules: { stepHearing: 1 } });
-    // Deafened by a bang, the local ear hears nothing: no ring.
+    // In the open (north along the yard), well within its reach: heard by the rule, drawn as nothing.
+    expect(hearsAt(s, me.x, me.y, { x: 3.5, y: 1.5, reach: PING_REACH.step, masked: true })).toBeGreaterThan(0);
+    expect(rings(() => step(s, 3.5, 1.5))).toBe(0);
+    // Nor as a server sends it: the sound of a step nobody is put to.
+    expect(rings(() => s.events.emit("sound", { of: "step", x: 3.5, y: 1.5, z: 0, by: -1, foot: 0, surface: "sand", speed: 5 }))).toBe(0);
+    // A shot from the same place rings.
+    expect(rings(() => s.events.emit("shot", { soldierId: 77, weapon: "carbine", x: 3.5, y: 1.5, z: 1.2, angle: 0, burst: 1, mag: 20 }))).toBe(1);
+    // Deafened by a bang, the local ear hears nothing: no ring of the shot either.
     applyStatus(s, me, DEAFENED, 1, { source: "test", by: -1 });
     ui.update(1);
-    expect(rings(() => step(s, 3.5, 4.5))).toBe(0);
+    expect(rings(() => s.events.emit("shot", { soldierId: 77, weapon: "carbine", x: 3.5, y: 4.5, z: 1.2, angle: 0, burst: 1, mag: 20 }))).toBe(0);
   });
 
   test("someone else's noise rings while the local ear hears it: not through a thick wall", () => {

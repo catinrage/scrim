@@ -29,7 +29,7 @@ import { statusMod } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import type { SimEventMap, SimEventType } from "../sim/events";
 import { rosterRow } from "../sim/interest/roster";
-import { hearsAt, SOUNDS, type Sound } from "../sim/perception/hearing";
+import { hearsAt, SOUNDS, type Sound, type SoundDef } from "../sim/perception/hearing";
 import { pingSeenBy } from "../sim/pings";
 import { soundKind, soundRow } from "../sim/sounds";
 import { ownSoldier, type SimView } from "../sim/view";
@@ -113,9 +113,9 @@ export const PING_LIFE: Readonly<Record<PingKind, number>> = { shot: 1.3, blast:
 export const PING_HEARD = 0.06;
 /**
  * How far each kind of sound is made out by the local ear with nothing in the way (m): the hearing service's table
- * (sim/perception/hearing.ts SOUNDS `audible`: about 90 m for a shot, 132 m for a blast, 20 m for a running step —
- * where the audio still plays them). The service cuts it by the walls and shut doors between, the weather (a step)
- * and the ear's deafness, as it does for every listener.
+ * (sim/perception/hearing.ts SOUNDS `audible`: about 90 m for a shot, 132 m for a blast, 27 m for a running step —
+ * where the audio still plays them; a step rings nowhere: PING_RINGS). The service cuts it by the walls and shut
+ * doors between, the weather (a step) and the ear's deafness, as it does for every listener.
  */
 export const PING_REACH: Readonly<Record<PingKind, number>> = {
   shot: SOUNDS.shot.audible,
@@ -126,6 +126,18 @@ export const PING_REACH: Readonly<Record<PingKind, number>> = {
 };
 /** A shot through a suppressor pings only as close as the bots hear it (SOUNDS.silenced). */
 export const PING_REACH_SILENCED = SOUNDS.silenced.audible;
+const ringsOf = (row: SoundDef): boolean => row.ring !== false;
+/**
+ * Which kinds ring where they are heard and not seen: the hearing table's word (SOUNDS `ring`). A running step's is
+ * false — heard, played where it lands, never drawn (whoever made it; a decoy's false one too). A noise says for
+ * itself (its event's `ring`).
+ */
+export const PING_RINGS: Readonly<Record<PingKind, boolean>> = {
+  shot: ringsOf(SOUNDS.shot),
+  blast: ringsOf(SOUNDS.blast),
+  step: ringsOf(SOUNDS.step),
+  noise: true,
+};
 /** One ping per source and kind at most this often (s): a carbine burst is one ring, not ten. */
 export const PING_GAP = 0.3;
 /** Sounds nobody is put to (a server's: `by` −1) that ring out this near each other (m) within a gap are one thing's: one ring. */
@@ -217,6 +229,8 @@ export class UiEvents {
       // The player's own grenades never ping (it knows where it threw them); others' do, once per blast.
       this.on("explode", (e, unseen) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, unseen)),
       this.on("flash", (e, unseen) => this.hear(e.ownerId === listener.localId ? listener.localId : -1, e.x, e.y, "blast", e.z, PING_REACH.blast, false, unseen)),
+      // A running step: the local player's own is its noise (a mode that draws it: `ownNoise`); anyone else's is heard
+      // and drawn as nothing (PING_RINGS) — `hear` says so, by the hearing table's word.
       ev.on("step", (e) => {
         if (!e.loud) return;
         if (e.soldierId === listener.localId) this.ownStep(e.x, e.y);
@@ -457,18 +471,19 @@ export class UiEvents {
   }
 
   /**
-   * A sound the local player hears but cannot see becomes a ping: a shot or
-   * a step when its soldier is out of sight (eye to eye), a blast when the
-   * eye cannot see its point (`z` above the floor) — when the local ear hears
+   * A sound the local player hears but cannot see becomes a ping: a shot
+   * when its soldier is out of sight (eye to eye), a blast when the eye
+   * cannot see its point (`z` above the floor) — when the local ear hears
    * it (`heard`: its kind's reach, or `reach`: a shot through a suppressor
-   * carries less far).
+   * carries less far). A kind that draws no ring (PING_RINGS: a running
+   * step) is only heard: the audio plays it, nothing is drawn.
    */
   private hear(sourceId: number, x: number, y: number, kind: PingKind, z = 0, reach = PING_REACH[kind], fake = false, unseen = false): void {
     const l = this.listener;
     // (`fake`: a false sound of the local player's side — its own decoy's too —, shown whether or not the spot is
     // in sight: there is nobody there to see. `unseen`: a server's word that the local player did not see it — it
     // sent the sound in the event's place —, so the eye is not asked again.)
-    if (!l.soundPings || (sourceId === l.localId && !fake)) return;
+    if (!l.soundPings || !PING_RINGS[kind] || (sourceId === l.localId && !fake)) return;
     const ear = l.ear();
     if (!ear || !(this.heard(ear, x, y, reach, kind === "step") || (fake && sourceId === l.localId))) return;
     if (!fake && !unseen && (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined))) return;
@@ -495,9 +510,9 @@ export class UiEvents {
   }
 
   /**
-   * A sound with no body to it: heard — and rung — as the event it sounds as (a shot by its gun's reach, a running
-   * step). One whose maker is nobody (`by` −1: a server's word that the local player sees nobody make it — a shot out
-   * of sight, a decoy's) rings whether or not the spot is in sight.
+   * A sound with no body to it: heard — and rung — as the event it sounds as (a shot by its gun's reach; a running
+   * step, which rings nowhere). One whose maker is nobody (`by` −1: a server's word that the local player sees nobody
+   * make it — a shot out of sight, a decoy's) rings whether or not the spot is in sight.
    */
   private hearSound(e: SimEventMap["sound"]): void {
     const fake = this.falseAt !== null && this.falseAt.x === e.x && this.falseAt.y === e.y;

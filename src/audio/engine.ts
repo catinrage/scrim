@@ -43,6 +43,7 @@
  *   reverb ───┘                                                         (the match's mix ends here)
  */
 import { clamp } from "../core/math";
+import { aroundPanner, faceTheScreen } from "./around";
 import { makeImpulse, makeNoise } from "./buffers";
 import type { EchoTap } from "./echoes";
 import { SoundGuard, type Bus, type FaultWord, type GuardStats, type MixPoint } from "./guard";
@@ -76,6 +77,9 @@ export interface ChannelOptions {
   /** Seconds it rings (voice budget). */
   dur: number;
   priority?: boolean;
+  // appended (footsteps heard all round the head)
+  /** Placed all round the head by the placement's direction (audio/around.ts: an HRTF panner), not panned by screen x. */
+  around?: boolean;
 }
 
 const MASTER_LEVEL = 0.8;
@@ -426,10 +430,8 @@ export class AudioCore {
     lp.type = "lowpass";
     lp.frequency.value = p.cutoff;
     lp.Q.value = 0.5;
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = p.pan;
     out.gain.value = p.gain;
-    input.connect(lp).connect(pan).connect(out).connect(this.sfx);
+    input.connect(lp).connect(this.panner(ctx, p, opts.around === true)).connect(out).connect(this.sfx);
     const sendLevel = opts.reverb * (0.6 + enclosure) * (p.muffled ? 0.5 : 1);
     if (sendLevel > 0.005) {
       const send = ctx.createGain();
@@ -437,6 +439,16 @@ export class AudioCore {
       out.connect(send).connect(this.reverbIn);
     }
     return voice;
+  }
+
+  /** A voice's panner: all round the head where it says so and has a way it lies (audio/around.ts), else the stereo pan. */
+  private panner(ctx: BaseAudioContext, p: Placement, around: boolean): AudioNode {
+    const x = p.dirX ?? 0;
+    const y = p.dirY ?? 0;
+    if (around && (x !== 0 || y !== 0)) return aroundPanner(ctx, x, y);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = p.pan;
+    return pan;
   }
 
   /**
@@ -556,6 +568,8 @@ export class AudioCore {
     this.brown = makeNoise(ctx, true);
     this.impulse = makeImpulse(ctx, REVERB_SECONDS);
     this.openMix(ctx);
+    // The listener as the overhead camera sees it: screen-up ahead (a footstep behind is behind).
+    faceTheScreen(ctx);
   }
 
   /** The master chain (audio/master-chain.ts), and the guard's taps on its two ends. */

@@ -211,7 +211,9 @@ export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho 
   if (cue.name === "tinnitus") return null;
   const info = CUE_INFO[cue.name];
   const enclosure = room?.enclosure ?? 0;
-  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? ECHO_TAIL : 0), priority: cue.local }, enclosure, at);
+  // (All round the head where its info says so — somebody else's footstep —; the local player's own stays centred.)
+  const around = info.around === true && cue.positional && !cue.local;
+  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? ECHO_TAIL : 0), priority: cue.local, around }, enclosure, at);
   if (!v) return null;
   RECIPES[cue.name](core, v.input, v.t, cue);
   if (cue.echo && room && room.taps.length > 0 && p.distance < ECHO_FAR) {

@@ -206,6 +206,12 @@ export interface CueInfo {
    * that variant of the cue is such a tone (absent: every one).
    */
   readonly through?: { readonly cutoff: number; readonly variant?: string };
+  /**
+   * Placed all round the head, not only left and right (appended: footsteps are told by ear alone — the owner,
+   * 2026-10-06): somebody else's is played through an HRTF panner from where it lies, the listener facing the
+   * screen's top (audio/around.ts) — ahead and behind as well as either side. The local player's own stays centred.
+   */
+  readonly around?: boolean;
 }
 
 const r = (half: number, max: number): Reach => ({ half, max });
@@ -242,7 +248,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   death: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyFall: { kind: "body", reach: r(4, 30), dur: 0.7, reverb: 0.15 },
   dummyUp: { kind: "foley", reach: r(3, 20), dur: 0.5, reverb: 0.1 },
-  step: { kind: "step", reach: r(3, 24), dur: 0.25, reverb: 0.08 },
+  // A running step, as CS's: clear to about 22 m, fading past 25, gone at 32 (where it is made out: SOUNDS.step
+  // `audible`, sim/perception/hearing.ts — what a server sends) — and from all round the head.
+  step: { kind: "step", reach: r(3, 32), dur: 0.25, reverb: 0.08, around: true },
   // The crouch round: cloth and kit shifting as a soldier goes down or stands up — soft, heard close by only.
   rustle: { kind: "foley", reach: r(1.5, 9), dur: 0.4, reverb: 0.05 },
   // The item mechanics (Phase 3): a revolver's hammer drawn back; a selector's click, a suppressor's thread and seat.
