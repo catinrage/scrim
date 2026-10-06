@@ -23,7 +23,7 @@ function resumed(sim: Sim): Sim {
 
 describe("a snapshot of a night", () => {
   test("taken mid-night — the Hollow awake, the fallen waiting to rise — plays on, tick for tick, to the same end", () => {
-    const sim = nightSim({ seed: 7, ai: true, options: { timeLimit: 150, wakeAfter: 20, intermission: 0 } });
+    const sim = nightSim({ seed: 11, ai: true, options: { timeLimit: 150, wakeAfter: 20, intermission: 0 } });
     // Into the night, until someone is down and waits to rise.
     runTo(sim, 25);
     while (!night(sim).waiting.some((w) => w.rise === 1) && sim.state.time < 140) runTo(sim, sim.state.time + 0.25);

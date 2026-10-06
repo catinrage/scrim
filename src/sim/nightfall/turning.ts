@@ -2,7 +2,8 @@
  * Becoming Hollow (Nightfall: sim/nightfall/types.ts):
  *
  * - **The wake** (`wake`, once the first minute is over): one survivor in eight — at least one, never the last — turns
- *   where it stands, picked by the gameplay dice among the living survivors in roster order; the gun in its hands falls.
+ *   where it stands, picked by the gameplay dice among the living survivors in roster order, stirred by where they
+ *   stand and look (`stirOf`); the gun in its hands falls.
  * - **A fall** (`fell`, from the mode's `onKill`): a survivor who falls waits `riseAfter` s and rises Hollow where it
  *   fell; a Hollow that falls waits `hollowBack` s and comes back at the dark edge. Who felled it is kept (the result's
  *   "who turned whom").
@@ -83,12 +84,30 @@ export function wakeCount(st: Readonly<NightfallState>, living: number): number 
   return Math.min(living - 1, Math.max(1, Math.floor(living * st.wakeShare + 1e-9)));
 }
 
-/** The Hollow wake: the dice pick who turns among the living survivors (roster order), each turning where it stands. */
+/**
+ * What the evening made of the dice (0..1): the living survivors' places and aims at the wake, hashed. A match's seed
+ * is the same from one match on a page to the next (sim/sim.ts DEFAULT_SEED) and nothing draws on the gameplay dice
+ * before the wake: on the dice alone the same seat — the player's, first in the roster — would turn every night. What
+ * the players did in the first minute is the match's own, and a replay does it again.
+ */
+export function stirOf(living: readonly Readonly<Pick<Soldier, "x" | "y" | "aim">>[]): number {
+  let h = 0x811c9dc5;
+  for (const s of living) {
+    h = Math.imul(h ^ Math.round(s.x * 32), 0x01000193);
+    h = Math.imul(h ^ Math.round(s.y * 32), 0x01000193);
+    h = Math.imul(h ^ Math.round(s.aim * 1024), 0x01000193);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+/** The Hollow wake: the dice, stirred by the evening, pick who turns among the living survivors (roster order), each turning where it stands. */
 export function wake(ctx: SimContext, st: NightfallState): number {
   const living = ctx.state.soldiers.filter((s) => s.alive && player(s) && isSurvivor(s));
   const n = wakeCount(st, living.length);
+  const stir = stirOf(living);
   for (let i = 0; i < n; i++) {
-    const k = Math.min(living.length - 1, Math.floor(nextRandom(ctx.state) * living.length));
+    const r = nextRandom(ctx.state) + stir;
+    const k = Math.min(living.length - 1, Math.floor((r - Math.floor(r)) * living.length));
     const [s] = living.splice(k, 1);
     turnHollow(ctx, st, s!, TURN_HOW.Wake);
   }

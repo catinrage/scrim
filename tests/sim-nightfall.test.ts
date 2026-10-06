@@ -87,6 +87,23 @@ describe("the Hollow wake", () => {
     const picks = new Set([11, 12, 13, 14, 15, 16].map((seed) => pick(seed).join()));
     expect(picks.size).toBeGreaterThan(1);
   });
+
+  test("one seed, the evening played otherwise, picks otherwise: the player first in the roster is not the one who always turns", () => {
+    // A page's match always has the same seed: the first minute's moves stir the dice.
+    const pick = (step: number): number => {
+      const sim = nightSim({ survivors: 0, options: { wakeAfter: 1 } });
+      const me = place(sim, STREET.x + step * 0.37, STREET.y, { name: "Me", isBot: false });
+      for (let i = 0; i < 7; i++) place(sim, LANE.x + i, LANE.y, { name: `b${i}` });
+      runTo(sim, 1.1);
+      const turned = night(sim).turns.map((t) => t.id);
+      expect(turned.length).toBe(1);
+      return turned[0] === me.id ? -1 : turned[0]!;
+    };
+    expect(pick(3)).toBe(pick(3));
+    const picks = Array.from({ length: 12 }, (_, i) => pick(i));
+    expect(new Set(picks).size).toBeGreaterThan(2);
+    expect(picks.filter((p) => p === -1).length).toBeLessThan(6);
+  });
 });
 
 describe("the fallen rise", () => {
@@ -167,7 +184,7 @@ describe("light and dark", () => {
   });
 
   test("the Hollow make out a body the dark hides at 13 m; a soldier's eyes at the night's range", () => {
-    const sim = nightSim({ survivors: 0, options: { wakeAfter: 0, timeLimit: 60 } });
+    const sim = nightSim({ survivors: 0, options: { wakeAfter: 1000, timeLimit: 60 } });
     const hollow = place(sim, STREET.x, STREET.y, { team: NIGHTFALL_SIDE.Hollow });
     // (Players: a bot carries its light on at night, thinking or not.)
     const ada = place(sim, STREET.x + 10, STREET.y, { name: "Ada", isBot: false });
