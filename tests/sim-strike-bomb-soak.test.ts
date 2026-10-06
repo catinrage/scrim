@@ -14,17 +14,14 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { strikeProblems } from "../src/sim/strike/invariants";
-import { STRIKE } from "../src/sim/teams/mode-strike";
 import { TICK_DT } from "../src/sim/types";
-import { objectiveCommands } from "./strike-bomb-driver";
+import { objectiveCommands, scriptedStrike } from "./strike-bomb-driver";
 import { bombsOf } from "./strike-bomb-fixtures";
-import { withTestMode } from "./test-kinds";
 
 const MAP = parseMap(DUST_STRIKE);
 
-/** Strike whose bots leave the bomb alone (see the header): the mode names no brain of its own for them. */
-const { brain: _bombPlay, ...plain } = STRIKE;
-const SCRIPTED = withTestMode({ ...plain, id: "test-strike-scripted", name: "Strike (the bomb scripted)" });
+/** Strike whose bots leave the bomb to the script (see the header). */
+const SCRIPTED = scriptedStrike("test-strike-scripted-soak");
 
 interface Tally {
   planted: number;

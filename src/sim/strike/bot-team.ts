@@ -180,8 +180,10 @@ function defenceCall(ctx: SimContext, s: Soldier, m: StrikeMind): number {
 /** The site the bomb is seen heading to by defender `s`'s side: its carrier in the team's sight, or the bomb lying in its own (-1: none, or near none). */
 function bombSeen(ctx: SimContext, s: Soldier): number {
   let at: { x: number; y: number } | null = null;
+  // (The team's own records: what its side has seen.)
+  const team = s.team;
   for (const r of ctx.state.sightings) {
-    if (r.team !== s.team || !r.seen) continue;
+    if (r.team !== team || !r.seen) continue;
     const o = ctx.state.soldiers.find((x) => x.id === r.id);
     if (o?.alive && bombCarried(o)) at = r;
   }
@@ -195,9 +197,10 @@ function bombSeen(ctx: SimContext, s: Soldier): number {
 /** How many living enemies of `s` its team has seen within `near` m of region `r` in the last `fresh` s. */
 export function foesSeenAt(ctx: SimContext, s: Soldier, r: Region, near: number, fresh: number): number {
   const now = ctx.state.time;
+  const team = s.team;
   let n = 0;
   for (const rec of ctx.state.sightings) {
-    if (rec.team !== s.team || now - rec.at > fresh) continue;
+    if (rec.team !== team || now - rec.at > fresh) continue;
     const o = ctx.state.soldiers.find((x) => x.id === rec.id);
     if (o?.alive && (inRegion(r, rec.x, rec.y) || smath.hypot(rec.x - r.x, rec.y - r.y) <= near)) n++;
   }
