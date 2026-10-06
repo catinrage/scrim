@@ -23,7 +23,8 @@ import { OWN_DROP_WAIT } from "../src/sim/pickup";
 import type { SimEventMap } from "../src/sim/events";
 import { BOMB_KIND, BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { strikeOf } from "../src/sim/strike/state";
-import { STRIKE_PHASE, type StrikeState } from "../src/sim/strike/types";
+import { STRIKE_MODE, STRIKE_PHASE, type StrikeState } from "../src/sim/strike/types";
+import { modeHudOf } from "../src/client/looks/mode-huds";
 import { blow } from "./damage-fixtures";
 import { gamesToEnd } from "./game-fixtures";
 
@@ -319,5 +320,41 @@ describe("Strike in a game joined over a link of ping 100 ± 10", () => {
     expect([resets.n, w.wiped.n - wipedBefore, corpses()]).toEqual([1, 1, 0]);
     const drawn = game.interp.pose(me, game.sim.soldier(me)!.x, game.sim.soldier(me)!.y, 0, 0, game.driver.alpha, { x: 0, y: 0, z: 0, angle: 0 });
     expect(Math.hypot(drawn.x - sim.soldier(me)!.x, drawn.y - sim.soldier(me)!.y)).toBeLessThan(0.05);
+  }, 60_000);
+
+  test("the half and the match's end as she sees them: her team's side and look exchanged, the results up, the next match on the same teams", () => {
+    const w = joined({ bots: "2v2", maxPlayers: 2, restartAfter: 1, modeOptions: { freezeTime: 1, roundTime: 60, overTime: 1, buyTime: 5, scoreLimit: 2 } }, 0);
+    const { game, sim } = w;
+    const me = game.localId;
+    const hud = () => modeHudOf(STRIKE_MODE).model(game.sim.state, me)!;
+    expect(hud().scores.map((t) => [t.label, t.mine, t.note?.split(" · ")[0]])).toEqual([
+      ["Raiders", true, "Attack"],
+      ["Task Force", false, "Defend"],
+    ]);
+    // Her side takes the first round; the half: her team is the Task Force now, defending, in its look.
+    w.framesUntil(() => strike(game.sim).phase === STRIKE_PHASE.Live, 200);
+    for (const s of sim.state.soldiers) if (s.team === 1) applyDamage(sim, s.id, blow({ damage: 500 }));
+    w.framesUntil(() => strike(game.sim).round === 2, 400);
+    w.frames(10);
+    expect(hud().scores.map((t) => [t.label, t.value, t.mine, t.note?.split(" · ")[0]])).toEqual([
+      ["Task Force", 1, true, "Defend"],
+      ["Raiders", 0, false, "Attack"],
+    ]);
+    const mine = game.sim.soldier(me)!;
+    expect([mine.team, game.sim.state.teams[0]!.def, mine.money, mine.items.some((i) => i.def === "c4")]).toEqual([0, "taskforce", 800, false]);
+    expect(game.interp.own).toMatchObject({ id: me, predicted: true });
+    // The other side takes the second: one each of two — a draw, and the results are up.
+    w.framesUntil(() => strike(game.sim).phase === STRIKE_PHASE.Live, 200);
+    for (const s of sim.state.soldiers) if (s.team === 0) applyDamage(sim, s.id, blow({ damage: 500 }));
+    w.framesUntil(() => game.matchOver, 400);
+    expect(hud().banner).toMatchObject({ eyebrow: "Match over", title: "Draw", outcome: "draw" });
+    // The next match, a moment later: she plays on the team she had, its first side again, up and predicted.
+    w.framesUntil(() => !game.matchOver, 3 * FPS);
+    w.frames(20);
+    // (A match begun again deals its seats again: her soldier is a new one, of her team.)
+    const now = game.localId;
+    expect([now >= 0, strike(game.sim).round, strike(game.sim).phase, game.sim.soldier(now)?.name, game.sim.soldier(now)?.team, game.sim.soldier(now)?.alive, game.sim.state.teams[0]!.def]).toEqual([true, 1, STRIKE_PHASE.Freeze, "Ada", 0, true, "raiders"]);
+    expect(game.interp.own).toMatchObject({ id: now, predicted: true });
+    expect(w.log.some((l) => l.includes("starts over"))).toBe(true);
   }, 60_000);
 });
