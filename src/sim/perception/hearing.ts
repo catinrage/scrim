@@ -22,8 +22,9 @@
  * It is the tiles' rule alone, like sight's: a shut door is a wall-high tile of its definition's material
  * (sim/doors/door.ts), an open one is floor — nothing here knows a door.
  *
- * What is not behind it: how loud the audio plays a sound (src/audio: its own curve and one muffle for any wall; a
- * test holds SOUNDS' `audible` to it), and a drone's buzz, which comes down through the air (sim/bot-drone.ts).
+ * What is not behind it: how loud the audio plays a sound (src/audio: its own curve and one muffle for any wall — but
+ * a narrow, high tone's, a bomb's beep, which takes `soundThrough`'s share: audio/cue-table.ts `through`; a test holds
+ * SOUNDS' `audible` to it), and a drone's buzz, which comes down through the air (sim/bot-drone.ts).
  *
  * Pure questions: nothing is written, no randomness is drawn.
  */

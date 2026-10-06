@@ -197,6 +197,15 @@ export interface CueInfo {
    * send-off the other's arrival.
    */
   readonly byVariant?: boolean;
+  /**
+   * A narrow, high tone that the one muffle of any wall (audio/spatial.ts WALL_CUTOFF: a 750 Hz low-pass) would erase
+   * whole — a bomb's beeper (appended: its owner heard nothing one tile behind a wall). Through what stands between it
+   * keeps its top up to `cutoff` (Hz), and loses what the hearing rule says the walls take of a sound
+   * (sim/perception/hearing.ts `soundThrough`: a metre of sandstone a half, two walls a quarter, never under a fifth)
+   * instead of the one wall's gain: muffled and quieter, fading with each wall, never lost (CS's C4). `variant`: only
+   * that variant of the cue is such a tone (absent: every one).
+   */
+  readonly through?: { readonly cutoff: number; readonly variant?: string };
 }
 
 const r = (half: number, max: number): Reach => ({ half, max });
@@ -347,9 +356,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   raise: { kind: "foley", reach: r(4.5, 38), dur: 1.6, reverb: 0.3 },
   // (what an area raises) A hedge forcing its way up, or going: wood and leaves, heard across a yard.
   hedge: { kind: "foley", reach: r(5, 40), dur: 1.9, reverb: 0.18 },
-  // (Strike's bomb) A beep made to carry — the fuse's: made out across a site and a street, through a wall's worth of
-  // what stands between —; the tape and the cutters, at arm's length.
-  bomb: { kind: "grenade", reach: r(12, 70), dur: 0.3, reverb: 0.2, gap: 0.04 },
+  // (Strike's bomb) A beep made to carry — the fuse's: made out across a site and a street, and through the walls it
+  // keeps its pitch (`through`: a 2.7 kHz tone the one wall muffle would erase) —; the keypad and the cutters, at arm's length.
+  bomb: { kind: "grenade", reach: r(12, 70), dur: 0.3, reverb: 0.2, gap: 0.04, through: { cutoff: 3200, variant: "beep" } },
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },

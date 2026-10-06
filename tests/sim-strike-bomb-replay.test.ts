@@ -97,7 +97,8 @@ describe("a recorded match with a bomb in it", () => {
   test(
     "bots five against five on Dust Yard, the objective played as a player plays it — planted every round, defused in some, let go off in others: the replay checks",
     () => {
-      const recipe: ReplayRecipe = { mode: STRIKE_MODE, map: "dust-yard", bots: [5, 5], seed: 19, options: { modeOptions: { scoreLimit: 3, freezeTime: 2, overTime: 1, roundTime: 60 } } };
+      // (A seed whose match has a round ended by the bomb — re-chosen when crouch cover came: the fights went otherwise.)
+      const recipe: ReplayRecipe = { mode: STRIKE_MODE, map: "dust-yard", bots: [5, 5], seed: 20, options: { modeOptions: { scoreLimit: 3, freezeTime: 2, overTime: 1, roundTime: 60 } } };
       const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
       const recorder = new ReplayRecorder(sim, recipe);
       const plan = { site: (round: number) => round, defuse: (round: number) => round % 2 === 0 };

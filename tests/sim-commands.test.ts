@@ -115,7 +115,7 @@ describe("the vertical aim (Command.aimZ): one rule with chest to chest", () => 
     expect(of(log, "impact")[0]!.x).toBeCloseTo(8.5, 9);
   });
 
-  test("a crouched soldier behind a low wall: chest to chest strikes the wall; aimed over it at his head, it clears the wall and hits", () => {
+  test("a crouched soldier behind a low wall: chest to chest strikes the wall; aimed over it at his head, it clears the wall and flies over him (crouch cover: he is all under its top)", () => {
     for (const aimZ of [undefined, 1.0]) {
       const sim = lanes();
       const s = addAt(sim, 2.5, LANE.lowWall + 0.5);
@@ -133,12 +133,10 @@ describe("the vertical aim (Command.aimZ): one rule with chest to chest", () => 
         expect(of(log, "bullet")[0]!.end).toBe("wall");
         expect(of(log, "hit")).toHaveLength(0);
       } else {
-        expect(of(log, "bullet")[0]!.end).toBe("body");
-        const hit = of(log, "hit")[0]!;
-        expect(hit.targetId).toBe(t.id);
-        // Where the line crossed into him: above the wall's top, below his (1.2 m crouched).
-        expect(hit.z).toBeGreaterThan(0.95);
-        expect(hit.z).toBeLessThan(1.2);
+        // Over the wall's top (0.95 m) right in front of him, the line is over his (0.9 m crouched) too.
+        expect(of(log, "bullet")[0]!.end).not.toBe("body");
+        expect(of(log, "hit")).toHaveLength(0);
+        expect(of(log, "impact").filter((e) => e.x >= 9.99 && e.x <= 11.01)).toHaveLength(0);
       }
     }
   });
