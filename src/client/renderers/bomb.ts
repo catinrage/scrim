@@ -3,7 +3,7 @@
  * definition) — larger than life, so it reads from the camera's height.
  *
  *  - **Carried**, it is slung on its carrier's back, strapped across the shoulder blades and leaning out from them, drawn just
- *    after the body (as the heist's loot bag is). Only its own side knows it is there (sim/interest/kinds.ts): nobody else is sent it.
+ *    after the body (as the heist's loot bag is), as the carrier is: its side always, anyone else eye to eye (as in CS).
  *  - **Lying** — dropped, or defused — it is on the floor where it is; a dropped one wears a slow ring in its team's
  *    colour on the ground, so its side finds it.
  *  - **Planted**, its light blinks with each beep of its fuse (the sim's own schedule, sim/strike/bomb-read.ts
@@ -18,7 +18,8 @@ import { lastBeep } from "../../sim/strike/bomb-read";
 import { BOMB_STATE, type BombEntity } from "../../sim/strike/bomb-types";
 import { roundLive, strikeOf } from "../../sim/strike/state";
 import { BOMBS } from "../../sim/content";
-import type { Known } from "../../sim/known";
+import type { Known, KnownSoldier } from "../../sim/known";
+import { eyeHeight } from "../../sim/stance";
 import { ownSoldier } from "../../sim/view";
 import { BOMB_LOOKS } from "../looks/strike/looks";
 import { BOMB_LIGHT } from "../looks/strike/models";
@@ -32,6 +33,7 @@ import { livePose } from "../rig/anchors";
 import type { RigPose } from "../rig/body";
 import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
+import { seenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
 
 /** Where a carried bomb rides (body space, the chest's frame): behind the chest, between the shoulder blades, its length across the back. */
@@ -71,6 +73,13 @@ export function slungOn(rig: RigPose, out: Spot): Spot {
   return out;
 }
 
+/** Is carrier `s` drawn for the local player: itself and its friends always, anyone else eye to eye (the soldiers' own fog of war). */
+function carrierSeen(ctx: ClientContext, s: KnownSoldier): boolean {
+  if (s.id === ctx.localId) return true;
+  const me = ownSoldier(ctx.sim, ctx.localId);
+  return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+}
+
 /** Does the fuse tick: the round is live (a world that is no match of Strike's — a test's — says nothing against it)? One that is won stands silent. */
 function ticking(ctx: ClientContext): boolean {
   const st = strikeOf(ctx.sim.state);
@@ -100,6 +109,12 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
         const c = look.ring.color;
         ctx.glow.spawn({ x: e.x, y: e.y, z: ctx.sim.map.groundAt(e.x, e.y) + RING.z, life: RING.life, size: RING.from, sizeEnd: look.ring.size, color: [c[0] * k, c[1] * k, c[2] * k], kind: GLOW_KIND.Front, stretch: 0.08, fadeIn: 0.02, fadeOut: RING.life * 0.7 });
       }
+    },
+    visible(ctx, e, pose) {
+      // Carried: as its carrier is seen — its own side always, anyone else eye to eye; lying: the entities' own rule.
+      const s = e.state === BOMB_STATE.Carried ? ctx.sim.soldier(e.carrier) : undefined;
+      if (s) return carrierSeen(ctx, s);
+      return seenByEye(ctx, e.owner, e.team, pose.x, pose.y, pose.z + 0.2);
     },
     draw(ctx, frame, e, pose, out, cam) {
       const look = BOMB_LOOKS[e.def];

@@ -1,6 +1,6 @@
 /**
  * Who knows what of the bomb (docs/plan principle 6; sim/interest/kinds.ts, event-classes.ts, sim/field-groups.ts):
- * a carried bomb is its side's and nobody else's; a dropped one is its side's and whoever sees the place's; a planted
+ * a carried bomb is its side's, and anyone else's who sees its carrier (it is on his back, as in CS); a dropped one is its side's and whoever sees the place's; a planted
  * one — and a defused one — is everyone's, wherever it is. What happens to it is told the same way: who has it, its
  * side's; where it fell, whoever sees the place; its planting and its end, everyone.
  */
@@ -53,12 +53,17 @@ describe("the bomb's fields' groups", () => {
 });
 
 describe("a carried bomb", () => {
-  test("its own side knows it — the carrier, a team mate who cannot see him, a spectator — and the other side does not, in plain sight of him or not", () => {
-    const { served, carrier, mate, d, e } = scene();
+  test("its own side knows it — the carrier, a team mate who cannot see him, a spectator —; the other side sees it on his back while it sees him, and knows nothing of it once it does not", () => {
+    const { sim, served, carrier, mate, d, e } = scene();
     served.step();
-    for (const id of [carrier.id, mate.id, -1]) expect([id, bombIn(served, id)?.state, bombIn(served, id)?.carrier]).toEqual([id, BOMB_STATE.Carried, carrier.id]);
-    // (The plain-sight enemy `e` sees the carrier himself: not what is on his back.)
-    for (const id of [d.id, e.id]) expect([id, bombIn(served, id)]).toEqual([id, undefined]);
+    // `e` sees the carrier in plain sight, and its team sees what it sees (team sight: `d` behind the block knows the body too).
+    for (const id of [carrier.id, mate.id, -1, e.id, d.id]) expect([id, bombIn(served, id)?.state, bombIn(served, id)?.carrier]).toEqual([id, BOMB_STATE.Carried, carrier.id]);
+    // Out of every enemy's sight, the carrier's bomb is gone from their shares (nothing is kept of a thing on a back); his side still has it.
+    stand(sim, e, 31.5, 9.5);
+    served.step();
+    served.step();
+    for (const id of [e.id, d.id]) expect([id, bombIn(served, id)]).toEqual([id, undefined]);
+    for (const id of [carrier.id, mate.id, -1]) expect([id, bombIn(served, id)?.state]).toEqual([id, BOMB_STATE.Carried]);
     // The server's own is not in anyone's share.
     expect("beepAt" in bombIn(served, carrier.id)!).toBe(false);
   });

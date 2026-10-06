@@ -10,6 +10,7 @@ import { defuseTime, plantable } from "../sim/strike/bomb-read";
 import { BOMB_STATE, type BombEntity } from "../sim/strike/bomb-types";
 import { strikeOf } from "../sim/strike/state";
 import { STRIKE_PHASE } from "../sim/strike/types";
+import { friendly } from "../sim/teams/teams";
 import type { SimView } from "../sim/view";
 
 /** How the line is toned (css/strike.css): what is carried or lies, a fuse running, the last of it, safe. */
@@ -30,13 +31,15 @@ export const knownBomb = (sim: SimView): Known<BombEntity> | undefined => sim.wo
 const metres = (m: number): string => (m < 1 ? "here" : `${Math.round(m)} m`);
 
 /** The line for the bomb as `viewer` knows it at sim time `now`, or null: it has nothing to say (no bomb known; a match that is over). */
-export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | "x" | "y">> | undefined, now: number): BombLine | null {
+export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | "team" | "x" | "y">> | undefined, now: number): BombLine | null {
   const st = strikeOf(sim.state);
   const e = knownBomb(sim);
   if (!st || !e || st.phase === STRIKE_PHASE.End) return null;
   switch (e.state) {
     case BOMB_STATE.Carried: {
       if (viewer && e.carrier === viewer.id) return { text: "You carry the bomb", tone: "carry" };
+      // (An enemy who sees the carrier sees it on his back, and the HUD says nothing of it: who carries it is his side's to be told.)
+      if (viewer && !friendly(sim.state, viewer, { id: e.owner, team: e.team })) return null;
       const name = sim.state.soldiers.find((s) => s.id === e.carrier)?.name;
       return { text: name ? `${name} carries the bomb` : "The bomb is carried", tone: "carry" };
     }

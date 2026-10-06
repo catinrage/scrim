@@ -18,9 +18,11 @@ import { bombOf, DEFUSE, FUSE, holdUse, KIT, liveRound, PLANT, plantedRound, sta
 import { kill, SPOT } from "./strike-fixtures";
 
 describe("the HUD's line for the bomb", () => {
-  test("carried: by you, or by a team mate by name; nothing in a match without one", () => {
-    const { sim, carrier, mate } = liveRound(2);
+  test("carried: by you, or by a team mate by name; nothing to the other side", () => {
+    const { sim, carrier, mate, def } = liveRound(2);
     expect(bombLine(sim, carrier, sim.state.time)).toEqual({ text: "You carry the bomb", tone: "carry" });
+    // An enemy who sees the carrier sees it on his back: the HUD tells him nothing of it.
+    expect(bombLine(sim, def[0]!, sim.state.time)).toBeNull();
     expect(bombLine(sim, mate!, sim.state.time)).toEqual({ text: `${carrier.name} carries the bomb`, tone: "carry" });
     expect(bombLine(sim, undefined, sim.state.time)?.tone).toBe("carry");
   });

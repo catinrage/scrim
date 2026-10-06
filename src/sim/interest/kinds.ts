@@ -238,10 +238,11 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   }),
   [SAFE.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
   [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
-  // Carried, it is its side's and no one else's (a side always knows its own things); lying, it is seen where it lies, and
-  // nobody keeps what it saw: it may be picked up out of sight; planted or defused, it is everyone's — wherever it is.
+  // Carried, it is on its carrier's back: its side knows it always, anyone else while it sees him (as in CS). Lying, it is
+  // seen where it lies, and nobody keeps what it saw: it may be picked up out of sight. Planted or defused, it is
+  // everyone's — wherever it is.
   [BOMB_KIND]: kind<BombEntity>({
-    sees: (at, e) => (e.state === BOMB_STATE.Carried ? false : e.state === BOMB_STATE.Dropped ? point(at, e.x, e.y, e.z + MID) : true),
+    sees: (at, e) => (e.state === BOMB_STATE.Carried ? at.eyes.has(e.carrier) : e.state === BOMB_STATE.Dropped ? point(at, e.x, e.y, e.z + MID) : true),
     everywhere: (_at, e) => e.state === BOMB_STATE.Planted || e.state === BOMB_STATE.Defused,
   }),
   [BUILDING.id]: kind<BuildingEntity>({
