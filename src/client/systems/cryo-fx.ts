@@ -136,6 +136,11 @@ export function cryoSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the shocks. */
+  const clear = (): void => {
+    lights.clear();
+    shocks.clear();
+  };
   return {
     name: "cryo",
     attach(ctx) {
@@ -161,10 +166,7 @@ export function cryoSystem(): ClientSystem {
           const s = ctx.sim.soldier(e.targetId);
           if (s) thaw(ctx, s, look);
         }),
-        ev.on("reset", () => {
-          lights.clear();
-          shocks.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -176,6 +178,7 @@ export function cryoSystem(): ClientSystem {
       lights.draw(out.lights);
       shocks.draw(out.shocks);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

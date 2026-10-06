@@ -229,6 +229,8 @@ export function fieldSystem(): ClientSystem {
         out.lights.add(h.light);
       }
     },
+    // A new round takes the same (client/round-clean.ts).
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

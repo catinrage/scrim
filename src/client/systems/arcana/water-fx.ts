@@ -174,6 +174,15 @@ export function waterFxSystem(): ClientSystem {
     return undefined;
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the shocks, the ripples, the steam, the wading, the rings, the fires put out. */
+  const clear = (): void => {
+    shocks.clear();
+    ripples.clear();
+    steams.clear();
+    wades.clear();
+    rings.clear();
+    fires.clear();
+  };
   return {
     name: "water-fx",
     attach(ctx) {
@@ -199,14 +208,7 @@ export function waterFxSystem(): ClientSystem {
           wades.delete(e.soldierId);
           rings.delete(e.soldierId);
         }),
-        ev.on("reset", () => {
-          shocks.clear();
-          ripples.clear();
-          steams.clear();
-          wades.clear();
-          rings.clear();
-          fires.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx, frame) {
@@ -221,6 +223,7 @@ export function waterFxSystem(): ClientSystem {
     draw(_ctx, _frame, out) {
       shocks.draw(out.shocks);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

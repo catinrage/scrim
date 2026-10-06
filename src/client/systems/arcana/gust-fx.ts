@@ -135,6 +135,10 @@ export function gustFxSystem(): ClientSystem {
     }
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the shocks. */
+  const clear = (): void => {
+    shocks.clear();
+  };
   return {
     name: "gust-fx",
     attach(ctx) {
@@ -150,7 +154,7 @@ export function gustFxSystem(): ClientSystem {
           air(ctx, e, L);
           tear(ctx, e, L);
         }),
-        ev.on("reset", () => shocks.clear()),
+        ev.on("reset", clear),
       );
     },
     update(_ctx, frame) {
@@ -159,6 +163,7 @@ export function gustFxSystem(): ClientSystem {
     draw(_ctx, _frame, out) {
       shocks.draw(out.shocks);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

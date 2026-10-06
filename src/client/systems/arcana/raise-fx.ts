@@ -295,6 +295,8 @@ export function raiseSystem(): ClientSystem {
         ctx.glow.emit({ x: r.x, y: r.y, z: 0.05, size: 1.1, color: scaled(r.look.color, 0.34 * (1 - u) * k), alpha: 1, kind: GLOW_KIND.Glow });
       }
     },
+    // A new round takes the same (client/round-clean.ts).
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

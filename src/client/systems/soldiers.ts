@@ -275,6 +275,15 @@ export function soldierSystem(): ClientSystem {
     } else if (b.seen >= 0.02) fading.push({ body: b, soldier: fell });
   }
 
+  /** What the fallen left behind goes (a restart, a new round: client/round-clean.ts): the bodies lying and fading, the ghosts, the blasts on them. */
+  function forgetLeftBehind(): void {
+    fading.length = 0;
+    ghosts.clear();
+    corpses.length = 0;
+    blasts.length = 0;
+    clearFallen();
+  }
+
   function attach(ctx: ClientContext): void {
     const ev = ctx.sim.events;
     teams = ctx.sim.state;
@@ -428,13 +437,9 @@ export function soldierSystem(): ClientSystem {
       barrels.clear();
       bodies.clear();
       presence.clear();
-      fading.length = 0;
-      ghosts.clear();
-      corpses.length = 0;
-      blasts.length = 0;
       flashes.clear();
       clearPoses();
-      clearFallen();
+      forgetLeftBehind();
       clearCues();
     });
     registerDebug("soldier", {
@@ -778,6 +783,7 @@ export function soldierSystem(): ClientSystem {
     attach,
     update,
     draw,
+    clearRound: forgetLeftBehind,
     dispose() {
       for (const u of unsub) u();
       unsub.length = 0;

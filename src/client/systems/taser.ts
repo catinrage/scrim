@@ -213,6 +213,13 @@ export function taserSystem(): ClientSystem {
     snaps.push({ x, y, z, until: now + SNAP_TIME, look });
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the wires in flight, stuck and lying, the snaps. */
+  const clear = (): void => {
+    flying.length = 0;
+    stuck.length = 0;
+    lying.length = 0;
+    snaps.length = 0;
+  };
   return {
     name: "taser",
     attach(ctx) {
@@ -275,12 +282,7 @@ export function taserSystem(): ClientSystem {
           for (let i = flying.length - 1; i >= 0; i--) if (flying[i]!.shooter === e.soldierId) flying.splice(i, 1);
           for (let i = stuck.length - 1; i >= 0; i--) if (stuck[i]!.shooter === e.soldierId || stuck[i]!.target === e.soldierId) stuck.splice(i, 1);
         }),
-        ev.on("reset", () => {
-          flying.length = 0;
-          stuck.length = 0;
-          lying.length = 0;
-          snaps.length = 0;
-        }),
+        ev.on("reset", clear),
       );
       registerDebug("taser", { stats: () => ({ ...stats }) });
     },
@@ -392,6 +394,7 @@ export function taserSystem(): ClientSystem {
         }
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

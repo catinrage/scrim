@@ -113,6 +113,12 @@ export function beamsSystem(): ClientSystem {
     }
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the beams shown, the burns cooling on what they struck, the vents' heat. */
+  const clear = (): void => {
+    views.clear();
+    burns.clear();
+    vents.clear();
+  };
   return {
     name: "beams",
     attach(ctx) {
@@ -132,11 +138,7 @@ export function beamsSystem(): ClientSystem {
           burns.forget(e.soldierId);
           vents.forget(e.soldierId);
         }),
-        ev.on("reset", () => {
-          views.clear();
-          burns.clear();
-          vents.clear();
-        }),
+        ev.on("reset", clear),
       );
       registerDebug("beams", {
         stats: () => ({ ...stats, shown: views.size }),
@@ -206,6 +208,7 @@ export function beamsSystem(): ClientSystem {
       for (const s of burns.stamps) out.decals.push(s);
       burns.stamps.length = 0;
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

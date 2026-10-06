@@ -455,6 +455,14 @@ export function vehicleFxSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the tyres' tracks, the wrecks' fires and their lights, the fireballs, the heat haze. */
+  const clear = (): void => {
+    tracks.clear();
+    burning.clear();
+    lights.length = 0;
+    fireballs.clear();
+    hazes.clear();
+  };
   return {
     name: "vehicle-fx",
     attach(ctx) {
@@ -468,13 +476,7 @@ export function vehicleFxSystem(): ClientSystem {
           burning.delete(e.entityId);
           hazes.delete(e.entityId);
         }),
-        ev.on("reset", () => {
-          tracks.clear();
-          burning.clear();
-          lights.length = 0;
-          fireballs.clear();
-          hazes.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx, f) {
@@ -518,6 +520,7 @@ export function vehicleFxSystem(): ClientSystem {
         out.lights.add(l);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

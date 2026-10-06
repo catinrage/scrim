@@ -261,6 +261,8 @@ export function rewindSystem(): ClientSystem {
       if (dissolve) out.post.afterimage = Math.max(out.post.afterimage, DISSOLVE * Math.pow(1 - dissolve.age / dissolve.life, 1.5));
       else if (armed(ctx)) out.post.captureAfterimage = true;
     },
+    // A new round takes the same (client/round-clean.ts).
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

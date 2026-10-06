@@ -59,6 +59,11 @@ export function deployablesSystem(): ClientSystem {
   /** Seconds to the next dust puff, per soldier planting. */
   const digging = new Map<number, number>();
   const offs: (() => void)[] = [];
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the marks waiting, the digging. */
+  const clear = (): void => {
+    fx?.reset();
+    digging.clear();
+  };
   return {
     name: "deployables",
     attach(ctx) {
@@ -73,10 +78,7 @@ export function deployablesSystem(): ClientSystem {
         ev.on("explode", (e) => {
           if (deployableBlast(env, e)) stats.blasts++;
         }),
-        ev.on("reset", () => {
-          env.reset();
-          digging.clear();
-        }),
+        ev.on("reset", clear),
       );
       registerDebug("deployables", debugApi(ctx, stats));
     },
@@ -94,6 +96,7 @@ export function deployablesSystem(): ClientSystem {
       satchelLeds(ctx, frame.time);
       marker(ctx, frame.time);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
