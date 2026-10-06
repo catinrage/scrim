@@ -81,6 +81,7 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
+import { HullView, vehicleHullModel } from "./vehicle-hull";
 import { ControlPicker } from "./take-control";
 import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
 import { ownSoldier } from "../sim/view";
@@ -132,6 +133,8 @@ export class GameUi {
   readonly callout: ModeCallout;
   readonly statuses: StatusRow;
   readonly worn: WornRow;
+  /** The hull's health of the vehicle the local player rides in (ui/vehicle-hull.ts). */
+  readonly hull: HullView;
   layer: Layer = "none";
   private played = 0;
   /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
@@ -176,6 +179,7 @@ export class GameUi {
     this.radar = new Radar(this.hud.root, ctx.sim.map, { team: (t) => teamCss(teams, t), group: (g) => teamCss(teams, teamOfGroup(teams, g)) });
     this.channel = new ChannelBar(this.hud.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     this.statuses = new StatusRow(this.hud.vitals);
+    this.hull = new HullView(this.hud.vitals);
     this.worn = new WornRow(this.hud.arms);
     this.feed = new KillFeed(root);
     // Under the mode's banner: a guard's mark never stands over a result.
@@ -353,6 +357,7 @@ export class GameUi {
       });
       this.channel.render(me, frame.alpha);
       this.statuses.render(statusChips(me));
+      this.hull.render(vehicleHullModel(ctx.sim, me));
       this.worn.render(me.alive ? wornChips(me) : []);
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
       // Flying a drone, its feed's HUD is the screen's (ui/drone-feed.ts): the soldier's crosshair and arms give way.
@@ -370,6 +375,7 @@ export class GameUi {
       this.targeting.render(tg, w, h, frame.time);
     } else {
       this.crosshair.place(0, 0, false);
+      this.hull.render(null);
       this.targeting.render(null, w, h, 0);
       this.droneFeed.render(null, w, h, 0);
       this.airLock.render(null, 0);

@@ -14,7 +14,9 @@ tank is next (it needs a tracked drive and a turret with two mounts: see the rec
   nobody bumps into them, no name tag. The Humvee's gunner stands up through the roof ring, a body out in the open.
 - **Driving.** `W` throttle, `S` brake then reverse, `A`/`D` steer, `Space` the handbrake (the rear lets go: a slide),
   `H` the horn. The camera rises a little and leads the way the vehicle goes. The HUD shows the vehicle, its speed and
-  hull, the seats and who is in them.
+  hull, the seats and who is in them: everyone aboard — driver, passengers, the gunner — sees the hull's health over
+  their own (`ui/vehicle-hull.ts`, as the drone's feed shows its airframe: a bar, the share left, amber smoking, red
+  burning with the word to get out); nobody outside is told it.
 - **The gunner** (seat 2 of the Humvee) turns the M2 with the mouse all round (it holds its bearing as the hull turns
   under it), fires with the left click, `R` changes the belt; `Crouch` drops into the hull (no firing).
 - **Collisions.** Walls and tall blocks stop a hull, low walls too (it cannot climb sandbags); it glances off at a

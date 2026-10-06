@@ -10,7 +10,6 @@ import { boardingSeat, VEHICLE } from "../sim/vehicles/vehicle";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { iconOf } from "../client/looks";
 import { forwardSpeed } from "../sim/vehicles/drive";
-import { VEHICLE_STATE } from "../sim/vehicles/types";
 import type { HudModel } from "./format";
 import type { Known, KnownEntity, OwnSoldier } from "../sim/known";
 
@@ -33,8 +32,8 @@ export function vehicleHint(_sim: SimView, s: Readonly<OwnSoldier>, e: KnownEnti
 
 /**
  * The arms block of a soldier in a vehicle's seat with no gun (its wheel, a passenger's): the vehicle — its icon and
- * name, its speed (km/h) where a gun's mode goes, and its hull's damage as the heat bar (burning red once it is on
- * fire). Null when `s` rides nothing.
+ * name, its speed (km/h) where a gun's mode goes. (Its hull's health is a block of its own over the health, for all
+ * aboard: ui/vehicle-hull.ts.) Null when `s` rides nothing.
  */
 export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): HudModel | null {
   const e = s.seat >= 0 ? sim.world.get(s.seat) : undefined;
@@ -55,8 +54,8 @@ export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): 
     throws: false,
     nextKey: null,
     scoped: false,
-    heat: 1 - v.hp / def.hp,
-    overheated: v.state === VEHICLE_STATE.Burning,
+    heat: -1,
+    overheated: false,
     mode: `${kmh} km/h`,
   };
 }
