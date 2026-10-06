@@ -14,7 +14,6 @@
 import type { SimEventMap } from "../../sim/events";
 import { eyeHeight } from "../../sim/stance";
 import { shieldOf } from "../../sim/melee/shield-plate";
-import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf, type ShieldLook } from "../looks";
 import { drawLying, drawModel, NO_ANIM2, placeOf, type ModelPlace } from "../looks/model-draw";
@@ -28,7 +27,7 @@ import { TracerClock } from "../tracer";
 import { scale, SPARK } from "./effects-palette";
 import { addMark, faceAt, markOf, onShield, shieldPlace, type Mark, type ShieldPlace } from "./shield-marks";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** What each bearer's shield keeps: which one it is (its uid), its marks. */
 interface Held {
@@ -120,11 +119,9 @@ export function shieldsSystem(): ClientSystem {
     }
   }
 
-  /** The soldiers system's fog of war: the local player and friends always, anyone else seen eye to eye. */
+  /** The soldiers system's fog of war: the local player always, anyone else — friend or foe — seen eye to eye. */
   function visible(ctx: ClientContext, s: KnownSoldier): boolean {
-    if (s.id === ctx.localId) return true;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
+    return seenByLocal(ctx, s);
   }
 
   function update(_ctx: ClientContext, frame: FrameInfo): void {

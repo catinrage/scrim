@@ -24,7 +24,6 @@ import { modelRow } from "../looks/models";
 import { MAG_STATE } from "../rig/body";
 import { loaderHand, loaderHolds, mountAt, mountFrame, mountLook, onGun, type MountFrame } from "../mounts";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import type { ClientContext, FrameInfo } from "../system";
 import { inFrame } from "../../sim/seats/mount";
 import { DRAW_SCALE } from "../rig/space";
@@ -33,7 +32,6 @@ import type { DrawLists } from "../frame-builder";
 import type { MountLook } from "../looks/emplacement-looks";
 import type { EntityRenderer } from "./types";
 import type { Known } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
 
 /** Draw orders: the base and the brass on the floor (under a loose weapon, 3), the gun among the soldiers (6). */
 export const EMPLACEMENT_ORDER = { base: 2.2, brass: 2.3, gun: 5.8 } as const;
@@ -218,20 +216,14 @@ function drawRounds(out: DrawLists, cam: CameraView, e: Known<EmplacementEntity>
 const spot = { x: 0, y: 0 };
 const hand = { x: 0, y: 0, z: 0 };
 
-const side = { id: -1, team: -1 };
-
-/** Someone mans `e` whom the local eye cannot see (an enemy out of its sight: the soldiers' own rule). */
+/** Someone mans `e` whom the local eye cannot see (out of its sight, friend or foe: the soldiers' own rule). */
 function crewHidden(ctx: ClientContext, e: Known<EmplacementEntity>): boolean {
   const vis = ctx.visibility;
   if (!vis.enabled) return false;
-  const me = ownSoldier(ctx.sim, ctx.localId);
   for (const id of e.seats) {
     if (id < 0 || id === ctx.localId) continue;
     const s = ctx.sim.soldier(id);
     if (!s?.alive) continue;
-    side.id = s.id;
-    side.team = s.team;
-    if (me && friendly(ctx.sim.state, me, side)) continue;
     if (!vis.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id)) return true;
   }
   return false;

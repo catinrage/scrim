@@ -12,7 +12,6 @@
  * (their kit is the sim's to drop). `__scrim.ext.worn.stats()`.
  */
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
@@ -23,7 +22,7 @@ import { DRAW_SCALE } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { wornNow, wornPlace, type WornPlace } from "../worn";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 export interface WornStats {
   drawn: number;
@@ -41,11 +40,9 @@ export function wornKitSystem(): ClientSystem {
   const lit: [number, number, number, number] = [0, 1, 0, 0];
   const unlit: [number, number, number, number] = [0, 0, 0, 0];
 
-  /** The soldiers system's fog of war: the local player and friends always, anyone else seen eye to eye. */
+  /** The soldiers system's fog of war: the local player always, anyone else — friend or foe — seen eye to eye. */
   function visible(ctx: ClientContext, s: KnownSoldier): boolean {
-    if (s.id === ctx.localId) return true;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+    return seenByLocal(ctx, s);
   }
 
   function draw(ctx: ClientContext, _frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {

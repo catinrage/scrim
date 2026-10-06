@@ -9,7 +9,7 @@ import type { RGB } from "../../core/math";
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
 import { rosterRow } from "../../sim/interest/roster";
-import { friendly, type Side } from "../../sim/teams/teams";
+import type { Side } from "../../sim/teams/teams";
 import { NO_TEAM } from "../../sim/types";
 import type { LightInput, LightList } from "../frame-builder";
 import type { Particles } from "../particles";
@@ -362,8 +362,9 @@ export class FxEnv {
 
   /**
    * Fog of war: an effect at (x, y), `z` above the floor, of anyone but the
-   * local player's friends (itself, its team, its allies: sim/teams/teams.ts
-   * `friendly`), where the local eye cannot see it (the line rule from the
+   * local player — an enemy's or a friend's (the world under the fog shows
+   * what the player's own eyes see: an ally's flash in the fog would show
+   * where it is) —, where the local eye cannot see it (the line rule from the
    * eye: a muzzle flash over a low wall is seen, a spark at its far foot is
    * not) is not drawn (explosion light and sound never hide). Counts what it
    * hides.
@@ -385,7 +386,7 @@ export class FxEnv {
     const vis = this.ctx.visibility;
     if (!vis.enabled || side === null) return false;
     const me = ownSoldier(this.ctx.sim, this.ctx.localId);
-    if (!me || friendly(this.ctx.sim.state, me, side)) return false;
+    if (!me || side.id === me.id) return false;
     if (soldier ? vis.canSeeSoldier(x, y, z >= 0 ? z : undefined, side.id >= 0 ? side.id : undefined) : vis.canSee(x, y, z)) return false;
     this.stats.hidden++;
     return true;

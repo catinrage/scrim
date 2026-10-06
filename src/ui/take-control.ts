@@ -16,13 +16,13 @@
 import type { ClientContext, FrameInfo } from "../client/system";
 import { teamCss } from "../client/looks/team-looks";
 import { rosterOf, rosterRow } from "../sim/interest/roster";
-import { eyeHeight } from "../sim/stance";
 import { friendly, teamDef } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { el } from "./dom";
 import type { Control } from "./form";
 import type { KnownSoldier, KnownState } from "../sim/known";
 import { ownSoldier, type SimView } from "../sim/view";
+import { seenByLocal } from "../client/seen";
 
 /** How near the pointer's point (at chest height) must come to a soldier's centre to pick it (m). */
 export const PICK_REACH = 0.9;
@@ -203,12 +203,11 @@ export class ControlPicker {
     this.label.textContent = `Play as ${target.name}`;
   }
 
-  /** The living soldier under the screen point (u, v), if the player sees it (a friend, or drawn by the fog of war): not itself. */
+  /** The living soldier under the screen point (u, v), if the player sees it (drawn by the fog of war, friend or foe): not itself. */
   private under(ctx: ClientContext, u: number, v: number, aspect: number): KnownSoldier | null {
     const world = ctx.camera.screenToWorld(u, v, aspect, AIM_HEIGHT);
     const st = ctx.sim.state;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    const shown = (s: KnownSoldier): boolean => s.id !== ctx.localId && ((me !== undefined && friendly(st, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id));
+    const shown = (s: KnownSoldier): boolean => s.id !== ctx.localId && seenByLocal(ctx, s);
     return soldierAt(st.soldiers, world.x, world.y, shown);
   }
 }
