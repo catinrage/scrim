@@ -78,14 +78,17 @@ const LYING_PARTS = ["pelvis", "chest", "head"] as const;
 
 /**
  * Where fallen `pose` (body space, as drawn) lies for an eye that sees
- * world points `canSee` says it does: the first of its pelvis, chest and
- * head in sight, into `out` (world), and true; else its pelvis, and false.
+ * world points `canSee` says it does — each part asked at the height it is
+ * drawn at (`z`, m over the floor: the line rule to a body lying in a low
+ * wall's shadow is the floor's, not a standing body's): the first of its
+ * pelvis, chest and head in sight, into `out` (world), and true; else its
+ * pelvis, and false.
  */
-export function lyingPoint(pose: RigPose, canSee: (x: number, y: number) => boolean, out: { x: number; y: number }): boolean {
+export function lyingPoint(pose: RigPose, canSee: (x: number, y: number, z: number) => boolean, out: { x: number; y: number }): boolean {
   for (const part of LYING_PARTS) {
     const x = pose[part].x * DRAW_SCALE.xy;
     const y = pose[part].y * DRAW_SCALE.xy;
-    if (canSee(x, y)) {
+    if (canSee(x, y, Math.max(0, pose[part].z * DRAW_SCALE.z))) {
       out.x = x;
       out.y = y;
       return true;

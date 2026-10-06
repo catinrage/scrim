@@ -21,7 +21,6 @@ import { DAMAGE_TYPES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { held, spent } from "../../sim/items/inventory";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
 import { lookOf, strikesOnAndOn, type TrailLook } from "../looks";
 import { drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
@@ -35,7 +34,7 @@ import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { budgeted, TIER } from "./effects-core";
 import { BLOOD, scale, SPARK } from "./effects-palette";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** How long after a swing its tip is followed (s): the machete's sweep is over by then. */
 const SWING_FOLLOW = 0.4;
@@ -135,11 +134,9 @@ export function meleeFxSystem(): ClientSystem {
     registerDebug("meleeFx", { stats: () => ({ ...stats }) });
   }
 
-  /** The local player, friends, and whoever the local eye sees (the soldiers' fog of war). */
+  /** The local player, and whoever — friend or foe — the local eye sees (the soldiers' fog of war). */
   function seen(ctx: ClientContext, s: KnownSoldier): boolean {
-    if (s.id === ctx.localId) return true;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s));
+    return seenByLocal(ctx, s);
   }
 
   /** A saw's teeth on a wall: sparks thrown back along the chain's run, and a gouge now and then. */

@@ -71,6 +71,8 @@ export const HANDS_EVENTS: ReadonlyMap<SimEventType, Pairing> = new Map<SimEvent
   ["toggle", { ...SLOW, key: (e) => `${text(e.item)}:${text(e.what)}:${text(e.mode)}:${text(e.on)}` }],
   ["use", { ...SLOW, key: (e) => text(e.item) }],
   ["overheat", { ...SLOW, key: (e) => `${text(e.item)}:${text(e.locked)}` }],
+  // (appended) An en-bloc clip thrown out: its ping on the frame of the last shot, or of the reload's start.
+  ["clip", { ...SLOW, key: (e) => `${text(e.weapon)}:${text(e.rounds)}` }],
 ]);
 
 /**

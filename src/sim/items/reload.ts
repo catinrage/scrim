@@ -18,6 +18,7 @@
  */
 import type { SimContext } from "../context";
 import type { AmmoUse, ItemDef, ReloadDef } from "./types";
+import { throwPartClip } from "./clip";
 import { mountOf, ownHands, type Hands, type HandState } from "./wielder";
 import { scopeTo } from "./zoom";
 import type { ReloadStage, SimRules, Soldier } from "../state";
@@ -69,11 +70,13 @@ export function canReload(item: ItemInstance | null, ammo: AmmoUse | undefined, 
   return rules.infiniteAmmo || item.reserve > 0;
 }
 
-export function startReload(ctx: SimContext, w: Hands, def: ItemDef): void {
+/** Begin reloading `def` (`item`: what is loaded — a part-spent en-bloc clip in it is thrown out first: ./clip.ts). */
+export function startReload(ctx: SimContext, w: Hands, def: ItemDef, item?: ItemInstance | null): void {
   scopeTo(ctx, w, 0);
   w.hands.reloadStage = "start";
   w.hands.reloadTimer = stageDuration(reloadOf(def), "start");
   ctx.emit("reload", { soldierId: w.id, weapon: def.id, stage: "start", ...mountOf(w) });
+  if (item) throwPartClip(ctx, w, item, def);
 }
 
 /** Stop a soldier's reload in progress (a switch, a pickup, death). Rounds already loaded stay loaded. */

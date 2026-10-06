@@ -383,7 +383,7 @@ export class GameUi {
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null, ctx.latency);
-    // Friends' tags always (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
+    // Friends' tags where the eye sees them (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
     // — but under the sandbox's debug view (its operator's, in a mode that has the tools), and for a watcher with no body.
     const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
     const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && modeHasTools(st.mode.id));

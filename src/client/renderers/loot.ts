@@ -21,7 +21,6 @@ import { isHeld } from "../../sim/damage/status";
 import { inSafe, LOOT } from "../../sim/heist/loot";
 import type { LootEntity } from "../../sim/heist/types";
 import { eyeHeight } from "../../sim/stance";
-import { friendly } from "../../sim/teams/teams";
 import { LOOT_LOOKS } from "../looks/heist/looks";
 import { BAG } from "../looks/heist/models";
 import { drawModel, placeOf } from "../looks/model-draw";
@@ -37,7 +36,7 @@ import { seenByEye } from "./fog";
 import { SAFE_ORDER } from "./safe";
 import type { EntityRenderer } from "./types";
 import type { Known, KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { seenByLocal } from "../seen";
 
 /** Where a carried bag rides (body space, the chest's frame): behind the chest and a little under the shoulders, slung a little askew across the back. */
 export const SLUNG = { back: -0.2, down: -0.16, askew: 0.28 } as const;
@@ -69,11 +68,9 @@ const place = placeOf();
 const spot = (): Spot => ({ x: 0, y: 0, z: 0, yaw: 0 });
 const at: Spot = spot();
 
-/** The soldiers system's fog of war: the local player and its friends always, anyone else eye to eye (and lit, in the dark). */
+/** The soldiers system's fog of war: the local player always, anyone else — friend or foe — eye to eye (and lit, in the dark). */
 function carrierSeen(ctx: ClientContext, s: KnownSoldier): boolean {
-  if (s.id === ctx.localId) return true;
-  const me = ownSoldier(ctx.sim, ctx.localId);
-  return (me !== undefined && friendly(ctx.sim.state, me, s)) || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
+  return seenByLocal(ctx, s);
 }
 
 /** Where a bag rides on a pose (world, into `out`): slung behind the chest, its length across the back. */

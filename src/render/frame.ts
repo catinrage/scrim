@@ -305,6 +305,12 @@ export interface PostParams {
   scopeLane?: number;
   /** Scoped and moving: how blurred the view through the scope is (0 sharp .. 1 fully blurred). */
   scopeBlur?: number;
+  // appended (the binoculars)
+  /**
+   * The mask's shape: 0 (or missing) a rifle scope's circle and reticle; 1 binoculars — two circles of `scopeRadius`
+   * side by side round the aim (glsl/post.ts BINOCULAR_SPREAD), no reticle.
+   */
+  scopeShape?: number;
   // appended (Phase 6: equipment; P7d: status looks — client/systems/kit-view.ts)
   /** Night vision, 0 off .. 1 on: the green phosphor view (glsl/post.ts nightVision); `nvFlare` its warm-up flare. */
   nv?: number;

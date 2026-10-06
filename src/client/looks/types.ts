@@ -16,7 +16,7 @@
 import type { RGB } from "../../core/math";
 import type { ItemId } from "../../sim/items/types";
 import type { SplashLook } from "../wall-splash";
-import type { WorkStyleId } from "./manner-types";
+import type { WorkStyleId, WornLook } from "./manner-types";
 import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
@@ -43,9 +43,10 @@ export type IconId = string;
 /**
  * How the rig holds it (client/rig/holds.ts HOLDS): rifles grip and foregrip, the pistol two hands, a blade and a
  * grenade the right hand; a machine gun low on its sling, braced (`lmg`); a minigun at the hip, the off hand on its
- * carrying handle (`hip`); a chainsaw low in both hands, the bar forward (`saw`).
+ * carrying handle (`hip`); a chainsaw low in both hands, the bar forward (`saw`); a pair of binoculars in both hands
+ * at the chest, raised to the eyes while looked through (`binoculars`: its hold's `raised`).
  */
-export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hip" | "saw";
+export type HoldStyleId = "rifle" | "pistol" | "blade" | "grenade" | "lmg" | "hip" | "saw" | "binoculars";
 /**
  * How the rig reloads it (client/rig/reloads.ts), from its model's anchors:
  * a magazine at a rifle's tilt with the off hand on the charging handle, at a
@@ -173,6 +174,12 @@ export interface GunLook {
   readonly glow?: { readonly perShot: number; readonly cool: number };
   /** A belt's links, thrown down and forward out of the gun with every `every`-th shot (half-width, stretch, albedo). */
   readonly links?: { readonly every: number; readonly width: number; readonly stretch: number; readonly color: RGB };
+  // appended (an en-bloc clip: the M1 Garand's)
+  /**
+   * Its clip thrown up out of the action (the sim's `clip` event: the last round, or a reload throwing a part-spent one
+   * out) — half-width, stretch, albedo —, spinning, to clatter down by the shooter's feet (client/systems/effects-clip.ts).
+   */
+  readonly clip?: { readonly width: number; readonly stretch: number; readonly color: RGB };
 }
 
 /**
@@ -642,6 +649,18 @@ export interface ItemLook {
   // appended (sound made visible — a wave that sweeps out and its echoes …: looks/types-sonic.ts)
   /** What sound shows and sounds for it: the wave it sends out and the echoes that wave leaves. */
   readonly sonic?: SonicLooks;
+  // appended (the binoculars)
+  /**
+   * Where it rides on the body while it is carried and the hands do not hold it (a pair of binoculars on their strap:
+   * client/systems/worn-kit.ts draws its model there, on every soldier, whatever its team wears).
+   */
+  readonly worn?: WornLook;
+  /**
+   * What looking through it shows (its zoom, client/systems/effects-post.ts): a rifle scope's circle, its reticle
+   * and the line of fire when absent; `binoculars` the two overlapping circles of a pair of eyepieces, no reticle and
+   * no line of fire (nothing is fired).
+   */
+  readonly view?: "binoculars";
   // appended (Strike's bomb: client/systems/deployables.ts)
   /**
    * A deployable put down otherwise than a mine is (absent: as a mine is): `mark` false — no marker on the floor where it

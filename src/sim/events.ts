@@ -773,6 +773,12 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * plate never breaks since 2026-10-06 — always 0, 0 and false.)
    */
   reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
+  // --- appended (an en-bloc clip: sim/items/clip.ts)
+  /**
+   * Soldier `soldierId`'s `weapon` threw its en-bloc clip out: `rounds` 0 as its last round left it (an M1 Garand's
+   * ping), more when a reload threw a part-spent one out with them still in it.
+   */
+  clip: { soldierId: number; weapon: ItemId; rounds: number; mountId?: number };
 }
 
 export type SimEventType = keyof SimEventMap;

@@ -135,18 +135,18 @@ describe("three teams through the real Game", () => {
   });
 });
 
-describe("the fog of war asks the relations", () => {
-  test("a teammate behind a wall is drawn; in a free-for-all the same soldier is hidden like any enemy", () => {
-    const behindWall = (freeForAll: boolean): number => {
+describe("the fog of war shows a teammate as it shows an enemy", () => {
+  test("a teammate behind a wall is hidden like any enemy (the owner, 2026-10-06: the fog shows no ally out of sight), in a free-for-all or not; in sight it is drawn", () => {
+    const drawn = (freeForAll: boolean, x: number): number => {
       const { game, renderer } = headlessGame({ map: PHYS_DEF, teams: ["raiders", "taskforce"], freeForAll, bots: [1, 0], settings: { botsAi: false, fogOfWar: true } });
       const mate = game.sim.state.soldiers.find((s) => s.isBot)!;
-      // The tall wall at x 16 (y 4–9) between them.
+      // The tall wall at x 16 (y 4–9) between them at x 19.5; none at x 14.5.
       game.teleport(13.5, 6.5);
-      game.teleport(19.5, 6.5, mate.id);
+      game.teleport(x, 6.5, mate.id);
       for (let i = 0; i < 40; i++) game.advance(1 / 60);
       return renderer.frames.at(-1)!.entities.filter((e) => e.shader === "soldier" && e.params[3] !== 1).length;
     };
-    expect(behindWall(false)).toBe(1);
-    expect(behindWall(true)).toBe(0);
+    expect([drawn(false, 19.5), drawn(true, 19.5)]).toEqual([0, 0]);
+    expect([drawn(false, 15.2), drawn(true, 15.2)]).toEqual([1, 1]);
   });
 });

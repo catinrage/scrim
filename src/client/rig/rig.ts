@@ -57,6 +57,8 @@ const BUILDING_WORK: ReadonlySet<string> = new Set(["build", "repair", "dismantl
 
 export type { RigInput } from "./body";
 
+/** How fast a hold that rises goes up to its raised spot and back (1/s: about a fifth of a second). */
+const RAISE_RATE = 14;
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
 const KICK_IMPULSE = 62;
 /** From this long after the blow (s) the fall lies still: its last pose is kept (death.ts FALL_TIME, and a margin). */
@@ -123,6 +125,8 @@ export class SoldierRig {
   private readonly now = manner();
   /** How far it is bound, eased (bound.ts). */
   private bound = 0;
+  /** How far what it holds is raised to its hold's `raised` spot (binoculars to the eyes), eased. */
+  private raise = 0;
 
   constructor(
     readonly id: number,
@@ -174,6 +178,7 @@ export class SoldierRig {
     this.breath.still = this.breath.weight = this.breath.exertion = 0;
     resetManner(this.manner);
     this.bound = 0;
+    this.raise = 0;
   }
 
   // ------------------------------------------------------------------ events
@@ -472,6 +477,9 @@ export class SoldierRig {
     a.mode = inp.mode;
     a.mount = inp.mount ?? null;
     a.empty = inp.empty ?? false;
+    // Looking through it (its scope up): a hold that rises goes up to the eyes (binoculars), and comes down again.
+    this.raise = damp(this.raise, (inp.scope ?? 0) > 0 && hold.raised ? 1 : 0, RAISE_RATE, dt);
+    a.raise = this.raise;
     // A riot shield up on the off arm, or slung (rig/shield-arm.ts); a bash thrusts it out.
     this.shieldUp = easeShield(this.shieldUp, inp.shield, dt);
     const bash = this.actions.bash;

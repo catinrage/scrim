@@ -417,6 +417,9 @@ export const EVENT_RULES: Rules = {
     sound: 40,
     hush: { projectileId: NOBODY, ownerId: NOBODY, attackerId: NOBODY, mountId: undefined },
   },
+  // An en-bloc clip thrown out of a rifle: seen with the body, its ping heard as far as the audio carries it (the
+  // tell that a Garand is empty: src/audio/cue-table.ts `clip`).
+  clip: { to: "heard", body: (e) => e.soldierId, sound: 34, hush: { soldierId: NOBODY, mountId: undefined } },
   // A match of rounds moving on is everyone's news; what a soldier is paid, and what it pays, is its own.
   strike: PUBLIC,
   money: { to: "owner", of: (e) => [e.soldierId] },

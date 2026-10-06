@@ -70,6 +70,12 @@ export interface HoldPlacement {
   /** The elbows' bend out and down (a pistol's arms reach further forward, elbows in). */
   readonly elbowL: number;
   readonly elbowR: number;
+  // appended (the binoculars)
+  /**
+   * Where the grip goes while its holder looks through it (scoped: the sim's `scope` level above 0), eased there and
+   * back (rig-arms.ts): binoculars raised to the eyes. Absent: the hold stays where it is (a sniper's scope).
+   */
+  readonly raised?: { readonly forward: number; readonly up: number };
 }
 
 export const HOLDS: Readonly<Record<HoldStyleId, HoldPlacement>> = {
@@ -86,6 +92,23 @@ export const HOLDS: Readonly<Record<HoldStyleId, HoldPlacement>> = {
   // (Phase 4) A chainsaw low in both hands: the right on the rear handle at the hip, the left over the wrap handle,
   // the bar straight out along the aim, the shoulders square to its weight.
   saw: { forward: 0.1, right: 0.14, up: 0.98, shoulderYaw: 0.18, stanceYaw: 0.4, bladed: true, freeHand: P(0.2, -0.2, 1.1), yawOffset: 0, inHand: false, elbowL: -0.55, elbowR: 0.55 },
+  // (the binoculars) In both hands at the chest, a hand round each barrel, the pair square in front of the body (the
+  // grip on the right barrel, half the pair's span right of the middle); looked through, raised to the eyes, the
+  // elbows out, the shoulders square.
+  binoculars: {
+    forward: 0.25,
+    right: 0.036,
+    up: 1.2,
+    shoulderYaw: 0.04,
+    stanceYaw: 0.12,
+    bladed: false,
+    freeHand: P(0.2, -0.2, 1.1),
+    yawOffset: 0,
+    inHand: false,
+    elbowL: -0.75,
+    elbowR: 0.75,
+    raised: { forward: 0.14, up: 1.55 },
+  },
 };
 
 /** Each look's hold with its offset, made once (the rig asks every frame). */

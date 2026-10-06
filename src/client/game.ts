@@ -69,6 +69,7 @@ import type { SettingsHost } from "./config/host";
 import { savedFields } from "./config/store";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
+import { zoomedViewHeight } from "./view-box";
 import { Visibility } from "./visibility";
 import { WeatherState } from "./weather";
 
@@ -543,6 +544,8 @@ export class Game implements ClientContext {
     if (!watching) this.followed.follow();
     const input = this.input;
     input.pollGamepad();
+    // The window's shape: the camera shows its 16:9 box scaled to cover it, never more world (client/view-box.ts).
+    this.camera.aspect = this.aspect();
     if (watching) {
       // The viewer's camera (free, or on a soldier) and zoom; the aim is the followed soldier's own, never the pointer's.
       watching.frame(input, realSeconds, this.controls.enabled);
@@ -569,6 +572,9 @@ export class Game implements ClientContext {
     // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.)
     if (eye) this.visibility.update(this.sim, eyes, eye, true);
     else this.visibility.update(this.sim, eyes, this.local.pose());
+    // The settings' zoom on foot, no further out than the match's screen while the fog hides anything (client/view-box.ts);
+    // a seat's view, a vehicle's, a drone's feed set their own in their systems' update, below.
+    if (!watching) this.camera.baseViewHeight = zoomedViewHeight(this.settings.viewHeight, this.visibility.enabled ? this.sim.rules : null);
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);
@@ -605,6 +611,7 @@ export class Game implements ClientContext {
 
   private draw(frame: FrameInfo): void {
     if (this.disposedFlag) return;
+    this.camera.aspect = this.aspect();
     const view = this.builder.build(this, frame, this.systems);
     this.renderer.render(view);
     const st = this.stats;
