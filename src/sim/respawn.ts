@@ -20,7 +20,7 @@ import { placeAtSpawn } from "./soldiers";
 import { guardAtSpawn } from "./spawn-guard";
 import { createBotBrain, type Soldier } from "./state";
 import { actorOf, crowdOf, spacing, type HasActor } from "./teams/actors";
-import { loadoutFor, respawnDelayOf, spawnFor } from "./teams/modes";
+import { loadoutFor, modeHurries, respawnDelayOf, spawnFor } from "./teams/modes";
 import { spawnGroupOf } from "./teams/teams";
 import { TICK_DT, type TeamId } from "./types";
 import { restartHistory } from "./history";
@@ -131,7 +131,8 @@ export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
   const delay = respawnDelayOf(ctx, s);
   if (delay === null || s.respawnTimer < 0) return;
   s.respawnTimer = Math.max(0, s.respawnTimer - TICK_DT);
-  const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME;
+  // (A mode may have the wait served whole: `GameModeDef.hurry`.)
+  const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME && modeHurries(ctx.state.mode.id);
   if (s.respawnTimer > 0 && !asked) return;
   respawn(ctx, s);
 }

@@ -67,6 +67,8 @@ import type { BombDef } from "../strike/bomb-types";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 import { GARAND_AMMO, GARAND_ITEMS } from "./arsenal/garand";
 import { BINOCULAR_ITEMS } from "./binoculars";
+import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
+import type { FlagDef } from "../ctf/types";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -218,8 +220,13 @@ AMMO.add(...GARAND_AMMO);
 ITEMS.add(...GARAND_ITEMS);
 ITEMS.add(...BINOCULAR_ITEMS);
 
+// appended (Capture the Flag, content/ctf.ts): what a flag's carrier wears, and the flags
+STATUSES.add(...CTF_STATUSES);
+/** The flags a match of Capture the Flag is played with: the plain one (sim/ctf/flag.ts). */
+export const FLAGS = new Registry<FlagDef>("flag").add(...FLAG_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, FLAGS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

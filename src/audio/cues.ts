@@ -20,6 +20,7 @@ import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bombBeepCues } from "./cues-strike";
+import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -652,6 +653,9 @@ const HANDLERS: Handlers = {
   clip(e, w, out) {
     atSoldier(w, e.soldierId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
   },
+  // appended (Capture the Flag, sim/ctf/flag.ts) — a flag taken, dropped, returned, captured: a sting in the head, good
+  // news or bad for the local player's side (audio/cues-ctf.ts).
+  flag: flagCues,
 };
 
 /**

@@ -55,6 +55,7 @@ import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import { EMPLACEMENT } from "../seats/emplacement";
 import type { CrewedEntity } from "../seats/types";
 import { BOMB_KIND, BOMB_STATE, type BombEntity } from "../strike/bomb-types";
+import { FLAG_KIND } from "../ctf/types";
 import { SUPPLY } from "../supply/supply";
 import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
@@ -259,6 +260,9 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [DECOY_KIND.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
   // A force left standing: seen where it was left, and felt by whoever stands in it.
   [FORCE_KIND.id]: kind<ForceEntity>({ sees: (at, e) => point(at, e.x, e.y, e.z + MID) || standsWithin(at, e.x, e.y, e.force.radius) }),
+  // A flag is an objective marker: everyone knows both, wherever they are — home, carried (its carrier's body is still
+  // shown only where it is seen), or lying with its clock running.
+  [FLAG_KIND]: { sees: always, everywhere: always },
 };
 
 const NO_RULE: KindInterest = {};

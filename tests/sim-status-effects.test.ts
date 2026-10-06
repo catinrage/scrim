@@ -6,6 +6,7 @@
  * what death ends, cleansing by tag, a damage type that carries a status,
  * `heal`, and the `status` / `statusEnd` / `heal` events.
  */
+import { CTF_STATUSES } from "../src/sim/content/ctf";
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { DAMAGE_TYPES, STATUSES } from "../src/sim/content";
@@ -53,6 +54,8 @@ describe("the statuses as data", () => {
       ...ARCANA_STATUSES.map((d) => d.id),
       // The buildings' (sim/content/buildings/: snared, caught in wire).
       ...BUILDING_STATUSES.map((d) => d.id),
+      // Capture the Flag's (sim/content/ctf.ts: a flag's carrier, slower).
+      ...CTF_STATUSES.map((d) => d.id),
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

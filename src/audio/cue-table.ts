@@ -144,7 +144,9 @@ export type CueName =
   // appended (Strike's bomb — audio/synth-strike.ts): a beep of its fuse; the plant's tape, the defuse's cutters
   | "bomb"
   // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
-  | "clip";
+  | "clip"
+  // appended (Capture the Flag's stings — audio/synth-ctf.ts): a flag taken, dropped, returned, captured
+  | "flag";
 
 export interface Cue {
   name: CueName;
@@ -370,6 +372,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
+  // (Capture the Flag's stings) In the head, as Heist's are: a capture's longest.
+  flag: { kind: "ui", reach: r(1, 1), dur: 1.9, reverb: 0.14 },
 };
 
 export interface Point {

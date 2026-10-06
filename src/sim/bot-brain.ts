@@ -10,6 +10,7 @@ import { createMemory, type BotMemory } from "./bot-memory";
 import type { BotOrder } from "./bot-orders";
 import type { GuardMind } from "./guards/types";
 import type { StrikeMind } from "./strike/bot-types";
+import type { CtfMind } from "./ctf/bot-types";
 
 /**
  * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
@@ -137,6 +138,9 @@ export interface BotBrain {
   // appended (Strike: the bots play the bomb, sim/strike/bot-brain.ts)
   /** Its mind for the objective this round (its team's plan, its role, its errand); null until the strike brain first thinks for it in a live round — and for every other brain. */
   strike: StrikeMind | null;
+  // appended (Capture the Flag: the bots play the flags, sim/ctf/bot-brain.ts)
+  /** Its mind for the flags this life (its role, what it is doing for them); null until the ctf brain first thinks for it — and for every other brain. */
+  ctf: CtfMind | null;
 }
 
 export function createBotBrain(): BotBrain {
@@ -198,5 +202,6 @@ export function createBotBrain(): BotBrain {
     structure: -1,
     structureTimer: 0,
     strike: null,
+    ctf: null,
   };
 }

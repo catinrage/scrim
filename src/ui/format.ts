@@ -298,11 +298,12 @@ export interface RespawnModel {
  * The respawn prompt of dead soldier `s`, who waits `delay` s in all: its game mode's (sim/teams/modes.ts
  * `respawnDelayOf`: the sandbox's is the rules' respawn delay, a bot's its own).
  */
-export function respawnModel(s: OwnSoldier, delay: number): RespawnModel {
+export function respawnModel(s: OwnSoldier, delay: number, hurry = true): RespawnModel {
   const left = Math.max(0, s.respawnTimer);
   return {
     seconds: Math.ceil(left * 10) / 10,
-    canSkip: delay - left >= MIN_DEAD_TIME,
+    // (A mode may have the wait served whole: sim/teams/modes.ts `hurry`.)
+    canSkip: hurry && delay - left >= MIN_DEAD_TIME,
     progress: delay > 0 ? clamp01(1 - left / delay) : 1,
   };
 }

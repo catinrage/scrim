@@ -11,7 +11,7 @@
  * "soldier" is the bots as they always were (sim/bots.ts: patrol, engage, search, blind). "guard" is Heist's
  * (sim/guards/brain.ts: patrol a route, notice, look into things, raise the alarm, arrest). "hunter" is a summon's
  * (sim/summons/brain.ts: straight for the nearest enemy, and strike). "strike" is Strike's (sim/strike/bot-brain.ts:
- * the soldier's, playing the bomb).
+ * the soldier's, playing the bomb). "ctf" is Capture the Flag's (sim/ctf/bot-brain.ts: the soldier's, playing the flags).
  */
 import type { BotBrain } from "./bot-brain";
 import { SOLDIER_BRAIN } from "./bots";
@@ -21,6 +21,7 @@ import { GUARD_BRAIN_ID, guardHeard, guardThink } from "./guards/brain";
 import type { Soldier } from "./state";
 import { HUNTER_BRAIN_ID, hunterThink } from "./summons/brain";
 import { STRIKE_BRAIN_ID, STRIKE_PLAN, strikeHeard } from "./strike/bot-brain";
+import { CTF_BRAIN_ID, CTF_PLAN, ctfHeard } from "./ctf/bot-brain";
 import { soldierThink } from "./bots";
 import { actorOf } from "./teams/actors";
 import { brainFor } from "./teams/modes";
@@ -41,6 +42,9 @@ export const GUARD_BRAIN: BrainDef = { id: GUARD_BRAIN_ID, think: guardThink, he
 /** The strike brain (sim/strike/bot-brain.ts): the soldier's, with the bomb laid over it. */
 export const STRIKE_BRAIN: BrainDef = { id: STRIKE_BRAIN_ID, think: (ctx, s, b) => soldierThink(ctx, s, b, STRIKE_PLAN), heard: strikeHeard };
 
+/** The ctf brain (sim/ctf/bot-brain.ts): the soldier's, with the flags laid over it. */
+export const CTF_BRAIN: BrainDef = { id: CTF_BRAIN_ID, think: (ctx, s, b) => soldierThink(ctx, s, b, CTF_PLAN), heard: ctfHeard };
+
 /** The hunter brain (sim/summons/brain.ts): a sound means nothing to it. */
 export const HUNTER_BRAIN: BrainDef = { id: HUNTER_BRAIN_ID, think: hunterThink, heard() {} };
 
@@ -48,7 +52,7 @@ export const HUNTER_BRAIN: BrainDef = { id: HUNTER_BRAIN_ID, think: hunterThink,
 let registry: Record<string, BrainDef> | null = null;
 
 export function brains(): Readonly<Record<string, BrainDef>> {
-  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN };
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [CTF_BRAIN.id]: CTF_BRAIN };
   return registry;
 }
 

@@ -47,6 +47,7 @@ import { wisp } from "./synth-light";
 import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
+import { flag } from "./synth-ctf";
 import { clip } from "./synth-clip";
 import type { Recipe } from "./synth-kit";
 import {
@@ -191,6 +192,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   bomb,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
+  // appended (Capture the Flag's stings)
+  flag,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

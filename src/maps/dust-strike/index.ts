@@ -12,17 +12,18 @@
  * lanes.ts, the sites sites.ts, the middle and the tunnels middle.ts, Long
  * and the yards outside it flanks.ts, the two ends and the defenders'
  * streets yards.ts, the lamps lights.ts, what it marks out for Strike — the
- * buy zones, the sites, the places by name — places.ts. Authored as data
+ * buy zones, the sites, the places by name — places.ts; Capture the Flag's two bases flags.ts. Authored as data
  * with the map builder (src/maps/builder): built the same every time.
  */
 import type { MapDef } from "../../sim/map-types";
 import { encodeMap, MapBuilder } from "../builder";
-import { STRIKE_MODES } from "../modes";
+import { CTF_MODES, STRIKE_MODES } from "../modes";
 import { long, outsideLong, outsideTunnels, sideAlley } from "./flanks";
 import { lanes } from "./lanes";
 import { STRIKE_SIZE } from "./layout";
 import { lamps } from "./lights";
 import { middle, tunnels } from "./middle";
+import { flags } from "./flags";
 import { places } from "./places";
 import { siteA, siteB } from "./sites";
 import { roofs, town } from "./town";
@@ -40,7 +41,7 @@ export const STRIKE_RADAR_RANGE = 28;
  * (places.ts) — and the deathmatches: a two-site town is a ground for them too. Not the sandbox, which has its yards:
  * an address still opens it in any mode (`?map=dust-strike`).
  */
-const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm"];
+const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm", ...CTF_MODES];
 
 export function buildDustStrike(): MapDef {
   const b = new MapBuilder(STRIKE_SIZE.w, STRIKE_SIZE.h, STRIKE_SIZE.seed, "sand");
@@ -60,6 +61,8 @@ export function buildDustStrike(): MapDef {
   lamps(b);
   roofs(b, lots);
   places(b);
+  // Capture the Flag's two bases (flags.ts): a base in each side's yard.
+  flags(b);
   return encodeMap(b, { id: "dust-strike", name: "Dust Strike", radarRange: STRIKE_RADAR_RANGE, modes: SUITS });
 }
 

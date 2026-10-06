@@ -133,6 +133,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   raise: { soldierId: ME, item: "bonecaller", summonId: 9, bodyId: BOT, life: 1, x: 14, y: 5, angle: 0, rise: 0.9 },
   intercepted: { projectileId: 31, def: "he", item: "he", ownerId: BOT, attackerId: ME, source: "interceptor-gun", x: 12, y: 5, z: 3.2, how: "detonate", mountId: 40 },
   clip: { soldierId: ME, weapon: "garand", rounds: 0 },
+  flag: { what: "captured", entityId: 9, team: 1, by: ME, side: 0, x: 15, y: 5, note: "", value: 1 },
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
@@ -280,6 +281,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   intercepted: ["impact"],
   // An en-bloc clip thrown out of a rifle: its ping.
   clip: ["clip"],
+  // A flag captured (Capture the Flag): a sting in the head.
+  flag: ["flag"],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],

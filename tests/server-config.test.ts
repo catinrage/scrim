@@ -45,10 +45,10 @@ describe("a server's configuration", () => {
   });
 
   test("what is wrong is said, one line each, and nothing of it is taken", () => {
-    const { config, errors } = configOf({ mode: "ctf", map: "nowhere", port: 70000, maxPlayers: 0, difficulty: "brutal", rules: { friendlyFire: "yes", noSuchRule: 1 }, seed: -1, logEvery: "soon", colour: "red" });
+    const { config, errors } = configOf({ mode: "hostage", map: "nowhere", port: 70000, maxPlayers: 0, difficulty: "brutal", rules: { friendlyFire: "yes", noSuchRule: 1 }, seed: -1, logEvery: "soon", colour: "red" });
     expect(errors).toEqual([
       '"colour": not an option of the server\'s configuration',
-      'mode: "ctf" is not a game mode (sandbox, tdm, dm, heist, strike, strike-practice)',
+      'mode: "hostage" is not a game mode (sandbox, tdm, dm, heist, strike, strike-practice, ctf)',
       'map: "nowhere" is not a map (test-yard, dust-yard, dust-valley, test-annex, test-heist, depot, dust-strike)',
       'difficulty: "brutal" is not a difficulty (easy, normal, hard, expert)',
       'rules.friendlyFire: "yes" is not a rule\'s value',

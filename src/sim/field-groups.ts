@@ -68,6 +68,7 @@ import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
 import type { BombEntity } from "./strike/bomb-types";
+import type { FlagEntity } from "./ctf/types";
 import type { Entity } from "./world/entity";
 
 export type FieldGroup = "public" | "presence" | "team" | "owner" | "server";
@@ -349,6 +350,9 @@ const FORCE = { item: B, force: B, age: B, time: B } as const satisfies Own<Forc
 // The bomb lying in the world is what it looks like and how long it has to run (a planted one is everyone's to know:
 // sim/interest/kinds.ts); when it beeps next is the server's. (Carried, it is an item: what is carried shows on a body.)
 const BOMB = { def: B, state: B, by: B, site: B, plantedAt: B, until: B, defuser: B, beepAt: S, droppedAt: S } as const satisfies Own<BombEntity>;
+// A flag is everyone's to know wherever it is (sim/interest/kinds.ts): its state, who carries it, its stand, its clock;
+// whether its carrier held Drop last tick is the server's.
+const FLAG = { def: B, state: B, carrier: B, homeX: B, homeY: B, homeAngle: B, since: B, until: B, by: B, dropHeld: S } as const satisfies Own<FlagEntity>;
 
 /**
  * Each entity kind's record, by the kind's id (sim/world/kinds.ts): a new kind names its record here and brings its
@@ -380,6 +384,7 @@ export interface KindRecords {
   decoy: DecoyEntity;
   force: ForceEntity;
   bomb: BombEntity;
+  flag: FlagEntity;
 }
 
 /** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
@@ -408,6 +413,7 @@ export const KIND_TABLES = {
   decoy: DECOY,
   force: FORCE,
   bomb: BOMB,
+  flag: FLAG,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

@@ -21,7 +21,7 @@
  */
 import type { EntityPlacement } from "../sim/map-placements";
 import type { MapDef } from "../sim/map-types";
-import { FIGHT_MODES, STRIKE_MODES } from "./modes";
+import { CTF_MODES, FIGHT_MODES, STRIKE_MODES } from "./modes";
 
 /** The firing range: where to stand, and where the dummies are (metres along the lane, due east). */
 export const RANGE = {
@@ -83,12 +83,22 @@ const STRIKE_REGIONS: readonly EntityPlacement[] = [
   region("callout", 54.5, 40.5, 16, 12, { name: "Grenade yard" }),
 ];
 
+/**
+ * What the yard marks out for Capture the Flag (sim/ctf/map.ts): a base at the back of each spawn room, its flag's stand
+ * against the back wall between the racks — the raiders' (group 0) in the west, the task force's (group 1) in the east
+ * —, 55 m apart by the three lanes.
+ */
+const CTF_BASES: readonly EntityPlacement[] = [
+  { kind: "flag", x: 2.5, y: 17.5, angle: 0, params: { team: 0 } },
+  { kind: "flag", x: 61.5, y: 17.5, angle: Math.PI, params: { team: 1 } },
+];
+
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
   // A fighting ground, and Strike's stand-in until its own map lands.
-  modes: [...FIGHT_MODES, ...STRIKE_MODES],
-  entities: STRIKE_REGIONS,
+  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...CTF_MODES],
+  entities: [...STRIKE_REGIONS, ...CTF_BASES],
   // On the range's platform (and a step off it) the view reaches the 35 m dummy.
   lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
   map: [
