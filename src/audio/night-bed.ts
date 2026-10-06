@@ -21,8 +21,11 @@ export interface NightBedDef {
   readonly hum: { readonly parts: readonly (readonly [OscillatorType, number, number])[]; readonly top: number; readonly gain: number };
   /** The air: the middle of its band (Hz) and how narrow, how often it breathes (Hz) and how deeply (0..1), its level. */
   readonly air: { readonly freq: number; readonly q: number; readonly breath: number; readonly depth: number; readonly gain: number };
-  /** The far-off sounds: the least and the most seconds between two, and their level. */
-  readonly far: { readonly every: readonly [number, number]; readonly gain: number };
+  /**
+   * The far-off sounds: the least and the most seconds between two, and their level; which they are (appended,
+   * Nightfall: a place's own — absent: `FAR_SOUNDS`, a yard's).
+   */
+  readonly far: { readonly every: readonly [number, number]; readonly gain: number; readonly sounds?: readonly Far[] };
 }
 
 /** Seconds for the bed to swell or settle. */
@@ -31,7 +34,7 @@ const SWELL = 1.5;
 const FAR_HEARD = 0.2;
 
 /** A far-off sound: what `core` plays on `out` from `t`. */
-type Far = (core: AudioCore, out: AudioNode, t: number) => void;
+export type Far = (core: AudioCore, out: AudioNode, t: number) => void;
 
 /** The far-off sounds: a loose sheet ticking, a horn a long way off, the wind in a wire. */
 export const FAR_SOUNDS: readonly Far[] = [
@@ -171,6 +174,7 @@ export class NightBed {
     pan.pan.value = between(-0.8, 0.8);
     // On the ambience bus alone (no reverb send: its tail would come back on the sound effects' volume).
     out.connect(lp).connect(pan).connect(this.core.ambience);
-    FAR_SOUNDS[Math.floor(Math.random() * FAR_SOUNDS.length)]!(this.core, out, t);
+    const sounds = this.def.far.sounds ?? FAR_SOUNDS;
+    sounds[Math.floor(Math.random() * sounds.length)]!(this.core, out, t);
   }
 }

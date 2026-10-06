@@ -48,6 +48,7 @@ import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
 import { clip } from "./synth-clip";
+import { dread, hollow } from "./synth-nightfall";
 import type { Recipe } from "./synth-kit";
 import {
   bodyHit,
@@ -191,6 +192,9 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   bomb,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
+  // appended (Nightfall: a Hollow's shriek and breath, the night's stings)
+  hollow,
+  dread,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

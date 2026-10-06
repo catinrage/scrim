@@ -144,7 +144,10 @@ export type CueName =
   // appended (Strike's bomb — audio/synth-strike.ts): a beep of its fuse; the plant's tape, the defuse's cutters
   | "bomb"
   // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
-  | "clip";
+  | "clip"
+  // appended (Nightfall — audio/synth-nightfall.ts): a Hollow's shriek as it rises, its breath close by; the night's stings
+  | "hollow"
+  | "dread";
 
 export interface Cue {
   name: CueName;
@@ -370,6 +373,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
+  // (Nightfall) A Hollow's shriek as it rises: heard as far as the sim says it is (sim/interest/event-classes.ts
+  // RISE_SOUND, 44 m) and from all round the head — ahead and behind —, as a step is; its breath rides the same voice,
+  // quieter, and is heard only close by (audio/breath-sounds.ts). The night's stings, in the head.
+  hollow: { kind: "body", reach: r(7, 44), dur: 1.8, reverb: 0.35, around: true },
+  dread: { kind: "ui", reach: r(1, 1), dur: 2.6, reverb: 0.2 },
 };
 
 export interface Point {

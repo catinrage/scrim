@@ -2,7 +2,8 @@
  * What the game mode in play keeps sounding (audio/mode-sounds.ts MODE_SOUNDS), followed once a frame by the audio
  * director:
  *
- * - **its bed**, while it is night: built when the mode has one, its level the night's (less under a roof);
+ * - **its bed**, while it is night: built when the mode has one, its level the night's (less under a roof) and the
+ *   mode's own (`swell`: Nightfall's dread thickening toward midnight);
  * - **its siren**, while its alarm is up: started as the alarm is raised, placed at the nearest of its horns
  *   (distance, air, walls, pan), wound down when the alarm ends. Its level is how fresh the alarm is (`sirenLevel`:
  *   forward at first, back as it wears on) and what else is sounding: every sound the director plays pushes it back
@@ -54,7 +55,8 @@ export class ModeLoops {
   follow(game: ClientContext, lx: number, ly: number, viewWidth: number, blocked: (x: number, y: number) => boolean, dt: number, sheltered: boolean): void {
     if (!this.core.ready) return;
     const sound = MODE_SOUNDS[game.sim.state.mode.id];
-    this.followBed(sound, (1 - daylight(game.settings.timeOfDay)) * (sheltered ? SHELTERED_BED : 1));
+    const swell = sound?.swell ? sound.swell(game.sim.state) : 1;
+    this.followBed(sound, (1 - daylight(game.settings.timeOfDay)) * (sheltered ? SHELTERED_BED : 1) * swell);
     this.followSiren(game, sound, lx, ly, viewWidth, blocked, dt);
   }
 
