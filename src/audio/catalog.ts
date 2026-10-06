@@ -19,6 +19,7 @@ import { SURFACE_SOUNDS } from "./catalog-surfaces";
 import { BUILD_SOUNDS } from "./catalog-build";
 import { LIGHT_SOUNDS } from "./catalog-light";
 import { SONIC_SOUNDS } from "./catalog-sonic";
+import { STRIKE_SOUNDS } from "./catalog-strike";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -167,6 +168,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...SONIC_SOUNDS,
   // Buildings, batch 3 — walls and ground: sandbags, concrete, a gate, wire, a ladder, the pads (catalog-build.ts).
   ...BUILD_SOUNDS,
+  // Strike's bomb: its beeps, the plant's tape, the defuse's cutters (catalog-strike.ts).
+  ...STRIKE_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

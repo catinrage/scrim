@@ -121,7 +121,7 @@ describe("what a round pays", () => {
   });
 
   test("an objective's own bonus is paid by its name from the same table, to whoever it names — also after the round it ended", () => {
-    // The bomb's rows are the bomb's to add: the table has none yet, so a test's own stands in (and is taken out again).
+    // (The bomb's rows — "planted", "defused" — are tested with the bomb: a test's own stands in here, and is taken out again.)
     const table = STRIKE_ECONOMY.bonus as Record<string, number>;
     table["test-planted"] = 300;
     try {
@@ -144,7 +144,7 @@ describe("what a round pays", () => {
     } finally {
       delete table["test-planted"];
     }
-    expect(STRIKE_ECONOMY.bonus).toEqual({});
+    expect(STRIKE_ECONOMY.bonus).toEqual({ planted: 300, defused: 300 });
   });
 
   test("nobody holds more than the cap", () => {

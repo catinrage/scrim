@@ -2,7 +2,7 @@
  * The riot shield in the sim (content/melee.ts; sim/melee/shield-plate.ts, shield.ts, shield-hands.ts): a primary held
  * with the sidearm; right click swings it between its stances — in front, aside — and the plate's arcs and heights in
  * each; what the pistol may do in each; the bash on V in both; the shield on the back when anything else is in hand;
- * what gets past it; its breaking; speed; bots behind it; determinism.
+ * what gets past it; that it never breaks; speed; bots behind it; determinism.
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
@@ -96,15 +96,13 @@ describe("a primary, with the sidearm", () => {
     expect(stanceOf(bearer, shieldOf(bearer)!)).toBe(FRONT);
   });
 
-  test("a rifle taken up swaps it out, as any primary: it lies on the floor with what is left of its plate", () => {
+  test("a rifle taken up swaps it out, as any primary: it lies on the floor", () => {
     const { sim, bearer, shooter } = stand(Math.PI, -8, 0);
     fire(sim, shooter, bearer);
-    const left = shieldOf(bearer)!.mag;
-    expect(left).toBeLessThan(PLATE.hp!);
     sim.give(bearer.id, "carbine");
     expect(shieldOf(bearer)).toBeNull();
     expect(held(bearer)!.def).toBe("carbine");
-    expect(pickups(sim).find((d) => d.item.def === "riot-shield")?.item.mag).toBe(left);
+    expect(pickups(sim).some((d) => d.item.def === "riot-shield")).toBe(true);
   });
 
   test("with no sidearm it is the shield alone: Fire bashes, and nothing is fired", () => {
@@ -312,36 +310,33 @@ describe("its bearer's pace", () => {
   });
 });
 
-describe("its breaking", () => {
-  test("it takes 650, then shatters (the block says so) and is gone: the next round hits", () => {
-    const { sim, bearer, shooter } = stand(Math.PI, -6, 0, "deagle");
-    const blocks: number[] = [];
-    let broke = false;
-    for (let shot = 0; shot < 40 && !broke; shot++) {
+describe("it never breaks (the owner, 2026-10-06: shields have no hit points)", () => {
+  test("it has no hit points: forty Deagle rounds, then a blow of a million, and it still stops the next round", () => {
+    expect("hp" in PLATE).toBe(false);
+    // (Close in: every round lands on the plate, whatever the Deagle's spread.)
+    const { sim, bearer, shooter } = stand(Math.PI, -2, 0, "deagle");
+    let blocked = 0;
+    for (let shot = 0; shot < 40; shot++) {
+      // (Its magazine kept full: forty rounds without a reload.)
+      held(shooter)!.mag = 7;
       const log = fire(sim, shooter, bearer);
       for (const b of of(log, "block")) {
-        blocks.push(b.damage);
-        broke ||= b.broke;
+        blocked += b.damage;
+        expect(b.broke).toBe(false);
       }
+      expect(of(log, "hit")).toHaveLength(0);
       hold(sim, shooter.id, cmd({ aimAngle: 0 }), 0.3);
     }
-    expect(broke).toBe(true);
-    expect(blocks.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(PLATE.hp!);
-    expect(shieldOf(bearer)).toBeNull();
-    arm(sim, shooter, "carbine");
-    shooter.drawTimer = 0;
-    hold(sim, shooter.id, cmd({ aimAngle: 0 }), 0.5);
+    // (More than the 650 hit points it had.)
+    expect(blocked).toBeGreaterThan(1000);
+    // A blade's blow from the front of a million: the plate takes it all, and is still there.
+    const blow = { attackerId: shooter.id, source: "machete", damage: 1e6, angle: 0, x: bearer.x, y: bearer.y, z: 1, type: "blade", penetration: 0, byId: -1, fromAbove: false };
+    expect(applyDamage(sim, bearer.id, blow)).toBe(0);
+    expect(bearer.hp).toBe(100);
+    expect(shieldOf(bearer)).not.toBeNull();
     const after = fire(sim, shooter, bearer);
-    expect(of(after, "block")).toHaveLength(0);
-    expect(of(after, "hit")).toHaveLength(1);
-  });
-
-  test("the sandbox's refill makes the plate whole again", () => {
-    const { sim, bearer, shooter } = stand(Math.PI, -6, 0);
-    fire(sim, shooter, bearer);
-    expect(shieldOf(bearer)!.mag).toBeLessThan(PLATE.hp!);
-    sim.refill(bearer.id);
-    expect(shieldOf(bearer)!.mag).toBe(PLATE.hp!);
+    expect(of(after, "block")).toHaveLength(1);
+    expect(of(after, "hit")).toHaveLength(0);
   });
 });
 

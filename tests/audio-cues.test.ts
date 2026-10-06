@@ -81,6 +81,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   heist: { what: "phase", phase: "alarm", by: BOT, target: ME, entityId: -1, x: 15, y: 5, value: 1, note: "stealth" },
   strike: { what: "won", round: 3, team: 1, side: 1, by: -1, value: 2, note: "eliminated" },
   money: { soldierId: ME, amount: 300, money: 1100, why: "kill", item: "ak47" },
+  bomb: { what: "planted", entityId: 9, by: BOT, team: 1, x: 15, y: 5, note: "A" },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
   seat: { soldierId: BOT, entityId: 50, seat: 0, taken: true, reason: "took", x: 12, y: 3.3 },
   supply: { entityId: 9, to: BOT, def: "ammo-box", stock: "rounds", left: 3, x: 15, y: 5 },
@@ -211,6 +212,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   // Strike's stings come with its HUD: silent for now.
   strike: [],
   money: [],
+  bomb: [],
   backblast: [],
   seat: [],
   supply: ["equip"],

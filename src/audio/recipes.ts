@@ -46,6 +46,7 @@ import { scream } from "./synth-scream";
 import { wisp } from "./synth-light";
 import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
+import { bomb } from "./synth-strike";
 import { clip } from "./synth-clip";
 import type { Recipe } from "./synth-kit";
 import {
@@ -186,6 +187,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   raise,
   // appended (what an area raises)
   hedge,
+  // appended (Strike's bomb)
+  bomb,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
 };

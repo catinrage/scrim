@@ -141,6 +141,8 @@ export type CueName =
   | "raise"
   // appended (what an area raises — audio/synth-hedge.ts): a hedge growing, withering, burning away
   | "hedge"
+  // appended (Strike's bomb — audio/synth-strike.ts): a beep of its fuse; the plant's tape, the defuse's cutters
+  | "bomb"
   // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
   | "clip";
 
@@ -345,6 +347,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   raise: { kind: "foley", reach: r(4.5, 38), dur: 1.6, reverb: 0.3 },
   // (what an area raises) A hedge forcing its way up, or going: wood and leaves, heard across a yard.
   hedge: { kind: "foley", reach: r(5, 40), dur: 1.9, reverb: 0.18 },
+  // (Strike's bomb) A beep made to carry — the fuse's: made out across a site and a street, through a wall's worth of
+  // what stands between —; the tape and the cutters, at arm's length.
+  bomb: { kind: "grenade", reach: r(12, 70), dur: 0.3, reverb: 0.2, gap: 0.04 },
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
@@ -385,6 +390,9 @@ export interface CueWorld {
   defOf?(id: number): string | null;
   /** The lamps on the circuits a `lamp` event names: where each hangs, and whether it burns now; absent: none. */
   lampsOn?(circuits: string): readonly LampSpot[];
+  // appended (Strike's bomb: audio/cues-strike.ts)
+  /** The seconds of fuse left of bomb entity `id` (null: unknown, or it is gone); absent: unknown. */
+  fuseLeft?(id: number): number | null;
 }
 
 /** A lamp, as the cues hear it: where its light hangs (m), and whether it burns. */

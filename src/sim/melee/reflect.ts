@@ -9,9 +9,7 @@
  * - **A limit on bounces**: a plate reflects only what has been reflected fewer than its `bounces` times already.
  *   Past that it stops it, as any plate does.
  * - **Its back does not reflect**: a line that meets a plate from inside its circle is stopped by it.
- * - **What it costs the plate**: `wear` of the damage of what it threw back comes off its hit points (a round's
- *   damage where it met the plate; a flying thing's blast, if it carries one); at none left it shatters — after
- *   throwing that last one back.
+ * - **It costs the plate nothing**: a plate has no hit points and never breaks (the owner, 2026-10-06).
  * - `reflect` says each: whose plate, whose round or projectile, where, the way it came and the way it left.
  *
  * Rounds: sim/items/round-legs.ts continues the line (walls, the 2.5D rule, portals and other plates all still
@@ -21,7 +19,6 @@
 import * as smath from "../../core/smath";
 import { ITEMS } from "../content";
 import { mayWrite, type SimContext } from "../context";
-import { unstow } from "../items/inventory";
 import type { ProjectileEntity } from "../projectiles/projectile";
 import type { ProjectileDef } from "../projectiles/types";
 import { plateAlong, plateHit, plateOf, stanceOf, type PlateHit } from "./shield-plate";
@@ -30,8 +27,6 @@ import { plateAlong, plateHit, plateOf, stanceOf, type PlateHit } from "./shield
 export interface PlateReflect {
   /** It reflects only what has been reflected fewer than this many times already (a line bounced between two mirrors ends). */
   readonly bounces: number;
-  /** The share of what it throws back's damage that comes off its own hit points (0 when absent: it costs it nothing). */
-  readonly wear?: number;
 }
 
 /** How far out of a plate's face (m) what it threw back starts again, clear of it. */
@@ -82,28 +77,19 @@ export function reflectOff(hit: Readonly<PlateHit>, dx: number, dy: number, boun
   return out;
 }
 
-/** What was thrown back: whose, with what, of which kind, the way it came and its damage. */
+/** What was thrown back: whose, with what, of which kind, the way it came. */
 export interface Thrown {
   readonly attackerId: number;
   readonly source: string;
   readonly what: "round" | "projectile";
   readonly angle: number;
-  readonly damage: number;
 }
 
-/**
- * The plate at `hit` threw `thrown` back along (m.dx, m.dy), its `bounce`-th reflection (1: the first): the plate
- * wears by its `wear` of the damage, `reflect` says so, and a plate worn to nothing shatters (its bearer carries it
- * no longer).
- */
+/** The plate at `hit` threw `thrown` back along (m.dx, m.dy), its `bounce`-th reflection (1: the first): `reflect` says so. */
 export function throwBack(ctx: SimContext, hit: Readonly<PlateHit>, m: Readonly<Mirrored>, thrown: Thrown, bounce: number): void {
   const bearer = hit.soldier;
-  // A prediction's round wears nobody's plate (sim/predict.ts): the server says what it took.
+  // A prediction's round says nothing of anybody's plate (sim/predict.ts): the server says what it threw back.
   if (!mayWrite(ctx, bearer.id)) return;
-  const plate = plateOf(hit.item);
-  const took = Math.max(0, Math.round(thrown.damage * (plate.reflect?.wear ?? 0)));
-  if (plate.hp !== undefined) hit.item.mag = Math.max(0, hit.item.mag - took);
-  const broke = plate.hp !== undefined && hit.item.mag <= 0;
   ctx.emit("reflect", {
     soldierId: bearer.id,
     attackerId: thrown.attackerId,
@@ -118,11 +104,11 @@ export function throwBack(ctx: SimContext, hit: Readonly<PlateHit>, m: Readonly<
     angle: thrown.angle,
     out: smath.atan2(m.dy, m.dx),
     bounce,
-    damage: took,
-    hpLeft: hit.item.mag,
-    broke,
+    // (It costs the plate nothing — a plate has no hit points, and never breaks.)
+    damage: 0,
+    hpLeft: 0,
+    broke: false,
   });
-  if (broke) unstow(bearer, hit.item.uid);
 }
 
 /** Does anyone carry a plate that reflects now? (Most ticks: nobody — then nothing below is asked.) */
@@ -162,7 +148,6 @@ interface Start {
 export class Mirror {
   private ctx: SimContext | null = null;
   private p: ProjectileEntity | null = null;
-  private damage = 0;
   /** Whose plate threw it back last in this tick (never met again at once); -1: none yet — then its owner's own, as it leaves. */
   private last = -1;
   private readonly hit = plateHit();
@@ -170,10 +155,9 @@ export class Mirror {
   /** Reflections made since it was opened. */
   count = 0;
 
-  open(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): this {
+  open(ctx: SimContext, p: ProjectileEntity): this {
     this.ctx = ctx;
     this.p = p;
-    this.damage = def.payload.kind === "blast" ? def.payload.damage : 0;
     this.last = -1;
     this.count = 0;
     return this;
@@ -220,7 +204,7 @@ export class Mirror {
     p.mirrored++;
     this.last = hit.soldier.id;
     this.count++;
-    throwBack(ctx, hit, m, { attackerId: p.owner, source: p.item, what: "projectile", angle: smath.atan2(dy, dx), damage: this.damage }, p.mirrored);
+    throwBack(ctx, hit, m, { attackerId: p.owner, source: p.item, what: "projectile", angle: smath.atan2(dy, dx) }, p.mirrored);
     return f;
   }
 }
@@ -233,5 +217,5 @@ const MIRROR = new Mirror();
 
 /** The mirror for projectile `p` this tick — null when nobody carries a plate that reflects (then its flight is as ever). */
 export function mirrorFor(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): Mirror | null {
-  return def.hitsBodies && anyMirror(ctx) ? MIRROR.open(ctx, p, def) : null;
+  return def.hitsBodies && anyMirror(ctx) ? MIRROR.open(ctx, p) : null;
 }

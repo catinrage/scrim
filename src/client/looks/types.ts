@@ -566,7 +566,7 @@ export interface ShieldLook {
   readonly marks: readonly [ModelId, ModelId];
   /** Sparks a round throws off it. */
   readonly sparks: number;
-  /** The colour of its pieces when it shatters (linear). */
+  /** The colour of what a blow knocks off it — the puff of dust (linear). (It never shatters.) */
   readonly shards: RGB;
 }
 

@@ -22,6 +22,7 @@ import { setScope } from "./loadout";
 import { cosmeticRandom } from "./random";
 import { cancelChannel } from "./items/channel";
 import { cancelReload } from "./items/reload";
+import { letGoOnDeath } from "./items/throw";
 import { releaseTrigger } from "./items/trigger";
 import { ownHands } from "./items/wielder";
 import { leaveSeat } from "./seats/seats";
@@ -58,6 +59,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
   setScope(ctx, victim, 0);
   // A burst under way ends, a charge is lost (sim/items/trigger.ts).
   if (victim.burstLeft > 0 || victim.charge > 0) releaseTrigger(ctx, ownHands(victim), wieldedDef(victim));
+  // A throw being wound (the pin out) lets what was in hand go live where the body falls (sim/items/throw.ts).
+  letGoOnDeath(ctx, victim);
   // A guard that falls is calm, and notices nobody (sim/guards/alert.ts: said, if its alert was up).
   setAlert(ctx, victim, ALERT.Calm, victim.x, victim.y, ALERT_WHY.Clear);
   victim.notice = 0;

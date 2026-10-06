@@ -23,6 +23,9 @@ import { browserStorage, SettingsStore, type SettingStorage } from "./store";
 
 export type SettingsListener = (def: SettingDef, value: SettingValue, before: SettingValue) => void;
 
+/** Every action's bindings as `store` holds them (before a host is made too: the first loading screen's tips). */
+export const storedBindings = (store: Pick<SettingsStore, "get">): Bindings => Object.fromEntries(BINDABLE.map((a) => [a, String(store.get(bindId(a)))])) as Bindings;
+
 export interface HostTargets {
   readonly input?: ApplyTargets["input"];
   readonly root?: PageRoot | null;
@@ -115,7 +118,7 @@ export class SettingsHost {
 
   /** Every action's bindings as the store holds them. */
   bindings(): Bindings {
-    return Object.fromEntries(BINDABLE.map((a) => [a, String(this.store.get(bindId(a)))])) as Bindings;
+    return storedBindings(this.store);
   }
 
   /**

@@ -54,6 +54,7 @@ import type { PortalEntity } from "../portals/types";
 import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import { EMPLACEMENT } from "../seats/emplacement";
 import type { CrewedEntity } from "../seats/types";
+import { BOMB_KIND, BOMB_STATE, type BombEntity } from "../strike/bomb-types";
 import { SUPPLY } from "../supply/supply";
 import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
@@ -86,6 +87,8 @@ export interface KindInterest<E extends Entity = Entity> {
   readonly hum?: (ctx: SimWhole, e: E) => number;
   /** How far it throws light now (m; 0: none): it is known where a place within that is seen (`lightSeen`). Absent: none. */
   readonly light?: (ctx: SimWhole, e: E) => number;
+  /** It is known wherever it is, in sight or not (a planted bomb: everyone's), by every player that may know it at all. Absent: only as the rules above say. */
+  readonly everywhere?: (at: Looking, e: E) => boolean;
   /** What its `team` fields are to a side that is not its own, written over the copy `out` (a mine's `seen`: that side's bit). */
   readonly shape?: (view: Readonly<PlayerView>, e: E, out: Record<string, unknown>) => void;
 }
@@ -235,6 +238,13 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   }),
   [SAFE.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
   [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
+  // Carried, it is on its carrier's back: its side knows it always, anyone else while it sees him (as in CS). Lying, it is
+  // seen where it lies, and nobody keeps what it saw: it may be picked up out of sight. Planted or defused, it is
+  // everyone's — wherever it is.
+  [BOMB_KIND]: kind<BombEntity>({
+    sees: (at, e) => (e.state === BOMB_STATE.Carried ? at.eyes.has(e.carrier) : e.state === BOMB_STATE.Dropped ? point(at, e.x, e.y, e.z + MID) : true),
+    everywhere: (_at, e) => e.state === BOMB_STATE.Planted || e.state === BOMB_STATE.Defused,
+  }),
   [BUILDING.id]: kind<BuildingEntity>({
     keeps: always,
     sees: (at, e) => {

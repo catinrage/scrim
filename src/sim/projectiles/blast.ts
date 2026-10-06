@@ -41,7 +41,8 @@ import { thawBlast } from "../areas/apply";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
-import { obb, obbNearest } from "../world/obb";
+import { localU, obb, obbNearest } from "../world/obb";
+import { topAlong } from "../world/steps";
 import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";
 import { leaveBehind } from "./blast-leaves";
 import { deafenAround } from "./bang";
@@ -112,7 +113,7 @@ const nearest = { x: 0, y: 0 };
 
 /**
  * A hull (appended, Phase 8: a vehicle, a wreck) in a blast: the blow by the distance to its nearest point, if the
- * blast reaches that point at its middle height — from above (its roof's armour) when it went off over its top; the
+ * blast reaches that point at its middle height (as tall as it is there) — from above (its roof's armour) when it went off over its top; the
  * way the blow travels from the blast toward the hull's centre, so it strikes the face nearest it.
  */
 function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: number, t: Target): void {
@@ -122,7 +123,8 @@ function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: nu
   hull.hl = t.r;
   hull.hw = t.box!.hw;
   obbNearest(hull, at.x, at.y, nearest);
-  const top = t.top ?? 1.8;
+  // (As tall as it is there: a car's low bonnet or bed, sim/world/steps.ts.)
+  const top = t.steps ? topAlong({ z1: t.top ?? 1.8, steps: t.steps }, localU(hull, nearest.x, nearest.y)) : (t.top ?? 1.8);
   const flat = smath.hypot(nearest.x - at.x, nearest.y - at.y);
   // (Under a blast shot out of the air, as far as its top is below it.)
   const reach = at.air && oz > top ? smath.hypot(flat, oz - top) : flat;
@@ -172,7 +174,8 @@ function blastTargets(ctx: SimContext, at: PayloadSource, radius: number): Targe
     else if (d && d.kind !== DUMMY.id && d.id !== at.id && !ctx.world.soldier(id)) {
       // A hull (Phase 8: a vehicle, a wreck): an entity whose body is a box; else a body in a band (a mine).
       const shape = kindOf(d).body?.(d);
-      if (shape?.shape === "box") out.push({ kind: d.kind, id: d.id, x: d.x, y: d.y, r: shape.r, box: { angle: d.angle, hw: shape.hw }, top: shape.z1 });
+      if (shape?.shape === "box" && shape.steps) out.push({ kind: d.kind, id: d.id, x: d.x, y: d.y, r: shape.r, box: { angle: d.angle, hw: shape.hw }, top: shape.z1, steps: shape.steps });
+      else if (shape?.shape === "box") out.push({ kind: d.kind, id: d.id, x: d.x, y: d.y, r: shape.r, box: { angle: d.angle, hw: shape.hw }, top: shape.z1 });
       else bandedBody(d, out);
     }
   }

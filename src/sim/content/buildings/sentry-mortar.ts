@@ -43,14 +43,13 @@ export const SPOTTER_BLAST = {
   bang: { near: 3.5, far: 22, throughWall: 0.5, min: 0.05, z: 1 },
 } as const satisfies BlastPayload;
 
-/** Its shell in flight: a finned bomb on a ballistic arc, armed after 8 m, announced 1.8 s before it lands. */
+/** Its shell in flight: a finned bomb on a ballistic arc, armed from the tube (no dud), announced 1.8 s before it lands. */
 export const SPOTTER_SHELL: ProjectileDef = {
   id: "spotter-shell",
   motion: "ballistic",
   radius: 0.035,
   gravity: 9.8 * PACE * PACE,
   drag: 0.004 * PACE,
-  arm: { distance: 8, time: 0 },
   fuse: -1,
   trigger: "impact",
   hitsBodies: true,

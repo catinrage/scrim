@@ -110,8 +110,10 @@ describe("flush against a wall, the barrel in it: every round starts on the sold
       const launches = of(log, "launch");
       expect(launches.length).toBeGreaterThan(0);
       for (const l of launches) expect(l.x).toBeLessThan(FACE);
-      expect(flew.length).toBeGreaterThan(0);
       neverThrough(flew);
+      if (item === "taser") expect(flew.length).toBeGreaterThan(0);
+      // The rocket goes off on the face it strikes at once, however close (no dud: the owner, 2026-10-06).
+      else expect(of(log, "explode")).toHaveLength(1);
       for (const e of of(log, "explode")) expect(e.x).toBeLessThanOrEqual(FACE + 1e-6);
       untouched(log, foe);
     }

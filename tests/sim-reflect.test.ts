@@ -1,8 +1,8 @@
 /**
  * Plates that reflect (sim/melee/reflect.ts: `PlateDef.reflect`) through the Mirror Ward (content/arcana/nature.ts):
  * a round's line and a rocket that meet its face go on from it mirrored, their owner's still (the blow and the kill);
- * a limit on bounces; walls, the 2.5D rule and portals on the new leg as on any; the plate's back, its wear and its
- * breaking; and that a plate which does not reflect stops rounds as ever.
+ * a limit on bounces; walls, the 2.5D rule and portals on the new leg as on any; the plate's back; that it never
+ * wears or breaks; and that a plate which does not reflect stops rounds as ever.
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
@@ -27,7 +27,7 @@ const CARBINE = ITEMS.get("carbine").fire as HitscanAction;
 const W = Math.PI;
 
 /** A ward that throws back only what has never been thrown back. */
-const ONCE: ItemDef = { ...MIRROR_WARD, id: "test-ward-once", shield: { ...MIRROR_WARD.shield!, plate: { ...MIRROR_WARD.shield!.plate, reflect: { bounces: 1, wear: 0.5 } } } };
+const ONCE: ItemDef = { ...MIRROR_WARD, id: "test-ward-once", shield: { ...MIRROR_WARD.shield!, plate: { ...MIRROR_WARD.shield!.plate, reflect: { bounces: 1 } } } };
 withTestDefs(ITEMS, ONCE);
 
 const sim0 = (): Sim => rangeSim({ rules: { spawnProtection: 0 } });
@@ -64,7 +64,8 @@ function stand(facing = W, item = WARD) {
 
 describe("a plate that reflects (the Mirror Ward)", () => {
   test("its definition: a shield carried as the riot shield is, its plate a mirror with a limit of three bounces", () => {
-    expect(MIRROR_WARD).toMatchObject({ category: "primary", shield: { pair: "secondary", plate: { hp: 400, reflect: { bounces: 3, wear: 0.5 } } } });
+    expect(MIRROR_WARD).toMatchObject({ category: "primary", shield: { pair: "secondary", plate: { reflect: { bounces: 3 } } } });
+    expect("hp" in MIRROR_WARD.shield!.plate).toBe(false);
     expect(MIRROR_WARD.modes!.map((m) => m.id)).toEqual(["front", "aside"]);
     expect(MIRROR_REFLECT.bounces).toBe(3);
     expect(ITEMS.get("riot-shield").shield!.plate.reflect).toBeUndefined();
@@ -234,21 +235,15 @@ describe("the plate itself", () => {
     expect(bearer.hp).toBe(100);
   });
 
-  test("each one it throws back wears it by half that one's damage; worn through, it shatters — after throwing the last one back", () => {
+  test("it throws back any number and never wears or shatters (a plate has no hit points)", () => {
     const { sim, shooter, bearer } = stand(W - 0.4);
-    const first = of(fire(sim, shooter, 0), "reflect")[0]!;
-    const cost = Math.round(falloffDamage(CARBINE, 4.55) * 0.5);
-    expect(first).toMatchObject({ damage: cost, hpLeft: 400 - cost, broke: false });
-    expect(shieldOf(bearer)!.mag).toBe(400 - cost);
-    shieldOf(bearer)!.mag = 5;
     // (The carbine cycles: a few ticks to its next round.)
-    const log = runTicks(sim, 24, () => new Map([[shooter.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })], [bearer.id, cmd({ aimAngle: bearer.aim })]]));
-    const last = of(log, "reflect")[0]!;
-    expect(last).toMatchObject({ hpLeft: 0, broke: true });
-    expect(shieldOf(bearer)).toBeNull();
-    // The round that broke it was thrown back all the same; the next finds no plate.
-    expect(of(log, "bullet").filter((b) => b.off === bearer.id)).toHaveLength(1);
-    expect(of(log, "hit").some((h) => h.targetId === bearer.id)).toBe(true);
+    const log = runTicks(sim, 64 * 4, () => new Map([[shooter.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire })], [bearer.id, cmd({ aimAngle: bearer.aim })]]));
+    const back = of(log, "reflect");
+    expect(back.length).toBeGreaterThan(20);
+    for (const r of back) expect(r).toMatchObject({ damage: 0, broke: false });
+    expect(shieldOf(bearer)).not.toBeNull();
+    expect(of(log, "hit").some((h) => h.targetId === bearer.id)).toBe(false);
   });
 
   test("a blade lands on it, as on a riot shield; a riot shield stops rounds as ever", () => {
@@ -352,9 +347,8 @@ describe("what flies and a plate that reflects", () => {
     expect(bearer.hp).toBe(100);
     expect(of(log, "death")[0]).toMatchObject({ victimId: shooter.id, killerId: shooter.id, source: "rpg7" });
     expect(p.dead).toBe(true);
-    // Half its blast came off the ward's hit points.
-    const blast = RPG_ROCKET.payload.kind === "blast" ? RPG_ROCKET.payload.damage : 0;
-    expect(back).toMatchObject({ damage: Math.round(blast * 0.5), hpLeft: 400 - Math.round(blast * 0.5) });
+    // It cost the ward nothing.
+    expect(back).toMatchObject({ damage: 0, broke: false });
   });
 
   test("the mirrored angle, the speed kept; counted on the rocket; a plate at its limit lets it strike", () => {

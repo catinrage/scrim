@@ -33,6 +33,7 @@ import { RUIN } from "../build/ruin";
 import { PULSE_KIND } from "../pulse";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND } from "../forces/held";
+import { BOMB } from "../strike/bomb";
 import type { KnownEntity } from "../known";
 import type { AnyKindDef, Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -85,6 +86,8 @@ function fill(): void {
   add(DECOY_KIND);
   // appended (forces: one left standing for a moment — a scream's cone —, ageing in the control phase)
   add(FORCE_KIND);
+  // appended (Strike's bomb: carried, dropped, planted, defused — stepping with what is deployed)
+  add(BOMB);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

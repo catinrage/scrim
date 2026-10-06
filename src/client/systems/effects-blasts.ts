@@ -35,6 +35,7 @@ import { windAt, type WindNow } from "../../sim/weather";
 import { DECAL_KIND } from "../../render/decals";
 import type { ClientContext } from "../system";
 import { lookOf, projectileLookOf, type BlastLook } from "../looks";
+import { BOMB_LOOKS } from "../looks/strike/looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { flashGain } from "../post";
 import { PRIORITY, TIER, type FxEnv } from "./effects-core";
@@ -80,8 +81,8 @@ const FIREBALL = { flash: [1.6, 0.85, 0.28] } as const;
 /** An HE's own look: what a blast without a look of its own is drawn as. */
 const HE_LOOK: BlastLook = { size: 1, light: 1, burning: BURNING.count };
 
-/** How a blast looks: its projectile's look's (by what went off), a thrown item's own (its `grenade.blast`), else an HE's. */
-export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileLookOf(e.def)?.blast ?? lookOf(e.item)?.grenade?.blast ?? HE_LOOK;
+/** How a blast looks: its projectile's look's (by what went off), a thrown item's own (its `grenade.blast`), the bomb's, else an HE's. */
+export const blastLookOf = (e: SimEventMap["explode"]): BlastLook => projectileLookOf(e.def)?.blast ?? lookOf(e.item)?.grenade?.blast ?? (e.item ? BOMB_LOOKS[e.item]?.blast : undefined) ?? HE_LOOK;
 
 /** `n` pieces of a blast of size `k`: more for a bigger one (as its volume goes, a little less). */
 const pieces = (n: number, k: number): number => (k === 1 ? n : Math.round(n * k ** 1.5));

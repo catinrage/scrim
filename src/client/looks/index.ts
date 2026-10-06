@@ -33,6 +33,7 @@ import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
 import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
 import { ARCANA_ICONS, ARCANA_ITEM_LOOKS, ARCANA_PROJECTILE_LOOKS } from "./arcana";
 import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "./buildings";
+import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
@@ -99,6 +100,11 @@ PROJECTILE_LOOKS.add(...ARCANA_PROJECTILE_LOOKS);
 ICONS.add(...BUILDING_ICONS);
 ITEM_LOOKS.add(...BUILDING_ITEM_LOOKS);
 PROJECTILE_LOOKS.add(...BUILDING_PROJECTILE_LOOKS);
+// appended (Strike's bomb: client/looks/strike/): the defenders' defuse kit and the icons of it and of the bomb
+ICONS.add(...STRIKE_ICONS);
+ITEM_LOOKS.add(...STRIKE_LOOKS);
+// (and what its blast adds to the stock one: a column of smoke and dust, as a satchel's and an AT mine's)
+BLAST_EXTRAS.add(...STRIKE_BLAST_EXTRAS);
 // appended (the owner's asks: the M1 Garand, client/looks/arsenal/garand.ts; then the binoculars, client/looks/equipment/binoculars.ts)
 ICONS.add(GARAND_ICON, BINOCULARS_ICON);
 ITEM_LOOKS.add(GARAND_LOOK, BINOCULARS_LOOK);

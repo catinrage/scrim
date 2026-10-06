@@ -12,15 +12,22 @@ import type { DamageInfo } from "../damage/types";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";
 import { circleOut, obb, type Push } from "../world/obb";
+import { stepsOf } from "../world/steps";
 import type { VehicleDef, VehicleEntity, WreckEntity } from "./types";
 
 const shapes = new Map<string, BodyShape>();
 
-/** A wreck's body: its hull's box, a little lower (the roof sagged, the tyres burnt off). */
+/** How much lower a wreck is than its hull was (the roof sagged, the tyres burnt off). */
+const SAG = 0.85;
+
+/** A wreck's body: its hull's box, a little lower — its sections too (a burnt-out pickup's bed is low still). */
 function wreckShape(def: VehicleDef): BodyShape {
   let s = shapes.get(def.id);
   if (!s) {
-    s = { shape: "box", r: def.hull.length / 2, hw: def.hull.width / 2, z0: 0, z1: def.hull.height * 0.85, profile: "wreck" };
+    const h = def.hull;
+    const steps = stepsOf(h.length, h.height, h.sections, SAG);
+    const box = { shape: "box", r: h.length / 2, hw: h.width / 2, z0: 0, z1: h.height * SAG, profile: "wreck" } as const;
+    s = steps ? { ...box, steps } : box;
     shapes.set(def.id, s);
   }
   return s;

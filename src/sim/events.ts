@@ -441,8 +441,8 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * A raised riot shield took a blow: a round stopped on its plate where its line met it, or a blade, a fist or a
    * blast from the front. `soldierId` bears it, `item` is the shield (its look); `source` and `damageType` are the
    * blow's item and damage type, `angle` the way it travelled; (x, y, z) the point on the plate and (nx, ny) the face it
-   * struck (out of it); `damage` what the plate took and `hpLeft` what it has left; `broke`: that was the last of it —
-   * it shattered, and its bearer carries it no more.
+   * struck (out of it); `damage` what the plate took. (`hpLeft` and `broke` stay for the append-only rule: a plate has
+   * no hit points and never breaks since 2026-10-06 — always 0 and false.)
    */
   block: {
     soldierId: number;
@@ -767,7 +767,8 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * Soldier `soldierId`'s plate (shield `item`) threw back what met its face at (x, y, z): `what` "round" (a
    * hitscan round of `source`, fired by `attackerId`) or "projectile" (one launched by `attackerId` from `source`).
    * It came along `angle` and left along `out`, mirrored about (nx, ny); its `bounce`-th reflection (1: the first).
-   * `damage`: what throwing it back cost the plate, `hpLeft` what it has left, `broke`: it shattered doing it.
+   * (`damage`, `hpLeft` and `broke` stay for the append-only rule: throwing it back costs a plate nothing, and a
+   * plate never breaks since 2026-10-06 — always 0, 0 and false.)
    */
   reflect: { soldierId: number; attackerId: number; item: string; source: string; what: string; x: number; y: number; z: number; nx: number; ny: number; angle: number; out: number; bounce: number; damage: number; hpLeft: number; broke: boolean };
   // --- appended (an en-bloc clip: sim/items/clip.ts)

@@ -19,6 +19,7 @@ import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
+import { bombBeepCues } from "./cues-strike";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -321,19 +322,19 @@ const HANDLERS: Handlers = {
   // A match of rounds moved on, money changed hands (Strike: sim/strike/): its stings come with its HUD.
   strike: silent,
   money: silent,
+  bomb: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.
   supply: (e, w, out) => out.push(cue("equip", e.x, e.y, { variant: "crate-take", local: e.to === w.localId })),
   block(e, w, out) {
     // A blow on a riot shield (Phase 4), as its look says: a round's thunk and ping when its tracer gets there, a
-    // blade's scrape, a fist's thud — and its shattering. A blast has its own boom; a running saw's teeth, its engine.
+    // blade's scrape, a fist's thud (it never shatters). A blast has its own boom; a running saw's teeth, its engine.
     if (!lookOf(e.item)?.sound.block || e.damageType === "explosive" || strikesOnAndOn(e.source)) return;
     const delay = flight(w, e.attackerId, e.source, e.x, e.y);
     const variant = e.damageType === "bullet" ? "round" : e.damageType === "pellet" ? "pellet" : e.damageType === "blade" ? "blade" : "blunt";
     const local = e.soldierId === w.localId || e.attackerId === w.localId;
     out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant, local, delay }));
-    if (e.broke) out.push(cue("block", e.x, e.y, { z: e.z, weapon: e.item, variant: "break", local, delay: delay + 0.01 }));
   },
   // The deployables (Phase 5, audio/synth-deployables.ts): a mine's arming click and beep; set off, a bounding charge's
   // pop out of the ground, a tripwire's click; a round pinging off one. Finding one is silent (its team's HUD shows it).
@@ -572,7 +573,11 @@ const HANDLERS: Handlers = {
   // where it lies (its look's). A door's and a switch's own events sound theirs.
   noise(e, w, out) {
     if (lookOf(e.source)?.sound.noise === "rattle") out.push(cue("rattle", e.x, e.y, { z: e.z, weapon: e.source, echo: true, local: e.by === w.localId }));
-    else noiseCues(e, w, out);
+    else {
+      noiseCues(e, w, out);
+      // The bomb's fuse: a beep (audio/cues-strike.ts).
+      bombBeepCues(e, w, out);
+    }
   },
   // appended (Heist's world pieces: sim/lamps/) — a switch thrown, as its look says: a click, a breaker's clack.
   lamp(e, w, out) {

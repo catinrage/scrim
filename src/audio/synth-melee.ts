@@ -8,14 +8,13 @@
  *   air —, a shield's shove (a whoosh and the plate's whump);
  * - a blow on a riot shield (the `block` cue): a round's dull thunk and the
  *   bright ping over it, a shotgun's pellets as a spatter of them, a blade's
- *   scrape, a fist's thud; and the plate giving way — a crack, a crash, the
- *   pieces tinkling down;
+ *   scrape, a fist's thud (a shield never gives way);
  * - a shield swung between its stances (the `toggle` cue, "shield"): straps
  *   and a flex of the plate, the grip taken.
  */
 import { lookOf } from "../client/looks";
 import { melee as smallBlade } from "./synth-guns";
-import { between, wobble, type Recipe } from "./synth-kit";
+import { wobble, type Recipe } from "./synth-kit";
 import { arc } from "./synth-taser";
 
 /** A swing: its look's whoosh (a small blade's by default). */
@@ -75,14 +74,6 @@ export const block: Recipe = (c, out, t, cue) => {
       c.ring(out, t, 1750 * w, [1, 2.4], 0.14, 0.06 * g);
       c.tone(out, t, { f0: 170, f1: 120, decay: 0.05, gain: 0.18 * g });
       return;
-    case "break": {
-      // It gives: a sharp crack, the crash of the plate breaking up, its pieces tinkling down.
-      c.burst(out, t, { type: "highpass", freq: 2200, q: 0.7, attack: 0.0006, decay: 0.05, gain: 0.62 * g });
-      c.tone(out, t, { f0: 150, f1: 70, decay: 0.12, gain: 0.34 * g });
-      c.burst(out, t + 0.01, { freq: 2800, freq1: 1100, q: 1, attack: 0.004, decay: 0.45, gain: 0.34 * g });
-      for (let i = 0; i < 9; i++) c.click(out, t + 0.12 + between(0, 0.55), between(3800, 7200), between(0.05, 0.12) * g, 0.01);
-      return;
-    }
     default:
       // A fist, a boot, the flat of something: a dull thud on the plate.
       c.tone(out, t, { f0: 140 * w, f1: 80, decay: 0.09, gain: 0.34 * g });

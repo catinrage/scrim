@@ -2,7 +2,7 @@
  * The Mirror Ward as seen and heard (client/looks/arcana/nature.ts, client/systems/arcana/mirror-fx.ts,
  * audio/synth-reflect.ts): its look names what it needs — a model on a riot shield's lines, an icon, a mirror's look
  * and sound —; what it throws back shows when it gets there — the glint, the sparks down the way it leaves, the
- * tracer's next leg bent off the plate —; a mirror worn through bursts; and each is heard.
+ * tracer's next leg bent off the plate —; a mirror never bursts (it never breaks); and each is heard.
  */
 import { describe, expect, test } from "bun:test";
 import type { CueWorld } from "../src/audio/cues";
@@ -12,7 +12,7 @@ import { SHIELD_PLATE } from "../src/client/looks/melee/shield-model";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { MODELS } from "../src/client/looks/models";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
-import { BIG, SHARDS } from "../src/client/systems/arcana/mirror-fx";
+import { BIG } from "../src/client/systems/arcana/mirror-fx";
 import { TRACER_SPEED } from "../src/client/tracer";
 import { BUTTON } from "../src/sim/command";
 import { MIRROR_WARD } from "../src/sim/content/arcana/nature";
@@ -40,8 +40,8 @@ const reflect = (soldierId: number, attackerId: number, x: number, y: number, pa
   angle: 0,
   out: Math.PI,
   bounce: 1,
-  damage: 15,
-  hpLeft: 385,
+  damage: 0,
+  hpLeft: 0,
   broke: false,
   ...patch,
 });
@@ -189,18 +189,11 @@ describe("the Mirror Ward's look", () => {
     expect(p.build().shocks).toEqual([]);
   });
 
-  test("a mirror worn through bursts as it throws its last one back: its shards, in its own silver", () => {
-    const s = setup();
-    s.run(2 / 64);
-    s.h.emit("reflect", reflect(s.them.id, s.me.id, 11.05, 4.5, { what: "projectile", source: "rpg7", hpLeft: 0, broke: true }));
-    const shards = drawn(s.build().lit, LIT_KIND.Slab);
-    expect(shards).toHaveLength(SHARDS);
-    const silver = lookOf(WARD)!.shield!.shards;
-    for (const p of shards) expect(p.color[2] / p.color[0]).toBeCloseTo(silver[2] / silver[0], 3);
-    // One that only threw it back sheds none.
+  test("a mirror never bursts: a rocket thrown back sheds no shards (a plate never breaks)", () => {
     const whole = setup();
     whole.run(2 / 64);
     whole.h.emit("reflect", reflect(whole.them.id, whole.me.id, 11.05, 4.5, { what: "projectile", source: "rpg7" }));
+    expect(drawn(whole.build().lit, LIT_KIND.Flare).some((p) => near(p, 11.05, 4.5, 0.2))).toBe(true);
     expect(drawn(whole.build().lit, LIT_KIND.Slab)).toEqual([]);
   });
 
@@ -210,7 +203,7 @@ describe("the Mirror Ward's look", () => {
     s.them.x = 24.5;
     s.them.y = 4.5;
     s.run(0.1);
-    s.h.emit("reflect", reflect(s.them.id, 99, 24.05, 4.5, { what: "projectile", source: "rpg7", broke: true }));
+    s.h.emit("reflect", reflect(s.them.id, 99, 24.05, 4.5, { what: "projectile", source: "rpg7" }));
     const hidden = s.build();
     expect(hidden.lit.count).toBe(0);
     expect(hidden.glow.count).toBe(0);
@@ -226,14 +219,13 @@ describe("the Mirror Ward's look", () => {
 });
 
 describe("the Mirror Ward's sounds", () => {
-  test("heard at the plate when what it threw back gets there: a round, a shell's pellets, a rocket; its breaking after", () => {
+  test("heard at the plate when what it threw back gets there: a round, a shell's pellets, a rocket (never a breaking)", () => {
     const round = cues({ type: "reflect", ...reflect(2, 1, 9, 5) });
     expect(round.map((c) => [c.name, c.variant])).toEqual([["reflect", "ward-round"]]);
     expect(round[0]).toMatchObject({ x: 9, y: 5, z: 1.2, weapon: WARD, local: true, delay: 0 });
     expect(cues({ type: "reflect", ...reflect(2, 3, 9, 5, { source: "nova" }) })[0]).toMatchObject({ variant: "ward-pellet", local: false });
-    const rocket = cues({ type: "reflect", ...reflect(2, 3, 9, 5, { what: "projectile", source: "rpg7", broke: true }) });
-    expect(rocket.map((c) => c.variant)).toEqual(["ward-rocket", "ward-break"]);
-    expect(rocket[1]!.delay).toBeGreaterThan(rocket[0]!.delay);
+    const rocket = cues({ type: "reflect", ...reflect(2, 3, 9, 5, { what: "projectile", source: "rpg7" }) });
+    expect(rocket.map((c) => c.variant)).toEqual(["ward-rocket"]);
     // A round waits for its tracer: from its shooter's muzzle — or, on a later leg, the way it flew.
     const out: Cue[] = [];
     const muzzled: CueWorld = { ...world, muzzleOf: () => ({ x: 3, y: 5 }) };
@@ -251,6 +243,6 @@ describe("the Mirror Ward's sounds", () => {
   });
 
   test("each is synthesized: finite, audible, over within its cue's time", () => {
-    soundsRight("reflect", ["ward-round", "ward-pellet", "ward-rocket", "ward-break"]);
+    soundsRight("reflect", ["ward-round", "ward-pellet", "ward-rocket"]);
   });
 });

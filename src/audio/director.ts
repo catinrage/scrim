@@ -356,6 +356,12 @@ export class AudioDirector implements CueWorld {
     return typeof def === "string" ? def : null;
   }
 
+  /** The seconds of fuse left of bomb entity `id` (what the client knows of it), or null. */
+  fuseLeft(id: number): number | null {
+    const e = this.game?.sim.world.get(id) as { until?: unknown } | undefined;
+    return typeof e?.until === "number" && e.until >= 0 ? Math.max(0, e.until - (this.game?.sim.state.time ?? 0)) : null;
+  }
+
   /** The lamps on `circuits`: where each hangs, and whether it burns now. */
   lampsOn(circuits: string): LampSpot[] {
     const sim = this.game?.sim;

@@ -43,7 +43,7 @@ describe("the buy list's rows", () => {
     }
   });
 
-  test("each row: its price and the server's reason it cannot be bought now — money, room, an item that is not there yet", () => {
+  test("each row: its price and the server's reason it cannot be bought now — money, room", () => {
     const sim = strikeSim();
     const [[a], [b]] = sides(sim);
     const st = strike(sim);
@@ -54,8 +54,9 @@ describe("the buy list's rows", () => {
     expect([mine.get("kevlar")!.refused, mine.get("kevlar-helmet")!.refused, mine.get("ak47")!.refused]).toEqual(["", BUY.Money, BUY.Money]);
     expect(mine.get("glock-18")!.refused).toBe(BUY.Room);
     expect([mine.get("ak47")!.price, mine.get("kevlar-helmet")!.price, mine.get("flash")!.price]).toEqual([2700, 1000, 200]);
-    // The defenders' kit is the bomb's to bring: listed, and not to be had.
-    expect(rowsOf(buyList(sim, st, b!)).get("defuse-kit")).toMatchObject({ price: 400, refused: BUY.None });
+    // The defenders' kit is the bomb's (content/strike-bomb.ts): a defender with $800 may have it, an attacker has no row for it.
+    expect(rowsOf(buyList(sim, st, b!)).get("defuse-kit")).toMatchObject({ price: 400, refused: "" });
+    expect(rowsOf(buyList(sim, st, a!)).has("defuse-kit")).toBe(false);
     // The row says what the server would: every row's reason is the purchase's own answer.
     a!.money = 5000;
     for (const row of buyList(sim, st, a!).groups.flat()) {
