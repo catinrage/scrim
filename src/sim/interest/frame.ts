@@ -6,7 +6,7 @@
 import type { SimWhole } from "../context";
 import type { PlayerView } from "../perception/player";
 import { eventsFor, type Held, type TickEvent } from "./events-for";
-import { createKnowledge, type Knowledge } from "./knowledge";
+import { createKnowledge, knowWorldAnew, type Knowledge } from "./knowledge";
 import { earOf } from "./ear";
 import type { Pass } from "./pass";
 import { stateFor, type ClientState } from "./state-for";
@@ -15,6 +15,9 @@ import { stateFor, type ClientState } from "./state-for";
 export interface ClientFrame extends ClientState {
   readonly events: TickEvent[];
 }
+
+/** No tiles to tell of. */
+const NONE: readonly number[] = [];
 
 /**
  * The state the player with view `view` may have and the events it may get, `k` moved on to what its replica holds
@@ -26,7 +29,11 @@ export interface ClientFrame extends ClientState {
 export function clientFrame(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge, events: readonly TickEvent[], pass?: Pass): ClientFrame {
   // A restart: the world is as the map made it again, and so is what the player knows of it.
   if (events.some((e) => e.type === "reset")) Object.assign(k, createKnowledge(ctx));
+  // A round's world reset: the map as the match began is everyone's to know again (the tiles it knows otherwise now
+  // are told, as tiles learnt late are), and no body of the round before lies.
+  const anew = events.some((e) => e.type === "roundReset") ? knowWorldAnew(ctx, k) : NONE;
   const before: Held = { soldiers: k.soldiers, entities: k.entities };
   const made = stateFor(ctx, view, k, pass);
+  for (const i of anew) if (!k.news.includes(i)) k.news.push(i);
   return { ...made, events: eventsFor(made.looking, earOf(ctx, view), before, k, made.state.entities, events) };
 }

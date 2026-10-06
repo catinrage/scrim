@@ -79,7 +79,8 @@ export function standDown(ctx: SimContext, s: Soldier): void {
  * The world reset for a round (see the header), in this order: everyone alive lets go of what it is in the middle of
  * (a charge let go of now flies into the clear below), what is round-scoped goes, the summons go, what the teams knew
  * of each other and their pings are forgotten, the map is put back as its match began; then `putBack` puts each
- * soldier where the mode wants it, its own way (a `spawn` each), and the `roundReset` event ends it.
+ * soldier where the mode wants it, its own way (a `spawn` each) — and the body it left lies there no more —, and the
+ * `roundReset` event ends it.
  */
 export function resetForRound(ctx: SimContext, putBack: (s: Soldier) => void): void {
   for (const s of ctx.state.soldiers) standDown(ctx, s);
@@ -93,6 +94,8 @@ export function resetForRound(ctx: SimContext, putBack: (s: Soldier) => void): v
     putBack(s);
     // A return to a spawn is a jump: the world's hash follows at once (sim/world/world.ts).
     ctx.world.touch(s);
+    // Its body of the round before lies nowhere now (sim/summons/remains.ts): nothing raises it, nobody is told of it.
+    if (s.alive) s.fell = null;
   }
   ctx.emit("roundReset", { mode: ctx.state.mode.id, cleared, restored });
 }
