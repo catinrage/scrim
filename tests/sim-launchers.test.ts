@@ -1,12 +1,12 @@
 /**
  * The launchers (docs/ROADMAP.md Phase 5; content/arsenal/launchers.ts): the
- * RPG-7's rocket in flight, arming and its dud, its big anti-tank blast; the
- * M32's 40 mm rounds on their solved low arc, arming, duds and their medium
+ * RPG-7's rocket in flight, going off on whatever it strikes however close, its big anti-tank blast; the
+ * M32's 40 mm rounds on their solved low arc, bursting on any impact, and their medium
  * blast; the blasts' damage by payload; the reloads (the RPG's rocket at the
  * muzzle, the M32 round by round, cut short by a press); determinism.
  */
 import { describe, expect, test } from "bun:test";
-import { AMMO, ITEMS, PROJECTILES } from "../src/sim/content";
+import { AMMO, ITEMS, PROJECTILES, VEHICLES } from "../src/sim/content";
 import { M32, RPG7, RPG_BLAST, GRENADE_40MM_BLAST, RPG_ROCKET, ROUND_40MM_HE } from "../src/sim/content/arsenal/launchers";
 import { HE_BLAST } from "../src/sim/content/projectiles";
 import { BUTTON } from "../src/sim/command";
@@ -16,6 +16,7 @@ import { blastDamageAt } from "../src/sim/projectiles/blast";
 import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
+import { spawnVehicle } from "../src/sim/vehicles/vehicle";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { grenades } from "./world-fixtures";
 
@@ -131,7 +132,7 @@ describe("the RPG-7", () => {
     expect(of(log, "death")[0]).toMatchObject({ victimId: target.id, killerId: s.id, source: RPG7.id });
   });
 
-  test("it blows up on whatever it strikes past its 2 m arming: a wall 3, 6 or 20 m off", () => {
+  test("it blows up on whatever it strikes: a wall 3, 6 or 20 m off", () => {
     for (const dist of [3, 6, 20]) {
       const sim = yard();
       // The east wall's face is at x 60.
@@ -146,35 +147,43 @@ describe("the RPG-7", () => {
     }
   });
 
-  test("point-blank (a wall 1 m off) it has not armed: a dud that drops at the wall, no blast", () => {
+  test("point-blank (a wall 1 m off) it goes off at the wall all the same: no dud, the shooter caught in his own blast", () => {
     const sim = yard();
     const s = addAt(sim, 9, 9.5);
     arm(sim, s, RPG7.id);
     const log = fire(sim, s.id, 2);
-    expect(of(log, "explode")).toHaveLength(0);
-    const dud = flying(sim)[0]!;
-    expect(dud.dudAt).toBeGreaterThan(0);
-    expect(dud.armed).toBe(false);
-    expect(dud.x).toBeLessThan(10);
-    expect(dud.resting).toBe(true);
-    expect(s.hp).toBe(100);
+    const boom = of(log, "explode")[0];
+    expect(boom).toMatchObject({ item: RPG7.id, def: RPG_ROCKET.id, radius: RPG_BLAST.radius });
+    // At the wall block's face (x 10), a hair off it.
+    expect(boom!.x).toBeGreaterThan(9.9);
+    expect(boom!.x).toBeLessThan(10);
+    expect(flying(sim)).toHaveLength(0);
+    expect(s.alive).toBe(false);
   });
 
-  test("point-blank into a body it drops at its feet: nobody hurt; a step further it blows up", () => {
+  test("point-blank into a body it goes off on it", () => {
     const sim = yard();
     const s = addAt(sim, 5.5, 5.5);
     const target = addAt(sim, 6.9, 5.5, { team: 1 });
     arm(sim, s, RPG7.id);
     const log = fire(sim, s.id, 1.5);
-    expect(of(log, "explode")).toHaveLength(0);
-    expect(target.hp).toBe(100);
-    expect(flying(sim)[0]!.x).toBeLessThan(6.9);
-    const sim2 = yard();
-    const s2 = addAt(sim2, 5.5, 5.5);
-    const t2 = addAt(sim2, 9.5, 5.5, { team: 1 });
-    arm(sim2, s2, RPG7.id);
-    expect(of(fire(sim2, s2.id, 1.5), "explode")).toHaveLength(1);
-    expect(t2.alive).toBe(false);
+    expect(of(log, "explode")).toHaveLength(1);
+    expect(target.alive).toBe(false);
+    expect(of(log, "death").find((d) => d.victimId === target.id)).toMatchObject({ killerId: s.id, source: RPG7.id });
+    expect(flying(sim)).toHaveLength(0);
+  });
+
+  test("point-blank into a vehicle it goes off on its hull", () => {
+    const sim = yard();
+    const s = addAt(sim, 5.5, 5.5);
+    const hull = spawnVehicle(sim, VEHICLES.get("pickup"), 8.5, 5.5, Math.PI / 2);
+    arm(sim, s, RPG7.id);
+    const log = fire(sim, s.id, 1.5);
+    const boom = of(log, "explode")[0];
+    expect(boom).toBeDefined();
+    expect(boom!.x).toBeLessThan(8.5);
+    expect(of(log, "vehicleHit").some((h) => h.entityId === hull.id)).toBe(true);
+    expect(flying(sim)).toHaveLength(0);
   });
 
   test("fired level at chest height it flies true: nothing strikes the floor within 30 m, whatever its wobble", () => {
@@ -259,7 +268,7 @@ describe("the M32", () => {
     expect(round.z).toBeGreaterThan(2.5);
   });
 
-  test("past its 5 m arming every impact bursts: a wall 6, 10 or 20 m off, a body", () => {
+  test("every impact bursts: a wall 6, 10 or 20 m off, a body", () => {
     for (const dist of [6, 10, 20]) {
       const sim = yard();
       const s = addAt(sim, 60 - dist, 9.5);
@@ -279,15 +288,22 @@ describe("the M32", () => {
     expect(target.hp).toBeLessThan(100);
   });
 
-  test("before it arms (5 m) a round is a dud that bounces off harmlessly", () => {
+  test("however close, a round bursts on what it strikes: a body 3 m off, a wall 1 m off — no dud", () => {
     const sim = yard();
     const s = addAt(sim, 5.5, 5.5);
     const target = addAt(sim, 8.5, 5.5, { team: 1 });
     arm(sim, s, M32.id);
     const log = fire(sim, s.id, 3, 0, 3);
-    expect(of(log, "explode")).toHaveLength(0);
-    expect(target.hp).toBe(100);
-    expect(flying(sim)[0]!.dudAt).toBeGreaterThanOrEqual(0);
+    expect(of(log, "explode")).toHaveLength(1);
+    expect(target.hp).toBeLessThan(100);
+    expect(flying(sim)).toHaveLength(0);
+    const wall = yard();
+    const w = addAt(wall, 9, 9.5);
+    arm(wall, w, M32.id);
+    const boom = of(fire(wall, w.id, 3, 0, 4), "explode")[0];
+    expect(boom).toBeDefined();
+    expect(boom!.x).toBeLessThan(10);
+    expect(flying(wall)).toHaveLength(0);
   });
 
   test("its reload is round by round, and a press with a round in it cuts it short and fires", () => {
