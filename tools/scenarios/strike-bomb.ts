@@ -115,14 +115,15 @@ const SHOTS = {
     const info = await get<{ x: number; y: number; id: number }>(
       page,
       `(() => { ${PRELUDE} const mate = sim.state.soldiers.find((s) => s.team === me().team && s.id !== me().id && s.alive); const b = bomb(); b.carrier = mate.id; b.owner = mate.id;
-        const p = clear(${STRIKE_SPOTS.attackers.x - 7}, ${STRIKE_SPOTS.attackers.y - 6}); mate.x = p.x; mate.y = p.y; mate.vx = 0; mate.vy = 0;
-        const q = clear(${STRIKE_SPOTS.attackers.x - 3}, ${STRIKE_SPOTS.attackers.y - 8}); __scrim.teleport(q.x, q.y); __scrim.setAim(p.x, p.y);
+        const p = clear(${STRIKE_SPOTS.attackers.x + 1.5}, ${STRIKE_SPOTS.attackers.y + 2}); mate.x = p.x; mate.y = p.y; mate.vx = 0; mate.vy = 0;
+        const q = clear(p.x - 4, p.y - 1.5); __scrim.teleport(q.x, q.y); __scrim.setAim(q.x - 3, q.y);
         for (const s of sim.state.soldiers) if (s.id !== me().id && s.id !== mate.id) { s.x = ${STRIKE_SPOTS.defenders.x}; s.y = ${STRIKE_SPOTS.defenders.y}; }
         return { x: p.x, y: p.y, id: mate.id }; })()`,
     );
     await hold(page, 0.2);
     await run(page, `(() => { ${PRELUDE} const m = sim.soldier(${info.id}); for (let i = 0; i < 6 && m.alive; i++) __scrim.ext.areas.blast(m.x, m.y, "rpg-rocket", 0.6); })()`);
-    await hold(page, 1.5);
+    // (Long enough for the rocket's smoke to thin out: it would hide what lies there.)
+    await hold(page, 9);
     const e = await get<{ state: string; carrier: number; x: number; y: number }>(page, `(() => { ${PRELUDE} const b = bomb(); return { state: b.state, carrier: b.carrier, x: b.x, y: b.y }; })()`);
     check(e.state === "dropped" && e.carrier === -1 && Math.hypot(e.x - info.x, e.y - info.y) < 1, `where its carrier died it lies (${js(e)})`);
     await pin(page, { x: e.x, y: e.y }, 5);
@@ -159,7 +160,7 @@ const SHOTS = {
     await hold(page, 0.3);
     await stepUntil(page, `__scrim.game.sim.state.entities.find((e) => e.kind === "bomb").state === "planted"`, 5, { buttons: 8 });
     // Out of the way (the planter walks off), the camera over the bomb; a moment on, a beep's light is lit.
-    await page$(page, `const b = bomb(); const q = clear(b.x - 4, b.y + 3); __scrim.teleport(q.x, q.y); __scrim.setAim(b.x, b.y);`);
+    await page$(page, `const b = bomb(); const q = clear(b.x - 4, b.y + 3); __scrim.teleport(q.x, q.y); __scrim.setAim(b.x - 3, b.y + 2.5);`);
     const at = await get<{ x: number; y: number; until: number; plantedAt: number }>(page, `(() => { ${PRELUDE} const b = bomb(); return { x: b.x, y: b.y, until: b.until, plantedAt: b.plantedAt }; })()`);
     await pin(page, at, 4);
     // The second beep: a second after the first.

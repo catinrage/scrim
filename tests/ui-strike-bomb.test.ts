@@ -4,6 +4,7 @@
  * do, the markers a side is shown (the planted bomb everyone's, a dropped one its own side's), and the line's DOM.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { iconOf } from "../src/client/looks";
 import { bombMarks } from "../src/client/strike/bomb-marks";
 import { putIn } from "../src/sim/loadout";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
@@ -44,6 +45,13 @@ describe("the HUD's line for the bomb", () => {
     expect(bombLine(s, planted.mate!, s.state.time)?.tone).toBe("urgent");
     bomb.state = BOMB_STATE.Defused;
     expect(bombLine(s, planted.mate!, s.state.time)).toEqual({ text: "Bomb defused", tone: "safe" });
+  });
+});
+
+describe("the bomb's icon", () => {
+  test("what the blast killed shows the bomb in the kill feed: the icon is its definition's id", () => {
+    expect(iconOf("c4")).toBe("c4");
+    expect(iconOf("defuse-kit")).toBe("defuse-kit");
   });
 });
 

@@ -2,8 +2,8 @@
  * The `bomb` kind's renderer (docs/plan M6.4; P7c's recipe): Strike's bomb as its look says (BOMB_LOOKS, by its
  * definition) — larger than life, so it reads from the camera's height.
  *
- *  - **Carried**, it is slung on its carrier's back, strapped across the shoulder blades, drawn just after the body (as
- *    the heist's loot bag is). Only its own side knows it is there (sim/interest/kinds.ts): nobody else is sent it.
+ *  - **Carried**, it is slung on its carrier's back, strapped across the shoulder blades and leaning out from them, drawn just
+ *    after the body (as the heist's loot bag is). Only its own side knows it is there (sim/interest/kinds.ts): nobody else is sent it.
  *  - **Lying** — dropped, or defused — it is on the floor where it is; a dropped one wears a slow ring in its team's
  *    colour on the ground, so its side finds it.
  *  - **Planted**, its light blinks with each beep of its fuse (the sim's own schedule, sim/strike/bomb-read.ts
@@ -16,6 +16,7 @@ import { friendly } from "../../sim/teams/teams";
 import { BOMB } from "../../sim/strike/bomb";
 import { lastBeep } from "../../sim/strike/bomb-read";
 import { BOMB_STATE, type BombEntity } from "../../sim/strike/bomb-types";
+import { roundLive, strikeOf } from "../../sim/strike/state";
 import { BOMBS } from "../../sim/content";
 import type { Known } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
@@ -34,7 +35,7 @@ import { DRAW_SCALE } from "../rig/space";
 import type { EntityRenderer } from "./types";
 
 /** Where a carried bomb rides (body space, the chest's frame): behind the chest, between the shoulder blades, its length across the back. */
-export const SLUNG = { back: -0.2, down: -0.12 } as const;
+export const SLUNG = { back: -0.2, down: -0.08, lean: -0.7 } as const;
 /** Drawn just after its carrier. */
 const AFTER = 0.03;
 /** How long a beep's ring takes to run out across the floor (s), and how far it starts (m). */
@@ -70,6 +71,12 @@ export function slungOn(rig: RigPose, out: Spot): Spot {
   return out;
 }
 
+/** Does the fuse tick: the round is live (a world that is no match of Strike's — a test's — says nothing against it)? One that is won stands silent. */
+function ticking(ctx: ClientContext): boolean {
+  const st = strikeOf(ctx.sim.state);
+  return !st || roundLive(st);
+}
+
 export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
   /** The beep each planted bomb last rang its floor for (sim time), by entity id. */
   const rang = new Map<number, number>();
@@ -77,6 +84,7 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
     kind: BOMB.id,
     update(ctx) {
       const now = ctx.sim.state.time;
+      if (!ticking(ctx)) return;
       for (const e of ctx.sim.world.all(BOMB)) {
         if (e.state !== BOMB_STATE.Planted) continue;
         const look = BOMB_LOOKS[e.def];
@@ -110,8 +118,8 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
         place.y = at.y;
         place.z = at.z;
         place.yaw = at.yaw;
-        // Stood on its edge against the back, its top face outward.
-        place.roll = Math.PI / 2;
+        // Strapped across the blades, its top face leaning out from the back (so the camera over him reads the timer).
+        place.roll = SLUNG.lean;
         place.scale = look.worn;
         place.baseX = s.x;
         place.baseY = s.y;
@@ -135,7 +143,7 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
         const left = e.until - now;
         // The light shows for a moment after each beep; the last seconds hold it longer and brighter.
         const urgent = left <= URGENT;
-        const on = beep >= 0 && now - beep < look.light.hold * (urgent ? 1.6 : 1);
+        const on = beep >= 0 && ticking(ctx) && now - beep < look.light.hold * (urgent ? 1.6 : 1);
         if (on) {
           ANIM[1] = 1;
           const k = urgent ? look.light.urgent : 1;
@@ -143,10 +151,10 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
           GLOW[0] = c[0] * k;
           GLOW[1] = c[1] * k;
           GLOW[2] = c[2] * k;
-          lampAt(out, pose.x, pose.y, ground, pose.angle, look.scale, look.light.radius, GLOW);
+          lampAt(out, pose.x, pose.y, ground, pose.angle, look.scale, look.light.radius, GLOW, true);
         }
       } else if (e.state === BOMB_STATE.Defused) {
-        lampAt(out, pose.x, pose.y, ground, pose.angle, look.scale, SAFE_LIGHT.radius, SAFE_LIGHT.color);
+        lampAt(out, pose.x, pose.y, ground, pose.angle, look.scale, SAFE_LIGHT.radius, SAFE_LIGHT.color, false);
       } else if (e.state === BOMB_STATE.Dropped) droppedRing(ctx, e, ground, frame.time);
       drawModel(out, cam, row, place, ORDER.drop);
     },
@@ -160,11 +168,11 @@ export function bombRenderer(): EntityRenderer<Known<BombEntity>> {
   };
 }
 
-/** A point light at the bomb's light (the model's frame turned by `yaw`, scaled), `color` at `radius`. */
-function lampAt(out: DrawLists, x: number, y: number, ground: number, yaw: number, scale: number, radius: number, color: readonly [number, number, number]): void {
+/** A point light at the bomb's light (the model's frame turned by `yaw`, scaled), `color` at `radius`; `shadows`: it casts them (a blink does). */
+function lampAt(out: DrawLists, x: number, y: number, ground: number, yaw: number, scale: number, radius: number, color: readonly [number, number, number], shadows: boolean): void {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  out.lights.add({ x: x + (c * BOMB_LIGHT.x - s * BOMB_LIGHT.y) * scale, y: y + (s * BOMB_LIGHT.x + c * BOMB_LIGHT.y) * scale, z: ground + BOMB_LIGHT.z * scale, color: [color[0], color[1], color[2]], radius, priority: 2 });
+  out.lights.add({ x: x + (c * BOMB_LIGHT.x - s * BOMB_LIGHT.y) * scale, y: y + (s * BOMB_LIGHT.x + c * BOMB_LIGHT.y) * scale, z: ground + BOMB_LIGHT.z * scale, color: [color[0], color[1], color[2]], radius, shadows, priority: 2 });
 }
 
 const RING_RGB: [number, number, number] = [0, 0, 0];

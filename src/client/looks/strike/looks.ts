@@ -43,8 +43,8 @@ export const BOMB_LOOKS: Readonly<Record<string, BombLook>> = {
     scale: 2,
     shadow: 0.8,
     worn: -1,
-    light: { color: [3.6, 0.22, 0.1], radius: 3.4, hold: 0.09, urgent: 1.7 },
-    ring: { color: [2.6, 0.2, 0.08], size: 2.4 },
+    light: { color: [1.7, 0.1, 0.045], radius: 3.6, hold: 0.09, urgent: 1.6 },
+    ring: { color: [0.95, 0.07, 0.03], size: 2.2 },
     blast: { size: 2.3, light: 1.7, burning: 6, smoke: 1.3, boom: true },
   },
 };
@@ -63,7 +63,8 @@ export const STRIKE_ICONS: readonly IconDef[] = [
   },
   {
     // The bomb: a slab with its straps, the timer housing on top with its window, three wires to the pencil at its end.
-    id: "bomb",
+    // (Its definition's id: the kill feed's icon for whoever the blast killed.)
+    id: "c4",
     path: [R(8, 8, 40, 9), R(14, 8, 3, 9), R(38, 8, 3, 9), R(18, 4, 20, 4), R(21, 5, 9, 2), R(47, 11, 9, 2.4), R(33, 2.4, 3, 2.4)].join(""),
   },
 ];
