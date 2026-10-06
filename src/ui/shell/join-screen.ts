@@ -19,6 +19,9 @@
  * meanwhile, and there may be nothing behind it at all (a page that opened
  * with a server's address).
  *
+ * While it waits (connecting, starting) a tip shows in the page's margin, a
+ * general one: the server's mode is not known yet (ui/tips/tip-line.ts).
+ *
  * `joinView` is the pure half: what the session says, as the modal prints it.
  */
 import type { Action } from "../../core/input";
@@ -27,6 +30,7 @@ import { el } from "../dom";
 import { KitModal, type ModalView } from "../kit/modal";
 import { firstPad, NavDevices, type NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
+import { TipLine, type TipLineOptions } from "../tips/tip-line";
 import { pickModal, pickOptions, PickPanel, pickStep } from "./pick-screen";
 
 /** An answer of the join screen: give up, try again, or go to the menu. */
@@ -75,6 +79,8 @@ class PadButtons {
 export interface JoinScreenOptions {
   /** The interface's sounds (none: silent). */
   readonly sound?: (sound: UiSound) => void;
+  /** The tips shown while it waits (none: no tips). */
+  readonly tips?: TipLineOptions;
 }
 
 export class JoinScreen {
@@ -84,6 +90,7 @@ export class JoinScreen {
   private readonly pick: PickPanel;
   private readonly nav: NavDevices;
   private readonly pad = new PadButtons();
+  private readonly tip: TipLine | null;
   private view: JoinView | null = null;
   private focus = 0;
   private polling = false;
@@ -100,6 +107,7 @@ export class JoinScreen {
     this.modal = new KitModal({ point: (answer) => this.point(answer), press: (answer) => this.press(answer) });
     this.pick = new PickPanel({ point: (option) => this.point(option), press: (option) => this.press(option) });
     this.root.append(this.modal.root, this.pick.root);
+    this.tip = o.tips ? new TipLine(this.root, o.tips) : null;
     parent.append(this.root);
     this.nav = new NavDevices({
       act: (action) => this.act(action),
@@ -128,6 +136,8 @@ export class JoinScreen {
     // (A new question starts on its first answer: "Try again".)
     if (view?.kind !== was?.kind) this.focus = 0;
     this.root.hidden = view === null;
+    if (view?.kind === "connecting" || view?.kind === "starting") this.tip?.start(null);
+    else this.tip?.stop();
     this.render();
     if (view && !this.polling && typeof requestAnimationFrame === "function") {
       this.polling = true;
@@ -159,6 +169,7 @@ export class JoinScreen {
 
   dispose(): void {
     this.view = null;
+    this.tip?.stop();
     this.nav.dispose();
     this.root.remove();
   }
