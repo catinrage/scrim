@@ -9,6 +9,8 @@ import { PICKUP } from "../src/sim/content/vehicles";
 import { PROJECTILE, spawnProjectile, type ProjectileEntity, type ProjectileLaunch } from "../src/sim/projectiles/projectile";
 import type { Sim } from "../src/sim/sim";
 import type { VehicleEntity } from "../src/sim/vehicles/types";
+import { kindOf } from "../src/sim/world/kinds";
+import { topAlong } from "../src/sim/world/steps";
 import { addAt, of, runTicks, type Logged } from "./sim-fixtures";
 import { drive, holdFor, PICKUP_AT, pressUse, vehicle, vehicleSim } from "./vehicle-fixtures";
 
@@ -27,13 +29,16 @@ function yard(bystander = true): { sim: Sim; e: VehicleEntity } {
 const launch = (sim: Sim, def: string, at: Pick<ProjectileLaunch, "x" | "y" | "z"> & Partial<Pick<ProjectileLaunch, "vx" | "vy" | "vz">>): ProjectileEntity =>
   spawnProjectile(sim, { def, item: def, owner: -1, team: 0, vx: 0, vy: 0, vz: 0, ...at });
 
-/** Inside the hull's box, below its roof: where nothing that bounces may ever be (m of margin for the hull's rounded ends). */
+/**
+ * Inside the hull's box, below its top there (its roof; its low bonnet's and bed's: sim/world/steps.ts): where nothing
+ * that bounces may ever be (m of margin for the hull's rounded ends).
+ */
 function inHull(p: Readonly<ProjectileEntity>, e: Readonly<VehicleEntity>): boolean {
   const c = Math.cos(e.angle);
   const s = Math.sin(e.angle);
   const u = (p.x - e.x) * c + (p.y - e.y) * s;
   const v = -(p.x - e.x) * s + (p.y - e.y) * c;
-  return Math.abs(u) < HL - HW && Math.abs(v) < HW - 0.25 && p.z < ROOF - 1e-6;
+  return Math.abs(u) < HL - HW && Math.abs(v) < HW - 0.25 && p.z < topAlong(kindOf(e).body!(e)!, u) - 1e-6;
 }
 
 /** Run `seconds`, checking every tick that `p` is never inside the hull; the log. */

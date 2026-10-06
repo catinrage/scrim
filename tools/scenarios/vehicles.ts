@@ -5,7 +5,8 @@
  *   the highway and off it onto the sand (the dust plume, the tyre marks, the body leaning into a turn, the camera
  *   leading the way); the Humvee's gunner firing the M2 from its ring; both at night with their headlamps; a hull
  *   smoking, then burning; the explosion and the burning wreck; the motor pool with its real vehicles.
- *   `VEHICLES_ONLY` (comma-separated: look, drive, gunner, night, damage, wreck, pool) shoots a part of it.
+ *   The hull's health in the HUD for whoever rides, and a soldier crouched behind a pickup's low bonnet (`hull`).
+ *   `VEHICLES_ONLY` (comma-separated: look, drive, gunner, night, damage, wreck, pool, hull) shoots a part of it.
  *
  * The page is Dust Valley's: the player is a raider (team 0).
  */
@@ -227,6 +228,77 @@ async function damage(page: Page, snap: (name: string) => Promise<void>): Promis
   await run(page, "__scrim.camera(null)");
 }
 
+const CROUCH = 1 << 11;
+
+/** A moment of real time: the HUD's flash and its bar's trail (CSS, on the clock) settle before a still. */
+const settle = (page: Page): Promise<void> => page.waitForTimeout(700);
+
+/**
+ * The hull's health in the HUD (ui/vehicle-hull.ts) for whoever rides: at the pickup's wheel (hurt, fine), its
+ * passenger (burning), the Humvee's gunner (smoking); then cover — a raider crouched behind the pickup's bonnet, a
+ * standing shooter's burst across it striking the bonnet, not him (sim/world/steps.ts).
+ */
+async function hull(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
+  await onValley(page, "noon");
+  let pk = (await spawn(page, "pickup", ROAD.x, ROAD.y, 0)) as number;
+  await run(page, `__scrim.teleport(${ROAD.x + 0.25}, ${ROAD.y - 1.7})`);
+  await hold(page, 0.1);
+  await pressUse(page);
+  await run(page, `__scrim.ext.vehicles.hurt(${pk}, 170)`);
+  await hold(page, 0.6, driveCmd(0.5));
+  console.log(`[vehicles] the driver: ${js(await seat(page))}`);
+  await settle(page);
+  await snap("hull-driver");
+  // Its passenger, a bot at the wheel, the hull on fire.
+  await onValley(page, "noon");
+  pk = (await spawn(page, "pickup", ROAD.x, ROAD.y, 0)) as number;
+  const driver = (await bot(page, "Jackal", 0, ROAD.x + 0.25, ROAD.y - 1.7, 0)) as number;
+  await puppetUse(page, driver);
+  await run(page, `__scrim.teleport(${ROAD.x + 0.25}, ${ROAD.y + 1.7})`);
+  await hold(page, 0.1);
+  await pressUse(page);
+  await run(page, `__scrim.ext.vehicles.hurt(${pk}, 360)`);
+  await hold(page, 1);
+  console.log(`[vehicles] the passenger: ${js(await seat(page))}, the driver: ${js(await seatOf(page, driver))}`);
+  await settle(page);
+  await snap("hull-passenger-burning");
+  // The Humvee's gunner, its hull smoking.
+  await onValley(page, "golden");
+  const hv = (await spawn(page, "humvee", ROAD.x, ROAD.y, 0)) as number;
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); s.team = 1; })()`);
+  const hd = (await bot(page, "Hawk", 1, ROAD.x + 0.35, ROAD.y - 1.7, 0)) as number;
+  await puppetUse(page, hd);
+  await run(page, `__scrim.teleport(${ROAD.x - 0.85}, ${ROAD.y + 1.8})`);
+  await hold(page, 0.1);
+  await pressUse(page);
+  await hold(page, 1 / 64, { slot: 1 });
+  await hold(page, 1 / 64, { slot: -1 });
+  await run(page, `__scrim.ext.vehicles.hurt(${hv}, 600)`);
+  await run(page, `__scrim.setAim(${ROAD.x + 15}, ${ROAD.y - 3})`);
+  await hold(page, 1.2);
+  console.log(`[vehicles] the gunner: ${js(await seat(page))}`);
+  await settle(page);
+  await snap("hull-gunner-smoking");
+  // Cover: a raider crouched behind the pickup's bonnet; the player, standing across it, fires a burst at him.
+  await onValley(page, "noon");
+  await run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); s.team = 1; })()`);
+  pk = (await spawn(page, "pickup", ROAD.x, ROAD.y, 0)) as number;
+  const hid = (await bot(page, "Viper", 0, ROAD.x + 1.9, ROAD.y + 1.6, -Math.PI / 2)) as number;
+  await run(page, `__scrim.game.puppets.set(${hid}, { buttons: ${CROUCH}, aimAngle: ${-Math.PI / 2} })`);
+  await run(page, `__scrim.teleport(${ROAD.x + 1.9}, ${ROAD.y - 6})`);
+  await run(page, `__scrim.setAim(${ROAD.x + 1.9}, ${ROAD.y + 1.6})`);
+  await run(page, `__scrim.camera(${js({ x: ROAD.x + 1.2, y: ROAD.y - 1.2, viewHeight: 11 })})`);
+  await hold(page, 0.4);
+  const before = await run(page, `__scrim.game.sim.world.get(${pk}).hp`);
+  // Mid-burst: the tracers ending on the bonnet, its sparks.
+  await hold(page, 0.2, { buttons: FIRE });
+  const after = await run(page, `[__scrim.game.sim.world.get(${pk}).hp, __scrim.game.sim.soldier(${hid}).hp, __scrim.game.sim.soldier(${hid}).crouch]`);
+  console.log(`[vehicles] cover: the pickup ${js(before)} → ${js(after)} (its hp, the crouched raider's hp and crouch)`);
+  await snap("hull-cover");
+  await run(page, "__scrim.camera(null)");
+  await run(page, `__scrim.game.puppets.delete(${hid})`);
+}
+
 /** Which parts to shoot (VEHICLES_ONLY), all by default. */
 const only = (process.env.VEHICLES_ONLY ?? "").split(",").filter(Boolean);
 const wants = (part: string): boolean => only.length === 0 || only.includes(part);
@@ -239,5 +311,6 @@ export const VEHICLE_SCENARIOS: Scenarios = {
     if (wants("night")) await night(page, snap);
     if (wants("damage")) await damage(page, snap);
     if (wants("pool")) await pool(page, snap);
+    if (wants("hull")) await hull(page, snap);
   },
 };

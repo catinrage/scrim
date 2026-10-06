@@ -4,7 +4,7 @@
  * (client/looks/vehicles/). APPEND-ONLY.
  *
  * - **Pickup** (a civilian or a raiders' technical): a light truck — quick (19 m/s), nimble, a little loose at speed;
- *   a driver and a passenger in the cab. Its thin skin stops little: a 5.56 round takes ~4 % off its side, less off
+ *   a driver and a passenger in the cab. Its bonnet and bed are low: cover to crouch behind, a round crosses them. Its thin skin stops little: a 5.56 round takes ~4 % off its side, less off
  *   its engine block; one RPG, or two grenades, burn it out.
  * - **Humvee** (the task force's up-armoured M1114): wide, low, heavy — slower (16 m/s), planted; a driver, a
  *   passenger and two behind in its armoured cab, a gunner standing up through the roof in the ring with an M2 and its
@@ -70,6 +70,12 @@ const CRASH = { speed: 5, perSpeed: 10, bounce: 0.15, runOver: { speed: 3, perSp
 /** Smoking under half, burning under a quarter — down to nothing in ten seconds —, then it blows. */
 const STATES = { smoking: 0.5, burning: 0.25, burnRate: 0.025 } as const;
 
+/**
+ * How tall a car's low front and rear count (m: `HullDef.sections`): a pickup's bonnet and bed — about a low wall
+ * (0.95), the bonnet's top in its model (~1.1) and the bed's floor (~1.0) —, under a standing soldier's chest (1.2).
+ */
+const LOW_SECTION = 1.0;
+
 /** A wreck burns black for 40 s, then smoulders; touching it while it burns hurts. */
 const WRECK = { burn: 40, smoulder: 90, fire: 6, reach: 0.45 } as const;
 
@@ -77,7 +83,9 @@ export const PICKUP: VehicleDef = {
   id: "pickup",
   name: "Pickup",
   placement: "pickup",
-  hull: { length: 5.3, width: 2.0, height: 1.8, clearance: 0.3 },
+  // Its bonnet (to the windscreen's foot) and its bed (behind the cab) are low — a round at a standing chest crosses
+  // them; crouched behind them, a soldier is covered as behind a low wall —, its cab full height.
+  hull: { length: 5.3, width: 2.0, height: 1.8, clearance: 0.3, sections: [{ length: 1.5, height: LOW_SECTION }, { length: 2.1, height: 1.8 }, { length: 1.7, height: LOW_SECTION }] },
   mass: 2000,
   drive: {
     kind: "wheeled",

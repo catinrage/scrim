@@ -10,8 +10,9 @@
  *    rolls to a stop; it belongs to its crew's team (its placement's with nobody aboard); unmanned mounts run their
  *    cycle out and cool; its drive moves it (sim/vehicles/drive.ts), then it meets the world (collide.ts); a crash
  *    hurts, a fire burns it down (harm.ts); its crew follow their seats.
- *  - **As a body**: a box from the floor to its height (bullets, blasts, rockets, mines), its hull's armour by the
- *    face a blow strikes (PROFILES); a box soldiers walk round and hulls collide with (LAYER.Blocker).
+ *  - **As a body**: a box from the floor to its height (bullets, blasts, rockets, mines) — a car's low bonnet and bed
+ *    to theirs (`HullDef.sections`: sim/world/steps.ts) —, its hull's armour by the face a blow strikes (PROFILES); a
+ *    box soldiers walk round and hulls collide with (LAYER.Blocker), whole.
  */
 import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
@@ -29,6 +30,7 @@ import { TICK_DT } from "../types";
 import { gone, LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";
 import { circleOut, obb, obbDistance, obbOverlap, tileOut } from "../world/obb";
 import { solidBox } from "../world/blockers";
+import { stepsOf } from "../world/steps";
 import { collide, hullOf } from "./collide";
 import { releaseDrive } from "./drive-control";
 import { DRIVES } from "./drive";
@@ -43,11 +45,14 @@ const SUBSTEP_SPEED = 12.5;
 
 const shapes = new Map<string, BodyShape>();
 
-/** Its body: the hull's box, from the floor to its height, under its armour's profile. */
+/** Its body: the hull's box, from the floor to its height — each section to its own (sim/world/steps.ts) —, under its armour's profile. */
 function bodyOf(def: VehicleDef): BodyShape {
   let s = shapes.get(def.id);
   if (!s) {
-    s = { shape: "box", r: def.hull.length / 2, hw: def.hull.width / 2, z0: 0, z1: def.hull.height, profile: def.profile };
+    const h = def.hull;
+    const steps = stepsOf(h.length, h.height, h.sections);
+    const box = { shape: "box", r: h.length / 2, hw: h.width / 2, z0: 0, z1: h.height, profile: def.profile } as const;
+    s = steps ? { ...box, steps } : box;
     shapes.set(def.id, s);
   }
   return s;

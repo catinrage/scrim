@@ -14,7 +14,9 @@ tank is next (it needs a tracked drive and a turret with two mounts: see the rec
   nobody bumps into them, no name tag. The Humvee's gunner stands up through the roof ring, a body out in the open.
 - **Driving.** `W` throttle, `S` brake then reverse, `A`/`D` steer, `Space` the handbrake (the rear lets go: a slide),
   `H` the horn. The camera rises a little and leads the way the vehicle goes. The HUD shows the vehicle, its speed and
-  hull, the seats and who is in them.
+  hull, the seats and who is in them: everyone aboard — driver, passengers, the gunner — sees the hull's health over
+  their own (`ui/vehicle-hull.ts`, as the drone's feed shows its airframe: a bar, the share left, amber smoking, red
+  burning with the word to get out); nobody outside is told it.
 - **The gunner** (seat 2 of the Humvee) turns the M2 with the mouse all round (it holds its bearing as the hull turns
   under it), fires with the left click, `R` changes the belt; `Crouch` drops into the hull (no firing).
 - **Collisions.** Walls and tall blocks stop a hull, low walls too (it cannot climb sandbags); it glances off at a
@@ -29,6 +31,10 @@ tank is next (it needs a tracked drive and a turret with two mounts: see the rec
   downwind for 40 s, then smouldering for 90 s, and staying as cover (it stops rounds and bodies, it burns those who
   touch it while on fire). Those inside take a share of any blast on the hull, heavy damage when it goes up, and can
   bail out (`E`) while it burns.
+- **Cover.** A pickup's bonnet and bed are low (1.0 m, about a low wall), its cab full height; a Humvee is full height
+  all along. A standing soldier's round crosses the bonnet or the bed; crouched behind them, a soldier is covered
+  (the round coming down to his chest strikes the hull); the cab stops every round. Rockets, grenades and blasts meet
+  each part at its own height; walking or driving into it, it is the whole box.
 - **Bots.** A bot out of a fight near a vehicle of its side with its gun free goes to man the gun now and then (like an
   MG nest) and fights from it as from a nest; a friend at a gun with nobody driving gets a bot at the wheel, which
   drives from patrol point to patrol point along the bots' paths (≤ 8 m/s, slowing into turns, backing off when
@@ -54,7 +60,9 @@ Sim cost: ≈ 8 µs a tick per driven vehicle (a parked, empty one sleeps: nearl
 ## The recipe for a new vehicle
 
 1. **Its definition** in `sim/content/vehicles.ts` (a `VehicleDef`, added to `VEHICLE_DEFS`): its `hull` (length,
-   width, height, ground clearance: its collision box and its band of heights), `mass`, its `drive` (a `DRIVES` kind:
+   width, height, ground clearance: its collision box and its band of heights; `sections`, its height nose to tail
+   where a front or a rear is low — the pickup's bonnet and bed: a round crosses them, a crouched soldier behind
+   them is covered, as by a low wall; `sim/world/steps.ts`), `mass`, its `drive` (a `DRIVES` kind:
    `wheeled` today — top speed, reverse, acceleration, braking, coasting, the handbrake, wheelbase, steering lock and
    rate, grip and drift), `hp`, its armour `profile` (a P2 `ResistanceProfile` by facing, in `VEHICLE_PROFILES`), its
    damage `states`, what happens to those inside (`occupants`), `crash`, its `explosion` (a blast payload), its
