@@ -140,7 +140,9 @@ export type CueName =
   // appended (what is raised — audio/synth-raise.ts): the call over a body, it standing up, it falling apart
   | "raise"
   // appended (what an area raises — audio/synth-hedge.ts): a hedge growing, withering, burning away
-  | "hedge";
+  | "hedge"
+  // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
+  | "clip";
 
 export interface Cue {
   name: CueName;
@@ -343,6 +345,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   raise: { kind: "foley", reach: r(4.5, 38), dur: 1.6, reverb: 0.3 },
   // (what an area raises) A hedge forcing its way up, or going: wood and leaves, heard across a yard.
   hedge: { kind: "foley", reach: r(5, 40), dur: 1.9, reverb: 0.18 },
+  // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
+  // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
+  clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
 };
 
 export interface Point {

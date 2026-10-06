@@ -28,6 +28,7 @@ import { FxEnv } from "./effects-core";
 import { drawArc, grenadeTrails, onBounce } from "./effects-grenades";
 import { barrelSmoke, onOverheat, resetBarrelSmoke } from "./effects-barrels";
 import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
+import { onClip } from "./effects-clip";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
 import { onBackblast, onLaunch } from "./effects-launchers";
 import { Pools } from "./effects-pools";
@@ -60,6 +61,7 @@ export function effectsSystem(): ClientSystem {
         ev.on("bullet", (e) => onBullet(env, e)),
         ev.on("whizz", (e) => onWhizz(env, e)),
         ev.on("reload", (e) => onReload(env, e)),
+        ev.on("clip", (e) => onClip(env, e)),
         ev.on("overheat", (e) => onOverheat(env, e)),
         ev.on("impact", (e) => onImpact(env, e)),
         ev.on("hit", (e) => {

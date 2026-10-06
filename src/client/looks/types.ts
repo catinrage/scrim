@@ -173,6 +173,12 @@ export interface GunLook {
   readonly glow?: { readonly perShot: number; readonly cool: number };
   /** A belt's links, thrown down and forward out of the gun with every `every`-th shot (half-width, stretch, albedo). */
   readonly links?: { readonly every: number; readonly width: number; readonly stretch: number; readonly color: RGB };
+  // appended (an en-bloc clip: the M1 Garand's)
+  /**
+   * Its clip thrown up out of the action (the sim's `clip` event: the last round, or a reload throwing a part-spent one
+   * out) — half-width, stretch, albedo —, spinning, to clatter down by the shooter's feet (client/systems/effects-clip.ts).
+   */
+  readonly clip?: { readonly width: number; readonly stretch: number; readonly color: RGB };
 }
 
 /**

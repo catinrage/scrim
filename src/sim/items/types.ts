@@ -453,10 +453,12 @@ export interface AmmoUse {
  * How it reloads (sim/items/reload.ts). `mag`: the whole magazine over `time`, in
  * stages (MAG_STAGES' shares unless it names its own). `shell`: the hand to
  * the port (`start`, SHELL_START unless given), a shell every `perShell`,
- * the closing pump (`pump`, SHELL_PUMP unless given).
+ * the closing pump (`pump`, SHELL_PUMP unless given). (Appended) a magazine that is an en-bloc `clip` (an M1
+ * Garand's, sim/items/clip.ts): loaded whole and never topped up — its last round throws it out (the ping), and a
+ * reload of a part-spent one throws it out first, its rounds with it.
  */
 export type ReloadDef =
-  | { readonly kind: "mag"; readonly time: number; readonly stages?: readonly (readonly [ReloadStage, number])[] }
+  | { readonly kind: "mag"; readonly time: number; readonly stages?: readonly (readonly [ReloadStage, number])[]; readonly clip?: boolean }
   | { readonly kind: "shell"; readonly perShell: number; readonly start?: number; readonly pump?: number }
   | { readonly kind: "none" };
 

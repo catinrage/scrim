@@ -149,7 +149,7 @@ export function useHeld(
     // It took the hands for a while (a toggle's channel): nothing more this tick.
     if (w.soldier?.busy) return false;
   }
-  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready(h) && canReload(item, def.ammo, ctx.state.rules)) startReload(ctx, w, def);
+  if (pressedNow(cmd.buttons, prev, BUTTON.Reload) && ready(h) && canReload(item, def.ammo, ctx.state.rules)) startReload(ctx, w, def, item);
   // Fire, as the item's mode makes it: every tick, or (one that acts on a press) on its press with the item ready.
   const onFire = fireOf(def, item);
   const fireBehaviour = onFire ? behaviourOf(onFire) : null;

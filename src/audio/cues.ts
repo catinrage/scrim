@@ -641,6 +641,10 @@ const HANDLERS: Handlers = {
   intercepted(e, _w, out) {
     out.push(cue("impact", e.x, e.y, { z: e.z, surface: "metal", weapon: e.source, gain: 0.9 }));
   },
+  // appended (an en-bloc clip, sim/items/clip.ts) — the empty clip's ping as it flies out, or a part-spent one's clack.
+  clip(e, w, out) {
+    atSoldier(w, e.soldierId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
+  },
 };
 
 /**

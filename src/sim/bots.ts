@@ -82,6 +82,7 @@ import { aimedOf, recoilAt } from "./items/spread";
 import { botRandom, botRange } from "./random";
 import { botThinks } from "./teams/modes";
 import { canReload, isReloading } from "./items/reload";
+import { isClip } from "./items/clip";
 import { runSpeedOf } from "./items/scoped-speed";
 import { charged } from "./items/trigger";
 import type { BotBrain, SimRules, Soldier } from "./state";
@@ -554,11 +555,13 @@ const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 :
 /** Press F until the flashlight agrees with the rule (on at night; off behind night vision, sim/bot-kit.ts). */
 const lamp = (s: Soldier, rules: SimRules): number => (s.flashlight !== (rules.botFlashlights && !goggled(s)) ? edge(s, BUTTON.Flashlight) : 0);
 
-/** Out of a fight: reload a gun that is running low. */
+/** Out of a fight: reload a gun that is running low (an en-bloc clip only once it is empty: its rounds would go with it). */
 function tidy(s: Soldier, rules: SimRules): number {
-  const ammo = wieldedDef(s).ammo;
+  const def = wieldedDef(s);
+  const ammo = def.ammo;
   const item = heldItem(s);
-  if (!item || !ammo || isReloading(s) || item.mag >= ammo.magazine * BOT.reloadBelow || !canReload(item, ammo, rules)) return 0;
+  const low = ammo ? (isClip(def) ? 1 : ammo.magazine * BOT.reloadBelow) : 0;
+  if (!item || !ammo || isReloading(s) || item.mag >= low || !canReload(item, ammo, rules)) return 0;
   return edge(s, BUTTON.Reload);
 }
 
