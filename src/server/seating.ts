@@ -3,7 +3,9 @@
  * roster — bots, as its recipe made them (sim/recipe.ts) — and a player who
  * comes in takes a bot's place on a side; one who leaves gives it back.
  *
- * - **Which side**: the one its player asked for (the team pick: the ready
+ * - **Which side**: the one its mode seats it on, where the mode says
+ *   (`GameModeDef.seat`: a night's late joiners are Hollow; such a mode offers
+ *   no pick); else the one its player asked for (the team pick: the ready
  *   step, net/protocol.ts), when the match has sides and that one has room;
  *   none asked for, the one with the fewest players; among those, the one
  *   with the fewest soldiers; among those, the first. (Two friends ask for
@@ -33,6 +35,7 @@ import type { JoinInit } from "../sim/actions";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
 import { players } from "../sim/summons/bond";
+import { modeOf, seatOf } from "../sim/teams/modes";
 import { teamDef } from "../sim/teams/teams";
 import { PLAYER_NAME_MAX, type SideCount, type SidesInfo } from "../net/protocol";
 
@@ -125,6 +128,9 @@ export interface NotSeated {
   readonly message: string;
 }
 
+/** Does the mode in play seat whoever comes by its own rule (`GameModeDef.seat`)? */
+const seatsItself = (sim: Sim): boolean => modeOf(sim).seat !== undefined;
+
 export class Seating {
   /** The bot each client's player took the place of, by the server's number for the client (null: nobody's). */
   private readonly places = new Map<number, JoinInit | null>();
@@ -140,7 +146,8 @@ export class Seating {
   /** How the sides of `sim`'s match stand now, as a client that waits is told (net/protocol.ts `SidesInfo`). */
   sides(sim: Sim): SidesInfo {
     const teams = sim.state.teams.length;
-    return { pick: teams > 1, sides: sideCounts(players(sim.state), teams, this.room) };
+    // (A mode that seats whoever comes by its own rule — a night's late joiners are Hollow — offers no pick.)
+    return { pick: teams > 1 && !seatsItself(sim), sides: sideCounts(players(sim.state), teams, this.room) };
   }
 
   /**
@@ -154,7 +161,10 @@ export class Seating {
     const roster = players(sim.state);
     const teams = sim.state.teams.length;
     let team: number;
-    if (side === undefined) team = sideFor(roster, teams, this.room);
+    // The mode's own word first, where it has one (sim/teams/modes.ts `seat`: a night's late joiners are Hollow).
+    const own = seatOf(sim, typeof side === "number" ? side : -1);
+    if (own !== null) team = own >= 0 && own < teams ? own : -1;
+    else if (side === undefined) team = sideFor(roster, teams, this.room);
     else {
       if (teams <= 1) return { refused: "sides", message: "This game has no sides to pick: everyone plays for themselves." };
       if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= teams) return { refused: "side", message: "There is no such side in this game." };

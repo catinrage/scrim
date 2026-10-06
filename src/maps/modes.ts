@@ -14,5 +14,8 @@ export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm"];
 /** Strike and its practice (sim/teams/mode-strike.ts): a map that marks out their spawns, buy zones and sites names them (sim/strike/map.ts). */
 export const STRIKE_MODES: readonly string[] = ["strike", "strike-practice"];
 
+/** Nightfall (sim/teams/mode-nightfall.ts): fought at night on the grounds that suit it — the Depot, made for the dark, and the yards. */
+export const NIGHT_MODES: readonly string[] = ["nightfall"];
+
 /** Does `map` suit game mode `mode`? (One that names no modes suits them all.) */
 export const mapSuits = (map: Pick<MapDef, "modes">, mode: string): boolean => map.modes === undefined || map.modes.includes(mode);

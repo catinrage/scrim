@@ -36,6 +36,7 @@ import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "
 import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
+import { NIGHTFALL_ICONS, NIGHTFALL_ITEM_LOOKS } from "./nightfall/claws";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
 export const ICONS = new Registry<IconDef>("icon").add(...ICON_DEFS).add(...ARSENAL_ICONS);
@@ -108,6 +109,9 @@ BLAST_EXTRAS.add(...STRIKE_BLAST_EXTRAS);
 // appended (the owner's asks: the M1 Garand, client/looks/arsenal/garand.ts; then the binoculars, client/looks/equipment/binoculars.ts)
 ICONS.add(GARAND_ICON, BINOCULARS_ICON);
 ITEM_LOOKS.add(GARAND_LOOK, BINOCULARS_LOOK);
+// appended (Nightfall: the Hollow's claws, client/looks/nightfall/claws.ts)
+ICONS.add(...NIGHTFALL_ICONS);
+ITEM_LOOKS.add(...NIGHTFALL_ITEM_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

@@ -39,7 +39,7 @@
 import * as smath from "../../core/smath";
 import type { SimRead } from "../context";
 import { blindness } from "../damage/status";
-import { DARK_SIGHT, darkSightRange, seesInDark } from "../dark-sight";
+import { DARK_SIGHT, darkReachOf, darkSightRange } from "../dark-sight";
 import { skyClear } from "../drone/sky";
 import { lineOfSight } from "../los";
 import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../portals/sight";
@@ -143,7 +143,7 @@ function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void
   e.z = s.alive ? eyeHeight(s) : eyeAt(0);
   e.sky = false;
   e.heat = s.alive && seesHeat(s);
-  e.dark = s.alive && seesInDark(s) ? Number.POSITIVE_INFINITY : darkSightRange(rules);
+  e.dark = s.alive ? darkReachOf(rules, s) : darkSightRange(rules);
   // What it sits at may be an eye of its own (a tower's glass, a camera's feed): beside the soldier's.
   if (!s.alive || s.seat < 0) return;
   const seat = ctx.world.get(s.seat);

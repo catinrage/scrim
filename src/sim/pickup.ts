@@ -27,6 +27,7 @@ import { equip } from "./items/switching";
 import type { ItemId } from "./items/types";
 import { setScope } from "./loadout";
 import type { Soldier } from "./state";
+import { mayCarry } from "./teams/actors";
 import { LAYER } from "./world/entity";
 import { interact } from "./world/interact";
 import type { Known } from "./known";
@@ -115,7 +116,7 @@ export function autoPickup(ctx: SimContext, s: Soldier): void {
     const e = ctx.world.get(id);
     if (e?.kind !== PICKUP.id) continue;
     const d = e as PickupEntity;
-    if (d.rack >= 0 || d.z > PICKUP_MAX_Z || justDropped(d, s.id) || !roomFor(s, d.item.def)) continue;
+    if (d.rack >= 0 || d.z > PICKUP_MAX_Z || justDropped(d, s.id) || !roomFor(s, d.item.def) || !mayCarry(s, d.item.def)) continue;
     const dist = smath.hypot(d.x - s.x, d.y - s.y);
     if (dist > bestD || !tilesClear(ctx.map, s.x, s.y, d.x, d.y)) continue;
     best = d;

@@ -66,6 +66,7 @@ import { builtLamps } from "./build/work-light";
 import { eyeLine } from "./perception/look";
 import { groundUnder, roofBetween } from "./roofs";
 import { eyeHeight } from "./stance";
+import { actorOf } from "./teams/actors";
 import type { SimRules } from "./state";
 import { LAYER } from "./world/entity";
 import type { Known, KnownSoldier, OwnSoldier } from "./known";
@@ -125,7 +126,21 @@ export function seesInDark(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
 export function seenInDark(rules: Readonly<SimRules>, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>, dx: number, dy: number): boolean {
   const range = darkSightRange(rules);
   if (range === Number.POSITIVE_INFINITY || target.lit) return true;
-  return dx * dx + dy * dy <= range * range || seesInDark(viewer);
+  if (dx * dx + dy * dy <= range * range || seesInDark(viewer)) return true;
+  // Eyes made for the dark (a body's own: ActorDef.darkSight — the Hollow's) see farther than the night lets others.
+  const own = actorOf(viewer).darkSight ?? 0;
+  return own > range && dx * dx + dy * dy <= own * own;
+}
+
+/**
+ * How far (m) `viewer`'s eyes make out a body the dark hides: the night's range (`darkSightRange`), or farther where
+ * its body's own eyes see farther in the dark (ActorDef.darkSight: the Hollow's); Infinity when the rule is off, or for
+ * eyes that see in the dark (night vision). What `seenInDark` asks, as one number (a player's view: sim/perception/player.ts).
+ */
+export function darkReachOf(rules: Readonly<Pick<SimRules, "gloom">>, viewer: Readonly<Pick<KnownSoldier, "items" | "actor">>): number {
+  const range = darkSightRange(rules);
+  if (range === Number.POSITIVE_INFINITY || seesInDark(viewer)) return Number.POSITIVE_INFINITY;
+  return Math.max(range, actorOf(viewer).darkSight ?? 0);
 }
 
 /**
@@ -169,6 +184,15 @@ export function dimExposure(ctx: SimContext, s: Readonly<KnownSoldier>, reach = 
  */
 export function litNow(ctx: SimContext, s: Readonly<OwnSoldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
   return s.flashlight || muzzleLit(s) || glows(s) || inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || carriedLit(ctx, s, carried);
+}
+
+/**
+ * A light that is not its own falls on `s` now — an area's (a flare, a fire), a lamp's pool, another's beam, a light
+ * that is carried —, each by the rule above; its own flashlight, flash and flames left out (Nightfall's glare:
+ * sim/nightfall/light.ts).
+ */
+export function lightOn(ctx: SimContext, s: Readonly<OwnSoldier>, reach = areaLightReach(), carried = carriedReach()): boolean {
+  return inAreaLight(ctx, s, reach) || inLampLight(ctx, s) || inBeam(ctx, s) || carriedLit(ctx, s, carried);
 }
 
 /** The farthest any area's light reaches (m; 0: no area lights anything). */

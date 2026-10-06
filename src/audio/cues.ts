@@ -652,6 +652,9 @@ const HANDLERS: Handlers = {
   clip(e, w, out) {
     atSoldier(w, e.soldierId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
   },
+  // appended (Nightfall, sim/nightfall/): its stings, and a body standing up Hollow (audio/cues-nightfall.ts).
+  nightfall: silent,
+  rise: silent,
 };
 
 /**

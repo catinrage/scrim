@@ -105,4 +105,12 @@ export interface ActorDef {
   readonly carries: readonly string[];
   /** How its bots think (BRAINS later: "soldier" is sim/bots.ts; data until a second brain comes). */
   readonly brain: string;
+  // appended (Nightfall: the Hollow — sim/nightfall/, content/nightfall.ts)
+  /**
+   * m: how far its own eyes make out a body the dark hides (sim/dark-sight.ts `darkReachOf`), where that is farther than
+   * the night lets anyone see — the Hollow see in the dark. Absent: as far as the night lets everyone.
+   */
+  readonly darkSight?: number;
+  /** It carries a flashlight it can switch (sim/soldier-step.ts). Absent: it does; false: it has none — F does nothing. */
+  readonly flashlight?: boolean;
 }

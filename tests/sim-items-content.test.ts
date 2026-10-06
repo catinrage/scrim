@@ -23,6 +23,7 @@ import { ARCANA_ITEMS } from "../src/sim/content/arcana";
 import { BUILDING_ITEMS } from "../src/sim/content/buildings";
 import { STRIKE_ITEMS } from "../src/sim/content/strike-bomb";
 import { BINOCULAR_ITEMS } from "../src/sim/content/binoculars";
+import { NIGHTFALL_CONTENT } from "../src/sim/content/nightfall";
 import { GARAND_ITEMS } from "../src/sim/content/arsenal/garand";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
@@ -71,6 +72,8 @@ describe("the content registries", () => {
       // The owner's asks: the M1 Garand, then the binoculars.
       ...GARAND_ITEMS.map((d) => d.id),
       ...BINOCULAR_ITEMS.map((d) => d.id),
+      // Nightfall's (content/nightfall.ts: the Hollow's claws).
+      ...NIGHTFALL_CONTENT.items.map((d) => d.id),
     ]);
   });
 

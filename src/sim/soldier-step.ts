@@ -32,6 +32,7 @@ import type { SimContext, SimRead } from "./context";
 import { heldRigid, isDisarmed, isHeld } from "./damage/status";
 import { DUMMY, type DummyEntity } from "./dummies";
 import { soldierDrift } from "./forces/forces";
+import { actorOf } from "./teams/actors";
 import { carryItems } from "./items/carry";
 import { stepHands } from "./items/hands";
 import { heftAim } from "./melee/heft";
@@ -181,7 +182,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
       loud: !s.walking && speed > MOVE.quietSpeed,
     });
   }
-  if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight)) {
+  // (A body that carries no light — ActorDef.flashlight false: the Hollow — has nothing to switch.)
+  if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight) && actorOf(s).flashlight !== false) {
     s.flashlight = !s.flashlight;
     ctx.emit("flashlight", { soldierId: s.id, on: s.flashlight });
   }
