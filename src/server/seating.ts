@@ -22,16 +22,21 @@
  *   roster) leaves, and the player joins as a new soldier — at the spawn its
  *   mode gives one who joins, protected as every spawn is: never in the body
  *   the bot left, mid-fight. A side with no bot left simply grows.
- * - **Leaving**: the player's soldier is taken out, and the bot whose place it
- *   took comes back under its own name, with its own kit.
+ * - **Leaving**: what becomes of its body is its mode's (`GameModeDef.gone`:
+ *   sim/presence.ts). Where a bot takes it — a team mode: the sides stay
+ *   even — the bot whose place the player took has the body from now on, as
+ *   it stands (down in a round of Strike stays down; the bomb on its back
+ *   stays there), under its own name. Where it goes, the soldier is taken
+ *   out, and that bot comes back under its own name, with its own kit.
  *
- * All of it by the sim's own actions (`removeSoldier`, `addSoldier`:
+ * All of it by the sim's own actions (`removeSoldier`, `addSoldier`, `quit`:
  * sim/actions.ts), dispatched between two ticks, so a server's replay holds
  * who came and went. What is kept here — which bot each client's player
  * replaced — is the server's memory, not sim state; it holds through a
  * restart (the roster is re-added by name, each on the side it was on).
  */
 import type { JoinInit } from "../sim/actions";
+import { goneRule } from "../sim/presence";
 import type { Sim } from "../sim/sim";
 import type { Soldier } from "../sim/state";
 import { players } from "../sim/summons/bond";
@@ -191,13 +196,16 @@ export class Seating {
   }
 
   /**
-   * Client `client`'s player, soldier `soldier`, leaves the match: its body goes, and the bot whose place it took is
-   * back. Call it between two ticks. Returns the bot's name (null: there was none to bring back).
+   * Client `client`'s player, soldier `soldier`, leaves the match (see the header): a bot has its body from now on, or
+   * the body goes and the bot whose place it took is back. Call it between two ticks. Returns that bot's name (null:
+   * there was none).
    */
   leave(sim: Sim, client: number, soldier: number): string | null {
     if (!this.places.has(client)) return null;
     const back = this.places.get(client) ?? null;
     this.places.delete(client);
+    // Where a bot takes it, the body stays: the bot whose place its player took has it, under its own name.
+    if (soldier >= 0 && back !== null && goneRule(sim) === "bot" && sim.dispatch({ type: "quit", id: soldier, as: back.name }) === true) return back.name;
     if (soldier >= 0) sim.dispatch({ type: "removeSoldier", id: soldier });
     if (!back) return null;
     return (sim.dispatch({ type: "addSoldier", init: back }) ?? -1) >= 0 ? back.name : null;

@@ -135,11 +135,11 @@ describe("joining from the menu", () => {
     h.session.restart();
     h.session.change({ mode: "dm" });
     expect([h.session.screen, h.games.length]).toEqual(["playing", 2]);
-    // The way out is the menu: the game ends, its link with it, and the server gives the bot its place back.
+    // The way out is the menu: the game ends, its link with it, and the server gives the bot its place back (its body: Team Deathmatch's bots take a body that is left).
     h.session.leave();
     expect([h.session.screen, game.disposed, h.games.length, h.session.server]).toEqual(["menu", true, 3, null]);
     expect(w.dedicated.match.clients).toBe(0);
-    expect(w.log.some((l) => l.startsWith('leave: "Ada"') && l.includes("is back"))).toBe(true);
+    expect(w.log.some((l) => l.startsWith('leave: "Ada"') && l.includes("has its body"))).toBe(true);
     expect(w.sim.state.soldiers.every((s) => s.isBot)).toBe(true);
   });
 
