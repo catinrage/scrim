@@ -79,6 +79,9 @@ export const STRIKE_BOTS = {
   /** A plant or a defuse with this little left (s) is finished even with an enemy in sight. */
   finishPlant: 0.5,
   finishDefuse: 1.2,
+  /** Shot at by an enemy it does not see as it plants or comes to defuse, it looks where the blow came from this long (s) — not when the defuse must start within `blowSpare` s of the last moment. */
+  blowLook: 0.8,
+  blowSpare: 3,
   /** Defusing: the defuser walks the last of the way onto the bomb from this near (m), and presses E within `onBomb` of it. */
   approach: 1.6,
   onBomb: 0.25,

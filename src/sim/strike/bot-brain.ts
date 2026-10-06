@@ -5,7 +5,8 @@
  *
  * - **every tick**: the mind for the round (made with the team's plan by the first of its team to think:
  *   sim/strike/bot-team.ts), the news taken in — and a plant or a defuse under way held on to, unless an enemy is in
- *   sight and it is not nearly done (fights first);
+ *   sight and it is not nearly done (fights first); shot at by one it does not see as it plants or comes to defuse,
+ *   it turns to where the blow came from before it goes on (unless the defuse cannot wait);
  * - **out of a fight**: the errand — the attackers' (sim/strike/bot-attack.ts), the defenders'
  *   (sim/strike/bot-defend.ts) —, before a search when it is firm (the bomb carried, planted or retaken);
  * - **a sound** sends it to look as it sends any soldier, but not the bomb's beeps (where it is is known) and not one
@@ -16,20 +17,22 @@
 import * as smath from "../../core/smath";
 import type { BotBrain } from "../bot-brain";
 import { lastHeard } from "../bot-memory";
-import type { BotPlan } from "../bot-plan";
+import { firm, type BotPlan } from "../bot-plan";
 import { investigate } from "../bot-senses";
 import type { Intent } from "../bots";
 import { BUTTON } from "../command";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import { attacks, bombOfItem } from "./bomb-read";
+import { attacks, bombCarried, bombOfItem, defuseTime } from "./bomb-read";
 import { BOMB_STATE, DEFUSE_BOMB } from "./bomb-types";
-import { keepAt } from "./bot-acts";
+import { keepAt, still } from "./bot-acts";
 import { attackErrand } from "./bot-attack";
 import { defendErrand } from "./bot-defend";
 import { bombIn, mindOf, takeNews } from "./bot-team";
 import { ROLE, STRIKE_BOTS } from "./bot-types";
+import { siteAt } from "./map";
 import { roundLive, strikeOf } from "./state";
+import { TICK_DT } from "../types";
 
 export { STRIKE_BRAIN_ID } from "./bot-types";
 
@@ -47,9 +50,27 @@ export const STRIKE_PLAN: BotPlan = {
     const st = strikeOf(ctx.state);
     const m = b.strike;
     if (!st || !roundLive(st) || !m || m.round !== st.round) return null;
-    return attacks(ctx, s) ? attackErrand(ctx, st, s, b, m, d) : defendErrand(ctx, s, b, m, d);
+    const errand = attacks(ctx, s) ? attackErrand(ctx, st, s, b, m, d) : defendErrand(ctx, s, b, m, d);
+    const back = errand ? shotAt(ctx, s) : null;
+    return back === null ? errand : firm(still(back));
   },
 };
+
+/**
+ * Shot at by an enemy it does not see while at the bomb — planting it, or about to defuse it —, a bot turns to where
+ * the blow came from for a moment (fights first: the enemy it finds there it fights): the way it looks (rad), or null.
+ * Not a defuse that must start now to finish before the blast: finishing is the better bet then.
+ */
+function shotAt(ctx: SimContext, s: Soldier): number | null {
+  const hit = s.lastHit;
+  if (!hit || hit.source === "world" || (ctx.state.tick - hit.tick) * TICK_DT > STRIKE_BOTS.blowLook) return null;
+  const planting = bombCarried(s) !== undefined && siteAt(ctx.map.data, s.x, s.y) !== null;
+  const planted = planting ? null : bombIn(ctx, BOMB_STATE.Planted);
+  const defusing = planted !== null && !attacks(ctx, s) && smath.hypot(planted.x - s.x, planted.y - s.y) <= STRIKE_BOTS.approach;
+  if (!planting && !defusing) return null;
+  if (planted && planted.until - ctx.state.time < defuseTime(s, planted) + STRIKE_BOTS.defuseMargin + STRIKE_BOTS.blowSpare) return null;
+  return hit.angle + Math.PI;
+}
 
 /**
  * A plant or a defuse under way is held on to — unless an enemy is in sight and more of it is left than is worth the

@@ -2,7 +2,7 @@
  * Strike's bots play the bomb (docs/plan M6.6; sim/strike/bot-*.ts) on Dust Strike, through the commands a player
  * sends: a carrier takes it to a site and plants it; a dead carrier's bomb is fetched by a mate and planted; the
  * defenders retake a planted bomb and defuse it, the one with a kit doing it; a planter lets go of the bomb to fight
- * an enemy that shows (fights first) unless the plant is all but done; a defender who could not finish a defuse
+ * an enemy that shows (fights first) unless the plant is all but done, and turns to one that shoots it unseen; a defender who could not finish a defuse
  * before the blast never starts one, and runs out of it instead. (A human soldier given no command stands where it is: the side kept alive,
  * and out of the way.)
  */
@@ -23,6 +23,9 @@ import { goLive, kill, strike } from "./strike-fixtures";
 import { DEFUSE_KIT } from "../src/sim/content/strike-bomb";
 import { newItem } from "../src/sim/items/inventory";
 import { takeItem } from "../src/sim/pickup";
+import { applyDamage } from "../src/sim/damage/damage";
+import { angleDiff } from "../src/core/math";
+import { blow } from "./damage-fixtures";
 
 const MAP = parseMap(DUST_STRIKE);
 
@@ -132,6 +135,20 @@ describe("Strike's bots and the bomb on Dust Strike", () => {
       expect({ left, planted: bombEvents(log, "planted").length > 0 }).toEqual({ left, planted });
       if (!planted) expect(log.some((e) => e.type === "busy" && e.soldierId === carrier!.id && e.state === "cancel")).toBe(true);
     }
+  });
+
+  test("shot at by an enemy it does not see as it plants, the carrier lets go and turns to where the shot came from", () => {
+    const { sim, attackers, defenders } = match(1, 0, 17);
+    const [carrier] = attackers;
+    stand(sim, carrier!, STRIKE_SPOTS.siteA.x, STRIKE_SPOTS.siteA.y);
+    play(sim, 10, () => carrier!.busy?.what === "deploy" && carrier!.busy.left <= 2);
+    // A round from out of its sight, travelling along `angle`: from behind it.
+    const angle = carrier!.aim;
+    applyDamage(sim, carrier!.id, blow({ damage: 10, attackerId: defenders[0]!.id, source: "ak47", angle, x: carrier!.x, y: carrier!.y }));
+    expect(carrier!.busy).toBeNull();
+    const log = play(sim, 0.6, () => false);
+    expect(bombEvents(log, "planted")).toEqual([]);
+    expect(Math.abs(angleDiff(carrier!.aim, angle + Math.PI))).toBeLessThan(0.3);
   });
 
   test("a defender who could not finish before the blast never starts a defuse: it runs out of the blast", () => {
