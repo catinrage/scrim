@@ -1,12 +1,14 @@
 /**
  * Sound made visible (PLAN §3 "Line of sight", the Sonic Sense touch): a
- * gunshot, a blast or a running footstep the local player hears but cannot
- * see appears as a faint ring where it happened, like Sonic Sense's sound
- * fronts. The pings come from UiEvents (ui/ui-events.ts: in earshot, out of
- * sight, settings.soundPings); this turns each new one into glow fronts
+ * gunshot or a blast the local player hears but cannot see appears as a
+ * faint ring where it happened, like Sonic Sense's sound fronts. The pings
+ * come from UiEvents (ui/ui-events.ts: in earshot, out of sight,
+ * settings.soundPings); this turns each new one into glow fronts
  * (GLOW_KIND.Front: a thin chromatic line with a soft trail, drawn on the
  * floor and never fogged). A decoy's false sounds ring the same — to its
- * owner's side marked as false (PING_FALSE).
+ * owner's side marked as false (PING_FALSE). A running footstep rings
+ * nowhere (the owner, 2026-10-06: heard, never drawn — ui-events PING_RINGS);
+ * its look stays for a kind that may say otherwise.
  */
 import type { RGB } from "../../core/math";
 import type { Ping, PingKind } from "../../ui/ui-events";

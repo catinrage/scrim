@@ -409,6 +409,10 @@ export function streamsSystem(): ClientSystem {
     return true;
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the streams and the fuel they left burning. */
+  const clear = (): void => {
+    streams.clear();
+  };
   return {
     name: "streams",
     attach(ctx) {
@@ -435,7 +439,7 @@ export function streamsSystem(): ClientSystem {
           if (st && st.blobs.length === 0) streams.delete(streamKey(-1, e.entityId));
         }),
         ev.on("leave", (e) => streams.delete(e.soldierId)),
-        ev.on("reset", () => streams.clear()),
+        ev.on("reset", clear),
       );
       registerDebug("streams", {
         stats: () => ({ ...drawn, kept: streams.size, blobs: [...streams.values()].reduce((n, s) => n + s.blobs.length, 0) }),
@@ -465,6 +469,7 @@ export function streamsSystem(): ClientSystem {
       }
       for (const s of ctx.sim.state.soldiers) if (s.alive && pilot(ctx, s, out)) drawn.pilots++;
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

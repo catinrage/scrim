@@ -293,6 +293,8 @@ interface Case {
   readonly lit: number;
   readonly feed: number;
   readonly hidden: number;
+  /** The rings of sounds unseen it must have drawn, at the least (absent: one). */
+  readonly rings?: number;
 }
 
 /** Every mode: a free-for-all, teams in the dark, the sandbox with its bots at war, a heist. */
@@ -300,8 +302,9 @@ const CASES: readonly Case[] = [
   { name: "a free-for-all on Dust Yard", options: { map: DUST_YARD, mode: "dm", bots: [5], seed: 5 }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
   { name: "a team deathmatch at midnight with no moon, torches on", options: { map: DUST_YARD, mode: "tdm", bots: [2, 4], seed: 31, settings: { timeOfDay: 0, moonlight: 0 } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
   { name: "the sandbox, three of the other side walking in on the player's two", options: { map: DUST_YARD, bots: [2, 3], seed: 9, settings: { botsAi: true } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
-  // (Nobody is armed to kill in a heist's first minute: no flash, no body, no row — guards in and out of sight, their steps, the alarm, the taser.)
-  { name: "a heist: the thief runs for the office in the open, is noticed, hunted and caught", options: { map: HEIST_TEST, mode: "heist", seed: 7 }, hands: thief, frames: 60 * 16, fades: 21, bodies: 0, sounds: 10, lit: 0, feed: 0, hidden: 50 },
+  // (Nobody is armed to kill in a heist's first minute: no flash, no body, no row — guards in and out of sight, their steps, the alarm, the taser.
+  // Its only rings were the guards' steps, and a step rings nowhere now: heard, never drawn — ui/ui-events.ts PING_RINGS.)
+  { name: "a heist: the thief runs for the office in the open, is noticed, hunted and caught", options: { map: HEIST_TEST, mode: "heist", seed: 7 }, hands: thief, frames: 60 * 16, fades: 21, bodies: 0, sounds: 10, lit: 0, feed: 0, hidden: 50, rings: 0 },
 ];
 
 describe("what a player sees and hears is what it did, whole state or filtered", () => {
@@ -365,7 +368,7 @@ describe("what a player sees and hears is what it did, whole state or filtered",
         expect({ kind, rings: filtered.rings.filter((r) => r.kind === kind).length <= n + 1 }).toEqual({ kind, rings: true });
       }
       expect(all.feed.length).toBeGreaterThanOrEqual(c.feed);
-      expect(all.rings.length).toBeGreaterThan(0);
+      expect(all.rings.length).toBeGreaterThanOrEqual(c.rings ?? 1);
 
       // Every sound its ear makes out reached it, seen or not.
       expect(filtered.lost).toEqual([]);

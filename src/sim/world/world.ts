@@ -140,6 +140,24 @@ export class World {
     return e;
   }
 
+  /**
+   * Put `record` — one the world held once, gone from it now — back as it was, under its own id (sim/round-restore.ts:
+   * a map's piece a round took out, the truck that blew up). Emits `entity`.
+   */
+  putBack<E extends Entity>(record: E): E {
+    // (One taken out this very phase still waits for the compaction under that id: it goes first.)
+    if (this.byId.has(record.id)) this.compact();
+    const { id, kind: _kind, dead: _dead, ...fields } = record;
+    return this.add(kindOf(record), fields as unknown as EntityFields<E>, id);
+  }
+
+  /** Entity `e` was set somewhere, or set back, by fiat (sim/round-restore.ts): re-bucketed, and the store's lists asked anew. */
+  moved(e: Entity): void {
+    if (e.dead || this.inert) return;
+    this.version++;
+    this.index(e);
+  }
+
   /** Take an entity out of the world (`reason`: "went-off", "picked-up", "expired" …). Emits `entityEnd`. */
   remove(e: Entity, reason: string): void {
     if (e.dead || this.inert) return;

@@ -425,6 +425,8 @@ export const EVENT_RULES: Rules = {
   money: { to: "owner", of: (e) => [e.soldierId] },
   // The bomb: who has it is its side's to know, where it fell is seen by whoever sees the place; its planting and its end are everyone's.
   bomb: { to: bombClass, of: (e) => [e.by], side: (e) => ({ id: e.by, team: e.team }), at: (e, o) => put(o, e.x, e.y, BOMB_Z), sound: 0 },
+  // A round's world reset is everyone's: every client forgets the round before's marks with it.
+  roundReset: PUBLIC,
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

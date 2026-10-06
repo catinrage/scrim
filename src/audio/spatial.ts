@@ -2,7 +2,9 @@
  * Where a sound is, as the ear hears it: distance delay (sound travels at
  * ~343 m/s), attenuation, air absorption (far sounds lose their top end), a
  * muffle through walls, and a stereo pan by screen x (the camera never
- * rotates, so left on screen is left in the ears). Pure math: no Web Audio,
+ * rotates, so left on screen is left in the ears) — and which way the source
+ * lies on the floor (`dirX`, `dirY`), for a voice placed all round the head
+ * (audio/around.ts: a footstep ahead or behind). Pure math: no Web Audio,
  * tested in tests/audio-spatial.test.ts.
  */
 import { clamp, smoothstep } from "../core/math";
@@ -69,9 +71,16 @@ export interface Placement {
   distance: number;
   /** A wall stands between the source and the ear. */
   muffled: boolean;
+  // appended (footsteps heard all round the head: audio/around.ts)
+  /**
+   * Which way the source lies from the ear, a unit vector on the floor: `dirX` toward the screen's right, `dirY`
+   * toward its bottom (the world's +y). (0, 0): at the ear. `place` sets them; absent: a placement that never says.
+   */
+  dirX?: number;
+  dirY?: number;
 }
 
-export const emptyPlacement = (): Placement => ({ delay: 0, gain: 1, cutoff: NEAR_CUTOFF, pan: 0, distance: 0, muffled: false });
+export const emptyPlacement = (): Placement => ({ delay: 0, gain: 1, cutoff: NEAR_CUTOFF, pan: 0, distance: 0, muffled: false, dirX: 0, dirY: 0 });
 
 /** Reach of a sound: half as loud at `half` m, gone at `max` m. */
 export interface Reach {
@@ -98,10 +107,13 @@ export function place(
   wall: Readonly<Muffle> = WALL_MUFFLE,
 ): boolean {
   const dx = x - lx;
-  const d = Math.hypot(dx, y - ly);
+  const dy = y - ly;
+  const d = Math.hypot(dx, dy);
   const g = distanceGain(d, reach.half, reach.max);
   if (g <= 1e-4) return false;
   out.distance = d;
+  out.dirX = d > 1e-6 ? dx / d : 0;
+  out.dirY = d > 1e-6 ? dy / d : 0;
   out.delay = extraDelay + distanceDelay(d);
   out.gain = blocked ? g * wall.gain : g;
   out.cutoff = blocked ? Math.min(wall.cutoff, distanceCutoff(d)) : distanceCutoff(d);
@@ -118,6 +130,8 @@ export function placeDirect(out: Placement, extraDelay = 0, pan = 0): Placement 
   out.cutoff = NEAR_CUTOFF;
   out.pan = clamp(pan, -PAN_MAX, PAN_MAX);
   out.muffled = false;
+  out.dirX = 0;
+  out.dirY = 0;
   return out;
 }
 

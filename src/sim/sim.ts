@@ -44,6 +44,7 @@ import { hashValue } from "./hash";
 import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepStatuses } from "./damage/status-phase";
 import { sweepOwners } from "./damage/owned-tiles";
+import { markStart } from "./world/start";
 import { createHooks, type SimHooks } from "./hooks";
 import { kindOf } from "./world/kinds";
 import { stepNoticed } from "./guards/noticed";
@@ -711,5 +712,7 @@ export class Sim implements SimContext {
   private setupMode(): void {
     const mode = modeById(this.state.mode.id);
     this.state.mode.state = mode.setup(this, this.knobs);
+    // The world as its match begins: what a new round puts back (sim/world/start.ts, sim/round-restore.ts).
+    markStart(this.world, this.state);
   }
 }

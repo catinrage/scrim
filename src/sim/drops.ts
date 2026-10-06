@@ -117,6 +117,12 @@ export const RACK: EntityKindDef<RackEntity> = {
   interpolate: false,
   roundScoped: false,
   step: stepRack,
+  // A new round (sim/round-restore.ts): an empty one holds a fresh gun at once; one whose gun still lies on it is as it was.
+  restore: (ctx, rack) => {
+    if (rack.pickup >= 0 && ctx.world.get(rack.pickup)) return false;
+    fillRack(ctx, rack);
+    return true;
+  },
 };
 
 /** Hang a weapon on every rack of the map, in the map's order. */

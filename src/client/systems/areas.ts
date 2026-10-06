@@ -41,6 +41,11 @@ export function areasSystem(): ClientSystem {
   // The frosts' ground outlives their areas (melting, drying): area-frost.ts.
   const frosts = new FrostField();
   let time = 0;
+  /** What a restart, or a new round, takes (client/round-clean.ts): each area's look, the frost on the ground. */
+  const clear = (): void => {
+    env?.clear();
+    frosts.clear();
+  };
   return {
     name: "areas",
     attach(ctx: ClientContext) {
@@ -52,10 +57,7 @@ export function areasSystem(): ClientSystem {
           e.forget(ev.areaId);
           frosts.end(ev.areaId, time);
         }),
-        sim.events.on("reset", () => {
-          e.clear();
-          frosts.clear();
-        }),
+        sim.events.on("reset", clear),
       );
       registerDebug("areas", {
         // What changes the sim is a debug operation of the sim's (sim/debug-ops.ts), dispatched like any action.
@@ -110,6 +112,7 @@ export function areasSystem(): ClientSystem {
       time = frame.time;
       frosts.drawGround(frame.time, out);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

@@ -76,6 +76,10 @@ export function interceptFxSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights. */
+  const clear = (): void => {
+    lights.clear();
+  };
   return {
     name: "intercept-fx",
     attach(ctx) {
@@ -83,7 +87,7 @@ export function interceptFxSystem(): ClientSystem {
       offs.push(
         ev.on("bullet", (e) => spent(ctx, e)),
         ev.on("intercepted", (e) => struck(ctx, e)),
-        ev.on("reset", () => lights.clear()),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -93,6 +97,7 @@ export function interceptFxSystem(): ClientSystem {
     draw(_ctx: ClientContext, _frame: FrameInfo, out: DrawLists) {
       lights.draw(out.lights);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

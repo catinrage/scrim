@@ -90,6 +90,10 @@ export function shellWarningSystem(): ClientSystem {
   const quarterGap = (i: number): boolean => i % (RING.chords / 4) < RING.gap;
   const everyOther = (i: number): boolean => (i & 1) === 1;
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the shells warned of. */
+  const clear = (): void => {
+    warned.clear();
+  };
   return {
     name: "shell-warning",
     attach(ctx) {
@@ -103,7 +107,7 @@ export function shellWarningSystem(): ClientSystem {
           warned.set(e.projectileId, { look, x: e.x, y: e.y, z: e.z, since: ctx.sim.state.time, eta: Math.max(e.eta, 1e-3), radius: burst * look.share });
         }),
         ev.on("entityEnd", (e) => warned.delete(e.entityId)),
-        ev.on("reset", () => warned.clear()),
+        ev.on("reset", clear),
       );
     },
     draw(ctx: ClientContext, frame: FrameInfo, _out: DrawLists) {
@@ -146,6 +150,7 @@ export function shellWarningSystem(): ClientSystem {
         }
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

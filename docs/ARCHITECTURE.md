@@ -519,8 +519,9 @@ Smaller, each a difference between the two pictures today (everything else is he
    (`client/worn.ts`). Either what shows becomes presence (a coarse word: spent, locked, how many), or the
    difference is taken.
 4. **Sounds unseen.** A step or a shot sent in an unseen event's place names nobody (`sim/sounds.ts`), so its rings
-   merge by place (`ui/ui-events.ts` `rangNear`): three walking together out of sight ring as one, where a client
-   that holds the whole rings each. A running step fainter than an ear makes out is not sent, and a whole client
+   merge by place (`ui/ui-events.ts` `rangNear`): three firing together out of sight ring as one, where a client
+   that holds the whole rings each (a running step rings nowhere — heard all round the head, never drawn:
+   `PING_RINGS`, `audio/around.ts`). A running step fainter than an ear makes out is not sent, and a whole client
    lets it sound. A gun let go out of sight is heard where it left the hand, not where it lands
    (`sim/interest/event-classes.ts` `drop`).
 

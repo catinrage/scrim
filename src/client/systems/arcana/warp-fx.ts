@@ -265,6 +265,17 @@ export function warpSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the shocks, the seams, the pulls, the washes and threads, the rifts. */
+  const clear = (): void => {
+    lights.clear();
+    shocks.clear();
+    seams.length = 0;
+    pulls.clear();
+    washes.length = 0;
+    threads.length = 0;
+    rifts.clear();
+    ended.clear();
+  };
   return {
     name: "warp",
     attach(ctx) {
@@ -299,16 +310,7 @@ export function warpSystem(): ClientSystem {
         ev.on("entityEnd", (e) => {
           if (e.reason === "lapsed" && rifts.has(e.entityId)) ended.add(e.entityId);
         }),
-        ev.on("reset", () => {
-          lights.clear();
-          shocks.clear();
-          seams.length = 0;
-          pulls.clear();
-          washes.length = 0;
-          threads.length = 0;
-          rifts.clear();
-          ended.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -351,6 +353,7 @@ export function warpSystem(): ClientSystem {
       }
       drawRifts(ctx, frame);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

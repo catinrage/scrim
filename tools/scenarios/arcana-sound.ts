@@ -10,8 +10,8 @@
  *   whisper-mine:  a Whisper Stone lying on the sand in front of its thrower, awake and mid-burst: its glow and its
  *               motes, its voice thrown as a thread to where the shots seem to come from, and their rings there —
  *               cold and struck through: false, for the thrower's side
- *   whisper-foe:   the same stone by night through the eyes of an enemy behind a wall: the rings of footsteps and
- *               shots he cannot see the maker of — warm, plain, the rings of any sound
+ *   whisper-foe:   the same stone by night through the eyes of an enemy behind a wall: the rings of the shots he
+ *               cannot see the maker of — warm, plain, the rings of any sound (its footsteps are heard, never drawn)
  *   horn-day:   the Banshee Horn blown east across the north of the courtyard at two soldiers, a fallen body and a
  *               grenade lying on the sand, a third of a second in: its fronts racing down the cone in a fan with the
  *               tears among them, the dust lifted, the picture bent along its rings — the corner of the wall north of

@@ -217,6 +217,12 @@ export function groundFxSystem(): ClientSystem {
     return { e, def, pad, full: Math.min(1, (st.dwell ?? 0) / pad.dwell) };
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the marks waiting, what is counted and owed. */
+  const clear = (): void => {
+    fx?.reset();
+    counting.clear();
+    owed.clear();
+  };
   return {
     name: "build-ground-fx",
     attach(ctx) {
@@ -229,11 +235,7 @@ export function groundFxSystem(): ClientSystem {
           counting.delete(e.entityId);
           owed.delete(e.entityId);
         }),
-        ev.on("reset", () => {
-          fx?.reset();
-          counting.clear();
-          owed.clear();
-        }),
+        ev.on("reset", clear),
       ];
     },
     update(ctx, frame) {
@@ -255,6 +257,7 @@ export function groundFxSystem(): ClientSystem {
       if (!fx) return;
       fx.lights.draw(out.lights);
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs = [];

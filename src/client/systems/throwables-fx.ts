@@ -247,6 +247,11 @@ export function throwablesSystem(): ClientSystem {
     return it ? lookOf(it.def)?.grenade?.wick : undefined;
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the vents, the embers. */
+  const clear = (): void => {
+    vents.clear();
+    embers.clear();
+  };
   return {
     name: "throwables",
     attach(ctx) {
@@ -274,10 +279,7 @@ export function throwablesSystem(): ClientSystem {
         }),
         ev.on("entityEnd", (e) => embers.delete(e.entityId + 1e6)),
         ev.on("leave", (e) => embers.delete(e.soldierId)),
-        ev.on("reset", () => {
-          vents.clear();
-          embers.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -318,6 +320,7 @@ export function throwablesSystem(): ClientSystem {
         drawFlying(ctx, out, w, p, pose, drawWick);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
