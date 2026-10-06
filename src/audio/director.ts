@@ -38,6 +38,7 @@ import { deafness } from "../sim/damage/status";
 import { DUMMY } from "../sim/dummies";
 import { TILES_ONLY } from "../sim/hitscan";
 import { clearLine } from "../sim/los";
+import { soundThrough } from "../sim/perception/hearing";
 import type { SimEventMap, SimEventType } from "../sim/events";
 import { EYE_HEIGHT } from "../sim/types";
 import { windAt, type WindNow } from "../sim/weather";
@@ -47,12 +48,12 @@ import { DeployableLoops } from "./deployables-loops";
 import { FireLoops } from "./fire-loops";
 import { ambienceMix, emptyMix, lampHum, weatherAmbience } from "./ambience-mix";
 import { soundByName } from "./catalog";
-import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueWorld, type Point } from "./cues";
+import { CUE_EVENTS, CUE_INFO, cuesOf, makeCue, type Cue, type CueInfo, type CueWorld, type Point } from "./cues";
 import { RoomCache } from "./echoes";
 import { AudioCore, type Voice, type Volumes } from "./engine";
 import type { Bus, FaultReport } from "./guard";
 import { playCue } from "./recipes";
-import { distanceDelay, emptyPlacement, place, placeDirect } from "./spatial";
+import { distanceDelay, emptyPlacement, place, placeDirect, WALL_MUFFLE, type Muffle } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
 import { Flybys } from "./flyby";
 import { realDelay, RepeatGate, TickClock } from "./timing";
@@ -190,6 +191,8 @@ export class AudioDirector implements CueWorld {
   };
   private readonly cues: Cue[] = [];
   private readonly placement = emptyPlacement();
+  /** The muffle of a cue that has its own through walls (CUE_INFO `through`), reused. */
+  private readonly muffle: Muffle = { ...WALL_MUFFLE };
   /** Where the cue being placed is heard through a portal (reused). */
   private readonly portalPoint = { x: 0, y: 0 };
   private readonly mix = emptyMix();
@@ -450,11 +453,12 @@ export class AudioDirector implements CueWorld {
     else {
       // Heard through a portal (the portal gun): from behind the near end's face, when that way is open and shorter.
       // A signal placed in the world (a ping) is never muffled by walls.
-      const blocked = !CUE_INFO[cue.name].open && this.blocked(cue);
+      const info = CUE_INFO[cue.name];
+      const blocked = !info.open && this.blocked(cue);
       const through = this.throughPortal(cue, blocked);
       const x = through ? through.x : cue.x;
       const y = through ? through.y : cue.y;
-      if (!place(p, x, y, this.lx, this.ly, this.viewWidth, CUE_INFO[cue.name].reach, through ? false : blocked, delay)) {
+      if (!place(p, x, y, this.lx, this.ly, this.viewWidth, info.reach, through ? false : blocked, delay, this.muffleOf(cue, info, blocked))) {
         this.culled++;
         return null;
       }
@@ -488,6 +492,19 @@ export class AudioDirector implements CueWorld {
     if (!heardThrough(sim.map, pairs, this.lx, this.ly, cue.x, cue.y, Math.max(MIN_SOURCE_Z, cue.z), at)) return null;
     if (!blocked && Math.hypot(at.x - this.lx, at.y - this.ly) >= Math.hypot(cue.x - this.lx, cue.y - this.ly)) return null;
     return at;
+  }
+
+  /**
+   * How the walls between muffle `cue` (`blocked`: some stand there): the one muffle of any wall, or — a narrow, high
+   * tone (CUE_INFO `through`: the bomb's beep) — its own low-pass, at the share the hearing rule leaves through them.
+   */
+  private muffleOf(cue: Cue, info: CueInfo, blocked: boolean): Readonly<Muffle> {
+    const own = info.through;
+    const map = this.game?.sim.map;
+    if (!blocked || !own || !map || (own.variant !== undefined && own.variant !== cue.variant)) return WALL_MUFFLE;
+    this.muffle.cutoff = own.cutoff;
+    this.muffle.gain = soundThrough(map, cue.x, cue.y, this.lx, this.ly);
+    return this.muffle;
   }
 
   /** A wall stands between the sound and the listener's ears (the sim's 3D line through the height field). */

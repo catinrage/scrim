@@ -18,6 +18,15 @@ const FAR_CUTOFF_MIN = 450;
 /** Cutoff through a wall (Hz) and the gain it leaves. */
 export const WALL_CUTOFF = 750;
 export const WALL_GAIN = 0.42;
+
+/** How a wall between muffles a sound: the low-pass it caps the sound at (Hz), and the gain it leaves. */
+export interface Muffle {
+  cutoff: number;
+  gain: number;
+}
+
+/** The one muffle of any wall (a sound with none of its own: CUE_INFO `through`). */
+export const WALL_MUFFLE: Readonly<Muffle> = { cutoff: WALL_CUTOFF, gain: WALL_GAIN };
 /** Pan at the edge of the screen (a source half a screen width to the side). */
 const PAN_AT_EDGE = 0.8;
 const PAN_MAX = 0.9;
@@ -72,7 +81,8 @@ export interface Reach {
 
 /**
  * Fill `out` for a source at (x, y) heard at (lx, ly). `blocked` says a wall
- * stands in between (the caller asks the sim's line-of-sight helpers).
+ * stands in between (the caller asks the sim's line-of-sight helpers), and
+ * `wall` how it muffles this sound (the one muffle of any wall unless given).
  * Returns false when the sound is out of earshot (nothing to play).
  */
 export function place(
@@ -85,6 +95,7 @@ export function place(
   reach: Reach,
   blocked: boolean,
   extraDelay = 0,
+  wall: Readonly<Muffle> = WALL_MUFFLE,
 ): boolean {
   const dx = x - lx;
   const d = Math.hypot(dx, y - ly);
@@ -92,8 +103,8 @@ export function place(
   if (g <= 1e-4) return false;
   out.distance = d;
   out.delay = extraDelay + distanceDelay(d);
-  out.gain = blocked ? g * WALL_GAIN : g;
-  out.cutoff = blocked ? Math.min(WALL_CUTOFF, distanceCutoff(d)) : distanceCutoff(d);
+  out.gain = blocked ? g * wall.gain : g;
+  out.cutoff = blocked ? Math.min(wall.cutoff, distanceCutoff(d)) : distanceCutoff(d);
   out.pan = panFor(dx, viewWidth);
   out.muffled = blocked;
   return true;
