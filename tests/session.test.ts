@@ -146,7 +146,7 @@ describe("the menu's loop", () => {
     h.curtain.hold = true;
     menu.start(YARD);
     expect([h.session.screen, menu.left, h.input.enabled, h.session.game]).toEqual(["loading", 1, false, backdrop]);
-    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch" }]);
+    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch", mode: "tdm" }]);
     expect(backdrop.disposed).toBe(false);
     h.curtain.finish();
     const match = h.session.game;
@@ -236,7 +236,7 @@ describe("the match again, and another in its place", () => {
     expect([next.sim.state.tick, next.sim.state.mode.id, next.sim.map.data.def.id]).toEqual([0, "tdm", "dust-yard"]);
     expect(next.sim.state.soldiers.filter((s) => s.isBot).map((s) => s.team).sort()).toEqual([0, 1, 1]);
     expect([next.settings.godMode, next.settings.timeOfDay, next.sim.rules.godMode, next.sim.state.env?.hour]).toEqual([true, 3, true, 3]);
-    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch" }]);
+    expect(h.curtain.labels).toEqual([{ title: "Dust Yard", note: "Team Deathmatch", mode: "tdm" }]);
     // A fresh game: fresh controls, a player at home in its own body.
     expect([next.controlsLive, next.localId === next.homeId, next.sim.soldier(next.localId)?.name]).toEqual([true, true, "Player"]);
   });
@@ -299,9 +299,9 @@ describe("the match again, and another in its place", () => {
     expect(() => changedSpec(plan, { mode: "no-such-mode" })).toThrow();
     expect(specOf(plan)).toEqual({ options: plan, plan });
     // What the curtain says: the plan's map, else its mode's own; the mode's name.
-    expect(matchLabel(plan)).toEqual({ title: "Dust Yard", note: "Team Deathmatch" });
-    expect(matchLabel({})).toEqual({ title: mapById(DEFAULT_MAP_ID).name, note: "Sandbox" });
-    expect(matchLabel({ mode: "dm" })).toEqual({ title: "Dust Yard", note: "Deathmatch" });
+    expect(matchLabel(plan)).toEqual({ title: "Dust Yard", note: "Team Deathmatch", mode: "tdm" });
+    expect(matchLabel({})).toEqual({ title: mapById(DEFAULT_MAP_ID).name, note: "Sandbox", mode: "sandbox" });
+    expect(matchLabel({ mode: "dm" })).toEqual({ title: "Dust Yard", note: "Deathmatch", mode: "dm" });
   });
 });
 
