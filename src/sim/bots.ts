@@ -67,6 +67,7 @@ import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
+import type { BotPlan } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -178,13 +179,18 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
  */
 export const SOLDIER_BRAIN: BrainDef = {
   id: "soldier",
-  think,
+  think: (ctx, s, b) => soldierThink(ctx, s, b, null),
   heard(_ctx, _s, b) {
     if (b.mode !== "engage") investigate(b);
   },
 };
 
-function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
+/**
+ * The soldier brain's tick (see the file's comment), with a mode's plan laid over it (sim/bot-plan.ts: Strike's bomb;
+ * null: none — the bots as they always were): what the plan must finish comes before the fight, and its errand,
+ * out of one, instead of patrolling (and of searching, when it is firm).
+ */
+export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null): Command {
   // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
   // (Not while it throws at the spot and waits for the blast: that is the search, and it goes on looking after.)
   if (b.mode === "search" && b.throwStage === THROW_STAGE.None) b.lostTimer += TICK_DT;
@@ -220,27 +226,39 @@ function think(ctx: SimContext, s: Soldier, b: BotBrain): Command {
     }
     if (b.mode === "engage") lose(ctx, b);
   }
+  // What the plan must finish now (a defuse nearly done: sim/bot-plan.ts) — before its fight and anything else.
+  const urgent = plan?.first(ctx, s, b, target, d) ?? null;
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
-  const kit = kitStep(ctx, s, b, target);
+  const kit = urgent ? null : kitStep(ctx, s, b, target);
   // A freeze grenade lobbed at a group or a foe holding its spot (sim/bot-lobs.ts: nothing without one); else a grenade
   // where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
-  const thrown = kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target);
+  const thrown = urgent ? null : (kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target));
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
-  const planted = thrown ?? plantStep(ctx, s, b, target);
+  const planted = urgent ? null : (thrown ?? plantStep(ctx, s, b, target));
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
-  const ordered = planted || target ? null : orderIntent(ctx, s, b);
+  const ordered = urgent || planted || target ? null : orderIntent(ctx, s, b);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
   // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
-  const man = planted || target || ordered ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
+  const man = urgent || planted || target || ordered ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const planned = planted ?? (target ? combat(ctx, s, b, target, arms, d) : (ordered ?? manned ?? (b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d))));
+  const planned = urgent ?? planted ?? (target ? combat(ctx, s, b, target, arms, d) : (ordered ?? manned ?? roam(ctx, s, b, d, plan)));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
-  const intent = (planted ? null : mineInWay(ctx, s, planned, target)) ?? planned;
+  const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
   // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle — never mid-reload, and in a fight only the mask).
   const equip = kitEquip(ctx, s, target);
   if (equip >= 0) out.equip = equip;
   return out;
+}
+
+/**
+ * Out of a fight with nothing else to do: the plan's errand (sim/bot-plan.ts) — before a search when it is firm, and
+ * always before a patrol —, else its search or its patrol.
+ */
+function roam(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, plan: BotPlan | null): Intent {
+  const errand = plan?.errand(ctx, s, b, d) ?? null;
+  if (errand && (errand.firm || b.mode !== "search")) return errand.intent;
+  return b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d);
 }
 
 /** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger, the weapon. */

@@ -113,6 +113,8 @@ describe("the table", () => {
       grenadeCooldown: 0,
       strafe: 0.84,
       crouch: true,
+      // (Strike's bomb, which came after the table: sim/strike/bot-team.ts.)
+      objective: { decide: [0.7, 1.2], rotate: [1, 2], siteSense: 0.5, switchSeen: 4 },
     });
   });
 

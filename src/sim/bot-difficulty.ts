@@ -80,6 +80,21 @@ export interface BotDifficultyDef {
   readonly strafe: number;
   /** It crouches, when `rules.botsCrouch` lets bots (sim/bot-stance.ts): behind low cover to reload, to shoot far. */
   readonly crouch: boolean;
+
+  // ---------------------------------------------------- an objective (appended: Strike's bomb, sim/strike/bot-*.ts)
+  readonly objective: BotObjectiveDef;
+}
+
+/** How a bot plays an objective (Strike's bomb: sim/strike/bot-team.ts). (Looking round corners on the way is `checkCorners`.) */
+export interface BotObjectiveDef {
+  /** Seconds before it acts on news — the bomb planted or seen, the attack turned (drawn from the span). */
+  readonly decide: Span;
+  /** Seconds more before a defender leaves its post for another site (a rotation; drawn from the span). */
+  readonly rotate: Span;
+  /** How much the attackers' pick of a site leans to the one they reach well ahead of the defenders (0: none). */
+  readonly siteSense: number;
+  /** The attack turns to another site when its team has seen this many defenders at its own before it gets there (0: never). */
+  readonly switchSeen: number;
 }
 
 /** Every bot's difficulty unless told otherwise: the bots from before the table. */

@@ -14,6 +14,10 @@
  *   tight aim that settles fast, most of the kick pulled, pre-aims and looks
  *   round corners, HE grenades more often. Still bound by the fair-vision
  *   rules: it sees only what is on its screen.
+ *
+ * Strike's bomb (`objective`): the easier, the slower to act on news and to
+ * rotate; the harder, the more its attack leans to the site it reaches first
+ * and the sooner it turns from a site it has seen held.
  */
 import type { BotDifficultyDef } from "../bot-difficulty";
 
@@ -41,6 +45,7 @@ export const EASY: BotDifficultyDef = {
   grenadeCooldown: 0,
   strafe: 0.5,
   crouch: false,
+  objective: { decide: [1.4, 2.2], rotate: [2.5, 4], siteSense: 0, switchSeen: 0 },
 };
 
 export const NORMAL: BotDifficultyDef = {
@@ -67,6 +72,7 @@ export const NORMAL: BotDifficultyDef = {
   grenadeCooldown: 0,
   strafe: 0.84,
   crouch: true,
+  objective: { decide: [0.7, 1.2], rotate: [1, 2], siteSense: 0.5, switchSeen: 4 },
 };
 
 export const HARD: BotDifficultyDef = {
@@ -93,6 +99,7 @@ export const HARD: BotDifficultyDef = {
   grenadeCooldown: 25,
   strafe: 0.9,
   crouch: true,
+  objective: { decide: [0.4, 0.75], rotate: [0.4, 1], siteSense: 1, switchSeen: 3 },
 };
 
 export const EXPERT: BotDifficultyDef = {
@@ -119,6 +126,7 @@ export const EXPERT: BotDifficultyDef = {
   grenadeCooldown: 15,
   strafe: 0.95,
   crouch: true,
+  objective: { decide: [0.25, 0.5], rotate: [0.1, 0.5], siteSense: 1.5, switchSeen: 2 },
 };
 
 /** In the sandbox panel's order. */

@@ -22,8 +22,9 @@
  *   under its own id: the tools on, money that does not run out, buying all
  *   round and anywhere, no clock on the round.
  * - **The bots** fight as they do in a deathmatch, inside rounds: they stand
- *   in the freeze (`thinks`), buy by a simple rule (sim/strike/bots.ts) and
- *   patrol until they meet. Objective play is another agent's.
+ *   in the freeze (`thinks`), buy by a simple rule (sim/strike/bots.ts), and
+ *   play the bomb (`brain`: sim/strike/bot-brain.ts) — the attackers take it
+ *   to a site and plant it, the defenders hold the sites, retake and defuse.
  * - **People come and go** (sim/presence.ts) as the mode says in data: a bot
  *   keeps the place of one who is away, and has it for good if it never
  *   comes back; one who comes while a round is played watches with its side
@@ -35,6 +36,7 @@ import { buy, refund } from "../strike/buy";
 import { payKill } from "../strike/economy";
 import { joinStrike, startStrike, tickStrike } from "../strike/round";
 import { strikeFor } from "../strike/secrets";
+import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";
 import { STRIKE_MODE, STRIKE_PHASE, STRIKE_PRACTICE_MODE, type StrikeState } from "../strike/types";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
@@ -73,6 +75,8 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     tick: (ctx, st) => tickStrike(ctx, st),
     // In the freeze the bots stand: there is nowhere to go and nothing to shoot.
     thinks: (_ctx, _s, st) => st.phase !== STRIKE_PHASE.Freeze,
+    // They play the bomb (sim/strike/bot-brain.ts); something summoned keeps its own mind.
+    brain: (_ctx, s) => (s.summon === null ? STRIKE_BRAIN_ID : undefined),
     // The dead watch their side.
     dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),

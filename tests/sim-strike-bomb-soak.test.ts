@@ -3,8 +3,10 @@
  * one bomb"): every tick of a match of ten bots is held to the match's invariants — the bomb's among them: never two,
  * one from the freeze until it goes off, a planted one exactly when the objective says so, its fuse never overrun —,
  * with the objective played as a player plays it (tests/strike-bomb-driver.ts: the carrier to a site, the bomb in hand and Fire held, a
- * defender to the bomb and E held, or none — the bots' tactics for it are another track's). Rounds end every way
- * there is — the bomb gone off, defused, the clock, a side dead — and the money stays whole.
+ * defender to the bomb and E held, or none). The bots fight but leave the bomb to the script: they play Strike with
+ * the soldier's brain, not the strike brain that plays the bomb (tests/sim-strike-bots.test.ts and the Dust Strike
+ * soak hold that). Rounds end every way there is — the bomb gone off, defused, the clock, a side dead — and the money
+ * stays whole.
  */
 import { describe, expect, test } from "bun:test";
 import { DUST_STRIKE } from "../src/maps/dust-strike";
@@ -12,12 +14,17 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { strikeProblems } from "../src/sim/strike/invariants";
-import { STRIKE_MODE } from "../src/sim/strike/types";
+import { STRIKE } from "../src/sim/teams/mode-strike";
 import { TICK_DT } from "../src/sim/types";
 import { objectiveCommands } from "./strike-bomb-driver";
 import { bombsOf } from "./strike-bomb-fixtures";
+import { withTestMode } from "./test-kinds";
 
 const MAP = parseMap(DUST_STRIKE);
+
+/** Strike whose bots leave the bomb alone (see the header): the mode names no brain of its own for them. */
+const { brain: _bombPlay, ...plain } = STRIKE;
+const SCRIPTED = withTestMode({ ...plain, id: "test-strike-scripted", name: "Strike (the bomb scripted)" });
 
 interface Tally {
   planted: number;
@@ -29,7 +36,7 @@ interface Tally {
 
 /** Eight sim minutes of ten bots, one seed; every tick held to the invariants. */
 function soak(seed: number, minutes: number, plan: { site: (round: number) => number; defuse: (round: number) => boolean }): Tally {
-  const sim = new Sim(MAP, { seed, mode: STRIKE_MODE, modeOptions: { freezeTime: 3, overTime: 2 } });
+  const sim = new Sim(MAP, { seed, mode: SCRIPTED.id, modeOptions: { freezeTime: 3, overTime: 2 } });
   for (let i = 0; i < 5; i++) {
     sim.addSoldier({ name: `raider${i}`, team: 0, isBot: true });
     sim.addSoldier({ name: `task${i}`, team: 1, isBot: true });
