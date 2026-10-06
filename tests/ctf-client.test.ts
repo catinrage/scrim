@@ -5,7 +5,13 @@
  * news up for its hold and gone, the panel gone in another mode.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { clothCorners, cloth } from "../src/client/ctf/flag-cloth";
 import { DEBUG_EXT } from "../src/client/debug-ext";
+import { FLAG_LOOKS } from "../src/client/looks/ctf/looks";
+import { livePose } from "../src/client/rig/anchors";
+import { BODY } from "../src/client/rig/body";
+import { DRAW_SCALE } from "../src/client/rig/space";
+import type { EntityDraw } from "../src/render/frame";
 import { CTF_MODE, FLAG_STATE } from "../src/sim/ctf/types";
 import { CtfHud } from "../src/ui/ctf-hud";
 import { ctfPanel, flagHeadline, type CtfPanel } from "../src/ui/ctf-model";
@@ -57,6 +63,71 @@ describe("in a game", () => {
     game.advance(1 / 60, true);
     // (Its stand still where it was, and the flag on the back: no fewer draws for it.)
     expect(drawn()).toBeGreaterThanOrEqual(home);
+  });
+});
+
+/** The cloths drawn in the last frame, as their look's numbers (client/ctf/flag-cloth.ts). */
+function cloths(entities: readonly EntityDraw[]) {
+  return entities
+    .filter((d) => d.shader === "flag-cloth")
+    .map((d) => {
+      const p = d.params;
+      const c = Object.assign(cloth(), { x: p[0]!, y: p[1]!, z: p[2]!, heading: p[3]!, length: p[4]!, height: p[5]!, lean: p[6]!, amplitude: p[8]!, waves: p[9]! });
+      return { c, corners: clothCorners(c), depth: d.depth === true };
+    });
+}
+
+describe("the cloth", () => {
+  const look = FLAG_LOOKS.flag!;
+
+  test("on its stand: the look's size, flying off the pole's top, its depth written; none for the flag carried", () => {
+    const { game, truth, renderer } = ctfGame();
+    game.advance(1 / 60, true);
+    const home = cloths(renderer.frames.at(-1)!.entities);
+    expect(home.length).toBe(2);
+    for (const { c, depth } of home) {
+      expect([c.length, depth]).toEqual([look.cloth.length, true]);
+      expect(c.height).toBeCloseTo(look.cloth.height, 5);
+      // Above head height, leaning well toward flat (seen from overhead, a cloth that hangs is a line).
+      expect(c.z).toBeGreaterThan(1.8);
+      expect(Math.abs(c.lean)).toBeGreaterThan(1);
+    }
+    const me = truth.soldier(game.localId)!;
+    [me.x, me.y] = [SPOT.east.x, SPOT.east.y];
+    for (let i = 0; i < 4; i++) game.advance(1 / 60, false);
+    game.advance(1 / 60, true);
+    // The stand's own is still there; the other is on the player's back, smaller.
+    const now = cloths(renderer.frames.at(-1)!.entities);
+    const lengths = now.map(({ c }) => c.length).sort();
+    expect(lengths[0]!).toBeCloseTo(look.worn.length * DRAW_SCALE.z, 5);
+    expect(lengths[1]!).toBe(look.cloth.length);
+  });
+
+  test("on a back: behind the carrier, and never wider than he is from above — still or running", () => {
+    const { game, truth, renderer, input } = ctfGame();
+    const me = truth.soldier(game.localId)!;
+    [me.x, me.y] = [SPOT.east.x, SPOT.east.y];
+    for (let i = 0; i < 4; i++) game.advance(1 / 60, false);
+    const shoulders = BODY.shoulderHalfWidth * DRAW_SCALE.xy;
+    for (const run of [0, 1]) {
+      input.move = { x: -run, y: 0 };
+      for (let i = 0; i < 40; i++) game.advance(1 / 60, false);
+      game.advance(1 / 60, true);
+      const worn = cloths(renderer.frames.at(-1)!.entities).find(({ c }) => c.length < look.cloth.length)!;
+      const s = truth.soldier(game.localId)!;
+      const fwd = livePose(s.id)!.chestForward;
+      const f = Math.atan2(fwd.y, fwd.x);
+      const across: number[] = [];
+      const along: number[] = [];
+      for (let i = 0; i < 12; i += 3) {
+        const dx = worn.corners[i]! - s.x;
+        const dy = worn.corners[i + 1]! - s.y;
+        across.push(-Math.sin(f) * dx + Math.cos(f) * dy);
+        along.push(Math.cos(f) * dx + Math.sin(f) * dy);
+      }
+      expect([run, Math.max(...across.map(Math.abs)) <= shoulders + 0.05]).toEqual([run, true]);
+      expect([run, Math.max(...along) <= 0.05]).toEqual([run, true]);
+    }
   });
 });
 

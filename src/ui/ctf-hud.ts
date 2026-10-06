@@ -15,9 +15,9 @@ import { FLAG_ICON } from "../client/looks/ctf/looks";
 
 const MARKUP = /* html */ `
 <section class="ctf-hud kit" data-ui="ctf-hud" aria-label="Flags" hidden>
-  <div class="ctf-flags" data-ui="ctf-flags"></div>
-  <p class="ctf-carry" data-ui="ctf-carry" hidden></p>
-  <p class="ctf-news" data-ui="ctf-news" data-tone="" hidden><span class="ctf-news-eyebrow" data-ui="ctf-news-eyebrow"></span><span class="ctf-news-line" data-ui="ctf-news-line"></span></p>
+  <div class="ctf-flags" data-ui="ctf-flags" data-hud-band></div>
+  <p class="ctf-carry" data-ui="ctf-carry" data-hud-band hidden></p>
+  <p class="ctf-news" data-ui="ctf-news" data-hud-band data-tone="" hidden><span class="ctf-news-eyebrow" data-ui="ctf-news-eyebrow"></span><span class="ctf-news-line" data-ui="ctf-news-line"></span></p>
 </section>`;
 
 /** "0:14", "14". */

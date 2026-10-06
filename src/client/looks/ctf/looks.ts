@@ -1,58 +1,69 @@
 /**
  * How Capture the Flag's flags are drawn (client/renderers/flag.ts), by their definition's id (FLAGS): the models of
- * its stand, its pole and its cloth's strips (models.ts) — the cloth in its team's colour, by the team's id —, how
- * large it is drawn, and how its cloth moves: streaming and rippling as its carrier runs, lifting in the wind at home,
- * lying still where it fell. Nothing rings round it: its marker on the HUD and the radar says where it is
- * (client/ctf/flag-marks.ts).
+ * its stand (by team: its band painted the team's colour) and its pole, and its cloth (client/ctf/flag-cloth.ts) — its
+ * size at the stand and on a carrier's back, its dye by team, its stripe, its swallowtail —, and how the cloth moves:
+ * streaming and rippling as the air goes past it (the wind's, and its carrier's run), lying still where it fell.
+ * Nothing rings round it: its marker on the HUD and the radar says where it is (client/ctf/flag-marks.ts).
  */
 import type { IconDef, ModelId } from "../types";
 import type { StatusLook } from "../status-looks";
 
+type Rgb = readonly [number, number, number];
+
+/** A cloth's size (m): along the fly, and its height. */
+export interface ClothSize {
+  readonly length: number;
+  readonly height: number;
+}
+
 /** How a kind of flag is drawn. */
 export interface FlagLook {
+  /** Its stand by team id (TEAMS); `stand` for a team with none. */
+  readonly stands: Readonly<Record<string, ModelId>>;
   readonly stand: ModelId;
+  /** Its pole on the stand, and the staff on a carrier's back (client/looks/ctf/models.ts POLE, STAFF). */
   readonly pole: ModelId;
-  /** Its cloth's strip by team id (TEAMS); `cloth` for a team with none. */
-  readonly cloths: Readonly<Record<string, ModelId>>;
-  readonly cloth: ModelId;
-  /** How many strips make its cloth (along the fly). */
-  readonly strips: number;
-  /** How much larger than life its stand is drawn (it reads from the camera's height), and its contact shadow. */
-  readonly scale: number;
+  readonly staff: ModelId;
+  /** The stand's contact shadow. */
   readonly shadow: number;
+  /** The cloth at the stand (and lying where it fell), and on a carrier's back: smaller, never wider than he is. */
+  readonly cloth: ClothSize;
+  readonly worn: ClothSize;
+  /** The cloth's dye by team id (linear rgb); `dye` for a team with none. Its stripe's colour and width (share of its height), its swallowtail's notch (share of its length). */
+  readonly dyes: Readonly<Record<string, Rgb>>;
+  readonly dye: Rgb;
+  readonly stripe: { readonly color: Rgb; readonly width: number };
+  readonly notch: number;
   /**
-   * How large its pole and its cloth are drawn, upright on the stand and lying on the floor: life size, or near it —
-   * the camera is overhead and near, so what stands tall is drawn larger by the perspective already (a pole's top at
-   * 2.3 m is a quarter of the way to the camera).
+   * The cloth in the air: how high its waves are at the free end (m) still and streaming, how many the fly holds,
+   * how fast they run still and streaming (rad/s); how far it leans from hanging (0) toward flat on the air (π/2)
+   * still and streaming — seen from straight above, a cloth that hangs is a line: it flies near flat, its face to the
+   * camera, as a flag drawn for an overhead view does —; the air speed it streams fully at (m/s); its waves lying.
    */
-  readonly flag: number;
-  /** On a back: the pole's length as a share of its own, and how much it leans back from upright (rad). */
-  readonly worn: { readonly length: number; readonly lean: number };
-  /**
-   * The cloth's ripple: a wave running down the fly as it billows — how far it leans the cloth's free end more or less
-   * (rad, at rest; a run straightens it), how many waves the fly holds, how fast they run at rest and at a run
-   * (rad/s) —, and
-   * how far the cloth leans from hanging at rest and streaming at a run (rad: 0 hangs, π/2 lies flat on the air). Seen
-   * from straight above, a cloth that hangs is a line: it flies near flat, its face to the camera, as a flag drawn for
-   * an overhead view does.
-   */
-  readonly ripple: { readonly amplitude: number; readonly waves: number; readonly idle: number; readonly run: number };
-  readonly lean: { readonly rest: number; readonly run: number };
+  readonly air: {
+    readonly amplitude: readonly [number, number];
+    readonly waves: number;
+    readonly rate: readonly [number, number];
+    readonly lean: readonly [number, number];
+    readonly full: number;
+    readonly lying: number;
+  };
 }
 
 export const FLAG_LOOKS: Readonly<Record<string, FlagLook>> = {
   flag: {
+    stands: { raiders: "flag-stand-raiders", taskforce: "flag-stand-taskforce" },
     stand: "flag-stand",
     pole: "flag-pole",
-    cloths: { raiders: "flag-strip-raiders", taskforce: "flag-strip-taskforce" },
-    cloth: "flag-strip-plain",
-    strips: 4,
-    scale: 1.5,
+    staff: "flag-staff",
     shadow: 0.7,
-    flag: 1.05,
-    worn: { length: 0.5, lean: 0.2 },
-    ripple: { amplitude: 0.42, waves: 0.75, idle: 3, run: 10 },
-    lean: { rest: 1.28, run: 1.45 },
+    cloth: { length: 1.0, height: 0.6 },
+    worn: { length: 0.56, height: 0.32 },
+    dyes: { raiders: [0.58, 0.075, 0.035], taskforce: [0.05, 0.13, 0.5] },
+    dye: [0.42, 0.4, 0.36],
+    stripe: { color: [0.78, 0.74, 0.64], width: 0.17 },
+    notch: 0.22,
+    air: { amplitude: [0.06, 0.04], waves: 1.4, rate: [2.6, 9], lean: [1.12, 1.4], full: 6, lying: 0.02 },
   },
 };
 

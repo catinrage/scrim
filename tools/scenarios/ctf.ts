@@ -1,10 +1,12 @@
 /**
- * Capture the Flag (sim/ctf/, client/renderers/flag.ts, ui/ctf-hud.ts), six stills on Dust Yard, each with the checks a
+ * Capture the Flag (sim/ctf/, client/renderers/flag.ts, ui/ctf-hud.ts), stills on Dust Yard, each with the checks a
  * still cannot make by eye (what the HUD says against the sim, the marks that are there). Nothing is drawn round a
  * flag: no ring, no wave — its marker says where it is.
  *
- *   stand:    the raiders' flag on its stand at the north end of their spawn room, both flags home on the HUD
+ *   stand:    the raiders' flag on its stand at the north end of their spawn room, the player beside it for scale
  *   carried:  the player with the task force's flag on its back, running: the cloth streaming, the carrier's line
+ *   side:     the same, the camera well off to one side of him: the staff and the cloth seen aslant
+ *   empty:    the task force's stand once its flag is taken: the plinth and its team's band alone
  *   dropped:  the flag lying where its carrier fell, its marker counting the seconds before it goes home
  *   hud:      the whole HUD with both flags away — ours on an enemy's back, theirs down with its clock
  *   capture:  the player on its own base with their flag: the capture's headline, the captures on the bar
@@ -104,8 +106,8 @@ const SHOTS = {
   /** The raiders' flag on its stand. */
   async stand(page: Page, snap: (n: string) => Promise<void>): Promise<void> {
     await open(page);
-    await place(page, { x: WEST.x + 3.5, y: WEST.y + 3 }, WEST);
-    await pin(page, { x: WEST.x + 0.6, y: WEST.y + 1.1 }, 5);
+    await place(page, { x: WEST.x + 1.4, y: WEST.y + 1.1 }, { x: WEST.x + 6, y: WEST.y + 4 });
+    await pin(page, { x: WEST.x + 0.7, y: WEST.y + 0.9 }, 7);
     await hold(page, 0.5);
     const v = await view(page);
     console.log(`[ctf] stand: ${js(v)}`);
@@ -123,13 +125,38 @@ const SHOTS = {
     // West along the open court, the cloth streaming behind.
     await place(page, { x: 44.5, y: 16.5 }, { x: 30, y: 16.5 });
     await hold(page, 0.7, { moveX: -1, moveY: 0 });
-    await pin(page, "me", 5);
+    await pin(page, "me", 6);
     await hold(page, 0.05, { moveX: -1, moveY: 0 });
     const v = await view(page);
     console.log(`[ctf] carried: ${js(v)}`);
     check(v.cards[1]!.state === "carried" && v.cards[1]!.word === "Taken · You", `their card: taken, by the player (${v.cards[1]!.word})`);
     check(v.carry === "You have their flag · bring it home", `the carrier's line (${v.carry})`);
     await still(page, snap, "2-carried");
+  },
+
+  /** Their flag on the player's back, the camera well off to his side. */
+  async side(page: Page, snap: (n: string) => Promise<void>): Promise<void> {
+    await open(page);
+    await takeTheirs(page);
+    await place(page, { x: 44.5, y: 16.5 }, { x: 30, y: 16.5 });
+    await hold(page, 0.7, { moveX: -1, moveY: 0 });
+    await run(page, `(() => { ${PRELUDE} __scrim.camera({ x: me().x - 2.2, y: me().y - 2, viewHeight: 8, height: ${(CAMERA_HEIGHT * 8) / BASE_VIEW_HEIGHT} }); })()`);
+    await hold(page, 0.05, { moveX: -1, moveY: 0 });
+    const v = await view(page);
+    check(v.cards[1]!.state === "carried", `their flag on the player's back (${v.cards[1]!.word})`);
+    await still(page, snap, "3-side");
+  },
+
+  /** The task force's stand with its flag away. */
+  async empty(page: Page, snap: (n: string) => Promise<void>): Promise<void> {
+    await open(page);
+    await takeTheirs(page);
+    await place(page, { x: EAST.x - 3, y: EAST.y + 3.5 }, { x: EAST.x - 8, y: EAST.y + 4 });
+    await pin(page, { x: EAST.x - 1.2, y: EAST.y + 1.4 }, 7);
+    await hold(page, 0.3);
+    const v = await view(page);
+    check(v.cards[1]!.state === "carried", `their flag away: the stand empty (${v.cards[1]!.word})`);
+    await still(page, snap, "4-empty");
   },
 
   /** Their flag lying where its carrier fell, its clock running. */
@@ -144,7 +171,7 @@ const SHOTS = {
     const mark = v.marks.find((m) => m.kind === "flag" && m.label.startsWith("Enemy flag"));
     check(!!mark && /^Enemy flag · 1[45]$/.test(mark.label), `its mark counts down to its going home (${js(mark)})`);
     check(v.cards[1]!.state === "dropped" && /^Down1[45]$/.test(v.cards[1]!.word), `its card: down, and the seconds (${v.cards[1]!.word})`);
-    await still(page, snap, "3-dropped");
+    await still(page, snap, "5-dropped");
   },
 
   /** Both flags away: the HUD whole. */
@@ -162,7 +189,7 @@ const SHOTS = {
     check(v.cards[0]!.state === "carried" && v.cards[0]!.word.startsWith("Taken · "), `our card: taken, by whom (${v.cards[0]!.word})`);
     check(v.cards[1]!.state === "dropped", `their card: down (${v.cards[1]!.word})`);
     check(v.marks.filter((m) => m.kind === "flag").length === 2, `a mark for each flag (${js(v.marks)})`);
-    await still(page, snap, "4-hud");
+    await still(page, snap, "6-hud");
   },
 
   /** The player brings their flag home: the capture. */
@@ -178,7 +205,7 @@ const SHOTS = {
     console.log(`[ctf] capture: ${js(v)}`);
     check(v.news.includes("Capture") && v.news.includes("You scored · 1 – 0"), `the headline (${v.news})`);
     check(v.tiles[0]!.includes("1"), `the bar's tile counts it (${js(v.tiles)})`);
-    await still(page, snap, "5-capture");
+    await still(page, snap, "7-capture");
   },
 
   /** The menu: Capture the Flag's setup. */
@@ -201,7 +228,7 @@ const SHOTS = {
     check(s.level === "setup" && s.setup?.mode === "ctf" && s.setup.map === "dust-yard", "Capture the Flag's setup, on the yard");
     check(((await run(page, "__scrim.ext.shell.startUrl()")) as string).includes("mode=ctf"), "Start opens it by its address");
     await settle(page);
-    await snap("6-setup");
+    await snap("8-setup");
   },
 };
 

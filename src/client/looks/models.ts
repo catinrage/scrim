@@ -93,7 +93,7 @@ MODELS.add(...GARAND_MODELS).add(...BINOCULAR_MODELS);
 // appended (Beacon's lantern on its tripod, and its materials: client/looks/beacon/models.ts)
 MATERIALS.add(...BEACON_MATERIALS);
 MODELS.add(...BEACON_MODELS);
-// appended (Capture the Flag's flag — its stand, its pole, its cloth's strips — and the cloths' dyes, client/looks/ctf/models.ts)
+// appended (Capture the Flag's flag — its stands, its pole and its staff — and the stands' paints, client/looks/ctf/models.ts)
 MATERIALS.add(...CTF_MATERIALS);
 MODELS.add(...CTF_MODELS);
 
