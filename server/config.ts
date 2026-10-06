@@ -59,10 +59,11 @@ import { DEFAULT_ORIGINS } from "../src/server/door";
 import { BOT_DIFFICULTIES } from "../src/sim/content";
 import type { MapDef } from "../src/sim/map-types";
 import { MAX_BOTS_PER_TEAM } from "../src/sim/recipe";
-import { cleanRules } from "../src/sim/rules-check";
+import type { RuleValues } from "../src/sim/match-rules";
 import type { SimRules } from "../src/sim/state";
 import { modes } from "../src/sim/teams/modes";
 import { WEATHER_KINDS, type WeatherKind } from "../src/sim/weather-mix";
+import { readRules, ruleFlagKey, ruleSwitch, ruleUsage, switchWord } from "./rule-flags";
 
 export interface ServerConfig {
   /** Its name, shown to whoever joins. */
@@ -82,8 +83,10 @@ export interface ServerConfig {
   readonly difficulty: string;
   /** The mode's knobs over its own (a score limit, a time limit in seconds). */
   readonly modeOptions: Readonly<Record<string, number>>;
-  /** Rules over the mode's (checked as a `setRules` action is). */
+  /** Rules over the mode's (checked as a `setRules` action is): the match rules' (`matchRules`) and any other field given. */
   readonly rules: Partial<SimRules>;
+  /** The match rules given (sim/match-rules/, by id: `--friendly-fire=1`, the file's `"rules"`): already in `rules` and `modeOptions`. */
+  readonly matchRules: RuleValues;
   /** The match's seed (null: taken from the clock as the server starts). */
   readonly seed: number | null;
   /** The word that makes a client the match's operator ("": nobody is). */
@@ -139,6 +142,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   difficulty: "normal",
   modeOptions: {},
   rules: {},
+  matchRules: {},
   seed: null,
   adminToken: "",
   origins: DEFAULT_ORIGINS,
@@ -193,7 +197,9 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
-environment instead of on the command line.`;
+environment instead of on the command line.
+
+${ruleUsage(DEFAULT_CONFIG.mode)}`;
 
 export interface ParsedArgs {
   /** The options given, by the configuration's key (`origin`: every one given). */
@@ -215,13 +221,16 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     }
     const eq = arg.indexOf("=");
     const flag = eq < 0 ? arg : arg.slice(0, eq);
-    const key = FLAGS[flag];
+    // An option of the server's own, or a match rule's (server/rule-flags.ts: `--friendly-fire=1`).
+    const key = FLAGS[flag] ?? ruleFlagKey(flag);
     if (!key) {
       errors.push(`${arg}: not an option of the server`);
       continue;
     }
     let value: string;
     if (SWITCHES.has(flag)) value = eq < 0 ? "true" : arg.slice(eq + 1);
+    // A rule's switch said alone is on; with a word after it (`--regen off`), that.
+    else if (eq < 0 && ruleSwitch(flag)) value = i + 1 < argv.length && switchWord(argv[i + 1]!) ? argv[++i]! : "1";
     else if (eq >= 0) value = arg.slice(eq + 1);
     else if (i + 1 < argv.length && !argv[i + 1]!.startsWith("--")) value = argv[++i]!;
     else {
@@ -271,7 +280,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   if (file !== undefined) {
     if (!isRecord(file)) errors.push("the configuration file is not a JSON object");
     else {
-      const known = new Set([...Object.keys(DEFAULT_CONFIG), "limit", "minutes", "time"]);
+      const known = new Set([...Object.keys(DEFAULT_CONFIG).filter((k) => k !== "matchRules"), "limit", "minutes", "time"]);
       for (const [key, value] of Object.entries(file)) {
         if (known.has(key)) from[key] = value;
         else errors.push(`"${key}": not an option of the server's configuration`);
@@ -345,13 +354,11 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (minutes === null) bad("minutes", "a number of minutes (0: no time limit)");
     else modeOptions.timeLimit = minutes * 60;
   }
-  let rules: Partial<SimRules> = {};
-  if (from.rules !== undefined) {
-    if (isRecord(from.rules)) {
-      rules = cleanRules(from.rules);
-      for (const key of Object.keys(from.rules)) if (!Object.hasOwn(rules, key)) errors.push(`rules.${key}: ${JSON.stringify(from.rules[key])} is not a rule's value`);
-    } else bad("rules", "an object of rules");
-  }
+  // The match rules: the file's "rules" (by id; another field of the sim's rules as before) under the command line's flags.
+  const read = readRules(mode, from.rules, from);
+  errors.push(...read.errors);
+  const rules: Partial<SimRules> = read.rules;
+  Object.assign(modeOptions, read.modeOptions);
   let seed: number | null = d.seed;
   if (from.seed !== undefined && from.seed !== null) {
     seed = whole(from.seed, 0, 0xffffffff);
@@ -426,6 +433,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     difficulty,
     modeOptions,
     rules,
+    matchRules: read.values,
     seed,
     adminToken: text("adminToken"),
     origins,

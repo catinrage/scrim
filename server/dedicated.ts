@@ -162,6 +162,8 @@ export class Dedicated {
     this.match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     const mode = modeById(config.mode);
     this.o.log(`"${config.name}": ${mode.name} on ${map.name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    const rules = Object.entries(config.matchRules);
+    if (rules.length > 0) this.o.log(`rules: ${rules.map(([id, v]) => `${id} ${typeof v === "boolean" ? (v ? "on" : "off") : v}`).join(", ")}`);
     // (Nobody plays yet: a server that waits starts with its clock standing.)
     this.settle();
   }

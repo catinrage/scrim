@@ -51,7 +51,7 @@ describe("a server's configuration", () => {
       'mode: "hostage" is not a game mode (sandbox, tdm, dm, heist, strike, strike-practice, beacon, nightfall, ctf)',
       'map: "nowhere" is not a map (test-yard, dust-yard, dust-valley, test-annex, test-heist, depot, dust-strike)',
       'difficulty: "brutal" is not a difficulty (easy, normal, hard, expert)',
-      'rules.friendlyFire: "yes" is not a rule\'s value',
+      'rules.friendlyFire: "yes" is not a rule\'s value (Friendly fire: on or off)',
       "rules.noSuchRule: 1 is not a rule's value",
       "seed: -1 is not a whole number from 0 to 4294967295",
       "port: 70000 is not a whole number from 0 to 65535",
