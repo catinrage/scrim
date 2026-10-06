@@ -92,6 +92,13 @@ export function thermalSystem(): ClientSystem {
     list.length = n;
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the heat left behind: blasts, shots, beams, steps, the fallen, the engines. */
+  const clear = (): void => {
+    for (const list of [blasts, pops, beams, steps]) list.length = 0;
+    fallen.clear();
+    shots.clear();
+    engines.clear();
+  };
   return {
     name: "thermal",
     attach(ctx) {
@@ -121,12 +128,7 @@ export function thermalSystem(): ClientSystem {
           shots.delete(e.soldierId);
         }),
         ev.on("entityEnd", (e) => engines.delete(e.entityId)),
-        ev.on("reset", () => {
-          for (const list of [blasts, pops, beams, steps]) list.length = 0;
-          fallen.clear();
-          shots.clear();
-          engines.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -309,6 +311,7 @@ export function thermalSystem(): ClientSystem {
         if (ground) writer.disc(x, y, 0.2, Math.hypot(h.length, h.width) * 0.55, THERMAL.hull.ground, false);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

@@ -168,6 +168,14 @@ export function portalSystem(): ClientSystem {
     for (const id of shows.keys()) if (!asked.has(id)) shows.delete(id);
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the shocks, the trails, the windows' show, the wash. */
+  const clear = (): void => {
+    lights.clear();
+    shocks.clear();
+    trails.clear();
+    shows.clear();
+    wash = 0;
+  };
   return {
     name: "portals",
     attach(ctx) {
@@ -201,13 +209,7 @@ export function portalSystem(): ClientSystem {
           trails.delete(e.entityId);
           shows.delete(e.entityId);
         }),
-        ev.on("reset", () => {
-          lights.clear();
-          shocks.clear();
-          trails.clear();
-          shows.clear();
-          wash = 0;
-        }),
+        ev.on("reset", clear),
       );
       registerDebug("portals", {
         stats: () => ({ windows: ctx.subViews?.windows.length ?? 0, bolts, lights: lights.count, shocks: shocks.count }),
@@ -253,6 +255,7 @@ export function portalSystem(): ClientSystem {
         f[3] = Math.max(f[3], k);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

@@ -201,6 +201,8 @@ export function leechSystem(): ClientSystem {
         ctx.glow.emit({ x: pose.x, y: pose.y, z: 0.05, size: (0.42 + 0.26 * (1 - pulse.strength)) / 0.8, color: scaled(L.color, 0.22 * e * k), alpha: 1, kind: GLOW_KIND.Ring, seed: 0.2 });
       }
     },
+    // A new round takes the same (client/round-clean.ts).
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

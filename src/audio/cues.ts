@@ -323,6 +323,8 @@ const HANDLERS: Handlers = {
   strike: silent,
   money: silent,
   bomb: silent,
+  // A round's world reset is no sound of its own (the freeze's sting is the mode's: `strike`).
+  roundReset: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

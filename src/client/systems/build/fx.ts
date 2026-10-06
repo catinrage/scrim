@@ -292,6 +292,14 @@ export function buildFxSystem(): ClientSystem {
     return fire;
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the lights, the marks waiting, the work going on, the fires, the stamps. */
+  const clear = (): void => {
+    fx?.reset();
+    labours.clear();
+    owed.clear();
+    burning.clear();
+    stamps.length = 0;
+  };
   return {
     name: "build-fx",
     attach(ctx) {
@@ -310,13 +318,7 @@ export function buildFxSystem(): ClientSystem {
           owed.delete(-e.entityId - 1);
           burning.delete(e.entityId);
         }),
-        ev.on("reset", () => {
-          fx?.reset();
-          labours.clear();
-          owed.clear();
-          burning.clear();
-          stamps.length = 0;
-        }),
+        ev.on("reset", clear),
       ];
     },
     update(ctx, frame) {
@@ -388,6 +390,7 @@ export function buildFxSystem(): ClientSystem {
         fires.draw(out.entities, cam, vol);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs = [];

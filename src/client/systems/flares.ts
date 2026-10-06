@@ -64,6 +64,12 @@ export function flaresSystem(): ClientSystem {
     if (!o) owed.set(id, (o = { sparks: 0, smoke: 0 }));
     return o;
   };
+  /** What a restart, or a new round, takes (client/round-clean.ts): the flares burning, their sparks and smoke owed. */
+  const clear = (): void => {
+    sticks.clear();
+    headings.clear();
+    owed.clear();
+  };
   return {
     name: "flares",
     attach(ctx) {
@@ -78,11 +84,7 @@ export function flaresSystem(): ClientSystem {
           // A projectile's heading stays a frame for its area to take (the `area` event comes after its `entityEnd`).
           if (e.kind !== PROJECTILE.id) headings.delete(e.entityId);
         }),
-        ev.on("reset", () => {
-          sticks.clear();
-          headings.clear();
-          owed.clear();
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx, frame) {
@@ -115,6 +117,7 @@ export function flaresSystem(): ClientSystem {
         stick(ctx, out, cam, a, yaw, k);
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

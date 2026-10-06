@@ -69,6 +69,7 @@ import type { SettingsHost } from "./config/host";
 import { savedFields } from "./config/store";
 import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } from "./system";
 import { SYSTEM_FACTORIES } from "./systems";
+import { followRounds } from "./round-clean";
 import { zoomedViewHeight } from "./view-box";
 import { Visibility } from "./visibility";
 import { WeatherState } from "./weather";
@@ -267,6 +268,8 @@ export class Game implements ClientContext {
       }),
       "debug helpers",
     );
+    // A world reset for a round: the particles, the decals and what each system keeps of the round before go (client/round-clean.ts).
+    followRounds(this.sim, { glow: this.glow, lit: this.lit, interp: this.interp, clearDecals: () => this.builder.clearDecals() }, this.systems);
     this.applySettings();
   }
 

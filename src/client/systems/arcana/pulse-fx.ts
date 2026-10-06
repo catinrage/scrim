@@ -168,6 +168,11 @@ export function pulseFxSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the waves, the echoes. */
+  const clear = (): void => {
+    waves.length = 0;
+    echoes.length = 0;
+  };
   return {
     name: "pulse-fx",
     attach(ctx) {
@@ -175,10 +180,7 @@ export function pulseFxSystem(): ClientSystem {
       offs.push(
         ev.on("pulse", (e) => onPulse(ctx, e)),
         ev.on("echo", (e) => onEcho(ctx, e)),
-        ev.on("reset", () => {
-          waves.length = 0;
-          echoes.length = 0;
-        }),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -242,6 +244,7 @@ export function pulseFxSystem(): ClientSystem {
         ctx.glow.emit({ x: o.x, y: o.y, z: WAVE.z, size: L.point * 2.6, color: L.color, alpha: b * 0.7, kind: GLOW_KIND.Ring, seed: 0.5 });
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

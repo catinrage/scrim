@@ -74,6 +74,8 @@ export function groundStampsSystem(): ClientSystem {
       m.frostWipe = wipe;
       wipe = false;
     },
+    // A new round takes the same (client/round-clean.ts).
+    clearRound: restart,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

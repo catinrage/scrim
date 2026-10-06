@@ -76,6 +76,31 @@ export function createKnowledge(ctx: SimWhole): Knowledge {
   return { tiles: ctx.state.tiles.map((c) => ({ ...c })), lamps: ctx.state.lamps.slice(), things, news: [], soldiers: new Set(), entities: new Map(), remains: [] };
 }
 
+/**
+ * The world was reset for a round (sim/round-reset.ts `roundReset`): it is as the match began, and everyone knows that
+ * — the tiles, the lamps and the lasting things are what they are now, wherever the player stands, and no body of the
+ * round before lies anywhere. What the player's replica holds (its soldiers, its entities) is its own still. Returns
+ * the tiles it knows otherwise now (their indices): what its client is to be told of (`news`, once the tick's own are
+ * learnt: sim/interest/frame.ts).
+ */
+export function knowWorldAnew(ctx: SimWhole, k: Knowledge): number[] {
+  const fresh = createKnowledge(ctx);
+  const was = new Map(k.tiles.map((c) => [c.i, c] as const));
+  const changed: number[] = [];
+  for (const c of fresh.tiles) {
+    const had = was.get(c.i);
+    if (!had || !sameTile(had, c)) changed.push(c.i);
+    was.delete(c.i);
+  }
+  changed.push(...was.keys());
+  k.tiles = fresh.tiles;
+  k.lamps = fresh.lamps;
+  k.things.clear();
+  for (const [id, e] of fresh.things) k.things.set(id, e);
+  k.remains.length = 0;
+  return changed.sort((a, b) => a - b);
+}
+
 /** A copy of `k` that shares nothing with it: a joining player's own. */
 export function copyKnowledge(k: Readonly<Knowledge>): Knowledge {
   const things = new Map<number, Entity>();

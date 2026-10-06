@@ -289,6 +289,15 @@ export interface ClientSystem {
   draw?(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void;
   /** As the match ends, after what `attach` returned: whatever else it holds. */
   dispose?(): void;
+  // appended (rounds: a world reset for a round, client/round-clean.ts)
+  /**
+   * The world was reset for a round (the sim's `roundReset`): forget whatever of the round before it keeps — the
+   * bodies left lying, blood still spreading, marks waiting to be seen, embers, rings —, as a restart would. A system
+   * that keeps a round's marks declares it, and so joins the clean; one that keeps none (what it draws it reads from
+   * the state, or it is not the round's: the sky, the camera, the HUD's feed) has none. The particles and the decal
+   * map are cleared for everyone (client/round-clean.ts).
+   */
+  clearRound?(): void;
 }
 
 export type SystemFactory = () => ClientSystem;

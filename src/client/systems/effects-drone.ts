@@ -43,6 +43,10 @@ export function droneEffectsSystem(): ClientSystem {
     return whole;
   };
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): what is owed. */
+  const clear = (): void => {
+    owed.clear();
+  };
   return {
     name: "effects-drone",
     attach(ctx) {
@@ -60,7 +64,7 @@ export function droneEffectsSystem(): ClientSystem {
         ev.on("entityEnd", (e) => {
           if (e.kind === DRONE.id) for (let k = 0; k < 4; k++) owed.delete(e.entityId * 4 + k);
         }),
-        ev.on("reset", () => owed.clear()),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -82,6 +86,7 @@ export function droneEffectsSystem(): ClientSystem {
         }
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;

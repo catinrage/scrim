@@ -97,6 +97,10 @@ export function decoyFxSystem(): ClientSystem {
     }
   }
 
+  /** What a restart, or a new round, takes (client/round-clean.ts): the decoys awake. */
+  const clear = (): void => {
+    awake.clear();
+  };
   return {
     name: "decoy-fx",
     attach(ctx) {
@@ -105,7 +109,7 @@ export function decoyFxSystem(): ClientSystem {
         ev.on("decoy", (e) => onDecoy(ctx, e)),
         // One gone without its end being told (a removal by hand) is forgotten.
         ev.on("entityEnd", (e) => void awake.delete(e.entityId)),
-        ev.on("reset", () => awake.clear()),
+        ev.on("reset", clear),
       );
     },
     update(ctx: ClientContext, frame: FrameInfo) {
@@ -123,6 +127,7 @@ export function decoyFxSystem(): ClientSystem {
         ctx.glow.emit({ x: d.x, y: d.y, z: d.z + AWAKE.z, size: d.look.glow * (0.7 + 0.5 * d.breath), color: d.look.color, alpha: k, kind: GLOW_KIND.Glow });
       }
     },
+    clearRound: clear,
     dispose() {
       for (const off of offs) off();
       offs.length = 0;
