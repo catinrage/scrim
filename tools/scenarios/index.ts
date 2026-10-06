@@ -65,6 +65,7 @@ import { DIET_SCENARIOS } from "./diet";
 import { SETTINGS_SCENARIOS } from "./settings";
 import { CONSOLE_SCENARIOS } from "./console";
 import { HOST_SCENARIOS } from "./host";
+import { RULES_SCENARIOS } from "./rules";
 import { JOIN_SCENARIOS } from "./join";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
@@ -112,6 +113,8 @@ ALL.push(BEACON_SCENARIOS);
 ALL.push(NIGHTFALL_SCENARIOS);
 // appended (Capture the Flag — the flag on its stand, carried, dropped, the HUD, a capture, the setup: tools/scenarios/ctf.ts)
 ALL.push(CTF_SCENARIOS);
+// appended (the match rules — the setup's and Host a game's Rules, health climbing back: tools/scenarios/rules.ts)
+ALL.push(RULES_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

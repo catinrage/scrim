@@ -19,14 +19,14 @@ describe("mp.* in a match the player runs", () => {
   test("a rule that changes in play: set as an action, printed back, logged", () => {
     const c = sessionConsole({ map: mapById("dust-yard"), mode: "tdm" });
     expect(c.run("mp.regen on")).toEqual(["row mp.regen | On"]);
-    expect(c.run("mp.regen_delay 4")).toEqual(["row mp.regen_delay | 4 s"]);
+    expect(c.run("mp.regen_delay 4")).toEqual(["row mp.regen_delay | 4 sec"]);
     expect(c.run("mp.offscreen_damage off")).toEqual(["row mp.offscreen_damage | Off"]);
     frames(c);
     const sim = truth(c);
     expect([sim.rules.regen, sim.rules.regenDelay, sim.rules.offscreenDamage]).toEqual([true, 4, false]);
     expect(sim.actionLog.filter((l) => l.action.type === "setRules").length).toBeGreaterThanOrEqual(3);
     // Alone, it says what it is, its mode's default, what it takes.
-    expect(c.run("mp.regen_delay")[0]).toBe("row mp.regen_delay | 4 s (4)  ·  default 5 s  ·  0.5 s to 60 s  ·  a rule of the match");
+    expect(c.run("mp.regen_delay")[0]).toBe("row mp.regen_delay | 4 sec (4)  ·  default 5 sec  ·  0.5 sec to 60 sec  ·  a rule of the match");
   });
 
   test("one that is a setting too goes through it: friendly fire's switch and the panel's agree", () => {
@@ -39,7 +39,7 @@ describe("mp.* in a match the player runs", () => {
   test("a mode's knob is the match's from its start; its default is the mode's own", () => {
     const c = sessionConsole({ map: mapById("dust-yard"), mode: "dm" });
     expect(c.run("mp.time_limit 5")).toEqual(["error mp.time_limit is fixed when a match starts: the setup's Rules, Host a game or the server's --time-limit set it."]);
-    expect(c.run("mp.respawn_delay")[0]).toStartWith("row mp.respawn_delay | 2 s (2)  ·  default 2 s");
+    expect(c.run("mp.respawn_delay")[0]).toStartWith("row mp.respawn_delay | 2 sec (2)  ·  default 2 sec");
     expect(c.run("mp.freeze_time 3")).toEqual(["error mp.freeze_time is not a rule of Deathmatch."]);
   });
 });

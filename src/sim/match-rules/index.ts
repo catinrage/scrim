@@ -109,7 +109,7 @@ export function parseRule(def: MatchRuleDef, text: string): RuleValue | undefine
 export const ruleText = (def: MatchRuleDef, v: RuleValue): string => (def.type === "toggle" ? (v ? "1" : "0") : String(v));
 
 const UNITS: Readonly<Record<RuleFormat, (v: number) => string>> = {
-  seconds: (v) => `${v} s`,
+  seconds: (v) => `${v} sec`,
   minutes: (v) => `${v} min`,
   percent: (v) => `${Math.round(v * 100)} %`,
   times: (v) => `×${v}`,

@@ -578,8 +578,32 @@ body.shell-on #view {
  * and the rules' rows in a column of their own in the margin — where Host a game's notes stand — on a pool of shade,
  * under their groups' headings, scrolled with its edges fading where more of it lies beyond.
  */
+/* The header: a row of small print, lower than a value's — what it opens is in the margin, not on it. */
+.shell-rules-head {
+  height: 1.85em;
+}
+
+.shell-rules-head .k-option-label {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 1.1em;
+}
+
 .shell-rules-head .k-option-label > span:first-child {
   transition: color var(--k-mid) ease;
+}
+
+.shell-rules-head .k-option-note {
+  color: var(--k-gold);
+  opacity: 0.85;
+}
+
+.shell-rules-head .k-option-value {
+  font-family: var(--k-text);
+  font-stretch: normal;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
 }
 
 .shell-rules-head.is-open .k-option-label > span:first-child {
@@ -599,13 +623,13 @@ body.shell-on #view {
   display: none;
 }
 
-/* (The pool ends inside its own box, as the notes' does.) */
+/* (A deep pool: the rows stand over the scene's brightest — noon sand, a lamp's pool. It ends inside its own box.) */
 .shell-rules::before {
   content: "";
   position: absolute;
-  inset: -4em -6em -4.5em -5.5em;
+  inset: -4.5em -6.5em -4.5em -6em;
   z-index: -1;
-  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.78), rgba(var(--k-ink-rgb), 0.6) 52%, rgba(var(--k-ink-rgb), 0.24) 80%, rgba(var(--k-ink-rgb), 0) 100%);
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.9), rgba(var(--k-ink-rgb), 0.84) 58%, rgba(var(--k-ink-rgb), 0.5) 82%, rgba(var(--k-ink-rgb), 0) 100%);
 }
 
 .shell-rules-title {
@@ -628,7 +652,7 @@ body.shell-on #view {
 
 .shell-rules-box {
   position: relative;
-  max-height: 22.5em;
+  max-height: 20.6em;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;

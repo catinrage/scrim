@@ -94,7 +94,7 @@ describe("a value: checked, read, printed, stepped", () => {
   test("printed as the menu shows it", () => {
     expect([formatRule(rule("friendlyFire"), false), formatRule(rule("regenDelay"), 5), formatRule(rule("timeLimit"), 10), formatRule(rule("timeLimit"), 0), formatRule(rule("regenCap"), 0.75), formatRule(rule("damageScale"), 1.5), formatRule(rule("startMoney"), 800), formatRule(rule("roundTime"), 0)]).toEqual([
       "Off",
-      "5 s",
+      "5 sec",
       "10 min",
       "No limit",
       "75 %",

@@ -43,7 +43,7 @@ describe("a setup's Rules", () => {
     expect(row(s, tdm, "rule:regen")).toMatchObject({ value: "On", note: "changed" });
     expect(row(s, tdm, "rules")?.note).toBe("1 changed");
     const delay = step(s, tdm, "rule:regenDelay", -1, 2);
-    expect(row(delay, tdm, "rule:regenDelay")?.value).toBe("3 s");
+    expect(row(delay, tdm, "rule:regenDelay")?.value).toBe("3 sec");
     expect(row(delay, tdm, "rules")?.note).toBe("2 changed");
     const back = step(delay, tdm, "rule:regenDelay", 1, 2);
     expect(back.rules).toEqual({ regen: true });
@@ -55,7 +55,7 @@ describe("a setup's Rules", () => {
   test("each game's own: Strike's round, its short match's seven rounds; competitive Strike lifts no fog", () => {
     const strike = game("strike");
     const s = step(defaultSetup(strike), strike, "rules");
-    expect([row(s, strike, "rule:roundsToWin")?.value, row(s, strike, "rule:freezeTime")?.value, row(s, strike, "rule:startMoney")?.value]).toEqual(["13", "15 s", "$800"]);
+    expect([row(s, strike, "rule:roundsToWin")?.value, row(s, strike, "rule:freezeTime")?.value, row(s, strike, "rule:startMoney")?.value]).toEqual(["13", "15 sec", "$800"]);
     expect(row(s, strike, "rule:fogOfWar")).toBeUndefined();
     const short = step(s, strike, "variant");
     expect(row(short, strike, "rule:roundsToWin")?.value).toBe("7");
