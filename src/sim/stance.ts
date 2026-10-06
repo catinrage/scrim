@@ -8,15 +8,18 @@
  * CROUCH.time, a tick at a time, and everything below follows the amount — a
  * soldier half way down is half way in between:
  *
- * - **Heights**: the eye 1.6 → 1.1 m, the chest 1.2 → 0.8 (and what is held
- *   there: the muzzle, the blade, the hand a grenade leaves), the body's top
- *   1.8 → 1.2 — each from where its feet are (`Soldier.lift`: 0 on the floor,
- *   a deck's height on a platform, a ring's in a hull): `eyeHeight`,
+ * - **Heights**: the eye 1.6 → 0.75 m, the chest 1.2 → 0.65 (and what is
+ *   held there: the muzzle, the blade, the hand a grenade leaves), the body's
+ *   top 1.8 → 0.9 — each from where its feet are (`Soldier.lift`: 0 on the
+ *   floor, a deck's height on a platform, a ring's in a hull): `eyeHeight`,
  *   `chestHeight` and `throwHeight` add it. Sight is eye to eye (sim/los.ts `soldiersSee`), bullets chest
- *   to chest (sim/hitscan.ts `traceShot`), under the one line rule: a
- *   crouched soldier behind a low wall (0.95 m) sees over it and is seen, but
- *   a standing enemy's round comes down into the wall — and his own rises
- *   into it: he stands up to shoot over it.
+ *   to chest (sim/hitscan.ts `traceShot`), under the one line rule. Standing,
+ *   every height is over a low wall (0.95 m): a soldier sees and shoots over
+ *   it. Crouched, every one is under it — crouch cover, as in CS: pressed
+ *   against a low wall a crouched soldier neither sees nor is seen by what is
+ *   beyond it, his rounds go into it and so do those aimed at him; he stands
+ *   up to fight over it. Further back from the wall the line rule decides, as
+ *   geometry says.
  * - **Speed**: CROUCH.speed of the item's run speed, walking or not — no
  *   running, and never fast enough for a loud step (MOVE.quietSpeed).
  * - **Stride**: shorter steps (CROUCH.stride).
@@ -41,7 +44,7 @@ import type { KnownSoldier } from "./known";
 
 /**
  * The soldier's crouch (its actor's `stance.crouch`): seconds to go all the way down or up (0.18); how far each
- * height comes down in a full crouch (m: the eye 1.6 → 1.1, the chest 1.2 → 0.8, the top 1.8 → 1.2); top speed
+ * height comes down in a full crouch (m: the eye 1.6 → 0.75, the chest 1.2 → 0.65, the top 1.8 → 0.9); top speed
  * crouched as a share of the item's run speed, walking or not (0.34: about a third); metres per footstep crouched
  * (0.55; MOVE.stride standing); the spread cone's base and bloom as a share of standing (0.6; the moving penalty
  * never applies: too slow).

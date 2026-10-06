@@ -218,8 +218,9 @@ export function smokeCut(ox: number, oy: number, dx: number, dy: number, smokes:
  * into dense smoke, or `maxDist`: EYE_SIGHT_MAX, less in mist — the sim's
  * rules.visibility, see eyeSight in visibility.ts), and the low run it looks
  * over (crates, sandbags, low walls): their tops are seen, the floor just
- * behind them is not, up to shadowEnd() (further crouched), and the floor
- * beyond is seen again (rowSees). The thin posts that stop it are those at
+ * behind them is not, up to shadowEnd(), and the floor beyond is seen again
+ * (rowSees). Crouched, the eye (0.75 m) is under a low solid's top: it stops
+ * the row as a wall does (crouch cover). The thin posts that stop it are those at
  * least as tall as a standing eye, whatever the stance: the sim's stems.
  */
 export function sightAlong(

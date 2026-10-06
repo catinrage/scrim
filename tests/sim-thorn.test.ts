@@ -268,7 +268,7 @@ describe("what follows the tiles: bodies, paths, sight and rounds", () => {
     expect(findPath(botGrid(sim.map), 16, 4, 24, 4)!.length).toBeLessThanOrEqual(9);
   });
 
-  test("low cover: standing, they see and shoot each other over it; crouched behind it, a body keeps its head in sight and the round stops in the hedge", () => {
+  test("low cover: standing, they see and shoot each other over it; crouched behind it, both are out of each other's sight and the round stops in the hedge", () => {
     const sim = hedged();
     const out = addAt(sim, 14.5, 4.5);
     const inside = addAt(sim, 20.5, 4.5, { team: 1, aim: Math.PI });
@@ -280,15 +280,15 @@ describe("what follows the tiles: bodies, paths, sight and rounds", () => {
     expect(canSeePoint(sim, out, 16.5, 4.5, 0.05)).toBe(true);
     // The line itself: at the height of eyes it passes over, at a crouched body's chest it does not.
     expect(lineOfSight(sim.map, [], 14.5, 4.5, 20.5, 4.5, 1.6, 1.2)).toBe(true);
-    expect(lineOfSight(sim.map, [], 14.5, 4.5, 20.5, 4.5, 0.8, 0.8)).toBe(false);
+    expect(lineOfSight(sim.map, [], 14.5, 4.5, 20.5, 4.5, 0.65, 0.65)).toBe(false);
     const over = runTicks(sim, 2, () => new Map([[out.id, cmd({ aimAngle: 0, aimDist: 6, buttons: BUTTON.Fire })], [inside.id, cmd({ aimAngle: Math.PI })]]));
     expect(of(over, "hit").filter((e) => e.targetId === inside.id)).toHaveLength(1);
     // Both down behind it: the shooter crouched too, its round goes into the hedge, which takes it.
     const crouched = (buttons: number) => new Map([[out.id, cmd({ aimAngle: 0, aimDist: 6, buttons: BUTTON.Crouch | buttons })], [inside.id, cmd({ aimAngle: Math.PI, buttons: BUTTON.Crouch })]]);
     runTicks(sim, ticks(0.6), () => crouched(0));
     inside.hp = 100;
-    // (Eye to eye, over its top: a crouched head still shows.)
-    expect(canSee(sim, out, inside)).toBe(true);
+    // (Eye to eye, under its top: crouch cover, neither sees the other.)
+    expect(canSee(sim, out, inside)).toBe(false);
     const log: Logged[] = runTicks(sim, 30, (i) => crouched(i % 30 === 0 ? BUTTON.Fire : 0));
     expect(of(log, "hit").filter((e) => e.targetId === inside.id)).toEqual([]);
     expect(of(log, "impact").some((e) => e.x > 17.9 && e.x < 19.1)).toBe(true);

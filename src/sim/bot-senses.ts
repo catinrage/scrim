@@ -102,7 +102,7 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
     if (o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    // Eye to eye, each at its stance's height (a crouched soldier peeks over a low wall, and is seen); smoke hides
+    // Eye to eye, each at its stance's height (crouched against a low wall, it is out of sight: crouch cover); smoke hides
     // nothing from eyes that see heat. The costly part, asked last — and once a pair a look.
     if (!eyeToEye(ctx, eye, s, o)) continue;
     best = o;

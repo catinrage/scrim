@@ -47,15 +47,15 @@ function sighted(at: { x: number; y: number }, crouch: number): { sim: Sim; v: V
 }
 
 describe("the crouched eye", () => {
-  test("the eye follows the local soldier's stance: EYE_HEIGHT standing (exactly), 1.1 m crouched, the interpolated crouch between", () => {
+  test("the eye follows the local soldier's stance: EYE_HEIGHT standing (exactly), 0.75 m crouched, the interpolated crouch between", () => {
     expect(sighted(SOUTH, 0).v.eyeZ).toBe(EYE_HEIGHT);
-    expect(sighted(SOUTH, 1).v.eyeZ).toBeCloseTo(1.1, 12);
+    expect(sighted(SOUTH, 1).v.eyeZ).toBeCloseTo(0.75, 12);
     const { sim, v, me } = sighted(SOUTH, 1);
     v.update(sim, me, { x: SOUTH.x, y: SOUTH.y, z: 0.5 });
     expect(v.eyeZ).toBeCloseTo(eyeAt(0.5), 12);
   });
 
-  test("canSee from a crouched eye is the sim's lineOfSight from 1.1 m; canSeeSoldier is soldiersSee at both stances' eyes", () => {
+  test("canSee from a crouched eye is the sim's lineOfSight from 0.75 m; canSeeSoldier is soldiersSee at both stances' eyes", () => {
     const { sim, v } = sighted(SOUTH, 1);
     const rng = new Rng(21);
     let over = 0;
@@ -75,25 +75,24 @@ describe("the crouched eye", () => {
     expect(over).toBeGreaterThan(20);
   });
 
-  test("crouched behind the low wall, the floor is hidden further back: far × eye / (eye − h), as canSee says", () => {
+  test("crouched behind the low wall, the eye is under its top: the row stops at it as at a wall, the floor beyond hidden all along, as canSee says", () => {
     const map = new Sim(DUST).map;
+    const standing = sightAlong(map, SOUTH.x, SOUTH.y, 0, -1, [], undefined, undefined, undefined, EYE_HEIGHT);
+    // Standing it looks over the wall (a low run from 0.75 to 1.75 m): the floor just beyond is hidden, then seen.
+    expect([standing.near, standing.far]).toEqual([expect.closeTo(0.75, 6), expect.closeTo(1.75, 6)] as unknown as number[]);
+    expect(standing.hard).toBeGreaterThan(shadowEnd(standing, EYE_HEIGHT) + 1);
     const r = sightAlong(map, SOUTH.x, SOUTH.y, 0, -1, [], undefined, undefined, undefined, CROUCHED_EYE);
-    expect(r.far).toBeCloseTo(1.75, 6);
-    const standing = shadowEnd(r, EYE_HEIGHT);
-    const crouched = shadowEnd(r, CROUCHED_EYE);
-    expect(crouched).toBeCloseTo((1.75 * CROUCHED_EYE) / (CROUCHED_EYE - r.height), 4);
-    expect(crouched).toBeGreaterThan(standing * 2);
+    expect(r.hard).toBeCloseTo(0.75, 6);
+    expect(r.height).toBe(0);
     const { v } = sighted(SOUTH, 1);
-    for (let d = 0.2; d < r.hard - 0.1; d += 0.05) {
-      if (Math.abs(d - crouched) < 0.02 || (d > 0.7 && d < 1.8)) continue;
-      const row = rowSees(r, d, CROUCHED_EYE, 0);
-      expect(row).toBe(v.canSee(SOUTH.x, SOUTH.y - d));
-      // A standing soldier's eyes behind the wall are seen all along (he sees over it, and is seen).
-      expect(rowSees(r, d, CROUCHED_EYE, EYE_HEIGHT)).toBe(true);
+    for (let d = 0.2; d < 12; d += 0.05) {
+      if (Math.abs(d - 0.75) < 0.06) continue;
+      expect(rowSees(r, d, CROUCHED_EYE, 0)).toBe(v.canSee(SOUTH.x, SOUTH.y - d));
+      if (d > 0.8) expect(v.canSee(SOUTH.x, SOUTH.y - d)).toBe(false);
     }
   });
 
-  test("round every low solid on Dust Yard a crouched eye's row, read as the shader reads it, is the line rule from 1.1 m but on edges", () => {
+  test("round every low solid on Dust Yard a crouched eye's row, read as the shader reads it, is the line rule from 0.75 m but on edges (up to the eye's height)", () => {
     const map = new Sim(DUST).map;
     const rng = new Rng(23);
     let checked = 0;
@@ -115,7 +114,10 @@ describe("the crouched eye", () => {
           const y = ey + Math.sin(b) * d;
           const top = map.heightAt(Math.floor(x), Math.floor(y));
           if (top > 1) continue;
-          const z = top > 0 ? top : [0, 0, AIM_HEIGHT, EYE_HEIGHT][j % 4]!;
+          // (The row is a light's, from the eye's height: it is the line rule for what is no higher than the eye. Past a
+          // solid taller than the eye — a low wall, crouched — it sees nothing; the bodies' rule is the sim's line.)
+          const z = top > 0 ? top : [0, 0.3, 0.5, CROUCHED_EYE][j % 4]!;
+          if (z > CROUCHED_EYE) continue;
           const want = lineOfSight(map, [], ex, ey, x, y, CROUCHED_EYE, z);
           const got = rowSeesAt(row, Math.atan2(y - ey, x - ex), d, CROUCHED_EYE, z);
           checked++;

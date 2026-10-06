@@ -18,7 +18,9 @@
  * blends the kneel in as the body comes to rest (`kneelOf`).
  *
  * Numbers are body space (rig/space.ts): the standing eye is ~1.6 m in the
- * world, the crouched one ~1.15 m, as the sim's (1.1 m).
+ * world, the kneeling one ~1.15 m. The sim's crouch is lower still (eye 0.75 m,
+ * top 0.9: under a low wall's top — crouch cover, sim/stance.ts): seen from
+ * above, the kneel reads as down behind cover, and every line is the sim's.
  */
 import { clamp01, smoothstep } from "../../core/math";
 import { copy3, norm, normTo, v3, type MutV3, type V3 } from "./vec";

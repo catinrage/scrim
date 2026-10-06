@@ -5,7 +5,7 @@
  * an upright cylinder from the floor to its top. Below the top a grenade
  * bounces off its side; above it, it flies over, lands on the top and rolls
  * off the rim. A body is as tall as its stance (its actor's heights,
- * sim/stance.ts `bodyTop`: 1.8 m standing, 1.2 m crouched): a throw arcing
+ * sim/stance.ts `bodyTop`: 1.8 m standing, 0.9 m crouched): a throw arcing
  * over a head passes, and what comes down on a body strikes its top — but
  * nothing comes to rest there (`Post.yields`): it bounces, then drops or
  * rolls off to the ground.
