@@ -57,16 +57,24 @@ export interface SoundDef {
   readonly masked?: boolean;
   /** The share of what stands between that it defies (0..1; absent: none — a quiet sound takes the whole cut). */
   readonly loud?: number;
+  // appended (footsteps are heard, never drawn: the owner, 2026-10-06)
+  /**
+   * False: heard — by the bots, and played where it happens — and a client draws no ring for it (ui/ui-events.ts),
+   * as a noise's own `ring` says (sim/noise.ts: a bomb's beep). Absent: its ring is drawn where it is heard and not seen.
+   */
+  readonly ring?: boolean;
 }
 
 /**
  * The one table of reaches: gunfire, a shot through a suppressor (a gun "silenced" in the mode it is in), a running
  * footstep (walking and creeping are silent), an explosion.
+ *
+ * A running step is told by ear alone (its `ring` false): played where it lands, and drawn as nothing.
  */
 export const SOUNDS = {
   shot: { reach: 30, audible: 90, loud: 0.7 },
   silenced: { reach: 10, audible: 10 },
-  step: { reach: 9, audible: 20.5, masked: true },
+  step: { reach: 9, audible: 20.5, masked: true, ring: false },
   blast: { reach: 40, audible: 132, loud: 0.8 },
 } as const satisfies Readonly<Record<string, SoundDef>>;
 
