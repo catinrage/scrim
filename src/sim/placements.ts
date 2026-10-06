@@ -31,10 +31,10 @@ import { placeSafe } from "./heist/safe";
 /** What makes a placement's entities. */
 export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
 
-/** An item an item spawn can hold — what a rack holds: one that can lie on the floor (a gun) —, or null. */
+/** An item an item spawn can hold — what a rack holds: one that can lie on the floor (a gun; not one that lies as a thing of its own, the bomb) —, or null. */
 function spawnable(item: unknown): ItemId | null {
   const def = typeof item === "string" ? ITEMS.find(item) : undefined;
-  return def?.droppable ? def.id : null;
+  return def?.droppable && def.lies === undefined ? def.id : null;
 }
 
 /** An item spawn: its gun lying on the ground, handed out like a rack's. One whose item the sim does not know holds nothing. */

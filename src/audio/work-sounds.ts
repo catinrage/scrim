@@ -1,7 +1,8 @@
 /**
  * What the hands are heard doing while a channel runs (docs/plan M14: "lock picks and the safe's clicks"): followed
  * once a frame by the audio director, each by its sound look (client/looks/heist/sounds.ts WORK_SOUNDS, by what the
- * channel is: `Soldier.busy.what`).
+ * channel is: `Soldier.busy.what`; Strike's, client/looks/strike/sounds.ts: a defuse by its work, a plant by the item
+ * planted — the bomb's keypad, its presses the steps and nothing between them).
  *
  * While a soldier within earshot works a lock, small ticks come at uneven gaps — the pick raked over the pins — and,
  * as the work passes each of its steps, a step that tells how far it has come: a pin set, a safe's wheel picked up.
@@ -11,7 +12,7 @@
  * Its clocks are real seconds (the director's frame); each soldier's its own. Allocates nothing but the cues it plays.
  */
 import { WORK_SOUNDS, type WorkSound } from "../client/looks/heist/sounds";
-import { BOMB_WORK_SOUNDS } from "../client/looks/strike/sounds";
+import { BOMB_WORK_SOUNDS, ITEM_WORK_SOUNDS } from "../client/looks/strike/sounds";
 import { makeCue, type Cue } from "./cue-table";
 import type { KnownSoldier } from "../sim/known";
 
@@ -47,7 +48,8 @@ export class WorkSounds {
   follow(soldiers: readonly Readonly<KnownSoldier>[], localId: number, lx: number, ly: number, dt: number, play: Play): void {
     for (const s of soldiers) {
       const b = s.alive ? s.busy : null;
-      const sound: (WorkSound & { readonly cue?: "lock" | "bomb" }) | undefined = b ? (BOMB_WORK_SOUNDS[b.what] ?? WORK_SOUNDS[b.what]) : undefined;
+      // (By the work, or — a plant: the bomb's keypad — by the item the channel is on.)
+      const sound: (WorkSound & { readonly cue?: "lock" | "bomb" }) | undefined = b ? (BOMB_WORK_SOUNDS[b.what] ?? (b.item !== "" ? ITEM_WORK_SOUNDS[b.item] : undefined) ?? WORK_SOUNDS[b.what]) : undefined;
       if (!b || !sound || Math.hypot(s.x - lx, s.y - ly) > EARSHOT) {
         if (this.works.size > 0) this.works.delete(s.id);
         continue;
@@ -70,6 +72,8 @@ export class WorkSounds {
         play(makeCue(cueOf(sound), x, y, { z: HANDS.z, variant: sound.step, amount: progress, gain, local, source: s.id }));
         continue;
       }
+      // (A work with no small ticks between its steps: a keypad's presses.)
+      if (sound.rake === "") continue;
       w.tick -= dt;
       if (w.tick > 0) continue;
       w.tick = sound.every[0] + Math.random() * (sound.every[1] - sound.every[0]);

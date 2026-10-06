@@ -18,6 +18,7 @@ import type { TileOwner } from "../damage/owned-tiles";
 import type { DamageInfo } from "../damage/types";
 import type { Viewer } from "../perception/viewer";
 import type { CrewDef } from "../seats/types";
+import type { ItemInstance } from "../items/inventory";
 import type { Soldier } from "../state";
 import type { Obb } from "./obb";
 
@@ -258,6 +259,13 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * naming nobody any more (a grenade in the air, a cloud of smoke: short-lived, and credited to nobody).
    */
   readonly bereft?: "goes" | "side" | ((ctx: SimContext, e: E) => void);
+  // appended (Strike's bomb: an item that lies as a thing of its own — `ItemDef.lies`, sim/items/lies.ts)
+  /**
+   * Soldier `s` let go of `item` (out of its inventory already), an item that lies as this kind: its entity where `s`
+   * stands (a prediction's: nothing — the server's word comes after). `why`: "dropped" (G), "died", "gone" (it left
+   * the match). Absent: no item lies as this kind.
+   */
+  letGo?(ctx: SimContext, s: Soldier, item: ItemInstance, why: string): void;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

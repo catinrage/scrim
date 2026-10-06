@@ -9,7 +9,7 @@
  * clock, sim/respawn.ts brings it back); the `death` event; the statuses
  * that do not outlast death end; and what the body leaves (`onDeath`: the
  * sandbox's is the gun in hand flying loose along the killing blow, a little
- * to one side, clear of the body — `dropOnDeath`).
+ * to one side, clear of the body — `dropOnDeath`, which also lets go of what lies as a thing of its own: the bomb).
  */
 import { ITEMS } from "./content";
 import type { SimContext } from "./context";
@@ -21,6 +21,7 @@ import { held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/in
 import { setScope } from "./loadout";
 import { cosmeticRandom } from "./random";
 import { cancelChannel } from "./items/channel";
+import { letGoOfAll, liesAlone } from "./items/lies";
 import { cancelReload } from "./items/reload";
 import { letGoOnDeath } from "./items/throw";
 import { releaseTrigger } from "./items/trigger";
@@ -99,8 +100,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
   if (player) mode.onDeath?.(ctx, victim, info, ctx.state.mode.state);
 }
 
-/** A gun: what G drops and a death flings. */
-const droppable = (it: ItemInstance): boolean => ITEMS.get(it.def).droppable;
+/** A gun: what G drops and a death flings (not what lies as a thing of its own: that is let go of whole, below). */
+const droppable = (it: ItemInstance): boolean => ITEMS.get(it.def).droppable && !liesAlone(it.def);
 
 /** The gun a dead soldier lets go of: the one in hand, else the first one carried (by category: the primary, then the sidearm). */
 function deathItem(s: Soldier): ItemInstance | null {
@@ -111,6 +112,8 @@ function deathItem(s: Soldier): ItemInstance | null {
 
 /** A dead soldier's gun flies loose along the killing blow (out of its hands: they hold nothing now). */
 export function dropOnDeath(ctx: SimContext, s: Soldier, angle: number): void {
+  // What lies as a thing of its own (the bomb) is let go of where the body falls, wherever it was carried.
+  letGoOfAll(ctx, s, "died");
   const item = deathItem(s);
   if (!item) return;
   unstow(s, item.uid);

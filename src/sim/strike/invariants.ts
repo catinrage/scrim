@@ -8,6 +8,7 @@
 import { TEAMS } from "../content";
 import type { SimState } from "../state";
 import { TICK_DT } from "../types";
+import { bombOfItem } from "./bomb-read";
 import { BOMB_KIND, BOMB_STATE, type BombEntity } from "./bomb-types";
 import { STRIKE_SIDE } from "./map";
 import { halfRounds, sideOf, strikeOf } from "./state";
@@ -16,20 +17,28 @@ import { STRIKE_PHASE, type StrikeState } from "./types";
 const PHASES: readonly string[] = Object.values(STRIKE_PHASE);
 
 /**
- * What is wrong with the bomb (docs/plan M6 "acceptance": "one bomb"): never more than one in the world; one from a
- * round's first tick while an attacker lives to carry it, until it goes off (a round that is over, a match that is
- * not, may have none); none once the match is over; a planted one exactly when the objective says "planted", its
- * fuse never overrun; one defused only in a round that is over; a carried one carried by an attacker.
+ * What is wrong with the bomb (docs/plan M6 "acceptance": "one bomb"): never more than one in play — carried (its item,
+ * in one inventory, one of it) or lying in the world; one from a round's first tick while an attacker lives to carry
+ * it, until it goes off (a round that is over may have none); none once the match is over; a planted one exactly when
+ * the objective says "planted", its fuse never overrun; one defused only in a round that is over; a carried one an
+ * attacker's.
  */
 function bombProblems(state: Readonly<SimState>, st: Readonly<StrikeState>): string[] {
   const out: string[] = [];
   const bombs = state.entities.filter((e) => e.kind === BOMB_KIND && e.dead !== true) as BombEntity[];
-  if (bombs.length > 1) out.push(`${bombs.length} bombs are in the world`);
+  const carried = state.soldiers.flatMap((s) => s.items.filter((it) => bombOfItem(it.def) !== undefined).map((it) => ({ s, it })));
+  const count = bombs.length + carried.length;
+  if (count > 1) out.push(`${count} bombs are in play (${carried.length} carried, ${bombs.length} lying)`);
   const attackers = state.soldiers.filter((s) => s.summon === null && sideOf(state, s.team) === STRIKE_SIDE.Attackers);
   const living = attackers.some((s) => s.alive);
   const playing = st.phase === STRIKE_PHASE.Freeze || st.phase === STRIKE_PHASE.Live;
-  if (state.tick > 0 && playing && living && bombs.length === 0) out.push(`no bomb in "${st.phase}", with an attacker alive to carry it`);
-  if (st.phase === STRIKE_PHASE.End && bombs.length > 0) out.push("a bomb is left in a match that is over");
+  if (state.tick > 0 && playing && living && count === 0) out.push(`no bomb in "${st.phase}", with an attacker alive to carry it`);
+  if (st.phase === STRIKE_PHASE.End && count > 0) out.push("a bomb is left in a match that is over");
+  for (const { s, it } of carried) {
+    if (sideOf(state, s.team) !== STRIKE_SIDE.Attackers) out.push(`${s.name} carries the bomb, and is not an attacker`);
+    if (!s.alive) out.push(`${s.name} carries the bomb, and is dead`);
+    if (it.count !== 1) out.push(`${s.name} carries ${it.count} of the bomb`);
+  }
   const planted = bombs.filter((b) => b.state === BOMB_STATE.Planted);
   const said = st.objective.what === "planted";
   if (planted.length !== (said ? 1 : 0)) out.push(`${planted.length} bombs are planted, and the objective says "${st.objective.what}"`);
@@ -38,14 +47,8 @@ function bombProblems(state: Readonly<SimState>, st: Readonly<StrikeState>): str
     if (b.state === BOMB_STATE.Planted) {
       if (!(b.until > b.plantedAt) || b.plantedAt < 0 || b.by < 0) out.push(`a planted bomb with its fuse at ${b.until} (planted at ${b.plantedAt} by ${b.by})`);
       if (st.phase === STRIKE_PHASE.Live && state.time > b.until + TICK_DT) out.push(`the fuse should have run out at ${b.until} (it is ${state.time})`);
-      if (b.carrier !== -1) out.push("a planted bomb has a carrier");
     }
     if (b.state === BOMB_STATE.Defused && st.phase !== STRIKE_PHASE.Over) out.push(`a defused bomb in "${st.phase}"`);
-    if (b.state === BOMB_STATE.Carried) {
-      const carrier = state.soldiers.find((s) => s.id === b.carrier);
-      if (!carrier) out.push(`the bomb is carried by ${b.carrier}, who is not there`);
-      else if (sideOf(state, carrier.team) !== STRIKE_SIDE.Attackers) out.push(`${carrier.name} carries the bomb, and is not an attacker`);
-    } else if (b.carrier !== -1) out.push(`a ${b.state} bomb has a carrier`);
   }
   return out;
 }

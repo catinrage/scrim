@@ -32,7 +32,7 @@ function defuserOf(ctx: SimContext, e: BombEntity): number {
 function beep(ctx: SimContext, e: BombEntity): void {
   const def = bombDef(e);
   const now = ctx.state.time;
-  makeNoise(ctx, { x: e.x, y: e.y, z: def.beep.z, reach: def.beep.reach, audible: def.beep.audible, by: e.by, source: def.id, sourceId: e.id });
+  makeNoise(ctx, { x: e.x, y: e.y, z: def.beep.z, reach: def.beep.reach, audible: def.beep.audible, by: e.by, source: def.id, sourceId: e.id, ring: def.beep.ring });
   e.beepAt = now + beepGap(def, e.until - now);
 }
 

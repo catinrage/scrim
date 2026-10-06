@@ -54,7 +54,7 @@ describe("bindings (PLAN §4 Controls)", () => {
     expect(buttons.get("next")).toBe(BUTTON.Next);
     expect(buttons.get("prev")).toBe(BUTTON.Prev);
     expect(buttons.get("respawn")).toBe(BUTTON.Respawn);
-    expect(SLOT_ACTIONS.map(([a, s]) => `${a}:${s}`)).toEqual(["slot1:0", "slot2:1", "slot3:2", "slot4:3", "slot5:4", "slot6:5", "slot7:6"]);
+    expect(SLOT_ACTIONS.map(([a, s]) => `${a}:${s}`)).toEqual(["slot1:0", "slot2:1", "slot3:2", "slot4:3", "slot5:4", "slot6:5", "slot7:6", "slot8:8"]);
     // Each key selects the category that names it (sim/content/categories.ts); the worn one has none.
     for (const c of CATEGORIES.all.filter((x) => !x.worn)) expect(SLOT_ACTIONS.find(([, i]) => i === c.index)?.[0]).toBe(`slot${c.key}` as Action);
     for (const [action] of BUTTON_ACTIONS) {

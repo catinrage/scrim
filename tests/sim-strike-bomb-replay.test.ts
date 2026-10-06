@@ -1,6 +1,6 @@
 /**
  * The bomb is the sim's like everything else (docs/plan principle 2/3: pure, deterministic, snapshotted, replayed): a
- * snapshot taken in the middle of a plant, of the fuse, of a defuse plays on to the same end; a recorded match with
+ * snapshot taken in the middle of a plant (the bomb in hand, Fire held), of the fuse, of a defuse plays on to the same end; a recorded match with
  * a bomb in it replays hash for hash.
  */
 import { describe, expect, test } from "bun:test";
@@ -12,7 +12,7 @@ import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { strikeProblems } from "../src/sim/strike/invariants";
 import { STRIKE_MODE, STRIKE_PHASE } from "../src/sim/strike/types";
 import { objectiveCommands } from "./strike-bomb-driver";
-import { bombOf, DEFUSE, FUSE, holdUse, liveRound, PLANT, plantedRound, stand, ticks, useCmd } from "./strike-bomb-fixtures";
+import { bombOf, DEFUSE, fireCmd, FUSE, holdFire, holdUse, liveRound, PLANT, plantedRound, stand, takeInHand, ticks, useCmd } from "./strike-bomb-fixtures";
 import { runTicks } from "./sim-fixtures";
 import { strike, STRIKE_YARD } from "./strike-fixtures";
 
@@ -27,21 +27,23 @@ function resumed(sim: Sim): Sim {
 
 describe("a snapshot of a match with a bomb", () => {
   test("in the middle of a plant: the other sim plants it on the same tick, the same bomb", () => {
-    const { sim, carrier, bomb } = liveRound(2);
+    const { sim, carrier } = liveRound(2);
     stand(sim, carrier, 24.5, 5.5);
-    holdUse(sim, carrier, 1.5);
-    expect(carrier.busy?.what).toBe("plant-bomb");
+    takeInHand(sim, carrier);
+    holdFire(sim, carrier, 1.5);
+    expect(carrier.busy).toMatchObject({ what: "deploy", item: "c4" });
     const other = resumed(sim);
-    const hold = (s: Sim) => () => new Map([[carrier.id, useCmd(carrier)]]);
+    const hold = () => new Map([[carrier.id, fireCmd(carrier)]]);
     const hashes = (s: Sim): number[] => {
       const out: number[] = [];
       for (let i = 0; i < ticks(PLANT); i++) {
-        runTicks(s, 1, hold(s));
+        runTicks(s, 1, hold);
         out.push(s.stateHash());
       }
       return out;
     };
     expect(hashes(other)).toEqual(hashes(sim));
+    const bomb = bombOf(sim);
     expect(bomb.state).toBe(BOMB_STATE.Planted);
     expect(bombOf(other)).toEqual(bomb);
     expect(strike(other)).toEqual(strike(sim));

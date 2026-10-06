@@ -38,6 +38,7 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   slot5: { group: "Weapons", label: "Heavy weapon", help: "A launcher, a machine gun." },
   slot6: { group: "Weapons", label: "Deployables", help: "Mines, charges, an ammunition box. Again: the next." },
   slot7: { group: "Weapons", label: "Consumables", help: "A bandage, a medkit. Again: the next." },
+  slot8: { group: "Weapons", label: "Bomb", help: "The bomb, where a game has one: held, Fire held in a site plants it." },
   use: { group: "Kit", label: "Use", help: "Pick up, open, man a gun, take a seat." },
   drop: { group: "Kit", label: "Drop", help: "Put down what is in hand." },
   flashlight: { group: "Kit", label: "Flashlight", help: "On and off." },

@@ -532,7 +532,8 @@ export class UiEvents {
    */
   private hearNoise(e: SimEventMap["noise"]): void {
     const l = this.listener;
-    if (!l.soundPings) return;
+    // (A noise that is only a sound — a bomb's beep: its `ring` false — is heard and drawn as nothing.)
+    if (!l.soundPings || e.ring === false) return;
     // The local player's own, where its noise is drawn at its true reach: a ring the hearing rule shapes.
     if (e.by === l.localId && l.ownNoise) return this.ownNoise(e);
     const ear = l.ear();

@@ -118,11 +118,12 @@ const mineOf = (ctx: ClientContext, id: number): Known<MineEntity> | undefined =
   return e?.kind === MINE.id ? (e as Known<MineEntity>) : undefined;
 };
 
-/** Planting: dust kicked up where it goes, as long as the channel runs. */
+/** Planting: dust kicked up where it goes, as long as the channel runs (not what its look lays down clean: `deploy.dust` false). */
 function dig(fx: FxEnv, dt: number, digging: Map<number, number>, stats: DeployableStats): void {
   const ctx = fx.ctx;
   for (const s of ctx.sim.state.soldiers) {
-    const fire = s.alive && s.busy?.what === "deploy" ? heldDef(s).fire : undefined;
+    const def = s.alive && s.busy?.what === "deploy" ? heldDef(s) : undefined;
+    const fire = def && lookOf(def.id)?.deploy?.dust !== false ? def.fire : undefined;
     if (fire?.kind !== "deploy") {
       digging.delete(s.id);
       continue;
@@ -215,7 +216,7 @@ function onHit(fx: FxEnv, e: SimEventMap["mineHit"], stats: DeployableStats): vo
   }
 }
 
-/** The placement marker: where the local player's deployable in hand would go, a soft pale ring — red where it may not (too close to another mine). */
+/** The placement marker: where the local player's deployable in hand would go, a soft pale ring — red where it may not (too close to another mine); none for what its look keeps unmarked (`deploy.mark` false). */
 const MARK = { ok: [0.55, 0.75, 0.6] as const, refused: [2.6, 0.2, 0.12] as const, size: 0.3, wall: 0.07 } as const;
 const MARK_COLOR: [number, number, number] = [0, 0, 0];
 const mark: FrameParticle = { x: 0, y: 0, z: 0, size: MARK.size, color: MARK_COLOR, alpha: 0.8, kind: GLOW_KIND.Ring };
@@ -223,8 +224,9 @@ const mark: FrameParticle = { x: 0, y: 0, z: 0, size: MARK.size, color: MARK_COL
 function marker(ctx: ClientContext, time: number): void {
   const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me || !me.alive) return;
-  const action = heldDef(me).fire;
-  if (action?.kind !== "deploy") return;
+  const def = heldDef(me);
+  const action = def.fire;
+  if (action?.kind !== "deploy" || lookOf(def.id)?.deploy?.mark === false) return;
   const at = deploySpot(ctx.sim, me, action);
   if (!at) return;
   const refused = deployRefusal(ctx.sim, me, action, at) !== null;
