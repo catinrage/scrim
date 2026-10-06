@@ -33,10 +33,11 @@ import type { Team } from "./types";
 import type { AirEvents } from "./events-air";
 import type { PresenceEvents } from "./events-presence";
 import type { StrikeEvents } from "./events-strike";
+import type { RoundEvents } from "./events-round";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */

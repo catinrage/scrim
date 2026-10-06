@@ -1,8 +1,9 @@
 /**
- * A new round (docs/plan M6): what the last one left in the world goes
- * (sim/round-reset.ts: everything round-scoped — the thrown, the smoke and
- * the fire, the weapons lying about), and everyone is back at its side's
- * spawns, alive and whole.
+ * A new round (docs/plan M6): the world is reset for it (sim/round-reset.ts
+ * `resetForRound`: everything round-scoped — the thrown, the smoke and the
+ * fire, the weapons lying about — goes, the map's doors, lamps and vehicles
+ * are as the match began, the clients forget the round's marks), and everyone
+ * is back at its side's spawns, alive and whole.
  *
  * - **A survivor** keeps what it carries — its guns with every round back in
  *   them, the grenades it did not throw —, its armour as the round left it,
@@ -23,11 +24,10 @@ import { applyStatus, endStatus } from "../damage/status";
 import { restartHistory } from "../history";
 import { bestItem, itemOf, NO_ITEM, onBelt } from "../items/inventory";
 import { resetLoadout, restHands } from "../loadout";
-import { clearRound, standDown } from "../round-reset";
+import { resetForRound } from "../round-reset";
 import { placeAtSpawn } from "../soldiers";
 import { guardAtSpawn } from "../spawn-guard";
 import { createBotBrain, type Soldier } from "../state";
-import { dismissSummons } from "../summons/summon";
 import { loadoutFor, spawnFor } from "../teams/modes";
 import { TICK_DT } from "../types";
 import { STRIKE_PHASE, type StrikeState } from "./types";
@@ -68,18 +68,14 @@ function rearm(ctx: SimContext, s: Soldier): void {
   if (!itemOf(s, s.lastHand)) s.lastHand = s.hand;
 }
 
-/** Everyone back at its side's spawns for the round that begins (see the header). `fresh`: nobody keeps anything. */
+/** Everyone back at its side's spawns for the round that begins, on a world reset for it (see the header). `fresh`: nobody keeps anything. */
 export function resetRound(ctx: SimContext, st: Readonly<StrikeState>, fresh: boolean): void {
-  clearRound(ctx);
-  dismissSummons(ctx);
-  ctx.state.sightings = [];
-  for (const s of ctx.state.soldiers) {
+  resetForRound(ctx, (s) => {
     const survivor = s.alive && !fresh;
     const armour = s.armour;
     const helmet = s.helmet;
-    standDown(ctx, s);
     const spot = spawnFor(ctx, s, false);
-    if (!spot) continue;
+    if (!spot) return;
     s.spawnIndex = spot.index;
     placeAtSpawn(s, spot.spawn, false);
     // A new start has no past to go back along (sim/history.ts).
@@ -93,9 +89,7 @@ export function resetRound(ctx: SimContext, st: Readonly<StrikeState>, fresh: bo
     } else resetLoadout(ctx.state, s, loadoutFor(ctx, s));
     s.bought = [];
     if (s.bot) Object.assign(s.bot, createBotBrain());
-    // A return to a spawn is a jump: the world's hash follows at once (sim/world/world.ts).
-    ctx.world.touch(s);
     ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     standBy(ctx, st, s);
-  }
+  });
 }
