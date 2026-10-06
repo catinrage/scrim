@@ -17,7 +17,9 @@
  */
 import { HOST_LIMITS, HOST_PORT, type HostSetup } from "../../client/desktop-api";
 import { clockText, dayPart } from "../format";
+import { flagOf, ruleById } from "../../sim/match-rules";
 import type { GameEntry } from "./games";
+import { changedOf, ruleRows } from "./rules";
 import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
 
 /** A game being set up to host. */
@@ -63,8 +65,9 @@ const nameOf = (list: readonly { readonly id: string; readonly name: string }[],
 
 /**
  * The rows the menu prints for a draft, in order: the game's form where it has several (Play's "Match": a short match,
- * practice), the map, a row of seats a side, the difficulty, the hour, the weather, the most players. (The port is a
- * line to type on, after them.)
+ * practice), the map, a row of seats a side, the difficulty, the hour, the weather, the most players, then the Rules —
+ * the host's to set (ui/shell/rules.ts; their defaults the game's own, its form's: a server keeps nothing of this
+ * page's). (The port is a line to type on, after them.)
  */
 export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = setupChoices()): HostRow[] {
   const { setup } = draft;
@@ -83,6 +86,7 @@ export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = se
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
     { field: "players", label: "Players", note: "at most", value: String(draft.players), less: draft.players > 1, more: draft.players < HOST_LIMITS.players },
+    ...ruleRows(setup, game, true),
   ];
 }
 
@@ -114,7 +118,9 @@ export const hostName = (player: string): string => {
 /**
  * The setup the app is asked to host for `draft` (src/client/desktop-api.ts `HostSetup`), under the name of player
  * `player` — or what is wrong with the draft. `game`: the game hosted — the form picked is its mode (practice: a mode of
- * its own) and its score and time limits, as Play's address says them (setup.ts `matchUrl`).
+ * its own) and its score and time limits, as Play's address says them (setup.ts `matchUrl`); the rules that differ
+ * from the game's own (its form's) go as the server's flags' names, those its mode offers alone (competitive Strike's
+ * limits: sim/match-rules/).
  */
 export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
   const port = /^\d{1,5}$/.test(draft.port) ? Number(draft.port) : Number.NaN;
@@ -122,7 +128,22 @@ export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntr
   const { setup } = draft;
   const form = game ? variantOf(setup, game) : undefined;
   const limits = { ...(form?.options?.scoreLimit !== undefined ? { limit: form.options.scoreLimit } : {}), ...(form?.options?.timeLimit !== undefined ? { minutes: form.options.timeLimit / 60 } : {}) };
-  return { setup: { mode: form?.mode ?? setup.mode, map: setup.map, bots: [...setup.bots], difficulty: setup.difficulty, hour: setup.hour, weather: setup.weather, maxPlayers: draft.players, port, name: hostName(player), ...limits } };
+  const rules = Object.entries(changedOf(setup, game ?? {})).map(([id, v]) => [flagOf(ruleById(id)!), v] as const);
+  return {
+    setup: {
+      mode: form?.mode ?? setup.mode,
+      map: setup.map,
+      bots: [...setup.bots],
+      difficulty: setup.difficulty,
+      hour: setup.hour,
+      weather: setup.weather,
+      maxPlayers: draft.players,
+      port,
+      name: hostName(player),
+      ...limits,
+      ...(rules.length > 0 ? { rules: Object.fromEntries(rules) } : {}),
+    },
+  };
 }
 
 /** What stands beside the rows: before a game is hosted, what the host should know. */

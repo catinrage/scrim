@@ -53,8 +53,9 @@ function spawnEmplacement(ctx: SimContext, p: EntityPlacement): void {
   if (def) placeEmplacement(ctx, p, def);
 }
 
-/** A vehicle: the definition that stands for the placement's kind (a pickup, a Humvee), if there is one yet. */
+/** A vehicle: the definition that stands for the placement's kind (a pickup, a Humvee), if there is one yet — and the rules want vehicles. */
 function spawnVehicle(ctx: SimContext, p: EntityPlacement): void {
+  if (!ctx.state.rules.vehicles) return;
   const def = vehicleFor(p.kind);
   if (def) placeVehicle(ctx, p, def);
 }

@@ -79,8 +79,8 @@ describe("every definition is well formed", () => {
     }
   });
 
-  test("each is listed on a tab of the page or in the sandbox's panel, and every tab of the page lists some", () => {
-    const tabs = new Set<string>([...SETTING_TABS.map((t) => t.id), "sandbox", "debug"]);
+  test("each is listed on a tab of the page or in the sandbox's panel (the match rules: the console's alone), and every tab of the page lists some", () => {
+    const tabs = new Set<string>([...SETTING_TABS.map((t) => t.id), "sandbox", "debug", "match"]);
     for (const d of all) expect({ id: d.id, tab: tabs.has(d.tab) }).toEqual({ id: d.id, tab: true });
     for (const tab of SETTING_TABS) expect(settingsOf(tab.id).length).toBeGreaterThan(3);
     expect(SETTING_TABS.map((t) => t.title)).toEqual(["Video", "Audio", "Controls", "Game", "Accessibility"]);

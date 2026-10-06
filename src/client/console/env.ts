@@ -14,7 +14,7 @@
  * refuses by that.
  */
 import type { Request } from "../../sim/actions";
-import { modeById, modeHasTools } from "../../sim/teams/modes";
+import { modeById, toolsOn } from "../../sim/teams/modes";
 import type { SettingsHost } from "../config/host";
 import type { WatchedTape } from "../replay-driver";
 import type { ReplayStore, Saved } from "../replays/store";
@@ -106,5 +106,5 @@ export function standing(env: ConsoleEnv): Standing {
   } catch {
     mode = id;
   }
-  return { world, match, operator: env.operator(), tools: match === null || modeHasTools(id), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
+  return { world, match, operator: env.operator(), tools: match === null || toolsOn(match.sim.state), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
 }

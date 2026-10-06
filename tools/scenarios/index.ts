@@ -65,6 +65,7 @@ import { DIET_SCENARIOS } from "./diet";
 import { SETTINGS_SCENARIOS } from "./settings";
 import { CONSOLE_SCENARIOS } from "./console";
 import { HOST_SCENARIOS } from "./host";
+import { RULES_SCENARIOS } from "./rules";
 import { JOIN_SCENARIOS } from "./join";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
@@ -115,6 +116,8 @@ ALL.push(NIGHTFALL_SCENARIOS);
 ALL.push(CTF_SCENARIOS);
 // appended (Strike over a link, from a joined player's screen: tools/scenarios/strike-online.ts)
 ALL.push(STRIKE_ONLINE_SCENARIOS);
+// appended (the match rules — the setup's and Host a game's Rules, health climbing back: tools/scenarios/rules.ts)
+ALL.push(RULES_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

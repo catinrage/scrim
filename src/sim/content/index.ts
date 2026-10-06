@@ -44,7 +44,7 @@ import { GRENADE_PROJECTILES } from "./projectiles";
 import { PORTAL_AMMO, PORTAL_ITEMS, PORTAL_PROJECTILES } from "./portal";
 import { DEPLOYABLE_ITEMS, DEPLOYABLE_PROFILES, DEPLOYABLE_PROJECTILES, MINE_DEFS } from "./deployables";
 import type { MineDef } from "../deployables/types";
-import { STATUS_DEFS } from "./statuses";
+import { RULE_STATUSES, STATUS_DEFS } from "./statuses";
 import { TEAM_DEFS } from "./teams";
 import { VEHICLE_DEFS, VEHICLE_PROFILES } from "./vehicles";
 import { TASER_AMMO, TASER_ITEMS, TASER_PROJECTILES } from "./taser";
@@ -237,6 +237,9 @@ STATUSES.add(...NIGHTFALL_CONTENT.statuses);
 STATUSES.add(...CTF_STATUSES);
 /** The flags a match of Capture the Flag is played with: the plain one (sim/ctf/flag.ts). */
 export const FLAGS = new Registry<FlagDef>("flag").add(...FLAG_DEFS);
+
+// appended (match rules, sim/damage/regen.ts): the mark of health coming back
+STATUSES.add(...RULE_STATUSES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

@@ -35,6 +35,12 @@ export const RANGES: Readonly<Partial<Record<NumberRule, readonly [number, numbe
   gloom: [0, 1],
   spawnProtection: [0, FOREVER],
   commandHold: [0, 640],
+  friendlyFireScale: [0, 1],
+  damageScale: [0, 10],
+  centreHitScale: [0, 10],
+  regenDelay: [0, 600],
+  regenRate: [0, 1000],
+  regenCap: [0, 1],
 };
 
 /** Rules that count whole things (ticks): rounded. */

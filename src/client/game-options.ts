@@ -11,6 +11,7 @@ import type { InputSource } from "../core/input";
 import type { MapDef } from "../sim/map-types";
 import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
+import type { RuleValues } from "../sim/match-rules";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
 import type { HostRequest } from "./join/host";
@@ -154,4 +155,10 @@ export interface GameOptions {
   net?: LagOptions;
   /** Show the net graph (`?netgraph=1`; on by itself when `net` is given): ui/net-graph.ts. */
   netGraph?: boolean;
+  // appended (match rules: sim/match-rules/, client/match-rules.ts)
+  /**
+   * The match rules it is played with over its mode's own, by id (the menu's setup, `?rules=`): the sim's rules and the
+   * mode's knobs they make (`ruleParts`). Those that are the world's settings too come in `settings` instead.
+   */
+  rules?: RuleValues;
 }

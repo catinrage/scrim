@@ -80,7 +80,7 @@ export class ConsoleCore {
       if (command) return this.command(c, scope, command, rest);
       const variable = first.quoted ? undefined : settingById(name);
       if (!variable) return c.fail(this.unknown(first.text, scope));
-      if (!variableOffered(variable, scope.standing)) return c.fail(`${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
+      if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);
       else setVariable(c, variable, rest.map((w) => w.text).join(" "));
     } catch (err) {

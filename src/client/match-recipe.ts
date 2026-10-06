@@ -17,6 +17,7 @@ import { teamStates } from "../sim/teams/teams";
 import type { GameOptions } from "./game-options";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, teamLook } from "./looks/team-looks";
+import { recipeRules } from "./match-rules";
 import { matchOptions } from "./match-settings";
 import type { SandboxSettings } from "./settings";
 
@@ -24,16 +25,21 @@ export function recipeOf(opts: GameOptions, mode: string, map: MapData, settings
   if (opts.match) return { ...opts.match, map };
   const teams = opts.teams ?? modeById(mode).teams;
   const skin = pickedSkin(settings, teamLook({ teams: teamStates(teams), relations: [] }, 0));
+  const fromSettings = matchOptions(settings);
+  // The match rules it is played with (client/match-rules.ts): the sim's rules over the settings', the mode's knobs over the page's.
+  const ruled = recipeRules(mode, opts.rules);
+  const modeOptions = { ...opts.modeOptions, ...ruled.modeOptions };
   return {
     mode,
     map,
     bots: opts.bots ?? modeHudOf(mode).bots,
     seed: opts.seed,
     options: {
-      ...matchOptions(settings),
+      ...fromSettings,
+      rules: { ...fromSettings.rules, ...ruled.rules },
       ...(opts.teams ? { teams: opts.teams } : {}),
       ...(opts.freeForAll ? { freeForAll: true } : {}),
-      ...(opts.modeOptions ? { modeOptions: opts.modeOptions } : {}),
+      ...(Object.keys(modeOptions).length > 0 ? { modeOptions } : {}),
       ...(opts.spawnProtection !== undefined ? { spawnProtection: opts.spawnProtection } : {}),
       players: backdrop ? [] : [{ name: "Player", team: 0, skin }],
     },
