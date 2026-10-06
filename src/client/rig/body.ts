@@ -106,6 +106,9 @@ export interface RigInput {
    * (rig/rig-manner.ts), and keeps it while it is bound. Absent: nobody is at it.
    */
   boundFacing?: number;
+  // appended (the binoculars)
+  /** The scope level it looks through (the sim's `Soldier.scope`; 0 or absent: none): a hold's `raised` spot (rig/holds.ts). */
+  scope?: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

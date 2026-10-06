@@ -10,6 +10,7 @@
  */
 import { lookOf } from "../client/looks";
 import { ARSENAL_ITEMS } from "../sim/content/arsenal";
+import { GARAND_ITEMS } from "../sim/content/arsenal/garand";
 import { MAG_STAGES, reloadOf, SHELL_START } from "../sim/items/reload";
 import type { ItemDef } from "../sim/items/types";
 import type { CueFields, SoundSpec } from "./catalog";
@@ -64,4 +65,13 @@ function gunSounds(def: ItemDef): SoundSpec[] {
   return out;
 }
 
-export const ARSENAL_SOUNDS: readonly SoundSpec[] = ARSENAL_ITEMS.flatMap(gunSounds);
+/**
+ * The M1 Garand (appended after the arsenal's families: content/arsenal/garand.ts) as every gun is, and its en-bloc
+ * clip thrown out (`clip-<id>`): the empty one's ping, and a part-spent one's clack (`clip-<id>-rounds`).
+ */
+const CLIP_SOUNDS: readonly SoundSpec[] = GARAND_ITEMS.flatMap((def) => [
+  { name: `clip-${def.id}`, cues: [{ at: 0, cue: { name: "clip", weapon: def.id } }], room: "yard", distance: 1.5, seconds: 1.3 },
+  { name: `clip-${def.id}-rounds`, cues: [{ at: 0, cue: { name: "clip", weapon: def.id, variant: "rounds" } }], room: "yard", distance: 1.5, seconds: 1.1 },
+]);
+
+export const ARSENAL_SOUNDS: readonly SoundSpec[] = [...ARSENAL_ITEMS, ...GARAND_ITEMS].flatMap(gunSounds).concat(CLIP_SOUNDS);

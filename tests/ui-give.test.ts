@@ -45,7 +45,8 @@ describe("the Give picker's list", () => {
 
   test("the rifles are listed with the Rifles, in the arsenal's order after the Carbine, each with its own icon and name", () => {
     const rifles = giveFamilies().find((f) => f.label === "Rifles")!;
-    expect(rifles.items.map((i) => i.id)).toEqual(["carbine", ...RIFLES.map((d) => d.id)]);
+    // (The M1 Garand, appended to the registry after everything else, comes last.)
+    expect(rifles.items.map((i) => i.id)).toEqual(["carbine", ...RIFLES.map((d) => d.id), "garand"]);
     for (const r of RIFLES) {
       const item = rifles.items.find((i) => i.id === r.id)!;
       expect(item).toEqual({ id: r.id, name: r.name, icon: iconOf(r.id) });

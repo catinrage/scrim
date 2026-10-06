@@ -142,7 +142,9 @@ export type CueName =
   // appended (what an area raises — audio/synth-hedge.ts): a hedge growing, withering, burning away
   | "hedge"
   // appended (Strike's bomb — audio/synth-strike.ts): a beep of its fuse; the plant's tape, the defuse's cutters
-  | "bomb";
+  | "bomb"
+  // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
+  | "clip";
 
 export interface Cue {
   name: CueName;
@@ -348,6 +350,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (Strike's bomb) A beep made to carry — the fuse's: made out across a site and a street, through a wall's worth of
   // what stands between —; the tape and the cutters, at arm's length.
   bomb: { kind: "grenade", reach: r(12, 70), dur: 0.3, reverb: 0.2, gap: 0.04 },
+  // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
+  // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
+  clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
 };
 
 export interface Point {

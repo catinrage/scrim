@@ -37,6 +37,8 @@ import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
 import { BUILDING_MATERIALS, BUILDING_MODELS } from "./buildings";
 import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import { STRIKE_MODELS } from "./strike/models";
+import { BINOCULAR_MODELS } from "./equipment/binoculars";
+import { GARAND_MODELS } from "./arsenal/garand-model";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -84,6 +86,8 @@ MODELS.add(...BULKHEAD_MODELS);
 MODELS.add(...HEIST_KIT_MODELS);
 // appended (Strike's bomb and defuse kit, client/looks/strike/models.ts)
 MODELS.add(...STRIKE_MODELS);
+// appended (the owner's asks: the M1 Garand, client/looks/arsenal/garand-model.ts; then the binoculars, client/looks/equipment/binoculars.ts)
+MODELS.add(...GARAND_MODELS).add(...BINOCULAR_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

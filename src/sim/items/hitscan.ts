@@ -44,6 +44,7 @@ import { plateAlong, plateHit, type PlateHit } from "../melee/shield-plate";
 import { reflectOff, type Mirrored } from "../melee/reflect";
 import { roundOn } from "./round-legs";
 import { spendRound } from "./reload";
+import { afterRound } from "./clip";
 import { ALOFT, flakTargets, flies, intercept } from "../projectiles/intercept";
 
 /** What an item without modes adds to its events: nothing. */
@@ -81,6 +82,8 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
   // An item with modes says which it fired in (its look may differ: a suppressor on or off).
   const mode = def.modes ? { mode: item.mode } : NO_MODE;
   ctx.emit("shot", { soldierId: w.id, weapon, x: mx, y: my, z, angle: center, burst: h.burst, mag: item.mag, tracer, spread: cone, ...mountOf(w), ...mode });
+  // The last round of an en-bloc clip throws the clip out: its ping (sim/items/clip.ts).
+  afterRound(ctx, w, item, def);
 
   let spread = 0;
   for (const a of rays) spread = Math.max(spread, Math.abs(a - center));

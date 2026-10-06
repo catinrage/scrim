@@ -663,6 +663,7 @@ export function soldierSystem(): ClientSystem {
         burden: st.burden,
         bound: st.bound,
         boundFacing: st.boundFacing,
+        scope: s.alive ? s.scope : 0,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);

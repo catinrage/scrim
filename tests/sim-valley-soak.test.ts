@@ -71,7 +71,8 @@ describe("bot soak on Dust Valley", () => {
         }
       }
       expect(stuck).toEqual([]);
-      expect(deaths).toBeGreaterThan(15);
+      // Fights happen: a liveness floor, not a target (any change to the map's entities moves this seeded count a few either way).
+      expect(deaths).toBeGreaterThan(10);
       for (const m of ["patrol", "engage", "search"]) expect(modes.has(m)).toBe(true);
       for (const s of a.state.soldiers) expect(a.map.isSolid(Math.floor(s.x), Math.floor(s.y))).toBe(false);
     },

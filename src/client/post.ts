@@ -5,6 +5,7 @@
  * two systems ever fight over a field, and nothing lingers when a system stops.
  */
 import type { PostParams } from "../render/frame";
+import { BINOCULAR_SPREAD } from "../render/glsl/post";
 import type { SandboxSettings } from "./settings";
 
 /** How bright a flash of the screen is with the player's weaker flashes on (a blast's, lightning's): this share of it. */
@@ -44,15 +45,17 @@ export const SCOPE_HIDES = 0.5;
 
 /**
  * Does the scope let the screen point (x, y) through (normalised 0..1, y
- * down; `aspect` = width / height)? Inside its circle, or on the lane of the
- * line of fire; anything when not scoped. The composite's mask
+ * down; `aspect` = width / height)? Inside its circle (binoculars: either of
+ * their two), or on the lane of the line of fire; anything when not scoped. The composite's mask
  * (glsl/post.ts) draws the same shape.
  */
 export function scopeShows(p: PostParams, x: number, y: number, aspect: number): boolean {
   if (p.scope < SCOPE_HIDES) return true;
   const dx = (x - p.scopeX) * aspect;
   const dy = y - p.scopeY;
-  if (Math.hypot(dx, dy) <= p.scopeRadius) return true;
+  // Binoculars (`scopeShape` 1): two circles either side of the aim.
+  const eyes = p.scopeRadius * BINOCULAR_SPREAD * (p.scopeShape ?? 0);
+  if (Math.min(Math.hypot(dx - eyes, dy), Math.hypot(dx + eyes, dy)) <= p.scopeRadius) return true;
   const lane = p.scopeLane ?? 0;
   if (lane <= 0) return false;
   const ax = ((p.scopeFromX ?? p.scopeX) - p.scopeX) * aspect;
@@ -76,6 +79,7 @@ export function resetTransientPost(p: PostParams): void {
   p.lowHp = 0;
   p.scope = 0;
   p.scopeBlur = 0;
+  p.scopeShape = 0;
   if (p.arcs) p.arcs.length = 0;
   p.nv = 0;
   p.nvFlare = 0;

@@ -22,6 +22,8 @@ import { NOISE_ITEMS } from "../src/sim/content/noise";
 import { ARCANA_ITEMS } from "../src/sim/content/arcana";
 import { BUILDING_ITEMS } from "../src/sim/content/buildings";
 import { STRIKE_ITEMS } from "../src/sim/content/strike-bomb";
+import { BINOCULAR_ITEMS } from "../src/sim/content/binoculars";
+import { GARAND_ITEMS } from "../src/sim/content/arsenal/garand";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
 import type { WeaponId } from "../src/sim/types";
@@ -66,6 +68,9 @@ describe("the content registries", () => {
       ...BUILDING_ITEMS.map((d) => d.id),
       // Strike's (content/strike-bomb.ts: the defuse kit).
       ...STRIKE_ITEMS.map((d) => d.id),
+      // The owner's asks: the M1 Garand, then the binoculars.
+      ...GARAND_ITEMS.map((d) => d.id),
+      ...BINOCULAR_ITEMS.map((d) => d.id),
     ]);
   });
 
