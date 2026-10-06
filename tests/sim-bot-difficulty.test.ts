@@ -128,6 +128,10 @@ describe("the table", () => {
       expect(b.aimSettle).toBeGreaterThan(a.aimSettle);
       expect(b.turnRate).toBeGreaterThan(a.turnRate);
       expect(b.hearing).toBeGreaterThan(a.hearing);
+      // Strike's bomb: quicker to act on news and to rotate, leaning harder to the site it reaches first.
+      expect(b.objective.decide[1]).toBeLessThan(a.objective.decide[1]);
+      expect(b.objective.rotate[1]).toBeLessThan(a.objective.rotate[1]);
+      expect(b.objective.siteSense).toBeGreaterThan(a.objective.siteSense);
     }
   });
 

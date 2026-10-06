@@ -1,8 +1,9 @@
 /**
  * Strike's bots play the bomb (docs/plan M6.6; sim/strike/bot-*.ts) on Dust Strike, through the commands a player
  * sends: a carrier takes it to a site and plants it; a dead carrier's bomb is fetched by a mate and planted; the
- * defenders retake a planted bomb and defuse it; a defender who could not finish a defuse before the blast never
- * starts one, and runs out of it instead. (A human soldier given no command stands where it is: the side kept alive,
+ * defenders retake a planted bomb and defuse it, the one with a kit doing it; a planter lets go of the bomb to fight
+ * an enemy that shows (fights first) unless the plant is all but done; a defender who could not finish a defuse
+ * before the blast never starts one, and runs out of it instead. (A human soldier given no command stands where it is: the side kept alive,
  * and out of the way.)
  */
 import { describe, expect, test } from "bun:test";
@@ -19,6 +20,9 @@ import { TICK_DT } from "../src/sim/types";
 import { runTicks, type Logged } from "./sim-fixtures";
 import { bombOf, carrierOf, FUSE, plant, stand } from "./strike-bomb-fixtures";
 import { goLive, kill, strike } from "./strike-fixtures";
+import { DEFUSE_KIT } from "../src/sim/content/strike-bomb";
+import { newItem } from "../src/sim/items/inventory";
+import { takeItem } from "../src/sim/pickup";
 
 const MAP = parseMap(DUST_STRIKE);
 
@@ -92,6 +96,42 @@ describe("Strike's bots and the bomb on Dust Strike", () => {
     const log = play(sim, FUSE + 1, roundOver(sim));
     expect(strike(sim).reason).toBe("defused");
     expect(defenders.map((s) => s.id)).toContain(bombEvents(log, "defused")[0]?.by ?? -1);
+  });
+
+  test("of two defenders retaking, the one with a defuse kit defuses", () => {
+    const { sim, attackers, defenders } = match(0, 2, 15, false);
+    const [planter] = attackers;
+    stand(sim, planter!, STRIKE_SPOTS.siteA.x, STRIKE_SPOTS.siteA.y);
+    plant(sim, planter!);
+    kill(sim, planter!);
+    // The kit to the one farther from the bomb: it would finish first all the same.
+    const bomb = bombOf(sim);
+    const [near, far] = [...defenders].sort((a, b) => Math.hypot(a.x - bomb.x, a.y - bomb.y) - Math.hypot(b.x - bomb.x, b.y - bomb.y));
+    takeItem(sim, far!, newItem(sim.state, DEFUSE_KIT.id), false);
+    sim.state.rules.botsAi = true;
+    const log = play(sim, FUSE + 1, roundOver(sim));
+    expect(strike(sim).reason).toBe("defused");
+    expect(bombEvents(log, "defused").map((e) => e.by)).toEqual([far!.id]);
+    expect(near!.alive).toBe(true);
+  });
+
+  test("fights first: a carrier planting lets go of the bomb to fight an enemy that shows — unless the plant is all but done", () => {
+    for (const [left, planted] of [
+      [2, false],
+      [0.3, true],
+    ] as const) {
+      const { sim, attackers, defenders } = match(1, 0, 16);
+      const [carrier] = attackers;
+      const [defender] = defenders;
+      stand(sim, carrier!, STRIKE_SPOTS.siteA.x, STRIKE_SPOTS.siteA.y);
+      play(sim, 10, (l) => (carrier!.busy?.what === "deploy" && carrier!.busy.left <= left) || bombEvents(l, "planted").length > 0);
+      expect(carrier!.busy?.what).toBe("deploy");
+      // An enemy steps out in front of it.
+      stand(sim, defender!, carrier!.x + Math.cos(carrier!.aim) * 6, carrier!.y + Math.sin(carrier!.aim) * 6);
+      const log = play(sim, 0.6, () => false);
+      expect({ left, planted: bombEvents(log, "planted").length > 0 }).toEqual({ left, planted });
+      if (!planted) expect(log.some((e) => e.type === "busy" && e.soldierId === carrier!.id && e.state === "cancel")).toBe(true);
+    }
   });
 
   test("a defender who could not finish before the blast never starts a defuse: it runs out of the blast", () => {
