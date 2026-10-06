@@ -228,7 +228,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   [STRIKE_MODE]: {
     id: STRIKE_MODE,
     bots: [4, 5],
-    map: "dust-yard",
+    map: "dust-strike",
     menu: {
       title: "Strike",
       blurb: "Five against five, in rounds. No coming back until the next one: buy well, hold your side, take the half.",
@@ -242,7 +242,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     },
     model: strikeHud,
   },
-  [STRIKE_PRACTICE_MODE]: { id: STRIKE_PRACTICE_MODE, bots: [4, 5], map: "dust-yard", model: strikeHud },
+  [STRIKE_PRACTICE_MODE]: { id: STRIKE_PRACTICE_MODE, bots: [4, 5], map: "dust-strike", model: strikeHud },
   // appended (Beacon, sim/teams/mode-beacon.ts: client/looks/mode-hud-beacon.ts)
   [BEACON_HUD.id]: BEACON_HUD,
   // appended (Nightfall, sim/teams/mode-nightfall.ts): survive until dawn — seven survivors with the player on the Depot,
