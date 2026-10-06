@@ -113,6 +113,8 @@ describe("the table", () => {
       grenadeCooldown: 0,
       strafe: 0.84,
       crouch: true,
+      // (Strike's bomb, which came after the table: sim/strike/bot-team.ts.)
+      objective: { decide: [0.7, 1.2], rotate: [1, 2], siteSense: 0.5, switchSeen: 4 },
     });
   });
 
@@ -126,6 +128,10 @@ describe("the table", () => {
       expect(b.aimSettle).toBeGreaterThan(a.aimSettle);
       expect(b.turnRate).toBeGreaterThan(a.turnRate);
       expect(b.hearing).toBeGreaterThan(a.hearing);
+      // Strike's bomb: quicker to act on news and to rotate, leaning harder to the site it reaches first.
+      expect(b.objective.decide[1]).toBeLessThan(a.objective.decide[1]);
+      expect(b.objective.rotate[1]).toBeLessThan(a.objective.rotate[1]);
+      expect(b.objective.siteSense).toBeGreaterThan(a.objective.siteSense);
     }
   });
 

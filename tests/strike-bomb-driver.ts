@@ -1,5 +1,6 @@
 /**
- * Plays the objective for a match of Strike while its bots do not (their tactics are another track's): not by touching
+ * Plays the objective for a match of Strike while its bots do not (`scriptedStrike`: they play Strike with the soldier's
+ * brain, not the strike brain that plays the bomb): not by touching
  * the bomb, but as a player does — the carrier is brought to a site (a `teleport` action: the way there is the bots'
  * to learn), takes the bomb in hand with key 8 and, once it is drawn, holds Fire (pressed again if the plant was broken
  * off); once it is planted a defender is brought to it and holds E, or none is, and it goes off. Used by the soak and
@@ -14,9 +15,22 @@ import { bombCarriers } from "../src/sim/strike/bomb-issue";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { sitesOf } from "../src/sim/strike/map";
 import { sideOf, strikeOf } from "../src/sim/strike/state";
-import { STRIKE_PHASE } from "../src/sim/strike/types";
+import { STRIKE_PHASE, type StrikeState } from "../src/sim/strike/types";
+import type { GameModeDef } from "../src/sim/teams/modes";
+import { STRIKE } from "../src/sim/teams/mode-strike";
+import { withTestMode } from "./test-kinds";
 import { cmd } from "./sim-fixtures";
 import { BOMB_SLOT, bombsOf, fireCmd, inHand, useCmd } from "./strike-bomb-fixtures";
+
+/**
+ * Strike whose bots fight but leave the bomb to this script: the mode names no brain of its own for them (the strike
+ * brain that plays the bomb is tests/sim-strike-bots.test.ts's and the Dust Strike soak's to hold). A test mode under
+ * `id` while the calling file's tests run.
+ */
+export function scriptedStrike(id: string): GameModeDef<StrikeState> {
+  const { brain: _bombPlay, ...plain } = STRIKE;
+  return withTestMode({ ...plain, id, name: "Strike (the bomb scripted)" });
+}
 
 /** Which site the carrier goes to and whether the defenders try to defuse, by the round. */
 export interface ObjectivePlan {

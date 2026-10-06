@@ -11,10 +11,13 @@ import { Sim } from "../src/sim/sim";
 import { BOMB_STATE } from "../src/sim/strike/bomb-types";
 import { strikeProblems } from "../src/sim/strike/invariants";
 import { STRIKE_MODE, STRIKE_PHASE } from "../src/sim/strike/types";
-import { objectiveCommands } from "./strike-bomb-driver";
+import { objectiveCommands, scriptedStrike } from "./strike-bomb-driver";
 import { bombOf, DEFUSE, fireCmd, FUSE, holdFire, holdUse, liveRound, PLANT, plantedRound, stand, takeInHand, ticks, useCmd } from "./strike-bomb-fixtures";
 import { runTicks } from "./sim-fixtures";
 import { strike, STRIKE_YARD } from "./strike-fixtures";
+
+/** Strike whose bots leave the bomb to the script (tests/strike-bomb-driver.ts), as the recorded match below plays it. */
+const SCRIPTED = scriptedStrike("test-strike-scripted-replay");
 
 /** Another sim holding the state of `sim` as it is, by way of JSON, as a client or a file would. */
 function resumed(sim: Sim): Sim {
@@ -98,7 +101,7 @@ describe("a recorded match with a bomb in it", () => {
     "bots five against five on Dust Yard, the objective played as a player plays it — planted every round, defused in some, let go off in others: the replay checks",
     () => {
       // (A seed whose match has a round ended by the bomb — re-chosen when crouch cover came: the fights went otherwise.)
-      const recipe: ReplayRecipe = { mode: STRIKE_MODE, map: "dust-yard", bots: [5, 5], seed: 20, options: { modeOptions: { scoreLimit: 3, freezeTime: 2, overTime: 1, roundTime: 60 } } };
+      const recipe: ReplayRecipe = { mode: SCRIPTED.id, map: "dust-yard", bots: [5, 5], seed: 20, options: { modeOptions: { scoreLimit: 3, freezeTime: 2, overTime: 1, roundTime: 60 } } };
       const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
       const recorder = new ReplayRecorder(sim, recipe);
       const plan = { site: (round: number) => round, defuse: (round: number) => round % 2 === 0 };
