@@ -38,16 +38,16 @@ export function goalOf(st: Readonly<NightfallState>, side: number): string {
 function tiles(v: ModeView, st: Readonly<NightfallState>, side: number): ModeScore[] {
   const survivors = st.survivors;
   return [
-    { label: "Survivors", value: survivors, color: teamCss(v, NIGHTFALL_SIDE.Survivors), mine: side === NIGHTFALL_SIDE.Survivors, lead: false, rank: 0, note: "left" },
+    { label: "Survivors", value: survivors, color: teamCss(v, NIGHTFALL_SIDE.Survivors), mine: side === NIGHTFALL_SIDE.Survivors, lead: false, rank: 0 },
     { label: "Hollow", value: st.hollow, color: teamCss(v, NIGHTFALL_SIDE.Hollow), mine: side === NIGHTFALL_SIDE.Hollow, lead: false, rank: 0 },
   ];
 }
 
-/** Who turned whom, line by line (the last few), for a result. */
+/** Who turned whom, one by one (the last few), for a result: the name large, how under it. */
 export function turnFacts(v: ModeView, st: Readonly<NightfallState>, localId: number): ModeFact[] {
   return st.turns.slice(-TURNS_SHOWN).map((t) => ({
-    label: nameOf(v, t.id, localId),
-    value: t.how === TURN_HOW.Wake ? "woke Hollow" : t.how === TURN_HOW.Joined ? "came in Hollow" : t.by >= 0 ? `turned by ${nameOf(v, t.by, localId)}` : "rose Hollow",
+    label: t.how === TURN_HOW.Wake ? "Woke Hollow" : t.how === TURN_HOW.Joined ? "Came in Hollow" : t.by >= 0 ? `Turned by ${nameOf(v, t.by, localId)}` : "Rose Hollow",
+    value: nameOf(v, t.id, localId),
   }));
 }
 
@@ -59,9 +59,10 @@ function bannerOf(v: ModeView, st: Readonly<NightfallState>, side: number, local
   const turned = `${st.turns.length} turned`;
   const detail = dawn ? `${saw.length} saw the dawn · ${turned}` : `nobody saw the dawn · ${turned}`;
   const facts: ModeFact[] = [...(dawn ? [{ label: "Saw the dawn", value: saw.join(", ") || "nobody" }] : []), ...turnFacts(v, st, localId)];
+  const how = dawn ? "The survivors hold" : "The night takes them all";
   return {
-    eyebrow: st.night > 1 ? `Night ${st.night}` : "The night is over",
-    title: dawn ? "Dawn · the survivors hold" : "The night takes them all",
+    eyebrow: st.night > 1 ? `Night ${st.night} · ${how}` : how,
+    title: dawn ? "Dawn" : "No dawn",
     color: teamCss(v, dawn ? NIGHTFALL_SIDE.Survivors : NIGHTFALL_SIDE.Hollow),
     outcome: won,
     detail,

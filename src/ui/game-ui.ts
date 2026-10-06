@@ -44,10 +44,10 @@ import { Crosshair } from "./crosshair";
 import { bodiesOf, DebugOverlay, type DebugFlags, type DebugFrame } from "./debug-overlay";
 import { Floaters, glareFade, tagOver, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { modeHasTools, respawnDelayOf } from "../sim/teams/modes";
+import { modeById, modeHasTools, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -289,7 +289,8 @@ export class GameUi {
     this.played += dt;
     this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
-    this.hud.status = [...statusBeyond(sandboxStatus(ctx.settings), this.modeStatus(ctx.sim.state.mode.id)), ...this.controlStatus(ctx)];
+    const status = statusBeyond(sandboxStatus(ctx.settings), this.modeStatus(ctx.sim.state.mode.id));
+    this.hud.status = [...(this.statusMoves ? status.filter((l) => !isMoonLabel(l)) : status), ...this.controlStatus(ctx)];
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const solid = this.events.solid;
     const marker = this.events.takeMarker();
@@ -422,12 +423,15 @@ export class GameUi {
     if (mode !== this.statusFor) {
       this.statusFor = mode;
       this.statusOwn = sandboxStatus(startingSettings(mode, {}));
+      this.statusMoves = modeById(mode).env?.moves === true;
     }
     return this.statusOwn;
   }
 
   private statusFor = "";
   private statusOwn: readonly string[] = [];
+  /** The mode in play moves the moon itself (Nightfall): no moon label is the sandbox's. */
+  private statusMoves = false;
 
   /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
   private controlStatus(ctx: ClientContext): string[] {

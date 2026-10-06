@@ -8,7 +8,7 @@
  */
 import { nightShare } from "../../../sim/nightfall/night";
 import { hollowAwake, nightfallOf } from "../../../sim/nightfall/state";
-import { NIGHTFALL_PHASE } from "../../../sim/nightfall/types";
+import { NIGHTFALL_PHASE, TURN_HOW } from "../../../sim/nightfall/types";
 import { ownSoldier } from "../../../sim/view";
 import { hourText, NightfallHud, type NightCall, type NightHudModel } from "../../../ui/nightfall-hud";
 import { matchLayer } from "../../match-layer";
@@ -44,7 +44,9 @@ export function nightfallSystem(): ClientSystem {
       const ev = ctx.sim.events;
       offs.push(
         ev.on("nightfall", (e) => {
-          const c = callOf(ctx.sim.state, e, ctx.localId);
+          const st = nightfallOf(ctx.sim.state);
+          const woke = e.what === "wake" && st ? st.turns.filter((t) => t.how === TURN_HOW.Wake).map((t) => t.id) : [];
+          const c = callOf(ctx.sim.state, e, ctx.localId, woke);
           // (Dawn and the night's fall are the result's banner: it says them.)
           if (c && e.what !== "dawn" && e.what !== "fallen") queue.push(c);
         }),

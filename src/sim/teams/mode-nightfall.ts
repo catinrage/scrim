@@ -135,7 +135,7 @@ export const NIGHTFALL: GameModeDef<NightfallState> = {
   // No armour, no more rounds than are carried, nobody protected where it stands up.
   rules: { infiniteAmmo: false, spawnProtection: 0, armour: false },
   options: NIGHTFALL_OPTIONS,
-  env: { hour: NIGHTFALL_OPTIONS.duskHour, moonlight: NIGHTFALL_OPTIONS.moonEdge },
+  env: { hour: NIGHTFALL_OPTIONS.duskHour, moonlight: NIGHTFALL_OPTIONS.moonEdge, moves: true },
   // Seven survivors with the player; the Hollow are made by the night.
   bots: [7, 0],
   map: "depot",

@@ -28,7 +28,8 @@
 
 .nf-sky {
   position: absolute;
-  top: calc(var(--gutter) + 4.25em);
+  /* Under the mode bar, where the sandbox's chips would sit (they step down under it: below). */
+  top: calc(var(--gutter) + 5.5rem);
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -101,7 +102,7 @@
 .nf-call {
   --nf-tone: var(--k-bone);
   position: absolute;
-  top: calc(var(--gutter) + 6.4em);
+  top: calc(var(--gutter) + 8.4rem);
   left: 50%;
   translate: -50% 0;
   isolation: isolate;
@@ -206,6 +207,11 @@
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--k-bone);
+}
+
+/* The sandbox's chips, if any, step down under the sky. */
+#ui.has-mode:has(.nightfall:not([hidden])) .hud-status {
+  top: calc(var(--gutter) + 7rem);
 }
 
 /* The match's end: the banner has the centre and the top. */

@@ -59,6 +59,9 @@ export interface EnvSetup {
   readonly weather?: Partial<WeatherSettings>;
   /** What lies on the ground at the start (dry and bare by default). */
   readonly ground?: Partial<GroundState>;
+  // appended (Nightfall: a night that runs from dusk to dawn)
+  /** The mode moves the hour and the moon itself as a match goes on: what they are is its own, never the sandbox's doing. */
+  readonly moves?: boolean;
 }
 
 /** The rules an environment writes (see the header). */

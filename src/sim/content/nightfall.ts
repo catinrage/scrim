@@ -11,7 +11,8 @@
  * - **Light hurts them**: in a beam, a lamp's pool or a fire's light they are glared (slowed); in a flare's they sear
  *   (slowed more, and burned). In the dark they are shrouded — rounds find little of them —, and unhurt a while, they
  *   mend: light them up to hurt them.
- * - **The rise**: a Hollow that turns or rises is held a moment as it staggers up (`rising`, a hold like a stun's).
+ * - **The rise**: a Hollow that turns or rises is held a moment as it staggers up (`rising`, a hold like a stun's),
+ *   most of what hits it then shrugged off.
  *
  * APPEND-ONLY, like every content list.
  */
@@ -119,8 +120,9 @@ export const NIGHTFALL_STATUSES: readonly StatusDef[] = [
   { id: "searing", stack: "max", maxAmount: 1, hold: 0.35, decay: 3, damage: { type: "fire", perSecond: 14, pulse: 0.25 }, mods: { speed: 0.5, turn: 0.7 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
   // In the dark, unhurt a while: 4 a second back.
   { id: "night-mend", stack: "max", maxAmount: 1, hold: 0.3, decay: 0, heal: { perSecond: 4, pulse: 0.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
-  // Staggering up as it turns or rises: held as a stun holds (down on its knees, then up), its hands still.
-  { id: "rising", stack: "max", maxAmount: 1, hold: 1.4, decay: 0, holds: true, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  // Staggering up as it turns or rises: held as a stun holds (down on its knees, then up), its hands still — and its
+  // flesh, changing, shrugs off most of what hits it: the survivors it stands among do not cut it down before it is up.
+  { id: "rising", stack: "max", maxAmount: 1, hold: 1.4, decay: 0, holds: true, scale: { bullet: 0.3, pellet: 0.3, blade: 0.5, melee: 0.5 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
   // Wrapped in the dark (no light on it): rounds, pellets and blades find little of it — light it up to hurt it.
   { id: "shrouded", stack: "max", maxAmount: 1, hold: 0.25, decay: 6, scale: { bullet: 0.55, pellet: 0.55, blade: 0.7, melee: 0.7 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
 ];
