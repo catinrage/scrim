@@ -18,6 +18,7 @@ import { PERF_SYSTEMS } from "../src/client/systems/registry-perf";
 import { PORTAL_SYSTEMS } from "../src/client/systems/registry-portal";
 import { SOLDIER_SYSTEMS } from "../src/client/systems/registry-soldier";
 import { STRIKE_SYSTEMS } from "../src/client/systems/registry-strike";
+import { NIGHTFALL_SYSTEMS } from "../src/client/systems/registry-nightfall";
 import { UI_SYSTEMS } from "../src/client/systems/registry-ui";
 import { WORLD_SYSTEMS } from "../src/client/systems/registry-world";
 import { ENTITY_SHADERS } from "../src/render/glsl/entities";
@@ -45,7 +46,7 @@ describe("per-track registries", () => {
   });
 
   test("systems come in track order, sky first, with unique names", () => {
-    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS, EMPLACEMENT_SYSTEMS, EQUIPMENT_SYSTEMS, PORTAL_SYSTEMS, LASER_SYSTEMS, DRONE_SYSTEMS, VEHICLE_SYSTEMS, FIRE_GAS_SYSTEMS, TASER_SYSTEMS, THERMAL_SYSTEMS, CRYO_SYSTEMS, ARCANA_SYSTEMS, BUILD_SYSTEMS, STRIKE_SYSTEMS];
+    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS, EMPLACEMENT_SYSTEMS, EQUIPMENT_SYSTEMS, PORTAL_SYSTEMS, LASER_SYSTEMS, DRONE_SYSTEMS, VEHICLE_SYSTEMS, FIRE_GAS_SYSTEMS, TASER_SYSTEMS, THERMAL_SYSTEMS, CRYO_SYSTEMS, ARCANA_SYSTEMS, BUILD_SYSTEMS, STRIKE_SYSTEMS, NIGHTFALL_SYSTEMS];
     expect(SYSTEM_FACTORIES).toEqual(lists.flat());
     const names = SYSTEM_FACTORIES.map((f) => f().name);
     expect(new Set(names).size).toBe(names.length);

@@ -114,7 +114,7 @@ describe("the games", () => {
     const heist = games.find((g) => g.id === "heist")!;
     expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "No weapons", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
     // Only a mode with an hour of its own names one.
-    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist"]);
+    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "nightfall"]);
   });
 
   describe("a new mode", () => {

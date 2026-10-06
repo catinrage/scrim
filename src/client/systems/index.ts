@@ -29,6 +29,7 @@ import { CRYO_SYSTEMS } from "./registry-cryo";
 import { ARCANA_SYSTEMS } from "./registry-arcana";
 import { BUILD_SYSTEMS } from "./registry-build";
 import { STRIKE_SYSTEMS } from "./registry-strike";
+import { NIGHTFALL_SYSTEMS } from "./registry-nightfall";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -51,4 +52,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...ARCANA_SYSTEMS,
   ...BUILD_SYSTEMS,
   ...STRIKE_SYSTEMS,
+  ...NIGHTFALL_SYSTEMS,
 ];
