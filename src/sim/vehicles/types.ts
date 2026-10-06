@@ -19,6 +19,22 @@ export interface HullDef {
   readonly height: number;
   /** How far its belly is off the floor (m): it cannot climb a solid taller than this (every solid, today). */
   readonly clearance: number;
+  // appended (the owner's ask: a car's low front and rear are cover to crouch behind, and a round crosses them)
+  /**
+   * Its height along its length, nose to tail: each section `length` m long and `height` m tall (whatever they leave
+   * of the hull at its tail: `height`). A pickup's bonnet and bed are low — about a low wall —, its cab full height.
+   * Every line that meets the hull meets each section only below its top (sim/world/steps.ts): a level round at a
+   * standing chest crosses the bonnet, a crouched soldier behind it is covered as behind a low wall, the cab stops
+   * both. Walking into it, driving into it: the whole box, as tall as `height`. Absent: `height` all along (a van, a
+   * bus, a Humvee).
+   */
+  readonly sections?: readonly HullSection[];
+}
+
+/** A stretch of a hull along its length (`HullDef.sections`): how long (m) and how tall (m). */
+export interface HullSection {
+  readonly length: number;
+  readonly height: number;
 }
 
 /**

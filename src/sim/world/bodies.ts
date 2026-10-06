@@ -15,7 +15,7 @@
 import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { bodyTop } from "../stance";
-import { LAYER, type BodyShape } from "./entity";
+import { LAYER, type BodyShape, type BodyStep } from "./entity";
 import { kindOf } from "./kinds";
 
 /** Where a segment enters a body: the fraction along it (0..1), the point, the body's outward normal there. */
@@ -72,7 +72,10 @@ export function segmentEnters(shape: BodyShape, bx: number, by: number, angle: n
   slab.enter = -Infinity;
   slab.exit = Infinity;
   slab.axis = -1;
-  if (shape.shape === "circle") {
+  // A box whose top steps along it (a car's low bonnet and bed: sim/world/steps.ts): the first of its stretches it enters.
+  if (shape.shape === "box" && shape.steps) {
+    if (!enterSteps(shape, shape.steps, bx, by, angle, x0, y0, z0, dx, dy, dz, pad)) return false;
+  } else if (shape.shape === "circle") {
     const r = shape.r + pad;
     const fx = x0 - bx;
     const fy = y0 - by;
@@ -125,6 +128,43 @@ export function segmentEnters(shape: BodyShape, bx: number, by: number, angle: n
     out.nx = slab.axis === 1 ? c * sign : -s * sign;
     out.ny = slab.axis === 1 ? s * sign : c * sign;
   }
+  return true;
+}
+
+/**
+ * The stretch of stepped box `shape` the segment from (x0, y0, z0) along (dx, dy, dz) enters first — each from the
+ * floor to its own top, `pad` thicker — into `slab`: false when it enters none, or starts inside one (inside the body).
+ */
+function enterSteps(shape: BodyShape, steps: readonly BodyStep[], bx: number, by: number, angle: number, x0: number, y0: number, z0: number, dx: number, dy: number, dz: number, pad: number): boolean {
+  const c = smath.cos(angle);
+  const s = smath.sin(angle);
+  const pu = (x0 - bx) * c + (y0 - by) * s;
+  const pv = -(x0 - bx) * s + (y0 - by) * c;
+  const du = dx * c + dy * s;
+  const dv = -dx * s + dy * c;
+  let best = Infinity;
+  let exit = 0;
+  let axis = -1;
+  let sign = 0;
+  for (const st of steps) {
+    slab.enter = -Infinity;
+    slab.exit = Infinity;
+    slab.axis = -1;
+    if (!clip(pu, du, st.u0 - pad, st.u1 + pad, 1) || !clip(pv, dv, -shape.hw - pad, shape.hw + pad, 2) || !clip(z0, dz, shape.z0 - pad, st.z1 + pad, 3)) continue;
+    if (slab.exit < 0) continue;
+    if (slab.enter < 0) return false;
+    if (slab.enter < best) {
+      best = slab.enter;
+      exit = slab.exit;
+      axis = slab.axis;
+      sign = slab.sign;
+    }
+  }
+  if (best === Infinity) return false;
+  slab.enter = best;
+  slab.exit = exit;
+  slab.axis = axis;
+  slab.sign = sign;
   return true;
 }
 

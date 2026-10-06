@@ -293,6 +293,20 @@ export interface BodyShape {
    * in); a blast and what flies fast (a rocket, a shell) still meet it. Absent: a box is solid.
    */
   readonly open?: boolean;
+  // appended (a car's low bonnet and bed: sim/vehicles/types.ts `HullDef.sections`)
+  /**
+   * A box whose top steps along its length: its stretches in order along its heading, back to front, each to `u1` m
+   * from its middle (the last at `r`) and `z1` m tall (none taller than the box's own `z1`). A line meets each only
+   * below its top (sim/world/steps.ts). Absent: `z1` all along.
+   */
+  readonly steps?: readonly BodyStep[];
+}
+
+/** A stretch of a box along its heading (`BodyShape.steps`): from `u0` to `u1` m off its middle, `z1` m tall. */
+export interface BodyStep {
+  readonly u0: number;
+  readonly u1: number;
+  readonly z1: number;
 }
 
 /**

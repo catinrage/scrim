@@ -117,7 +117,9 @@ function hullsAmong(ctx: SimContext, shooter: Shooter & { readonly muzzleZ?: num
     // (A box rounds pass through — canvas on poles: `roundsPass` — is no target of theirs.)
     if (!e || !shape || shape.shape !== "box" || shape.roundsPass) continue;
     if (id === stands && (shooter.muzzleZ === undefined || shooter.muzzleZ >= shape.z1)) continue;
-    out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
+    // (A box whose top steps along it — a car's low bonnet and bed — says so: sim/world/steps.ts.)
+    if (shape.steps) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1, steps: shape.steps });
+    else out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
   }
 }
 
