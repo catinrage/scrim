@@ -67,6 +67,8 @@ import type { BombDef } from "../strike/bomb-types";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 import { GARAND_AMMO, GARAND_ITEMS } from "./arsenal/garand";
 import { BINOCULAR_ITEMS } from "./binoculars";
+import { BEACON_DEFS } from "./beacon";
+import type { BeaconDef } from "../beacon/types";
 import { NIGHTFALL_CONTENT } from "./nightfall";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -219,6 +221,9 @@ AMMO.add(...GARAND_AMMO);
 ITEMS.add(...GARAND_ITEMS);
 ITEMS.add(...BINOCULAR_ITEMS);
 
+// appended (Beacon: content/beacon.ts)
+/** The beacons a match of Beacon is played over: the field lantern (sim/beacon/). */
+export const BEACONS = new Registry<BeaconDef>("beacon").add(...BEACON_DEFS);
 // appended (Nightfall, content/nightfall.ts): its two sides, the Hollow's body, flesh and claws, what light and dark do to them
 TEAMS.add(...NIGHTFALL_CONTENT.teams);
 ACTORS.add(...NIGHTFALL_CONTENT.actors);
@@ -227,7 +232,7 @@ ITEMS.add(...NIGHTFALL_CONTENT.items);
 STATUSES.add(...NIGHTFALL_CONTENT.statuses);
 
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

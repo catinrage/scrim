@@ -25,7 +25,8 @@
  *   `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody),
  *   a line reaching — or of a lamp someone built (a building with a light,
  *   warm enough: sim/build/work-light.ts `builtLamps`), by the same rule, in
- *   its own cone;
+ *   its own cone — or of a thing in the world that is a lamp (an entity kind's
+ *   `lamp`: Beacon's lantern, sim/lamps/kind-lamps.ts), by the same rule;
  * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
  *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye;
  * - it stands in a light that is carried (sim/carried-lights.ts: a spirit's
@@ -63,6 +64,7 @@ import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
 import { builtLamps } from "./build/work-light";
+import { kindLamps } from "./lamps/kind-lamps";
 import { eyeLine } from "./perception/look";
 import { groundUnder, roofBetween } from "./roofs";
 import { eyeHeight } from "./stance";
@@ -269,13 +271,15 @@ function inPool(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number
 }
 
 /**
- * In the pool of a lamp that burns — the map's (sim/lamps/lamps.ts: its switch on, its power not cut), or one
- * someone built (sim/build/work-light.ts) —, a line from it reaching its eyes.
+ * In the pool of a lamp that burns — the map's (sim/lamps/lamps.ts: its switch on, its power not cut), one someone
+ * built (sim/build/work-light.ts), or a thing that is a lamp (sim/lamps/kind-lamps.ts) —, a line from it reaching its
+ * eyes.
  */
 function inLampLight(ctx: SimContext, s: Readonly<KnownSoldier>): boolean {
   const lamps = mapLamps(ctx.map);
   for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i) && inPool(ctx, s, lamps[i]!, DARK_SIGHT.floodCos)) return true;
   for (const l of builtLamps(ctx)) if (inPool(ctx, s, l, l.cos)) return true;
+  for (const l of kindLamps(ctx)) if (inPool(ctx, s, l, DARK_SIGHT.floodCos)) return true;
   return false;
 }
 
@@ -298,6 +302,7 @@ function lampEdge(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): nu
   let best = least;
   for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i)) best = edgeOf(ctx, s, lamps[i]!, DARK_SIGHT.floodCos, best);
   for (const l of builtLamps(ctx)) best = edgeOf(ctx, s, l, l.cos, best);
+  for (const l of kindLamps(ctx)) best = edgeOf(ctx, s, l, DARK_SIGHT.floodCos, best);
   return best;
 }
 

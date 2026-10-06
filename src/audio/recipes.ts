@@ -48,6 +48,7 @@ import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
 import { clip } from "./synth-clip";
+import { beacon } from "./synth-beacon";
 import { dread, hollow } from "./synth-nightfall";
 import type { Recipe } from "./synth-kit";
 import {
@@ -192,6 +193,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   bomb,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
+  // appended (Beacon: the lantern, the light's stings and ticks)
+  beacon,
   // appended (Nightfall: a Hollow's shriek and breath, the night's stings)
   hollow,
   dread,

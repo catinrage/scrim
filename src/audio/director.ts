@@ -81,6 +81,7 @@ import { lampLit, lampOfProp, lampsOn, mapLamps } from "../sim/lamps/lamps";
 import { eyeHeight } from "../sim/stance";
 import type { LampSpot } from "./cue-table";
 import { ModeLoops } from "./mode-loops";
+import { BeaconLoops } from "./beacon-loops";
 import { BUILDING } from "../sim/build/building";
 import type { BuildingEntity } from "../sim/build/types";
 import { WorkSounds } from "./work-sounds";
@@ -171,6 +172,8 @@ export class AudioDirector implements CueWorld {
   readonly builds = new BuildSounds();
   /** What the mode in play keeps sounding: its night's bed, its alarm's siren (Heist: audio/mode-loops.ts). */
   readonly modeLoops: ModeLoops;
+  /** Beacon's light: its hum near it, the last seconds' ticks before it moves (audio/beacon-loops.ts). */
+  readonly beaconLoops: BeaconLoops;
   /** The engine is this director's own (made here, closed with it), not the page's. */
   private readonly ownCore: boolean;
   /** Context time of the last frame (the loops' quiet timers). */
@@ -235,6 +238,7 @@ export class AudioDirector implements CueWorld {
     this.engines = new EngineLoops(this.core);
     this.beams = new BeamLoops(this.core);
     this.modeLoops = new ModeLoops(this.core);
+    this.beaconLoops = new BeaconLoops(this.core);
   }
 
   attach(game: ClientContext): void {
@@ -288,6 +292,7 @@ export class AudioDirector implements CueWorld {
     this.vehicles.stopAll();
     this.fires.stopAll();
     this.modeLoops.stopAll();
+    this.beaconLoops.dispose();
     this.deployables.dispose();
     this.buildLoops.dispose();
     this.statusSounds.clear();
@@ -558,6 +563,7 @@ export class AudioDirector implements CueWorld {
     this.work.clear();
     this.builds.clear();
     this.modeLoops.quiet();
+    this.beaconLoops.stopAll();
     this.flybys.reset();
     this.core.stopAll();
     this.deployables.stop();
@@ -589,6 +595,7 @@ export class AudioDirector implements CueWorld {
     this.vehicles.stopAll();
     this.fires.stopAll();
     this.modeLoops.stopAll();
+    this.beaconLoops.dispose();
     this.deployables.dispose();
     this.buildLoops.dispose();
     this.ambience.stop();
@@ -655,6 +662,7 @@ export class AudioDirector implements CueWorld {
     // Builders at work: a blow of the wrench on its beat (Buildings).
     if (!game.paused) this.builds.follow(game.sim.state.soldiers, this.buildingDef, game.localId, this.lx, this.ly, dt, this.playCue);
     this.modeLoops.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, sheltered);
+    if (!game.paused) this.beaconLoops.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, this.playCue);
     // What burns: the fires' roar and crackle, the flamethrowers' pilots and roar (Phases 4–5).
     if (!game.paused) this.fires.follow(game, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, this.playCue);
     this.flybys.update(game.sim.world, this.lx, this.ly, alive ? game.localId : -1, this.playCue);

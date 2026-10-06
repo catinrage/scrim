@@ -46,6 +46,7 @@ import { HEIST } from "./mode-heist";
 import { SANDBOX } from "./mode-sandbox";
 import { STRIKE, STRIKE_PRACTICE } from "./mode-strike";
 import { TDM } from "./mode-tdm";
+import { BEACON } from "./mode-beacon";
 import { NIGHTFALL } from "./mode-nightfall";
 import type { KnownSoldier } from "../known";
 
@@ -188,6 +189,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * print). Absent: the mode sells nothing.
    */
   shop?(ctx: SimContext, s: Soldier, what: "buy" | "refund", item: string, st: S): string;
+  // appended (Beacon: the dark round the light is the game — sim/teams/mode-beacon.ts)
+  /**
+   * Do its bots light their flashlights at night (sim/bots.ts: as the rules' `botFlashlights` says)? false: they keep
+   * them off whatever the hour — a game whose dark is the point. Absent: they do.
+   */
+  readonly botLamps?: boolean;
   // appended (Nightfall: sides that change in play — sim/nightfall/)
   /**
    * The side one who comes into the match now plays for (a server's seating: server/seating.ts), whatever side it asked
@@ -208,7 +215,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [NIGHTFALL.id]: NIGHTFALL });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL });
   return registry;
 }
 
@@ -272,6 +279,9 @@ export const brainFor = (ctx: SimContext, s: Soldier): string | undefined => mod
 
 /** Soldier `s` joined under the mode in play (its `onJoin`: sim/sim.ts, once it is in the roster). */
 export const joinedMode = (ctx: SimContext, s: Soldier): void => modeOf(ctx).onJoin?.(ctx, s, ctx.state.mode.state);
+
+/** Do bots light their flashlights now: the night says so (`rules.botFlashlights`), and the mode in play lets them (`botLamps`)? */
+export const botLampsOn = (ctx: SimContext): boolean => ctx.state.rules.botFlashlights && modeOf(ctx).botLamps !== false;
 
 /** What a mode that sells nothing answers a purchase or a refund. */
 export const NO_SHOP = "mode";

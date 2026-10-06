@@ -11,7 +11,7 @@
  * "soldier" is the bots as they always were (sim/bots.ts: patrol, engage, search, blind). "guard" is Heist's
  * (sim/guards/brain.ts: patrol a route, notice, look into things, raise the alarm, arrest). "hunter" is a summon's
  * (sim/summons/brain.ts: straight for the nearest enemy, and strike). "strike" is Strike's (sim/strike/bot-brain.ts:
- * the soldier's, playing the bomb).
+ * the soldier's, playing the bomb). "beacon" is Beacon's (sim/beacon/bot-brain.ts: the soldier's, playing the light).
  */
 import type { BotBrain } from "./bot-brain";
 import { SOLDIER_BRAIN } from "./bots";
@@ -21,6 +21,7 @@ import { GUARD_BRAIN_ID, guardHeard, guardThink } from "./guards/brain";
 import type { Soldier } from "./state";
 import { HUNTER_BRAIN_ID, hunterThink } from "./summons/brain";
 import { STRIKE_BRAIN_ID, STRIKE_PLAN, strikeHeard } from "./strike/bot-brain";
+import { BEACON_BRAIN_ID, BEACON_PLAN, beaconHeard } from "./beacon/bot-brain";
 import { soldierThink } from "./bots";
 import { nightHeard, nightPlan } from "./nightfall/bots/brain";
 import { NIGHTFALL_BRAIN_ID } from "./nightfall/bots/types";
@@ -43,6 +44,9 @@ export const GUARD_BRAIN: BrainDef = { id: GUARD_BRAIN_ID, think: guardThink, he
 /** The strike brain (sim/strike/bot-brain.ts): the soldier's, with the bomb laid over it. */
 export const STRIKE_BRAIN: BrainDef = { id: STRIKE_BRAIN_ID, think: (ctx, s, b) => soldierThink(ctx, s, b, STRIKE_PLAN), heard: strikeHeard };
 
+/** The beacon brain (sim/beacon/bot-brain.ts): the soldier's, with the light laid over it. */
+export const BEACON_BRAIN: BrainDef = { id: BEACON_BRAIN_ID, think: (ctx, s, b) => soldierThink(ctx, s, b, BEACON_PLAN), heard: beaconHeard };
+
 /** The hunter brain (sim/summons/brain.ts): a sound means nothing to it. */
 export const HUNTER_BRAIN: BrainDef = { id: HUNTER_BRAIN_ID, think: hunterThink, heard() {} };
 
@@ -53,7 +57,7 @@ export const NIGHTFALL_BRAIN: BrainDef = { id: NIGHTFALL_BRAIN_ID, think: (ctx, 
 let registry: Record<string, BrainDef> | null = null;
 
 export function brains(): Readonly<Record<string, BrainDef>> {
-  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [NIGHTFALL_BRAIN.id]: NIGHTFALL_BRAIN };
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [BEACON_BRAIN.id]: BEACON_BRAIN, [NIGHTFALL_BRAIN.id]: NIGHTFALL_BRAIN };
   return registry;
 }
 

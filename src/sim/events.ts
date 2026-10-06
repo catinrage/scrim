@@ -35,11 +35,12 @@ import type { PresenceEvents } from "./events-presence";
 import type { StrikeEvents } from "./events-strike";
 import type { RoundEvents } from "./events-round";
 import type { BuildEvents } from "./events-build";
+import type { BeaconEvents } from "./events-beacon";
 import type { NightfallEvents } from "./events-nightfall";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, NightfallEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */

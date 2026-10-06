@@ -43,10 +43,10 @@ describe("Host a game, in the menu", () => {
   });
 
   test("the games that can be played over a link — a heist is not one of them yet", () => {
-    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "nightfall"]);
+    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "beacon", "nightfall"]);
     expect(menuGames().find((g) => g.id === "heist")!.link).toBe(false);
     const s = atHosts();
-    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 4, { mark: "03", title: "Host a game", trail: ["Main"] }]);
+    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 5, { mark: "03", title: "Host a game", trail: ["Main"] }]);
   });
 
   test("a game picked: Play's own rows as seats, the most players, the port's line — and Host in focus", () => {

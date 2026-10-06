@@ -10,6 +10,7 @@ import { createMemory, type BotMemory } from "./bot-memory";
 import type { BotOrder } from "./bot-orders";
 import type { GuardMind } from "./guards/types";
 import type { StrikeMind } from "./strike/bot-types";
+import type { BeaconMind } from "./beacon/bot-types";
 import type { NightfallMind } from "./nightfall/bots/types";
 
 /**
@@ -138,6 +139,9 @@ export interface BotBrain {
   // appended (Strike: the bots play the bomb, sim/strike/bot-brain.ts)
   /** Its mind for the objective this round (its team's plan, its role, its errand); null until the strike brain first thinks for it in a live round — and for every other brain. */
   strike: StrikeMind | null;
+  // appended (Beacon: the bots play the light, sim/beacon/bot-brain.ts)
+  /** Its mind for the light (its role, the spot it plays at, where it holds); null until the beacon brain first thinks for it — and for every other brain. */
+  beacon: BeaconMind | null;
   // appended (Nightfall: both sides' plans, sim/nightfall/bots/)
   /** Its mind for the night (the holdout it keeps, the prey it hunts); null until the night's brain first thinks for it — and for every other brain. */
   nightfall: NightfallMind | null;
@@ -202,6 +206,7 @@ export function createBotBrain(): BotBrain {
     structure: -1,
     structureTimer: 0,
     strike: null,
+    beacon: null,
     nightfall: null,
   };
 }
