@@ -20,6 +20,7 @@ import { SOLDIER_SYSTEMS } from "../src/client/systems/registry-soldier";
 import { STRIKE_SYSTEMS } from "../src/client/systems/registry-strike";
 import { BEACON_SYSTEMS } from "../src/client/systems/registry-beacon";
 import { NIGHTFALL_SYSTEMS } from "../src/client/systems/registry-nightfall";
+import { CTF_SYSTEMS } from "../src/client/systems/registry-ctf";
 import { UI_SYSTEMS } from "../src/client/systems/registry-ui";
 import { WORLD_SYSTEMS } from "../src/client/systems/registry-world";
 import { ENTITY_SHADERS } from "../src/render/glsl/entities";
@@ -30,11 +31,12 @@ import { SOLDIER_ENTITY_SHADERS } from "../src/render/glsl/entities-soldier";
 import { WORLD_ENTITY_SHADERS } from "../src/render/glsl/entities-world";
 import { DRONE_ENTITY_SHADERS } from "../src/render/glsl/entities-drone";
 import { BUILDING_ENTITY_SHADERS } from "../src/render/glsl/entities-buildings";
+import { CTF_ENTITY_SHADERS } from "../src/render/glsl/entities-ctf";
 import { SCENARIOS } from "../tools/scenarios";
 
 describe("per-track registries", () => {
   test("entity shader ids are unique across the track lists (a clash would silently drop a shader)", () => {
-    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS, LOOKS_ENTITY_SHADERS, PORTAL_ENTITY_SHADERS, DRONE_ENTITY_SHADERS, BUILDING_ENTITY_SHADERS];
+    const lists: readonly object[] = [WORLD_ENTITY_SHADERS, SOLDIER_ENTITY_SHADERS, EFFECTS_ENTITY_SHADERS, LOOKS_ENTITY_SHADERS, PORTAL_ENTITY_SHADERS, DRONE_ENTITY_SHADERS, BUILDING_ENTITY_SHADERS, CTF_ENTITY_SHADERS];
     const total = lists.map((l) => Object.keys(l).length).reduce((a, b) => a + b, 0);
     expect(Object.keys(ENTITY_SHADERS)).toHaveLength(total);
   });
@@ -47,7 +49,7 @@ describe("per-track registries", () => {
   });
 
   test("systems come in track order, sky first, with unique names", () => {
-    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS, EMPLACEMENT_SYSTEMS, EQUIPMENT_SYSTEMS, PORTAL_SYSTEMS, LASER_SYSTEMS, DRONE_SYSTEMS, VEHICLE_SYSTEMS, FIRE_GAS_SYSTEMS, TASER_SYSTEMS, THERMAL_SYSTEMS, CRYO_SYSTEMS, ARCANA_SYSTEMS, BUILD_SYSTEMS, STRIKE_SYSTEMS, BEACON_SYSTEMS, NIGHTFALL_SYSTEMS];
+    const lists = [WORLD_SYSTEMS, SOLDIER_SYSTEMS, EFFECTS_SYSTEMS, AUDIO_SYSTEMS, UI_SYSTEMS, PERF_SYSTEMS, LOOKS_SYSTEMS, EMPLACEMENT_SYSTEMS, EQUIPMENT_SYSTEMS, PORTAL_SYSTEMS, LASER_SYSTEMS, DRONE_SYSTEMS, VEHICLE_SYSTEMS, FIRE_GAS_SYSTEMS, TASER_SYSTEMS, THERMAL_SYSTEMS, CRYO_SYSTEMS, ARCANA_SYSTEMS, BUILD_SYSTEMS, STRIKE_SYSTEMS, BEACON_SYSTEMS, NIGHTFALL_SYSTEMS, CTF_SYSTEMS];
     expect(SYSTEM_FACTORIES).toEqual(lists.flat());
     const names = SYSTEM_FACTORIES.map((f) => f().name);
     expect(new Set(names).size).toBe(names.length);

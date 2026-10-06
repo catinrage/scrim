@@ -436,6 +436,8 @@ export const EVENT_RULES: Rules = {
   // Hollow is seen with the body or at its place, its shriek heard round it (src/audio/cue-table.ts `rise`).
   nightfall: PUBLIC,
   rise: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1), sound: RISE_SOUND, hush: { soldierId: NOBODY } },
+  // A flag taken, dropped, returned or captured is everyone's news: both flags are objective markers every player knows.
+  flag: PUBLIC,
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

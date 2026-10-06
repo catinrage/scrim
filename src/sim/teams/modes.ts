@@ -48,6 +48,7 @@ import { STRIKE, STRIKE_PRACTICE } from "./mode-strike";
 import { TDM } from "./mode-tdm";
 import { BEACON } from "./mode-beacon";
 import { NIGHTFALL } from "./mode-nightfall";
+import { CTF } from "./mode-ctf";
 import type { KnownSoldier } from "../known";
 
 /** Plain JSON: what a mode keeps in the state. */
@@ -207,6 +208,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * match played again keeps (client/session/session.ts `restart`). Absent: its team.
    */
   home?(st: S, s: Readonly<Pick<KnownSoldier, "id" | "team">>): number;
+  // appended (Capture the Flag: a wait served whole — sim/respawn.ts)
+  /**
+   * Space brings one who died back before its wait is out (absent: it does, once the fall has played — the sandbox's
+   * habit); false: the wait is served whole (Capture the Flag: a defender who falls at its flag is not back on it at once).
+   */
+  readonly hurry?: false;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
@@ -215,7 +222,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF });
   return registry;
 }
 
@@ -242,6 +249,9 @@ export function modeById(id: string): GameModeDef {
 
 /** Does mode `id` have the sandbox's tools (`GameModeDef.tools`: docs/plan D22)? A mode nobody knows has. */
 export const modeHasTools = (id: string): boolean => modes()[id]?.tools !== false;
+
+/** May the dead of mode `id` cut their wait short with Space (`GameModeDef.hurry`)? A mode nobody knows lets them. */
+export const modeHurries = (id: string): boolean => modes()[id]?.hurry !== false;
 
 /** Can mode `id` be played over a link (`GameModeDef.link`)? A mode nobody knows cannot. */
 export const modeLinks = (id: string): boolean => modes()[id]?.link === true;

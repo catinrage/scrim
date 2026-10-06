@@ -115,6 +115,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     ...both("entity:model-custom"),
     ...both("entity:model-paged"), // a model of more than a page of the atlas: no shipped model is one
     ...both("entity:tent"), // a tent's canvas
+    ...both("entity:flag-cloth"), // a flag's cloth (its pole and stand are models, its marker says where it is)
     "faceDecals",
     "decals",
     "weather-rain",

@@ -72,6 +72,7 @@ import { STRIKE_MAP_SCENARIOS } from "./strike-map";
 import { NIGHT_BODIES_SCENARIOS } from "./night-bodies";
 import { STRIKE_SCENARIOS } from "./strike";
 import { STRIKE_BOMB_SCENARIOS } from "./strike-bomb";
+import { CTF_SCENARIOS } from "./ctf";
 import { ROUND_CLEAN_SCENARIOS } from "./round-clean";
 import { BEACON_SCENARIOS } from "./beacon";
 import { NIGHTFALL_SCENARIOS } from "./nightfall";
@@ -109,6 +110,8 @@ ALL.push(ROUND_CLEAN_SCENARIOS);
 ALL.push(BEACON_SCENARIOS);
 // appended (Nightfall — dusk, the wake, midnight, a Hollow close up, the fallen, dawn: tools/scenarios/nightfall.ts)
 ALL.push(NIGHTFALL_SCENARIOS);
+// appended (Capture the Flag — the flag on its stand, carried, dropped, the HUD, a capture, the setup: tools/scenarios/ctf.ts)
+ALL.push(CTF_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

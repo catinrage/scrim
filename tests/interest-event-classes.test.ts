@@ -81,7 +81,8 @@ describe("every event type has a class", () => {
 
   test("the classes as they stand: what everyone gets is short, and nothing of a body or a place is in it", () => {
     const by = (c: EventClass): string[] => Object.keys(rules).filter((type) => rules[type]!.to === c).sort();
-    expect(by("public")).toEqual(["beacon", "control", "leave", "mode", "nightfall", "presence", "reset", "roundReset", "strike"]);
+    // (A flag's news names its place: the flag's own, which everyone knows wherever it is — sim/interest/kinds.ts.)
+    expect(by("public")).toEqual(["beacon", "control", "flag", "leave", "mode", "nightfall", "presence", "reset", "roundReset", "strike"]);
     expect(by("owner")).toEqual(["buildRefused", "callRefused", "deployRefused", "give", "money", "pingRefused", "whizz"]);
     expect(by("team")).toEqual(["decoy", "echo", "mineSpotted", "ping", "sighting"]);
     // The world's own word of a thing or a tile, which the filter says itself, and the filter's own three.

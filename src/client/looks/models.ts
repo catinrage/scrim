@@ -37,6 +37,7 @@ import { ARCANA_MATERIALS, ARCANA_MODELS } from "./arcana";
 import { BUILDING_MATERIALS, BUILDING_MODELS } from "./buildings";
 import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import { STRIKE_MODELS } from "./strike/models";
+import { CTF_MATERIALS, CTF_MODELS } from "./ctf/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
@@ -96,6 +97,9 @@ MODELS.add(...BEACON_MODELS);
 // appended (Nightfall: the Hollow's claws, client/looks/nightfall/claws.ts)
 MATERIALS.add(...NIGHTFALL_MATERIALS);
 MODELS.add(...NIGHTFALL_MODELS);
+// appended (Capture the Flag's flag — its stands, its pole and its staff — and the stands' paints, client/looks/ctf/models.ts)
+MATERIALS.add(...CTF_MATERIALS);
+MODELS.add(...CTF_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

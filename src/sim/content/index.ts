@@ -70,6 +70,8 @@ import { BINOCULAR_ITEMS } from "./binoculars";
 import { BEACON_DEFS } from "./beacon";
 import type { BeaconDef } from "../beacon/types";
 import { NIGHTFALL_CONTENT } from "./nightfall";
+import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
+import type { FlagDef } from "../ctf/types";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -231,8 +233,13 @@ PROFILES.add(...NIGHTFALL_CONTENT.profiles);
 ITEMS.add(...NIGHTFALL_CONTENT.items);
 STATUSES.add(...NIGHTFALL_CONTENT.statuses);
 
+// appended (Capture the Flag, content/ctf.ts): what a flag's carrier wears, and the flags
+STATUSES.add(...CTF_STATUSES);
+/** The flags a match of Capture the Flag is played with: the plain one (sim/ctf/flag.ts). */
+export const FLAGS = new Registry<FlagDef>("flag").add(...FLAG_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

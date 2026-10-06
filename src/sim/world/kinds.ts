@@ -35,6 +35,7 @@ import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND } from "../forces/held";
 import { BOMB } from "../strike/bomb";
 import { BEACON } from "../beacon/beacon";
+import { FLAG } from "../ctf/flag";
 import type { KnownEntity } from "../known";
 import type { AnyKindDef, Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -91,6 +92,8 @@ function fill(): void {
   add(BOMB);
   // appended (Beacon's lanterns: one on every beacon spot, the one that burns a lamp of the dark rule's; they never step)
   add(BEACON);
+  // appended (Capture the Flag: a team's flag, riding with its carrier once the soldiers have moved)
+  add(FLAG);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

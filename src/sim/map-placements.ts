@@ -132,6 +132,15 @@ export const PLACEMENT_KINDS = {
    * yards: `beaconMapProblems` holds a map's spots to it.
    */
   beacon: disc("fixture", 0),
+  // appended (Capture the Flag: a team's base — read as a region, sim/map-regions.ts and sim/ctf/map.ts; the mode
+  // spawns the flag on its stand, nothing else is spawned for it, and nothing of it is drawn on the radar's plan)
+  /**
+   * A flag's base (Capture the Flag): `params.team` the spawn group whose team's flag stands there. The flag's stand is
+   * the placement's point (its angle the way the flag faces); its ground — where a carrier brings the enemy's flag to
+   * capture it — is a disc of `params.radius` m round it (absent: sim/map-regions.ts REGION_RADIUS), or a box `w` ×
+   * `h` as a buy zone's.
+   */
+  flag: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

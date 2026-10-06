@@ -46,6 +46,7 @@ describe("the mode HUDs' model", () => {
       { id: "strike-practice", name: "Strike: Practice" },
       { id: "beacon", name: "Beacon" },
       { id: "nightfall", name: "Nightfall" },
+      { id: "ctf", name: "Capture the Flag" },
     ]);
     expect(MODE_HUDS.tdm!.bots).toEqual([2, 3]);
     expect(MODE_HUDS.dm!.bots).toEqual([5]);

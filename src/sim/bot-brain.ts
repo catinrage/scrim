@@ -12,6 +12,7 @@ import type { GuardMind } from "./guards/types";
 import type { StrikeMind } from "./strike/bot-types";
 import type { BeaconMind } from "./beacon/bot-types";
 import type { NightfallMind } from "./nightfall/bots/types";
+import type { CtfMind } from "./ctf/bot-types";
 
 /**
  * What a bot is doing (PLAN §4 "Targets and bots"). `blind` (appended): a
@@ -145,6 +146,9 @@ export interface BotBrain {
   // appended (Nightfall: both sides' plans, sim/nightfall/bots/)
   /** Its mind for the night (the holdout it keeps, the prey it hunts); null until the night's brain first thinks for it — and for every other brain. */
   nightfall: NightfallMind | null;
+  // appended (Capture the Flag: the bots play the flags, sim/ctf/bot-brain.ts)
+  /** Its mind for the flags this life (its role, what it is doing for them); null until the ctf brain first thinks for it — and for every other brain. */
+  ctf: CtfMind | null;
 }
 
 export function createBotBrain(): BotBrain {
@@ -208,5 +212,6 @@ export function createBotBrain(): BotBrain {
     strike: null,
     beacon: null,
     nightfall: null,
+    ctf: null,
   };
 }

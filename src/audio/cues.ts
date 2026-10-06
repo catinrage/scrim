@@ -22,6 +22,7 @@ import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { nightfallCues, riseCues } from "./cues-nightfall";
 import { bombBeepCues } from "./cues-strike";
 import { beaconCues } from "./cues-beacon";
+import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -659,6 +660,9 @@ const HANDLERS: Handlers = {
   // appended (Nightfall, sim/nightfall/): its stings, and a body standing up Hollow (audio/cues-nightfall.ts).
   nightfall: nightfallCues,
   rise: riseCues,
+  // appended (Capture the Flag, sim/ctf/flag.ts) — a flag taken, dropped, returned, captured: a sting in the head, good
+  // news or bad for the local player's side (audio/cues-ctf.ts).
+  flag: flagCues,
 };
 
 /**

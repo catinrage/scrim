@@ -21,7 +21,7 @@
  */
 import type { EntityPlacement } from "../sim/map-placements";
 import type { MapDef } from "../sim/map-types";
-import { BEACON_MODES, FIGHT_MODES, NIGHT_MODES, STRIKE_MODES } from "./modes";
+import { BEACON_MODES, CTF_MODES, FIGHT_MODES, NIGHT_MODES, STRIKE_MODES } from "./modes";
 
 /** The firing range: where to stand, and where the dummies are (metres along the lane, due east). */
 export const RANGE = {
@@ -97,12 +97,23 @@ const BEACON_SPOTS: readonly EntityPlacement[] = [
   { kind: "beacon", x: 53.5, y: 41.5, angle: 0, params: { name: "Grenade yard" } },
 ];
 
+/**
+ * What the yard marks out for Capture the Flag (sim/ctf/map.ts): a base in each spawn room — the raiders' (group 0) in
+ * the west, the task force's (group 1) in the east —, its flag's stand at the room's north end by the passage up to the
+ * north-west (north-east) yard and the arcade, six metres from the spawns, so that one who takes it is not standing
+ * among those who come back. 55 m apart by the three lanes.
+ */
+const CTF_BASES: readonly EntityPlacement[] = [
+  { kind: "flag", x: 4.5, y: 11.5, angle: Math.PI / 2, params: { team: 0 } },
+  { kind: "flag", x: 59.5, y: 11.5, angle: Math.PI / 2, params: { team: 1 } },
+];
+
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
   // A fighting ground, and Strike's stand-in until its own map lands.
-  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES],
-  entities: [...STRIKE_REGIONS, ...BEACON_SPOTS],
+  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES],
+  entities: [...STRIKE_REGIONS, ...BEACON_SPOTS, ...CTF_BASES],
   // On the range's platform (and a step off it) the view reaches the 35 m dummy.
   lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
   map: [

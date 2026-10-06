@@ -11,13 +11,14 @@
  * is layout.ts, each district its own file.
  */
 import { encodeMap, MapBuilder, sealBorder } from "../builder";
-import { BEACON_MODES, FIGHT_MODES, NIGHT_MODES } from "../modes";
+import { BEACON_MODES, CTF_MODES, FIGHT_MODES, NIGHT_MODES } from "../modes";
 import { beacons } from "./beacons";
 import type { MapDef } from "../../sim/map-types";
 import { base } from "./base";
 import { checkpoint, crossroads } from "./checkpoint";
 import { compound } from "./compound";
 import { desert } from "./desert";
+import { flags } from "./flags";
 import { SPOTS, VALLEY } from "./layout";
 import { roads } from "./roads";
 import { terrain } from "./terrain";
@@ -44,7 +45,9 @@ export function buildDustValley(): MapDef {
   sealBorder(b, 7, Math.floor(SPOTS.plaza.x), Math.floor(SPOTS.plaza.y), "rock");
   b.pruneRoofProps();
   beacons(b);
-  return encodeMap(b, { id: "dust-valley", name: "Dust Valley", radarRange: VALLEY_RADAR_RANGE, modes: [...FIGHT_MODES, ...BEACON_MODES, ...NIGHT_MODES] });
+  // Capture the Flag's two bases (flags.ts).
+  flags(b);
+  return encodeMap(b, { id: "dust-valley", name: "Dust Valley", radarRange: VALLEY_RADAR_RANGE, modes: [...FIGHT_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES] });
 }
 
 export const DUST_VALLEY: MapDef = buildDustValley();

@@ -115,7 +115,7 @@ export class ModeHudView {
 
   constructor(mount: HTMLElement) {
     this.root = mount;
-    this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" aria-label="Match" hidden></section>`);
+    this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" data-hud-band aria-label="Match" hidden></section>`);
     this.banner = fromHtml(
       `<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div><nav class="mode-actions" data-ui="mode-actions" aria-label="What next" hidden></nav></section>`,
     );

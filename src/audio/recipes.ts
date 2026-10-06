@@ -47,6 +47,7 @@ import { wisp } from "./synth-light";
 import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
+import { flag } from "./synth-ctf";
 import { clip } from "./synth-clip";
 import { beacon } from "./synth-beacon";
 import { dread, hollow } from "./synth-nightfall";
@@ -198,6 +199,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (Nightfall: a Hollow's shriek and breath, the night's stings)
   hollow,
   dread,
+  // appended (Capture the Flag's stings)
+  flag,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */

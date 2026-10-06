@@ -25,6 +25,9 @@ import { dmHud, tdmHud } from "./mode-hud-match";
 import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
 import { NIGHTFALL_HUD } from "./nightfall/hud";
+import { ctfHud } from "./mode-hud-ctf";
+import { CTF_LONG, CTF_QUICK } from "../../sim/content/ctf";
+import { CTF_MODE } from "../../sim/ctf/types";
 import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 import type { KnownState } from "../../sim/known";
 
@@ -245,6 +248,24 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // appended (Nightfall, sim/teams/mode-nightfall.ts): survive until dawn — seven survivors with the player on the Depot,
   // the night's length the setup's "Match" row; its night drawn for an eye used to the dark (client/looks/nightfall/night.ts).
   [NIGHTFALL_MODE]: NIGHTFALL_HUD,
+  // appended (Capture the Flag, sim/teams/mode-ctf.ts): four a side on the yard, a flag in each spawn room. Its setup
+  // offers the match, a quick one and a long one (the captures that win and the clock: content/ctf.ts).
+  [CTF_MODE]: {
+    id: CTF_MODE,
+    bots: [3, 4],
+    map: "dust-yard",
+    menu: {
+      title: "Capture the Flag",
+      blurb: "Take their flag, bring it home while yours is still there. Fall with it, and it lies where you fell.",
+      backdrop: "yard-arcade",
+      variants: [
+        { id: "match", name: "Standard · first to 3 · 10 min" },
+        { id: "quick", name: "Quick · first to 1 · 5 min", options: CTF_QUICK },
+        { id: "long", name: "Long · first to 5 · 20 min", options: CTF_LONG },
+      ],
+    },
+    model: ctfHud,
+  },
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

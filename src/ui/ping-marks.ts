@@ -3,14 +3,16 @@
  * spot — that is its point): at each spot a ring pulsing on the ground in the ping's colour round a small dot, and
  * over it the ping's icon (an item's own icon for "Item here"), its short label and the distance (a mark that does not
  * pulse — `PingMark.pulse` false — has nothing on the ground, only its tag); a ping off the screen
- * is held at the screen's edge, an arrow pointing to it. And "Too many pings", softly, when the sim refused one.
- * Pooled by ping id; moved by transforms only; text written only when it changes.
+ * is held at the screen's edge, an arrow pointing to it — and under the HUD's boxes along the top (the mode's bar, its
+ * chips, its cards and its news: whatever is marked `data-hud-band`) when its tag would lie over them. And "Too many
+ * pings", softly, when the sim refused one. Pooled by ping id; moved by transforms only; text written only when it
+ * changes; the HUD's boxes measured a few times a second, not each frame.
  */
 import type { Point } from "../client/camera";
 import { pingIconSvg } from "../client/looks/ping-looks";
 import { el, replay, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
-import { distanceText, markPlace, type PingMark } from "./ping-model";
+import { distanceText, markPlace, type KeepOut, type PingMark, type ScreenBox } from "./ping-model";
 
 /** How far in from the screen's edge a marker off it is held (CSS px). */
 export const EDGE_INSET = 44;
@@ -19,6 +21,11 @@ const RING_M = 1.15;
 const RING_BOX_HALF = 50;
 /** Opacity changes smaller than this are not written. */
 const OPACITY_STEP = 0.02;
+/** The HUD's boxes a tag keeps out of: what marks them, and how often they are measured (renders: reading a layout costs). */
+export const HUD_BAND = "data-hud-band";
+const MEASURE_EVERY = 8;
+/** What a tag reaches round its place (rem: css/pings.css): left of it, right of it, above its spot, half its height. */
+const TAG_REM = { left: 1.3, right: 11, above: 4, half: 1.3 } as const;
 
 interface MarkNode {
   readonly root: HTMLElement;
@@ -39,6 +46,8 @@ export class PingMarksView {
   private readonly nodes = new Map<number, MarkNode>();
   private readonly live = new Set<number>();
   private readonly write = new Writer();
+  private keepOut: KeepOut | undefined;
+  private sinceMeasured = MEASURE_EVERY;
 
   constructor(mount: HTMLElement) {
     this.root = el("div", "pingmarks");
@@ -56,11 +65,15 @@ export class PingMarksView {
     const live = this.live;
     live.clear();
     const ring = ((RING_M * metre) / RING_BOX_HALF).toFixed(3);
+    if (marks.length > 0 && ++this.sinceMeasured >= MEASURE_EVERY) {
+      this.sinceMeasured = 0;
+      this.keepOut = this.measure();
+    }
     for (const m of marks) {
       live.add(m.id);
       const n = this.nodeFor(m);
       const p = project(m.x, m.y);
-      const at = markPlace(p.x, p.y, w, h, EDGE_INSET);
+      const at = markPlace(p.x, p.y, w, h, EDGE_INSET, this.keepOut);
       n.root.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       if (n.off !== at.off) {
         n.off = at.off;
@@ -87,6 +100,22 @@ export class PingMarksView {
       n.root.remove();
       this.nodes.delete(id);
     }
+  }
+
+  /** The HUD's boxes along the top a tag keeps out of, where this layer sees them (none where the page cannot say). */
+  private measure(): KeepOut | undefined {
+    const doc = this.root.ownerDocument;
+    if (typeof this.root.getBoundingClientRect !== "function" || typeof doc?.querySelectorAll !== "function") return undefined;
+    const o = this.root.getBoundingClientRect();
+    const boxes: ScreenBox[] = [];
+    for (const n of doc.querySelectorAll<HTMLElement>(`[${HUD_BAND}]`)) {
+      const r = n.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) boxes.push({ left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top });
+    }
+    // Top first: a tag held under one may meet the next one down.
+    boxes.sort((a, b) => a.top - b.top);
+    const rem = (typeof getComputedStyle === "function" && parseFloat(getComputedStyle(doc.documentElement).fontSize)) || 16;
+    return { boxes, tag: { left: TAG_REM.left * rem, right: TAG_REM.right * rem, above: TAG_REM.above * rem, half: TAG_REM.half * rem } };
   }
 
   /** "Too many pings": the sim refused the local player's ping. */

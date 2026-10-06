@@ -47,7 +47,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { modeById, modeHasTools, respawnDelayOf } from "../sim/teams/modes";
+import { modeById, modeHasTools, modeHurries, respawnDelayOf } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -354,7 +354,7 @@ export class GameUi {
       this.hud.render(model, {
         hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
-        respawn: delay === null ? null : respawnModel(me, delay),
+        respawn: delay === null ? null : respawnModel(me, delay, modeHurries(ctx.sim.state.mode.id)),
         killer: delay === null ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       this.channel.render(me, frame.alpha);

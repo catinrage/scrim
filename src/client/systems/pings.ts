@@ -18,6 +18,7 @@ import { glareFade } from "../../ui/floaters";
 import { PingMarksView } from "../../ui/ping-marks";
 import { bombMarks } from "../strike/bomb-marks";
 import { beaconMarks } from "../beacon/marks";
+import { flagMarks } from "../ctf/flag-marks";
 import { pingMarks, type PingMark } from "../../ui/ping-model";
 import { PingWheelView } from "../../ui/ping-wheel";
 import type { Point } from "../camera";
@@ -140,6 +141,8 @@ function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId
   marks.push(...bombMarks(ctx.sim, eye, ctx.sim.state.time));
   // Beacon's light and the spot it rises at next (client/beacon/marks.ts): everyone's, marks like the pings'.
   marks.push(...beaconMarks(ctx.sim, eye, ctx.sim.state.time));
+  // Capture the Flag's flags (client/ctf/flag-marks.ts): both, for everyone — marks like the pings', in the same list.
+  marks.push(...flagMarks(ctx.sim, ctx.localId, me.team, eye, ctx.sim.state.time));
   return marks;
 }
 

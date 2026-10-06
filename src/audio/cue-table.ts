@@ -149,7 +149,9 @@ export type CueName =
   | "beacon"
   // appended (Nightfall — audio/synth-nightfall.ts): a Hollow's shriek as it rises, its breath close by; the night's stings
   | "hollow"
-  | "dread";
+  | "dread"
+  // appended (Capture the Flag's stings — audio/synth-ctf.ts): a flag taken, dropped, returned, captured
+  | "flag";
 
 export interface Cue {
   name: CueName;
@@ -383,6 +385,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // quieter, and is heard only close by (audio/breath-sounds.ts). The night's stings, in the head.
   hollow: { kind: "body", reach: r(7, 44), dur: 1.8, reverb: 0.35, around: true },
   dread: { kind: "ui", reach: r(1, 1), dur: 2.6, reverb: 0.2 },
+  // (Capture the Flag's stings) In the head, as Heist's are: a capture's longest.
+  flag: { kind: "ui", reach: r(1, 1), dur: 1.9, reverb: 0.14 },
 };
 
 export interface Point {
