@@ -31,6 +31,7 @@ import { removeRacks } from "../drops";
 import type { Soldier } from "../state";
 import type { ModeOptions } from "../teams/modes";
 import { score } from "../teams/teams";
+import { bombCarrier, clearBombs, issueBomb } from "./bomb-issue";
 import { botsBuy } from "./bots";
 import { countFunds, halfMoney, payRound, startMoney } from "./economy";
 import { otherSide, STRIKE_SIDE } from "./map";
@@ -106,7 +107,10 @@ function beginRound(ctx: SimContext, st: StrikeState, fresh: boolean): void {
   st.reason = "";
   st.objective = noObjective();
   st.botsBought = 0;
+  // The bomb a survivor carries through the round is his still, unless the sides have swapped (nobody keeps anything then).
+  const keeper = fresh ? -1 : bombCarrier(ctx);
   resetRound(ctx, st, fresh);
+  issueBomb(ctx, keeper);
   announce(ctx, st, "freeze", { value: st.freezeTime });
 }
 
@@ -169,6 +173,9 @@ function endMatch(ctx: SimContext, st: StrikeState, team: number, why: string): 
   st.phaseEnds = -1;
   st.champion = team;
   st.endedBy = why;
+  // The bomb goes with its last round, and so does what it said: nothing is live in a match that is over.
+  st.objective = noObjective();
+  clearBombs(ctx);
   announce(ctx, st, "match", { team, side: team >= 0 ? sideOf(ctx.state, team) : -1, value: team >= 0 ? ctx.state.teams[team]!.score : 0, note: why });
   ctx.emit("mode", { mode: ctx.state.mode.id, what: "end", winner: team, match: 1 });
 }
@@ -201,6 +208,8 @@ function afterRound(ctx: SimContext, st: StrikeState): void {
 export function tickStrike(ctx: SimContext, st: StrikeState): void {
   const now = ctx.state.time;
   if (st.phase === STRIKE_PHASE.Freeze) {
+    // The match's first round, or one whose attackers were not there yet: the bomb is handed out as soon as one is.
+    issueBomb(ctx);
     if (due(now, st)) goLive(ctx, st);
   } else if (st.phase === STRIKE_PHASE.Live) judge(ctx, st);
   else if (st.phase === STRIKE_PHASE.Over && due(now, st)) afterRound(ctx, st);

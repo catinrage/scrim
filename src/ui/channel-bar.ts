@@ -52,6 +52,9 @@ export const HELD_LABELS: Readonly<Record<string, string>> = {
   "power-on": "Restoring the power",
   "switch-off": "Switching off",
   "switch-on": "Switching on",
+  // Strike's bomb (sim/strike/bomb.ts): planted in a site, defused where it stands.
+  "plant-bomb": "Planting the bomb",
+  "defuse-bomb": "Defusing the bomb",
   // Work on a building (sim/build/labour.ts): with a wrench's Fire, or a held E.
   build: "Building",
   repair: "Repairing",

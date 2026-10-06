@@ -16,6 +16,7 @@ import { teamSees } from "../../sim/team-sight";
 import { AIM_HEIGHT } from "../../sim/types";
 import { glareFade } from "../../ui/floaters";
 import { PingMarksView } from "../../ui/ping-marks";
+import { bombMarks } from "../strike/bomb-marks";
 import { pingMarks, type PingMark } from "../../ui/ping-model";
 import { PingWheelView } from "../../ui/ping-wheel";
 import type { Point } from "../camera";
@@ -126,7 +127,7 @@ function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId
   const me = ownSoldier(ctx.sim, ctx.localId);
   if (!me) return [];
   const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
-  return pingMarks(ctx.sim.state, me, eye, frame.time, (target) => {
+  const marks = pingMarks(ctx.sim.state, me, eye, frame.time, (target) => {
     if (!icons.has(target)) {
       const icon = thingIcon(ctx, target);
       if (icon === null) return null;
@@ -134,6 +135,9 @@ function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId
     }
     return icons.get(target) ?? null;
   });
+  // Strike's bomb, planted or dropped (client/strike/bomb-marks.ts): marks like the pings', in the same list.
+  marks.push(...bombMarks(ctx.sim, eye, ctx.sim.state.time));
+  return marks;
 }
 
 /** The look's icon of entity `id` (a weapon on the floor: its gun's; one with a definition: its own), or null. */

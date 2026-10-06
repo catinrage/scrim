@@ -37,6 +37,68 @@
   color: var(--text-soft);
 }
 
+/* The bomb, over the money: who carries it, where it lies, its fuse once it is planted — toned by what it is: carried
+   and lying in the HUD's own amber, a fuse running in red, the last seconds of it quickening, defused in green. */
+.strike-bomb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--amber-hot);
+}
+
+.strike-bomb[hidden] {
+  display: none;
+}
+
+.strike-bomb::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0.6rem currentColor;
+}
+
+.strike-bomb[data-tone="drop"] {
+  color: var(--text-soft);
+}
+
+.strike-bomb[data-tone="planted"],
+.strike-bomb[data-tone="urgent"] {
+  color: #ff5a4d;
+}
+
+.strike-bomb[data-tone="planted"]::before {
+  animation: strike-bomb-blink 1s steps(1, end) infinite;
+}
+
+.strike-bomb[data-tone="urgent"]::before {
+  animation: strike-bomb-blink 0.3s steps(1, end) infinite;
+}
+
+.strike-bomb[data-tone="safe"] {
+  color: #5fe28a;
+}
+
+@keyframes strike-bomb-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strike-bomb::before {
+    animation: none !important;
+  }
+}
+
 /* The money: the vitals' own thin numerals, in the player's amber. */
 .strike-money {
   font-size: 1.75rem;

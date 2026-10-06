@@ -29,6 +29,7 @@ import { buyList, refusalText, type BuyListModel } from "../../../ui/buy-menu-mo
 import { keyLabels } from "../../../ui/key-labels";
 import { keyAction, type NavAction, type NavDevice } from "../../../ui/kit/nav";
 import { UiSounds, type UiSound } from "../../../ui/kit/sounds";
+import { bombLine } from "../../../ui/bomb-model";
 import { StrikeHud, type PurseModel } from "../../../ui/strike-hud";
 import { registerDebug } from "../../debug-ext";
 import { matchLayer } from "../../match-layer";
@@ -177,7 +178,7 @@ export function strikeSystem(): ClientSystem {
       if (st && me) {
         const side = sideOf(ctx.sim.state, me.team);
         const here = st.buyAnywhere !== 0 || buyZoneAt(ctx.sim.map.data, side, me.x, me.y) !== null;
-        purse = { money: me.money, free: st.freeMoney !== 0, place: me.alive ? placeName(ctx, me.x, me.y) : "", buy: !ctx.watch && me.alive && here && buyOpen(now, st), left: buyLeft(now, st) };
+        purse = { money: me.money, free: st.freeMoney !== 0, place: me.alive ? placeName(ctx, me.x, me.y) : "", buy: !ctx.watch && me.alive && here && buyOpen(now, st), left: buyLeft(now, st), bomb: bombLine(ctx.sim, me, now) };
       } else purse = null;
       // The list: for a living player of a match that is on (whoever only watches one buys nothing).
       const able = !ctx.watch && !!st && !!me && me.alive && strikeOn(st);

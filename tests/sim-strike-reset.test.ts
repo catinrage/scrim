@@ -13,6 +13,7 @@ import { held } from "../src/sim/items/inventory";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import type { Sim } from "../src/sim/sim";
 import { createBotBrain, type Soldier } from "../src/sim/state";
+import { BOMB_KIND } from "../src/sim/strike/bomb-types";
 import { buy } from "../src/sim/strike/buy";
 import { STANDBY } from "../src/sim/strike/reset";
 import { STRIKE_PHASE } from "../src/sim/strike/types";
@@ -46,7 +47,8 @@ describe("what the round before left in the world", () => {
     expect(strike(sim).phase).toBe(STRIKE_PHASE.Over);
     expect([sim.world.all(AREA).length, sim.world.all(PROJECTILE).length, sim.world.all(PICKUP).map((p) => p.item.def).sort()]).toEqual([1, 1, ["m4a4", "usp-s"]]);
     const log = until(sim, STRIKE_PHASE.Freeze);
-    expect(sim.state.entities.filter((e) => kindOf(e).roundScoped)).toEqual([]);
+    // (The new round's own bomb, handed out in its freeze, is all there is.)
+    expect(sim.state.entities.filter((e) => kindOf(e).roundScoped && e.kind !== BOMB_KIND).map((e) => e.kind)).toEqual([]);
     expect([sim.world.all(AREA).length, sim.world.all(PROJECTILE).length, sim.world.all(PICKUP).length]).toEqual([0, 0, 0]);
     expect(of(log, "explode")).toEqual([]);
     expect(of(log, "smokeEnd").length).toBe(1);
