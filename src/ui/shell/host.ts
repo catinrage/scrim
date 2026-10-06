@@ -18,7 +18,7 @@
 import { HOST_LIMITS, HOST_PORT, type HostSetup } from "../../client/desktop-api";
 import { clockText, dayPart } from "../format";
 import type { GameEntry } from "./games";
-import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
+import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
 
 /** A game being set up to host. */
 export interface HostDraft {
@@ -61,13 +61,19 @@ export interface HostRow {
 const seatsText = (n: number): string => (n === 0 ? "No seats" : `${n} seat${n === 1 ? "" : "s"}`);
 const nameOf = (list: readonly { readonly id: string; readonly name: string }[], id: string): string => list.find((x) => x.id === id)?.name ?? id;
 
-/** The rows the menu prints for a draft, in order: the map, a row of seats a side, the difficulty, the hour, the weather, the most players. (The port is a line to type on, after them.) */
+/**
+ * The rows the menu prints for a draft, in order: the game's form where it has several (Play's "Match": a short match,
+ * practice), the map, a row of seats a side, the difficulty, the hour, the weather, the most players. (The port is a
+ * line to type on, after them.)
+ */
 export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = setupChoices()): HostRow[] {
   const { setup } = draft;
   const maps = mapsOf(c, game.id);
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
   const single = game.teams.length === 1;
+  const forms = game.variants ?? [];
   return [
+    ...(forms.length > 1 ? [{ field: "variant" as const, label: "Match", note: "", value: variantOf(setup, game)?.name ?? "", less: true, more: true }] : []),
     { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: maps.length > 1, more: maps.length > 1 },
     ...game.teams.map((team, t): HostRow => {
       const n = setup.bots[t] ?? 0;
@@ -80,13 +86,13 @@ export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = se
   ];
 }
 
-/** `draft` with row `field` stepped by `dir`; the same object when the step changes nothing. */
-export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: SetupChoices = setupChoices()): HostDraft {
+/** `draft` with row `field` stepped by `dir`; the same object when the step changes nothing. `game`: the game being hosted — its forms are what the "Match" row steps through. */
+export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants">): HostDraft {
   if (field === "players") {
     const players = Math.min(HOST_LIMITS.players, Math.max(1, draft.players + dir));
     return players === draft.players ? draft : { ...draft, players, error: "" };
   }
-  const setup = adjustSetup(draft.setup, field, dir, c);
+  const setup = adjustSetup(draft.setup, field, dir, c, game);
   return setup === draft.setup ? draft : { ...draft, setup, error: "" };
 }
 
@@ -105,12 +111,18 @@ export const hostName = (player: string): string => {
   return name === "" || name === "Player" ? "A game of Scrim" : `${name}${/s$/i.test(name) ? "'" : "'s"} game`;
 };
 
-/** The setup the app is asked to host for `draft` (src/client/desktop-api.ts `HostSetup`), under the name of player `player` — or what is wrong with the draft. */
-export function hostSetup(draft: HostDraft, player: string): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
+/**
+ * The setup the app is asked to host for `draft` (src/client/desktop-api.ts `HostSetup`), under the name of player
+ * `player` — or what is wrong with the draft. `game`: the game hosted — the form picked is its mode (practice: a mode of
+ * its own) and its score and time limits, as Play's address says them (setup.ts `matchUrl`).
+ */
+export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
   const port = /^\d{1,5}$/.test(draft.port) ? Number(draft.port) : Number.NaN;
   if (!(port >= HOST_LIMITS.portMin && port <= HOST_LIMITS.portMax)) return { error: PORT_ERROR };
   const { setup } = draft;
-  return { setup: { mode: setup.mode, map: setup.map, bots: [...setup.bots], difficulty: setup.difficulty, hour: setup.hour, weather: setup.weather, maxPlayers: draft.players, port, name: hostName(player) } };
+  const form = game ? variantOf(setup, game) : undefined;
+  const limits = { ...(form?.options?.scoreLimit !== undefined ? { limit: form.options.scoreLimit } : {}), ...(form?.options?.timeLimit !== undefined ? { minutes: form.options.timeLimit / 60 } : {}) };
+  return { setup: { mode: form?.mode ?? setup.mode, map: setup.map, bots: [...setup.bots], difficulty: setup.difficulty, hour: setup.hour, weather: setup.weather, maxPlayers: draft.players, port, name: hostName(player), ...limits } };
 }
 
 /** What stands beside the rows: before a game is hosted, what the host should know. */

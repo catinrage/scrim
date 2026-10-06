@@ -93,7 +93,7 @@ describe("the seats' rule", () => {
   });
 
   test("the modes say whether they can be played over a link: the deathmatches and the sandbox can, a heist cannot yet", () => {
-    expect(Object.keys(modes()).filter((id) => !id.startsWith("test-") && modeLinks(id))).toEqual(["sandbox", "tdm", "dm", "beacon", "nightfall", "ctf"]);
+    expect(Object.keys(modes()).filter((id) => !id.startsWith("test-") && modeLinks(id))).toEqual(["sandbox", "tdm", "dm", "strike", "strike-practice", "beacon", "nightfall", "ctf"]);
     expect([modeLinks("heist"), modeLinks("no-such-mode")]).toEqual([false, false]);
   });
 });
