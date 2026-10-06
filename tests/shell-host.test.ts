@@ -49,22 +49,24 @@ describe("Host a game, in the menu", () => {
     expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 7, { mark: "03", title: "Host a game", trail: ["Main"] }]);
   });
 
-  test("Strike: its forms first — the match, the short one, practice —, then Dust Yard and five seats a side; each form hosted as itself", () => {
+  test("Strike: its forms first — the match, the short one, practice —, then Dust Strike and five seats a side; each form hosted as itself", () => {
     const strike = run(atHosts(), [nav("down"), nav("down"), nav("down"), nav("accept")]).state;
     expect(hostGameOf(strike, data)?.id).toBe("strike");
     const rows = hostRowsOf(strike, data);
-    expect(rows.map((r) => `${r.field}=${r.value}`)).toEqual(["variant=Competitive · first to 13", "map=Dust Yard", "bots:0=5 seats", "bots:1=5 seats", "difficulty=Normal", "hour=18:00 · Golden hour", "weather=Clear", "players=8"]);
+    expect(rows.map((r) => `${r.field}=${r.value}`)).toEqual(["variant=Competitive · first to 13", "map=Dust Strike", "bots:0=5 seats", "bots:1=5 seats", "difficulty=Normal", "hour=18:00 · Golden hour", "weather=Clear", "players=8"]);
     // Its own map and its forms step as Play's do; Host asks for the form's own mode and limits.
     const hosted = (s: ShellState) => (run(s, [{ type: "point", row: hostRowsOf(s, data).length + 1 }, nav("accept")]).effects.find((e) => e.type === "host") as Extract<ShellEffect, { type: "host" }>).setup;
-    expect(hosted(strike)).toEqual({ mode: "strike", map: "dust-yard", bots: [5, 5], difficulty: "normal", hour: 18, weather: "clear", maxPlayers: 8, port: 4477, name: "Ada's game" });
+    expect(hosted(strike)).toEqual({ mode: "strike", map: "dust-strike", bots: [5, 5], difficulty: "normal", hour: 18, weather: "clear", maxPlayers: 8, port: 4477, name: "Ada's game" });
     const short = run(strike, [{ type: "step", row: 0, dir: 1 }]).state;
     expect(hostRowsOf(short, data)[0]!.value).toBe("Short · first to 7");
     expect(hosted(short)).toMatchObject({ mode: "strike", limit: 7 });
     const practice = run(short, [{ type: "step", row: 0, dir: 1 }]).state;
     expect(hosted(practice)).toMatchObject({ mode: "strike-practice", bots: [5, 5] });
     expect(hosted(practice).limit).toBeUndefined();
-    const there = run(strike, [{ type: "step", row: 1, dir: 1 }]).state;
-    expect([hostRowsOf(there, data)[1]!.value, hosted(there).map]).toEqual(["Dust Strike", "dust-strike"]);
+    // Another of the maps that suit it, the yard among them.
+    const yard = (s: ShellState): ShellState => (hosted(s).map === "dust-yard" ? s : yard(run(s, [{ type: "step", row: 1, dir: 1 }]).state));
+    const there = yard(strike);
+    expect([hostRowsOf(there, data)[1]!.value, hosted(there).map]).toEqual(["Dust Yard", "dust-yard"]);
     // What the app's own check takes: the form's limits too — none past their ranges.
     for (const s of [strike, short, practice, there]) expect(cleanHostSetup(hosted(s))).toEqual(hosted(s));
     expect(cleanHostSetup({ ...hosted(short), limit: 7.5 })).toBeNull();
