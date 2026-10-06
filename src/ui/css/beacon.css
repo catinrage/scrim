@@ -1,0 +1,257 @@
+/*
+ * Beacon's instruments (ui/beacon-hud.ts): under the match bar, the two bars toward the limit with the ring's chip
+ * between them and the move line under it; in the middle of the screen, the light's news for a moment. The UI kit's
+ * family (ui/kit/tokens.css: its ink, bone and gold, Tektur condensed for display, small print, hairlines, corners cut
+ * as the logo's strokes are), at the HUD's own scale: 1em here is the HUD's rem.
+ *
+ * What moves, moves by transform and opacity.
+ */
+.beacon {
+  /* The other side's: the alarm's red, warm, so it sits with the gold. */
+  --bc-theirs: #ff5b47;
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------------- the strip */
+
+.bc-strip {
+  position: absolute;
+  top: calc(var(--gutter) + 4.25rem);
+  left: 50%;
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28em;
+  text-shadow: var(--k-legible);
+  animation: fade-in 0.5s ease-out both;
+}
+
+/* A pool of shade behind it: the beacon's lit floor is bright, and the small print must hold over it. */
+.bc-strip::before {
+  content: "";
+  position: absolute;
+  inset: -0.7em -3.5em -0.9em;
+  background: radial-gradient(farthest-side, rgba(var(--k-ink-rgb), 0.62), rgba(var(--k-ink-rgb), 0.4) 55%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+#ui.has-mode-banner .bc-strip {
+  visibility: hidden;
+}
+
+/* The sandbox's rule chips step down under the strip. */
+#ui.has-mode:has(.beacon:not([hidden])) .hud-status {
+  top: calc(var(--gutter) + 8rem);
+}
+
+.bc-bars {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+
+/* A bar: a hairline track, its fill in the team's colour from the outer end toward the middle. */
+.bc-bar {
+  --team: var(--k-bone);
+  --fill: 0;
+  position: relative;
+  width: 9.6em;
+  height: 0.44em;
+  background: rgba(235, 228, 211, 0.14);
+  box-shadow: inset 0 0 0 var(--k-hair) rgba(235, 228, 211, 0.12);
+  clip-path: polygon(0.2em 0, 100% 0, calc(100% - 0.2em) 100%, 0 100%);
+  overflow: hidden;
+}
+
+.bc-bar-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 70%, transparent), var(--team));
+  box-shadow: 0 0 0.6em color-mix(in srgb, var(--team) 60%, transparent);
+  transform: scaleX(var(--fill));
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+/* The second bar fills from its right end, toward the middle. */
+.bc-bar[data-side="1"] .bc-bar-fill {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--team) 70%, transparent), var(--team));
+  transform-origin: right center;
+}
+
+.bc-bar[data-mine="1"] {
+  box-shadow: inset 0 0 0 var(--k-hair) color-mix(in srgb, var(--k-gold) 55%, transparent);
+}
+
+/* --------------------------------------------------------- the ring's chip */
+
+.bc-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42em;
+  min-width: 6.4em;
+  margin: 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 0.86em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+
+/* The light: a small diamond, lit in the chip's colour. */
+.bc-ring-mark {
+  flex: none;
+  width: 0.56em;
+  height: 0.56em;
+  background: currentColor;
+  rotate: 45deg;
+  box-shadow: 0 0 0.6em currentColor;
+}
+
+.bc-ring[data-tone="yours"] {
+  color: var(--k-gold);
+}
+
+.bc-ring[data-tone="theirs"] {
+  color: var(--bc-theirs);
+}
+
+.bc-ring[data-tone="contested"] {
+  color: var(--k-bone);
+}
+
+.bc-ring[data-tone="contested"] .bc-ring-mark {
+  animation: bc-beat 0.6s ease-in-out infinite alternate;
+}
+
+.bc-ring[data-tone="moving"] .bc-ring-mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 max(1px, 0.09em) currentColor;
+}
+
+@keyframes bc-beat {
+  from {
+    opacity: 0.35;
+  }
+}
+
+.bc-move {
+  margin: 0;
+  font-size: 0.66em;
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.bc-move:empty {
+  display: none;
+}
+
+.bc-move[data-urgent="1"] {
+  color: var(--k-gold-hot);
+}
+
+/* The player stands in the light: it is seen from far off there. */
+.bc-lit {
+  margin: 0;
+  padding: 0.18em 0.6em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--k-ink);
+  background: var(--k-gold);
+  clip-path: polygon(0.3em 0, 100% 0, calc(100% - 0.3em) 100%, 0 100%);
+  text-shadow: none;
+}
+
+/* ------------------------------------------------------------- the callout */
+
+.bc-callout {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  text-align: center;
+  text-shadow: var(--k-legible);
+  opacity: 0;
+}
+
+.bc-callout::before {
+  content: "";
+  position: absolute;
+  inset: -1.1em -4.5em -1.2em;
+  background: radial-gradient(farthest-side, rgba(var(--k-ink-rgb), 0.55), rgba(var(--k-ink-rgb), 0.3) 55%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+/* In: up and into view; it holds there until the HUD lets it go (`is-leaving`: a fade). */
+.bc-callout.is-on {
+  opacity: 1;
+  animation: bc-callout-in var(--k-mid) var(--k-ease) both;
+}
+
+.bc-callout.is-leaving {
+  opacity: 0;
+  transition: opacity 0.4s ease-in;
+}
+
+@keyframes bc-callout-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+
+.bc-callout-title {
+  margin: 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2.1em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.bc-callout-line {
+  margin: 0;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+.bc-callout-line:empty {
+  display: none;
+}
+
+.bc-callout[data-tone="move"] .bc-callout-title,
+.bc-callout[data-tone="yours"] .bc-callout-title {
+  color: var(--k-gold);
+}
+
+.bc-callout[data-tone="theirs"] .bc-callout-title {
+  color: var(--bc-theirs);
+}

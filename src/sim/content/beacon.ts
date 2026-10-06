@@ -43,14 +43,15 @@ export const BEACON_RESPAWN = 5;
 export const BEACON_PICK = { fair: 16, near: 24, nearFloor: 0.2 } as const;
 
 /**
- * The hours a match of it is played at (its environment: sim/environment.ts): dusk by default — the last light, a
- * thin moon, so what stands in the beacon's pool is seen from far off and what does not is lost past a dozen metres
- * (`gloom` ≈ 0.45) —; the night (≈ 6 m); the day (the dark hides nobody).
+ * The hours a match of it is played at (its environment: sim/environment.ts): dusk by default — the last of the light
+ * and a thin moon, so what stands in the beacon's pool is seen from far off and what does not is lost past eight or
+ * nine metres (`gloom` ≈ 0.58) —; the night (≈ 7 m); the day (the dark hides nobody). The setup's Time row steps from
+ * the mode's own hour.
  */
 export const BEACON_HOURS = {
-  dusk: { hour: 19.75, moonlight: 0.2 },
-  night: { hour: 22, moonlight: 0.2 },
-  day: { hour: 13, moonlight: 0.2 },
+  dusk: { hour: 20, moonlight: 0.35 },
+  night: { hour: 22, moonlight: 0.3 },
+  day: { hour: 13, moonlight: 0.35 },
 } as const;
 
 /** The field lantern: a storm lantern's globe on a tall tripod, its pool 6 m across. */

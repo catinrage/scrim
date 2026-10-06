@@ -8,6 +8,7 @@
 import { HEIST_MODE } from "../../sim/heist/types";
 import { STRIKE_MODE, STRIKE_PRACTICE_MODE } from "../../sim/strike/types";
 import type { Tip } from "./deck";
+import { BEACON_TIPS } from "./tips-beacon";
 
 const HEIST = [HEIST_MODE] as const;
 const STRIKE = [STRIKE_MODE] as const;
@@ -108,4 +109,4 @@ const STRIKE_TIPS: readonly Tip[] = [
 ];
 
 /** Every tip, in the order each pool goes round. */
-export const TIPS: readonly Tip[] = [...GENERAL, ...HEIST_TIPS, ...STRIKE_TIPS];
+export const TIPS: readonly Tip[] = [...GENERAL, ...HEIST_TIPS, ...STRIKE_TIPS, ...BEACON_TIPS];

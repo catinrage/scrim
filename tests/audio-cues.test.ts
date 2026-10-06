@@ -216,7 +216,8 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   money: [],
   bomb: [],
   roundReset: [],
-  beacon: [],
+  // Beacon's light taken by the other side: its sting in the head (audio/cues-beacon.ts).
+  beacon: ["beacon"],
   backblast: [],
   seat: [],
   supply: ["equip"],
