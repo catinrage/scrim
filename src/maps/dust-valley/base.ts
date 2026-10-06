@@ -111,6 +111,8 @@ function spawnYard(b: MapBuilder): void {
   // The task force's rifle on the first rack (CS: the counter-terrorists' M4).
   b.prop("rack", 7.6, 75.5, { rot: 0, weapon: "m4a4" });
   b.prop("rack", 7.6, 79.5, { rot: 0, weapon: "longshot" });
+  // (The old M1 Garand, between the Longshot and the shotgun.)
+  b.prop("rack", 7.6, 81.5, { rot: 0, weapon: "garand" });
   // (CS: the counter-terrorists' own shotgun.)
   b.prop("rack", 7.6, 83.5, { rot: 0, weapon: "mag7" });
   for (const [x, y] of [[11, 75], [14, 77], [11, 79], [14, 81], [11, 83], [17, 79]] as const) b.spawn(1, x, y, 0);

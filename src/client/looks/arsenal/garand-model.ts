@@ -49,9 +49,11 @@ export const GARAND_MODEL: ModelDef = {
     // The stock's belly under the receiver, the wrist's swell behind the trigger guard, and the long forend.
     box(-0.07, 0.2, { mat: "wood", w: 0.018, h: 0.019, z: 0.027, bevel: 0.007 }),
     box(-0.06, 0.0, { mat: "wood", w: 0.0165, h: 0.017, h1: 0.025, z: 0.012, bevel: 0.008, turn: { pitch: -0.2 } }),
-    box(0.2, 0.56, { mat: "wood", w: 0.0182, w1: 0.0158, h: 0.0175, h1: 0.0145, z: 0.033, bevel: 0.007 }),
-    // The trigger guard's steel loop under the stock, and the trigger.
-    box(0.005, 0.078, { mat: "parkerized", w: 0.0062, h: 0.0035, z: 0.004, bevel: 0.0015 }),
+    box(0.2, 0.56, { mat: "wood", w: 0.0195, w1: 0.017, h: 0.0175, h1: 0.0145, z: 0.033, bevel: 0.007 }),
+    // The trigger guard's steel bow under the stock (its bottom bar, its front and back), and the trigger.
+    box(0.004, 0.084, { mat: "parkerized", w: 0.0058, h: 0.0024, z: -0.011, bevel: 0.0012 }),
+    box(0.074, 0.086, { mat: "parkerized", w: 0.0058, h: 0.009, z: -0.002, bevel: 0.0015 }),
+    box(0.002, 0.012, { mat: "parkerized", w: 0.0058, h: 0.009, z: -0.002, bevel: 0.0015 }),
     trigger(0.034, 0.014),
     // The receiver: parkerised, its heel with the aperture sight, the sight's two knobs either side.
     box(-0.025, 0.205, { mat: "parkerized", w: 0.0132, h: 0.0165, z: 0.051, bevel: 0.003 }),
@@ -66,18 +68,18 @@ export const GARAND_MODEL: ModelDef = {
     tube(0.15, 0.6, { mat: "parkerized", r: 0.0045, y: 0.0135, z: 0.041, solid: true, bevel: 0.0012, ...ACTION }),
     box(0.158, 0.184, { mat: "parkerized", w: 0.0065, h: 0.008, y: 0.021, z: 0.05, bevel: 0.002, ...ACTION }),
     // The handguards over the barrel, rear and front, and the steel bands.
-    box(0.205, 0.33, { mat: "wood", w: 0.0128, h: 0.0085, z: 0.064, bevel: 0.006 }),
-    box(0.334, 0.54, { mat: "wood", w: 0.0124, w1: 0.0118, h: 0.0082, z: 0.063, bevel: 0.006 }),
-    box(0.33, 0.338, { mat: "parkerized", w: 0.0136, h: 0.009, z: 0.064, bevel: 0.002 }),
+    box(0.205, 0.33, { mat: "wood", w: 0.0142, h: 0.0088, z: 0.064, bevel: 0.006 }),
+    box(0.334, 0.54, { mat: "wood", w: 0.0138, w1: 0.013, h: 0.0085, z: 0.063, bevel: 0.006 }),
+    box(0.33, 0.338, { mat: "parkerized", w: 0.015, h: 0.0095, z: 0.064, bevel: 0.002 }),
     box(0.54, 0.562, { mat: "parkerized", w: 0.0172, h: 0.026, z: 0.047, bevel: 0.003 }),
     // The bare barrel ahead of the stock, the gas cylinder round its muzzle end, the lug under it.
     ...barrel(0.2, 0.735, { r: 0.0088, r1: 0.0078, z: 0.05, mat: "parkerized" }),
-    tube(0.6, 0.735, { mat: "parkerized", r: 0.0118, z: 0.046, solid: true, bevel: 0.0025 }),
+    tube(0.6, 0.735, { mat: "parkerized", r: 0.0138, z: 0.045, solid: true, bevel: 0.0025 }),
     box(0.62, 0.65, { mat: "parkerized", w: 0.0052, h: 0.0085, z: 0.027, bevel: 0.0015 }),
     // The front sight's blade between its two protective ears.
-    box(0.712, 0.73, { mat: "parkerized", w: 0.0028, h: 0.012, z: 0.069, bevel: 0.001 }),
-    box(0.708, 0.734, { mat: "parkerized", w: 0.0025, h: 0.01, y: 0.0085, z: 0.066, bevel: 0.001 }),
-    box(0.708, 0.734, { mat: "parkerized", w: 0.0025, h: 0.01, y: -0.0085, z: 0.066, bevel: 0.001 }),
+    box(0.71, 0.73, { mat: "parkerized", w: 0.003, h: 0.0145, z: 0.071, bevel: 0.001 }),
+    box(0.706, 0.734, { mat: "parkerized", w: 0.0028, h: 0.0125, y: 0.0095, z: 0.068, bevel: 0.001 }),
+    box(0.706, 0.734, { mat: "parkerized", w: 0.0028, h: 0.0125, y: -0.0095, z: 0.068, bevel: 0.001 }),
     ...muzzle("crown", 0.735, 0.75, { r: 0.0092, z: 0.05, mat: "parkerized" }),
     // The sling swivels: at the front band, and under the butt.
     box(0.546, 0.556, { mat: "steel", w: 0.006, h: 0.006, z: 0.016, bevel: 0.002 }),

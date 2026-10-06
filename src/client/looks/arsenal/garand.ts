@@ -19,7 +19,7 @@ type RGB = [number, number, number];
 
 const BRASS: RGB = [0.88, 0.56, 0.16];
 /** The clip's parkerised spring steel, dark grey. */
-const CLIP_STEEL: RGB = [0.11, 0.11, 0.1];
+const CLIP_STEEL: RGB = [0.17, 0.17, 0.155];
 /** A full-power rifle round's exit wound: the auto-snipers'. */
 const SPLASH: SplashLook = { spread: 0.46, wound: 0.24, count: 150, size: 0.018, mist: 0.9, core: 0.75, drips: [3, 5], dripLength: [0.3, 1.0], dripWidth: 0.009, foot: 0.36, footChance: 1 };
 
