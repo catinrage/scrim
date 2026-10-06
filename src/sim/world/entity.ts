@@ -273,6 +273,23 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * (a door shut and locked again, a dummy standing whole, a truck where the map parked it).
    */
   restore?(ctx: SimContext, e: E, was: Readonly<E>): boolean;
+  // appended (Beacon: a light that stands in the world — sim/lamps/kind-lamps.ts)
+  /**
+   * The lamp it is now, as the dark rule reads a lamp (sim/dark-sight.ts): where its light hangs (z over the floor at
+   * 0), how far it shines (its bright pool is DARK_SIGHT.lamp of that), a cone's aim or none (all round). Null: it gives
+   * no light now. Absent: it never does.
+   */
+  readonly lamp?: (ctx: SimRead, e: V) => KindLamp | null;
+}
+
+/** A lamp an entity is (`EntityKindDef.lamp`): as the dark rule reads a map's lamp (sim/lamps/lamps.ts `MapLamp`). */
+export interface KindLamp {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  /** A cone's aim (a unit vector), or null: it shines all round. */
+  readonly cone: { readonly x: number; readonly y: number } | null;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

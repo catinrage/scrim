@@ -144,7 +144,9 @@ export type CueName =
   // appended (Strike's bomb — audio/synth-strike.ts): a beep of its fuse; the plant's tape, the defuse's cutters
   | "bomb"
   // appended (an en-bloc clip thrown out of a rifle — audio/synth-clip.ts): an M1 Garand's ping
-  | "clip";
+  | "clip"
+  // appended (Beacon — audio/synth-beacon.ts): the lantern catching and dying; the light's stings and its last ticks
+  | "beacon";
 
 export interface Cue {
   name: CueName;
@@ -370,6 +372,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },
+  // (Beacon) The lantern catching and dying, heard across a yard; its stings and ticks are in the head (not placed).
+  // Each variant merges by itself.
+  beacon: { kind: "foley", reach: r(6, 46), dur: 1.4, reverb: 0.25, byVariant: true },
 };
 
 export interface Point {

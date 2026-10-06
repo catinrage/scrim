@@ -20,6 +20,7 @@ import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
 import { bombBeepCues } from "./cues-strike";
+import { beaconCues } from "./cues-beacon";
 import { bounceGain } from "./surfaces";
 import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
@@ -325,6 +326,8 @@ const HANDLERS: Handlers = {
   bomb: silent,
   // A round's world reset is no sound of its own (the freeze's sting is the mode's: `strike`).
   roundReset: silent,
+  // Beacon's light moved on, or its ring changed hands (sim/beacon/): the lantern catching and dying, the light's stings (audio/cues-beacon.ts).
+  beacon: beaconCues,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

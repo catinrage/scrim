@@ -20,6 +20,7 @@ import { BUILD_SOUNDS } from "./catalog-build";
 import { LIGHT_SOUNDS } from "./catalog-light";
 import { SONIC_SOUNDS } from "./catalog-sonic";
 import { STRIKE_SOUNDS } from "./catalog-strike";
+import { BEACON_SOUNDS } from "./catalog-beacon";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -170,6 +171,8 @@ export const SOUNDS: readonly SoundSpec[] = [
   ...BUILD_SOUNDS,
   // Strike's bomb: its beeps, the plant's tape, the defuse's cutters (catalog-strike.ts).
   ...STRIKE_SOUNDS,
+  // Beacon: the lantern catching and dying, the light's stings and its last ticks (catalog-beacon.ts).
+  ...BEACON_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

@@ -34,6 +34,7 @@ import { PULSE_KIND } from "../pulse";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND } from "../forces/held";
 import { BOMB } from "../strike/bomb";
+import { BEACON } from "../beacon/beacon";
 import type { KnownEntity } from "../known";
 import type { AnyKindDef, Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -88,6 +89,8 @@ function fill(): void {
   add(FORCE_KIND);
   // appended (Strike's bomb: carried, dropped, planted, defused — stepping with what is deployed)
   add(BOMB);
+  // appended (Beacon's lanterns: one on every beacon spot, the one that burns a lamp of the dark rule's; they never step)
+  add(BEACON);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

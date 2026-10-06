@@ -214,6 +214,7 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   const form = variantOf(setup, game);
   q.set("mode", form?.mode ?? setup.mode);
   if (form?.options?.scoreLimit !== undefined) q.set("limit", String(form.options.scoreLimit));
+  if (form?.options?.timeLimit !== undefined) q.set("minutes", String(form.options.timeLimit / 60));
   if (setup.map !== game.map) q.set("map", setup.map);
   if (!sameRoster(setup.bots, game.bots)) q.set("bots", setup.bots.join("v"));
   if (setup.difficulty !== base.difficulty) q.set("difficulty", setup.difficulty);

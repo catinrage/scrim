@@ -427,6 +427,8 @@ export const EVENT_RULES: Rules = {
   bomb: { to: bombClass, of: (e) => [e.by], side: (e) => ({ id: e.by, team: e.team }), at: (e, o) => put(o, e.x, e.y, BOMB_Z), sound: 0 },
   // A round's world reset is everyone's: every client forgets the round before's marks with it.
   roundReset: PUBLIC,
+  // Beacon: where the light burns, where it goes next and who holds its ring are everyone's (objective information).
+  beacon: PUBLIC,
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,
