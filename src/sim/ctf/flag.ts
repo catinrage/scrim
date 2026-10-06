@@ -192,10 +192,32 @@ function drop(ctx: SimContext, e: FlagEntity, def: FlagDef, s: Soldier | null, w
     endStatus(ctx, s, def.burden, why);
   }
   e.z = 0;
+  onFloor(ctx, e);
   flagNews(ctx, FLAG_NEWS.Dropped, e, { by, side: s?.team ?? -1, note: why });
   // Where nobody can walk back to its stand from, it does not lie: it goes home.
   const base = baseIndex(ctx, e.team);
   if (base >= 0 && !reachable(ctx.map, base, e.x, e.y)) goHome(ctx, e, -1, FLAG_RETURN.Reach);
+}
+
+/** A flag let go of over something solid (its carrier up on a block, a deck) lies on the open floor next to it, if there is any within a step. */
+function onFloor(ctx: SimContext, e: FlagEntity): void {
+  const tx = Math.floor(e.x);
+  const ty = Math.floor(e.y);
+  if (ctx.map.isWalkable(tx, ty)) return;
+  let best = Number.POSITIVE_INFINITY;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!ctx.map.isWalkable(tx + dx, ty + dy)) continue;
+      const x = tx + dx + 0.5;
+      const y = ty + dy + 0.5;
+      const d = smath.hypot(x - e.x, y - e.y);
+      if (d < best) {
+        best = d;
+        e.x = x;
+        e.y = y;
+      }
+    }
+  }
 }
 
 /** The index of team `team`'s base among the map's (-1: it has none). */

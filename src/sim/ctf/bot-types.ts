@@ -47,16 +47,27 @@ export interface CtfMind {
   /** The defender's spot round its flag (an index; -1: none chosen yet), and how many spots it has given up on. */
   spot: number;
   skip: number;
+  /** The run its way point is for (a TASK: "attack", "carry"; "": none drawn yet). */
+  viaRun: string;
+  /** News it has yet to act on: the task the flags call it to (""; none), and the sim time it acts (s: its difficulty's `decide`). */
+  next: string;
+  nextAt: number;
+  /** Its attack's wait outside the enemy's base for a team mate: the sim time it began (s; STAGE.None: not waiting yet; STAGE.Gone: it went in). */
+  stagedAt: number;
 }
 
+/** A mind's `stagedAt` beside a time: not waiting yet, and gone in. */
+export const STAGE = { None: -1, Gone: -2 } as const;
+
 export function createCtfMind(match: number, role: string): CtfMind {
-  return { match, role, task: role === ROLE.Defend ? TASK.Defend : TASK.Attack, via: -1, viaDone: false, x: -1, y: -1, face: 0, legX: -1, legY: -1, spot: -1, skip: 0 };
+  const task = role === ROLE.Defend ? TASK.Defend : TASK.Attack;
+  return { match, role, task, via: -1, viaDone: false, x: -1, y: -1, face: 0, legX: -1, legY: -1, spot: -1, skip: 0, viaRun: "", next: "", nextAt: 0, stagedAt: STAGE.None };
 }
 
 /** The numbers Capture the Flag's bots play by (how well they fight is their difficulty's: sim/bot-difficulty.ts). */
 export const CTF_BOTS = {
   /** The share of a team (players too) whose bots defend, and the fewest defenders of a team of two or more bots. */
-  defend: 0.4,
+  defend: 0.25,
   fewestDefenders: 1,
   /** A run goes by a way point with this chance (else the straight way), one whose detour is at most this share of the straight way. */
   viaChance: 0.75,
@@ -89,6 +100,13 @@ export const CTF_BOTS = {
   waitNear: 2,
   /** With its own flag taken, this share of its attackers turns to hunt the taker (all of them when its team holds the enemy's flag). */
   hunt: 0.5,
+  /** An attack waits this far (m, by the way) from the enemy's stand for `group` of its team there, at the most `stageWait` s; then it goes in. */
+  stage: 16,
+  group: 2,
+  stageWait: 6,
+  /** A base is held when the team saw an enemy within `heldNear` m of its flag in the last `heldFresh` s. */
+  heldNear: 14,
+  heldFresh: 8,
   /** A sound farther than this (m) from where it is going is not worth looking into (a carrier, a returner: never). */
   leash: 14,
 } as const;

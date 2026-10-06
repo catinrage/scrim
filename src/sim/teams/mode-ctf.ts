@@ -10,8 +10,9 @@
  * - **What each side may know**: both flags — home, carried and by whom, dropped and its clock — are everyone's (the
  *   flag is known everywhere: sim/interest/kinds.ts), as CS shows a planted bomb; the carrier's body is drawn only
  *   where it is seen. The mode's state is all public (no `project`).
- * - **Respawns** after `respawn` s (5), Space does not cut the wait short (`hurry`), at the team's spawns in turn,
- *   with Team Deathmatch's kit (the sandbox's: the primary asked for, a sidearm, a knife, one of each grenade). A
+ * - **Respawns** after `respawn` s (5), Space does not cut the wait short (`hurry`), at the team's spawn point farthest
+ *   from the nearest enemy (sim/ctf/spawn.ts: one who has just taken a flag is not shot by a body that appeared beside
+ *   him), with Team Deathmatch's kit (the sandbox's: the primary asked for, a sidearm, a knife, one of each grenade). A
  *   death flings the gun in hand. Kills count for the killer, never for the team: a team's score is its captures.
  * - **The sandbox's tools** stay, as in Team Deathmatch (it has them: docs/plan D22 takes them only from competitive
  *   Strike).
@@ -25,9 +26,9 @@ import { CTF_OPTIONS } from "../content/ctf";
 import { SANDBOX_TEAMS } from "../content/teams";
 import { CTF_BRAIN_ID } from "../ctf/bot-types";
 import { startCtf, tickCtf } from "../ctf/match";
+import { ctfSpawn } from "../ctf/spawn";
 import { CTF_MODE, type CtfState } from "../ctf/types";
 import { kitLoadout } from "../items/inventory";
-import { spawnInTurn } from "../respawn";
 import { matchOver, playing } from "./match";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
@@ -43,7 +44,7 @@ export const CTF: GameModeDef<CtfState> = {
   // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)
   setup: (ctx, o) => startCtf(ctx, o),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
-  spawnAt: (ctx, s, _st, joining) => spawnInTurn(ctx, s, joining),
+  spawnAt: (ctx, s, _st, joining) => ctfSpawn(ctx, s, joining),
   respawnDelay: (_ctx, _s, st) => st.respawn,
   onKill: (ctx, victim, info, st, assist) => {
     if (playing(st)) scoreEnemyKill(ctx, victim, info, assist, false);

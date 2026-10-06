@@ -84,13 +84,14 @@ const STRIKE_REGIONS: readonly EntityPlacement[] = [
 ];
 
 /**
- * What the yard marks out for Capture the Flag (sim/ctf/map.ts): a base at the back of each spawn room, its flag's stand
- * against the back wall between the racks — the raiders' (group 0) in the west, the task force's (group 1) in the east
- * —, 55 m apart by the three lanes.
+ * What the yard marks out for Capture the Flag (sim/ctf/map.ts): a base in each spawn room — the raiders' (group 0) in
+ * the west, the task force's (group 1) in the east —, its flag's stand at the room's north end by the passage up to the
+ * north-west (north-east) yard and the arcade, six metres from the spawns, so that one who takes it is not standing
+ * among those who come back. 55 m apart by the three lanes.
  */
 const CTF_BASES: readonly EntityPlacement[] = [
-  { kind: "flag", x: 2.5, y: 17.5, angle: 0, params: { team: 0 } },
-  { kind: "flag", x: 61.5, y: 17.5, angle: Math.PI, params: { team: 1 } },
+  { kind: "flag", x: 4.5, y: 11.5, angle: Math.PI / 2, params: { team: 0 } },
+  { kind: "flag", x: 59.5, y: 11.5, angle: Math.PI / 2, params: { team: 1 } },
 ];
 
 export const DUST_YARD: MapDef = {

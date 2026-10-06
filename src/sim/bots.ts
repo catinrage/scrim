@@ -334,7 +334,12 @@ function toPatrol(b: BotBrain): void {
   setGoal(b, -1, -1);
 }
 
-function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armoury, d: BotDifficultyDef): Intent {
+/**
+ * Fighting `t`, in sight: the aim, the trigger and the feet of an engagement (reaction, aim error, bursts, strafing).
+ * A mode's plan may keep the hands of it and give the feet an errand of its own (sim/ctf/bot-brain.ts: a flag carried
+ * home fights on the run).
+ */
+export function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arms: Armoury, d: BotDifficultyDef): Intent {
   const st = ctx.state;
   const dx = t.x - s.x;
   const dy = t.y - s.y;
