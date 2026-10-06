@@ -31,6 +31,7 @@ import { cosmeticRandom } from "./random";
 import type { Soldier } from "./state";
 import type { GameMap } from "./game-map";
 import { justDropped, pickUp, PICKUP_MAX_Z } from "./pickup";
+import { mayCarry } from "./teams/actors";
 import { TICK_DT } from "./types";
 import { gripAt } from "./areas/ground";
 import { pullLoose } from "./forces/forces";
@@ -100,7 +101,8 @@ export const PICKUP: EntityKindDef<PickupEntity> = {
     prompt: "pick-up",
     // A racked weapon always; a loose one once it is down (not while it flies past), and not the one the soldier just
     // let go of (a swap's would be swapped straight back by the next press: sim/pickup.ts OWN_DROP_WAIT).
-    can: (_ctx, s, d) => d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id)),
+    // (Nor by a body that carries nothing of its kind: the Hollow take nothing up — sim/teams/actors.ts `mayCarry`.)
+    can: (_ctx, s, d) => mayCarry(s, d.item.def) && (d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id))),
     use: (ctx, s, d) => pickUp(ctx, s, d),
   },
   // A round takes what lies loose; a rack's gun is the rack's, and stays.

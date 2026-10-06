@@ -69,6 +69,7 @@ import { GARAND_AMMO, GARAND_ITEMS } from "./arsenal/garand";
 import { BINOCULAR_ITEMS } from "./binoculars";
 import { BEACON_DEFS } from "./beacon";
 import type { BeaconDef } from "../beacon/types";
+import { NIGHTFALL_CONTENT } from "./nightfall";
 import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
 import type { FlagDef } from "../ctf/types";
 
@@ -225,6 +226,12 @@ ITEMS.add(...BINOCULAR_ITEMS);
 // appended (Beacon: content/beacon.ts)
 /** The beacons a match of Beacon is played over: the field lantern (sim/beacon/). */
 export const BEACONS = new Registry<BeaconDef>("beacon").add(...BEACON_DEFS);
+// appended (Nightfall, content/nightfall.ts): its two sides, the Hollow's body, flesh and claws, what light and dark do to them
+TEAMS.add(...NIGHTFALL_CONTENT.teams);
+ACTORS.add(...NIGHTFALL_CONTENT.actors);
+PROFILES.add(...NIGHTFALL_CONTENT.profiles);
+ITEMS.add(...NIGHTFALL_CONTENT.items);
+STATUSES.add(...NIGHTFALL_CONTENT.statuses);
 
 // appended (Capture the Flag, content/ctf.ts): what a flag's carrier wears, and the flags
 STATUSES.add(...CTF_STATUSES);

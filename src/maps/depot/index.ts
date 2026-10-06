@@ -15,6 +15,7 @@
 import type { MapDef } from "../../sim/map-types";
 import { HEIST_MODE } from "../../sim/heist/types";
 import { encodeMap, MapBuilder } from "../builder";
+import { NIGHT_MODES } from "../modes";
 import { doorways, hut, office, warehouse } from "./buildings";
 import { doors, lamps, objectives, switches } from "./fixtures";
 import { DEPOT_SIZE } from "./layout";
@@ -51,8 +52,8 @@ export function buildDepot(): MapDef {
   guards(b);
   for (const [x, y] of THIEVES) b.spawn(0, x, y, 0);
   for (const [x, y] of SPARE_GUARDS) b.spawn(1, x, y, Math.PI / 2);
-  // Heist's level, and no other game's: the menu offers it for a heist alone (MapDef.modes).
-  return encodeMap(b, { id: "depot", name: "Depot", radarRange: DEPOT_RADAR_RANGE, modes: [HEIST_MODE] });
+  // Heist's level, and the night's: the menu offers it for a heist and for Nightfall (MapDef.modes).
+  return encodeMap(b, { id: "depot", name: "Depot", radarRange: DEPOT_RADAR_RANGE, modes: [HEIST_MODE, ...NIGHT_MODES] });
 }
 
 export const DEPOT: MapDef = buildDepot();

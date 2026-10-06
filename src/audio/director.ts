@@ -72,6 +72,7 @@ import type { VehicleEntity } from "../sim/vehicles/types";
 import { VEHICLE } from "../sim/vehicles/vehicle";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { StatusSounds } from "./status-sounds";
+import { BreathSounds } from "./breath-sounds";
 import { EngineLoops } from "./engine-loops";
 import { BeamLoops } from "./beam-loops";
 import { lookOf, strikesOnAndOn } from "../client/looks";
@@ -153,6 +154,8 @@ export class AudioDirector implements CueWorld {
   readonly drones: DroneLoops;
   /** A status's sounds on the bodies (fire's crackle, a cough, the local heart) and a mask's breathing (P7d). */
   readonly statusSounds = new StatusSounds();
+  /** What breathes close by (Nightfall: the Hollow). */
+  readonly breaths = new BreathSounds();
   /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
   readonly vehicles: VehicleLoops;
   private readonly vehicleSounds: VehicleSound[] = [];
@@ -293,6 +296,7 @@ export class AudioDirector implements CueWorld {
     this.deployables.dispose();
     this.buildLoops.dispose();
     this.statusSounds.clear();
+    this.breaths.clear();
     this.work.clear();
     this.builds.clear();
     this.flybys.reset();
@@ -555,6 +559,7 @@ export class AudioDirector implements CueWorld {
 
   private reset(): void {
     this.statusSounds.clear();
+    this.breaths.clear();
     this.work.clear();
     this.builds.clear();
     this.modeLoops.quiet();
@@ -651,6 +656,7 @@ export class AudioDirector implements CueWorld {
     this.followVehicles(game, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
+    if (!game.paused) this.breaths.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     // Hands at work on a lock (Heist); the mode's own loops: its night's bed, its alarm's siren.
     if (!game.paused) this.work.follow(game.sim.state.soldiers, game.localId, this.lx, this.ly, dt, this.playCue);
     // Builders at work: a blow of the wrench on its beat (Buildings).

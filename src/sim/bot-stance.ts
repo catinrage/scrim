@@ -108,7 +108,9 @@ interface Want {
 /** Busy with what it would rather do in cover: reloading (or its magazine empty), or dressing a wound (a bandage, a medkit). */
 function mending(s: Soldier): boolean {
   const item = heldItem(s);
-  return isReloading(s) || (item !== null && item.mag === 0) || s.busy?.what === "consume";
+  // (A blade that runs on nothing — a knife, claws — is never empty: one that holds only that never hides to reload.)
+  const empty = item !== null && item.mag === 0 && wieldedDef(s).ammo !== undefined;
+  return isReloading(s) || empty || s.busy?.what === "consume";
 }
 
 /**

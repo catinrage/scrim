@@ -413,6 +413,9 @@ export function sandboxStatus(s: {
  */
 export const statusBeyond = (now: readonly string[], own: readonly string[]): string[] => now.filter((label) => !own.includes(label));
 
+/** A label of the moon's (`sandboxStatus`): one a mode that moves the moon itself (`EnvSetup.moves`: Nightfall's night) never shows. */
+export const isMoonLabel = (label: string): boolean => label.startsWith("Moonlight ");
+
 // ---------------------------------------------------------- time of day
 
 /** "18:00" for 18 hours; minutes rounded to 5. */

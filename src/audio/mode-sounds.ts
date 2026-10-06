@@ -18,6 +18,7 @@ import type { NightBedDef } from "./night-bed";
 import type { SirenVoice } from "./siren";
 import type { Reach } from "./spatial";
 import type { KnownState } from "../sim/known";
+import { NIGHTFALL_SOUND } from "./mode-sound-nightfall";
 
 /** What an alarm is read from: the sim's state. */
 export type AlarmView = Readonly<Pick<KnownState, "mode" | "time">>;
@@ -41,6 +42,9 @@ export interface ModeSound {
   readonly id: string;
   readonly bed?: NightBedDef;
   readonly siren?: ModeSiren;
+  // appended (Nightfall: a dread that thickens toward midnight)
+  /** How much of its bed is heard now (0..1), by the mode's state, over what the night gives it; absent: all of it. */
+  readonly swell?: (state: AlarmView) => number;
 }
 
 /**
@@ -80,6 +84,7 @@ const HEIST_SOUND: ModeSound = {
 /** Every mode's sound, by mode id. */
 export const MODE_SOUNDS: Readonly<Record<string, ModeSound>> = {
   [HEIST_SOUND.id]: HEIST_SOUND,
+  [NIGHTFALL_SOUND.id]: NIGHTFALL_SOUND,
 };
 
 /**

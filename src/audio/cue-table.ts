@@ -147,6 +147,9 @@ export type CueName =
   | "clip"
   // appended (Beacon — audio/synth-beacon.ts): the lantern catching and dying; the light's stings and its last ticks
   | "beacon"
+  // appended (Nightfall — audio/synth-nightfall.ts): a Hollow's shriek as it rises, its breath close by; the night's stings
+  | "hollow"
+  | "dread"
   // appended (Capture the Flag's stings — audio/synth-ctf.ts): a flag taken, dropped, returned, captured
   | "flag";
 
@@ -377,6 +380,11 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (Beacon) The lantern catching and dying, heard across a yard; its stings and ticks are in the head (not placed).
   // Each variant merges by itself.
   beacon: { kind: "foley", reach: r(6, 46), dur: 1.4, reverb: 0.25, byVariant: true },
+  // (Nightfall) A Hollow's shriek as it rises: heard as far as the sim says it is (sim/interest/event-classes.ts
+  // RISE_SOUND, 44 m) and from all round the head — ahead and behind —, as a step is; its breath rides the same voice,
+  // quieter, and is heard only close by (audio/breath-sounds.ts). The night's stings, in the head.
+  hollow: { kind: "body", reach: r(7, 44), dur: 1.8, reverb: 0.35, around: true },
+  dread: { kind: "ui", reach: r(1, 1), dur: 2.6, reverb: 0.2 },
   // (Capture the Flag's stings) In the head, as Heist's are: a capture's longest.
   flag: { kind: "ui", reach: r(1, 1), dur: 1.9, reverb: 0.14 },
 };

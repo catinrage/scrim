@@ -12,6 +12,7 @@ import { BUTTON } from "../src/sim/command";
 import { DAMAGE_TYPES, STATUSES } from "../src/sim/content";
 import { ARCANA_STATUSES } from "../src/sim/content/arcana";
 import { BUILDING_STATUSES } from "../src/sim/content/buildings";
+import { NIGHTFALL_STATUSES } from "../src/sim/content/nightfall";
 import { applyDamage } from "../src/sim/damage/damage";
 import { heal } from "../src/sim/damage/heal";
 import { applyStatus, BLINDED, cleanse, DEAFENED, statusAmount, statusMod, statusOf } from "../src/sim/damage/status";
@@ -54,6 +55,8 @@ describe("the statuses as data", () => {
       ...ARCANA_STATUSES.map((d) => d.id),
       // The buildings' (sim/content/buildings/: snared, caught in wire).
       ...BUILDING_STATUSES.map((d) => d.id),
+      // Nightfall's (sim/content/nightfall.ts: light and dark on the Hollow, and their stagger up).
+      ...NIGHTFALL_STATUSES.map((d) => d.id),
       // Capture the Flag's (sim/content/ctf.ts: a flag's carrier, slower).
       ...CTF_STATUSES.map((d) => d.id),
     ]);

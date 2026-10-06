@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
 import { optionsFromQuery } from "../src/client/url-options";
-import { BEACON_MODES, CTF_MODES, DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits, STRIKE_MODES } from "../src/maps";
+import { BEACON_MODES, CTF_MODES, DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits, NIGHT_MODES, STRIKE_MODES } from "../src/maps";
 import { DEPOT } from "../src/maps/depot";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -22,13 +22,13 @@ describe("the modes a map suits", () => {
     expect(mapSuits({ modes: [] }, "tdm")).toBe(false);
   });
 
-  test("the Depot is a heist's; the yards are for the sandbox and the deathmatches; a test's map names none", () => {
-    expect(DEPOT.modes).toEqual(["heist"]);
+  test("the Depot is a heist's and the night's; the yards are for the sandbox, the deathmatches and the night; a test's map names none", () => {
+    expect(DEPOT.modes).toEqual(["heist", ...NIGHT_MODES]);
     // (The yard is Strike's stand-in too, until its own map lands: it marks out what a round needs.)
-    // (And Beacon's and Capture the Flag's, both: each marks out what its game asks of a map.)
-    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...CTF_MODES]);
+    // (And Beacon's, Nightfall's and Capture the Flag's: each marks out what its game asks of a map.)
+    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES]);
     // (Written by the map builder: its meta's modes are the def's.)
-    expect(DUST_VALLEY.modes).toEqual([...FIGHT_MODES, ...BEACON_MODES, ...CTF_MODES]);
+    expect(DUST_VALLEY.modes).toEqual([...FIGHT_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES]);
     expect(FIGHT_MODES).not.toContain("heist");
     expect(TEST_YARD.modes).toBeUndefined();
     for (const mode of FIGHT_MODES) expect([mapSuits(DEPOT, mode), mapSuits(DUST_YARD, mode), mapSuits(DUST_VALLEY, mode)]).toEqual([false, true, true]);

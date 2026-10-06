@@ -56,6 +56,7 @@ import type { Game } from "../game";
 import type { Hosted } from "../join/host";
 import type { JoinFailure, JoinRequest } from "../join/join";
 import type { MatchChange, MatchHost } from "../system";
+import { homeOf } from "../../sim/teams/modes";
 import { Joiner } from "./joining";
 import { initialSession, inputOf, reduce, type Screen, type SessionEffect, type SessionEvent, type SessionState } from "./machine";
 import type { PickView } from "./pick";
@@ -210,7 +211,8 @@ export class Session implements MatchHost {
     // (A server's match is its server's to start again.)
     if (!game || !this.plan || game.backdrop || game.remote) return false;
     const teams = game.sim.state.teams.length;
-    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && s.team === t && s.id !== game.homeId).length);
+    // (Each on the side it began on: a mode whose sides change in play — a night's turned — keeps them as they began.)
+    const bots = Array.from({ length: teams }, (_, t) => game.sim.state.soldiers.filter((s) => s.isBot && !s.summon && homeOf(game.sim, s) === t && s.id !== game.homeId).length);
     const spec = restartSpec(this.plan, { settings: game.settings, bots });
     return this.send({ type: "play", spec: over ? { options: { ...spec.options, ...over }, plan: { ...spec.plan, ...over } } : spec });
   }

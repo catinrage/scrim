@@ -19,6 +19,7 @@ import type { StatusId } from "../../sim/items/types";
 import { snowflake } from "./cryo/looks";
 import type { IconDef, IconId } from "./types";
 import { ARCANA_STATUS_LOOKS } from "./arcana";
+import { NIGHTFALL_STATUS_LOOKS } from "./nightfall/sides";
 import { CTF_STATUS_LOOKS } from "./ctf/looks";
 
 /** A linear HDR colour. */
@@ -261,6 +262,8 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
 export const STATUS_LOOKS = new Registry<StatusLook>("status look").add(...STATUS_LOOK_DEFS);
 // appended (Arcana: client/looks/arcana/, batch by batch; their icons are their batch's)
 STATUS_LOOKS.add(...ARCANA_STATUS_LOOKS);
+// appended (Nightfall: light and dark on the Hollow; their icons are its: client/looks/nightfall/sides.ts)
+STATUS_LOOKS.add(...NIGHTFALL_STATUS_LOOKS);
 // appended (Capture the Flag: the carrier's chip, client/looks/ctf/looks.ts)
 STATUS_LOOKS.add(...CTF_STATUS_LOOKS);
 

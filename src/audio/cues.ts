@@ -19,6 +19,7 @@ import type { SimEvent, SimEventMap, SimEventType } from "../sim/events";
 import { leftUnseen } from "../sim/interest/left";
 import { makeCue as cue, type Cue, type CueName, type CueWorld, type Point } from "./cue-table";
 import { alertCues, heistCues, lampCues, noiseCues } from "./cues-heist";
+import { nightfallCues, riseCues } from "./cues-nightfall";
 import { bombBeepCues } from "./cues-strike";
 import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
@@ -656,6 +657,9 @@ const HANDLERS: Handlers = {
   clip(e, w, out) {
     atSoldier(w, e.soldierId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
   },
+  // appended (Nightfall, sim/nightfall/): its stings, and a body standing up Hollow (audio/cues-nightfall.ts).
+  nightfall: nightfallCues,
+  rise: riseCues,
   // appended (Capture the Flag, sim/ctf/flag.ts) — a flag taken, dropped, returned, captured: a sting in the head, good
   // news or bad for the local player's side (audio/cues-ctf.ts).
   flag: flagCues,

@@ -63,8 +63,8 @@ describe("a night eye on a sky", () => {
 });
 
 describe("Heist's night eye", () => {
-  test("only Heist has one", () => {
-    expect(Object.values(MODE_HUDS).filter((m) => m.nightEye).map((m) => m.id)).toEqual(["heist"]);
+  test("only the night's modes have one: Heist, and Nightfall (client/looks/nightfall/night.ts)", () => {
+    expect(Object.values(MODE_HUDS).filter((m) => m.nightEye).map((m) => m.id)).toEqual(["heist", "nightfall"]);
     expect(MODE_HUDS.heist!.nightEye).toBe(HEIST_NIGHT_EYE);
   });
 

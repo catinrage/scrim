@@ -41,6 +41,7 @@ import { CTF_MATERIALS, CTF_MODELS } from "./ctf/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
+import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -93,6 +94,9 @@ MODELS.add(...GARAND_MODELS).add(...BINOCULAR_MODELS);
 // appended (Beacon's lantern on its tripod, and its materials: client/looks/beacon/models.ts)
 MATERIALS.add(...BEACON_MATERIALS);
 MODELS.add(...BEACON_MODELS);
+// appended (Nightfall: the Hollow's claws, client/looks/nightfall/claws.ts)
+MATERIALS.add(...NIGHTFALL_MATERIALS);
+MODELS.add(...NIGHTFALL_MODELS);
 // appended (Capture the Flag's flag — its stands, its pole and its staff — and the stands' paints, client/looks/ctf/models.ts)
 MATERIALS.add(...CTF_MATERIALS);
 MODELS.add(...CTF_MODELS);

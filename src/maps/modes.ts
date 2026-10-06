@@ -16,6 +16,8 @@ export const STRIKE_MODES: readonly string[] = ["strike", "strike-practice"];
 
 /** Beacon (sim/teams/mode-beacon.ts): a map that marks out its beacon spots names it (sim/beacon/map.ts). */
 export const BEACON_MODES: readonly string[] = ["beacon"];
+/** Nightfall (sim/teams/mode-nightfall.ts): fought at night on the grounds that suit it — the Depot, made for the dark, and the yards. */
+export const NIGHT_MODES: readonly string[] = ["nightfall"];
 /** Capture the Flag (sim/teams/mode-ctf.ts): a map that marks out a base for each side (`flag` regions: sim/ctf/map.ts) names it. */
 export const CTF_MODES: readonly string[] = ["ctf"];
 

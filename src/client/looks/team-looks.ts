@@ -22,6 +22,7 @@ import type { TeamsView } from "../../sim/teams/teams";
 import { ACTOR_LOOKS } from "./actor-looks";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
 import type { BearingId, WornLook } from "./manner-types";
+import { NIGHTFALL_TEAM_LOOKS } from "./nightfall/sides";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";
@@ -122,6 +123,8 @@ const HEIST_LOOKS: readonly TeamLook[] = [
 ];
 
 export const TEAM_LOOKS = new Registry<TeamLook>("team look").add(...LOOKS).add(...TEST_LOOKS).add(...FREE_LOOKS).add(...HEIST_LOOKS);
+// appended (Nightfall: the survivors and the Hollow, client/looks/nightfall/sides.ts)
+TEAM_LOOKS.add(...NIGHTFALL_TEAM_LOOKS);
 
 /** The look of team `team` in play (its definition's): null for no team, one not in play, or a definition nobody dressed. */
 export function teamLook(t: TeamsView, team: number): TeamLook | null {

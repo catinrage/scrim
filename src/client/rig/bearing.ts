@@ -94,6 +94,9 @@ export interface Bearing {
   readonly scanRate: number;
   readonly torch?: TorchCarry;
   readonly holster?: Holster;
+  // appended (Nightfall: the Hollow's hunched gait)
+  /** A stoop whatever the pace (m at the chest: the back bent, the head forward), over the rig's own. Absent: none. */
+  readonly stoop?: number;
 }
 
 const EMPTY: HoldPlacement = { forward: 0.11, right: 0.2, up: 0.93, shoulderYaw: 0, stanceYaw: 0.12, bladed: false, freeHand: P(0.11, -0.2, 0.93), yawOffset: 0, inHand: true, elbowL: -0.3, elbowR: 0.3 };
@@ -141,6 +144,23 @@ export const BEARINGS: Readonly<Record<BearingId, Bearing>> = {
       reach: 0.36,
       holstered: { forward: -0.47, right: 0.2, up: -0.4, yaw: 0, pitch: -1.25 },
     },
+  },
+  // One of the Hollow (Nightfall): stooped at rest, lower at a run — the back bent, the head down and forward —, the
+  // empty arms hanging low and swinging wide; from above, a hunched back and a head thrust out ahead of it.
+  stalker: {
+    rest: { left: P(0.12, -0.23, 0.93), right: P(0.12, 0.23, 0.93) },
+    low: { left: P(0.34, -0.3, 0.93), right: P(0.3, 0.3, 0.91) },
+    run: { left: P(0.2, -0.23, 1.08), right: P(0.2, 0.23, 1.08) },
+    swing: { walk: 0.11, low: 0.06, run: 0.19, lift: 0.08 },
+    counter: 0.18,
+    empty: { ...EMPTY, forward: 0.12, right: 0.23, up: 0.93, freeHand: P(0.12, -0.23, 0.93) },
+    elbowHang: 0.25,
+    elbowBack: 0.4,
+    lean: 0.1,
+    peer: 0,
+    scan: 0,
+    scanRate: 0,
+    stoop: 0.09,
   },
 };
 

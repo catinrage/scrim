@@ -1,0 +1,220 @@
+/*
+ * Nightfall's instruments on the screen (ui/nightfall-hud.ts): the sky strip under the mode bar, the night's calls at
+ * the top centre, a fallen player's rise at the centre. The UI kit's family (ui/kit/tokens.css: its ink and bone,
+ * Tektur condensed for display, small print, hairlines) at the HUD's own scale: 1em here is the HUD's rem.
+ *
+ * What moves, moves by transform and opacity. Nothing glows: the night is dark, and the HUD keeps to its corners.
+ */
+.nightfall {
+  /* The night's own colours: the evening's last red, the night's black, first light's grey; the moon's pale. */
+  --nf-dusk: #b4502c;
+  --nf-violet: #3a2440;
+  --nf-night: #06080e;
+  --nf-dawn: #8a7a74;
+  --nf-moon: #d9d6c8;
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.nightfall[hidden],
+.nightfall [hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ the sky */
+
+.nf-sky {
+  position: absolute;
+  /* Under the mode bar, where the sandbox's chips would sit (they step down under it: below). */
+  top: calc(var(--gutter) + 5.5rem);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-family: var(--k-text);
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+  text-shadow: var(--k-legible);
+  animation: fade-in 0.6s ease-out both;
+}
+
+/* Between dusk and dawn: a thin bar of the night's colours, a hairline round it. */
+.nf-sky-strip {
+  position: relative;
+  width: 19em;
+  height: 0.5em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: linear-gradient(90deg, var(--nf-dusk) 0%, var(--nf-violet) 9%, var(--nf-night) 22%, var(--nf-night) 76%, var(--nf-violet) 90%, var(--nf-dawn) 100%);
+  box-shadow: 0 0.25em 0.8em rgba(var(--k-ink-rgb), 0.6);
+}
+
+/* Where the Hollow wake: a hairline across the strip, dimmer once it is past. */
+.nf-sky-wake {
+  position: absolute;
+  top: -0.35em;
+  bottom: -0.35em;
+  width: var(--k-hair);
+  translate: -50% 0;
+  background: var(--k-bone-soft);
+}
+
+.nf-sky-wake.is-past {
+  background: var(--k-bone-faint);
+}
+
+/* The moon where the night is now: a small pale disc on the strip, a crescent's shade on its side. */
+.nf-sky-moon {
+  position: absolute;
+  top: 50%;
+  width: 0.95em;
+  height: 0.95em;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 40%, var(--nf-moon) 0 52%, rgba(217, 214, 200, 0.55) 53% 64%, transparent 66%);
+  box-shadow: 0 0 0 var(--k-hair) rgba(var(--k-ink-rgb), 0.8);
+  transition: left 0.5s linear;
+}
+
+.nf-sky-end {
+  font-size: 0.9em;
+  letter-spacing: 0.24em;
+}
+
+.nf-sky-hour {
+  min-width: 3.2em;
+  font-family: var(--k-display);
+  font-size: 1.32em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+}
+
+/* ------------------------------------------------------------------ the call */
+
+.nf-call {
+  --nf-tone: var(--k-bone);
+  position: absolute;
+  top: calc(var(--gutter) + 8.4rem);
+  left: 50%;
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow: var(--k-legible);
+  opacity: 0;
+}
+
+/* A pool of shade behind it: a lamp's lit floor is nearly white, and the print must hold over it. */
+.nf-call::before {
+  content: "";
+  position: absolute;
+  inset: -1.4em -5em -1.3em;
+  background: radial-gradient(farthest-side, rgba(var(--k-ink-rgb), 0.85), rgba(var(--k-ink-rgb), 0.6) 52%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+.nf-call.is-new {
+  animation: nf-call 3.4s var(--k-ease) both;
+}
+
+.nf-call p {
+  margin: 0;
+}
+
+.nf-call-eyebrow {
+  font-size: 0.68em;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+.nf-call-title {
+  margin-top: 0.18em !important;
+  padding-top: 0.32em;
+  border-top: var(--k-hair) solid var(--k-rule);
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--nf-tone);
+}
+
+/* The wake, a turning: the alarm's red under the eyebrow; dawn: first light's warm grey. */
+.nf-call[data-tone="wake"] .nf-call-eyebrow,
+.nf-call[data-tone="turn"] .nf-call-eyebrow,
+.nf-call[data-tone="fallen"] .nf-call-eyebrow {
+  color: var(--k-alarm);
+}
+
+@keyframes nf-call {
+  0% {
+    opacity: 0;
+    transform: translateY(0.4em) scale(0.98);
+  }
+  10% {
+    opacity: 1;
+    transform: none;
+  }
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.2em);
+  }
+}
+
+/* ------------------------------------------------------------------ the rise */
+
+.nf-rise {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  translate: -50% -50%;
+  margin: 0;
+  font-family: var(--k-text);
+  font-size: 0.9em;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone-soft);
+  text-shadow: var(--k-legible);
+  animation: fade-in 0.5s 0.3s ease-out both;
+}
+
+.nf-rise-count {
+  margin-left: 0.4em;
+  font-family: var(--k-display);
+  font-size: 1.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+}
+
+/* The sandbox's chips, if any, step down under the sky. */
+#ui.has-mode:has(.nightfall:not([hidden])) .hud-status {
+  top: calc(var(--gutter) + 7rem);
+}
+
+/* The match's end: the banner has the centre and the top. */
+#ui.has-mode-banner .nightfall {
+  visibility: hidden;
+}
