@@ -71,7 +71,7 @@ import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
 import { ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
-import type { BotPlan } from "./bot-plan";
+import type { BotPlan, Errand } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
@@ -241,11 +241,14 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   const planted = urgent ? null : (thrown ?? plantStep(ctx, s, b, target));
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
   const ordered = urgent || planted || target ? null : orderIntent(ctx, s, b);
+  // Out of a fight: the plan's errand (sim/bot-plan.ts) — a firm one (the bomb carried, a light raced to) comes before
+  // a gun to man or a seat to take.
+  const errand = urgent || planted || target || ordered || !plan ? null : plan.errand(ctx, s, b, d);
   // Out of a fight: an emplacement to man, now and then (sim/bot-man.ts: none on a map without them).
   // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
-  const man = urgent || planted || target || ordered ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
+  const man = urgent || planted || target || ordered || errand?.firm ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const planned = urgent ?? planted ?? (target ? combat(ctx, s, b, target, arms, d) : (ordered ?? manned ?? roam(ctx, s, b, d, plan)));
+  const planned = urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? manned ?? roam(ctx, s, b, d, errand)));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
@@ -259,10 +262,17 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
  * Out of a fight with nothing else to do: the plan's errand (sim/bot-plan.ts) — before a search when it is firm, and
  * always before a patrol —, else its search or its patrol.
  */
-function roam(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, plan: BotPlan | null): Intent {
-  const errand = plan?.errand(ctx, s, b, d) ?? null;
+function roam(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, errand: Errand | null): Intent {
   if (errand && (errand.firm || b.mode !== "search")) return errand.intent;
   return b.mode === "search" ? search(ctx, s, b, d) : patrol(ctx, s, b, d);
+}
+
+/** The fight with `target` — its feet where the plan pushes them, if it does (sim/bot-plan.ts `push`: into a ring under fire). */
+function fight(ctx: SimContext, s: Soldier, b: BotBrain, target: Soldier, arms: Armoury, d: BotDifficultyDef, plan: BotPlan | null): Intent {
+  const intent = combat(ctx, s, b, target, arms, d);
+  const push = plan?.push?.(ctx, s, b, target, d) ?? null;
+  if (push) intent.move = push;
+  return intent;
 }
 
 /** An intent made a command: its stance, moving round what is in the way, turning at its (blinded) rate, the trigger, the weapon. */

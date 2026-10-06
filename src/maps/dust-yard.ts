@@ -21,7 +21,7 @@
  */
 import type { EntityPlacement } from "../sim/map-placements";
 import type { MapDef } from "../sim/map-types";
-import { FIGHT_MODES, STRIKE_MODES } from "./modes";
+import { BEACON_MODES, FIGHT_MODES, STRIKE_MODES } from "./modes";
 
 /** The firing range: where to stand, and where the dummies are (metres along the lane, due east). */
 export const RANGE = {
@@ -83,12 +83,26 @@ const STRIKE_REGIONS: readonly EntityPlacement[] = [
   region("callout", 54.5, 40.5, 16, 12, { name: "Grenade yard" }),
 ];
 
+/**
+ * Where Beacon's light may stand on the yard (sim/beacon/map.ts): the court's middle north and south of the well — the
+ * fair ground, as far from either spawn —, its west and east ends, and the range and the grenade yard, each a long way
+ * round for one side.
+ */
+const BEACON_SPOTS: readonly EntityPlacement[] = [
+  { kind: "beacon", x: 31.5, y: 11.5, angle: 0, params: { name: "Arcade front" } },
+  { kind: "beacon", x: 31.5, y: 22.5, angle: 0, params: { name: "South court" } },
+  { kind: "beacon", x: 21.5, y: 20.5, angle: 0, params: { name: "West court" } },
+  { kind: "beacon", x: 42.5, y: 19.5, angle: 0, params: { name: "East court" } },
+  { kind: "beacon", x: 22.5, y: 39.5, angle: 0, params: { name: "Range" } },
+  { kind: "beacon", x: 53.5, y: 41.5, angle: 0, params: { name: "Grenade yard" } },
+];
+
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
   // A fighting ground, and Strike's stand-in until its own map lands.
-  modes: [...FIGHT_MODES, ...STRIKE_MODES],
-  entities: STRIKE_REGIONS,
+  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES],
+  entities: [...STRIKE_REGIONS, ...BEACON_SPOTS],
   // On the range's platform (and a step off it) the view reaches the 35 m dummy.
   lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
   map: [

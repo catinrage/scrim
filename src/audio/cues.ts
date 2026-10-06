@@ -325,6 +325,8 @@ const HANDLERS: Handlers = {
   bomb: silent,
   // A round's world reset is no sound of its own (the freeze's sting is the mode's: `strike`).
   roundReset: silent,
+  // Beacon's light moved on, or its ring changed hands (sim/beacon/): its stings are the Beacon system's (they are the local side's news).
+  beacon: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

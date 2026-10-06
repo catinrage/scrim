@@ -55,6 +55,7 @@ import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import { EMPLACEMENT } from "../seats/emplacement";
 import type { CrewedEntity } from "../seats/types";
 import { BOMB_KIND, BOMB_STATE, type BombEntity } from "../strike/bomb-types";
+import { BEACON_KIND } from "../beacon/types";
 import { SUPPLY } from "../supply/supply";
 import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
@@ -259,6 +260,8 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [DECOY_KIND.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
   // A force left standing: seen where it was left, and felt by whoever stands in it.
   [FORCE_KIND.id]: kind<ForceEntity>({ sees: (at, e) => point(at, e.x, e.y, e.z + MID) || standsWithin(at, e.x, e.y, e.force.radius) }),
+  // Beacon's lanterns: where the light burns and where it goes next are everyone's, wherever they stand.
+  [BEACON_KIND]: { everywhere: always },
 };
 
 const NO_RULE: KindInterest = {};

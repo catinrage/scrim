@@ -14,5 +14,8 @@ export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm"];
 /** Strike and its practice (sim/teams/mode-strike.ts): a map that marks out their spawns, buy zones and sites names them (sim/strike/map.ts). */
 export const STRIKE_MODES: readonly string[] = ["strike", "strike-practice"];
 
+/** Beacon (sim/teams/mode-beacon.ts): a map that marks out its beacon spots names it (sim/beacon/map.ts). */
+export const BEACON_MODES: readonly string[] = ["beacon"];
+
 /** Does `map` suit game mode `mode`? (One that names no modes suits them all.) */
 export const mapSuits = (map: Pick<MapDef, "modes">, mode: string): boolean => map.modes === undefined || map.modes.includes(mode);
