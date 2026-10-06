@@ -13,6 +13,7 @@
  */
 import type { SimEventMap } from "../sim/events";
 import { FLAG_NEWS } from "../sim/ctf/types";
+import { goodNews } from "../client/looks/ctf/news";
 import { makeCue as cue, type Cue, type CueWorld } from "./cue-table";
 
 /** The sting's word for each piece of news. */
@@ -22,21 +23,6 @@ const WORD: Readonly<Record<string, string>> = {
   [FLAG_NEWS.Returned]: "return",
   [FLAG_NEWS.Captured]: "capture",
 };
-
-/** Is `e` good news for a player of team `mine` (null: no side)? */
-export function goodNews(e: Readonly<SimEventMap["flag"]>, mine: number | null): boolean {
-  if (mine === null || mine < 0) return true;
-  const ours = e.team === mine;
-  switch (e.what) {
-    case FLAG_NEWS.Taken:
-      return !ours;
-    case FLAG_NEWS.Dropped:
-    case FLAG_NEWS.Returned:
-      return ours;
-    default:
-      return e.side === mine;
-  }
-}
 
 export function flagCues(e: SimEventMap["flag"], w: CueWorld, out: Cue[]): void {
   const word = WORD[e.what];

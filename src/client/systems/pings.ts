@@ -17,6 +17,7 @@ import { AIM_HEIGHT } from "../../sim/types";
 import { glareFade } from "../../ui/floaters";
 import { PingMarksView } from "../../ui/ping-marks";
 import { bombMarks } from "../strike/bomb-marks";
+import { flagMarks } from "../ctf/flag-marks";
 import { pingMarks, type PingMark } from "../../ui/ping-model";
 import { PingWheelView } from "../../ui/ping-wheel";
 import type { Point } from "../camera";
@@ -137,6 +138,8 @@ function visible(ctx: ClientContext, frame: FrameInfo, icons: Map<number, IconId
   });
   // Strike's bomb, planted or dropped (client/strike/bomb-marks.ts): marks like the pings', in the same list.
   marks.push(...bombMarks(ctx.sim, eye, ctx.sim.state.time));
+  // Capture the Flag's flags (client/ctf/flag-marks.ts): both, for everyone — marks like the pings', in the same list.
+  marks.push(...flagMarks(ctx.sim, ctx.localId, me.team, eye, ctx.sim.state.time));
   return marks;
 }
 

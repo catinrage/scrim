@@ -1,0 +1,253 @@
+/*
+ * Capture the Flag's instruments (ui/ctf-hud.ts): the two flags' cards under the mode bar, the news of a flag, the
+ * carrier's line. The UI kit's family (ui/kit/tokens.css: ink, bone, the logo's gold, Tektur condensed for display,
+ * small print, hairlines, corners cut like the logo's strokes), at the HUD's own scale: 1em here is the HUD's rem.
+ * Each flag's card in its team's colour (--team); nothing pulses or rings. What moves, moves by transform and opacity.
+ */
+.ctf-hud {
+  position: absolute;
+  inset: 0;
+  display: block;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+/* The mode's banner says how it went: the flags step aside while it is up. */
+#ui.has-mode-banner .ctf-hud {
+  visibility: hidden;
+}
+
+/* The sandbox's rule chips step down under the flags' cards (css/mode.css puts them under the bar). */
+#ui.has-mode:has(> .ctf-hud:not([hidden])) .hud-status {
+  top: calc(var(--gutter) + 7.5rem);
+}
+
+/* ------------------------------------------------------------- the flags */
+
+/* Under the mode bar's tiles, one card a flag: the first team's left of the clock, the second's right, as the tiles are. */
+.ctf-flags {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--gutter) + 4.45em);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 4.2em;
+  text-shadow: var(--k-legible);
+}
+
+.ctf-flag {
+  --team: var(--k-bone);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-width: 9.6em;
+  padding: 0.34em 0.8em 0.42em 0.56em;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.72), rgba(var(--k-ink-rgb), 0.5) 70%, rgba(var(--k-ink-rgb), 0.18));
+  border-left: 0.16em solid var(--team);
+  clip-path: polygon(0 0, calc(100% - 0.5em) 0, 100% 0.5em, 100% 100%, 0 100%);
+}
+
+/* The second team's card reads from the clock outward, as its tile does. */
+.ctf-flag:nth-child(2) {
+  flex-direction: row-reverse;
+  text-align: right;
+  padding: 0.34em 0.56em 0.42em 0.8em;
+  border-left: 0;
+  border-right: 0.16em solid var(--team);
+  background: linear-gradient(270deg, rgba(var(--k-ink-rgb), 0.72), rgba(var(--k-ink-rgb), 0.5) 70%, rgba(var(--k-ink-rgb), 0.18));
+  clip-path: polygon(0 0.5em, 0.5em 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.ctf-flag-icon {
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  fill: var(--team);
+  filter: drop-shadow(0 0 0.35em color-mix(in srgb, var(--team) 45%, transparent));
+}
+
+.ctf-flag-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12em;
+  min-width: 0;
+}
+
+.ctf-flag-whose {
+  font-family: var(--k-text);
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+.ctf-flag.is-mine .ctf-flag-whose {
+  color: var(--k-gold);
+}
+
+.ctf-flag-word {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.12em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone);
+}
+
+/* Taken: the word in the alarm's warm red when it is the player's own flag, in gold when it is theirs. */
+.ctf-flag[data-state="carried"] .ctf-flag-word {
+  color: var(--k-gold-hot);
+}
+
+.ctf-flag.is-mine[data-state="carried"] .ctf-flag-word {
+  color: #ff8a78;
+}
+
+.ctf-flag[data-state="dropped"] .ctf-flag-icon {
+  opacity: 0.7;
+  transform: rotate(-24deg);
+}
+
+/* A dropped flag's seconds before it goes home, in tabular figures beside its word. */
+.ctf-flag-time {
+  font-family: var(--k-text);
+  font-stretch: 100%;
+  font-size: 0.82em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--k-gold);
+}
+
+/* Its clock as a hairline along the card's foot, draining toward the flag's side. */
+.ctf-flag-clock {
+  position: absolute;
+  left: 0;
+  right: 0.5em;
+  bottom: 0;
+  height: max(1px, 0.09em);
+  background: var(--k-gold);
+  transform: scaleX(var(--left, 1));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+
+.ctf-flag:nth-child(2) .ctf-flag-clock {
+  left: 0.5em;
+  right: 0;
+  transform-origin: right center;
+}
+
+/* ---------------------------------------------------------------- the news */
+
+/* A flag's news, under the cards: a small eyebrow in its team's colour, the line in Tektur over it. */
+.ctf-news {
+  --team: var(--k-bone);
+  position: absolute;
+  top: calc(var(--gutter) + 9.7em);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  margin: 0;
+  z-index: 3;
+  isolation: isolate;
+  text-shadow: var(--k-legible);
+  white-space: nowrap;
+}
+
+.ctf-news::before {
+  content: "";
+  position: absolute;
+  inset: -1.2em -4.2em -1.1em;
+  background: radial-gradient(farthest-side, rgba(var(--k-ink-rgb), 0.78), rgba(var(--k-ink-rgb), 0.5) 55%, rgba(var(--k-ink-rgb), 0));
+  z-index: -1;
+}
+
+.ctf-news.is-in {
+  animation: ctf-news-in var(--k-slow) var(--k-ease) both;
+}
+
+@keyframes ctf-news-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+}
+
+.ctf-news-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-family: var(--k-text);
+  font-size: 0.68em;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--team);
+}
+
+/* A cut stroke either side of it, in its colour. */
+.ctf-news-eyebrow::before,
+.ctf-news-eyebrow::after {
+  content: "";
+  width: 1.6em;
+  height: max(1px, 0.12em);
+  background: currentColor;
+  clip-path: polygon(0.1em 0, 100% 0, calc(100% - 0.1em) 100%, 0 100%);
+}
+
+.ctf-news-line {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.62em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.ctf-news[data-tone="good"] .ctf-news-line {
+  color: var(--k-gold-hot);
+}
+
+/* ------------------------------------------------------- the carrier's line */
+
+/* Over the crosshair's way down: what the carrier is to do. */
+.ctf-carry {
+  position: absolute;
+  bottom: calc(var(--gutter) + 9.6em);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.36em 1.1em 0.42em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.04em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-gold-hot);
+  text-shadow: var(--k-legible);
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0), rgba(var(--k-ink-rgb), 0.62) 22%, rgba(var(--k-ink-rgb), 0.62) 78%, rgba(var(--k-ink-rgb), 0));
+  border-top: max(1px, 0.06em) solid rgba(252, 193, 55, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctf-news.is-in {
+    animation: none;
+  }
+}
