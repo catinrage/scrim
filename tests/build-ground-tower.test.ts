@@ -190,11 +190,11 @@ describe("the line rule from a tower, both ways", () => {
     // The rule itself, at the edge: a line from 2.8 m to 1.6 m clears a 2.2 m top at the midpoint.
     expect(clearLine(sim.map, man.x, man.y, 2.8, 15.5, 12.2, 1.6)).toBe(true);
     expect(clearLine(sim.map, man.x, man.y, 2.8, 15.2, 12.2, 1.6)).toBe(false);
-    // Crouched on the deck (his eye 2.3 m) he still sees the far one, and no longer the middle one.
+    // Crouched on the deck (his eye 1.95 m, under the wall's 2.2 m top and the parapet's) he sees neither.
     runTicks(sim, 20, () => new Map([[man.id, cmd({ aimAngle: 0, buttons: BUTTON.Crouch })]]));
-    expect(eyeHeight(man)).toBeCloseTo(2.3, 9);
+    expect(eyeHeight(man)).toBeCloseTo(1.95, 9);
     expect(canSee(sim, man, far)).toBe(false);
-    expect(clearLine(sim.map, man.x, man.y, 2.3, 36.5, 12.2, 1.6)).toBe(true);
+    expect(canSee(sim, man, mid)).toBe(false);
   });
 
   test("and not from the ground: stepped down, he sees none of them, nor they him", () => {
@@ -248,9 +248,9 @@ describe("the line rule from a tower, both ways", () => {
     const manFires = () => runTicks(sim, 14, () => new Map([[man.id, cmd({ aimAngle: 0, aimDist: 19.85, buttons: BUTTON.Fire | crouching() })]]));
     // Standing: the far one's rounds clear the parapet (2.1 m) on their way up to his chest (2.4 m).
     expect(of(foeFires(), "hit").some((h) => h.targetId === man.id)).toBe(true);
-    // Crouched: his chest is at 2 m, under the parapet's top — the rounds strike the tower.
+    // Crouched: his chest is at 1.85 m, under the parapet's top — the rounds strike the tower.
     runTicks(sim, 20, () => new Map([[man.id, cmd({ aimAngle: 0, buttons: BUTTON.Crouch })]]));
-    expect(chestHeight(man)).toBeCloseTo(2.0, 9);
+    expect(chestHeight(man)).toBeCloseTo(1.85, 9);
     const covered = foeFires();
     expect(of(covered, "hit").filter((h) => h.targetId === man.id)).toHaveLength(0);
     expect(of(covered, "buildingHit").some((h) => h.def === "watchtower" && h.damage > 0)).toBe(true);

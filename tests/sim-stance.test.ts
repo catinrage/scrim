@@ -73,20 +73,21 @@ describe("stance: going down and coming up", () => {
 });
 
 describe("stance: heights", () => {
-  test("standing is exactly today's eye, chest and top; crouched is 1.1, 0.8 and 1.2 m", () => {
+  test("standing is exactly today's eye, chest and top; crouched is 0.75, 0.65 and 0.9 m", () => {
     expect(eyeAt(0)).toBe(EYE_HEIGHT);
     expect(chestAt(0)).toBe(AIM_HEIGHT);
     expect(eyeHeight({ crouch: 0 })).toBe(EYE_HEIGHT);
     expect(chestHeight({ crouch: 0 })).toBe(AIM_HEIGHT);
     expect(bodyTop({ crouch: 0 })).toBe(BODY_TOP);
-    expect(eyeHeight({ crouch: 1 })).toBeCloseTo(1.1, 12);
-    expect(chestHeight({ crouch: 1 })).toBeCloseTo(0.8, 12);
-    expect(bodyTop({ crouch: 1 })).toBeCloseTo(1.2, 12);
-    // The heights that matter against the map: a crouched eye sees over a low solid (0.95 m), a crouched chest does not.
-    expect(eyeHeight({ crouch: 1 })).toBeGreaterThan(0.95);
-    expect(chestHeight({ crouch: 1 })).toBeLessThan(0.95);
+    expect(eyeHeight({ crouch: 1 })).toBeCloseTo(0.75, 12);
+    expect(chestHeight({ crouch: 1 })).toBeCloseTo(0.65, 12);
+    expect(bodyTop({ crouch: 1 })).toBeCloseTo(0.9, 12);
+    // The heights that matter against the map (crouch cover): crouched, the eye, the chest and the top are all under
+    // a low solid's top (0.95 m); standing, all over it.
+    for (const h of [eyeHeight({ crouch: 1 }), chestHeight({ crouch: 1 }), bodyTop({ crouch: 1 })]) expect(h).toBeLessThan(0.95);
+    for (const h of [eyeHeight({ crouch: 0 }), chestHeight({ crouch: 0 }), bodyTop({ crouch: 0 })]) expect(h).toBeGreaterThan(0.95);
     // Half way down, half way in between.
-    expect(eyeHeight({ crouch: 0.5 })).toBeCloseTo(1.35, 12);
+    expect(eyeHeight({ crouch: 0.5 })).toBeCloseTo(1.175, 12);
     expect(isCrouched({ crouch: 0.49 })).toBe(false);
     expect(isCrouched({ crouch: 0.5 })).toBe(true);
     expect(crouchOf({ crouch: 0.25 })).toBe(0.25);

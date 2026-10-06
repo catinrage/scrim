@@ -2,9 +2,9 @@
  * The world under the fog of war shows what the player's own eyes see (owner, 2026-10-06; Counter-Strike's yardstick):
  *
  * - **the line rule, exactly, both ways**: a body is drawn where the line from the player's eye (1.6 m standing,
- *   1.1 m crouched) to it at its own height clears every solid — the perception service's rule (sim/perception/
+ *   0.75 m crouched) to it at its own height clears every solid — the perception service's rule (sim/perception/
  *   player.ts), so a living soldier is judged at its eyes and a fallen one at the height it lies at, not as if it
- *   stood: crouched behind a low wall, a body lying in the wall's shadow on the floor is not seen;
+ *   stood: crouched behind a low wall, a body lying beyond it is not seen;
  * - **an ally as an enemy**: a friend is drawn only where the player sees it (its name tag and health bar with it);
  *   the radar still shows it.
  */
@@ -68,12 +68,14 @@ describe("the line rule from the player's eye, exactly", () => {
       if (stance === "crouched") crouched.add(me.id);
       for (const theirs of [false, true]) {
         if (theirs) crouched.add(them.id);
-        run(0.4);
+        // (Down, then the body's fade out of the fog: client/systems/soldiers.ts SEEN_RATE.)
+        run(0.7);
         expect(me.crouch).toBe(stance === "crouched" ? 1 : 0);
         expect(them.crouch).toBe(theirs ? 1 : 0);
-        // The perception service's line, eye to eye: a crouched eye (1.1 m) still clears a low wall (0.95 m).
+        // The perception service's line, eye to eye: standing it clears the low wall (0.95 m); crouched against it,
+        // the eye (0.75 m) is under its top (crouch cover), whatever the other's stance.
         const line = soldiersSee(h.ctx.sim.map, [], me.x, me.y, them.x, them.y, eyeHeight(me), eyeHeight(them));
-        expect(line).toBe(true);
+        expect(line).toBe(stance === "standing");
         expect(drawnNear(ACROSS)).toBe(line);
       }
     });
@@ -91,7 +93,7 @@ describe("the line rule from the player's eye, exactly", () => {
     run(FALL_TIME + 0.5);
     // Standing (1.6 m), the wall's shadow on the floor ends before the body: it is seen where it lies.
     expect(drawnNear(ACROSS, 1.6)).toBe(true);
-    // Crouched (1.1 m), it lies in the shadow: the floor there and anything low on it are hidden.
+    // Crouched (0.75 m, under the wall's top), the floor beyond and anything low on it are hidden.
     crouched.add(me.id);
     run(0.6);
     expect(me.crouch).toBe(1);
