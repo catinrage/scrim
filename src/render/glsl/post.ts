@@ -8,6 +8,12 @@
  */
 import { HEADER, NOISE } from "./common";
 
+/**
+ * Looking through binoculars (PostParams.scopeShape 1): each eyepiece's circle stands this far either side of the aim,
+ * as a share of its radius — the two overlap round the aim. client/post.ts `scopeShows` lets the same shape through.
+ */
+export const BINOCULAR_SPREAD = 0.62;
+
 /** Dual-filter downsample with optional soft-knee bright pass. */
 export const BLOOM_DOWN_FS = /* glsl */ `#version 300 es
 precision highp float;
@@ -68,7 +74,7 @@ uniform vec4 uPost2;  // vignette, fade, low hp, damage
 uniform vec4 uPost3;  // flash rgb, flash amount
 uniform vec4 uPost4;  // whiteout, afterimage, damage direction (world angle, y down), scope
 uniform vec4 uPost5;  // scope radius (fraction of height), scope centre (screen 0..1, y down), scope blur 0..1
-uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height), 0
+uniform vec4 uPost6;  // line of fire: the shooter (screen 0..1, y down), the lane's half width (fraction of height); the mask's shape (0 a rifle scope, 1 binoculars)
 uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed (0..1 each)
 uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight); the whiteout as a darkening (0..1: the player's weaker flashes)
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
@@ -87,6 +93,8 @@ vec3 aces(vec3 x) {
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
+/** Binoculars: each eyepiece's circle this far (× its radius) either side of the aim (BINOCULAR_SPREAD). */
+#define BINO_SPREAD ${BINOCULAR_SPREAD.toFixed(2)}
 /** Widest blur through a moving scope (fraction of the screen height). */
 #define SCOPE_BLUR 0.014
 #define SCOPE_BLUR_TAPS 16
@@ -350,11 +358,13 @@ void main() {
   col *= 1.0 - smoothstep(0.3, 1.15, length(vv)) * uPost2.x;
 
   // Sniper scope: black outside a circle round the aim; inside, a darkening lens rim, a faint
-  // cool tint, a thin cross with a gap at the centre and stadia ticks.
+  // cool tint, a thin cross with a gap at the centre and stadia ticks. Binoculars (uPost6.w): two
+  // circles side by side, overlapping round the aim (the eyepieces), and no reticle.
   if (uPost4.w > 0.0) {
     vec2 sc = (vUv - vec2(uPost5.y, 1.0 - uPost5.z)) * vec2(uRes.x / uRes.y, 1.0);
     float R = max(uPost5.x, 1e-3);
-    float sr = length(sc) / R;
+    vec2 eyes = vec2(R * BINO_SPREAD * uPost6.w, 0.0);
+    float sr = min(length(sc - eyes), length(sc + eyes)) / R;
     float mask = smoothstep(1.0, 0.99, sr);
     float lens = 1.0 - smoothstep(0.62, 1.0, sr) * 0.55;
     vec3 inside = col * lens * vec3(0.96, 1.0, 1.03);
@@ -366,7 +376,7 @@ void main() {
     float cross = max(line * gap, thick * outer) * step(sr, 1.0);
     vec2 tick = abs(sc) / R;
     float ticks = (step(abs(fract(tick.x * 10.0 + 0.5) - 0.5), 0.04) * step(tick.y * R, px * 4.0) + step(abs(fract(tick.y * 10.0 + 0.5) - 0.5), 0.04) * step(tick.x * R, px * 4.0)) * step(sr, 0.55) * gap;
-    inside = mix(inside, vec3(0.015), clamp(cross + ticks, 0.0, 1.0) * 0.9);
+    inside = mix(inside, vec3(0.015), clamp(cross + ticks, 0.0, 1.0) * 0.9 * (1.0 - uPost6.w));
     // The line of fire from the shooter to the circle: a dim, cool lane through the black, so a body
     // in the way reads before the shot hits it (client/post.ts scopeShows is the same shape).
     float lane = 0.0;

@@ -64,6 +64,7 @@ import type { BuildingDef } from "../build/types";
 import { BUY_DEFS, type BuyDef } from "./strike-catalogue";
 import { BUILDING_AMMO, BUILDING_DEFS, BUILDING_ITEMS, BUILDING_PROFILES, BUILDING_PROJECTILES, BUILDING_STATUSES } from "./buildings";
 import { GARAND_AMMO, GARAND_ITEMS } from "./arsenal/garand";
+import { BINOCULAR_ITEMS } from "./binoculars";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -205,9 +206,10 @@ export const BUILDINGS = new Registry<BuildingDef>("building").add(...BUILDING_D
 /** What Strike sells: the arsenal at its prices, kevlar and helmet, the defuse kit's place (sim/strike/buy.ts). */
 export const BUYS = new Registry<BuyDef>("buy").add(...BUY_DEFS);
 
-// appended (the owner's asks: the binoculars, content/binoculars.ts; the M1 Garand and its round, content/arsenal/garand.ts)
+// appended (the owner's asks: the M1 Garand and its round, content/arsenal/garand.ts; then the binoculars, content/binoculars.ts)
 AMMO.add(...GARAND_AMMO);
 ITEMS.add(...GARAND_ITEMS);
+ITEMS.add(...BINOCULAR_ITEMS);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS] as const;

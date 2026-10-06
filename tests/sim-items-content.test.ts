@@ -21,6 +21,7 @@ import { HEIST_ITEMS } from "../src/sim/content/heist";
 import { NOISE_ITEMS } from "../src/sim/content/noise";
 import { ARCANA_ITEMS } from "../src/sim/content/arcana";
 import { BUILDING_ITEMS } from "../src/sim/content/buildings";
+import { BINOCULAR_ITEMS } from "../src/sim/content/binoculars";
 import { GARAND_ITEMS } from "../src/sim/content/arsenal/garand";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
@@ -64,8 +65,9 @@ describe("the content registries", () => {
       ...ARCANA_ITEMS.map((d) => d.id),
       // The buildings' (content/buildings/: the builder's kit).
       ...BUILDING_ITEMS.map((d) => d.id),
-      // The owner's asks: the binoculars, then the M1 Garand.
+      // The owner's asks: the M1 Garand, then the binoculars.
       ...GARAND_ITEMS.map((d) => d.id),
+      ...BINOCULAR_ITEMS.map((d) => d.id),
     ]);
   });
 

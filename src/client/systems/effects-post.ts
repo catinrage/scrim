@@ -17,6 +17,7 @@ import { heldDef } from "../../sim/items/inventory";
 import { runSpeedOf } from "../../sim/items/scoped-speed";
 import { movingFactor } from "../../sim/items/spread";
 import { SCREEN } from "../../sim/perception/screen";
+import { lookOf } from "../looks";
 import { AIM_HEIGHT } from "../../sim/types";
 import { MAX_ARCS } from "../../render/frame-uniforms";
 import type { DamageArc, PostParams } from "../../render/frame";
@@ -40,6 +41,11 @@ export const LOW_HP = 45;
  */
 const SCOPE_PUSH = SCREEN.scope;
 const SCOPE_RADIUS = [0.38, 0.38, 0.19] as const;
+/**
+ * Binoculars' eyepieces (an item look's `view`): each circle's radius per level — two side by side (glsl/post.ts
+ * BINOCULAR_SPREAD), a little smaller at the second level, as a scope's circle is.
+ */
+const BINOCULAR_RADIUS = [0.36, 0.36, 0.3] as const;
 /** How fast the scope's blur follows the soldier's speed (1/s). */
 const SCOPE_BLUR_RATE = 10;
 /** Half width (m, at chest height) of the line of fire shown through the scope's black: a body in the way reads. */
@@ -62,6 +68,8 @@ export class PostFx {
   private scope = 0;
   /** Scoped and moving: the view through the scope blurs as the gun loses its accuracy (0..1). */
   private blur = 0;
+  /** What the scope looked through is (1 binoculars, 0 a rifle's scope): kept while the mask fades out. */
+  private shape = 0;
   /** An afterimage was captured and the whiteout has not yet faded. */
   private afterimage = false;
   private beat = 0;
@@ -98,6 +106,8 @@ export class PostFx {
     const me = ownSoldier(ctx.sim, ctx.localId);
     const level = me?.alive ? Math.min(2, me.scope) : 0;
     this.scope = damp(this.scope, level > 0 ? 1 : 0, 22, dt);
+    // What it looks through (its look's `view`), while it looks.
+    if (me && level > 0) this.shape = lookOf(heldDef(me).id)?.view === "binoculars" ? 1 : 0;
     ctx.camera.scopePush = damp(ctx.camera.scopePush, SCOPE_PUSH[level] ?? 0, 6, dt);
     // Sharp standing or walking, blurred running: the sim's own measure of how movement spoils the aim.
     const moving = me && level > 0 ? movingFactor(Math.hypot(me.vx, me.vy), runSpeedOf(heldDef(me), me.scope)) : 0;
@@ -134,8 +144,11 @@ export class PostFx {
       if (!up) post.lowHp = Math.max(post.lowHp, 0.9);
       // Scope: a circle round the aim, the rest black.
       if (this.scope > 0.01) {
+        const binoculars = this.shape === 1;
+        const level = Math.min(2, Math.max(0, me.scope));
         post.scope = Math.max(post.scope, this.scope);
-        post.scopeRadius = SCOPE_RADIUS[Math.min(2, Math.max(0, me.scope))] ?? SCOPE_RADIUS[1];
+        post.scopeRadius = (binoculars ? BINOCULAR_RADIUS[level] : SCOPE_RADIUS[level]) ?? SCOPE_RADIUS[1];
+        post.scopeShape = this.shape;
         post.scopeBlur = this.blur;
         const aspect = ctx.aspect();
         const at = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, pose);
@@ -149,7 +162,8 @@ export class PostFx {
         const side = ctx.camera.worldToScreen(at.x, at.y + SCOPE_LANE, aspect, AIM_HEIGHT);
         post.scopeFromX = from.x;
         post.scopeFromY = from.y;
-        post.scopeLane = Math.abs(side.y - from.y);
+        // (Binoculars fire nothing: no line of fire through their black.)
+        post.scopeLane = binoculars ? 0 : Math.abs(side.y - from.y);
       }
       // Flashbang: the whiteout is the sim's blindness, as it is — a partial flash a partial whiteout, no floor
       // under it (sim/flash.ts sizes the light to what should show) —; the afterimage shows through as it fades.
@@ -179,5 +193,6 @@ export class PostFx {
     this.afterimage = false;
     this.scope = 0;
     this.blur = 0;
+    this.shape = 0;
   }
 }

@@ -33,6 +33,7 @@ import { HEIST_ICONS, HEIST_LOOKS } from "./heist/looks";
 import { NOISE_ICONS, NOISE_LOOKS } from "./noise/looks";
 import { ARCANA_ICONS, ARCANA_ITEM_LOOKS, ARCANA_PROJECTILE_LOOKS } from "./arcana";
 import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "./buildings";
+import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -98,9 +99,9 @@ PROJECTILE_LOOKS.add(...ARCANA_PROJECTILE_LOOKS);
 ICONS.add(...BUILDING_ICONS);
 ITEM_LOOKS.add(...BUILDING_ITEM_LOOKS);
 PROJECTILE_LOOKS.add(...BUILDING_PROJECTILE_LOOKS);
-// appended (the owner's asks: the binoculars, client/looks/equipment/binoculars.ts; the M1 Garand, client/looks/arsenal/garand.ts)
-ICONS.add(GARAND_ICON);
-ITEM_LOOKS.add(GARAND_LOOK);
+// appended (the owner's asks: the M1 Garand, client/looks/arsenal/garand.ts; then the binoculars, client/looks/equipment/binoculars.ts)
+ICONS.add(GARAND_ICON, BINOCULARS_ICON);
+ITEM_LOOKS.add(GARAND_LOOK, BINOCULARS_LOOK);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

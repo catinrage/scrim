@@ -87,6 +87,9 @@ export interface ArmsInput {
   /** The off arm's elbow bends this way instead (the aim frame: forward, right, up), by `poleBy` (0..1): a torch held out on a work. */
   poleL: WPoint | null;
   poleBy: number;
+  // appended (the binoculars)
+  /** How far what is held is raised to its hold's `raised` spot (0..1, eased by the rig: looked through). */
+  raise: number;
 }
 
 export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => ({
@@ -122,6 +125,7 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   elbowBack: 0,
   poleL: null,
   poleBy: 0,
+  raise: 0,
 });
 
 // Scratch (never re-entered).
@@ -165,7 +169,11 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   // it is up in front, free once it is swung aside.
   const up = Math.max(0, a.shield);
   const past = PAST_EDGE * up * Math.max(0, Math.cos(a.turn));
-  inFrameTo(grip, frame, aim, hold.forward + gun.forward, hold.right + gun.right + past, hold.up + gun.up + a.bob);
+  // Looked through, a hold that rises (binoculars) goes to its raised spot, by as much as the rig has eased it there.
+  const lift = hold.raised ? a.raise : 0;
+  const forward = hold.raised ? hold.forward + (hold.raised.forward - hold.forward) * lift : hold.forward;
+  const height = hold.raised ? hold.up + (hold.raised.up - hold.up) * lift : hold.up;
+  inFrameTo(grip, frame, aim, forward + gun.forward, hold.right + gun.right + past, height + gun.up + a.bob);
   const toAim = Math.hypot(a.aimX - grip.x, a.aimY - grip.y) > 1.5 ? Math.atan2(a.aimY - grip.y, a.aimX - grip.x) : aim;
   const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5 + a.swayYaw;
   const gunPitch = gun.pitch + kick * 1.4 + a.swayPitch;

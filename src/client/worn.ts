@@ -54,6 +54,12 @@ export function wornNow(w: WornLook, s: Wearer, shown: string | null): ModelId |
   return w.lit === undefined || w.lit === s.flashlight ? w.model : null;
 }
 
+/** Does `s` carry anything that rides its body out of the hands by its own look (`ItemLook.worn`: binoculars on their strap)? */
+export function carriesWorn(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
+  for (const it of s.items) if (lookOf(it.def)?.worn) return true;
+  return false;
+}
+
 /** The joint `w` rides on `pose` (body space): its origin into `out`, and the way it faces (returned, rad). */
 function joint(w: WornLook, pose: RigPose, out: { x: number; y: number; z: number }): number {
   const j = w.on === "belt" ? pose.pelvis : w.on === "head" ? pose.head : pose.handL;
