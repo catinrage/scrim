@@ -31,4 +31,18 @@ export interface StrikeEvents {
    * else an objective's own bonus by its name ("planted", "defused" …). Its own to know.
    */
   money: { soldierId: number; amount: number; money: number; why: string; item: string };
+  // appended (Strike's bomb, sim/strike/bomb.ts)
+  /**
+   * The bomb (entity `entityId`, sim/strike/bomb.ts) changed hands or state, `by` whoever did it (a soldier's id; -1:
+   * nobody), at (x, y), for the attackers' team `team` (an index into `state.teams`):
+   * - "issued": the round's bomb was given to `by`, an attacker — `note` "kept" (it carried it through the last round)
+   *   or "chosen" (picked by the dice); only its side is told;
+   * - "taken": attacker `by` took the bomb up — `note` "walked" (over it) or "used" (E); only its side is told;
+   * - "dropped": the bomb's carrier `by` let go of it where it fell — `note` why: "died", "gone" (left the match);
+   *   told to its side, and to whoever sees the place;
+   * - "planted": `by` finished planting it in site `note` — told to everyone, as the objective's word is;
+   * - "defused": defender `by` finished defusing it; "exploded": the fuse ran out, and the blast follows (`explode`).
+   *   Both are told to everyone.
+   */
+  bomb: { what: string; entityId: number; by: number; team: number; x: number; y: number; note: string };
 }

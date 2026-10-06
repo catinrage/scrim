@@ -321,6 +321,7 @@ const HANDLERS: Handlers = {
   // A match of rounds moved on, money changed hands (Strike: sim/strike/): its stings come with its HUD.
   strike: silent,
   money: silent,
+  bomb: silent,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

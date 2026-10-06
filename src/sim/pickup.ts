@@ -177,6 +177,8 @@ export function give(ctx: SimContext, s: Soldier, id: ItemId): ItemInstance {
 export function takeItem(ctx: SimContext, s: Soldier, it: ItemInstance, raise: boolean): ItemInstance {
   const from = held(s);
   const got = receive(ctx, s, it);
+  // Equipment is carried, never raised (a defuse kit): it goes on with Command.equip, as `give` leaves it.
+  if (CATEGORIES.get(ITEMS.get(it.def).category).worn) return got;
   if (!raise && held(s) !== null) return got;
   cancelReload(ctx, s);
   equip(ctx, s, got, from);

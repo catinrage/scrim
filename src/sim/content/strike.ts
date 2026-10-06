@@ -65,7 +65,7 @@ export const STRIKE_ECONOMY = {
   loss: [1400, 1900, 2400, 2900, 3400] as readonly number[],
   lossStart: 1,
   saved: 0,
-  bonus: {} as Readonly<Record<string, number>>,
+  bonus: { planted: 300, defused: 300 } as Readonly<Record<string, number>>,
   grenades: 4,
 } as const;
 

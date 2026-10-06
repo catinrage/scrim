@@ -231,6 +231,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
         }
         if (entitySeen(at, e)) rec = copyOf(at, pass, b, false);
       }
+      if (!rec && rule.everywhere?.(at, e)) rec = copyOf(at, pass, b, false);
       if (!rec && ear && b.hum > 0 && hums(ear, e.x, e.y, b.hum)) rec = copyOf(at, pass, b, false);
       if (!rec) {
         // Out of sight and hearing: as it was last seen, if it was.
