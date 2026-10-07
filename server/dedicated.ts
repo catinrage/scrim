@@ -41,6 +41,7 @@
  * ends and begins, and what its console changed. No DOM, no client code, no
  * clock and no socket of its own.
  */
+import { dictionary } from "../src/net/wire/dictionary";
 import { mapById, mapSuits, MAPS } from "../src/maps";
 import type { Closing, LinkEnd } from "../src/net/link";
 import { PROTOCOL, type ClientMessage, type ServerInfo, type ServerMessage } from "../src/net/protocol";
@@ -184,7 +185,7 @@ export class Dedicated implements AdminHost {
     this.rules = { ...config.matchRules };
     this.seating = new Seating();
     this.current = this.makeMatch(config.seed ?? o.seed);
-    this.o.log(`${JSON.stringify(config.name)}: ${modeById(config.mode).name} on ${mapById(config.map).name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    this.o.log(`${JSON.stringify(config.name)}: ${modeById(config.mode).name} on ${mapById(config.map).name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, dictionary ${(dictionary().hash >>> 0).toString(16).padStart(8, "0")}, content ${hex(this.content)}`);
     const rules = Object.entries(config.matchRules);
     if (rules.length > 0) this.o.log(`rules: ${rules.map(([id, v]) => `${id} ${typeof v === "boolean" ? (v ? "on" : "off") : v}`).join(", ")}`);
     // (Nobody plays yet: a server that waits starts with its clock standing.)
