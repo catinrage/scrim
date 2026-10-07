@@ -123,8 +123,8 @@ export function onItsScreen(sim: Sim, me: Readonly<Soldier>, x: number, y: numbe
  * The player who is `me` has living soldier `s`'s light before it — on its screen, whatever stands between (the fog
  * of war dims unseen ground, it does not put its lights out): the light a status hangs over it, within its reach of
  * the screen; its flashlight's, where it stands or where its beam falls — from the lamp on its shoulder (sim/lamp.ts),
- * along its aim and 0.3 rad either side, on the floor every 2 m out to the beam's 14 m or the first wall, and on that
- * wall's face.
+ * along its aim and 0.25 and 0.45 rad either side, on the floor every 2 m out to the beam's 14 m or the first wall,
+ * and on that wall's face.
  */
 export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
   if (!s.alive || s.hidden) return false;
@@ -135,7 +135,7 @@ export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>)
   if (!lamp) return false;
   if (onItsScreen(sim, me, s.x, s.y)) return true;
   const b = lampBeam(s, lamp, lampBeam0(), sim.map);
-  for (const off of [0, -0.3, 0.3]) {
+  for (const off of [0, -0.25, 0.25, -0.45, 0.45]) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
     for (let d = 2; d <= 14; d += 2) {

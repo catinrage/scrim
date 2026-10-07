@@ -3,7 +3,7 @@
  * sim has it: where it shines from and which way (`lampBeam`), and how much of it reaches a point (`beamShare`: the
  * soft cone of core/light-cone.ts). The dark rule (sim/dark-sight.ts: who stands lit in a beam, the spill round it),
  * Nightfall's glare, the interest filter (sim/interest/bodies.ts: whose light a player sees) and the client's light
- * (client/systems/lamps.ts) all ask these, so what is drawn lit is what the rules call lit (principle 3).
+ * (client/rig/lamp-light.ts) all ask these, so what is drawn lit is what the rules call lit (principle 3).
  *
  * - **Where**: the lamp's place on the body — `forward` and `left` of its centre in its facing (`aim`), `lean`
  *   further ahead in a full crouch —, `below` its eyes (sim/stance.ts `eyeHeight`: the stance's eyes and the lift),
@@ -15,14 +15,14 @@
  *
  * Its light shines while it is switched on (`Soldier.flashlight`, F) and a lamp is worn (`wornLamp`: without one F
  * does nothing, and taking it off puts the light out — sim/soldier-step.ts). A body whose kit a client is not told
- * (another's, known only by its light) shines from the flashlight's lamp (`shiningLamp`), the only lamp there is.
+ * (another's, known only by its light) shines from the first lamp the items' registry holds (`firstLamp`: the
+ * flashlight, the only one there is).
  */
 import { coneShare } from "../core/light-cone";
 import * as smath from "../core/smath";
-import { FLASHLIGHT_LAMP } from "./content/items-equipment";
 import { traceLine, type HeightQuery } from "./hitscan";
 import { ITEMS } from "./content";
-import type { LampDef } from "./items/types";
+import type { ItemDef, LampDef } from "./items/types";
 import type { KnownSoldier } from "./known";
 import { eyeHeight } from "./stance";
 
@@ -52,9 +52,15 @@ export function wornLamp(s: Readonly<Pick<KnownSoldier, "items">>): LampDef | nu
   return null;
 }
 
-/** The lamp `s`'s light shines from now, or null: its light is off. (One whose kit is not known: the flashlight's.) */
+/** The first item in the registry that is a lamp: what a body whose kit is not known shines from (the flashlight). */
+export function firstLamp(): ItemDef | null {
+  for (const d of ITEMS.all) if (d.worn?.lamp) return d;
+  return null;
+}
+
+/** The lamp `s`'s light shines from now, or null: its light is off. (One whose kit is not known: `firstLamp`'s.) */
 export function shiningLamp(s: Readonly<Pick<KnownSoldier, "items" | "flashlight">>): LampDef | null {
-  return s.flashlight ? (wornLamp(s) ?? FLASHLIGHT_LAMP) : null;
+  return s.flashlight ? (wornLamp(s) ?? firstLamp()?.worn?.lamp ?? null) : null;
 }
 
 /** What `lampBeam` reads of a soldier. */

@@ -87,10 +87,10 @@ export function bodyHum(s: Readonly<Soldier>): number {
 
 /**
  * How a flashlight's beam is judged (sim/lamp.ts: from the lamp on its shoulder, its reach and its cone): along its
- * axis and either side of it, a point of the floor every `step` m out to its reach or the first wall — and, at the
- * wall, the face it lights.
+ * axis and either side of it — out to where its soft edge still lights a body (0.45 rad) —, a point of the floor every
+ * `step` m out to its reach or the first wall — and, at the wall, the face it lights.
  */
-const BEAM = { rays: [0, -0.3, 0.3], step: 2, floor: 0.1, face: 1 } as const;
+const BEAM = { rays: [0, -0.25, 0.25, -0.45, 0.45], step: 2, floor: 0.1, face: 1 } as const;
 /** The beam judged (reused). */
 const beam = lampBeam0();
 /**

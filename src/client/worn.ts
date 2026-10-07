@@ -14,6 +14,7 @@
  * Its place is given in the world (the draw scale applied).
  */
 import { ITEMS } from "../sim/content";
+import { firstLamp } from "../sim/lamp";
 import { anchorsOf, lookOf, type ModelId, type WornLook } from "./looks";
 import type { Anchor } from "./rig/anchors";
 import type { RigPose } from "./rig/body";
@@ -88,16 +89,14 @@ export function wornPlace(w: WornLook, pose: RigPose, out: WornPlace): WornPlace
 
 const where: WornPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
 
-/** The lamp item whose look is drawn for a body whose kit this client is not told (sim/lamp.ts `shiningLamp`: the flashlight). */
-const LAMP_ITEM = "flashlight";
 
 /**
  * Where the lens of the lamp `s` wears (its item's look, `ItemLook.worn` with `light`: the flashlight on its shoulder
  * strap) is drawn on `pose` (world), and the way the lamp faces (its pitch in dirZ): into `out`; false: no lamp look.
- * A body whose kit is not known wears the flashlight's.
  */
 export function lampLens(s: Readonly<Pick<KnownSoldier, "items">>, pose: RigPose, out: Anchor): boolean {
-  let id = LAMP_ITEM;
+  // (A body whose kit is not known wears the registry's first lamp: sim/lamp.ts `firstLamp`.)
+  let id = firstLamp()?.id ?? "";
   for (const it of s.items) if (ITEMS.find(it.def)?.worn?.lamp) id = it.def;
   const look = lookOf(id);
   const w = look?.worn;
