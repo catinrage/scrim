@@ -320,8 +320,9 @@ describe("a cued reach (client/rig/work.ts CUES)", () => {
     body.run(CUES.put.time, () => ({ cue }), 0, (p) => (nearest = Math.min(nearest, Math.max(dist3(p.handL, at), dist3(p.handR, at)))));
     expect(nearest).toBeLessThan(0.16);
     const p = body.run(1);
-    expect(dist3(p.handL, free.handL)).toBeLessThan(0.01);
-    expect(dist3(p.pelvis, free.pelvis)).toBeLessThan(0.01);
+    // (Back where they were, the idle's sway and weight shift aside: rig/breath.ts, a few centimetres at most.)
+    expect(dist3(p.handL, free.handL)).toBeLessThan(0.035);
+    expect(dist3(p.pelvis, free.pelvis)).toBeLessThan(0.035);
     expect(body.jolt).toBeLessThan(JOLT);
     expect(body.whip).toBeLessThan(WHIP);
   });
