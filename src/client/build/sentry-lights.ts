@@ -186,8 +186,10 @@ export function sentryLights(): SentryLights {
         l.color[0] = spot.color[0] * k;
         l.color[1] = spot.color[1] * k;
         l.color[2] = spot.color[2] * k;
-        l.cone.x = c;
-        l.cone.y = n;
+        // Pitched as the sim's (its spot's `pitch`: sim/lamps/cone.ts).
+        const level = Math.cos(spot.pitch ?? 0);
+        l.cone.x = c * level;
+        l.cone.y = n * level;
         out.lights.add(l);
         const night = 0.3 + 0.7 * dark;
         light(ctx, x, y, z, look.spot.glare * SPOT.core, spot.color, night * SPOT.coreAlpha);

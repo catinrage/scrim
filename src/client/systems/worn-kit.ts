@@ -22,7 +22,9 @@ import { livePose } from "../rig/anchors";
 import { ORDER } from "../rig/draw";
 import { DRAW_SCALE } from "../rig/space";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { carriesWorn, wornNow, wornPlace, type WornPlace } from "../worn";
+import { carriesWorn, wornMount, wornNow, wornPlace, type WornPlace } from "../worn";
+import { cloakToLocal } from "../armour-wear";
+import { cloakShown } from "../rig/armour-draw";
 import { lookOf, type ModelId, type WornLook } from "../looks";
 import type { RigPose } from "../rig/body";
 import type { KnownSoldier } from "../../sim/known";
@@ -53,7 +55,7 @@ export function wornKitSystem(): ClientSystem {
 
   /** Draw worn look `w` with `model` on soldier `s` posed `pose` (the `n`-th of its things, for the draw order). */
   function put(out: Parameters<NonNullable<ClientSystem["draw"]>>[2], cam: ReturnType<ClientContext["camera"]["view"]>, s: KnownSoldier, pose: RigPose, w: WornLook, model: ModelId, order: number): void {
-    wornPlace(w, pose, at);
+    wornPlace(w, pose, at, wornMount(w, s));
     place.x = at.x;
     place.y = at.y;
     place.z = at.z;
@@ -82,6 +84,8 @@ export function wornKitSystem(): ClientSystem {
       const pose = livePose(s.id);
       // (Down in the sim, its fall not shown yet, it still stands in its kit; a fallen body's is not drawn.)
       if (!pose || pose.fallen > 0 || !visible(ctx, s)) continue;
+      // (Under a stealth suit's cloak, to an enemy's eye, its kit goes with its body.)
+      if (cloakShown(cloakToLocal(ctx, s)) < 0.5) continue;
       const order = (s.id === ctx.localId ? ORDER.local : ORDER.soldier) + AFTER;
       let n = 0;
       for (const w of wears ?? NONE) {

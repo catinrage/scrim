@@ -121,7 +121,7 @@ export const BEARINGS: Readonly<Record<BearingId, Bearing>> = {
     scan: 0,
     scanRate: 0,
   },
-  // A guard: upright and unhurried, the torch in the off hand, the gun hand free until he is alarmed.
+  // A guard: upright and unhurried, the gun hand free until he is alarmed (his light is the lamp on his shoulder).
   watchman: {
     rest: { left: P(0.09, -0.22, 0.94), right: P(0.09, 0.22, 0.94) },
     low: { left: P(0.26, -0.26, 1.0), right: P(0.22, 0.28, 0.98) },
@@ -135,9 +135,6 @@ export const BEARINGS: Readonly<Record<BearingId, Bearing>> = {
     peer: 0.05,
     scan: 0.6,
     scanRate: 0.42,
-    // Suspicious, the torch is held out ahead at the height of the eyes: from above, an arm reaching where he looks.
-    // At a work it is held out at the side, the elbow out, turned in onto what the other hand does.
-    torch: { carry: P(0.24, -0.19, 1.06), raised: P(0.5, -0.07, 1.47), under: P(-0.025, -0.07, -0.065), work: P(0.2, -0.36, 1.2), workElbow: P(-0.5, -0.8, -0.45) },
     holster: {
       holds: ["pistol"],
       at: P(0.0, 0.225, -0.02),

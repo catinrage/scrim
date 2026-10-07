@@ -51,6 +51,7 @@ import { answers, NO_SPOT } from "./search";
 import { giveUp, hunt, look, patrol, type Step } from "./tasks";
 import { TASK, type GuardDef, type GuardMind } from "./types";
 import type { KnownSoldier } from "../known";
+import { wornLamp } from "../lamp";
 
 export { GUARD_BRAIN_ID } from "./types";
 
@@ -192,8 +193,8 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: Gu
   const aim = turn(s.aim, door.hold ? door.aim : step.aim, def.turnRate * statusMod(s, "turn") * TICK_DT);
   let buttons = (door.hold ? 0 : step.buttons) | door.buttons;
   if (!step.run || door.hold) buttons |= BUTTON.Walk;
-  // Its torch: as the night asks, and whenever a lamp of its beat is dark.
-  if (s.flashlight !== (ctx.state.rules.botFlashlights || darkened(g))) buttons |= edge(s, BUTTON.Flashlight);
+  // Its flashlight (when it has one: sim/lamp.ts): as the night asks, and whenever a lamp of its beat is dark.
+  if (s.flashlight !== (ctx.state.rules.botFlashlights || darkened(g)) && wornLamp(s) !== null) buttons |= edge(s, BUTTON.Flashlight);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: step.aimDist, buttons, slot: -1, item: inHand(s) };
 }
 

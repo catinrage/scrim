@@ -246,7 +246,7 @@ describe("respawn", () => {
     expect(spawn.soldierId).toBe(victim.id);
     expect(sim.map.data.spawns.some((p) => p.x === victim.x && p.y === victim.y && p.team === victim.team)).toBe(true);
     expect(victim.hp).toBe(100);
-    expect(victim.items.map((i) => i.def)).toEqual(["carbine", "sidearm", "knife", "he", "flash", "smoke"]);
+    expect(victim.items.map((i) => i.def)).toEqual(["carbine", "sidearm", "knife", "he", "flash", "smoke", "flashlight"]);
     expect(slotItem(victim, 0)!.mag).toBe(WEAPONS.carbine.magazine);
     expect(handSlot(victim)).toBe(0);
   });

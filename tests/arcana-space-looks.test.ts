@@ -433,7 +433,8 @@ describe("the Backstep Hourglass's look", () => {
   test("its chip on the HUD: its slot's key, lit while its sand is in, flat with its share while it runs back", () => {
     const { h, me } = setup();
     h.ctx.sim.give(me.id, GLASS);
-    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: GLASS, icon: "backstep-hourglass", label: "Backstep", on: true, battery: 1, flat: false }]);
+    // (Beside the flashlight on its shoulder, off.)
+    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: GLASS, icon: "backstep-hourglass", label: "Backstep", on: true, battery: 1, flat: false }, { slot: 3, key: "F", item: "flashlight", icon: "flashlight", label: "Light", on: false, battery: -1, flat: false }]);
     expect(WORN_KEYS[2]).toBe("T");
     wornIn(me, 2)!.mag = BACKSTEP_RECHARGE / 4;
     expect(wornChips(me)[0]).toMatchObject({ on: false, battery: 0.25, flat: true });

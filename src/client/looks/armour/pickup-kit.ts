@@ -2,7 +2,7 @@
  * The words the armours' pickups (pickups.ts) are made of — each piece as it lies on the floor, in its frame: x along
  * its length, y across, z up from the floor (m):
  *
- *  - `pickup`: a piece's model as an item lying (never held: worn from its slot, a page of parts at most);
+ *  - `pickup`: a piece's model as an item lying (never held: worn from its slot; an item's 32 parts at most);
  *  - `panel`: a padded panel lying flat, bound round its edge in a darker tape;
  *  - `molle`: rows of webbing sewn across a panel's face;
  *  - `topPouch`: a pouch sewn on a face, its flap over its end and the flap's tab;

@@ -14,7 +14,8 @@ export const CATEGORY_DEFS: readonly CategoryDef[] = [
   { id: "heavy", index: 4, key: "5", capacity: 1, cycles: false, worn: false },
   { id: "deployable", index: 5, key: "6", capacity: 4, cycles: true, worn: false },
   { id: "consumable", index: 6, key: "7", capacity: 3, cycles: true, worn: false },
-  { id: "equipment", index: 7, key: "", capacity: 3, cycles: false, worn: true },
+  // (Four: one for each worn slot — the flashlight's shoulder came fourth.)
+  { id: "equipment", index: 7, key: "", capacity: 4, cycles: false, worn: true },
   // appended (Strike's bomb): its own slot, on the next key
   { id: "bomb", index: 8, key: "8", capacity: 1, cycles: false, worn: false },
   // appended (body armour: content/armour.ts): its own slot, worn — one piece at a time (a second takes the first one's place)

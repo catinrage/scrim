@@ -89,9 +89,10 @@ describe("whole bot nights", () => {
       const fallen = nights.filter((n) => n.result === NIGHTFALL_RESULT.Fallen).length;
       expect(fallen).toBeGreaterThanOrEqual(2);
       expect(nights.length - fallen).toBeGreaterThanOrEqual(2);
-      // The Hollow wake in every night; the fallen rise in most.
+      // The Hollow wake in every night; the fallen rise in some. (Since the flashlight shines from the shoulder, its
+      // soft cone the dark rule's too, a little fewer: over 24 nights the fallen rose in 9 where they had in 12.)
       expect(nights.every((n) => n.turns >= 1)).toBe(true);
-      expect(nights.filter((n) => n.turns >= 2).length).toBeGreaterThanOrEqual(4);
+      expect(nights.filter((n) => n.turns >= 2).length).toBeGreaterThanOrEqual(3);
       // The survivors strike their flares; on the Depot the Hollow cut the power and the survivors put it back.
       expect(nights.reduce((a, n) => a + n.flares, 0)).toBeGreaterThan(8);
       const depot = nights.filter((n) => n.label.startsWith("depot"));

@@ -51,15 +51,16 @@ describe("the kit", () => {
       ["he", 3, 1],
       ["flash", 3, 1],
       ["smoke", 3, 1],
+      ["flashlight", 7, 1],
     ]);
     expect(slotItem(s, SLOT.primary)).toMatchObject({ mag: 30, reserve: 90, ammo: "556", mode: 0, heat: 0, spin: 0, on: false });
     expect(held(s)!.def).toBe("carbine");
     // Q goes to the knife, as it always did; each category's first item is its pick; nothing channelled.
     expect(lastSlot(s)).toBe(SLOT.knife);
-    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM, NO_ITEM]);
+    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, s.items[6]!.uid, NO_ITEM, NO_ITEM]);
     expect(s.busy).toBeNull();
     const bare = addAt(sim, 7.5, 4.5, { primary: null });
-    expect(bare.items.map((i) => i.def)).toEqual(["sidearm", "knife", "he", "flash", "smoke"]);
+    expect(bare.items.map((i) => i.def)).toEqual(["sidearm", "knife", "he", "flash", "smoke", "flashlight"]);
     expect(handSlot(bare)).toBe(SLOT.sidearm);
   });
 
@@ -71,10 +72,10 @@ describe("the kit", () => {
     const b = addAt(sim, 7.5, 4.5);
     expect([a.id, b.id]).toEqual([2, 3]);
     const uids = [...a.items, ...b.items].map((i) => i.uid);
-    expect(uids).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-    expect(sim.state.nextItemUid).toBe(14);
+    expect(uids).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(sim.state.nextItemUid).toBe(16);
     // A soldier made outside a sim brings its own counter.
-    expect(createSoldier(1, { name: "x", team: 0, x: 1, y: 1 }).items.map((i) => i.uid)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(createSoldier(1, { name: "x", team: 0, x: 1, y: 1 }).items.map((i) => i.uid)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   test("a respawn deals a fresh kit (new uids) and a reset gives the very same uids again", () => {
@@ -86,7 +87,7 @@ describe("the kit", () => {
     s.respawnTimer = 0.05;
     runTicks(sim, 10);
     expect(s.alive).toBe(true);
-    expect(s.items.map((i) => i.def)).toEqual(["carbine", "sidearm", "knife", "he", "flash", "smoke"]);
+    expect(s.items.map((i) => i.def)).toEqual(["carbine", "sidearm", "knife", "he", "flash", "smoke", "flashlight"]);
     expect(Math.min(...s.items.map((i) => i.uid))).toBeGreaterThan(Math.max(...first));
     sim.reset();
     expect(sim.soldier(s.id)!.items.map((i) => i.uid)).toEqual(first);

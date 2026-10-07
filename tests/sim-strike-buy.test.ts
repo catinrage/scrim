@@ -32,7 +32,8 @@ function shop(money = 16000, options = QUICK): { sim: Sim; a: Soldier; b: Soldie
 }
 
 /** What `s` carries, by id (a stack: with its count) — not the round's bomb: an attacker's at the dice's pick, it is no kit (tests/sim-strike-bomb*.test.ts). */
-const carries = (s: Soldier): string[] => s.items.filter((it) => it.def !== BOMB_ITEM.id).map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
+/** What `s` carries, the bomb and the flashlight on everyone's shoulder (tests/flashlight-item.test.ts) left out. */
+const carries = (s: Soldier): string[] => s.items.filter((it) => it.def !== BOMB_ITEM.id && it.def !== "flashlight").map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
 const buys = (sim: Sim, s: Soldier, ...ids: string[]): string[] => ids.map((id) => buy(sim, strike(sim), s, id));
 
 describe("the catalogue", () => {

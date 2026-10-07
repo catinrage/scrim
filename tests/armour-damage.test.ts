@@ -14,7 +14,8 @@ import { blow } from "./damage-fixtures";
 import { blast } from "../src/sim/projectiles/blast";
 import { HE_BLAST } from "../src/sim/content/projectiles";
 import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
-import { BUTTON } from "../src/sim/command";
+import { BUTTON, DROP_GEAR_ANY } from "../src/sim/command";
+import { lampOff } from "./armour-fixtures";
 
 /** A soldier in the range wearing `piece` (none: bare), full health, `kevlar` points of kevlar. */
 function wearer(piece: string | null, kevlar = 0, x = 10.5): { sim: Sim; s: Soldier } {
@@ -99,7 +100,8 @@ describe("kevlar and a piece never stack", () => {
     expect(sim.log.filter((e) => e.type === "hit").at(-1)).toMatchObject({ damage: 30, armourDamage: 0 });
     s.hp = 100;
     // Taken off (the drop-gear key: the first worn piece), the kevlar takes its half again.
-    dropGear(sim, s, 3);
+    lampOff(sim, s);
+    dropGear(sim, s, DROP_GEAR_ANY);
     expect(s.items.some((it) => it.def === "vest-light")).toBe(false);
     expect(lands(sim, s, "bullet")).toBe(20);
     expect(s.armour).toBe(60);

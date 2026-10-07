@@ -75,7 +75,7 @@ export const teamSees = (state: Readonly<Pick<SimState, "sightings">>, team: num
 /** The tick's team sight: who sees whom, the `spotted` statuses, then the records' changes announced. */
 export function stepTeamSight(ctx: SimContext): void {
   // One look (sim/perception/look.ts): nothing moves while the teams look, so each soldier's eyes are made once and
-  // each pair's line is traced once — the flashlights' beams ask the same lines (sim/dark-sight.ts).
+  // each pair's line is traced once (a flashlight's beam traces its own, from its lamp: sim/dark-sight.ts).
   openLook(ctx);
   try {
     look(ctx);

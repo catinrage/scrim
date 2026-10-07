@@ -114,6 +114,8 @@ export const BLAST_MODELS: readonly ModelDef[] = [VEST, SHOULDER, mirrorModel(SH
 
 export const BLAST_LOOK: ArmourLook = {
   id: "blast-vest",
+  // The shoulder lamp ahead of the shoulder's blocks.
+  lamp: P(0.02, -0.015, 0.075),
   bulk: 1.05,
   pieces: [
     { model: "armour-blast-vest", on: "chest", led: true },

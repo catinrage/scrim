@@ -64,7 +64,7 @@ const JUGGERNAUT = pickup("armour-pickup-juggernaut", [
   ...[-0.2, -0.27].map((x, i) => shell(P(x, 0, 0.01 - i * 0.012), P(0.07, 0.23 - i * 0.02, 0.05), "plate-black", { pitch: 0.15 })),
   disc(P(0.24, 0, 0.02), { mat: "plate-black", r: 0.15, h: 0.035, bevel: 0.02 }),
   disc(P(0.24, 0, 0.0555), { mat: "armour-steel", r: 0.13, h: 0.003 }),
-  ...[-0.16, -0.06, 0.06, 0.16].map((y) => shell(P(0.15, y, 0.072), P(0.011, 0.011, 0.009), "armour-steel")),
+  ...[-0.16, 0.16].map((y) => shell(P(0.15, y, 0.072), P(0.011, 0.011, 0.009), "armour-steel")),
   // A pauldron on it; the helmet on top.
   ...moved(juggernautPauldron(), -0.06, -0.16, 0.085, 0.5),
   ...moved(juggernautHelmet(), 0.04, 0.07, 0.2, -0.6),
@@ -90,12 +90,11 @@ const RIOT = pickup("armour-pickup-riot", [
 ], 0.32);
 
 const EXO = pickup("armour-pickup-exo", [
-  // The spine down the middle, its vertebrae; the pack at its top, its cover and its vents.
+  // The spine down the middle, its vertebrae; the pack at its top, its cover.
   seg(P(-0.3, 0, 0.022), P(0.18, 0, 0.022), { mat: "exo-chrome", w: 0.009, h: 0.009, round: 0.008 }),
-  ...[-0.24, -0.15, -0.06, 0.03].map((x) => box(x - 0.022, x + 0.022, { mat: "exo-alloy", w: 0.038, h: 0.016, z: 0.022, round: 0.008, bevel: 0.004 })),
+  ...[-0.22, -0.1, 0.02].map((x) => box(x - 0.022, x + 0.022, { mat: "exo-alloy", w: 0.038, h: 0.016, z: 0.022, round: 0.008, bevel: 0.004 })),
   box(0.08, 0.26, { mat: "exo-carbon", w: 0.1, h: 0.035, z: 0.04, round: 0.025, bevel: 0.01 }),
   box(0.1, 0.24, { mat: "exo-orange", w: 0.085, h: 0.006, z: 0.077, round: 0.02, bevel: 0.004 }),
-  box(0.13, 0.2, { mat: "exo-carbon", w: 0.05, h: 0.003, z: 0.085, round: 0.01, detail: "ribs", n: 6 }),
   // The hip ring across its foot.
   ...cord([P(-0.3, -0.17, 0.02), P(-0.33, -0.08, 0.02), P(-0.34, 0.0, 0.02), P(-0.33, 0.08, 0.02), P(-0.3, 0.17, 0.02)], "exo-alloy", 0.016, 0.012),
   // The legs folded up alongside: thigh struts, the knees' actuators, the shin struts folded back over them with their
@@ -114,7 +113,7 @@ const EXO = pickup("armour-pickup-exo", [
     seg(P(0.2, s * 0.11, 0.09), P(0.05, s * 0.2, 0.068), { mat: "exo-alloy", w: 0.012, h: 0.01, round: 0.007, bevel: 0.004 }),
     seg(P(0.05, s * 0.2, 0.068), P(0.25, s * 0.28, 0.03), { mat: "exo-alloy", w: 0.012, h: 0.01, round: 0.007, bevel: 0.004 }),
     disc(P(0.05, s * 0.2, 0.072), { mat: "exo-alloy", r: 0.022, h: 0.012, bevel: 0.004 }),
-    ...cord([P(0.08, s * 0.07, 0.06), P(-0.02, s * 0.12, 0.03), P(-0.1, s * 0.17, 0.03)], "rubber", 0.006),
+    ...cord([P(0.08, s * 0.07, 0.06), P(-0.1, s * 0.16, 0.03)], "rubber", 0.006),
   ]),
 ], 0.34);
 

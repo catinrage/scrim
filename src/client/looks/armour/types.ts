@@ -129,6 +129,12 @@ export interface ArmourLook {
   readonly gait?: GaitStyleId;
   /** Its shadow's capsules are this much thicker (a bulky suit); absent: 1. */
   readonly bulk?: number;
+  /**
+   * Where a shoulder lamp rides on it (the flashlight: client/worn.ts — drawn there, its lens and its light there):
+   * its offset from a bare shoulder's place (m; forward, in toward the neck, up) — on top of a pauldron, through a
+   * ghillie's strips, out on a bomb suit's padding past its collar. Absent: where it rides a bare shoulder.
+   */
+  readonly lamp?: Point3;
   /** A small lamp on it (its pieces' `led` parts): steady at this (0..1, kept under the bloom), a blast vest's blinking instead. */
   readonly led?: number;
   readonly stealth?: StealthLook;

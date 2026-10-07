@@ -13,10 +13,9 @@
  */
 import { Rng } from "../../core/rng";
 import type { ShockView } from "../../render/frame";
-import { friendly } from "../../sim/teams/teams";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
 import type { Pose } from "../interpolate";
+import { cloakToLocal } from "../armour-wear";
 import { wornArmour } from "../looks/armour/worn";
 import { gaitStyleOf } from "../rig/gait-styles";
 import { GLOW_KIND, LIT_KIND } from "../particles";
@@ -55,13 +54,6 @@ export function armourFxSystem(): ClientSystem {
   const walked = new Map<number, number>();
   const shown: { s: KnownSoldier; d: number; bend: number; lens: number }[] = [];
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-
-  /** Soldier `s` cloaked to the local eye now: how hidden (0: not; the sim's `stealth`, to an enemy). */
-  function cloakTo(ctx: ClientContext, s: KnownSoldier): number {
-    if (!(s.stealth > 0) || !s.alive) return 0;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return me && me.id !== s.id && !friendly(ctx.sim.state, me, s) ? s.stealth : 0;
-  }
 
   function ripple(x: number, y: number, reach: number, bend: number, life: number): void {
     if (ripples.length >= RIPPLES) ripples.shift();
@@ -114,7 +106,7 @@ export function armourFxSystem(): ClientSystem {
           stomp(ctx, s, e.x, e.y, e.surface, e.loud);
           // A cloaked body's ripple, every few metres it walks.
           const st = wornArmour(s)?.stealth;
-          const k = st ? cloakTo(ctx, s) : 0;
+          const k = st ? cloakToLocal(ctx, s) : 0;
           if (!st || k <= 0) return;
           const w = (walked.get(s.id) ?? st.ripple.every) + 0.7;
           if (w < st.ripple.every) walked.set(s.id, w);
@@ -127,7 +119,7 @@ export function armourFxSystem(): ClientSystem {
           if (e.targetKind !== "soldier") return;
           const s = ctx.sim.soldier(e.targetId);
           const st = s ? wornArmour(s)?.stealth : undefined;
-          if (!s || !st || cloakTo(ctx, s) <= 0 || !seenByLocal(ctx, s)) return;
+          if (!s || !st || cloakToLocal(ctx, s) <= 0 || !seenByLocal(ctx, s)) return;
           ripple(s.x, s.y, st.ripple.reach * 1.3, st.ripple.bend * 1.6, st.ripple.life * 1.2);
         }),
         ev.on("thorns", (e) => {
@@ -151,7 +143,7 @@ export function armourFxSystem(): ClientSystem {
       // The air over each cloaked body the eye makes out bends: the nearest to the camera first.
       shown.length = 0;
       for (const s of ctx.sim.state.soldiers) {
-        const k = cloakTo(ctx, s);
+        const k = cloakToLocal(ctx, s);
         const st = k > 0 ? wornArmour(s)?.stealth : undefined;
         if (st && seenByLocal(ctx, s)) shown.push({ s, d: Math.hypot(s.x - ctx.camera.x, s.y - ctx.camera.y), bend: st.bend * k, lens: st.lens });
       }

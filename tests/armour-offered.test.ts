@@ -7,7 +7,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mayAct, type MatchOf } from "../src/server/policy";
-import { BUTTON } from "../src/sim/command";
+import { BUTTON, DROP_GEAR_ANY } from "../src/sim/command";
+import { lampOff } from "./armour-fixtures";
 import { CATEGORIES, ITEMS } from "../src/sim/content";
 import { ARMOUR_ITEMS } from "../src/sim/content/armour";
 import type { PickupEntity } from "../src/sim/drops";
@@ -79,7 +80,8 @@ describe("dropped and taken up again", () => {
     const other = addAt(sim, 14.5, 4.5, { aim: Math.PI });
     sim.give(s.id, "riot-gear");
     const uid = s.items.find((it) => it.def === "riot-gear")!.uid;
-    runTicks(sim, 1, () => new Map([[s.id, cmd({ dropGear: 3 })]]));
+    lampOff(sim, s);
+    runTicks(sim, 1, () => new Map([[s.id, cmd({ dropGear: DROP_GEAR_ANY })]]));
     expect(s.items.some((it) => it.def === "riot-gear")).toBe(false);
     runTicks(sim, 120);
     const [d] = loose(sim) as PickupEntity[];

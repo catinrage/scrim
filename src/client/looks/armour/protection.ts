@@ -6,7 +6,7 @@
  * back of the torso's dome, a little proud of it):
  *
  *  - **Light vest**: slim soft armour in ranger-green cordura — the two panels, padded straps with the side's colour on
- *    each, a cummerbund, a radio in its pouch on the left of the chest with its antenna up past the shoulder.
+ *    each, a cummerbund, a radio in its pouch on the right of the chest with its antenna up past the shoulder.
  *  - **Plate carrier**: coyote — boxy plate bags front and back over the panels, wide padded straps, three magazine
  *    pouches across the chest standing out ahead of it, an admin pouch, a drag handle across the top of the back.
  *  - **Heavy armour**: hard ceramic plate in a wolf-grey cover — a breastplate and a back plate in one curve each, belly
@@ -60,12 +60,13 @@ const VEST_LIGHT: ModelDef = {
     shell(P(0, 0, -0.14), P(0.19, 0.276, 0.08), "webbing-black", undefined, "ribs", 5),
     box(0.17, 0.205, { mat: "velcro-coyote", w: 0.075, h: 0.04, z: -0.12, round: 0.02, bevel: 0.006 }),
     ...shoulderStraps(0.115, LIGHT_STRAP, 0.027, 0.008, "cordura-ranger"),
-    // The radio on the left of the chest: its pouch, the set's dark top, the antenna up past the shoulder.
-    ...pouch(0.135, 0.052, -0.12, 0.155, 0.028, 0.05, "cordura-ranger", "webbing-black"),
-    box(0.145, 0.18, { mat: "polymer", w: 0.022, h: 0.01, y: -0.12, z: 0.212, round: 0.006, bevel: 0.003 }),
-    seg(P(0.165, -0.13, 0.21), P(0.09, -0.19, 0.46), { mat: "black", w: 0.005, h: 0.005, round: 0.004 }),
-    // A light and a pen on the right of the chest.
-    box(0.15, 0.19, { mat: "polymer", w: 0.009, h: 0.032, y: 0.13, z: 0.13, round: 0.008, bevel: 0.003 }),
+    // The radio on the right of the chest (the left shoulder carries the lamp): its pouch, the set's dark top, the
+    // antenna up past the shoulder.
+    ...pouch(0.135, 0.052, 0.12, 0.155, 0.028, 0.05, "cordura-ranger", "webbing-black"),
+    box(0.145, 0.18, { mat: "polymer", w: 0.022, h: 0.01, y: 0.12, z: 0.212, round: 0.006, bevel: 0.003 }),
+    seg(P(0.165, 0.13, 0.21), P(0.09, 0.19, 0.46), { mat: "black", w: 0.005, h: 0.005, round: 0.004 }),
+    // A pen on the left of the chest.
+    box(0.15, 0.19, { mat: "polymer", w: 0.009, h: 0.032, y: -0.13, z: 0.13, round: 0.008, bevel: 0.003 }),
   ],
 };
 
@@ -200,6 +201,8 @@ export const PROTECTION_LOOKS: readonly ArmourLook[] = [
   { id: "plate-carrier", pieces: [{ model: "armour-plate-carrier", on: "chest" }], bulk: 1.05 },
   {
     id: "heavy-armour",
+    // The shoulder lamp on top of the pauldron.
+    lamp: P(0, -0.02, 0.06),
     pieces: [
       { model: "armour-heavy-groin", on: "pelvis" },
       { model: "armour-heavy-thigh-r", on: "thighR" },

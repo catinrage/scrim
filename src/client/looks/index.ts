@@ -36,6 +36,7 @@ import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "
 import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
 import { CTF_ICONS } from "./ctf/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
+import { DUTY_FLASHLIGHT_LOOK, FLASHLIGHT_ICON, FLASHLIGHT_LOOK } from "./equipment/flashlight";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import { NIGHTFALL_ICONS, NIGHTFALL_ITEM_LOOKS } from "./nightfall/claws";
 import { ARMOUR_BLAST_EXTRAS, ARMOUR_ICONS, ARMOUR_LOOKS } from "./armour/looks";
@@ -117,6 +118,11 @@ ITEM_LOOKS.add(GARAND_LOOK, BINOCULARS_LOOK);
 // appended (Nightfall: the Hollow's claws and their statuses, client/looks/nightfall/)
 ICONS.add(...NIGHTFALL_ICONS).add(...NIGHTFALL_STATUS_ICONS);
 ITEM_LOOKS.add(...NIGHTFALL_ITEM_LOOKS);
+// appended (the flashlight as an item: the lamp on the shoulder strap, client/looks/equipment/flashlight.ts)
+ICONS.add(FLASHLIGHT_ICON);
+ITEM_LOOKS.add(FLASHLIGHT_LOOK);
+// appended (Heist's guards: the duty flashlight)
+ITEM_LOOKS.add(DUTY_FLASHLIGHT_LOOK);
 // appended (body armour: client/looks/armour/ — each piece's look, how a body wears it, a blast vest's blast)
 ICONS.add(...ARMOUR_ICONS);
 ITEM_LOOKS.add(...ARMOUR_LOOKS);

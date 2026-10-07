@@ -1,3 +1,4 @@
+import { CONE_GLSL } from "../../core/light-cone";
 import { FRAME_BLOCK_GLSL } from "../frame-uniforms";
 import { HEIGHT_UNITS_PER_METRE, MAX_TILE_HEIGHT, TILE_FLAG } from "../../sim/map-types";
 
@@ -76,6 +77,9 @@ float lightReach(int i) {
   vec4 C = uLightC[i];
   return C.w > -3.0 ? uLightA[i].w : uLightA[i].w - length(C.xyz);
 }
+
+/** A cone light's soft cone (core/light-cone.ts: coneShare, and coneAt — light i's share toward a point). */
+${CONE_GLSL}
 
 /** Depth of a point at height z: nearer the camera is smaller. Scene and entities share it. */
 float depthOf(float z) { return clamp((CAM_H - z) / (CAM_H + 1.0), 0.0, 1.0); }

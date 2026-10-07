@@ -21,6 +21,7 @@ import type { CrewDef } from "../seats/types";
 import type { ItemInstance } from "../items/inventory";
 import type { Soldier } from "../state";
 import type { Obb } from "./obb";
+import type { LampCone } from "../lamps/cone";
 
 /** A kind's id: "dummy", "pickup", "rack", "projectile" (later "area", "mine", "vehicle" …). */
 export type EntityKindId = string;
@@ -294,8 +295,8 @@ export interface KindLamp {
   readonly y: number;
   readonly z: number;
   readonly radius: number;
-  /** A cone's aim (a unit vector), or null: it shines all round. */
-  readonly cone: { readonly x: number; readonly y: number } | null;
+  /** Its cone (sim/lamps/cone.ts), or null: it shines all round. */
+  readonly cone: LampCone | null;
 }
 
 /** Where a deployed entity goes (sim/items/deploy.ts): a point (z above the floor) and the way it faces. */

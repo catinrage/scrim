@@ -5,7 +5,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { BLAST_VEST_BLAST } from "../src/sim/content/armour";
-import { BUTTON } from "../src/sim/command";
+import { BUTTON, DROP_GEAR_ANY } from "../src/sim/command";
+import { lampOff } from "./armour-fixtures";
 import { applyDamage } from "../src/sim/damage/damage";
 import { parseMap } from "../src/sim/map-parser";
 import { armingShare } from "../src/sim/armour/vest";
@@ -83,8 +84,9 @@ describe("arming", () => {
     expect(sim.log.filter((e) => e.type === "vest").at(-1)).toMatchObject({ what: "cancel", why: "died" });
     expect(of(hold(sim, wearer, HOLD_TICKS), "explode")).toEqual([]);
     const other = yard();
+    lampOff(other.sim, other.wearer);
     hold(other.sim, other.wearer, 10);
-    const off = runTicks(other.sim, 1, () => new Map([[other.wearer.id, cmd({ buttons: BUTTON.Detonate, dropGear: 3 })]]));
+    const off = runTicks(other.sim, 1, () => new Map([[other.wearer.id, cmd({ buttons: BUTTON.Detonate, dropGear: DROP_GEAR_ANY })]]));
     expect(of(off, "vest")).toMatchObject([{ what: "cancel", why: "off" }]);
     expect(of(hold(other.sim, other.wearer, HOLD_TICKS), "explode")).toEqual([]);
     expect(other.wearer.alive).toBe(true);

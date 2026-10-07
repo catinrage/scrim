@@ -5,7 +5,7 @@
  * with their helmets on top (pickups-hard.ts). Lying, a piece is nobody's: no side's colour, the ghillie's jute in its
  * own colours, its lamps dark. They take a weapon's cool rim at night, as everything dropped does.
  *
- * Never held (worn from its slot): a page of the atlas at most, not an item's 32 parts.
+ * An item's model all the same: 32 parts at most (render/model-atlas.ts ITEM_PARTS).
  */
 import type { ModelDef } from "../model-types";
 import { HARD_PICKUPS } from "./pickups-hard";

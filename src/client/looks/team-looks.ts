@@ -77,7 +77,7 @@ const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color
 
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
- * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the harness of a head torch
+ * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the band round a balaclava
  * and a sling's stitching (client/rig/skins.ts THIEVES) —, and the guards in a night watch's amber.
  */
 const HEIST_LOOKS: readonly TeamLook[] = [
@@ -92,8 +92,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     bearing: "prowler",
     rim: 1.6,
     wears: [
-      // The head torch (the body's shader draws it at the brow of the balaclava): the light shines from its lamp.
-      { on: "head", at: { x: 0.13, y: 0, z: 0.036 }, light: true },
+      // (Their light is the flashlight on the shoulder strap, as everyone's: client/looks/equipment/flashlight.ts.)
       // The noise makers, in a row across the back of the belt, each on its end with its bell up (from above: three
       // small brass rings, not three red sticks): one tin fewer for each one thrown.
       { on: "belt", at: { x: -0.15, y: -0.075, z: -0.03 }, pitch: Math.PI / 2, tag: "noise", nth: 1, scale: 0.85 },
@@ -111,9 +110,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] },
     bearing: "watchman",
     wears: [
-      // The torch: in the off hand while its light is on (the light shines from its lens), on its belt ring while off.
-      { on: "handL", at: { x: 0.02, y: 0, z: 0.012 }, model: "torch", lit: true, light: true, scale: 1.15 },
-      { on: "belt", at: { x: -0.06, y: -0.215, z: -0.1 }, pitch: -1.45, model: "torch", lit: false, scale: 1.15 },
+      // (Their light is the flashlight on the shoulder strap, as everyone's: client/looks/equipment/flashlight.ts.)
       // The duty belt: the sidearm in its holster on the right hip, muzzle down; the keys hanging at the left; the
       // cuffs in their case at the back.
       { on: "belt", at: { x: 0.02, y: 0.225, z: 0.0 }, pitch: -1.3, tag: "pistol", scale: 1.1 },

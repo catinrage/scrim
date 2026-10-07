@@ -6,11 +6,14 @@
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
 import { applyDamage } from "../src/sim/damage/damage";
-import { DARK_SIGHT, darkSightRange, EXPOSURE, moonlit } from "../src/sim/dark-sight";
+import { coneShows, DARK_SIGHT, darkSightRange, EXPOSURE, moonlit } from "../src/sim/dark-sight";
+import { FLASHLIGHT_LAMP } from "../src/sim/content/items-equipment";
+import { beamShare, lampBeam, lampBeam0 } from "../src/sim/lamp";
 import { LAMP, mapLamps, setLamps } from "../src/sim/lamps/lamps";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO, type MapDef } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
+import { eyeHeight } from "../src/sim/stance";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { blow } from "./damage-fixtures";
 import { addAt, cmd, runTicks } from "./sim-fixtures";
@@ -113,19 +116,22 @@ describe("exposure: how visible a body is", () => {
     expect([guard.lit, guard.exposure]).toEqual([true, 1]);
     // 8 m down the beam: lit.
     expect([stand(30.5, 15.5).lit, s.exposure]).toEqual([true, 1]);
-    // Just outside its cone (0.42 rad): the spill.
-    const { half, range } = DARK_SIGHT.beam;
-    const off = half + EXPOSURE.beamSpill / 2;
-    stand(22.5 + 8 * Math.cos(off), 15.5 - 8 * Math.sin(off));
+    // On its soft edge (0.45 rad off its aim): partly — as much as its cone's share there shows (the rule's coneShows).
+    const beam = lampBeam(guard, FLASHLIGHT_LAMP, lampBeam0());
+    stand(22.5 + 8 * Math.cos(0.45), 15.5 - 8 * Math.sin(0.45));
     expect(s.lit).toBe(false);
-    expect(s.exposure).toBeCloseTo(0.5, 6);
-    // Well outside it: the dark.
-    stand(22.5 + 8 * Math.cos(half + 0.4), 15.5 - 8 * Math.sin(half + 0.4));
+    expect(s.exposure).toBeGreaterThan(0.2);
+    expect(s.exposure).toBeLessThan(1);
+    expect(s.exposure).toBeCloseTo(coneShows(beamShare(beam, s.x, s.y, eyeHeight(s))), 9);
+    // Well outside it: its spill is less than the moon.
+    stand(22.5 + 8 * Math.cos(0.9), 15.5 - 8 * Math.sin(0.9));
     expect(s.exposure).toBeCloseTo(0.15, 12);
     // Past its reach it fades out.
-    stand(22.5 + range + EXPOSURE.beamFade / 2, 15.5);
+    const past = FLASHLIGHT_LAMP.range + EXPOSURE.beamFade / 2;
+    stand(beam.x + past, 15.5);
     expect(s.lit).toBe(false);
-    expect(s.exposure).toBeCloseTo(0.5, 6);
+    const d = Math.hypot(s.x - beam.x, s.y - beam.y, eyeHeight(s) - beam.z);
+    expect(s.exposure).toBeCloseTo((FLASHLIGHT_LAMP.range + EXPOSURE.beamFade - d) / EXPOSURE.beamFade, 6);
     // His own light on: lit wherever he stands.
     runTicks(sim, 1, () => new Map([[guard.id, cmd({ aimAngle: 0 })], [s.id, cmd({ buttons: BUTTON.Flashlight })]]));
     stand(34.5, 4.5);

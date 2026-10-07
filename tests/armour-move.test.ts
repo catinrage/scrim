@@ -5,7 +5,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { SLOT, addAt, arm, cmd, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
-import { BUTTON } from "../src/sim/command";
+import { BUTTON, DROP_GEAR_ANY } from "../src/sim/command";
+import { lampOff } from "./armour-fixtures";
 import { ITEMS } from "../src/sim/content";
 import { statusMod } from "../src/sim/damage/status";
 import { SWING } from "../src/sim/melee/heft";
@@ -149,7 +150,8 @@ describe("worn and taken off", () => {
       ["riot-gear", true],
     ]);
     expect(s.items.filter((it) => ITEMS.get(it.def).armour).map((it) => it.def)).toEqual(["riot-gear"]);
-    const off = runTicks(sim, 1, () => new Map([[s.id, cmd({ dropGear: 3 })]]));
+    lampOff(sim, s);
+    const off = runTicks(sim, 1, () => new Map([[s.id, cmd({ dropGear: DROP_GEAR_ANY })]]));
     expect(of(off, "armour").map((e) => [e.item, e.on])).toEqual([["riot-gear", false]]);
     expect(of(off, "drop").map((e) => e.weapon)).toEqual(["riot-gear"]);
   });

@@ -1,6 +1,6 @@
 /**
  * Draw calls for the soldier track's bodies: a soldier (its shadow, then the
- * body), a corpse, a training dummy, and a flashlight's cone light. The
+ * body), a corpse, a training dummy (a soldier's lamp's light: rig/lamp-light.ts). The
  * soldier system (client/systems/soldiers.ts) and the dummy renderer
  * (client/renderers/dummy.ts) decide what to draw; these only turn a pose
  * into entities. They run for every body every frame and allocate nothing:
@@ -8,10 +8,8 @@
  * draw), while the uExtra arrays and lights it keeps by reference belong to
  * each body (BodyBuffers).
  */
-import type { DrawLists, LightInput } from "../frame-builder";
+import type { DrawLists } from "../frame-builder";
 import type { CameraView } from "../../render/frame";
-import { traceLine, type HeightQuery } from "../../sim/hitscan";
-import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
 import { boundsOf } from "../looks/model-draw";
@@ -20,6 +18,10 @@ import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 import { soldierShader } from "../looks/model-custom";
 import { armourBuffers, cloakShown, drawArmour, hidesOf, packArmour, type ArmourBuffers, type ArmourShown } from "./armour-draw";
+import { lampLight0, type LampLight } from "./lamp-light";
+
+// (Kept here for the gun's lights that pull back from a wall: rig/light-out.ts.)
+export { keepLightOut } from "./light-out";
 
 /**
  * Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, a soldier's ghosts
@@ -46,24 +48,11 @@ export const MARK = { None: 0, Own: 1, Friend: 2 } as const;
 /** How much of the ring's old glow in the dark each keeps (× the shader's): none, the local player's, a friend's. */
 export const RING_GLOW: readonly number[] = [0, 0.4, 0.3];
 
-/** A flashlight: a warm-white cone with shadows, from the weapon's light along the barrel. */
-export const FLASHLIGHT = {
-  color: [2.3, 2.15, 1.85] as const,
-  radius: 14,
-  inner: Math.cos(0.2),
-  outer: Math.cos(0.42),
-  priority: 3,
-} as const;
-
-type ConeLight = LightInput & { cone: NonNullable<LightInput["cone"]> };
-
-/** What a body keeps between frames for the renderer: its uExtra arrays and its flashlight. */
+/** What a body keeps between frames for the renderer: its uExtra arrays and its lamp's light (rig/lamp-light.ts). */
 export interface BodyBuffers {
   pose: Float32Array;
   shadow: Float32Array;
-  light: ConeLight;
-  /** Scratch for the flashlight's muzzle anchor. */
-  muzzle: Anchor;
+  light: LampLight;
   // appended (the armours)
   /** Its armour's paints (rig/armour-draw.ts). */
   armour: ArmourBuffers;
@@ -72,17 +61,7 @@ export interface BodyBuffers {
 export const bodyBuffers = (): BodyBuffers => ({
   pose: new Float32Array(EXTRA_FLOATS),
   shadow: new Float32Array(EXTRA_FLOATS),
-  light: {
-    x: 0,
-    y: 0,
-    z: 0,
-    color: FLASHLIGHT.color,
-    radius: FLASHLIGHT.radius,
-    cone: { x: 1, y: 0, inner: FLASHLIGHT.inner, outer: FLASHLIGHT.outer },
-    shadows: true,
-    priority: FLASHLIGHT.priority,
-  },
-  muzzle: { x: 0, y: 0, z: 0, dirX: 1, dirY: 0, dirZ: 0 },
+  light: lampLight0(),
   armour: armourBuffers(),
 });
 
@@ -228,41 +207,3 @@ export function drawDummy(out: DrawLists, cam: CameraView, rig: DummyRig, x: num
   out.entities.add("dummy", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.dummy, set4(P0, x, y, facing, 1), set4(P1, rig.tiltDir, rig.tilt, time, seed)).depth = true;
 }
 
-/** How far a gun's light stays from the face of a wall its barrel pokes into (m). */
-const LIGHT_CLEARANCE = 0.04;
-
-/**
- * A light on a soldier's gun (a flashlight, a muzzle flash) held from the soldier's centre (x, y): flush against
- * a wall the barrel pokes into it, so a light inside a solid at least as tall as itself is pulled back along the
- * line from the centre to just in front of the face (the one 2.5D line rule, level at the light's height) — it
- * lights the room, not the far side of the wall. Over a lower solid (a crate) it stays: the light rows count that
- * tile, so the crate still shadows the floor behind it.
- */
-export function keepLightOut(map: HeightQuery, x: number, y: number, light: { x: number; y: number; z: number }): void {
-  const len = Math.hypot(light.x - x, light.y - y);
-  if (len < 1e-6) return;
-  const hit = traceLine(map, x, y, light.z, (light.x - x) / len, (light.y - y) / len, 0, len);
-  if (!hit) return;
-  const t = Math.max(0, hit.t - LIGHT_CLEARANCE) / len;
-  light.x = x + (light.x - x) * t;
-  light.y = y + (light.y - y) * t;
-}
-
-/** A weapon's light sits this far behind its muzzle (m). */
-const LIGHT_BACK = 0.25;
-
-/**
- * A flashlight's cone from `muzzle` (the weapon's light, `back` m behind its muzzle; 0: the lens of a torch itself)
- * along the barrel, into the body's own light; with `map` and the body's centre (x, y), kept out of the walls the
- * barrel pokes into (keepLightOut).
- */
-export function addFlashlight(out: DrawLists, muzzle: Anchor, light: ConeLight, map?: HeightQuery, x = 0, y = 0, back = LIGHT_BACK): void {
-  const d = Math.hypot(muzzle.dirX, muzzle.dirY) || 1;
-  light.x = muzzle.x - (muzzle.dirX / d) * back;
-  light.y = muzzle.y - (muzzle.dirY / d) * back;
-  light.z = muzzle.z;
-  light.cone.x = muzzle.dirX / d;
-  light.cone.y = muzzle.dirY / d;
-  if (map) keepLightOut(map, x, y, light);
-  out.lights.add(light);
-}

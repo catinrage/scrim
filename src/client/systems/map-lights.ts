@@ -16,6 +16,7 @@
 import type { RGB } from "../../core/math";
 import { smoothstep } from "../../core/math";
 import { LIGHT_FALLOFF } from "../../render/frame-uniforms";
+import { FLOOD_CONE } from "../../sim/lamps/lamps";
 import { BULKHEAD_OUT, PROP_INFO, STREET_ARM, type PropPlacement } from "../../sim/map-types";
 import type { LightInput } from "../frame-builder";
 import { lampPower } from "../lamp-power";
@@ -28,9 +29,12 @@ import { worldStats } from "./world-debug";
 export const LAMP_POWER = { lantern: 2.6, tiredLantern: 1.9, floodlight: 14, street: 11 } as const;
 /** A tunnel lantern is placed smaller (scale < 1): it is old and tired. */
 const TIRED_SCALE = 0.95;
-/** Floodlight cone: full angles of the bright core and of the edge (degrees). */
-const FLOOD_INNER = 70;
-const FLOOD_OUTER = 125;
+/**
+ * A floodlight's cone: the sim's (sim/lamps/lamps.ts FLOOD_CONE: pitched down from its pole's top, its soft edge
+ * core/light-cone.ts's) — so a body lit by the dark rule stands where the floor is drawn lit.
+ */
+const FLOOD_LEVEL = Math.cos(FLOOD_CONE.pitch);
+const FLOOD_COS = { inner: Math.cos(FLOOD_CONE.inner), outer: Math.cos(FLOOD_CONE.outer) } as const;
 /** Share of the floodlight's power while the sun is still up (golden hour): on, but no match for the sun. */
 const FLOOD_DAY_POWER = 0.15;
 
@@ -133,7 +137,7 @@ export function lampLights(
         z: light.height,
         color: scaled(light.color, k),
         radius: radius * 1.2,
-        cone: { x: Math.cos(p.rot), y: Math.sin(p.rot), inner: Math.cos(((FLOOD_INNER / 2) * Math.PI) / 180), outer: Math.cos(((FLOOD_OUTER / 2) * Math.PI) / 180) },
+        cone: { x: Math.cos(p.rot) * FLOOD_LEVEL, y: Math.sin(p.rot) * FLOOD_LEVEL, inner: FLOOD_COS.inner, outer: FLOOD_COS.outer },
         shadows: true,
       });
       continue;

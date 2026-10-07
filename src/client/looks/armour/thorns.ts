@@ -87,6 +87,8 @@ export const THORNS_MODELS: readonly ModelDef[] = [VEST, SHOULDER, mirrorModel(S
 
 export const THORNS_LOOK: ArmourLook = {
   id: "thorns-vest",
+  // The shoulder lamp on the shoulder cap, among its spikes.
+  lamp: P(0, 0, 0.045),
   back: true,
   bulk: 1.08,
   pieces: [

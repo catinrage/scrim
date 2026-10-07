@@ -91,6 +91,8 @@ export const EOD_MODELS: readonly ModelDef[] = [HELMET, SUIT, SHOULDER, mirrorMo
 
 export const EOD_LOOK: ArmourLook = {
   id: "eod-suit",
+  // The shoulder lamp out on the padding, past the collar.
+  lamp: P(0, -0.05, 0.075),
   suit: "suit-eod",
   hood: true,
   back: true,

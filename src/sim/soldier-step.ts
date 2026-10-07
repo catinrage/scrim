@@ -49,6 +49,7 @@ import { TICK_DT } from "./types";
 import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
 import { kindOf } from "./world/kinds";
+import { wornLamp } from "./lamp";
 import type { Obb } from "./world/obb";
 import type { KnownSoldier } from "./known";
 
@@ -189,14 +190,20 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
       ...(far !== 1 ? { far } : {}),
     });
   }
-  // (A body that carries no light — ActorDef.flashlight false: the Hollow — has nothing to switch.)
-  if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight) && actorOf(s).flashlight !== false) {
-    s.flashlight = !s.flashlight;
-    ctx.emit("flashlight", { soldierId: s.id, on: s.flashlight });
-  }
+  // F switches the lamp it wears (a flashlight: sim/lamp.ts); with none — or a body that carries no light, ActorDef.
+  // flashlight false: the Hollow — there is nothing to switch.
+  if (pressedNow(cmd.buttons, s.buttons, BUTTON.Flashlight) && actorOf(s).flashlight !== false && wornLamp(s) !== null) switchLight(ctx, s, !s.flashlight);
   // Hands that a status keeps from attacking (a round's freeze: sim/damage/status.ts `isDisarmed`) get the command
   // without its attacks; everything else they do, they do.
   if (hands) stepHands(ctx, s, s.status.length > 0 && isDisarmed(s) ? unarmed(cmd) : cmd);
+  // A lamp taken off (K), swapped or given away takes its light with it.
+  if (s.flashlight && wornLamp(s) === null) switchLight(ctx, s, false);
+}
+
+/** Its light on or off, said (the `flashlight` event: its click). */
+function switchLight(ctx: SimContext, s: Soldier, on: boolean): void {
+  s.flashlight = on;
+  ctx.emit("flashlight", { soldierId: s.id, on });
 }
 
 /** The buttons that attack: what a disarmed soldier's hands do not hear. */

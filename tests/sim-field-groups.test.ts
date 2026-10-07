@@ -31,6 +31,7 @@ import {
   STATE_GROUPS,
   type FieldGroup,
 } from "../src/sim/field-groups";
+import { ITEMS } from "../src/sim/content";
 import { hashValue } from "../src/sim/hash";
 import { newItem } from "../src/sim/items/inventory";
 import { parseMap } from "../src/sim/map-parser";
@@ -207,7 +208,9 @@ describe("a state projected to what a set of groups may know", () => {
     // It carries a rifle, a sidearm, a knife and grenades: its kit shows on it, and how the one in its hand is set.
     expect(me.items.length).toBeGreaterThan(2);
     const held = me.items.find((it) => it.uid === me.hand)!;
-    expect(seen.items).toEqual(me.items.map((it) => (it === held ? { uid: it.uid, def: it.def, mode: it.mode, heat: it.heat, spin: it.spin, on: it.on } : { uid: it.uid, def: it.def })) as never);
+    // (What is worn shows how it is set too: the flashlight on its shoulder.)
+    const set = (it: (typeof me.items)[number]): boolean => it === held || ITEMS.get(it.def).worn !== undefined;
+    expect(seen.items).toEqual(me.items.map((it) => (set(it) ? { uid: it.uid, def: it.def, mode: it.mode, heat: it.heat, spin: it.spin, on: it.on } : { uid: it.uid, def: it.def })) as never);
     for (const it of seen.items!) expect([it.mag, it.reserve, it.count]).toEqual([undefined, undefined, undefined] as never);
     // The world's things come with it, each by its kind's groups: a weapon on the floor shows what it is, not its rounds.
     const world = projectState(state, PUBLIC | PRESENCE);

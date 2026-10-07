@@ -240,9 +240,7 @@ vec3 slLight(int i, vec3 q) {
   float R = lightReach(i);
   if (d > R) return vec3(0.0);
   float u = d / R;
-  float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
-  vec4 C = uLightC[i];
-  if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-toL.xy / max(length(toL.xy), 1e-4), C.xy));
+  float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x) * coneAt(i, -toL / max(d, 1e-4));
   if (fall <= 0.0) return vec3(0.0);
   fall *= lightShadow(i, q);
   if (fall <= 0.0) return vec3(0.0);
@@ -257,6 +255,17 @@ vec3 smokeLampsAt(vec3 w) {
     if (uLightD[i].y < 0.5) sum += slLight(i, w);
   }
   return sum;
+}
+
+/**
+ * How far either side of its aim a cone light reaches across the floor plan (rad; client/smoke-light.ts coneSpan is the same): its
+ * edge's half-angle a, widened by its pitch p — asin(sin a / cos p) —, or all round once its cone takes in the floor
+ * straight below it (p + a past square).
+ */
+float coneSpan(vec4 C) {
+  float lc = length(C.xy);
+  float sa = sqrt(max(1.0 - C.w * C.w, 0.0));
+  return C.w * lc > sqrt(max(1.0 - lc * lc, 0.0)) * sa ? asin(min(sa / max(lc, 1e-4), 1.0)) : PI;
 }
 
 /** Below this (HDR) a light's glow on a puff is not worth lighting it by per fragment. */
@@ -279,7 +288,7 @@ uint smokeLampMask(vec2 c, float z, float reach) {
     float dist = length(v);
     if (dist > A.w + reach) continue;
     vec4 C = uLightC[i];
-    if (C.w > -1.0 && dist > reach && acos(clamp(dot(v / dist, C.xy), -1.0, 1.0)) - asin(reach / dist) > acos(C.w)) continue;
+    if (C.w > -1.0 && dist > reach && acos(clamp(dot(v / dist, C.xy / max(length(C.xy), 1e-4)), -1.0, 1.0)) - asin(reach / dist) > coneSpan(C)) continue;
     // The quad's point nearest where the light shines on it from (a line light's nearest point).
     vec3 lp = lightFrom(i, vec3(c, z));
     vec2 w = c - lp.xy;

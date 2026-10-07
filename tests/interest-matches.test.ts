@@ -63,11 +63,14 @@ function checkWeak(tick: number, got: Soldier, truth: Soldier, how: string): voi
     const want = SOLDIER[key] === "public" ? t[key] : key in given ? given[key] : REST[key];
     if (JSON.stringify(g[key]) !== JSON.stringify(want)) expect({ tick, soldier: truth.name, how, field: key, got: g[key] }).toEqual({ tick, soldier: truth.name, how, field: key, got: want });
   }
-  // In its hands: nothing — but, heard, the barrel that spins or the fuel that pours, by what it is and how it spins.
+  // In its hands: nothing — but, heard, the barrel that spins or the fuel that pours, by what it is and how it spins;
+  // and, known by its light, the lamp it throws it from, by its kind (sim/lamp.ts: how strong a beam).
   const inHand = truth.items.find((it) => it.uid === truth.hand);
   const def = inHand ? ITEMS.find(inHand.def) : undefined;
   const humming = how.includes("ears") && inHand && def && (def.spin || def.fire?.kind === "stream") ? inHand : undefined;
-  expect({ tick, items: got.items.map((it) => [it.uid, it.def, it.spin]), hand: got.hand }).toEqual({ tick, items: humming ? [[humming.uid, humming.def, humming.spin]] : [], hand: humming ? humming.uid : (REST.hand as number) });
+  const lamp = how.includes("light") ? truth.items.find((it) => ITEMS.find(it.def)?.worn?.lamp) : undefined;
+  const items = [...(humming ? [[humming.uid, humming.def, humming.spin]] : []), ...(lamp ? [[lamp.uid, lamp.def, 0]] : [])];
+  expect({ tick, items: got.items.map((it) => [it.uid, it.def, it.spin]), hand: got.hand }).toEqual({ tick, items, hand: humming ? humming.uid : (REST.hand as number) });
 }
 
 /** A body in a player's state against the truth: the fields of its groups as they are, the rest at rest. */

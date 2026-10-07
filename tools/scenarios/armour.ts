@@ -102,23 +102,23 @@ const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>
     // ground near it, one walking across — and a friend in one (solid to its own side).
     const [me, sand, stone, walker, friend] = await scene(page, "noon", [1, 1, 1, 0], true);
     const rock = await stonyNear(page, [
-      [42.5, 18.5],
-      [41.5, 18.5],
-      [43.5, 18.5],
-      [42.5, 19.5],
-      [41.5, 19.5],
+      [42.6, 17.8],
+      [41.6, 17.8],
+      [43.4, 17.9],
+      [42.6, 18.3],
+      [41.6, 18.3],
     ]);
-    await dress(page, me!, 40.2, 15.6, 0);
-    await dress(page, sand!, 44.6, 14.6, Math.PI, "stealth-suit");
+    await dress(page, me!, 40.0, 15.8, 0);
+    await dress(page, sand!, 44.4, 15.2, Math.PI, "stealth-suit");
     await dress(page, stone!, rock[0], rock[1], Math.PI * 0.8, "stealth-suit");
-    await dress(page, walker!, 42.4, 16.4, 0, "stealth-suit");
-    await dress(page, friend!, 40.6, 14.0, 0.4, "stealth-suit");
-    await run(page, `__scrim.setAim(45, 16.8)`);
+    await dress(page, walker!, 42.2, 16.5, 0, "stealth-suit");
+    await dress(page, friend!, 40.4, 14.6, 0.4, "stealth-suit");
+    await run(page, `__scrim.setAim(45, 17)`);
     await hold(page, 0.8);
     await puppet(page, walker!, { moveX: 1, moveY: 0 });
     await hold(page, 0.7);
     console.log(`[armour] stealth (id, team, stealth, floor): ${await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team, Math.round(s.stealth * 100) / 100, s.ground]))`)}`);
-    await frameAt(page, snap, "stealth", [42.8, 16.6, 4.2]);
+    await frameAt(page, snap, "stealth", [42.6, 16.5, 4.4]);
     await puppet(page, walker!, null);
   },
   async ghillie(page, snap) {
@@ -188,7 +188,11 @@ export const ARMOUR_SCENARIOS: Scenarios = {
       await warmUp(page);
       if (wanted("lineup-close")) await frameAt(page, snap, "lineup-close", [MID.x, MID.y, 4.6]);
       if (wanted("lineup-play")) await frameAt(page, snap, "lineup-play", [MID.x, MID.y, 15]);
-      if (night("close") || night("play")) await hour(page, "night");
+      if (night("close") || night("play")) {
+        // By night every lamp on (the shoulder lamp on each armour, its beam from where it is drawn).
+        await run(page, `void __scrim.game.sim.state.soldiers.forEach((s) => (__scrim.game.sim.soldier(s.id).flashlight = true))`);
+        await hour(page, "night");
+      }
       if (night("close")) await frameAt(page, snap, "lineup-night-close", [MID.x, MID.y, 4.6]);
       if (night("play")) await frameAt(page, snap, "lineup-night-play", [MID.x, MID.y, 15]);
     }

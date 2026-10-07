@@ -124,6 +124,8 @@ export const EXO_MODELS: readonly ModelDef[] = [
 
 export const EXO_LOOK: ArmourLook = {
   id: "exo-suit",
+  // The shoulder lamp on the actuator, by the yoke.
+  lamp: P(0, -0.02, 0.07),
   back: true,
   gait: "servo",
   bulk: 1.04,

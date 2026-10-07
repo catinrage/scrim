@@ -17,6 +17,9 @@ import { windAt, type WindNow } from "../sim/weather";
 import type { GameMap } from "../sim/game-map";
 import type { SimRules } from "../sim/state";
 import type { KnownSoldier } from "../sim/known";
+import { friendly } from "../sim/teams/teams";
+import { ownSoldier } from "../sim/view";
+import type { ClientContext } from "./system";
 import { ITEMS } from "../sim/content";
 import { armourItemOf } from "../sim/armour/worn";
 import { TICK_DT } from "../sim/types";
@@ -178,4 +181,14 @@ export class ArmourWear implements ArmourShown {
     this.swayPitch = -this.lagX + WIND.sway * blow * Math.sin(t) * (0.6 + 0.4 * Math.sin(t * 0.37));
     this.swayRoll = this.lagY + WIND.sway * blow * 0.7 * Math.sin(t * 1.31 + 1.7);
   }
+}
+
+/**
+ * How hidden soldier `s` is to the local eye under a stealth suit's cloak (0: not — the local player itself, a friend,
+ * or no cloak; else the sim's `stealth`, as an enemy sees it). Its wear eases toward it (ArmourWear `cloak`).
+ */
+export function cloakToLocal(ctx: Pick<ClientContext, "sim" | "localId">, s: KnownSoldier): number {
+  if (!(s.stealth > 0) || !s.alive) return 0;
+  const me = ownSoldier(ctx.sim, ctx.localId);
+  return me && me.id !== s.id && !friendly(ctx.sim.state, me, s) ? s.stealth : 0;
 }

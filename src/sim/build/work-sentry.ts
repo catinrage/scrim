@@ -21,6 +21,7 @@ import type { SentryModule, SentryWork, SpotDef } from "./sentry-types";
 import type { BuildingDef, BuildingEntity } from "./types";
 import { mountIndexOf, type WorkBehaviour } from "./works";
 import type { Known } from "../known";
+import { lampCone } from "../lamps/cone";
 
 const at = { x: 0, y: 0 };
 
@@ -77,7 +78,7 @@ export const SENTRY_WORK: WorkBehaviour<SentryWork, SentryState> = {
     const cx = smath.cos(m.yaw);
     const cy = smath.sin(m.yaw);
     pivotOf(e, work.mount, at);
-    return { x: at.x + cx * work.mount.reach, y: at.y + cy * work.mount.reach, z: work.mount.at.z, radius: spot.radius, cone: { x: cx, y: cy }, cos: smath.cos(spot.outer), warm: 1 };
+    return { x: at.x + cx * work.mount.reach, y: at.y + cy * work.mount.reach, z: work.mount.at.z, radius: spot.radius, cone: lampCone(m.yaw, spot.pitch ?? 0, spot.inner, spot.outer), warm: 1 };
   },
   ended(ctx, e, def, work, st) {
     releaseGun(ctx, e, gunOf(def, work));

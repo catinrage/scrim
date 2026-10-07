@@ -540,9 +540,10 @@ export interface ItemMode {
 
 /**
  * The worn slots, in `Command.equip`'s order: 0 the face (a gas mask), 1 the eyes (night vision or thermal goggles: one
- * of them — taking one swaps the other out), 2 the arm (unused: a riot shield is held, ItemDef.shield).
+ * of them — taking one swaps the other out), 2 the arm (what is used there: an hourglass; a cloak), 3 the shoulder (a
+ * flashlight on its strap: F switches its light, its slot's key does nothing). APPEND-ONLY.
  */
-export const WORN_SLOTS = ["face", "eyes", "arm"] as const;
+export const WORN_SLOTS = ["face", "eyes", "arm", "shoulder"] as const;
 export type WornSlot = (typeof WORN_SLOTS)[number];
 
 export interface WornDef {
@@ -558,6 +559,39 @@ export interface WornDef {
   // appended (worn equipment that is neither switched nor used: a cloak — light and shadow, sim/veil.ts)
   /** It is not switched: its passive works for as long as it is worn (its instance is `on` from the start); its slot's key does nothing. */
   readonly fixed?: boolean;
+  // appended (the flashlight: a lamp worn on the shoulder — sim/lamp.ts)
+  /** It is a lamp: while it is worn, F switches its light (`Soldier.flashlight`), which shines from where it sits. */
+  readonly lamp?: LampDef;
+}
+
+/**
+ * A lamp worn on the body (a flashlight on the shoulder strap: sim/lamp.ts): where it sits, which way it points, and
+ * its cone (core/light-cone.ts) — what the dark rule lights and what the client draws, from the same place.
+ */
+export interface LampDef {
+  /** Where it sits off the body's centre, in its facing (m): ahead, and to the left (−: the right). */
+  readonly forward: number;
+  readonly left: number;
+  /** How far below the eyes (m), standing and in a full crouch (sim/stance.ts: the eyes' height, and the lift, as ever). */
+  readonly below: { readonly stand: number; readonly crouch: number };
+  /** How much further ahead it sits in a full crouch (m): the shoulders lean in over the knees. */
+  readonly lean: number;
+  /** How far its axis is pitched down from level (rad). */
+  readonly pitch: number;
+  /** How far it lights (m), and its cone: the half-angles (rad) of its core at full strength and of its soft edge. */
+  readonly range: number;
+  readonly inner: number;
+  readonly outer: number;
+  /**
+   * How strong it is beside a flashlight's (absent: 1): drawn that much brighter, and so it shows a body that much
+   * further into its soft edge (sim/dark-sight.ts `coneShows`: lit where its share × power reaches DARK_SIGHT.coneLit).
+   */
+  readonly power?: number;
+  /**
+   * How its light thins with distance as drawn (the distance² coefficient: render/frame-uniforms.ts LIGHT_FALLOFF; absent:
+   * client/rig/lamp-light.ts LAMP_LIGHT's): a beam that throws further. The dark rule lights by the cone within `range`.
+   */
+  readonly falloff?: number;
 }
 
 /**

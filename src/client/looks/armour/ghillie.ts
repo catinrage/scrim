@@ -243,6 +243,8 @@ export const GHILLIE_MODELS: readonly ModelDef[] = [
 
 export const GHILLIE_LOOK: ArmourLook = {
   id: "ghillie-suit",
+  // The shoulder lamp up through the strips.
+  lamp: P(0, 0, 0.06),
   suit: "suit-ghillie",
   hood: true,
   bulk: 1.3,

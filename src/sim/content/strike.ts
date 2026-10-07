@@ -71,11 +71,11 @@ export const STRIKE_ECONOMY = {
 
 /**
  * What a side starts a life with (a new half, or a round after dying in the last): the attackers a Glock-18, the
- * defenders a USP-S, everyone a knife. A survivor keeps what it carries instead (sim/strike/reset.ts).
+ * defenders a USP-S, everyone a knife and a flashlight (F, as ever). A survivor keeps what it carries instead (sim/strike/reset.ts).
  */
 export const STRIKE_KITS: readonly (readonly LoadoutEntry[])[] = [
-  [{ item: "glock-18" }, { item: "knife" }],
-  [{ item: "usp-s" }, { item: "knife" }],
+  [{ item: "glock-18" }, { item: "knife" }, { item: "flashlight" }],
+  [{ item: "usp-s" }, { item: "knife" }, { item: "flashlight" }],
 ];
 
 /** Kevlar when it is whole: what the catalogue's armour brings a soldier's up to (`Soldier.armour`). */

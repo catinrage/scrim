@@ -146,6 +146,8 @@ export const JUGGERNAUT_MODELS: readonly ModelDef[] = [
 
 export const JUGGERNAUT_LOOK: ArmourLook = {
   id: "juggernaut",
+  // The shoulder lamp out on the pauldron, past the gorget.
+  lamp: P(0, -0.06, 0.075),
   suit: "suit-juggernaut",
   hood: true,
   back: true,

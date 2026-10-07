@@ -71,35 +71,39 @@ const STEALTH = pickup("armour-pickup-stealth", [
 ]);
 
 /**
- * The ghillie lying: rolled into a bundle — a loaf of netting in lumps, its strips draped across it, each from the top
- * down one side and spilling onto the floor by it, every which way; a dry leaf caught here and there.
+ * The ghillie lying: rolled into a bundle — a loaf of netting in lumps, strips laid along its top, and the rest draped
+ * off its shoulders down to the floor either side and spilling onto it, every which way; a dry leaf caught in it.
+ * (An item's model: its 32 parts are spent on the drape, each strip one ribbon.)
  */
 function bundle(): PartDef[] {
   const tones: readonly MaterialId[] = ["burlap", "burlap-pale", "burlap-olive", "burlap-torn", "burlap", "burlap-leaf", "burlap-olive", "burlap-pale"];
   const c = P(0, 0, 0.05);
   const r = P(0.25, 0.13, 0.05);
   const parts: PartDef[] = [shell(c, r, "burlap-olive"), shell(P(0.08, 0.02, 0.07), P(0.14, 0.09, 0.04), "burlap-torn"), shell(P(-0.1, -0.02, 0.068), P(0.13, 0.09, 0.04), "burlap")];
-  const n = 28;
-  for (let i = 0; i < n; i++) {
-    const h = (k: number): number => {
-      const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    // Along the loaf, and down one side or the other (the sides in turn, a few across its ends).
-    const x = (((i + 0.5) / n) * 2 - 1) * r.x * 0.9 + (h(1) - 0.5) * 0.04;
-    const end = Math.abs(x) > r.x * 0.75 && h(2) < 0.5;
-    const side = i % 2 === 0 ? 1 : -1;
-    const tone = tones[Math.floor(h(3) * tones.length)]!;
-    const w = 0.02 + 0.016 * h(4);
-    const top: V = [x * 0.85, (h(5) - 0.5) * 0.08, c.z + r.z + 0.02];
-    const a = end ? (x > 0 ? 0 : Math.PI) + (h(6) - 0.5) * 0.8 : (side * Math.PI) / 2 + (h(6) - 0.5) * 0.9;
-    const reach = (end ? r.x - Math.abs(x) * 0.85 : r.y) + 0.02;
-    const foot: V = [top[0] + Math.cos(a) * reach, top[1] + Math.sin(a) * reach, 0.016];
-    const spill = 0.04 + 0.1 * h(7);
-    const b = a + (h(8) - 0.5) * 1.2;
-    const tip: V = [foot[0] + Math.cos(b) * spill, foot[1] + Math.sin(b) * spill, 0.003];
-    parts.push(ribbon(P(top[0], top[1], top[2]), P(foot[0], foot[1], foot[2]), norm([Math.cos(a), Math.sin(a), 1.4]), w, w * 0.92, tone), ribbon(P(foot[0], foot[1], foot[2]), P(tip[0], tip[1], tip[2]), [0, 0, 1], w * 0.92, w * 0.6, tone));
+  const h = (i: number, k: number): number => {
+    const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  // Along its top, overlapping.
+  for (let i = 0; i < 6; i++) {
+    const x = -0.2 + i * 0.075 + (h(i, 1) - 0.5) * 0.03;
+    const y = (h(i, 2) - 0.5) * 0.08;
+    const w = 0.022 + 0.014 * h(i, 3);
+    parts.push(ribbon(P(x - 0.06, y, 0.112), P(x + 0.07, y + (h(i, 4) - 0.5) * 0.06, 0.108), [0, 0, 1], w, w * 0.8, tones[Math.floor(h(i, 5) * tones.length)]!));
   }
+  // Off its shoulders down either side to the floor, and out over it.
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const x = (((i + 0.5) / n) * 2 - 1) * r.x * 0.92 + (h(i, 11) - 0.5) * 0.05;
+    const a = (side * Math.PI) / 2 + (h(i, 12) - 0.5) * 0.9 + (Math.abs(x) > 0.18 ? Math.sign(x) * side * 0.5 : 0);
+    const from = P(x, side * (0.05 + 0.03 * h(i, 13)), 0.095 + 0.01 * h(i, 14));
+    const reach = 0.12 + 0.14 * h(i, 15);
+    const to = P(x + Math.cos(a) * reach, from.y + Math.sin(a) * reach, 0.003);
+    const w = 0.02 + 0.016 * h(i, 16);
+    parts.push(ribbon(from, to, norm([Math.cos(a), Math.sin(a), 1.6]), w, w * 0.6, tones[Math.floor(h(i, 17) * tones.length)]!));
+  }
+  parts.push(shell(P(0.05, -0.04, 0.115), P(0.03, 0.019, 0.004), "burlap-leaf", { yaw: 0.7 }));
   return parts;
 }
 
@@ -143,14 +147,13 @@ const BLAST = pickup("armour-pickup-blast", [
       box(x - 0.012, x + 0.012, { mat: "tape-grey", w: 0.037, h: 0.022, y, z: 0.04, round: 0.004, bevel: 0.002 }),
     ]),
   ),
-  // The wiring: red along the top row, yellow along the bottom, blue to the detonator; the detonator, its lamp dark.
+  // The wiring: red along the top row, yellow along the bottom; the detonator, its lamp dark.
   ...cord([P(0.068, -0.15, 0.064), P(0.072, -0.04, 0.066), P(0.066, 0.06, 0.064), P(0.07, 0.15, 0.06)], "wire-red", 0.0055),
   ...cord([P(-0.062, -0.15, 0.064), P(-0.058, 0, 0.066), P(-0.064, 0.15, 0.062)], "wire-yellow", 0.0055),
   box(0.1, 0.16, { mat: "polymer", w: 0.03, h: 0.018, y: -0.17, z: 0.038, round: 0.008, bevel: 0.004 }),
   disc(P(0.13, -0.17, 0.0565), { mat: "wire-red", r: 0.007, h: 0.002 }),
-  ...cord([P(0.11, -0.15, 0.05), P(0.04, -0.12, 0.064), P(-0.03, -0.13, 0.064)], "wire-blue", 0.0055),
   // The trigger on its cord, lying where it fell.
-  ...cord([P(0.16, -0.19, 0.03), P(0.24, -0.23, 0.01), P(0.3, -0.17, 0.006), P(0.28, -0.09, 0.006), P(0.33, -0.05, 0.006), P(0.37, -0.09, 0.008)], "black", 0.004),
+  ...cord([P(0.16, -0.19, 0.03), P(0.25, -0.23, 0.008), P(0.3, -0.12, 0.006), P(0.37, -0.09, 0.008)], "black", 0.004),
   { ...tube(-0.03, 0.03, { mat: "polymer", r: 0.017, solid: true, bevel: 0.005, turn: { yaw: -0.4 } }), at: P(0.4, -0.1, 0.017) },
   disc(P(0.425, -0.111, 0.035), { mat: "wire-red", r: 0.01, h: 0.003 }),
 ], 0.32);

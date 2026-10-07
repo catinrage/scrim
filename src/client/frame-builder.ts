@@ -100,7 +100,11 @@ export interface LightInput {
   z: number;
   color: RGB;
   radius: number;
-  /** Cone direction (unit) and inner/outer half-angle cosines; omit for an omni light. */
+  /**
+   * Its cone, omitted for an omni light: the x and y of its unit axis — a level cone's are a unit vector; one pitched
+   * down has them shorter, by the cosine of its pitch (the shaders take z from them: core/light-cone.ts) — and the
+   * cosines of its core's and its soft edge's half-angles.
+   */
   cone?: { x: number; y: number; inner: number; outer: number };
   /** Casts shadows through an occlusion row (M1). */
   shadows?: boolean;

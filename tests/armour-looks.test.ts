@@ -14,8 +14,11 @@ import { GameMap } from "../src/sim/game-map";
 import { FLOOR } from "../src/sim/map-types";
 import { lookOf } from "../src/client/looks";
 import { MODELS } from "../src/client/looks/models";
-import { PAGE_PARTS } from "../src/render/model-atlas";
+import { ITEM_PARTS, PAGE_PARTS } from "../src/render/model-atlas";
 import { frameOf, jointFrame, placeOn, turnAxes, turnOf } from "../src/client/rig/armour-frames";
+import { DRAW_SCALE } from "../src/client/rig/space";
+import { lampLens, wornMount, wornPlace } from "../src/client/worn";
+import { lampLight0, lampLightOf } from "../src/client/rig/lamp-light";
 import { restPose } from "../src/client/rig/body";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
 import { GAIT_STYLES } from "../src/client/rig/gait-styles";
@@ -43,8 +46,7 @@ describe("each piece's look", () => {
         expect({ id: m.id, dressed: m.dressed === true, paged: m.parts.length > PAGE_PARTS }).toEqual({ id: m.id, dressed: true, paged: false });
       }
       const lying = MODELS.get(look!.model);
-      // (Never held — worn from its slot —: a page at most, not an item's ITEM_PARTS.)
-      expect({ id: lying.id, anchors: lying.anchors !== undefined, small: lying.parts.length <= PAGE_PARTS, dressed: lying.dressed === true }).toEqual({ id: lying.id, anchors: true, small: true, dressed: false });
+      expect({ id: lying.id, anchors: lying.anchors !== undefined, small: lying.parts.length <= ITEM_PARTS, dressed: lying.dressed === true }).toEqual({ id: lying.id, anchors: true, small: true, dressed: false });
     }
   });
 
@@ -202,5 +204,77 @@ describe("what the wear shows", () => {
     const hold = ITEMS.get("blast-vest").armour!.detonate!.hold;
     expect(armingOf(body("blast-vest", { arming: 100 }), 100 + Math.round(hold * 32))).toBeCloseTo(0.5, 1);
     expect(armingOf(body("blast-vest"), 100)).toBe(-1);
+  });
+});
+
+describe("the shoulder lamp on each armour", () => {
+  /** The highest point of armour `id`'s pieces (head aside) within 2 cm across of the lamp's axis, less the lamp's top (m; < 0: under it). */
+  function cover(id: string): number {
+    const pose = restPose(0, 0, 0);
+    const lamp = lookOf("flashlight")!.worn!;
+    const where = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+    wornPlace(lamp, pose, where, wornMount(lamp, body(id)));
+    const ls = (lamp.scale ?? 1) * DRAW_SCALE.xy;
+    const axis: [number, number, number][] = [];
+    for (let t = -0.045; t <= 0.05; t += 0.01) axis.push([where.x + Math.cos(where.yaw) * t * ls, where.y + Math.sin(where.yaw) * t * ls, where.z + Math.sin(where.pitch) * t * ls]);
+    const top = Math.max(...axis.map((p) => p[2])) + 0.02 * ls;
+    const fr = jointFrame();
+    const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+    const A = new Array<number>(9).fill(0);
+    const T = new Array<number>(9).fill(0);
+    let high = -Infinity;
+    for (const piece of lookOf(id)!.armour!.pieces) {
+      if (piece.on === "head") continue;
+      frameOf(pose, piece.on, fr);
+      placeOn(fr, piece.at, piece.turn, at);
+      turnAxes(at.yaw, at.pitch, at.roll, A);
+      for (const part of MODELS.get(piece.model).parts) {
+        if (part.shape !== "ball" && part.shape !== "box" && part.shape !== "disc") continue;
+        const r = part.shape === "disc" ? [part.w0, part.w0, part.h0 || 0.003] : [part.len, Math.max(part.w0, part.w1), Math.max(part.h0, part.h1, 0.003)];
+        turnAxes(part.turn?.yaw ?? 0, part.turn?.pitch ?? 0, part.turn?.roll ?? 0, T);
+        for (let i = 0; i <= 12; i++)
+          for (let j = 0; j < 24; j++) {
+            const th = -Math.PI / 2 + (i / 12) * Math.PI;
+            const ph = (j / 24) * Math.PI * 2;
+            const u = [r[0]! * Math.cos(th) * Math.cos(ph), r[1]! * Math.cos(th) * Math.sin(ph), r[2]! * Math.sin(th)];
+            const lx = part.at.x + T[0]! * u[0]! + T[3]! * u[1]! + T[6]! * u[2]!;
+            const ly = part.at.y + T[1]! * u[0]! + T[4]! * u[1]! + T[7]! * u[2]!;
+            const lz = part.at.z + T[2]! * u[0]! + T[5]! * u[1]! + T[8]! * u[2]!;
+            const wx = at.x + (A[0]! * lx + A[3]! * ly + A[6]! * lz) * DRAW_SCALE.xy;
+            const wy = at.y + (A[1]! * lx + A[4]! * ly + A[7]! * lz) * DRAW_SCALE.xy;
+            const wz = at.z + (A[2]! * lx + A[5]! * ly + A[8]! * lz) * DRAW_SCALE.z;
+            if (axis.some((p) => Math.hypot(wx - p[0], wy - p[1]) < 0.02)) high = Math.max(high, wz);
+          }
+      }
+    }
+    return high - top;
+  }
+
+  test("it rides on top of every armour (a pauldron, the strips, the padding), seated as on a bare shoulder", () => {
+    for (const def of ARMOUR_ITEMS) {
+      const c = cover(def.id);
+      // Nothing of the armour over it; and where something is under it, it sits on it, not floating off it.
+      expect({ id: def.id, clear: c < -0.03 }).toEqual({ id: def.id, clear: true });
+      if (Number.isFinite(c)) expect({ id: def.id, seated: c > -0.075 }).toEqual({ id: def.id, seated: true });
+    }
+  });
+
+  test("its lens and its light come from where it is drawn: raised with its mount", () => {
+    const pose = restPose(0, 0, 0);
+    const bare = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
+    const jugg = { ...bare };
+    const lamp = { uid: 9, def: "flashlight", on: true, mode: 0, heat: 0, spin: 0 };
+    // (Its items in their categories' order, as a soldier's are: the lamp's equipment before the armour.)
+    const wearer = (item: string | null) => ({ ...body(item), items: [lamp, ...body(item).items], flashlight: true, alive: true, x: 0, y: 0, aim: 0, crouch: 0, lift: 0 }) as unknown as KnownSoldier;
+    expect(lampLens(wearer(null), pose, bare)).toBe(true);
+    expect(lampLens(wearer("juggernaut"), pose, jugg)).toBe(true);
+    const mount = lookOf("juggernaut")!.armour!.lamp!;
+    expect(jugg.z - bare.z).toBeCloseTo(mount.z * DRAW_SCALE.z, 6);
+    const light = lampLight0();
+    const lightBare = lampLight0();
+    expect(lampLightOf(wearer("juggernaut"), pose, light)).toBe(true);
+    expect(lampLightOf(wearer(null), pose, lightBare)).toBe(true);
+    expect(light.z - lightBare.z).toBeCloseTo(mount.z, 6);
+    expect([light.x, light.y]).toEqual([jugg.x, jugg.y]);
   });
 });

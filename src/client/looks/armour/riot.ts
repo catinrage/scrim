@@ -100,6 +100,8 @@ export const RIOT_MODELS: readonly ModelDef[] = [
 
 export const RIOT_LOOK: ArmourLook = {
   id: "riot-gear",
+  // The shoulder lamp on the shoulder cap.
+  lamp: P(0, 0, 0.047),
   suit: "suit-riot",
   hood: true,
   gait: "heavy",

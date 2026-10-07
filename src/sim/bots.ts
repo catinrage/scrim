@@ -91,6 +91,7 @@ import { canReload, isReloading } from "./items/reload";
 import { isClip } from "./items/clip";
 import { runSpeedOf } from "./items/scoped-speed";
 import { charged } from "./items/trigger";
+import { wornLamp } from "./lamp";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";
 import { vestPress } from "./bot-vest";
@@ -596,9 +597,10 @@ const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 :
 
 /**
  * Press F until the flashlight agrees with the rule (on at night, where the mode lets it; off behind night vision,
- * sim/bot-kit.ts) — never, for a body that carries none.
+ * sim/bot-kit.ts) — never, for a body that carries no light, or one with no lamp on (sim/lamp.ts: F does nothing).
  */
-const lamp = (ctx: SimContext, s: Soldier): number => (s.flashlight !== (botLampsOn(ctx) && !goggled(s)) && actorOf(s).flashlight !== false ? edge(s, BUTTON.Flashlight) : 0);
+const lamp = (ctx: SimContext, s: Soldier): number =>
+  s.flashlight !== (botLampsOn(ctx) && !goggled(s)) && actorOf(s).flashlight !== false && wornLamp(s) !== null ? edge(s, BUTTON.Flashlight) : 0;
 
 /** Out of a fight: reload a gun that is running low (an en-bloc clip only once it is empty: its rounds would go with it). */
 function tidy(s: Soldier, rules: SimRules): number {
