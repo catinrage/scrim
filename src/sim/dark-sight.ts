@@ -48,9 +48,9 @@
  * for an unlit one, the most of what reaches it — the moonlight (1 − gloom:
  * nothing on the darkest night), the edge of a lamp's pool (fading from the
  * bright pool, where it would be lit, out to EXPOSURE.lampEdge of the lamp's
- * radius, and a cone's soft edge: its share over DARK_SIGHT.coneLit), a
- * flashlight's soft edge and spill and past its reach, the edge of a flare's
- * or a fire's light, of a carried light. 0 for the dead.
+ * radius, and a cone's soft edge: `coneShows`), a flashlight's soft edge
+ * and its light just past its reach (its spill shows nobody), the edge of a
+ * flare's or a fire's light, of a carried light. 0 for the dead.
  *
  * Cost: nothing unless the night is dark; then, per soldier, a few distance
  * tests and at most one line per light that reaches it. No randomness, and
