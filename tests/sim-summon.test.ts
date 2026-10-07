@@ -103,7 +103,8 @@ describe("the Bonecaller", () => {
     expect(sim.state.soldiers).toHaveLength(3);
     const up = sim.state.soldiers[2]!;
     expect(up).toMatchObject({ name: "Skeleton", team: caller.team, isBot: true, alive: true, actor: "skeleton", hp: 70, x: 15.5, y: 4.5, spawnGuard: 0, kills: 0 });
-    expect(up.aim).toBeCloseTo(W, 9);
+    // (Facing back along the fall: its caller's aim, on the grid the sim holds an aim to — sim/command.ts.)
+    expect(up.aim).toBeCloseTo(W, 4);
     expect(up.summon).toMatchObject({ master: caller.id, item: WAND, rise: 0.9, bones: 6 });
     expect(up.summon!.left).toBeGreaterThan(SKELETON_LIFE - 0.1);
     expect(heldDef(up).id).toBe("knife");

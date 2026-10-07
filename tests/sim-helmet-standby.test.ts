@@ -18,6 +18,7 @@ import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
 import { addAt, arm, cmd, of, RANGE, rangeSim, runTicks } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -89,7 +90,7 @@ describe("standing by", () => {
     const log = runTicks(sim, ticks(1), pressing);
     expect([s.x, s.y, s.vx, s.vy]).toEqual([5.5, 3.5, 0, 0]);
     expect([of(log, "shot").length, of(log, "melee").length, of(log, "dryfire").length, of(log, "throw").length, gun.mag]).toEqual([0, 0, 0, 0, 3]);
-    expect(s.aim).toBeCloseTo(1.2, 5);
+    expect(s.aim).toBe(onAim(1.2));
     // Its hands are its own for everything else: it reloads, then draws its knife.
     const reload = runTicks(sim, ticks(4), (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Reload : 0 })]]));
     expect(of(reload, "reload").some((e) => e.stage === "start")).toBe(true);

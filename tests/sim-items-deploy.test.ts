@@ -126,12 +126,13 @@ describe("deploying", () => {
   });
 
   test("on the wall in front: on its face, low, facing out of it", () => {
-    const { sim, s } = sapper(BOX.id, 2.5);
+    // (1.4 m from the wall's face, its reach 1.5: within it — an aim on the grid the sim holds it to is a hair off west.)
+    const { sim, s } = sapper(BOX.id, 2.4);
     const log = hold(sim, s.id, cmd({ aimAngle: Math.PI, buttons: BUTTON.Fire }), TICK_DT);
     expect(of(log, "deploy")).toHaveLength(1);
     const [box] = mines(sim);
     expect(box!.x).toBeCloseTo(1.02, 9);
-    expect(box).toMatchObject({ y: 4.5, z: 0.3, angle: 0, def: "test-box" });
+    expect(box).toMatchObject({ y: expect.closeTo(4.5, 4), z: 0.3, angle: 0, def: "test-box" });
     // Nothing within reach the other way: nothing placed.
     expect(of(hold(sim, s.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire }), 0.6), "deploy")).toHaveLength(0);
   });

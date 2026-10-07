@@ -180,11 +180,11 @@ const indexIn = (v: number | undefined, n: number): number => (v !== undefined &
  * a little each tick (src/replay/command-grid.ts), where a hand's raw aim is eight bytes of noise. Powers of two:
  * a place on a grid is a number exactly, and quantising one twice leaves it as it is.
  */
-export const AIM_TURN_GRID = 2 ** 15;
-export const AIM_REACH_GRID = 2 ** 10;
-export const MOVE_GRID = 2 ** 16;
+export const AIM_TURN_GRID = 32768;
+export const AIM_REACH_GRID = 1024;
+export const MOVE_GRID = 65536;
 /** … and a rewind (lag compensation's age of the player's picture) to 1/16 of a tick: a millisecond. */
-export const REWIND_GRID = 2 ** 4;
+export const REWIND_GRID = 16;
 
 /** `v` to the nearest step of `grid`ths (its sign kept; 0 for −0). */
 const onGrid = (v: number, grid: number): number => Math.round(v * grid) / grid + 0;

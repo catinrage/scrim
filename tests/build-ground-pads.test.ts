@@ -14,6 +14,7 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { buildSim, builder, built, putUp, ruins, ticks } from "./build-fixtures";
 import { addAt, cmd, of, runTicks } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const PAD = PAD_ENTRANCE.works.find((w): w is PadWork => w.kind === "pad")!;
 
@@ -40,7 +41,7 @@ describe("the teleporter pads", () => {
     expect(of(log, "warp")).toMatchObject([{ soldierId: s.id, how: PAD_JUMP, item: "pad-entrance", x2: 30.5, y2: 20.5, sourceId: entrance.id }]);
     expect(of(log, "building").map((b) => [b.what, b.entityId, b.by])).toEqual([["sent", entrance.id, s.id], ["received", exit.id, s.id]]);
     expect([s.x, s.y]).toEqual([30.5, 20.5]);
-    expect(s.aim).toBeCloseTo(1.1, 9);
+    expect(s.aim).toBe(onAim(1.1));
     // The exit sends nobody back: he stands on it for as long as he likes.
     const stay = runTicks(sim, ticks(2.5), () => new Map([[s.id, cmd({ aimAngle: 1.1 })]]));
     expect(of(stay, "warp")).toHaveLength(0);

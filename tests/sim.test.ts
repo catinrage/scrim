@@ -10,6 +10,7 @@ import type { SimEvent } from "../src/sim/events";
 import { TICK_DT } from "../src/sim/types";
 import { dummies } from "./world-fixtures";
 import { setRules } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const MAP = parseMap(TEST_YARD);
 
@@ -119,7 +120,7 @@ describe("Sim behaviour", () => {
     const cmd: Command = { ...idleCommand(), moveX: 1, aimAngle: 1.2 };
     for (let i = 0; i < 32; i++) sim.step(new Map([[me.id, cmd]]));
     expect(me.x).toBeGreaterThan(x0 + 1);
-    expect(me.aim).toBe(1.2);
+    expect(me.aim).toBe(onAim(1.2));
     expect(other.x).toBe(ox);
   });
 

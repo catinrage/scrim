@@ -21,6 +21,7 @@ import { TICK_DT, type GrenadeKind } from "../src/sim/types";
 import { addAt, cmd, hold, type Logged, of, raise, runTicks } from "./sim-fixtures";
 import { FIELD, FUSE, GRENADE, PHYS } from "./sim-yards";
 import { grenades } from "./world-fixtures";
+import { onAim, onReach } from "./grid-fixtures";
 
 const G = GRENADE.gravity;
 const KINDS: readonly GrenadeKind[] = ["he", "flash", "smoke"];
@@ -184,7 +185,8 @@ describe("in hand", () => {
       const s = addAt(sim, 3.5, 7.5, { aim });
       holding(s, "he");
       hold(sim, s.id, cmd({ aimAngle: aim, aimDist: dist, buttons: BUTTON.Fire }), 0.3);
-      const arc = throwArc(sim.map, { x: s.x, y: s.y, aim, aimDist: dist }, "he");
+      // (The throw the sim makes of the command: its aim and reach on their grids — sim/command.ts.)
+      const arc = throwArc(sim.map, { x: s.x, y: s.y, aim: onAim(aim), aimDist: onReach(dist) }, "he");
       const real: { x: number; y: number; z: number }[] = [];
       let off: { x: number; y: number; z: number } | null = null;
       for (let i = 0; i < fuseTicks(FUSE.he) + 2 && !off; i++) {

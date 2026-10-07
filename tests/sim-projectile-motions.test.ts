@@ -24,6 +24,7 @@ import { addAt, arm, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures
 import { FIELD, PHYS } from "./sim-yards";
 import { addGrenade, grenades } from "./world-fixtures";
 import { BUTTON, type Command } from "../src/sim/command";
+import { onAim, onReach } from "./grid-fixtures";
 
 useProjectileFixtures();
 
@@ -257,7 +258,8 @@ describe("triggers", () => {
       const sim = new Sim(FIELD, { seed: 1, rules: { infiniteAmmo: true } });
       const s = addAt(sim, 30.5, 20.5);
       arm(sim, s, BOTTLE_ITEM.id);
-      const arc = throwArc(sim.map, { x: s.x, y: s.y, aim, aimDist: dist }, BOTTLE.id);
+      // (The throw the sim makes of the command: its aim and reach on their grids — sim/command.ts.)
+      const arc = throwArc(sim.map, { x: s.x, y: s.y, aim: onAim(aim), aimDist: onReach(dist) }, BOTTLE.id);
       expect(arc.struck).toBe(true);
       const c = { aimAngle: aim, aimDist: dist };
       hold(sim, s.id, cmd({ ...c, buttons: BUTTON.Fire }), 0.3);
