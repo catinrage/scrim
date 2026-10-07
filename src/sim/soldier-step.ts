@@ -41,6 +41,7 @@ import { releaseSeat, stepSeated } from "./seats/control";
 import { bodyRadius } from "./separate";
 import { moveSoldier } from "./soldiers";
 import { stepFar, stepLoud } from "./armour/steps";
+import { stepVest } from "./armour/vest";
 import { wearGuard } from "./spawn-guard";
 import { stepStance } from "./stance";
 import type { Soldier } from "./state";
@@ -143,6 +144,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   wearGuard(s);
   // The plan it holds up, if any (a builder's kit puts it down: sim/build/kit.ts).
   s.plan = cmd.build ?? null;
+  // A blast vest's Detonate key, whatever else it does: held, armed; let go, nothing (sim/armour/vest.ts).
+  if (hands) stepVest(ctx, s, cmd);
   // The deck it stood on is gone from under it (sim/build/work-platform.ts sets it down as it goes: this is for one that did not).
   if (s.perch >= 0 && !ctx.world.get(s.perch)) {
     s.perch = -1;

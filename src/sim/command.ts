@@ -47,6 +47,9 @@ export const BUTTON = {
   // appended (the owner's ask, 2026-10-07): 0 puts the hands away (sim/items/switching.ts `holster`)
   /** Holster: the hands hold nothing — no weapon, Fire does nothing; a slot's key, Q or the wheel takes one up again. */
   Holster: 1 << 14,
+  // appended (body armour: the blast vest, sim/armour/vest.ts)
+  /** Detonate (Y): held, it arms a blast vest worn — its `hold` s all along, and it goes off; let go, nothing. */
+  Detonate: 1 << 15,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
 

@@ -1,21 +1,24 @@
 /**
  * The sandbox panel's Give group (the roadmap's "give weapon" picker): every
  * item there is, by family — pistols, SMGs, rifles, shotguns, snipers, machine
- * guns, heavy weapons, melee, grenades, deployables, consumables, equipment, and
- * the Arcana (the unusual items, whatever their category) — each with its icon
+ * guns, heavy weapons, melee, grenades, deployables, consumables, equipment, body
+ * armour, and the Arcana (the unusual items, whatever their category) — each with its icon
  * and name. A click puts a fresh one in the player's hands
  * (the `give` action: into its category, what was there tossed aside, as a
  * pickup would), and "Refill ammo" restocks everything carried (`refill`).
  * What a click did shows when the match has answered — at once from one
  * stepped in the page, with its server's word from one elsewhere. The
  * list is built from ITEMS by tag and category, so every gun a family adds
- * shows up here by itself; test-only items stay out. `giveFamilies` is the
+ * shows up here by itself; test-only items stay out, and so does what the
+ * match's mode leaves out (`ItemDef.notIn`: no armour in Strike's practice —
+ * the server refuses it there too). `giveFamilies` is the
  * pure half (tests/ui-give.test.ts), `givePicker` its DOM.
  */
 import { iconOf } from "../client/looks";
 import { ITEMS } from "../sim/content";
 import type { ItemDef } from "../sim/items/types";
 import { TEST_PREFIX } from "../sim/registry";
+import { offeredIn } from "../sim/items/offered";
 import type { Request } from "../sim/actions";
 import type { SimView } from "../sim/view";
 import { el } from "./dom";
@@ -49,6 +52,8 @@ export const GIVE_FAMILIES: readonly GiveFamilyDef[] = [
   { label: "Consumables", category: "consumable" },
   // (What is worn, and the gear held in the hands that is no weapon: the binoculars.)
   { label: "Equipment", category: "equipment", tags: ["gear"] },
+  // Body armour (content/armour.ts): its slot's pieces.
+  { label: "Armour", category: "armour", tags: ["armour"] },
   // The unusual items (docs/plan/milestones/arcana.md), by the tag every one of them carries: sandbox only.
   { label: "Arcana", tags: ["arcana"], over: true },
 ];
@@ -75,12 +80,15 @@ export function familyOf(def: ItemDef, families: readonly GiveFamilyDef[] = GIVE
   return families.find((f) => f.category === def.category)?.label ?? OTHER_FAMILY;
 }
 
-/** The items of `list` by family, in GIVE_FAMILIES' order then the list's; empty families left out, test-only and mounted items too. */
-export function giveFamilies(list: readonly ItemDef[] = ITEMS.all): GiveFamily[] {
+/**
+ * The items of `list` by family, in GIVE_FAMILIES' order then the list's; empty families left out, test-only and
+ * mounted items too — and, in mode `mode`, what it leaves out (`ItemDef.notIn`: body armour in Strike).
+ */
+export function giveFamilies(list: readonly ItemDef[] = ITEMS.all, mode?: string): GiveFamily[] {
   const by = new Map<string, GiveItem[]>();
   for (const def of list) {
     // Test-only items, and the guns only a nest or a pit carries (tagged "mounted": sim/seats/).
-    if (def.id.startsWith(TEST_PREFIX) || def.tags.includes("mounted")) continue;
+    if (def.id.startsWith(TEST_PREFIX) || def.tags.includes("mounted") || !offeredIn(def, mode)) continue;
     const label = familyOf(def);
     let items = by.get(label);
     if (!items) by.set(label, (items = []));
@@ -111,6 +119,7 @@ export function givePicker(sim: () => SimView, me: () => number, request: Reques
   const buttons = new Map<string, HTMLButtonElement>();
   for (const family of giveFamilies()) {
     const box = el("div", "give-family");
+    box.dataset.family = family.label;
     box.append(el("span", "give-family-title", family.label));
     const grid = el("div", "give-grid");
     for (const item of family.items) {
@@ -130,10 +139,19 @@ export function givePicker(sim: () => SimView, me: () => number, request: Reques
     b.classList.add(cls);
     setTimeout(() => b.classList.remove(cls), FLASH_MS);
   };
+  const families = new Map<string, HTMLElement>();
+  for (const box of node.querySelectorAll<HTMLElement>(".give-family")) families.set(box.dataset.family ?? "", box);
   const sync = (): void => {
     const s = sim().soldier(me());
     const hand = s?.alive ? s.items.find((it) => it.uid === s.hand)?.def : undefined;
-    for (const [id, b] of buttons) b.classList.toggle("is-held", id === hand);
+    // What the match's mode leaves out is not offered (body armour in Strike's practice), and a family left empty goes.
+    const mode = sim().state.mode.id;
+    const shown = new Set(giveFamilies(ITEMS.all, mode).flatMap((f) => f.items.map((i) => i.id)));
+    for (const [id, b] of buttons) {
+      b.classList.toggle("is-held", id === hand);
+      b.hidden = !shown.has(id);
+    }
+    for (const box of families.values()) box.hidden = ![...box.querySelectorAll<HTMLButtonElement>(".give-item")].some((b) => !b.hidden);
   };
   node.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
@@ -143,7 +161,7 @@ export function givePicker(sim: () => SimView, me: () => number, request: Reques
       return;
     }
     const id = b.dataset.control?.slice("give-".length);
-    if (!id || !buttons.has(id)) return;
+    if (!id || !buttons.has(id) || b.hidden) return;
     request({ type: "give", id: me(), item: id }, (done) => {
       if (done === false) flash(b, "is-refused");
       sync();
