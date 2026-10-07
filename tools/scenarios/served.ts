@@ -17,7 +17,7 @@ export interface Served {
   readonly log: string[];
   /** Every link that opened, in order. */
   readonly links: WsServerEnd[];
-  /** While true, every link that opens is cut at once, as a line that is down (a client coming back is not let through). */
+  /** While true, a link that opens hears nothing, as over a line that is down (a client coming back is not let through). */
   down: boolean;
   /** The socket under `end` is cut, as a cable pulled: its client hears its socket's 1006. */
   cut(end: WsServerEnd): void;
@@ -68,7 +68,8 @@ export function serve(config: Readonly<Record<string, unknown>>, clocked = false
     origins: made.config.origins,
     onLink: (end, peer) => {
       links.push(end);
-      if (served.down) return queueMicrotask(() => cutSocket(end));
+      // (The line is down: the socket opens, and nothing comes over it — its client gives the try up, and tries again.)
+      if (served.down) return;
       dedicated.open(end as unknown as DoorEnd, peer.address);
     },
   });

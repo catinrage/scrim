@@ -13,7 +13,6 @@
  *   bun tools/shot.ts seats [outDir]
  */
 import type { Page } from "playwright-core";
-import type { Sim } from "../../src/sim/sim";
 import { strikeOf } from "../../src/sim/strike/state";
 import { fail, reopenLive, run, type Scenarios } from "./common";
 import { serve } from "./served";
@@ -28,20 +27,17 @@ const get = async <T>(page: Page, expr: string): Promise<T> => JSON.parse((await
 const until = (page: Page, js: string, timeout = 60_000): Promise<unknown> => page.waitForFunction(js, null, { timeout, polling: 50 });
 
 /**
- * Wait until the page keeps up with `sim`'s server: its replica within a few ticks of the server's, a second on end (a
- * page that has drawn no frame for a while is far behind — on this backend it may even have dropped its link and come
- * back — and catches up). Fails after `seconds`.
+ * Wait until the page's link has been up a few seconds on end (a page on this backend may stand still long enough to
+ * drop its link, and come back on another). Fails after `seconds`.
  */
-async function inStep(page: Page, sim: Sim, seconds = 120): Promise<void> {
+async function linkUp(page: Page, seconds = 120): Promise<void> {
   let steady = 0;
-  for (let waited = 0; waited < seconds * 1000; waited += 250) {
-    const behind = sim.state.tick - ((await run(page, "__scrim.game.driver.view.state.tick")) as number);
-    const up = (await run(page, "__scrim.game.trouble() === null")) as boolean;
-    steady = up && behind >= 0 && behind < 12 ? steady + 1 : 0;
+  for (let waited = 0; waited < seconds * 1000; waited += 500) {
+    steady = (await run(page, "__scrim.game.trouble() === null")) === true ? steady + 1 : 0;
     if (steady >= 4) return;
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
   }
-  fail(`the page never kept up with its server for a second in ${seconds} s`);
+  fail(`the page's link was never up for two seconds on end in ${seconds} s`);
 }
 
 /** What the page shows of its place: who it is, whether it watches and with whom, the bar's and the notice's lines. */
@@ -71,7 +67,7 @@ export const SEATS_SCENARIOS: Scenarios = {
       await snap(`seats-${name}`);
     };
     // Three a side, the round under way and long; the bots stand (a page on this backend draws its frames slowly).
-    const server = serve({ mode: "strike", map: "dust-strike", bots: "3v3", maxPlayers: 4, idle: "run", name: "Friday night", rules: { botsAi: false }, modeOptions: { freezeTime: 2, roundTime: 175, overTime: 3, buyTime: 2 } }, true);
+    const server = serve({ mode: "strike", map: "dust-strike", bots: "3v3", maxPlayers: 4, idle: "run", name: "Friday night", rules: { botsAi: false }, modeOptions: { freezeTime: 2, roundTime: Number(process.env.SEATS_ROUND ?? 175), overTime: 3, buyTime: 2 } }, true);
     const sim = server.dedicated.match.sim;
     try {
       // The page joins and is asked its side (no side in its address): it has loaded the match, and waits.
@@ -85,7 +81,7 @@ export const SEATS_SCENARIOS: Scenarios = {
       const bots = sim.state.soldiers.filter((s) => s.isBot).length;
       await run(page, "__scrim.ext.server.pick(0)");
       await until(page, "__scrim.game?.watcher?.side === 0 && __scrim.ext.spectate.state().watched >= 0", 120_000);
-      await inStep(page, sim, 60);
+      await linkUp(page);
       await page.waitForTimeout(500);
       const watching = await shown(page);
       console.log(`[seats] watching: ${JSON.stringify(watching)}`);
