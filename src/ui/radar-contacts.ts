@@ -13,6 +13,7 @@
  *   lookout);
  * - then **a mark where it was last seen**, fading over LAST_SEEN_FADE
  *   seconds of sim time, then nothing;
+ * - never an enemy whose armour keeps it off radars (a stealth suit's: sim/armour/conceal.ts), seen or not;
  * - nothing for an enemy that is down as shown (client/shown-vitals.ts: when
  *   its killing round lands; the kill feed says so). One killed in sight
  *   keeps its blip until then (DEATH_GRACE).
@@ -30,6 +31,7 @@ import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import type { RosterRow, Sighting } from "../sim/state";
 import type { TeamId } from "../sim/types";
 import type { KnownSoldier } from "../sim/known";
+import { offRadar } from "../sim/armour/conceal";
 
 /** Seconds a last-seen mark takes to fade out. */
 export const LAST_SEEN_FADE = 3;
@@ -120,7 +122,8 @@ export class RadarContacts {
         this.friends.push(blip(s, alive));
         continue;
       }
-      const own = this.remember(s, s.alive && input.mine(s), input.now, gen);
+      // (One whose armour keeps it off every enemy radar — a stealth suit's: sim/armour/conceal.ts — is not the eye's either.)
+      const own = this.remember(s, s.alive && input.mine(s) && !offRadar(s), input.now, gen);
       if (!alive) continue;
       const team = input.sighting(s.id);
       const last = latest(team, own);

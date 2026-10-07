@@ -11,6 +11,8 @@ import { dropGear } from "../src/sim/drop-hand";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { blow } from "./damage-fixtures";
+import { blast } from "../src/sim/projectiles/blast";
+import { HE_BLAST } from "../src/sim/content/projectiles";
 import { addAt, rangeSim } from "./sim-fixtures";
 
 /** A soldier in the range wearing `piece` (none: bare), full health, `kevlar` points of kevlar. */
@@ -68,6 +70,20 @@ describe("the reductions", () => {
   test("the bomb suit: 90 % against explosive, 40 % against the other armour types", () => {
     const { sim, s } = wearer("eod-suit");
     expect(["explosive", "bullet", "pellet", "melee", "blade", "laser", "fire"].map((t) => lands(sim, s, t, 80))).toEqual([8, 48, 48, 48, 48, 48, 80]);
+  });
+});
+
+describe("the bomb suit in a real blast", () => {
+  test("an HE between two soldiers, each 2 m off: the suit takes a tenth of what the bare one does", () => {
+    const sim = rangeSim();
+    const suit = addAt(sim, 8.5, 4.5);
+    sim.give(suit.id, "eod-suit");
+    const bare = addAt(sim, 12.5, 4.5);
+    blast(sim, { id: -1, owner: -1, team: -1, item: "he", x: 10.5, y: 4.5, z: 0 }, HE_BLAST);
+    const hits = sim.log.filter((e) => e.type === "hit") as { targetId: number; damage: number }[];
+    const took = (s: Soldier): number => hits.find((h) => h.targetId === s.id)!.damage;
+    expect(took(bare)).toBeGreaterThan(30);
+    expect(took(suit)).toBe(took(bare) - Math.floor(took(bare) * 0.9));
   });
 });
 

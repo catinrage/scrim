@@ -17,6 +17,7 @@ import type { Soldier } from "../src/sim/state";
 import { sightingOf, teamSees } from "../src/sim/team-sight";
 import { TICK_DT } from "../src/sim/types";
 import { cloakLabel } from "../src/sim/armour/conceal";
+import { RadarContacts } from "../src/ui/radar-contacts";
 import { addAt, arm, cmd, rangeSim, runTicks } from "./sim-fixtures";
 
 /** A wearer of `piece` (team 1) at x = 30.5 and an enemy (team 0) `d` m west of it, facing it: a player, or a bot. */
@@ -99,6 +100,22 @@ describe("the stealth suit", () => {
     bare.sim.give(bare.wearer.id, "stealth-suit");
     hold(bare.sim, bare.wearer, 0.1);
     expect(sightingOf(bare.sim.state, bare.enemy.team, bare.wearer.id)).toBeUndefined();
+  });
+
+  test("not on the radar of an enemy who sees it close by: its own eye's blip neither", () => {
+    const { sim, wearer, enemy } = pair("stealth-suit", 4);
+    const bare = addAt(sim, 26.5, 2.5, { team: 1 });
+    hold(sim, wearer, 0.1);
+    const contacts = new RadarContacts().update({
+      soldiers: sim.state.soldiers,
+      localId: enemy.id,
+      friendly: (s) => s.team === enemy.team,
+      now: sim.state.time,
+      sighting: (id) => sightingOf(sim.state, enemy.team, id),
+      mine: (s) => canSee(sim, enemy, s),
+    });
+    expect(canSee(sim, enemy, wearer)).toBe(true);
+    expect(contacts.enemies.map((b) => [b.x, b.y])).toEqual([[bare.x, bare.y]]);
   });
 
   test("its own eyes see as before", () => {
