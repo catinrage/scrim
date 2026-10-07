@@ -111,7 +111,19 @@ export interface Command {
    * DROP_GEAR_ANY — the first piece of equipment carried, worn in a slot or not (a lockpick, a defuse kit). Absent: none.
    */
   dropGear?: number;
+  // appended (late commands are run, not dropped: server/command-buffer.ts)
+  /**
+   * Present: this command is no step of its own — the soldier takes these steps this tick instead, in order, each a
+   * tick of its own for it (its move, its hands, its buttons; the world's tick is the same), null one that brought no
+   * command (the sim's rule for a missing one); none: it takes no step this tick at all, and waits. A server's to
+   * write (a player's own commands that came late, run as they come — never more than `STEPS_MOST` a tick); what is
+   * in the command beside it is not read.
+   */
+  steps?: readonly (Command | null)[];
 }
+
+/** The most steps one command may carry (`Command.steps`): a soldier never takes more than this many in a tick. */
+export const STEPS_MOST = 8;
 
 /** `Command.dropGear`'s "the first piece of equipment carried" (0..WORN_SLOTS.length - 1 name a worn slot). */
 export const DROP_GEAR_ANY = WORN_SLOTS.length;
@@ -227,7 +239,8 @@ function dropGearOf(v: number | undefined): { dropGear?: number } {
 
 /** A command's rewind, checked: a tick at least, `REWIND_MOST` at most (anything else: none — the present). */
 function rewindOf(ticks: number | undefined): { rewind?: number } {
-  return ticks !== undefined && ticks >= 1 ? { rewind: inGrid(Math.min(REWIND_MOST, ticks), REWIND_GRID) } : {};
+  // (On its grid below the cap; at the cap, the cap itself — what is judged there is judged as it was.)
+  return ticks !== undefined && ticks >= 1 ? { rewind: ticks >= REWIND_MOST ? REWIND_MOST : inGrid(ticks, REWIND_GRID) } : {};
 }
 
 /** A command's plan, checked: a building BUILDINGS has, a whole turn in range (anything else: no plan). */
@@ -240,6 +253,22 @@ function buildOf(b: BuildOrder | undefined): { build?: BuildOrder } {
 function pingOf(p: PingCommand | undefined): { ping?: PingCommand } {
   if (!p || indexIn(p.kind, PINGS.size) < 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return {};
   return { ping: { kind: p.kind, x: p.x, y: p.y, target: indexIn(p.target, Number.MAX_SAFE_INTEGER) } };
+}
+
+/**
+ * The steps a command carries (`Command.steps`), checked: undefined when it carries none (it is a step itself); else
+ * the first `STEPS_MOST` of them, each made safe (a step carries no steps of its own) or null — anything that is no
+ * command is a step that brought none.
+ */
+export function stepsOf(c: Command): (Command | null)[] | undefined {
+  const steps = (c as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return undefined;
+  const out: (Command | null)[] = [];
+  for (let i = 0; i < steps.length && i < STEPS_MOST; i++) {
+    const step: unknown = steps[i];
+    out.push(step !== null && typeof step === "object" ? sanitizeCommand(step as Command) : null);
+  }
+  return out;
 }
 
 // appended (the sim boundary, M3.5: the missing-command policy; `CommandSet` in sim/sim.ts states it)
@@ -268,4 +297,16 @@ export function holdCommand(last: Readonly<Command>): Command {
     // (appended, lag compensation) The picture it is held by is as old as it was.
     ...(last.rewind !== undefined ? { rewind: last.rewind } : {}),
   };
+}
+
+// appended (replays: a command kept as the sim takes it — sim/replay.ts)
+
+/**
+ * A command as the sim takes it: made safe (`sanitizeCommand`) — and, where it carries steps (`Command.steps`: a
+ * player's late ones, run as they come), those steps as the sim takes them (`stepsOf`). Taking what this gives again
+ * changes nothing: what a replay keeps of a command is what the sim was given, to the bit.
+ */
+export function takenCommand(c: Command): Command {
+  const steps = stepsOf(c);
+  return steps === undefined ? sanitizeCommand(c) : { ...sanitizeCommand(c), steps };
 }

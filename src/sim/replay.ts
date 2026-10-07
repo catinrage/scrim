@@ -38,7 +38,7 @@
  * player keeps is src/replay's (a header, and the commands packed).
  */
 import { cleanAction, type LoggedAction, type SimAction } from "./actions";
-import { sanitizeCommand, type Command } from "./command";
+import { takenCommand, type Command } from "./command";
 import { contentHash } from "./content";
 import type { MapDef } from "./map-types";
 import { createMatch, type Match, type MatchRecipe } from "./recipe";
@@ -178,9 +178,10 @@ export class ReplayRecorder {
     const step = ++this.steps;
     this.drain(step);
     for (const [id, command] of commands) {
-      // As the sim takes it (sim/command.ts `sanitizeCommand`: the aim and the move on their grids — what a tape packs
-      // small), JSON's image of it: taking it again leaves it as it is, here and in the replay alike.
-      const text = JSON.stringify(sanitizeCommand(command));
+      // As the sim takes it (sim/command.ts `takenCommand`: the aim and the move on their grids — what a tape packs
+      // small —, and the steps a late player's command carries), JSON's image of it: taking it again leaves it as it
+      // is, here and in the replay alike.
+      const text = JSON.stringify(takenCommand(command));
       if (this.given.get(id) === text) continue;
       this.given.set(id, text);
       this.commands.add(step, id, JSON.parse(text) as Command);

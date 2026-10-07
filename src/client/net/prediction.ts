@@ -37,6 +37,11 @@
  *   round trip later, are not heard again (`swallows`).
  * - **what it does not take.** A step that would carry the body through a
  *   portal (`LEAP`) or seat it is undone: those are the server's word.
+ * - **in a seat** (a manned gun, a vehicle's crew, the drone's pilot), what it
+ *   sits in is predicted with it, on a copy (client/net/prediction-seat.ts):
+ *   the gun or the turret turns, its hands fire, the drone flies, at once.
+ *   Its body is where its seat puts it — on a vehicle's hull, the hull the
+ *   picture draws (`OwnPose.hull`) — and is not corrected.
  *
  * The picture draws the body between its last two predicted ticks, by the
  * command clock's own blend (`own`: client/interpolate.ts).
@@ -49,7 +54,9 @@ import { clonePlain } from "../../sim/snapshot";
 import type { Soldier } from "../../sim/state";
 import { OwnEvents, type Said } from "./prediction-events";
 import { ShownSoldier } from "./prediction-record";
+import { SeatCopy } from "./prediction-seat";
 import { StandIns, type AheadPose, type StandInHost } from "./prediction-stand-ins";
+import type { CrewedEntity } from "../../sim/seats/types";
 import { EASE, EASED, HISTORY, LEAP, SNAP } from "./tuning";
 
 export { BODY_EVENTS, type Said } from "./prediction-events";
@@ -74,6 +81,11 @@ export interface OwnPose {
   /** What is left of the corrections being eased in (m): added to where it is drawn. */
   ox: number;
   oy: number;
+  // appended (the player's seat, predicted: client/net/prediction-seat.ts)
+  /** The hull its body rides (a vehicle's, an emplacement's: -1 none), and where its record stands: the body is drawn with the hull as the picture draws it. */
+  hull: number;
+  hullX: number;
+  hullY: number;
 }
 
 export class Prediction {
@@ -90,7 +102,7 @@ export class Prediction {
   private baseTick = 0;
   private at = 0;
   /** What the picture draws (see `OwnPose`); `id` −1: no soldier. */
-  readonly own: OwnPose = { id: -1, predicted: false, x: 0, y: 0, z: 0, angle: 0, alpha: 1, ox: 0, oy: 0 };
+  readonly own: OwnPose = { id: -1, predicted: false, x: 0, y: 0, z: 0, angle: 0, alpha: 1, ox: 0, oy: 0, hull: -1, hullX: 0, hullY: 0 };
   /** States the prediction was put right against, those that found it exact, and the size of the last correction (m). */
   rebased = 0;
   exact = 0;
@@ -105,6 +117,9 @@ export class Prediction {
   private readonly standIns: StandIns;
   /** The sim's tick of the step being taken (what a stand-in says of itself is of that tick). */
   private simNow = 0;
+  /** What it sits in, predicted with it (client/net/prediction-seat.ts), and what the picture draws ahead of the world with it. */
+  private readonly seat = new SeatCopy();
+  private readonly aheadAll = new Map<number, AheadPose>();
 
   /**
    * `replica`: the client's never-stepped sim (the driver's own: client/replica-driver.ts), read — and written in two
@@ -137,10 +152,16 @@ export class Prediction {
     return this.events.said;
   }
 
-  /** How the picture draws what is ahead of the world — what the player's hands threw — by entity id (client/interpolate.ts `Interpolator.ahead`). */
+  /** How the picture draws what is ahead of the world — what the player's hands threw, and what of its seat it drives — by the interpolator's key (client/interpolate.ts `Interpolator.ahead`). */
   get ahead(): ReadonlyMap<number, AheadPose> {
-    return this.standIns.ahead;
+    if (!this.seat.drawing) return this.standIns.ahead;
+    const all = this.aheadAll;
+    all.clear();
+    for (const [key, pose] of this.standIns.ahead) all.set(key, pose);
+    this.seat.poses(all);
+    return all;
   }
+
 
   /** What stands in for the entity with this id, if anything does (tests: where its flight is). */
   standIn(id: number): ReturnType<StandIns["at"]> {
@@ -150,9 +171,11 @@ export class Prediction {
   /**
    * The replica shows a new state — of the server's tick `step` — with the soldier's record as the server has it
    * (`restore` first): the copy is made afresh from it and stepped through every command sampled for a later tick, up
-   * to `upTo` (the last tick sampled). `ack`: the last tick whose commands the server took.
+   * to `upTo` (the last tick sampled). `ack`: the last tick whose commands the server took; `pending`: of the ticks up
+   * to `step`, how many the server has not run the soldier's commands for yet (they came late, and it waits for
+   * them: server/command-buffer.ts) — the state's soldier is as of the tick before them, and they are replayed too.
    */
-  rebase(id: number, step: number, ack: number, upTo: number): void {
+  rebase(id: number, step: number, ack: number, upTo: number, pending = 0): void {
     const s = this.replica.state.soldiers.find((o) => o.id === id) ?? null;
     const own = this.own;
     // (Another soldier than the one predicted until now — a body taken over — starts afresh: nothing of the old one's is carried over.)
@@ -162,10 +185,19 @@ export class Prediction {
     if (this.copy !== null && !was) own.ox = own.oy = 0;
     own.id = s ? id : -1;
     this.record = s;
-    if (!s || !s.alive || s.seat >= 0) {
+    // Seated: what it sits in is predicted with it, when the replica has it (client/net/prediction-seat.ts).
+    const seat = s && s.alive && s.seat >= 0 ? this.seat.take(this.replica.world, s) : null;
+    if (!seat) this.seat.drop();
+    own.hull = seat && this.seat.rides ? seat.id : -1;
+    if (seat) {
+      own.hullX = seat.x;
+      own.hullY = seat.y;
+    }
+    if (!s || !s.alive || (s.seat >= 0 && !seat)) {
       // Nothing to predict: the body is the state's own. What the picture had is eased toward it, if it was near.
       if (was && s) this.correct(wasX - s.x, wasY - s.y, false);
       this.copy = null;
+      this.events.seat = -1;
       own.predicted = false;
       this.at = Math.max(step, upTo);
       return;
@@ -173,24 +205,29 @@ export class Prediction {
     // From here on its own events are said here: those of the ticks sampled from now (the ones before are the server's).
     if (!was) this.events.begin(Math.max(step, upTo));
     const copy = clonePlain(s);
+    // The last of the soldier's ticks the server has run (its commands or none): the copy is of it.
+    const ran = step - Math.max(0, Math.min(pending, HISTORY));
     // A state a server cut for its player holds no last command (it is the server's own): the one it took last is here.
-    if (copy.lastCommand == null && ack > 0 && step - ack <= this.ctx.state.rules.commandHold) {
+    if (copy.lastCommand == null && ack > 0 && ran - ack <= this.ctx.state.rules.commandHold) {
       const taken = this.history.get(ack);
       if (taken) {
         copy.lastCommand = sanitizeCommand(taken);
-        copy.missed = step - ack;
+        copy.missed = ran - ack;
       }
     }
     this.copy = copy;
     this.base = step;
     this.baseTick = this.replica.state.tick;
-    this.ctx.refresh(copy);
-    this.at = step;
+    this.ctx.refresh(copy, seat ?? undefined);
+    this.events.seat = seat ? seat.id : -1;
+    this.at = ran;
     this.before(copy);
     this.steps(copy, upTo);
-    this.replayed = Math.max(0, upTo - step);
+    this.replayed = Math.max(0, upTo - ran);
     own.predicted = true;
-    if (was) this.correct(wasX - copy.x, wasY - copy.y, true);
+    // Seated, its body is where its seat puts it: nothing to put right.
+    if (seat) own.ox = own.oy = 0;
+    else if (was) this.correct(wasX - copy.x, wasY - copy.y, true);
     // It was not predicted until now (it joined, stood up, left a seat): from where the state has it, eased.
     else this.correct(s.x - copy.x, s.y - copy.y, false);
     // (Kept in the order they were sampled: the oldest first.)
@@ -237,7 +274,9 @@ export class Prediction {
     const fresh = events.fresh(tick);
     // (The server's count of its rounds is not a client's to know: a tracer's turn and a round's scatter come by this one.)
     if (fresh) copy.shotCount = events.shots;
-    predictSoldier(this.ctx, copy.id, this.history.get(tick) ?? null, simTick, true);
+    // (Seated: less what would take it out of its seat — the server's word, as taking one is.)
+    const command = this.history.get(tick) ?? null;
+    predictSoldier(this.ctx, copy.id, seat >= 0 ? this.seat.kept(command, copy) : command, simTick, true);
     // What it said of itself, and what it threw, the first time this tick is stepped (a replay says nothing twice).
     const heard = this.ctx.events;
     const made = this.ctx.spawned;
@@ -269,6 +308,7 @@ export class Prediction {
     own.y = copy.y;
     own.z = copy.crouch;
     own.angle = copy.aim;
+    this.seat.before();
   }
 
   /** The body is now (dx, dy) from where the picture had it: eased in, or — `SNAP` or more — taken at once. `counted`: it is a prediction put right. */
@@ -301,13 +341,18 @@ export class Prediction {
 
   /** The copy's body and hands into the replica's record, in place of the server's (which are kept for `restore`) — and what its hands threw into the replica's world. */
   show(): void {
-    if (this.copy && this.record) this.shown.show(this.copy, this.record);
+    if (this.copy && this.record) {
+      this.shown.show(this.copy, this.record);
+      const seat = this.seat.copy;
+      if (seat) this.seat.show(this.replica.world.get(seat.id) as CrewedEntity | undefined);
+    }
     this.standIns.show();
   }
 
   /** The replica as the server sent it again: before a state is applied to it. */
   restore(): void {
     this.shown.restore();
+    this.seat.restore();
     this.standIns.restore();
   }
 
@@ -320,6 +365,7 @@ export class Prediction {
   ease(dt: number, alpha: number): void {
     const own = this.own;
     own.alpha = alpha;
+    this.seat.alpha = alpha;
     if (own.ox === 0 && own.oy === 0) return;
     const k = Math.exp(-dt / EASE);
     own.ox *= k;

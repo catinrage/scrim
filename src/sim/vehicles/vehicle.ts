@@ -18,12 +18,11 @@ import * as smath from "../../core/smath";
 import { tileRange } from "../collision";
 import { ITEMS, VEHICLES } from "../content";
 import type { SimContext, SimRead } from "../context";
-import { coolDown } from "../items/heat";
 import type { ItemUids } from "../items/inventory";
 import { recoverAccuracy } from "../items/spread";
 import type { EntityPlacement } from "../map-placements";
 import { placementTeam } from "../map-placements";
-import { newMount } from "../seats/mount";
+import { coolMount, newMount } from "../seats/mount";
 import { canSit, placeInSeat, seatHeld, takeSeat } from "../seats/seats";
 import { teamOfGroup } from "../teams/teams";
 import { TICK_DT } from "../types";
@@ -181,7 +180,7 @@ function stepMounts(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
       m.fireCooldown = Math.max(0, m.fireCooldown - TICK_DT);
       recoverAccuracy(m, item, TICK_DT, false, m.item);
     }
-    if (m.sinceShot > 0 && m.fireCooldown <= 0) coolDown(ctx, gunner, m.item, item, TICK_DT);
+    coolMount(ctx, gunner, m);
   }
 }
 

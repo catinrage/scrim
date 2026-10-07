@@ -110,11 +110,20 @@ function fly(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   }
   keepLink(ctx, e, def);
   if (e.mode !== "fly") return;
-  push(ctx.map, e, def, e.stickX * def.speed, e.stickY * def.speed);
-  climbTo(e, def, e.alt);
-  turn(e, def, e.face);
+  flyMotion(ctx.map, e, def);
   dropStep(ctx, e, def, pilot);
   spotStep(ctx, e, def, pilot);
+}
+
+/**
+ * How a flown drone moves in a tick, as its pilot's stick, wheel and aim asked (the fly control wrote them): toward the
+ * asked speed with its inertia, to the height it holds, turning to face where it is pointed. Nothing is in its way but
+ * the map's edge, so its pilot's client takes the same tick with its own commands (sim/predict.ts).
+ */
+export function flyMotion(map: GameMap, e: DroneEntity, def: DroneDef): void {
+  push(map, e, def, e.stickX * def.speed, e.stickY * def.speed);
+  climbTo(e, def, e.alt);
+  turn(e, def, e.face);
 }
 
 /** Let go: it flies back to its home spot at its height. */

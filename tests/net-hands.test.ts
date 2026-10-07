@@ -71,21 +71,14 @@ describe("the player's own hands, predicted, against the server's", () => {
     for (const kind of KINDS) expect({ kind, twice: r.heard[kind]!.twice, late: r.heard[kind]!.late }).toEqual({ kind, twice: 0, late: 0 });
   }, 60_000);
 
-  test("ping 100 ± 10 with 2 % loss, on one stream: the server holds the last command through each stall — a few ticks disagree, the count corrects, and nothing is heard twice", () => {
+  test("ping 100 ± 10 with 2 % loss, on one stream: the server waits through each stall and runs the late commands as they come — the hands agree as on a clean link, and no press is taken back", () => {
     const r = playHands({ ping: 100, jitter: 10, loss: 0.02 }, 40);
-    expect(r.held / r.ticks).toBeGreaterThan(0.05);
-    expect(r.rounds / r.ticks).toBeGreaterThan(0.95);
-    expect(r.reload / r.ticks).toBeGreaterThan(0.97);
-    // The shown count was never more than a round or two off the server's.
-    expect(r.worst).toBeLessThanOrEqual(2);
-    // And no reload the player watched started again: the ring went back by a tick's worth at most, never to its start.
-    expect(r.ringRestarts).toBe(0);
-    expect(r.ringBack).toBeLessThan(0.05);
-    // No reload is begun twice in the player's ears, no shot doubled: the server's copies are answered, a tick late or not.
-    for (const kind of KINDS) expect({ kind, twice: r.heard[kind]!.twice }).toEqual({ kind, twice: 0 });
-    // What a stall cost: a press the server never took (its command came too late) was heard, and is taken back.
-    const never = KINDS.reduce((n, kind) => n + r.heard[kind]!.never, 0);
-    expect(never).toBeLessThan(12);
+    // (Once, a stall held the last command: 16 % of the ticks, the hands 95 % the server's, a dozen presses taken back.)
+    expect(r.held).toBe(0);
+    expect([r.item, r.rounds, r.reload]).toEqual([r.ticks, r.ticks, r.ticks]);
+    expect(r.worst).toBe(0);
+    expect([r.ringBack, r.ringRestarts]).toEqual([0, 0]);
+    expectHeardAtOnce(r);
   }, 60_000);
 });
 
@@ -186,8 +179,11 @@ describe("a misprediction heals by the server's word", () => {
     // The ring, frame by frame, as the HUD draws it.
     const ring: number[] = [];
     t.w.run(4500, () => void ring.push(reloadProgress(t.mine())));
-    // The server took the key eight ticks after the player pressed it.
-    expect(began).toBe(t.sim.state.tick - (t.w.server.steps - 208));
+    // The server took the key eight ticks after the player pressed it — or a few later: it waited for those ticks'
+    // commands until tick 208's came, and gave them up then.
+    const at208 = t.sim.state.tick - (t.w.server.steps - 208);
+    expect(began).toBeGreaterThanOrEqual(at208);
+    expect(began).toBeLessThanOrEqual(at208 + 4);
     const shown = ring.filter((p) => p >= 0);
     expect(shown.length).toBeGreaterThan(60);
     // One ring: it came once, was there every frame until it was full, and is gone.

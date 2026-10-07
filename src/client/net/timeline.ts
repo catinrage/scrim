@@ -192,7 +192,7 @@ export class Timeline {
       host.show(m);
       last = m;
     }
-    if (last) prediction?.rebase(host.you, last.step, last.ack, commands.last);
+    if (last) prediction?.rebase(host.you, last.step, last.ack, commands.last, last.pending ?? 0);
     // The player: ahead of it. (Not in the match yet: the clock keeps time, and its ticks pass unsampled.)
     commands.advance(passed, local);
     for (let tick = commands.next(local); tick !== null; tick = commands.next(local)) {
@@ -262,10 +262,12 @@ export class Timeline {
     const events = message.events;
     if (!prediction || events.length === 0) return events;
     let kept: WireEvent[] | null = null;
+    // (The player's own events come of the ticks the server ran for it: behind its clock by as many as it still waits for.)
+    const step = message.step - (message.pending ?? 0);
     for (let i = 0; i < events.length; i++) {
       const e = events[i]!;
       // (An event's tick is the sim's; the prediction counts the server's: the state names both.)
-      if (prediction.swallows(e.type, e.payload as Readonly<Record<string, unknown>>, message.step - (message.tick - e.tick))) kept ??= events.slice(0, i);
+      if (prediction.swallows(e.type, e.payload as Readonly<Record<string, unknown>>, step - (message.tick - e.tick))) kept ??= events.slice(0, i);
       else kept?.push(e);
     }
     return kept ?? events;

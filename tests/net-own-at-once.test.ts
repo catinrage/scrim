@@ -17,6 +17,7 @@ import type { Game } from "../src/client/game";
 import type { LagOptions } from "../src/client/net/lag";
 import { angleDiff } from "../src/core/math";
 import { mapById } from "../src/maps";
+import { AIM_TURN_GRID } from "../src/sim/command";
 import { TICK_DT } from "../src/sim/types";
 import { gamesToEnd, type FakeRenderer, type ScriptedInput } from "./game-fixtures";
 
@@ -84,8 +85,9 @@ describe("the player's own aim, at any ping", () => {
       const p = play(link);
       const r = turning(p, 3);
       expect(p.game.driver.own).not.toBeNull();
-      // The record the HUD, the effects and the camera read: the command of this frame's cursor, exactly.
-      expect(r.record).toBeLessThan(1e-9);
+      // The record the HUD, the effects and the camera read: the command of this frame's cursor, exactly — on the grid
+      // the sim holds an aim to (sim/command.ts AIM_TURN_GRID: under a millimetre across at 30 m).
+      expect(r.record).toBeLessThanOrEqual(0.5 / AIM_TURN_GRID + 1e-12);
       // The gun on the rig faces the live cursor (client/systems/soldiers.ts), as alone.
       expect(r.gun).toBeLessThan(0.05);
       expect(r.gun).toBeLessThan(base.gun + 1e-3);

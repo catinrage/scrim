@@ -106,6 +106,16 @@ export class Interpolator {
     const own = this.own;
     if (own !== null && own.id === id) return this.ownPose(own, x, y, z, angle, alpha, out);
     const ahead = this.ahead?.get(id);
+    // Predicted with the player's seat: between its own last two ticks (client/net/prediction-seat.ts).
+    const from = ahead?.from;
+    if (from) {
+      const a = ahead!.alpha ?? 1;
+      out.x = from.place ? lerp(from.x, x, a) : x;
+      out.y = from.place ? lerp(from.y, y, a) : y;
+      out.z = lerp(from.z, z, a);
+      out.angle = lerpAngle(from.angle, angle, a);
+      return out;
+    }
     const p = ahead?.exact ? undefined : this.prev.get(id);
     if (!p) {
       out.x = x;
@@ -126,12 +136,16 @@ export class Interpolator {
     return out;
   }
 
-  /** The player's own soldier: predicted, between its own two ticks; else as any body; either way with what is left of a correction. */
+  /**
+   * The player's own soldier: predicted, between its own two ticks; else as any body; either way with what is left of a
+   * correction — and, riding a hull (`OwnPose.hull`: a vehicle's crew), carried with the hull as it is drawn.
+   */
   private ownPose(own: OwnPose, x: number, y: number, z: number, angle: number, alpha: number, out: Pose): Pose {
     const p = own.predicted ? own : this.prev.get(own.id);
     const a = own.predicted ? own.alpha : alpha;
-    out.x = (p ? lerp(p.x, x, a) : x) + own.ox;
-    out.y = (p ? lerp(p.y, y, a) : y) + own.oy;
+    const hull = own.hull >= 0 ? this.prev.get(own.hull) : undefined;
+    out.x = (p ? lerp(p.x, x, a) : x) + own.ox + (hull ? lerp(hull.x, own.hullX, alpha) - own.hullX : 0);
+    out.y = (p ? lerp(p.y, y, a) : y) + own.oy + (hull ? lerp(hull.y, own.hullY, alpha) - own.hullY : 0);
     out.z = p ? lerp(p.z, z, a) : z;
     out.angle = p ? lerpAngle(p.angle, angle, a) : angle;
     return out;
