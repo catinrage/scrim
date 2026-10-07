@@ -6,9 +6,22 @@
  */
 import { describe, expect, test } from "bun:test";
 import { RCON_TRIES } from "../server/admin";
+import { pack, unpack } from "../src/net/wire";
 import { CLOSE } from "../src/net/ws-link";
 import { strikeOf } from "../src/sim/strike/state";
 import { consoleServer, texts } from "./server-console-fixtures";
+
+describe("the console's messages on the wire", () => {
+  test("a line, its answer, a word to everyone and what the server says of itself travel as they are; a hello's password too", () => {
+    const messages = [
+      { t: "console", seq: 3, line: 'kick "Bo B" spamming', rcon: "sesame" },
+      { t: "console", n: 9, seq: 3, lines: [{ kind: "row", text: "1 (On)", name: "mp.friendly_fire" }, { kind: "error", text: "no" }] },
+      { t: "say", n: 10, text: "Round two — gg" },
+      { t: "server", n: 11, server: { name: "Lab", mapHash: 7, players: 2, maxPlayers: 6, cheats: true } },
+    ];
+    for (const m of messages) expect(unpack(pack(m)).message).toEqual(m);
+  });
+});
 
 describe("the operator's console over its link", () => {
   test("runs what the terminal runs, and its output comes back to it alone", () => {
