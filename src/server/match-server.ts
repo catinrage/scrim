@@ -68,6 +68,7 @@ import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { TICK_DT } from "../sim/types";
+import { freshSalt } from "../sim/random";
 import { act, deal, placesOf } from "./acting";
 import type { Judging } from "./policy";
 import { isCommands, isRecord } from "./checks";
@@ -152,7 +153,9 @@ export class MatchServer {
   private readonly off: () => void;
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
-    const made = "sim" in match ? match : createMatch(match);
+    // A host with dice of its own keys its match's spread with them (sim/random.ts `spreadJitter`): its record has it.
+    const salt = !("sim" in match) && options.random && !options.playback && match.salt === undefined ? freshSalt(options.random) : null;
+    const made = "sim" in match ? match : createMatch(salt ? { ...match, salt } : match);
     this.sim = made.sim;
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;
@@ -170,7 +173,7 @@ export class MatchServer {
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
     // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new TapeRecorder(this.sim, options.record, options.tapeLimits);
+    if (options.record) this.recorder = new TapeRecorder(this.sim, salt ? { ...options.record, salt } : options.record, options.tapeLimits);
     if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.

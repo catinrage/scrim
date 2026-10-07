@@ -268,6 +268,7 @@ export const STATE_GROUPS = {
   trailsFrom: S, // since when the soldiers' trails are kept (sim/rewind.ts)
   bench: S, // the bodies taken out while their players are away (sim/presence.ts): nobody's to see
   watchers: P, // who watches: on the roster, as watchers
+  salt: S, // the spread's key (sim/random.ts spreadJitter): what keeps where a round goes from a client
 } as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */

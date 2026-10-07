@@ -24,6 +24,7 @@ import type { ServerOptions } from "../src/server/match-server";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
 import { playReplay, type Replay } from "../src/sim/replay";
+import { SALT_WORDS } from "../src/sim/random";
 import { NetWorld, type JoinOptions, type NetClient } from "./lag-fixtures";
 
 /** Team Deathmatch on Dust Yard: two players and three bots that stand. */
@@ -154,7 +155,8 @@ describe("a client that lies about its round trip", () => {
   });
 
   test("the keys are the host's dice: with a host's own, a client that knows the usual ones guesses nothing", () => {
-    // A host that hands in its own source (a server process: the system's): the keys asked are those, in order.
+    // A host that hands in its own source (a server process: the system's): the keys asked are those, in order (after
+    // those it keyed the match's spread with).
     const keys: number[] = [];
     let n = 7;
     const { w, a } = lying(
@@ -166,7 +168,10 @@ describe("a client that lies about its round trip", () => {
     );
     w.run(1200);
     let k = 7;
-    const expected = keys.map(() => (k = (Math.imul(k, 1103515245) + 12345) >>> 0));
+    const next = (): number => (k = (Math.imul(k, 1103515245) + 12345) >>> 0);
+    // (The first draws keyed the match's spread as it was made: sim/random.ts `freshSalt`.)
+    for (let i = 0; i < SALT_WORDS; i++) next();
+    const expected = keys.map(next);
     expect(keys.length).toBeGreaterThanOrEqual(3);
     expect(keys).toEqual(expected);
     expect(a.driver.latency.get(a.you)).toBe(80);

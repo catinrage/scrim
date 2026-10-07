@@ -80,8 +80,9 @@ export interface ServerOptions {
   readonly bases?: "expected" | "acknowledged";
   /**
    * The host's dice: a number nobody outside can foresee, 0 .. 2³² − 1 — for what a client must not work out
-   * beforehand (the key of an echo: server/latency.ts). A server process hands in the system's; absent: numbers a
-   * client could work out (a test, a match in its player's own page: nothing rides on them there).
+   * beforehand (the key of an echo: server/latency.ts; the match's spread key, drawn as a recipe's match is made:
+   * sim/random.ts `spreadJitter`). A server process hands in the system's; absent: numbers a client could work out (a
+   * test, a match in its player's own page: nothing rides on them there), and no spread key.
    */
   readonly random?: () => number;
   /**
