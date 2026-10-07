@@ -1,8 +1,8 @@
 /**
  * Strike's plain HUD, as models and markup (no DOM): the buy list's rows (ui/buy-menu-model.ts) — what the player's
  * side is sold, group by group, each with its price for this buyer and the server's own reason it cannot be bought —
- * and what the list prints of them (ui/buy-menu.ts); the purse's buy line (ui/strike-hud.ts); the watch line
- * (ui/dead-view-line.ts). (The mode's bar: tests/ui-strike-bar.test.ts.)
+ * and what the list prints of them (ui/buy-menu.ts); the purse's buy line (ui/strike-hud.ts). (The mode's bar:
+ * tests/ui-strike-bar.test.ts; the spectator's: tests/spectate-client.test.ts.)
  */
 import { describe, expect, test } from "bun:test";
 import { BUYS } from "../src/sim/content";
@@ -12,7 +12,6 @@ import { BUY, buy } from "../src/sim/strike/buy";
 import { STRIKE_PHASE, STRIKE_PRACTICE_MODE } from "../src/sim/strike/types";
 import { noteText, noteWarns, rowPrice, timeText } from "../src/ui/buy-menu";
 import { BUY_GROUPS, buyList, priceText, refusalText, type BuyListModel, type BuyRow } from "../src/ui/buy-menu-model";
-import { watchLine } from "../src/ui/dead-view-line";
 import { buyLine } from "../src/ui/strike-hud";
 import { runTicks } from "./sim-fixtures";
 import { goLive, kill, QUICK, sides, SPOT, strike, STRIKE_YARD, strikeSim, ticks, until } from "./strike-fixtures";
@@ -167,17 +166,12 @@ describe("the list's print", () => {
   });
 });
 
-describe("the purse and the watch line", () => {
+describe("the purse", () => {
   test("the buy line: the key and what is left of buy time, only while the player may buy", () => {
     expect(buyLine({ buy: false, left: 12 })).toBe("");
     expect(buyLine({ buy: true, left: 12.2 })).toBe("<kbd>B</kbd> Buy · 0:13");
     expect(buyLine({ buy: true, left: Number.POSITIVE_INFINITY })).toBe("<kbd>B</kbd> Buy");
     // The key follows the bindings.
     expect(buyLine({ buy: true, left: 5 }, new Map([["B", "F4"]]))).toBe('<kbd data-key="B">F4</kbd> Buy · 0:05');
-  });
-
-  test("the watch line: whom, in its team's colour; the buttons only where there is another to go to", () => {
-    expect(watchLine({ name: "Hawk", color: "#c66", more: true })).toBe('Watching <b class="dead-view-name" style="--team:#c66">Hawk</b><kbd>LMB</kbd> Next · <kbd>RMB</kbd> Previous');
-    expect(watchLine({ name: "<Hawk>", color: null, more: false })).toBe('Watching <b class="dead-view-name">&lt;Hawk&gt;</b>');
   });
 });

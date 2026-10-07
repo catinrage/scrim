@@ -100,7 +100,7 @@ const STRIKE_TIPS: readonly Tip[] = [
   { id: "strike-half", modes: STRIKE, text: "At the half the sides swap, and everyone starts again with $800, a pistol and a knife." },
   // sim/strike/reset.ts: a survivor keeps its guns refilled, its grenades and armour; the dead get the side's kit
   { id: "strike-survive", modes: ROUNDS, text: "Live through a round and you keep your guns, refilled, your grenades and your armour. The dead come back with a pistol and a knife." },
-  // sim/teams/mode-strike.ts: respawnDelay null; dead: "team"
+  // sim/teams/mode-strike.ts: respawnDelay null; its rule `spectate` Team only
   { id: "strike-no-respawn", modes: ROUNDS, text: "Nobody comes back inside a round: the dead watch it through their living teammates' eyes." },
   // sim/teams/mode-strike.ts onDeath flingGun; sim/round-reset.ts (loose weapons go at the next round)
   { id: "strike-fling", modes: ROUNDS, text: "A soldier's gun flies from his hands as he falls. Pick it up: it may be better than yours, and it is gone next round." },

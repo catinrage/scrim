@@ -13,6 +13,7 @@
  * name or beside it (`ak-47` finds `ak47` by its name).
  */
 import { settingById } from "../config";
+import { aliasedSetting } from "../config/defs-rules";
 import { kindOf, commandCandidates, valueCandidates, variableCandidates, type ArgScope, type Candidate } from "./args";
 import { COMMANDS, offered, usageOf } from "./defs";
 import { quoteWord, wordAtCaret } from "./parse";
@@ -67,7 +68,7 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
   const at = wordAtCaret(line, caret);
   const name = (at.before[0]?.text ?? "").toLowerCase();
   const command = at.index > 0 ? COMMANDS.find(name) : undefined;
-  const variable = at.index > 0 && !command ? settingById(name) : undefined;
+  const variable = at.index > 0 && !command ? (settingById(name) ?? aliasedSetting(name)) : undefined;
   let pool: readonly Candidate[] = NONE;
   let usage = "";
   let help = "";

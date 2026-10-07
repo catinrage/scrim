@@ -114,6 +114,18 @@ describe("mp.*", () => {
     expect(s.run("mp.friendly_fire maybe")[0]).toBe('error: mp.friendly_fire takes on or off: "maybe" is none.');
   });
 
+  test("the spectate rules: through the same machinery — CS2's mp_forcecamera, at once by setRules; competitive Strike's are fixed", () => {
+    const s = consoleServer({ idle: "run" });
+    const sim = s.dedicated.match.sim;
+    expect(s.run("mp_forcecamera 2")[0]).toContain("from now on");
+    expect(sim.rules.spectate).toBe(2);
+    expect(sim.actionLog.at(-1)?.action).toEqual({ type: "setRules", rules: { spectate: 2 } });
+    s.run("mp.free_camera 0");
+    expect(sim.rules.freeCamera).toBe(false);
+    expect(lookup("mp_forcecamera")?.variable?.id).toBe("mp.spectate");
+    expect(consoleServer({ mode: "strike", bots: "1v1" }).run("mp_forcecamera 0")[0]).toBe("error: mp.spectate is not a rule of Strike.");
+  });
+
   test("Strike's knobs: from the next round (mp_roundtime in minutes, as CS2's); a competitive game's limits are none of its rules", () => {
     const s = consoleServer({ mode: "strike", bots: "1v1", idle: "run" });
     const sim = s.dedicated.match.sim;

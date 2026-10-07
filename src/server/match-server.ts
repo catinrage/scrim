@@ -56,7 +56,8 @@
 import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WireEvent } from "../net/protocol";
+import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
+import { cleanAsk } from "../sim/perception/watch";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
@@ -503,9 +504,19 @@ export class MatchServer {
       return true;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
+    else if (message.t === "watch") return this.watchAs(seat, message);
     else if (message.t === "console") this.consoleLine(seat, message);
     return false;
   }
+
+  /** How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that a held match shows it. */
+  private watchAs(seat: Seat, message: WatchMessage): boolean {
+    const ask = cleanAsk(message);
+    if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
+    seat.watch = ask;
+    return true;
+  }
+
 
   /**
    * A line for the server's console: its shape held to, and its client's budget (server/seat.ts `lines`: a few a

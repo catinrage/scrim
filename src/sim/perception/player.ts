@@ -12,7 +12,9 @@
  *   with no dark limit;
  * - a **device** it sits at, when that entity's kind gives one (`EntityKindDef.view`: a tower's glass, a camera): a
  *   `Viewer` (sim/perception/viewer.ts) — its place, height, arc and range — beside the soldier's own eyes;
- * - dead in a mode that lets the dead watch their team (`GameModeDef.dead`): its living friends' eyes.
+ * - dead, as the match lets its dead watch (sim/perception/watch.ts: the rules `spectate` and `freeCamera`, and what
+ *   its client asks): from where it fell; through the eyes of the one it follows, alone — its fog, its screen, its
+ *   whiteout and its ear —; or a free camera's: its side's eyes (its own and every living friend's), or none hidden.
  *
  * An eye **sees a point** inside its screen, within the weather's visibility (never past DARK_SIGHT.far), when the
  * line from it to the point at its height is clear (sim/los.ts: the 2.5D line rule, dense smoke — none for an eye
@@ -22,8 +24,8 @@
  * sees in the dark — through a window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a
  * veiled body is made out only within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
  *
- * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead where the
- * mode lets them watch everything. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
+ * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead's free
+ * camera where they may watch everyone. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
  * its allies) is always known; what its **team** sees beyond its own eyes is the team's sightings (the radar:
  * sim/team-sight.ts), never the enemy's body.
  *
@@ -46,7 +48,6 @@ import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../portals/sig
 import { links } from "../portals/transit";
 import { eyeAt, eyeHeight } from "../stance";
 import type { SmokeCloud } from "../state";
-import { modeById } from "../teams/modes";
 import { friendly, sharesSight } from "../teams/teams";
 import { NO_SMOKE, seesHeat } from "../thermal-sight";
 import { veilReach } from "../veil";
@@ -55,10 +56,8 @@ import { kindOf } from "../world/kinds";
 import { flownBy, playerScreen } from "./screen";
 import type { BotView } from "./view";
 import { inArc, type Viewer } from "./viewer";
+import { resolveWatch, SPECTATE, spectateOf, type WatchAsk, type Watching } from "./watch";
 import type { KnownSoldier } from "../known";
-
-/** What the dead see (`GameModeDef.dead`): from where they fell, through their living friends' eyes, or everything. */
-export type DeadView = "fell" | "team" | "all";
 
 /** One eye of a player's view. */
 export interface PlayerEye {
@@ -94,12 +93,19 @@ export interface PlayerView {
   /** Its eyes: the first `count` of them (the rest are spare). */
   readonly eyes: PlayerEye[];
   count: number;
+  // appended (spectating: sim/perception/watch.ts)
+  /** Down, the soldier whose eyes it looks through (-1: none — its own, or a free camera's). Always known to it, as itself. */
+  follows: number;
+  /** Down, it watches through a free camera. */
+  free: boolean;
+  /** The soldiers whose places it hears from (sim/interest/ear.ts; empty: its own soldier's — alive, or where it fell). */
+  readonly hears: number[];
 }
 
 const blankEye = (): PlayerEye => ({ x: 0, y: 0, z: EYE_HEIGHT, screen: { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }, sky: false, heat: false, dark: Number.POSITIVE_INFINITY, device: null });
 
 /** A view to fill (`playerView` reuses the one it is handed: its eyes are kept from one ask to the next). */
-export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, blind: false, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0 });
+export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, blind: false, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0, follows: -1, free: false, hears: [] });
 
 /**
  * At or past this whiteout (the `blinded` status's amount, which the client draws as that share of white over the
@@ -116,9 +122,6 @@ function nextEye(v: PlayerView): PlayerEye {
 
 /** How far anyone sees under these rules (m): the weather's visibility, DARK_SIGHT.far at most. */
 export const sightReach = (rules: { readonly visibility: number }): number => Math.min(DARK_SIGHT.far, rules.visibility);
-
-/** What the dead see in this state's mode. */
-export const deadView = (ctx: Pick<SimRead, "state">): DeadView => modeById(ctx.state.mode.id).dead ?? "fell";
 
 /** The eyes of soldier `s` — its own, or the drone's it flies — and the device's it sits at, into `v`. */
 function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void {
@@ -171,14 +174,22 @@ function soldierOf<S extends Pick<KnownSoldier, "id">>(st: { readonly soldiers: 
   return undefined;
 }
 
+/** Nothing asked (NO_ASK, as a default its module may not have made yet). */
+const NO_ASK_HERE: Readonly<WatchAsk> = { follow: -1, free: false };
+/** How the player watches (reused; made here, not by its module, which may not have run yet: the modes lead back to it). */
+const watching: Watching = { follow: -1, free: false };
+
 /**
  * The view of the player who is soldier `id` (-1, or no such soldier: a spectator), into `out` (made afresh when none
- * is handed in).
+ * is handed in). `ask`: how its client asks to watch while it is down (sim/perception/watch.ts) — judged by the rule.
  */
-export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayerView()): PlayerView {
+export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayerView(), ask: Readonly<WatchAsk> = NO_ASK_HERE): PlayerView {
   const st = ctx.state;
   const me = id >= 0 ? soldierOf(st, id) : undefined;
   out.count = 0;
+  out.follows = -1;
+  out.free = false;
+  out.hears.length = 0;
   out.sight = sightReach(st.rules);
   out.id = me ? me.id : -1;
   out.team = me ? me.team : NO_TEAM;
@@ -188,13 +199,39 @@ export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayer
   // (The whiteout stays on one who is down, as its status does: its screen is as white.)
   out.blind = me !== undefined && blindness(me) >= WHITEOUT;
   if (!me || out.all) return out;
-  const dead = me.alive ? "fell" : deadView(ctx);
-  if (dead === "all") {
+  if (!me.alive) return watchView(ctx, out, me, ask);
+  addEyesOf(ctx, out, me);
+  return out;
+}
+
+/** The view of `me`, down, as the rule lets it watch what its client asks (see sim/perception/watch.ts). */
+function watchView(ctx: SimRead, out: PlayerView, me: Readonly<KnownSoldier>, ask: Readonly<WatchAsk>): PlayerView {
+  const st = ctx.state;
+  const w = resolveWatch(st, me, ask, watching);
+  const followed = w.follow >= 0 ? soldierOf(st, w.follow) : undefined;
+  if (followed) {
+    // Its eyes alone — and its whiteout: a flash that blinds it blinds whoever watches it.
+    out.follows = followed.id;
+    out.blind = blindness(followed) >= WHITEOUT;
+    out.hears.push(followed.id);
+    addEyesOf(ctx, out, followed);
+    return out;
+  }
+  if (w.free && spectateOf(st) === SPECTATE.Everyone) {
+    out.free = true;
     out.all = true;
     return out;
   }
   addEyesOf(ctx, out, me);
-  if (dead === "team") for (const s of st.soldiers) if (s.alive && s.id !== me.id && friendly(st, me, s)) addEyesOf(ctx, out, s);
+  if (!w.free) return out;
+  // A free camera that watches its side: its own fallen eyes and ears, and every living friend's.
+  out.free = true;
+  out.hears.push(me.id);
+  for (const s of st.soldiers) {
+    if (!s.alive || s.id === me.id || s.summon || !friendly(st, me, s)) continue;
+    addEyesOf(ctx, out, s);
+    out.hears.push(s.id);
+  }
   return out;
 }
 
@@ -343,12 +380,12 @@ export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number,
 }
 
 /**
- * The view `v` knows of soldier `s`'s body: itself and its friends always; anyone else while one of its eyes sees it —
+ * The view `v` knows of soldier `s`'s body: itself, the one it follows and its friends always; anyone else while one of its eyes sees it —
  * a living one eye to eye, as the dark shows it and its veil lets it, one lying dead where it lies — and nobody who
  * rides inside a hull.
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<KnownSoldier>): boolean {
-  if (v.all || s.id === v.id) return true;
+  if (v.all || s.id === v.id || s.id === v.follows) return true;
   if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
   if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));

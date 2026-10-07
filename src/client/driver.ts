@@ -14,6 +14,7 @@
  * fallback (`GameOptions.local`, `?local=1`) and as what the tests compare
  * the server's path with.
  */
+import type { WatchAsk } from "../sim/perception/watch";
 import type { SidesInfo } from "../net/protocol";
 import type { TapeStatus } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
@@ -139,6 +140,9 @@ export interface SimDriver {
   // appended (M9: the server's console — client/net/server-console.ts)
   /** The match's server's console, as this client reaches it: a line run there, what the server said to everyone. Absent: none (a sim stepped in the page). */
   readonly admin?: ServerConsole;
+  // appended (spectating: sim/perception/watch.ts)
+  /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts). Absent: nobody to tell (a sim stepped in the page). */
+  watchAs?(ask: WatchAsk): void;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

@@ -127,11 +127,8 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    */
   brain?(ctx: SimContext, s: Soldier, st: S): string | undefined;
   // appended (what each client may know: sim/perception/player.ts, sim/interest/)
-  /**
-   * What its dead see until they come back (a player's view): "fell" — only from where they fell, as their eyes left
-   * it (absent: this); "team" — through their living friends' eyes; "all" — the whole match, as a spectator.
-   */
-  readonly dead?: "fell" | "team" | "all";
+  // (What its dead watch is the match rules' `spectate` and `freeCamera` now — a mode's default in its `rules`:
+  // sim/perception/watch.ts. It was a field of its own here, `dead`.)
   /** Who is dead is a side's own knowledge: everyone else's roster shows its soldiers alive (sim/interest/roster.ts). Absent: everyone knows. */
   readonly hidesDead?: boolean;
   /**
@@ -222,6 +219,13 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * (a restart starts from the knobs as they stand).
    */
   readonly retunes?: Readonly<Record<string, "now" | "round">>;
+  // appended (spectating: sim/perception/watch.ts)
+  /**
+   * How its dead watch is fixed: what its own `rules` say of `spectate` and `freeCamera` holds, whatever a match's
+   * rules were changed to (a competitive game's: docs/plan D22 — Strike's dead watch their side, with no free camera);
+   * the registry offers neither rule in it. Absent: the match's rules.
+   */
+  readonly fixedWatch?: true;
 }
 
 /** When a change of knob `knob` takes effect in a match of mode `m` (`GameModeDef.retunes`): "now", "round", or "match" — the next one. */

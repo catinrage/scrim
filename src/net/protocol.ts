@@ -37,6 +37,9 @@
  *   again after the side it asked for was not given (`sides`, `refused`).
  * - `echoed` (unreliable): the answer to the server's `echo`, at once, with
  *   the key it brought — by which the server times the round trip.
+ * - `watch` (reliable): how its player, down, asks to watch — whom it
+ *   follows, or its free camera (sim/perception/watch.ts). Said when that
+ *   changes; the server judges it by the match's rule and sends that view.
  *
  * **Server → client**, on the reliable lane, numbered per client from 1
  * (`n`: a client that is handed one out of turn knows its link is broken) —
@@ -116,10 +119,10 @@ import type { StatePatch } from "./delta";
  * and repeated, how they arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
  * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
- * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the server's console —
- * `console` both ways, `say`, `server`; a hello's `password`.)
+ * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the dead's `watch`. 9: the
+ * server's console — `console` both ways, `say`, `server`; a hello's `password`.)
  */
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -199,6 +202,15 @@ export interface EchoedMessage {
   readonly key: number;
 }
 
+// appended (spectating: sim/perception/watch.ts)
+/** How the client's player, down, asks to watch (see the header): soldier `follow` (-1: nobody named), or its free camera. */
+export interface WatchMessage {
+  readonly t: "watch";
+  readonly follow: number;
+  readonly free: boolean;
+}
+
+
 // appended (M9: the server's console — see the header)
 /**
  * A line for the server's console, as it was typed (see the header): run as this client may, or — `rcon`, the word it
@@ -215,7 +227,7 @@ export interface ConsoleRequest {
 /** The longest line a console request carries (characters): more is no line of the console. */
 export const CONSOLE_LINE_MOST = 512;
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | ConsoleRequest;
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;

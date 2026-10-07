@@ -5,7 +5,7 @@
  *
  * Order is draw order within a frame: world first (the sky, so later systems
  * can read it), then soldiers, effects, audio, ui, perf (the benchmark's
- * stress top-up), looks (models on display) and the portal gun's; Strike's last. Within a track, its list
+ * stress top-up), looks (models on display) and the portal gun's; Strike's, the modes', and spectating's last. Within a track, its list
  * order. System names must be unique (tests/registries.test.ts).
  */
 import type { SystemFactory } from "../system";
@@ -32,6 +32,7 @@ import { STRIKE_SYSTEMS } from "./registry-strike";
 import { BEACON_SYSTEMS } from "./registry-beacon";
 import { NIGHTFALL_SYSTEMS } from "./registry-nightfall";
 import { CTF_SYSTEMS } from "./registry-ctf";
+import { SPECTATE_SYSTEMS } from "./registry-spectate";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -57,4 +58,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...BEACON_SYSTEMS,
   ...NIGHTFALL_SYSTEMS,
   ...CTF_SYSTEMS,
+  ...SPECTATE_SYSTEMS,
 ];

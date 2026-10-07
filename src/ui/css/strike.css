@@ -143,42 +143,6 @@
 
 /* ---------------------------------------------------------- the watch line */
 
-/* The dead watch a team mate (ui/dead-view-line.ts): whom, and how to go to the next — the hint's own pool of shade and
-   print, where the hint stands (a dead player has none). */
-.dead-view {
-  position: absolute;
-  left: 50%;
-  bottom: max(8.4rem, 15vh);
-  margin: 0;
-  padding: 0.7rem 2.2rem;
-  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.46) 62%, rgba(14, 8, 3, 0));
-  translate: -50% 0;
-  text-align: center;
-  white-space: nowrap;
-  font-size: 0.84rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--text);
-  text-shadow: var(--legible);
-  pointer-events: none;
-}
-
-.dead-view[hidden] {
-  display: none;
-}
-
-.dead-view kbd {
-  font-size: 0.7rem;
-}
-
-.dead-view-name {
-  margin: 0 0.9em 0 0.4em;
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  color: var(--team, var(--amber-hot));
-}
-
 /* ------------------------------------------------------------ the buy list */
 
 .buymenu {

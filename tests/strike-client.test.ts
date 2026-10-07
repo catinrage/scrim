@@ -1,13 +1,15 @@
 /**
  * Strike on the client: the buy list's hands (client/strike/buy-control.ts) — what the keys, the wheel, the pointer and
  * the other menus do to it —, its picture in a (fake) page (ui/buy-menu.ts), whom the dead watch
- * (client/systems/dead-view.ts), and both systems in a real game, headless: the purse, a purchase asked of the server
+ * (sim/perception/watch.ts, client/systems/spectate.ts), and both systems in a real game, headless: the purse, a purchase asked of the server
  * and answered, the list holding the controls, the camera on a living team mate until the next round.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { BuyControl, type BuyFrame, type BuyInput } from "../src/client/strike/buy-control";
-import { nextWatched, WATCH_DRAIN, watchable } from "../src/client/systems/dead-view";
+import { WATCH_DRAIN } from "../src/client/systems/spectate";
+import { nextWatched, watchable as mayWatch } from "../src/sim/perception/watch";
+import { ownSoldier } from "../src/sim/view";
 import type { Action } from "../src/core/input";
 import { Sim } from "../src/sim/sim";
 import { buy } from "../src/sim/strike/buy";
@@ -125,6 +127,12 @@ describe("the buy list's hands", () => {
     expect([c.open, c.group, c.focus, c.ask]).toEqual([false, 0, 0, null]);
   });
 });
+
+/** Whom the local player may watch while it is down (none while it lives, or with no soldier). */
+const watchable = (ctx: { sim: Sim; localId: number }): number[] => {
+  const me = ownSoldier(ctx.sim, ctx.localId);
+  return me && !me.alive ? mayWatch(ctx.sim.state, me) : [];
+};
 
 describe("whom the dead watch", () => {
   test("the living team mates, in roster order — nobody while the player lives, nobody in a mode whose dead do not watch their side", () => {
@@ -274,9 +282,12 @@ describe("in a game", () => {
     expect([shown().open, game.controlsLive]).toEqual([false, true]);
   });
 
-  test("down, the player watches a living team mate — the camera on it, the fire buttons to the next — and has its own camera back with the next round", () => {
+  test("down, the player watches a living team mate — the camera on it, the spectating's buttons to the next — and has its own camera back with the next round", () => {
     const { game, input, renderer, frames, truth } = strikeGame({ ...QUICK, roundTime: 30 });
-    const watch = (): { watched: number; mates: number[] } => ext("deadView", "state")() as { watched: number; mates: number[] };
+    const watch = (): { watched: number; mates: number[] } => {
+      const { watched, mates } = ext("spectate", "state")() as { watched: number; mates: number[] };
+      return { watched, mates };
+    };
     while (strike(truth).phase !== STRIKE_PHASE.Live) frames(1);
     frames(2);
     const me = truth.soldier(game.localId)!;
@@ -300,13 +311,13 @@ describe("in a game", () => {
     // The picture has its colour back: the death's drain is all but gone from what is watched.
     game.advance(1 / 60, true);
     expect(renderer.frames.at(-1)!.post.lowHp).toBe(WATCH_DRAIN);
-    input.pressedNow.add("fire");
+    input.pressedNow.add("spectateNext");
     frames(1);
     expect([watch().watched, game.camera.follow]).toEqual([mates[1]!.id, { x: 8.5, y: 8.5 }]);
-    input.pressedNow.add("fire");
+    input.pressedNow.add("spectateNext");
     frames(1);
     expect(watch().watched).toBe(mates[0]!.id);
-    input.pressedNow.add("alt");
+    input.pressedNow.add("spectatePrev");
     frames(1);
     expect(watch().watched).toBe(mates[1]!.id);
     // The one watched falls: the other is watched.

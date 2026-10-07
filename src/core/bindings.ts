@@ -58,6 +58,11 @@ export const BINDABLE = [
   "horn",
   "respawn",
   "panel",
+  // appended (spectating): keys of their own while the player is down, so they may be the same as play's (`CONTEXT`)
+  "spectateNext",
+  "spectatePrev",
+  "spectateMode",
+  "spectateFast",
 ] as const satisfies readonly Action[];
 
 export type BindableAction = (typeof BINDABLE)[number];
@@ -112,7 +117,22 @@ export const DEFAULT_BINDINGS: Bindings = {
   respawn: "Space Pad0",
   // (The backquote is the console's: ui/console.)
   panel: "F1",
+  // Down, as CS has them: the fire buttons go to the next player and the one before, Space (its jump) to the free
+  // camera and back, Shift moves that camera faster; the gamepad's triggers and Y.
+  spectateNext: "Mouse1 Pad7",
+  spectatePrev: "Mouse2 Pad6",
+  spectateMode: "Space Pad3",
+  spectateFast: "ShiftLeft ShiftRight Pad10",
 };
+
+/**
+ * The actions that are heard in a context of their own (spectating: only while the player is down), and so share keys
+ * with play's without a clash (`conflictsOf`). Absent: play's.
+ */
+export const CONTEXT: Readonly<Partial<Record<BindableAction, string>>> = { spectateNext: "spectate", spectatePrev: "spectate", spectateMode: "spectate", spectateFast: "spectate" };
+
+/** The context action `a` is heard in (`CONTEXT`). */
+const contextOf = (a: BindableAction): string => CONTEXT[a] ?? "play";
 
 /** What no binding changes: the keys that pause and confirm, and what a menu reads of a gamepad. */
 export const FIXED: Readonly<Record<string, readonly Action[]>> = {
@@ -253,10 +273,11 @@ export function withSlot(bindings: Bindings, action: BindableAction, slot: numbe
   return text === bindings[action] ? bindings : { ...bindings, [action]: text };
 }
 
-/** The other actions `token` is bound to: what binding it to `action` would clash with. */
+/** The other actions of its context (`CONTEXT`) `token` is bound to: what binding it to `action` would clash with. */
 export function conflictsOf(bindings: Bindings, action: BindableAction, token: string): BindableAction[] {
   if (token === "") return [];
-  return BINDABLE.filter((a) => a !== action && tokensOf(bindings[a]).includes(token));
+  const context = contextOf(action);
+  return BINDABLE.filter((a) => a !== action && contextOf(a) === context && tokensOf(bindings[a]).includes(token));
 }
 
 /** `bindings` with `token` taken from every action but `action` (a conflict resolved for `action`). */

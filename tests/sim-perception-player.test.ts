@@ -11,6 +11,7 @@ import type { MapDef } from "../src/sim/map-types";
 import { moveEye, playerView, viewSeesBody, viewSeesPoint, viewSeesSoldier } from "../src/sim/perception/player";
 import { playerScreen, SCREEN } from "../src/sim/perception/screen";
 import { VIEW } from "../src/sim/perception/view";
+import { SPECTATE } from "../src/sim/perception/watch";
 import type { Viewer } from "../src/sim/perception/viewer";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -369,8 +370,9 @@ describe("a device it sits at", () => {
 });
 
 describe("what lifts the fog", () => {
-  const TEAM = withTestMode({ ...modeById("sandbox"), id: "test-dead-team", name: "The dead watch their team", dead: "team" as const });
-  const ALL = withTestMode({ ...modeById("sandbox"), id: "test-dead-all", name: "The dead watch all", dead: "all" as const });
+  // (What the dead watch is the rule's: sim/perception/watch.ts; tests/spectate-view.test.ts has the rest.)
+  const TEAM = withTestMode({ ...modeById("sandbox"), id: "test-dead-team", name: "The dead watch their team", rules: { spectate: SPECTATE.Team, freeCamera: true } });
+  const ALL = withTestMode({ ...modeById("sandbox"), id: "test-dead-all", name: "The dead watch all", rules: { spectate: SPECTATE.Everyone, freeCamera: true } });
 
   test("the match's rule off, or no soldier of its own (a spectator): everything", () => {
     const s = sim();
@@ -400,29 +402,29 @@ describe("what lifts the fog", () => {
     expect([viewSeesSoldier(s, v, open), viewSeesSoldier(s, v, walled)]).toEqual([true, false]);
   });
 
-  test("where the mode lets the dead watch their team: through their living friends' eyes too", () => {
+  test("where the dead watch their team and take a free camera: through their living friends' eyes too", () => {
     const s = sim(TEAM.id);
     const me = at(s, 18.5, 16.5, 0);
     const mate = at(s, 30.5, 16.5, 0);
     const walled = at(s, 28.5, 16.5);
     expect(sees(s, me, walled)).toBe(false);
     me.alive = false;
-    const v = playerView(s, me.id);
+    const v = playerView(s, me.id, undefined, { follow: -1, free: true });
     expect(v.count).toBe(2);
     expect(viewSeesSoldier(s, v, walled)).toBe(true);
     // A dead friend lends no eyes.
     mate.alive = false;
-    expect(sees(s, me, walled)).toBe(false);
+    expect(viewSeesSoldier(s, playerView(s, me.id, undefined, { follow: -1, free: true }), walled)).toBe(false);
   });
 
-  test("where the mode lets the dead watch everything: all of it, until they come back", () => {
+  test("where the dead watch everyone and take a free camera: all of it, until they come back", () => {
     const s = sim(ALL.id);
     const me = at(s, 18.5, 16.5, 0);
     const walled = at(s, 28.5, 16.5);
     expect(sees(s, me, walled)).toBe(false);
     me.alive = false;
-    expect(playerView(s, me.id).all).toBe(true);
-    expect(sees(s, me, walled)).toBe(true);
+    expect(playerView(s, me.id, undefined, { follow: -1, free: true }).all).toBe(true);
+    expect(viewSeesSoldier(s, playerView(s, me.id, undefined, { follow: -1, free: true }), walled)).toBe(true);
   });
 });
 

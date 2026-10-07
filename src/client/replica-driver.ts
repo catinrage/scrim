@@ -51,6 +51,7 @@
  * tests: states are shown as they arrive, and each tick's commands are
  * stamped for the tick after the last one shown.)
  */
+import type { WatchAsk } from "../sim/perception/watch";
 import { Chain } from "../net/chain";
 import type { Lane, LaneStats, LinkEnd } from "../net/link";
 import { LATENCY_NONE, PROTOCOL, type ClientMessage, type CommandsMessage, type ServerMessage, type SidesInfo, type StateMessage, type WireEvent } from "../net/protocol";
@@ -385,6 +386,11 @@ export class ReplicaDriver implements SimDriver {
   resync(): void {
     this.loop.reset();
     if (!this.ended && this.operator) this.link.send({ t: "clock", tick: this.step, resync: true });
+  }
+
+  /** How the player asks to watch while it is down (`SimDriver.watchAs`): the server sends it that view, as the rule lets it. */
+  watchAs(ask: WatchAsk): void {
+    if (!this.ended) this.link.send({ t: "watch", follow: ask.follow, free: ask.free });
   }
 
   /**

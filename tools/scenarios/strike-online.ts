@@ -71,7 +71,7 @@ const shown = (page: Page): Promise<Shown> =>
       const up = (x) => { const n = q(x); return !!n && !n.hidden; };
       return { you: g.localId, phase: st.mode.state.phase, money: s.money, open: s.open, said: s.said, bought: (me?.bought ?? []).map((p) => p.buy),
         channel: up('[data-ui="channel"]') ? (q('[data-ui="channel-label"]')?.textContent ?? "").trim() : "", progress: me?.busy ? 1 - me.busy.left / me.busy.total : -1,
-        watched: __scrim.ext.deadView.state().watched, watchLine: up('[data-ui="dead-view"]') ? (q('[data-ui="dead-view"]')?.textContent ?? "").trim() : "" }; })()`,
+        watched: __scrim.ext.spectate.state().watched, watchLine: up('[data-ui="spectate"]') ? (q('[data-ui="spectate"]')?.textContent ?? "").trim() : "" }; })()`,
   );
 
 /** The bomb's item moved to soldier `to` on the server, between two of its ticks (a scene set by hand, as the bomb's own scenario does). */
@@ -146,12 +146,12 @@ export const STRIKE_ONLINE_SCENARIOS: Scenarios = {
       const mate = sim.state.soldiers.find((s) => s.team === 0 && s.id !== me && s.alive)!;
       sim.dispatch({ type: "teleport", id: mate.id, x: STRIKE_SPOTS.siteA.x - 2, y: STRIKE_SPOTS.siteA.y + 2 });
       applyDamage(sim, me, { attackerId: -1, source: "world", damage: 500, angle: 0, x: STRIKE_SPOTS.siteA.x, y: STRIKE_SPOTS.siteA.y, z: 1, type: "bullet", penetration: 0, byId: -1, fromAbove: false });
-      await until(page, `__scrim.ext.deadView.state().watched >= 0`, 30_000);
+      await until(page, `__scrim.ext.spectate.state().watched >= 0`, 30_000);
       await inStep(page, sim);
       await page.waitForTimeout(1000);
       const watching = await shown(page);
       console.log(`[strike-online] watch: ${JSON.stringify(watching)}`);
-      check(sim.state.soldiers.some((s) => s.id === watching.watched && s.team === 0 && s.alive) && /^Watching /i.test(watching.watchLine), `down, the camera on a living team mate, the line says whom (${watching.watched}: ${watching.watchLine})`);
+      check(sim.state.soldiers.some((s) => s.id === watching.watched && s.team === 0 && s.alive) && /^Spectating/i.test(watching.watchLine), `down, the camera on a living team mate, the line says whom (${watching.watched}: ${watching.watchLine})`);
       await still("watch");
     } finally {
       server.stop();

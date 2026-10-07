@@ -28,7 +28,7 @@
  *
  * Pure: plain data, and the lookups.
  */
-import { MATCH_RULES, ruleById, takesOf, variableOf, type MatchRuleDef } from "../../sim/match-rules";
+import { MATCH_RULES, takesOf, variableOf, type MatchRuleDef } from "../../sim/match-rules";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
 /** Who may run it: anyone on the server, or only its operator. */
@@ -164,8 +164,11 @@ export const RULE_ALIASES: Readonly<Record<string, readonly AdminAlias[]>> = {
   fogOfWar: [{ name: "sv_fow" }],
 };
 
-/** Match rule `def` as a variable of the server's (`mp.friendly_fire`). */
-export const ruleVariable = (def: MatchRuleDef): AdminVarDef => ({ id: variableOf(def), group: "mp", help: def.help, takes: takesOf(def), rule: def.id, ...(RULE_ALIASES[def.id] ? { aliases: RULE_ALIASES[def.id] } : {}) });
+/** Match rule `def` as a variable of the server's (`mp.friendly_fire`): the CS2 names it answers to — this table's, and its own (`mp_forcecamera` is `mp.spectate`). */
+export function ruleVariable(def: MatchRuleDef): AdminVarDef {
+  const aliases = [...(RULE_ALIASES[def.id] ?? []), ...(def.alias && !RULE_ALIASES[def.id]?.some((a) => a.name === def.alias) ? [{ name: def.alias.toLowerCase() }] : [])];
+  return { id: variableOf(def), group: "mp", help: def.help, takes: takesOf(def), rule: def.id, ...(aliases.length > 0 ? { aliases } : {}) };
+}
 
 /** Every variable: the server's, its bots', then a match rule each (a test's rules too: the registry as it stands). */
 export function adminVariables(): AdminVarDef[] {
@@ -187,10 +190,10 @@ function exactly(name: string): AdminNamed | null {
     const alias = v.aliases?.find((a) => a.name === name);
     if (alias) return { variable: v, alias };
   }
-  for (const [id, aliases] of Object.entries(RULE_ALIASES)) {
-    const alias = aliases.find((a) => a.name === name);
-    const def = alias ? ruleById(id) : undefined;
-    if (def && alias) return { variable: ruleVariable(def), alias };
+  for (const def of MATCH_RULES.all) {
+    const variable = ruleVariable(def);
+    const alias = variable.aliases?.find((a) => a.name === name);
+    if (alias) return { variable, alias };
   }
   return null;
 }

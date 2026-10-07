@@ -230,7 +230,7 @@ describe("a setting of the page, of the devices, of the window", () => {
     host.start();
     expect([r.props.get("--ui-scale"), r.dataset.motion, r.props.has("--hud-scale")]).toEqual(["1.15", "on", false]);
     expect(devices.tables).toHaveLength(1);
-    expect([devices.tables[0]!.keys.get("KeyJ"), devices.tables[0]!.mouse[1]]).toEqual([["fire"], []]);
+    expect([devices.tables[0]!.keys.get("KeyJ"), devices.tables[0]!.mouse[1]]).toEqual([["fire"], ["spectateNext"]]);
   });
 
   test("the window's mode is the desktop app's: asked for through its bridge, read from what it last said, kept nowhere", () => {

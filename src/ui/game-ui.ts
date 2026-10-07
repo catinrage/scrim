@@ -352,7 +352,7 @@ export class GameUi {
       const model = shownVitals(heldWhileDown(live, this.lastAlive), me, vitals);
       const up = model.alive;
       // How long the mode keeps it down (null: until the mode brings it back — the next round: there is no dial to
-      // run and no key to press, and what the dead do meanwhile is the mode's to show: client/systems/dead-view.ts).
+      // run and no key to press, and what the dead do meanwhile is the rule's to show: client/systems/spectate.ts).
       const delay = up || banner ? null : respawnDelayOf(ctx.sim, me);
       this.hud.render(model, {
         hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",

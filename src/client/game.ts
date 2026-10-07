@@ -48,7 +48,9 @@ import { SubViews } from "./sub-views";
 import { FrameBuilder } from "./frame-builder";
 import type { GameInput, GameOptions, StepTimer } from "./game-options";
 import { ShaderNeeds } from "./shader-needs";
-import { Interpolator } from "./interpolate";
+import { Interpolator, type Pose } from "./interpolate";
+import { DeadWatch, respawnReady } from "./dead-watch";
+import type { WatchAsk } from "../sim/perception/watch";
 import type { SimDriver } from "./driver";
 import { followLevel } from "./level-follow";
 import { openMatch } from "./listen";
@@ -108,6 +110,10 @@ export class Game implements ClientContext {
   readonly post = createPost();
   readonly settings: SandboxSettings;
   readonly visibility = new Visibility();
+  /** How the local player watches while it is down (`ClientContext.deadWatch`: client/systems/spectate.ts). */
+  readonly deadWatch = new DeadWatch();
+  /** Its pose, as the picture draws whom it follows (reused). */
+  private readonly followedPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   /** The post chain's fade to black: restarts and the local player's respawns cut through it. */
   readonly fade = new ScreenFade();
   readonly stats: FrameStats = { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 };
@@ -468,6 +474,18 @@ export class Game implements ClientContext {
     return this.controls.enabled;
   }
 
+  /** The pose of whom the local player follows while it is down, as the picture draws it; null: nobody (client/dead-watch.ts). */
+  private watchedPose(frame: FrameInfo): Pose | null {
+    const id = this.watching ? -1 : this.deadWatch.now.follow;
+    const s = id >= 0 ? this.sim.soldier(id) : undefined;
+    return s ? frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, this.followedPose) : null;
+  }
+
+  /** Tell the match's server how the player asks to watch while it is down (ClientContext.watchAs). */
+  watchAs(ask: WatchAsk): void {
+    this.driver.watchAs?.(ask);
+  }
+
   /** Ping on the next tick (ClientContext.sendPing: the ping wheel, client/systems/pings.ts). */
   sendPing(ping: PingCommand): void {
     this.controls.ping(ping);
@@ -565,6 +583,9 @@ export class Game implements ClientContext {
       this.aimOverride = watching.aim(this.local.pose());
     }
     this.local.aiming.update(this, realSeconds, this.local.pose(), this.driver.alpha);
+    // Down, the respawn key is the command's only once the respawn is ready: before, Space is the spectator's.
+    const down = watching ? undefined : this.sim.soldier(this.localId);
+    this.controls.respawnHeld = down !== undefined && !down.alive && !respawnReady(this.sim, down);
     this.controls.latch(input);
     // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
     this.requests.follow();
@@ -581,9 +602,11 @@ export class Game implements ClientContext {
     // (Whoever watches may look through nobody's eyes: the whole match is then seen — client/spectate.ts.)
     const eyes = watching ? watching.eyesOf : this.localId;
     // (Its screen is the match's rule, not this camera's: a mortar's targeting view, a camera pulled up or a wider
-    // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.)
-    if (eye) this.visibility.update(this.sim, eyes, eye, true);
-    else this.visibility.update(this.sim, eyes, this.local.pose());
+    // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.) Down, the player looks as it
+    // asks to watch (client/dead-watch.ts): through the eyes of the one it follows, from where that one is drawn.
+    const ask = watching ? undefined : this.deadWatch.ask;
+    if (eye) this.visibility.update(this.sim, eyes, eye, true, ask);
+    else this.visibility.update(this.sim, eyes, this.watchedPose(frame) ?? this.local.pose(), false, ask);
     // The settings' zoom on foot, no further out than the match's screen while the fog hides anything (client/view-box.ts);
     // a seat's view, a vehicle's, a drone's feed set their own in their systems' update, below.
     if (!watching) this.camera.baseViewHeight = zoomedViewHeight(this.settings.viewHeight, this.visibility.enabled ? this.sim.rules : null);
