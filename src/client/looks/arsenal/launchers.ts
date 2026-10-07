@@ -8,7 +8,8 @@
  * how the round leaves (client/systems/effects-launchers.ts on the sim's
  * `launch` and `backblast`; audio/synth-launchers.ts). The RPG throws a long
  * tongue of flame and a big warm light out of its mouth and a backblast of
- * dust, smoke and flame out of its back; its warhead leaves the mouth
+ * dust, a jet of gas and flame out of its back (the cloud it leaves is smoke in
+ * the sim: sim/projectiles/trail.ts); its warhead leaves the mouth
  * (`showsLoad`) until the reload fetches the next one from the back and pushes
  * it in (the `muzzle` reload style), the hammer cocked last. The M32 thumps:
  * a short orange flash, a puff of grey smoke; its cylinder is loaded a round at
@@ -16,8 +17,8 @@
  *
  * What they fire (PROJECTILE_LOOKS: looks/index.ts): the PG-7V rocket — its
  * fins spring out a moment after it leaves, it spins slowly, its motor's flame,
- * light and long white smoke trail that lingers and drifts on the wind, a blast
- * a third bigger than an HE's —, and the 40 mm round — a faint warm trail and a
+ * light and a wisp of smoke at the nozzle (its trail is smoke in the sim, drawn
+ * as a smoke grenade's cloud is), a blast a third bigger than an HE's —, and the 40 mm round — a faint warm trail and a
  * blast smaller than an HE's.
  */
 import type { IconDef, ItemLook, ProjectileLook } from "../types";
@@ -70,11 +71,11 @@ export const RPG_ROCKET_LOOK: ProjectileLook = {
     flameLife: 0.07,
     light: [2.2, 1.2, 0.5],
     lightRadius: 7,
-    // A dense white trail laid every 0.2 m, thin at birth, swelling to a metre and a half, lingering 7 s and
-    // drifting on the wind.
-    smoke: { color: [0.64, 0.62, 0.59], every: 0.16, size: 0.24, sizeEnd: 1.5, life: 7, alpha: 0.42, rise: 0.1, drift: 1 },
-    // Its tracer burns on once the motor is spent: a thinner smoke, and the glow behind it (`trail`).
-    coast: 0.35,
+    // Its trail is smoke in the sim (its projectile's `trail`: the smoke grenade's puffs draw it, client/systems/
+    // effects-clouds.ts); here only the first wisp at the nozzle, gone in half a second as the sim's puffs swell.
+    smoke: { color: [0.64, 0.62, 0.59], every: 0.2, size: 0.16, sizeEnd: 0.55, life: 0.45, alpha: 0.42, rise: 0.1, drift: 1 },
+    // Once the motor is spent its tracer's glow burns on (`trail`), and no smoke.
+    coast: 0,
   },
   trail: { color: [3.4, 1.7, 0.55], size: 0.07, life: 0.1 },
   blast: { size: 1.3, light: 1.45, burning: 6 },

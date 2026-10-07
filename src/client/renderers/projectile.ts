@@ -35,6 +35,7 @@ import type { ProjectileEntity } from "../../sim/projectiles/projectile";
 import { altitudeBlur, fallHeight, shownHeight } from "../altitude";
 import type { Pose } from "../interpolate";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
+import { cloudLookOf } from "../looks/area-looks";
 import { itemModelRow } from "../looks/model-items";
 import { LIT_KIND, type FrameParticle } from "../particles";
 import type { ClientContext } from "../system";
@@ -160,6 +161,8 @@ export function projectileRenderer(): EntityRenderer<Known<ProjectileEntity>> {
     drawAfter(ctx, _frame, out, cam) {
       const map = ctx.sim.map;
       for (const c of ctx.sim.world.sightBlockers()) {
+        // (None lies under a rocket's smoke: its area's look says so — client/looks/area-looks.ts `cloud`.)
+        if (!cloudLookOf(c).canister) continue;
         // The canister stays where it came to rest; the cloud drifts downwind of it (sim/blast.ts, on the one wind).
         const can = canisters.get(c.id);
         const item = can?.item ?? CLOUD_CANISTER;

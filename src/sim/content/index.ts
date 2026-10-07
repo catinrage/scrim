@@ -26,7 +26,7 @@ import type { PingDef } from "../ping-types";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
-import { AREA_DEFS } from "./areas";
+import { AREA_DEFS, ROCKET_SMOKE_AREA } from "./areas";
 import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
@@ -240,6 +240,9 @@ export const FLAGS = new Registry<FlagDef>("flag").add(...FLAG_DEFS);
 
 // appended (match rules, sim/damage/regen.ts): the mark of health coming back
 STATUSES.add(...RULE_STATUSES);
+
+// appended (a rocket's smoke, sim/projectiles/trail.ts): the smoke a rocket leaves along its path and a tube behind it
+AREAS.add(ROCKET_SMOKE_AREA);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

@@ -13,7 +13,11 @@
  *    on the wind, and a scorch on the ground. A wall inside its reach stops it
  *    (the particles meet the wall) and throws it back and to the sides —
  *    more the nearer the wall — and, thrown back at the shooter (`reflected`),
- *    engulfs him; a small warp ring where it leaves.
+ *    engulfs him; a small warp ring where it leaves. When the cloud it leaves
+ *    is smoke in the sim (its `BackblastDef.smoke`: drawn as a smoke grenade's
+ *    cloud is, client/systems/effects-clouds.ts), its gas here is only the jet
+ *    out of the tube — gone in well under a second —, so smoke is not drawn
+ *    twice; the dust it raises stays.
  *
  * An enemy's launch or backblast the local eye cannot see shows only its
  * light (as a blast's light always shows); the particles are hidden.
@@ -21,6 +25,7 @@
 import type { RGB } from "../../core/math";
 import type { SimEventMap } from "../../sim/events";
 import { DECAL_KIND } from "../../render/decals";
+import { ITEMS } from "../../sim/content";
 import { lookOf } from "../looks";
 import { GLOW_KIND, LIT_KIND } from "../particles";
 import { muzzleAnchor } from "../rig/anchors";
@@ -37,6 +42,14 @@ const BLAST_LIGHT: RGB = [2.6, 1.5, 0.6];
 const PROPELLANT: RGB = [0.5, 0.47, 0.42];
 /** A launcher's muzzle smoke: pale grey. */
 const MUZZLE_SMOKE: RGB = [0.66, 0.65, 0.63];
+/** The share of its lives a backblast's gas keeps when the cloud it leaves is the sim's (`BackblastDef.smoke`): the jet alone. */
+const GAS_JET = 0.15;
+
+/** How long a backblast's gas lingers (× its lives): only the jet when its cloud is smoke in the sim, else all of it. */
+function gasLife(item: string): number {
+  const fire = ITEMS.find(item)?.fire;
+  return fire?.kind === "projectile" && fire.backblast?.smoke ? GAS_JET : 1;
+}
 
 /** A round left a launcher: its flash, light, sparks and smoke; the local shooter's kick and shake. */
 export function onLaunch(fx: FxEnv, e: SimEventMap["launch"]): void {
@@ -117,6 +130,7 @@ export function onBackblast(fx: FxEnv, e: SimEventMap["backblast"]): void {
   fx.decals.add({ x: e.x + ux * Math.min(1.2, room * 0.6), y: e.y + uy * Math.min(1.2, room * 0.6), z: ground, radius: 0.75, rot: e.angle, kind: DECAL_KIND.Scorch, color: SCORCH, alpha: 0.4, seed: rng.next() });
   if (fx.hidden(fx.sideOf(e.soldierId), e.x, e.y, e.z)) return;
   const D = drift(ctx);
+  const gas = gasLife(e.item);
   const surf = map.floorSurface(Math.floor(e.x + ux * 0.8), Math.floor(e.y + uy * 0.8));
   const cone = (spread: number): number => e.angle + rng.range(-1, 1) * e.arc * spread;
   // Flame licking out of the tube's end.
@@ -141,7 +155,7 @@ export function onBackblast(fx: FxEnv, e: SimEventMap["backblast"]): void {
     // Fastest along the axis: the cloud is a cone, not a disc.
     const along = 1 - (Math.abs(a - e.angle) / Math.max(1e-3, e.arc)) * 0.5;
     const v = rng.range(5, 18) * along;
-    const life = rng.range(2.6, 4.8);
+    const life = rng.range(2.6, 4.8) * gas;
     // Born big (the gas expands at once), swelling slowly after.
     ctx.lit.spawn({ x: e.x, y: e.y, z: e.z + rng.range(-0.12, 0.12), vx: Math.cos(a) * v + D.x, vy: Math.sin(a) * v + D.y, vz: rng.range(-0.3, 0.5), life, size: rng.range(0.45, 0.8), sizeEnd: rng.range(1.5, 2.4), color: scale(PROPELLANT, rng.range(0.85, 1.1)), alpha: rng.range(0.6, 0.85), drag: 3.4, kind: LIT_KIND.Smoke, walls: true, restitution: 0, gravity: -0.3, fadeIn: 0.02, fadeOut: life * 0.75 });
   }
@@ -155,14 +169,14 @@ export function onBackblast(fx: FxEnv, e: SimEventMap["backblast"]): void {
     const life = rng.range(1.6, 3);
     ctx.lit.spawn({ x: e.x + Math.cos(a) * d0, y: e.y + Math.sin(a) * d0, z: ground + rng.range(0.03, 0.35), vx: Math.cos(a) * v + D.x, vy: Math.sin(a) * v + D.y, vz: rng.range(0.3, 1.4), life, size: rng.range(0.35, 0.6), sizeEnd: rng.range(1.0, 1.6), color: scale(DUST[surf], rng.range(0.8, 1.0)), alpha: rng.range(0.6, 0.85), drag: 3.2, kind: LIT_KIND.Puff, walls: true, restitution: 0, friction: 0.9, slide: 0.5, fadeIn: 0.02, fadeOut: life * 0.8 });
   }
-  if (e.wall >= 0) splash(fx, e, room, D);
+  if (e.wall >= 0) splash(fx, e, room, D, gas);
 }
 
 /**
  * The backblast meets a wall `room` m behind the tube's end: gas and dust splash off it to both sides and back
  * toward the shooter, the more the nearer the wall; thrown back at him (`reflected`), it engulfs him.
  */
-function splash(fx: FxEnv, e: SimEventMap["backblast"], room: number, D: { x: number; y: number }): void {
+function splash(fx: FxEnv, e: SimEventMap["backblast"], room: number, D: { x: number; y: number }, gas: number): void {
   const { ctx, rng } = fx;
   const ux = Math.cos(e.angle);
   const uy = Math.sin(e.angle);
@@ -179,7 +193,7 @@ function splash(fx: FxEnv, e: SimEventMap["backblast"], room: number, D: { x: nu
     const vy = -uy * back + ux * side * (1 - back);
     const len = Math.hypot(vx, vy) || 1;
     const v = rng.range(2, 9) * hard;
-    const life = rng.range(1.6, 3.2);
+    const life = rng.range(1.6, 3.2) * gas;
     ctx.lit.spawn({ x: wx, y: wy, z: e.z + rng.range(-0.3, 0.3), vx: (vx / len) * v + D.x, vy: (vy / len) * v + D.y, vz: rng.range(-0.2, 0.8), life, size: rng.range(0.2, 0.35), sizeEnd: rng.range(1.0, 1.6), color: scale(PROPELLANT, rng.range(0.85, 1.05)), alpha: rng.range(0.35, 0.55), drag: 2.8, kind: LIT_KIND.Smoke, walls: true, restitution: 0, gravity: -0.3, fadeIn: 0.03, fadeOut: life * 0.7 });
   }
   if (e.reflected <= 0.15) return;
@@ -190,7 +204,7 @@ function splash(fx: FxEnv, e: SimEventMap["backblast"], room: number, D: { x: nu
   for (let i = 0; i < m; i++) {
     const a = e.angle + Math.PI + rng.range(-0.9, 0.9);
     const v = rng.range(1.5, 5) * e.reflected;
-    const life = rng.range(1.4, 2.6);
+    const life = rng.range(1.4, 2.6) * gas;
     ctx.lit.spawn({ x: s.x + rng.range(-0.3, 0.3), y: s.y + rng.range(-0.3, 0.3), z: rng.range(0.4, 1.6), vx: Math.cos(a) * v + D.x, vy: Math.sin(a) * v + D.y, vz: rng.range(0, 0.6), life, size: rng.range(0.25, 0.4), sizeEnd: rng.range(1.0, 1.5), color: scale(PROPELLANT, rng.range(0.85, 1.05)), alpha: rng.range(0.3, 0.5), drag: 2.6, kind: LIT_KIND.Smoke, walls: true, restitution: 0, fadeIn: 0.04, fadeOut: life * 0.7 });
   }
 }
