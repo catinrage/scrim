@@ -45,11 +45,11 @@ describe("the emplacement renderer", () => {
     const h = harness({ entities: true, map: nestMap });
     const m = emplacement(h.ctx.sim).mounts[0]!;
     const layers = () => ["mg-brass-a", "mg-brass-b", "mg-brass-c"].map((id) => models(h.build().entities, modelRow(id)).length);
-    m.shotCount = 10;
+    m.brass = 10;
     expect(layers()).toEqual([1, 0, 0]);
-    m.shotCount = 60;
+    m.brass = 60;
     expect(layers()).toEqual([1, 1, 0]);
-    m.shotCount = 400;
+    m.brass = 400;
     expect(layers()).toEqual([1, 1, 1]);
   });
 

@@ -134,6 +134,9 @@ export interface MountState extends HandState {
   aimDist: number;
   /** Its gunner sat down with the trigger held (a grenade's pin was out): it fires nothing until that is let go. */
   latched: boolean;
+  // appended (M8b hardening: a mount's `shotCount` seeds its spread, and is the server's — sim/field-groups.ts MOUNT_GROUPS)
+  /** The rounds its brass pile shows: as many as it has fired, BRASS_MOST at most (sim/seats/mount.ts `pileBrass`). */
+  brass: number;
 }
 
 /** An entity with seats (an emplacement, later a vehicle): who mans each seat, its mounts. */

@@ -24,7 +24,7 @@ import { AREA, startArea } from "../areas/area";
 import { applyDamage } from "../damage/damage";
 import { applyStatus } from "../damage/status";
 import { traceLine } from "../hitscan";
-import { shotJitter } from "../random";
+import { spreadJitter } from "../random";
 import type { ActionBehaviour } from "./behaviours";
 import type { ItemInstance } from "./inventory";
 import { castStream, landOf, streamRay, type StreamRay } from "./stream-arc";
@@ -34,7 +34,7 @@ import { mountOf, type Wielder } from "./wielder";
 
 /** How far off the face of what it ran down a patch starts (m): at the wall's foot, clear of it. */
 export const PATCH_OFF_WALL = 0.3;
-/** The jitter's salt (sim/random.ts shotJitter), apart from the guns'. */
+/** The jitter's salt (sim/random.ts spreadJitter), apart from the guns'. */
 const JITTER_SALT = 0x57ea;
 
 export const streamBehaviour: ActionBehaviour<StreamAction> = {
@@ -85,7 +85,7 @@ export function pour(ctx: SimContext, w: Wielder, def: ItemDef, action: StreamAc
   reached.length = 0;
   for (let i = 0; i < n; i++) {
     const slice = (2 * action.cone) / n;
-    const at = n === 1 ? aim : aim - action.cone + slice * (i + 0.5 + 0.5 * shotJitter(w.jitterId, pulse, JITTER_SALT + i));
+    const at = n === 1 ? aim : aim - action.cone + slice * (i + 0.5 + 0.5 * spreadJitter(ctx.state.salt, w.jitterId, pulse, JITTER_SALT + i));
     const ray = castStream(ctx, w, nx, ny, z0, at, land, action, rays[i]!);
     if (ray.body >= 0) note(ray);
   }

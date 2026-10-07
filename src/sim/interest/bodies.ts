@@ -7,17 +7,25 @@
  * - **seen** — by the player's own eyes (sim/perception/player.ts), or, where its team shares what its members see,
  *   by its team (sim/team-sight.ts: the radar's sightings): its presence;
  * - **heard**: one that makes a sound all along (`bodyHum`: a barrel spinning, an engine idling, fuel pouring, hands
- *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — its presence, so that
- *   it can sound; the client's own fog keeps it undrawn;
+ *   at work, a body burning or coughing) within the player's earshot (sim/interest/ear.ts) — so that it can sound;
+ *   the client's own fog keeps it undrawn;
  * - known by **its light** (`lightShows`): one whose flashlight's beam falls on the player's screen, or who carries
- *   a light (a spirit's glow) that does — its presence, so that the light can be drawn. The client has always let a
- *   hidden body's light spill — an enemy's beam sweeping a wall is seen before the enemy is —, and the fog of war
- *   only dims the ground the eye does not see: a torch's pool behind a wall shows through it, dimly, today. So a
- *   light is judged by the screen (`LIGHT.through`), not by the eye's line: what a player sees stays as it is.
+ *   a light (a spirit's glow) that does — so that the light can be drawn. The client has always let a hidden body's
+ *   light spill — an enemy's beam sweeping a wall is seen before the enemy is —, and the fog of war only dims the
+ *   ground the eye does not see: a torch's pool behind a wall shows through it, dimly, today. So a light is judged by
+ *   the screen (`LIGHT.through`), not by the eye's line: what a player sees stays as it is.
  * Anyone else is a row of the roster (sim/interest/roster.ts) and nothing more.
  *
  * A known soldier is sent whole (`bodyCopy`): every field of a `Soldier` there, those of its groups as they are and
- * the rest as a soldier at rest has them — never the truth —, so nothing on a client reads a hole.
+ * the rest as a soldier at rest has them — never the truth —, so nothing on a client reads a hole. A body the player's
+ * own eyes do not see (M8b hardening: `knownCopy`) is sent with what that knowledge gives, and no more — its public
+ * fields, and:
+ * - **by team sight** (the radar's: CS shares spotted enemies on it): where it is and which way it faces;
+ * - **by its light**: the light — where it stands, which way its beam points, that it is on, the statuses that glow —,
+ *   not the body: no health, no stance, nothing in its hands;
+ * - **by ear**: an approximate place (`EAR_GRID`) and what it is heard making — the work in its hands, the statuses
+ *   that sound, the barrel that spins in them —: no aim, no health, nothing else it holds.
+ * Known more than one way, it is sent what each gives, at the best place any gives.
  */
 import * as smath from "../../core/smath";
 import { ITEMS, STATUSES } from "../content";
@@ -36,11 +44,22 @@ import { hums, type Ear } from "./ear";
 const ONLOOKER = GROUPS.public | GROUPS.presence;
 const SIDE = ONLOOKER | GROUPS.team;
 const OWN = SIDE | GROUPS.owner;
-/** Beside the groups `bodyGroups` answers: the body is known by ear alone, or by its light alone (no field group's bit). */
+/** Beside the groups `bodyGroups` answers: how the body is known when the player's own eyes do not see it (no field group's bit). */
 export const BY_EAR = 1 << 16;
 export const BY_LIGHT = 1 << 17;
-/** Known, and not by anybody's eyes: what happens on such a body is not seen with it. */
-export const UNSEEN = BY_EAR | BY_LIGHT;
+// appended (M8b hardening)
+export const BY_TEAM = 1 << 18;
+/**
+ * The player's own eyes saw the body within the last LATELY_TICKS — as long as a body takes to fade out of a client's
+ * picture (client/systems/soldiers.ts SEEN_RATE) —: it is sent as it was while seen, so that it fades out as it stood
+ * (its hands, its stance, its place: sim/interest/state-for.ts `lately`), and what happens on it is not seen.
+ */
+export const LATELY = 1 << 19;
+export const LATELY_TICKS = 20;
+/** Known, and not by the player's own eyes now: what happens on such a body is not seen with it, and — but LATELY — it is sent trimmed (`knownCopy`). */
+export const UNSEEN = BY_EAR | BY_LIGHT | BY_TEAM | LATELY;
+/** The grid a body known by ear alone is placed on (m): where it is heard from, not where it stands. */
+export const EAR_GRID = 2;
 
 /**
  * How far the sounds a body makes all along carry (m): the audio's own reaches (src/audio/*-loops.ts, work-sounds).
@@ -143,10 +162,13 @@ export function bodyGroups(ctx: SimWhole, view: Readonly<PlayerView>, ear: Reado
   const st = ctx.state;
   if (friendly(st, view, s)) return SIDE;
   if (view.all) return ONLOOKER;
-  if (view.shares && sightingOf(st, view.team, s.id)?.seen === true) return ONLOOKER;
   if (viewSeesSoldier(ctx, view, s)) return ONLOOKER;
-  if (ear && !s.hidden && hums(ear, s.x, s.y, bodyHum(s))) return ONLOOKER | BY_EAR;
-  return lightShows(ctx, view, s) ? ONLOOKER | BY_LIGHT : 0;
+  // Not by its own eyes: every way it is known, each giving what it gives (`knownCopy`).
+  let how = 0;
+  if (view.shares && sightingOf(st, view.team, s.id)?.seen === true) how |= BY_TEAM;
+  if (ear && !s.hidden && hums(ear, s.x, s.y, bodyHum(s))) how |= BY_EAR;
+  if (lightShows(ctx, view, s)) how |= BY_LIGHT;
+  return how === 0 ? 0 : ONLOOKER | how;
 }
 
 /** How a soldier is copied for one set of groups: everything at rest, then the fields of those groups written over it. */
@@ -232,6 +254,7 @@ function itemCopy(s: Readonly<Soldier>, it: Readonly<ItemInstance>, groups: numb
  * whoever is handed a copy reads it).
  */
 export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
+  if ((groups & UNSEEN) !== 0 && (groups & LATELY) === 0 && (groups & ~(ONLOOKER | UNSEEN)) === 0) return knownCopy(s, groups);
   const plan = planOf(groups & TOLD);
   const src = s as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = { ...plan.rest };
@@ -241,5 +264,67 @@ export function bodyCopy(s: Readonly<Soldier>, groups: number): Soldier {
     out[key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
   }
   if (plan.items) out.items = s.items.map((it) => itemCopy(s, it, groups));
+  return out as unknown as Soldier;
+}
+
+/** The statuses of `s` that `keep` keeps (sim/damage/types.ts `StatusDef`: those that sound, those that shine), copied. */
+function statusesOf(s: Readonly<Soldier>, keep: (id: string) => boolean): Soldier["status"] {
+  const out: Soldier["status"] = [];
+  for (const inst of s.status) if (inst.amount > 0 && keep(inst.id)) out.push(clonePlain(inst));
+  return out;
+}
+
+/** The item in `s`'s hands when it is what the body is heard by (a barrel that spins, fuel that pours), else null. */
+function hummingItem(s: Readonly<Soldier>): ItemInstance | null {
+  const it = held(s);
+  const def = it ? ITEMS.find(it.def) : undefined;
+  if (!it || !def || !(def.spin || def.fire?.kind === "stream")) return null;
+  // What sounds of it, and what it is: the rest of it as its kind is made.
+  return { ...(freshItem(it.def) ?? it), uid: it.uid, def: it.def, spin: it.spin };
+}
+
+const onGrid = (v: number): number => Math.round(v / EAR_GRID) * EAR_GRID;
+
+/**
+ * Soldier `s` known not by the player's own eyes (`groups`: ONLOOKER with BY_TEAM, BY_LIGHT, BY_EAR — see the file's
+ * comment): its public fields, and what each way it is known gives; everything else as a soldier at rest has it.
+ */
+export function knownCopy(s: Readonly<Soldier>, groups: number): Soldier {
+  const plan = planOf(GROUPS.public);
+  const src = s as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...plan.rest };
+  for (const key of plan.flat) out[key] = src[key];
+  for (const key of plan.deep) {
+    const v = src[key];
+    out[key] = v !== null && typeof v === "object" ? clonePlain(v) : v;
+  }
+  const team = (groups & BY_TEAM) !== 0;
+  const light = (groups & BY_LIGHT) !== 0;
+  const ear = (groups & BY_EAR) !== 0;
+  out.hidden = s.hidden;
+  if (team || light) {
+    // Where it is, and which way it faces — the radar's blip, the beam's start and its way.
+    out.x = s.x;
+    out.y = s.y;
+    out.aim = s.aim;
+  } else {
+    // Where it is heard from.
+    out.x = onGrid(s.x);
+    out.y = onGrid(s.y);
+  }
+  if (light) {
+    out.flashlight = s.flashlight;
+    out.lift = s.lift;
+    out.perch = s.perch;
+  }
+  const sounds = ear ? (id: string): boolean => (STATUSES.find(id)?.heard ?? 0) > 0 : (): boolean => false;
+  const shines = light ? (id: string): boolean => (STATUSES.find(id)?.light ?? 0) > 0 || STATUSES.find(id)?.glows === true : (): boolean => false;
+  if (ear || light) out.status = statusesOf(s, (id) => sounds(id) || shines(id));
+  if (ear) {
+    out.busy = clonePlain(s.busy);
+    const it = hummingItem(s);
+    out.items = it ? [it] : [];
+    out.hand = it ? it.uid : (plan.rest.hand as number);
+  }
   return out as unknown as Soldier;
 }

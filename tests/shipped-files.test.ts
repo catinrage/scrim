@@ -46,6 +46,26 @@ describe("the game's build (dist/)", () => {
     expect(parseBuild(read("dist", "build.json"))).toEqual(INFO);
   });
 
+  test("no debug interface: the release has no window.__scrim, nothing registers a helper, and its own app knows it has none", () => {
+    const js = read("dist", dist.find((f) => f.endsWith(".js"))!);
+    // (src/core/debug-gate.ts: the bundler wrote `false` for the gate, and cut what stands behind it.)
+    expect(js.includes("__scrim")).toBe(false);
+    expect(js.includes("SCRIM_DEBUG_API")).toBe(false);
+    expect(js.includes("debugStep")).toBe(false);
+    // The app's main process is told the same: a test run of it says it has nothing for a check to drive.
+    const main = read("stage", "main.js");
+    expect(main.includes("SCRIM_DEBUG_API")).toBe(false);
+    expect(main).toContain("This app is a release");
+  });
+
+  test("a check build has the harness (what the desktop checks drive), and its app knows it", async () => {
+    const checks = join(dir, "dist-check");
+    await buildGame(checks, INFO, { checks: true });
+    const js = readFileSync(join(checks, (await filesUnder(checks)).find((f) => f.endsWith(".js"))!), "utf8");
+    expect(js.includes("__scrim")).toBe(true);
+    expect(js.includes("SCRIM_DEBUG_API")).toBe(false);
+  });
+
   test("no source file and no source map; no file points at a map", () => {
     expect(dist.filter((f) => /\.(ts|tsx|map)$/.test(f))).toEqual([]);
     for (const f of dist.filter((f) => /\.(js|css|html)$/.test(f))) expect({ f, map: read("dist", f).includes("sourceMappingURL") }).toEqual({ f, map: false });

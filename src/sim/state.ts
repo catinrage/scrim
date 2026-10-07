@@ -649,6 +649,13 @@ export interface SimState {
   bench?: Soldier[];
   /** Who watches the match, in the order they came: on the roster as watchers, everyone's to know. Absent while nobody does. */
   watchers?: WatcherRow[];
+  // appended (M8b hardening: sim/random.ts `spreadJitter`)
+  /**
+   * The match's spread key: SALT_WORDS words its server drew from its dice as it made the match, that every round's
+   * scatter is mixed with — the server's own: nobody is sent it, and a client cannot work out where a round will go.
+   * Absent: the scatter as a match without one has always had it (a match in its player's page, the golden master).
+   */
+  salt?: number[];
 }
 
 /** The sandbox's teams: the raiders (0) and the task force (1), each allied with itself and hostile to the other. */

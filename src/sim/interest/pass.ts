@@ -102,9 +102,12 @@ export function thingCopy(pass: Pass, b: Brief, groups: number): Entity | null {
   return rec;
 }
 
+/** How a body is known beside its groups (sim/interest/bodies.ts BY_EAR, BY_LIGHT, BY_TEAM, LATELY: bits 16 to 19), as four bits of a copy's key. */
+const HOW = 15 << 16;
+
 /** Soldier `s` as `groups` may know it (sim/interest/bodies.ts `bodyCopy`): one copy for everyone who knows it so in this pass. */
 export function bodyOf(pass: Pass, s: Readonly<Soldier>, groups: number): Soldier {
-  const key = s.id * 32 + (groups & TOLD);
+  const key = s.id * 512 + (groups & TOLD) + ((groups & HOW) >> 11);
   let copy = pass.bodies.get(key);
   if (!copy) pass.bodies.set(key, (copy = bodyCopy(s, groups)));
   return copy;

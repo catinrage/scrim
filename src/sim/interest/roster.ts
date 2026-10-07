@@ -9,6 +9,9 @@
  * - Whoever shows a row asks `rosterOf(state)`: the rows a server sent with this state, or — a sim that is stepped
  *   where it is shown — its own soldiers' rows. One question for both.
  *
+ * Who is alive, and every player's kills and deaths, are everyone's — as CS's scoreboard shows them (the lead's decision
+ * of M8b's hardening: a stranger on a server learns no more from them than a CS player does from TAB).
+ *
  * As the mode allows: where a mode hides who is dead (`GameModeDef.hidesDead`), the rows of soldiers who are no
  * friends of the player show them alive, their scores untold (a score would say who died).
  *

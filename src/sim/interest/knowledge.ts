@@ -55,6 +55,9 @@ export interface Knowledge {
   entities: Map<number, string>;
   /** The bodies left behind in the match, and which of them its client holds (sim/interest/remains.ts). */
   readonly remains: Fall[];
+  // appended (M8b hardening: sim/interest/bodies.ts LATELY)
+  /** When the player's own eyes last saw each soldier (its tick), and in which of its lives (its deaths then). */
+  readonly eyed: Map<number, { tick: number; life: number }>;
 }
 
 const ONLOOKER = GROUPS.public | GROUPS.presence;
@@ -73,7 +76,7 @@ export function createKnowledge(ctx: SimWhole): Knowledge {
     const rec = projectEntity(e, ONLOOKER);
     if (rec) things.set(e.id, rec as Entity);
   }
-  return { tiles: ctx.state.tiles.map((c) => ({ ...c })), lamps: ctx.state.lamps.slice(), things, news: [], soldiers: new Set(), entities: new Map(), remains: [] };
+  return { tiles: ctx.state.tiles.map((c) => ({ ...c })), lamps: ctx.state.lamps.slice(), things, news: [], soldiers: new Set(), entities: new Map(), remains: [], eyed: new Map() };
 }
 
 /**
@@ -105,7 +108,7 @@ export function knowWorldAnew(ctx: SimWhole, k: Knowledge): number[] {
 export function copyKnowledge(k: Readonly<Knowledge>): Knowledge {
   const things = new Map<number, Entity>();
   for (const [id, e] of k.things) things.set(id, clonePlain(e));
-  return { tiles: k.tiles.map((c) => ({ ...c })), lamps: k.lamps.slice(), things, news: [], soldiers: new Set(k.soldiers), entities: new Map(k.entities), remains: k.remains.map((b) => ({ ...b })) };
+  return { tiles: k.tiles.map((c) => ({ ...c })), lamps: k.lamps.slice(), things, news: [], soldiers: new Set(k.soldiers), entities: new Map(k.entities), remains: k.remains.map((b) => ({ ...b })), eyed: new Map() };
 }
 
 const sameTile = (a: Readonly<TileChange>, b: Readonly<TileChange>): boolean => a.hp === b.hp && a.solid === b.solid && a.height === b.height && a.wall === b.wall && a.flags === b.flags;

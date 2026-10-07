@@ -61,10 +61,9 @@
 import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
+import { PROTOCOL, type ClientMessage, type ClockRequest, type ConsoleLine, type ServerMessage, type WireEvent } from "../net/protocol";
 import { dropped } from "../net/ws-link";
-import { cleanAsk } from "../sim/perception/watch";
-import type { Command } from "../sim/command";
+import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
 import { TapeRecorder, type TapeStatus } from "../replay/recorder";
@@ -74,9 +73,12 @@ import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { TICK_DT } from "../sim/types";
-import { toolsOn } from "../sim/teams/modes";
+import { freshSalt } from "../sim/random";
+import type { SimAction } from "../sim/actions";
 import { act, deal, mayAct, placesOf } from "./acting";
-import { isCommands, isRecord } from "./checks";
+import type { Judging } from "./policy";
+import { isRecord } from "./checks";
+import { consoleLine, queue, watchAs } from "./hearing";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { People } from "./people";
@@ -92,9 +94,13 @@ const MAX_SCALE = 8;
 /** Past this many logged actions the server keeps the newest half (sim/sim.ts `actionLog`): a recorder keeps its own record. */
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
-const NO_REPEATS: readonly TickCommands[] = [];
 /** A tick, ms. */
 const TICK_MS = TICK_DT * 1000;
+/**
+ * How far behind the newest state a client draws the others, at most, in ticks (client/net/tuning.ts: two states and
+ * half of one to spare, one more on a link that loses): what a picture is older than its link's round trip.
+ */
+const PICTURE_TICKS = 4;
 /** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
 const SEEK_STEPS = 64;
 /** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
@@ -123,6 +129,8 @@ export class MatchServer {
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
   private readonly cheats: ServerOptions["cheats"];
+  /** Its operator is the debug harness of the page it is stepped in (`ServerOptions.harness`). */
+  private readonly harness: boolean;
   /** What a client is sent of the state, and what it is held to have (server/sending.ts). */
   private readonly out: Sending;
   private readonly compensate: boolean;
@@ -157,7 +165,9 @@ export class MatchServer {
   private readonly off: () => void;
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
-    const made = "sim" in match ? match : createMatch(match);
+    // A host with dice of its own keys its match's spread with them (sim/random.ts `spreadJitter`): its record has it.
+    const salt = !("sim" in match) && options.random && !options.playback && match.salt === undefined ? freshSalt(options.random) : null;
+    const made = "sim" in match ? match : createMatch(salt ? { ...match, salt } : match);
     this.sim = made.sim;
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;
@@ -169,6 +179,7 @@ export class MatchServer {
     this.sides = options.sides;
     this.consoled = options.console;
     this.cheats = options.cheats;
+    this.harness = options.harness === true;
     this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
     this.now = options.now;
@@ -176,7 +187,7 @@ export class MatchServer {
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
     // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new TapeRecorder(this.sim, options.record, options.tapeLimits);
+    if (options.record) this.recorder = new TapeRecorder(this.sim, salt ? { ...options.record, salt } : options.record, options.tapeLimits);
     if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
@@ -400,9 +411,25 @@ export class MatchServer {
     driven.clear();
     // (A seat that is held drives nothing: its body is its mode's until its client is back.)
     for (const seat of this.seats) if (seat.soldier >= 0 && !seat.away) driven.add(seat.soldier);
-    // Its own soldier's are judged by the picture each was given by; whatever else it may drive, at the present.
-    for (const seat of this.seats) if (!seat.away) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out);
+    // Its own soldier's are judged by the picture each was given by — no older than its link makes one (late or not) —;
+    // whatever else it may drive, at the present. (A client that watches drives nobody.)
+    for (const seat of this.seats) if (!seat.away) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out, { cap: this.rewindCap(seat), exists: this.exists });
     return out;
+  }
+
+  /** Is there a soldier `id` in the match? */
+  private readonly exists = (id: number): boolean => this.sim.soldier(id) !== undefined;
+
+  /**
+   * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — the slowest
+   * round trip of late (server/latency.ts), and the ticks its client draws the world behind the newest state —, the
+   * sim's own cap at most. A client that says its picture was older gains nothing past its own link's delay; one not
+   * measured yet is judged at the present. A host with no clock measures nothing: the sim's cap alone.
+   */
+  private rewindCap(seat: Seat): number {
+    if (!this.latency || !this.now) return REWIND_MOST;
+    const ms = seat.echoes.worst(this.now());
+    return ms === null ? 0 : Math.min(REWIND_MOST, Math.ceil(ms / TICK_MS) + PICTURE_TICKS);
   }
 
   /** How far the frame stands between the last tick and the next, 0..1 (1 once a replay is over: the world stands). */
@@ -529,10 +556,16 @@ export class MatchServer {
         let changed = false;
         for (const [seat, message] of this.inbox.splice(0)) changed = this.take(seat, message) || changed;
         if (changed) this.send();
+        else this.answer();
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** How a client's action is judged now (server/policy.ts). */
+  private get judging(): Judging {
+    return { playing: this.playing !== null, cheats: this.cheats?.() === true, harness: this.harness };
   }
 
   /** One message of a client's (never trusted: a malformed one is dropped). True when there is something to send for it. */
@@ -542,54 +575,31 @@ export class MatchServer {
     if (!isRecord(message) || !this.seats.has(seat) || seat.away) return false;
     // One that waits has one thing to say: that it is ready (to play, or to watch).
     if (seat.waiting) return message.t === "ready" ? this.people.admit(seat, message.side, message.watch === true) : false;
-    // One that watches commands nobody and acts on nothing: what it holds of its states is taken, and how it watches.
-    if (seat.watcher && (message.t === "act" || (message.t === "cmd" && (!Array.isArray(message.commands) || message.commands.length > 0)))) {
+    // One that watches commands nobody: what it holds of its states is taken, its commands are not (its actions are
+    // judged as anyone's: server/policy.ts — a guest's name no soldier of its own).
+    if (seat.watcher && message.t === "cmd" && (!Array.isArray(message.commands) || message.commands.length > 0)) {
       seat.refused++;
-      if (message.t !== "act") return false;
-      seat.answers.push({ seq: typeof message.seq === "number" ? message.seq : -1, error: "Whoever watches acts on nothing." });
-      return true;
+      return false;
     }
-    if (message.t === "cmd") this.queue(seat, message);
+    if (message.t === "cmd") queue(seat, message, { out: this.out, playing: this.playing !== null, compensate: this.compensate, arrival: this.arrival });
     else if (message.t === "act") {
-      const cheats = this.cheats?.() === true && toolsOn(this.sim.state);
       // (A restart deals the soldiers' ids again: whoever is away is let go first, while its body is still its own.)
-      const reset = isRecord(message.action) && message.action.type === "reset" && mayAct(seat, message.action, this.playing !== null, cheats);
+      const reset = isRecord(message.action) && message.action.type === "reset" && mayAct(seat, message.action as SimAction, this.sim.state, this.judging);
       if (reset) this.people.letGo();
-      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, cheats, this.clockMs));
+      const acted = act(this.sim, this.seats, seat, message, this.judging, this.clockMs);
       if (reset) this.people.rewatch();
-      return true;
+      seat.answers.push(acted.answer);
+      // (Refused, nothing changed: its answer goes to it alone — or, past its budget, with its next state.)
+      if (!acted.done && acted.now) seat.owed = true;
+      return acted.done;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
-    else if (message.t === "watch") return this.watchAs(seat, message);
-    else if (message.t === "console") this.consoleLine(seat, message);
-    return false;
-  }
-
-  /** How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that a held match shows it. */
-  private watchAs(seat: Seat, message: WatchMessage): boolean {
-    const ask = cleanAsk(message);
-    if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
-    seat.watch = ask;
-    return true;
-  }
-
-
-  /**
-   * A line for the server's console: its shape held to, and its client's budget (server/seat.ts `lines`: a few a
-   * second — past it a line is dropped, and the client told so once); then whoever hosts the console judges it
-   * (`ServerOptions.console`).
-   */
-  private consoleLine(seat: Seat, message: ConsoleRequest): void {
-    const { seq, line, rcon } = message;
-    if (!this.consoled || !Number.isSafeInteger(seq) || typeof line !== "string" || line.length > CONSOLE_LINE_MOST) return;
-    if (rcon !== undefined && (typeof rcon !== "string" || rcon.length > CONSOLE_LINE_MOST)) return;
-    if (!seat.lines.take(this.clockMs)) {
-      if (!seat.linesDropped) this.print(seat, seq, [{ kind: "error", text: "Too many console lines at once: the rest are dropped for a moment." }]);
-      seat.linesDropped = true;
-      return;
+    else if (message.t === "watch") return watchAs(seat, message, this.clockMs);
+    else if (message.t === "console") {
+      const line = this.consoled ? consoleLine(seat, message, this.clockMs, (lines) => this.print(seat, message.seq, lines)) : null;
+      if (line) this.consoled!(seat, line);
     }
-    seat.linesDropped = false;
-    this.consoled(seat, { t: "console", seq, line, ...(rcon !== undefined ? { rcon } : {}) });
+    return false;
   }
 
   // ------------------------------------------------------------------ the server's console
@@ -637,27 +647,7 @@ export class MatchServer {
     return this.seats.has(seat as Seat) ? (seat as Seat) : null;
   }
 
-  private queue(seat: Seat, message: CommandsMessage): void {
-    if (!Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
-    const back = message.back;
-    if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
-    // What it says it holds of its states and their events (server/sending.ts): never more than it was sent, and
-    // never less than it said before (a message may come late).
-    const { have, heard } = message;
-    if (Number.isSafeInteger(have) && have! >= seat.have && have! <= seat.states) {
-      // (The newest word of it: with how its link has been losing — server/sending.ts.)
-      seat.have = have!;
-      this.out.told(seat, message.lost, message.waits === true);
-    }
-    if (Number.isSafeInteger(heard) && heard! > seat.heard && heard! <= seat.said) seat.heard = heard!;
-    // (A replay's inputs are the recorded ones: nobody's commands wait.)
-    if (this.playing) return;
-    // How old its picture of the others was as it gave them (lag compensation: sim/rewind.ts), when it says.
-    const seen = message.seen;
-    const age = this.compensate && typeof seen === "number" && Number.isFinite(seen) ? message.tick - seen : Number.NaN;
-    // Kept under the tick each is stamped for, and taken as that tick is made (server/command-buffer.ts).
-    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.arrival, age);
-  }
+
 
   /**
    * The match again, from its first tick (the sim's `reset`: the same roster, rules and seed), on the host's own word
@@ -703,6 +693,17 @@ export class MatchServer {
     this.drain();
   }
 
+  /** Nothing changed, but answers are owed (actions refused): each client owed one is sent its state, with them. */
+  private answer(): void {
+    if (this.pending.length > 0) return this.send();
+    const tick = this.sim.state.tick;
+    for (const seat of this.seats) {
+      if (!seat.owed || this.closed) continue;
+      seat.owed = false;
+      if (!seat.waiting) this.out.state(seat, this.stateFor(seat, NO_EVENTS), tick, this.made, this.out.rounding());
+    }
+  }
+
   private send(): void {
     const events = this.pending.length > 0 ? this.pending : NO_EVENTS;
     if (events.length > 0) this.pending = [];
@@ -712,6 +713,7 @@ export class MatchServer {
     const rounded = this.out.rounding();
     for (const seat of this.seats) {
       if (this.closed) return;
+      seat.owed = false;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
       // sides stand, when somebody came or went.)
       if (seat.waiting) this.people.tellSides(seat);

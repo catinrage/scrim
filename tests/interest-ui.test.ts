@@ -151,15 +151,16 @@ describe("sound rings from what a server sends", () => {
     frames(game, 2);
     expect(driver.sent.get("sound")).toBe(4);
     expect(driver.sent.get("shot") ?? 0).toBe(0);
+    // (Where it rang out as the ear has it: a metre's grid — M8b hardening.)
     expect(ui.pings.map((p) => [p.kind, p.y])).toEqual([
-      ["shot", foe.y],
-      ["shot", foe.y - 4],
+      ["shot", Math.round(foe.y)],
+      ["shot", Math.round(foe.y - 4)],
     ]);
     // After the gap the place rings again.
     ui.update(PING_GAP + 0.05);
     shot(foe.x + 0.6, foe.y);
     frames(game, 2);
-    expect(ui.pings.filter((p) => p.y === foe.y)).toHaveLength(2);
+    expect(ui.pings.filter((p) => p.y === Math.round(foe.y))).toHaveLength(2);
     ui.dispose();
   });
 });

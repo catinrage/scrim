@@ -13,14 +13,15 @@
  *   (walking pace and slower is accurate), plus `HandState.spread`, which
  *   grows per shot up to a cap and recovers while the gun is not cycling.
  *
- * All randomness comes from `shotJitter(jitterId, shotIndex)`: a shot is
- * reproducible from who fired it and how many shots they had fired before.
+ * All randomness comes from `spreadJitter(key, jitterId, shotIndex)`: a shot
+ * is reproducible from who fired it and how many shots they had fired before
+ * — and the match's salt (`SimState.salt`), which only its server knows.
  */
 import { clamp01 } from "../../core/math";
 import * as smath from "../../core/smath";
 import type { Aimed, ItemDef, SpreadDef, TriggerDef } from "./types";
 import type { HandState } from "./wielder";
-import { shotJitter } from "../random";
+import { spreadJitter } from "../random";
 import { statusMod } from "../damage/status";
 import { wielded, wieldedDef, type ItemInstance } from "./inventory";
 import { fireOf } from "./modes";
@@ -39,7 +40,7 @@ export const ACCURATE_SPEED_FRACTION = 0.55;
 export const BURST_RESET_EXTRA = 0.15;
 /** Entries at the end of a recoil pattern that repeat during long bursts. */
 export const RECOIL_TAIL = 4;
-/** `shotJitter` salts (per soldier and shot; pellets use pellet + index). */
+/** `spreadJitter` salts (per soldier and shot; pellets use pellet + index). */
 export const JITTER_SALT = { recoil: 1, spreadA: 2, spreadB: 3, pellet: 16 } as const;
 
 /** 0 at walking pace and below, 1 at full run speed. */
@@ -125,12 +126,12 @@ export interface ShotDirections {
 
 /**
  * Directions of one trigger pull from hands at burst `h.burst`, aimed at
- * `aim`, seeded by `jitterId`. Single bullets fall in the cone with a
+ * `aim`, seeded by `jitterId` and the match's salt `key`. Single bullets fall in the cone with a
  * triangular distribution (most near the middle); pellets are spread evenly
  * across it, each jittered within its own slice.
  */
-export function shotDirections(jitterId: number, h: HandState, action: Aimed & { readonly pellets?: number }, aim: number, shotIndex: number, cone: number): ShotDirections {
-  const jitter = (salt: number): number => shotJitter(jitterId, shotIndex, salt);
+export function shotDirections(key: readonly number[] | undefined, jitterId: number, h: HandState, action: Aimed & { readonly pellets?: number }, aim: number, shotIndex: number, cone: number): ShotDirections {
+  const jitter = (salt: number): number => spreadJitter(key, jitterId, shotIndex, salt);
   const center = aim + recoilAt(action, h.burst) + action.recoilJitter * jitter(JITTER_SALT.recoil);
   const rays: number[] = [];
   const pellets = action.pellets ?? 1;

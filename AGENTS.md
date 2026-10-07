@@ -26,16 +26,16 @@ bun run gate           # the merge gate, one round: every track/* branch whose m
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match as a replay file; `check <file>` plays it back
-bun run desktop:build && bun run desktop:install    # the desktop app; bun run desktop:check boots it and reports
-SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:check    # boots what was built, without installing it
+bun run desktop:build && bun run desktop:install    # the desktop app, a release (no window.__scrim: src/core/debug-gate.ts)
+bun run desktop:build:check && bun run desktop:check    # a check app (release/check/, the harness in it), booted and reported
 bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless match server (--help lists the rest);
                        # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477
 bun run server:build   # the server as a program of its own: release/server/scrim-server.exe (Windows), scrim-server (Linux)
-SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net    # two apps join one server and report what each sees of the other
+bun run desktop:net    # two apps join one server and report what each sees of the other
 bun run server:build    # the server as a program of its own: release/server/scrim-server(.exe); the app ships the Windows one
-SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:host    # one app hosts through its menu, a second joins the address it shows
-SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:sound    # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
-SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:host   # one app hosts through its menu, the other joins the address it shows
+bun run desktop:host    # one app hosts through its menu, a second joins the address it shows
+bun run desktop:sound    # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
+bun run desktop:host   # one app hosts through its menu, the other joins the address it shows
 ```
 
 ## The rules, in short (full text: docs/plan/README.md §5)

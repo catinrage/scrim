@@ -28,13 +28,13 @@
  * what a seat was sent, the snapshot a client loads).
  */
 import type { SimWhole } from "../context";
-import { STATE_GROUPS, type FieldGroup } from "../field-groups";
+import { GROUPS, STATE_GROUPS, type FieldGroup } from "../field-groups";
 import { nobodys, type PlayerView } from "../perception/player";
 import { pingSeenBy } from "../pings";
 import type { SimState, Soldier } from "../state";
 import { modeById, type ModeState } from "../teams/modes";
 import type { Entity } from "../world/entity";
-import { bodyGroups, UNSEEN } from "./bodies";
+import { bodyGroups, LATELY, LATELY_TICKS, UNSEEN } from "./bodies";
 import { earOf } from "./ear";
 import type { Looking } from "./kinds";
 import { learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
@@ -56,12 +56,56 @@ function modeFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): Mode
   return mode.project && !all ? mode.project(st.mode.state, { team: view.team, all }, st) : st.mode.state;
 }
 
+const EYES = GROUPS.public | GROUPS.presence;
+
+/**
+ * `groups`, the way the player knows soldier `s` now (`bodyGroups`), with what its own eyes saw of it lately: seen now,
+ * that is remembered (`k.eyed`); not seen now but known some other way (its team sees it, it is heard, its light
+ * shows) within LATELY_TICKS of it, in the same life, it is sent as it was while seen — as long as its client takes to
+ * fade it out, so that it fades as it stood, not as what the other way gives —, and still not as seen, for what
+ * happens on it (sim/interest/bodies.ts LATELY). One known no other way is gone at once, as ever: its client fades the
+ * copy it last had.
+ */
+function lately(k: Knowledge, view: Readonly<PlayerView>, s: Readonly<Soldier>, tick: number, groups: number): number {
+  if (nobodys(view) || s.id === view.id) return groups;
+  if (groups === EYES) {
+    const had = k.eyed.get(s.id);
+    if (had) {
+      had.tick = tick;
+      had.life = s.deaths;
+    } else k.eyed.set(s.id, { tick, life: s.deaths });
+    return groups;
+  }
+  if ((groups & UNSEEN) === 0) {
+    if (groups === 0) k.eyed.delete(s.id);
+    return groups;
+  }
+  const had = k.eyed.get(s.id);
+  if (!had) return groups;
+  if (!s.alive || had.life !== s.deaths || tick - had.tick > LATELY_TICKS || tick < had.tick) {
+    k.eyed.delete(s.id);
+    return groups;
+  }
+  return EYES | (groups & UNSEEN) | LATELY;
+}
+
 /** What a field nobody may know is sent as: nothing of what it holds, in its own shape. */
 export function nothing(v: unknown): unknown {
   if (typeof v === "number") return 0;
   if (typeof v === "string") return "";
   if (typeof v === "boolean") return false;
   return Array.isArray(v) ? [] : null;
+}
+
+/**
+ * The player's own soldier in `soldiers` with its `noticedBy` (owner: Heist's guards noticing it) cut to the guards in
+ * `eyes` — those it sees. A copy where that cuts anything (the one in the list may be another player's too: a pass's).
+ */
+function trimNotice(soldiers: Soldier[], id: number, eyes: ReadonlySet<number>): void {
+  const at = soldiers.findIndex((s) => s.id === id);
+  const own = at < 0 ? undefined : soldiers[at]!;
+  if (!own || own.noticedBy.every((n) => eyes.has(n.by))) return;
+  soldiers[at] = { ...own, noticedBy: own.noticedBy.filter((n) => eyes.has(n.by)) };
 }
 
 /**
@@ -77,12 +121,14 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
   const known = new Set<number>();
   const eyes = new Set<number>();
   for (const s of st.soldiers) {
-    const groups = bodyGroups(ctx, view, ear, s);
+    const groups = lately(k, view, s, st.tick, bodyGroups(ctx, view, ear, s));
     if (groups === 0) continue;
     soldiers.push(bodyOf(pass, s, groups));
     known.add(s.id);
     if ((groups & UNSEEN) === 0) eyes.add(s.id);
   }
+  // Which guards notice it is its own to know — of the guards it sees: one out of its sight is nobody it knows of.
+  if (view.id >= 0) trimNotice(soldiers, view.id, eyes);
   // The world as it last saw each place.
   const at: Looking = { ctx, view, soldiers: known, eyes };
   const entities: Entity[] = [];
