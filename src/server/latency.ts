@@ -43,7 +43,7 @@ export class Echoes {
   readonly took: number[] = [];
   /** What this client was last told of each soldier's figure. */
   readonly told = new Map<number, number>();
-  /** Since when it has answered nothing (ms: its last answer, or the first echo it was sent; NaN: it was asked nothing yet). */
+  /** Since when it has said nothing (ms: the last word of its — any message —, or the first echo it was sent; NaN: it was asked nothing yet). */
   since = Number.NaN;
 
   /** The quickest round trip of the window that ends at `now`, as it is told (see the header); null: none. */
@@ -111,8 +111,13 @@ export class Latency {
     e.sentAt = Number.NaN;
   }
 
+  /** `seat`'s client said something (any message: an echo answered late, a command): its link carries its words. */
+  heard(seat: Seat): void {
+    if (!Number.isNaN(seat.echoes.since)) seat.echoes.since = this.now();
+  }
+
   /**
-   * How long `seat`'s client has answered no echo (ms; 0: it was asked nothing yet, or its link is known to be down):
+   * How long `seat`'s client has said nothing (ms; 0: it was asked nothing yet, or its link is known to be down):
    * a link that says nothing for long is lost, whatever its socket says (server/people.ts `SILENT_MS`).
    */
   silent(seat: Seat): number {

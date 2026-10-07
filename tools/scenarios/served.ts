@@ -7,7 +7,7 @@
 import { configOf } from "../../server/config";
 import { Dedicated } from "../../server/dedicated";
 import { startLoop } from "../../server/loop";
-import { listenWs, type WsHost } from "../../server/ws-host";
+import { listenWs, type WsHost, type WsServerEnd } from "../../server/ws-host";
 import type { DoorEnd } from "../../src/server/door";
 
 export interface Served {
@@ -15,8 +15,17 @@ export interface Served {
   readonly host: WsHost;
   readonly address: string;
   readonly log: string[];
+  /** Every link that opened, in order. */
+  readonly links: WsServerEnd[];
+  /** While true, every link that opens is cut at once, as a line that is down (a client coming back is not let through). */
+  down: boolean;
+  /** The socket under `end` is cut, as a cable pulled: its client hears its socket's 1006. */
+  cut(end: WsServerEnd): void;
   stop(): void;
 }
+
+/** The socket under a server's end, cut without a word (Bun's `terminate`: what no server does on purpose). */
+const cutSocket = (end: WsServerEnd): void => (end as unknown as { readonly socket: { terminate(): void } }).socket.terminate();
 
 /**
  * A server as `bun run server` makes one, on a free port, on its own clock. `clocked`: it has the machine's clock and
@@ -39,17 +48,32 @@ export function serve(config: Readonly<Record<string, unknown>>, clocked = false
         }
       : {}),
   });
-  const host = listenWs({ port: 0, hostname: "127.0.0.1", origins: made.config.origins, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
-  dedicated.listening = { port: host.port, udp: null };
-  const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds) });
-  return {
+  const links: WsServerEnd[] = [];
+  const served: Served = {
     dedicated,
-    host,
-    address: `localhost:${host.port}`,
+    host: null as unknown as WsHost,
+    address: "",
     log,
+    links,
+    down: false,
+    cut: cutSocket,
     stop() {
       loop.stop();
       host.stop();
     },
   };
+  const host = listenWs({
+    port: 0,
+    hostname: "127.0.0.1",
+    origins: made.config.origins,
+    onLink: (end, peer) => {
+      links.push(end);
+      if (served.down) return queueMicrotask(() => cutSocket(end));
+      dedicated.open(end as unknown as DoorEnd, peer.address);
+    },
+  });
+  dedicated.listening = { port: host.port, udp: null };
+  const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds) });
+  Object.assign(served, { host, address: `localhost:${host.port}` });
+  return served;
 }

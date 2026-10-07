@@ -36,6 +36,14 @@
   opacity: 0;
 }
 
+/* One who watches with no soldier of its own: nothing of a body to print (the spectator's bar is its HUD). */
+.hud.is-bodiless .hud-vitals,
+.hud.is-bodiless .hud-arms,
+.hud.is-bodiless .hud-hint,
+.hud.is-bodiless .hud-keys {
+  visibility: hidden;
+}
+
 /* Health ✚ and armour ◈ */
 .hud-vitals {
   left: var(--gutter);

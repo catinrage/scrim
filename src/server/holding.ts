@@ -5,11 +5,12 @@
  * (server/match-server.ts `resume`). This is the word and the bounds; the body's fate meanwhile is its mode's
  * (sim/presence.ts), and who keeps the seat is server/people.ts.
  *
- * - **The word** (`issue`): 192 bits of the host's dice, in hex — a new one every time a hello is said (the one before
- *   is void from then on). It is kept here and nowhere else — not on the seat, which a host's log may print — and
- *   nothing here writes it anywhere.
+ * - **The word** (`wordOf`): 192 bits of the host's dice, in hex — one a seat, for as long as the seat is (a hello that
+ *   is lost on the way back does not cost the seat its word: the client comes again with the one it has). It is kept
+ *   here and nowhere else — not on the seat, which a host's log may print — and nothing here writes it anywhere.
  * - **Whose it is** (`claim`): compared whole with every word there is (server/door.ts `sameWord`), so the time it
- *   takes says nothing of how near a guess came. A word names one seat: nobody chooses whose seat it takes.
+ *   takes says nothing of how near a guess came. A word names one seat: nobody chooses whose seat it takes, and whoever
+ *   comes with it is that seat's client (its link before it, if still open, is closed).
  * - **How many are held** (`room`): no more than `most` at once, and no more than `perAddress` from one address — so
  *   that nobody keeps a server's places by connecting and dropping. One that would be over leaves at once, as before
  *   there were held seats. A held seat keeps its place among the server's clients.
@@ -65,8 +66,10 @@ export class Holding {
     return !seat.operator || this.o.operators === true;
   }
 
-  /** A new word for client `id`: the one it had is void. */
-  issue(id: number): string {
+  /** Client `id`'s word: the one it has, or — the first time it is asked for — a new one. */
+  wordOf(id: number): string {
+    const had = this.words.get(id);
+    if (had !== undefined) return had;
     let word = "";
     for (let i = 0; i < DRAWS; i++) word += (this.random() >>> 0).toString(16).padStart(8, "0");
     this.words.set(id, word);

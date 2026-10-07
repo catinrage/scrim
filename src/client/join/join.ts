@@ -178,8 +178,14 @@ export interface Joining {
 
 /** How long a server has to answer a hello (ms): a socket that never opens is given up on, not waited for. */
 export const ANSWER_WAIT_MS = 12_000;
-/** A server that has said nothing for this long has lost its link (ms: client/replica-driver.ts `quiet`): the client comes back on another. */
-export const SILENT_MS = 4000;
+/**
+ * A server that has said nothing for this long has lost its link (ms: client/replica-driver.ts `quiet`): the client
+ * comes back on another. Never judged across a stretch the page itself stood still (a program built, a tab hidden):
+ * the server's word waits in the socket meanwhile.
+ */
+export const SILENT_MS = 12_000;
+/** The page stood still this long or more between two looks (ms): what it has not heard yet is not the server's silence. */
+const STOOD_MS = 1000;
 /** How often that is looked at (ms). */
 const LISTEN_EVERY_MS = 250;
 /** Coming back: how long a try has to be answered, and how long after one that failed the next is made (ms). */
@@ -351,19 +357,39 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     listen();
   };
 
+  /**
+   * `fn` once `ms` of the page's waking time have passed: a stretch it stood still (STOOD_MS or more between two looks:
+   * a program built, a tab hidden) is not counted — what came meanwhile is heard first. Returns the way to call it off.
+   */
+  const awake = (fn: () => void, ms: number): (() => void) => {
+    let left = ms;
+    let at = now();
+    let off = later(look, LISTEN_EVERY_MS);
+    function look(): void {
+      const t = now();
+      if (t - at < STOOD_MS) left -= t - at;
+      at = t;
+      if (left <= 0) fn();
+      else off = later(look, LISTEN_EVERY_MS);
+    }
+    return () => off();
+  };
+
   /** Say hello on `end` — for a seat of its own, or (`word`) for the one it had — and hear what comes of it. */
   const open = (end: JoinLink, word: string | null): void => {
     current = end;
     let refused: RefusedMessage | null = null;
     /** The server's hello came by this link: the match is on it. */
     let live = false;
-    const answered = later(
+    // (A try to come back is waited for on the page's waking time: a page that stood still has not heard yet.)
+    const answered = (word !== null ? awake : later)(
       () => {
         if (live || over || current !== end) return;
         current = null;
         if (word !== null) again(env.retryMs ?? RETRY_MS);
         else fail(end.connected === false ? unreachable(url) : { kind: "closed", title: "No answer", message: `The server at ${shownAddress(url)} did not answer in time.` });
-        end.close();
+        // (A try to come back let go as stale, never with a goodbye: the server may have given it the seat, and holds it.)
+        end.close(word !== null ? { code: CLOSE.Stale, reason: "No answer in time" } : undefined);
       },
       word !== null ? ATTEMPT_WAIT_MS : (env.answerWaitMs ?? ANSWER_WAIT_MS),
     );
@@ -408,12 +434,18 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
    * While the match runs: a server that has said nothing for too long has lost its link, whatever the socket says (a
    * cable pulled sends no goodbye) — the link is let go as stale, and the client comes back on another.
    */
+  let looked = now();
+  /** Since when the server's silence counts: the last look after which the page stood still. */
+  let since = now();
   const listen = (): void => {
     later(() => {
       if (over) return;
+      const at = now();
+      if (at - looked >= STOOD_MS) since = at;
+      looked = at;
       const end = current;
       // (Only where there is a seat to come back to: a server that holds none is waited for, as it always was.)
-      if (end && !away && driver.word !== null && driver.hold > 0 && !driver.waiting && driver.quiet >= SILENT_MS) {
+      if (end && !away && driver.word !== null && driver.hold > 0 && !driver.waiting && Math.min(driver.quiet, at - since) >= SILENT_MS) {
         const stale: Closing = { code: CLOSE.Stale, reason: "No word from the server" };
         drop(stale);
         end.close(stale);

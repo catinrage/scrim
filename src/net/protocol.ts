@@ -113,9 +113,8 @@
  * its seat is kept once its link drops (`hold`, s). A client that comes back
  * says its `hello` with that word: refused (`resume`: its place was not kept)
  * or let back into its seat — the server's `hello` follows as to anyone, the
- * match whole as its player may know it, who it is, `resumed`, and a new word
- * (the one it came with is void). A word names one seat of one match, and is
- * never written to a log.
+ * match whole as its player may know it, who it is, `resumed`, and its word
+ * again. A word names one seat of one match, and is never written to a log.
  *
  * **Watching** (D23). A `ready` may ask to watch instead of to play
  * (`watch`), with the side to watch with where the mode's watchers know what

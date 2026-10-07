@@ -41,6 +41,7 @@ import type { AirAim } from "./air-aim";
 import type { Hosted } from "./join/host";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
+import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
 import type { DebugFacts } from "./debug-channel";
@@ -218,6 +219,15 @@ export interface ClientContext {
   readonly deadWatch?: DeadWatch;
   /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts); absent: nobody to tell. */
   watchAs?(ask: WatchAsk): void;
+  // appended (M8b: people come and go — client/systems/spectate.ts, client/systems/link-notice.ts)
+  /**
+   * The player watches a live match by its server's word — it has no soldier (`localId` -1): the side it watches with
+   * (-1: none) — as that side's dead do, through `deadWatch` —, and whether it came late and plays once its mode lets it
+   * in. Null or absent: it plays (or the match is a replay: `watch`).
+   */
+  readonly watcher?: { readonly side: number; readonly waits: boolean } | null;
+  /** How the match's link stands (client/net/link-trouble.ts: quiet, or lost and being come back on); null or absent: it is up. */
+  trouble?(): LinkTrouble | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

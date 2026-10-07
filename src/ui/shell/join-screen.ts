@@ -197,7 +197,7 @@ export class JoinScreen {
       if (option.full) return this.o.sound?.("deny");
       this.focus = answer;
       this.o.sound?.("start");
-      return view.choose(option.side);
+      return view.choose(option.side, option.watch === true);
     }
     const id = this.shown?.answers[answer]?.id as JoinAnswer | undefined;
     if (id) this.answer(id);

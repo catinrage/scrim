@@ -99,7 +99,7 @@ export function held(config: Readonly<Record<string, unknown>> = {}, o: Partial<
       get open() {
         return end?.open ?? false;
       },
-      send: (m, lane) => end?.send(m, lane),
+      send: (m, lane) => (muted ? undefined : end?.send(m, lane)),
       receive: (h) => void (handler = h),
       onClose: (h) => end?.onClose(h),
       close: (why) => end?.close(why),

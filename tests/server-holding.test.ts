@@ -54,15 +54,16 @@ describe("a seat outlives its link", () => {
     // Back on a new link: the same soldier, its player's again, everything on it as the bot kept it.
     const answer = ada.back();
     expect(answer?.t).toBe("hello");
-    expect([ada.hello.resumed, ada.hello.you, ada.hello.resume !== word, ada.driver.resumes]).toEqual([true, kept.id, true, 1]);
+    expect([ada.hello.resumed, ada.hello.you, ada.hello.resume === word, ada.driver.resumes]).toEqual([true, kept.id, true, 1]);
     expect([body.isBot, body.away, body.bot, body.items.map((i) => i.def), body.money, sim.soldier(kept.id) === body]).toEqual([false, undefined, null, kept.items, kept.money, true]);
     h.pass(2 / 64);
     expect([ada.same(), ada.driver.sim.soldier(kept.id)?.items.map((i) => i.def), ada.driver.sim.soldier(kept.id)?.money]).toEqual([true, kept.items, kept.money]);
     expect(h.log.some((l) => l.startsWith('back: "Ada" (client 1)') && l.includes("has its seat again"))).toBe(true);
     expect(h.dedicated.status().held).toBe(0);
-    // The word it came back with is spent: nobody comes in on it.
-    const again = h.join("Mallory", "10.0.0.9");
-    expect(again.back(word)).toMatchObject({ t: "refused", reason: "resume" });
+    // The word is the seat's: whoever comes with it is that seat's client, and the link before it is closed.
+    const first = ada.closed.length;
+    expect(ada.back(word)?.t).toBe("hello");
+    expect([ada.closed.slice(first).map((c) => c.code), ada.you, h.dedicated.match.clients]).toEqual([[CLOSE.Replaced], kept.id, 2]);
   });
 
   test("a link that never comes back is a leave once its time is out: the bot keeps the body, under its own name", () => {

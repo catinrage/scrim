@@ -219,9 +219,9 @@ export class MatchServer {
       // (One that waits is told how the sides stand: its player may ask for one.)
       const sides = seat.waiting ? this.sides?.(this.sim) : undefined;
       if (sides) seat.sides = JSON.stringify(sides);
-      // (Where seats are held, the word to come back with: a new one every hello, the one before void.)
+      // (Where seats are held, the word to come back with: its seat's, for as long as the seat is.)
       const holding = this.people.holding;
-      const word = holding && holding.gives(seat) ? holding.issue(seat.id) : undefined;
+      const word = holding && holding.gives(seat) ? holding.wordOf(seat.id) : undefined;
       const again = { ...(word !== undefined ? { resume: word, hold: holding!.seconds } : {}), ...(resumed ? { resumed: true as const } : {}), ...(seat.watcher ? { watch: seat.side } : {}) };
       const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}), ...(sides ? { sides } : {}), ...again };
       end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.out.snapshotOf(share.state, kept), step: this.made, ...more });
@@ -234,9 +234,9 @@ export class MatchServer {
   /**
    * The client whose word this is comes back on another link (`end`; `from`: where it comes from): it has its seat
    * again — the same soldier, as its mode kept it (sim/presence.ts), or the same place among those who watch — and is
-   * sent its hello there: the match whole as it may know it, and a new word. Its old link, if it never closed, is
-   * closed: whoever holds the word is that client. Null, with nothing done: the word is nobody's — never given, used
-   * already, its seat's time up, or the match started again since.
+   * sent its hello there: the match whole as it may know it, and its word again. Its old link, if it never closed, is
+   * closed: whoever holds the word is that client. Null, with nothing done: the word is nobody's — never given, its
+   * seat's time up, or the match started again since.
    */
   resume(word: unknown, end: LinkEnd<ServerMessage, ClientMessage>, from = ""): SeatView | null {
     if (this.closed) throw new Error("MatchServer.resume: the match has ended");
@@ -532,6 +532,8 @@ export class MatchServer {
 
   private receive(seat: Seat, message: ClientMessage): void {
     if (this.closed) return;
+    // (Whatever it says, its link carries it: a page whose frames are slow answers its echoes late, and is there.)
+    this.latency?.heard(seat);
     this.inbox.push([seat, message]);
     this.drain();
   }

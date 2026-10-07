@@ -46,6 +46,9 @@ export interface SpectateModel {
   readonly waiting: string;
   /** The respawn is ready: its key brings the player back (and Space, where it shares it, is no longer the free camera's). */
   readonly respawn: boolean;
+  // appended (M8b: one who watches a live match — client/systems/spectate.ts)
+  /** A line over whom it follows: one who watches with no soldier — "Watching with Raiders", or when it plays. Absent: none. */
+  readonly note?: string;
 }
 
 /** The label of `action`'s first key (or mouse button, or wheel step) — "—" with none. */
@@ -92,13 +95,14 @@ export function spectateMarkup(m: SpectateModel, b: Bindings = DEFAULT_BINDINGS)
   const rule = `<span class="spec-rule">${escapeHtml(m.rule)}</span>`;
   if (m.mode === "none") return `<p class="spec-wait">${escapeHtml(m.waiting)}</p>`;
   const keys = `<p class="spec-keys">${keysLine(m, b)}</p>`;
+  const note = m.note ? `<p class="spec-note">${escapeHtml(m.note)}</p>` : "";
   if (m.mode === "free" || !m.followed) {
-    return `<p class="spec-head"><span class="spec-what">${m.mode === "free" ? "Free camera" : "Spectating"}</span>${rule}</p>${keys}`;
+    return `${note}<p class="spec-head"><span class="spec-what">${m.mode === "free" ? "Free camera" : "Spectating"}</span>${rule}</p>${keys}`;
   }
   const f = m.followed;
   const color = f.color ? ` style="--team:${escapeHtml(f.color)}"` : "";
   const side = f.side ? `<span class="spec-side">${escapeHtml(f.side)}</span>` : "";
-  return `<p class="spec-head"><span class="spec-what">Spectating</span><b class="spec-name"${color}>${escapeHtml(f.name)}</b>${side}${rule}</p>${vitals(f)}${keys}`;
+  return `${note}<p class="spec-head"><span class="spec-what">Spectating</span><b class="spec-name"${color}>${escapeHtml(f.name)}</b>${side}${rule}</p>${vitals(f)}${keys}`;
 }
 
 export class SpectateBar {

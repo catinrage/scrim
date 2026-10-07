@@ -14,8 +14,9 @@
  *   leaves its body to a bot, or takes it out — server/seating.ts).
  * - **A restart** (`letGo`): every seat held is let go first, while its body is still its own — the restart deals
  *   the soldiers' ids again; after it the watchers are on the roster again (`rewatch`).
- * - **Silence** (`tend`): a client that answers no echo for `SILENT_MS` has lost its link whatever its socket says (a
- *   cable pulled sends no goodbye): its seat is held from then, and its link let go as stale.
+ * - **Silence** (`tend`): a client that says nothing — no command, no answer to an echo — for `SILENT_MS` has lost its
+ *   link whatever its socket says (a cable pulled sends no goodbye): its seat is held from then, and its link let go
+ *   as stale.
  *
  * All of it between two ticks, by the sim's own actions: a server's replay holds who came and went.
  */
@@ -27,8 +28,12 @@ import type { Latency } from "./latency";
 import { watcherId, type Seat } from "./seat";
 import type { Seated, ServerOptions } from "./server-options";
 
-/** A client that answers no echo for this long has lost its link, whatever its socket says (ms): its seat is held from then. */
-export const SILENT_MS = 5000;
+/**
+ * A client that says nothing for this long has lost its link, whatever its socket says (ms): its seat is held from
+ * then. Long enough for a page that stands still for seconds building a program (Windows' FXC: up to 9 s; D16), as
+ * CS waits its own while before it says a player timed out.
+ */
+export const SILENT_MS = 15_000;
 /** One who watches until its mode lets it in is asked for again this often (s of the host's real time). */
 const LATER_EVERY_S = 0.25;
 

@@ -15,13 +15,15 @@
  * Either way the server may answer that the side was not given (it is full):
  * the client waits on, and the pick is shown — again, or for the first time —
  * with the server's own words. It goes once the server has said who the
- * player is.
+ * player is — or that it watches (one who came late into a round of Strike
+ * watches with its side until the next freeze).
  *
  * It is followed once a frame (`follow`): what the server said is read off
  * the game's driver, nothing is waited for with a clock.
  */
 import type { SideCount } from "../../net/protocol";
 import type { TeamsView } from "../../sim/teams/teams";
+import { modeById } from "../../sim/teams/modes";
 import type { SimDriver } from "../driver";
 
 /** What the pick shows (ui/shell/pick-screen.ts prints it). */
@@ -40,17 +42,20 @@ export interface PickView {
   readonly refused: string | null;
   /** A side was asked for and the server has not answered yet. */
   readonly pending: boolean;
-  /** Play for side `side` (a team in play); null: wherever the server puts the player. */
-  choose(side: number | null): void;
+  /** Play for side `side` (a team in play); null: wherever the server puts the player. `watch`: watch the match instead (a spectator). */
+  choose(side: number | null, watch?: boolean): void;
   /** Give up: back to the menu (null: the page has none). */
   readonly leave: (() => void) | null;
+  // appended (M8b: watchers)
+  /** The player may watch instead of playing, with no side — where the mode's watchers may know everything (sim/teams/modes.ts `watchers`). */
+  readonly spectate?: boolean;
 }
 
 /** The game whose player is to be seated, as far as the pick reads it. */
 export interface PickedGame {
-  readonly driver: Pick<SimDriver, "waiting" | "sides" | "sidesSaid" | "you">;
-  readonly sim: { readonly state: TeamsView };
-  enter(side?: number): void;
+  readonly driver: Pick<SimDriver, "waiting" | "sides" | "sidesSaid" | "you" | "watcher">;
+  readonly sim: { readonly state: TeamsView & { readonly mode: { readonly id: string } } };
+  enter(side?: number, watch?: boolean): void;
 }
 
 export interface PickHost {
@@ -102,7 +107,8 @@ export class SidePick {
   follow(): void {
     if (this.done) return;
     const driver = this.game.driver;
-    if (!driver.waiting && (driver.you ?? -1) >= 0) return this.close();
+    // (Seated — or watching by the server's word: one who came late watches with its side until its mode lets it in.)
+    if (!driver.waiting && ((driver.you ?? -1) >= 0 || (driver.watcher ?? null) !== null)) return this.close();
     // (Waiting again after a side was asked for: it was not given.)
     if (driver.waiting && this.pending) this.pending = false;
     const said = driver.sidesSaid ?? 0;
@@ -113,9 +119,9 @@ export class SidePick {
   }
 
   /** The player's choice (the pick's own control, the debug API): the server is told. Nothing while one is on its way. */
-  choose(side: number | null): void {
+  choose(side: number | null, watch = false): void {
     if (this.done || this.pending || !this.game.driver.waiting) return;
-    this.ask(side);
+    this.ask(side, watch);
     if (this.shown) this.print();
   }
 
@@ -126,9 +132,9 @@ export class SidePick {
     if (this.shown) this.hide();
   }
 
-  private ask(side: number | null): void {
+  private ask(side: number | null, watch = false): void {
     this.pending = true;
-    this.game.enter(side ?? undefined);
+    this.game.enter(side ?? undefined, watch);
   }
 
   private print(): void {
@@ -148,8 +154,10 @@ export class SidePick {
       sided: sides?.pick === true,
       refused: sides?.refused ?? null,
       pending: this.pending,
-      choose: (side) => this.choose(side),
+      choose: (side, watch) => this.choose(side, watch),
       leave: this.leave,
+      // (A spectator with no side, where the mode lets a watcher know everything: its own page's game has none to watch.)
+      ...(!this.hosting && (modeById(this.game.sim.state.mode.id).watchers ?? "all") === "all" ? { spectate: true } : {}),
     });
   }
 
