@@ -27,6 +27,12 @@ export const MATCH = { Play: "play", Over: "over" } as const;
 /** The match modes' knobs (their `options`): the score that wins (0: none), the time limit (s; 0: none), the pause between matches (s). */
 export const MATCH_OPTIONS = { scoreLimit: 0, timeLimit: 0, intermission: 10 } as const;
 
+/**
+ * The knobs a match takes at once when they are changed in play (`GameModeDef.retunes`: a server's `mp.fraglimit`,
+ * `mp.timelimit`): `tickMatch` reads the limits off the state every tick, and the next match carries them on.
+ */
+export const MATCH_RETUNES = { scoreLimit: "now", timeLimit: "now" } as const;
+
 /** A match mode's state (`state.mode.state`). Every field is always present. */
 export type MatchState = {
   /** MATCH.Play while it runs, MATCH.Over from its end until the next match begins. */

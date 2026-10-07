@@ -29,7 +29,7 @@ import { startCtf, tickCtf } from "../ctf/match";
 import { ctfSpawn } from "../ctf/spawn";
 import { CTF_MODE, type CtfState } from "../ctf/types";
 import { kitLoadout } from "../items/inventory";
-import { matchOver, playing } from "./match";
+import { MATCH_RETUNES, matchOver, playing } from "./match";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 
@@ -41,6 +41,8 @@ export const CTF: GameModeDef<CtfState> = {
   bots: [3, 4],
   map: "dust-yard",
   options: CTF_OPTIONS,
+  // (Its limits and its wait, changed in play: the match reads them again at once — sim/ctf/match.ts.)
+  retunes: { ...MATCH_RETUNES, respawn: "now" },
   // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)
   setup: (ctx, o) => startCtf(ctx, o),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),

@@ -70,7 +70,7 @@ import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { stepPings, type PingAsk } from "./pings";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
-import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, relationsOf, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
+import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, modeOf, relationsOf, retuneMode, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { restock } from "./items/inventory";
@@ -383,7 +383,24 @@ export class Sim implements SimContext {
         const s = this.soldier(a.id);
         return s ? shopOf(this, s, a.type, a.item) : NOBODY;
       }
+      case "setModeOptions":
+        return this.retune(a.options);
     }
+  }
+
+  /**
+   * The mode's knobs changed in play (the `setModeOptions` action): those the mode in play has go over the match's own —
+   * what a restart and the next match start from — and the mode takes what it says it takes now (sim/teams/modes.ts
+   * `retunes`). False: it has none of them.
+   */
+  private retune(options: Readonly<Record<string, number>>): boolean {
+    const own = modeOf(this).options ?? {};
+    const taken: Record<string, number> = {};
+    for (const [knob, value] of Object.entries(options)) if (Object.hasOwn(own, knob)) taken[knob] = value;
+    if (Object.keys(taken).length === 0) return false;
+    this.knobs = { ...this.knobs, ...taken };
+    retuneMode(this, taken);
+    return true;
   }
 
   /**

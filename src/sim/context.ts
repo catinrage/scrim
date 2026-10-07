@@ -11,6 +11,7 @@ import type { SimHooks } from "./hooks";
 import type { Known, KnownEntity, KnownSoldier, KnownState } from "./known";
 import type { Judging } from "./rewind";
 import type { SimState } from "./state";
+import type { ModeOptions } from "./teams/modes";
 import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
 
@@ -78,6 +79,13 @@ export interface SimContext {
    * strikes at once meets them where they stood then. Null or absent: nobody's — the present.
    */
   readonly judging?: Judging | null;
+  // appended (M9: a mode's knobs changed in play — the `setModeOptions` action)
+  /**
+   * The mode's knobs as the match has them now (sim/sim.ts `modeOptions`: its own over the mode's defaults, and what
+   * `setModeOptions` changed since): what a mode that reads them again at its next round reads (Strike's). Absent: a
+   * context that has none to give (a prediction's).
+   */
+  readonly modeOptions?: ModeOptions;
 }
 
 /** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */

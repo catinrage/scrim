@@ -34,7 +34,7 @@ import { STRIKE_KITS, STRIKE_OPTIONS, STRIKE_PRACTICE_OPTIONS, STRIKE_TEAMS } fr
 import { spawnInTurn, spawnSpot } from "../respawn";
 import { buy, refund } from "../strike/buy";
 import { payKill } from "../strike/economy";
-import { joinStrike, startStrike, tickStrike } from "../strike/round";
+import { joinStrike, startStrike, STRIKE_RETUNES, tickStrike } from "../strike/round";
 import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";
@@ -54,6 +54,7 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone.
     rules: { infiniteAmmo: false, spawnProtection: 0 },
     options,
+    retunes: STRIKE_RETUNES,
     bots: STRIKE_BOTS,
     // Its own map: two sites, three lanes (src/maps/dust-strike/).
     map: "dust-strike",

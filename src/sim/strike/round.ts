@@ -46,14 +46,45 @@ const EPSILON = 1e-9;
 /** Has the phase's clock run out (false for a phase no clock ends)? */
 const due = (now: number, st: Readonly<StrikeState>): boolean => st.phaseEnds >= 0 && now >= st.phaseEnds - EPSILON;
 
-/** A match as it begins (the mode's `setup`): the first round's freeze, the sides as the mode names them, nothing handed out for free. */
-export function startStrike(ctx: SimContext, o: ModeOptions): StrikeState {
+/** The knobs of Strike's state, as the mode's options `o` make them (content/strike.ts STRIKE_OPTIONS under them). */
+type StrikeKnobs = Pick<StrikeState, "scoreLimit" | "rounds" | "freezeTime" | "roundTime" | "overTime" | "buyTime" | "startMoney" | "maxMoney" | "freeMoney" | "buyAnywhere">;
+
+function strikeKnobs(o: ModeOptions): StrikeKnobs {
   const knob = (k: keyof typeof STRIKE_OPTIONS): number => Math.max(0, o[k] ?? STRIKE_OPTIONS[k]);
   const scoreLimit = Math.max(1, Math.floor(knob("scoreLimit")));
-  const rounds = knob("rounds") >= 1 ? Math.floor(knob("rounds")) : Math.max(1, 2 * (scoreLimit - 1));
+  return {
+    scoreLimit,
+    rounds: knob("rounds") >= 1 ? Math.floor(knob("rounds")) : Math.max(1, 2 * (scoreLimit - 1)),
+    freezeTime: knob("freezeTime"),
+    roundTime: knob("roundTime"),
+    overTime: knob("overTime"),
+    buyTime: knob("buyTime"),
+    startMoney: Math.min(knob("startMoney"), knob("maxMoney")),
+    maxMoney: knob("maxMoney"),
+    freeMoney: knob("freeMoney") > 0 ? 1 : 0,
+    buyAnywhere: knob("buyAnywhere") > 0 ? 1 : 0,
+  };
+}
+
+/** Every knob of Strike, changed in play (a server's `mp.*`: the `setModeOptions` action), is taken as the next round begins. */
+export const STRIKE_RETUNES: Readonly<Record<keyof StrikeKnobs, "round">> = {
+  scoreLimit: "round",
+  rounds: "round",
+  freezeTime: "round",
+  roundTime: "round",
+  overTime: "round",
+  buyTime: "round",
+  startMoney: "round",
+  maxMoney: "round",
+  freeMoney: "round",
+  buyAnywhere: "round",
+};
+
+/** A match as it begins (the mode's `setup`): the first round's freeze, the sides as the mode names them, nothing handed out for free. */
+export function startStrike(ctx: SimContext, o: ModeOptions): StrikeState {
+  const knobs = strikeKnobs(o);
   const now = ctx.state.time;
-  const freezeTime = knob("freezeTime");
-  const buyTime = knob("buyTime");
+  const { freezeTime, buyTime } = knobs;
   // A restart in the second half kept the teams as they stood: the Raiders attack first again.
   firstSides(ctx.state, STRIKE_TEAMS);
   // What is carried is bought: the map's racks and item spawns hand out nothing.
@@ -66,16 +97,7 @@ export function startStrike(ctx: SimContext, o: ModeOptions): StrikeState {
     phaseEnds: now + freezeTime,
     buyUntil: buyTime > 0 ? now + freezeTime + buyTime : -1,
     half: 1,
-    scoreLimit,
-    rounds,
-    freezeTime,
-    roundTime: knob("roundTime"),
-    overTime: knob("overTime"),
-    buyTime,
-    startMoney: Math.min(knob("startMoney"), knob("maxMoney")),
-    maxMoney: knob("maxMoney"),
-    freeMoney: knob("freeMoney") > 0 ? 1 : 0,
-    buyAnywhere: knob("buyAnywhere") > 0 ? 1 : 0,
+    ...knobs,
     losses: teams.map(() => STRIKE_ECONOMY.lossStart),
     funds: teams.map(() => 0),
     history: [],
@@ -181,6 +203,8 @@ function endMatch(ctx: SimContext, st: StrikeState, team: number, why: string): 
 
 /** The round's end has run: the match is over, or the next round begins (the sides swapped first, after the half's last). */
 function afterRound(ctx: SimContext, st: StrikeState): void {
+  // The knobs as the match has them now: what was changed in play is taken here, as the next round comes (STRIKE_RETUNES).
+  if (ctx.modeOptions) Object.assign(st, strikeKnobs(ctx.modeOptions));
   const teams = ctx.state.teams;
   let leader = -1;
   let tied = false;

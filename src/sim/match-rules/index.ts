@@ -14,7 +14,7 @@
 import { Registry } from "../registry";
 import { gameSpawnProtection } from "../spawn-guard";
 import { DEFAULT_RULES, type SimRules } from "../state";
-import { modes, type GameModeDef, type ModeOptions } from "../teams/modes";
+import { knobTakes, modes, type GameModeDef, type ModeOptions } from "../teams/modes";
 import { RULE_DEFS } from "./defs";
 import type { MatchRuleDef, RuleFormat, RuleValue, RuleValues } from "./types";
 
@@ -79,6 +79,26 @@ export function ruleDefault(def: MatchRuleDef, mode: string | GameModeDef): Rule
 export function liveIn(def: MatchRuleDef, mode: string | GameModeDef): boolean {
   const m = modeOf(mode);
   return m !== undefined && knobOf(def, m) === null && def.rule !== undefined && def.startOnly !== true;
+}
+
+/** The knob of `mode` rule `def` lands on (its `options` key), or null: it lands on the rules, or the mode has none of it. */
+export const knobIn = (def: MatchRuleDef, mode: string | GameModeDef): string | null => {
+  const m = modeOf(mode);
+  return m ? knobOf(def, m) : null;
+};
+
+/**
+ * When a change of rule `def` in play takes effect in `mode` (a server's `mp.*`): "now" — a field of the rules (a
+ * `setRules` action), or a knob the mode's clock re-reads (`GameModeDef.retunes`); "round" — a knob the mode takes at
+ * its next round (Strike's); "match" — from the next match (a rule read only as a match is made, a knob the mode takes
+ * no other way).
+ */
+export function ruleTakes(def: MatchRuleDef, mode: string | GameModeDef): "now" | "round" | "match" {
+  const m = modeOf(mode);
+  if (!m) return "match";
+  const knob = knobOf(def, m);
+  if (knob !== null) return knobTakes(m, knob);
+  return def.rule !== undefined && def.startOnly !== true ? "now" : "match";
 }
 
 const roundTo = (v: number, step: number, min: number): number => (step > 0 ? Math.round((min + Math.round((v - min) / step) * step) * 1e6) / 1e6 : v);

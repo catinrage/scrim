@@ -214,6 +214,27 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * habit); false: the wait is served whole (Capture the Flag: a defender who falls at its flag is not back on it at once).
    */
   readonly hurry?: false;
+  // appended (M9: a server's console — `mp.*` on a mode's knobs: the `setModeOptions` action)
+  /**
+   * When a knob changed in play takes effect, by knob (its `options` key): "now" — the field of its state that bears
+   * the knob's name is set at once (a match's clock re-reads its limit: sim/teams/match.ts); "round" — the mode reads
+   * its knobs again as its next round begins (Strike's: sim/strike/round.ts). A knob not named: from the next match
+   * (a restart starts from the knobs as they stand).
+   */
+  readonly retunes?: Readonly<Record<string, "now" | "round">>;
+}
+
+/** When a change of knob `knob` takes effect in a match of mode `m` (`GameModeDef.retunes`): "now", "round", or "match" — the next one. */
+export const knobTakes = (m: Pick<GameModeDef, "retunes">, knob: string): "now" | "round" | "match" => (m.retunes && Object.hasOwn(m.retunes, knob) ? m.retunes[knob]! : "match");
+
+/**
+ * The knobs `knobs` were changed in play (the `setModeOptions` action, applied): what the mode takes at once of them
+ * — each "now" knob whose name is a number field of its state (`retunes`) is that field from here.
+ */
+export function retuneMode(ctx: { readonly state: Pick<SimState, "mode"> }, knobs: ModeOptions): void {
+  const m = modeOf(ctx);
+  const st = ctx.state.mode.state;
+  for (const [knob, value] of Object.entries(knobs)) if (knobTakes(m, knob) === "now" && typeof st[knob] === "number") st[knob] = value;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */
