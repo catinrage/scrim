@@ -47,6 +47,7 @@ import { wisp } from "./synth-light";
 import { raise } from "./synth-raise";
 import { hedge } from "./synth-hedge";
 import { bomb } from "./synth-strike";
+import { armour } from "./synth-armour";
 import { flag } from "./synth-ctf";
 import { clip } from "./synth-clip";
 import { beacon } from "./synth-beacon";
@@ -192,6 +193,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   hedge,
   // appended (Strike's bomb)
   bomb,
+  // appended (body armour)
+  armour,
   // appended (an en-bloc clip thrown out: a Garand's ping)
   clip,
   // appended (Beacon: the lantern, the light's stings and ticks)

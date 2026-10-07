@@ -293,6 +293,15 @@ export class SoldierRig {
     this.actions.toggle = state === "start" ? { at, dur: time, item, mode } : null;
   }
 
+  /**
+   * A blast vest arming (sim/armour/vest.ts): its trigger up in the off fist for the `time` s of the hold (and a
+   * moment over: it goes off at the end), or — `time` 0: let go of, or gone off — the hands back to what they held.
+   */
+  onTrigger(at: number, time: number): void {
+    if (time > 0) this.actions.kit = { at, dur: time + 0.25, hands: "trigger", off: false };
+    else if (this.actions.kit?.hands === "trigger") this.actions.kit = null;
+  }
+
   /** A swing (`item`: what swung it — a shield's bash thrusts the plate, rig/shield-arm.ts; anything else swings the blade in hand). */
   onMelee(at: number, heavy: boolean, item?: ItemId): void {
     if (lookOf(item)?.swing === "bash") this.actions.bash = at;

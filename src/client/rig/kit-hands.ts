@@ -21,7 +21,10 @@
  *   last thrusting it up at the sky;
  * - `raise` (a wand that raises the dead): held out low over what it calls,
  *   the open left hand under it, both drawn slowly up as if lifting it out of
- *   the ground.
+ *   the ground;
+ * - `trigger` (a blast vest arming): the gun dropped low in the right hand,
+ *   the off fist with the trigger in it brought up before the face and thrust
+ *   higher as the hold runs out.
  *
  * Keyed on the channel's own fraction (0..1), so they fit any channel time —
  * but for `work`, whose blows keep their own beat however long it takes.
@@ -182,6 +185,13 @@ const RAISE_L: HandKeys = [
   [1, onBody(0.3, -0.15, 1.36)],
 ];
 
+/** A blast vest's trigger: the off fist up before the face, then thrust higher; the gun dropped low meanwhile. */
+const TRIGGER_L: HandKeys = [
+  [0.32, onBody(0.3, -0.13, 1.47)],
+  [1, onBody(0.34, -0.08, 1.63)],
+];
+const DROPPED: GunOffset = { forward: -0.08, right: 0.04, up: -0.16, yaw: -0.2, pitch: -0.55 };
+
 const scratch: KitLayer = { gun: { ...NO_OFFSET }, action: 0, mag: MAG_STATE.In, left: null, right: null, kneel: 0 };
 
 function dip(out: GunOffset, u: number): void {
@@ -250,6 +260,17 @@ export function kitLayer(a: KitAction, u: number, support: WPoint | null): KitLa
       out.left = keyHand(u, RAISE_L);
       out.right = keyHand(u, RAISE_R);
       break;
+    case "trigger": {
+      out.left = keyHand(u, [[0, home], ...TRIGGER_L]);
+      out.right = null;
+      const k = Math.min(1, u / 0.3);
+      out.gun.forward = DROPPED.forward * k;
+      out.gun.right = DROPPED.right * k;
+      out.gun.up = DROPPED.up * k;
+      out.gun.yaw = DROPPED.yaw * k;
+      out.gun.pitch = DROPPED.pitch * k;
+      break;
+    }
   }
   return out;
 }

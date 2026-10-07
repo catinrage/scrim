@@ -14,7 +14,7 @@ describe("the armour's line", () => {
     const s = addAt(sim, 10.5, 4.5);
     expect(armourHud(s, sim.state.tick)).toBeNull();
     sim.give(s.id, "plate-carrier");
-    expect(armourHud(s, sim.state.tick)).toEqual({ name: "Plate carrier", state: "", hint: "", arming: -1 });
+    expect(armourHud(s, sim.state.tick)).toEqual({ name: "Plate carrier", item: "plate-carrier", state: "", hint: "", arming: -1 });
     s.alive = false;
     expect(armourHud(s, sim.state.tick)).toBeNull();
   });
@@ -34,7 +34,7 @@ describe("the armour's line", () => {
     const sim = rangeSim();
     const s = addAt(sim, 10.5, 4.5);
     sim.give(s.id, "blast-vest");
-    expect(armourHud(s, sim.state.tick)).toEqual({ name: "Blast vest", state: "", hint: DETONATE_HINT, arming: -1 });
+    expect(armourHud(s, sim.state.tick)).toEqual({ name: "Blast vest", item: "blast-vest", state: "", hint: DETONATE_HINT, arming: -1 });
     expect(DETONATE_HINT).toBe("[Y] Hold to detonate");
     runTicks(sim, 20, () => new Map([[s.id, cmd({ buttons: BUTTON.Detonate })]]));
     expect(armourHud(s, sim.state.tick)!.arming).toBeCloseTo((19 * TICK_DT) / 0.6, 9);

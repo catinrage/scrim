@@ -46,5 +46,5 @@ export const STEALTH_LOOK: ArmourLook = {
     { model: "armour-stealth-spine", on: "chest" },
     { model: "armour-stealth-visor", on: "head" },
   ],
-  stealth: { still: 0.2, moving: 0.4, rate: 7, bend: 0.045, lens: 0.42, ripple: { reach: 1.6, bend: 0.05, life: 0.55, every: 1.4 } },
+  stealth: { rate: 7, bend: 0.45, lens: 0.5, ripple: { reach: 1.4, bend: 0.22, life: 0.6, every: 1.4 } },
 };

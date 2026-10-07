@@ -42,7 +42,7 @@ import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
-import { ARMOUR_MATERIALS, ARMOUR_MODELS } from "./armour";
+import { ARMOUR_MATERIALS, ARMOUR_MODELS } from "./armour/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);

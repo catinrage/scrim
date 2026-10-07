@@ -293,9 +293,10 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   clip: ["clip"],
   // A flag captured (Capture the Flag): a sting in the head.
   flag: ["flag"],
-  // Body armour's (sim/armour/): the armour looks' track's sounds, none yet.
-  armour: [],
-  vest: [],
+  // Body armour's (sim/armour/; audio/synth-armour.ts): the local player's piece put on, a vest's beeps; thorns bite in
+  // the blow's own sound.
+  armour: ["armour"],
+  vest: ["armour"],
   thorns: [],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],

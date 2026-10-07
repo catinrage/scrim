@@ -486,24 +486,113 @@
   }
 }
 
-/* Body armour worn (ui/armour-hud.ts), at its least: its name, what its cloak says, a blast vest's hint and arming bar.
-   (Its finished look is the armour looks' track's.) */
+/*
+ * Body armour worn (ui/armour-hud.ts), under health and armour on the vitals' block: the piece's icon in bone, its
+ * name in the HUD's small capitals; while it hides its wearer a cool tag ("Cloaked", "Hidden") with a sheen running
+ * over it — the suit is on —; a blast vest's hint, and while it arms a red bar that fills to the moment it goes off,
+ * the whole line trembling harder as it fills.
+ */
 .hud-armour {
+  --arming: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.7rem;
-  margin-top: 0.45rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.55rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-soft);
   text-shadow: var(--legible);
 }
 
+.armour-glyph .glyph {
+  display: block;
+  width: 3.1rem;
+  height: 0.97rem;
+  fill: var(--bone);
+  filter: drop-shadow(0 0 5px rgba(201, 216, 210, 0.3)) drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
+}
+
+.armour-name {
+  color: var(--bone);
+}
+
 .armour-state {
-  color: var(--amber-hot);
+  position: relative;
+  padding: 0.08rem 0.45rem;
+  border: 1px solid rgba(140, 222, 230, 0.55);
+  border-radius: 2px;
+  color: #bdf3f6;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  background: linear-gradient(100deg, rgba(120, 220, 230, 0) 30%, rgba(170, 245, 250, 0.32) 50%, rgba(120, 220, 230, 0) 70%) 0 0 / 260% 100%;
+  animation: armour-sheen 2.4s linear infinite;
+  overflow: hidden;
+}
+
+@keyframes armour-sheen {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -130% 0;
+  }
+}
+
+.armour-hint {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
 }
 
 .bar--arming {
   flex-basis: 100%;
-  margin-top: 0.2rem;
+  height: 5px;
+  margin-top: 0.3rem;
+  background: rgba(255, 70, 60, 0.16);
+  box-shadow:
+    0 0 0 1px rgba(255, 80, 64, 0.35),
+    0 1px 3px rgba(12, 7, 2, 0.6);
+}
+
+.bar--arming::before {
+  display: none;
+}
+
+.bar--arming > i {
+  background: linear-gradient(90deg, #8f1010, var(--blood) 70%, #ffd0b0);
+  box-shadow: 0 0 calc(6px + 12px * var(--arming)) var(--blood-glow);
+  transition: none;
+}
+
+/* Arming: the name and the hint go red, and the line shakes — harder, the nearer it is. */
+.hud-armour.is-arming .armour-name,
+.hud-armour.is-arming .armour-hint {
+  color: #ff8a80;
+}
+
+.hud-armour.is-arming .armour-glyph .glyph {
+  fill: var(--blood);
+  filter: drop-shadow(0 0 8px var(--blood-glow));
+}
+
+.hud-armour.is-arming {
+  animation: armour-tremble 0.07s steps(2) infinite;
+}
+
+@keyframes armour-tremble {
+  0% {
+    transform: translate(calc(-1.6px * var(--arming)), calc(0.8px * var(--arming)));
+  }
+  100% {
+    transform: translate(calc(1.6px * var(--arming)), calc(-0.8px * var(--arming)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .armour-state,
+  .hud-armour.is-arming {
+    animation: none;
+  }
 }

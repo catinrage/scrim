@@ -1,36 +1,58 @@
 /**
- * Body armour's looks, at their functional least (sim/content/armour.ts): every piece has a look, so the Give list, the
- * kill feed and a piece lying on the floor show something — one icon for all of them (a vest, front on) and a pouch's
- * model where one lies. Its real looks (each piece's model, its icon, how it is drawn on a body, the stealth suit's
- * see-through picture, the ghillie's colours) are the armour looks' track's: this file is theirs to replace.
+ * Body armour's item looks (sim/content/armour.ts): each piece's look — what lies on the floor (pickups.ts), its icon
+ * (icons.ts), its chip's short name — and how a body wearing it is drawn (`armour`: the family files' looks, drawn by
+ * client/rig/armour-draw.ts). Worn and never held: its hold and its draw sound are a kit item's, never used.
+ *
+ * In the items' order (APPEND ONLY).
  */
-import type { IconDef, ItemLook } from "../types";
+import type { ArmourLook } from "./types";
+import type { ItemLook } from "../types";
+import type { BlastExtra } from "../deployables/looks";
+import { PROTECTION_LOOKS } from "./protection";
+import { JUGGERNAUT_LOOK } from "./juggernaut";
+import { STEALTH_LOOK } from "./stealth";
+import { GHILLIE_LOOK } from "./ghillie";
+import { EOD_LOOK } from "./eod";
+import { RIOT_LOOK } from "./riot";
+import { THORNS_LOOK } from "./thorns";
+import { EXO_LOOK } from "./exo";
+import { BLAST_LOOK } from "./blast";
 
-/** The pieces, by id, with the short name a chip prints. */
-const PIECES: readonly (readonly [id: string, short: string])[] = [
-  ["vest-light", "Vest"],
-  ["plate-carrier", "Plates"],
-  ["heavy-armour", "Heavy"],
-  ["juggernaut", "Jugg"],
-  ["stealth-suit", "Stealth"],
-  ["ghillie-suit", "Ghillie"],
-  ["eod-suit", "EOD"],
-  ["riot-gear", "Riot"],
-  ["thorns-vest", "Thorns"],
-  ["exo-suit", "Exo"],
-  ["blast-vest", "Blast"],
+export { ARMOUR_ICONS } from "./icons";
+
+/** Each piece's body look, by the item's id. */
+const BODY: Readonly<Record<string, ArmourLook>> = Object.fromEntries([...PROTECTION_LOOKS, JUGGERNAUT_LOOK, STEALTH_LOOK, GHILLIE_LOOK, EOD_LOOK, RIOT_LOOK, THORNS_LOOK, EXO_LOOK, BLAST_LOOK].map((l) => [l.id, l]));
+
+/** The pieces, in the items' order, with the short name a chip prints and the model each lies as. */
+const PIECES: readonly (readonly [id: string, short: string, model: string])[] = [
+  ["vest-light", "Vest", "armour-pickup-vest-light"],
+  ["plate-carrier", "Plates", "armour-pickup-plate-carrier"],
+  ["heavy-armour", "Heavy", "armour-pickup-heavy"],
+  ["juggernaut", "Jugg", "armour-pickup-juggernaut"],
+  ["stealth-suit", "Stealth", "armour-pickup-stealth"],
+  ["ghillie-suit", "Ghillie", "armour-pickup-ghillie"],
+  ["eod-suit", "EOD", "armour-pickup-eod"],
+  ["riot-gear", "Riot", "armour-pickup-riot"],
+  ["thorns-vest", "Thorns", "armour-pickup-thorns"],
+  ["exo-suit", "Exo", "armour-pickup-exo"],
+  ["blast-vest", "Blast", "armour-pickup-blast"],
 ];
 
-/** The one icon they share (64 × 20): a vest front on — its shoulders, its neck cut, its plate. */
-export const ARMOUR_ICONS: readonly IconDef[] = [{ id: "armour", path: "M24 2H29Q32 6 35 2H40L46 6V18H18V6ZM27 8H37V15H27Z" }];
-
-export const ARMOUR_LOOKS: readonly ItemLook[] = PIECES.map(([id, short]) => ({
+export const ARMOUR_LOOKS: readonly ItemLook[] = PIECES.map(([id, short, model]) => ({
   id,
-  model: "defuse-kit",
+  model,
   hold: "grenade",
   reload: "none",
   fire: "none",
   sound: { draw: "grenade", clatter: 0.4 },
-  icon: "armour",
+  icon: id,
   short,
+  armour: BODY[id]!,
 }));
+
+/**
+ * What a blast vest's blast adds to the stock one (client/systems/deployables-blasts.ts): the column of smoke and dust
+ * every big charge throws — its widest ring, its heaviest debris, its scorch — and the fragments its charges were
+ * packed with, raking the ground round it.
+ */
+export const ARMOUR_BLAST_EXTRAS: readonly BlastExtra[] = [{ id: "blast-vest", column: true, fragments: true }];

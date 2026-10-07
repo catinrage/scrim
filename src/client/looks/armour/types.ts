@@ -63,15 +63,14 @@ export interface ArmourPiece {
 }
 
 /**
- * A stealth suit's cloak (client/armour-wear.ts `cloakOf`): to an enemy its wearer is a glassy trace of itself — `still`
- * of it left to see standing still, `moving` on the move (the sim's), all of it for a while after it fires —, its edges
- * catching the light, the air over it bending (the shock pass's lens: `bend`, its radius `lens` m), a ripple sent
- * out as it moves or is hit; to its wearer and its friends it is solid, its weave's sheen running over it.
+ * A stealth suit's cloak (client/armour-wear.ts, client/systems/armour-fx.ts): to an enemy its wearer is a glassy trace
+ * of itself — as see-through as the sim says (`Soldier.stealth`: a fifth of it left standing still, two fifths on the
+ * move, all of it a while after it fires), eased at `rate` (1/s) —, its edges catching the light, the air over it
+ * bending (a heat haze of the shock pass `lens` m round, as strong as `bend` × how hidden it is: 1 a fire's), a ripple
+ * running out of it as it moves and when it is hit; to its wearer and its friends it is solid, its weave's sheen
+ * running over it.
  */
 export interface StealthLook {
-  readonly still: number;
-  readonly moving: number;
-  /** How fast what shows follows the sim's (1/s). */
   readonly rate: number;
   readonly bend: number;
   readonly lens: number;
