@@ -247,7 +247,8 @@ describe("actions", () => {
   });
 
   test("a debug operation that throws on the server throws from the client's dispatch, and the server plays on", () => {
-    const { server, driver } = serve(YARD);
+    // (A debug operation is its page's harness's alone: server/policy.ts.)
+    const { server, driver } = serve(YARD, { harness: true });
     expect(() => driver.dispatch({ type: "debug", op: "mines.plant", args: ["ap-mine", 9999, 5, 5, 0] })).toThrow("No soldier 9999 to own the mine");
     // An operation there is none of answers nothing, as it does on a sim in the page.
     expect(driver.dispatch({ type: "debug", op: "no-such-op", args: [] })).toBeUndefined();

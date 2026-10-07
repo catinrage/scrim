@@ -223,17 +223,31 @@ function asCommand(steps: readonly (Command | null)[]): Command | null {
   return { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: 0, slot: -1, steps };
 }
 
+/** How a client's steps are judged beside what they say (`stepsTaken`). */
+export interface StepJudging {
+  /** The oldest picture they are judged by, in ticks (Infinity: the sim's cap alone). */
+  readonly cap: number;
+  /** Is there a soldier `id`? */
+  readonly exists: (id: number) => boolean;
+}
+
+const ANY: StepJudging = { cap: Number.POSITIVE_INFINITY, exists: () => true };
+
 /**
  * What the ticks a client ran on tick `tick` (`ran`, from `CommandBuffer.take`) give the soldiers they drive, into
  * `out`: its own soldier `own` each step judged by the picture it was given by — as old as it was, and as many ticks
  * older as it was run late (sim/rewind.ts: the sim holds it to its cap) —; any other it names (`operator`: a debug
  * puppet, a body left idle — none in `driven`, which some other client is at the controls of) at the present.
  * `drives`: the soldiers its last commands named, kept here — a tick that brought none, or a wait, is theirs.
+ * `judging` (M8b hardening): how old a picture the client's link can have shown it (`cap`, ticks: its measured delay —
+ * a step run late no older either), and the soldiers there are (`exists`: an operator's puppet is one of them; a
+ * client that watches drives nobody, its "-1" none).
  */
-export function stepsTaken(ran: readonly Slot[], tick: number, own: number, operator: boolean, driven: ReadonlySet<number>, drives: Set<number>, out: Map<number, Command>): void {
+export function stepsTaken(ran: readonly Slot[], tick: number, own: number, operator: boolean, driven: ReadonlySet<number>, drives: Set<number>, out: Map<number, Command>, judging: StepJudging = ANY): void {
   // (Nothing of a client that has sent nothing yet, or drives nobody: the sim's rule for those it would.)
   if (drives.size === 0 && ran.every((slot) => slot.commands === null)) return;
-  const mine = (id: number): boolean => id === own || (operator && !driven.has(id));
+  const { cap, exists } = judging;
+  const mine = (id: number): boolean => (id === own && id >= 0) || (operator && !driven.has(id) && exists(id));
   // The usual: its own tick, on time, its commands alone.
   const first = ran.length === 1 ? ran[0]! : null;
   if (first?.commands) {
@@ -242,7 +256,7 @@ export function stepsTaken(ran: readonly Slot[], tick: number, own: number, oper
     for (const [id, command] of commands) {
       if (!mine(id)) continue;
       drives.add(id);
-      out.set(id, judgedBy(command, id === own ? age : Number.NaN));
+      out.set(id, judgedBy(command, id === own ? Math.min(age, cap) : Number.NaN));
     }
     return;
   }
@@ -256,7 +270,7 @@ export function stepsTaken(ran: readonly Slot[], tick: number, own: number, oper
         drives.add(id);
         let list = steps.get(id);
         if (!list) steps.set(id, (list = []));
-        list.push(judgedBy(command, id === own ? slot.age + (tick - slot.tick) : Number.NaN));
+        list.push(judgedBy(command, id === own ? Math.min(slot.age + (tick - slot.tick), cap) : Number.NaN));
       }
     } else for (const list of steps.values()) list.push(null);
   }

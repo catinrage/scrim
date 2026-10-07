@@ -45,3 +45,6 @@ export async function readBuildInfo(root = ROOT, now = new Date()): Promise<Buil
 
 /** What the bundler defines for a build's modules to read their number (src/core/build-info.ts SCRIM_BUILD). */
 export const buildDefine = (info: BuildInfo): Record<string, string> => ({ SCRIM_BUILD: JSON.stringify(JSON.stringify(info)) });
+
+/** What the bundler defines for the debug harness (src/core/debug-gate.ts): a check build has it; a release does not. */
+export const harnessDefine = (checks: boolean): Record<string, string> => ({ "globalThis.SCRIM_DEBUG_API": checks ? "true" : "false" });

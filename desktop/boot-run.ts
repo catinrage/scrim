@@ -15,7 +15,7 @@ import type { GlErrorReport, ProgramFailureReport } from "../src/client/boot/tim
 import type { FrameReport } from "./frame-report";
 import type { SoundRun } from "./sound-report";
 import type { WindowState } from "./window-state";
-import { appProcesses, bothPaths, EXE_NAME, installDir, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
+import { appProcesses, bothPaths, CHECK_PACKAGED_DIR, EXE_NAME, onWindowsDrive, PACKAGED_DIR, powershell, type WinPath } from "./windows";
 
 /** How much sooner than the run's own timeout the app gives up waiting for its programs (s). */
 const APP_GIVES_UP_S = 20;
@@ -111,18 +111,20 @@ export interface AppTarget {
 
 /**
  * The app to run: the folder given (SCRIM_BOOT_APP_DIR: a packaged app that is not installed, named as Windows or as
- * WSL names it), else the installed one. One on WSL's own file system runs from a copy in the scratch folder: Windows
- * reaches WSL's files as a network share, slow to start a 250 MB exe from and not where an installed app runs.
+ * WSL names it), else the check app (`bun run desktop:build:check`: CHECK_PACKAGED_DIR). One on WSL's own file system
+ * runs from a copy in the scratch folder: Windows reaches WSL's files as a network share, slow to start a 250 MB exe
+ * from and not where an installed app runs.
  * A string says why there is no app to run.
  */
 export async function locateApp(given: string | undefined, scratch: Scratch): Promise<AppTarget | string> {
+  // (By default the check app: a release — the installed one, release/Scrim-win32-x64 — has no debug harness for a
+  // check to read its page by: src/core/debug-gate.ts.)
   if (!given) {
-    const dir = await installDir();
-    if (existsSync(`${dir.wsl}/${EXE_NAME}`)) return { dir, copyOf: null };
-    return `no ${dir.win}\\${EXE_NAME}: run \`bun run desktop:build && bun run desktop:install\` first — or check the packaged app without installing it: SCRIM_BOOT_APP_DIR=${PACKAGED_DIR} bun run desktop:check`;
+    if (existsSync(`${CHECK_PACKAGED_DIR}/${EXE_NAME}`)) given = CHECK_PACKAGED_DIR;
+    else return `no ${CHECK_PACKAGED_DIR}/${EXE_NAME}: run \`bun run desktop:build:check\` first (a check app: the debug harness in its page — the installed app, a release, has none)`;
   }
   const dir = await bothPaths(given);
-  if (!existsSync(`${dir.wsl}/${EXE_NAME}`)) return `no ${EXE_NAME} in ${given} (SCRIM_BOOT_APP_DIR): \`bun run desktop:build\` packages ${PACKAGED_DIR}/`;
+  if (!existsSync(`${dir.wsl}/${EXE_NAME}`)) return `no ${EXE_NAME} in ${given} (SCRIM_BOOT_APP_DIR): \`bun run desktop:build:check\` packages ${CHECK_PACKAGED_DIR}/ (\`bun run desktop:build\`, a release: ${PACKAGED_DIR}/)`;
   return onWindowsDrive(dir.win) ? { dir, copyOf: null } : { dir: scratch.appCopy, copyOf: dir.wsl };
 }
 

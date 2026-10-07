@@ -44,12 +44,12 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
   const z = w.muzzleZ;
   const shotIndex = h.shotCount++;
   const cone = coneOf(h, action, smath.hypot(w.vx, w.vy), runSpeedOf(def, h.scope), w.steady, w.aimDist);
-  const { center, rays } = shotDirections(w.jitterId, h, action, w.aim, shotIndex, cone);
+  const { center, rays } = shotDirections(ctx.state.salt, w.jitterId, h, action, w.aim, shotIndex, cone);
   let aim = rays[0] ?? center;
   let dist = w.aimDist;
   // A round that lands somewhere round its aim point (a mortar's: sim/items/dispersion.ts), aimed there instead.
   if (action.dispersion) {
-    const off = dispersionOffset(action.dispersion, w.aimDist, w.jitterId, shotIndex, spot);
+    const off = dispersionOffset(action.dispersion, w.aimDist, ctx.state.salt, w.jitterId, shotIndex, spot);
     const tx = w.x + smath.cos(aim) * w.aimDist + off.x;
     const ty = w.y + smath.sin(aim) * w.aimDist + off.y;
     aim = smath.atan2(ty - w.y, tx - w.x);

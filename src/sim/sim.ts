@@ -78,6 +78,7 @@ import { restock } from "./items/inventory";
 import { resetLoadout } from "./loadout";
 import { PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
+import { cleanSalt } from "./random";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -101,6 +102,9 @@ export interface SimOptions {
    * Neither: none — a bare sim's rules stay as they are given.
    */
   env?: EnvSetup;
+  // appended (M8b hardening: sim/random.ts `spreadJitter`)
+  /** The match's spread key (`SimState.salt`: SALT_WORDS words of its server's dice); absent or not one: none. Kept through a restart. */
+  salt?: readonly number[];
 }
 
 /** The teams a sim is made with: the mode's (the sandbox's two by default) unless `opts` names others. */
@@ -198,6 +202,8 @@ export class Sim implements SimContext {
     const mode = modeById(opts.mode ?? DEFAULT_MODE);
     this.knobs = { ...mode.options, ...opts.modeOptions };
     this.state = createState(this.seedValue, { ...DEFAULT_RULES, ...mode.rules, ...opts.rules }, teamSetup(opts, mode), mode.id);
+    const salt = cleanSalt(opts.salt);
+    if (salt) this.state.salt = salt;
     // Its environment, when its mode or its options give one: the rules that follow are written before anyone joins.
     if (mode.env || opts.env) {
       this.state.env = createEnv({ ...mode.env, ...opts.env }, this.state.rules);
@@ -594,7 +600,10 @@ export class Sim implements SimContext {
     const teams: TeamSetup = { teams: this.state.teams.map((t) => ({ ...t, score: 0 })), relations: this.state.relations };
     // The environment stays as it is, like the rules: the same hour, the same weather, the ground as wet.
     const env = this.state.env;
+    // (And its spread's key: the match's, whatever round of it.)
+    const salt = this.state.salt;
     Object.assign(this.state, createState(this.seed, this.state.rules, teams, this.state.mode.id));
+    if (salt) this.state.salt = salt;
     // (Whoever was taken out while its player was away is not of the new match: sim/presence.ts.)
     delete this.state.bench;
     this.state.env = env;

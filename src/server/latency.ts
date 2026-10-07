@@ -50,6 +50,16 @@ export class Echoes {
     for (let i = 0; i < this.at.length; i++) if (now - this.at[i]! <= LATENCY_WINDOW_MS && this.took[i]! < best) best = this.took[i]!;
     return best === Number.POSITIVE_INFINITY ? null : Math.min(LATENCY_MOST, Math.max(0, Math.round(best)));
   }
+
+  /**
+   * The slowest round trip of the window that ends at `now` (ms, `LATENCY_MOST` at most; null: none): the link's delay
+   * with its jitter — how old a picture its player can honestly have been shown (server/match-server.ts: the rewind).
+   */
+  worst(now: number): number | null {
+    let most = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < this.at.length; i++) if (now - this.at[i]! <= LATENCY_WINDOW_MS && this.took[i]! > most) most = this.took[i]!;
+    return most === Number.NEGATIVE_INFINITY ? null : Math.min(LATENCY_MOST, Math.max(0, most));
+  }
 }
 
 /** Keys for a host that hands in no dice of its own (a test, a match in its player's page): a client could work them out, and nothing rides on it there. */

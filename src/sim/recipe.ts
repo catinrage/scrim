@@ -84,6 +84,9 @@ export interface MatchRecipe {
   readonly options?: MatchOptions;
   /** The seed (default: the sandbox's). */
   readonly seed?: number;
+  // appended (M8b hardening)
+  /** The spread's key (sim/random.ts `spreadJitter`: its server's dice; default: none). A replay of the match has it. */
+  readonly salt?: readonly number[];
 }
 
 /** A match built: its sim, and the ids of the players it was built with, in their order. */
@@ -145,6 +148,7 @@ export function createMatch(recipe: MatchRecipe): Match {
     ...(o.freeForAll ? { relations: freeForAll(o.teams?.length ?? mode.teams.length) } : {}),
     ...(o.modeOptions ? { modeOptions: o.modeOptions } : {}),
     env: matchEnv(mode, o),
+    ...(recipe.salt !== undefined ? { salt: recipe.salt } : {}),
   });
   const players = (o.players ?? []).map((p) => sim.addSoldier(p).id);
   addBots(sim, recipe.bots ?? mode.bots ?? []);

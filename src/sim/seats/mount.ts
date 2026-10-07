@@ -40,7 +40,16 @@ export function newMount(uids: ItemUids, def: MountDef, yaw: number): MountState
     yaw,
     aimDist: 20,
     latched: false,
+    brass: 0,
   };
+}
+
+/** The most rounds a brass pile counts: past every layer a look piles (client/looks/emplacements/looks.ts `brass`). */
+export const BRASS_MOST = 1000;
+
+/** Mount `m` fired the rounds its hands counted since `before` (its `shotCount` then): its brass pile shows them. */
+export function pileBrass(m: MountState, before: number): void {
+  if (m.shotCount > before) m.brass = Math.min(BRASS_MOST, m.brass + (m.shotCount - before));
 }
 
 /** A point of a frame at (x, y) turned `angle`: its `p` in world axes (x forward, y right). */

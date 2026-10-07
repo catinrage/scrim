@@ -103,7 +103,7 @@ describe("a gun whose crew the eye cannot see", () => {
     h.tick();
     m.yaw = -0.3;
     m.item.heat = 0.9;
-    m.shotCount = 400;
+    m.brass = 400;
     const hidden = gun();
     expect(hidden.params[3]).toBeCloseTo(0.4, 4);
     expect(hidden.params[11]).toBeCloseTo(0, 5);

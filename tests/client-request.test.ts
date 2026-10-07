@@ -45,7 +45,8 @@ describe("asking, and hearing the answer when it is known", () => {
     const heard: unknown[] = [];
     here.driver.request({ type: "give", id: here.driver.you, item: "scattergun" }, (done) => void heard.push(done));
     expect(heard).toEqual([true]);
-    const there = serve(YARD, ELSEWHERE);
+    // (A debug operation is its page's harness's: server/policy.ts.)
+    const there = serve(YARD, { ...ELSEWHERE, harness: true });
     const me = there.driver.you;
     const order: string[] = [];
     there.replica.events.on("give", () => void order.push("event"));
@@ -250,7 +251,8 @@ describe("the backdrop's guards", () => {
 
 describe("a debug helper's operation", () => {
   test("answers at once where the match is stepped in the page — throwing what it throws — and as a promise where its server is elsewhere", async () => {
-    const here = serve(YARD);
+    // (A debug operation is its page's harness's: server/policy.ts.)
+    const here = serve(YARD, { harness: true });
     const ctx = (r: Request, d = here.driver.dispatch) => ({ dispatch: d, request: r });
     const now = debugOp(ctx(here.driver.request), "mines.plant", "ap-mine", here.driver.you, 5, 5, 0, {});
     expect(typeof now).toBe("number");
@@ -258,7 +260,7 @@ describe("a debug helper's operation", () => {
     expect(() => debugOp(ctx(here.driver.request), "mines.plant", "ap-mine", 9999, 5, 5, 0, {})).toThrow("No soldier 9999 to own the mine");
     // A bare context: its dispatch's answer.
     expect(typeof debugOp({ dispatch: requestBy(here.driver.dispatch) as never }, "mines.clear")).toBe("undefined");
-    const there = serve(YARD, ELSEWHERE);
+    const there = serve(YARD, { ...ELSEWHERE, harness: true });
     const later = debugOp(ctx(there.driver.request, there.driver.dispatch), "mines.plant", "ap-mine", there.driver.you, 5, 5, 0, {});
     const failing = debugOp(ctx(there.driver.request, there.driver.dispatch), "mines.plant", "ap-mine", 9999, 5, 5, 0, {});
     expect([later instanceof Promise, failing instanceof Promise]).toEqual([true, true]);

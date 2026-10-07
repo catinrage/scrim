@@ -32,6 +32,7 @@
  * of the match it makes, unless it is told not to (`record: false`), plays a
  * replay, or the match is nobody's (a backdrop, which asks for it).
  */
+import { DEBUG_API } from "../core/debug-gate";
 import { loopback, type LoopbackCopy } from "../net/loopback";
 import type { ClientMessage, ServerMessage } from "../net/protocol";
 import { MatchServer, type ServerOptions } from "../server/match-server";
@@ -122,7 +123,8 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   // (No `copy` of its own unless asked: the tests' default may be the wire — tests/as-on-a-wire.ts.)
   const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
   // (On a link that takes time the server has a clock, the link's own: it times its client's round trip by it.)
-  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback, ...(o.net ? { now: () => link.now } : {}) });
+  // (Its operator is the page's own debug harness only where the build has one: src/core/debug-gate.ts.)
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback, ...(o.net ? { now: () => link.now } : {}), harness: DEBUG_API });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;

@@ -134,8 +134,10 @@ describe("heard", () => {
     expect(heard).toHaveLength(1);
     // What `heardOf` makes of the shot (sim/sounds.ts) — its gun and its aim, nothing of its magazine or its burst — less whose it is.
     const { tick, seq, ...rec } = heard[0]!;
-    expect(rec).toEqual({ ...heardOf({ type: "shot", ...fired })!, by: -1 });
-    expect(rec).toEqual({ of: "shot", x: hidden.x + 0.6, y: hidden.y, z: 1.2, by: -1, item: "carbine", angle: 0 });
+    // (M8b hardening: from about where it rang out — a metre's grid —, with no aim: what the ear has of it.)
+    const { angle: _aim, ...sounded } = heardOf({ type: "shot", ...fired })!;
+    expect(rec).toEqual({ ...sounded, x: Math.round(fired.x), y: Math.round(fired.y), z: Math.round(fired.z), by: -1 });
+    expect(rec).toEqual({ of: "shot", x: Math.round(hidden.x + 0.6), y: Math.round(hidden.y), z: 1, by: -1, item: "carbine" });
     // Its stamp is the shot's: the tick it happened in, its number in that tick.
     const real = served.events.find((e) => e.type === "shot")!;
     expect([tick, seq]).toEqual([real.tick, real.seq]);
@@ -152,7 +154,7 @@ describe("heard", () => {
     // (Its end makes no sound: nothing comes of it.)
     sim.emit("reload", { soldierId: hidden.id, weapon: "carbine", stage: "done" });
     served.step();
-    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "reload", x: 26.5, y: 16.5, z: 0, by: -1, item: "carbine", stage: "magOut" }]);
+    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "reload", x: 27, y: 17, z: 0, by: -1, item: "carbine", stage: "magOut" }]);
     expect(got(served.frame(me.id), "reload")).toEqual([]);
     // Fourteen metres off, the wall between: still in a reload's reach — a wall muffles a sound, it does not lose it.
     Object.assign(me, { x: 12.5, y: 16.5 });
@@ -176,11 +178,11 @@ describe("heard", () => {
     sim.emit("step", { soldierId: hidden.id, x: 26.5, y: 16.5, foot: 1, surface: "sand", speed: 5, loud: true });
     sim.emit("step", { soldierId: hidden.id, x: 26.5, y: 16.5, foot: 0, surface: "sand", speed: 2, loud: false });
     served.step();
-    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "step", x: 26.5, y: 16.5, z: 0, by: -1, foot: 1, surface: "sand", speed: 5 }]);
+    expect(got(served.frame(me.id), "sound")).toMatchObject([{ of: "step", x: 27, y: 17, z: 0, by: -1, foot: 1, surface: "sand", speed: 5 }]);
     expect(got(served.frame(me.id), "step")).toEqual([]);
   });
 
-  test("what a body my team sees does is seen with it — its shot and the blow that lands on it too, though I see neither place", () => {
+  test("what a body my team sees does is not seen by me: the radar has the body, my ears what it does — its shot put down to it", () => {
     const { sim, served, me, mate, hidden } = scene();
     // My friend stands where it sees the one behind the wall; I do not.
     Object.assign(mate, { x: hidden.x + 6, y: hidden.y, aim: Math.PI });
@@ -192,12 +194,14 @@ describe("heard", () => {
     sim.emit("hit", { targetId: hidden.id, targetKind: "soldier", attackerId: -1, source: "world", damage: 5, armourDamage: 0, hpLeft: 95, headshot: false, x: hidden.x, y: hidden.y, z: 1, angle: 0, zone: "torso" });
     served.step();
     const f = served.frame(me.id);
-    // (The body moves with them — its arms kick, it flinches —; my client's own fog keeps the flash and the blood undrawn.)
-    expect(got(f, "shot")).toMatchObject([{ soldierId: hidden.id, mag: 17 }]);
-    expect(got(f, "dryfire")).toMatchObject([{ soldierId: hidden.id }]);
-    expect(got(f, "hit")).toMatchObject([{ targetId: hidden.id, hpLeft: 95 }]);
-    expect(got(f, "sound")).toEqual([]);
-    expect(got(f, "heard")).toEqual([]);
+    // (M8b hardening: team sight is the radar's — where the body is, which way it faces. What happens on it is heard, as
+    // anything out of my sight is: its shot as the record an ear gets, put down to the body I know; the rest as heard.)
+    expect(got(f, "shot")).toEqual([]);
+    expect(got(f, "dryfire")).toEqual([]);
+    expect(got(f, "hit")).toEqual([]);
+    expect(got(f, "sound")).toMatchObject([{ of: "shot", x: Math.round(hidden.x + 0.6), y: Math.round(hidden.y), z: 1, by: hidden.id, item: "carbine" }]);
+    expect(got(f, "sound")[0]).not.toHaveProperty("angle");
+    expect(got(f, "heard").map((h) => h.of)).toEqual(["dryfire", "hit"]);
   });
 
   test("a sound is put to the body that made it only where the player knows that body — one it hears all along: what that body does out of sight is that body's sound", () => {

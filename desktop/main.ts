@@ -27,6 +27,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SERVER_EXE } from "../server/program";
 import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
+import { DEBUG_API } from "../src/core/debug-gate";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
@@ -188,7 +189,9 @@ function start(): void {
       .then(() => {
         const trace = opts.bootTrace ? { categories: opts.bootTrace, file: join(userData, TRACE_FILE) } : null;
         const frames = opts.bootOffscreen === "always" ? false : opts.bootOffscreen === "boot" ? () => bringOnScreen(win) : true;
-        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, sound: opts.bootSound, timeoutMs: opts.bootTimeoutS * 1000 }, log);
+        // (The dev server's page has the debug harness; the bundled one, in a check app alone: src/core/debug-gate.ts.)
+        const harness = dev || DEBUG_API;
+        return runBootReport(win, reportTo, info, { trace, frames, net: opts.bootNet, sound: opts.bootSound, timeoutMs: opts.bootTimeoutS * 1000, harness }, log);
       })
       .catch((err: unknown) => log(`boot report failed: ${message(err)}`))
       .finally(() => app.quit());

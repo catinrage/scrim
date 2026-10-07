@@ -80,8 +80,9 @@ export interface ServerOptions {
   readonly bases?: "expected" | "acknowledged";
   /**
    * The host's dice: a number nobody outside can foresee, 0 .. 2³² − 1 — for what a client must not work out
-   * beforehand (the key of an echo: server/latency.ts). A server process hands in the system's; absent: numbers a
-   * client could work out (a test, a match in its player's own page: nothing rides on them there).
+   * beforehand (the key of an echo: server/latency.ts; the match's spread key, drawn as a recipe's match is made:
+   * sim/random.ts `spreadJitter`). A server process hands in the system's; absent: numbers a client could work out (a
+   * test, a match in its player's own page: nothing rides on them there), and no spread key.
    */
   readonly random?: () => number;
   /**
@@ -99,4 +100,11 @@ export interface ServerOptions {
   readonly console?: (seat: SeatView, request: ConsoleRequest) => void;
   /** The server's cheats are on (`sv.cheats`): a guest may use the sandbox's tools too, where the mode has them (server/acting.ts). Absent: never. */
   readonly cheats?: () => boolean;
+  // appended (M8b: hardening — server/policy.ts)
+  /**
+   * Its operator is the debug harness of the page that steps it (client/listen.ts, in a dev or check build alone:
+   * src/core/debug-gate.ts): it may ask for anything — a debug operation, the tools in a mode that has none. Absent: the
+   * operator is held to the mode's tools and rules as everyone is, and nobody's debug operation is taken.
+   */
+  readonly harness?: boolean;
 }
