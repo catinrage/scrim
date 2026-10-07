@@ -34,7 +34,8 @@ import { STRIKE_KITS, STRIKE_OPTIONS, STRIKE_PRACTICE_OPTIONS, STRIKE_TEAMS } fr
 import { spawnInTurn, spawnSpot } from "../respawn";
 import { buy, refund } from "../strike/buy";
 import { payKill } from "../strike/economy";
-import { joinStrike, startStrike, STRIKE_RETUNES, tickStrike } from "../strike/round";
+import { joinStrike, startStrike, tickStrike } from "../strike/round";
+import { STRIKE_RETUNES } from "./retunes";
 import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";

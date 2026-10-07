@@ -29,7 +29,8 @@ import { startCtf, tickCtf } from "../ctf/match";
 import { ctfSpawn } from "../ctf/spawn";
 import { CTF_MODE, type CtfState } from "../ctf/types";
 import { kitLoadout } from "../items/inventory";
-import { MATCH_RETUNES, matchOver, playing } from "./match";
+import { matchOver, playing } from "./match";
+import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 

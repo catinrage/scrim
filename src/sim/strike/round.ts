@@ -66,20 +66,6 @@ function strikeKnobs(o: ModeOptions): StrikeKnobs {
   };
 }
 
-/** Every knob of Strike, changed in play (a server's `mp.*`: the `setModeOptions` action), is taken as the next round begins. */
-export const STRIKE_RETUNES: Readonly<Record<keyof StrikeKnobs, "round">> = {
-  scoreLimit: "round",
-  rounds: "round",
-  freezeTime: "round",
-  roundTime: "round",
-  overTime: "round",
-  buyTime: "round",
-  startMoney: "round",
-  maxMoney: "round",
-  freeMoney: "round",
-  buyAnywhere: "round",
-};
-
 /** A match as it begins (the mode's `setup`): the first round's freeze, the sides as the mode names them, nothing handed out for free. */
 export function startStrike(ctx: SimContext, o: ModeOptions): StrikeState {
   const knobs = strikeKnobs(o);

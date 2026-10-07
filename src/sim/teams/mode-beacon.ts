@@ -26,7 +26,8 @@ import { startBeacon, tickBeacon } from "../beacon/rules";
 import { BEACON_MODE, type BeaconState } from "../beacon/types";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
-import { MATCH_RETUNES, matchOver, playing } from "./match";
+import { matchOver, playing } from "./match";
+import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 

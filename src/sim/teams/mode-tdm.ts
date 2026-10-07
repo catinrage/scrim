@@ -14,7 +14,8 @@ import { SANDBOX_TEAMS } from "../content/teams";
 import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
-import { clearScores, MATCH_RETUNES, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
+import { MATCH_RETUNES } from "./retunes";
+import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 
