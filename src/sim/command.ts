@@ -111,7 +111,19 @@ export interface Command {
    * DROP_GEAR_ANY — the first piece of equipment carried, worn in a slot or not (a lockpick, a defuse kit). Absent: none.
    */
   dropGear?: number;
+  // appended (late commands are run, not dropped: server/command-buffer.ts)
+  /**
+   * Present: this command is no step of its own — the soldier takes these steps this tick instead, in order, each a
+   * tick of its own for it (its move, its hands, its buttons; the world's tick is the same), null one that brought no
+   * command (the sim's rule for a missing one); none: it takes no step this tick at all, and waits. A server's to
+   * write (a player's own commands that came late, run as they come — never more than `STEPS_MOST` a tick); what is
+   * in the command beside it is not read.
+   */
+  steps?: readonly (Command | null)[];
 }
+
+/** The most steps one command may carry (`Command.steps`): a soldier never takes more than this many in a tick. */
+export const STEPS_MOST = 8;
 
 /** `Command.dropGear`'s "the first piece of equipment carried" (0..WORN_SLOTS.length - 1 name a worn slot). */
 export const DROP_GEAR_ANY = WORN_SLOTS.length;
@@ -219,6 +231,22 @@ function buildOf(b: BuildOrder | undefined): { build?: BuildOrder } {
 function pingOf(p: PingCommand | undefined): { ping?: PingCommand } {
   if (!p || indexIn(p.kind, PINGS.size) < 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return {};
   return { ping: { kind: p.kind, x: p.x, y: p.y, target: indexIn(p.target, Number.MAX_SAFE_INTEGER) } };
+}
+
+/**
+ * The steps a command carries (`Command.steps`), checked: undefined when it carries none (it is a step itself); else
+ * the first `STEPS_MOST` of them, each made safe (a step carries no steps of its own) or null — anything that is no
+ * command is a step that brought none.
+ */
+export function stepsOf(c: Command): (Command | null)[] | undefined {
+  const steps = (c as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return undefined;
+  const out: (Command | null)[] = [];
+  for (let i = 0; i < steps.length && i < STEPS_MOST; i++) {
+    const step: unknown = steps[i];
+    out.push(step !== null && typeof step === "object" ? sanitizeCommand(step as Command) : null);
+  }
+  return out;
 }
 
 // appended (the sim boundary, M3.5: the missing-command policy; `CommandSet` in sim/sim.ts states it)

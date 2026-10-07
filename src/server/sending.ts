@@ -230,7 +230,8 @@ export class Sending {
     const buffer = seat.commands;
     const arrived = buffer.report();
     const lead = arrived ? (rounded ? Math.round(arrived.lead * 2 ** LEAD_PLACES) / 2 ** LEAD_PLACES : arrived.lead) : 0;
-    const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead } : {}) };
+    const pending = buffer.pending;
+    const timing = { step, ack: buffer.ack, held: buffer.held, ...(arrived ? { of: arrived.of, lead } : {}), ...(pending > 0 ? { pending } : {}) };
     const events = this.events(seat, rounded ? eventsAtPrecision(fresh, rounded) : fresh, datagram, count);
     // Its number, and its events': said where the client's own count may not be the server's (a state before it was lost).
     const numbers = datagram || !seat.counted ? { count, said: this.first } : {};

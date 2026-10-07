@@ -33,7 +33,7 @@ import { hearEvent } from "./bot-senses";
 import { recordHistories } from "./history";
 import { recordTrails, type Judging } from "./rewind";
 import { botCommands } from "./bots";
-import { sanitizeCommand, type Command } from "./command";
+import { sanitizeCommand, stepsOf, type Command } from "./command";
 import type { SimContext } from "./context";
 import { createDummies } from "./dummies";
 import { createRacks } from "./drops";
@@ -668,33 +668,13 @@ export class Sim implements SimContext {
       const wasAlive = st.soldiers.map((s) => s.alive);
       const asks = this.pingAsks;
       asks.length = 0;
-      const hold = st.rules.commandHold;
       st.soldiers.forEach((s, i) => {
         const given = commands.get(s.id) ?? bots.get(s.id);
-        const cmd = sanitizeCommand(given ?? missingCommand(s, hold));
-        // A human's command is remembered while the rules hold missing ones (`CommandSet`).
-        if (given && hold > 0 && !s.isBot) {
-          s.lastCommand = cmd;
-          s.missed = 0;
-        }
-        // Given by a picture that was some ticks old (sim/rewind.ts; never a bot's): what its step strikes at once is
-        // judged against the others as they stood then — and from the first such command on, the trails are kept.
-        const back = s.isBot ? undefined : cmd.rewind;
-        if (back === undefined) this.judging = null;
-        else {
-          if (st.trailsFrom === undefined) st.trailsFrom = st.tick;
-          this.judged.id = s.id;
-          this.judged.at = st.tick - back;
-          this.judging = this.judged;
-        }
-        if (frozen) standStill(this, s);
-        else if (s.alive) stepSoldier(this, s, cmd);
-        else if (!wasAlive[i]) stepDead(this, s, cmd);
-        this.judging = null;
-        s.buttons = cmd.buttons;
-        world.touch(s);
-        // A ping (the dead ping too, as in Dota): placed once everyone has moved and the teams have looked.
-        if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
+        // A command that carries steps (`Command.steps`: a player's late ones, run as they come): each, in order —
+        // none, and the soldier waits.
+        const steps = given === undefined ? undefined : stepsOf(given);
+        if (steps === undefined) this.soldierStep(s, given, frozen, wasAlive[i]!, asks);
+        else for (const step of steps) this.soldierStep(s, step ?? undefined, frozen, wasAlive[i]!, asks);
       });
       // The summons' lives run down; the fallen ones' remains go (sim/summons/summon.ts).
       stepSummons(this);
@@ -717,6 +697,39 @@ export class Sim implements SimContext {
     } finally {
       world.endStep();
     }
+  }
+
+  /**
+   * One step of soldier `s` within the tick (`tick`): under `given` — or, none given, its command when none came (a
+   * human's last held a while: `CommandSet`). `wasAlive`: it was alive as the tick began.
+   */
+  private soldierStep(s: Soldier, given: Command | undefined, frozen: boolean, wasAlive: boolean, asks: PingAsk[]): void {
+    const st = this.state;
+    const hold = st.rules.commandHold;
+    const cmd = sanitizeCommand(given ?? missingCommand(s, hold));
+    // A human's command is remembered while the rules hold missing ones (`CommandSet`).
+    if (given && hold > 0 && !s.isBot) {
+      s.lastCommand = cmd;
+      s.missed = 0;
+    }
+    // Given by a picture that was some ticks old (sim/rewind.ts; never a bot's): what its step strikes at once is
+    // judged against the others as they stood then — and from the first such command on, the trails are kept.
+    const back = s.isBot ? undefined : cmd.rewind;
+    if (back === undefined) this.judging = null;
+    else {
+      if (st.trailsFrom === undefined) st.trailsFrom = st.tick;
+      this.judged.id = s.id;
+      this.judged.at = st.tick - back;
+      this.judging = this.judged;
+    }
+    if (frozen) standStill(this, s);
+    else if (s.alive) stepSoldier(this, s, cmd);
+    else if (!wasAlive) stepDead(this, s, cmd);
+    this.judging = null;
+    s.buttons = cmd.buttons;
+    this.world.touch(s);
+    // A ping (the dead ping too, as in Dota): placed once everyone has moved and the teams have looked.
+    if (cmd.ping) asks.push({ soldier: s, ping: cmd.ping });
   }
 
   /** The canonical hash of the whole state (sim/hash.ts): equal hashes ⇔ (almost surely) equal states, on either side of a wire. */

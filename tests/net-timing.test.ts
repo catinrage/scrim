@@ -84,20 +84,28 @@ function play(lag: LagOptions, seconds: number, fps = 60, filtered = false): Pla
   let me = -1;
   let misplaced = 0;
   let heldEarly = 0;
+  let client: NetClient | null = null;
   const step = sim.step.bind(sim);
   sim.step = (commands: CommandSet, actions) => {
     const tick = world.server.steps + 1;
-    const mark = commands.get(me)?.aimDist;
-    if (mark !== undefined) {
-      marks.push(tick);
-      if (mark !== markOf(tick)) misplaced++;
-    }
+    // Of the player's ticks, those this one runs (server/command-buffer.ts: its own on time; late ones as they come,
+    // a few a tick, after waiting for them): each with the mark of the tick it was sampled for.
+    const pending = client ? world.server.commandsOf(client.seat)!.pending : 0;
+    const given = commands.get(me);
+    const ran = given?.steps ?? (given ? [given] : []);
+    ran.forEach((c, i) => {
+      if (!c) return;
+      const of = tick - pending - (ran.length - 1 - i);
+      marks.push(of);
+      if (c.aimDist !== markOf(of)) misplaced++;
+    });
     step(commands, actions);
+    // The server's body after the last of the player's ticks it has run.
     const s = sim.soldier(me)!;
-    truth.set(tick, { x: s.x, y: s.y });
+    truth.set(tick - pending, { x: s.x, y: s.y });
   };
   const script = twitchy(5);
-  const client = world.join({ lag, fps, play: (tick) => script(tick) });
+  client = world.join({ lag, fps, play: (tick) => script(tick) });
   me = client.you;
   const prediction = client.driver.timing!.prediction!;
   const corrections: number[] = [];
@@ -173,16 +181,16 @@ describe("the player's own soldier, predicted, against the server's", () => {
     expect(p.held).toBeLessThanOrEqual(3);
   }, 60_000);
 
-  test("ping 100 ± 10 with 2 % loss, on one stream: a lost message stalls the commands behind it — the server holds the last, and the corrections are eased", () => {
+  test("ping 100 ± 10 with 2 % loss, on one stream: a lost message stalls the commands behind it — the server waits for them and runs them as they come, and the prediction stays exact", () => {
     const p = play({ ping: 100, jitter: 10, loss: 0.02 }, SECONDS);
     expectOnceInOrder(p);
     expect(p.resent).toBeGreaterThan(SECONDS);
-    // A sixth of the ticks are made on a held command (the spike: 15 %): the stream's doing, which no repeat mends.
-    expect(p.held / p.ticks).toBeGreaterThan(0.08);
-    expect(p.held / p.ticks).toBeLessThan(0.25);
-    expect(p.exact / p.predicted).toBeGreaterThan(0.8);
-    // The spike's corrections were 0.6 m at the 99th percentile here: each state brings a small one now, eased as it comes.
-    expect(p99(p.corrections)).toBeLessThan(0.15);
+    // A sixth of the ticks were made on a held command here once (the spike: 15 %), every late command dropped: now
+    // none is, and the player's ticks are the server's, one for one, as on a clean link.
+    expect(p.held).toBe(0);
+    expect(p.exact / p.predicted).toBeGreaterThan(0.95);
+    // The spike's corrections were 0.6 m at the 99th percentile here, and 120 mm while late commands were dropped.
+    expect(p99(p.corrections)).toBeLessThan(0.02);
   }, 60_000);
 
   test("a guest, sent only what its player may know: as exact — the command the server holds for it is the one it sent last", () => {
