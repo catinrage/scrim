@@ -55,6 +55,41 @@ function onServer(name: string, token?: string) {
   return { c, dedicated, log, flush, ask };
 }
 
+describe("what the server's console does to a page on it", () => {
+  test("a change of map: the page joins the server again at once, on the side it had; a kick: the failure screen says so", () => {
+    const w = onServer("Ada", "sesame");
+    w.flush();
+    const before = w.c.game();
+    const seat = (): number => w.dedicated.match.joined[0]?.soldier ?? -1;
+    const team = w.dedicated.match.sim.soldier(seat())!.team;
+    w.dedicated.run("changelevel dust-valley");
+    for (let i = 0; i < 6; i++) {
+      w.flush();
+      w.dedicated.advance(0);
+    }
+    const after = w.c.game();
+    expect([w.c.h.session.screen, after === before, after.sim.map.data.def.id]).toEqual(["playing", false, "dust-valley"]);
+    expect(w.dedicated.match.sim.soldier(seat())?.team).toBe(team);
+    expect([after.guest, w.dedicated.match.joined[0]?.operator]).toEqual([false, true]);
+    // Put out: the failure screen, with the operator's words.
+    const bo = onServer("Bo");
+    bo.dedicated.run("kick Bo enough");
+    bo.flush();
+    expect([bo.c.h.session.screen, bo.c.h.session.failed]).toEqual(["failed", { kind: "kicked", title: "Kicked", message: "Kicked: enough." }]);
+  });
+
+  test("the server's say: a line of the HUD's feed (its words escaped) and of the scrollback", async () => {
+    const { rowHtml } = await import("../src/ui/killfeed");
+    const w = onServer("Bo");
+    w.dedicated.run("say <b>gg</b> all");
+    w.flush();
+    const admin = w.c.game().admin!;
+    expect([admin.saidCount, admin.since(0)]).toEqual([1, ["<b>gg</b> all"]]);
+    const row = rowHtml({ killer: "", killerTeam: -1, victim: "Server", victimTeam: -1, assister: "", assisterTeam: -1, flashAssist: false, source: "", local: false, self: false, age: 0, said: "<b>gg</b> all" }, () => null);
+    expect(row).toBe('<span class="feed-name feed-name--server">Server</span><span class="feed-said">&lt;b&gt;gg&lt;/b&gt; all</span>');
+  });
+});
+
 describe("the page's console on a server", () => {
   test("as its operator: the server's commands and variables run on the server, and their output comes back", () => {
     const w = onServer("Ada", "sesame");

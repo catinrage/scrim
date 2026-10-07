@@ -384,7 +384,7 @@ export class Shell implements MenuHandle {
         // The session asks the server (client/session `join`): the menu stands behind its join screen until the
         // server has answered, and is here again if it does not.
         this.opts.named?.(effect.name);
-        this.opts.play({ ...this.opts.page, join: { address: effect.address, name: effect.name } });
+        this.opts.play({ ...this.opts.page, join: { address: effect.address, name: effect.name, ...(effect.password !== undefined ? { password: effect.password } : {}) } });
         return;
       case "host": {
         // The session has it hosted and joins it as its host (client/session): the menu stands behind the join screen

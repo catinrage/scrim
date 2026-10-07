@@ -27,6 +27,9 @@ import type { BackdropReadout } from "../../client/backdrop/director";
 import type { GameEntry } from "./games";
 import { ADDRESS_MAX, shownAddress } from "../../net/address";
 import { PLAYER_NAME_MAX } from "../../net/protocol";
+
+/** The longest password the Join screen takes (a server's `sv.password` is no longer). */
+const PASSWORD_MAX = 64;
 import { HostPanel } from "./host-view";
 import { RULES_FIELD } from "./rules";
 import { RulesColumn } from "./rules-view";
@@ -76,6 +79,8 @@ export class ShellView {
   /** Join a server: the two lines to type on, Connect, and the addresses remembered. */
   private readonly address: KitInput;
   private readonly name: KitInput;
+  /** The server's password, when it asks for one (shown as dots). */
+  private readonly password: KitInput;
   private readonly connect: HTMLButtonElement;
   private readonly recents: HTMLButtonElement[];
   private readonly facts: Record<"games" | "setup" | "hosts", HTMLElement>;
@@ -141,16 +146,17 @@ export class ShellView {
       key: (action) => act({ type: "nav", action }),
     });
     // Join a server: what is typed goes to the model as it is typed; the lines' own keys move the focus as any device does.
-    const line = (field: "address" | "name", row: number, max: number): KitInput =>
+    const line = (field: "address" | "name" | "password", row: number, max: number): KitInput =>
       new KitInput({ point: () => act({ type: "point", row }), change: (text) => act({ type: "type", field, text }), key: (action) => act({ type: "nav", action }) }, max);
     this.address = line("address", JOIN_ROW.address, ADDRESS_MAX);
     this.name = line("name", JOIN_ROW.name, PLAYER_NAME_MAX);
+    this.password = line("password", JOIN_ROW.password, PASSWORD_MAX).conceal();
     this.connect = slabButton("Connect");
     this.connect.classList.add("shell-start", "shell-connect");
     this.connect.addEventListener("pointermove", () => act({ type: "point", row: JOIN_ROW.connect }));
     this.connect.addEventListener("click", () => act({ type: "press", row: JOIN_ROW.connect }));
     const lines = el("div", "shell-rows shell-lines");
-    lines.append(this.address.root, this.name.root);
+    lines.append(this.address.root, this.name.root, this.password.root);
     const recent = el("div", "shell-recents");
     this.recents = recentOf(data).map((url, i) => {
       const b = el("button", "shell-recent");
@@ -266,7 +272,7 @@ export class ShellView {
 
   /** A line of Join a server has the keyboard: what is typed is its text, and the menu's own keys stand back. */
   get typing(): boolean {
-    return this.address.typing || this.name.typing || this.host.typing;
+    return this.address.typing || this.name.typing || this.password.typing || this.host.typing;
   }
 
   /** The menu itself, or the settings page over it. */
@@ -322,9 +328,11 @@ export class ShellView {
     const draft = draftOf(state);
     this.address.render({ label: "Address", text: draft.address, hint: "host:port" });
     this.name.render({ label: "Your name", text: joinName(state, this.data), hint: "Player" });
+    this.password.render({ label: "Password", text: draft.password ?? "", hint: "if the server asks for one" });
     // (A line takes the keyboard with the focus whatever device moved it there: a click into it is the pointer's own.)
     this.address.setFocus(row === JOIN_ROW.address, true);
     this.name.setFocus(row === JOIN_ROW.name, true);
+    this.password.setFocus(row === JOIN_ROW.password, true);
     setFocusMark(this.connect, row === JOIN_ROW.connect);
     this.recents.forEach((b, i) => setFocusMark(b, row === JOIN_ROW.recent + i));
     if (grab && row >= JOIN_ROW.connect) focusQuietly(row === JOIN_ROW.connect ? this.connect : this.recents[row - JOIN_ROW.recent]);
@@ -335,6 +343,7 @@ export class ShellView {
   private letGo(): void {
     this.address.setFocus(false, false);
     this.name.setFocus(false, false);
+    this.password.setFocus(false, false);
   }
 
   private printFacts(node: HTMLElement, game: GameEntry | undefined): void {

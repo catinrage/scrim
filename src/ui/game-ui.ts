@@ -125,6 +125,9 @@ export class GameUi {
   private readonly screens: MatchScreens;
   /** The frame is held behind a result (the root's `has-result`). */
   private resultHeld = false;
+  /** What the match's server has said to everyone that the feed has shown, and of which server's console (client/net/server-console.ts). */
+  private saidSeen = 0;
+  private saidBy: unknown = null;
   readonly panel: SandboxPanel;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
   readonly picker: ControlPicker;
@@ -383,6 +386,13 @@ export class GameUi {
       this.targeting.render(null, w, h, 0);
       this.droneFeed.render(null, w, h, 0);
       this.airLock.render(null, 0);
+    }
+    // What the server said to everyone (its console's say, what it did to the match): a line of the feed each.
+    const admin = ctx.admin;
+    if (admin && admin !== this.saidBy) [this.saidBy, this.saidSeen] = [admin, 0];
+    if (admin && admin.saidCount !== this.saidSeen) {
+      for (const text of admin.since(this.saidSeen)) this.events.say(text);
+      this.saidSeen = admin.saidCount;
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null, ctx.latency);

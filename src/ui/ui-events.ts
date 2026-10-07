@@ -58,6 +58,9 @@ export interface FeedEntry {
   // appended (M8a: who came into a server's match, and who went)
   /** No kill: `victim` is a player who came into the match, or went from it. Absent: a kill. */
   note?: "joined" | "left";
+  // appended (M9: the server's console — its `say`)
+  /** No kill: the server spoke to everyone (`victim` is its name), and this is what it said. Absent: a kill. */
+  said?: string;
 }
 
 export interface DamageNumber {
@@ -375,6 +378,11 @@ export class UiEvents {
       present.delete(id);
       this.note("left", who.name, who.team);
     }
+  }
+
+  /** The server spoke to everyone (its console's `say`, what it did to the match): a line of the feed, its words as they came. */
+  say(text: string): void {
+    this.push({ killer: "", killerTeam: -1, victim: "Server", victimTeam: -1, assister: "", assisterTeam: -1, flashAssist: false, source: "", local: false, self: false, age: 0, said: text });
   }
 
   private note(note: "joined" | "left", name: string, team: TeamId): void {

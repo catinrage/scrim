@@ -357,6 +357,27 @@
   letter-spacing: 0.1em;
 }
 
+/* The server speaks to everyone (its console's say): its name in the logo's gold, its words in the plain print — a line that may be long. */
+.feed-row--said {
+  max-width: min(34rem, 46vw);
+  border-color: rgba(255, 196, 92, 0.42);
+}
+
+.feed-name--server {
+  --team: var(--k-gold, #f2c46d);
+  flex: none;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+}
+
+.feed-said {
+  color: var(--text);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
 .feed-weapon .glyph {
   display: block;
   width: 2.8rem;

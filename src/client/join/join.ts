@@ -58,7 +58,12 @@ export type JoinFailureKind =
   /** The match's host ended it (a game hosted from another player's desktop app goes with its host): nothing to try again. */
   | "ended"
   /** A game this page was to host did not come up (client/join/host.ts). */
-  | "host";
+  | "host"
+  // appended (M9: the server's console)
+  /** The server's operator put this client out (`kick`, `ban`): its words. */
+  | "kicked"
+  /** The server is changing its map (`changelevel`): the session joins it again at once (client/session/session.ts). */
+  | "changing";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -91,6 +96,9 @@ export interface JoinRequest {
    * link to feel, and to look at, against a real server. Absent: the link as it is.
    */
   readonly net?: LagOptions;
+  // appended (M9: a server's password — `sv.password`)
+  /** The server's password, where it has one (never remembered). */
+  readonly password?: string;
 }
 
 /** A server's match, joined: what a game is opened on. */
@@ -194,6 +202,8 @@ export const HOST_ENDED: JoinFailure = { kind: "ended", title: "The host ended t
 /** A link that closed, as the player is told it; `joined`: the match had begun. */
 export function closedFailure(why: Closing, joined: boolean): JoinFailure {
   if (why.code === CLOSE.HostEnded) return HOST_ENDED;
+  if (why.code === CLOSE.Changing) return { kind: "changing", title: "Changing map", message: "The server is changing its map: joining it again." };
+  if (why.code === CLOSE.Kicked) return { kind: "kicked", title: why.reason.startsWith("Banned") ? "Banned" : "Kicked", message: why.reason !== "" ? `${why.reason}.`.replace(/\.\.$/, ".") : "The server's operator put you out of the game." };
   if (why.code === CLOSE.Away) return { kind: "closed", title: "Server closed", message: "The server is shutting down." };
   if (why.code === CLOSE.Flood) return { kind: "closed", title: "Disconnected", message: "The server closed the connection: this game sent it too much at once." };
   // (Before the match showed: its hello was waited for. After: its word that it is ready — the match loaded, a side picked.)
@@ -376,7 +386,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     }
     if (message.t !== "refused") tap.handler?.(message, lane);
   });
-  end.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: request.name ?? "Player", ...(request.token ? { token: request.token } : {}) });
+  end.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: request.name ?? "Player", ...(request.token ? { token: request.token } : {}), ...(request.password ? { password: request.password } : {}) });
   return {
     url,
     cancel: () => {

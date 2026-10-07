@@ -299,6 +299,11 @@ export class Session implements MatchHost {
   /** The server's match is not there: what was being made of it and never showed ends here; the join screen says why, with the ways on. */
   private fail(): void {
     this.joiner.unseat();
+    // The server is changing its map: it is joined again at once, the side the player had kept (a game hosted here too).
+    if (this.joiner.failure?.kind === "changing") {
+      const again = this.joiner.rejoin();
+      if (again && this.send({ type: "join", spec: again })) return;
+    }
     // A game this page hosted and could not join, or lost: its server has nobody to run it.
     this.joiner.stopHosted();
     // The game went with its host: nothing to try again — the menu, and a word of why.
