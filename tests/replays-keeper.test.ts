@@ -190,7 +190,7 @@ describe("what cannot be kept is said", () => {
     p.keeper.began(guest);
     p.keeper.ended(guest);
     p.keeper.left(guest);
-    expect(p.said).toEqual(["note This match is a server's: the server has its tape, not this page."]);
+    expect(p.said).toEqual([`note ${SERVERS_TAPE}`]);
     expect(p.keeper.file(guest, true)).toEqual({ refused: SERVERS_TAPE });
     p.said.length = 0;
     let full = false;

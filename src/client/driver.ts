@@ -170,7 +170,7 @@ export interface StepRecorder {
 /** Why a match whose state was written by hand has no tape (the debug API's `game.authority`, a test's). */
 export const WRITTEN_BY_HAND = "This match cannot be replayed: its state was written by hand (the debug API), and a replay holds only what was played.";
 /** Why a guest of a server elsewhere has no tape. */
-export const SERVERS_TAPE = "This match is a server's: the server has its tape, not this page.";
+export const SERVERS_TAPE = "This match is a server's: the server has its tape, not this page — replay_get (or Download the replay, at its end) fetches it into your Replays.";
 
 /** The sim stepped in the page, with no server: the fallback (see the header). */
 export class LocalDriver implements SimDriver {

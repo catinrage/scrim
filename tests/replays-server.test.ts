@@ -241,7 +241,7 @@ describe("the server's folder", () => {
       const server = shortServer(3);
       play(server, server.join("Ada"), 3.5);
       await server.dedicated.replays.settled();
-      const [[name, bytes]] = [...server.disk.files];
+      const [name, bytes] = [...server.disk.files][0]!;
       await writeFile(join(dir, name!), bytes!);
       const replays = new ServerReplays(disk, { keep: () => 5, log: () => {} });
       expect(replays.all.map((t) => t.name)).toEqual([name]);
@@ -252,7 +252,7 @@ describe("the server's folder", () => {
       const made = replays.write(bytes!, { ...header, date: "2026-10-07T21:00:00Z" }, null, new Set(["a"]));
       await replays.settled();
       expect(made).toBe("20261007-210000-tdm-dust-yard.scrim-replay");
-      expect((await readdir(dir)).sort()).toEqual([made, name, "20261001-120000-dm-dust-yard.scrim-replay", "notes.txt"].sort());
+      expect((await readdir(dir)).sort()).toEqual([made!, name, "20261001-120000-dm-dust-yard.scrim-replay", "notes.txt"].sort());
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

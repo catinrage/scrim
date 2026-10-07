@@ -19,7 +19,7 @@ describe("a server's replay, recorded in Bun", () => {
     const ada = server.join("Ada");
     play(server, ada, 5.5);
     await server.dedicated.replays.settled();
-    const [[name, bytes]] = [...server.disk.files];
+    const [name, bytes] = [...server.disk.files][0]!;
     const read = decodeTape(bytes!);
     if (read.refused !== undefined) throw new Error(read.refused);
     const dir = `${tmpdir()}/scrim-server-replay-${process.pid}`;
