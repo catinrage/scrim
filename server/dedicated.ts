@@ -38,9 +38,10 @@
  * two ticks and answered to that client alone.
  *
  * **Its replays** (docs/plan D23): every match is recorded from its first
- * tick, and written to its folder of replays as it ends (server/taping.ts,
- * server/replays.ts: the newest `sv.replays_keep` stay); a player fetches the
- * one it played (`replay.get`: server/admin/runs-replays.ts).
+ * tick, a tape a match — the next match, a restart, an hour of one that never
+ * ends each begins another —, and written to its folder of replays as it ends
+ * (server/taping.ts, server/replays.ts: the newest `sv.replays_keep` stay); a
+ * player fetches the one it played (`replay.get`: server/admin/runs-replays.ts).
  *
  * It logs who came, who was refused, who is in and who left, when a match
  * ends and begins, and what its console changed. No DOM, no client code, no
@@ -244,6 +245,8 @@ export class Dedicated implements AdminHost {
       },
     });
     const filter = interestFilter<SeatView>();
+    // (Each match's tape, as the next begins: the sitting's to write — server/taping.ts.)
+    let sitting: Sitting | null = null;
     const match: MatchServer = new MatchServer(recipe, {
       filter,
       // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
@@ -261,10 +264,18 @@ export class Dedicated implements AdminHost {
       cheats: () => this.settings.cheats,
       // Recorded from its first tick (docs/plan D23): the recipe, its map by id (server/taping.ts makes the file).
       record: { ...recipe, map: this.map },
+      tapeEnds: (tape, why) => sitting?.ended(tape, why),
       ...(this.o.now ? { now: this.o.now } : {}),
       ...(this.o.random ? { random: this.o.random } : {}),
     });
-    this.taping = new Sitting(match, { replays: this.replays, build: buildLabel(BUILD), now: this.o.date ?? (() => new Date()), log: (line) => this.o.log(line) });
+    sitting = new Sitting(match, {
+      replays: this.replays,
+      build: buildLabel(BUILD),
+      now: this.o.date ?? (() => new Date()),
+      log: (line) => this.o.log(line),
+      seated: () => match.joined.filter((s) => !s.waiting && s.soldier >= 0).map((s) => this.playerKey(s)),
+    });
+    this.taping = sitting;
     match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     this.seating = seating;
     return match;

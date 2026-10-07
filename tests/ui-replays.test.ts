@@ -22,9 +22,12 @@ const APP: ReplaysData = { reveal: true, export: false, import: true, fleeting: 
 const WEB: ReplaysData = { reveal: false, export: true, import: true, fleeting: false, bound: 20 };
 const nav = (action: NavAction): ReplaysAction => ({ type: "nav", action });
 
+/** A tape file's bytes, its header what the list is made of. */
+const FIRST = await tapeFile(0);
+
 /** A tape as a store lists it, made of a header alone. */
 function tape(minute: number, more: Partial<ListedTape["header"]> = {}, problem: string | null = null): ListedTape {
-  const head = headerOf(new TextDecoder().decode(tapeFile(0)).split("\n")[0]!)!;
+  const head = headerOf(new TextDecoder().decode(FIRST).split("\n")[0]!)!;
   const date = `2026-10-02T20:${String(minute).padStart(2, "0")}:00Z`;
   return { name: `20261002-20${String(minute).padStart(2, "0")}00-tdm-dust-yard.scrim-replay`, size: 836 * 1024, header: { ...head, date, ...more }, problem };
 }
@@ -44,7 +47,7 @@ function run(state: ReplaysState, actions: readonly ReplaysAction[], data = APP)
 const asked = (effects: readonly ReplaysEffect[]): ReplaysEffect[] => effects.filter((e) => e.type !== "sound");
 
 describe("the Replays page's model", () => {
-  test("it opens on the newest tape, with Watch in focus; up and down walk the tapes and the way to bring one in, round", () => {
+  test("it opens on the newest tape, with Watch in focus; up and down walk the tapes and the way to bring one in, round", async () => {
     const s = listed();
     expect([s.focus, s.act, rowCount(s, APP), rowCount(s, { ...APP, import: false })]).toEqual([0, 0, 4, 3]);
     expect(run(s, [nav("down"), nav("down")]).state.focus).toBe(2);
@@ -55,7 +58,7 @@ describe("the Replays page's model", () => {
     expect([moved.act, moved.said]).toEqual([0, null]);
   });
 
-  test("a tape's actions: watch, keep or release, its file shown or exported, delete — left and right walk them, accept does the one in focus", () => {
+  test("a tape's actions: watch, keep or release, its file shown or exported, delete — left and right walk them, accept does the one in focus", async () => {
     const s = listed();
     expect(actsOf(THREE[0]!, APP).map((a) => actLabel(a, THREE[0]!, APP))).toEqual(["Watch", "Keep", "Show file", "Delete"]);
     expect(actsOf(THREE[1]!, WEB).map((a) => actLabel(a, THREE[1]!, WEB))).toEqual(["Watch", "Release", "Export", "Delete"]);
@@ -77,7 +80,7 @@ describe("the Replays page's model", () => {
     expect(run(busy, [{ type: "said", text: "" }]).state.busy).toBe(false);
   });
 
-  test("delete asks first, the focus on keeping it; only Delete deletes", () => {
+  test("delete asks first, the focus on keeping it; only Delete deletes", async () => {
     const s = listed();
     const name = THREE[0]!.name;
     for (const how of [[nav("clear")], [nav("right"), nav("right"), nav("right"), nav("accept")]]) {
@@ -110,7 +113,7 @@ describe("the Replays page's model", () => {
     expect(modalView(s)).toBeNull();
   });
 
-  test("the pointer: over a row it takes the focus, over one of its actions that one; a click watches, or does the action clicked", () => {
+  test("the pointer: over a row it takes the focus, over one of its actions that one; a click watches, or does the action clicked", async () => {
     const s = listed();
     expect(run(s, [{ type: "point", row: 2 }]).state.focus).toBe(2);
     expect(run(s, [{ type: "point", row: 0, act: 2 }]).state.act).toBe(2);
@@ -125,7 +128,7 @@ describe("the Replays page's model", () => {
     expect(asked(run(s, [nav("back")]).effects)).toEqual([{ type: "close" }]);
   });
 
-  test("the list read again: the tape in focus keeps it wherever it stands now, one that is gone leaves the focus on its place, one brought in takes it", () => {
+  test("the list read again: the tape in focus keeps it wherever it stands now, one that is gone leaves the focus on its place, one brought in takes it", async () => {
     const s = run(listed(), [nav("down"), nav("right")]).state;
     const more = reduce(s, { type: "listed", tapes: [tape(40), ...THREE] }, APP).state;
     expect([more.focus, more.act]).toEqual([2, 1]);
@@ -138,7 +141,7 @@ describe("the Replays page's model", () => {
     expect([brought.focus, brought.act]).toEqual([0, 0]);
   });
 
-  test("a tape another build's content made is listed and cannot be watched here; its row says why", () => {
+  test("a tape another build's content made is listed and cannot be watched here; its row says why", async () => {
     const foreign = tape(50, {}, "Another build's content made this replay (1.2.0).");
     const s = listed([foreign, ...THREE]);
     expect(actsOf(foreign, APP)).toEqual(["keep", "file", "delete"]);
@@ -146,7 +149,7 @@ describe("the Replays page's model", () => {
     expect(helpOf(s, APP)).toEqual({ text: "Another build's content made this replay (1.2.0). It would not play as it was recorded.", alarm: true });
   });
 
-  test("a tape as print: what was played and where, how it ended, when, how long, who, how large", () => {
+  test("a tape as print: what was played and where, how it ended, when, how long, who, how large", async () => {
     const players = [
       { id: 0, name: "Komeil", team: 0, bot: false },
       { id: 1, name: "Viper", team: 1, bot: true },
@@ -166,7 +169,7 @@ describe("the Replays page's model", () => {
     expect([sizeText(512), sizeText(836 * 1024), sizeText(1.25 * 1048576)]).toEqual(["512 B", "836 KB", "1.3 MB"]);
   });
 
-  test("the line under the list: what was last said, else how tapes are kept on this page", () => {
+  test("the line under the list: what was last said, else how tapes are kept on this page", async () => {
     const s = listed();
     expect(helpOf(initialReplays(), APP).text).toBe("Reading the replays…");
     expect(helpOf(s, APP).text).toBe("The last 20 matches are kept by themselves (Settings › Game); a replay you Keep stays until you delete it.");
@@ -191,7 +194,7 @@ const send = (node: Element | FakeElement | null, type: string, fields: Record<s
 const texts = (root: ParentNode, selector: string): string[] => [...root.querySelectorAll(selector)].map((n) => n.textContent ?? "");
 
 describe("the Replays page's view", () => {
-  test("prints the tapes, the one in focus with what can be done with it, and reports the pointer", () => {
+  test("prints the tapes, the one in focus with what can be done with it, and reports the pointer", async () => {
     const got: ReplaysAction[] = [];
     let back = 0;
     const view = new ReplaysView(document.body, APP, { back: "Main", mark: "§ 04" }, { act: (a) => got.push(a), back: () => void back++ });
@@ -231,7 +234,7 @@ describe("the Replays page's view", () => {
     expect(document.querySelector(".replays")).toBeNull();
   });
 
-  test("with no tapes it says how replays come to be; before the store has answered it says nothing of them", () => {
+  test("with no tapes it says how replays come to be; before the store has answered it says nothing of them", async () => {
     const view = new ReplaysView(document.body, { ...WEB, import: false }, { back: "Main", mark: "§ 03" }, { act: () => {}, back: () => {} });
     view.show(true);
     view.render(initialReplays());
@@ -258,7 +261,7 @@ interface Opened {
 async function opened(minutes: readonly number[], more: { files?: TapeFiles; upload?: () => Promise<Uint8Array | null>; takes?: boolean } = {}): Promise<Opened> {
   const files = new MemoryTapes(false);
   const store = new ReplayStore(more.files ?? files, { bound: () => 20, ...(more.upload ? { upload: more.upload } : {}) });
-  for (const minute of minutes) await store.save(tapeFile(minute), false);
+  for (const minute of minutes) await store.save((await tapeFile(minute)), false);
   const watched: WatchedTape[] = [];
   const closed = { n: 0 };
   const screen = new ReplaysScreen(document.body, {
@@ -347,7 +350,7 @@ describe("the Replays page over the player's store", () => {
   });
 
   test("a file brought in is kept by hand and takes the focus; one that is no replay is refused with its sentence; none picked, nothing is said", async () => {
-    let next: Uint8Array | null = tapeFile(45, { result: "Task Force won" });
+    let next: Uint8Array | null = (await tapeFile(45, { result: "Task Force won" }));
     const p = await opened([10], { upload: async () => next });
     p.screen.act("down");
     p.screen.act("accept");
@@ -372,7 +375,7 @@ describe("the Replays page over the player's store", () => {
     p.screen.hide();
     await settled();
     expect([p.watched.length, p.screen.open]).toEqual([0, false]);
-    await p.store.save(tapeFile(50), false);
+    await p.store.save((await tapeFile(50)), false);
     p.screen.show();
     await settled();
     expect(p.state()).toMatchObject({ open: true, tapes: ["20261002-205000-tdm-dust-yard.scrim-replay", "20261002-201000-tdm-dust-yard.scrim-replay"], busy: false, focus: 0 });

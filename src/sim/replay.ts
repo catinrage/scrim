@@ -12,10 +12,13 @@
  *   the content hash — a replay of another build or other content may part
  *   from what was recorded, and `replayProblems` says so before it is played;
  * - `recipe`: the match (sim/recipe.ts `MatchRecipe`, its map by id) and
- *   its seed;
+ *   its seed — and, for a replay that begins where a match began in the
+ *   middle of a sitting (a server's next match, a restart: format 2), `start`:
+ *   the whole of the sim as it stood then (sim/snapshot.ts), loaded over the
+ *   match its recipe makes;
  * - `commands`: who was given which command from which step on — a soldier
- *   holding a key is one entry, not one a tick. A command is kept as it was
- *   given (the sim makes it safe as it takes it, once, live and replayed);
+ *   holding a key is one entry, not one a tick. A command is kept as the sim
+ *   takes it (`sanitizeCommand`, which leaves a command it made as it is);
  * - `actions`: every action, with the step it was taken before (the sim's own
  *   log is trimmed by a local game: a recorder keeps its own); those taken
  *   after the last step come under step `steps + 1`;
@@ -35,14 +38,17 @@
  * player keeps is src/replay's (a header, and the commands packed).
  */
 import { cleanAction, type LoggedAction, type SimAction } from "./actions";
-import type { Command } from "./command";
+import { sanitizeCommand, type Command } from "./command";
 import { contentHash } from "./content";
 import type { MapDef } from "./map-types";
 import { createMatch, type Match, type MatchRecipe } from "./recipe";
 import type { CommandSet, Sim } from "./sim";
+import { SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 
-/** The file format: raised when its shape changes. */
-export const REPLAY_FORMAT = 1;
+/** The file format: raised when its shape changes. (2: a replay may begin at a state of its own, `start`.) */
+export const REPLAY_FORMAT = 2;
+/** The formats this build plays (1: those of the first build, which begin at their recipe). */
+export const REPLAY_FORMATS: readonly number[] = [1, 2];
 /** Steps between two recorded hashes: a second. */
 export const REPLAY_HASH_EVERY = 64;
 /** The longest match a replay file may hold: eight hours of steps (a file that claims more is no replay). */
@@ -71,6 +77,9 @@ export interface Replay {
   readonly hashes: readonly number[];
   /** The state's hash after the last step and the actions taken after it. */
   readonly final: number;
+  // appended (format 2)
+  /** The sim as it stood where the replay begins (absent: the match its recipe makes, as it was made). */
+  readonly start?: SimSnapshot;
 }
 
 const hex = (h: number): string => (h >>> 0).toString(16).padStart(8, "0");
@@ -140,15 +149,20 @@ export class ReplayRecorder {
   /** The last entry of the sim's action log already taken (the log may be trimmed under it). */
   private last: LoggedAction | undefined;
   private steps = 0;
+  /** The sim as it stood when recording began, where that is not the recipe's match as it was made (`here`). */
+  private readonly start: SimSnapshot | undefined;
 
   constructor(
     private readonly sim: Sim,
     private readonly recipe: ReplayRecipe,
     /** Where the commands are kept (default: a list of its own). */
     private readonly commands: CommandLog = new ListedCommands(),
+    /** It begins where the sim stands now — a match begun in the middle of a sitting —, not at the recipe's match as it was made: the sim's whole state is the replay's `start`. */
+    here = false,
   ) {
     // The match's own making (its players and bots joining) is the recipe's: what is logged from here on is recorded.
     this.last = sim.actionLog.at(-1);
+    if (here) this.start = sim.snapshot();
   }
 
   /** The actions logged since the last look: they belong to step `step` (taken as it started). */
@@ -164,8 +178,9 @@ export class ReplayRecorder {
     const step = ++this.steps;
     this.drain(step);
     for (const [id, command] of commands) {
-      // As it was given (JSON's image of it): the sim cleans it as it takes it, here and in the replay alike.
-      const text = JSON.stringify(command);
+      // As the sim takes it (sim/command.ts `sanitizeCommand`: the aim and the move on their grids — what a tape packs
+      // small), JSON's image of it: taking it again leaves it as it is, here and in the replay alike.
+      const text = JSON.stringify(sanitizeCommand(command));
       if (this.given.get(id) === text) continue;
       this.given.set(id, text);
       this.commands.add(step, id, JSON.parse(text) as Command);
@@ -196,6 +211,7 @@ export class ReplayRecorder {
       hashEvery: REPLAY_HASH_EVERY,
       hashes: this.hashes.slice(),
       final: this.sim.stateHash(),
+      ...(this.start ? { start: this.start } : {}),
     };
   }
 
@@ -269,15 +285,17 @@ export class ReplayPlayback {
 /** Why a replay may not play as it was recorded here (another build's, other content), or cannot be played at all; [] when nothing is in the way. */
 export function replayProblems(replay: Replay): string[] {
   const out: string[] = [];
-  if (replay.format !== REPLAY_FORMAT) out.push(`a replay of format ${replay.format}, not ${REPLAY_FORMAT}`);
+  if (!REPLAY_FORMATS.includes(replay.format)) out.push(`a replay of format ${replay.format}, not ${REPLAY_FORMAT}`);
   if (replay.engine !== engineFingerprint()) out.push(`recorded by another build of the sim (${replay.engine}, this is ${engineFingerprint()})`);
   if (replay.content !== hex(contentHash())) out.push(`recorded with other content (${replay.content}, this is ${hex(contentHash())})`);
   return out;
 }
 
-/** The match a replay starts from: its recipe, on the map `maps` finds for its id. */
+/** The match a replay starts from: its recipe, on the map `maps` finds for its id — at its `start`, where it has one. */
 export function replayMatch(replay: Replay, maps: (id: string) => MapDef): Match {
-  return createMatch({ ...replay.recipe, map: maps(replay.recipe.map) });
+  const match = createMatch({ ...replay.recipe, map: maps(replay.recipe.map) });
+  if (replay.start) match.sim.loadState(replay.start);
+  return match;
 }
 
 /** What playing a replay found. */
@@ -342,7 +360,7 @@ export function cleanReplay(data: unknown): Replay {
     throw new Error(`Not a replay: ${what}`);
   };
   if (!record(raw)) return bad("no record in it");
-  if (raw.format !== REPLAY_FORMAT) return bad(`its format is ${String(raw.format)}, not ${REPLAY_FORMAT}`);
+  if (typeof raw.format !== "number" || !REPLAY_FORMATS.includes(raw.format)) return bad(`its format is ${String(raw.format)}, not ${REPLAY_FORMAT}`);
   if (typeof raw.engine !== "string" || typeof raw.content !== "string") return bad("no engine or content version");
   const wrong = recipeProblem(raw.recipe);
   if (wrong) return bad(wrong);
@@ -370,7 +388,32 @@ export function cleanReplay(data: unknown): Replay {
     if (!action) return bad(`an action the sim does not take (${JSON.stringify(entry[1])})`);
     actions.push([entry[0], action]);
   }
-  return { format: raw.format, engine: raw.engine, content: raw.content, recipe, steps: raw.steps, commands, actions, hashEvery: raw.hashEvery, hashes: raw.hashes, final: raw.final };
+  const start = raw.start === undefined ? undefined : raw.format >= 2 ? startProblem(raw.start, recipe.map) : "a start a replay of format 1 has not";
+  if (typeof start === "string") return bad(start);
+  return { format: raw.format, engine: raw.engine, content: raw.content, recipe, steps: raw.steps, commands, actions, hashEvery: raw.hashEvery, hashes: raw.hashes, final: raw.final, ...(start ? { start } : {}) };
+}
+
+/** The deepest a start's state may nest, and the most values it may hold: a match's state is far shallower and smaller. */
+const START_DEPTH = 24;
+const START_VALUES = 2_000_000;
+
+/**
+ * A replay's `start` held to the shape of a snapshot of the sim (sim/snapshot.ts) taken on its own map: plain data of
+ * a sane depth and size, with no key that is an object's own machinery. What its fields mean is the sim's to take
+ * (`loadState`): whoever plays a replay from a file nobody vouches for makes its match inside a guard. The snapshot,
+ * or why it is none.
+ */
+function startProblem(raw: unknown, map: string): SimSnapshot | string {
+  if (!record(raw) || raw.version !== SNAPSHOT_VERSION || raw.map !== map || typeof raw.seed !== "number" || !record(raw.state) || !isList(raw.queued) || !whole(raw.seq) || !record(raw.modeOptions)) return "its start is no state of its map";
+  let values = 0;
+  const walk = (v: unknown, depth: number): boolean => {
+    if (++values > START_VALUES || depth > START_DEPTH) return false;
+    if (v === null || typeof v !== "object") return typeof v !== "function";
+    if (Array.isArray(v)) return v.every((x) => walk(x, depth + 1));
+    for (const key of Object.keys(v)) if (key === "__proto__" || key === "constructor" || key === "prototype" || !walk((v as Record<string, unknown>)[key], depth + 1)) return false;
+    return true;
+  };
+  return walk(raw, 0) ? (raw as unknown as SimSnapshot) : "its start is no plain state";
 }
 
 /** A replay from the text of a JSON file (`encodeReplay`), checked (`cleanReplay`). Throws, saying what is wrong, for anything else. */

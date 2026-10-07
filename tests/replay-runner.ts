@@ -25,13 +25,13 @@ export interface ReplayReport extends ReplayResult {
 const file = process.argv[2];
 if (!file) throw new Error("usage: replay-runner <a replay file>");
 /** The replay a file holds: a tape (its header checked, as the game reads one), or plain JSON. */
-function replayOfFile(path: string): Replay {
+async function replayOfFile(path: string): Promise<Replay> {
   if (!path.endsWith(TAPE_EXT)) return parseReplay(readFileSync(path, "utf8"));
-  const read = decodeTape(new Uint8Array(readFileSync(path)));
+  const read = await decodeTape(new Uint8Array(readFileSync(path)));
   if (read.refused !== undefined) throw new Error(read.refused);
   return read.replay;
 }
 
-const replay = replayOfFile(file);
+const replay = await replayOfFile(file);
 const report: ReplayReport = { ...playReplay(replay, mapById), engine: engineFingerprint(), problems: replayProblems(replay) };
 process.stdout.write(`${JSON.stringify(report)}\n`);

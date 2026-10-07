@@ -162,8 +162,27 @@ export const releasedNow = (cur: number, prev: number, b: number): boolean => (c
 const indexIn = (v: number | undefined, n: number): number => (v !== undefined && Number.isInteger(v) && v >= 0 && v < n ? v : -1);
 
 /**
+ * The grids a command's aim and move are held to as the sim takes them (`sanitizeCommand`; docs/plan D23): the aim's
+ * turn to 2⁻¹⁵ rad — under a millimetre across at 30 m (0.92 mm) —, its reach and height to 2⁻¹⁰ m (under a
+ * millimetre), the move to 2⁻¹⁶ of full speed. Nobody can tell; a replay keeps each as a small whole number, changing
+ * a little each tick (src/replay/command-grid.ts), where a hand's raw aim is eight bytes of noise. Powers of two:
+ * a place on a grid is a number exactly, and quantising one twice leaves it as it is.
+ */
+export const AIM_TURN_GRID = 2 ** 15;
+export const AIM_REACH_GRID = 2 ** 10;
+export const MOVE_GRID = 2 ** 16;
+/** … and a rewind (lag compensation's age of the player's picture) to 1/16 of a tick: a millisecond. */
+export const REWIND_GRID = 2 ** 4;
+
+/** `v` to the nearest step of `grid`ths (its sign kept; 0 for −0). */
+const onGrid = (v: number, grid: number): number => Math.round(v * grid) / grid + 0;
+/** `v` to the step of `grid`ths at or toward zero (a move's length never grows past 1, a reach past its most). */
+const inGrid = (v: number, grid: number): number => Math.trunc(v * grid) / grid + 0;
+
+/**
  * Clamp a command to valid ranges (the sim never trusts its input). The appended fields come out with their
- * defaults (`item`, `equip`, `seat` -1), `aimZ` only when a finite height was given.
+ * defaults (`item`, `equip`, `seat` -1), `aimZ` only when a finite height was given. The aim and the move are held to
+ * their grids (`AIM_TURN_GRID` …): what the sim takes of them is the same whether the command is taken once or again.
  */
 export function sanitizeCommand(c: Command): Command {
   let mx = Number.isFinite(c.moveX) ? c.moveX : 0;
@@ -173,17 +192,19 @@ export function sanitizeCommand(c: Command): Command {
     mx /= len;
     my /= len;
   }
+  mx = inGrid(mx, MOVE_GRID);
+  my = inGrid(my, MOVE_GRID);
   // A category there is (sim/items/switching.ts ignores the worn one), or none.
   const slot = Number.isInteger(c.slot) && c.slot >= 0 && c.slot < CATEGORIES.all.length ? c.slot : -1;
   return {
     moveX: mx,
     moveY: my,
-    aimAngle: Number.isFinite(c.aimAngle) ? c.aimAngle : 0,
-    aimDist: Number.isFinite(c.aimDist) ? Math.max(0, Math.min(AIM_DIST_MAX, c.aimDist)) : 4,
+    aimAngle: Number.isFinite(c.aimAngle) ? onGrid(c.aimAngle, AIM_TURN_GRID) : 0,
+    aimDist: Number.isFinite(c.aimDist) ? inGrid(Math.max(0, Math.min(AIM_DIST_MAX, c.aimDist)), AIM_REACH_GRID) : 4,
     buttons: (c.buttons | 0) & 0xffff,
     slot,
     // appended (foundation P3c)
-    ...(c.aimZ !== undefined && Number.isFinite(c.aimZ) ? { aimZ: Math.max(0, Math.min(AIM_Z_MAX, c.aimZ)) } : {}),
+    ...(c.aimZ !== undefined && Number.isFinite(c.aimZ) ? { aimZ: inGrid(Math.max(0, Math.min(AIM_Z_MAX, c.aimZ)), AIM_REACH_GRID) } : {}),
     item: indexIn(c.item, Number.MAX_SAFE_INTEGER),
     equip: indexIn(c.equip, WORN_SLOTS.length),
     seat: indexIn(c.seat, SEAT_MAX),
@@ -206,7 +227,7 @@ function dropGearOf(v: number | undefined): { dropGear?: number } {
 
 /** A command's rewind, checked: a tick at least, `REWIND_MOST` at most (anything else: none — the present). */
 function rewindOf(ticks: number | undefined): { rewind?: number } {
-  return ticks !== undefined && ticks >= 1 ? { rewind: Math.min(REWIND_MOST, ticks) } : {};
+  return ticks !== undefined && ticks >= 1 ? { rewind: inGrid(Math.min(REWIND_MOST, ticks), REWIND_GRID) } : {};
 }
 
 /** A command's plan, checked: a building BUILDINGS has, a whole turn in range (anything else: no plan). */

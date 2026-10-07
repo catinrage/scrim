@@ -134,7 +134,8 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
       c.say(`Fetching ${address} …`);
       fetch(address)
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`no replay at ${address} (${res.status})`))))
-        .then((buffer) => play(tapeFromBytes(new Uint8Array(buffer), address), address))
+        .then((buffer) => tapeFromBytes(new Uint8Array(buffer), address))
+        .then((tape) => play(tape, address))
         .catch(failed);
       return;
     }

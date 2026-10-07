@@ -32,6 +32,13 @@
 import { Reader, TEXT, textOf, WireFault, Writer } from "../net/wire/bytes";
 import type { Command } from "../sim/command";
 import type { CommandEntry, CommandLog } from "../sim/replay";
+import { gridState, readGrid, stood, UNIT_MOST, unitOf, writeGrid, type GridState } from "./command-grid";
+
+/**
+ * How a tape packs its commands: 1 — each changed value as it is; 2 (what is written now) — each against the same
+ * soldier's before it, on the grid the sim's sanitising keeps a command's numbers to (src/replay/command-grid.ts).
+ */
+export const COMMANDS_FORMAT = 2;
 
 type Rec = Record<string, unknown>;
 
@@ -123,17 +130,22 @@ function readValue(r: Reader): unknown {
 /** A recorder's command log, as bytes (see the header). */
 export class PackedCommands implements CommandLog {
   private readonly w = new Writer(1 << 12);
-  /** The tape's keys, each at its place. */
+  /** Format 2: the values, apart from the entries that frame them (a stream of near-random small numbers, and one that repeats itself: each deflates the better for it). */
+  private readonly v = new Writer(1 << 12);
+  /** The tape's keys, each at its place (format 2: each written with its unit — src/replay/command-grid.ts). */
   private readonly table = new Map<string, number>();
   /** What each soldier was last given: its keys in order, and the command itself. */
-  private readonly last = new Map<number, { keys: readonly string[]; command: Rec }>();
+  private readonly last = new Map<number, { keys: readonly string[]; command: Rec; grid: GridState }>();
   private step = 0;
   /** Entries written. */
   count = 0;
 
+  /** `format`: how the values are packed (`COMMANDS_FORMAT`; 1: as the tapes of the first format were). */
+  constructor(readonly format: 1 | 2 = COMMANDS_FORMAT) {}
+
   /** Bytes written so far. */
   get size(): number {
-    return this.w.at;
+    return this.w.at + this.v.at;
   }
 
   add(step: number, soldier: number, command: Command | null): void {
@@ -165,6 +177,8 @@ export class PackedCommands implements CommandLog {
         else {
           w.varuint(0);
           writeText(w, key);
+          // (Its unit, as it is first named: the reader takes the tape's word for it, whatever its own build's is.)
+          if (this.format === 2) w.varuint(unitOf(key));
           if (this.table.size < TABLE_MOST) this.table.set(key, this.table.size);
         }
       }
@@ -172,17 +186,31 @@ export class PackedCommands implements CommandLog {
     let changed = 0;
     for (let i = 0; i < keys.length; i++) if (!same || !Object.is(c[keys[i]!], before!.command[keys[i]!]) || typeof c[keys[i]!] === "object") changed |= 1 << i;
     w.varuint(changed >>> 0);
-    for (let i = 0; i < keys.length; i++) if ((changed & (1 << i)) !== 0) writeValue(w, c[keys[i]!]);
-    this.last.set(soldier, { keys, command: c });
+    // (A soldier's guess goes on while its keys stand; new keys start it afresh.)
+    const grid = same ? before!.grid : gridState(keys.map(unitOf));
+    for (let i = 0; i < keys.length; i++) {
+      if ((changed & (1 << i)) === 0) stood(grid, i);
+      else if (this.format === 2) writeGrid(this.v, c[keys[i]!], grid, i);
+      else writeValue(w, c[keys[i]!]);
+    }
+    this.last.set(soldier, { keys, command: c, grid });
   }
 
   /** What was written, as bytes of its own. */
   bytes(): Uint8Array<ArrayBuffer> {
-    return this.w.take();
+    if (this.format === 1 || this.w.at === 0) return this.w.take();
+    // (Format 2: the entries' length, the entries, then the values.)
+    const lead = new Writer(8);
+    lead.varuint(this.w.at);
+    const out = new Uint8Array(lead.at + this.w.at + this.v.at);
+    out.set(lead.bytes.subarray(0, lead.at));
+    out.set(this.w.bytes.subarray(0, this.w.at), lead.at);
+    out.set(this.v.bytes.subarray(0, this.v.at), lead.at + this.w.at);
+    return out;
   }
 
   list(): CommandEntry[] {
-    return unpackCommands(this.w.bytes.subarray(0, this.w.at), Number.MAX_SAFE_INTEGER);
+    return unpackCommands(this.bytes(), Number.MAX_SAFE_INTEGER, this.format);
   }
 }
 
@@ -190,10 +218,19 @@ export class PackedCommands implements CommandLog {
  * The entries `bytes` hold, in order — every step within 1 .. `steps`, none before the one before it. Throws a
  * `WireFault`, saying what is wrong, for bytes that are no command log.
  */
-export function unpackCommands(bytes: Uint8Array, steps: number): CommandEntry[] {
-  const r = new Reader(bytes);
+export function unpackCommands(bytes: Uint8Array, steps: number, format: 1 | 2 = COMMANDS_FORMAT): CommandEntry[] {
+  // (Format 2: the entries, then the values they frame — read side by side.)
+  let r = new Reader(bytes);
+  let rv = r;
+  if (format === 2 && bytes.length > 0) {
+    const size = r.count();
+    rv = new Reader(bytes.subarray(r.at + size));
+    r = new Reader(bytes.subarray(r.at, r.at + size));
+  }
   const table: string[] = [];
-  const last = new Map<number, { keys: readonly string[]; command: Rec }>();
+  /** Each key's unit, as the tape named it (format 2). */
+  const unitBy = new Map<string, number>();
+  const last = new Map<number, { keys: readonly string[]; command: Rec; grid: GridState }>();
   const out: CommandEntry[] = [];
   let step = 0;
   while (r.left > 0) {
@@ -235,6 +272,9 @@ export function unpackCommands(bytes: Uint8Array, steps: number): CommandEntry[]
         if (size < 1 || size > KEY_BYTES_MOST) fault("a key of no length a key has");
         const key = r.text(size, TEXT.Utf8);
         if (key === "__proto__" || own.includes(key)) fault("a key no command has");
+        const unit = format === 2 ? r.varuint() : 0;
+        if (unit > UNIT_MOST) fault("a key of a unit no grid has");
+        unitBy.set(key, unit);
         if (table.length < TABLE_MOST) table.push(key);
         own.push(key);
       }
@@ -244,14 +284,18 @@ export function unpackCommands(bytes: Uint8Array, steps: number): CommandEntry[]
     const changed = r.varuint();
     if (changed >= 2 ** keys.length) fault("a change to a key the command has not");
     const command: Rec = {};
+    const grid = kind === E.SameKeys ? before!.grid : gridState(keys.map((k) => unitBy.get(k) ?? 0));
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]!;
-      if ((changed & (1 << i)) !== 0) command[key] = readValue(r);
-      else if (kind === E.SameKeys) command[key] = before!.command[key];
-      else fault("a new key with no value");
+      if ((changed & (1 << i)) !== 0) command[key] = format === 2 ? readGrid(rv, grid, i) : readValue(r);
+      else if (kind === E.SameKeys) {
+        command[key] = before!.command[key];
+        stood(grid, i);
+      } else fault("a new key with no value");
     }
-    last.set(soldier, { keys, command });
+    last.set(soldier, { keys, command, grid });
     out.push([step, soldier, command as unknown as Command]);
   }
+  if (rv !== r && rv.left > 0) fault("more values than its commands have");
   return out;
 }

@@ -191,7 +191,7 @@ describe("what cannot be kept is said", () => {
     p.keeper.ended(guest);
     p.keeper.left(guest);
     expect(p.said).toEqual([`note ${SERVERS_TAPE}`]);
-    expect(p.keeper.file(guest, true)).toEqual({ refused: SERVERS_TAPE });
+    expect(await p.keeper.file(guest, true)).toEqual({ refused: SERVERS_TAPE });
     p.said.length = 0;
     let full = false;
     const long: TapedGame = { sim: state, tape: () => null, taping: () => ({ steps: 64 * 3600, bytes: 1, full, lost: null }) };
@@ -206,7 +206,7 @@ describe("what cannot be kept is said", () => {
     p.keeper.began(none);
     p.keeper.ended(none);
     p.keeper.left(none);
-    expect([p.said.length, p.keeper.file(none, true)]).toEqual([1, { refused: "This match is not recorded." }]);
+    expect([p.said.length, await p.keeper.file(none, true)]).toEqual([1, { refused: "This match is not recorded." }]);
     expect(await kept(p, p.h.session.game)).toEqual([]);
   });
 });

@@ -43,20 +43,25 @@ const replays: AdminRun = (c) => {
   c.say("replay.get <number> fetches one into your Replays.");
 };
 
-/** Send the match being played, as its tape stands now. */
+/** Send the match being played, as its tape stands now (made a file on the way: the line is answered at once). */
 function sendNow(c: AdminContext): void {
   const { host, caller } = c;
   const seat = caller.seat!;
   if (!mayFetch(host, caller, host.sitting)) return c.fail("You have not played in this match: there is nothing of yours to fetch yet.");
-  const made = host.sitting.file();
-  if (made.refused !== undefined) return c.fail(made.refused);
-  const header = headerOf(headText(made.bytes));
-  const name = host.sitting.name ?? (header ? tapeName(header) : null);
-  if (!name) return c.fail("The match's tape could not be made into a file.");
-  const refused = host.match.sendFile(seat, name, made.bytes);
-  if (refused) return c.fail(refused);
-  c.changed(`replay.get: the match being played (${lengthText(made.steps)}, ${kb(made.bytes.length)})`);
-  c.say(`Sending the match being played (${lengthText(made.steps)}, ${kb(made.bytes.length)}): it comes into your Replays.`);
+  const status = host.match.taping;
+  if (!status || status.lost !== null || status.steps === 0) return c.fail(status?.lost ?? (status ? "Nothing of this match has been played yet." : "This server does not record its matches."));
+  const match = host.match;
+  const sitting = host.sitting;
+  c.changed(`replay.get: the match being played (${lengthText(status.steps)})`);
+  c.say(`Sending the match being played (${lengthText(status.steps)}): it comes into your Replays.`);
+  void sitting.file().then((made) => {
+    if (made.refused !== undefined) return match.refuseFile(seat, "", made.refused);
+    const header = headerOf(headText(made.bytes));
+    const name = sitting.name ?? (header ? tapeName(header) : null);
+    if (!name) return match.refuseFile(seat, "", "The match's tape could not be made into a file.");
+    const refused = match.sendFile(seat, name, made.bytes);
+    if (refused) match.refuseFile(seat, name, refused);
+  });
 }
 
 const get: AdminRun = (c, [which]) => {

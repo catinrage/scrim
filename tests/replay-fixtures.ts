@@ -19,7 +19,7 @@ export const TAPE_META: TapeMeta = { build: "test", modeName: "Team Deathmatch",
  * A short bot match (a second of it) as a replay file: `minute` of the hour 20:00 it began at — and its seed, so two
  * of them differ —, `more`: what else its header says.
  */
-export function tapeFile(minute: number, more: Partial<TapeMeta> = {}, mode = "tdm"): Uint8Array {
+export async function tapeFile(minute: number, more: Partial<TapeMeta> = {}, mode = "tdm"): Promise<Uint8Array> {
   const recipe: ReplayRecipe = { mode, map: "dust-yard", bots: mode === "dm" ? [2] : [1, 1], seed: 100 + minute, options: { spawnProtection: 0 } };
   const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
   const recorder = new TapeRecorder(sim, recipe);
@@ -27,5 +27,5 @@ export function tapeFile(minute: number, more: Partial<TapeMeta> = {}, mode = "t
     sim.step(NONE);
     recorder.record(NONE);
   }
-  return encodeTape(recorder.tape()!, { ...TAPE_META, date: `2026-10-02T20:${String(minute).padStart(2, "0")}:00Z`, ...more });
+  return await encodeTape(recorder.tape()!, { ...TAPE_META, date: `2026-10-02T20:${String(minute).padStart(2, "0")}:00Z`, ...more });
 }

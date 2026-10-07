@@ -175,7 +175,7 @@ export async function replayFromQuery(params: URLSearchParams): Promise<WatchedT
   if (!file) return null;
   const res = await fetch(file);
   if (!res.ok) throw new Error(`No replay at "${file}" (${res.status})`);
-  const tape = tapeFromBytes(new Uint8Array(await res.arrayBuffer()), file);
+  const tape = await tapeFromBytes(new Uint8Array(await res.arrayBuffer()), file);
   if (tape.refused !== undefined) throw new Error(`"${file}": ${tape.refused}`);
   return tape;
 }

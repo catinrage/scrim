@@ -134,9 +134,17 @@ export class ServerReplays {
     return file;
   }
 
-  /** Every write asked for is done (tests; a server that stops waits for it). */
-  settled(): Promise<unknown> {
-    return this.busy;
+  /** Wait for `work` too before saying every write is done (a file still being made: server/taping.ts). */
+  track(work: Promise<unknown>): void {
+    this.busy = Promise.all([this.busy, work.catch(() => undefined)]);
+  }
+
+  /** Every write asked for is done — those asked for while it waited too (tests; a server that stops waits for it). */
+  async settled(): Promise<void> {
+    for (let seen: Promise<unknown> | null = null; seen !== this.busy; ) {
+      seen = this.busy;
+      await seen;
+    }
   }
 
   /** The oldest past the count kept go — never `spare` (the file being written). */

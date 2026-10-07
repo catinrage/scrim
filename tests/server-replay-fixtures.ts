@@ -68,3 +68,12 @@ export function play(server: ReturnType<typeof shortServer>, client: TestClient,
   }
 }
 
+
+/** Wait (a millisecond a turn, `most` of them) until `done()` holds: a file made on the way (gzipped) is on its way to its client. */
+export async function until(done: () => boolean, what: string, most = 2000): Promise<void> {
+  for (let i = 0; i < most && !done(); i++) await Bun.sleep(1);
+  if (!done()) throw new Error(`Never came: ${what}`);
+}
+
+/** A replay file is on its way to one of the server's clients (its making — a gzip — done). */
+export const queued = (server: ReturnType<typeof shortServer>): boolean => server.dedicated.match.joined.some((s) => server.dedicated.match.sendingTo(s));

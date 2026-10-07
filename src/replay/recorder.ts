@@ -80,8 +80,10 @@ export class TapeRecorder {
     private readonly sim: Sim,
     recipe: ReplayRecipe,
     private readonly limits: TapeLimits = TAPE_LIMITS,
+    /** It begins where the sim stands now (a server's next match), the whole state its start: sim/replay.ts `start`. */
+    here = false,
   ) {
-    this.inner = new ReplayRecorder(sim, recipe, this.packed);
+    this.inner = new ReplayRecorder(sim, recipe, this.packed, here);
   }
 
   /** The sim has just taken a step with `commands`: recorded, unless the tape has stopped. */

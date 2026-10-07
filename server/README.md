@@ -65,14 +65,16 @@ Everything that changes the match goes to the sim as a tick-stamped, logged acti
 
 ### Replays
 
-Every match is recorded from its first tick (its inputs, its seed and the content's hash: the bots cost a few
-kilobytes, each player at the controls up to some 80 KB a minute) and written to `replays/` beside the server as it ends (`--replays=DIR`, or `off` for
-none), as `<date>-<time>-<mode>-<map>.scrim-replay`. A map's sitting — the server's start or a `changelevel` until
-the next one — is one file, written again as each of its matches ends; an hour of it is the most one tape holds. The
-newest `sv.replays_keep` (20) stay. A player fetches the one it played from its results screen ("Download the
-replay") or its console (`replay_get`): it comes over the game's own link, a piece at a time, at no more than 64 KB/s
-a player and 256 KB/s in all, and never holds a tick up. A game hosted from the app writes them to the profile's
-`server-replays\`.
+Every match is recorded from its first tick (its inputs, its seed and the content's hash — a match that begins in
+the middle of a run, the state it began at) and written to `replays/` beside the server as it ends (`--replays=DIR`,
+or `off` for none), as `<date>-<time>-<mode>-<map>.scrim-replay`. Each match is a file of its own: the next match, a
+restart (`mp.restartgame`, or the server's own after a match that stood over) and an hour of a match that never ends
+each begin another, so a server that never changes map records every match for as long as it runs. The newest
+`sv.replays_keep` (20) stay. A file is small: gzipped, the commands packed against their guess — ten players at the
+controls for ten minutes are about 1.2 MB, bots nearly nothing. A player fetches the one it played from its results
+screen ("Download the replay") or its console (`replay_get`): it comes over the game's own link, a piece at a time,
+at no more than 64 KB/s a player and 256 KB/s in all, and never holds a tick up. A game hosted from the app writes
+them to the profile's `server-replays\`.
 
 ### server.cfg
 

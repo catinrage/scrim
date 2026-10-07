@@ -25,7 +25,7 @@ import { lengthText } from "../../replay/header";
 import { metaOf, tapeDate } from "../../replay/meta";
 import type { TapeStatus } from "../../replay/recorder";
 import { resultOf } from "../../replay/result";
-import { encodeTape, type Tape } from "../../replay/tape";
+import { encodeTape, type Tape, type TapeMeta } from "../../replay/tape";
 import { modeById } from "../../sim/teams/modes";
 import { TICK_RATE } from "../../sim/types";
 import type { SimView } from "../../sim/view";
@@ -114,14 +114,21 @@ export class TapeKeeper {
     this.o.warn?.(`This match's tape is full (${lengthText(status.steps)}): what follows is not recorded.`);
   }
 
-  /** The match's tape as a file's bytes now — or why there is none. */
-  file(game: TapedGame, kept: boolean): { readonly bytes: Uint8Array; readonly steps: number; readonly refused?: undefined } | { readonly refused: string } {
+  /** The match's tape as it stands now, and its header's words — or why there is none (`file` makes them a file). */
+  private made(game: TapedGame, kept: boolean): { readonly tape: Tape; readonly meta: TapeMeta; readonly steps: number; readonly refused?: undefined } | { readonly refused: string } {
     const status = game.taping();
     if (!status) return { refused: "This match is not recorded." };
     const tape = status.lost === null ? game.tape() : null;
     if (!tape) return { refused: status.lost ?? "This match has no tape." };
     if (tape.steps === 0) return { refused: "Nothing of this match has been played yet." };
-    return { bytes: encodeTape(tape, metaOf(game, this.of(game).date, this.o.build, tape.steps, status.full, kept)), steps: tape.steps };
+    return { tape, meta: metaOf(game, this.of(game).date, this.o.build, tape.steps, status.full, kept), steps: tape.steps };
+  }
+
+  /** The match's tape as a file's bytes now — or why there is none. */
+  async file(game: TapedGame, kept: boolean): Promise<{ readonly bytes: Uint8Array; readonly steps: number; readonly refused?: undefined } | { readonly refused: string }> {
+    const made = this.made(game, kept);
+    if (made.refused !== undefined) return made;
+    return { bytes: await encodeTape(made.tape, made.meta), steps: made.steps };
   }
 
   /** The match ended by its mode's own word: its tape is kept by itself. */
@@ -146,13 +153,14 @@ export class TapeKeeper {
 
   /** Keep the tape so far by the player's own hand (the console's `record`): its entry in the store, or why not. */
   byHand(game: TapedGame): Promise<Saved> {
-    const made = this.file(game, true);
+    const made = this.made(game, true);
     if (made.refused !== undefined) return Promise.resolve({ refused: made.refused });
     const held = this.of(game);
     const before = held.hand;
     // (Counted as kept from now: a match left while its file is being written is not kept twice. Refused, it was not.)
     held.hand = Math.max(before, made.steps);
-    const saved = held.busy.then(() => this.o.store.save(made.bytes, true));
+    // (The tape as it is now, made into a file on the way: what is recorded after this moment is not in it.)
+    const saved = held.busy.then(async () => this.o.store.save(await encodeTape(made.tape, made.meta), true));
     held.busy = saved.then(
       (kept) => void (kept.refused !== undefined && (held.hand = before)),
       () => void (held.hand = before),
@@ -171,7 +179,7 @@ export class TapeKeeper {
       held.lost = true;
       return;
     }
-    const made = this.file(game, false);
+    const made = this.made(game, false);
     if (made.refused !== undefined) return;
     const before = held.own;
     if (before && before.steps === made.steps) return;
@@ -180,7 +188,7 @@ export class TapeKeeper {
     const st = game.sim.state;
     const what = `${modeById(st.mode.id).name} on ${game.sim.map.data.def.name}, ${lengthText(made.steps)}`;
     held.busy = held.busy
-      .then(() => this.o.store.save(made.bytes, false))
+      .then(async () => this.o.store.save(await encodeTape(made.tape, made.meta), false))
       .then(async (saved) => {
         if (saved.refused !== undefined) {
           // (None are kept by themselves: the player's own setting, and nothing to say.)

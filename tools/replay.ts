@@ -47,7 +47,7 @@ if (command === "record") {
 } else {
   let replay: Replay;
   if (file.endsWith(TAPE_EXT)) {
-    const read = decodeTape(await Bun.file(file).bytes());
+    const read = await decodeTape(await Bun.file(file).bytes());
     if (read.refused !== undefined) {
       console.log(`${file}: ${read.refused}`);
       process.exit(1);

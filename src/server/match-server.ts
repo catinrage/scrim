@@ -64,7 +64,7 @@ import { cleanAsk } from "../sim/perception/watch";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
-import { TapeRecorder, type TapeStatus } from "../replay/recorder";
+import type { TapeStatus } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
 import type { Replay } from "../sim/replay";
 import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
@@ -80,6 +80,7 @@ import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type S
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
 import { TapeSending } from "./tape-send";
+import { MatchTapes } from "./match-tapes";
 
 export type { PlaybackInfo } from "../sim/replay-seek";
 export type { ServerOptions } from "./server-options";
@@ -128,7 +129,8 @@ export class MatchServer {
   /** A tick is being made, a state sent or a message taken: nothing nests in it. */
   private busy = false;
   private closed = false;
-  private recorder: TapeRecorder | null = null;
+  /** The match's tapes (src/server/match-tapes.ts): one, or one a match where the host asks (`tapeEnds`). */
+  private recorder: MatchTapes | null = null;
   /** The replay it plays (sim/replay-seek.ts); null: a match that is played. */
   private readonly playing: ReplayRun | null = null;
   /** The clock a jump in a replay is budgeted by (`ServerOptions.seekClock`). */
@@ -172,7 +174,7 @@ export class MatchServer {
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
     // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new TapeRecorder(this.sim, options.record, options.tapeLimits);
+    if (options.record) this.recorder = new MatchTapes(this.sim, options.record, options.tapeLimits, options.tapeEnds);
     if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
@@ -369,6 +371,8 @@ export class MatchServer {
       if (playing) {
         if (playing.step(this.sim)) this.made++;
       } else {
+        // (A match that began since the last tick has a tape of its own from here: src/server/match-tapes.ts.)
+        this.recorder?.beforeStep();
         const commands = this.gather(this.made + 1);
         this.sim.step(commands);
         this.made++;

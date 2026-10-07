@@ -30,7 +30,7 @@ describe("the store's face", () => {
   test("tapes are listed newest first, each by its header; one is opened to be watched, kept by hand, removed", async () => {
     const files = new MemoryTapes();
     const s = store(files, 10);
-    for (const minute of [5, 1, 9]) expect((await s.save(file(minute), false)).refused).toBeUndefined();
+    for (const minute of [5, 1, 9]) expect((await s.save((await file(minute)), false)).refused).toBeUndefined();
     const list = await s.list();
     expect(list.map((e) => [e.name, e.header.date, e.header.kept, e.problem])).toEqual([
       ["20261002-200900-tdm-dust-yard.scrim-replay", "2026-10-02T20:09:00Z", false, null],
@@ -51,27 +51,27 @@ describe("the store's face", () => {
     expect(await s.remove(list[0]!.name)).toBe(false);
     expect(await names(s)).toEqual(["20261002-200500-tdm-dust-yard.scrim-replay", "20261002-200100-tdm-dust-yard.scrim-replay"]);
     // Two tapes of the same second, mode and map: each has a name, and the one kept later stands first.
-    await s.save(file(1), false);
+    await s.save((await file(1)), false);
     expect((await names(s)).slice(1)).toEqual(["20261002-200100-tdm-dust-yard-2.scrim-replay", "20261002-200100-tdm-dust-yard.scrim-replay"]);
   });
 
   test("of the tapes kept by themselves only the newest stay — as many as the setting says; one kept by hand stays", async () => {
     let bound = 3;
     const s = new ReplayStore(new MemoryTapes(), { bound: () => bound });
-    expect((await s.save(file(0), true)).name).toBe("20261002-200000-tdm-dust-yard.scrim-replay");
-    for (let minute = 1; minute <= 6; minute++) await s.save(file(minute), false);
+    expect((await s.save((await file(0)), true)).name).toBe("20261002-200000-tdm-dust-yard.scrim-replay");
+    for (let minute = 1; minute <= 6; minute++) await s.save((await file(minute)), false);
     expect((await s.list()).map((e) => [e.header.date.slice(14, 16), e.header.kept])).toEqual([["06", false], ["05", false], ["04", false], ["00", true]]);
     // An older one kept by itself now is at once past the bound: it does not stay.
-    expect((await s.save(file(2), false)).refused).toBeUndefined();
+    expect((await s.save((await file(2)), false)).refused).toBeUndefined();
     expect((await names(s)).length).toBe(4);
     // The setting lowered: the next one kept by itself takes the oldest with it.
     bound = 1;
-    await s.save(file(7), false);
+    await s.save((await file(7)), false);
     expect((await s.list()).map((e) => e.header.date.slice(14, 16))).toEqual(["07", "00"]);
     // None kept by themselves: said, and nothing is kept — by hand still is.
     bound = 0;
-    expect((await s.save(file(8), false)).refused).toBe("No replays are kept by themselves (Settings › Game › Replays kept).");
-    expect((await s.save(file(9), true)).refused).toBeUndefined();
+    expect((await s.save((await file(8)), false)).refused).toBe("No replays are kept by themselves (Settings › Game › Replays kept).");
+    expect((await s.save((await file(9)), true)).refused).toBeUndefined();
     expect((await s.list()).map((e) => e.header.date.slice(14, 16))).toEqual(["09", "07", "00"]);
   });
 
@@ -79,11 +79,11 @@ describe("the store's face", () => {
     const files = new MemoryTapes();
     const s = store(files);
     expect((await s.save(new Uint8Array([1, 2, 3]), true)).refused).toBe("This is not a replay file: it does not begin with a replay's header.");
-    const whole = file(1);
+    const whole = (await file(1));
     expect((await s.save(whole.subarray(0, whole.length - 20), true)).refused).toContain("cut short");
     expect(files.names).toEqual([]);
     // Another build's: its header is changed by hand, as an older file's would read.
-    const bytes = file(2);
+    const bytes = (await file(2));
     const start = bytes.indexOf(0x0a) + 1;
     const header = { ...headerOf(headText(bytes))!, content: "0badf00d", build: "0.0.1 (old)" };
     const line = new TextEncoder().encode(`${JSON.stringify(header)}\n`);
@@ -104,7 +104,7 @@ describe("the store's face", () => {
   });
 
   test("a back that hands over rubbish lists nothing of it: a name that is none, a head that is none, no list at all", async () => {
-    const good = file(3);
+    const good = (await file(3));
     const rubbish: TapeFiles = {
       list: async () => [{ name: "../x.scrim-replay", size: 1, head: headText(good) }, { name: "20261002-200300-tdm-dust-yard.scrim-replay", size: Number.NaN, head: headText(good) }, { name: "20261002-200400-tdm-dust-yard.scrim-replay", size: 5, head: "{}" }, null, 7, { name: 3 }] as never,
       read: async () => "not bytes" as never,
@@ -123,7 +123,7 @@ describe("the store's face", () => {
 
   test("a tape is handed out as a file and one is brought in, by whichever way the page has: a download and an upload, or the app's own dialog", async () => {
     const out: [string, number][] = [];
-    let offered: Uint8Array | null = file(4);
+    let offered: Uint8Array | null = (await file(4));
     const web = store(new MemoryTapes(), 3, { download: (name, bytes) => (out.push([name, bytes.length]), true), upload: async () => offered });
     expect(web.can).toEqual({ reveal: false, export: true, import: true });
     const brought = await web.import();
@@ -137,7 +137,7 @@ describe("the store's face", () => {
     expect(await web.import()).toBeNull();
     // The app's dialog: what it copied in is read as any file is, and kept by hand — or does not stay.
     const files = new MemoryTapes();
-    let next: Uint8Array | "none" | "refused" = file(6);
+    let next: Uint8Array | "none" | "refused" = (await file(6));
     const app = store({ list: () => files.list(), read: (n) => files.read(n), save: (b) => files.save(b), remove: (n) => files.remove(n), reveal: async (n) => files.names.includes(n), pick: async () => (next === "none" ? null : next === "refused" ? { refused: "That file could not be read." } : { name: (await files.save(next))! }) });
     expect(app.can).toEqual({ reveal: true, export: false, import: true });
     const picked = await app.import();
@@ -147,7 +147,7 @@ describe("the store's face", () => {
     next = "none";
     expect(await app.import()).toBeNull();
     // A file with a replay's header and a body that is none: the app copied it, the page reads it — and it does not stay.
-    const bad = file(7);
+    const bad = (await file(7));
     bad[bad.length - 1] = bad[bad.length - 1]! ^ 0xff;
     next = bad;
     expect((await app.import())?.refused).toBe("This replay file is damaged: its bytes are not the ones that were written.");
@@ -195,7 +195,7 @@ describe("a browser's page: the origin's private storage", () => {
     const { folder, files, fail } = fakeStorage();
     const tapes = new StoredTapes(folder);
     const s = store(tapes, 5);
-    for (const minute of [2, 4]) await s.save(file(minute), false);
+    for (const minute of [2, 4]) await s.save((await file(minute)), false);
     files.set("notes.txt", new Uint8Array([1]));
     files.set("20261002-209900-tdm-dust-yard.scrim-replay", new TextEncoder().encode("not a header\n"));
     expect(await names(s)).toEqual(["20261002-200400-tdm-dust-yard.scrim-replay", "20261002-200200-tdm-dust-yard.scrim-replay"]);
@@ -205,12 +205,12 @@ describe("a browser's page: the origin's private storage", () => {
     expect([...files.keys()].sort()).toEqual(["20261002-200400-tdm-dust-yard.scrim-replay", "20261002-209900-tdm-dust-yard.scrim-replay", "notes.txt"]);
     // A storage that is full: nothing half written stays, and the store says it was not kept.
     fail.write = true;
-    expect((await s.save(file(8), true)).refused).toContain("could not be kept");
+    expect((await s.save((await file(8)), true)).refused).toContain("could not be kept");
     expect([...files.keys()].some((n) => n.startsWith("20261002-2008"))).toBe(false);
     // A folder that holds as many as it may takes no more.
     fail.write = false;
     for (let i = 0; i < FOLDER_MOST; i++) files.set(`20200101-${String(i).padStart(6, "0")}-tdm-x.scrim-replay`, new Uint8Array(1));
-    expect(await tapes.save(file(9))).toBeNull();
+    expect(await tapes.save((await file(9)))).toBeNull();
   });
 
   test("a page given no storage keeps its tapes for as long as it lives, and says so", async () => {
@@ -218,7 +218,7 @@ describe("a browser's page: the origin's private storage", () => {
       const tapes = await browserTapes(storage);
       expect(tapes.fleeting).toBe(true);
       const s = store(tapes);
-      await s.save(file(1), true);
+      await s.save((await file(1)), true);
       expect([s.fleeting, (await s.list()).length]).toEqual([true, 1]);
     }
     const { folder } = fakeStorage();
@@ -251,10 +251,10 @@ const DIR = "/profile/replays";
 const folderOf = (fs: ReplayFs): ReplayFolder => new ReplayFolder(DIR, fs, (dir, name) => `${dir}/${name}`);
 
 describe("the app's folder of replays (desktop/replays.ts)", () => {
-  test("a file is named by the app, from its header; only such a name is ever a path, and nothing outside the folder is touched", () => {
+  test("a file is named by the app, from its header; only such a name is ever a path, and nothing outside the folder is touched", async () => {
     const { fs, files, writes } = fakeFs();
     const folder = folderOf(fs);
-    const bytes = file(12);
+    const bytes = (await file(12));
     const name = folder.save(bytes)!;
     expect(name).toBe("20261002-201200-tdm-dust-yard.scrim-replay");
     expect(writes).toEqual([`${DIR}/${name}`]);
@@ -274,10 +274,10 @@ describe("the app's folder of replays (desktop/replays.ts)", () => {
     expect([folder.has(name), folder.remove(name)]).toEqual([false, false]);
   });
 
-  test("only a replay file is kept, of a replay's size, in a folder that has room", () => {
+  test("only a replay file is kept, of a replay's size, in a folder that has room", async () => {
     const { fs, files } = fakeFs();
     const folder = folderOf(fs);
-    const bytes = file(13);
+    const bytes = (await file(13));
     for (const bad of [null, "text", [1, 2], new Uint8Array(0), new TextEncoder().encode("{}\n"), bytes.subarray(0, bytes.length - 1), new Uint8Array([...bytes, 0]), new Uint8Array(TAPE_FILE_MOST + 1)]) expect(folder.save(bad)).toBeNull();
     expect(files.size).toBe(0);
     // A header whose words would be a path are no header: the mode and the map are ids.
@@ -301,10 +301,10 @@ describe("the app's folder of replays (desktop/replays.ts)", () => {
     expect(folderOf(big.fs).save(bytes)).toBeNull();
   });
 
-  test("a file the player picked is copied in when it is a replay file, and refused with a sentence when it is not", () => {
+  test("a file the player picked is copied in when it is a replay file, and refused with a sentence when it is not", async () => {
     const { fs, files } = fakeFs();
     const folder = folderOf(fs);
-    const bytes = file(14);
+    const bytes = (await file(14));
     files.set("/downloads/a.scrim-replay", bytes);
     files.set("/downloads/b.txt", new TextEncoder().encode("hello\n"));
     files.set("/downloads/cut.scrim-replay", bytes.subarray(0, bytes.length - 10));
@@ -318,12 +318,12 @@ describe("the app's folder of replays (desktop/replays.ts)", () => {
     expect(files.has("/downloads/a.scrim-replay")).toBe(true);
   });
 
-  test("on Node's file system: a folder made when it is first written to, files never written over, nothing thrown", () => {
+  test("on Node's file system: a folder made when it is first written to, files never written over, nothing thrown", async () => {
     const dir = mkdtempSync(join(tmpdir(), "scrim-replays-"));
     try {
       const folder = new ReplayFolder(join(dir, "replays"), NODE_REPLAY_FS, join);
       expect([folder.list(), folder.read("20261002-201500-tdm-dust-yard.scrim-replay"), folder.remove("20261002-201500-tdm-dust-yard.scrim-replay")]).toEqual([[], null, false]);
-      const bytes = file(15);
+      const bytes = (await file(15));
       const name = folder.save(bytes)!;
       expect(readdirSync(join(dir, "replays"))).toEqual([name]);
       expect(folder.list()).toEqual([{ name, size: bytes.length, head: headText(bytes) }]);
@@ -383,7 +383,7 @@ function served(): { ipc: FakeIpc; folder: ReplayFolder; files: Map<string, Uint
 describe("the bridge's replays (desktop/bridge.ts)", () => {
   test("the game's own page lists, keeps, reads, shows and removes its replays, by the names the app made", async () => {
     const s = served();
-    const bytes = file(20);
+    const bytes = (await file(20));
     expect(s.ipc.invoke(CHANNEL.replays, PAGE)).toEqual([]);
     const name = s.ipc.invoke(CHANNEL.replaySave, PAGE, bytes) as string;
     expect(name).toBe("20261002-202000-tdm-dust-yard.scrim-replay");
@@ -397,7 +397,7 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
 
   test("a name that is not the app's own never reaches the folder, nor bytes that are no replay's size; another page is answered nothing", async () => {
     const s = served();
-    const name = s.ipc.invoke(CHANNEL.replaySave, PAGE, file(21)) as string;
+    const name = s.ipc.invoke(CHANNEL.replaySave, PAGE, (await file(21))) as string;
     s.asked.length = 0;
     for (const bad of ["../main.log", "..\\..\\Windows\\win.ini", "C:\\Users\\x\\a.scrim-replay", "/etc/passwd", `replays/${name}`, `${name}\\..\\x`, "20261002-202100-tdm-dust-yard.scrim-replay.lnk", "", null, 5, { toString: () => name }, [name]]) {
       expect([s.ipc.invoke(CHANNEL.replayRead, PAGE, bad), s.ipc.invoke(CHANNEL.replayRemove, PAGE, bad), s.ipc.invoke(CHANNEL.replayReveal, PAGE, bad)]).toEqual([null, false, false]);
@@ -407,7 +407,7 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
     expect(s.files.size).toBe(1);
     // A frame inside the page, another page in the window: nothing is listed, read or kept for them.
     for (const other of [{ url: "app://scrim/index.html", main: false }, { url: "https://evil.example/", main: true }, { url: "", main: true }]) {
-      expect([s.ipc.invoke(CHANNEL.replays, other), s.ipc.invoke(CHANNEL.replayRead, other, name), s.ipc.invoke(CHANNEL.replaySave, other, file(22)), s.ipc.invoke(CHANNEL.replayRemove, other, name), s.ipc.invoke(CHANNEL.replayReveal, other, name), await s.ipc.invoke(CHANNEL.replayPick, other)]).toEqual([[], null, null, false, false, null]);
+      expect([s.ipc.invoke(CHANNEL.replays, other), s.ipc.invoke(CHANNEL.replayRead, other, name), s.ipc.invoke(CHANNEL.replaySave, other, (await file(22))), s.ipc.invoke(CHANNEL.replayRemove, other, name), s.ipc.invoke(CHANNEL.replayReveal, other, name), await s.ipc.invoke(CHANNEL.replayPick, other)]).toEqual([[], null, null, false, false, null]);
     }
     expect([s.asked, s.files.size, s.picks.opened]).toEqual([[], 1, 0]);
     expect(s.log.filter((l) => l.includes("refused")).length).toBeGreaterThan(0);
@@ -428,7 +428,7 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
 
   test("the dialog that picks a file is the app's: one at a time, not in a stream, its answer a name of the app's making", async () => {
     const s = served();
-    s.files.set("/downloads/a.scrim-replay", file(23));
+    s.files.set("/downloads/a.scrim-replay", (await file(23)));
     s.picks.next = "/downloads/a.scrim-replay";
     const first = s.ipc.invoke(CHANNEL.replayPick, PAGE) as Promise<unknown>;
     expect(await s.ipc.invoke(CHANNEL.replayPick, PAGE)).toBeNull();
@@ -444,7 +444,7 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
       throw new Error("EIO");
     };
     serveBridge(broken, { origin: "app://scrim/", mode: () => "windowed", setMode: (m) => m, quit: () => {}, log: () => {}, replays: { list: boom, read: boom, save: boom, remove: boom, reveal: boom, pick: () => Promise.reject(new Error("EIO")) } });
-    expect([broken.invoke(CHANNEL.replays, PAGE), broken.invoke(CHANNEL.replayRead, PAGE, "20261002-202300-tdm-dust-yard.scrim-replay"), broken.invoke(CHANNEL.replaySave, PAGE, file(24)), broken.invoke(CHANNEL.replayRemove, PAGE, "20261002-202300-tdm-dust-yard.scrim-replay"), await broken.invoke(CHANNEL.replayPick, PAGE)]).toEqual([[], null, null, false, null]);
+    expect([broken.invoke(CHANNEL.replays, PAGE), broken.invoke(CHANNEL.replayRead, PAGE, "20261002-202300-tdm-dust-yard.scrim-replay"), broken.invoke(CHANNEL.replaySave, PAGE, (await file(24))), broken.invoke(CHANNEL.replayRemove, PAGE, "20261002-202300-tdm-dust-yard.scrim-replay"), await broken.invoke(CHANNEL.replayPick, PAGE)]).toEqual([[], null, null, false, null]);
     // The window closed: nothing is answered any more.
     s.release();
     expect(s.ipc.handlers.size).toBe(0);
@@ -463,16 +463,16 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
     expect(replayBridge({ replays: bridge })).toBe(bridge);
     expect([replayBridge(null), replayBridge({}), replayBridge({ replays: { list: () => [] } })]).toEqual([null, null, null]);
     const st = store(new BridgeTapes(bridge), 2);
-    for (const minute of [30, 31, 32]) await st.save(file(minute), false);
+    for (const minute of [30, 31, 32]) await st.save((await file(minute)), false);
     expect((await st.list()).map((e) => e.header.date.slice(14, 16))).toEqual(["32", "31"]);
     expect(st.can).toEqual({ reveal: true, export: false, import: true });
     expect(await st.reveal((await st.list())[0]!.name)).toBe(true);
-    s.files.set("/downloads/a.scrim-replay", reheadTape(file(40), { kept: false })!);
+    s.files.set("/downloads/a.scrim-replay", reheadTape((await file(40)), { kept: false })!);
     s.picks.next = "/downloads/a.scrim-replay";
     const brought = await st.import();
     expect([brought?.refused, (await st.list()).map((e) => [e.header.date.slice(14, 16), e.header.kept])]).toEqual([undefined, [["40", true], ["32", false], ["31", false]]]);
     // A bridge that answers rubbish: no list, no bytes, no name.
     const junk = new BridgeTapes({ list: async () => "x" as never, read: async () => [1, 2] as never, save: async () => "../x" as never, remove: async () => 1 as never, reveal: async () => "yes" as never, pick: async () => ({ name: "C:\\x" }) as never });
-    expect([await junk.list(), await junk.read("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.save(file(1)), await junk.remove("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.reveal("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.pick()]).toEqual([[], null, null, false, false, null]);
+    expect([await junk.list(), await junk.read("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.save((await file(1))), await junk.remove("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.reveal("20261002-203000-tdm-dust-yard.scrim-replay"), await junk.pick()]).toEqual([[], null, null, false, false, null]);
   });
 });

@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { texts, type TestClient } from "./server-console-fixtures";
-import { play, shortServer, youOf } from "./server-replay-fixtures";
+import { play, queued, shortServer, until, youOf } from "./server-replay-fixtures";
 import { TapeFetches } from "../src/client/net/tape-fetch";
 import { mapById } from "../src/maps";
 import { toBase64 } from "../src/net/base64";
@@ -40,7 +40,7 @@ describe("a server records its matches", () => {
     expect(files).toHaveLength(1);
     const [name, bytes] = files[0]!;
     expect(isTapeName(name)).toBe(true);
-    const read = decodeTape(bytes);
+    const read = await decodeTape(bytes);
     if (read.refused !== undefined) throw new Error(read.refused);
     expect(read.problems).toEqual([]);
     expect(read.header).toMatchObject({ mode: "tdm", map: "dust-yard", ended: "time", date: "2026-10-07T20:00:00Z", kept: false });
@@ -50,8 +50,8 @@ describe("a server records its matches", () => {
     const result = playReplay(read.replay, mapById);
     expect(result).toEqual({ ok: true, differsAt: -1, steps: read.replay.steps, final: read.replay.final });
     // (And the sitting's tape as it stands now ends where the server's match stands.)
-    const now = server.dedicated.sitting.file();
-    const later = now.refused === undefined ? decodeTape(now.bytes) : null;
+    const now = await server.dedicated.sitting.file();
+    const later = now.refused === undefined ? await decodeTape(now.bytes) : null;
     if (!later || later.refused !== undefined) throw new Error("no tape of the sitting");
     expect(later.replay.final).toBe(server.dedicated.match.sim.stateHash());
     expect(playReplay(later.replay, mapById).ok).toBe(true);
@@ -60,23 +60,61 @@ describe("a server records its matches", () => {
     expect(server.log.some((l) => l.startsWith(`replays: ${name} written`))).toBe(true);
   }, 60_000);
 
-  test("a sitting of several matches is one file, written again as each ends; a change of map begins another", async () => {
+  test("each match is a file of its own: the next one's tape begins at its first tick, and both replay to the server's own ends", async () => {
     const server = shortServer(4);
     const ada = server.join("Ada");
-    // Two matches end (and the next begins after its intermission of ten seconds).
-    play(server, ada, 4.5 + 10 + 4.5);
+    // Two matches end (the next begins after an intermission of ten seconds); the second's intermission runs on.
+    play(server, ada, 4 + 10 + 4 + 3);
     await server.dedicated.replays.settled();
-    expect(server.disk.files.size).toBe(1);
-    const [first] = [...server.disk.files.keys()];
-    expect(server.log.filter((l) => l.startsWith(`replays: ${first} written again`))).toHaveLength(1);
-    const twice = decodeTape(server.disk.files.get(first!)!);
-    expect(twice.refused === undefined && twice.marks.filter((m) => m.kind === "end").length).toBe(2);
-    expect(server.run("changelevel dust-valley")[0]).toContain("Changing to");
-    expect(server.dedicated.match.taping?.steps).toBe(0);
-    await server.dedicated.replays.settled();
-    // (The sitting that ended had been written as its last match ended: nothing more of it to write.)
-    expect(server.disk.files.size).toBe(1);
+    const names = [...server.disk.files.keys()].sort();
+    expect(names).toHaveLength(2);
+    const tapes = await Promise.all(names.map(async (n) => await decodeTape(server.disk.files.get(n)!)));
+    for (const read of tapes) {
+      if (read.refused !== undefined) throw new Error(read.refused);
+      expect(read.header.ended).toBe("time");
+      expect(read.marks.filter((m) => m.kind === "end")).toHaveLength(1);
+      expect(playReplay(read.replay, mapById)).toMatchObject({ ok: true, differsAt: -1 });
+    }
+    const [first, second] = tapes as [Extract<(typeof tapes)[number], { replay: object }>, Extract<(typeof tapes)[number], { replay: object }>];
+    // The first from its recipe, with its intermission; the second from the state its match began at — its first tick.
+    expect([first.replay.start, first.replay.steps]).toEqual([undefined, 14 * 64]);
+    expect(second.replay.start?.state.mode.state).toMatchObject({ match: 2, phase: "play" });
+    // (Written as it ended: its intermission is still being recorded, and goes in its file as the next match begins.)
+    expect(second.replay.steps).toBe(4 * 64);
+    expect(server.log.filter((l) => l.includes(" written again "))).toHaveLength(1);
+    expect(server.dedicated.match.taping?.steps).toBe(7 * 64);
   }, 60_000);
+
+  test("a restart writes two tapes: the match it cut short, and the one it began", async () => {
+    const server = shortServer(6);
+    const ada = server.join("Ada");
+    play(server, ada, 3);
+    expect(server.run("mp.restartgame 0").join()).toContain("restart");
+    play(server, ada, 7);
+    await server.dedicated.replays.settled();
+    const names = [...server.disk.files.keys()].sort();
+    expect(names).toHaveLength(2);
+    const [cut, whole] = await Promise.all(names.map(async (n) => await decodeTape(server.disk.files.get(n)!)));
+    if (cut!.refused !== undefined || whole!.refused !== undefined) throw new Error("not a replay");
+    expect([cut!.header.ended, cut!.header.result]).toEqual(["restarted", "Restarted after 0:03"]);
+    expect([whole!.header.ended, whole!.replay.start !== undefined]).toEqual(["time", true]);
+    for (const read of [cut!, whole!]) expect(playReplay(read.replay, mapById)).toMatchObject({ ok: true, differsAt: -1 });
+  }, 60_000);
+
+  test("a server that never changes map records every match for as long as it runs: an hour and more", async () => {
+    const server = shortServer(10 * 60, { bots: "1v1", idle: "run", replaysKeep: 50 });
+    server.pass(65 * 60);
+    await server.dedicated.replays.settled();
+    // Six matches of ten minutes, each with its intermission: six files, every one a whole match.
+    const reads = await Promise.all([...server.disk.files.values()].map((b) => decodeTape(b)));
+    expect(reads.map((r) => r.refused ?? r.header.ended)).toEqual(Array.from({ length: 6 }, () => "time"));
+    // The seventh, under way after the hour, is recorded too.
+    expect(server.dedicated.match.taping).toMatchObject({ full: false, lost: null });
+    expect(server.dedicated.match.taping!.steps).toBeGreaterThan(0);
+    const last = reads.at(-1)!;
+    if (last.refused !== undefined) throw new Error(last.refused);
+    expect(playReplay(last.replay, mapById)).toMatchObject({ ok: true, differsAt: -1 });
+  }, 180_000);
 
   test("rotated: only the newest sv.replays_keep stay; 0 writes none", async () => {
     const server = shortServer(3, { replaysKeep: 2 });
@@ -134,10 +172,11 @@ describe("a server records its matches", () => {
     const ada = server.join("Ada", { from: "10.0.0.1" });
     play(server, ada, 2);
     expect(texts(ada.console("replay_get"))[0]).toContain("Sending the match being played (0:02");
+    await until(() => queued(server), "the match's tape on its way");
     play(server, ada, 2);
     const whole = fetched(ada).fetches.drain();
     expect(whole).toHaveLength(1);
-    const read = decodeTape(whole[0]!.bytes);
+    const read = await decodeTape(whole[0]!.bytes);
     if (read.refused !== undefined) throw new Error(read.refused);
     expect(read.header.ended).toBe("");
     expect(playReplay(read.replay, mapById).ok).toBe(true);
@@ -154,11 +193,12 @@ describe("a replay file on its way to a client", () => {
     const ada = server.join("Ada");
     play(server, ada, 1);
     // A large file in the folder, as an earlier run of the server left it (its header the newest).
-    const made = server.dedicated.sitting.file();
+    const made = await server.dedicated.sitting.file();
     if (made.refused !== undefined) throw new Error(made.refused);
     expect(server.run("replays").some((l) => l.includes("the match being played"))).toBe(true);
     const before = ada.inbox.length;
     expect(texts(ada.console("replay_get"))[0]).toContain("Sending");
+    await until(() => queued(server), "the match's tape on its way");
     const steps = server.dedicated.match.steps;
     // A second of real time: the share it may have, and not a tick fewer.
     for (let t = 0; t < 64; t++) {
@@ -180,7 +220,7 @@ describe("a replay file on its way to a client", () => {
     }
   }, 60_000);
 
-  test("everyone's share is shared: three clients asking at once are sent no more than it, in turns", () => {
+  test("everyone's share is shared: three clients asking at once are sent no more than it, in turns", async () => {
     const sending = new TapeSending<string>();
     const big = new Uint8Array(400 * 1024).map((_, i) => i * 7);
     for (const who of ["a", "b", "c"]) expect(typeof sending.queue(who, "20261007-200000-tdm-dust-yard.scrim-replay", big)).toBe("number");
@@ -197,7 +237,7 @@ describe("a replay file on its way to a client", () => {
     expect(sending.sending("a")).toBe(false);
   });
 
-  test("what arrives is not trusted: a piece out of order, text that is no base64, a name or a size no replay has — given up, never thrown on", () => {
+  test("what arrives is not trusted: a piece out of order, text that is no base64, a name or a size no replay has — given up, never thrown on", async () => {
     const name = "20261007-200000-tdm-dust-yard.scrim-replay";
     const bytes = new Uint8Array(20_000).map((_, i) => i % 251);
     const piece = (at: number, size: number, more: Partial<TapeMessage> = {}): TapeMessage => ({ t: "tape", n: 1, id: 1, name, size: bytes.length, at, data: toBase64(bytes.subarray(at, at + size)), ...more });

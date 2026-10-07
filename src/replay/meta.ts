@@ -19,8 +19,8 @@ export interface TapedMatch {
   readonly sim: Pick<SimView, "state" | "map">;
 }
 
-/** How a tape that holds no end of its match came to stop: its match was left, the tape was full, or it is the match so far (""). */
-export type Unfinished = "left" | "full" | "";
+/** How a tape that holds no end of its match came to stop: its match was left, restarted, the tape was full, or it is the match so far (""). */
+export type Unfinished = "left" | "full" | "restarted" | "";
 
 /** A date as a header holds it: ISO 8601, UTC, to the second ("2026-10-02T20:13:45Z"). */
 export const tapeDate = (date: Date): string => `${date.toISOString().slice(0, 19)}Z`;

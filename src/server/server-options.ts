@@ -4,6 +4,8 @@
  */
 import type { ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
+import type { TapeEnd } from "./match-tapes";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
 import type { SeatView, ShareFilter } from "./seat";
@@ -99,4 +101,11 @@ export interface ServerOptions {
   readonly console?: (seat: SeatView, request: ConsoleRequest) => void;
   /** The server's cheats are on (`sv.cheats`): a guest may use the sandbox's tools too, where the mode has them (server/acting.ts). Absent: never. */
   readonly cheats?: () => boolean;
+  // appended (docs/plan D23: a tape a match — src/server/match-tapes.ts)
+  /**
+   * A tape a match (with `record`): as a match begins — by its mode's word, by a restart — or the tape is full, the
+   * tape so far ends and is handed here (`why`), and the next begins at the sim as it stands (between two ticks). Absent:
+   * one tape for the server's life, which stops when it is full.
+   */
+  readonly tapeEnds?: (tape: Tape, why: TapeEnd) => void;
 }
