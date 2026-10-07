@@ -157,6 +157,9 @@ export interface StatusMods {
   readonly swing?: number;
   /** Its rate of fire: a trigger's cycle takes 1 / this as long (chilled hands: 0.7, a cycle 1.43× as long). */
   readonly fireRate?: number;
+  // appended (body armour: a heavy suit's slow hands — sim/items/switching.ts `equip`)
+  /** How long raising what it switches to takes: × the item's `drawTime` (1.25: a quarter longer). */
+  readonly draw?: number;
 }
 
 /** A lasting effect (content: STATUSES), ticked in the status phase. */

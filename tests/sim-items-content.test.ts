@@ -24,6 +24,7 @@ import { BUILDING_ITEMS } from "../src/sim/content/buildings";
 import { STRIKE_ITEMS } from "../src/sim/content/strike-bomb";
 import { BINOCULAR_ITEMS } from "../src/sim/content/binoculars";
 import { NIGHTFALL_CONTENT } from "../src/sim/content/nightfall";
+import { ARMOUR_ITEMS } from "../src/sim/content/armour";
 import { GARAND_ITEMS } from "../src/sim/content/arsenal/garand";
 import { hasBehaviour } from "../src/sim/items/behaviours";
 import type { ActionDef, ItemDef } from "../src/sim/items/types";
@@ -74,17 +75,20 @@ describe("the content registries", () => {
       ...BINOCULAR_ITEMS.map((d) => d.id),
       // Nightfall's (content/nightfall.ts: the Hollow's claws).
       ...NIGHTFALL_CONTENT.items.map((d) => d.id),
+      // Body armour (content/armour.ts: the eleven pieces).
+      ...ARMOUR_ITEMS.map((d) => d.id),
     ]);
   });
 
-  test("the categories: indices 0..8 in order, 0–3 today's slots, one key each", () => {
-    expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  test("the categories: indices 0..9 in order, 0–3 today's slots, one key each", () => {
+    expect(CATEGORIES.all.map((c) => c.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     // Keys 1–4 as they always were (the slots P3b's categories replaced: primary, sidearm, knife, grenades).
     expect(["primary", "secondary", "melee", "grenade"].map((id) => CATEGORIES.get(id).index)).toEqual([0, 1, 2, 3]);
     const keys = CATEGORIES.all.filter((c) => !c.worn).map((c) => c.key);
     // (Strike's bomb on 8: its own slot, after the worn equipment's index.)
     expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
-    expect(CATEGORIES.all.filter((c) => c.worn).map((c) => c.key)).toEqual([""]);
+    // (The worn ones have none: the equipment, and — appended — the body armour's slot.)
+    expect(CATEGORIES.all.filter((c) => c.worn).map((c) => [c.id, c.key])).toEqual([["equipment", ""], ["armour", ""]]);
     for (const c of CATEGORIES.all) expect({ id: c.id, capacity: c.capacity >= 1 }).toEqual({ id: c.id, capacity: true });
   });
 
