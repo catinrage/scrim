@@ -65,8 +65,8 @@ Everything that changes the match goes to the sim as a tick-stamped, logged acti
 
 ### Replays
 
-Every match is recorded from its first tick (its inputs, its seed and the content's hash: a few hundred kilobytes for
-ten minutes of five a side) and written to `replays/` beside the server as it ends (`--replays=DIR`, or `off` for
+Every match is recorded from its first tick (its inputs, its seed and the content's hash: the bots cost a few
+kilobytes, each player at the controls up to some 80 KB a minute) and written to `replays/` beside the server as it ends (`--replays=DIR`, or `off` for
 none), as `<date>-<time>-<mode>-<map>.scrim-replay`. A map's sitting — the server's start or a `changelevel` until
 the next one — is one file, written again as each of its matches ends; an hour of it is the most one tape holds. The
 newest `sv.replays_keep` (20) stay. A player fetches the one it played from its results screen ("Download the
