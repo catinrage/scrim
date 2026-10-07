@@ -13,7 +13,8 @@ import type { Soldier } from "../src/sim/state";
 import { blow } from "./damage-fixtures";
 import { blast } from "../src/sim/projectiles/blast";
 import { HE_BLAST } from "../src/sim/content/projectiles";
-import { addAt, rangeSim } from "./sim-fixtures";
+import { addAt, arm, cmd, of, rangeSim, runTicks } from "./sim-fixtures";
+import { BUTTON } from "../src/sim/command";
 
 /** A soldier in the range wearing `piece` (none: bare), full health, `kevlar` points of kevlar. */
 function wearer(piece: string | null, kevlar = 0, x = 10.5): { sim: Sim; s: Soldier } {
@@ -154,7 +155,25 @@ describe("thorns", () => {
 });
 
 describe("the exo-suit's blows", () => {
-  test("melee half again, its own hands only; a blade's cut, a round or what it threw as ever", () => {
+  test("a real knife's stab and a machete's cut, half again from an exo-suit", () => {
+    for (const weapon of ["knife", "machete"]) {
+      const swing = (piece: string | null): number => {
+        const sim = rangeSim();
+        const s = addAt(sim, 10.5, 4.5, { aim: 0 });
+        if (piece) sim.give(s.id, piece);
+        arm(sim, s, weapon);
+        const t = addAt(sim, 11.3, 4.5, { team: 1, aim: Math.PI });
+        const log = runTicks(sim, 30, (i) => new Map([[s.id, cmd({ aimAngle: 0, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+        // (The first blow's own number: a machete's half again is more than a body holds.)
+        return of(log, "hit").find((e) => e.targetId === t.id)?.damage ?? 0;
+      };
+      const bare = swing(null);
+      expect({ weapon, bare: bare > 0 }).toEqual({ weapon, bare: true });
+      expect({ weapon, exo: swing("exo-suit") }).toEqual({ weapon, exo: Math.round(bare * 1.5) });
+    }
+  });
+
+  test("every hand-to-hand blow half again — melee and blade —, its own hands only; a round or what it threw as ever", () => {
     const { sim, s } = wearer("exo-suit");
     const target = addAt(sim, 11.5, 4.5, { team: 1 });
     const hit = (p: Parameters<typeof blow>[0]): number => {
@@ -167,7 +186,8 @@ describe("the exo-suit's blows", () => {
     };
     expect(hit({ type: "melee", damage: 40 })).toBe(60);
     expect(hit({ type: "melee", damage: 40, byId: 77 })).toBe(40);
-    expect(hit({ type: "blade", damage: 40 })).toBe(40);
+    expect(hit({ type: "blade", damage: 40 })).toBe(60);
+    expect(hit({ type: "blade", damage: 40, byId: 77 })).toBe(40);
     expect(hit({ type: "bullet", damage: 40 })).toBe(40);
     // Its speed is the mods' (tests/armour-move.test.ts); its blows without it, as anyone's.
     expect(hit({ attackerId: target.id, type: "melee", damage: 40 })).toBe(40);

@@ -144,6 +144,22 @@ describe("the ghillie suit", () => {
     }
   });
 
+  test("a shot gives a hidden ghillie away for a second, as the stealth suit's", () => {
+    for (const bot of [false, true]) {
+      const { sim, wearer, enemy } = pair("ghillie-suit", 9, bot);
+      arm(sim, wearer, "sidearm");
+      hold(sim, wearer, 0.5, { buttons: BUTTON.Crouch });
+      expect({ bot, hidden: canSee(sim, enemy, wearer), cloak: wearer.cloak }).toEqual({ bot, hidden: false, cloak: 6 });
+      hold(sim, wearer, 0.1, { buttons: BUTTON.Crouch | BUTTON.Fire });
+      expect({ bot, fired: canSee(sim, enemy, wearer), cloak: wearer.cloak, label: cloakLabel(wearer) }).toEqual({ bot, fired: true, cloak: 0, label: "" });
+      if (!bot) expect(sent(sim, enemy, wearer)).toBe(true);
+      hold(sim, wearer, 0.8, { buttons: BUTTON.Crouch });
+      expect({ bot, still: canSee(sim, enemy, wearer) }).toEqual({ bot, still: true });
+      hold(sim, wearer, 0.3, { buttons: BUTTON.Crouch });
+      expect({ bot, again: canSee(sim, enemy, wearer), cloak: wearer.cloak }).toEqual({ bot, again: false, cloak: 6 });
+    }
+  });
+
   test("it notes the floor under it; nobody else's is noted", () => {
     const { sim, wearer, enemy } = pair("ghillie-suit", 9);
     hold(sim, wearer, 0.1);

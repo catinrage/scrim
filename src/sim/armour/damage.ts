@@ -6,7 +6,7 @@
  *   reduction stands in for kevlar's absorption: the kevlar takes nothing, and keeps its points for when the piece
  *   comes off (they never stack). A blow of a type it does not name lands whole (fire, gas, cold … for most).
  * - **Its wearer's blows** (`strikes`): a blow its wearer deals with its own hands (`byId` −1: no grenade, rocket or
- *   mine of its) of a type it names is scaled, whole points — the exo-suit's melee, half again —, on whatever it
+ *   mine of its) of a type it names is scaled, whole points — the exo-suit's melee and blade, half again —, on whatever it
  *   strikes, before the target's rules and resistance.
  * - **Thorns** (`thorns`): of a blow of its types that hurt its wearer, `share` (rounded) is dealt back to whoever
  *   dealt it — a soldier —, through the one damage path, credited to the wearer and sourced to its piece (the kill
@@ -37,7 +37,7 @@ export function reducedBlow(def: ArmourDef, blow: DamageInfo): DamageInfo {
   return { ...blow, damage: Math.max(0, throughReduction(blow.damage, share)) };
 }
 
-/** `blow` as its dealer's armour makes it (`strikes`: the exo-suit's melee): the same object when it changes nothing. */
+/** `blow` as its dealer's armour makes it (`strikes`: the exo-suit's melee and blade): the same object when it changes nothing. */
 export function struckHarder(ctx: SimContext, blow: DamageInfo): DamageInfo {
   if (blow.attackerId < 0 || blow.byId >= 0 || blow.reflected) return blow;
   const by = soldierOf(ctx, blow.attackerId);

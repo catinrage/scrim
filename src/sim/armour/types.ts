@@ -34,7 +34,7 @@ export interface ArmourDef {
   readonly doses?: ById;
   /** The share of a force's push its wearer feels (sim/forces/forces.ts `soldierDrift`; absent: all of it). */
   readonly push?: number;
-  /** The blows its wearer deals, by damage type, scaled (the exo-suit's melee × 1.5): in whole points, on anything they strike. */
+  /** The blows its wearer deals, by damage type, scaled (the exo-suit's melee and blade × 1.5): in whole points, on anything they strike. */
   readonly strikes?: ById;
   /**
    * `share` of the damage of `types` its wearer takes is dealt back to whoever dealt it, through the one damage path

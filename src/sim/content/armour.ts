@@ -14,12 +14,14 @@
  *   fifths moving, whole for 1 s after it fires; they make it out only within 6 m (or while it shows after firing),
  *   and it is never on their radar. Its steps are heard as anyone's.
  * - **Ghillie suit**: no reduction. Crouched all the way and (all but) still, enemies make it out only within 6 m;
- *   up, or moving, it is seen as anyone. Fire bites half again as deep (the jute burns). It notes the floor under it.
+ *   up, or moving, or for 1 s after a shot (its flash gives a hidden sniper away), it is seen as anyone. Fire bites
+ *   half again as deep (the jute burns). It notes the floor under it.
  * - **Bomb suit** (EOD): 90 % against explosive, 40 % against the other armour types; a flash, a bang's concussion and
  *   a push on it halved; 20 % slower, its aim 15 % slower round.
  * - **Riot gear**: 70 % against melee and blade, 25 % against bullets, pellets and explosive; 5 % slower.
  * - **Thorns vest**: no reduction; 40 % of the melee or blade damage its wearer takes is dealt back to whoever dealt it.
- * - **Exo-suit**: no reduction; 15 % faster, melee half again as hard, footsteps heard half again as far.
+ * - **Exo-suit**: no reduction; 15 % faster, every hand-to-hand blow (melee and blade: a knife, a machete, a
+ *   chainsaw) half again as hard, footsteps heard half again as far.
  * - **Blast vest**: no reduction; held 0.6 s, the Detonate key sets it off — 350 at its heart, out to 8 m.
  *
  * None of them is offered in Strike, competitive or practice (`notIn`). They weigh nothing on the load (sim/items/
@@ -73,8 +75,8 @@ export const BLAST_VEST_BLAST: BlastPayload = {
 
 /** The stealth suit's cloak: within 6 m, whole for 1 s after a shot, a fifth (still) or two fifths (moving) to its enemies' eyes, off their radar. */
 export const STEALTH_CLOAK = { within: 6, reveal: 1, opacity: { still: 0.2, moving: 0.4, speed: 0.5 }, offRadar: true, label: "Cloaked" } as const;
-/** The ghillie's: within 6 m, crouched all the way and moving no faster than 0.5 m/s. */
-export const GHILLIE_CLOAK = { within: 6, crouch: 1, still: 0.5, label: "Hidden" } as const;
+/** The ghillie's: within 6 m, crouched all the way and moving no faster than 0.5 m/s; a shot gives it away for 1 s. */
+export const GHILLIE_CLOAK = { within: 6, crouch: 1, still: 0.5, reveal: 1, label: "Hidden" } as const;
 
 export const VEST_LIGHT = piece("vest-light", "Light vest", { reduction: against(0.25) });
 export const PLATE_CARRIER = piece("plate-carrier", "Plate carrier", { reduction: against(0.5), mods: { speed: 0.975 } });
@@ -94,7 +96,7 @@ export const EOD_SUIT = piece("eod-suit", "Bomb suit", {
 });
 export const RIOT_GEAR = piece("riot-gear", "Riot gear", { reduction: { melee: 0.7, blade: 0.7, bullet: 0.25, pellet: 0.25, explosive: 0.25 }, mods: { speed: 0.95 } });
 export const THORNS_VEST = piece("thorns-vest", "Thorns vest", { reduction: {}, thorns: { share: 0.4, types: ["melee", "blade"] } });
-export const EXO_SUIT = piece("exo-suit", "Exo-suit", { reduction: {}, mods: { speed: 1.15 }, strikes: { melee: 1.5 }, steps: { far: 1.5 } });
+export const EXO_SUIT = piece("exo-suit", "Exo-suit", { reduction: {}, mods: { speed: 1.15 }, strikes: { melee: 1.5, blade: 1.5 }, steps: { far: 1.5 } });
 export const BLAST_VEST = piece("blast-vest", "Blast vest", { reduction: {}, detonate: { hold: 0.6, blast: BLAST_VEST_BLAST, bot: { radius: 4, group: 2, hurt: 0.3 } } });
 
 /** Every piece, in the registry's order. */
