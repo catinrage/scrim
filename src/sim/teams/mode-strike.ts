@@ -14,7 +14,7 @@
  *   level at the end: a draw). Rounds won are the teams' scores.
  * - **A round**: a freeze (everyone stands by, and may buy), the round
  *   itself, its end — sim/strike/round.ts. Nobody comes back inside one: the
- *   dead watch their side (`dead`: through their living friends' eyes).
+ *   dead watch their side (the rule `spectate`: a living team mate's eyes).
  * - **Kits**: a pistol and a knife (content/strike.ts STRIKE_KITS); what else
  *   is carried is bought, picked up, or kept from the round before. A death
  *   flings the gun in hand. The map's racks hand out nothing.
@@ -39,6 +39,7 @@ import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";
 import { STRIKE_MODE, STRIKE_PHASE, STRIKE_PRACTICE_MODE, type StrikeState } from "../strike/types";
+import { SPECTATE } from "../perception/spectate-values";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef, ModeOptions } from "./modes";
 
@@ -51,8 +52,9 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     id,
     name,
     teams: STRIKE_TEAMS,
-    // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone.
-    rules: { infiniteAmmo: false, spawnProtection: 0 },
+    // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone. The dead watch their
+    // side (sim/perception/watch.ts: Team only, no free camera) — fixed in the competitive game, practice's to loosen.
+    rules: { infiniteAmmo: false, spawnProtection: 0, spectate: SPECTATE.Team, freeCamera: false },
     options,
     bots: STRIKE_BOTS,
     // Its own map: two sites, three lanes (src/maps/dust-strike/).
@@ -77,10 +79,8 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     thinks: (_ctx, _s, st) => st.phase !== STRIKE_PHASE.Freeze,
     // They play the bomb (sim/strike/bot-brain.ts); something summoned keeps its own mind.
     brain: (_ctx, s) => (s.summon === null ? STRIKE_BRAIN_ID : undefined),
-    // The dead watch their side.
-    dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),
-    ...(tools ? {} : { tools: false }),
+    ...(tools ? {} : { tools: false, fixedWatch: true as const }),
     // Five against five over a link: a game hosted for friends offers it, practice too.
     link: true,
     // A player away: a bot keeps its place and hands it back; gone for good, the bot has it — the sides stay five.

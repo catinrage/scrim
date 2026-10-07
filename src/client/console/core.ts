@@ -20,6 +20,7 @@
  * test drives it as it is.
  */
 import { settingById } from "../config";
+import { aliasedSetting } from "../config/defs-rules";
 import { commandCandidates, kindOf, variableCandidates, type ArgScope } from "./args";
 import { completionsFor, fitting, type Completion } from "./complete";
 import { COMMANDS, refusalOf, runOf, usageOf, type ArgValue, type CommandDef, type ConsoleContext } from "./defs";
@@ -78,7 +79,8 @@ export class ConsoleCore {
     try {
       const command = first.quoted ? undefined : COMMANDS.find(name);
       if (command) return this.command(c, scope, command, rest);
-      const variable = first.quoted ? undefined : settingById(name);
+      // (A rule answers to CS's own name too: mp_forcecamera is mp.spectate.)
+      const variable = first.quoted ? undefined : (settingById(name) ?? aliasedSetting(name));
       if (!variable) return c.fail(this.unknown(first.text, scope));
       if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);

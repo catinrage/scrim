@@ -66,7 +66,7 @@ export class Camera {
   follow: Point | null = null;
   /**
    * What it leans toward while it follows something else (appended: a player who is down watches a team mate —
-   * client/systems/dead-view.ts — and with no pointer on the screen its own aim point is its fallen body's); null:
+   * client/systems/spectate.ts — and with no pointer on the screen its own aim point is its fallen body's); null:
    * the player's aim point, as in play.
    */
   followAim: Point | null = null;

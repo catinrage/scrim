@@ -24,7 +24,7 @@ import {
   shippedSettings,
   type SettingDef,
 } from "../src/client/config";
-import { BINDABLE, cleanBinding, DEFAULT_BINDINGS, tokensOf } from "../src/core/bindings";
+import { BINDABLE, cleanBinding, CONTEXT, DEFAULT_BINDINGS, tokensOf } from "../src/core/bindings";
 import { withTestDefs } from "./test-defs";
 
 /** The fields of a match's environment and clock, which are the match's as its rules are. */
@@ -53,9 +53,12 @@ describe("nothing is a setting outside the registry", () => {
       expect([def.type, def.apply, def.action, def.tab, def.default]).toEqual(["key", "bind", action, "controls", DEFAULT_BINDINGS[action]]);
       expect(cleanBinding(String(def.default))).toBe(def.default as string);
     }
-    // No key does two things by default.
-    const tokens = BINDABLE.flatMap((a) => tokensOf(DEFAULT_BINDINGS[a]));
-    expect(new Set(tokens).size).toBe(tokens.length);
+    // No key does two things by default — within the context its action is heard in (core/bindings.ts CONTEXT: the
+    // spectator's keys, heard only while the player is down, are play's own keys).
+    for (const context of [undefined, "spectate"]) {
+      const tokens = BINDABLE.filter((a) => CONTEXT[a] === context).flatMap((a) => tokensOf(DEFAULT_BINDINGS[a]));
+      expect({ context, twice: tokens.filter((t, i) => tokens.indexOf(t) !== i) }).toEqual({ context, twice: [] });
+    }
   });
 });
 

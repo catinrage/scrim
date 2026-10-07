@@ -476,6 +476,15 @@ export interface SimRules {
   radar: boolean;
   /** Allies' name tags are drawn over them. */
   nameTags: boolean;
+  // appended (spectating: sim/perception/watch.ts — the match rules' `spectate` and `freeCamera`)
+  /**
+   * Whom the dead may watch until they are back in play, by CS2's `mp_forcecamera` numbers (SPECTATE): 0 any player,
+   * either side; 1 their living team mates alone (in a free-for-all: nobody); 2 nobody — the screen stays on their
+   * own fallen body. What a server sends them follows it (sim/interest/), never what a client says.
+   */
+  spectate: number;
+  /** The dead may leave the players and move a camera over the map — where `spectate` lets them watch anyone (not 2). */
+  freeCamera: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -525,6 +534,9 @@ export const DEFAULT_RULES: SimRules = {
   tools: true,
   radar: true,
   nameTags: true,
+  // (SPECTATE.None: the dead see from where they fell, as every mode's did but Strike's.)
+  spectate: 2,
+  freeCamera: false,
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */

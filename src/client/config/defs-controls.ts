@@ -56,6 +56,10 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   horn: { group: "Other", label: "Horn", help: "A driver's." },
   respawn: { group: "Other", label: "Respawn", help: "Back in at once when down; a driver's handbrake." },
   panel: { group: "Other", label: "Sandbox panel", help: "The sandbox's tools, where a match allows them." },
+  spectateNext: { group: "Spectating", label: "Next player", help: "Down: watch the next player the match lets you." },
+  spectatePrev: { group: "Spectating", label: "Previous player", help: "Down: watch the one before." },
+  spectateMode: { group: "Spectating", label: "Free camera", help: "Down: leave the players for a camera of your own, and back (where the match allows one)." },
+  spectateFast: { group: "Spectating", label: "Free camera faster", help: "Held: the free camera moves faster." },
 };
 
 const HOLD = named(["hold", "toggle"], { hold: "Hold", toggle: "Toggle" });

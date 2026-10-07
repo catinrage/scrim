@@ -8,11 +8,11 @@
  * Its default is the game's (the dedicated server's mode's, where it offers the rule; else the first mode's that does):
  * what a match of another mode starts with is that mode's own (the console says so).
  */
-import { MATCH_RULES, offered, ruleDefault, variableOf, type MatchRuleDef } from "../../sim/match-rules";
+import { MATCH_RULES, offered, ruleDefault, ruleOfVariable, variableOf, type MatchRuleDef } from "../../sim/match-rules";
 import { TEST_PREFIX } from "../../sim/registry";
 import { modes } from "../../sim/teams/modes";
 import { settingOfRule } from "../match-rules";
-import { plain, type SettingDef } from "./registry";
+import { plain, settingById, type SettingDef } from "./registry";
 
 /** The mode a rule's default is read from: Team Deathmatch (a server's by default) where it offers it, else the first that does. */
 function homeMode(def: MatchRuleDef): string {
@@ -44,3 +44,9 @@ export function ruleSetting(def: MatchRuleDef): SettingDef {
 }
 
 export const RULE_SETTINGS_DEFS: readonly SettingDef[] = MATCH_RULES.all.filter((d) => !d.id.startsWith(TEST_PREFIX)).map(ruleSetting);
+
+/** The variable of the rule another name of which is `name` (its `alias`: "mp_forcecamera" is mp.spectate), or undefined. */
+export function aliasedSetting(name: string): SettingDef | undefined {
+  const def = ruleOfVariable(name);
+  return def && def.alias?.toLowerCase() === name.trim().toLowerCase() ? settingById(variableOf(def)) : undefined;
+}

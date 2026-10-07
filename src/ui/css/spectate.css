@@ -1,0 +1,159 @@
+/*
+ * The spectator's bar (ui/spectate-bar.ts): low in the middle while the player is down and watches — whom, the rule,
+ * the one watched's health ✚, armour ◈ and weapon as the HUD's own corners print them, the keys — on a pool of the
+ * HUD's warm shade; and, where the dead watch nobody, one line over the darkened screen. The HUD's faces and tokens.
+ */
+
+.spec {
+  position: absolute;
+  left: 50%;
+  /* Low, level with the HUD's corners (the vitals, the arms), over the key strip: the middle of the screen is the game's. */
+  bottom: calc(var(--gutter) + 2.4rem);
+  translate: -50% 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 22rem;
+  padding: 0.9rem 2.6rem 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text);
+  text-shadow: var(--legible);
+  pointer-events: none;
+  animation: rise 0.6s 0.15s var(--ease-out) both;
+}
+
+/* The pool of shade: grey sand is bright, and the bar reads over it. */
+.spec::before {
+  content: "";
+  position: absolute;
+  inset: -0.9rem -1.6rem;
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.42) 64%, rgba(14, 8, 3, 0));
+  z-index: -1;
+}
+
+.spec[hidden] {
+  display: none;
+}
+
+.spec p {
+  margin: 0;
+}
+
+/* "SPECTATING  ADA  RAIDERS · TEAM ONLY": the eyebrow, the name in its team's colour, the side and the rule in small print. */
+.spec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.spec-what {
+  color: var(--text-soft);
+}
+
+.spec-name {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--team, var(--amber-hot));
+  text-shadow:
+    0 0 18px color-mix(in srgb, var(--team, #000) 45%, transparent),
+    var(--legible);
+}
+
+.spec-side {
+  color: var(--team, var(--text-soft));
+  opacity: 0.8;
+}
+
+.spec-rule {
+  padding-left: 0.75rem;
+  border-left: 1px solid rgba(255, 214, 160, 0.28);
+  color: var(--amber);
+}
+
+/* The one watched, as the HUD's corners print the player's own: smaller, in a row. */
+.spec-vitals {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4rem;
+}
+
+.spec .vital-value {
+  font-size: 1.6rem;
+}
+
+.spec .vital--armour .vital-value {
+  font-size: 1.15rem;
+}
+
+.spec .vital-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.spec .vital--armour .vital-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.spec-arms {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.spec-glyph {
+  width: 3rem;
+  height: auto;
+  color: var(--bone);
+  filter: drop-shadow(0 1px 1px rgba(12, 7, 2, 0.8));
+}
+
+.spec-bar {
+  width: 15rem;
+  margin-top: 0;
+}
+
+.spec-keys {
+  display: flex;
+  gap: 1.2rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.spec-keys:empty {
+  display: none;
+}
+
+.spec-key kbd {
+  margin-right: 0.35em;
+  font-size: 0.66rem;
+}
+
+/* Nobody to watch: one line, over the darkened screen. */
+.spec.is-waiting {
+  bottom: auto;
+  top: 44%;
+  padding: 1rem 3rem;
+}
+
+.spec-wait {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--text);
+}

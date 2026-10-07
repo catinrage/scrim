@@ -99,16 +99,16 @@ describe("an action's slots", () => {
 describe("the table the devices are read by", () => {
   test("the defaults give the keys, the buttons and the wheel what they always did", () => {
     const t = DEFAULT_TABLE;
-    expect([t.keys.get("KeyW"), t.keys.get("ArrowUp"), t.keys.get("Space"), t.keys.get("Escape"), t.keys.get("Enter"), t.keys.get("F1"), t.keys.get("Backquote")]).toEqual([["up"], ["up"], ["respawn", "confirm"], ["pause"], ["confirm"], ["panel"], undefined]);
-    expect([t.mouse[1], t.mouse[2], t.mouse[3], t.mouse[4], t.mouseAlt[1], t.mouseAlt[2]]).toEqual([["fire"], ["alt"], ["ping"], [], ["ping"], []]);
+    expect([t.keys.get("KeyW"), t.keys.get("ArrowUp"), t.keys.get("Space"), t.keys.get("Escape"), t.keys.get("Enter"), t.keys.get("F1"), t.keys.get("Backquote")]).toEqual([["up"], ["up"], ["respawn", "spectateMode", "confirm"], ["pause"], ["confirm"], ["panel"], undefined]);
+    expect([t.mouse[1], t.mouse[2], t.mouse[3], t.mouse[4], t.mouseAlt[1], t.mouseAlt[2]]).toEqual([["fire", "spectateNext"], ["alt", "spectatePrev"], ["ping"], [], ["ping"], []]);
     expect([t.wheelUp, t.wheelDown]).toEqual([["prev"], ["next"]]);
     const pad = (button: number): Action[] => t.pad.filter(([b]) => b === button).map(([, a]) => a);
-    expect([pad(7), pad(6), pad(9), pad(0), pad(1), pad(12), pad(14)]).toEqual([["fire"], ["alt"], ["pause"], ["respawn", "confirm", "menuAccept"], ["use", "menuBack"], ["flashlight", "menuUp"], ["ping", "menuLeft"]]);
+    expect([pad(7), pad(6), pad(9), pad(0), pad(1), pad(12), pad(14)]).toEqual([["fire", "spectateNext"], ["alt", "spectatePrev"], ["pause"], ["respawn", "confirm", "menuAccept"], ["use", "menuBack"], ["flashlight", "menuUp"], ["ping", "menuLeft"]]);
   });
 
   test("a rebound action moves; what is fixed stays whatever a player binds", () => {
     const t = compileBindings({ ...DEFAULT_BINDINGS, fire: "KeyJ Mouse4 Pad2", respawn: "", next: "KeyX", prev: "", up: "Escape Pad9 KeyI" });
-    expect([t.keys.get("KeyJ"), t.mouse[1], t.mouse[4], t.wheelUp, t.wheelDown, t.keys.get("Space"), t.keys.get("KeyI")]).toEqual([["fire"], [], ["fire"], [], [], ["confirm"], ["up"]]);
+    expect([t.keys.get("KeyJ"), t.mouse[1], t.mouse[4], t.wheelUp, t.wheelDown, t.keys.get("Space"), t.keys.get("KeyI")]).toEqual([["fire"], ["spectateNext"], ["fire"], [], [], ["spectateMode", "confirm"], ["up"]]);
     // A reserved token in a binding (a hand-edited store) binds nothing.
     expect([t.keys.get("Escape"), t.pad.filter(([b]) => b === 9).map(([, a]) => a)]).toEqual([["pause"], ["pause"]]);
     for (const [token, actions] of Object.entries(FIXED)) {

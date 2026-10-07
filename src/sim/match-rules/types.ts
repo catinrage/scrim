@@ -58,4 +58,9 @@ export interface MatchRuleDef {
   readonly tools?: boolean;
   /** The host's to set: Host a game and the dedicated server offer it (else the player's own match alone). */
   readonly host: boolean;
+  // appended (spectating: a number that is a choice — sim/perception/watch.ts)
+  /** A whole number's meaning, by value from `min` ("Everyone", "Team only", "None"): printed so, and read so too. */
+  readonly labels?: readonly string[];
+  /** Another name its console variable answers to: CS2's own ("mp_forcecamera"). */
+  readonly alias?: string;
 }

@@ -34,6 +34,21 @@ export const variableOf = (def: Pick<MatchRuleDef, "id">): string => `mp.${def.i
 /** The rule whose flag is `flag` (without its dashes), or undefined. */
 export const ruleOfFlag = (flag: string): MatchRuleDef | undefined => MATCH_RULES.all.find((d) => flagOf(d) === flag);
 
+/** The rule whose console variable is `name` — "mp.spectate", or its other name, "mp_forcecamera" (any case) — or undefined. */
+export function ruleOfVariable(name: string): MatchRuleDef | undefined {
+  const n = name.trim().toLowerCase();
+  return MATCH_RULES.all.find((d) => variableOf(d) === n || d.alias?.toLowerCase() === n);
+}
+
+/** The label of value `v` of rule `def` (its `labels`, from its `min`), or undefined: it has none for it. */
+const labelOf = (def: MatchRuleDef, v: number): string | undefined => (Number.isInteger(v) ? def.labels?.[v - (def.min ?? 0)] : undefined);
+
+/** The value of rule `def` whose label is `text` — whole ("team only") or its first word ("team") — or undefined. */
+function labelled(def: MatchRuleDef, text: string): number | undefined {
+  const i = def.labels?.findIndex((l) => l.toLowerCase() === text || l.toLowerCase().split(" ")[0] === text) ?? -1;
+  return i < 0 ? undefined : i + (def.min ?? 0);
+}
+
 const modeOf = (mode: string | GameModeDef): GameModeDef | undefined => (typeof mode === "string" ? modes()[mode] : mode);
 
 /** The knob of `mode` rule `def` is there (null: it lands on the rules, or the mode has none of it). */
@@ -99,6 +114,8 @@ const NO = new Set(["0", "off", "false", "no"]);
 export function parseRule(def: MatchRuleDef, text: string): RuleValue | undefined {
   const t = text.trim().toLowerCase();
   if (def.type === "toggle") return YES.has(t) ? true : NO.has(t) ? false : undefined;
+  const named = labelled(def, t);
+  if (named !== undefined) return ruleValue(def, named);
   const percent = def.format === "percent" && t.endsWith("%");
   const body = percent ? t.slice(0, -1).trim() : t.replace(/^\$/, "");
   if (body === "" || !/^-?\d*\.?\d+$/.test(body)) return undefined;
@@ -124,11 +141,21 @@ export function formatRule(def: MatchRuleDef, v: RuleValue): string {
   const n = Number(v);
   // (0 is "none" where the rule says what it means: no limit, no clock, buying all round.)
   if (n === 0 && def.zero !== undefined) return def.zero;
+  // (A number that is a choice says which: "Team only".)
+  const label = labelOf(def, n);
+  if (label !== undefined) return label;
   return UNITS[def.format ?? "count"](n);
 }
 
-/** What rule `def` takes, in words: "on or off", "0 s to 60 s". */
-export const takesOf = (def: MatchRuleDef): string => (def.type === "toggle" ? "on or off" : `${UNITS[def.format ?? "count"](def.min ?? 0)} to ${UNITS[def.format ?? "count"](def.max ?? 0)}`);
+/** What rule `def` takes, in words: "on or off", "0 s to 60 s", "0 (Everyone), 1 (Team only) or 2 (None)". */
+export function takesOf(def: MatchRuleDef): string {
+  if (def.type === "toggle") return "on or off";
+  if (def.labels) {
+    const each = def.labels.map((l, i) => `${i + (def.min ?? 0)} (${l})`);
+    return `${each.slice(0, -1).join(", ")} or ${each[each.length - 1]}`;
+  }
+  return `${UNITS[def.format ?? "count"](def.min ?? 0)} to ${UNITS[def.format ?? "count"](def.max ?? 0)}`;
+}
 
 /** Rule `def` stepped by `dir` from `v` (the menu's arrows): a switch flips; a number goes to its next stop that way (held at its ends). */
 export function stepRule(def: MatchRuleDef, v: RuleValue, dir: 1 | -1): RuleValue {
