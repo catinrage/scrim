@@ -94,6 +94,9 @@ export interface Standing {
   readonly remote: boolean;
   /** The match's mode, by its name ("": no match). */
   readonly mode: string;
+  // appended (M9: the server's console — `sv.cheats`)
+  /** The match's server lets everyone use the sandbox's tools (`sv.cheats`), where its mode has them: a guest's tool commands go to it too. */
+  readonly cheats: boolean;
 }
 
 export function standing(env: ConsoleEnv): Standing {
@@ -106,5 +109,5 @@ export function standing(env: ConsoleEnv): Standing {
   } catch {
     mode = id;
   }
-  return { world, match, operator: env.operator(), tools: match === null || toolsOn(match.sim.state), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
+  return { world, match, operator: env.operator(), tools: match === null || toolsOn(match.sim.state), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode, cheats: match?.remote === true && match.admin?.cheats === true };
 }

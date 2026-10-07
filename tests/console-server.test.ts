@@ -119,6 +119,18 @@ describe("the page's console on a server", () => {
     expect(w.dedicated.settings.cheats).toBe(false);
   });
 
+  test("with the server's cheats on, a guest's console has the sandbox's tools: the server takes them of its own soldier", () => {
+    const w = onServer("Bo");
+    w.c.game().advance(0, false);
+    expect(w.c.run("give medkit")[0]).toBe("error give is for whoever runs the match: you are a guest in it.");
+    w.dedicated.run("sv_cheats 1");
+    w.flush();
+    w.c.run("give medkit");
+    w.flush();
+    const me = w.dedicated.match.sim.soldier(w.dedicated.match.joined[0]!.soldier)!;
+    expect(me.items.some((i) => i.def === "medkit")).toBe(true);
+  });
+
   test("rcon: the password is a secret — dots in the scrollback, nothing in the history; with it, a line runs as the operator", () => {
     const w = onServer("Bo");
     expect(w.ask("rcon status")).toEqual(["error rcon needs the server's password first: rcon_password <password>."]);

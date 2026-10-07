@@ -160,7 +160,8 @@ export const isTool = (def: Pick<CommandDef, "group">): boolean => def.group ===
 export function refusalOf(def: CommandDef, s: Standing): string | null {
   if (isTool(def) && !s.tools) return `${def.id} is not part of ${s.mode}: it has no sandbox tools.`;
   if (def.match === true && !s.match) return `${def.id} needs a match: none is being played.`;
-  if (def.may === "operator" && !s.operator) return `${def.id} is for whoever runs the match: you are a guest in it.`;
+  // (A server whose cheats are on lets everyone use the tools: it judges each one asked — server/acting.ts.)
+  if (def.may === "operator" && !s.operator && !(isTool(def) && s.cheats)) return `${def.id} is for whoever runs the match: you are a guest in it.`;
   if (def.local === true && s.remote) return `${def.id} is the match's server's to do: this match is not the page's own.`;
   if (isTool(def) && s.replaying) return `${def.id} changes the match: a replay only plays what was recorded.`;
   return null;
