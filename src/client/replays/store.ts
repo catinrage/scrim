@@ -24,7 +24,18 @@
  */
 import { headerOf, isTapeName, tapeName, TAPE_FILE_MOST, type TapeHeader } from "../../replay/header";
 import { decodeTape, headerProblems, reheadTape, type TapeMark } from "../../replay/tape";
-import { parseReplay, replayProblems, type Replay } from "../../sim/replay";
+import { mapById } from "../../maps";
+import { parseReplay, replayMatch, replayProblems, type Replay } from "../../sim/replay";
+
+/** Does the sim take the state `replay` begins at (its match made, the state loaded, a step taken)? */
+function startTakes(replay: Replay): boolean {
+  try {
+    replayMatch(replay, mapById).sim.step(new Map());
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** A file as a back lists it: its name, its size, and its first line. */
 export interface TapeFile {
@@ -82,8 +93,11 @@ export interface StoreOptions {
 export const TAPES_SHOWN = 200;
 
 const when = (header: TapeHeader): number => Date.parse(header.date);
-/** Newest first; of two that began in the same second, the later name first (a second tape of a sitting). */
-const newestFirst = (a: TapeEntry, b: TapeEntry): number => when(b.header) - when(a.header) || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
+/**
+ * Newest first; of two that began in the same second — two tapes of one match — the one named later first: a name
+ * with a number after it (`tapeName`: "-2", "-10") is later than the one without, and a higher number later still.
+ */
+const newestFirst = (a: TapeEntry, b: TapeEntry): number => when(b.header) - when(a.header) || b.name.length - a.name.length || (a.name < b.name ? 1 : a.name > b.name ? -1 : 0);
 
 export class ReplayStore {
   /** The tapes as they were last listed (the console's completion reads them without asking the back again). */
@@ -147,7 +161,7 @@ export class ReplayStore {
    * tape kept by itself is not kept at all.
    */
   async save(bytes: Uint8Array, kept: boolean): Promise<Saved> {
-    const read = decodeTape(bytes);
+    const read = await decodeTape(bytes);
     if (read.refused !== undefined) return { refused: read.refused };
     if (!kept && this.bound <= 0) return { refused: "No replays are kept by themselves (Settings › Game › Replays kept)." };
     const file = read.header.kept === kept ? bytes : reheadTape(bytes, { kept })!;
@@ -212,7 +226,7 @@ export class ReplayStore {
       if (!isTapeName(picked.name)) return { refused: "The file could not be brought in." };
       // (What the app copied is read here as any file is: a replay, or refused — and then it does not stay.)
       const bytes = await this.files.read(picked.name).catch(() => null);
-      const read = bytes instanceof Uint8Array ? decodeTape(bytes) : { refused: "The file could not be read." };
+      const read = bytes instanceof Uint8Array ? await decodeTape(bytes) : { refused: "The file could not be read." };
       if (read.refused !== undefined) {
         await this.files.remove(picked.name).catch(() => false);
         return { refused: read.refused };
@@ -222,7 +236,7 @@ export class ReplayStore {
     if (!this.o.upload) return null;
     const bytes = await this.o.upload().catch(() => null);
     if (!(bytes instanceof Uint8Array)) return null;
-    if (bytes.length > TAPE_FILE_MOST) return { refused: decodeTape(bytes).refused ?? "The file is too large." };
+    if (bytes.length > TAPE_FILE_MOST) return { refused: (await decodeTape(bytes)).refused ?? "The file is too large." };
     return this.save(bytes, true);
   }
 
@@ -244,10 +258,13 @@ export function entryOf(file: TapeFile): TapeEntry | null {
 }
 
 /** `bytes` as a tape to watch (a file of the store's, one fetched, one dropped in): refused when they are no replay, or one another build's content made. */
-export function openBytes(bytes: Uint8Array, name = ""): OpenedTape {
-  const read = decodeTape(bytes);
+export async function openBytes(bytes: Uint8Array, name = ""): Promise<OpenedTape> {
+  const read = await decodeTape(bytes);
   if (read.refused !== undefined) return { refused: read.refused };
   if (read.problems.length > 0) return { refused: `${read.problems[0]} It would not play as it was recorded.` };
+  // (A replay that begins at a state of its own — a server's next match — is made once here, in a guard: a state nobody
+  // vouches for that the sim cannot take is refused now, not thrown as the match is made.)
+  if (read.replay.start && !startTakes(read.replay)) return { refused: "This replay file is damaged: the state it begins at is not one the game can take." };
   return { name, header: read.header, replay: read.replay, marks: read.marks };
 }
 
@@ -256,7 +273,7 @@ export function openBytes(bytes: Uint8Array, name = ""): OpenedTape {
  * as plain JSON (sim/replay.ts `encodeReplay`: what a tool writes, with no header and no marks). Refused, in a
  * sentence, when it is neither, or would not play here as it was recorded.
  */
-export function tapeFromBytes(bytes: Uint8Array, name = ""): OpenedTape {
+export async function tapeFromBytes(bytes: Uint8Array, name = ""): Promise<OpenedTape> {
   // (A replay file's first line is its header; a JSON replay is one object, and says its format first.)
   if (bytes.length > TAPE_FILE_MOST || bytes[0] !== 0x7b || headerOf(headOf(bytes))) return openBytes(bytes, name);
   try {

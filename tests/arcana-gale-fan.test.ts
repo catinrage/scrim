@@ -222,7 +222,8 @@ describe("the push that areas obey", () => {
     const smoke = cloud(sim, "smoke", 20, 6);
     fan(sim, s, 2);
     expect(smoke.y - 6).toBeGreaterThan(2);
-    expect(Math.abs(smoke.x - 20)).toBeLessThan(1e-9);
+    // (Straight along his facing — a turn on the grid the sim holds an aim to: a hair off the pole, sim/command.ts.)
+    expect(Math.abs(smoke.x - 20)).toBeLessThan(1e-4);
   });
 
   test("never through a wall: a cloud pushed at one stops against it, and one behind a wall is not pushed at all", () => {

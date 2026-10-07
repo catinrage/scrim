@@ -34,6 +34,12 @@ export interface HoldOptions {
   readonly perAddress?: number;
   /** The match's operator's seat is held too (default false: a game hosted from the app goes with its host). */
   readonly operators?: boolean;
+  /**
+   * The dice its words are drawn with: numbers nobody outside can foresee, 0 .. 2³² − 1 (default: the server's own,
+   * `ServerOptions.random`). Its own where the match's must stay a test's (a host that hands the match no dice keeps
+   * its spread unkeyed: sim/random.ts `spreadJitter`).
+   */
+  readonly dice?: () => number;
 }
 
 /** A seat is held this long unless the server says otherwise (s): CS2's own window for a dropped player. */

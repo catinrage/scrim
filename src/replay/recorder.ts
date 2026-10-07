@@ -50,15 +50,16 @@ export interface TapeStatus {
 }
 
 /**
- * The marks of a step's events (`TapeMark`): a soldier's death as a kill, the mode's own ends and beginnings, and a
- * heist's turns — its alarm, the loot taken, a thief caught, its end. An event is told by its type, never by the
- * mode's id.
+ * The marks of a step's events (`TapeMark`): a soldier's death as a kill, the mode's own ends and beginnings, a new
+ * round (any mode that plays in rounds: the world reset for one — a timeline jumps by them), and a heist's turns — its
+ * alarm, the loot taken, a thief caught, its end. An event is told by its type, never by the mode's id.
  */
 export function marksOf(step: number, events: readonly SimEvent[], out: TapeMark[]): void {
   for (const e of events) {
     if (e.type === "death") {
       if (e.victimKind === "soldier" && e.summon === undefined) out.push({ step, kind: "kill", a: e.killerId, b: e.victimId });
-    } else if (e.type === "mode") out.push({ step, kind: e.what === "end" ? "end" : "start", a: e.what === "end" ? e.winner : e.match, b: -1 });
+    } else if (e.type === "roundReset") out.push({ step, kind: "round", a: -1, b: -1 });
+    else if (e.type === "mode") out.push({ step, kind: e.what === "end" ? "end" : "start", a: e.what === "end" ? e.winner : e.match, b: -1 });
     else if (e.type === "heist") {
       if (e.what === "phase" && e.phase === "alarm") out.push({ step, kind: "alarm", a: e.by, b: e.target });
       else if (e.what === "loot" || e.what === "caught" || e.what === "won" || e.what === "lost") out.push({ step, kind: e.what, a: e.by, b: e.target });
@@ -79,8 +80,10 @@ export class TapeRecorder {
     private readonly sim: Sim,
     recipe: ReplayRecipe,
     private readonly limits: TapeLimits = TAPE_LIMITS,
+    /** It begins where the sim stands now (a server's next match), the whole state its start: sim/replay.ts `start`. */
+    here = false,
   ) {
-    this.inner = new ReplayRecorder(sim, recipe, this.packed);
+    this.inner = new ReplayRecorder(sim, recipe, this.packed, here);
   }
 
   /** The sim has just taken a step with `commands`: recorded, unless the tape has stopped. */

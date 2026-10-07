@@ -53,10 +53,11 @@ export class People {
     /** Has the match changed since its clients were last sent anything (`MatchServer.dirty`)? */
     private readonly dirty: () => boolean,
   ) {
+    const dice = o.hold?.dice ?? o.random;
     if (o.hold) {
-      // (A word a client could work out is no word: there is no holding without the host's dice.)
-      if (!o.random) throw new Error("MatchServer: a seat is held by a word nobody can guess — hand in the host's dice (`random`) with `hold`");
-      this.holding = new Holding(o.hold, o.random);
+      // (A word a client could work out is no word: there is no holding without dice.)
+      if (!dice) throw new Error("MatchServer: a seat is held by a word nobody can guess — hand in dice (`random`, or `hold.dice`) with `hold`");
+      this.holding = new Holding(o.hold, dice);
     } else this.holding = null;
   }
 

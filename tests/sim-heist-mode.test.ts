@@ -32,6 +32,7 @@ import { REL } from "../src/sim/teams/teams";
 import { TICK_DT } from "../src/sim/types";
 import { blow } from "./damage-fixtures";
 import { cmd, of, runTicks, type Logged } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const MAP = parseMap(HEIST_TEST);
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -178,7 +179,7 @@ describe("the heist mode", () => {
     const still = heist();
     expect(still.st.guardsAi).toBe(0);
     idle(still.sim, 6);
-    expect([still.yard.x, still.yard.y, still.yard.aim]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, Math.PI]);
+    expect([still.yard.x, still.yard.y, still.yard.aim]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, onAim(Math.PI)]);
     expect([still.yard.flashlight, still.hall.flashlight]).toEqual([true, true]);
     expect(still.thief.flashlight).toBe(false);
     // A command given to one drives him all the same (the tests' and a server's hand).

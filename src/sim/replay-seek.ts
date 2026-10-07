@@ -83,12 +83,13 @@ export class ReplayRun {
   /** The step a jump is on its way to (null: none). */
   private target: number | null = null;
 
-  /** `sim`: the replay's match, as it was made (`replayMatch`) and not yet stepped. */
+  /** `sim`: the replay's match, as it was made (its recipe's `createMatch`, or `replayMatch`) and not yet stepped — put at the replay's `start` here, where it has one. */
   constructor(
     readonly replay: Replay,
     sim: Sim,
     plan: KeyframePlan = {},
   ) {
+    if (replay.start) sim.loadState(replay.start);
     this.every = Math.max(1, Math.floor(plan.every ?? KEYFRAME_EVERY));
     this.most = Math.max(2, Math.floor(plan.most ?? KEYFRAMES_MOST));
     this.inputs = new ReplayPlayback(replay);

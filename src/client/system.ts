@@ -302,6 +302,13 @@ export interface MatchReplays {
   /** The replay being watched came from a match this page played: `playAgain` starts one like it. */
   readonly canPlayAgain: boolean;
   playAgain(): boolean;
+  // appended (replays fetched from a server elsewhere: client/net/tape-fetch.ts)
+  /** The match is on a server elsewhere that records it, and this page keeps replays: its replay may be fetched (`download`). */
+  readonly canDownload?: boolean;
+  /** Ask the match's server for its replay (`replay_get`): it comes into the player's Replays. False: it cannot be asked for now. */
+  download?(): boolean;
+  /** How the replay asked for stands, in words ("Downloading… 40 %", "In your Replays", why not); null: none was asked for. */
+  readonly downloaded?: string | null;
 }
 
 export interface ClientSystem {

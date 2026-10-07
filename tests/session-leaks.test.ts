@@ -23,6 +23,14 @@
  * and the console is brought down over the menu and over the match, a line
  * run in it, and taken away (ui/console): neither leaves anything behind.
  *
+ * And replays (docs/plan D23): every match is recorded, and the ones that
+ * end are kept in the player's store (in memory here); the menu's Replays
+ * page is opened and closed at every menu; a match that ended is watched
+ * again from its results — the viewer's bar driven by its keys and by the
+ * pointer, its head put at its end — and a tape is watched from the Replays
+ * page and left, the menu coming back on that page. None of it leaves
+ * anything behind either.
+ *
  * None of them grows from the second cycle on: the page's counts are the
  * same number after every cycle, and of the fifty-odd games made the
  * collector finds the one that runs (a collector that scans the stack may
@@ -34,6 +42,8 @@ import { AudioCore } from "../src/audio/engine";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import type { Game } from "../src/client/game";
 import { pageEnv } from "../src/client/console/page-env";
+import { TapeKeeper } from "../src/client/replays/keeper";
+import { MemoryTapes, ReplayStore } from "../src/client/replays/store";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import type { MatchServer } from "../src/server/match-server";
 import type { PageRoot } from "../src/client/config/apply";
@@ -112,7 +122,9 @@ function page() {
   // The page's settings, live, as main.ts makes them (nothing remembered: the harness's page).
   const profile = new SettingsHost(new SettingsStore(null), { input, root: d.document.documentElement as unknown as PageRoot });
   profile.start();
-  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile);
+  // The player's replays, as main.ts makes them on the harness's page: in memory — the last three kept by themselves.
+  const tapes = new ReplayStore(new MemoryTapes(false), { bound: () => 3 });
+  const shell = prepareShell(new URLSearchParams("menu=1&manual"), profile, undefined, tapes);
   const menu: MenuPort = {
     backdrop: (stage) => shell.backdrop(stage),
     open(game, play, restage) {
@@ -132,6 +144,7 @@ function page() {
     curtain: new Curtain(d.document.body as unknown as HTMLElement, { progress: () => session.progress(), still: true }),
     manual: true,
     profile,
+    tapes: new TapeKeeper({ store: tapes, build: "test" }),
     onFatal: (message) => void fatal.push(message),
     onMatch: (game) => {
       built.games++;
@@ -149,7 +162,7 @@ function page() {
     },
   });
   // The page's console, as main.ts makes it: before the first world, for the page's life.
-  const gameConsole = new GameConsole(d.document.body as unknown as HTMLElement, { env: pageEnv({ session, settings: profile }), input, audio: () => audio, storage: null, still: true });
+  const gameConsole = new GameConsole(d.document.body as unknown as HTMLElement, { env: pageEnv({ session, settings: profile, replays: tapes }), input, audio: () => audio, storage: null, still: true });
   /**
    * Of the games built since the last look, those that have ended whose server still runs, whose link is still open or
    * whose server's sim still has a listener: none may. (The game that runs now is not counted; the list is let go.)
@@ -158,7 +171,7 @@ function page() {
     const left = hosted.splice(0).filter((h) => h.game.disposed);
     return left.filter((h) => !h.server.ended || h.driver.linked || h.server.clients > 0 || h.server.sim.events.listeners > 0).length;
   };
-  return { d, renderer, fake, input, audio, session, built, made, fatal, running, console: gameConsole };
+  return { d, renderer, fake, input, audio, session, built, made, fatal, running, console: gameConsole, tapes };
 }
 
 type Page = ReturnType<typeof page>;
@@ -263,6 +276,104 @@ function restage(p: Page): void {
   expect([depot.disposed, p.session.game.sim.map.data.def.id, stage(), p.d.document.getElementById("shell") === root, p.fatal]).toEqual([true, "dust-yard", "dust-yard", true, []]);
 }
 
+/** The menu's state, as its debug helpers say it. */
+const shellState = (): { focus: number; replays: boolean; level: string } => (DEBUG_EXT.shell!.state as () => { focus: number; replays: boolean; level: string })();
+
+/**
+ * The menu's Replays page: opened from the main list — unless the menu came up on it (a tape watched from it was left)
+ * —, what it lists read from the store, and closed again, the main list's focus back on Play. `watch`: the newest tape
+ * is watched from it first, its bar used, and left by the pause menu: the menu comes back on the page. True when one
+ * was (there was one to watch).
+ */
+async function replaysPage(p: Page, watch: boolean): Promise<boolean> {
+  // (The menu that is up now: a tape watched and left brings another.)
+  const act = (action: string): void => (DEBUG_EXT.shell!.act as (action: string) => void)(action);
+  const open = (): void => {
+    if (shellState().replays) return;
+    const at = [...p.d.document.querySelectorAll<FakeElement>(".shell-list--main .k-entry-label")].findIndex((n) => n.textContent === "Replays");
+    expect(at).toBeGreaterThan(0);
+    for (let i = shellState().focus; i < at; i++) act("down");
+    act("accept");
+  };
+  const rows = (): number => p.d.document.querySelectorAll(".replays-row").length;
+  open();
+  await turn();
+  const kept = (await p.tapes.list()).length;
+  expect([shellState().replays, rows(), p.d.document.querySelector<FakeElement>(".replays-empty")?.hidden]).toEqual([true, kept, kept > 0]);
+  const watched = watch && kept > 0;
+  if (watched) {
+    // (No game is held across a turn of the event loop here: what waits is counted, not kept.)
+    const built = p.built.games;
+    act("accept");
+    for (let i = 0; i < 8 && p.built.games === built; i++) await turn();
+    expect(p.built.games).toBe(built + 1);
+    watchAndLeave(p);
+    // The menu that follows a tape watched from the page opens on the page.
+    await turn();
+    expect([shellState().replays, rows()]).toEqual([true, kept]);
+  }
+  act("back");
+  expect([shellState().replays, shellState().level]).toEqual([false, "main"]);
+  for (let i = shellState().focus; i > 0; i--) act("up");
+  return watched;
+}
+
+/** The tape that plays, watched a moment — the free camera, twice as fast — and left by its pause menu. */
+function watchAndLeave(p: Page): void {
+  const replay = p.session.game;
+  expect([replay.watch !== undefined, p.session.replaying, p.session.screen, p.fatal]).toEqual([true, true, "playing", []]);
+  frames(p, 4);
+  key(p, "KeyF");
+  key(p, "KeyE");
+  frames(p, 4);
+  expect([replay.watch!.follow, replay.watch!.speed, replay.watch!.at > 0]).toEqual([-1, 2, true]);
+  key(p, "Escape");
+  frames(p, 2);
+  click(p, '[data-ui="pause"] [data-action="leave"]');
+  expect([replay.disposed, replay.sim.events.listeners, p.session.screen]).toEqual([true, 0, "menu"]);
+}
+
+/**
+ * A match that ended, watched again from its results: its replay in its place, the viewer's bar driven by its keys and
+ * by the pointer, its head put at its end — where a replay offers itself again, a match like it, and the way out —
+ * and left for the menu. Returns the replay's game.
+ */
+function watchAgain(p: Page, played: Game): Game {
+  click(p, '[data-ui="mode-actions"] [data-action="watch"]');
+  const replay = p.session.game;
+  const port = replay.watch!;
+  expect([played.disposed, played.sim.events.listeners, replay === played, port !== undefined, p.session.replaying, p.session.screen, p.fatal]).toEqual([true, 0, false, true, true, "playing", []]);
+  expect(p.d.document.getElementById("ui")!.classList.contains("is-watching")).toBe(true);
+  frames(p, 4);
+  const follows = port.players().map((r) => r.id);
+  key(p, "Space");
+  expect(port.held).toBe(true);
+  key(p, "Space");
+  key(p, "KeyE");
+  key(p, "Digit2");
+  expect([port.held, port.speed, port.follow]).toEqual([false, 2, follows[1]!]);
+  // The pointer: the list of whom to follow, and a row of it.
+  click(p, ".spectate-follow");
+  expect(p.d.document.querySelector<FakeElement>(".spectate-list")?.hidden).toBe(false);
+  click(p, ".spectate-rows .spectate-row");
+  expect([port.follow, p.d.document.querySelector<FakeElement>(".spectate-list")?.hidden]).toEqual([follows[0]!, true]);
+  // The free camera: nobody's HUD.
+  key(p, "KeyF");
+  frames(p, 2);
+  expect([port.follow, p.d.document.getElementById("ui")!.classList.contains("is-free")]).toEqual([-1, true]);
+  key(p, "KeyF");
+  // Its head at its end: the replay's own results.
+  key(p, "End");
+  for (let i = 0; i < 400 && (port.seeking !== null || p.session.screen !== "results"); i++) frames(p, 1);
+  // (The HUD hears of it in the frame after the session does.)
+  frames(p, 2);
+  expect([port.at, port.length, port.differsAt, p.session.screen]).toEqual([port.length!, port.length, -1, "results"]);
+  expect([...p.d.document.querySelectorAll<FakeElement>('[data-ui="mode-actions"] .mode-action')].map((b) => b.textContent)).toEqual(["Watch again", "Play again", "Main menu"]);
+  click(p, '[data-ui="mode-actions"] [data-action="leave"]');
+  expect([replay.disposed, p.d.document.getElementById("ui")!.classList.contains("is-watching"), p.d.document.querySelector(".spectate")]).toEqual([true, false, null]);
+  return replay;
+}
+
 /** How a match is left for the menu, in turn: what the page offers. */
 const WAYS_OUT = ["pause", "restart-then-pause", "results", "another-mode-then-pause", "another-map-then-pause"] as const;
 
@@ -319,10 +430,15 @@ function play(p: Page, cycle: number): Game {
     expect(p.session.game).not.toBe(game);
     frames(p, 4);
   } else if (way === "results") {
-    // The match ends (its plan asks for one point: the player scores it), and its results offer the way back.
-    const victim = game.sim.state.soldiers.find((s) => s.id !== game.localId && s.alive)!;
-    // (A blow dealt by hand: to the sim that is stepped, the server's.)
-    applyDamage(game.authority, victim.id, blow({ damage: 500, attackerId: game.localId }));
+    // The match ends (its plan asks for one point), and its results offer the way back. Every other time it is played
+    // to that point by its bots, no hand on its state: its tape is whole, and it is watched again from its results.
+    const watched = Math.floor(cycle / WAYS_OUT.length) % 2 === 1;
+    if (watched) for (let i = 0; i < 2400 && !game.matchOver; i++) frames(p, 1);
+    else {
+      const victim = game.sim.state.soldiers.find((s) => s.id !== game.localId && s.alive)!;
+      // (A blow dealt by hand: to the sim that is stepped, the server's — a match written by hand has no tape.)
+      applyDamage(game.authority, victim.id, blow({ damage: 500, attackerId: game.localId }));
+    }
     frames(p, 4);
     expect([game.matchOver, p.session.screen]).toEqual([true, "results"]);
     expect(p.d.document.querySelector<FakeElement>('[data-ui="mode-actions"]')?.hidden).toBe(false);
@@ -332,6 +448,9 @@ function play(p: Page, cycle: number): Game {
     expect([held, p.d.document.getElementById("ui")!.classList.contains("has-result")]).toEqual(caption ? [0, false] : [1, true]);
     // Play again has the focus (Enter plays again), whichever came first: the way on, or the banner it stands under.
     expect(p.d.document.activeElement.dataset.action).toBe("again");
+    // A tape that is whole is offered beside Play again, and watched; a match written by hand has none, and none is offered.
+    expect([...p.d.document.querySelectorAll<FakeElement>('[data-ui="mode-actions"] .mode-action')].map((b) => b.dataset.action)).toEqual(watched ? ["again", "watch", "leave"] : ["again", "leave"]);
+    if (watched) return watchAgain(p, game);
     click(p, '[data-ui="mode-actions"] [data-action="leave"]');
     expect(game.disposed).toBe(true);
     return game;
@@ -361,9 +480,13 @@ describe("no leaks", () => {
         /** Games the collector still finds after each cycle (of all those made so far). */
         const alive: number[] = [];
         const worlds: string[] = [];
+        /** The cycles in which a tape was watched from the Replays page: two worlds more — the replay, and the menu after it. */
+        const taped = new Set<number>();
         for (let cycle = 0; cycle < 20; cycle++) {
           // The menu a moment: its backdrop runs, the camera drifts, the guards walk.
           frames(p, 3);
+          // Its Replays page, opened and closed — and, now and then, a tape watched from it and left.
+          if (await replaysPage(p, cycle % 4 === 3)) taped.add(cycle);
           // Every third time the menu's stage is changed under it and back, and the console is used over the menu.
           if (cycle % 3 === 0) restage(p);
           if (cycle % 3 === 1) useConsole(p, "find fog");
@@ -396,7 +519,17 @@ describe("no leaks", () => {
             debugTracks: Object.keys(DEBUG_EXT).length,
             serversRunning: p.running(),
           });
-          alive.push(aliveOf(p, "game"));
+          // What the collector still finds of the games made so far: the one that runs and — it scans the stack as it
+          // finds it — the last one or two a stale word may still point at. A cycle that made more worlds than most
+          // (the menu's stage changed and back, a tape watched and left) is given a few turns more to let them go.
+          let found = aliveOf(p, "game");
+          for (let i = 0; i < 6 && found > 3; i++) {
+            await turn();
+            Bun.gc(true);
+            await turn();
+            found = aliveOf(p, "game");
+          }
+          alive.push(found);
           await turn();
         }
         // Different maps and modes, and every way out, were exercised.
@@ -418,7 +551,9 @@ describe("no leaks", () => {
         // the cycles go by; and given a few turns, exactly one world is left: the menu's backdrop, its shell, and
         // what it put in the match's layer.
         // (A cycle that changed the menu's stage and back made two games more, inside the frames of the ones before
-        // them: those may be found a turn longer too.)
+        // them: those may be found a turn longer too — as the two a tape watched from the Replays page makes, the
+        // replay and the menu that follows it.)
+        expect(taped.size).toBeGreaterThanOrEqual(2);
         expect(Math.max(...alive.slice(1))).toBeLessThanOrEqual(5);
         expect(Math.max(...alive.filter((_, cycle) => cycle % 3 !== 0))).toBeLessThanOrEqual(3);
         let left = aliveOf(p);

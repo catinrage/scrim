@@ -15,6 +15,9 @@ import { STRIKE_PHASE } from "../src/sim/strike/types";
 import { printed } from "../server/admin";
 import { held, type Held } from "./holding-fixtures";
 import { killTeam } from "./net-strike-fixtures";
+import { mapById } from "../src/maps";
+import { decodeTape } from "../src/replay/tape";
+import { playReplay } from "../src/sim/replay";
 
 /** Short clocks: a second of freeze, a long round, a second of its end. */
 const QUICK = { freezeTime: 1, roundTime: 60, overTime: 1, buyTime: 2 } as const;
@@ -168,4 +171,29 @@ describe("late joiners by the mode's rule", () => {
     ada.ready();
     expect([ada.you >= 0, ada.driver.watch, h.dedicated.status().watchers]).toEqual([true, undefined, 0]);
   });
+});
+
+describe("a held seat in the match's tape", () => {
+  test("the commands as the server ran them, the bot's play of the body while its player was away, the player's again: the tape replays to the server's own state", async () => {
+    const h = held({ mode: "tdm", map: "dust-yard", bots: "2v2", rules: {} });
+    const ada = h.join("Ada");
+    ada.ready();
+    h.pass(1);
+    const id = ada.you;
+    // Away: a bot plays her body (Team Deathmatch's `away`), with its own mind.
+    ada.cut();
+    h.pass(4);
+    expect([h.dedicated.match.sim.soldier(id)?.isBot, h.dedicated.match.sim.soldier(id)?.away]).toEqual([true, true]);
+    ada.back();
+    h.pass(2);
+    expect([ada.you, h.dedicated.match.sim.soldier(id)?.isBot]).toEqual([id, false]);
+    const file = await h.dedicated.sitting.file();
+    if (file.refused !== undefined) throw new Error(file.refused);
+    const read = await decodeTape(file.bytes);
+    if (read.refused !== undefined) throw new Error(read.refused);
+    const actions = read.replay.actions.map(([, a]) => (a as { type: string }).type);
+    expect(actions).toEqual(expect.arrayContaining(["away", "back"]));
+    expect(read.replay.final).toBe(h.dedicated.match.sim.stateHash());
+    expect(playReplay(read.replay, mapById)).toEqual({ ok: true, differsAt: -1, steps: read.replay.steps, final: read.replay.final });
+  }, 60_000);
 });

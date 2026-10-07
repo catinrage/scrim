@@ -21,6 +21,7 @@ import { TICK_DT } from "../src/sim/types";
 import { LAYER, type BodyShape, type Entity, type EntityKindDef } from "../src/sim/world/entity";
 import { addAt, cmd, hold, of, rangeSim, runTicks } from "./sim-fixtures";
 import { withTestKind } from "./test-kinds";
+import { onAim } from "./grid-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -162,7 +163,8 @@ describe("the tripwire", () => {
 
   test("stuck low on the wall's face, facing out of it; its beam runs to the far wall", () => {
     const { m } = rigged();
-    expect(m).toMatchObject({ def: "tripwire", x: 10, z: 0.3, nx: expect.closeTo(0, 9), ny: -1 });
+    // (Its facing is the aim's, on the grid the sim holds an aim to: sim/command.ts.)
+    expect(m).toMatchObject({ def: "tripwire", x: expect.closeTo(10, 4), z: 0.3, nx: expect.closeTo(0, 9), ny: -1 });
     expect(m.y).toBeCloseTo(7.98, 9);
     // From y 7.98 down to the far wall's face at y = 1.
     expect(m.beam).toBeCloseTo(6.98, 6);
@@ -326,7 +328,7 @@ describe("where a mine goes (the playtest: at the feet, a little forward; never 
       const s = sapper(sim, "ap-mine", 20, 4.5);
       hold(sim, s.id, cmd({ aimAngle: aim, aimDist: dist, buttons: BUTTON.Fire }), 1.6);
       const [m] = mines(sim);
-      expect({ aim, x: m!.x, y: m!.y }).toEqual({ aim, x: expect.closeTo(20 + Math.cos(aim) * 0.5, 9), y: expect.closeTo(4.5 + Math.sin(aim) * 0.5, 9) });
+      expect({ aim, x: m!.x, y: m!.y }).toEqual({ aim, x: expect.closeTo(20 + Math.cos(onAim(aim)) * 0.5, 9), y: expect.closeTo(4.5 + Math.sin(onAim(aim)) * 0.5, 9) });
     }
   });
 
@@ -336,7 +338,7 @@ describe("where a mine goes (the playtest: at the feet, a little forward; never 
     const s = sapper(sim, "ap-mine", 20, 1.35);
     hold(sim, s.id, cmd({ aimAngle: -Math.PI / 2, aimDist: 3, buttons: BUTTON.Fire }), 1.6);
     const [m] = mines(sim);
-    expect(m!.x).toBeCloseTo(20, 9);
+    expect(m!.x).toBeCloseTo(20, 4);
     expect(m!.y).toBeGreaterThanOrEqual(1);
     expect(m!.y).toBeLessThan(1.35);
   });

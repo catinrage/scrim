@@ -7,6 +7,8 @@ import type { ConsoleLine } from "../../src/net/protocol";
 import type { MatchServer } from "../../src/server/match-server";
 import type { SeatView } from "../../src/server/seat";
 import type { ServerConfig } from "../config";
+import type { ServerReplays } from "../replays";
+import type { Sitting } from "../taping";
 import type { Bans } from "./bans";
 
 /** The server's settings as they stand: what its `sv.*` variables read and set (its configuration's, as it started). */
@@ -20,6 +22,11 @@ export interface ServerSettings {
   // appended (M8b: a seat that outlives its link)
   /** Seconds a dropped player's seat is kept for it to come back (`sv.reconnect_time`; 0: none is). */
   reconnectTime: number;
+  // appended (docs/plan D23: the server's replays)
+  /** How many replays its folder keeps (`sv.replays_keep`; 0: none written). */
+  replaysKeep: number;
+  /** A guest may fetch any of them (`sv.replays_public`), not only those it played in. */
+  replaysPublic: boolean;
 }
 
 /** Who runs a line: what the log calls it, whether it runs the server, and — a client's — its seat. */
@@ -81,6 +88,13 @@ export interface AdminHost {
   quit(): boolean;
   /** The text of the file of commands `name` beside the server (`exec`), or null: there is none. */
   readFile(name: string): string | null;
+  // appended (docs/plan D23: the server's replays — server/replays.ts, server/taping.ts)
+  /** The replays the server keeps in its folder. */
+  readonly replays: ServerReplays;
+  /** The tape of the match that runs: its sitting's (what `replay.get` sends with nothing named). */
+  readonly sitting: Sitting;
+  /** Who client `seat` is, as the server's replays know their players: its address and its name. */
+  playerKey(seat: SeatView): string;
 }
 
 /** A line of output. */

@@ -122,8 +122,8 @@ describe("what the page may ask to host", () => {
 
   test("the server's arguments are made from it: one option each, named here — and a server takes them", () => {
     const args = hostArgs(SETUP);
-    expect(args).toEqual(["--hosted", "--port=4477", "--mode=tdm", "--map=dust-yard", "--bots=3v3", "--difficulty=normal", "--max-players=8", "--time=19.5", "--weather=rain", "--name=Ada's game", "--log-every=0"]);
-    expect(hostArgs({ ...SETUP, name: "" }, "127.0.0.1")).toEqual(["--hosted", "--port=4477", "--host=127.0.0.1", "--mode=tdm", "--map=dust-yard", "--bots=3v3", "--difficulty=normal", "--max-players=8", "--time=19.5", "--weather=rain", "--log-every=0"]);
+    expect(args).toEqual(["--hosted", "--port=4477", "--mode=tdm", "--map=dust-yard", "--bots=3v3", "--difficulty=normal", "--max-players=8", "--time=19.5", "--weather=rain", "--name=Ada's game", "--log-every=0", "--replays=server-replays"]);
+    expect(hostArgs({ ...SETUP, name: "" }, "127.0.0.1")).toEqual(["--hosted", "--port=4477", "--host=127.0.0.1", "--mode=tdm", "--map=dust-yard", "--bots=3v3", "--difficulty=normal", "--max-players=8", "--time=19.5", "--weather=rain", "--log-every=0", "--replays=server-replays"]);
     // The server's own reading of them: the game asked for, hosted — and nothing wrong with any.
     const read = serverArgs(args);
     const made = configOf(undefined, read.values);
@@ -162,7 +162,7 @@ describe("the app hosts a game", () => {
     // The token is the page's and the child's alone: no line of the app's log holds it.
     expect(h.log.some((l) => l.includes(TOKEN))).toBe(false);
     // Nor the game's name — the page's own words: the log says how long it is.
-    expect(h.log[0]).toBe("host: starting the server: --hosted --port=4477 --mode=tdm --map=dust-yard --bots=3v3 --difficulty=normal --max-players=8 --time=19.5 --weather=rain --name=(10 characters) --log-every=0");
+    expect(h.log[0]).toBe("host: starting the server: --hosted --port=4477 --mode=tdm --map=dust-yard --bots=3v3 --difficulty=normal --max-players=8 --time=19.5 --weather=rain --name=(10 characters) --log-every=0 --replays=server-replays");
     expect(h.spawned[0]!.args).toContain("--name=Ada's game");
   });
 

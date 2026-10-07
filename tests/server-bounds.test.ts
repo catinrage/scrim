@@ -33,10 +33,10 @@ describe("a command's numbers", () => {
     expect(c.slot).toBe(-1);
     expect(c.aimZ).toBeUndefined();
     expect(c.seat).toBe(-1);
-    // An aim angle past its range is the same direction, within a turn.
+    // An aim angle past its range is the same direction, within a turn (on the grid the sim holds an aim to).
     const far = sanitizeCommand({ ...idleCommand(), aimAngle: 60 });
     expect(Math.abs(far.aimAngle)).toBeLessThanOrEqual(Math.PI);
-    expect(Math.cos(far.aimAngle)).toBeCloseTo(Math.cos(60), 9);
+    expect(Math.cos(far.aimAngle)).toBeCloseTo(Math.cos(60), 4);
     // (One within it is as it was: a client's own are atan2's.)
     expect(sanitizeCommand({ ...idleCommand(), aimAngle: 3 }).aimAngle).toBe(3);
   });

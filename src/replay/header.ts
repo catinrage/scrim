@@ -21,8 +21,10 @@
 
 /** A replay file's extension. */
 export const TAPE_EXT = ".scrim-replay";
-/** The file format: raised when the shape of the file changes. */
-export const TAPE_FORMAT = 1;
+/** The file format: raised when the shape of the file changes. (2: its body gzipped, its commands packed against their guess — src/replay/command-grid.ts.) */
+export const TAPE_FORMAT = 2;
+/** The file formats this build reads (1: the first build's files, kept by players before format 2). */
+export const TAPE_FORMATS: readonly number[] = [1, 2];
 /** The most a header's line holds (bytes): the file's first line is read to here, and no further. */
 export const TAPE_HEAD_MOST = 4096;
 /** The largest file a store keeps, reads or takes (bytes): an hour of sixteen players is well under it. */

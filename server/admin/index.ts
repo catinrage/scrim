@@ -5,9 +5,10 @@
 import { ADMIN_RUNS } from "./console";
 import { CONSOLE_RUNS } from "./runs-console";
 import { MATCH_RUNS } from "./runs-match";
+import { REPLAY_RUNS } from "./runs-replays";
 import { SERVER_RUNS } from "./runs-server";
 
-Object.assign(ADMIN_RUNS, CONSOLE_RUNS, SERVER_RUNS, MATCH_RUNS);
+Object.assign(ADMIN_RUNS, CONSOLE_RUNS, SERVER_RUNS, MATCH_RUNS, REPLAY_RUNS);
 
 export { loggable, runLine, OPERATOR_ONLY, type AdminContext, type AdminRun } from "./console";
 export { printed, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./host";

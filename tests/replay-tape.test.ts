@@ -11,6 +11,7 @@ import { PackedCommands, unpackCommands } from "../src/replay/commands";
 import { bodyStart, headerOf, headText, isTapeName, lengthText, sumOf, tapeName, TAPE_FILE_MOST, TAPE_FORMAT, type TapeHeader } from "../src/replay/header";
 import { TapeRecorder } from "../src/replay/recorder";
 import { resultOf, unfinished } from "../src/replay/result";
+import { gzip } from "../src/replay/gzip";
 import { decodeTape, encodeTape, headerProblems, reheadTape, replayOf, type TapeMeta } from "../src/replay/tape";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import { contentHash } from "../src/sim/content";
@@ -49,7 +50,7 @@ function taped(steps: number, drive: (sim: Sim, step: number, me: number) => Com
 }
 
 describe("a tape's commands, packed", () => {
-  test("what a recorder is given comes back key for key, each number to the bit — in a fifth of the list's JSON", () => {
+  test("what a recorder is given comes back key for key, each number to the bit — in a fifth of the list's JSON", async () => {
     const packed = new PackedCommands();
     const entries: CommandEntry[] = [];
     const add = (step: number, soldier: number, command: Command | null): void => {
@@ -79,7 +80,7 @@ describe("a tape's commands, packed", () => {
     expect(packed.size / entries.length).toBeLessThan(26);
   });
 
-  test("a command that fits no frame travels as the value it is: more keys than a mask has bits, a key that is no plain word", () => {
+  test("a command that fits no frame travels as the value it is: more keys than a mask has bits, a key that is no plain word", async () => {
     const packed = new PackedCommands();
     const wide = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`k${i}`, i])) as unknown as Command;
     const odd = { ...idleCommand(0), "ключ": 1, ["__proto__"]: 2 } as unknown as Command;
@@ -90,17 +91,25 @@ describe("a tape's commands, packed", () => {
     expect(packed.list()).toEqual([[1, 1, wide], [2, 1, idleCommand(0.5)], [3, 2, JSON.parse(JSON.stringify(odd)) as Command], [3, 1, idleCommand(0.75)]]);
   });
 
-  test("bytes that are no command log are refused, saying what is wrong: cut short, out of step, a key the tape never named", () => {
+  test("bytes that are no command log are refused, saying what is wrong: cut short, out of step, a key the tape never named", async () => {
     const packed = new PackedCommands();
     for (let step = 1; step <= 50; step++) packed.add(step, 1, playerCommand(step));
     const bytes = packed.bytes();
     expect(() => unpackCommands(bytes.subarray(0, bytes.length - 3), 50)).toThrow();
     expect(() => unpackCommands(bytes, 49)).toThrow("a command out of step");
-    expect(() => unpackCommands(new Uint8Array([1, 1, 2, 0]), 10)).toThrow("a command that stands to none before it");
-    expect(() => unpackCommands(new Uint8Array([1, 1, 1, 1, 5]), 10)).toThrow("a key the tape has not named");
-    expect(() => unpackCommands(new Uint8Array([1, 1, 9]), 10)).toThrow("an entry of no kind");
-    expect(() => unpackCommands(new Uint8Array([0, 1, 0]), 10)).toThrow("a command out of step");
-    expect(() => unpackCommands(new Uint8Array([1, 1, 1, 0xff, 0xff, 0xff, 0x7f]), 10)).toThrow("too many keys");
+    // (Format 2's entries come after their length, its values after them; format 1's are one stream, values among them.)
+    for (const format of [1, 2] as const) {
+      const framed = (entries: number[]): Uint8Array => new Uint8Array(format === 1 ? entries : [entries.length, ...entries]);
+      expect(() => unpackCommands(framed([1, 1, 2, 0]), 10, format)).toThrow("a command that stands to none before it");
+      expect(() => unpackCommands(framed([1, 1, 1, 1, 5]), 10, format)).toThrow("a key the tape has not named");
+      expect(() => unpackCommands(framed([1, 1, 9]), 10, format)).toThrow("an entry of no kind");
+      expect(() => unpackCommands(framed([0, 1, 0]), 10, format)).toThrow("a command out of step");
+      expect(() => unpackCommands(framed([1, 1, 1, 0xff, 0xff, 0xff, 0x7f]), 10, format)).toThrow("too many keys");
+    }
+    // Format 2: a key's unit no grid has; values past the last command's.
+    expect(() => unpackCommands(new Uint8Array([9, 1, 1, 1, 1, 0, 1, 0x78, 31, 1, 0]), 10, 2)).toThrow("a unit no grid has");
+    expect(unpackCommands(new Uint8Array([9, 1, 1, 1, 1, 0, 1, 0x78, 0, 1, 0]), 10, 2)).toEqual([[1, 1, { x: 0 } as unknown as Command]]);
+    expect(() => unpackCommands(new Uint8Array([9, 1, 1, 1, 1, 0, 1, 0x78, 0, 1, 0, 2, 4]), 10, 2)).toThrow("more values than its commands have");
     // No bytes at all: no commands (a bot match).
     expect(unpackCommands(new Uint8Array(0), 10)).toEqual([]);
     // Rubbish never loops and never reads past its end: it throws, or — by chance a log — answers entries.
@@ -118,10 +127,10 @@ describe("a tape's commands, packed", () => {
 });
 
 describe("a replay file", () => {
-  test("a recorded match written and read: the header says what it is, the replay is the recorder's own, and it plays to every hash", () => {
+  test("a recorded match written and read: the header says what it is, the replay is the recorder's own, and it plays to every hash", async () => {
     const { recorder, sim } = taped(64 * 12);
     const tape = recorder.tape()!;
-    const bytes = encodeTape(tape, META);
+    const bytes = await encodeTape(tape, META);
     const header = headerOf(headText(bytes))!;
     expect(header).toEqual({
       scrim: "replay",
@@ -147,7 +156,7 @@ describe("a replay file", () => {
     });
     // The header is the file's first line, as text anyone can read.
     expect(new TextDecoder().decode(bytes.subarray(0, 18))).toBe('{"scrim":"replay",');
-    const read = decodeTape(bytes);
+    const read = await decodeTape(bytes);
     if (read.refused !== undefined) throw new Error(read.refused);
     expect(read.header).toEqual(header);
     expect(read.problems).toEqual([]);
@@ -173,7 +182,7 @@ describe("a replay file", () => {
     expect(read.replay).toEqual(plain);
   }, 60_000);
 
-  test("a bot match is its recipe, its hashes and its marks: a few kilobytes for minutes of five against five", () => {
+  test("a bot match is its recipe, its hashes and its marks: a few kilobytes for minutes of five against five", async () => {
     const recipe: ReplayRecipe = { mode: "tdm", map: "dust-yard", bots: [5, 5], seed: 4, options: { spawnProtection: 0 } };
     const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
     const recorder = new TapeRecorder(sim, recipe);
@@ -187,16 +196,16 @@ describe("a replay file", () => {
     const kills = tape.marks.filter((m) => m.kind === "kill");
     expect(kills.length).toBeGreaterThan(2);
     expect(kills.every((m, i) => m.step >= 1 && m.step <= 64 * 40 && (i === 0 || m.step >= kills[i - 1]!.step) && sim.soldier(m.b) !== undefined)).toBe(true);
-    const bytes = encodeTape(tape, { ...META, ended: "", winner: -1, result: "" });
+    const bytes = await encodeTape(tape, { ...META, ended: "", winner: -1, result: "" });
     expect(bytes.length).toBeLessThan(2500);
-    const read = decodeTape(bytes);
+    const read = await decodeTape(bytes);
     expect(read.refused).toBeUndefined();
     expect(playReplay(read.replay!, mapById).ok).toBe(true);
   }, 60_000);
 
-  test("what is no replay is refused with a sentence: another format, a file cut short, changed bytes, rubbish, an absurd size", () => {
+  test("what is no replay is refused with a sentence: another format, a file cut short, changed bytes, rubbish, an absurd size", async () => {
     const { recorder } = taped(64 * 3);
-    const bytes = encodeTape(recorder.tape()!, META);
+    const bytes = await encodeTape(recorder.tape()!, META);
     const start = bodyStart(bytes);
     const header = headerOf(headText(bytes))!;
     const withHeader = (change: Partial<TapeHeader> | Record<string, unknown>, body = bytes.subarray(start)): Uint8Array => {
@@ -206,64 +215,67 @@ describe("a replay file", () => {
       out.set(body, line.length);
       return out;
     };
-    const refusal = (file: Uint8Array): string => {
-      const read = decodeTape(file);
+    const refusal = async (file: Uint8Array): Promise<string> => {
+      const read = await decodeTape(file);
       if (read.refused === undefined) throw new Error("it was read as a replay");
       return read.refused;
     };
-    expect(refusal(new Uint8Array(0))).toBe("This is not a replay file: it does not begin with a replay's header.");
-    expect(refusal(new TextEncoder().encode("{}\n"))).toContain("not a replay file");
-    expect(refusal(new TextEncoder().encode(JSON.stringify(recorder.replay())))).toContain("not a replay file");
-    expect(refusal(new Uint8Array(TAPE_FILE_MOST + 1))).toBe("This file is 32 MB: a replay is 32 MB at most.");
-    expect(refusal(withHeader({ format: 9 }))).toBe(`It is a replay file of format 9; this build reads format ${TAPE_FORMAT}.`);
-    expect(refusal(withHeader({ tape: 7 }))).toBe(`Its tape is of format 7; this build plays format ${REPLAY_FORMAT}.`);
-    expect(refusal(bytes.subarray(0, bytes.length - 100))).toBe(`This replay file is cut short: ${header.bytes - 100} of its ${header.bytes} bytes are there.`);
-    expect(refusal(bytes.subarray(0, start))).toContain("cut short: 0 of");
-    expect(refusal(new Uint8Array([...bytes, 0]))).toContain("holds more than its header says");
+    expect(await refusal(new Uint8Array(0))).toBe("This is not a replay file: it does not begin with a replay's header.");
+    expect(await refusal(new TextEncoder().encode("{}\n"))).toContain("not a replay file");
+    expect(await refusal(new TextEncoder().encode(JSON.stringify(recorder.replay())))).toContain("not a replay file");
+    expect(await refusal(new Uint8Array(TAPE_FILE_MOST + 1))).toBe("This file is 32 MB: a replay is 32 MB at most.");
+    expect(await refusal(withHeader({ format: 9 }))).toBe(`It is a replay file of format 9; this build reads format ${TAPE_FORMAT}.`);
+    expect(await refusal(withHeader({ tape: 7 }))).toBe(`Its tape is of format 7; this build plays format ${REPLAY_FORMAT}.`);
+    expect(await refusal(bytes.subarray(0, bytes.length - 100))).toBe(`This replay file is cut short: ${header.bytes - 100} of its ${header.bytes} bytes are there.`);
+    expect(await refusal(bytes.subarray(0, start))).toContain("cut short: 0 of");
+    expect(await refusal(new Uint8Array([...bytes, 0]))).toContain("holds more than its header says");
     const flipped = bytes.slice();
     flipped[start + 40] = flipped[start + 40]! ^ 0x55;
-    expect(refusal(flipped)).toBe("This replay file is damaged: its bytes are not the ones that were written.");
+    expect(await refusal(flipped)).toBe("This replay file is damaged: its bytes are not the ones that were written.");
     // A header that is not one: a field of another shape, a name with a path in it, a line longer than a header's.
-    for (const bad of [{ steps: -1 }, { mode: "../x" }, { map: "A" }, { engine: "xyz" }, { players: "all" }, { date: "yesterday" }, { kept: "yes" }, { teams: Array.from({ length: 90 }, () => "x") }, { build: 3 }]) expect(refusal(withHeader(bad))).toContain("not a replay file");
-    expect(refusal(withHeader({ result: "x".repeat(5000) }))).toContain("not a replay file");
+    for (const bad of [{ steps: -1 }, { mode: "../x" }, { map: "A" }, { engine: "xyz" }, { players: "all" }, { date: "yesterday" }, { kept: "yes" }, { teams: Array.from({ length: 90 }, () => "x") }, { build: 3 }]) expect(await refusal(withHeader(bad))).toContain("not a replay file");
+    expect(await refusal(withHeader({ result: "x".repeat(5000) }))).toContain("not a replay file");
     // A body that is not the tape its header says, with a sum that is right: refused where it is read, not thrown on.
     for (const body of [new Uint8Array([0]), new Uint8Array([4, 110, 117, 108, 108, 0, 0, 0, 0, 0, 0]), new Uint8Array(64).fill(0xff), new TextEncoder().encode("\u0002{}\u0000\u0000\u0000\u0000\u0000\u0000")]) {
-      expect(refusal(withHeader({ bytes: body.length, sum: sumOf(body) }, body))).toMatch(/^This replay file is damaged \(/);
+      // (Not gzipped: it does not inflate. Gzipped: its parts are read, and refused.)
+      expect(await refusal(withHeader({ bytes: body.length, sum: sumOf(body) }, body))).toBe("This replay file is damaged: its body does not inflate to a replay.");
+      const zipped = await gzip(body);
+      expect(await refusal(withHeader({ bytes: zipped.length, sum: sumOf(zipped) }, zipped))).toMatch(/^This replay file is damaged \(/);
     }
     // The header names another match than the tape holds.
-    expect(refusal(withHeader({ map: "depot" }))).toBe("This replay file is damaged (its header names another match than its tape).");
+    expect(await refusal(withHeader({ map: "depot" }))).toBe("This replay file is damaged (its header names another match than its tape).");
     // Every cut of it, and every byte of it changed: refused or — the header's print alone changed — read; never thrown on.
-    for (let cut = 0; cut < bytes.length; cut += 37) expect(typeof decodeTape(bytes.subarray(0, cut)).refused).toBe("string");
+    for (let cut = 0; cut < bytes.length; cut += 37) expect(typeof (await decodeTape(bytes.subarray(0, cut))).refused).toBe("string");
     for (let at = 0; at < bytes.length; at += 53) {
       const changed = bytes.slice();
       changed[at] = changed[at]! ^ 0x21;
-      const read = decodeTape(changed);
+      const read = await decodeTape(changed);
       if (at >= start) expect(read.refused).toBe("This replay file is damaged: its bytes are not the ones that were written.");
       else expect(read.refused === undefined || typeof read.refused === "string").toBe(true);
     }
   }, 60_000);
 
-  test("a tape another build's sim or other content made is named as such, from its header alone", () => {
+  test("a tape another build's sim or other content made is named as such, from its header alone", async () => {
     const { recorder } = taped(64);
     const tape = recorder.tape()!;
-    const other = decodeTape(encodeTape({ ...tape, content: "0badf00d" }, { ...META, build: "0.0.9 (old)" }));
+    const other = await decodeTape(await encodeTape({ ...tape, content: "0badf00d" }, { ...META, build: "0.0.9 (old)" }));
     if (other.refused !== undefined) throw new Error(other.refused);
     expect(other.problems).toEqual([expect.stringContaining("It was recorded by build 0.0.9 (old) with other content (0badf00d; this build has ")]);
     expect(headerProblems({ ...other.header, content: tape.content, engine: "00000000" })).toEqual([expect.stringContaining("whose match plays out differently (00000000; this build is ")]);
-    expect(headerProblems(decodeTape(encodeTape(tape, META)).header!)).toEqual([]);
+    expect(headerProblems((await decodeTape(await encodeTape(tape, META))).header!)).toEqual([]);
   });
 
-  test("kept by hand: the header says so, and the body is the one that was written", () => {
+  test("kept by hand: the header says so, and the body is the one that was written", async () => {
     const { recorder } = taped(64 * 2);
-    const bytes = encodeTape(recorder.tape()!, META);
+    const bytes = await encodeTape(recorder.tape()!, META);
     const kept = reheadTape(bytes, { kept: true })!;
-    const read = decodeTape(kept);
-    expect([read.refused, read.header?.kept, decodeTape(bytes).header?.kept]).toEqual([undefined, true, false]);
-    expect(read.replay).toEqual(decodeTape(bytes).replay!);
+    const read = await decodeTape(kept);
+    expect([read.refused, read.header?.kept, (await decodeTape(bytes)).header?.kept]).toEqual([undefined, true, false]);
+    expect(read.replay).toEqual((await decodeTape(bytes)).replay!);
     expect(reheadTape(new Uint8Array([1, 2, 3]), { kept: true })).toBeNull();
   });
 
-  test("a file's name is made of its header: a date, a mode and a map — and nothing else is a store's name", () => {
+  test("a file's name is made of its header: a date, a mode and a map — and nothing else is a store's name", async () => {
     expect(tapeName(META.date === "" ? { date: "", mode: "", map: "" } : { date: "2026-10-02T20:13:45Z", mode: "tdm", map: "dust-yard" })).toBe("20261002-201345-tdm-dust-yard.scrim-replay");
     expect(tapeName({ date: "2026-10-02T20:13:45.123Z", mode: "heist", map: "depot" }, 3)).toBe("20261002-201345-heist-depot-3.scrim-replay");
     expect(isTapeName("20261002-201345-tdm-dust-yard.scrim-replay")).toBe(true);
@@ -273,14 +285,14 @@ describe("a replay file", () => {
 });
 
 describe("a match's tape", () => {
-  test("it stops when it is full, and stays the match up to there: a file of it plays to its last hash", () => {
+  test("it stops when it is full, and stays the match up to there: a file of it plays to its last hash", async () => {
     const { recorder, sim } = taped(64 * 6, undefined, { steps: 64 * 4, bytes: 1 << 30 });
     expect(recorder.status).toMatchObject({ steps: 64 * 4, full: true, lost: null });
     const tape = recorder.tape()!;
     expect(tape.steps).toBe(64 * 4);
     // (The match went on: its state now is not the tape's last.)
     expect(tape.final).not.toBe(sim.stateHash());
-    const read = decodeTape(encodeTape(tape, { ...META, ...unfinished(tape.steps, true) }));
+    const read = await decodeTape(await encodeTape(tape, { ...META, ...unfinished(tape.steps, "full") }));
     expect(read.header).toMatchObject({ ended: "full", result: "The first 0:04", steps: 64 * 4 });
     expect(playReplay(read.replay!, mapById)).toMatchObject({ ok: true, steps: 64 * 4, final: tape.final });
     // By its bytes too: a few hundred, and it is full within the second.
@@ -290,7 +302,7 @@ describe("a match's tape", () => {
     expect(playReplay(small.recorder.replay()!, mapById).ok).toBe(true);
   }, 60_000);
 
-  test("a match whose state was written by hand has no tape, and says why", () => {
+  test("a match whose state was written by hand has no tape, and says why", async () => {
     const { recorder } = taped(64);
     expect(recorder.tape()).not.toBeNull();
     recorder.spoil("Its state was written by hand.");
@@ -301,7 +313,7 @@ describe("a match's tape", () => {
     expect(recorder.status.steps).toBe(steps);
   });
 
-  test("how it ended is read off the mode's own state: who won on the score or the clock, a draw, a heist's end — and that it was left", () => {
+  test("how it ended is read off the mode's own state: who won on the score or the clock, a draw, a heist's end — and that it was left", async () => {
     const recipe: ReplayRecipe = { mode: "tdm", map: "dust-yard", bots: [3, 3], seed: 9, options: { spawnProtection: 0, modeOptions: { timeLimit: 6 } } };
     const { sim } = createMatch({ ...recipe, map: mapById(recipe.map) });
     expect(resultOf(sim.state)).toBeNull();
@@ -318,6 +330,8 @@ describe("a match's tape", () => {
     expect(won).toEqual({ ended: "score", winner: won.winner, result: `${dm.soldier(won.winner)!.name} won` });
     // A sandbox has no end; a match left before its end says so.
     expect(resultOf(createMatch({ map: mapById("dust-yard") }).sim.state)).toBeNull();
-    expect(unfinished(TICK_RATE * 95, false)).toEqual({ ended: "left", winner: -1, result: "Left after 1:35" });
+    expect(unfinished(TICK_RATE * 95, "left")).toEqual({ ended: "left", winner: -1, result: "Left after 1:35" });
+    // (Kept by hand while the match ran: nobody left, and nothing filled.)
+    expect(unfinished(TICK_RATE * 95, "")).toEqual({ ended: "", winner: -1, result: "The first 1:35" });
   }, 60_000);
 });

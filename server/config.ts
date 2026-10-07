@@ -27,14 +27,18 @@
  *     "trustedProxy": "127.0.0.1",   a reverse proxy in front of it: its X-Forwarded-For is believed (bans, rcon)
  *     "udp": 4477,                   the datagram port (default: the same number as "port"; "off": none)
  *     "reconnectTime": 120,          seconds a dropped player's seat is kept for it to come back (0: none is)
- *     "restartAfter": 15, "logEvery": 60
+ *     "restartAfter": 15, "logEvery": 60,
+ *     "replays": "replays",          the folder its matches are recorded in ("off": none written)
+ *     "replaysKeep": 20,             the newest kept there — sv.replays_keep
+ *     "replaysPublic": false         a guest may fetch any of them, not only its own — sv.replays_public
  *   }
  *
  * The command line: `--port=4477 --mode=tdm --map=dust-yard --bots=5v5
  * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
  * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
  * `--origin=` (once for each), `--compress`, `--exact`, `--idle=pause|run`,
- * `--time=`, `--weather=`, `--reconnect-time=`, `--log-every=`. (`--key value` works too.) The
+ * `--time=`, `--weather=`, `--reconnect-time=`, `--log-every=`, `--replays=DIR|off`,
+ * `--replays-keep=N`, `--replays-public`. (`--key value` works too.) The
  * admin token may come by the environment instead (`SCRIM_ADMIN_TOKEN`: the
  * command line of a process can be read by others on its machine).
  *
@@ -150,6 +154,13 @@ export interface ServerConfig {
    * that drops is a leave.
    */
   readonly reconnectTime: number;
+  // appended (docs/plan D23: the server records its matches — server/replays.ts, server/taping.ts)
+  /** The folder its matches' replays are written to, beside it unless a path is given ("": none — `--replays=off`). */
+  readonly replays: string;
+  /** How many of them the folder keeps, the newest (0: none are written) — what its console's `sv.replays_keep` starts as. */
+  readonly replaysKeep: number;
+  /** A guest may fetch any of them, not only those it played in — what `sv.replays_public` starts as. */
+  readonly replaysPublic: boolean;
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -187,6 +198,9 @@ export const DEFAULT_CONFIG: ServerConfig = {
   cheats: false,
   trustedProxy: "",
   reconnectTime: HOLD_S,
+  replays: "replays",
+  replaysKeep: 20,
+  replaysPublic: false,
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -222,15 +236,18 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--password": "password",
   "--cheats": "cheats",
   "--trusted-proxy": "trustedProxy",
+  "--replays": "replays",
+  "--replays-keep": "replaysKeep",
+  "--replays-public": "replaysPublic",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -409,7 +426,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats"): boolean => {
+  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats" | "replaysPublic"): boolean => {
     const given = from[key];
     if (given === undefined || typeof given === "boolean") return given ?? d[key];
     if (given === "true" || given === "false") return given === "true";
@@ -504,6 +521,27 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     trustedProxy: text("trustedProxy").trim(),
     // (An hour at most: a seat is kept for a link that dropped, not for a player who went home.)
     reconnectTime: Math.min(MAX_RECONNECT_S, seconds("reconnectTime")),
+    ...replaysOf(from, bad),
+    replaysPublic: flag("replaysPublic"),
   };
   return { config, errors };
+}
+
+/** Where the replays go and how many stay: a folder (a name or a path; "off": none), and a count. */
+function replaysOf(from: Record<string, unknown>, bad: (key: string, what: string) => void): Pick<ServerConfig, "replays" | "replaysKeep"> {
+  const d = DEFAULT_CONFIG;
+  let replays = d.replays;
+  const dir = from.replays;
+  if (dir === false || dir === "off" || dir === null) replays = "";
+  else if (dir !== undefined) {
+    if (typeof dir === "string" && dir.trim() !== "" && dir.length <= 1024 && !dir.includes("\0")) replays = dir.trim();
+    else bad("replays", 'a folder (or "off")');
+  }
+  let replaysKeep = d.replaysKeep;
+  if (from.replaysKeep !== undefined) {
+    const n = whole(from.replaysKeep, 0, 1000);
+    if (n === null) bad("replaysKeep", "a whole number from 0 to 1000");
+    else replaysKeep = n;
+  }
+  return { replays, replaysKeep };
 }

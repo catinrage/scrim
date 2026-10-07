@@ -19,6 +19,7 @@ import { roomNear } from "../src/sim/warp";
 import { addAt, arm, cmd, hold, of, runTicks } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
 import { flying, lay, press, ticks, toss, WARP_YARD } from "./warp-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const DAGGER = RIFT_DAGGER.id;
 const BLADE = RIFT_DAGGER_PROJECTILE.id;
@@ -91,7 +92,7 @@ describe("the second press", () => {
     expect(of(log, "warp")).toEqual([expect.objectContaining({ soldierId: s.id, how: "teleport", item: DAGGER, x: from.x, y: from.y, x2: at.x, y2: at.y, sourceId: d.id, otherId: -1 })]);
     expect(of(log, "entityEnd").filter((e) => e.entityId === d.id)).toEqual([expect.objectContaining({ reason: "went-off" })]);
     expect({ x: s.x, y: s.y }).toEqual(at);
-    expect(s.aim).toBeCloseTo(0.4, 12);
+    expect(s.aim).toBeCloseTo(onAim(0.4), 12);
     expect(of(log, "throw")).toEqual([]);
   });
 

@@ -16,6 +16,7 @@ import { addAt, cmd, of, RANGE, runTicks, type Logged } from "./sim-fixtures";
 import { ARENA, ROOMS } from "./sim-yards";
 import { setBlind } from "./damage-fixtures";
 import { addCloud } from "./world-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 
@@ -332,7 +333,7 @@ describe("life and death", () => {
     const x0 = b.x;
     const log = run(sim, 0.5, undefined, () => new Map([[b.id, cmd({ moveX: -1, aimAngle: Math.PI })]]));
     expect(b.x).toBeLessThan(x0 - 1);
-    expect(b.aim).toBe(Math.PI);
+    expect(b.aim).toBe(onAim(Math.PI));
     expect(shotsBy(log, b.id)).toHaveLength(0);
   });
 });

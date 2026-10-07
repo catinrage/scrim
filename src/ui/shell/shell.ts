@@ -28,15 +28,18 @@
  * that says what to host: the session has the app start the server, joins it
  * as its host, and comes back to the menu the same way if it does not come up.
  * When the player comes back, a new one opens where this one was left
- * (`ShellOptions.state`). Settings opens the settings page over the menu
- * (ui/settings: the same page a match's pause menu opens), the scene live
- * behind it.
+ * (`ShellOptions.state`). Settings and Replays open their pages over the menu
+ * (pages.ts), the scene live behind them; a tape watched from the Replays
+ * page is a match's plan like any other, and the menu that follows it opens
+ * on that page again.
  */
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
 import type { Game } from "../../client/game";
 import type { MenuHandle } from "../../client/session/session";
 import type { MatchPlan } from "../../client/session/spec";
+import { replayOptions } from "../../client/replay-driver";
+import type { ReplayStore } from "../../client/replays/store";
 import { backdropById, BACKDROPS, STAGES, stageOf, type StageDef } from "../../client/looks/backdrops";
 import type { SandboxSettings } from "../../client/settings";
 import type { ClientContext, FrameInfo } from "../../client/system";
@@ -51,8 +54,7 @@ import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
 import { focusOf, gameOf, hostGameOf, hostsOf, initialState, reduce, rowCount, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
-import { SettingsScreen } from "../settings/screen";
-import { videoFacts } from "../settings/gpu";
+import { ShellPages } from "./pages";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
 import { ShellView } from "./view";
 
@@ -82,7 +84,11 @@ export interface ShellOptions {
   /** Where the menu was when it was last left (its focus at each level, the match being set up): it opens there, on its main list. */
   readonly state?: ShellState;
   /** Called as the menu ends, with where it was: what the next one opens from. */
-  readonly keep?: (state: ShellState) => void;
+  readonly keep?: (state: ShellState, watched: boolean) => void;
+  /** The player's replays (client/replays): the Replays entry and its page; absent: this page keeps none. */
+  readonly replays?: ReplayStore;
+  /** The menu before this one was left to watch a tape: it comes in on its Replays page. */
+  readonly onReplays?: boolean;
   /** Close the app (the desktop app's bridge does it; without one there is nothing to close). */
   readonly quit?: () => void;
   /** What the page remembers of joining servers: the last addresses, the player's name (client/join/recent.ts). */
@@ -117,8 +123,10 @@ export class Shell implements MenuHandle {
   private readonly sounds: UiSounds;
   /** The Audio tab's previews, on the same bus's neighbours (audio/previews.ts). */
   private readonly previews: Previews;
-  /** The settings page: built when first asked for. */
-  private settings: SettingsScreen | null = null;
+  /** The pages over the menu: Settings, Replays (pages.ts). */
+  private readonly pages: ShellPages;
+  /** The menu was left to watch a tape of its Replays page. */
+  private watched = false;
   /** The keyboard, the gamepad and which device is in hand (ui/kit/nav.ts). */
   private readonly nav: NavDevices;
   /** The stage's cameras, numbered in the registry's order. */
@@ -142,21 +150,44 @@ export class Shell implements MenuHandle {
     this.stageDef = opts.stage;
     this.sounds = new UiSounds(() => this.audio ?? null);
     this.previews = new Previews(() => this.audio ?? null);
-    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true);
+    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined);
     this.feed = new FeedSwitch(opts.stage.backdrop);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
     this.view.render(this.state);
+    const mark = (id: string): string => `§ ${String(this.data.main.findIndex((e) => e.id === id) + 1).padStart(2, "0")}`;
+    this.pages = new ShellPages({
+      root: this.view.root,
+      profile: opts.profile,
+      sounds: this.sounds,
+      desktop: opts.desktop,
+      still: opts.still,
+      ...(opts.replays ? { replays: opts.replays } : {}),
+      mark,
+      device: () => this.nav.device,
+      layer: (layer) => {
+        this.view.setLayer(layer);
+        if (layer === "menu") this.view.render(this.state);
+      },
+      preview: (bus) => void (this.game && this.previews.play(bus, levelsOf(this.game.settings))),
+      // A tape of the Replays page: a match's plan like any other — the session takes it from here.
+      watch: (tape) => {
+        if (this.leaving || this.disposed || !this.atMenu) return false;
+        this.leaving = this.watched = true;
+        this.opts.play(replayOptions(tape.replay, tape.marks));
+        return true;
+      },
+    });
     // (While the settings page waits for a key to bind, the keys are its alone; while the session's join screen is up —
     // a server is being asked, or would not have it — they are that screen's; and what is typed on a line is the line's.)
     this.nav = new NavDevices({
       act: (a) => this.act(a),
       device: (d) => this.setDevice(d),
-      live: () => !this.leaving && !this.disposed && this.atMenu && this.settings?.capturing !== true,
-      takes: (_action, device) => !(device === "keys" && (this.view.typing || this.settings?.typing === true)),
+      live: () => !this.leaving && !this.disposed && this.atMenu && !this.pages.capturing,
+      takes: (_action, device) => !(device === "keys" && (this.view.typing || this.pages.typing)),
     });
     // (The devices are the page's: the same for every stage's game.)
-    this.offClaim = game.input.claimKeys?.(() => !this.disposed && (this.view.typing || this.settings?.typing === true)) ?? (() => {});
+    this.offClaim = game.input.claimKeys?.(() => !this.disposed && (this.view.typing || this.pages.typing)) ?? (() => {});
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
     this.offProfile = opts.profile.on((def) => {
@@ -164,7 +195,7 @@ export class Shell implements MenuHandle {
     });
     this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, what is typed under Join a server, the camera shown, the ground behind it. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), rows: rowCount(this.state, this.data), setup: this.state.setup, join: this.state.join ?? null, host: this.state.host ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.settings?.open === true }),
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), rows: rowCount(this.state, this.data), setup: this.state.setup, join: this.state.join ?? null, host: this.state.host ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.pages.open === "settings", replays: this.pages.open === "replays" }),
       /** Type on a line — Join a server's address or name, Host a game's port —, as the keyboard would. */
       type: (field: "address" | "name" | "port", text: string) => this.apply({ type: "type", field, text }, 0),
       /** The pointer's own: a click on row `row`'s step back (−1) or on (1), and a click on row `row`. */
@@ -226,6 +257,8 @@ export class Shell implements MenuHandle {
     if (this.entered || this.disposed) return;
     this.entered = true;
     this.view.enter(this.opts.still);
+    // Back from a tape watched from the Replays page: that page again.
+    if (this.opts.onReplays) this.pages.show("replays");
     // The scene comes up out of black behind it.
     if (!this.opts.still) this.game?.fade.cut({ from: 1, seconds: 1.5 });
   }
@@ -245,8 +278,7 @@ export class Shell implements MenuHandle {
 
   /** A device's action. */
   act(action: NavAction): void {
-    if (this.leaving || this.disposed || !this.atMenu) return;
-    if (this.settings?.open) return this.settings.act(action);
+    if (this.leaving || this.disposed || !this.atMenu || this.pages.act(action)) return;
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
 
@@ -261,7 +293,7 @@ export class Shell implements MenuHandle {
     }
     
     this.nav.update(ctx.input, frame.realDt);
-    this.settings?.update();
+    this.pages.update();
     const cut = this.feed.tick(frame.realDt, director.shown);
     if (cut) this.cutTo(cut);
     // (A change of stage ends this game: its director is no longer the menu's.)
@@ -291,14 +323,13 @@ export class Shell implements MenuHandle {
     if (this.disposed) return;
     this.disposed = true;
     stopThemeMusic();
-    this.opts.keep?.(this.state);
+    this.opts.keep?.(this.state, this.watched);
     this.offDebug();
     this.offProfile();
     this.offClaim();
     this.nav.dispose();
     window.removeEventListener("pointermove", this.onPointer);
-    this.settings?.dispose();
-    this.settings = null;
+    this.pages.dispose();
     this.view.dispose();
     document.body.classList.remove("shell-on");
   }
@@ -311,11 +342,11 @@ export class Shell implements MenuHandle {
 
   private setDevice(device: NavDevice): void {
     this.view.setDevice(device);
-    this.settings?.setDevice(device);
+    this.pages.setDevice(device);
   }
 
   private pointer(action: ShellAction): void {
-    if (this.leaving || this.disposed || !this.atMenu || this.settings?.open) return;
+    if (this.leaving || this.disposed || !this.atMenu || this.pages.open !== null) return;
     this.apply(action, action.type === "step" ? action.dir : action.type === "press" ? 1 : 0);
   }
 
@@ -369,8 +400,8 @@ export class Shell implements MenuHandle {
         this.sounds.play(effect.sound);
         return;
       case "settings":
-        this.view.setLayer("settings");
-        (this.settings ??= this.makeSettings()).show();
+      case "replays":
+        this.pages.show(effect.type);
         return;
       case "quit":
         this.opts.quit?.();
@@ -407,29 +438,6 @@ export class Shell implements MenuHandle {
     if (!this.state.setup || !game) return null;
     const plan = setupPlan(this.state.setup, game, this.data.baseline, this.opts.page);
     return { mode: plan.mode ?? "", map: plan.map?.id ?? null, bots: plan.bots ?? null, settings: plan.settings ?? {} };
-  }
-
-  /** The settings page, over the menu: the same one a match's pause menu opens (ui/settings). */
-  private makeSettings(): SettingsScreen {
-    const screen = new SettingsScreen(this.view.root, {
-      profile: this.opts.profile,
-      sounds: this.sounds,
-      back: "Main",
-      mark: `§ ${String(this.data.main.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
-      desktop: this.opts.desktop,
-      still: this.opts.still,
-      close: () => this.closeSettings(),
-      preview: (bus) => void (this.game && this.previews.play(bus, levelsOf(this.game.settings))),
-      facts: videoFacts,
-    });
-    screen.setDevice(this.nav.device);
-    return screen;
-  }
-
-  private closeSettings(): void {
-    this.settings?.hide();
-    this.view.setLayer("menu");
-    this.view.render(this.state);
   }
 
   /**

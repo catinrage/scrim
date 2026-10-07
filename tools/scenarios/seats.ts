@@ -74,10 +74,16 @@ export const SEATS_SCENARIOS: Scenarios = {
     const server = serve({ mode: "strike", map: "dust-strike", bots: "3v3", maxPlayers: 4, idle: "run", name: "Friday night", rules: { botsAi: false }, modeOptions: { freezeTime: 2, roundTime: 175, overTime: 3, buyTime: 2 } }, true);
     const sim = server.dedicated.match.sim;
     try {
+      // The page joins and is asked its side (no side in its address): it has loaded the match, and waits.
+      await reopenLive(page, `join=${encodeURIComponent(`ws://${server.address}`)}&name=Ada&netgraph=0`);
+      await until(page, "__scrim.screen === 'playing' && __scrim.ext.server.status().pick !== null", 180_000);
+      // The match starts over now (a page on this backend loads for long: the round it came in has run out), and its
+      // first round is under way when Ada picks the Raiders.
+      server.dedicated.match.restart();
       for (let waited = 0; strikeOf(sim.state)!.phase !== "live" && waited < 30_000; waited += 100) await Bun.sleep(100);
-      check(strikeOf(sim.state)!.phase === "live", "the round is under way before Ada comes");
+      check(strikeOf(sim.state)!.phase === "live", "the round is under way before Ada picks her side");
       const bots = sim.state.soldiers.filter((s) => s.isBot).length;
-      await reopenLive(page, `join=${encodeURIComponent(`ws://${server.address}`)}&name=Ada&side=0&netgraph=0`);
+      await run(page, "__scrim.ext.server.pick(0)");
       await until(page, "__scrim.game?.watcher?.side === 0 && __scrim.ext.spectate.state().watched >= 0", 120_000);
       await inStep(page, sim, 60);
       await page.waitForTimeout(500);

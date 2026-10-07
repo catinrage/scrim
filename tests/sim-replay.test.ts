@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { mapById } from "../src/maps";
-import { BUTTON, idleCommand, type Command } from "../src/sim/command";
+import { BUTTON, idleCommand, sanitizeCommand, type Command } from "../src/sim/command";
 import { createMatch } from "../src/sim/recipe";
 import { encodeReplay, engineFingerprint, parseReplay, playReplay, REPLAY_FORMAT, REPLAY_HASH_EVERY, replayProblems, ReplayPlayback, ReplayRecorder, type Replay, type ReplayRecipe } from "../src/sim/replay";
 import type { CommandSet, Sim } from "../src/sim/sim";
@@ -113,13 +113,14 @@ describe("a recorded match replays to the same hashes", () => {
     expect([steps, playback.done, playback.next()]).toEqual([640, true, null]);
   }, 60_000);
 
-  test("a command is kept as it was given: a move longer than 1, which the sim shortens as it takes it, replays to the same bits", () => {
-    // (Shortened twice it would differ in its last bit, and so would the soldier a second later.)
+  test("a command is kept as the sim takes it: a move longer than 1, which the sim shortens and holds to its grid, replays to the same bits", () => {
+    // (Taken again as it was kept, it is the same to the bit: sanitising a sanitised command changes nothing.)
     const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 0], seed: 3, options: { players: [{ name: "Player", team: 0 }] } };
     const long: Command = { ...idleCommand(0.5), moveX: 0.99907, moveY: -0.21668 };
     const odd: Command = { ...idleCommand(0.5), moveX: Number.NaN, moveY: 3, aimDist: Number.POSITIVE_INFINITY };
     const { replay } = record(recipe, 192, (_sim, step, players) => new Map([[players[0]!, step <= 128 ? long : odd]]));
-    expect(replay.commands[0]![2]).toMatchObject({ moveX: 0.99907, moveY: -0.21668 });
+    expect(replay.commands[0]![2]).toEqual(sanitizeCommand(long));
+    expect(sanitizeCommand(replay.commands[0]![2]!)).toEqual(replay.commands[0]![2]!);
     expect(playReplay(parseReplay(encodeReplay(replay)), mapById)).toMatchObject({ ok: true, differsAt: -1 });
   });
 
