@@ -69,6 +69,14 @@ export interface TestServer {
   readonly log: string[];
   /** The seat of the client that joined as `name` (it must be there). */
   seat(name: string): SeatView;
+  /** Every link that opened, in order, with where it came from. */
+  readonly links: TestHost["links"];
+}
+
+/** The socket under a server's end of a link is cut, as a cable pulled: no close frame, the client hears its socket's 1006. */
+export function cut(end: WsServerEnd): void {
+  // (The host's socket, as Bun keeps it: a test reaches under the end for what no server does on purpose.)
+  (end as unknown as { readonly socket: { terminate(): void } }).socket.terminate();
 }
 
 /** A test's clients play faster than the clock: no rate a real client keeps to holds them (the limit itself: tests/net-ws.test.ts). */
@@ -89,6 +97,7 @@ export function testServer(config: Readonly<Record<string, unknown>> = {}, host:
     host: h.host,
     url: h.url,
     log,
+    links: h.links,
     seat(name) {
       const seat = dedicated.match.joined.find((s) => s.name === name);
       if (!seat) throw new Error(`No client "${name}" on the server (${dedicated.match.joined.map((s) => s.name).join(", ")})`);
