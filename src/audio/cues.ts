@@ -663,6 +663,11 @@ const HANDLERS: Handlers = {
   // appended (Capture the Flag, sim/ctf/flag.ts) — a flag taken, dropped, returned, captured: a sting in the head, good
   // news or bad for the local player's side (audio/cues-ctf.ts).
   flag: flagCues,
+  // appended (body armour, sim/armour/): a piece put on or taken off, a vest arming, thorns dealt back — their sounds
+  // are the armour looks' track's (the vest's beeps over its `time`); nothing yet.
+  armour: silent,
+  vest: silent,
+  thorns: silent,
 };
 
 /**

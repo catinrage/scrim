@@ -70,6 +70,9 @@ export interface DamageInfo {
    * not break a channel (a bandage wrapped while bleeding). Absent: a blow.
    */
   pulse?: boolean;
+  // appended (body armour: a thorns vest's return — sim/armour/damage.ts)
+  /** It is a blow dealt back (a thorns vest's): nothing deals it back again. Absent: a blow. */
+  reflected?: boolean;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */

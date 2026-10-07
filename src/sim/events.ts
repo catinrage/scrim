@@ -38,14 +38,15 @@ import type { BuildEvents } from "./events-build";
 import type { BeaconEvents } from "./events-beacon";
 import type { NightfallEvents } from "./events-nightfall";
 import type { CtfEvents } from "./events-ctf";
+import type { ArmourEvents } from "./events-armour";
 
 export type BodyKind = "soldier" | "dummy" | "drone";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents, ArmourEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */
-  step: { soldierId: number; x: number; y: number; foot: 0 | 1; surface: Surface; speed: number; loud: boolean };
+  step: { soldierId: number; x: number; y: number; foot: 0 | 1; surface: Surface; speed: number; loud: boolean; far?: number };
   /** A trigger pull (once per shot, even for 12 pellets): muzzle flash, sound, casing, kick. */
   shot: {
     soldierId: number;
