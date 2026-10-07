@@ -61,15 +61,19 @@ export const hidesOf = (a: ArmourShown | null): number => (a ? (a.look.hood ? HO
 /** The spare joint floats the soldier shader reads an armour's suit row and cloak from (rig/pack.ts' uExtra, as floats). */
 export const SUIT_FLOAT = 27;
 export const CLOAK_FLOAT = 35;
+/** …and the ground a cloaked suit shows (r, g, b: render/glsl/entity-soldier-light.ts gGround). */
+export const GROUND_FLOATS = [39, 43, 47] as const;
 
 /** A body's armour is drawn just after it, each piece a little after the one before (worn kit — rig/worn-kit — after them). */
 const AFTER = 0.004;
 const STEP = 0.0003;
 
-/** The pose buffer's spare floats for armour `a` (none: 0): the suit's row, the cloak. */
+/** The pose buffer's spare floats for armour `a` (none: 0): the suit's row, the cloak, the ground the cloak shows. */
 export function packArmour(a: ArmourShown | null, pose: Float32Array): void {
   pose[SUIT_FLOAT] = a?.suitRow ?? 0;
-  pose[CLOAK_FLOAT] = a?.cloak ?? 0;
+  const cloak = a?.cloak ?? 0;
+  pose[CLOAK_FLOAT] = cloak;
+  for (let c = 0; c < 3; c++) pose[GROUND_FLOATS[c]!] = cloak > 0 ? a!.ground[c]! : 0;
 }
 
 /** Fill a paint buffer: its livery `c`, the burning, and how much of it shows (`alpha`; 1 → 0: all of it, the shader's rule). */

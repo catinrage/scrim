@@ -1,8 +1,9 @@
 /**
- * The blast vest: a plain olive load vest with charges taped into it — putty-coloured blocks in their film, two turns
- * of grey tape round each, four across the front and three across the back, one on each side —, the wiring run
- * between them (red along the top, yellow along the bottom, blue round the side to the back), a black detonator box
- * high on the left of the chest with its small arming lamp (dim: no bloom), and the trigger, a black grip with a red
+ * The blast vest: a plain olive load vest with charges stuffed into it — putty-coloured blocks in their film, a turn
+ * of grey tape round each, two rows of four across the front and two of three across the back (tipped out of their
+ * pockets: from overhead their faces show), one on each side —, the wiring run between them and over the shoulders
+ * (red, yellow, blue), a black detonator box high on the left of the chest with its small arming lamp (dim: no
+ * bloom), and the trigger, a black grip with a red
  * button, clipped to the right strap — raised in the left fist on its cord while the vest is armed (`only`). No group's
  * symbols, flags or words. Its arming and its blast: client/systems/armour-fx.ts (the look's `vest`).
  */
@@ -12,49 +13,66 @@ import { P, seg, shell, strap } from "./kit";
 import { panels } from "./protection";
 import type { ArmourLook } from "./types";
 
-/** A charge on a face looking along +x (or −x: `back`), its middle at (y, z): the block, two turns of tape round it. */
-function charge(x0: number, x1: number, y: number, z: number): PartDef[] {
-  const w = 0.033;
-  const h = 0.064;
+/** The vest's panels: their middle `CX` either way along x, their radii (the shells the charges sit on). */
+const CX = 0.062;
+const R = { x: 0.135, y: 0.27, z: 0.285 } as const;
+
+/**
+ * A charge on the vest's front (`front`) or back panel, its middle across at `y` and up at `z`: a block in its film
+ * (4 × 7 × 11 cm) sat on the panel, its face out along the panel's normal tipped `tip` rad further up (stuffed into a
+ * pocket that sags open: from overhead its face shows), a turn of grey tape round it.
+ */
+function charge(front: boolean, y: number, z: number, tip = 0.25): PartDef[] {
+  const s = front ? 1 : -1;
+  const c = s * CX;
+  const k = Math.sqrt(Math.max(0.02, 1 - (y / R.y) ** 2 - (z / R.z) ** 2));
+  const x = c + s * R.x * k;
+  // The panel's normal there, then tipped up.
+  const nx = (x - c) / (R.x * R.x);
+  const ny = y / (R.y * R.y);
+  const nz = z / (R.z * R.z);
+  const yaw = Math.atan2(ny, nx);
+  const pitch = Math.atan2(nz, Math.hypot(nx, ny)) + tip;
+  const fx = Math.cos(yaw) * Math.cos(pitch);
+  const fy = Math.sin(yaw) * Math.cos(pitch);
+  const fz = Math.sin(pitch);
+  const at = P(x + fx * 0.02, y + fy * 0.02, z + fz * 0.02);
+  const turn = { yaw, pitch };
   return [
-    box(x0, x1, { mat: "charge-putty", w, h, y, z, round: 0.006, bevel: 0.005 }),
-    box(x0 - 0.002, x1 + 0.002, { mat: "tape-grey", w: w + 0.002, h: 0.009, y, z: z + h * 0.45, round: 0.004, bevel: 0.002 }),
-    box(x0 - 0.002, x1 + 0.002, { mat: "tape-grey", w: w + 0.002, h: 0.009, y, z: z - h * 0.45, round: 0.004, bevel: 0.002 }),
+    { ...box(-0.02, 0.02, { mat: "charge-putty", w: 0.035, h: 0.055, round: 0.007, bevel: 0.006, turn }), at },
+    { ...box(-0.022, 0.022, { mat: "tape-grey", w: 0.037, h: 0.009, round: 0.004, bevel: 0.002, turn }), at: P(at.x - Math.cos(yaw) * Math.sin(pitch) * 0.022, at.y - Math.sin(yaw) * Math.sin(pitch) * 0.022, at.z + Math.cos(pitch) * 0.022) },
   ];
 }
 
 const STRAP: readonly (readonly [number, number])[] = [
-  [0.165, 0.04],
-  [0.14, 0.15],
-  [0.083, 0.245],
-  [0, 0.287],
-  [-0.083, 0.245],
-  [-0.14, 0.15],
-  [-0.165, 0.04],
+  [0.15, 0.13],
+  [0.07, 0.262],
+  [-0.07, 0.262],
+  [-0.15, 0.13],
 ];
 
 /** A wire through the points. */
-const wire = (mat: string, ...pts: readonly [number, number, number][]): PartDef[] => strap(pts.map(([x, y, z]) => P(x, y, z)), { mat, w: 0.0045, h: 0.0045, round: 0.004 });
+const wire = (mat: string, ...pts: readonly [number, number, number][]): PartDef[] => strap(pts.map(([x, y, z]) => P(x, y, z)), { mat, w: 0.0055, h: 0.0055, round: 0.005 });
 
 const VEST: ModelDef = {
   id: "armour-blast-vest",
   dressed: true,
   parts: [
-    ...panels(0.062, 0.135, 0.27, 0.285, "cordura-olive"),
+    ...panels(CX, R.x, R.y, R.z, "cordura-olive"),
     ...[-0.115, 0.115].flatMap((y) => strap(STRAP.map(([x, z]) => P(x, y, z)), { mat: "cordura-olive", w: 0.026, h: 0.007, round: 0.01 })),
-    // The charges: four across the front, three across the back, one at each side.
-    ...[-0.112, -0.038, 0.038, 0.112].flatMap((y) => charge(0.18, 0.252, y, 0.0)),
-    ...[-0.078, 0, 0.078].flatMap((y) => charge(-0.252, -0.18, y, 0.03)),
-    { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2 } }), at: P(0, 0.272, -0.12) },
-    { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2 } }), at: P(0, -0.272, -0.12) },
-    // The wiring: red along the tops of the front charges to the detonator, yellow along their feet, blue round the side.
-    ...wire("wire-red", [0.246, 0.11, 0.07], [0.25, 0.035, 0.072], [0.25, -0.04, 0.07], [0.246, -0.11, 0.074], [0.215, -0.125, 0.11]),
-    ...wire("wire-yellow", [0.246, 0.105, -0.07], [0.25, -0.035, -0.072], [0.236, -0.15, -0.06], [0.13, -0.24, -0.06], [0, -0.29, -0.03]),
-    ...wire("wire-blue", [0.25, 0.12, 0.0], [0.15, 0.25, 0.02], [0, 0.29, 0.03], [-0.16, 0.25, 0.04], [-0.248, 0.08, 0.06]),
+    // The charges: two rows of four across the front, two of three across the back, one on each side.
+    ...[-0.135, -0.045, 0.045, 0.135].flatMap((y) => [...charge(true, y, 0.15, 0.35), ...charge(true, y, 0.01)]),
+    ...[-0.1, 0, 0.1].flatMap((y) => [...charge(false, y, 0.16, 0.35), ...charge(false, y, 0.02)]),
+    { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2, pitch: 0.3 } }), at: P(0, 0.272, -0.08) },
+    { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: -Math.PI / 2, pitch: 0.3 } }), at: P(0, -0.272, -0.08) },
+    // The wiring: red from the detonator along the upper row and over the left shoulder to the back's; yellow along
+    // the lower row and round the side; blue over the right shoulder.
+    ...wire("wire-red", [0.215, -0.125, 0.125], [0.225, -0.05, 0.215], [0.215, 0.09, 0.215], [0.17, 0.16, 0.21], [0.05, 0.19, 0.29], [-0.08, 0.15, 0.27], [-0.19, 0.06, 0.225]),
+    ...wire("wire-yellow", [0.25, 0.13, 0.06], [0.262, 0, 0.065], [0.25, -0.15, 0.06], [0.12, -0.25, 0.04], [-0.12, -0.25, 0.05], [-0.245, -0.08, 0.07]),
+    ...wire("wire-blue", [0.205, 0.05, 0.215], [0.08, -0.17, 0.285], [-0.06, -0.17, 0.285], [-0.2, -0.05, 0.215]),
     // The detonator box high on the left of the chest, its arming lamp.
-    box(0.155, 0.215, { mat: "polymer", w: 0.032, h: 0.04, y: -0.118, z: 0.1, round: 0.008, bevel: 0.004 }),
-    disc(P(0.19, -0.118, 0.142), { mat: "lamp-red", r: 0.0075, h: 0.003, anim: "light" }),
-    box(0.2, 0.218, { mat: "black", w: 0.012, h: 0.008, y: -0.13, z: 0.115 }),
+    box(0.17, 0.225, { mat: "polymer", w: 0.032, h: 0.04, y: -0.2, z: 0.1, round: 0.008, bevel: 0.004, turn: { pitch: 0.4 } }),
+    disc(P(0.21, -0.2, 0.135), { mat: "lamp-red", r: 0.0075, h: 0.003, anim: "light", turn: { pitch: 0.4 } }),
   ],
 };
 

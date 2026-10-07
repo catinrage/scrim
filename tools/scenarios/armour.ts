@@ -4,11 +4,11 @@
  *   lineup-close:  all eleven side by side and a soldier in none, close up, by day (two rows: the raiders' and the
  *                  task force's, each in its team's first kit; the player first)
  *   lineup-play:   the same at play zoom
- *   lineup-night:  the same by night, close up and at play zoom
+ *   lineup-night:  the same by night, close up and at play zoom (lineup-night-close, lineup-night-play: one of them)
  *   stealth:       stealth suits seen by an enemy — one standing still, one on the move — and one by its own side
  *   ghillie:       a ghillie crouched on sand, and one on stone
  *   gait:          the juggernaut and the bomb suit walking
- *   blast:         a blast vest arming (the HUD's arming bar), and its blast
+ *   blast:         a blast vest arming (the HUD's arming bar), and another's blast (blast-arming, blast-detonate: one)
  *   pickups:       each armour lying on the ground
  *   hud:           the HUD's armour line, a stealth suit worn and hiding its wearer
  *
@@ -76,9 +76,9 @@ async function hour(page: Page, time: string): Promise<void> {
   await run(page, `(() => { const g = __scrim.game; __scrim.timeOfDay(${js(time)}); for (let i = 0; i < 90; i++) g.advance(1 / 30, false); g.render(); })()`);
 }
 
-/** A fresh stage at `time`: the player, and bots of the teams asked: their ids after the player's. */
-async function scene(page: Page, time: string, bots: readonly (0 | 1)[]): Promise<number[]> {
-  const ids = [(await stage(page, { time, ai: false, keepBots: 0, fog: true, god: true }))[0]!];
+/** A fresh stage at `time`: the player, and bots of the teams asked: their ids after the player's (`fog`: the player's sight shades the rest). */
+async function scene(page: Page, time: string, bots: readonly (0 | 1)[], fog = false): Promise<number[]> {
+  const ids = [(await stage(page, { time, ai: false, keepBots: 0, fog, god: true }))[0]!];
   for (let i = 0; i < bots.length; i++) ids.push(await recruit(page, bots[i]!, `S${i}`));
   return ids;
 }
@@ -86,7 +86,7 @@ async function scene(page: Page, time: string, bots: readonly (0 | 1)[]): Promis
 const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>> = {
   async stealth(page, snap) {
     // The player (raiders) by two enemy stealth suits — one still, one walking across — and a friend in one.
-    const [me, still, walker, friend] = await scene(page, "noon", [1, 1, 0]);
+    const [me, still, walker, friend] = await scene(page, "noon", [1, 1, 0], true);
     await dress(page, me!, 42, 15.4, 0);
     await dress(page, still!, 44.4, 14.7, Math.PI, "stealth-suit");
     await dress(page, walker!, 42.6, 16.6, Math.PI * 0.95, "stealth-suit");
@@ -122,21 +122,6 @@ const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>
     await frameAt(page, snap, "gait", [at.x + 0.2, 15.7, 3.8]);
     for (const id of [jugg!, eod!]) await puppet(page, id, null);
   },
-  async blast(page, snap) {
-    // The player in a blast vest among three enemies: the trigger held (the HUD's bar), then its blast.
-    const [me, ...foes] = await scene(page, "golden", [1, 1, 1]);
-    await dress(page, me!, 43, 15.4, 0, "blast-vest");
-    for (let i = 0; i < foes.length; i++) await dress(page, foes[i]!, 44.6 + i * 0.8, 14.4 + i * 0.9, Math.PI, "plate-carrier");
-    await run(page, `__scrim.setAim(47, 15.4)`);
-    await run(page, `void (__scrim.game.settings.godMode = false, __scrim.game.applySettings())`);
-    await hold(page, 0.5);
-    await hud(page, true);
-    await hold(page, 0.42, { buttons: BUTTON.Detonate });
-    await frameAt(page, snap, "blast-arming", [43.6, 15.4, 4.6]);
-    await hud(page, false);
-    await hold(page, 0.32, { buttons: BUTTON.Detonate });
-    await frameAt(page, snap, "blast-detonate", [43.6, 15.4, 12]);
-  },
   async pickups(page, snap) {
     await scene(page, "noon", []);
     await show(page, ARMOURS.map((id, i) => ({ model: lookOf(id)!.model, x: 40.6 + (i % 6) * 1.05, y: 14.8 + Math.floor(i / 6) * 1.2, z: 0, yaw: -0.4 + (i % 3) * 0.3, lying: true, shadow: 0.8 })));
@@ -151,22 +136,40 @@ const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>
     await frameAt(page, snap, "hud", [43, 15.4, 6]);
     await hud(page, false);
   },
+  async blast(page, snap) {
+    // (Last: its blast is not cleared by the next stage.) The player in a blast vest by three enemies, one in a vest of
+    // its own: the player's trigger held (the HUD's bar) and let go; then the enemy's held to its blast, seen from
+    // outside its reach.
+    const [me, ...foes] = await scene(page, "golden", [1, 1, 1]);
+    await dress(page, me!, 41.4, 15.4, 0, "blast-vest");
+    for (let i = 0; i < foes.length; i++) await dress(page, foes[i]!, 44.4 + i * 0.8, 14.4 + i * 0.9, Math.PI, i === 1 ? "blast-vest" : "plate-carrier");
+    await run(page, `__scrim.setAim(47, 15.4)`);
+    await hold(page, 0.5);
+    await hud(page, true);
+    await hold(page, 0.42, { buttons: BUTTON.Detonate });
+    if (wanted("blast") || wanted("blast-arming")) await frameAt(page, snap, "blast-arming", [42.9, 15.2, 4.6]);
+    await hud(page, false);
+    await hold(page, 0.3);
+    await puppet(page, foes[1]!, { buttons: BUTTON.Detonate });
+    await hold(page, 0.7);
+    if (wanted("blast") || wanted("blast-detonate")) await frameAt(page, snap, "blast-detonate", [45.2, 15.3, 9]);
+    await puppet(page, foes[1]!, null);
+  },
 };
 
 export const ARMOUR_SCENARIOS: Scenarios = {
   async armour(page, snap: Snap) {
     await hud(page, false);
-    if (wanted("lineup-close") || wanted("lineup-play") || wanted("lineup-night")) {
+    const night = (zoom: string): boolean => wanted("lineup-night") || wanted(`lineup-night-${zoom}`);
+    if (wanted("lineup-close") || wanted("lineup-play") || night("close") || night("play")) {
       await lineup(page, "noon");
       await warmUp(page);
       if (wanted("lineup-close")) await frameAt(page, snap, "lineup-close", [MID.x, MID.y, 4.6]);
       if (wanted("lineup-play")) await frameAt(page, snap, "lineup-play", [MID.x, MID.y, 15]);
-      if (wanted("lineup-night")) {
-        await hour(page, "night");
-        await frameAt(page, snap, "lineup-night-close", [MID.x, MID.y, 4.6]);
-        await frameAt(page, snap, "lineup-night-play", [MID.x, MID.y, 15]);
-      }
+      if (night("close") || night("play")) await hour(page, "night");
+      if (night("close")) await frameAt(page, snap, "lineup-night-close", [MID.x, MID.y, 4.6]);
+      if (night("play")) await frameAt(page, snap, "lineup-night-play", [MID.x, MID.y, 15]);
     }
-    for (const [name, shoot] of Object.entries(STAGES)) if (wanted(name)) await shoot(page, snap);
+    for (const [name, shoot] of Object.entries(STAGES)) if (wanted(name) || (name === "blast" && (wanted("blast-arming") || wanted("blast-detonate")))) await shoot(page, snap);
   },
 };

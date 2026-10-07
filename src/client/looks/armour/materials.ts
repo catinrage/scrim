@@ -26,7 +26,7 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   cordura("cordura-ranger", [0.1, 0.115, 0.068], [0.17, 0.18, 0.13]),
   cordura("cordura-wolf", [0.1, 0.1, 0.095], [0.19, 0.19, 0.18]),
   cordura("cordura-black", [0.022, 0.023, 0.025], [0.075, 0.077, 0.08]),
-  cordura("cordura-navy", [0.018, 0.024, 0.045], [0.06, 0.07, 0.1]),
+  cordura("cordura-navy", [0.026, 0.034, 0.066], [0.07, 0.08, 0.12]),
   cordura("cordura-olive", [0.14, 0.15, 0.085], [0.24, 0.25, 0.16]),
   // Webbing: heavier, darker, the same cloth's tone; the hook-and-loop panels a shade paler and furry.
   mat("webbing-coyote", [0.17, 0.12, 0.068], { spec: 0.1, gloss: 9, grain: 300 }),
@@ -42,18 +42,20 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   // Quilted padding (a bomb suit's olive, a juggernaut's black): soft canvas, its seams sunk by their parts' ribs.
   mat("quilt-olive", [0.155, 0.165, 0.095], { spec: 0.08, gloss: 8, wear: 0.08, wearTo: [0.23, 0.24, 0.15], grain: 90 }),
   mat("quilt-black", [0.03, 0.03, 0.032], { spec: 0.1, gloss: 9, wear: 0.08, wearTo: [0.08, 0.08, 0.085], grain: 90 }),
-  // Hard shells: a riot helmet's and its pads' glossy black, a bomb suit's olive helmet; their visors (clear, a cool
+  // Hard shells: riot pads' satin black and its helmet's glossy navy, a bomb suit's olive helmet; their visors (clear, a cool
   // tint; the bomb suit's thick and greener).
-  mat("shell-black", [0.018, 0.019, 0.022], { spec: 0.75, gloss: 60, finish: "paint", wear: 0.15, wearTo: [0.2, 0.2, 0.22], grain: 0 }),
+  mat("shell-black", [0.018, 0.019, 0.022], { spec: 0.38, gloss: 24, finish: "paint", wear: 0.15, wearTo: [0.2, 0.2, 0.22], grain: 0 }),
+  mat("shell-riot", [0.014, 0.02, 0.042], { spec: 0.9, gloss: 75, finish: "paint", wear: 0.12, wearTo: [0.16, 0.17, 0.2], grain: 0 }),
   mat("shell-navy", [0.012, 0.017, 0.034], { spec: 0.7, gloss: 55, finish: "paint", wear: 0.15, wearTo: [0.16, 0.17, 0.2], grain: 0 }),
   mat("shell-olive", [0.13, 0.14, 0.08], { spec: 0.45, gloss: 34, finish: "paint", wear: 0.18, wearTo: [0.3, 0.31, 0.27], grain: 0 }),
-  mat("visor-smoke", [0.2, 0.24, 0.28], { spec: 2.0, gloss: 160, finish: "glass", glow: [0.04, 0.05, 0.06], clear: 0.55, grain: 0 }),
+  mat("visor-smoke", [0.32, 0.36, 0.4], { spec: 2.0, gloss: 160, finish: "glass", glow: [0.05, 0.06, 0.075], clear: 0.35, grain: 0 }),
   mat("visor-thick", [0.3, 0.38, 0.34], { spec: 2.2, gloss: 170, finish: "glass", glow: [0.04, 0.06, 0.05], clear: 0.45, grain: 0 }),
   // The ghillie: jute strips in three tones and leaf scraps a little greener, all painted with the ground's colour.
-  mat("jute-light", [1.0, 0.96, 0.86], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-mid", [0.74, 0.69, 0.6], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-dark", [0.44, 0.4, 0.33], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-leaf", [0.58, 0.68, 0.38], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
+  mat("jute-light", [0.86, 0.8, 0.68], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-mid", [0.6, 0.55, 0.46], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-dark", [0.38, 0.34, 0.27], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-deep", [0.22, 0.19, 0.15], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-leaf", [0.42, 0.5, 0.28], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
   // The side's colour on an armour (a patch, a band, a strap): painted with the wearer's team's.
   mat("team-band", [0.78, 0.78, 0.78], { spec: 0.12, gloss: 10, finish: "livery", grain: 0 }),
   // An exoskeleton: anodised alloy struts, carbon covers, its pistons' chrome rods, rubber cable sleeves, its pack.
@@ -66,7 +68,7 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   mat("lamp-green", [0.02, 0.08, 0.03], { spec: 1.2, gloss: 90, finish: "glass", glow: [0.05, 0.28, 0.09], grain: 0 }),
   mat("lamp-red", [0.08, 0.015, 0.012], { spec: 1.2, gloss: 90, finish: "glass", glow: [0.28, 0.025, 0.015], grain: 0 }),
   // A blast vest: putty-coloured blocks in their film, grey tape round them, coloured wires, a black trigger.
-  mat("charge-putty", [0.36, 0.33, 0.24], { spec: 0.15, gloss: 12, finish: "plain", wear: 0.08, wearTo: [0.42, 0.39, 0.3], grain: 0 }),
+  mat("charge-putty", [0.46, 0.43, 0.33], { spec: 0.15, gloss: 12, finish: "plain", wear: 0.08, wearTo: [0.42, 0.39, 0.3], grain: 0 }),
   mat("tape-grey", [0.24, 0.245, 0.25], { spec: 0.55, gloss: 30, finish: "polymer", wear: 0.1, wearTo: [0.32, 0.33, 0.34], grain: 0 }),
   mat("wire-red", [0.42, 0.04, 0.03], { spec: 0.6, gloss: 44, finish: "polymer", grain: 0 }),
   mat("wire-yellow", [0.55, 0.42, 0.06], { spec: 0.6, gloss: 44, finish: "polymer", grain: 0 }),

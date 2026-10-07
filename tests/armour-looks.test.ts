@@ -21,7 +21,7 @@ import { SoldierRig, type RigInput } from "../src/client/rig/rig";
 import { GAIT_STYLES } from "../src/client/rig/gait-styles";
 import { ArmourWear, armingOf } from "../src/client/armour-wear";
 import { FLOOR_TINT, groundAt } from "../src/client/looks/armour/ground";
-import { CLOAK_FLOAT, HOOD, hidesOf, packArmour, SUIT_FLOAT } from "../src/client/rig/armour-draw";
+import { CLOAK_FLOAT, GROUND_FLOATS, HOOD, hidesOf, packArmour, SUIT_FLOAT } from "../src/client/rig/armour-draw";
 import { suitRow } from "../src/client/looks/team-looks";
 import type { KnownSoldier } from "../src/sim/known";
 
@@ -153,6 +153,12 @@ describe("what the wear shows", () => {
     }
     expect(enemy.cloak).toBeCloseTo(0.8, 3);
     expect(friend.cloak).toBe(0);
+    // Cloaked, its skin shows the ground under it (the sand here); whole, the shader is told no ground.
+    const pose = new Float32Array(64);
+    packArmour(enemy.shown, pose);
+    GROUND_FLOATS.forEach((f, c) => expect(pose[f]!).toBeCloseTo(FLOOR_TINT[FLOOR.sand]![c]!, 3));
+    packArmour(friend.shown, pose);
+    expect(GROUND_FLOATS.map((f) => pose[f])).toEqual([0, 0, 0]);
     // A plain piece hides nothing whatever the sim says.
     const vest = new ArmourWear();
     vest.follow(WORLD, body("vest-light", { stealth: 0.8 }), 2.5, 1.5, 0, [0, 0, 1], 0, 1 / 60, 0, true);

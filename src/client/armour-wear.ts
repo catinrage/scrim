@@ -138,9 +138,10 @@ export class ArmourWear implements ArmourShown {
       this.embers = damp(this.embers, fire ? 1 : 0, EMBER_RATE, dt);
       if (fire) this.scorch = clamp01(this.scorch + CHAR_RATE * dt);
     }
-    if (look.ghillie) {
-      const settle = this.grounded ? look.ghillie.settle : 0;
-      groundTint(sim, x, y, look.ghillie.shade, this.ground, settle, dt, snow);
+    // The ground under it: a ghillie's strips take its colour, a stealth suit's skin shows it.
+    const settle = look.ghillie?.settle ?? look.stealth?.adapt;
+    if (settle !== undefined) {
+      groundTint(sim, x, y, look.ghillie?.shade ?? 1, this.ground, this.grounded ? settle : 0, dt, snow);
       this.grounded = true;
     }
     this.stepSway(x, y, facing, sim, time, dt);

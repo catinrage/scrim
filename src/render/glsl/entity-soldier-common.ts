@@ -58,10 +58,13 @@ float gCrouch = 0.0;
 float gFringeZ = 0.0;
 /**
  * How much of the body a cloak hides (0 none .. 1 all; soldierLight sets it: a stealth suit seen by an enemy, an
- * armour's — client/rig/armour-draw.ts): bodyOutAt leaves 1 − this of it to see, more where its surface turns from the
- * eye (its edges catch the light: the world's, brightened, nothing given off), and thins its outline with it.
+ * armour's — client/rig/armour-draw.ts): bodyOutAt paints it the ground's colour (gGround) and leaves of it a share
+ * to see, more where its surface turns from the eye (its edges catch the light: the world's, brightened, nothing
+ * given off), and thins its outline with it.
  */
 float gCloak = 0.0;
+/** The ground a cloaked body shows (linear albedo: soldierLight sets it with the cloak). */
+vec3 gGround = vec3(0.0);
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -264,17 +267,18 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
     // Back to the world: normals by the inverse scale, points by the scale.
     vec3 N = normalize(normalize(s.n) / vec3(gScale.x, gScale.x, gScale.y));
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
-    // Under a cloak the body is clear glass, a cool pale grey (what is behind it shows through near as it is), its
-    // weave's lead (the brighter of its albedo) still in it.
-    vec3 alb = gCloak > 0.0 ? mix(s.alb, vec3(0.45, 0.5, 0.55), gCloak) + s.alb * 1.6 * gCloak : s.alb;
+    // Under a cloak the skin shows the ground under it (gGround, lit as the ground is: from overhead what is behind
+    // the body), its weave's lead (the brighter of its albedo) still in it; less so at its edges, where the surface
+    // turns from the eye.
+    float turn = 1.0 - clamp(N.z, 0.0, 1.0);
+    float edge = turn * sqrt(turn);
+    vec3 alb = gCloak > 0.0 ? mix(s.alb, gGround, gCloak * (1.0 - 0.5 * edge)) + s.alb * 1.2 * gCloak : s.alb;
     col = shade(pos, N, alb, s.spec, s.gloss, 1.0) + s.emi;
-    col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
+    col += rimCol * pow(turn, 4.0) * rim;
     if (gCloak > 0.0) {
-      // Glass: a cool cast, its edges where the surface turns from the eye standing out and catching the light.
-      float turn = 1.0 - clamp(N.z, 0.0, 1.0);
-      float rim = turn * sqrt(turn);
-      shown = min(1.0, 1.0 - gCloak + 0.7 * gCloak * rim);
-      col *= mix(vec3(1.0), vec3(0.86, 0.96, 1.08), gCloak) * (1.0 + 1.5 * gCloak * rim);
+      // Glass: a cool cast, see-through as the cloak says, its edges standing out and catching the light.
+      shown = min(1.0, 1.0 - gCloak + gCloak * (0.28 + 0.72 * edge));
+      col *= mix(vec3(1.0), vec3(0.9, 0.97, 1.06), gCloak) * (1.0 + 1.4 * gCloak * edge);
     }
     col = applyMist(warFogAt(col, base, fogZ), pos);
   }

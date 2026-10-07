@@ -1,5 +1,5 @@
 /**
- * Riot gear: dark navy fatigues (suits.ts `suit-riot`) under glossy black hard shells — a helmet with its smoked visor
+ * Riot gear: dark navy fatigues (suits.ts `suit-riot`) under satin black hard shells — a glossy navy helmet with its smoked visor
  * raised over the brow and a neck guard behind; a padded chest protector, hard plates in three bands across the front
  * and one across the back; hard shoulder caps two lames deep; cups over the elbows, guards down the forearms; knee cups
  * and shin guards. The side's colour is a band round each upper arm and a stripe across the back of the helmet. No
@@ -17,10 +17,12 @@ const HELMET: ModelDef = {
   parts: [
     // The neck guard behind, then the shell, its rim.
     shell(P(-0.105, 0, -0.07), P(0.07, 0.13, 0.075), "cordura-black"),
-    shell(P(-0.005, 0, 0.028), P(0.15, 0.14, 0.136), "shell-black"),
+    shell(P(-0.005, 0, 0.028), P(0.15, 0.14, 0.136), "shell-riot"),
     shell(P(-0.005, 0, -0.005), P(0.154, 0.144, 0.08), "rubber"),
     // The visor, raised: a smoked shell tipped up over the brow, its pivots either side.
-    shell(P(0.05, 0, 0.095), P(0.115, 0.152, 0.06), "visor-smoke", { pitch: -0.38 }),
+    // (A shell a little larger than the helmet's and set forward of it: it stands proud over the front and the sides,
+    // its edge where it crosses the dome the visor's lip.)
+    shell(P(0.03, 0, 0.034), P(0.15, 0.152, 0.142), "visor-smoke", { pitch: -0.12 }),
     { ...disc(P(0.005, 0.142, 0.045), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
     { ...disc(P(0.005, -0.142, 0.045), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
     // The side's colour across the back of the shell.
