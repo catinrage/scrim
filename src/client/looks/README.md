@@ -33,7 +33,7 @@ index + 1). Parts are drawn in the order written: a detail after what it sits on
 | surface patterns (`DETAIL`) | 64 |
 | shapes (`SHAPE`) | 32 |
 | part flags (`PART_FLAG`) | 10 |
-| parts in one model | 256 (`MAX_PARTS`); what a hand holds: 64 (a page), and an item keeps to 32 (`ITEM_PARTS`) |
+| parts in one model | 256 (`MAX_PARTS`); what a hand holds: 64 (a page), and an item keeps to 32 (`ITEM_PARTS`) — a piece of armour, worn and never held, to a page |
 | rows: a model, plus one for each 64 parts past its first 64; or a material | 2048 (`MAX_ROWS`) |
 
 Nothing overflows in silence. A value past its field, a model past its parts, an unknown name: `packAtlas` throws at

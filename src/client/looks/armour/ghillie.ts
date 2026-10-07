@@ -1,13 +1,14 @@
 /**
  * The ghillie suit: a shaggy cloak of jute over a drab field suit (suits.ts `suit-ghillie`) that breaks the body's
- * outline — from overhead a lumpy mound, mottled, its edge ragged. A hood falls round the head, a mantle over the
- * shoulders and down the back wider than the body, a skirt from the belt to the knees, the arms wrapped to the
- * wrists and the legs to the boots. Each is a netting of lumps (darker, the depth between the strips) under flat ribbons of jute laid over it as
- * they fall: most short and flush (the mottle), some long, hanging off the netting's edge (the outline's shag), a leaf
- * scrap here and there. Every ribbon is painted with the ground the wearer stands on (the pieces' `ground` paint:
- * client/armour-wear.ts — sand, dry earth, stone, gravel, snow), in five tones; they hang loose and sway (lagging the
- * body, moving in the wind); burning, they char and glow (the dressed models' scorch and embers). The side's colour
- * is a short tag tied at the left shoulder.
+ * outline — from overhead a draped mound, mottled, its edge ragged. A hood falls round the head, a mantle over the
+ * shoulders and down the back wider than the body, a skirt from the belt to the knees, the arms wrapped to the wrists
+ * and the legs to the boots. Each is a netting of lumps (the depth between the strips) under flat ribbons of jute tied
+ * on in rows and draped over it with gravity — each lying over the row below as shingles do, down the netting's
+ * slope and back onto its curve, its end hanging free past it (longer down the back than over the chest, short over
+ * the face) —, a leaf scrap here and there. Every ribbon is painted with the ground the wearer stands on (the pieces'
+ * `ground` paint: client/armour-wear.ts — sand, dry earth, stone, gravel, snow), in five tones near it; they sway
+ * (lagging the body, moving in the wind); burning, they char and glow (the dressed models' scorch and embers). The
+ * side's colour is a short tag tied at the left shoulder.
  *
  * The ribbons are laid by a fixed hash of their number: the same shag every time, on every machine.
  */
@@ -26,8 +27,8 @@ const hash = (i: number, k: number): number => {
 const TONES: readonly MaterialId[] = ["jute-deep", "jute-dark", "jute-dark", "jute-mid", "jute-mid", "jute-light", "jute-leaf", "jute-dark", "jute-mid", "jute-leaf"];
 const toneOf = (i: number, k: number): MaterialId => TONES[Math.floor(hash(i, k + 7) * TONES.length)]!;
 
-type V = [number, number, number];
-const norm = (v: V): V => {
+export type V = [number, number, number];
+export const norm = (v: V): V => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
@@ -38,7 +39,7 @@ const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * A flat ribbon from `a` to `b`, `w` → `w1` wide (halves), its face toward `n` (the model turn's roll that lays a
  * seg's plane on it: rig/armour-frames.ts turnAxes).
  */
-function ribbon(a: Point3, b: Point3, n: V, w: number, w1: number, mat: MaterialId): PartDef {
+export function ribbon(a: Point3, b: Point3, n: V, w: number, w1: number, mat: MaterialId): PartDef {
   const t = norm([b.x - a.x, b.y - a.y, b.z - a.z]);
   const yaw = Math.atan2(t[1], t[0]);
   const pitch = Math.atan2(t[2], Math.hypot(t[0], t[1]));
@@ -63,44 +64,74 @@ function fringe(a: Point3, b: Point3, n: V, i: number, k: number, wide = 1): Par
   return [ribbon(a, m, n, w, w * 0.9, mat), ribbon(m, b, n, w * 0.9, w * 0.6, mat)];
 }
 
+/** The ellipsoid (centre `c`, radii `r`): its point toward (azimuth, elevation), and its outward normal there. */
+function onShell(c: Point3, r: Point3, az: number, el: number): { p: V; n: V } {
+  const e: V = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+  return { p: [c.x + r.x * e[0], c.y + r.y * e[1], c.z + r.z * e[2]], n: norm([e[0] / r.x, e[1] / r.y, e[2] / r.z]) };
+}
+
+/** Back onto the ellipsoid from its centre: the point of it in the direction of `q`, and its normal. */
+function ontoShell(c: Point3, r: Point3, q: V): { p: V; n: V } {
+  const u: V = [(q[0] - c.x) / r.x, (q[1] - c.y) / r.y, (q[2] - c.z) / r.z];
+  const k = 1 / (Math.hypot(u[0], u[1], u[2]) || 1);
+  return { p: [c.x + (q[0] - c.x) * k, c.y + (q[1] - c.y) * k, c.z + (q[2] - c.z) * k], n: norm([u[0] / r.x, u[1] / r.y, u[2] / r.z]) };
+}
+
+/** The way a strip lying where the normal is `n` falls: down the slope (at the crown, out along `az`), turned `spin` about `n`. */
+function downhill(n: V, az: number, spin: number): V {
+  let t: V = [n[0] * n[2], n[1] * n[2], n[2] * n[2] - 1];
+  if (Math.hypot(t[0], t[1], t[2]) < 0.2) t = [Math.cos(az), Math.sin(az), -0.3];
+  const d = dot(t, n);
+  t = norm([t[0] - n[0] * d, t[1] - n[1] * d, t[2] - n[2] * d]);
+  const b = cross(n, t);
+  return norm([t[0] * Math.cos(spin) + b[0] * Math.sin(spin), t[1] * Math.cos(spin) + b[1] * Math.sin(spin), t[2] * Math.cos(spin) + b[2] * Math.sin(spin)]);
+}
+
+/** A row of strips tied round an ellipsoid of netting at elevation `el` (rad), `n` of them over azimuths `from`..`to`. */
+interface Row {
+  readonly el: number;
+  readonly n: number;
+  /** Their lengths (m, shortest to longest) and the share of each that hangs free past where it leaves the netting. */
+  readonly len: readonly [number, number];
+  readonly hang: number;
+}
+
 /**
- * Ribbons over an ellipsoid of netting (centre `c`, radii `r`): `n` of them, each from a spot on its surface in the
- * half `half` asks (its front, x > 0, its back, or all of it), lying over it as they fall — down its slope, turned a
- * little each way —; every `every`-th a long one hanging off past the netting's edge, a little out. `len`: the short
- * ones' and the long ones' lengths (m); `k`: the layer (for the hash); `low`: how far down its side the spots go (rad).
+ * Strips draped over an ellipsoid of netting (centre `c`, radii `r`), row by row from the lowest up (each row lies
+ * over the one below, as shingles do), over azimuths `from`..`to` (rad; x forward): each tied at its spot, lying over
+ * the netting as it falls — down its slope, turned a little each way, back onto its curve — and its end hanging free,
+ * straight down and a little out. `k`: the layer (for the hash); `short`: how much shorter the strips toward the front
+ * are (the face, the chest), 0..1.
  */
-function tied(c: Point3, r: Point3, n: number, half: "front" | "back" | "all", len: readonly [number, number], k: number, low = 0.15, every = 4): PartDef[] {
+function draped(c: Point3, r: Point3, rows: readonly Row[], from: number, to: number, k: number, short = 0): PartDef[] {
   const parts: PartDef[] = [];
-  for (let i = 0; i < n; i++) {
-    // Spread over the surface: azimuth by the golden angle, elevation from the crown down to `low`.
-    const u = (i + 0.5) / n;
-    let a = i * 2.39996 + hash(i, k + 1) * 0.4;
-    if (half !== "all") a = (half === "front" ? -0.5 : 0.5) * Math.PI + (((a % 6.283) + 6.283) % 6.283) / 2;
-    const el = 1.45 - u * (1.45 - low) + (hash(i, k + 2) - 0.5) * 0.15;
-    const e: V = [Math.cos(el) * Math.cos(a), Math.cos(el) * Math.sin(a), Math.sin(el)];
-    const nrm = norm([e[0] / r.x, e[1] / r.y, e[2] / r.z]);
-    // Down the slope (a little out), turned about the normal: jute falls every which way.
-    const down: V = [nrm[0] * 0.5, nrm[1] * 0.5, -1];
-    const dd = dot(down, nrm);
-    let tan = norm([down[0] - nrm[0] * dd, down[1] - nrm[1] * dd, down[2] - nrm[2] * dd]);
-    const spin = (hash(i, k + 6) - 0.5) * 2.2;
-    const bi = cross(nrm, tan);
-    tan = norm([tan[0] * Math.cos(spin) + bi[0] * Math.sin(spin), tan[1] * Math.cos(spin) + bi[1] * Math.sin(spin), tan[2] * Math.cos(spin) + bi[2] * Math.sin(spin)]);
-    const long = i % every === every - 1;
-    const lift = 0.008 + 0.01 * u + 0.004 * hash(i, k + 4);
-    const from = P(c.x + r.x * e[0] + nrm[0] * lift, c.y + r.y * e[1] + nrm[1] * lift, c.z + r.z * e[2] + nrm[2] * lift);
-    if (long) {
-      const l = len[1] * (0.75 + 0.35 * hash(i, k + 3));
-      const out = 0.04 + 0.08 * hash(i, k + 5);
-      parts.push(...fringe(from, P(from.x + (tan[0] + nrm[0] * out) * l, from.y + (tan[1] + nrm[1] * out) * l, from.z + (tan[2] + nrm[2] * out) * l - 0.035), nrm, i, k));
-    } else {
-      const l = len[0] * (0.65 + 0.7 * hash(i, k + 3));
-      const w = 0.024 + 0.018 * hash(i, k + 10);
-      parts.push(ribbon(from, P(from.x + tan[0] * l, from.y + tan[1] * l, from.z + tan[2] * l), nrm, w, w * (0.7 + 0.2 * hash(i, k + 12)), toneOf(i, k)));
+  const lift = 0.009;
+  rows.forEach((row, ri) => {
+    for (let j = 0; j < row.n; j++) {
+      const i = ri * 31 + j;
+      const az = from + ((j + 0.5 + (ri % 2) * 0.5 + (hash(i, k) - 0.5) * 0.6) / row.n) * (to - from);
+      const el = row.el + (hash(i, k + 1) - 0.5) * 0.18;
+      const len = (row.len[0] + (row.len[1] - row.len[0]) * hash(i, k + 2)) * (1 - short * Math.max(0, Math.cos(az)) ** 2);
+      const w = 0.019 + 0.015 * hash(i, k + 3);
+      const tone = toneOf(i, k);
+      const s0 = onShell(c, r, az, el);
+      const t = downhill(s0.n, az, (hash(i, k + 4) - 0.5) * 0.6);
+      const lying = len * (1 - row.hang);
+      const s1 = ontoShell(c, r, [s0.p[0] + t[0] * lying, s0.p[1] + t[1] * lying, s0.p[2] + t[2] * lying]);
+      const p0 = P(s0.p[0] + s0.n[0] * lift, s0.p[1] + s0.n[1] * lift, s0.p[2] + s0.n[2] * lift);
+      const p1 = P(s1.p[0] + s1.n[0] * lift * 1.4, s1.p[1] + s1.n[1] * lift * 1.4, s1.p[2] + s1.n[2] * lift * 1.4);
+      parts.push(ribbon(p0, p1, norm([s0.n[0] + s1.n[0], s0.n[1] + s1.n[1], s0.n[2] + s1.n[2]]), w, w * 0.9, tone));
+      // A leaf scrap caught at its knot now and then.
+      if (hash(i, k + 6) < 0.08) parts.push(shell(p0, P(0.03, 0.019, 0.004), "jute-leaf", { yaw: az + hash(i, k + 7) * 2, roll: (hash(i, k + 8) - 0.5) * 0.6 }));
+      if (row.hang > 0) {
+        // Its end, hanging: down, a little out from the netting (and from overhead, foreshortened to a fringe).
+        const out = 0.3 + 0.2 * hash(i, k + 5);
+        const h = norm([s1.n[0] * out, s1.n[1] * out, -1]);
+        const l = len * row.hang;
+        parts.push(ribbon(p1, P(p1.x + h[0] * l, p1.y + h[1] * l, p1.z + h[2] * l), norm([s1.n[0], s1.n[1], 0.35]), w * 0.9, w * 0.55, tone));
+      }
     }
-    // A leaf scrap caught in it now and then.
-    if (hash(i, k + 11) < 0.12) parts.push(shell(from, P(0.032, 0.02, 0.004), "jute-leaf", { yaw: hash(i, k + 13) * 6.28, roll: (hash(i, k + 14) - 0.5) * 0.8 }));
-  }
+  });
   return parts;
 }
 
@@ -113,24 +144,45 @@ const lumps = (c: Point3, r: Point3, k: number): PartDef[] => [
   }),
 ];
 
-/** The hood (the head's frame): its netting, ribbons all over it falling round the head. */
+/** The hood (the head's frame): its netting, strips falling from the crown all round the head, short over the face. */
 function hood(): PartDef[] {
   const c = P(-0.025, 0, 0.02);
   const r = P(0.13, 0.124, 0.12);
-  return [...lumps(c, r, 1), ...tied(c, r, 34, "all", [0.075, 0.19], 1, -0.15)];
+  const rows: Row[] = [
+    { el: 0.15, n: 8, len: [0.12, 0.17], hang: 0.6 },
+    { el: 0.65, n: 8, len: [0.12, 0.16], hang: 0.35 },
+    { el: 1.15, n: 6, len: [0.1, 0.13], hang: 0.1 },
+  ];
+  return [...lumps(c, r, 1), ...draped(c, r, rows, 0, Math.PI * 2, 1, 0.55)];
 }
 
-/** The mantle (the chest's frame): its netting over the shoulders and down the back, wider than the body; ribbons over it. */
+/**
+ * The mantle (the chest's frame): its netting over the shoulders and down the back, wider than the body; strips draped
+ * over it, longer down the back than over the chest.
+ */
 function mantle(front: boolean): PartDef[] {
   const c = P(front ? 0.0 : -0.04, 0, 0.07);
   const r = P(0.205, 0.3, 0.235);
-  return [...lumps(c, r, front ? 2 : 3), ...tied(c, r, front ? 40 : 44, front ? "front" : "back", [0.1, 0.24], front ? 2 : 3, 0.15, 5)];
+  const rows: Row[] = front
+    ? [
+        { el: 0.3, n: 7, len: [0.14, 0.2], hang: 0.45 },
+        { el: 0.7, n: 7, len: [0.15, 0.2], hang: 0.25 },
+        { el: 1.05, n: 6, len: [0.13, 0.18], hang: 0.1 },
+        { el: 1.35, n: 4, len: [0.12, 0.16], hang: 0 },
+      ]
+    : [
+        { el: 0.2, n: 8, len: [0.26, 0.38], hang: 0.4 },
+        { el: 0.6, n: 8, len: [0.26, 0.36], hang: 0.25 },
+        { el: 0.98, n: 7, len: [0.22, 0.3], hang: 0.1 },
+        { el: 1.3, n: 4, len: [0.18, 0.24], hang: 0 },
+      ];
+  return [...lumps(c, r, front ? 2 : 3), ...draped(c, r, rows, front ? -Math.PI / 2 : Math.PI / 2, front ? Math.PI / 2 : Math.PI * 1.5, front ? 2 : 3)];
 }
 
 /** The skirt (the pelvis's frame): a band at the belt, long strips from it down to the knees all round, short ones over the band. */
 function skirt(): PartDef[] {
   const parts: PartDef[] = [shell(P(0, 0, -0.04), P(0.17, 0.22, 0.075), "jute-deep")];
-  const n = 24;
+  const n = 22;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + (hash(i, 31) - 0.5) * 0.25;
     const c = Math.cos(a);
@@ -138,9 +190,9 @@ function skirt(): PartDef[] {
     const len = 0.22 + 0.14 * hash(i, 32);
     const out: V = norm([c, s, 0.6]);
     // (Wide and overlapping: a shaggy skirt, not a fan of strips, when the hips tip down in a crouch.)
-    parts.push(...fringe(P(c * 0.17, s * 0.22, -0.02 - 0.03 * hash(i, 33)), P(c * (0.2 + 0.05 * hash(i, 34)), s * (0.26 + 0.05 * hash(i, 34)), -0.02 - len), out, i, 4, 1.5));
+    parts.push(...fringe(P(c * 0.17, s * 0.22, -0.02 - 0.03 * hash(i, 33)), P(c * (0.19 + 0.04 * hash(i, 34)), s * (0.25 + 0.04 * hash(i, 34)), -0.02 - len), out, i, 4, 1.5));
   }
-  return [...parts, ...tied(P(0, 0, -0.04), P(0.17, 0.22, 0.075), 12, "all", [0.07, 0.07], 8, 0.2, 99)];
+  return [...parts, ...draped(P(0, 0, -0.04), P(0.17, 0.22, 0.075), [{ el: 0.5, n: 9, len: [0.08, 0.1], hang: 0 }], 0, Math.PI * 2, 8)];
 }
 
 /** A limb's wrap (the bone's frame: x along it, z its outer face) from `x0` to `x1`, `r` round: netting and ribbons. */
@@ -200,8 +252,8 @@ export const GHILLIE_LOOK: ArmourLook = {
     { model: "armour-ghillie-thigh-r", on: "thighR", paint: "ground", sway: 0.3 },
     { model: "armour-ghillie-thigh-l", on: "thighL", paint: "ground", sway: 0.3 },
     { model: "armour-ghillie-skirt", on: "pelvis", paint: "ground", sway: 0.5 },
-    { model: "armour-ghillie-mantle-front", on: "chest", paint: "ground", sway: 0.3 },
-    { model: "armour-ghillie-mantle-back", on: "chest", paint: "ground", sway: 0.35 },
+    { model: "armour-ghillie-mantle-front", on: "chest", paint: "ground", sway: 0.3, hang: 0.6 },
+    { model: "armour-ghillie-mantle-back", on: "chest", paint: "ground", sway: 0.35, hang: 0.6 },
     { model: "armour-ghillie-forearm-r", on: "forearmR", paint: "ground", sway: 0.4 },
     { model: "armour-ghillie-forearm-l", on: "forearmL", paint: "ground", sway: 0.4 },
     { model: "armour-ghillie-sleeve-r", on: "upperArmR", paint: "ground", sway: 0.4 },
@@ -209,5 +261,5 @@ export const GHILLIE_LOOK: ArmourLook = {
     { model: "armour-ghillie-tag", on: "chest", sway: 0.3 },
     { model: "armour-ghillie-hood", on: "head", paint: "ground", sway: 0.25 },
   ],
-  ghillie: { settle: 1.4, shade: 0.88 },
+  ghillie: { settle: 1.4, shade: 0.94 },
 };

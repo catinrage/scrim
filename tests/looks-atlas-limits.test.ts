@@ -91,7 +91,9 @@ describe("the atlas's limits against the game's content", () => {
   });
 
   test("an item's model keeps to ITEM_PARTS: what a hand holds is small on the screen", () => {
-    for (const m of MODELS.all) if (m.anchors) expect({ id: m.id, parts: m.parts.length <= ITEM_PARTS }).toEqual({ id: m.id, parts: true });
+    // (A piece of armour is worn from its slot, never in a hand: its model is what lies on the floor, a page at most.)
+    const worn = new Set(ITEM_LOOKS.all.filter((l) => l.armour).map((l) => l.model));
+    for (const m of MODELS.all) if (m.anchors && !worn.has(m.id)) expect({ id: m.id, parts: m.parts.length <= ITEM_PARTS }).toEqual({ id: m.id, parts: true });
   });
 
   test("what a soldier's program draws keeps to a page: an item's model in every mode, and the pack worn for it", () => {

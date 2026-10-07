@@ -56,6 +56,11 @@ export interface ArmourPiece {
    * wind — this far at most (rad), turned about its joint's point.
    */
   readonly sway?: number;
+  /**
+   * It hangs with gravity, not with its joint (0..1: how much of the joint's lean it takes back) — a mantle of strips
+   * stays hanging down as the body leans over in a crouch.
+   */
+  readonly hang?: number;
   /** Its light channel (the model's `light` parts: an indicator, a blast vest's arming lamp): lit by the wear's `led`. */
   readonly led?: boolean;
   /** Shown only while the vest is armed (a trigger raised in the fist: `armed`), or only while it is not (`idle`). Absent: always. */

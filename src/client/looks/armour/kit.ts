@@ -8,7 +8,8 @@
  *  - `strap`: a run of `seg`s through points (a shoulder strap over the trapezius, a cord);
  *  - `shell`: an ellipsoid at a point (a plate's curve, a pad, a dome);
  *  - `spike`: a cone from a point out along a direction (a thorn, an antenna);
- *  - `pouch`: an upright pouch with its flap (a magazine's, a radio's, a grenade's).
+ *  - `pouch`: an upright pouch with its flap (a magazine's, a radio's, a grenade's);
+ *  - `seam`: where one shell stands proud of another (a visor's edge over a helmet), as a strap along it.
  */
 import { ball, box, P, tube, type BoxOpts } from "../model-parts";
 import type { Detail, MaterialId, PartDef, Point3, Turn } from "../model-types";
@@ -75,4 +76,41 @@ export function pouch(x0: number, d: number, y: number, z: number, w: number, h:
     box(x0 + d * 0.15, x0 + d + 0.004, { mat: flap, w: w + 0.003, h: h * 0.22, y, z: z + h * 0.82, round: Math.min(w, d) * 0.35, bevel: 0.004 }),
     box(x0 + d, x0 + d + 0.006, { mat: "buckle", w: w * 0.3, h: h * 0.16, y, z: z + h * 0.55, bevel: 0.002 }),
   ];
+}
+
+/** An ellipsoid: its centre and its radii. */
+export interface Ellipsoid {
+  readonly c: Point3;
+  readonly r: Point3;
+}
+
+/**
+ * Where shell `b` stands proud of dome `a` — a visor's edge over a helmet —, laid as a strap of `seg`s a hair outside
+ * the dome: at `n` + 1 azimuths round the dome's axis from `from` to `to` (rad; x forward), each where the dome, gone
+ * down from its crown, first passes inside `b` (an azimuth where it never does is left out).
+ */
+export function seam(a: Ellipsoid, b: Ellipsoid, from: number, to: number, n: number, o: SegOpts): PartDef[] {
+  const inB = (p: Point3): number => ((p.x - b.c.x) / b.r.x) ** 2 + ((p.y - b.c.y) / b.r.y) ** 2 + ((p.z - b.c.z) / b.r.z) ** 2 - 1;
+  const on = (az: number, el: number, out = 0): Point3 => {
+    const e = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)] as const;
+    const nx = e[0] / a.r.x;
+    const ny = e[1] / a.r.y;
+    const nz = e[2] / a.r.z;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return P(a.c.x + a.r.x * e[0] + (nx / l) * out, a.c.y + a.r.y * e[1] + (ny / l) * out, a.c.z + a.r.z * e[2] + (nz / l) * out);
+  };
+  const points: Point3[] = [];
+  for (let i = 0; i <= n; i++) {
+    const az = from + ((to - from) * i) / n;
+    let lo = -1.2;
+    let hi = 1.55;
+    if (inB(on(az, hi)) <= 0 || inB(on(az, lo)) >= 0) continue;
+    for (let k = 0; k < 24; k++) {
+      const m = (lo + hi) / 2;
+      if (inB(on(az, m)) > 0) hi = m;
+      else lo = m;
+    }
+    points.push(on(az, (lo + hi) / 2, o.h * 0.8));
+  }
+  return strap(points, o);
 }

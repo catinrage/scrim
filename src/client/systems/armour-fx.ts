@@ -4,9 +4,9 @@
  *
  * - **a heavy step** (an armour whose gait throws dust: client/rig/gait-styles.ts): a ring of dust kicked off the
  *   ground at each footfall, the surface's own colour, grit with the juggernaut's;
- * - **a stealth suit seen by an enemy** (its `stealth`): the air over the body bends — a heat haze of the shock pass,
- *   as strong as the sim leaves it hidden, so the ground behind it shimmers through it — and a ripple runs out of it
- *   as it moves (every `ripple.every` m) and when it is hit;
+ * - **a stealth suit seen by an enemy** (its `stealth`): the ground behind the body is bent through it — a lens of
+ *   the shock pass over it, and a heat haze shimmering the ground under it, as strong as the sim leaves it hidden —
+ *   and a ripple runs out of it as it moves (every `ripple.every` m) and when it is hit;
  * - **thorns dealt back** (the sim's `thorns`): a hard glint on the vest's spikes, and sparks off whoever struck it.
  *
  * No shader of its own. Cosmetic: its own dice.
@@ -29,8 +29,11 @@ import { DUST, scale } from "./effects-palette";
 const HAZES = 2;
 /** At most this many ripples run at once. */
 const RIPPLES = 2;
-/** The glass's edge round a cloaked body (a ring of the shock pass): its radius and width (m), its bend × the haze's. */
-const LENS = { radius: 0.3, width: 0.17, bend: 0.75 } as const;
+/**
+ * The lens a cloaked body makes of the ground behind it (a ring of the shock pass drawn in to a blob over the body):
+ * its radius and width (m), its bend × the haze's — the ground through it a few centimetres displaced.
+ */
+const LENS = { radius: 0.04, width: 0.34, bend: 1.8 } as const;
 
 interface Ripple {
   x: number;
@@ -156,7 +159,7 @@ export function armourFxSystem(): ClientSystem {
       for (let i = 0; i < shown.length && i < HAZES; i++) {
         const { s, bend, lens } = shown[i]!;
         frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, pose);
-        // The glass's edge: the ground behind the body's outline bent out round it, breathing.
+        // The lens: the ground behind the body bent through it, breathing.
         const ring = (lenses[i] ??= { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 0 });
         ring.x = pose.x;
         ring.y = pose.y;

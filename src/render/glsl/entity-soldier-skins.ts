@@ -137,12 +137,10 @@ vec3 weave(vec3 base, int kind, vec2 p) {
   vec2 a = mod(q, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
   vec2 b = mod(q - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
   vec2 c = abs(dot(a, a) < dot(b, b) ? a : b);
-  float cloak = clamp(uExtra[8].w, 0.0, 1.0);
-  float ridge = 1.0 - smoothstep(0.03 + 0.04 * cloak, 0.09 + 0.06 * cloak, 0.5 - max(dot(c, vec2(0.5, 0.866)), c.x));
+  float ridge = 1.0 - smoothstep(0.03, 0.09, 0.5 - max(dot(c, vec2(0.5, 0.866)), c.x));
   float fine = smoothstep(gEdgePx * 1.5, gEdgePx * 4.0, 0.019);
   float sheen = smoothstep(0.82, 1.0, sin(p.y * 7.0 + p.x * 3.0 - TIME * 1.7));
-  // Cloaked (uExtra[8].w: seen by an enemy), its ridges are the glass's lead: bright lines through the clear cells.
-  return base * (1.0 - 0.32 * ridge * fine * (1.0 - cloak)) * (1.0 + (0.35 + 1.6 * ridge * fine) * sheen + 5.0 * cloak * ridge * fine);
+  return base * (1.0 - 0.32 * ridge * fine) * (1.0 + (0.35 + 1.6 * ridge * fine) * sheen);
 }
 
 /**

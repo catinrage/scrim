@@ -5,7 +5,8 @@
  *                  task force's, each in its team's first kit; the player first)
  *   lineup-play:   the same at play zoom
  *   lineup-night:  the same by night, close up and at play zoom (lineup-night-close, lineup-night-play: one of them)
- *   stealth:       stealth suits seen by an enemy — one standing still, one on the move — and one by its own side
+ *   stealth:       stealth suits seen by an enemy — standing still on sand and on stony ground, one on the move — and one
+ *                  by its own side
  *   ghillie:       a ghillie crouched on sand, and one on stone
  *   gait:          the juggernaut and the bomb suit walking
  *   blast:         a blast vest arming (the HUD's arming bar), and another's blast (blast-arming, blast-detonate: one)
@@ -17,6 +18,7 @@
  */
 import type { Page } from "playwright-core";
 import { BUTTON } from "../../src/sim/command";
+import { FLOOR } from "../../src/sim/map-types";
 import { lookOf } from "../../src/client/looks";
 import { fail, run, type Scenarios } from "./common";
 import { hold, js } from "./effects-kit";
@@ -76,6 +78,17 @@ async function hour(page: Page, time: string): Promise<void> {
   await run(page, `(() => { const g = __scrim.game; __scrim.timeOfDay(${js(time)}); for (let i = 0; i < 90; i++) g.advance(1 / 30, false); g.render(); })()`);
 }
 
+/** Of the spots given, the first on stony open ground (paving, stone, gravel, concrete or earth: not sand, not a solid). */
+async function stonyNear(page: Page, spots: readonly (readonly [number, number])[]): Promise<readonly [number, number]> {
+  const stony: number[] = [FLOOR.paving, FLOOR.stone, FLOOR.gravel, FLOOR.concrete, FLOOR.earth];
+  for (const [x, y] of spots) {
+    const [floor, height] = (await run(page, `(() => { const m = __scrim.game.sim.map; return [m.floorAt(${Math.floor(x)}, ${Math.floor(y)}), m.groundAt(${x}, ${y})]; })()`)) as [number, number];
+    if (stony.includes(floor) && height === 0) return [x, y];
+  }
+  console.log("[armour] no stony ground among the spots: the first taken");
+  return spots[0]!;
+}
+
 /** A fresh stage at `time`: the player, and bots of the teams asked: their ids after the player's (`fog`: the player's sight shades the rest). */
 async function scene(page: Page, time: string, bots: readonly (0 | 1)[], fog = false): Promise<number[]> {
   const ids = [(await stage(page, { time, ai: false, keepBots: 0, fog, god: true }))[0]!];
@@ -85,18 +98,27 @@ async function scene(page: Page, time: string, bots: readonly (0 | 1)[], fog = f
 
 const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>> = {
   async stealth(page, snap) {
-    // The player (raiders) by two enemy stealth suits — one still, one walking across — and a friend in one.
-    const [me, still, walker, friend] = await scene(page, "noon", [1, 1, 0], true);
-    await dress(page, me!, 42, 15.4, 0);
-    await dress(page, still!, 44.4, 14.7, Math.PI, "stealth-suit");
-    await dress(page, walker!, 42.6, 16.6, Math.PI * 0.95, "stealth-suit");
-    await dress(page, friend!, 40.8, 14.6, 0.4, "stealth-suit");
-    await run(page, `__scrim.setAim(46, 15)`);
+    // The player (raiders) facing three enemy stealth suits — one still on the sand, one still on the first stony
+    // ground near it, one walking across — and a friend in one (solid to its own side).
+    const [me, sand, stone, walker, friend] = await scene(page, "noon", [1, 1, 1, 0], true);
+    const rock = await stonyNear(page, [
+      [42.5, 18.5],
+      [41.5, 18.5],
+      [43.5, 18.5],
+      [42.5, 19.5],
+      [41.5, 19.5],
+    ]);
+    await dress(page, me!, 40.2, 15.6, 0);
+    await dress(page, sand!, 44.6, 14.6, Math.PI, "stealth-suit");
+    await dress(page, stone!, rock[0], rock[1], Math.PI * 0.8, "stealth-suit");
+    await dress(page, walker!, 42.4, 16.4, 0, "stealth-suit");
+    await dress(page, friend!, 40.6, 14.0, 0.4, "stealth-suit");
+    await run(page, `__scrim.setAim(45, 16.8)`);
     await hold(page, 0.8);
     await puppet(page, walker!, { moveX: 1, moveY: 0 });
-    await hold(page, 0.9);
-    console.log(`[armour] stealth (id, team, stealth, cloak): ${await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team, Math.round(s.stealth * 100) / 100, s.cloak]))`)}`);
-    await frameAt(page, snap, "stealth", [42.9, 15.6, 4.2]);
+    await hold(page, 0.7);
+    console.log(`[armour] stealth (id, team, stealth, floor): ${await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team, Math.round(s.stealth * 100) / 100, s.ground]))`)}`);
+    await frameAt(page, snap, "stealth", [42.8, 16.6, 4.2]);
     await puppet(page, walker!, null);
   },
   async ghillie(page, snap) {
@@ -124,8 +146,8 @@ const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>
   },
   async pickups(page, snap) {
     await scene(page, "noon", []);
-    await show(page, ARMOURS.map((id, i) => ({ model: lookOf(id)!.model, x: 40.6 + (i % 6) * 1.05, y: 14.8 + Math.floor(i / 6) * 1.2, z: 0, yaw: -0.4 + (i % 3) * 0.3, lying: true, shadow: 0.8 })));
-    await frameAt(page, snap, "pickups", [43.2, 15.4, 4]);
+    await show(page, ARMOURS.map((id, i) => ({ model: lookOf(id)!.model, x: 40.9 + (i % 6) * 1.12, y: 14.7 + Math.floor(i / 6) * 1.3, z: 0, yaw: -0.4 + (i % 3) * 0.3, lying: true, shadow: 0.8 })));
+    await frameAt(page, snap, "pickups", [43.7, 15.35, 4.2]);
     await show(page, null);
   },
   async hud(page, snap) {

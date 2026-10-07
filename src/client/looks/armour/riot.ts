@@ -6,28 +6,37 @@
  * words, no badge: no organisation's.
  */
 import { box, disc } from "../model-parts";
-import type { ModelDef } from "../model-types";
+import type { ModelDef, PartDef } from "../model-types";
 import { mirrorModel } from "./mirror";
-import { P, seg, shell } from "./kit";
+import { P, seam, seg, shell, type Ellipsoid } from "./kit";
 import type { ArmourLook } from "./types";
+
+/** The helmet's dome and its visor (raised, standing proud of the dome over the brow and the temples). */
+const DOME: Ellipsoid = { c: P(-0.005, 0, 0.028), r: P(0.15, 0.14, 0.136) };
+const VISOR: Ellipsoid = { c: P(0.05, 0, 0.015), r: P(0.13, 0.155, 0.13) };
+
+/**
+ * The riot helmet (the head's frame; a pickup's too): the neck guard behind, the glossy dome and its rubber rim, the
+ * smoked visor raised over the brow — from overhead a glassy crescent over the front of the dome, a rubber lip where
+ * it meets it —, its pivots either side.
+ */
+export function riotHelmet(): PartDef[] {
+  return [
+    shell(P(-0.105, 0, -0.07), P(0.07, 0.13, 0.075), "cordura-black"),
+    shell(DOME.c, DOME.r, "shell-riot"),
+    shell(P(-0.005, 0, -0.005), P(0.154, 0.144, 0.08), "rubber"),
+    shell(VISOR.c, VISOR.r, "visor-smoke"),
+    ...seam(DOME, VISOR, -1.75, 1.75, 10, { mat: "rubber", w: 0.006, h: 0.005, round: 0.005 }),
+    { ...disc(P(0.005, 0.15, 0.03), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
+    { ...disc(P(0.005, -0.15, 0.03), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
+  ];
+}
 
 const HELMET: ModelDef = {
   id: "armour-riot-helmet",
   dressed: true,
-  parts: [
-    // The neck guard behind, then the shell, its rim.
-    shell(P(-0.105, 0, -0.07), P(0.07, 0.13, 0.075), "cordura-black"),
-    shell(P(-0.005, 0, 0.028), P(0.15, 0.14, 0.136), "shell-riot"),
-    shell(P(-0.005, 0, -0.005), P(0.154, 0.144, 0.08), "rubber"),
-    // The visor, raised: a smoked shell tipped up over the brow, its pivots either side.
-    // (A shell a little larger than the helmet's and set forward of it: it stands proud over the front and the sides,
-    // its edge where it crosses the dome the visor's lip.)
-    shell(P(0.03, 0, 0.034), P(0.15, 0.152, 0.142), "visor-smoke", { pitch: -0.12 }),
-    { ...disc(P(0.005, 0.142, 0.045), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
-    { ...disc(P(0.005, -0.142, 0.045), { mat: "black", r: 0.026, h: 0.008, bevel: 0.004 }), turn: { yaw: 0, pitch: 0, roll: Math.PI / 2 } },
-    // The side's colour across the back of the shell.
-    box(-0.16, -0.11, { mat: "team-band", w: 0.11, h: 0.012, z: 0.07, round: 0.01 }),
-  ],
+  // The side's colour across the back of the shell.
+  parts: [...riotHelmet(), box(-0.16, -0.11, { mat: "team-band", w: 0.11, h: 0.012, z: 0.07, round: 0.01 })],
 };
 
 const CHEST: ModelDef = {
@@ -44,7 +53,7 @@ const CHEST: ModelDef = {
 };
 
 /** A hard shoulder cap (the right cap's frame), two lames deep. */
-const SHOULDER: ModelDef = {
+const RIOT_SHOULDER: ModelDef = {
   id: "armour-riot-shoulder-r",
   dressed: true,
   parts: [
@@ -56,14 +65,14 @@ const SHOULDER: ModelDef = {
 };
 
 /** The right forearm's guard down its outer face, the elbow's cup at its root (the forearm's frame starts at the elbow). */
-const FOREARM: ModelDef = {
+const RIOT_FOREARM: ModelDef = {
   id: "armour-riot-forearm-r",
   dressed: true,
   parts: [shell(P(0.14, 0, 0.03), P(0.12, 0.062, 0.05), "shell-black"), shell(P(-0.005, 0, 0.02), P(0.065, 0.068, 0.068), "shell-black")],
 };
 
 /** The right shin's guard and its knee cup (the shin's frame starts at the knee). */
-const SHIN: ModelDef = {
+const RIOT_SHIN: ModelDef = {
   id: "armour-riot-shin-r",
   dressed: true,
   parts: [shell(P(0.21, 0, 0.04), P(0.19, 0.072, 0.06), "shell-black"), shell(P(0.0, 0, 0.055), P(0.075, 0.08, 0.062), "shell-black"), box(0.1, 0.13, { mat: "webbing-black", w: 0.075, h: 0.012, z: 0.0, round: 0.01 })],
@@ -79,12 +88,12 @@ const BAND: ModelDef = {
 export const RIOT_MODELS: readonly ModelDef[] = [
   HELMET,
   CHEST,
-  SHOULDER,
-  mirrorModel(SHOULDER, "armour-riot-shoulder-l"),
-  FOREARM,
-  mirrorModel(FOREARM, "armour-riot-forearm-l"),
-  SHIN,
-  mirrorModel(SHIN, "armour-riot-shin-l"),
+  RIOT_SHOULDER,
+  mirrorModel(RIOT_SHOULDER, "armour-riot-shoulder-l"),
+  RIOT_FOREARM,
+  mirrorModel(RIOT_FOREARM, "armour-riot-forearm-l"),
+  RIOT_SHIN,
+  mirrorModel(RIOT_SHIN, "armour-riot-shin-l"),
   BAND,
   mirrorModel(BAND, "armour-riot-band-l"),
 ];

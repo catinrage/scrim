@@ -14,7 +14,7 @@ import { GameMap } from "../src/sim/game-map";
 import { FLOOR } from "../src/sim/map-types";
 import { lookOf } from "../src/client/looks";
 import { MODELS } from "../src/client/looks/models";
-import { ITEM_PARTS, PAGE_PARTS } from "../src/render/model-atlas";
+import { PAGE_PARTS } from "../src/render/model-atlas";
 import { frameOf, jointFrame, placeOn, turnAxes, turnOf } from "../src/client/rig/armour-frames";
 import { restPose } from "../src/client/rig/body";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
@@ -43,7 +43,8 @@ describe("each piece's look", () => {
         expect({ id: m.id, dressed: m.dressed === true, paged: m.parts.length > PAGE_PARTS }).toEqual({ id: m.id, dressed: true, paged: false });
       }
       const lying = MODELS.get(look!.model);
-      expect({ id: lying.id, anchors: lying.anchors !== undefined, small: lying.parts.length <= ITEM_PARTS, dressed: lying.dressed === true }).toEqual({ id: lying.id, anchors: true, small: true, dressed: false });
+      // (Never held — worn from its slot —: a page at most, not an item's ITEM_PARTS.)
+      expect({ id: lying.id, anchors: lying.anchors !== undefined, small: lying.parts.length <= PAGE_PARTS, dressed: lying.dressed === true }).toEqual({ id: lying.id, anchors: true, small: true, dressed: false });
     }
   });
 

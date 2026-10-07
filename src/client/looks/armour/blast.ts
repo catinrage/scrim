@@ -1,14 +1,15 @@
 /**
  * The blast vest: a plain olive load vest with charges stuffed into it — putty-coloured blocks in their film, a turn
  * of grey tape round each, two rows of four across the front and two of three across the back (tipped out of their
- * pockets: from overhead their faces show), one on each side —, the wiring run between them and over the shoulders
- * (red, yellow, blue), a black detonator box high on the left of the chest with its small arming lamp (dim: no
- * bloom), and the trigger, a black grip with a red
- * button, clipped to the right strap — raised in the left fist on its cord while the vest is armed (`only`). No group's
- * symbols, flags or words. Its arming and its blast: client/systems/armour-fx.ts (the look's `vest`).
+ * pockets: from overhead their faces show), one on each side, two taped along each shoulder —, the wiring run between
+ * them and over the shoulders (red, yellow, blue), a black detonator box high on the left of the chest with its small
+ * arming lamp (dim: no bloom), and the trigger, a black grip with a red button, clipped to the right strap — raised in
+ * the left fist on its cord while the vest is armed (`only`). No group's symbols, flags or words. Its arming and its
+ * blast: client/systems/armour-fx.ts (the look's `vest`).
  */
 import { box, disc, tube } from "../model-parts";
 import type { ModelDef, PartDef } from "../model-types";
+import { mirrorModel } from "./mirror";
 import { P, seg, shell, strap } from "./kit";
 import { panels } from "./protection";
 import type { ArmourLook } from "./types";
@@ -62,7 +63,7 @@ const VEST: ModelDef = {
     ...[-0.115, 0.115].flatMap((y) => strap(STRAP.map(([x, z]) => P(x, y, z)), { mat: "cordura-olive", w: 0.026, h: 0.007, round: 0.01 })),
     // The charges: two rows of four across the front, two of three across the back, one on each side.
     ...[-0.135, -0.045, 0.045, 0.135].flatMap((y) => [...charge(true, y, 0.15, 0.35), ...charge(true, y, 0.01)]),
-    ...[-0.1, 0, 0.1].flatMap((y) => [...charge(false, y, 0.16, 0.35), ...charge(false, y, 0.02)]),
+    ...[-0.1, 0, 0.1].flatMap((y) => [...charge(false, y, 0.19, 0.7), ...charge(false, y, 0.05, 0.35)]),
     { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2, pitch: 0.3 } }), at: P(0, 0.272, -0.08) },
     { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: -Math.PI / 2, pitch: 0.3 } }), at: P(0, -0.272, -0.08) },
     // The wiring: red from the detonator along the upper row and over the left shoulder to the back's; yellow along
@@ -73,6 +74,21 @@ const VEST: ModelDef = {
     // The detonator box high on the left of the chest, its arming lamp.
     box(0.17, 0.225, { mat: "polymer", w: 0.032, h: 0.04, y: -0.2, z: 0.1, round: 0.008, bevel: 0.004, turn: { pitch: 0.4 } }),
     disc(P(0.21, -0.2, 0.135), { mat: "lamp-red", r: 0.0075, h: 0.003, anim: "light", turn: { pitch: 0.4 } }),
+  ],
+};
+
+/** Charges taped on the right shoulder (its cap's frame): a pad, two blocks along it each in a turn of tape, wires over them. */
+const SHOULDER: ModelDef = {
+  id: "armour-blast-shoulder-r",
+  dressed: true,
+  parts: [
+    shell(P(0, 0.02, 0.05), P(0.1, 0.07, 0.03), "cordura-olive"),
+    ...[-0.042, 0.042].flatMap((x) => [
+      box(x - 0.038, x + 0.038, { mat: "charge-putty", w: 0.034, h: 0.02, y: 0.02, z: 0.088, round: 0.006, bevel: 0.005 }),
+      box(x - 0.008, x + 0.008, { mat: "tape-grey", w: 0.037, h: 0.022, y: 0.02, z: 0.088, round: 0.004, bevel: 0.002 }),
+    ]),
+    seg(P(-0.095, 0.0, 0.11), P(0.095, 0.028, 0.111), { mat: "wire-red", w: 0.0055, h: 0.0055, round: 0.005 }),
+    seg(P(-0.09, 0.05, 0.109), P(0.09, 0.046, 0.11), { mat: "wire-yellow", w: 0.0055, h: 0.0055, round: 0.005 }),
   ],
 };
 
@@ -94,13 +110,15 @@ const TRIGGER_HELD: ModelDef = {
   ],
 };
 
-export const BLAST_MODELS: readonly ModelDef[] = [VEST, TRIGGER_CLIPPED, TRIGGER_HELD];
+export const BLAST_MODELS: readonly ModelDef[] = [VEST, SHOULDER, mirrorModel(SHOULDER, "armour-blast-shoulder-l"), TRIGGER_CLIPPED, TRIGGER_HELD];
 
 export const BLAST_LOOK: ArmourLook = {
   id: "blast-vest",
   bulk: 1.05,
   pieces: [
     { model: "armour-blast-vest", on: "chest", led: true },
+    { model: "armour-blast-shoulder-r", on: "shoulderR" },
+    { model: "armour-blast-shoulder-l", on: "shoulderL" },
     { model: "armour-blast-trigger-clip", on: "chest", only: "idle" },
     { model: "armour-blast-trigger", on: "handL", only: "armed" },
   ],

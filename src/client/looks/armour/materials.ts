@@ -51,11 +51,13 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   mat("visor-smoke", [0.32, 0.36, 0.4], { spec: 2.0, gloss: 160, finish: "glass", glow: [0.05, 0.06, 0.075], clear: 0.35, grain: 0 }),
   mat("visor-thick", [0.3, 0.38, 0.34], { spec: 2.2, gloss: 170, finish: "glass", glow: [0.04, 0.06, 0.05], clear: 0.45, grain: 0 }),
   // The ghillie: jute strips in three tones and leaf scraps a little greener, all painted with the ground's colour.
-  mat("jute-light", [0.86, 0.8, 0.68], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-mid", [0.6, 0.55, 0.46], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-dark", [0.38, 0.34, 0.27], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-deep", [0.22, 0.19, 0.15], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-leaf", [0.42, 0.5, 0.28], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
+  mat("jute-light", [1.0, 0.96, 0.88], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-mid", [0.84, 0.79, 0.69], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-dark", [0.68, 0.62, 0.52], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-deep", [0.5, 0.45, 0.37], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  // (Lying, nobody's: the ghillie's jute in its own colours, a dry leaf among it.)
+  mat("burlap-leaf", [0.3, 0.33, 0.17], { spec: 0.04, gloss: 6, finish: "plain", grain: 0 }),
+  mat("jute-leaf", [0.72, 0.8, 0.52], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
   // The side's colour on an armour (a patch, a band, a strap): painted with the wearer's team's.
   mat("team-band", [0.78, 0.78, 0.78], { spec: 0.12, gloss: 10, finish: "livery", grain: 0 }),
   // An exoskeleton: anodised alloy struts, carbon covers, its pistons' chrome rods, rubber cable sleeves, its pack.
@@ -77,5 +79,6 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   mat("leather-black", [0.035, 0.028, 0.025], { spec: 0.35, gloss: 22, finish: "polymer", wear: 0.2, wearTo: [0.12, 0.09, 0.07], grain: 0 }),
   // A stealth suit's hard parts: a smooth graphite shell, its visor's dark mirror.
   mat("stealth-shell", [0.02, 0.022, 0.026], { spec: 0.9, gloss: 70, finish: "paint", wear: 0.15, wearTo: [0.1, 0.11, 0.13], grain: 0 }),
+  mat("stealth-weave", [0.045, 0.05, 0.058], { spec: 0.3, gloss: 22, finish: "hex", grain: 52 }),
   mat("stealth-visor", [0.015, 0.02, 0.03], { spec: 2.4, gloss: 190, finish: "glass", glow: [0.03, 0.05, 0.09], grain: 0 }),
 ];

@@ -45,10 +45,8 @@ const CHEST: ModelDef = {
  * The helmet (the head's frame): a heavy dome over a skirt at the nape; the face plate a wedge sloping down and forward
  * from the brow, the visor slit across its slope under a steel brow; cheek flanges; the side's colour down a crest.
  */
-const HELMET: ModelDef = {
-  id: "armour-jugger-helmet",
-  dressed: true,
-  parts: [
+export function juggernautHelmet(): PartDef[] {
+  return [
     shell(P(-0.075, 0, -0.07), P(0.13, 0.17, 0.1), "plate-black"),
     shell(P(-0.02, 0, 0.04), P(0.168, 0.16, 0.135), "plate-black"),
     // The face plate: a wedge sloping down from the brow; its slit across the slope, the brow's steel ridge over it.
@@ -59,28 +57,38 @@ const HELMET: ModelDef = {
     // Cheek flanges either side.
     shell(P(0.03, 0.148, -0.02), P(0.09, 0.03, 0.08), "plate-black"),
     shell(P(0.03, -0.148, -0.02), P(0.09, 0.03, 0.08), "plate-black"),
-    // The crest: a steel ridge from brow to nape, the side's colour along its top.
+    // The crest: a steel ridge from brow to nape.
     seg(P(0.11, 0, 0.135), P(-0.15, 0, 0.135), { mat: "armour-steel", w: 0.019, h: 0.035, round: 0.015 }),
-    seg(P(0.1, 0, 0.171), P(-0.14, 0, 0.171), { mat: "team-band", w: 0.012, h: 0.004, round: 0.008 }),
-  ],
+  ];
+}
+
+const HELMET: ModelDef = {
+  id: "armour-jugger-helmet",
+  dressed: true,
+  // The side's colour along the crest's top.
+  parts: [...juggernautHelmet(), seg(P(0.1, 0, 0.171), P(-0.14, 0, 0.171), { mat: "team-band", w: 0.012, h: 0.004, round: 0.008 })],
 };
 
-/** A pauldron on the right shoulder's cap: a huge flattened crown with a steel comb, three lames stepping out and down (each edged), the side's colour on its crown. */
-const PAULDRON: ModelDef = {
-  id: "armour-jugger-pauldron-r",
-  dressed: true,
-  parts: [
+/** A pauldron (the right shoulder's cap's frame): a huge flattened crown with a steel comb, three lames stepping out and down (each edged). */
+export function juggernautPauldron(): PartDef[] {
+  return [
     shell(P(0, 0.05, 0.012), P(0.18, 0.162, 0.048), "armour-steel"),
     shell(P(0, 0.045, 0.03), P(0.172, 0.154, 0.068), "plate-black"),
     seg(P(-0.13, 0.05, 0.09), P(0.13, 0.05, 0.09), { mat: "armour-steel", w: 0.01, h: 0.012, round: 0.008 }),
-    box(-0.06, 0.06, { mat: "team-band", w: 0.012, h: 0.003, y: 0.09, z: 0.083, round: 0.008, turn: { roll: 0.4 } }),
     ...[-0.12, 0.12].map((x) => shell(P(x, 0.05, 0.066), P(0.012, 0.012, 0.01), "armour-steel")),
     ...[
       [0.13, -0.058, 0.152, 0.1, 0.042, 0.55],
       [0.168, -0.124, 0.134, 0.08, 0.038, 0.8],
       [0.192, -0.188, 0.116, 0.06, 0.032, 1.0],
     ].flatMap(([y, z, rx, ry, rz, roll]) => [shell(P(0, y! + 0.007, z! - 0.009), P(rx! + 0.006, ry! + 0.006, rz! * 0.6), "armour-steel", { roll }), shell(P(0, y!, z!), P(rx!, ry!, rz!), "plate-black", { roll })]),
-  ],
+  ];
+}
+
+/** The right pauldron worn: the side's colour on its crown. */
+const PAULDRON: ModelDef = {
+  id: "armour-jugger-pauldron-r",
+  dressed: true,
+  parts: [...juggernautPauldron(), box(-0.06, 0.06, { mat: "team-band", w: 0.012, h: 0.003, y: 0.09, z: 0.083, round: 0.008, turn: { roll: 0.4 } })],
 };
 
 /**

@@ -19,7 +19,7 @@ import { coverPack, coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } f
 import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 import { soldierShader } from "../looks/model-custom";
-import { armourBuffers, drawArmour, hidesOf, packArmour, type ArmourBuffers, type ArmourShown } from "./armour-draw";
+import { armourBuffers, cloakShown, drawArmour, hidesOf, packArmour, type ArmourBuffers, type ArmourShown } from "./armour-draw";
 
 /**
  * Draw order: weapons on the floor (client/renderers/pickup.ts), shadows, corpses and dummies, a soldier's ghosts
@@ -184,9 +184,9 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     // Bare bones throw thin shadows (each capsule's radius is its fourth float); a bulky suit, thick ones.
     const thin = (look.thin ?? 1) * (armour?.look.bulk ?? 1);
     if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
-    // (A cloaked body's shadow is faint, and it shows no ring: its side's mark would give it away.)
+    // (A cloaked body's shadow fades as the body does, and it shows no ring: its side's mark would give it away.)
     const cloak = armour?.cloak ?? 0;
-    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha * (1 - 0.6 * cloak), cloak > 0.3 ? RING.None : ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
+    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha * cloakShown(cloak), cloak > 0.3 ? RING.None : ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
   }
   packPose(pose, buf.pose);
   packArmour(armour, buf.pose);

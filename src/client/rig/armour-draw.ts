@@ -68,6 +68,12 @@ export const GROUND_FLOATS = [39, 43, 47] as const;
 const AFTER = 0.004;
 const STEP = 0.0003;
 
+/**
+ * How much of a body under a cloak `cloak` (0..1) still shows — its pieces, its shadow, its outline (the soldier
+ * shader's bodyOutAt keeps the same): (1 − cloak)², a fifth hidden leaving most of it, four fifths a trace.
+ */
+export const cloakShown = (cloak: number): number => (1 - cloak) * (1 - cloak);
+
 /** The pose buffer's spare floats for armour `a` (none: 0): the suit's row, the cloak, the ground the cloak shows. */
 export function packArmour(a: ArmourShown | null, pose: Float32Array): void {
   pose[SUIT_FLOAT] = a?.suitRow ?? 0;
@@ -100,7 +106,7 @@ const DARK: [number, number, number, number] = [0, 0, 0, 0];
 export function drawArmour(out: DrawLists, cam: CameraView, pose: RigPose, a: ArmourShown, buf: ArmourBuffers, x: number, y: number, crouch: number, alpha: number, order: number): number {
   if (alpha < 0.02) return 0;
   const look = a.look;
-  const shown = alpha * (1 - a.cloak);
+  const shown = alpha * cloakShown(a.cloak);
   const team = paint(buf.team, a.team, a, shown);
   const ground = paint(buf.ground, a.ground, a, shown);
   LIT[1] = a.led;
@@ -114,7 +120,11 @@ export function drawArmour(out: DrawLists, cam: CameraView, pose: RigPose, a: Ar
     if (piece.only !== undefined && (piece.only === "armed") !== a.armed) continue;
     frameOf(pose, piece.on, FRAME);
     const k = piece.sway ?? 0;
-    placeOn(FRAME, piece.at, piece.turn, AT, a.swayPitch * k, a.swayRoll * k);
+    // (Hanging with gravity: the joint's lean forward and to the side taken back.)
+    const hang = piece.hang ?? 0;
+    const lean = hang > 0 ? hang * Math.asin(Math.max(-1, Math.min(1, -FRAME.f.z))) : 0;
+    const tilt = hang > 0 ? hang * Math.asin(Math.max(-1, Math.min(1, -FRAME.r.z))) : 0;
+    placeOn(FRAME, piece.at, piece.turn, AT, a.swayPitch * k + lean, a.swayRoll * k + tilt);
     place.x = AT.x;
     place.y = AT.y;
     place.z = AT.z;

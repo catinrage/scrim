@@ -6,7 +6,7 @@
  * the thighs and shin guards; the side's colour a band round the left arm. It waddles (rig/gait-styles.ts `waddle`).
  */
 import { box, disc, tube } from "../model-parts";
-import type { ModelDef } from "../model-types";
+import type { ModelDef, PartDef } from "../model-types";
 import { mirrorModel } from "./mirror";
 import { P, shell } from "./kit";
 import type { ArmourLook } from "./types";
@@ -17,10 +17,9 @@ const quilted = (x: number, y: number, z: number, w: number, h: number, t: numbe
   at: P(x, y, z),
 });
 
-const HELMET: ModelDef = {
-  id: "armour-eod-helmet",
-  dressed: true,
-  parts: [
+/** The bomb suit's helmet (the head's frame; a pickup's too). */
+export function eodHelmet(): PartDef[] {
+  return [
     // The shell: big and round; the face shield jutting broad across its front, in its rim, tipped up a little so it
     // shows from overhead.
     shell(P(-0.02, 0, 0.035), P(0.175, 0.172, 0.172), "shell-olive"),
@@ -32,9 +31,14 @@ const HELMET: ModelDef = {
     box(-0.08, 0.05, { mat: "black", w: 0.04, h: 0.004, z: 0.205, round: 0.01, detail: "ribs", n: 5 }),
     // A lamp on its right side.
     tube(0.0, 0.07, { mat: "black", r: 0.016, solid: true, y: 0.168, z: 0.07, bevel: 0.004 }),
-    // The side's colour: a band round the back of the shell.
-    box(-0.19, -0.13, { mat: "team-band", w: 0.12, h: 0.012, z: 0.125, round: 0.01 }),
-  ],
+  ];
+}
+
+const HELMET: ModelDef = {
+  id: "armour-eod-helmet",
+  dressed: true,
+  // The side's colour: a band round the back of the shell.
+  parts: [...eodHelmet(), box(-0.19, -0.13, { mat: "team-band", w: 0.12, h: 0.012, z: 0.125, round: 0.01 })],
 };
 
 const SUIT: ModelDef = {

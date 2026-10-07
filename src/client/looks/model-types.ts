@@ -97,7 +97,8 @@ export type Detail = keyof typeof DETAIL;
 /** How a material's surface is shaded (render/glsl/model-materials.ts). */
 /** (livery, appended with the vehicles: paint whose colour is the draw's — a pickup's faded blue, a technical's tan.) */
 /** (fabric, appended with the armours: woven cloth — cordura, canvas, jute —, its ripstop grid `grain` cells a metre.) */
-export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7, livery: 8, fabric: 9 } as const;
+/** (hex, appended with the armours: a stealth suit's weave — hexagonal cells, `grain` a metre, a sheen running over them.) */
+export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7, livery: 8, fabric: 9, hex: 10 } as const;
 export type Finish = keyof typeof FINISH;
 
 /** Bits of a part's flags. solid: met by the ray in 3D; turned: has a turn; round: rounded tube caps; curve: the taper is t² (a blade). */

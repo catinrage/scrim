@@ -75,6 +75,18 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
       l.alb *= 1.0 + grid * (0.13 * rip + 0.07 * thread);
     }
 #endif
+  } else if (finish == FINISH_HEX) {
+    // A stealth suit's weave (as the soldier's CAMO_HEX: render/glsl/entity-soldier-skins.ts weave): hexagonal cells,
+    // their ridges a shade darker, a sheen band running over them; the cells only close up.
+#ifndef MODEL_HELD
+    vec2 hq = vec2(q.x + q.z * 0.6, q.y - q.z * 0.6) * max(grain, 1.0);
+    vec2 ha = mod(hq, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+    vec2 hb = mod(hq - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+    vec2 hc = abs(dot(ha, ha) < dot(hb, hb) ? ha : hb);
+    float ridge = (1.0 - smoothstep(0.03, 0.09, 0.5 - max(dot(hc, vec2(0.5, 0.866)), hc.x))) * smoothstep(px * 1.5, px * 4.0, 1.0 / max(grain, 1.0));
+    float sheen = smoothstep(0.8, 1.0, sin(q.y * 9.0 + q.x * 4.0 - TIME * 1.7));
+    l.alb *= (1.0 - 0.32 * ridge) * (1.0 + (0.35 + 1.6 * ridge) * sheen);
+#endif
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);
