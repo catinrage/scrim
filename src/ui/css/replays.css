@@ -160,12 +160,18 @@
   clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
 }
 
-/* (Who was in it gives way first where the line is short of room.) */
+/* (Who was in it gives way first where the line is short of room, and says so: an ellipsis needs a block, not a flex box.) */
 .replays-facts > span:nth-child(3) {
   flex: 0 1 auto;
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.replays-facts > span:nth-child(3)::before {
+  display: inline-block;
+  vertical-align: 0.12em;
 }
 
 .replays-row.is-focus .replays-facts > span {

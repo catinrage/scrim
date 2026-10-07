@@ -13,7 +13,7 @@
  * alone): `empty` (the page with nothing kept), `results` (a match's end,
  * with "Watch the replay" beside "Play again"), `playing` (the replay with
  * its bar and timeline), `playing-720` (the same at 1280 × 720), `follow`
- * (the list of whom to follow), `list` (the page with a few tapes).
+ * (the list of whom to follow), `free` (the free camera, the fog lifted), `list` (the page with a few tapes).
  *
  * (The dates of the tapes are the scenario's: the page's clock is set before
  * each match, so the list shows several days.)
@@ -30,7 +30,7 @@ const check = (ok: boolean, what: string): void => {
 /** What a page expression answers (its promise's answer, when it is one), by way of JSON. */
 const json = async <T>(page: Page, expr: string): Promise<T> => JSON.parse((await run(page, `(async () => JSON.stringify(await (${expr})))()`)) as string) as T;
 const step = (page: Page, seconds: number, fps = 30): Promise<unknown> => run(page, `__scrim.debugStep(${seconds}, ${fps})`);
-const stills = (): string[] => (process.env.REPLAYS_STILLS ?? "empty,results,playing,playing-720,follow,list").split(",");
+const stills = (): string[] => (process.env.REPLAYS_STILLS ?? "empty,results,playing,playing-720,follow,free,list").split(",");
 
 interface BarState {
   at: number;
@@ -184,6 +184,12 @@ export const REPLAY_SCENARIOS: Scenarios = {
     await page.keyboard.press("KeyF");
     await step(page, 0.05);
     check((await bar(page)).follow === -1 && (await run(page, "document.getElementById('ui').classList.contains('is-free')")) === true, "F lets go: the free camera, and nobody's HUD");
+    // (The free camera looks through nobody's eyes: the fog is lifted, the whole match seen.)
+    await page.keyboard.down("KeyD");
+    await step(page, 0.6);
+    await page.keyboard.up("KeyD");
+    await step(page, 2);
+    await shot("free");
     await page.keyboard.press("KeyF");
     check((await bar(page)).follow === skipped.players[2], "F again: back to the player it left");
     check((await run(page, "__scrim.ext.ui.layer()")) === "none", "none of its keys opened a menu");
