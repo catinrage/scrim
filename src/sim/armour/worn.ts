@@ -40,3 +40,6 @@ export function armourOf(bearer: object): ArmourDef | null {
   const it = armourItemOf(bearer as Wearer);
   return it ? (ITEMS.get(it.def).armour ?? null) : null;
 }
+
+/** The share of a push or a shove its armour lets reach `bearer` (the bomb suit's `push`: a half; 1 with none). */
+export const pushShare = (bearer: object): number => armourOf(bearer)?.push ?? 1;

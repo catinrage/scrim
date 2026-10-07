@@ -38,6 +38,7 @@ import type { RoofQuery } from "../roofs";
 import { TICK_DT } from "../types";
 import { gone } from "../world/entity";
 import { coneShare } from "../cone";
+import { pushShare } from "../armour/worn";
 import { FORCE_KIND } from "./held";
 import type { ForceDef, PullForce, PushForce } from "./types";
 import type { Known, KnownSoldier } from "../known";
@@ -252,6 +253,12 @@ export function soldierDrift(ctx: Pick<SimRead, "world" | "map">, s: Readonly<Kn
     out.x += draw.dx * step;
     out.y += draw.dy * step;
     drawn = true;
+  }
+  // (Its body armour may take some of it: the bomb suit's `push`, a half — sim/armour/types.ts.)
+  const k = drawn ? pushShare(s) : 1;
+  if (k !== 1) {
+    out.x *= k;
+    out.y *= k;
   }
   return drawn;
 }

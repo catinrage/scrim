@@ -35,6 +35,7 @@ import { mountOf, type Wielder } from "../items/wielder";
 import { LAYER } from "../world/entity";
 import { drink, healthOf } from "./leech";
 import { shieldCovers } from "./shield-plate";
+import { pushShare } from "../armour/worn";
 
 /** How a swing goes (the `melee` event's `pulse`: a continuous blade's cut, one of many). */
 export interface SwingOpts {
@@ -144,8 +145,10 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
   if (!s || !s.alive) return;
   // A shove moves a shield and its bearer all the same; a daze does not get through the plate.
   if (action.push !== undefined && mayWrite(ctx, s.id)) {
-    s.vx += smath.cos(angle) * action.push;
-    s.vy += smath.sin(angle) * action.push;
+    // (Less of it on one whose armour takes some: the bomb suit's — sim/armour/worn.ts.)
+    const push = action.push * pushShare(s);
+    s.vx += smath.cos(angle) * push;
+    s.vy += smath.sin(angle) * push;
   }
   if (action.daze !== undefined && !shieldCovers(s, angle, z)) applyStatus(ctx, s, "dazed", action.daze, { source: def.id, by: w.id });
 }

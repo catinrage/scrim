@@ -32,6 +32,7 @@ import type { ActionBehaviour } from "./behaviours";
 import { botPressOf } from "./trigger";
 import type { GustAction, ItemDef } from "./types";
 import { mountOf, type Wielder } from "./wielder";
+import { pushShare } from "../armour/worn";
 
 export const gustBehaviour: ActionBehaviour<GustAction> = {
   kind: "gust",
@@ -90,8 +91,10 @@ export function blow(ctx: SimContext, w: Wielder, def: ItemDef, action: GustActi
     soldiers++;
     if (dry) continue;
     away(x, y, s.x, s.y, ux, uy);
-    s.vx += dir.x * action.push * k;
-    s.vy += dir.y * action.push * k;
+    // (Less of it on one whose armour takes some: the bomb suit's — sim/armour/worn.ts.)
+    const kb = k * pushShare(s);
+    s.vx += dir.x * action.push * kb;
+    s.vy += dir.y * action.push * kb;
   }
   let loose = 0;
   for (const d of ctx.world.all(PICKUP)) {

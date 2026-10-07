@@ -49,7 +49,7 @@ import { apparent, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import { guarded } from "./spawn-guard";
 import { simNoise } from "./weather";
-import { soundKind, soundRow } from "./sounds";
+import { soundKind, soundRow, stepRow } from "./sounds";
 
 // A soldier's screen is the perception service's (sim/perception/view.ts): the names it has always had here.
 export { botView, inBotView, type BotView } from "./perception/view";
@@ -183,7 +183,8 @@ export function hearEvent(ctx: SimContext, e: SimEvent): void {
       return;
     case "step":
       // (Rain and wind mask a footstep: the table says so, the service applies `rules.stepHearing`.)
-      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, SOUNDS.step, "step");
+      // (A heavy suit's heard further: its `far` — sim/armour/steps.ts.)
+      if (e.loud) noise(ctx, e.soldierId, e.x, e.y, stepRow(e.far), "step");
       return;
     case "explode":
       noise(ctx, e.ownerId, e.x, e.y, SOUNDS.blast, "blast");
