@@ -136,10 +136,11 @@ import type { StatePatch } from "./delta";
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
  * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
  * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the dead's `watch`. 9: the
- * server's console — `console` both ways, `say`, `server`; a hello's `password`. 10: a seat that outlives its link —
- * a hello's `resume`, `hold` and `resumed`, a client's `resume` — and watchers: a `ready` that watches, `watch`.)
+ * server's console — `console` both ways, `say`, `server`; a hello's `password`. 10: late commands are run, not
+ * dropped — a state's `pending`. 11: a seat that outlives its link — a hello's `resume`, `hold` and `resumed`, a
+ * client's `resume` — and watchers: a `ready` that watches, `watch`.)
  */
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -415,6 +416,12 @@ export interface StateMessage {
   readonly from?: number;
   /** The events the client was sent before the first of `events`: that one's number. Absent: they follow the last state's. */
   readonly said?: number;
+  // appended (late commands are run, not dropped: server/command-buffer.ts)
+  /**
+   * How many of the ticks up to this state's the client's commands have not run for yet: its soldier waits for them,
+   * and they are run as they come (its own prediction replays them from there: client/net/prediction.ts). Absent: 0.
+   */
+  readonly pending?: number;
   // appended (M8b: watchers — see the header)
   /** With `you`: the client watches from now on (`you` −1), with this side (-1: none). Absent: it plays, or nothing changed. */
   readonly watch?: number;

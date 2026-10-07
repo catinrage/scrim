@@ -144,6 +144,13 @@ export class OwnEvents {
   shots = 0;
   /** Told when the server's `throw` answers one of the prediction's: the thing the prediction named, and the server's own (its entity's id). */
   onThrown: ((thing: number, real: number) => void) | null = null;
+  /** What the soldier sits in, predicted with it (-1: nothing): the hands' events of its mounts are its own too (a manned gun's shot). */
+  seat = -1;
+
+  /** Are an event's fields soldier `id`'s own hands' or body's — not a gun's that fires by itself, nor one of a mount it does not sit at? */
+  private own(id: number, fields: Fields): boolean {
+    return fields.soldierId === id && (fields.mountId === undefined || (this.seat >= 0 && fields.mountId === this.seat));
+  }
 
   /** The prediction begins (or begins again, for another soldier) at the server's tick `tick`: what was said before is the server's. */
   begin(tick: number): void {
@@ -165,7 +172,7 @@ export class OwnEvents {
     this.to = tick;
     for (const e of events) {
       const fields = e as unknown as Fields;
-      if (!saidAtOnce(e.type) || fields.soldierId !== id || fields.mountId !== undefined) continue;
+      if (!saidAtOnce(e.type) || !this.own(id, fields)) continue;
       const { type, ...payload } = e;
       this.said.push({ type, payload: payload as SimEventMap[SimEventType], tick: simTick });
       const pairing = HANDS_EVENTS.get(type);
@@ -180,7 +187,7 @@ export class OwnEvents {
    * said already, and so not to be heard again? (`id`: the soldier predicted.)
    */
   swallows(id: number, type: SimEventType, fields: Fields, tick: number): boolean {
-    if (fields.soldierId !== id || fields.mountId !== undefined) return false;
+    if (!this.own(id, fields)) return false;
     if (BODY_EVENTS.has(type)) return tick > this.from && tick <= this.to;
     if (WITH_SHOT.has(type)) return this.shotAt === tick && this.shotSwallowed;
     const pairing = HANDS_EVENTS.get(type);

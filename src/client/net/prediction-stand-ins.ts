@@ -45,6 +45,14 @@ export interface AheadPose {
   ox: number;
   oy: number;
   oz: number;
+  // appended (the player's seat, predicted: client/net/prediction-seat.ts)
+  /**
+   * Drawn between its own last two predicted ticks, not the last two states: where it stood the tick before (its x and
+   * y only when `place`: a mount's place is its hull's, drawn as that is), and how far the picture stands between
+   * (`alpha`, 0..1: the command clock's blend). Absent: as above.
+   */
+  from?: { readonly x: number; readonly y: number; readonly z: number; readonly angle: number; readonly place: boolean };
+  alpha?: number;
 }
 
 /** The replica, as far as a stand-in needs it: its entities, its map, and the store that indexes them. */

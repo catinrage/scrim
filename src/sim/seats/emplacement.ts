@@ -16,7 +16,6 @@
 import * as smath from "../../core/smath";
 import { EMPLACEMENTS, ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { coolDown } from "../items/heat";
 import type { ItemUids } from "../items/inventory";
 import { recoverAccuracy } from "../items/spread";
 import type { EntityPlacement } from "../map-placements";
@@ -24,7 +23,7 @@ import { placementTeam } from "../map-placements";
 import { teamOfGroup } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type EntityKindDef } from "../world/entity";
-import { inFrame, newMount } from "./mount";
+import { coolMount, inFrame, newMount } from "./mount";
 import { canSit, freeSeat, seatHeld, takeSeat } from "./seats";
 import type { EmplacementDef, EmplacementEntity } from "./types";
 import type { Known } from "../known";
@@ -63,7 +62,7 @@ function stepEmplacement(ctx: SimContext, e: EmplacementEntity): void {
       recoverAccuracy(m, item, TICK_DT, false, m.item);
     }
     // Firing this tick (its shot left `sinceShot` at 0) or still cycling: it keeps its heat.
-    if (m.sinceShot > 0 && m.fireCooldown <= 0) coolDown(ctx, gunner, m.item, item, TICK_DT);
+    coolMount(ctx, gunner, m);
   }
 }
 

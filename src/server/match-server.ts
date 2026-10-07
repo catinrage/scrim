@@ -62,7 +62,7 @@ import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
 import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
-import { CLOSE, dropped } from "../net/ws-link";
+import { dropped } from "../net/ws-link";
 import { cleanAsk } from "../sim/perception/watch";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -77,7 +77,7 @@ import { TICK_DT } from "../sim/types";
 import { toolsOn } from "../sim/teams/modes";
 import { act, deal, mayAct, placesOf } from "./acting";
 import { isCommands, isRecord } from "./checks";
-import { judgedBy } from "./command-buffer";
+import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { People } from "./people";
 import { Seat, SHARE_ALL, watcherId, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
@@ -241,24 +241,12 @@ export class MatchServer {
   resume(word: unknown, end: LinkEnd<ServerMessage, ClientMessage>, from = ""): SeatView | null {
     if (this.closed) throw new Error("MatchServer.resume: the match has ended");
     if (this.busy) throw new Error("MatchServer.resume while a tick is made or a state is sent: a client comes back between two");
-    const id = this.people.holding?.claim(word) ?? -1;
-    let old: Seat | undefined;
-    for (const seat of this.seats) if (seat.id === id) old = seat;
-    // (One that waits has no place in the match to come back to: it joins as anyone does.)
-    if (!old || old.waiting) return null;
+    const old = this.people.claimed(word);
+    if (!old) return null;
     // Its body is its player's again: the others hear it; the client itself is sent the match whole.
     if (old.away && old.soldier >= 0) this.sim.dispatch({ type: "back", id: old.soldier });
     this.sync();
-    // (A body taken out of the match behind its back is nobody's to come back to: it has its seat, and no soldier.)
-    const soldier = old.soldier >= 0 && !this.sim.soldier(old.soldier) ? -1 : old.soldier;
-    const fresh = new Seat(old.id, end, { soldier, operator: old.operator, name: old.name, from, ...(old.watcher ? { watch: old.side } : {}) });
-    fresh.waitsToPlay = old.waitsToPlay;
-    fresh.watch = old.watch;
-    // (In its place among the seats: they are asked for in the order they came.)
-    const all = [...this.seats];
-    this.seats.clear();
-    for (const seat of all) this.seats.add(seat === old ? fresh : seat);
-    if (old.end.open) old.end.close({ code: CLOSE.Replaced, reason: "Its client came back on another link" });
+    const fresh = this.people.renew(old, end, from);
     this.greet(fresh, true);
     this.resumed?.(fresh, old, this.sim);
     return fresh;
@@ -270,7 +258,7 @@ export class MatchServer {
   }
 
   /** How a client's commands have been arriving (server/command-buffer.ts: tests, a net graph on the server's side); undefined: no such client. */
-  commandsOf(seat: SeatView): Pick<Seat["commands"], "ack" | "held" | "late" | "copies" | "refused" | "depth"> | undefined {
+  commandsOf(seat: SeatView): Pick<Seat["commands"], "ack" | "held" | "waited" | "late" | "dropped" | "copies" | "refused" | "depth" | "pending"> | undefined {
     return this.seats.has(seat as Seat) ? (seat as Seat).commands : undefined;
   }
 
@@ -400,8 +388,10 @@ export class MatchServer {
   }
 
   /**
-   * The commands tick `tick` takes: of each client, those it stamped for that tick. A client drives its own soldier;
-   * an operator's may name any other that no client is at the controls of (a debug puppet, a human body left idle).
+   * The commands tick `tick` takes: of each client, those of its ticks it runs now (server/command-buffer.ts: its own,
+   * on time — or late ones as they come, several in a tick; none while its soldier waits for them). A client drives
+   * its own soldier; an operator's may name any other that no client is at the controls of (a debug puppet, a human
+   * body left idle).
    */
   private gather(tick: number): Map<number, Command> {
     const out = this.commands;
@@ -410,16 +400,8 @@ export class MatchServer {
     driven.clear();
     // (A seat that is held drives nothing: its body is its mode's until its client is back.)
     for (const seat of this.seats) if (seat.soldier >= 0 && !seat.away) driven.add(seat.soldier);
-    for (const seat of this.seats) {
-      const commands = seat.away ? null : seat.commands.take(tick);
-      if (!commands) continue;
-      const age = seat.commands.age;
-      // Its own soldier's is judged by the picture it was given by; whatever else it may drive, at the present.
-      for (const [id, command] of commands) {
-        if (id === seat.soldier) out.set(id, judgedBy(command, age));
-        else if (seat.operator && !driven.has(id)) out.set(id, judgedBy(command, Number.NaN));
-      }
-    }
+    // Its own soldier's are judged by the picture each was given by; whatever else it may drive, at the present.
+    for (const seat of this.seats) if (!seat.away) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out);
     return out;
   }
 

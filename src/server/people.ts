@@ -25,7 +25,7 @@ import { NO_ASK } from "../sim/perception/watch";
 import type { Sim } from "../sim/sim";
 import { Holding } from "./holding";
 import type { Latency } from "./latency";
-import { watcherId, type Seat } from "./seat";
+import { Seat, watcherId } from "./seat";
 import type { Seated, ServerOptions } from "./server-options";
 
 /**
@@ -58,6 +58,31 @@ export class People {
       if (!o.random) throw new Error("MatchServer: a seat is held by a word nobody can guess — hand in the host's dice (`random`) with `hold`");
       this.holding = new Holding(o.hold, o.random);
     } else this.holding = null;
+  }
+
+  /** The seat whose word this is (server/holding.ts), when it has a place in the match to come back to (not one that waits); null: none. */
+  claimed(word: unknown): Seat | null {
+    const id = this.holding?.claim(word) ?? -1;
+    for (const seat of this.seats) if (seat.id === id) return seat.waiting ? null : seat;
+    return null;
+  }
+
+  /**
+   * Seat `old`'s client is back on link `end` (from `from`): its record from now on — the same number, soldier, side
+   * and watch, in its place among the seats (they are asked for in the order they came) — and the old link, if it
+   * never closed, is closed: whoever holds the word is that client.
+   */
+  renew(old: Seat, end: Seat["end"], from: string): Seat {
+    // (A body taken out of the match behind its back is nobody's to come back to: it has its seat, and no soldier.)
+    const soldier = old.soldier >= 0 && !this.sim.soldier(old.soldier) ? -1 : old.soldier;
+    const fresh = new Seat(old.id, end, { soldier, operator: old.operator, name: old.name, from, ...(old.watcher ? { watch: old.side } : {}) });
+    fresh.waitsToPlay = old.waitsToPlay;
+    fresh.watch = old.watch;
+    const all = [...this.seats];
+    this.seats.clear();
+    for (const seat of all) this.seats.add(seat === old ? fresh : seat);
+    if (old.end.open) old.end.close({ code: CLOSE.Replaced, reason: "Its client came back on another link" });
+    return fresh;
   }
 
   /** How many seats are held for clients whose links dropped. */
