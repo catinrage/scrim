@@ -4,7 +4,8 @@
  * `applyDamage(ctx, targetId, info)`, which returns the damage dealt:
  *
  * 1. The `damage` hooks, in their order, may change or cancel it (a mode's
- *    rules, later scripts; sim/hooks.ts).
+ *    rules, later scripts; sim/hooks.ts); then the match's rules (sim/damage/ruled.ts:
+ *    nothing off its attacker's screen where that is the rule, a friend's share, the damage scale).
  * 2. The target's resistance profile (sim/damage/profiles.ts): the type's
  *    scale, facing armour (the face struck, from its heading), the threshold;
  *    then what the statuses it carries make of a blow of that type (their
@@ -48,6 +49,7 @@ import { guardBlow } from "../melee/shield";
 import { struckBy } from "../bot-buildings";
 import { deflectBlow, guarded } from "../spawn-guard";
 import { armourShare, profileOf, resist } from "./profiles";
+import { ruledBlow } from "./ruled";
 import { applyStatus, damageScale, type StatusBearer } from "./status";
 import type { DamageInfo } from "./types";
 
@@ -89,14 +91,21 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
     if (!blow || !Number.isFinite(blow.damage)) return 0;
   }
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
-  if (s) return damageSoldier(ctx, s, blow);
+  if (s) {
+    // The match's rules over it: off its attacker's screen, a friend's share, the damage scale (sim/damage/ruled.ts).
+    const ruled = ruledBlow(ctx, s.id, s.x, s.y, s, blow);
+    return ruled ? damageSoldier(ctx, s, ruled) : 0;
+  }
   const e = ctx.world.get(targetId);
   if (!e) return 0;
   const kind = kindOf(e);
   const body = kind.body?.(e) ?? null;
   if (!kind.damage || !body) return 0;
+  const ruled = ruledBlow(ctx, e.id, e.x, e.y, null, blow);
+  if (!ruled) return 0;
+  blow = ruled;
   const bearer = e as unknown as Partial<StatusBearer>;
-  const resisted = resist(profileOf(body.profile), blow, e.angle);
+  const resisted = resist(profileOf(body.profile), blow, e.angle, false, ctx.state.rules.centreHitScale);
   // What it carries may scale the blow (a status's `scale`), as a soldier's does.
   const landed = bearer.status ? scaledByStatus(bearer as StatusBearer, resisted) : resisted;
   if (!Number.isFinite(landed.damage)) return 0;
@@ -117,7 +126,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const profile = profileOf(actorOf(victim).profile);
   // ... and what it carries may scale it (a status's `scale`: soaked, a current bites twice as deep).
   // (A helmet counts while the armour it is worn with lasts.)
-  const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0));
+  const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
   const spared = ctx.state.rules.godMode && !victim.isBot;
   const share = armourShare(profile, blow.type);
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).

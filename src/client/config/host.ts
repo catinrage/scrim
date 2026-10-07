@@ -73,7 +73,9 @@ export class SettingsHost {
   /** Setting `id` as it is now. Throws for an id that is no setting. */
   get(id: string): SettingValue {
     const def = SETTINGS.get(id);
-    if (def.apply === "field" && def.field && worldTakes(this.world, def)) return (this.world.settings as unknown as Record<string, SettingValue>)[def.field] ?? def.default;
+    if ((def.apply === "field" || def.apply === "rule") && def.field && worldTakes(this.world, def)) return (this.world.settings as unknown as Record<string, SettingValue>)[def.field] ?? def.default;
+    // A match rule that is no setting: as the match plays it (its default where none runs, or its mode has no such rule).
+    if (def.apply === "rule") return (def.rule !== undefined && worldTakes(this.world, def) ? this.world.matchRules?.get(def.rule) : undefined) ?? def.default;
     if (def.apply === "window") return this.targets.window?.mode ?? def.default;
     return this.store.get(id);
   }

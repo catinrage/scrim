@@ -46,6 +46,13 @@ export interface HostSetup {
   readonly port: number;
   /** The game's name, as whoever joins is told it. */
   readonly name: string;
+  // appended (a game played in more than one form: the host screen's "Match" row — ui/shell/host.ts)
+  /** The rounds or points that win it, and its minutes, where the form picked says (absent: the mode's own). */
+  readonly limit?: number;
+  readonly minutes?: number;
+  // appended (match rules: sim/match-rules/ — each the server's flag `--<name>=<value>`)
+  /** The match rules that differ from the game's own, by their flags' names ("friendly-fire": true); absent: none. */
+  readonly rules?: Readonly<Record<string, number | boolean>>;
 }
 
 /** What a setup's values are held to. */
@@ -59,6 +66,12 @@ export const HOST_LIMITS = {
   portMin: 1024,
   portMax: 65535,
   name: 40,
+  /** A form's score limit, and its minutes. */
+  limit: 1000,
+  minutes: 240,
+  /** A match rule's flag (the server's: `--friendly-fire`), and how many a setup may name. */
+  rule: /^[a-z][a-z0-9-]{0,31}$/,
+  rules: 64,
 } as const;
 
 /** The port a hosted game listens on unless the host says another (net/address.ts `DEFAULT_PORT`: what a friend's game knocks at when the address names none). */
@@ -84,7 +97,41 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   if (!Array.isArray(bots) || bots.length < 1 || bots.length > HOST_LIMITS.sides || !bots.every((n) => whole(n, 0, HOST_LIMITS.seats))) return null;
   if (typeof r.hour !== "number" || !Number.isFinite(r.hour) || r.hour < 0 || r.hour > 24) return null;
   if (!whole(r.maxPlayers, 1, HOST_LIMITS.players) || !whole(r.port, HOST_LIMITS.portMin, HOST_LIMITS.portMax)) return null;
-  return { mode: r.mode, map: r.map, bots: [...(bots as number[])], difficulty: r.difficulty, hour: r.hour, weather: r.weather, maxPlayers: r.maxPlayers, port: r.port, name: cleanHostName(r.name) };
+  // (A form's limits: a whole score, minutes in quarters — each absent, or within its range.)
+  if (r.limit !== undefined && !whole(r.limit, 0, HOST_LIMITS.limit)) return null;
+  if (r.minutes !== undefined && !(typeof r.minutes === "number" && whole(r.minutes * 4, 0, HOST_LIMITS.minutes * 4))) return null;
+  const limits = { ...(r.limit !== undefined ? { limit: r.limit } : {}), ...(r.minutes !== undefined ? { minutes: r.minutes as number } : {}) };
+  const rules = r.rules === undefined ? {} : cleanHostRules(r.rules);
+  if (!rules) return null;
+  return {
+    mode: r.mode,
+    map: r.map,
+    bots: [...(bots as number[])],
+    difficulty: r.difficulty,
+    hour: r.hour,
+    weather: r.weather,
+    maxPlayers: r.maxPlayers,
+    port: r.port,
+    name: cleanHostName(r.name),
+    ...limits,
+    ...(Object.keys(rules).length > 0 ? { rules } : {}),
+  };
+}
+
+/**
+ * A setup's match rules, each a flag's name (`HOST_LIMITS.rule`) with a switch or a finite number — nothing that could be
+ * read as another option of the server, which checks each against its rule itself — or null: they are none.
+ */
+function cleanHostRules(raw: unknown): Record<string, number | boolean> | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length > HOST_LIMITS.rules) return null;
+  const out: Record<string, number | boolean> = {};
+  for (const [flag, v] of entries) {
+    if (!HOST_LIMITS.rule.test(flag) || !(typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)))) return null;
+    out[flag] = v;
+  }
+  return out;
 }
 
 /** Why a game could not be hosted. */

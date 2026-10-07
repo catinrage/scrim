@@ -280,6 +280,12 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * no light now. Absent: it never does.
    */
   readonly lamp?: (ctx: SimRead, e: V) => KindLamp | null;
+  // appended (every item droppable: sim/drop-hand.ts — G lets go of a carried thing before the item in hand)
+  /**
+   * Soldier `s` carries this one, and G lets go of it (a bag of loot): the hands keep the item they hold, and the kind
+   * puts it down in its own step. Absent: G is the hands' alone.
+   */
+  readonly takesDrop?: (ctx: SimRead, e: V, s: Readonly<KnownSoldier>) => boolean;
 }
 
 /** A lamp an entity is (`EntityKindDef.lamp`): as the dark rule reads a map's lamp (sim/lamps/lamps.ts `MapLamp`). */

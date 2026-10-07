@@ -30,7 +30,7 @@ export const SWITCHING: Script = {
     for (let i = 0; i < 3; i++) t = plan.tap(id, t + (i === 0 ? sec(0.5) : 0), { buttons: B.Next });
     t = plan.tap(id, t + sec(0.5), { buttons: B.Flashlight });
     t = plan.tap(id, t + sec(0.3), { buttons: B.Flashlight });
-    // G: the carbine, then the sidearm, fly north; G with the knife does nothing.
+    // G: the carbine, then the sidearm, then the knife fly north (everything carried can be dropped: sim/drop-hand.ts).
     for (let i = 0; i < 3; i++) t = plan.tap(id, t + sec(i === 0 ? 1 : 0.6), { buttons: B.Drop });
     // E at the rack (its Longshot into the empty primary slot; the rack is empty for 10 s).
     const rackTaken = plan.tap(id, t + sec(0.6), { buttons: B.Use, aimAngle: Math.PI });

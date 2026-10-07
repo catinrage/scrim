@@ -55,8 +55,8 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     rules: { infiniteAmmo: false, spawnProtection: 0 },
     options,
     bots: STRIKE_BOTS,
-    // Until its own map lands: the yard, which marks out what a round needs (src/maps/dust-yard.ts).
-    map: "dust-yard",
+    // Its own map: two sites, three lanes (src/maps/dust-strike/).
+    map: "dust-strike",
     // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)
     setup: (ctx, o) => startStrike(ctx, o),
     loadout: (ctx, s) => STRIKE_KITS[sideOf(ctx.state, s.team)] ?? STRIKE_KITS[0]!,
@@ -81,6 +81,8 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),
     ...(tools ? {} : { tools: false }),
+    // Five against five over a link: a game hosted for friends offers it, practice too.
+    link: true,
     // A player away: a bot keeps its place and hands it back; gone for good, the bot has it — the sides stay five.
     away: "bot",
     gone: "bot",

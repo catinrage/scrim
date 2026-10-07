@@ -27,6 +27,8 @@ import { darkness } from "../sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { registerDebug } from "../debug-ext";
 import { NV_BLOOM_THRESHOLD } from "./kit-view";
+import { FeedDropouts, weatherStatic } from "./feed-dropout";
+import { radioReach } from "../../sim/drone/link";
 import type { Known, Own } from "../../sim/known";
 import { ownSoldier, ownThing } from "../../sim/view";
 
@@ -96,6 +98,9 @@ export function droneViewSystem(): ClientSystem {
   let thermalWas = false;
   let thermalShown = 0;
   let thermalFlare = 0;
+  /** The picture dropping out near the edge of the link (feed-dropout.ts): out this frame. */
+  const dropouts = new FeedDropouts();
+  let dropped = false;
   const offs: (() => void)[] = [];
 
   const release = (ctx: ClientContext): void => {
@@ -141,6 +146,8 @@ export function droneViewSystem(): ClientSystem {
       const e = pilotedDrone(ctx);
       if (!e) {
         if (active) release(ctx);
+        dropouts.reset();
+        dropped = false;
         up = Math.max(0, up - dt / FEED.rise);
         current = null;
         nvWas = false;
@@ -166,8 +173,10 @@ export function droneViewSystem(): ClientSystem {
       }
       up = shows ? Math.min(1, up + dt / FEED.rise) : Math.max(0, up - dt / FEED.rise);
       since += dt;
-      // The static follows the link, a little eased (the feed's own breakup flickers on top in the shader).
-      const want = Math.pow(1 - e.signal, 1.6);
+      // The static follows the link, a little eased (the feed's own breakup flickers on top in the shader), and the
+      // weather grains it wherever the drone is; near the link's edge the picture drops out now and then.
+      const want = Math.max(Math.pow(1 - e.signal, 1.6), weatherStatic(radioReach(ctx.sim.state.env)));
+      dropped = shows && dropouts.step(e.signal, dt);
       noise += (want - noise) * Math.min(1, dt * 10);
       // The camera: on the drone, wider the higher it flies (from its cruise), leaning to look ahead.
       const cam = ctx.camera;
@@ -199,6 +208,7 @@ export function droneViewSystem(): ClientSystem {
       // The camera's gain lifts the night — not through its night vision, which amplifies the dark itself.
       p.feedGain = Math.max(p.feedGain ?? 0, (f.look.feed.nightGain - 1) * darkness(ctx.settings.timeOfDay) * k * Math.max(0, 1 - f.nvShown - f.thermalShown));
       if (flash > 0) p.feedCut = Math.max(p.feedCut ?? 0, (flash / FEED.flash) * 0.85);
+      if (dropped) p.feedCut = Math.max(p.feedCut ?? 0, 0.8 * k);
       // The feed is a screen, not the soldier's eyes: what those wear does not show on it.
       if (k > 0.5) {
         p.nv = 0;

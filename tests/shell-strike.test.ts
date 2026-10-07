@@ -5,6 +5,7 @@
  * is a form of Strike and not a second game.
  */
 import { describe, expect, test } from "bun:test";
+import { rulesOf } from "../src/sim/match-rules";
 import { backdropById, stageOf } from "../src/client/looks/backdrops";
 import { MODE_HUDS, type ModeHud } from "../src/client/looks/mode-huds";
 import { optionsFromQuery } from "../src/client/url-options";
@@ -24,7 +25,7 @@ const HERE = "http://localhost:4433/?menu=1";
 describe("Strike in the list of games", () => {
   test("one game: its title, its words, its camera, its sides — and practice a form of it, not a game of its own", () => {
     const g = game();
-    expect(g).toMatchObject({ id: "strike", title: "Strike", backdrop: "yard-east", facts: ["5 v 5", "First to 13", "Rounds · money", "Dust Yard"], map: "dust-yard", bots: [4, 5], link: false });
+    expect(g).toMatchObject({ id: "strike", title: "Strike", backdrop: "yard-east", facts: ["5 v 5", "First to 13", "Rounds · money", "Dust Strike"], map: "dust-strike", bots: [4, 5], link: true });
     expect(g.teams.map((t) => t.name)).toEqual(["Raiders", "Task Force"]);
     expect(g.blurb.length).toBeGreaterThan(20);
     expect(g.blurb.length).toBeLessThan(110);
@@ -62,15 +63,16 @@ describe("Strike's setup", () => {
   test("opens on the match; its first row is the form, which goes round the three", () => {
     const g = game();
     const setup = defaultSetup(g);
-    expect(setup).toMatchObject({ mode: "strike", map: "dust-yard", bots: [4, 5], variant: "match" });
+    expect(setup).toMatchObject({ mode: "strike", map: "dust-strike", bots: [4, 5], variant: "match" });
     expect(setupRows(setup, g).map((r) => [r.field, r.label, r.value])).toEqual([
       ["variant", "Match", "Competitive · first to 13"],
-      ["map", "Map", "Dust Yard"],
+      ["map", "Map", "Dust Strike"],
       ["bots:0", "Raiders", "4 bots"],
       ["bots:1", "Task Force", "5 bots"],
       ["difficulty", "Difficulty", "Normal"],
       ["hour", "Time", "18:00 · Golden hour"],
       ["weather", "Weather", "Clear"],
+      ["rules", "Rules", `${rulesOf("strike").length} rules`],
     ]);
     expect(setupRows(setup, g)[0]).toMatchObject({ less: true, more: true });
     const c = setupChoices();

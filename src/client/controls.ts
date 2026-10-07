@@ -4,7 +4,7 @@
  * tick: a click or a key tap is never lost between ticks.
  */
 import type { Action, InputSource } from "../core/input";
-import { BUTTON, IMPULSE_BUTTONS, type BuildOrder, type Command, type PingCommand } from "../sim/command";
+import { BUTTON, DROP_GEAR_ANY, IMPULSE_BUTTONS, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
 import type { KnownSoldier } from "../sim/known";
 
@@ -24,6 +24,7 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["crouch", BUTTON.Crouch],
   ["gadget", BUTTON.Gadget],
   ["horn", BUTTON.Horn],
+  ["holster", BUTTON.Holster],
 ];
 
 /**
@@ -84,6 +85,10 @@ export class CommandSampler {
   private latchedSeat = -1;
   /** A ping for the next tick (team pings: client/pinging.ts), or null. */
   private latchedPing: PingCommand | null = null;
+  /** Equipment to drop on the next tick (`Command.dropGear`: a worn slot, or DROP_GEAR_ANY; -1: none). */
+  private latchedGear = -1;
+  /** A worn slot's key was pressed while the drop-gear key was down: letting go of it drops nothing more. */
+  private gearPicked = false;
   /**
    * A menu took the controls while a pin was out: Fire stays held for it (a
    * menu never throws a grenade) until the player presses Fire again in play,
@@ -124,9 +129,30 @@ export class CommandSampler {
     if (!this.enabled) return;
     for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
-    for (const [action, slot] of WORN_ACTIONS) if (input.pressed(action)) this.latchedEquip = slot;
+    this.latchGear(input);
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
     if (this.walkToggle && input.pressed("walk")) this.walking = !this.walking;
+  }
+
+  /**
+   * The worn slots' keys, and the drop-gear key: a worn key pressed alone toggles its slot (`Command.equip`); pressed
+   * while the drop-gear key is down, it drops that slot's piece instead; the drop-gear key let go of with no worn key
+   * pressed meanwhile drops the first piece carried (`Command.dropGear`).
+   */
+  private latchGear(input: InputSource): void {
+    if (input.pressed("dropGear")) this.gearPicked = false;
+    const gear = input.isDown("dropGear");
+    for (const [action, slot] of WORN_ACTIONS) {
+      if (!input.pressed(action)) continue;
+      if (gear) {
+        this.latchedGear = slot;
+        this.gearPicked = true;
+      } else this.latchedEquip = slot;
+    }
+    if (input.released("dropGear")) {
+      if (!this.gearPicked) this.latchedGear = DROP_GEAR_ANY;
+      this.gearPicked = false;
+    }
   }
 
   /** How the walk key works: held (false), or pressed on and off; a change of mode starts from not walking. */
@@ -216,6 +242,7 @@ export class CommandSampler {
       seat: this.latchedSeat,
       ...(this.latchedPing ? { ping: this.latchedPing } : {}),
       ...(this.plan ? { build: this.plan } : {}),
+      ...(this.latchedGear >= 0 ? { dropGear: this.latchedGear } : {}),
     };
     this.clearLatches();
     return cmd;
@@ -228,6 +255,7 @@ export class CommandSampler {
     this.latchedEquip = -1;
     this.latchedSeat = -1;
     this.latchedPing = null;
+    this.latchedGear = -1;
   }
 }
 

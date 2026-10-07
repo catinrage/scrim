@@ -11,8 +11,9 @@
  * rifle round or two brings it down.
  *
  * The kit: a deployable (key 6) — Fire held 0.9 s sets the quad down in front of the soldier (under open sky), who
- * kneels over its controller and flies it at once; the drone flies home when let go (E), lands where it rose from and
- * goes back into its owner's kit by itself, ready to launch again (its owner dead: it lies there for E to pick up).
+ * kneels over its controller and flies it at once; the drone flies home when let go (E) and lands where it rose from —
+ * its battery flat or its link lost, where it is — and lies there for E to pick up: the kit is carried again, ready
+ * to launch (sim/drone/set-down.ts).
  */
 import type { DroneDef } from "../drone/types";
 import type { ResistanceProfile } from "../damage/types";
@@ -73,7 +74,7 @@ export const DRONE_KIT: ItemDef = {
   runSpeed: 4.8,
   drawTime: 0.5,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "deploy", entity: "drone", def: "quad", place: "ahead", reach: 0.9, time: 0.9, maxOwned: 1, pilot: true, breaks: { hurt: true }, sky: true },
 };

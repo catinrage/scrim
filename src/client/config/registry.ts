@@ -19,18 +19,21 @@
  *   page    the page itself: a custom property or a flag on its root
  *   bind    the input devices' bindings (core/bindings.ts)
  *   window  the desktop app's window, through its bridge
+ *   rule    a match rule (sim/match-rules/: client/config/defs-rules.ts) — the console's `mp.*` —, asked of the match
+ *           that runs (its world's `matchRules`), or through its field of the world's settings where it is one
  *
  * Definitions are added in one fixed order by client/config/index.ts; a
  * test adds its own through tests/test-defs.ts.
  */
 import type { PreviewBus } from "../../audio/ui-bus";
 import { cleanBinding, slotsOf, tokenLabel } from "../../core/bindings";
+import { formatRule, ruleById } from "../../sim/match-rules";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
 export type SettingType = "toggle" | "choice" | "range" | "key" | "text";
 /** The player's own preference, or a rule of the match (it travels as an action; a server's match has its own). */
 export type SettingScope = "player" | "match";
-export type ApplyKind = "field" | "page" | "bind" | "window";
+export type ApplyKind = "field" | "page" | "bind" | "window" | "rule";
 /** What a setting holds: a toggle's boolean, a range's number, a choice's value, a binding's tokens, a line's text. */
 export type SettingValue = boolean | number | string;
 /** How a range's number is printed. */
@@ -46,8 +49,8 @@ export const SETTING_TABS = [
 ] as const;
 
 export type PageTab = (typeof SETTING_TABS)[number]["id"];
-/** Where a setting is listed: a tab of the settings page, or the sandbox panel's own (`sandbox`, `debug`). */
-export type SettingTab = PageTab | "sandbox" | "debug";
+/** Where a setting is listed: a tab of the settings page, the sandbox panel's own (`sandbox`, `debug`), or the match rules' (`match`: the console's alone). */
+export type SettingTab = PageTab | "sandbox" | "debug" | "match";
 
 export interface SettingChoice {
   readonly value: string | number;
@@ -103,6 +106,9 @@ export interface SettingDef {
   readonly preview?: PreviewBus;
   /** A small picture of its value, drawn beside it on the settings page: the figure's name (ui/settings/figures.ts). */
   readonly figure?: string;
+  // appended (match rules: client/config/defs-rules.ts)
+  /** `rule`: the match rule it is (sim/match-rules/ MATCH_RULES id), whose print it takes. */
+  readonly rule?: string;
 }
 
 export const SETTINGS = new Registry<SettingDef>("setting");
@@ -198,8 +204,11 @@ export function formatSetting(def: SettingDef, value: SettingValue): string {
   switch (def.type) {
     case "toggle":
       return value === true ? "On" : "Off";
-    case "range":
-      return formatNumber(def.format, Number(value));
+    case "range": {
+      // (A match rule prints as the menu prints it: sim/match-rules/ `formatRule`.)
+      const rule = def.rule !== undefined ? ruleById(def.rule) : undefined;
+      return rule ? formatRule(rule, Number(value)) : formatNumber(def.format, Number(value));
+    }
     case "choice":
       return def.choices?.find((c) => c.value === value)?.label ?? String(value);
     case "key": {

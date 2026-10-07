@@ -234,7 +234,7 @@ export class SoldierRig {
     else this.actions.reload = { stage, stageStart: at, weapon };
   }
 
-  onSwitch(at: number, from: ItemId | null, to: ItemId, drawTime: number): void {
+  onSwitch(at: number, from: ItemId | null, to: ItemId | null, drawTime: number): void {
     this.actions.draw = { at, dur: drawTime, from, to };
     this.actions.reload = null;
     this.actions.pin = null;

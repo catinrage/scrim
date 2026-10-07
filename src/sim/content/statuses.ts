@@ -148,3 +148,11 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   // holds, reload and buy. For as long as the freeze lasts (the dose names its hold; the round going live ends it).
   { id: "standby", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, mods: { speed: 0 }, keepOnDeath: false, cleansedBy: [], blockedBy: [], disarms: true },
 ];
+
+/**
+ * The match rules' own (sim/damage/regen.ts; registered after every other list: content/index.ts). Recovering: health
+ * coming back by itself — the rules' regeneration, after a while unhurt. A mark of it (the heal is the rule's, through
+ * `heal`): kept up while it lasts, ended by the next blow, a bleed or a burn, or the cap reached. The HUD's health bar
+ * shows it filling.
+ */
+export const RULE_STATUSES: readonly StatusDef[] = [{ id: "recovering", stack: "refresh", maxAmount: 1, hold: 0.25, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] }];

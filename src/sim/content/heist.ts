@@ -30,7 +30,7 @@ export const LOCKPICK: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
 };
 
@@ -44,7 +44,7 @@ export const KEYS: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
 };
 
@@ -61,7 +61,7 @@ export const CUFFS: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   fire: { kind: "restrain", time: 2, reach: 1.3, needs: "stunned", status: "cuffed", breaks: { speed: 0.9, hurt: true } },
 };

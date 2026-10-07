@@ -446,6 +446,36 @@ export interface SimRules {
   building: boolean;
   /** Each building's cap a player holds (`BuildingDef.cap`). Off: as many as it likes. */
   buildCaps: boolean;
+  // appended (match rules: sim/match-rules/ — the menu's setup, Host a game, the server's flags, the console)
+  /** Share of a blow a friend's hand deals while friendly fire is on (1: all of it; sim/damage/ruled.ts). */
+  friendlyFireScale: number;
+  /**
+   * A soldier may hurt a target outside its own screen (sim/perception/screen.ts `playerScreen`: the box the server's
+   * interest uses). Off — CS2D's `mp_offscreendamage 0` —: what it strikes with directly (its rounds and beams, its
+   * blade, what it throws or launches) does nothing to a body off its screen as it hits; what it set down earlier and
+   * a status's ticks still hurt (sim/damage/ruled.ts).
+   */
+  offscreenDamage: boolean;
+  /** Every blow at a soldier scaled by this (1: as made). */
+  damageScale: number;
+  /** A round through a body's centre — the game's headshot (`HitZone.headshot`) — scaled by this over its zone's own. */
+  centreHitScale: number;
+  /**
+   * Health comes back by itself (sim/damage/regen.ts): after `regenDelay` s with no damage taken (bleeding and burning
+   * count), `regenRate` hit points a second, up to `regenCap` of the body's own.
+   */
+  regen: boolean;
+  regenDelay: number;
+  regenRate: number;
+  regenCap: number;
+  /** The map's vehicles are there (read as the map is populated: a match's start, a restart). */
+  vehicles: boolean;
+  /** The sandbox's tools are offered, where the mode has them (`GameModeDef.tools`; sim/teams/modes.ts `toolsOn`). */
+  tools: boolean;
+  /** The radar is shown, and a team's sightings — what it is for — are sent (sim/perception/player.ts). */
+  radar: boolean;
+  /** Allies' name tags are drawn over them. */
+  nameTags: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -483,6 +513,18 @@ export const DEFAULT_RULES: SimRules = {
   soundPings: true,
   building: false,
   buildCaps: true,
+  friendlyFireScale: 1,
+  offscreenDamage: true,
+  damageScale: 1,
+  centreHitScale: 1,
+  regen: false,
+  regenDelay: 5,
+  regenRate: 10,
+  regenCap: 1,
+  vehicles: true,
+  tools: true,
+  radar: true,
+  nameTags: true,
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */

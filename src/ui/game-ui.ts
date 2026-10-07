@@ -47,7 +47,7 @@ import { GpuReadout } from "./gpu-readout";
 import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { modeById, modeHasTools, modeHurries, respawnDelayOf } from "../sim/teams/modes";
+import { modeById, modeHurries, respawnDelayOf, toolsOn } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -267,7 +267,7 @@ export class GameUi {
     if (input.pressed("pause")) this.key("pause");
     // (The sandbox's panel is its match's operator's — a guest of a server has none to open — and no part of a mode
     // without the sandbox's tools: docs/plan D22.)
-    if (input.pressed("panel") && !ctx.guest && modeHasTools(ctx.sim.state.mode.id)) this.key("panel");
+    if (input.pressed("panel") && !ctx.guest && toolsOn(ctx.sim.state)) this.key("panel");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
     // The session's join screen is over the match (its server's link is lost): whatever menu was up here steps away.
     if (ctx.host?.screen === "failed" && this.layer !== "none") this.setLayer("none");
@@ -371,7 +371,9 @@ export class GameUi {
       this.root.classList.toggle("is-feed", feed !== null && feed.up > 0.5);
       const visible = up && !model.scoped && !ctx.paused && !this.menuOpen && at !== null && !(feed && feed.up > 0.5);
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
-      this.drawRadar(ctx, frame, me, out);
+      // (A match played without a radar shows none: its rule, sim/state.ts `radar`.)
+      this.radar.root.hidden = !ctx.sim.rules.radar;
+      if (ctx.sim.rules.radar) this.drawRadar(ctx, frame, me, out);
       // Manning a mortar: its targeting view over the world (ui/targeting-model.ts).
       const tg = this.menuOpen ? null : targetingModel(ctx.sim, me, ctx.camera, ctx.aspect(), w, h, at ?? { x: w / 2, y: h / 2 }, this.targeting.shells);
       this.targeting.render(tg, w, h, frame.time);
@@ -387,7 +389,9 @@ export class GameUi {
     // Friends' tags where the eye sees them (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
     // — but under the sandbox's debug view (its operator's, in a mode that has the tools), and for a watcher with no body.
     const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
-    const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && modeHasTools(st.mode.id));
+    // (Allies' tags are the match's rule: `nameTags`, on unless its host says otherwise.)
+    const tagged = (s: KnownSoldier): boolean => friend(s) && ctx.sim.rules.nameTags;
+    const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && toolsOn(st));
     // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
     const aspect = ctx.aspect();
     const seen = (x: number, y: number): boolean => {
@@ -396,7 +400,7 @@ export class GameUi {
     };
     this.floaters.renderTags(
       ctx.sim.state.soldiers,
-      (s) => tagOver({ own: s.id === ctx.localId, friend: friend(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
+      (s) => tagOver({ own: s.id === ctx.localId, friend: tagged(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
       (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
       proj,
       (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),

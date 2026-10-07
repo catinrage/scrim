@@ -79,6 +79,9 @@ export interface HitZone {
   /** The largest offset (share of the radius, 0..1) inside it. */
   readonly within: number;
   readonly scale: number;
+  // appended (match rules: SimRules.centreHitScale)
+  /** It is the game's headshot (a body's centre): the match's `centreHitScale` scales it over `scale`. */
+  readonly headshot?: boolean;
 }
 
 /** A kind of damage (content: DAMAGE_TYPES). */

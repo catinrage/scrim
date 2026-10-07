@@ -133,7 +133,7 @@ export const STARFALL_SCROLL: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0.4,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   // Read over 0.8 s (a blow breaks it): the meteor from 60 m up and 16 m back, there 2.5 s later.
   fire: { kind: "call", projectile: STARFALL_METEOR.id, time: 0.8, range: 45, fall: STARFALL_FALL, height: 60, slant: 16, breaks: { hurt: true } },
@@ -324,7 +324,7 @@ export const THORNSEED: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: THORNSEED_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

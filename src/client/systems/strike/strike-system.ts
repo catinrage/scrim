@@ -22,7 +22,7 @@ import { placeAt } from "../../../sim/map-regions";
 import { buyZoneAt } from "../../../sim/strike/map";
 import { buyLeft, buyOpen, sideOf, strikeOf, strikeOn } from "../../../sim/strike/state";
 import { STRIKE_PHASE } from "../../../sim/strike/types";
-import { modeHasTools } from "../../../sim/teams/modes";
+import { toolsOn } from "../../../sim/teams/modes";
 import { ownSoldier } from "../../../sim/view";
 import { BuyMenuView } from "../../../ui/buy-menu";
 import { buyList, refusalText, type BuyListModel } from "../../../ui/buy-menu-model";
@@ -186,7 +186,7 @@ export function strikeSystem(): ClientSystem {
       // What takes the controls from the list: the pause menu, the match's end — and the sandbox's panel, where the
       // mode has one and the player may open it (ui/game-ui.ts: not a guest's, not a competitive mode's — there its
       // key does nothing, and the list stays).
-      const panel = ctx.input.pressed("panel") && !ctx.guest && modeHasTools(ctx.sim.state.mode.id);
+      const panel = ctx.input.pressed("panel") && !ctx.guest && toolsOn(ctx.sim.state);
       const taken = ctx.paused || ctx.host?.screen === "results" || ctx.input.pressed("pause") || panel;
       const live = holding || (ctx.controlsLive ?? true);
       // The moment passes as the round goes live, and as buy time runs out.

@@ -175,7 +175,7 @@ export const JOIN_SCENARIOS: Scenarios = {
         await run(page, "__scrim.ext.session.leave()");
         await until(page, "__scrim.screen === 'menu'", 120_000);
         await page.waitForTimeout(300);
-        check(real.log.some((l) => l.startsWith('leave: "Ada"') && l.includes("is back")), `the server heard her leave, and her bot is back (${real.log.filter((l) => l.startsWith("leave")).join(" / ")})`);
+        check(real.log.some((l) => l.startsWith('leave: "Ada"') && l.includes("has its body")), `the server heard her leave, and her bot has her body (${real.log.filter((l) => l.startsWith("leave")).join(" / ")})`);
         const back = await json<string[]>(page, `[...document.querySelectorAll(".shell-recent-address")].map((n) => n.textContent)`);
         check(back[0] === real.address, `the server she played on is the first of the addresses remembered (${back.join(", ")})`);
       } finally {

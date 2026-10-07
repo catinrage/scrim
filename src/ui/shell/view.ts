@@ -28,6 +28,8 @@ import type { GameEntry } from "./games";
 import { ADDRESS_MAX, shownAddress } from "../../net/address";
 import { PLAYER_NAME_MAX } from "../../net/protocol";
 import { HostPanel } from "./host-view";
+import { RULES_FIELD } from "./rules";
+import { RulesColumn } from "./rules-view";
 import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostsOf, JOIN_ROW, joinHelp, joinName, LEVELS, recentOf, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
 
 export interface ViewHandlers {
@@ -59,6 +61,8 @@ export class ShellView {
   private readonly main: KitList;
   private readonly games: KitList;
   private readonly rows: HTMLElement;
+  /** The setup's rules, open: a column of their own in the margin (rules-view.ts). */
+  private readonly rules = new RulesColumn();
   private readonly start: HTMLButtonElement;
   private options: KitOption[] = [];
   private optionFields = "";
@@ -180,7 +184,7 @@ export class ShellView {
     this.panels = {
       main: panel("main", this.main.root, this.blurbs.main),
       games: panel("games", this.games.root, this.blurbs.games, this.facts.games),
-      setup: panel("setup", this.rows, this.start, this.facts.setup),
+      setup: panel("setup", this.rows, this.start, this.facts.setup, this.rules.root),
       join: panel("join", lines, this.connect, this.blurbs.join, recent, ...(help !== "" ? [margin] : [])),
       hosts: panel("hosts", this.hosts.root, this.blurbs.hosts, this.facts.hosts),
       host: panel("host", ...this.host.parts),
@@ -299,13 +303,15 @@ export class ShellView {
       // Another game's rows (their number goes with its teams).
       this.optionFields = fields;
       this.options = rows.map((_, i) => new KitOption({ point: () => this.handlers.act({ type: "point", row: i }), step: (dir) => this.handlers.act({ type: "step", row: i, dir }) }));
-      this.rows.replaceChildren(...this.options.map((o) => o.root));
+      // (The rules' rows, open, stand in their own column: rules-view.ts.)
+      this.rules.place(this.rows, rows.map((r) => r.field), this.options);
     }
     const row = focusOf(state);
     rows.forEach((r, i) => {
       this.options[i]!.render(r, i === row ? stepped : 0);
       this.options[i]!.setFocus(i === row);
     });
+    this.rules.update(state.setup?.rulesOpen === true, this.options[rows.findIndex((r) => r.field === RULES_FIELD)]?.root ?? null, this.options[row]?.root ?? null);
     setFocusMark(this.start, row === rows.length);
     if (grab) focusQuietly(row === rows.length ? this.start : this.options[row]?.root);
     this.printFacts(this.facts.setup, gameOf(state, this.data));

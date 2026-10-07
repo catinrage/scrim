@@ -17,7 +17,7 @@ import type { DamageInfo } from "./damage/damage";
 import { endStatusesAtDeath } from "./damage/status";
 import { spawnDrop } from "./drops";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
-import { held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/inventory";
+import { flungAtDeath, held, NO_ITEM, unstow, wieldedDef, type ItemInstance } from "./items/inventory";
 import { setScope } from "./loadout";
 import { cosmeticRandom } from "./random";
 import { cancelChannel } from "./items/channel";
@@ -100,8 +100,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
   if (player) mode.onDeath?.(ctx, victim, info, ctx.state.mode.state);
 }
 
-/** A gun: what G drops and a death flings (not what lies as a thing of its own: that is let go of whole, below). */
-const droppable = (it: ItemInstance): boolean => ITEMS.get(it.def).droppable && !liesAlone(it.def);
+/** A gun: what a death flings (`droppable` true; not what lies as a thing of its own: that is let go of whole, below). */
+const droppable = (it: ItemInstance): boolean => flungAtDeath(ITEMS.get(it.def)) && !liesAlone(it.def);
 
 /** The gun a dead soldier lets go of: the one in hand, else the first one carried (by category: the primary, then the sidearm). */
 function deathItem(s: Soldier): ItemInstance | null {

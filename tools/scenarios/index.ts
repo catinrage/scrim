@@ -65,6 +65,7 @@ import { DIET_SCENARIOS } from "./diet";
 import { SETTINGS_SCENARIOS } from "./settings";
 import { CONSOLE_SCENARIOS } from "./console";
 import { HOST_SCENARIOS } from "./host";
+import { RULES_SCENARIOS } from "./rules";
 import { JOIN_SCENARIOS } from "./join";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
@@ -76,6 +77,7 @@ import { CTF_SCENARIOS } from "./ctf";
 import { ROUND_CLEAN_SCENARIOS } from "./round-clean";
 import { BEACON_SCENARIOS } from "./beacon";
 import { NIGHTFALL_SCENARIOS } from "./nightfall";
+import { STRIKE_ONLINE_SCENARIOS } from "./strike-online";
 import { SMOKE_IDLE_SCENARIOS } from "./smoke-idle";
 
 const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, EFFECTS_SCENARIOS, AUDIO_SCENARIOS, UI_SCENARIOS, PERF_SCENARIOS, SIGNATURE_SCENARIOS, M6_SCENARIOS, FEEDBACK_SCENARIOS, HEIGHTS_SCENARIOS, SMOKE_SCENARIOS, WEATHER_SCENARIOS, VALLEY_SCENARIOS, CROUCH_SCENARIOS, DAMAGE_SCENARIOS, RADAR_SCENARIOS, LOOKS_SCENARIOS, TEAMS_SCENARIOS, PROJECTILE_SCENARIOS, PISTOLS_SCENARIOS, BOTS_SCENARIOS, MODES_SCENARIOS, OVERHEAD_SCENARIOS, AREAS_SCENARIOS, LAUNCHERS_SCENARIOS, EMPLACEMENT_SCENARIOS, EQUIPMENT_SCENARIOS, DEPLOYABLES_SCENARIOS, PORTAL_SCENARIOS, MELEE_SCENARIOS, SANDBOX_TOOLS_SCENARIOS, LASER_SCENARIOS, DRONE_SCENARIOS, VEHICLE_SCENARIOS, FIRE_GAS_SCENARIOS, BOOT_SCENARIOS, FXC_SCENARIOS, THERMAL_SCENARIOS, BURN_GAS_SCENARIOS, FREEZE_SCENARIOS, FIRE_LOOK_SCENARIOS, SHELL_SCENARIOS, HEIST_WORLD_SCENARIOS, ARCANA_SPACE_SCENARIOS, HEIST_LEVEL_SCENARIOS, HEIST_GUARDS_SCENARIOS, ARCANA_ELEMENTS_SCENARIOS, BUILDING_SCENARIOS, ARCANA_NATURE_SCENARIOS, HEIST_HUD_SCENARIOS, BUILD_SENTRIES_SCENARIOS, BUILD_GROUND_SCENARIOS, ARCANA_LIGHT_SCENARIOS, ARCANA_SOUND_SCENARIOS];
@@ -113,6 +115,10 @@ ALL.push(BEACON_SCENARIOS);
 ALL.push(NIGHTFALL_SCENARIOS);
 // appended (Capture the Flag — the flag on its stand, carried, dropped, the HUD, a capture, the setup: tools/scenarios/ctf.ts)
 ALL.push(CTF_SCENARIOS);
+// appended (Strike over a link, from a joined player's screen: tools/scenarios/strike-online.ts)
+ALL.push(STRIKE_ONLINE_SCENARIOS);
+// appended (the match rules — the setup's and Host a game's Rules, health climbing back: tools/scenarios/rules.ts)
+ALL.push(RULES_SCENARIOS);
 // appended (smoke over the bodies in it, the idle of a body standing still: tools/scenarios/smoke-idle.ts)
 ALL.push(SMOKE_IDLE_SCENARIOS);
 
@@ -146,6 +152,8 @@ export function pageMapFor(name: string): string {
   if (name in HEIST_LEVEL_SCENARIOS) return "depot";
   // Strike's first map (src/maps/dust-strike).
   if (name in STRIKE_MAP_SCENARIOS) return "dust-strike";
+  // Strike over a link: its page warmed up on the map its server plays (tools/scenarios/strike-online.ts).
+  if (name in STRIKE_ONLINE_SCENARIOS) return "dust-strike";
   return name in VALLEY_SCENARIOS || name in EMPLACEMENT_SCENARIOS || name in DRONE_SCENARIOS || name in VEHICLE_SCENARIOS || name in BOOT_SCENARIOS || name in FIRE_LOOK_SCENARIOS ? "dust-valley" : "dust-yard";
 }
 

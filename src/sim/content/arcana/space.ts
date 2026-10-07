@@ -71,7 +71,7 @@ export const RIFT_DAGGER: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0.3,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   // The arm drawn back (0.12 s), the throw; caught again 0.3 s after it is back. Bound: the dagger itself flies.
   fire: { kind: "throw", projectile: RIFT_DAGGER_PROJECTILE.id, pin: 0.12, swing: 0.3, redraw: 0.3, bound: true },
@@ -147,7 +147,7 @@ export const BACKSTEP_HOURGLASS: ItemDef = {
   runSpeed: 5.0,
   drawTime: 0,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "chest",
   // Worn at the arm's slot (its own key); turned at once, never switched on.
   worn: { slot: "arm", toggle: 0, passive: { battery: BACKSTEP_RECHARGE, recharge: 1 }, use: BACKSTEP },
@@ -209,7 +209,7 @@ export const VOID_PEARL: ItemDef = {
   runSpeed: 4.9,
   drawTime: 0.45,
   stack: 1,
-  droppable: false,
+  droppable: "hand",
   aim: "floor",
   fire: { kind: "throw", projectile: VOID_PEARL_PROJECTILE.id, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 };

@@ -61,6 +61,13 @@ export interface CategoryDef {
 
 // -------------------------------------------------------- the definition
 
+/**
+ * Who may let go of an item (`ItemDef.droppable`): `true` — G tosses it, a swap puts it aside, a death flings it (the
+ * guns); `"hand"` — only the hands, by G (a stack one at a time, as CS drops grenades; what is worn by the drop-gear
+ * key: sim/drop-hand.ts) or a swap, never a death; `false` — never (what is part of a mount or a body).
+ */
+export type Droppable = boolean | "hand";
+
 export interface ItemDef {
   readonly id: ItemId;
   /** "AK-47": the only place a real model name lives. */
@@ -76,8 +83,12 @@ export interface ItemDef {
   readonly drawTime: number;
   /** Most carried of it (1 for a gun; a stack of grenades, bandages, mines). */
   readonly stack: number;
-  /** G drops it and death flings it (guns); the knife and grenades stay. */
-  readonly droppable: boolean;
+  /**
+   * What lets go of it (`Droppable`): true — G, a swap and a death (a gun: flung along the killing blow); "hand" —
+   * the hands alone, G and a swap, never a death (a knife, a grenade, a bandage, worn kit); false — nothing (a mount's
+   * gun, a body's own claws).
+   */
+  readonly droppable: Droppable;
   /** What the cursor aims at with it in hand: the chest height, or the floor (throws, deploys). */
   readonly aim: "chest" | "floor";
   /** What Fire does. */

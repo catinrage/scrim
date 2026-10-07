@@ -58,7 +58,7 @@ import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import type { SimRead } from "../../sim/context";
 import { openFields, type Field } from "../../sim/forces/forces";
-import { held, wielded } from "../../sim/items/inventory";
+import { HANDS, held, wielded } from "../../sim/items/inventory";
 import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
@@ -347,8 +347,9 @@ export function soldierSystem(): ClientSystem {
     on("switch", (e) => {
       // To (or from) a riot shield: the rig draws the pistol held with it (the plate swings round on its own).
       const s = soldier(e.soldierId);
-      const to = drawnFor(ctx.sim, s, e.to);
-      if (to !== null) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(ctx.sim, s, e.from), to, e.drawTime);
+      // (Holstered — sim/items/switching.ts `holster` —, what was held is put away: the hands are empty, `to` null.)
+      const to = e.to === HANDS.id ? null : drawnFor(ctx.sim, s, e.to);
+      if (to !== null || e.to === HANDS.id) bodies.get(e.soldierId)?.rig.onSwitch(t(), e.from === null ? null : drawnFor(ctx.sim, s, e.from), to, e.drawTime);
     });
     // A chainsaw's pulses are no swing (its fire style cuts); a shield's bash thrusts its plate (rig/shield-arm.ts).
     on("melee", (e) => !e.pulse && bodies.get(e.soldierId)?.rig.onMelee(t(), e.heavy, e.item));

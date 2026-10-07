@@ -13,7 +13,7 @@
  * its draw time; switching cancels a channel under way and a reload, drops
  * the scope and lets go of the trigger (a burst ends, a charge is lost).
  */
-import { BUTTON, hasButton, type Command } from "../command";
+import { BUTTON, hasButton, pressedNow, type Command } from "../command";
 import { CATEGORIES, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { setScope } from "../loadout";
@@ -22,6 +22,7 @@ import {
   bestItem,
   carried,
   categoryAt,
+  HANDS,
   categoryIndex,
   categoryOf,
   handCategory,
@@ -29,6 +30,7 @@ import {
   itemOf,
   lastFallback,
   nextOnBelt,
+  NO_ITEM,
   onBelt,
   owns,
   pickOf,
@@ -45,11 +47,7 @@ import { ownHands } from "./wielder";
  * category is a switch Q remembers.
  */
 export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
-  cancelChannel(ctx, s);
-  cancelReload(ctx, s);
-  setScope(ctx, s, 0);
-  // A burst under way ends, a charge is lost (sim/items/trigger.ts).
-  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), from ? ITEMS.get(from.def) : ITEMS.get(it.def));
+  letGo(ctx, s, from ?? it);
   const index = categoryIndex(it.def);
   if (!from || index !== categoryIndex(from.def)) {
     const older = s.lastHand;
@@ -65,13 +63,42 @@ export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemI
   const def = ITEMS.get(it.def);
   const drawTime = def.drawTime;
   s.drawTimer = drawTime;
+  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? from.def : null, to: def.id, drawTime });
+}
+
+/**
+ * What the hands were doing with `was` stops, as they let go of it: a channel, a reload, the scope; a burst under way
+ * ends, a charge is lost (sim/items/trigger.ts); a pulled pin goes back in.
+ */
+function letGo(ctx: SimContext, s: Soldier, was: ItemInstance): void {
+  cancelChannel(ctx, s);
+  cancelReload(ctx, s);
+  setScope(ctx, s, 0);
+  if (s.burstLeft > 0 || s.charge > 0) releaseTrigger(ctx, ownHands(s), ITEMS.get(was.def));
   s.fireCooldown = 0;
   s.burst = 0;
   s.spread = 0;
   s.recoil = 0;
   s.grenadeHold = 0;
   s.actionTimer = 0;
-  ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? from.def : null, to: def.id, drawTime });
+}
+
+/** Seconds the hands take to put away what they hold (the rig lowers it; nothing is in them from the first tick). */
+export const HOLSTER_TIME = 0.3;
+
+/**
+ * Holster (0, BUTTON.Holster): the hands put away what they hold and hold nothing — no weapon; Fire does nothing (bare
+ * hands have no blow: HANDS). Q goes back to what was put away, and a slot's key or the wheel takes anything up.
+ * The `switch` event says so: `to` HANDS' id, `slot` NO_ITEM.
+ */
+export function holster(ctx: SimContext, s: Soldier): void {
+  const from = held(s);
+  if (!from) return;
+  letGo(ctx, s, from);
+  s.lastHand = s.hand;
+  s.hand = NO_ITEM;
+  s.drawTimer = 0;
+  ctx.emit("switch", { soldierId: s.id, slot: NO_ITEM, from: from.def, to: HANDS.id, drawTime: HOLSTER_TIME });
 }
 
 /** A category a key selects: one there is, and not worn (equipment is toggled, never held). */
@@ -108,6 +135,8 @@ export function holdItem(ctx: SimContext, s: Soldier, uid: number): void {
 /** This tick's switching input: a key (a belt's again: its next kind), a given item, the wheel, Q. */
 export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void {
   const rules = ctx.state.rules;
+  // 0: the hands put away what they hold (before a key of the same tick, which takes something up again).
+  if (pressedNow(cmd.buttons, s.buttons, BUTTON.Holster)) holster(ctx, s);
   const inHand = held(s);
   if (inHand && cmd.slot === categoryIndex(inHand.def) && onBelt(inHand.def) && owns(s, cmd.slot, rules)) {
     const next = nextOnBelt(s, inHand, rules);

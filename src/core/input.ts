@@ -67,7 +67,11 @@ export type Action =
   // appended (Strike: client/systems/strike/): the buy list, opened and shut, where a game has a shop
   | "buy"
   // appended (Strike's bomb): key 8, the bomb's own slot
-  | "slot8";
+  | "slot8"
+  // appended (every item droppable; the owner's ask, 2026-10-07): 0 puts the hands away, and the drop-gear key takes
+  // off and drops what is worn (tapped: the first piece; held with a worn slot's key: that one)
+  | "holster"
+  | "dropGear";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse

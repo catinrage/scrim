@@ -132,6 +132,11 @@ describe("what the page may ask to host", () => {
     // A name that looks like an option is still the name: it is one argument, after `--name=`.
     const odd = configOf(undefined, serverArgs(hostArgs({ ...SETUP, name: "--admin-token=x --hosted" })).values);
     expect([odd.errors, odd.config.name, odd.config.adminToken]).toEqual([[], "--admin-token=x --hosted", ""]);
+    // A form of the game with limits of its own (Strike's short match, a quick flag game): the server plays to them.
+    const short = configOf(undefined, serverArgs(hostArgs({ ...SETUP, mode: "strike", map: "dust-strike", bots: [5, 5], limit: 7 })).values);
+    expect([short.errors, short.config.mode, short.config.map, short.config.modeOptions]).toEqual([[], "strike", "dust-strike", { scoreLimit: 7 }]);
+    const quick = configOf(undefined, serverArgs(hostArgs({ ...SETUP, mode: "ctf", limit: 1, minutes: 5 })).values);
+    expect([quick.errors, quick.config.modeOptions]).toEqual([[], { scoreLimit: 1, timeLimit: 300 }]);
     expect(parseArgs(["--host-bind=127.0.0.1"]).hostBind).toBe("127.0.0.1");
     expect(parseArgs(["--host-bind=--port=1"]).errors).toEqual(['--host-bind: "--port=1" is not an address']);
   });

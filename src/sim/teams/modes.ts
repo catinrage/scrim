@@ -250,6 +250,12 @@ export function modeById(id: string): GameModeDef {
 /** Does mode `id` have the sandbox's tools (`GameModeDef.tools`: docs/plan D22)? A mode nobody knows has. */
 export const modeHasTools = (id: string): boolean => modes()[id]?.tools !== false;
 
+/**
+ * Are the sandbox's tools offered in the match `state` holds: its mode has them (`modeHasTools`) and its rules leave them
+ * on (`rules.tools`: a host may play a mode that has them without)?
+ */
+export const toolsOn = (state: Pick<SimState, "mode" | "rules">): boolean => modeHasTools(state.mode.id) && state.rules.tools;
+
 /** May the dead of mode `id` cut their wait short with Space (`GameModeDef.hurry`)? A mode nobody knows lets them. */
 export const modeHurries = (id: string): boolean => modes()[id]?.hurry !== false;
 

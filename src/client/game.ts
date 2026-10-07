@@ -63,6 +63,7 @@ import { applyQualityParts, settleQuality, type GraphicsQuality } from "./qualit
 import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, setTeamPalette, teamLook } from "./looks/team-looks";
+import { matchRulePort } from "./match-rule-port";
 import { MatchRequests, rulesFrom, startingSettings } from "./match-settings";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
@@ -126,6 +127,8 @@ export class Game implements ClientContext {
   readonly guest: boolean;
   /** The match's server is elsewhere (`SimDriver.remote`): nothing of it is stepped in this page, and what it does is heard when it arrives. */
   readonly remote: boolean;
+  /** Its match rules, as the page's settings reach them (the console's `mp.*`: client/match-rule-port.ts). */
+  readonly matchRules = matchRulePort(() => this.sim, (a) => this.dispatch(a), () => this.guest);
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */

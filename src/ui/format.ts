@@ -17,6 +17,7 @@ import { heldItem } from "../sim/loadout";
 import { letGoFor } from "../sim/pickup";
 import { DEFAULT_DIFFICULTY, difficultyById } from "../sim/bot-difficulty";
 import { MIN_DEAD_TIME } from "../sim/respawn";
+import { REGEN } from "../sim/damage/regen";
 import type { SimRules } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 import type { KnownItem, KnownSoldier, OwnSoldier } from "../sim/known";
@@ -110,6 +111,9 @@ export interface HudModel {
   // appended (the Arsenal polish: the spin gauge)
   /** How far what is in hand has spun up, 0..1 (sim/items/spin.ts: a minigun's barrels, a saw's revs), or -1: it does not spin. */
   spin: number;
+  // appended (match rules: health that comes back, sim/damage/regen.ts)
+  /** Its health is climbing back by itself (the rules' regeneration: the `recovering` mark): the bar shows it, quietly. */
+  mending: boolean;
 }
 
 /**
@@ -235,6 +239,7 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
     overheated: !!item && item.locked,
     mode: modeLabel(s),
     spin: item && gun.spin ? item.spin : -1,
+    mending: s.alive && s.status.some((inst) => inst.id === REGEN.status),
   };
 }
 

@@ -5,6 +5,7 @@
  * views printed on the fake DOM. No app, no server.
  */
 import { afterEach, describe, expect, test } from "bun:test";
+import { rulesOf } from "../src/sim/match-rules";
 import { cleanHostSetup, HOST_PORT } from "../src/client/desktop-api";
 import { giveAddresses } from "../src/client/join/host";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEffect, type PauseState } from "../src/ui/pause/model";
@@ -43,10 +44,35 @@ describe("Host a game, in the menu", () => {
   });
 
   test("the games that can be played over a link — a heist is not one of them yet", () => {
-    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "beacon", "nightfall", "ctf"]);
+    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "strike", "beacon", "nightfall", "ctf"]);
     expect(menuGames().find((g) => g.id === "heist")!.link).toBe(false);
     const s = atHosts();
-    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 6, { mark: "03", title: "Host a game", trail: ["Main"] }]);
+    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 7, { mark: "03", title: "Host a game", trail: ["Main"] }]);
+  });
+
+  test("Strike: its forms first — the match, the short one, practice —, then Dust Strike and five seats a side; each form hosted as itself", () => {
+    const strike = run(atHosts(), [nav("down"), nav("down"), nav("down"), nav("accept")]).state;
+    expect(hostGameOf(strike, data)?.id).toBe("strike");
+    const rows = hostRowsOf(strike, data);
+    expect(rows.map((r) => `${r.field}=${r.value}`)).toEqual(["variant=Competitive · first to 13", "map=Dust Strike", "bots:0=5 seats", "bots:1=5 seats", "difficulty=Normal", "hour=18:00 · Golden hour", "weather=Clear", "players=8", `rules=${rulesOf("strike", true).length} rules`]);
+    // Its own map and its forms step as Play's do; Host asks for the form's own mode and limits.
+    const hosted = (s: ShellState) => (run(s, [{ type: "point", row: hostRowsOf(s, data).length + 1 }, nav("accept")]).effects.find((e) => e.type === "host") as Extract<ShellEffect, { type: "host" }>).setup;
+    expect(hosted(strike)).toEqual({ mode: "strike", map: "dust-strike", bots: [5, 5], difficulty: "normal", hour: 18, weather: "clear", maxPlayers: 8, port: 4477, name: "Ada's game" });
+    const short = run(strike, [{ type: "step", row: 0, dir: 1 }]).state;
+    expect(hostRowsOf(short, data)[0]!.value).toBe("Short · first to 7");
+    expect(hosted(short)).toMatchObject({ mode: "strike", limit: 7 });
+    const practice = run(short, [{ type: "step", row: 0, dir: 1 }]).state;
+    expect(hosted(practice)).toMatchObject({ mode: "strike-practice", bots: [5, 5] });
+    expect(hosted(practice).limit).toBeUndefined();
+    // Another of the maps that suit it, the yard among them.
+    const yard = (s: ShellState): ShellState => (hosted(s).map === "dust-yard" ? s : yard(run(s, [{ type: "step", row: 1, dir: 1 }]).state));
+    const there = yard(strike);
+    expect([hostRowsOf(there, data)[1]!.value, hosted(there).map]).toEqual(["Dust Yard", "dust-yard"]);
+    // What the app's own check takes: the form's limits too — none past their ranges.
+    for (const s of [strike, short, practice, there]) expect(cleanHostSetup(hosted(s))).toEqual(hosted(s));
+    expect(cleanHostSetup({ ...hosted(short), limit: 7.5 })).toBeNull();
+    expect(cleanHostSetup({ ...hosted(short), minutes: -1 })).toBeNull();
+    expect(cleanHostSetup({ ...hosted(short), minutes: 7.5 })).toEqual({ ...hosted(short), minutes: 7.5 });
   });
 
   test("a game picked: Play's own rows as seats, the most players, the port's line — and Host in focus", () => {
@@ -56,17 +82,17 @@ describe("Host a game, in the menu", () => {
     expect([TDM.bots, hostSeats(TDM), s.host]).toEqual([[2, 3], [3, 3], { ...defaultHost(TDM, data.baseline) }]);
     expect(s.host).toMatchObject({ players: HOST_PLAYERS, port: String(HOST_PORT), error: "" });
     const rows = hostRowsOf(s, data);
-    expect(rows.map((r) => `${r.field}=${r.value}`)).toEqual(["map=Dust Yard", "bots:0=3 seats", "bots:1=3 seats", `difficulty=Normal`, "hour=18:00 · Golden hour", "weather=Clear", "players=8"]);
+    expect(rows.map((r) => `${r.field}=${r.value}`)).toEqual(["map=Dust Yard", "bots:0=3 seats", "bots:1=3 seats", `difficulty=Normal`, "hour=18:00 · Golden hour", "weather=Clear", "players=8", `rules=${rulesOf("tdm", true).length} rules`]);
     expect(rows.slice(1, 3).map((r) => [r.label, r.note])).toEqual([["Raiders", "seats"], ["Task Force", "seats"]]);
     // The rows, the port's line, Host: Host is in focus, so Enter again hosts.
-    expect([rowCount(s, data), focusOf(s)]).toEqual([9, 8]);
+    expect([rowCount(s, data), focusOf(s)]).toEqual([10, 9]);
     // A free-for-all has one row of seats.
     const dm = run(atHosts(), [nav("down"), nav("down"), nav("accept")]).state;
     expect(hostRowsOf(dm, data).filter((r) => r.field.startsWith("bots")).map((r) => [r.label, r.value])).toEqual([["Seats", "6 seats"]]);
   });
 
   test("a row steps as Play's does; the players, from one to sixteen; the port takes digits alone", () => {
-    const up = run(atHost(), [nav("up"), nav("up"), nav("right"), nav("right"), nav("up"), nav("up"), nav("up"), nav("up"), nav("up"), nav("left")]);
+    const up = run(atHost(), [nav("up"), nav("up"), nav("up"), nav("right"), nav("right"), nav("up"), nav("up"), nav("up"), nav("up"), nav("up"), nav("left")]);
     expect([up.state.host!.players, up.state.host!.setup.bots, focusOf(up.state)]).toEqual([10, [2, 3], 1]);
     const draft = defaultHost(TDM);
     expect([adjustHost({ ...draft, players: 16 }, "players", 1), adjustHost({ ...draft, players: 1 }, "players", -1).players]).toEqual([{ ...draft, players: 16 }, 1]);
@@ -92,7 +118,7 @@ describe("Host a game, in the menu", () => {
   test("a port that is none is said, the focus goes to its line, and nothing is asked", () => {
     for (const port of ["", "80", "70000", "0"]) {
       const s = run(atHost(), [{ type: "type", field: "port", text: port }, nav("accept")]);
-      expect([s.effects.filter((e) => e.type === "host"), s.state.host!.error, focusOf(s.state)]).toEqual([[], PORT_ERROR, 7]);
+      expect([s.effects.filter((e) => e.type === "host"), s.state.host!.error, focusOf(s.state)]).toEqual([[], PORT_ERROR, 8]);
       expect(hostSetup(s.state.host!, "Ada")).toEqual({ error: PORT_ERROR });
       // Typing again takes the words away.
       expect(run(s.state, [{ type: "type", field: "port", text: "4477" }]).state.host!.error).toBe("");

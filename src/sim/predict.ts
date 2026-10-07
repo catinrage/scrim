@@ -56,6 +56,7 @@
  */
 import { sanitizeCommand, type Command } from "./command";
 import type { SimContext, SimWhole } from "./context";
+import { regenOf } from "./damage/regen";
 import { tickBearer } from "./damage/status-phase";
 import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
@@ -162,6 +163,8 @@ export function predictSoldier(ctx: InertContext, id: number, command: Command |
     s.buttons = cmd.buttons;
     // Its statuses' tick (the status phase: sim/damage/status-phase.ts), which comes after every soldier's step.
     if (s.status.length > 0) tickBearer(ctx, s, s.aim);
+    // Then its health coming back, where the rules say so (sim/damage/regen.ts).
+    regenOf(ctx, s);
   } finally {
     ctx.predicting = -1;
   }

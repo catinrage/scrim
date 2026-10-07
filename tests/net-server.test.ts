@@ -103,7 +103,7 @@ describe("two clients on a server", () => {
     expect(s.log.some((l) => l.includes('ready: "Ada"'))).toBe(true);
   }, 120_000);
 
-  test("one joins late, at its mode's spawn, and leaves again: the others' rosters show it come and go, and the bot it replaced is back", async () => {
+  test("one joins late, at its mode's spawn, and leaves again: the others' rosters show it come and go, and the bot it replaced has its body", async () => {
     const s = testServer({ bots: "2v2", maxPlayers: 3 });
     const a = await joined(s, "Ada");
     const sim = s.dedicated.match.sim;
@@ -127,7 +127,9 @@ describe("two clients on a server", () => {
     expect(sim.state.soldiers.filter((x) => x.isBot).map((x) => x.name).sort()).toEqual([...bots].sort());
     expect(same(s, a)).toBe(true);
     expect(s.log.filter((l) => l.startsWith("leave:"))).toHaveLength(1);
-    expect(s.log.find((l) => l.startsWith("leave:"))).toContain("is back");
+    // (Team Deathmatch: the bot whose place it took has its body from now on, where it stands — the sides stay even.)
+    expect(s.log.find((l) => l.startsWith("leave:"))).toContain("has its body");
+    expect([sim.soldier(body.id) === body, body.isBot, bots.includes(body.name)]).toEqual([true, true, true]);
     // A fourth has no room while three may be connected … and has, once one has gone.
     const b = await joined(s, "Bo");
     const c = await joined(s, "Cy", false);
