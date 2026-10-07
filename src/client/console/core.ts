@@ -28,6 +28,8 @@ import { ConsoleHistory } from "./history";
 import { ConsoleLog } from "./log";
 import { parseLine, type Word } from "./parse";
 import { printVariable, setVariable, variableOffered } from "./variables";
+import { goesToServer, noServer } from "./server-lines";
+import { lookup } from "../../server/admin/defs";
 
 export interface CoreOptions {
   /** Where it writes (default: a log of its own). */
@@ -43,6 +45,8 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 export class ConsoleCore {
   readonly log: ConsoleLog;
   readonly history: ConsoleHistory;
+  /** The password `rcon` sends (`rcon_password`): kept here, for as long as the page is open — never stored, never in the history. */
+  private rcon: string | null = null;
 
   constructor(
     readonly env: ConsoleEnv,
@@ -66,20 +70,27 @@ export class ConsoleCore {
   run(line: string): void {
     const text = line.trim();
     if (text === "") return;
-    this.log.add("typed", text);
-    this.history.push(text);
+    const parsed = parseLine(text);
+    const [first, ...rest] = parsed.words;
+    const name = (first?.text ?? "").toLowerCase();
+    const own = first && !first.quoted ? COMMANDS.find(name) : undefined;
+    // (A secret is echoed as dots, and never kept: rcon_password.)
+    if (own?.secret === true) this.log.add("typed", `${first!.text} ${"•".repeat(8)}`);
+    else {
+      this.log.add("typed", text);
+      this.history.push(text);
+    }
     const scope = this.scope();
     const c = this.context(scope.standing);
-    const parsed = parseLine(text);
     if (parsed.open) return c.fail("A quote is opened and never closed.");
-    const [first, ...rest] = parsed.words;
     if (!first) return;
-    const name = first.text.toLowerCase();
     try {
-      const command = first.quoted ? undefined : COMMANDS.find(name);
+      // The server's own, on a server: the line goes to it as it was typed (client/console/server-lines.ts).
+      if (!first.quoted && goesToServer(name, scope.standing)) return c.server(text);
+      const command = own;
       if (command) return this.command(c, scope, command, rest);
       const variable = first.quoted ? undefined : settingById(name);
-      if (!variable) return c.fail(this.unknown(first.text, scope));
+      if (!variable) return c.fail(!first.quoted && lookup(name) ? noServer(name) : this.unknown(first.text, scope));
       if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);
       else setVariable(c, variable, rest.map((w) => w.text).join(" "));
@@ -146,6 +157,15 @@ export class ConsoleCore {
       },
       clear: () => log.clear(),
       close: () => this.o.close?.(),
+      server: (line, rcon = false) => {
+        const admin = s.match?.admin;
+        if (!s.match || !s.remote || !admin) return fail(noServer(parseLine(line).words[0]?.text ?? line));
+        if (rcon && this.rcon === null) return fail("rcon needs the server's password first: rcon_password <password>.");
+        admin.run(line, (lines) => {
+          for (const l of lines) log.add(l.kind, l.text, l.name ?? "");
+        }, rcon ? (this.rcon ?? undefined) : undefined);
+      },
+      setRcon: (password) => void (this.rcon = password),
     };
   }
 }

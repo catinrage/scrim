@@ -23,7 +23,7 @@ import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
 
 /** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
-export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "remote">>;
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "remote" | "admin">>;
 
 /** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
 export interface ConsoleSession {

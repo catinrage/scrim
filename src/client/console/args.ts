@@ -24,6 +24,7 @@ import type { ConsoleEnv, Standing } from "./env";
 import { BINDABLE_TOKENS, keyToken } from "./key-names";
 import { numberOf } from "./parse";
 import { bindingOf, choiceWord, variableOffered } from "./variables";
+import { serverCandidates } from "./server-lines";
 
 /** Something the completion offers. */
 export interface Candidate {
@@ -70,14 +71,19 @@ function listed<T extends { readonly id: string; readonly name: string }>(what: 
   };
 }
 
-/** The variables offered where the player stands, each with its value now. */
+/** The variables offered where the player stands, each with its value now (on a server, its own `mp.*` stand for the page's: the server's are listed). */
 export function variableCandidates(scope: ArgScope): Candidate[] {
-  return SETTINGS.all.filter((d) => shipped(d.id) && variableOffered(d, scope.standing)).map((d) => ({ value: d.id, hint: formatSetting(d, scope.env.settings.get(d.id)), help: d.help }));
+  const server = new Set(serverCandidates(scope.standing).map((c) => c.value));
+  return SETTINGS.all.filter((d) => shipped(d.id) && variableOffered(d, scope.standing) && !server.has(d.id)).map((d) => ({ value: d.id, hint: formatSetting(d, scope.env.settings.get(d.id)), help: d.help }));
 }
 
-/** The commands offered where the player stands, each with its arguments. */
+/** The commands offered where the player stands, each with its arguments — on a server, its own too (client/console/server-lines.ts). */
 export function commandCandidates(scope: ArgScope): Candidate[] {
-  return COMMANDS.all.filter((d) => shipped(d.id) && offered(d, scope.standing)).map((d) => ({ value: d.id, hint: usageOf(d).slice(d.id.length).trim(), help: d.help }));
+  const own = COMMANDS.all.filter((d) => shipped(d.id) && offered(d, scope.standing)).map((d) => ({ value: d.id, hint: usageOf(d).slice(d.id.length).trim(), help: d.help }));
+  const server = serverCandidates(scope.standing);
+  if (server.length === 0) return own;
+  const names = new Set(server.map((c) => c.value));
+  return [...own.filter((c) => !names.has(c.value)), ...server];
 }
 
 /** What a variable may be set to, for the completion: a switch's words, a choice's, an hour's names, the keys by name. */

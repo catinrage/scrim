@@ -4,7 +4,14 @@
  * session's join flow (client/console/env.ts `ConsoleSession.join`:
  * client/session/session.ts `Session.join`, the same one the menu's Join a
  * server takes) — and say so where there is none (a game on its own). Nothing
- * here opens a socket, and there is no remote console.
+ * here opens a socket.
+ *
+ * `rcon_password <password>` and `rcon <command>` (CS2's): a line run on the
+ * match's server as its operator's, for whoever knows its admin token — the
+ * server judges the password (a few tries a minute). The password is kept
+ * for as long as the page is open, echoed as dots, never in the history.
+ * (The server's operator needs neither: its console runs the server's
+ * commands as they are typed — client/console/server-lines.ts.)
  */
 import { define, type DefinedCommand } from "../defs";
 import { sessionTook } from "./shared";
@@ -25,4 +32,11 @@ export const NET_COMMANDS: readonly DefinedCommand[] = [
     if (session.server === null) return c.fail("Not on a server.");
     if (sessionTook(c, session, session.disconnect())) c.close();
   }),
+  // appended (M9: the server's console)
+  define({ id: "rcon_password", group: "net", may: "anyone", secret: true, args: [{ name: "password", type: "text", rest: true, optional: true }], help: "The server's admin token, for rcon (alone: forget it)." }, (c, [password]) => {
+    const word = password === undefined ? "" : String(password);
+    c.setRcon(word === "" ? null : word);
+    c.say(word === "" ? "rcon has no password now." : "rcon will send it: rcon <command> runs a line on the server as its operator.");
+  }),
+  define({ id: "rcon", group: "net", may: "anyone", args: [{ name: "command", type: "text", rest: true }], help: "Run a line on the server as its operator (rcon_password first)." }, (c, [line]) => c.server(String(line), true)),
 ];

@@ -146,13 +146,13 @@ describe("the registries", () => {
     const { ARG_KINDS } = await import("../src/client/console/args");
     const { runOf } = await import("../src/client/console");
     for (const d of shipped(COMMANDS.all)) {
-      expect({ id: d.id, clash: SETTINGS.has(d.id), run: typeof runOf(d), help: d.help.length > 8 && !d.help.includes("\n"), name: /^[a-z][a-z0-9]*$/.test(d.id) }).toEqual({ id: d.id, clash: false, run: "function", help: true, name: true });
+      expect({ id: d.id, clash: SETTINGS.has(d.id), run: typeof runOf(d), help: d.help.length > 8 && !d.help.includes("\n"), name: /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(d.id) }).toEqual({ id: d.id, clash: false, run: "function", help: true, name: true });
       for (const a of d.args) expect({ id: d.id, arg: a.name, kind: a.type in ARG_KINDS }).toEqual({ id: d.id, arg: a.name, kind: true });
       if (d.setting !== undefined) expect({ id: d.id, setting: SETTINGS.has(d.setting) }).toEqual({ id: d.id, setting: true });
       // An optional argument is never followed by one that is not; `rest` is the last.
       d.args.forEach((a, i) => expect({ id: d.id, arg: a.name, ok: (!a.rest || i === d.args.length - 1) && (i === 0 || a.optional === true || d.args[i - 1]!.optional !== true) }).toEqual({ id: d.id, arg: a.name, ok: true }));
     }
-    expect(COMMANDS.all.map((d) => d.id)).toEqual(expect.arrayContaining(["help", "find", "clear", "bind", "unbind", "map", "mode", "restart", "menu", "quit", "bots", "give", "refill", "spawn", "time", "weather", "moonlight", "control", "slowmo", "record", "replay", "connect", "disconnect"]));
+    expect(COMMANDS.all.map((d) => d.id)).toEqual(expect.arrayContaining(["help", "find", "clear", "bind", "unbind", "map", "mode", "restart", "menu", "quit", "bots", "give", "refill", "spawn", "time", "weather", "moonlight", "control", "slowmo", "record", "replay", "connect", "disconnect", "rcon_password", "rcon"]));
   });
 
   test("whatever the sandbox panel lists is a variable, and its debug views are commands too", () => {

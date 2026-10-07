@@ -7,6 +7,7 @@ import { formatSetting, settingById, SETTINGS } from "../../config";
 import { TEST_PREFIX } from "../../../sim/registry";
 import { COMMAND_GROUPS, COMMANDS, define, offered, refusalOf, usageOf, type DefinedCommand } from "../defs";
 import { printVariable, variableOffered, variableRefusal } from "../variables";
+import { serverFound, serverHelp, serverUsage } from "../server-lines";
 
 /** Lines `find` prints at most (it says how many more there are). */
 const FIND_MAX = 24;
@@ -25,6 +26,9 @@ export const CONSOLE_COMMANDS: readonly DefinedCommand[] = [
         return;
       }
       const variable = settingById(String(name));
+      // (The server's own, on a server: what it is, from the registry it runs by.)
+      const server = serverUsage(String(name), s);
+      if (server && !variable) return c.row(server.usage, server.help);
       if (!variable) return c.fail(`"${name}" is no command and no variable.`);
       printVariable(c, variable);
       const refusal = variableRefusal(variable, s);
@@ -37,8 +41,14 @@ export const CONSOLE_COMMANDS: readonly DefinedCommand[] = [
       c.head(group.title);
       for (const d of list) c.row(usageOf(d), d.help);
     }
+    // On a server: its commands, as they are typed here (it runs them: client/console/server-lines.ts).
+    for (const group of serverHelp(s)) {
+      c.head(group.head);
+      for (const [usage, text] of group.rows) c.row(usage, text);
+    }
     c.head("Variables");
     c.say("Every setting is a variable, by its id: alone it is printed, with a value it is set (audio.master 50%, env.hour night, rules.fog off, bind.fire mouse1 — and default). find <word> lists them.");
+    if (s.remote && s.match) c.say(s.operator ? "On this server its own too, the server's to set: sv.*, bot.*, mp.* (CS2's names work: sv_cheats, mp_roundtime …). cvarlist lists them." : "The rest of the server is its operator's: rcon_password, then rcon <command>, for whoever knows its admin token.");
   }),
   define({ id: "find", group: "console", may: "anyone", args: [{ name: "word", type: "text", rest: true }], help: "The commands and variables that mention a word." }, (c, [word]) => {
     const needle = String(word).toLowerCase();
@@ -49,6 +59,7 @@ export const CONSOLE_COMMANDS: readonly DefinedCommand[] = [
       if (!shipped(d.id) || !variableOffered(d, s) || !`${d.id} ${d.label} ${d.group} ${d.help}`.toLowerCase().includes(needle)) continue;
       lines.push([d.id, `${formatSetting(d, c.env.settings.get(d.id))}  ·  ${d.help}`]);
     }
+    lines.push(...serverFound(needle, s));
     if (lines.length === 0) return c.warn(`Nothing mentions "${word}".`);
     for (const [name, text] of lines.slice(0, FIND_MAX)) c.row(name, text);
     if (lines.length > FIND_MAX) c.say(`… and ${lines.length - FIND_MAX} more: a longer word finds fewer.`);

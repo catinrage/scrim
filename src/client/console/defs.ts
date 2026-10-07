@@ -76,6 +76,9 @@ export interface CommandDef {
   readonly match?: boolean;
   /** It puts another match in the place of the one that runs: a match on a server elsewhere is that server's to change. */
   readonly local?: boolean;
+  // appended (M9: the server's console)
+  /** What follows its name is a secret (a password): echoed as dots, and never kept in the history. */
+  readonly secret?: boolean;
 }
 
 export const COMMANDS = new Registry<CommandDef>("command");
@@ -110,6 +113,15 @@ export interface ConsoleContext {
   clear(): void;
   /** The console steps aside (the line changes what is on screen: another match, the menu). */
   close(): void;
+  // appended (M9: the server's console — client/console/server-lines.ts)
+  /**
+   * Run `line` on the match's server (a server elsewhere), and print what it printed when it comes back — `rcon`: with
+   * the password `rcon_password` gave (as whoever knows the server's admin token). Refused, saying why, where there is
+   * no server to ask, or no password yet.
+   */
+  server(line: string, rcon?: boolean): void;
+  /** The password rcon sends from now on (null: none). */
+  setRcon(password: string | null): void;
 }
 
 /** What a command does, given its arguments in order (one left out: undefined). */

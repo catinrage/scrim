@@ -1,0 +1,106 @@
+/**
+ * The page's console on a server (client/console/server-lines.ts; client/net/server-console.ts): the real console over
+ * the real session, joined to a real dedicated server (server/dedicated.ts) over a link that delivers when the test
+ * says. The operator's lines that name the server's commands and variables go to the server as typed, and what it
+ * printed comes back into the scrollback; a guest's are judged there; `rcon_password` (a secret: dots, no history)
+ * and `rcon`; and in a match of the page's own the server's names are said to be a server's.
+ */
+import { afterEach, describe, expect, test } from "bun:test";
+import { configOf } from "../server/config";
+import { Dedicated } from "../server/dedicated";
+import { joinServer } from "../src/client/join/join";
+import type { JoinPort } from "../src/client/session/session";
+import { loopback, type Loopback } from "../src/net/loopback";
+import type { ClientMessage, JoinMessage, RefusedMessage, ServerMessage } from "../src/net/protocol";
+import type { DoorEnd } from "../src/server/door";
+import { sessionConsole } from "./console-fixtures";
+import { endSessions } from "./session-fixtures";
+
+afterEach(endSessions);
+
+type Wire = Loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>;
+
+/** A dedicated server, a page's session joined to it as `name` (`token`: as its operator), and the way to let the link deliver. */
+function onServer(name: string, token?: string) {
+  const made = configOf({ port: 0, logEvery: 0, seed: 5, bots: "1v1", adminToken: "sesame" });
+  const log: string[] = [];
+  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line) });
+  const links: Wire[] = [];
+  const port: JoinPort = {
+    join: (request, hear) =>
+      joinServer(request, hear, {
+        link: () => {
+          const link: Wire = loopback({ deferred: true, copy: "json" });
+          links.push(link);
+          dedicated.open(link.server as DoorEnd, "127.0.0.1");
+          return link.client;
+        },
+        timed: false,
+      }),
+    show: () => {},
+  };
+  const c = sessionConsole({ join: { address: "my-host:4500", name, side: "auto", ...(token ? { token } : {}) } }, { join: port });
+  const flush = (): void => {
+    for (let i = 0; i < 8; i++) for (const link of links) link.flush();
+  };
+  flush();
+  /** A line run, answered: the server's turn runs it, the answer arrives. */
+  const ask = (line: string): string[] => {
+    c.run(line);
+    flush();
+    dedicated.advance(0);
+    flush();
+    return c.more();
+  };
+  return { c, dedicated, log, flush, ask };
+}
+
+describe("the page's console on a server", () => {
+  test("as its operator: the server's commands and variables run on the server, and their output comes back", () => {
+    const w = onServer("Ada", "sesame");
+    expect([w.c.game().remote, w.c.game().guest]).toEqual([true, false]);
+    const status = w.ask("status");
+    expect(status[0]).toBe('head "Scrim server"');
+    expect(status.some((l) => l.startsWith("row #1 | ") && l.includes('"Ada" (operator) (you)'))).toBe(true);
+    expect(w.ask("mp_friendlyfire 1").some((l) => l.includes("On  ·  from now on"))).toBe(true);
+    expect(w.dedicated.match.sim.rules.friendlyFire).toBe(true);
+    // The page's own `mp.*` stands for the server's: the server's answers.
+    expect(w.ask("mp.friendly_fire").some((l) => l.includes("1  (On)"))).toBe(true);
+    expect(w.ask("hostname Lab").some((l) => l.includes('"Lab"'))).toBe(true);
+    // `map` is the server's to do on a server: changelevel.
+    expect(w.ask("map depot")[0]).toContain("Team Deathmatch is not played on Depot");
+    // help lists the server's commands too; the completion offers them.
+    expect(w.c.run("help").some((l) => l.startsWith("head Server · Players"))).toBe(true);
+    expect(w.c.core.complete("kic", 3).candidates.map((x) => x.value)).toContain("kick");
+    expect(w.c.core.complete("sv_ch", 5).candidates.map((x) => x.value)).toContain("sv_cheats");
+  });
+
+  test("as a guest: status and help; the rest refused by the server in words", () => {
+    const w = onServer("Bo");
+    expect(w.c.game().guest).toBe(true);
+    expect(w.ask("status").some((l) => l.includes('"Bo" (you)'))).toBe(true);
+    expect(w.ask("kick Bo")).toEqual(["error kick: only the server's operator may do that."]);
+    expect(w.ask("sv_cheats 1")).toEqual(["error sv.cheats: only the server's operator may do that."]);
+    expect(w.dedicated.settings.cheats).toBe(false);
+  });
+
+  test("rcon: the password is a secret — dots in the scrollback, nothing in the history; with it, a line runs as the operator", () => {
+    const w = onServer("Bo");
+    expect(w.ask("rcon status")).toEqual(["error rcon needs the server's password first: rcon_password <password>."]);
+    w.c.run("rcon_password wrong");
+    expect(w.c.core.log.lines.some((l) => l.text.includes("wrong"))).toBe(false);
+    expect(w.ask("rcon sv_cheats 1")[0]).toBe("error rcon: wrong password (2 more tries this minute).");
+    w.c.run("rcon_password sesame");
+    expect(w.ask("rcon sv_cheats 1").some((l) => l.includes("everyone may use the sandbox's tools"))).toBe(true);
+    expect(w.dedicated.settings.cheats).toBe(true);
+    expect([...w.c.core.history.lines].some((l) => l.includes("sesame") || l.includes("wrong"))).toBe(false);
+    expect(w.c.core.log.lines.some((l) => l.text.includes("sesame"))).toBe(false);
+    expect(w.log.join("\n")).not.toContain("sesame");
+  });
+
+  test("in a match of the page's own the server's names are a server's: said so", () => {
+    const c = sessionConsole();
+    expect(c.run("status")).toEqual(["error status is a server's: this match is not on one (the server's console is reached on a server — connect <address>)."]);
+    expect(c.run("rcon status")[0]).toContain("this match is not on one");
+  });
+});
