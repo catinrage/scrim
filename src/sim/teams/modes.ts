@@ -214,6 +214,13 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * habit); false: the wait is served whole (Capture the Flag: a defender who falls at its flag is not back on it at once).
    */
   readonly hurry?: false;
+  // appended (spectating: sim/perception/watch.ts)
+  /**
+   * How its dead watch is fixed: what its own `rules` say of `spectate` and `freeCamera` holds, whatever a match's
+   * rules were changed to (a competitive game's: docs/plan D22 — Strike's dead watch their side, with no free camera);
+   * the registry offers neither rule in it. Absent: the match's rules.
+   */
+  readonly fixedWatch?: true;
 }
 
 /** Every mode by id (MODES: filled on first use, since the modes' modules lead back here through the sim). */

@@ -39,6 +39,7 @@ import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";
 import { STRIKE_MODE, STRIKE_PHASE, STRIKE_PRACTICE_MODE, type StrikeState } from "../strike/types";
+import { SPECTATE } from "../perception/spectate-values";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef, ModeOptions } from "./modes";
 
@@ -51,8 +52,9 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     id,
     name,
     teams: STRIKE_TEAMS,
-    // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone.
-    rules: { infiniteAmmo: false, spawnProtection: 0 },
+    // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone. The dead watch their
+    // side (sim/perception/watch.ts: Team only, no free camera) — fixed in the competitive game, practice's to loosen.
+    rules: { infiniteAmmo: false, spawnProtection: 0, spectate: SPECTATE.Team, freeCamera: false },
     options,
     bots: STRIKE_BOTS,
     // Its own map: two sites, three lanes (src/maps/dust-strike/).
@@ -80,7 +82,7 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     // The dead watch their side.
     dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),
-    ...(tools ? {} : { tools: false }),
+    ...(tools ? {} : { tools: false, fixedWatch: true as const }),
     // Five against five over a link: a game hosted for friends offers it, practice too.
     link: true,
     // A player away: a bot keeps its place and hands it back; gone for good, the bot has it — the sides stay five.
