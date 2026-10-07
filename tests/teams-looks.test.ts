@@ -9,6 +9,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { ACTOR_LOOKS } from "../src/client/looks/actor-looks";
+import { SUITS } from "../src/client/looks/armour/suits";
 import { actorRow, bodyRow, paletteBase, paletteRow, paletteRows, pickedSkin, teamCss, teamLook, TEAM_LOOKS } from "../src/client/looks/team-looks";
 import { SKIN_GLSL } from "../src/render/glsl/entity-soldier-skins";
 import { TEAMS } from "../src/sim/content";
@@ -41,8 +42,8 @@ describe("the team looks (client/looks/team-looks.ts)", () => {
     for (const key of ["css", "color", "ring"] as const) expect(new Set(looks.map((l) => JSON.stringify(l[key]))).size).toBe(looks.length);
   });
 
-  test("the palette: every look's kits in order — raiders 0–3, task force 4–7, the militia 8–11, the deathmatch's everyone 12–19, the heist's thieves 20–21 and guards 22–23, then the actors' own looks — a soldier's row is its look's first + its skin", () => {
-    expect(paletteRows().map((r) => r.look.id)).toEqual([...Array(4).fill("raiders"), ...Array(4).fill("taskforce"), ...Array(4).fill("test-militia"), ...Array(8).fill("everyone"), ...Array(2).fill("thieves"), ...Array(2).fill("guards"), ...Array(4).fill("survivors"), ...Array(2).fill("hollow"), ...ACTOR_LOOKS.all.map((a) => a.id)]);
+  test("the palette: every look's kits in order — raiders 0–3, task force 4–7, the militia 8–11, the deathmatch's everyone 12–19, the heist's thieves 20–21 and guards 22–23, then the actors' own looks, then the armours' suits — a soldier's row is its look's first + its skin", () => {
+    expect(paletteRows().map((r) => r.look.id)).toEqual([...Array(4).fill("raiders"), ...Array(4).fill("taskforce"), ...Array(4).fill("test-militia"), ...Array(8).fill("everyone"), ...Array(2).fill("thieves"), ...Array(2).fill("guards"), ...Array(4).fill("survivors"), ...Array(2).fill("hollow"), ...ACTOR_LOOKS.all.map((a) => a.id), ...SUITS.all.map((a) => a.id)]);
     // An actor with a look of its own is drawn in its row whatever its side; anyone else in its team's.
     for (const a of ACTOR_LOOKS.all) expect(bodyRow(threeState(), { team: 1, skin: 2, actor: a.id })).toBe(actorRow(a.id));
     expect(actorRow("soldier")).toBe(-1);
