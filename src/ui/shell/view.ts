@@ -275,8 +275,8 @@ export class ShellView {
     return this.address.typing || this.name.typing || this.password.typing || this.host.typing;
   }
 
-  /** The menu itself, or the settings page over it. */
-  setLayer(layer: "menu" | "settings"): void {
+  /** The menu itself, or a page over it: Settings, Replays (ui/shell/pages.ts). */
+  setLayer(layer: "menu" | "settings" | "replays"): void {
     this.root.dataset.layer = layer;
     for (const l of LEVELS) this.panels[l].inert = layer !== "menu" || l !== this.level;
   }

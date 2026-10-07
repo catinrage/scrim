@@ -349,6 +349,18 @@ describe("the menu's navigation", () => {
     expect(run(initialState(), [nav("up"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "quit" }]);
   });
 
+  test("Replays is listed where the page keeps the player's replays — after the ways into a match, before Settings — and opening it is the shell's to carry out", () => {
+    expect(mainEntries(true, false, true).map((e) => e.label)).toEqual(["Play", "Join a server", "Replays", "Settings", "Quit"]);
+    expect(mainEntries(true, true, true).map((e) => e.label)).toEqual(["Play", "Join a server", "Host a game", "Replays", "Settings", "Quit"]);
+    expect(mainEntries(false, false, true).map((e) => e.id)).toEqual(["play", "join", "replays", "settings"]);
+    // (A page that keeps none has no such entry, and the list is what it was.)
+    expect(mainEntries(true).some((e) => e.id === "replays")).toBe(false);
+    const kept = shellData(true, undefined, undefined, false, true);
+    expect([kept.main.map((e) => e.id), kept.main[2]!.blurb]).toEqual([["play", "join", "replays", "settings", "quit"], "Watch a match again: every one you play is kept."]);
+    const opened = run(initialState(), [nav("down"), nav("down"), nav("accept")], kept);
+    expect([opened.effects.slice(2), opened.state.level]).toEqual([[{ type: "sound", sound: "confirm" }, { type: "replays" }], "main"]);
+  });
+
   test("Play → the games → a game's setup with Start in focus → Start; back goes the way it came and keeps each level's focus", () => {
     const games = run(initialState(), [nav("accept")]);
     expect(games.state.level).toBe("games");

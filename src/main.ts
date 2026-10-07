@@ -18,6 +18,7 @@ import { RecentServers } from "./client/join/recent";
 import { netStatus } from "./client/join/status";
 import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { pageReplays } from "./client/replays";
+import { replaysDebug } from "./client/replays/debug";
 import { FrameFence } from "./render/frame-fence";
 import { Session } from "./client/session/session";
 import { SettingsHost, storedBindings } from "./client/config/host";
@@ -213,7 +214,7 @@ async function boot(): Promise<void> {
     renderer: r,
     input,
     audio,
-    menu: prepareShell(params, profile, servers),
+    menu: prepareShell(params, profile, servers, replays.store),
     // (Inside the desktop app a game can be hosted too: the app starts its server — client/desktop-bridge.ts.)
     // (In the desktop app a link to a server gets the app's datagram socket for what may be lost: net/lane.ts.)
     join: joinPort(joinScreen, servers, { datagrams: () => laneSocket() }, canHost() ? { start: hostGame, stop: stopHosting } : undefined),
@@ -308,6 +309,8 @@ async function boot(): Promise<void> {
   // it); `screen()`: what the join screen says (`__scrim.ext.net` is the link's own figures: client/systems/net-graph.ts).
   // `pick(side)`: answer the team pick, as its screen would (a team in play; null: the server's choice).
   registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown, pick: (side: number | null = null) => session.pickSide(side) });
+  // `__scrim.ext.replays`: the player's replays — what is kept, this match kept now, one of them watched.
+  registerDebug("replays", replaysDebug(replays.store, session.replays));
   window.addEventListener("resize", () => r.resize());
   canvas.addEventListener("webglcontextlost", () => {
     // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
