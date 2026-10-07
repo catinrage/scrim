@@ -17,7 +17,9 @@
  * sim/projectiles/payloads.ts). A dud (struck before it armed, or never meant
  * to go off on impact) tumbles as a bounce body, goes off only by its fuse,
  * and is gone DUD_LINGER s after it went dud once it rests ("expired"). One
- * with a `life` is gone that long after its launch, spent ("lapsed").
+ * with a `life` is gone that long after its launch, spent ("lapsed"). One
+ * with a `trail` (a rocket) lays smoke along the way it flies each tick —
+ * smoke as a grenade's (sim/projectiles/trail.ts).
  *
  * Forces (sim/forces/forces.ts): every projectile but one at rest out of
  * their grip is drawn by the forces that hold as the phase starts, before it

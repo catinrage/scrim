@@ -86,7 +86,6 @@ export function isSmoke(c: Readonly<SmokeCloud>): boolean {
   return def === undefined || areaLookOf(def).style === "cloud";
 }
 
-
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const puffs: SmokePuff[] = [];
 /** The puffs' drawing order: lowest first, so the camera above sees the cloud's top over its depths. */
