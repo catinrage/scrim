@@ -14,6 +14,7 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { leadAt } from "./bot-fixtures";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const MACHETE = ITEMS.get("machete");
 const SLASH = MACHETE.fire as MeleeAction;
@@ -156,10 +157,10 @@ describe("the chainsaw", () => {
     hold(c.sim, c.s.id, cmd({ aimAngle: Math.PI / 2 }), 0.25);
     expect(c.s.aim).toBeCloseTo(CHAINSAW.turnRate! * 0.25, 5);
     hold(c.sim, c.s.id, cmd({ aimAngle: Math.PI / 2 }), 0.5);
-    expect(c.s.aim).toBe(Math.PI / 2);
+    expect(c.s.aim).toBe(onAim(Math.PI / 2));
     const k = duel("knife");
     hold(k.sim, k.s.id, cmd({ aimAngle: Math.PI / 2 }), 1 / 64);
-    expect(k.s.aim).toBe(Math.PI / 2);
+    expect(k.s.aim).toBe(onAim(Math.PI / 2));
   });
 
   test("slower to run with, and heavy to carry", () => {

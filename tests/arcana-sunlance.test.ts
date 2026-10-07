@@ -23,6 +23,7 @@ import { TICK_DT } from "../src/sim/types";
 import { DAY, MOONLESS, at, lightYard, ticks } from "./arcana-light-fixtures";
 import { arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { areas } from "./world-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const LANCE = SUNLANCE.id;
 const BEAM = SUNBEAM.id;
@@ -105,8 +106,9 @@ describe("the Sunlance: Fire held calls the column down", () => {
     // Again, aimed elsewhere.
     const again = of(call(sim, me, Math.PI / 2, 2, 0.1), "area");
     expect(again.length).toBe(1);
-    expect(again[0]!.x).toBeCloseTo(4.5, 6);
-    expect(again[0]!.y).toBeCloseTo(12.5, 6);
+    // (To the grid the sim holds an aim to: sim/command.ts.)
+    expect(again[0]!.x).toBeCloseTo(4.5, 4);
+    expect(again[0]!.y).toBeCloseTo(12.5, 4);
   });
 
   test("a tick of it spends a unit of its cell and heats it: it runs dry in 7 s, and 6 s on end overheat it", () => {
@@ -169,7 +171,7 @@ describe("the Sunlance: dragged across the ground at a walk", () => {
     expect(next).not.toBe(beam);
     expect(next.x).toBeCloseTo(24.5, 6);
     call(sim, me, 0.02, 20, 0.5);
-    expect(Math.hypot(next.x - (4.5 + Math.cos(0.02) * 20), next.y - (4.5 + Math.sin(0.02) * 20))).toBeLessThan(1e-6);
+    expect(Math.hypot(next.x - (4.5 + Math.cos(onAim(0.02)) * 20), next.y - (4.5 + Math.sin(onAim(0.02)) * 20))).toBeLessThan(1e-6);
   });
 
   test("dragged over the wall it stands on both sides of it at once; its owner dead, it stays and fades", () => {

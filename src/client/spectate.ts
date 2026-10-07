@@ -10,7 +10,7 @@
  *   (the move keys, the left stick) and zooms (the wheel);
  * - **whose eyes the fog is**: the followed soldier's, or none — the whole
  *   match seen at once (a free camera has no eyes);
- * - **the pace**: held or running, and how fast (¼, ½, 1, 2, 4), where the
+ * - **the pace**: held or running, and how fast (¼, ½, 1, 2, 4, 8), where the
  *   pace is the viewer's to set; a live match keeps its server's;
  * - **where the head is**, where what is watched has a timeline to put it on
  *   (`seek`: a replay's; a live match has none, and no length yet).
@@ -39,7 +39,7 @@ export interface SpectateMark {
 }
 
 /** The paces a viewer may ask for, slowest first. */
-export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
+export const SPEEDS = [0.25, 0.5, 1, 2, 4, 8] as const;
 
 /** Nobody is followed: the camera is the viewer's own. */
 export const FREE_CAMERA = -1;
@@ -192,16 +192,20 @@ export class Spectating implements SpectatePort {
   }
 
   /**
-   * Once a frame, before the camera moves: a free camera goes where the viewer's move keys (or stick) push it and
-   * zooms by the wheel, held to the map; a followed soldier that is no longer in the match (it left) is let go of.
+   * Once a frame, before the camera moves: the wheel zooms the view (`base`: the settings' own view height, which the
+   * zoom is over), a free camera goes where the viewer's move keys (or stick) push it, held to the map; a followed
+   * soldier that is no longer in the match (it left) is let go of. `live`: no menu holds the viewer's devices.
    */
-  frame(input: Pick<InputSource, "moveVector" | "pressed">, realSeconds: number, live: boolean): void {
+  frame(input: Pick<InputSource, "moveVector" | "pressed">, realSeconds: number, live: boolean, base = this.game.camera.baseViewHeight): void {
     const { game } = this;
     const camera = game.camera;
     if (game.localId >= 0 && !game.sim.soldier(game.localId)) this.watch(FREE_CAMERA);
-    if (live) {
-      if (input.pressed("prev")) this.zoom = Math.max(ZOOM.least / camera.baseViewHeight, this.zoom / ZOOM_STEP);
-      if (input.pressed("next")) this.zoom = Math.min(ZOOM.most / camera.baseViewHeight, this.zoom * ZOOM_STEP);
+    if (live && base > 0) {
+      // (Held between a close look and the whole of a small map, whatever the settings' own view is.)
+      const least = Math.min(1, ZOOM.least / base);
+      const most = Math.max(1, ZOOM.most / base);
+      if (input.pressed("prev")) this.zoom = Math.max(least, this.zoom / ZOOM_STEP);
+      if (input.pressed("next")) this.zoom = Math.min(most, this.zoom * ZOOM_STEP);
     }
     if (game.localId >= 0) {
       camera.follow = null;

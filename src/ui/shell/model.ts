@@ -11,6 +11,7 @@
  *     ▲               │                │
  *     ├────back───────┴─────back───────┘
  *     ├──Join a server──► join ──Connect──► (a server's match)
+ *     ├──Replays──► (the Replays page, over the menu: ui/replays)
  *     └──Host a game──► hosts ──a game──► host ──Host──► (a game of this machine's, joined as its host)
  *
  * What it lists is data handed in (`ShellData`): the main entries, the games
@@ -42,7 +43,7 @@ export type Level = "main" | "games" | "setup" | "join" | "hosts" | "host";
 export const LEVELS: readonly Level[] = ["main", "games", "setup", "join", "hosts", "host"];
 
 /** What an entry of the main list does. */
-export type MainAction = "play" | "join" | "host" | "settings" | "quit";
+export type MainAction = "play" | "join" | "host" | "replays" | "settings" | "quit";
 
 export interface MainEntry {
   readonly id: MainAction;
@@ -53,6 +54,8 @@ export interface MainEntry {
   readonly desktopOnly?: boolean;
   /** Only where the page can host a game (the desktop app starts the server for it: a browser's tab cannot accept connections). */
   readonly hostOnly?: boolean;
+  /** Only where the page keeps the player's replays (client/replays). */
+  readonly replaysOnly?: boolean;
 }
 
 /** The main list. Later entries come as they exist (shell.md: "Replays"). */
@@ -60,12 +63,13 @@ export const MAIN_ENTRIES: readonly MainEntry[] = [
   { id: "play", label: "Play", blurb: "Pick a game, set the ground and go." },
   { id: "join", label: "Join a server", blurb: "Play on a server, by its address." },
   { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true },
+  { id: "replays", label: "Replays", blurb: "Watch a match again: every one you play is kept.", replaysOnly: true },
   { id: "settings", label: "Settings", blurb: "Sound, sight, the camera and your kit." },
   { id: "quit", label: "Quit", blurb: "Close Scrim.", desktopOnly: true },
 ];
 
-/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one. */
-export const mainEntries = (desktop: boolean, host = false): MainEntry[] => MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly));
+/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one, Replays only where it keeps them. */
+export const mainEntries = (desktop: boolean, host = false, replays = false): MainEntry[] => MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly) && (replays || !e.replaysOnly));
 
 /** What the menu lists. */
 export interface ShellData {
@@ -94,13 +98,14 @@ export interface JoinMemory {
 
 /**
  * The game's own data: the registries', for a page inside the desktop app or not; `join`: what the page remembers of
- * servers; `host`: the page can host a game (the desktop app starts the server for it).
+ * servers; `host`: the page can host a game (the desktop app starts the server for it); `replays`: it keeps the
+ * player's replays.
  */
-export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false): ShellData {
+export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false, replays = false): ShellData {
   const games = menuGames();
   const hosts = host ? hostGames(games) : [];
   const data: ShellData = {
-    main: mainEntries(desktop, hosts.length > 0),
+    main: mainEntries(desktop, hosts.length > 0, replays),
     games,
     choices: setupChoices(),
     baseline,
@@ -187,6 +192,8 @@ export type ShellEffect =
   | { readonly type: "sound"; readonly sound: UiSound }
   /** Open the settings page. */
   | { readonly type: "settings" }
+  /** Open the Replays page. */
+  | { readonly type: "replays" }
   /** Close the app. */
   | { readonly type: "quit" }
   /** Start the match `setup` describes, of game `game`. */

@@ -42,6 +42,9 @@
  *   ticks take the replay's inputs, and clients only watch) — with a head
  *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
  *   every client is sent the world afresh, whole, with a `reset` to say so.
+ *   A replay file a client asked for is sent to it a piece at a time
+ *   (`files`: src/server/match-files.ts), between two ticks, within a share
+ *   of the link.
  *
  * - **The server's console** (server/admin/): a client's line is handed to
  *   whoever hosts the console (`ServerOptions.console`), which judges it; its
@@ -61,7 +64,7 @@ import { cleanAsk } from "../sim/perception/watch";
 import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
-import { TapeRecorder, type TapeStatus } from "../replay/recorder";
+import type { TapeStatus } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
 import type { Replay } from "../sim/replay";
 import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
@@ -77,12 +80,16 @@ import { Latency, usualKeys } from "./latency";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
+import { MatchFiles } from "./match-files";
+import { MatchTapes } from "./match-tapes";
 
 export type { PlaybackInfo } from "../sim/replay-seek";
 export type { ServerOptions } from "./server-options";
 
 /** The fastest pace a client may ask for. */
 const MAX_SCALE = 8;
+/** Ticks one `advance` makes at most while a replay plays: 8× on a 60 Hz screen is some nine a frame. */
+const REPLAY_STEPS = 16;
 /** Past this many logged actions the server keeps the newest half (sim/sim.ts `actionLog`): a recorder keeps its own record. */
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
@@ -108,7 +115,8 @@ export class MatchServer {
   readonly sim: Sim;
   /** The players the match was made with, in their order (sim/recipe.ts). */
   readonly players: readonly number[];
-  private readonly clock = new FixedStep();
+  /** The match's clock: eight ticks a call at most — sixteen for a replay, which may be watched at 8× (`MAX_SCALE`) on a 60 Hz screen. */
+  private readonly clock: FixedStep;
   private readonly seats = new Set<Seat>();
   private readonly filter: ShareFilter;
   private readonly left: ServerOptions["left"];
@@ -129,7 +137,8 @@ export class MatchServer {
   /** A tick is being made, a state sent or a message taken: nothing nests in it. */
   private busy = false;
   private closed = false;
-  private recorder: TapeRecorder | null = null;
+  /** The match's tapes (src/server/match-tapes.ts): one, or one a match where the host asks (`tapeEnds`). */
+  private recorder: MatchTapes | null = null;
   /** The replay it plays (sim/replay-seek.ts); null: a match that is played. */
   private readonly playing: ReplayRun | null = null;
   /** The clock a jump in a replay is budgeted by (`ServerOptions.seekClock`). */
@@ -151,11 +160,19 @@ export class MatchServer {
   private advancedAt = 0;
   private span = 0;
   private readonly off: () => void;
+  /** Replay files on their way to the clients that asked (src/server/match-files.ts): `sendFile` is `files.send`. */
+  readonly files = new MatchFiles<Seat>({
+    own: (seat) => this.own(seat),
+    send: (seat, piece) => seat.end.send({ n: ++seat.sent, ...piece }),
+    alive: (seat) => this.seats.has(seat),
+    ready: () => !this.closed && !this.busy,
+  });
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
     // A host with dice of its own keys its match's spread with them (sim/random.ts `spreadJitter`): its record has it.
     const salt = !("sim" in match) && options.random && !options.playback && match.salt === undefined ? freshSalt(options.random) : null;
     const made = "sim" in match ? match : createMatch(salt ? { ...match, salt } : match);
+    this.clock = new FixedStep(TICK_DT, options.playback ? REPLAY_STEPS : 8);
     this.sim = made.sim;
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;
@@ -172,8 +189,8 @@ export class MatchServer {
     this.latency = options.now ? new Latency(options.now, options.random ?? usualKeys()) : null;
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
-    // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new TapeRecorder(this.sim, salt ? { ...options.record, salt } : options.record, options.tapeLimits);
+    // (Right after the match is made: what is logged from here on is recorded — a tape a match, each keyed afresh, where asked.)
+    if (options.record) this.recorder = new MatchTapes(this.sim, salt ? { ...options.record, salt } : options.record, options.tapeLimits, options.tapeEnds, salt ? options.random : undefined);
     if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
@@ -256,6 +273,7 @@ export class MatchServer {
   /** The client is gone: forgotten, and whoever kept something for it told. True when that changed the match. */
   private farewell(seat: Seat): boolean {
     if (!this.seats.delete(seat)) return false;
+    this.files.drop(seat);
     this.left?.(seat, this.sim);
     return this.dirty;
   }
@@ -296,6 +314,8 @@ export class MatchServer {
     this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
+    // The replay files asked for: their next pieces, as the link's shares allow.
+    this.files.pump(realSeconds);
     return made;
   }
 
@@ -339,6 +359,8 @@ export class MatchServer {
       if (playing) {
         if (playing.step(this.sim)) this.made++;
       } else {
+        // (A match that began since the last tick has a tape of its own from here: src/server/match-tapes.ts.)
+        this.recorder?.beforeStep();
         const commands = this.gather(this.made + 1);
         this.sim.step(commands);
         this.made++;

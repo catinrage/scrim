@@ -28,6 +28,7 @@ import type { OwnPose } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
+import type { TapeFetches } from "./net/tape-fetch";
 
 export interface SimDriver {
   /** The sim as the client reads it: its state and its queries (sim/view.ts). */
@@ -143,6 +144,9 @@ export interface SimDriver {
   // appended (spectating: sim/perception/watch.ts)
   /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts). Absent: nobody to tell (a sim stepped in the page). */
   watchAs?(ask: WatchAsk): void;
+  // appended (replays fetched from the server: client/net/tape-fetch.ts)
+  /** The replay files the match's server sends this client, as they come. Absent: none come (a sim stepped in the page). */
+  readonly fetches?: TapeFetches;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */
@@ -166,7 +170,7 @@ export interface StepRecorder {
 /** Why a match whose state was written by hand has no tape (the debug API's `game.authority`, a test's). */
 export const WRITTEN_BY_HAND = "This match cannot be replayed: its state was written by hand (the debug API), and a replay holds only what was played.";
 /** Why a guest of a server elsewhere has no tape. */
-export const SERVERS_TAPE = "This match is a server's: the server has its tape, not this page.";
+export const SERVERS_TAPE = "This match is a server's: the server has its tape, not this page — replay_get (or Download the replay, at its end) fetches it into your Replays.";
 
 /** The sim stepped in the page, with no server: the fallback (see the header). */
 export class LocalDriver implements SimDriver {

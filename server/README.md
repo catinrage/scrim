@@ -19,7 +19,7 @@ Bans and rcon's lock-out go by the client's address. Behind a reverse proxy (a T
 comes from the proxy's: give its address as `--trusted-proxy=ADDRESS` (`"trustedProxy"` in `server.json`) and the
 address its `X-Forwarded-For` says is taken instead — from that proxy alone (anyone else's header is ignored).
 
-A guest may run `status` and `help`; anything else is refused ("only the server's operator may do that"). Names are
+A guest may run `status`, `help`, `replays` and `replay.get`; anything else is refused ("only the server's operator may do that"). Names are
 the app's, with dots; CS2's spellings work too, and so does any name with its first `_` for a dot (`mp_round_time`).
 
 ### Commands
@@ -37,6 +37,8 @@ the app's, with dots; CS2's spellings work too, and so does any name with its fi
 | `bot.add [side]`, `bot.kick [name\|all]` (`bot_add`, `bot_kick`) | A seat more or fewer on a side |
 | `exec <file>` | A file of commands beside the server, a line each (`//` and `#` start a comment) |
 | `echo <text>`, `quit` (`exit`) | Print a line; stop the server cleanly (everyone told) |
+| `replays` | The replays it keeps, newest first (a guest sees those it played in, unless `sv.replays_public`) |
+| `replay.get [n\|name]` (`replay_get`) | Fetch a replay into your game's Replays: the match being played, or one of `replays`' list |
 
 ### Variables
 
@@ -52,12 +54,27 @@ flags and `server.json` set the same as the server starts (`--name`, `--password
 | `sv.cheats` | `sv_cheats` | live: the sandbox's tools for everyone where the mode has them; competitive Strike refuses (D22) |
 | `sv.pause_empty` | `sv_hibernate_when_empty` | live: with nobody playing the match waits |
 | `sv.restart_after` | | live: seconds a match that ends and stands (a heist) waits to start over |
+| `sv.replays_keep` | | live: how many replays its folder keeps, the newest (0: none written) |
+| `sv.replays_public` | | live: anyone may fetch any of them (off: a player, those it played in) |
 | `sv.admin_token`, `sv.port`, `sv.udp`, `sv.host`, `sv.origins`, `sv.compress`, `sv.exact`, `sv.log_every` | | set only at the start (refused while running, with the flag that sets it) |
 | `bot.quota` | `bot_quota` | soldiers kept, shared among the sides: bots come and go |
 | `bot.difficulty` | `bot_difficulty` | easy, normal, hard, expert (0–3) |
 | `mp.<rule>` (every match rule: `mp.friendly_fire`, `mp.round_time` …) | `mp_friendlyfire`, `mp_roundtime` (minutes), `mp_freezetime`, `mp_buytime`, `mp_startmoney`, `mp_maxmoney`, `mp_winlimit`, `mp_timelimit`, `mp_fraglimit`, `mp_respawn_immunitytime`, `mp_free_armor`, `sv_infinite_ammo`, `ff_damage_reduction_bullets` … | a rule of the sim's: at once; a match's limits: at once; Strike's round knobs: from the next round; the rest: from the next match |
 
 Everything that changes the match goes to the sim as a tick-stamped, logged action (a replay plays it again).
+
+### Replays
+
+Every match is recorded from its first tick (its inputs, its seed and the content's hash — a match that begins in
+the middle of a run, the state it began at) and written to `replays/` beside the server as it ends (`--replays=DIR`,
+or `off` for none), as `<date>-<time>-<mode>-<map>.scrim-replay`. Each match is a file of its own: the next match, a
+restart (`mp.restartgame`, or the server's own after a match that stood over) and an hour of a match that never ends
+each begin another, so a server that never changes map records every match for as long as it runs. The newest
+`sv.replays_keep` (20) stay. A file is small: gzipped, the commands packed against their guess — ten players at the
+controls for ten minutes are about 1.2 MB, bots nearly nothing. A player fetches the one it played from its results
+screen ("Download the replay") or its console (`replay_get`): it comes over the game's own link, a piece at a time,
+at no more than 64 KB/s a player and 256 KB/s in all, and never holds a tick up. A game hosted from the app writes
+them to the profile's `server-replays\`.
 
 ### server.cfg
 

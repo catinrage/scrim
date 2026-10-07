@@ -34,6 +34,8 @@
 @import "./ui/css/nightfall.css";
 @import "./ui/css/ctf.css";
 @import "./ui/css/spectate.css";
+@import "./ui/css/viewer.css";
+@import "./ui/css/replays.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

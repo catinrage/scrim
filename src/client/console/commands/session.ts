@@ -34,8 +34,8 @@ const REPLAYING = "This is a replay — a match as it was recorded: menu leaves 
 /** A tape's name as a line names it: its file's, without the extension. */
 const shortName = (name: string): string => (name.endsWith(TAPE_EXT) ? name.slice(0, -TAPE_EXT.length) : name);
 
-/** A tape as a line of print: its game and its ground, how long it ran, how it ended. */
-const titleOf = (e: Pick<TapeEntry, "header">): string => `${e.header.modeName} on ${e.header.mapName}, ${lengthText(e.header.steps)}${e.header.result ? ` · ${e.header.result}` : ""}`;
+/** A tape as a line of print: its game and its ground, how long it ran, how it ended (a tape kept while its match ran says only how long it is). */
+const titleOf = (e: Pick<TapeEntry, "header">): string => `${e.header.modeName} on ${e.header.mapName}, ${lengthText(e.header.steps)}${e.header.result && e.header.ended !== "" ? ` · ${e.header.result}` : ""}`;
 
 /**
  * The tape of the store a line names: its file's name, with or without the extension — or the one name that begins
@@ -134,7 +134,8 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
       c.say(`Fetching ${address} …`);
       fetch(address)
         .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`no replay at ${address} (${res.status})`))))
-        .then((buffer) => play(tapeFromBytes(new Uint8Array(buffer), address), address))
+        .then((buffer) => tapeFromBytes(new Uint8Array(buffer), address))
+        .then((tape) => play(tape, address))
         .catch(failed);
       return;
     }

@@ -1,0 +1,589 @@
+/*
+ * The watch bar (ui/viewer/view.ts; docs/plan D23): what a viewer has in the place of a player's controls, along
+ * the foot of the screen, in the kit's print — a transport cut from the same field manual as the menus. No box: a
+ * shade of ink for the print to stand on, the timeline a hairline with a gold stroke for its head (the kit's slider,
+ * grown the width of the screen), the marks of what happened as ticks over it, and under it the controls as small
+ * print, each with its key cap on it.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u): the same picture at every size. The HUD of whoever is
+ * followed — which is not of the kit — is lifted clear of it (`#ui.is-watching`).
+ */
+
+/* The bar's height, where the HUD reads it: in the kit's own unit (ui/kit/tokens.css --k-u: the same expression). */
+#ui.is-watching {
+  --watch-bar: calc(clamp(10px, min(1.25vw, 2.2222vh), 64px) * var(--ui-scale, 1) * 5.5);
+}
+
+/* The pointer is the viewer's all the while: on the bar, on the timeline (the page's canvas hides it in a match that is played). */
+body.ui-watching #view {
+  cursor: default;
+}
+
+/* The followed player's HUD stands on the bar, not under it. */
+#ui.is-watching .hud {
+  bottom: var(--watch-bar);
+}
+
+/* What speaks to a player at the controls says nothing to a viewer: the key reminder, the prompts to press a key. */
+#ui.is-watching .hud-keys,
+#ui.is-watching .hud-hint,
+#ui.is-watching .respawn-skip {
+  display: none;
+}
+
+/* Nobody is followed (the free camera): there is nobody's health, weapon or radar to show. */
+#ui.is-watching.is-free .hud {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.spectate {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.spectate > * {
+  position: absolute;
+}
+
+.spectate button,
+.spectate-track,
+.spectate-list {
+  pointer-events: auto;
+}
+
+/* Ink under the print: full at the foot, gone a little over the bar. */
+.spectate-shade {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9.6em;
+  background: linear-gradient(0deg, rgba(var(--k-ink-rgb), 0.94) 0%, rgba(var(--k-ink-rgb), 0.86) 36%, rgba(var(--k-ink-rgb), 0.52) 66%, rgba(var(--k-ink-rgb), 0) 100%);
+}
+
+.spectate-bar {
+  left: 3.4em;
+  right: 3.4em;
+  bottom: 1.25em;
+  text-shadow: var(--k-legible);
+}
+
+/* ------------------------------------------------------------------- line */
+
+.spectate-line {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  height: 2.2em;
+}
+
+/* Play or hold: a plate with the kit's cut corners; the glyph is what a press does. */
+.spectate-play {
+  position: relative;
+  flex: none;
+  width: 2.2em;
+  height: 2.2em;
+  margin: 0;
+  padding: 0;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  background: rgba(var(--k-ink-rgb), 0.8);
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  cursor: pointer;
+  color: var(--k-bone);
+  outline: none;
+  transition:
+    border-color var(--k-fast) ease,
+    color var(--k-fast) ease,
+    background-color var(--k-fast) ease;
+}
+
+.spectate-play:hover,
+.spectate-play:focus-visible {
+  border-color: var(--k-gold);
+  background: rgba(252, 193, 55, 0.14);
+  color: var(--k-gold);
+}
+
+.spectate-play:active {
+  background: var(--k-gold);
+  color: var(--k-ink);
+  transition-duration: 60ms;
+}
+
+/* Running: two bars (a press holds). Held: a wedge (a press lets it run). */
+.spectate-play-glyph {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.74em;
+  height: 0.86em;
+  margin: -0.43em 0 0 -0.37em;
+  background: currentColor;
+  clip-path: polygon(0 0, 36% 0, 36% 100%, 0 100%, 0 0, 64% 0, 100% 0, 100% 100%, 64% 100%, 64% 0);
+}
+
+.spectate[data-held="1"] .spectate-play-glyph {
+  margin-left: -0.3em;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* The time at the head, in the display face: the one figure of the bar. */
+.spectate-now {
+  flex: none;
+  min-width: 2.6em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.62em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone);
+}
+
+.spectate-length {
+  flex: none;
+  min-width: 3.2em;
+  text-align: right;
+  color: var(--k-bone-dim);
+}
+
+/* The timeline. */
+.spectate-track {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+}
+
+.spectate-track[hidden],
+.spectate-length[hidden],
+.spectate-pace[hidden],
+.spectate-list[hidden] {
+  display: none;
+}
+
+.spectate-rail {
+  position: relative;
+  flex: 1;
+  height: 0.7em;
+  background: linear-gradient(var(--k-bone-faint), var(--k-bone-faint)) left center / 100% var(--k-hair) no-repeat;
+}
+
+/* Its two ends: a tick each, as a ruler's. */
+.spectate-rail::before,
+.spectate-rail::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: var(--k-hair);
+  height: 100%;
+  background: var(--k-bone-dim);
+}
+
+.spectate-rail::after {
+  right: 0;
+}
+
+.spectate-fill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: calc(var(--k-hair) * 2);
+  margin-top: calc(var(--k-hair) * -1);
+  background: var(--k-gold);
+  transform: scaleX(var(--at, 0));
+  transform-origin: left center;
+}
+
+.spectate-head {
+  position: absolute;
+  left: calc(var(--at, 0) * 100%);
+  top: 50%;
+  width: 0.3em;
+  height: 1.5em;
+  margin: -0.75em 0 0 -0.15em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.22em, 100% 0, 100% calc(100% - 0.22em), 0 100%);
+  transition: transform var(--k-fast) var(--k-ease);
+}
+
+.spectate-track:hover .spectate-head,
+.spectate-track.is-dragging .spectate-head {
+  background: var(--k-gold-hot);
+  transform: scaleY(1.16);
+}
+
+/* On its way somewhere: the head waits there, dimmed, until the match has caught up. */
+.spectate-track.is-seeking .spectate-head {
+  opacity: 0.55;
+}
+
+/* What happened, over the line: a kill a short tick (heavier where several fell together), a turn of the match a
+   taller one in gold with a cut flag. */
+.spectate-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.spectate-mark {
+  position: absolute;
+  left: calc(var(--at, 0) * 100%);
+  bottom: 50%;
+  width: var(--k-hair);
+  height: 0.52em;
+  margin-left: calc(var(--k-hair) * -0.5);
+  background: var(--k-bone-soft);
+}
+
+.spectate-mark.is-many {
+  width: calc(var(--k-hair) * 2);
+  height: 0.7em;
+  background: var(--k-bone);
+}
+
+.spectate-mark--turn {
+  width: calc(var(--k-hair) * 2);
+  height: 1.05em;
+  background: var(--k-gold);
+}
+
+.spectate-mark--turn::before {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: 0.4em;
+  height: 0.34em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0, 100% 0, 60% 100%, 0 100%);
+}
+
+/* The pointer's line of print: the time there, and what its tick stands for. */
+.spectate-tip {
+  position: absolute;
+  left: calc(var(--at, 0) * 100%);
+  bottom: calc(100% + 0.9em);
+  padding: 0.4em 0.8em 0.36em;
+  border-left: calc(var(--k-hair) * 2) solid var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.92);
+  transform: translateX(-50%);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: var(--k-bone);
+  pointer-events: none;
+}
+
+.spectate-tip[hidden] {
+  display: none;
+}
+
+/* --------------------------------------------------------------- controls */
+
+.spectate-controls {
+  display: flex;
+  align-items: center;
+  gap: 1.9em;
+  height: 1.9em;
+  margin-top: 0.42em;
+}
+
+.spectate-tag {
+  flex: none;
+  width: 4.6em;
+}
+
+.spectate-keys {
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+
+.spectate-keys .k-hint {
+  margin-left: 0;
+}
+
+.spectate .k-key {
+  flex: none;
+  margin-right: 0.42em;
+}
+
+.spectate .k-key + .k-label {
+  margin-left: 0.3em;
+}
+
+/* Something the viewer should know: the alarm's colour, never the accent's. */
+.spectate-warn {
+  margin: 0;
+  color: var(--k-alarm);
+  white-space: nowrap;
+}
+
+.spectate-warn[hidden] {
+  display: none;
+}
+
+.spectate-right {
+  display: flex;
+  align-items: center;
+  gap: 2.3em;
+  margin-left: auto;
+}
+
+/* The paces: the kit's choice, with the keys that turn it at its two ends, as the kit's tabs have theirs. */
+.spectate-pace {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.spectate-pace .k-choice {
+  flex-wrap: nowrap;
+  gap: 0 0.95em;
+  margin: 0 0.5em 0 0.2em;
+}
+
+.spectate-pace .k-seg {
+  min-width: 1.9em;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.spectate-pace .k-seg::after {
+  right: 0;
+}
+
+/* Whom the camera follows, and whose eyes the fog is: a line of print each — the label small, what it is set to in
+   the display face — and a press changes it. */
+.spectate-follow,
+.spectate-fog {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--k-bone);
+  outline: none;
+  text-shadow: inherit;
+}
+
+.spectate-follow .k-label,
+.spectate-fog .k-label {
+  margin-right: 0.9em;
+  transition: color var(--k-fast) ease;
+}
+
+.spectate-follow-name,
+.spectate-fog-value,
+.spectate-row-name {
+  overflow: hidden;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.16em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color var(--k-fast) ease;
+}
+
+.spectate-follow-name {
+  max-width: 9.5em;
+}
+
+.spectate-fog-value {
+  max-width: 10.5em;
+  color: var(--k-bone-soft);
+}
+
+.spectate-fog.is-on .spectate-fog-value {
+  color: var(--k-bone);
+}
+
+.spectate-follow:hover .spectate-follow-name,
+.spectate-follow.is-focus .spectate-follow-name,
+.spectate-fog:hover .spectate-fog-value,
+.spectate-follow:hover .k-label,
+.spectate-follow.is-focus .k-label,
+.spectate-fog:hover .k-label {
+  color: var(--k-gold);
+}
+
+.spectate-fog:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.spectate-fog:disabled:hover .spectate-fog-value,
+.spectate-fog:disabled:hover .k-label {
+  color: inherit;
+}
+
+/* A side's colour: a small cut tile before a name. */
+.spectate-swatch {
+  flex: none;
+  width: 0.56em;
+  height: 0.56em;
+  margin-right: 0.6em;
+  background: var(--side, var(--k-bone-dim));
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+.spectate-swatch[hidden] {
+  display: none;
+}
+
+/* The list opens upward: the kit's chevron, turned to point there. */
+.spectate-chevron {
+  width: 0.4em;
+  height: 0.68em;
+  margin-left: 0.8em;
+  background: var(--k-bone-dim);
+  clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%);
+  transform: rotate(-90deg);
+  transition:
+    transform var(--k-fast) var(--k-ease),
+    background-color var(--k-fast) ease;
+}
+
+.spectate-follow:hover .spectate-chevron,
+.spectate-follow.is-focus .spectate-chevron {
+  background: var(--k-gold);
+  transform: rotate(-90deg) translateX(0.2em);
+}
+
+/* ------------------------------------------------------------------- list */
+
+/* Who is in the match, over the bar's right end: a card of ink with the kit's gold stroke beside it. */
+.spectate-list {
+  right: 3.4em;
+  bottom: 6.4em;
+  width: 23em;
+  padding: 0.9em 1.3em 0.8em 1.6em;
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.95) 0%, rgba(var(--k-ink-rgb), 0.9) 70%, rgba(var(--k-ink-rgb), 0.82) 100%);
+  clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 0.8em, 100% 100%, 0 100%);
+  animation: spectate-list-in 180ms var(--k-ease) both;
+}
+
+.spectate-list::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.7em;
+  bottom: 0.7em;
+  width: 0.26em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.26em, 100% 0, 100% calc(100% - 0.26em), 0 100%);
+}
+
+.spectate-list-title {
+  margin: 0 0 0.5em;
+}
+
+.spectate-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 1.72em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--k-bone);
+  opacity: 0.66;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease,
+    transform var(--k-fast) var(--k-ease);
+}
+
+.spectate-row .k-key {
+  margin-right: 0.9em;
+}
+
+/* (Past the tenth there is no number key: the place of its cap is kept, empty.) */
+.spectate-nokey {
+  visibility: hidden;
+}
+
+.spectate-row-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.spectate-row-side {
+  flex: none;
+  margin-left: 1em;
+  letter-spacing: 0.18em;
+}
+
+/* Down: its name struck, as a list's is. */
+.spectate-row.is-down .spectate-row-name {
+  text-decoration: line-through;
+  text-decoration-thickness: var(--k-hair);
+  color: var(--k-bone-dim);
+}
+
+.spectate-row:hover {
+  opacity: 1;
+  transform: translateX(0.25em);
+}
+
+/* The one followed: gold, the one thing lit. */
+.spectate-row.is-focus {
+  opacity: 1;
+  color: var(--k-gold);
+}
+
+.spectate-row.is-focus .k-key {
+  border-color: var(--k-gold);
+  color: var(--k-gold);
+}
+
+.spectate-row:active {
+  color: var(--k-gold-hot);
+}
+
+.spectate-row--free {
+  margin-top: 0.5em;
+  padding-top: 0.5em;
+  height: 2.22em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+@keyframes spectate-list-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+
+/* The shot harness's page: the picture as it settles, nothing in motion. */
+.spectate.is-still,
+.spectate.is-still *,
+.spectate.is-still *::before,
+.spectate.is-still *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* (The word beside the play key changes with what it does: its place is kept, so nothing beside it moves.) */
+.spectate-play-word {
+  min-width: 4.4em;
+}

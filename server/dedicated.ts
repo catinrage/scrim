@@ -37,10 +37,17 @@
  * token — judged here, a few wrong tries a minute an address), run between
  * two ticks and answered to that client alone.
  *
+ * **Its replays** (docs/plan D23): every match is recorded from its first
+ * tick, a tape a match — the next match, a restart, an hour of one that never
+ * ends each begins another —, and written to its folder of replays as it ends
+ * (server/taping.ts, server/replays.ts: the newest `sv.replays_keep` stay); a
+ * player fetches the one it played (`replay.get`: server/admin/runs-replays.ts).
+ *
  * It logs who came, who was refused, who is in and who left, when a match
  * ends and begins, and what its console changed. No DOM, no client code, no
  * clock and no socket of its own.
  */
+import { BUILD, buildLabel } from "../src/core/build-info";
 import { dictionary } from "../src/net/wire/dictionary";
 import { mapById, mapSuits, MAPS } from "../src/maps";
 import type { Closing, LinkEnd } from "../src/net/link";
@@ -65,6 +72,8 @@ import type { ServerConfig } from "./config";
 import { oneLine } from "./log-line";
 import { HOST_BACK_S, MatchClock } from "./match-clock";
 import { recipeOf, seatsFor } from "./match-make";
+import { ServerReplays, type ReplayDisk } from "./replays";
+import { Sitting } from "./taping";
 
 export interface DedicatedOptions {
   /** A line of the server's log. */
@@ -91,6 +100,11 @@ export interface DedicatedOptions {
   readonly quit?: () => void;
   /** The text of the file of commands `name` beside the server (`exec`), or null: none. Absent: no file is read. */
   readonly readFile?: (name: string) => string | null;
+  // appended (docs/plan D23: its replays)
+  /** The folder of replays `dir` names (server/replay-disk.ts on the disk; a test's in memory). Absent: none — its matches are recorded, and fetched while they run, but no file is written. */
+  readonly replayDisk?: (dir: string) => ReplayDisk;
+  /** The host's clock as a date (a replay's). Absent: the system's. */
+  readonly date?: () => Date;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -160,12 +174,16 @@ export class Dedicated implements AdminHost {
   private elapsed = 0;
   private levels = 0;
   private closing = false;
+  /** The replays it keeps (its folder), and the tape of the match that runs (server/replays.ts, server/taping.ts). */
+  readonly replays: ServerReplays;
+  private taping!: Sitting;
 
   constructor(
     readonly config: ServerConfig,
     private readonly o: DedicatedOptions,
   ) {
-    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter };
+    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic };
+    this.replays = new ServerReplays(config.replays !== "" && o.replayDisk ? o.replayDisk(config.replays) : null, { keep: () => this.settings.replaysKeep, log: (line) => this.o.log(line) });
     this.guard = new RconGuard(o.now ?? (() => this.elapsed));
     this.remote = new RemoteConsole(this.guard);
     this.clock = new MatchClock({
@@ -197,6 +215,16 @@ export class Dedicated implements AdminHost {
     return this.current;
   }
 
+  /** The tape of the match that runs: its sitting's (server/taping.ts). */
+  get sitting(): Sitting {
+    return this.taping;
+  }
+
+  /** Who client `seat` is, as the replays know their players: its address and its name. */
+  playerKey(seat: SeatView): string {
+    return `${this.addressOf(seat)}\n${seat.name ?? ""}`;
+  }
+
   /** The seats a side now (`bot.quota`, `bot.add`, `bot.kick`). */
   get seats(): readonly number[] {
     return this.seatCounts;
@@ -217,6 +245,8 @@ export class Dedicated implements AdminHost {
       },
     });
     const filter = interestFilter<SeatView>();
+    // (Each match's tape, as the next begins: the sitting's to write — server/taping.ts.)
+    let sitting: Sitting | null = null;
     const match: MatchServer = new MatchServer(recipe, {
       filter,
       // Nobody is sent the server's own; what a client only watches travels at its precision unless told otherwise.
@@ -232,9 +262,20 @@ export class Dedicated implements AdminHost {
       info: () => this.info(),
       console: (seat, request) => this.remote.push(match, seat, request),
       cheats: () => this.settings.cheats,
+      // Recorded from its first tick (docs/plan D23): the recipe, its map by id (server/taping.ts makes the file).
+      record: { ...recipe, map: this.map },
+      tapeEnds: (tape, why) => sitting?.ended(tape, why),
       ...(this.o.now ? { now: this.o.now } : {}),
       ...(this.o.random ? { random: this.o.random } : {}),
     });
+    sitting = new Sitting(match, {
+      replays: this.replays,
+      build: buildLabel(BUILD),
+      now: this.o.date ?? (() => new Date()),
+      log: (line) => this.o.log(line),
+      seated: () => match.joined.filter((s) => !s.waiting && s.soldier >= 0).map((s) => this.playerKey(s)),
+    });
+    this.taping = sitting;
     match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     this.seating = seating;
     return match;
@@ -303,6 +344,8 @@ export class Dedicated implements AdminHost {
       return { refused: seated.message };
     }
     this.clock.takeSide(key);
+    // (Who played in the sitting: a guest may fetch its replay.)
+    this.taping.seat(this.playerKey(seat));
     const plays = teamDef(sim.state, seated.team).name;
     this.o.log(`ready: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
     this.links.get(seat)?.awaited?.();
@@ -335,7 +378,8 @@ export class Dedicated implements AdminHost {
   }
 
   private info(): ServerInfo {
-    return { name: this.settings.name, mapHash: this.mapHash, players: this.seating.count, maxPlayers: this.settings.maxPlayers, ...(this.settings.cheats ? { cheats: true } : {}) };
+    // (It records every match: a player may fetch the one it plays — `replays`.)
+    return { name: this.settings.name, mapHash: this.mapHash, players: this.seating.count, maxPlayers: this.settings.maxPlayers, ...(this.settings.cheats ? { cheats: true } : {}), replays: true };
   }
 
   // ------------------------------------------------------------------ time
@@ -370,8 +414,14 @@ export class Dedicated implements AdminHost {
     this.remote.run(this);
     this.clock.pass(realSeconds);
     this.settle();
-    if (this.paused) return 0;
+    // (A match that waits makes no tick, but the replays on their way go on.)
+    if (this.paused) {
+      this.current.files.pump(realSeconds);
+      return 0;
+    }
     const made = this.current.advance(realSeconds);
+    // A match that ended has its replay written, once its turn is over (server/taping.ts).
+    this.taping.settle();
     const sim = this.current.sim;
     // A pause asked for in a round of Strike begins as the next freeze does (CS2's mp_pause_match).
     if (strikeOf(sim.state)?.phase === "freeze") {
@@ -463,6 +513,8 @@ export class Dedicated implements AdminHost {
     this.seatCounts = seatsFor(mode, sameSides ? this.seatCounts : []);
     this.clock.changed(sides, this.config.hosted);
     this.stood = 0;
+    // (The sitting that ends is written as it stands.)
+    this.taping.close();
     this.current = this.makeMatch((this.config.seed ?? this.o.seed ?? 0) + ++this.levels);
     this.held = false;
     this.settle();
@@ -504,6 +556,7 @@ export class Dedicated implements AdminHost {
     if (this.closing) return;
     this.closing = true;
     this.o.log(`closing: ${why.reason || "the match has ended"}`);
+    this.taping.close();
     this.current.close(why);
   }
 }

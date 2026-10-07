@@ -4,6 +4,8 @@
  */
 import type { ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
+import type { Tape } from "../replay/tape";
+import type { TapeEnd } from "./match-tapes";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
 import type { SeatView, ShareFilter } from "./seat";
@@ -107,4 +109,11 @@ export interface ServerOptions {
    * operator is held to the mode's tools and rules as everyone is, and nobody's debug operation is taken.
    */
   readonly harness?: boolean;
+  // appended (docs/plan D23: a tape a match — src/server/match-tapes.ts)
+  /**
+   * A tape a match (with `record`): as a match begins — by its mode's word, by a restart — or the tape is full, the
+   * tape so far ends and is handed here (`why`), and the next begins at the sim as it stands (between two ticks). Absent:
+   * one tape for the server's life, which stops when it is full.
+   */
+  readonly tapeEnds?: (tape: Tape, why: TapeEnd) => void;
 }

@@ -31,7 +31,7 @@ import type { ModeHudView } from "./mode-hud";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
 import { copyText } from "./pause/hosting";
 import { PauseView } from "./pause/view";
-import { initialResults, reduceResults, REMOTE_RESULT_OPTIONS, RESULT_OPTIONS, type ResultOption, type ResultsAction, type ResultsState } from "./results";
+import { initialResults, reduceResults, resultOptions, sameOptions, type ResultChoice, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
 
@@ -76,8 +76,12 @@ export class MatchScreens {
   private settings: SettingsScreen | null = null;
   /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
   private results: ResultsState = initialResults();
-  /** What the match's end offers here: play again and the way out — the way out alone on a server elsewhere. */
-  private readonly options: readonly ResultOption[];
+  /**
+   * What the match's end offers here (ui/results.ts `resultOptions`): play again, the replay and the way out — on a
+   * server elsewhere its replay to download, and the way out —, asked afresh as the results come up and while they
+   * show (a match's tape may have been lost since; a download moves on).
+   */
+  private options: readonly ResultOption[] = [];
   private readonly nav: NavDevices;
   private readonly sounds: UiSounds;
   private readonly previews: Previews;
@@ -97,12 +101,11 @@ export class MatchScreens {
     this.previews = new Previews(() => ctx.audio ?? null);
     // Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
     this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true });
-    this.options = ctx.remote ? REMOTE_RESULT_OPTIONS : RESULT_OPTIONS;
     // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
     const hosted = session?.hosting ?? null;
     this.addresses = hosted ? giveAddresses(hosted) : [];
     this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
-    if (session?.menu) o.mode.offer(this.options, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
+    this.offer();
     this.nav = new NavDevices({
       act: (action) => this.navAct(action),
       device: (device) => this.setDevice(device),
@@ -143,6 +146,7 @@ export class MatchScreens {
       settings.setDevice(this.nav.device);
       settings.show();
     } else this.settings?.hide();
+    if (layer === "results" && before !== "results") this.offer();
     this.o.mode.showActions(layer === "results");
     // (Back from the pause menu the way on is where it was left.)
     if (layer === "results" && before !== "results") this.o.mode.setActionFocus(this.results.focus, this.nav.device !== "pointer");
@@ -152,6 +156,8 @@ export class MatchScreens {
   update(input: Pick<InputSource, "pressed">, realDt: number): void {
     this.nav.update(input, realDt);
     this.settings?.update();
+    // (A download under way says how far it is.)
+    if (this.host.layer() === "results") this.offer();
     const to = this.holdFor(this.host.layer());
     this.held = this.o.still ? to : this.held + (to - this.held) * Math.min(1, realDt * HOLD.rate);
     if (Math.abs(to - this.held) < 0.004) this.held = to;
@@ -219,8 +225,44 @@ export class MatchScreens {
     this.o.mode.setActionFocus(step.state.focus, this.nav.device !== "pointer");
     for (const effect of step.effects) {
       if (effect.type === "sound") this.sounds.play(effect.sound);
-      else if (effect.option === "again") this.host.restartMatch();
-      else this.ctx.host?.leave();
+      else this.chooseResult(effect.option);
+    }
+  }
+
+  /** The way on from the match's end, as it stands now: offered under the mode's banner where the page has a menu to go back to. */
+  private offer(): void {
+    const session = this.ctx.host;
+    if (!session?.menu) return;
+    const replays = session.replays;
+    const options = resultOptions({
+      remote: this.ctx.remote === true,
+      canWatch: replays?.can === true,
+      watching: replays?.watching === true,
+      canPlayAgain: replays?.canPlayAgain === true,
+      canDownload: replays?.canDownload === true,
+      downloaded: replays?.downloaded ?? null,
+    });
+    if (sameOptions(options, this.options)) return;
+    this.options = options;
+    this.results = { focus: Math.min(this.results.focus, options.length - 1) };
+    this.o.mode.offer(options, { point: (option) => this.resultsAct({ type: "point", option }), press: (option) => this.resultsAct({ type: "press", option }) });
+    this.o.mode.setActionFocus(this.results.focus, false);
+  }
+
+  /** What a way on does: the session's own (client/session; its replays: client/session/replays.ts). */
+  private chooseResult(option: ResultChoice): void {
+    const session = this.ctx.host;
+    switch (option) {
+      case "again":
+        return this.host.restartMatch();
+      case "watch":
+        return void session?.replays?.watch();
+      case "play":
+        return void session?.replays?.playAgain();
+      case "download":
+        return void session?.replays?.download?.();
+      case "leave":
+        return void session?.leave();
     }
   }
 

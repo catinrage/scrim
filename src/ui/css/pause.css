@@ -14,8 +14,8 @@
 }
 
 /* Behind a match's result (the mode's banner at the centre, with its way on) the frame is held as well: the HUD steps
-   back, all but the mode's own bar — the final score — and the banner. */
-#ui.has-result > :not(.mode-banner):not(.mode-bar) {
+   back, all but the mode's own bar — the final score — and the banner (and a viewer's bar: its head can be put back). */
+#ui.has-result > :not(.mode-banner):not(.mode-bar):not(.spectate) {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 240ms ease;

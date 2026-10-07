@@ -13,6 +13,11 @@
  *   `playAgain` is then the way back to a match like the one it came from.
  * - **A tape of the store watched** (`watchTape`: the menu's Replays, the
  *   console's `replay`): played as any match is opened.
+ * - **A server's tape fetched** (`download`: the results' "Download the
+ *   replay"; the console's `replay_get` alike): a match on a server elsewhere
+ *   is the server's to record (docs/plan D23) — asked for, it comes a piece at
+ *   a time (client/net/tape-fetch.ts), and whatever comes whole is kept in the
+ *   player's store by hand.
  *
  * A replay is a match like any other to the session — a plan that brings a
  * replay, opened behind the curtain — but nothing of it is recorded or kept.
@@ -37,9 +42,14 @@ export interface ReplaysHost {
 
 export type { WatchedTape } from "../replay-driver";
 
+/** How a replay asked of a match's server stands (see `downloaded`). */
+type Asked = { readonly game: Game; refused: string | null; kept: string | null };
+
 export class SessionReplays implements MatchReplays {
   /** While a replay is watched that came from a match this page played: that match's plan (`playAgain`); null: none. */
   private back: MatchPlan | null = null;
+  /** The replay last asked of a match's server (null: none, or of a match that is gone). */
+  private asked: Asked | null = null;
 
   constructor(
     /** The player's replays (absent: this page keeps none — a match can still be watched again while it runs). */
@@ -83,6 +93,40 @@ export class SessionReplays implements MatchReplays {
     return this.canPlayAgain && this.host.play(this.back!);
   }
 
+  get canDownload(): boolean {
+    const game = this.host.game();
+    return this.keeper !== undefined && game !== null && !game.backdrop && game.remote && game.driver.fetches !== undefined && game.admin?.info?.replays === true;
+  }
+
+  /** Ask the match's server for its replay (its console's `replay_get`): whatever comes whole is kept (`frame`). */
+  download(): boolean {
+    const game = this.host.game();
+    const admin = game?.admin;
+    if (!game || !admin || !this.canDownload) return false;
+    // (Asked once: while it is on its way, and once it is kept — asked again only after it was refused.)
+    const before = this.asked?.game === game ? this.asked : null;
+    if (before && before.refused === null && game.driver.fetches?.latest?.refused === undefined) return false;
+    const asked: Asked = { game, refused: null, kept: null };
+    this.asked = asked;
+    admin.run("replay_get", (lines) => {
+      const fail = lines.find((l) => l.kind === "error");
+      if (fail) asked.refused = fail.text;
+    });
+    return true;
+  }
+
+  get downloaded(): string | null {
+    const asked = this.asked;
+    const game = this.host.game();
+    if (!asked || asked.game !== game) return null;
+    if (asked.kept !== null) return asked.kept;
+    if (asked.refused !== null) return asked.refused;
+    const latest = game.driver.fetches?.latest;
+    if (latest?.refused) return latest.refused;
+    if (!latest || latest.done || latest.size <= 0) return "Asking the server…";
+    return `Downloading… ${Math.floor((latest.got / latest.size) * 100)} %`;
+  }
+
   /** Keep the tape of the match that runs by the player's own hand: its entry in the store, or why not, in a sentence. */
   keep(): Promise<Saved> {
     const game = this.host.game();
@@ -101,9 +145,25 @@ export class SessionReplays implements MatchReplays {
     if (plan && plan.replay === undefined) this.keeper?.began(game);
   }
 
-  /** Once a frame of a match: a tape that has filled says so. */
+  /** Once a frame of a match: a tape that has filled says so; a server's replay that came whole is kept. */
   frame(game: Game): void {
     this.keeper?.frame(game);
+    const came = game.driver.fetches?.drain();
+    if (came && came.length > 0) for (const tape of came) void this.keepFetched(game, tape.bytes);
+  }
+
+  /** A replay a server sent: kept by hand in the player's store, and said — to whatever asked, and in the game's log. */
+  private async keepFetched(game: Game, bytes: Uint8Array): Promise<void> {
+    const store = this.keeper?.store;
+    if (!store) return;
+    const saved = await store.save(bytes, true).catch(() => ({ refused: "It could not be kept." }) as Saved);
+    const asked = this.asked?.game === game ? this.asked : null;
+    if (saved.refused !== undefined) {
+      if (asked) asked.refused = `Not kept: ${saved.refused}`;
+      return this.keeper?.warn(`The server's replay was not kept: ${saved.refused}`);
+    }
+    if (asked) asked.kept = "In your Replays";
+    this.keeper?.note(`Replay kept: ${saved.header.modeName} on ${saved.header.mapName}, from the server.`);
   }
 
   /** The match ended by its mode's own word: its tape is kept as it stands here. */

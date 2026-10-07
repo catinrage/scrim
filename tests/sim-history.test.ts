@@ -19,6 +19,7 @@ import { roomAt } from "../src/sim/world/blockers";
 import { emplacement, emplacementSim, NEST, pressUse } from "./emplacement-fixtures";
 import { addAt, cmd, hold, of, runTicks, type Logged } from "./sim-fixtures";
 import { ticks, WARP_YARD } from "./warp-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const GLASS = BACKSTEP_HOURGLASS.id;
 /** The worn slot the hourglass takes (WORN_SLOTS' index: `Command.equip`). */
@@ -143,7 +144,7 @@ describe("the rewind", () => {
     expect([s.x, s.y]).toEqual([then.x, then.y]);
     expect(s.vx).toBeCloseTo(v.vx, 9);
     expect(s.vx).toBeGreaterThan(3);
-    expect(s.aim).toBeCloseTo(0.7, 9);
+    expect(s.aim).toBeCloseTo(onAim(0.7), 9);
     // The way it came: from where it lands to its newest sample (the beat before it left), a point a beat.
     const path = w!.path!;
     expect(path.length).toBe((ticks(3) / HISTORY_EVERY) * 2);

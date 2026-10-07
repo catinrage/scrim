@@ -21,6 +21,7 @@ import { AIM_HEIGHT } from "../src/sim/types";
 import { PORTAL_YARD, yardPair } from "./portal-fixtures";
 import { addAt, arm, cmd, of, rangeSim, runTicks, setRules, type Logged } from "./sim-fixtures";
 import { withTestDefs } from "./test-defs";
+import { onAim } from "./grid-fixtures";
 
 const WARD = MIRROR_WARD.id;
 const CARBINE = ITEMS.get("carbine").fire as HitscanAction;
@@ -336,7 +337,7 @@ describe("what flies and a plate that reflects", () => {
     expect(back).toMatchObject({ soldierId: bearer.id, attackerId: shooter.id, item: WARD, source: "rpg7", what: "projectile", bounce: 1 });
     expect(back!.x).toBeCloseTo(20.05, 2);
     // (A rocket's motor wobbles a little: it does not fly dead straight.)
-    expect(back!.out).toBeCloseTo(mirrorOf(back!.angle, W), 9);
+    expect(back!.out).toBeCloseTo(mirrorOf(back!.angle, onAim(W)), 9);
     expect(Math.abs(back!.out)).toBeCloseTo(Math.PI, 1);
     // No blast at the ward: it flew back west and went off on its own launcher.
     const booms = of(log, "explode");

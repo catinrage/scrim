@@ -450,7 +450,7 @@ body.shell-on #view {
 
 /* ---------------------------------------------------------------- layers */
 
-/* The settings page (ui/settings) over the menu: the menu steps back, and its own side of ink gives way to the page's. */
+/* A page over the menu (ui/shell/pages.ts: Settings, Replays): the menu steps back, and its own side of ink gives way to the page's. */
 .shell-brand,
 .shell-col,
 .shell-feed,
@@ -458,14 +458,14 @@ body.shell-on #view {
   transition: opacity var(--k-mid) ease;
 }
 
-.shell[data-layer="settings"] .shell-brand,
-.shell[data-layer="settings"] .shell-col,
-.shell[data-layer="settings"] .shell-feed,
-.shell[data-layer="settings"] .shell-foot {
+.shell:not([data-layer="menu"]) .shell-brand,
+.shell:not([data-layer="menu"]) .shell-col,
+.shell:not([data-layer="menu"]) .shell-feed,
+.shell:not([data-layer="menu"]) .shell-foot {
   opacity: 0;
 }
 
-.shell[data-layer="settings"] .shell-col {
+.shell:not([data-layer="menu"]) .shell-col {
   visibility: hidden;
 }
 
@@ -474,8 +474,8 @@ body.shell-on #view {
   transition: opacity var(--k-mid) ease;
 }
 
-.shell[data-layer="settings"] .shell-scrim,
-.shell[data-layer="settings"] .shell-marks {
+.shell:not([data-layer="menu"]) .shell-scrim,
+.shell:not([data-layer="menu"]) .shell-marks {
   opacity: 0;
 }
 

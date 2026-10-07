@@ -20,6 +20,7 @@ import { matchOf } from "../src/sim/teams/match";
 import { isFrozen, modeById, modeHasTools, modeLinks } from "../src/sim/teams/modes";
 import { addAt, cmd, of, RANGE, runTicks } from "./sim-fixtures";
 import { goLive, kill, playRounds, QUICK, sides, strike, STRIKE_YARD, strikeSim, ticks, until, winRound } from "./strike-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const scores = (sim: Sim): number[] => sim.state.teams.map((t) => t.score);
 
@@ -88,7 +89,8 @@ describe("the freeze", () => {
   test("standing by, a soldier still switches what it holds; the bots stand and do not think", () => {
     const sim = strikeSim({ ...QUICK, freezeTime: 2 }, { rules: { botsAi: true } });
     const me = addAt(sim, 3.5, 3.5, { team: 0 });
-    const bot = addAt(sim, 30.5, 3.5, { team: 1, isBot: true, aim: Math.PI });
+    // (An aim on the grid the sim holds one to — sim/command.ts —: standing still keeps it to the bit.)
+    const bot = addAt(sim, 30.5, 3.5, { team: 1, isBot: true, aim: onAim(Math.PI) });
     const at = { x: bot.x, y: bot.y, aim: bot.aim };
     runTicks(sim, ticks(1.5), (i) => new Map([[me.id, cmd({ slot: i === 0 ? 2 : -1 })]]));
     expect(held(me)?.def).toBe("knife");

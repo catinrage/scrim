@@ -77,6 +77,7 @@ import { keyLabels, relabelKeys } from "./key-labels";
 import { Radar } from "./radar";
 import { absentRows, RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
+import { ViewerBar } from "./viewer/bar";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
@@ -125,6 +126,10 @@ export class GameUi {
   private readonly screens: MatchScreens;
   /** The frame is held behind a result (the root's `has-result`). */
   private resultHeld = false;
+  /** A match that is watched, not played (`ClientContext.watch`: a replay): the viewer's bar in the place of a player's controls (ui/viewer); null: it is played. */
+  private readonly viewer: ViewerBar | null;
+  /** Watching, nobody is followed (the free camera): there is no soldier's HUD to show (the root's `is-free`). */
+  private free = false;
   /** What the match's server has said to everyone that the feed has shown, and of which server's console (client/net/server-console.ts). */
   private saidSeen = 0;
   private saidBy: unknown = null;
@@ -213,6 +218,11 @@ export class GameUi {
     this.picker = new ControlPicker(root, ctx, { take: (id) => this.take(id) });
     // (The shot harness's page: nothing of the menus animates.)
     this.screens = new MatchScreens(root, ctx, { profile: this.profile, mode: this.mode, still: manual }, { layer: () => this.layer, setLayer: (layer) => this.setLayer(layer), restartMatch: () => this.restartMatch() });
+    // A viewer's hands are on the bar, and the pointer is theirs all the while (the page's `ui-watching`: its own mark —
+    // `ui-cursor` says a menu is up).
+    this.viewer = ctx.watch ? new ViewerBar(root, ctx, ctx.watch, manual) : null;
+    root.classList.toggle("is-watching", this.viewer !== null);
+    document.body.classList.toggle("ui-watching", this.viewer !== null);
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
     // (A guest of a server has no sandbox panel: its key is not on the reminder.)
@@ -270,7 +280,7 @@ export class GameUi {
     if (input.pressed("pause")) this.key("pause");
     // (The sandbox's panel is its match's operator's — a guest of a server has none to open — and no part of a mode
     // without the sandbox's tools: docs/plan D22.)
-    if (input.pressed("panel") && !ctx.guest && toolsOn(ctx.sim.state)) this.key("panel");
+    if (input.pressed("panel") && !ctx.guest && !this.viewer && toolsOn(ctx.sim.state)) this.key("panel");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
     // The session's join screen is over the match (its server's link is lost): whatever menu was up here steps away.
     if (ctx.host?.screen === "failed" && this.layer !== "none") this.setLayer("none");
@@ -280,6 +290,8 @@ export class GameUi {
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
     // The kit's screens hear their devices, and ease the hold of the frame behind them (real time: a pause stops the clock).
     this.screens.update(input, frame.realDt);
+    // The viewer's bar has the keys and the buttons while no menu is up.
+    this.viewer?.update(input, frame.realDt, this.layer === "none");
     // Behind a result at the centre the frame is held too: the HUD steps back but for the mode's own bar and banner
     // (css/pause.css; a result that is a caption under the scene holds nothing — known once its banner is up).
     const result = this.layer === "results" && this.screens.holds(this.layer);
@@ -322,6 +334,7 @@ export class GameUi {
 
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
     const me = ownSoldier(ctx.sim, ctx.localId);
+    if (this.viewer && this.free !== !me) this.root.classList.toggle("is-free", (this.free = !me));
     const hold = this.screens.hold;
     if (hold > 0) out.post.hold = Math.max(out.post.hold ?? 0, hold);
     // Measure the view before this frame's writes: a size read after them forces a style recalc.
@@ -449,6 +462,8 @@ export class GameUi {
 
   /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
   private controlStatus(ctx: ClientContext): string[] {
+    // (Watched, nobody is anybody: the bar says whom the camera follows.)
+    if (this.viewer) return [];
     const home = ctx.homeId ?? ctx.localId;
     const now = home === ctx.localId ? undefined : ownSoldier(ctx.sim, ctx.localId);
     return now ? [`As ${now.name}`] : [];
@@ -464,13 +479,14 @@ export class GameUi {
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("blur", this.onBlur);
     this.screens.dispose();
+    this.viewer?.dispose();
     this.gpu.dispose();
     this.targeting.dispose();
     this.droneFeed.dispose();
     this.airLock.dispose();
-    document.body.classList.remove("ui-cursor");
+    document.body.classList.remove("ui-cursor", "ui-watching");
     this.root.replaceChildren();
-    this.root.classList.remove("is-live", "has-panel", "has-screen", "has-result");
+    this.root.classList.remove("is-live", "has-panel", "has-screen", "has-result", "is-watching", "is-free");
   }
 
   /** World → CSS px on a w × h view (null well off screen). */
@@ -621,7 +637,8 @@ export class GameUi {
    */
   private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number, me: KnownSoldier): Point | null {
     const input = ctx.input;
-    const at = input.mouseInside ? { x: input.mouseX, y: input.mouseY } : proj.toScreen(frame.aim.x, frame.aim.y, height);
+    // (Watched, the crosshair is where whoever is followed aimed: the pointer is the viewer's own.)
+    const at = input.mouseInside && !this.viewer ? { x: input.mouseX, y: input.mouseY } : proj.toScreen(frame.aim.x, frame.aim.y, height);
     const punch = livePunch(me.id);
     if (!at || punch === 0) return at;
     const body = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);

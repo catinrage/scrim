@@ -16,6 +16,7 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { addAt, arm, cmd, hold, of, rangeSim, runTicks, type Logged } from "./sim-fixtures";
+import { onAim } from "./grid-fixtures";
 
 const E = 0;
 const ticks = (s: number): number => Math.round(s / TICK_DT);
@@ -121,7 +122,7 @@ describe("the stun, and the numbness after it", () => {
     expect(isHeld(foe)).toBe(false);
     expect(of(after, "statusEnd").find((e) => e.targetId === foe.id && e.status === "stunned")).toBeDefined();
     expect(foe.y).toBeLessThan(at.y - 0.3);
-    expect(foe.aim).toBeCloseTo(-Math.PI / 2, 6);
+    expect(foe.aim).toBe(onAim(-Math.PI / 2));
   });
 
   test("it lasts 3 s to the tick, then numb 2.5 s: a second hit meanwhile does nothing but its 5; after it, stunned again", () => {

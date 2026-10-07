@@ -116,6 +116,9 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     ...Object.entries(setup.rules ?? {}).map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),
     // (Its periodic line on its ticks is a dedicated server's operator's to read: nobody reads this one's.)
     "--log-every=0",
+    // Its matches' replays: a folder of the profile's of their own (it runs in the profile's folder), apart from the
+    // player's — whoever played fetches them from the results screen, the host too (server/replays.ts).
+    "--replays=server-replays",
   ];
 }
 

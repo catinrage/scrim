@@ -118,6 +118,9 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
   // ---- the bots
   cmd({ id: "bot.add", group: "bots", may: OPERATOR, args: [{ name: "side", type: "side", optional: true }], help: "One more bot, on that side (the smaller one unless said): a seat more.", aliases: ["bot_add"] }),
   cmd({ id: "bot.kick", group: "bots", may: OPERATOR, args: [{ name: "bot", type: "who", optional: true, rest: true }], help: "Take a bot out by its name, or all of them (the newest unless said): a seat fewer.", aliases: ["bot_kick"] }),
+  // ---- the replays (docs/plan D23: server/replays.ts)
+  cmd({ id: "replays", group: "server", may: ANYONE, args: [], help: "The replays this server keeps, newest first: what was played, how long, how it ended — those you played in, unless sv.replays_public." }),
+  cmd({ id: "replay.get", group: "server", may: ANYONE, args: [{ name: "replay", type: "text", optional: true }], help: "Fetch a replay into your Replays: the match being played (none named), or one of the list by its number or its name — one you played in, unless sv.replays_public.", aliases: ["replay_get"] }),
 );
 
 const sv = (def: Omit<AdminVarDef, "group">): AdminVarDef => ({ group: "sv", ...def });
@@ -138,6 +141,8 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
   startup("sv.compress", "What is sent is deflated (--compress).", "set at the start only"),
   startup("sv.exact", "Every field is sent to the bit (--exact).", "set at the start only"),
   startup("sv.log_every", "Seconds between two lines of the log on its ticks and its traffic (--log-every).", "set at the start only"),
+  sv({ id: "sv.replays_keep", help: "How many replays of its matches the server keeps in its folder, the newest (0: none are written).", takes: "0 to 1000" }),
+  sv({ id: "sv.replays_public", help: "Anyone may fetch any of the server's replays (off: a player, only those it played in).", takes: "on or off" }),
   { id: "bot.quota", group: "bot", help: "How many soldiers the match keeps, people and bots, shared among the sides: bots come and go to make it so.", takes: "0 to 64", aliases: [{ name: "bot_quota" }] },
   { id: "bot.difficulty", group: "bot", help: "How well the bots fight (CS2's 0 to 3 too).", takes: "easy, normal, hard or expert (0 to 3)", aliases: [{ name: "bot_difficulty" }] },
 );

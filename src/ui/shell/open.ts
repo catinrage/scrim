@@ -15,6 +15,7 @@ import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { SettingsHost } from "../../client/config/host";
 import { browserStorage, SettingsStore } from "../../client/config/store";
 import { cleanName, DEFAULT_NAME, NAME_SETTING, RecentServers } from "../../client/join/recent";
+import type { ReplayStore } from "../../client/replays/store";
 import type { ShellState } from "./model";
 import { withoutSetup } from "./setup";
 import { Shell } from "./shell";
@@ -30,9 +31,10 @@ const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("
 /**
  * `profile`: the page's settings, live (src/main.ts makes them); absent, one over the page's storage — none on the
  * shot harness's page (`?manual`), which remembers nothing. `servers`: what the page remembers of joining servers
- * (the menu's Join lists it); absent, the page's storage is asked.
+ * (the menu's Join lists it); absent, the page's storage is asked. `replays`: the player's replays (the menu's
+ * Replays lists them); absent, the menu has no such entry.
  */
-export function prepareShell(params: URLSearchParams, profile?: SettingsHost, servers?: RecentServers): MenuPort {
+export function prepareShell(params: URLSearchParams, profile?: SettingsHost, servers?: RecentServers, replays?: ReplayStore): MenuPort {
   // The shot harness's page (`?manual`) remembers nothing and animates nothing, as its HUD does.
   const manual = params.has("manual");
   const host = profile ?? new SettingsHost(new SettingsStore(manual ? null : browserStorage()));
@@ -44,6 +46,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
   if (host.isDefault(NAME_SETTING) && recent.name !== DEFAULT_NAME) host.set(NAME_SETTING, recent.name);
   // Where the menu was left, for the next time it opens (the player comes back from a match).
   let state: ShellState | undefined;
+  // … and whether it was left to watch a tape of its Replays page: the menu that follows opens on that page.
+  let onReplays = false;
   return {
     backdrop: (stage) => {
       // What the player changed in a match's settings page since (the volumes, the quality) is theirs here too.
@@ -65,7 +69,11 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         play,
         page,
         state,
-        keep: (s) => (state = s),
+        keep: (s, watched) => {
+          state = s;
+          onReplays = watched;
+        },
+        ...(replays ? { replays, onReplays } : {}),
         // (Read as the menu opens: a server joined since is on the list when the player comes back.)
         join: {
           recent: recent.list(),

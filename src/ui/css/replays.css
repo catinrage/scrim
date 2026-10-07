@@ -1,0 +1,344 @@
+/*
+ * The Replays page (ui/replays/view.ts; docs/plan D23), over the main menu's live scene: a page of the same field
+ * manual as the settings page, whose frame it takes whole (css/settings.css: the side of ink, the column on the
+ * menu's margins, the head on its rule, the rows' viewport and its bar, the line of help, the foot) — what is its
+ * own is here: a tape as two lines of print under a hairline, what was played in the display face and how it ended
+ * at the line's end; under them when, how long and who, in small print; and, on the tape in focus alone, what can be
+ * done with it. Gold is the tape in focus, and of its actions the one Enter does.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u).
+ */
+
+/* The column: head, count, rows, the way to bring one in, help. The rows take what they need, up to what is left. */
+.replays-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.replays-count {
+  margin: 1.5em 0 0;
+  height: 1.2em;
+}
+
+.replays-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: 0.7em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.replays-rows {
+  padding-bottom: 0;
+}
+
+/* ------------------------------------------------------------------- tape */
+
+.replays-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.1em;
+  height: 3.56em;
+  padding: 0.62em 0.4em 0 0.55em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--k-fast) ease;
+}
+
+/* The kit's marker: a gold stroke at the row's head, travelling by fading here (a row's place is its own). */
+.replays-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  bottom: 0.62em;
+  width: 0.22em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.22em, 100% 0, 100% calc(100% - 0.22em), 0 100%);
+  opacity: 0;
+  transform: scaleY(0.4);
+  transition:
+    opacity var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.replays-row.is-focus {
+  background: linear-gradient(90deg, var(--k-gold-wash) 0%, rgba(252, 193, 55, 0.04) 46%, rgba(252, 193, 55, 0) 100%);
+}
+
+.replays-row.is-focus::before {
+  opacity: 1;
+  transform: none;
+}
+
+.replays-index {
+  flex: none;
+  width: 2.1em;
+  margin: 0.52em 0 0 0.75em;
+  color: var(--k-bone-dim);
+  transition: color var(--k-fast) ease;
+}
+
+.replays-row.is-focus .replays-index {
+  color: var(--k-gold);
+}
+
+.replays-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.replays-main p,
+.replays-side p {
+  margin: 0;
+}
+
+.replays-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+}
+
+/* What was played, and where: the display face, as the menu's own entries. */
+.replays-title {
+  overflow: hidden;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.42em;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--k-bone);
+  opacity: 0.74;
+  transition:
+    color var(--k-fast) ease,
+    opacity var(--k-fast) ease;
+}
+
+.replays-row.is-focus .replays-title {
+  color: var(--k-gold);
+  opacity: 1;
+}
+
+/* Kept by the player's own hand: a stamp beside the title. */
+.replays-kept {
+  flex: none;
+  padding: 0.18em 0.5em 0.14em 0.72em;
+  border: var(--k-hair) solid var(--k-gold);
+  font-size: 0.58em;
+  letter-spacing: 0.22em;
+  transform: translateY(-0.2em);
+}
+
+/* When, how long, who, how large: small print, a cut tick between two facts. */
+.replays-facts {
+  display: flex;
+  align-items: center;
+  margin-top: 0.34em !important;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.replays-facts > span {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0.16em;
+  color: var(--k-bone-dim);
+}
+
+.replays-facts > span + span::before {
+  content: "";
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.9em;
+  background: var(--k-bone-faint);
+  clip-path: polygon(0 100%, 0 40%, 40% 0, 100% 0, 100% 60%, 60% 100%);
+}
+
+/* (Who was in it gives way first where the line is short of room, and says so: an ellipsis needs a block, not a flex box.) */
+.replays-facts > span:nth-child(3) {
+  flex: 0 1 auto;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.replays-facts > span:nth-child(3)::before {
+  display: inline-block;
+  vertical-align: 0.12em;
+}
+
+.replays-row.is-focus .replays-facts > span {
+  color: var(--k-bone-soft);
+}
+
+.replays-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 13em;
+}
+
+/* How it ended, at the line's end. */
+.replays-result {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.02em;
+  font-weight: 600;
+  line-height: 1.52;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--k-bone-soft);
+}
+
+.replays-row.is-focus .replays-result {
+  color: var(--k-bone);
+}
+
+/* What can be done with the tape in focus: words in small print, the one Enter does struck under in gold. */
+.replays-acts {
+  display: flex;
+  gap: 1.5em;
+  margin-top: 0.3em !important;
+  visibility: hidden;
+}
+
+.replays-row.is-focus .replays-acts {
+  visibility: visible;
+}
+
+.replays-act {
+  position: relative;
+  margin: 0;
+  padding: 0.3em 0 0.34em;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  letter-spacing: 0.2em;
+  color: var(--k-bone-dim);
+  outline: none;
+  transition: color var(--k-fast) ease;
+}
+
+.replays-act::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0.2em;
+  bottom: 0;
+  height: var(--k-hair);
+  background: var(--k-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.replays-act.is-focus {
+  color: var(--k-gold);
+}
+
+.replays-act.is-focus::after {
+  transform: scaleX(1);
+}
+
+.replays-act:active {
+  color: var(--k-gold-hot);
+}
+
+/* The way out of a tape is the alarm's when it is the one in focus: it asks first, and says so by its colour. */
+.replays-act[data-action="delete"].is-focus {
+  color: var(--k-alarm);
+}
+
+.replays-act[data-action="delete"].is-focus::after {
+  background: var(--k-alarm);
+}
+
+/* A tape another build's content made: it is listed, and cannot be watched here. */
+.replays-row.is-foreign .replays-title {
+  text-decoration: line-through;
+  text-decoration-thickness: var(--k-hair);
+  color: var(--k-bone-dim);
+}
+
+/* ------------------------------------------------------- import and help */
+
+.replays-import {
+  align-self: flex-start;
+  margin: 0.9em 0 0 0.3em;
+}
+
+.replays-import::before {
+  transform: none;
+}
+
+.replays-import:hover::before,
+.replays-import.is-focus::before {
+  transform: translateX(0.3em);
+}
+
+.replays-import.is-focus {
+  color: var(--k-gold);
+}
+
+.replays-import[hidden] {
+  display: none;
+}
+
+.replays-help {
+  margin-top: auto;
+  max-width: 40em;
+}
+
+.replays-help.is-alarm {
+  color: var(--k-alarm);
+}
+
+/* While the store is asked something, the page waits: nothing else is taken. */
+.replays.is-busy .replays-rows,
+.replays.is-busy .replays-import {
+  cursor: progress;
+}
+
+/* ------------------------------------------------------------------ empty */
+
+/* No tapes: how replays come to be, said once, large enough to be the page. */
+.replays-empty {
+  padding: 2.6em 0 2.2em 0.3em;
+}
+
+.replays-empty[hidden] {
+  display: none;
+}
+
+.replays-empty-title {
+  margin: 0;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 3.9em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.replays-empty-text {
+  max-width: 31em;
+  margin: 1.1em 0 0;
+  font-size: 1.06em;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-soft);
+}
+
+/* A question is up: the page behind it rests (css/settings.css `is-asking` dims the column and the foot). */

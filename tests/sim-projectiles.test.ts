@@ -26,6 +26,7 @@ import { addAt, arm, cmd, hold, of, runTicks } from "./sim-fixtures";
 import { body, FIELD, HE_BODY, PHYS_MAP } from "./sim-yards";
 import { addGrenade, grenades } from "./world-fixtures";
 import { shipped, withTestDefs } from "./test-defs";
+import { onAim, onReach } from "./grid-fixtures";
 
 /** A bouncier, bigger ball on a short fuse that does nothing when it goes off. */
 const BOUNCER: ProjectileDef = {
@@ -206,7 +207,8 @@ describe("a projectile that is only data", () => {
     const s = addAt(sim, 10.5, 20.5);
     arm(sim, s, BOUNCER_NADE.id);
     const aim = { aimAngle: 0.3, aimDist: 9 };
-    const arc = throwArc(sim.map, { x: s.x, y: s.y, aim: aim.aimAngle, aimDist: aim.aimDist }, BOUNCER.id);
+    // (The throw the sim makes of the command: its aim and reach on their grids — sim/command.ts.)
+    const arc = throwArc(sim.map, { x: s.x, y: s.y, aim: onAim(aim.aimAngle), aimDist: onReach(aim.aimDist) }, BOUNCER.id);
     expect(arc.points.length - 1).toBeLessThanOrEqual(throwTicks(BOUNCER));
     const log = [...hold(sim, s.id, cmd({ ...aim, buttons: BUTTON.Fire }), 0.3), ...runTicks(sim, 1, () => new Map([[s.id, cmd(aim)]]))];
     const thrown = of(log, "throw")[0]!;
