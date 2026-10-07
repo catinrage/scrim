@@ -264,12 +264,17 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
     // Back to the world: normals by the inverse scale, points by the scale.
     vec3 N = normalize(normalize(s.n) / vec3(gScale.x, gScale.x, gScale.y));
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
-    col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
+    // Under a cloak the body is clear glass, a cool pale grey (what is behind it shows through near as it is), its
+    // weave's lead (the brighter of its albedo) still in it.
+    vec3 alb = gCloak > 0.0 ? mix(s.alb, vec3(0.45, 0.5, 0.55), gCloak) + s.alb * 1.6 * gCloak : s.alb;
+    col = shade(pos, N, alb, s.spec, s.gloss, 1.0) + s.emi;
     col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
     if (gCloak > 0.0) {
+      // Glass: a cool cast, its edges where the surface turns from the eye standing out and catching the light.
       float turn = 1.0 - clamp(N.z, 0.0, 1.0);
-      shown = min(1.0, 1.0 - gCloak + 0.55 * gCloak * turn * turn);
-      col *= 1.0 + 0.9 * gCloak * turn * turn;
+      float rim = turn * sqrt(turn);
+      shown = min(1.0, 1.0 - gCloak + 0.7 * gCloak * rim);
+      col *= mix(vec3(1.0), vec3(0.86, 0.96, 1.08), gCloak) * (1.0 + 1.5 * gCloak * rim);
     }
     col = applyMist(warFogAt(col, base, fogZ), pos);
   }

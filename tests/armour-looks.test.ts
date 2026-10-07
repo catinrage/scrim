@@ -1,0 +1,199 @@
+/**
+ * The armours' looks (client/looks/armour/, client/rig/armour-*.ts, client/armour-wear.ts): every piece has a body's
+ * look whose models are in the atlas, dressed, each a page at most and its left side the right's mirror; a piece rides
+ * its joint's frame (the torso's is the soldier shader's own); a turn the model shader reads is the one meant; the
+ * heavy gaits stand wider and drop the body at each footfall; a stealth suit is see-through to an enemy alone, as the
+ * sim says, and shows it no ring; a ghillie takes the colours of the ground under it, easing to new ground; a blast
+ * vest's lamp quickens as it arms; and what the soldier shader is told of an armour (its suit, its hood, its cloak).
+ */
+import { describe, expect, test } from "bun:test";
+import { ITEMS } from "../src/sim/content";
+import { ARMOUR_ITEMS } from "../src/sim/content/armour";
+import { parseMap } from "../src/sim/map-parser";
+import { GameMap } from "../src/sim/game-map";
+import { FLOOR } from "../src/sim/map-types";
+import { lookOf } from "../src/client/looks";
+import { MODELS } from "../src/client/looks/models";
+import { ITEM_PARTS, PAGE_PARTS } from "../src/render/model-atlas";
+import { frameOf, jointFrame, placeOn, turnAxes, turnOf } from "../src/client/rig/armour-frames";
+import { restPose } from "../src/client/rig/body";
+import { SoldierRig, type RigInput } from "../src/client/rig/rig";
+import { GAIT_STYLES } from "../src/client/rig/gait-styles";
+import { ArmourWear, armingOf } from "../src/client/armour-wear";
+import { FLOOR_TINT, groundAt } from "../src/client/looks/armour/ground";
+import { CLOAK_FLOAT, HOOD, hidesOf, packArmour, SUIT_FLOAT } from "../src/client/rig/armour-draw";
+import { suitRow } from "../src/client/looks/team-looks";
+import type { KnownSoldier } from "../src/sim/known";
+
+const WORLD = { map: new GameMap(parseMap({ id: "test-ground", name: "Test Ground", map: ["HHHHHHHH", "HA.....H", "H...::BH", "HHHHHHHH"] })), rules: { windX: 0, windY: 0 } };
+
+/** A soldier as the wear reads one: carrying `item`, at rest. */
+function body(item: string | null, o: Partial<KnownSoldier> = {}): KnownSoldier {
+  return { id: 3, items: item ? [{ uid: 1, def: item, on: true, mode: 0, heat: 0, spin: 0 }] : [], status: [], vx: 0, vy: 0, stealth: 0, arming: -1, ...o } as unknown as KnownSoldier;
+}
+
+describe("each piece's look", () => {
+  test("every armour has a body's look: its models are in the atlas, dressed, a page at most; what it lies as is an item's", () => {
+    expect(ARMOUR_ITEMS.length).toBe(11);
+    for (const def of ARMOUR_ITEMS) {
+      const look = lookOf(def.id);
+      expect({ id: def.id, body: look?.armour?.id }).toEqual({ id: def.id, body: def.id });
+      for (const piece of look!.armour!.pieces) {
+        const m = MODELS.get(piece.model);
+        expect({ id: m.id, dressed: m.dressed === true, paged: m.parts.length > PAGE_PARTS }).toEqual({ id: m.id, dressed: true, paged: false });
+      }
+      const lying = MODELS.get(look!.model);
+      expect({ id: lying.id, anchors: lying.anchors !== undefined, small: lying.parts.length <= ITEM_PARTS, dressed: lying.dressed === true }).toEqual({ id: lying.id, anchors: true, small: true, dressed: false });
+    }
+  });
+
+  test("a left piece is its right one mirrored: its parts' y the other way", () => {
+    for (const m of MODELS.all) {
+      if (!m.id.startsWith("armour-") || !m.id.endsWith("-l")) continue;
+      const right = MODELS.get(`${m.id.slice(0, -2)}-r`);
+      expect(m.parts.length).toBe(right.parts.length);
+      m.parts.forEach((p, i) => expect([p.at.x, p.at.y, p.at.z]).toEqual([right.parts[i]!.at.x, -right.parts[i]!.at.y, right.parts[i]!.at.z]));
+    }
+  });
+
+  test("a suit is a palette row after the teams' and the actors'; the hood and the back go to the shader's floats", () => {
+    const eod = lookOf("eod-suit")!.armour!;
+    expect(suitRow(eod.suit)).toBeGreaterThan(0);
+    expect(suitRow(undefined)).toBe(0);
+    expect(hidesOf(null)).toBe(0);
+    const wear = new ArmourWear();
+    wear.follow(WORLD, body("eod-suit"), 2.5, 1.5, 0, [1, 0, 0], 0, 1 / 60);
+    expect(hidesOf(wear.shown)).toBe(HOOD * 3);
+    const pose = new Float32Array(64);
+    packArmour(wear.shown, pose);
+    expect([pose[SUIT_FLOAT], pose[CLOAK_FLOAT]]).toEqual([suitRow(eod.suit), 0]);
+  });
+});
+
+describe("where a piece rides", () => {
+  const pose = restPose(2, 3, 0.7);
+
+  test("the torso's frame is the soldier shader's: up the spine, out of the chest, right = up × forward", () => {
+    const f = frameOf(pose, "chest", jointFrame());
+    expect(f.u.z).toBeCloseTo(1, 6);
+    expect(f.f.x).toBeCloseTo(Math.cos(0.7), 6);
+    expect(f.f.y).toBeCloseTo(Math.sin(0.7), 6);
+    expect(f.r.x).toBeCloseTo(-Math.sin(0.7), 6);
+    expect(f.r.y).toBeCloseTo(Math.cos(0.7), 6);
+  });
+
+  test("a limb's frame runs down its bone, its up its outer face (an arm's out, a leg's forward)", () => {
+    const arm = frameOf(pose, "upperArmR", jointFrame());
+    const along = { x: pose.elbowR.x - pose.shoulderR.x, y: pose.elbowR.y - pose.shoulderR.y, z: pose.elbowR.z - pose.shoulderR.z };
+    const l = Math.hypot(along.x, along.y, along.z);
+    expect(arm.f.x * along.x + arm.f.y * along.y + arm.f.z * along.z).toBeCloseTo(l, 6);
+    // Out: toward the right of the body for the right arm.
+    expect(arm.u.x * -Math.sin(0.7) + arm.u.y * Math.cos(0.7)).toBeGreaterThan(0.5);
+    const thigh = frameOf(pose, "thighL", jointFrame());
+    expect(thigh.u.x * Math.cos(0.7) + thigh.u.y * Math.sin(0.7)).toBeGreaterThan(0.9);
+    expect(thigh.f.z).toBeLessThan(-0.9);
+  });
+
+  test("a piece placed on a frame comes out where it was meant, turned as the model shader turns it", () => {
+    const out = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+    const f = frameOf(pose, "chest", jointFrame());
+    placeOn(f, { x: 0.2, y: 0, z: 0 }, undefined, out);
+    expect(out.yaw).toBeCloseTo(0.7, 6);
+    expect(Math.abs(out.pitch) + Math.abs(out.roll)).toBeLessThan(1e-6);
+    // A turn and back: the axes are the same.
+    const axes = turnAxes(0.4, -0.3, 1.1, new Array<number>(9).fill(0));
+    const t = { yaw: 0, pitch: 0, roll: 0 };
+    turnOf(axes, t);
+    const again = turnAxes(t.yaw, t.pitch, t.roll, new Array<number>(9).fill(0));
+    axes.forEach((v, i) => expect(again[i]!).toBeCloseTo(v, 9));
+  });
+});
+
+describe("the heavy gaits", () => {
+  /** Walk a rig `seconds` along +x at `speed` m/s (body space) in `gait`: the feet's widest gap across, the pelvis's mean height. */
+  function walk(gait: RigInput["gait"], speed = 3, seconds = 3): { wide: number; mean: number; steps: number } {
+    const rig = new SoldierRig(1, 0, 0, 0);
+    let wide = 0;
+    let sum = 0;
+    let n = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < seconds / dt; i++) {
+      const t = i * dt;
+      const p = rig.update({ x: speed * t, y: 0, aim: 0, aimX: speed * t + 5, aimY: 0, inHand: null, grenadeHold: 0, time: t, dt, gait });
+      if (t > 1) {
+        wide = Math.max(wide, Math.abs(p.ankleL.y - p.ankleR.y));
+        sum += p.pelvis.z;
+        n++;
+      }
+    }
+    return { wide, mean: sum / n, steps: (rig as unknown as { gait: { steps: number } }).gait.steps };
+  }
+
+  test("a juggernaut stands wider and comes down harder than a soldier; a bomb suit waddles wider still", () => {
+    const soldier = walk(undefined);
+    const stomp = walk(GAIT_STYLES.stomp);
+    const waddle = walk(GAIT_STYLES.waddle);
+    expect(stomp.wide).toBeGreaterThan(soldier.wide * 1.2);
+    expect(waddle.wide).toBeGreaterThan(soldier.wide * 1.2);
+    // Each footfall jolts the body down: on the whole it rides lower than the same stride without the jolt.
+    expect(stomp.mean).toBeLessThan(walk({ ...GAIT_STYLES.stomp, dip: 0 }).mean - 0.003);
+    // No more steps than a soldier's over the same walk (its boots land with the sim's footsteps).
+    expect(stomp.steps).toBeLessThanOrEqual(soldier.steps + 1);
+  });
+});
+
+describe("what the wear shows", () => {
+  test("a stealth suit is see-through to an enemy alone, as the sim says, eased; its friends see it whole", () => {
+    const enemy = new ArmourWear();
+    const friend = new ArmourWear();
+    const s = body("stealth-suit", { stealth: 0.8 });
+    for (let i = 0; i < 120; i++) {
+      enemy.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, true);
+      friend.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, false);
+    }
+    expect(enemy.cloak).toBeCloseTo(0.8, 3);
+    expect(friend.cloak).toBe(0);
+    // A plain piece hides nothing whatever the sim says.
+    const vest = new ArmourWear();
+    vest.follow(WORLD, body("vest-light", { stealth: 0.8 }), 2.5, 1.5, 0, [0, 0, 1], 0, 1 / 60, 0, true);
+    expect(vest.cloak).toBe(0);
+  });
+
+  test("a ghillie takes the ground's colours under it, easing to new ground as it moves", () => {
+    const sand = groundAt(WORLD, 2.5, 1.5, 0, [0, 0, 0]);
+    FLOOR_TINT[FLOOR.sand]!.forEach((v, i) => expect(sand[i]!).toBeCloseTo(v, 6));
+    const stone = groundAt(WORLD, 5.5, 2.5, 0, [0, 0, 0]);
+    expect(stone[0]).toBeLessThan(sand[0]);
+    const wear = new ArmourWear();
+    const s = body("ghillie-suit");
+    wear.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], 0, 1 / 60);
+    const shade = lookOf("ghillie-suit")!.armour!.ghillie!.shade;
+    expect(wear.ground[0]).toBeCloseTo(sand[0] * shade, 6);
+    wear.follow(WORLD, s, 5.5, 2.5, 0, [0, 0, 1], 1 / 60, 1 / 60);
+    // A frame on stone: on its way, not there.
+    expect(wear.ground[0]).toBeLessThan(sand[0] * shade);
+    expect(wear.ground[0]).toBeGreaterThan(stone[0] * shade);
+    for (let i = 0; i < 400; i++) wear.follow(WORLD, s, 5.5, 2.5, 0, [0, 0, 1], i / 60, 1 / 60);
+    expect(wear.ground[0]).toBeCloseTo(stone[0] * shade, 3);
+    // Snow over open ground whitens it.
+    expect(groundAt(WORLD, 2.5, 1.5, 1, [0, 0, 0])[2]).toBeGreaterThan(0.8);
+  });
+
+  test("a blast vest's lamp blinks slowly worn and quickly armed; its trigger is up only while it arms", () => {
+    const blinks = (arming: number): number => {
+      const wear = new ArmourWear();
+      let n = 0;
+      let was = 0;
+      for (let i = 0; i < 120; i++) {
+        wear.follow(WORLD, body("blast-vest"), 2.5, 1.5, 0, [0, 0, 1], i / 120, 1 / 120, 0, false, arming);
+        if (wear.led > was) n++;
+        was = wear.led;
+      }
+      return n;
+    };
+    expect(blinks(0.9)).toBeGreaterThan(blinks(-1) * 4);
+    const hold = ITEMS.get("blast-vest").armour!.detonate!.hold;
+    expect(armingOf(body("blast-vest", { arming: 100 }), 100 + Math.round(hold * 32))).toBeCloseTo(0.5, 1);
+    expect(armingOf(body("blast-vest"), 100)).toBe(-1);
+  });
+});

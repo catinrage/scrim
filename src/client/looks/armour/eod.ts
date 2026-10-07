@@ -21,10 +21,11 @@ const HELMET: ModelDef = {
   id: "armour-eod-helmet",
   dressed: true,
   parts: [
-    // The shell: big and round, the face shield across its whole front, the shield's rim.
-    shell(P(-0.01, 0, 0.035), P(0.178, 0.172, 0.172), "shell-olive"),
-    shell(P(0.075, 0, 0.0), P(0.122, 0.155, 0.142), "shell-olive"),
-    shell(P(0.098, 0, 0.0), P(0.106, 0.146, 0.133), "visor-thick"),
+    // The shell: big and round; the face shield jutting broad across its front, in its rim, tipped up a little so it
+    // shows from overhead.
+    shell(P(-0.02, 0, 0.035), P(0.175, 0.172, 0.172), "shell-olive"),
+    shell(P(0.1, 0, 0.0), P(0.105, 0.158, 0.146), "shell-olive", { pitch: 0.25 }),
+    shell(P(0.118, 0, 0.004), P(0.095, 0.146, 0.134), "visor-thick", { pitch: 0.25 }),
     // The fan's housing on the back, its grille; vents on the crown.
     box(-0.205, -0.165, { mat: "polymer", w: 0.06, h: 0.045, z: 0.06, round: 0.02, bevel: 0.008 }),
     disc(P(-0.2, 0, 0.06), { mat: "black", r: 0.03, h: 0.003, detail: "grid", n: 6, turn: { pitch: Math.PI / 2 } }),
@@ -40,9 +41,10 @@ const SUIT: ModelDef = {
   id: "armour-eod-chest",
   dressed: true,
   parts: [
-    // The blast collar: tall, padded in rolls, the helmet sitting down in it; higher at the back.
-    disc(P(-0.02, 0, 0.27), { mat: "quilt-olive", r: 0.205, h: 0.075, bevel: 0.04, detail: "ribs", n: 4 }),
-    disc(P(-0.06, 0, 0.33), { mat: "quilt-olive", r: 0.15, h: 0.04, bevel: 0.03 }),
+    // The blast collar: tall, padded in rolls, the helmet sitting down in it; higher at the back, a flap at the throat.
+    disc(P(-0.02, 0, 0.27), { mat: "quilt-olive", r: 0.235, h: 0.075, bevel: 0.045, detail: "ribs", n: 4 }),
+    shell(P(-0.1, 0, 0.32), P(0.15, 0.22, 0.09), "quilt-olive", undefined, "ribs", 3),
+    shell(P(0.17, 0, 0.24), P(0.09, 0.15, 0.08), "quilt-olive"),
     // The front panel: from the collar down over the groin, quilted in channels.
     quilted(0.255, 0, -0.14, 0.215, 0.28, 0.04),
     // The back panel and the cooling pack on it, its hose round to the collar.

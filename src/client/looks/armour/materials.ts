@@ -23,7 +23,7 @@ const cordura = (id: string, c: C, wearTo: C): MaterialDef => mat(id, c, { spec:
 
 export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   cordura("cordura-coyote", [0.25, 0.18, 0.1], [0.36, 0.28, 0.18]),
-  cordura("cordura-ranger", [0.075, 0.085, 0.055], [0.15, 0.16, 0.12]),
+  cordura("cordura-ranger", [0.1, 0.115, 0.068], [0.17, 0.18, 0.13]),
   cordura("cordura-wolf", [0.1, 0.1, 0.095], [0.19, 0.19, 0.18]),
   cordura("cordura-black", [0.022, 0.023, 0.025], [0.075, 0.077, 0.08]),
   cordura("cordura-navy", [0.018, 0.024, 0.045], [0.06, 0.07, 0.1]),
@@ -35,10 +35,10 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   // Hardware: matte black buckles and clips, a drag handle's rubber grip.
   mat("buckle", [0.03, 0.031, 0.034], { spec: 0.35, gloss: 26, finish: "polymer", wear: 0.1, wearTo: [0.1, 0.1, 0.11], grain: 0 }),
   // Plate: matte ceramic under a dark painted cover, scuffed to the steel at its edges; and the steel trim itself.
-  mat("plate-grey", [0.075, 0.077, 0.074], { spec: 0.22, gloss: 16, finish: "paint", wear: 0.3, wearTo: [0.24, 0.245, 0.25], grain: 0 }),
+  mat("plate-grey", [0.105, 0.107, 0.104], { spec: 0.2, gloss: 16, finish: "paint", wear: 0.3, wearTo: [0.24, 0.245, 0.25], grain: 0 }),
   mat("plate-sand", [0.3, 0.25, 0.17], { spec: 0.2, gloss: 14, finish: "paint", wear: 0.3, wearTo: [0.3, 0.3, 0.31], grain: 0 }),
-  mat("plate-black", [0.024, 0.025, 0.028], { spec: 0.32, gloss: 22, finish: "paint", wear: 0.35, wearTo: [0.2, 0.205, 0.215], grain: 0 }),
-  mat("armour-steel", [0.11, 0.113, 0.118], { spec: 0.75, gloss: 46, finish: "metal", wear: 0.25, wearTo: [0.3, 0.305, 0.315], grain: 260 }),
+  mat("plate-black", [0.026, 0.027, 0.03], { spec: 0.16, gloss: 14, finish: "paint", wear: 0.35, wearTo: [0.2, 0.205, 0.215], grain: 0 }),
+  mat("armour-steel", [0.075, 0.078, 0.082], { spec: 0.45, gloss: 34, finish: "metal", wear: 0.25, wearTo: [0.3, 0.305, 0.315], grain: 260 }),
   // Quilted padding (a bomb suit's olive, a juggernaut's black): soft canvas, its seams sunk by their parts' ribs.
   mat("quilt-olive", [0.155, 0.165, 0.095], { spec: 0.08, gloss: 8, wear: 0.08, wearTo: [0.23, 0.24, 0.15], grain: 90 }),
   mat("quilt-black", [0.03, 0.03, 0.032], { spec: 0.1, gloss: 9, wear: 0.08, wearTo: [0.08, 0.08, 0.085], grain: 90 }),
@@ -50,10 +50,10 @@ export const ARMOUR_MATERIALS: readonly MaterialDef[] = [
   mat("visor-smoke", [0.2, 0.24, 0.28], { spec: 2.0, gloss: 160, finish: "glass", glow: [0.04, 0.05, 0.06], clear: 0.55, grain: 0 }),
   mat("visor-thick", [0.3, 0.38, 0.34], { spec: 2.2, gloss: 170, finish: "glass", glow: [0.04, 0.06, 0.05], clear: 0.45, grain: 0 }),
   // The ghillie: jute strips in three tones and leaf scraps a little greener, all painted with the ground's colour.
-  mat("jute-light", [1.0, 0.97, 0.9], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-mid", [0.8, 0.76, 0.68], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-dark", [0.56, 0.52, 0.44], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
-  mat("jute-leaf", [0.66, 0.78, 0.46], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
+  mat("jute-light", [1.0, 0.96, 0.86], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-mid", [0.74, 0.69, 0.6], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-dark", [0.44, 0.4, 0.33], { spec: 0.02, gloss: 4, finish: "livery", grain: 0 }),
+  mat("jute-leaf", [0.58, 0.68, 0.38], { spec: 0.05, gloss: 6, finish: "livery", grain: 0 }),
   // The side's colour on an armour (a patch, a band, a strap): painted with the wearer's team's.
   mat("team-band", [0.78, 0.78, 0.78], { spec: 0.12, gloss: 10, finish: "livery", grain: 0 }),
   // An exoskeleton: anodised alloy struts, carbon covers, its pistons' chrome rods, rubber cable sleeves, its pack.

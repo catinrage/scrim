@@ -352,7 +352,12 @@ export function soldierSystem(): ClientSystem {
     });
     on("pin", (e) => bodies.get(e.soldierId)?.rig.onPin(t(), (soldier(e.soldierId)?.grenadeHold ?? 1) === 2));
     // A blast vest arming: the trigger up in the off fist; let go of, it comes down (rig.ts onTrigger).
-    on("vest", (e) => bodies.get(e.soldierId)?.rig.onTrigger(t(), e.what === "arming" ? e.time : 0));
+    on("vest", (e) => {
+      const b = bodies.get(e.soldierId);
+      b?.rig.onTrigger(t(), e.what === "arming" ? e.time : 0);
+      // (A vest gone off is gone: its wearer's body falls without it.)
+      if (e.what === "detonate") b?.armour.reset();
+    });
     on("throw", (e) => bodies.get(e.soldierId)?.rig.onThrow(t(), e.lob, e.kind));
     // A dummy's blows are its renderer's (renderers/dummy.ts).
     on("hit", (e) => {

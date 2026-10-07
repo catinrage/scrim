@@ -39,7 +39,7 @@ export const SUIT_LOOKS: readonly SuitLook[] = [
     face: [0.02, 0.022, 0.026],
     gear: [0.02, 0.022, 0.026],
     neck: [0.026, 0.029, 0.034],
-    patch: 0.25,
+    patch: 0.12,
     soft: true,
   }),
   // The ghillie's base: a drab field suit under the strips (where they part, at the forearms and the shins), its face

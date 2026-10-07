@@ -8,7 +8,7 @@
 import { box, disc } from "../model-parts";
 import type { ModelDef } from "../model-types";
 import { mirrorModel } from "./mirror";
-import { P, shell } from "./kit";
+import { P, seg, shell } from "./kit";
 import type { ArmourLook } from "./types";
 
 const HELMET: ModelDef = {
@@ -46,8 +46,9 @@ const SHOULDER: ModelDef = {
   id: "armour-riot-shoulder-r",
   dressed: true,
   parts: [
-    shell(P(0, 0.04, 0.025), P(0.115, 0.1, 0.07), "shell-black"),
-    shell(P(0, 0.1, -0.05), P(0.1, 0.07, 0.042), "shell-black", { roll: 0.55 }),
+    shell(P(0, 0.04, 0.025), P(0.115, 0.1, 0.06), "shell-black"),
+    seg(P(-0.085, 0.04, 0.08), P(0.085, 0.04, 0.08), { mat: "rubber", w: 0.009, h: 0.008, round: 0.007 }),
+    shell(P(0, 0.1, -0.05), P(0.1, 0.07, 0.038), "shell-black", { roll: 0.55 }),
     shell(P(0, 0.06, -0.1), P(0.06, 0.07, 0.014), "webbing-black", { roll: 0.6 }),
   ],
 };

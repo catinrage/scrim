@@ -122,7 +122,7 @@ const vec4 CAMO_SHAPE[5] = vec4[5](vec4(1.0), vec4(3.0, 11.0, 0.6, 0.64), vec4(7
 
 /**
  * The suits' weaves (the armours'): \`CAMO_QUILT\`, padded channels round the cloth every 9 cm, each seam sunk and
- * stitched (a bomb suit); \`CAMO_HEX\`, a fine hexagonal weave (a stealth suit) — 1.6 cm cells, their ridges a shade
+ * stitched (a bomb suit); \`CAMO_HEX\`, a fine hexagonal weave (a stealth suit) — 1.9 cm cells, their ridges a shade
  * darker, a band of sheen running over them (lit by the world: it shows the suit is on, it gives off nothing). Fine
  * work fades out where it would be under a few pixels.
  */
@@ -133,14 +133,16 @@ vec3 weave(vec3 base, int kind, vec2 p) {
     float stitch = seam * step(0.5, fract(p.x * 60.0)) * smoothstep(gEdgePx * 2.0, gEdgePx * 5.0, 0.017);
     return base * (1.0 - 0.38 * seam + 0.1 * smoothstep(0.4, 1.0, v)) * (1.0 + 0.5 * stitch);
   }
-  vec2 q = p * 62.0;
+  vec2 q = p * 52.0;
   vec2 a = mod(q, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
   vec2 b = mod(q - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
   vec2 c = abs(dot(a, a) < dot(b, b) ? a : b);
-  float ridge = 1.0 - smoothstep(0.03, 0.09, 0.5 - max(dot(c, vec2(0.5, 0.866)), c.x));
-  float fine = smoothstep(gEdgePx * 1.5, gEdgePx * 4.0, 0.016);
+  float cloak = clamp(uExtra[8].w, 0.0, 1.0);
+  float ridge = 1.0 - smoothstep(0.03 + 0.04 * cloak, 0.09 + 0.06 * cloak, 0.5 - max(dot(c, vec2(0.5, 0.866)), c.x));
+  float fine = smoothstep(gEdgePx * 1.5, gEdgePx * 4.0, 0.019);
   float sheen = smoothstep(0.82, 1.0, sin(p.y * 7.0 + p.x * 3.0 - TIME * 1.7));
-  return base * (1.0 - 0.32 * ridge * fine) * (1.0 + (0.35 + 1.6 * ridge * fine) * sheen);
+  // Cloaked (uExtra[8].w: seen by an enemy), its ridges are the glass's lead: bright lines through the clear cells.
+  return base * (1.0 - 0.32 * ridge * fine * (1.0 - cloak)) * (1.0 + (0.35 + 1.6 * ridge * fine) * sheen + 5.0 * cloak * ridge * fine);
 }
 
 /**

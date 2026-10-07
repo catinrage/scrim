@@ -43,14 +43,14 @@ const VEST: ModelDef = {
     ...panels(0.062, 0.135, 0.27, 0.285, "cordura-olive"),
     ...[-0.115, 0.115].flatMap((y) => strap(STRAP.map(([x, z]) => P(x, y, z)), { mat: "cordura-olive", w: 0.026, h: 0.007, round: 0.01 })),
     // The charges: four across the front, three across the back, one at each side.
-    ...[-0.112, -0.038, 0.038, 0.112].flatMap((y) => charge(0.185, 0.245, y, -0.09)),
-    ...[-0.078, 0, 0.078].flatMap((y) => charge(-0.245, -0.185, y, -0.05)),
+    ...[-0.112, -0.038, 0.038, 0.112].flatMap((y) => charge(0.18, 0.252, y, 0.0)),
+    ...[-0.078, 0, 0.078].flatMap((y) => charge(-0.252, -0.18, y, 0.03)),
     { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2 } }), at: P(0, 0.272, -0.12) },
     { ...box(-0.04, 0.04, { mat: "charge-putty", w: 0.03, h: 0.055, round: 0.006, bevel: 0.005, turn: { yaw: Math.PI / 2 } }), at: P(0, -0.272, -0.12) },
     // The wiring: red along the tops of the front charges to the detonator, yellow along their feet, blue round the side.
-    ...wire("wire-red", [0.238, 0.11, -0.025], [0.24, 0.035, -0.022], [0.24, -0.04, -0.024], [0.238, -0.11, -0.02], [0.22, -0.125, 0.06]),
-    ...wire("wire-yellow", [0.238, 0.105, -0.152], [0.24, -0.035, -0.155], [0.226, -0.15, -0.14], [0.13, -0.24, -0.11], [0, -0.29, -0.06]),
-    ...wire("wire-blue", [0.24, 0.12, -0.09], [0.15, 0.25, -0.05], [0, 0.29, -0.02], [-0.16, 0.25, -0.01], [-0.238, 0.08, -0.005]),
+    ...wire("wire-red", [0.246, 0.11, 0.07], [0.25, 0.035, 0.072], [0.25, -0.04, 0.07], [0.246, -0.11, 0.074], [0.215, -0.125, 0.11]),
+    ...wire("wire-yellow", [0.246, 0.105, -0.07], [0.25, -0.035, -0.072], [0.236, -0.15, -0.06], [0.13, -0.24, -0.06], [0, -0.29, -0.03]),
+    ...wire("wire-blue", [0.25, 0.12, 0.0], [0.15, 0.25, 0.02], [0, 0.29, 0.03], [-0.16, 0.25, 0.04], [-0.248, 0.08, 0.06]),
     // The detonator box high on the left of the chest, its arming lamp.
     box(0.155, 0.215, { mat: "polymer", w: 0.032, h: 0.04, y: -0.118, z: 0.1, round: 0.008, bevel: 0.004 }),
     disc(P(0.19, -0.118, 0.142), { mat: "lamp-red", r: 0.0075, h: 0.003, anim: "light" }),

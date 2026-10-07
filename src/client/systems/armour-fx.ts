@@ -28,7 +28,9 @@ import { DUST, scale } from "./effects-palette";
 /** At most this many cloaked bodies bend the air at once (the shock pass's slots are few: the nearest win). */
 const HAZES = 2;
 /** At most this many ripples run at once. */
-const RIPPLES = 3;
+const RIPPLES = 2;
+/** The glass's edge round a cloaked body (a ring of the shock pass): its radius and width (m), its bend × the haze's. */
+const LENS = { radius: 0.3, width: 0.17, bend: 0.75 } as const;
 
 interface Ripple {
   x: number;
@@ -44,6 +46,7 @@ export function armourFxSystem(): ClientSystem {
   const rng = new Rng(0xa2_40_77);
   const offs: (() => void)[] = [];
   const hazes: ShockView[] = [];
+  const lenses: ShockView[] = [];
   const ripples: Ripple[] = [];
   /** How far each cloaked soldier has walked since its last ripple (m), by id. */
   const walked = new Map<number, number>();
@@ -152,8 +155,18 @@ export function armourFxSystem(): ClientSystem {
       if (shown.length > HAZES) shown.sort((a, b) => a.d - b.d);
       for (let i = 0; i < shown.length && i < HAZES; i++) {
         const { s, bend, lens } = shown[i]!;
-        const h = (hazes[i] ??= { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 });
         frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, pose);
+        // The glass's edge: the ground behind the body's outline bent out round it, breathing.
+        const ring = (lenses[i] ??= { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 0 });
+        ring.x = pose.x;
+        ring.y = pose.y;
+        ring.radius = LENS.radius;
+        ring.width = LENS.width;
+        ring.strength = bend * LENS.bend * (0.85 + 0.15 * Math.sin(frame.time * 2.3 + s.id));
+        out.shocks.push(ring);
+        // And the air over it shimmering (the nearest body's alone: the pass's slots are few).
+        if (i > 0) continue;
+        const h = (hazes[i] ??= { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 });
         h.x = pose.x;
         h.y = pose.y;
         h.radius = lens;

@@ -19,64 +19,103 @@ const hash = (i: number, k: number): number => {
   return h - Math.floor(h);
 };
 
-const TONES = ["jute-light", "jute-mid", "jute-dark", "jute-leaf", "jute-mid", "jute-light"] as const;
+const TONES = ["jute-light", "jute-mid", "jute-dark", "jute-leaf", "jute-mid", "jute-light", "jute-dark"] as const;
 
-/** A strip from `a` toward `b`, `i` its number (its tone and its width), a leaf scrap at its end now and then. */
+/**
+ * A strip from `a` toward `b`, `i` its number (its tone and its width): in two lengths with a kink between them (jute
+ * hangs crumpled, not straight), a leaf scrap at its end now and then.
+ */
 function strip(a: Point3, b: Point3, i: number, k: number): PartDef[] {
   const tone = TONES[Math.floor(hash(i, k + 7) * TONES.length)]!;
-  const out = [seg(a, b, { mat: tone, w: 0.013 + 0.01 * hash(i, k + 3), w1: 0.007, h: 0.004, round: 0.005, bevel: 0.002, roll: (hash(i, k + 5) - 0.5) * 0.8 })];
-  if (hash(i, k + 11) < 0.3) out.push(shell(b, P(0.03, 0.02, 0.005), "jute-leaf", { yaw: hash(i, k + 13) * 6.28 }));
+  const w = 0.016 + 0.014 * hash(i, k + 10);
+  // The kink: part way along, pushed aside and down a little.
+  const t = 0.45 + 0.2 * hash(i, k + 8);
+  const side = (hash(i, k + 9) - 0.5) * 0.06;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const m = P(a.x + dx * t - dy * side * 4, a.y + dy * t + dx * side * 4, a.z + (b.z - a.z) * t - 0.012);
+  const roll = (hash(i, k + 5) - 0.5) * 1.1;
+  const out = [seg(a, m, { mat: tone, w, w1: w * 0.85, h: 0.004, round: 0.005, bevel: 0.002, roll }), seg(m, b, { mat: tone, w: w * 0.85, w1: w * 0.45, h: 0.0035, round: 0.004, bevel: 0.002, roll: -roll * 0.7 })];
+  if (hash(i, k + 11) < 0.22) out.push(shell(b, P(0.034, 0.022, 0.005), "jute-leaf", { yaw: hash(i, k + 13) * 6.28, roll: (hash(i, k + 14) - 0.5) * 0.8 }));
   return out;
 }
 
-/** The hood (the head's frame): its base, and strips from the crown falling round the head (short over the face). */
-function hood(): PartDef[] {
-  const parts: PartDef[] = [shell(P(-0.02, 0, 0.02), P(0.13, 0.125, 0.12), "jute-dark")];
-  const n = 22;
+/**
+ * Strips tied over an ellipsoid of netting (centre `c`, radii `r`): `n` of them, each from a spot on its surface in the
+ * half `half` asks (its front, x > 0, or its back; or all of it), lying over the netting as it falls — down its slope
+ * and a little out — `len` m long, past its edge where the netting turns under: from overhead the netting is all
+ * strips, and its outline shag. `k`: the layer (for the hash). `low`: how far down its side the spots go (rad).
+ */
+function tied(c: Point3, r: Point3, n: number, half: "front" | "back" | "all", len: readonly [number, number], k: number, low = 0.15): PartDef[] {
+  const parts: PartDef[] = [];
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + (hash(i, 1) - 0.5) * 0.3;
-    const front = Math.max(0, Math.cos(a));
-    const reach = 0.19 + 0.08 * hash(i, 2) - 0.07 * front;
-    const fall = -0.05 - 0.12 * hash(i, 4) - 0.1 * (1 - front);
-    const ring = 0.03 + 0.07 * hash(i, 5);
-    parts.push(...strip(P(Math.cos(a) * ring - 0.02, Math.sin(a) * ring, 0.13 - ring * 0.4), P(Math.cos(a) * reach - 0.02, Math.sin(a) * reach, fall), i, 1));
+    // Spread over the surface: azimuth by the golden angle, elevation from the crown down to `low`.
+    const u = (i + 0.5) / n;
+    let a = i * 2.39996 + hash(i, k + 1) * 0.4;
+    if (half !== "all") a = (half === "front" ? -0.5 : 0.5) * Math.PI + (((a % 6.283) + 6.283) % 6.283) / 2;
+    const el = 1.45 - u * (1.45 - low) + (hash(i, k + 2) - 0.5) * 0.15;
+    const ex = Math.cos(el) * Math.cos(a);
+    const ey = Math.cos(el) * Math.sin(a);
+    const ez = Math.sin(el);
+    const sp = P(c.x + r.x * ex, c.y + r.y * ey, c.z + r.z * ez);
+    // The surface's normal there, and the way down its slope (a little out).
+    let nx = ex / r.x;
+    let ny = ey / r.y;
+    let nz = ez / r.z;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl;
+    ny /= nl;
+    nz /= nl;
+    const dx = nx * 0.5;
+    const dy = ny * 0.5;
+    const dz = -1;
+    const d = dx * nx + dy * ny + dz * nz;
+    let tx = dx - nx * d;
+    let ty = dy - ny * d;
+    let tz = dz - nz * d;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl;
+    ty /= tl;
+    tz /= tl;
+    // Turned about the normal a little each way: jute falls every which way.
+    const spin = (hash(i, k + 6) - 0.5) * 2.4;
+    const cs = Math.cos(spin);
+    const sn = Math.sin(spin);
+    const bx = ny * tz - nz * ty;
+    const by = nz * tx - nx * tz;
+    const bz = nx * ty - ny * tx;
+    tx = tx * cs + bx * sn;
+    ty = ty * cs + by * sn;
+    tz = tz * cs + bz * sn;
+    // Most short shreds lying flush; every fourth a long strip hanging off (the outline's shag).
+    const long = i % 4 === 3;
+    const l = long ? len[1] * (0.85 + 0.3 * hash(i, k + 3)) : len[0] * (0.7 + 0.6 * hash(i, k + 3));
+    const lift = 0.01 + 0.006 * hash(i, k + 4);
+    const from = P(sp.x + nx * lift, sp.y + ny * lift, sp.z + nz * lift);
+    const out = long ? 0.1 + 0.12 * hash(i, k + 5) : 0.02 * hash(i, k + 5);
+    parts.push(...strip(from, P(from.x + (tx + nx * out) * l, from.y + (ty + ny * out) * l, from.z + (tz + nz * out) * l), i, k));
   }
   return parts;
 }
 
-/**
- * The mantle (the chest's frame): its base, wider than the body, over the shoulders and down the back, and strips
- * out of its surface falling outward and down. `front`: the half ahead of the shoulders (x > 0), else the back.
- */
+/** The hood (the head's frame): its netting, strips tied all over it falling round the head (the face's side shorter). */
+function hood(): PartDef[] {
+  const c = P(-0.025, 0, 0.02);
+  const r = P(0.128, 0.122, 0.118);
+  return [shell(c, P(r.x * 0.96, r.y * 0.96, r.z * 0.96), "jute-mid"), ...tied(c, r, 23, "all", [0.075, 0.2], 1, -0.1)];
+}
+
+/** The mantle (the chest's frame): its netting over the shoulders and down the back, wider than the body; strips over it. */
 function mantle(front: boolean): PartDef[] {
-  // The netting the strips are tied to, hugging the shoulders and the back (under them: from overhead, only where they part).
-  const parts: PartDef[] = [shell(P(front ? 0.03 : -0.04, 0, 0.06), P(0.19, 0.285, 0.235), "jute-dark")];
-  const rows = 3;
-  const cols = 15;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const i = r * cols + c;
-      // Round the mantle (its front half or its back half), from the shoulders' top down to its hem: each strip tied
-      // there falls outward and down, past the body's outline.
-      const a = (front ? -0.5 : 0.5) * Math.PI + ((c + 0.5 + (hash(i, 21) - 0.5) * 0.7) / cols) * Math.PI;
-      const t = (r + 0.25 + hash(i, 22) * 0.5) / rows;
-      const el = 1.15 - t * 1.05;
-      const nx = Math.cos(a) * Math.cos(el);
-      const ny = Math.sin(a) * Math.cos(el);
-      const nz = Math.sin(el);
-      const at = P(-0.02 + nx * 0.2, ny * 0.29, 0.07 + nz * 0.23);
-      const len = 0.17 + 0.13 * hash(i, 23);
-      const out = 0.55 + 0.35 * hash(i, 24);
-      parts.push(...strip(at, P(at.x + nx * len * out, at.y + ny * len * out * 1.1, at.z - len * (0.75 - nz * 0.35)), i, front ? 2 : 3));
-    }
-  }
-  return parts;
+  const c = P(-0.02, 0, 0.07);
+  const r = P(0.205, 0.295, 0.232);
+  return [shell(P(c.x + (front ? 0.02 : -0.02), 0, c.z), P(r.x * 0.95, r.y * 0.97, r.z * 0.96), "jute-mid"), ...tied(c, r, front ? 25 : 29, front ? "front" : "back", [0.09, 0.27], front ? 2 : 3)];
 }
 
 /** The skirt (the pelvis's frame): a band at the belt, strips from it down to the knees, all round. */
 function skirt(): PartDef[] {
   const parts: PartDef[] = [shell(P(0, 0, -0.04), P(0.17, 0.22, 0.075), "jute-dark")];
-  const n = 30;
+  const n = 26;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + (hash(i, 31) - 0.5) * 0.25;
     const c = Math.cos(a);
