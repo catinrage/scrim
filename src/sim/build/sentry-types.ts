@@ -78,6 +78,9 @@ export interface SpotDef {
   /** Its light as the client draws it: colour (linear rgb) and strength. */
   readonly color: readonly [number, number, number];
   readonly power: number;
+  // appended (soft cones: sim/lamps/cone.ts)
+  /** How far it is pitched down from its gun's line (rad; absent: level). */
+  readonly pitch?: number;
 }
 
 /**

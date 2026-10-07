@@ -60,7 +60,7 @@ const LAYOUT = [
   ["uEnv", null], // wind xy (m/s), gust 0..1, heat shimmer 0..1
   ["uLightA", "MAX_LIGHTS"], // position xy, height, radius
   ["uLightB", "MAX_LIGHTS"], // colour rgb (HDR), occlusion row (-1 = unshadowed)
-  ["uLightC", "MAX_LIGHTS"], // cone dir xy, cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT
+  ["uLightC", "MAX_LIGHTS"], // cone axis xy (a unit axis's: its z, level or down, from them), cos inner, cos outer (<= -1: omni); a line light: its half length xyz, LINE_LIGHT
   ["uShockA", "MAX_SHOCKS"], // centre xy, radius, strength
   ["uShockB", "MAX_SHOCKS"], // width, kind (0 ring, 1 haze), a fan's direction over the cosine of its half angle (zero: the whole ring)
   ["uSmoke", "MAX_SMOKES"], // centre xy, radius (m), density 0..1

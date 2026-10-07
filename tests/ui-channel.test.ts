@@ -101,7 +101,11 @@ describe("the status row", () => {
     expect(wornChips(s).map((c) => [c.slot, c.key, c.label, c.on, c.battery])).toEqual([
       [0, "X", "Mask", false, -1],
       [1, "N", "NV", false, 0.5],
+      // The flashlight on its shoulder: F's, lit while its light is on.
+      [3, "F", "Light", false, -1],
     ]);
+    s.flashlight = true;
+    expect(wornChips(s)[2]!.on).toBe(true);
     nv.mag = 1;
     expect(wornChips(s)[1]!.flat).toBe(true);
   });

@@ -2,11 +2,13 @@
  * How a body carries itself (client/rig/bearing.ts, rig-manner.ts; Heist:
  * the thief and the guard as characters): a thief's empty hands — hanging
  * loose, swinging against the legs, low in a sneak, pumping at a run — and a
- * guard's — the torch in the off hand, held out ahead when he is suspicious,
- * turned onto what his other hand works at; the sidearm at the belt until he
- * is alarmed, drawn from the holster and put back —, every change eased: no
- * joint jumps between two frames. Without a bearing a soldier's pose is what
- * it was.
+ * guard's — the sidearm at the belt until he is alarmed, drawn from the
+ * holster and put back —, every change eased: no joint jumps between two
+ * frames. A bearing may carry a torch in the off hand (none does since the
+ * flashlight went to the shoulder: client/looks/equipment/flashlight.ts; the
+ * watchman's old one is held here): held out ahead when suspicious, turned
+ * onto what the other hand works at. Without a bearing a soldier's pose is
+ * what it was.
  */
 import { describe, expect, test } from "bun:test";
 import { TEAM_LOOKS } from "../src/client/looks/team-looks";
@@ -16,6 +18,16 @@ import { HOLDS } from "../src/client/rig/holds";
 import { SoldierRig } from "../src/client/rig/rig";
 import { dist3, inFrame, toFrame, v3, type V3 } from "../src/client/rig/vec";
 import { shipped } from "./test-defs";
+
+/**
+ * A watchman who carries a torch in his off hand while his light is on, as the guards did before the flashlight went
+ * to the shoulder: the rig's torch carry (rig/bearing.ts TorchCarry, rig/rig-manner.ts), still there for a bearing that
+ * names one.
+ */
+const TORCH_BEARER: Bearing = {
+  ...BEARINGS.watchman,
+  torch: { carry: v3(0.24, -0.19, 1.06), raised: v3(0.5, -0.07, 1.47), under: v3(-0.025, -0.07, -0.065), work: v3(0.2, -0.36, 1.2), workElbow: v3(-0.5, -0.8, -0.45) },
+};
 
 const DT = 1 / 60;
 const ARM = BODY.upperArm + BODY.forearm;
@@ -76,8 +88,8 @@ describe("the bearings (client/rig/bearing.ts)", () => {
     expect([TEAM_LOOKS.get("thieves").bearing, TEAM_LOOKS.get("guards").bearing]).toEqual(["prowler", "watchman"]);
     // The sandbox's sides are soldiers: none.
     expect([TEAM_LOOKS.get("raiders").bearing, TEAM_LOOKS.get("taskforce").bearing, bearingOf(undefined)]).toEqual([undefined, undefined, undefined]);
-    // A watchman carries a torch and wears a holster; a prowler neither.
-    expect([BEARINGS.watchman.torch !== undefined, BEARINGS.watchman.holster !== undefined, BEARINGS.prowler.torch, BEARINGS.prowler.holster]).toEqual([true, true, undefined, undefined]);
+    // A watchman wears a holster; a prowler does not. Neither carries a torch: their light is on the shoulder.
+    expect([BEARINGS.watchman.torch, BEARINGS.watchman.holster !== undefined, BEARINGS.prowler.torch, BEARINGS.prowler.holster]).toEqual([undefined, true, undefined, undefined]);
   });
 
   test("every spot a bearing puts a free hand at is within an arm's reach of its shoulder, standing, swung, raised or on a strap", () => {
@@ -207,29 +219,29 @@ describe("a thief's bearing (prowler)", () => {
   });
 });
 
-describe("a guard's bearing (watchman)", () => {
+describe("a guard's bearing (watchman), carrying a torch (TORCH_BEARER)", () => {
   const GUN = "taser";
 
   test("calm: the sidearm is at the belt, not in the hand; the off hand carries the torch at the hip while its light is on", () => {
-    const guard = new Body(BEARINGS.watchman);
+    const guard = new Body(TORCH_BEARER);
     const p = guard.run(1.5, { inHand: GUN, lit: true });
     whole(p);
     expect(p.weapon.id).toBeNull();
-    const torch = BEARINGS.watchman.torch!;
+    const torch = TORCH_BEARER.torch!;
     expect(dist3(guard.local(p.handL), torch.carry)).toBeLessThan(0.02);
     // The gun hand hangs free, low at the side.
     expect(guard.local(p.handR).z).toBeLessThan(1.0);
     // Its light off: both hands hang.
-    const dark = new Body(BEARINGS.watchman);
+    const dark = new Body(TORCH_BEARER);
     const q = dark.run(1.5, { inHand: GUN, lit: false });
     expect(dark.local(q.handL).z).toBeLessThan(1.0);
     // Something no holster takes (a rifle) stays in the hands.
-    const armed = new Body(BEARINGS.watchman);
+    const armed = new Body(TORCH_BEARER);
     expect(armed.run(1, { inHand: "carbine", lit: true }).weapon.id).toBe("carbine");
   });
 
   test("suspicious: the torch is held out ahead at the height of the eyes, the gun hand goes to the grip in its holster, the head looks from side to side", () => {
-    const guard = new Body(BEARINGS.watchman);
+    const guard = new Body(TORCH_BEARER);
     guard.run(1, { inHand: GUN, lit: true });
     let left = 0;
     let right = 0;
@@ -239,7 +251,7 @@ describe("a guard's bearing (watchman)", () => {
     });
     whole(p);
     expect(p.weapon.id).toBeNull();
-    const torch = BEARINGS.watchman.torch!;
+    const torch = TORCH_BEARER.torch!;
     expect(dist3(guard.local(p.handL), torch.raised)).toBeLessThan(0.02);
     expect(p.handL.z).toBeGreaterThan(p.shoulderL.z);
     // Out ahead, a forearm's length past where he carries it calm, and in front of his face: an arm that reads from above.
@@ -255,7 +267,7 @@ describe("a guard's bearing (watchman)", () => {
   });
 
   test("alarmed: the hand goes to the holster, the gun comes up from it into its hold, the torch hand under it; calm again, it goes back", () => {
-    const guard = new Body(BEARINGS.watchman);
+    const guard = new Body(TORCH_BEARER);
     guard.run(1, { inHand: GUN, lit: true });
     const h = BEARINGS.watchman.holster!;
     const shown: (string | null)[] = [];
@@ -284,7 +296,7 @@ describe("a guard's bearing (watchman)", () => {
     expect(guard.pose.weapon.id).toBe(GUN);
     const back = guard.run(1.5, { inHand: GUN, lit: true });
     expect(back.weapon.id).toBeNull();
-    expect(dist3(guard.local(back.handL), BEARINGS.watchman.torch!.carry)).toBeLessThan(0.02);
+    expect(dist3(guard.local(back.handL), TORCH_BEARER.torch!.carry)).toBeLessThan(0.02);
     // Nothing jumped: the hands at most as fast as a quick draw (a hand's width a frame).
     expect(guard.step).toBeLessThan(0.075);
     expect(guard.arm).toBeLessThan(ARM - 0.02);
@@ -292,11 +304,11 @@ describe("a guard's bearing (watchman)", () => {
 
   test("at a work: the sidearm goes back first; then the tool's hand is at the spot, the torch held out at the side and turned onto it; the gun comes out again only when the hand is back", () => {
     const h = BEARINGS.watchman.holster!;
-    const torch = BEARINGS.watchman.torch!;
+    const torch = TORCH_BEARER.torch!;
     const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
     // Wrists at the height they are bound at: ahead, round to the right, close by on the left.
     for (const [d, a] of [[0.7, 0], [0.9, 0.8], [0.55, -1.5]] as const) {
-      const guard = new Body(BEARINGS.watchman);
+      const guard = new Body(TORCH_BEARER);
       const alarmed = guard.run(1.2, { inHand: GUN, lit: true, alert: 2 });
       expect(alarmed.weapon.id).toBe(GUN);
       expect(alarmed.offYaw).toBeUndefined();
@@ -341,7 +353,7 @@ describe("a guard's bearing (watchman)", () => {
       expect({ d, a, smooth: guard.step < 0.12 }).toEqual({ d, a, smooth: true });
     }
     // A torch that is off is no torch in the hand: both hands go to the work.
-    const dark = new Body(BEARINGS.watchman);
+    const dark = new Body(TORCH_BEARER);
     dark.run(0.6, { inHand: GUN, lit: false });
     const at = { x: 5.7, y: 5, z: 0.61 };
     const q = dark.run(1.5, { inHand: GUN, lit: false, work: { style: "cuff", ...at, u: 0.3, tool: "cuffs" } });
@@ -351,7 +363,7 @@ describe("a guard's bearing (watchman)", () => {
 
   test("a sidearm that is not in hand is at the belt: taken in hand again it comes from there, and calm it stays there", () => {
     const h = BEARINGS.watchman.holster!;
-    const guard = new Body(BEARINGS.watchman);
+    const guard = new Body(TORCH_BEARER);
     expect(guard.run(1.2, { inHand: GUN, lit: true, alert: 2 }).weapon.id).toBe(GUN);
     // His keys in hand while the alarm passes; then the gun again, calm: it never shows in his fist.
     guard.run(h.keep + 1, { inHand: "keys", lit: true });
@@ -392,7 +404,7 @@ describe("a guard's bearing (watchman)", () => {
     for (; st.drawn > 0 && frames < 100; frames++, t += DT) stepDraw(st, h, true, true, t, DT);
     expect(frames).toBeLessThan(Math.round(h.time / DT));
     // Through the rig: a shot fired while calm shows the gun.
-    const guard = new Body(BEARINGS.watchman);
+    const guard = new Body(TORCH_BEARER);
     guard.run(1, { inHand: "taser", lit: true });
     guard.rig.onShot(guard.t, "taser");
     expect(guard.run(0.6, { inHand: "taser", lit: true }).weapon.id).toBe("taser");

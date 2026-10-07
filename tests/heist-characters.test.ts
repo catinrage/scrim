@@ -1,8 +1,8 @@
 /**
  * Heist's characters on the client (the thief and the guard): what each side
  * wears and carries besides what its hands hold (a team look's `wears`:
- * client/worn.ts, systems/worn-kit.ts), where its flashlight shines from (a
- * guard's torch, a thief's head torch), where hands work a safe and a door
+ * client/worn.ts, systems/worn-kit.ts), where its flashlight shines from (the
+ * lamp on the shoulder, as everyone's), where hands work a safe and a door
  * (renderers/work-points.ts), what the soldiers system tells the rigs
  * (systems/body-state.ts) — and the whole of it through the real Game: a
  * safe picked on a knee, the bag swung up onto the back, a thief tased and
@@ -27,9 +27,11 @@ import { DRAW_SCALE } from "../src/client/rig/space";
 import { CUES, WORKS } from "../src/client/rig/work";
 import { bodyState, boundOf, burdenOf, restraints, stepBodyState } from "../src/client/systems/body-state";
 import { optionsFromQuery } from "../src/client/url-options";
-import { wornNow } from "../src/client/worn";
+import { lampLens, wornNow } from "../src/client/worn";
+import { FLASHLIGHT_LAMP } from "../src/sim/content/items-equipment";
+import { lampBeam, lampBeam0 } from "../src/sim/lamp";
 import { HEIST_SPOTS } from "../src/maps/heist-test";
-import type { EntityDraw } from "../src/render/frame";
+import type { EntityDraw, LightView } from "../src/render/frame";
 import { ITEM_PARTS } from "../src/render/model-atlas";
 import { BUTTON } from "../src/sim/command";
 import { ITEMS, TEAMS } from "../src/sim/content";
@@ -72,10 +74,10 @@ describe("the heist's two characters as data", () => {
     }
   });
 
-  test("everything a look wears is there to draw: an item's model by its tag, or its own model; one light a look; every part of a known material", () => {
+  test("everything a look wears is there to draw: an item's model by its tag, or its own model; no light (the flashlight's is an item's); every part of a known material", () => {
     for (const look of shipped(TEAM_LOOKS.all)) {
       const wears: readonly WornLook[] = look.wears ?? [];
-      expect(wears.filter((w) => w.light).length).toBeLessThanOrEqual(look.id === "guards" || look.id === "thieves" ? 1 : 0);
+      expect({ look: look.id, lights: wears.filter((w) => w.light).length }).toEqual({ look: look.id, lights: 0 });
       for (const w of wears) {
         if (w.tag !== undefined) {
           // Some item carries the tag, has a look, and its model is in the atlas.
@@ -86,7 +88,7 @@ describe("the heist's two characters as data", () => {
         else expect(w.light).toBe(true);
       }
     }
-    // The torch: an item's worth of parts (it is held in a hand), every one of a material in the registry.
+    // The guards' old torch (kept in the atlas): an item's worth of parts, every one of a material in the registry.
     const torch = MODELS.get("torch");
     expect(torch.parts.length).toBeLessThanOrEqual(ITEM_PARTS);
     for (const p of torch.parts) expect({ mat: p.mat, known: MATERIALS.has(p.mat) }).toEqual({ mat: p.mat, known: true });
@@ -110,10 +112,9 @@ describe("the heist's two characters as data", () => {
     expect(wornNow(holster, guard, null)).toBe("taser");
     expect(wornNow(holster, guard, "taser")).toBeNull();
     expect(wornNow(holster, { ...guard, items: [item("keys")] }, null)).toBeNull();
-    const [inHand, onBelt] = GUARDS.wears!.filter((w) => w.model === "torch");
-    expect([wornNow(inHand!, guard, null), wornNow(onBelt!, guard, null)]).toEqual(["torch", null]);
-    expect([wornNow(inHand!, { ...guard, flashlight: false }, null), wornNow(onBelt!, { ...guard, flashlight: false }, null)]).toEqual([null, "torch"]);
-    expect([inHand!.on, inHand!.light, onBelt!.on]).toEqual(["handL", true, "belt"]);
+    // No torch in the hand nor on the belt: his light is the flashlight on his shoulder (client/looks/equipment/flashlight.ts).
+    expect(GUARDS.wears!.filter((w) => w.model === "torch")).toEqual([]);
+    expect(lookOf("flashlight")?.worn).toMatchObject({ on: "shoulderL", light: true });
     // Cuffs in the hand (the cuffing) are not at the belt too; keys always are.
     const cuffs = GUARDS.wears!.find((w) => w.tag === "cuffs")!;
     expect([wornNow(cuffs, guard, null), wornNow(cuffs, guard, "cuffs"), wornNow(GUARDS.wears!.find((w) => w.tag === "keys")!, guard, "cuffs")]).toEqual(["cuffs", null, "keys"]);
@@ -122,9 +123,8 @@ describe("the heist's two characters as data", () => {
     expect(tins.map((w) => w.nth)).toEqual([1, 2, 3]);
     const shown = (count: number, hand: string | null): number => tins.filter((w) => wornNow(w, { items: [item("noise-maker", count)], flashlight: false }, hand) !== null).length;
     expect([shown(3, null), shown(3, "noise-maker"), shown(2, null), shown(1, "noise-maker"), shown(0, null)]).toEqual([3, 2, 2, 0, 0]);
-    // His light is the head torch the body's shader draws: a place on the head, no model.
-    const lamp = THIEVES.wears!.find((w) => w.light)!;
-    expect([lamp.on, lamp.model, lamp.tag]).toEqual(["head", undefined, undefined]);
+    // His light is not the head torch on his balaclava either: the flashlight on his shoulder.
+    expect(THIEVES.wears!.find((w) => w.light)).toBeUndefined();
   });
 });
 
@@ -168,7 +168,7 @@ function heist() {
     for (let i = 0; i < Math.round(seconds * 60); i++) made.game.advance(1 / 60, false);
     made.game.forced = null;
   };
-  const frame = (): { draws: EntityDraw[]; lights: readonly { x: number; y: number; z: number }[] } => {
+  const frame = (): { draws: EntityDraw[]; lights: readonly LightView[] } => {
     made.game.advance(1 / 60);
     const view = made.renderer.frames.at(-1)!;
     return { draws: [...view.entities], lights: view.lights };
@@ -185,7 +185,7 @@ function heist() {
 const world = (p: { x: number; y: number; z: number }): { x: number; y: number; z: number } => ({ x: p.x * DRAW_SCALE.xy, y: p.y * DRAW_SCALE.xy, z: p.z * DRAW_SCALE.z });
 
 describe("the heist's characters through the real Game", () => {
-  test("a calm guard: his sidearm at the belt, his torch in the off hand, and the beam's origin on its lens", () => {
+  test("a calm guard: his sidearm at the belt, his flashlight on his left shoulder, and the beam's origin at its lens", () => {
     const h = heist();
     h.put(h.guard, h.me.x + 2, h.me.y, 0);
     h.run(1.5);
@@ -193,43 +193,48 @@ describe("the heist's characters through the real Game", () => {
     const pose = livePose(h.guard.id)!;
     expect(pose.weapon.id).toBeNull();
     const { draws, lights } = h.frame();
-    // His kit: the torch in the hand, the taser holstered, the keys, the cuffs — and the thief's three tins.
+    // His kit: the flashlight on his shoulder, the taser holstered, the keys, the cuffs — and the thief's three tins.
     const near = (d: EntityDraw, s: Soldier): boolean => Math.hypot(d.params[0]! - s.x, d.params[1]! - s.y) < 0.6;
-    expect(["torch", "taser", "keys", "cuffs"].map((m) => h.drawsOf(draws, m).filter((d) => near(d, h.guard)).length)).toEqual([1, 1, 1, 1]);
+    expect(["flashlight", "taser", "keys", "cuffs", "torch"].map((m) => h.drawsOf(draws, m).filter((d) => near(d, h.guard)).length)).toEqual([1, 1, 1, 1, 0]);
     expect(h.drawsOf(draws, "noise-maker").filter((d) => near(d, h.me)).length).toBe(3);
-    // The torch is at his off hand, pointing where he faces, its lens lit (the model's light channel).
-    const torch = h.drawsOf(draws, "torch")[0]!;
-    const hand = world(pose.handL);
-    expect(Math.hypot(torch.params[0]! - hand.x, torch.params[1]! - hand.y)).toBeLessThan(0.05);
-    expect(torch.params[3]).toBeCloseTo(pose.aim, 5);
-    expect(torch.params[9]).toBe(1);
-    // The light: at the lens — the torch's place, its length ahead along its facing —, not out where a gun's muzzle would be.
-    const scale = torch.params[7]!;
-    const lens = { x: torch.params[0]! + Math.cos(pose.aim) * TORCH_LENS * scale, y: torch.params[1]! + Math.sin(pose.aim) * TORCH_LENS * scale, z: torch.params[2]! };
-    const beam = lights.reduce((best, l) => (dist(l, lens) < dist(best, lens) ? l : best));
-    expect(dist(beam, lens)).toBeLessThan(0.02);
+    // The lamp is on his left shoulder, pointing where he faces, its lens lit (the model's light channel).
+    const lamp = h.drawsOf(draws, "flashlight").filter((d) => near(d, h.guard))[0]!;
+    const shoulder = world(pose.shoulderL);
+    expect(Math.hypot(lamp.params[0]! - shoulder.x, lamp.params[1]! - shoulder.y)).toBeLessThan(0.12);
+    expect(lamp.params[3]).toBeCloseTo(pose.aim, 5);
+    expect(lamp.params[9]).toBe(1);
+    // The light: across the floor at its lens, as high as the sim has the lamp (sim/lamp.ts) — not at a gun's muzzle.
+    const lens = { x: 0, y: 0, z: 0, dirX: 0, dirY: 0, dirZ: 0 };
+    expect(lampLens(h.guard, pose, lens)).toBe(true);
+    const sim = lampBeam(h.guard, FLASHLIGHT_LAMP, lampBeam0());
+    const beam = lights.reduce((best, l) => (Math.hypot(l.x - lens.x, l.y - lens.y) < Math.hypot(best.x - lens.x, best.y - lens.y) ? l : best));
+    expect(Math.hypot(beam.x - lens.x, beam.y - lens.y)).toBeLessThan(0.02);
+    expect(beam.z).toBeCloseTo(sim.z, 9);
+    expect(Math.hypot(beam.x - sim.x, beam.y - sim.y)).toBeLessThan(0.08);
     // Alarmed: the taser comes out of the holster into his hand; nothing is left at the belt but the keys and the cuffs.
     h.guard.alert = ALERT.Alarmed;
     h.run(1);
     expect(livePose(h.guard.id)!.weapon.id).toBe("taser");
     const out = h.frame().draws;
-    expect(["torch", "taser", "keys", "cuffs"].map((m) => h.drawsOf(out, m).filter((d) => near(d, h.guard)).length)).toEqual([1, 0, 1, 1]);
+    expect(["flashlight", "taser", "keys", "cuffs"].map((m) => h.drawsOf(out, m).filter((d) => near(d, h.guard)).length)).toEqual([1, 0, 1, 1]);
   }, 20_000);
 
-  test("a thief's light is his head torch: the beam starts at his brow and goes where his head looks", () => {
+  test("a thief's light is the flashlight on his shoulder: the beam starts at its lens, shoulder-high, pitched down ahead of him", () => {
     const h = heist();
     h.put(h.guard, 30, 20, 0);
     h.run(0.1, { buttons: BUTTON.Flashlight });
     h.run(0.4);
     expect(h.me.flashlight).toBe(true);
     const pose = livePose(h.me.id)!;
-    const head = world(pose.head);
+    const shoulder = world(pose.shoulderL);
     const { lights } = h.frame();
-    const beam = lights.reduce((best, l) => (dist(l, head) < dist(best, head) ? l : best));
-    // At the brow: a hand's width ahead of the head's middle, at its height.
-    expect(Math.hypot(beam.x - head.x, beam.y - head.y)).toBeLessThan(0.2);
-    expect(Math.abs(beam.z - head.z)).toBeLessThan(0.1);
-    expect((beam.x - head.x) * Math.cos(pose.headYaw) + (beam.y - head.y) * Math.sin(pose.headYaw)).toBeGreaterThan(0.1);
+    const beam = lights.reduce((best, l) => (Math.hypot(l.x - shoulder.x, l.y - shoulder.y) < Math.hypot(best.x - shoulder.x, best.y - shoulder.y) ? l : best));
+    // Ahead of the left shoulder, 1.45 m up, its axis along his facing and pitched down (its x and y a unit's times cos pitch).
+    expect(Math.hypot(beam.x - shoulder.x, beam.y - shoulder.y)).toBeLessThan(0.25);
+    expect((beam.x - shoulder.x) * Math.cos(pose.aim) + (beam.y - shoulder.y) * Math.sin(pose.aim)).toBeGreaterThan(0.05);
+    expect(beam.z).toBeCloseTo(1.45, 6);
+    expect(Math.hypot(beam.coneX, beam.coneY)).toBeCloseTo(Math.cos(FLASHLIGHT_LAMP.pitch), 6);
+    expect(Math.atan2(beam.coneY, beam.coneX)).toBeCloseTo(pose.aim, 5);
   }, 20_000);
 
   test("the safe picked on a knee, the pick's tip on its dial; the bag swung up onto the back, the off hand on its strap; put down again", () => {
@@ -355,16 +360,8 @@ describe("the heist's characters through the real Game", () => {
     // The thief's arms are on their way behind him.
     const behind = (p: { x: number; y: number }): number => (p.x - thief.pelvis.x) * Math.cos(thief.aim) + (p.y - thief.pelvis.y) * Math.sin(thief.aim);
     expect(behind(wrists)).toBeLessThan(0.1);
-    // His torch is not in the way of the work: held out to the side, turned onto the wrists — they are in the middle
-    // of its beam, which still starts at its lens.
-    const working = h.frame();
-    const torch = h.drawsOf(working.draws, "torch").filter((d) => Math.hypot(d.params[0]! - h.guard.x, d.params[1]! - h.guard.y) < 0.8)[0]!;
-    const at = world(wrists);
-    expect(Math.hypot(torch.params[0]! - at.x, torch.params[1]! - at.y)).toBeGreaterThan(0.3);
-    const onto = Math.atan2(at.y - torch.params[1]!, at.x - torch.params[0]!);
-    expect(Math.abs(Math.atan2(Math.sin(torch.params[3]! - onto), Math.cos(torch.params[3]! - onto)))).toBeLessThan(0.1);
-    const lens = { x: torch.params[0]! + Math.cos(torch.params[3]!) * TORCH_LENS * torch.params[7]!, y: torch.params[1]! + Math.sin(torch.params[3]!) * TORCH_LENS * torch.params[7]!, z: torch.params[2]! };
-    expect(dist(working.lights.reduce((best, l) => (dist(l, lens) < dist(best, lens) ? l : best)), lens)).toBeLessThan(0.02);
+    // His hands are both his own at the work: the light is the lamp on his shoulder, no torch in a hand.
+    expect(h.drawsOf(h.frame().draws, "torch")).toEqual([]);
     h.run(1.2);
     h.game.puppets.delete(h.guard.id);
     expect(boundOf(h.me)).toBe(1);

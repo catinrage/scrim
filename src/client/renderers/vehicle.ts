@@ -47,11 +47,15 @@ const SPRING = { stiff: 90, damp: 11, most: 0.08 } as const;
 /** Headlamps are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
 export const LIGHTS_FROM = 0.45;
 /**
- * A headlamp's beam: its colour (HDR, a warm halogen white), its cone (cos inner, outer), its place in the light
- * budget and how slowly it fades (LightInput.falloff: a lamp's is 0.35 — a headlamp throws its light far down the
- * road); `ahead`: how far in front of the bulb the light sits (m), clear of the lens.
+ * A headlamp's beam: its colour (HDR, a warm halogen white), its cone (cos inner, outer: a soft edge, core/light-cone.ts),
+ * dipped `pitch` rad below level — from its bulb's own height the pool on the road starts a metre ahead of the bumper
+ * and runs out as a long ellipse —, its place in the light budget and how slowly it fades (LightInput.falloff: a
+ * lamp's is 0.35 — a headlamp throws its light far down the road); `ahead`: how far in front of the bulb the light
+ * sits (m), clear of the lens.
  */
-const BEAM = { color: [1.95, 1.72, 1.32] as const, inner: Math.cos(0.2), outer: Math.cos(0.47), priority: 3, falloff: 0.05, ahead: 0.04 } as const;
+export const BEAM = { color: [1.95, 1.72, 1.32] as const, inner: Math.cos(0.14), outer: Math.cos(0.56), pitch: 0.045, priority: 3, falloff: 0.05, ahead: 0.04 } as const;
+/** The cosine of a headlamp's dip: its axis's share across the floor. */
+const DIP = Math.cos(BEAM.pitch);
 
 /**
  * A tail lamp's glow on the ground behind it, after dusk (from `from` dark): red (HDR, at full dark and full brakes),
@@ -334,11 +338,11 @@ export function lampLights(look: VehicleLook, s: Pick<Show, "lamps">, x: number,
     l.y = y + n * ax + c * lamp.at.y;
     l.z = lamp.at.z;
     if (l.cone) {
-      // Toed in: a lamp either side of the middle line aims a little toward it.
+      // Toed in: a lamp either side of the middle line aims a little toward it; dipped toward the road ahead.
       const aim = yaw - Math.sign(lamp.at.y) * (lamp.toe ?? 0);
       l.radius = look.headlight.reach;
-      l.cone.x = Math.cos(aim);
-      l.cone.y = Math.sin(aim);
+      l.cone.x = Math.cos(aim) * DIP;
+      l.cone.y = Math.sin(aim) * DIP;
     } else {
       l.color[0] = TAIL.color[0] * tail;
       l.color[1] = TAIL.color[1] * tail;

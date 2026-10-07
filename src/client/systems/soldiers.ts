@@ -70,7 +70,7 @@ import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
 import type { LivePose, RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
-import { clearPoses, muzzleAnchor, publishPose } from "../rig/anchors";
+import { clearPoses, publishPose } from "../rig/anchors";
 import { pullCorpse } from "../rig/corpse-pull";
 import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
@@ -80,7 +80,8 @@ import { rosterRow } from "../../sim/interest/roster";
 import { ageCorpses, corpseFade, keepCorpse, takeCorpse, type Corpse } from "./soldier-corpses";
 import { Presence } from "./soldier-presence";
 import { Ghosts, ghostSpots } from "../rig/ghosts";
-import { addFlashlight, bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { addLampLight, lampGlare } from "../rig/lamp-light";
 import { SoldierRig } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
@@ -97,7 +98,6 @@ import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
 import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
 import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } from "./body-state";
-import { wornLight } from "../worn";
 import { clearCues, cueBody } from "../rig/cues";
 import type { KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
@@ -486,7 +486,8 @@ export function soldierSystem(): ClientSystem {
     look.thin = thinOf(s);
     // (A side dressed in black takes a stronger rim: its team look's.)
     look.rim = (local ? RIM_LOCAL : RIM) * (teamLook(teams, s.team)?.rim ?? 1) * (veil ? veiledRim(veil, s.veil) : 1);
-    look.flashlight = s.alive && s.flashlight;
+    // (Its light is the lamp on its shoulder, rig/lamp-light.ts: no gun's light nor head torch burns with it.)
+    look.flashlight = false;
     look.lie = b.rig.dead ? b.lie : null;
     look.held = wieldedRow(s.id);
     look.crouch = s.alive ? s.crouch : 0;
@@ -753,11 +754,9 @@ export function soldierSystem(): ClientSystem {
       const b = bodyOf(s);
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);
-      if (s.alive && s.flashlight) {
-        // From the light its team look wears — a torch in the off hand, a head torch (client/worn.ts) —, else from
-        // the weapon's own, a little behind its muzzle.
-        if (wornLight(teamLook(teams, s.team), s, b.rig.pose, b.buf.muzzle)) addFlashlight(out, b.buf.muzzle, b.buf.light, ctx.sim.map, s.x, s.y, 0);
-        else addFlashlight(out, muzzleAnchor(s, inHands(ctx.sim, s) ?? undefined, s.aim, b.rig.pose, b.buf.muzzle), b.buf.light, ctx.sim.map, s.x, s.y);
+      // Its lamp's light: from the lens on its shoulder, as the sim shines it (rig/lamp-light.ts), and the glare there.
+      if (addLampLight(out, s, b.rig.pose, b.buf.light, ctx.sim.map)) {
+        lampGlare(ctx.glow, s, b.rig.pose, b.seen, ctx.settings.timeOfDay);
         stats.flashlights++;
         shownTorches.push(s.id);
       }

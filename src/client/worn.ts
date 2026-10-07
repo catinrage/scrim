@@ -62,11 +62,11 @@ export function carriesWorn(s: Readonly<Pick<KnownSoldier, "items">>): boolean {
 
 /** The joint `w` rides on `pose` (body space): its origin into `out`, and the way it faces (returned, rad). */
 function joint(w: WornLook, pose: RigPose, out: { x: number; y: number; z: number }): number {
-  const j = w.on === "belt" ? pose.pelvis : w.on === "head" ? pose.head : pose.handL;
+  const j = w.on === "belt" ? pose.pelvis : w.on === "head" ? pose.head : w.on === "shoulderL" ? pose.shoulderL : pose.handL;
   out.x = j.x;
   out.y = j.y;
   out.z = j.z;
-  return w.on === "belt" ? pose.hipYaw : w.on === "head" ? pose.headYaw : (pose.offYaw ?? pose.aim);
+  return w.on === "belt" ? pose.hipYaw : w.on === "head" ? pose.headYaw : w.on === "shoulderL" ? pose.aim : (pose.offYaw ?? pose.aim);
 }
 
 const at = { x: 0, y: 0, z: 0 };
@@ -110,4 +110,30 @@ export function wornLight(look: TeamLook | null, s: Wearer, pose: RigPose, out: 
     return true;
   }
   return false;
+}
+
+/** The lamp item whose look is drawn for a body whose kit this client is not told (sim/lamp.ts `shiningLamp`: the flashlight). */
+const LAMP_ITEM = "flashlight";
+
+/**
+ * Where the lens of the lamp `s` wears (its item's look, `ItemLook.worn` with `light`: the flashlight on its shoulder
+ * strap) is drawn on `pose` (world), and the way the lamp faces (its pitch in dirZ): into `out`; false: no lamp look.
+ * A body whose kit is not known wears the flashlight's.
+ */
+export function lampLens(s: Readonly<Pick<KnownSoldier, "items">>, pose: RigPose, out: Anchor): boolean {
+  let id = LAMP_ITEM;
+  for (const it of s.items) if (ITEMS.find(it.def)?.worn?.lamp) id = it.def;
+  const look = lookOf(id);
+  const w = look?.worn;
+  if (!look || !w?.light) return false;
+  wornPlace(w, pose, where);
+  const lens = (anchorsOf(look.model)?.muzzle ?? 0) * (w.scale ?? 1) * DRAW_SCALE.xy;
+  const level = Math.cos(where.pitch);
+  out.dirX = Math.cos(where.yaw) * level;
+  out.dirY = Math.sin(where.yaw) * level;
+  out.dirZ = Math.sin(where.pitch);
+  out.x = where.x + out.dirX * lens;
+  out.y = where.y + out.dirY * lens;
+  out.z = where.z + out.dirZ * lens;
+  return true;
 }

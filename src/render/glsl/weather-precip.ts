@@ -74,9 +74,7 @@ vec3 precipLight(vec3 p) {
     float R = lightReach(i);
     if (r > R) continue;
     float u = r / R;
-    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + r * r * uLightD[i].x);
-    vec4 C = uLightC[i];
-    if (C.w > -1.0) fall *= smoothstep(C.w, C.z, dot(-d.xy / max(length(d.xy), 1e-4), C.xy));
+    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + r * r * uLightD[i].x) * coneAt(i, -d / max(r, 1e-4));
     if (fall <= 0.0) continue;
     // Walls and tall blocks stop it (its occlusion row): nothing beyond a wall is lit through it.
     fall *= lightShadow(i, p);

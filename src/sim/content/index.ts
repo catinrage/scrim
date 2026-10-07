@@ -31,7 +31,7 @@ import { CATEGORY_DEFS } from "./categories";
 import { DAMAGE_TYPE_DEFS } from "./damage-types";
 import { DIFFICULTY_DEFS } from "./difficulties";
 import { EMPLACEMENT_AMMO, EMPLACEMENT_DEFS, EMPLACEMENT_ITEMS, EMPLACEMENT_PROJECTILES } from "./emplacements";
-import { EQUIPMENT_ITEMS, SUPPLY_DEFS } from "./items-equipment";
+import { EQUIPMENT_ITEMS, FLASHLIGHT, SUPPLY_DEFS } from "./items-equipment";
 import { DRONE_DEFS, DRONE_ITEMS, DRONE_PROFILE, DRONE_PROJECTILES } from "./drones";
 import { FIRE_GAS_AMMO, FIRE_GAS_ITEMS, FIRE_GAS_PROJECTILES } from "./fire-gas";
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
@@ -243,6 +243,9 @@ STATUSES.add(...RULE_STATUSES);
 
 // appended (a rocket's smoke, sim/projectiles/trail.ts): the smoke a rocket leaves along its path and a tube behind it
 AREAS.add(ROCKET_SMOKE_AREA);
+
+// appended (the flashlight as an item, content/items-equipment.ts): the lamp on the shoulder strap that F switches
+ITEMS.add(FLASHLIGHT);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

@@ -21,14 +21,17 @@
  * - it stands in an area's light (`AreaDef.light` × its strength: a flare, a
  *   fire), a line from it reaching its eyes;
  * - it stands in the pool of a lamp that burns (a map prop with a light:
- *   PROP_INFO.light's radius × DARK_SIGHT.lamp; a floodlight inside its cone;
+ *   PROP_INFO.light's radius × DARK_SIGHT.lamp; a floodlight where its soft
+ *   cone sends DARK_SIGHT.coneLit of its strength, sim/lamps/cone.ts;
  *   `state.lamps`, sim/lamps/lamps.ts: one switched off or cut lights nobody),
  *   a line reaching — or of a lamp someone built (a building with a light,
  *   warm enough: sim/build/work-light.ts `builtLamps`), by the same rule, in
  *   its own cone — or of a thing in the world that is a lamp (an entity kind's
  *   `lamp`: Beacon's lantern, sim/lamps/kind-lamps.ts), by the same rule;
- * - it stands in another living soldier's flashlight beam (DARK_SIGHT.beam:
- *   the client's cone, client/rig/draw.ts FLASHLIGHT), eye to eye;
+ * - it stands in another living soldier's flashlight beam (sim/lamp.ts: from
+ *   the lamp on its shoulder, the soft cone the client draws, within its
+ *   reach — where the cone sends DARK_SIGHT.coneLit of its strength to its
+ *   eyes, a line from the lamp reaching them through no dense smoke);
  * - it stands in a light that is carried (sim/carried-lights.ts: a spirit's
  *   orb in flight, or hanging over someone's head), a line reaching.
  * Explosions are not counted (a moment's light); nor are the mounts' guns.
@@ -45,14 +48,15 @@
  * for an unlit one, the most of what reaches it — the moonlight (1 − gloom:
  * nothing on the darkest night), the edge of a lamp's pool (fading from the
  * bright pool, where it would be lit, out to EXPOSURE.lampEdge of the lamp's
- * radius), the spill round a flashlight's beam and past its reach, the edge
- * of a flare's or a fire's light, of a carried light. 0 for the dead.
+ * radius, and a cone's soft edge: its share over DARK_SIGHT.coneLit), a
+ * flashlight's soft edge and spill and past its reach, the edge of a flare's
+ * or a fire's light, of a carried light. 0 for the dead.
  *
  * Cost: nothing unless the night is dark; then, per soldier, a few distance
  * tests and at most one line per light that reaches it. No randomness, and
  * nothing but `lit` and `exposure` written.
  */
-import { angleDiff } from "../core/math";
+import { CONE, coneShare } from "../core/light-cone";
 import * as smath from "../core/smath";
 import { AREA } from "./areas/area";
 import { anyDark, inDark, lightLine } from "./areas/swallow";
@@ -64,8 +68,10 @@ import { held } from "./items/inventory";
 import { tagsOf } from "./items/modes";
 import { FLOOD_HEAD, lampLit, mapLamps } from "./lamps/lamps";
 import { builtLamps } from "./build/work-light";
+import { coneToward, type LampCone } from "./lamps/cone";
 import { kindLamps } from "./lamps/kind-lamps";
-import { eyeLine } from "./perception/look";
+import { lampBeam, lampBeam0, shiningLamp } from "./lamp";
+import { smokeClear } from "./los";
 import { groundUnder, roofBetween } from "./roofs";
 import { eyeHeight } from "./stance";
 import { actorOf } from "./teams/actors";
@@ -82,12 +88,14 @@ export const DARK_SIGHT = {
   muzzle: 0.1,
   /** A lamp shows a soldier within this share of its light's radius (the bright pool; its edge is too dim). */
   lamp: 0.75,
-  /** A floodlight's cone: the cosine of its half-angle (client/systems/map-lights.ts FLOOD_OUTER, 125° across). */
-  floodCos: smath.cos((62.5 * Math.PI) / 180),
+  /**
+   * A cone of light — a flashlight's beam, a floodlight's, a sentry's spot — shows a soldier where it sends at least
+   * this share of its strength to its eyes (core/light-cone.ts coneShare: the soft edge drawn, where the light has
+   * fallen to a quarter); short of it, that share over this is how much it shows (its exposure).
+   */
+  coneLit: 0.25,
   /** A floodlight's head: this far (m) out from its pole along its aim (client/systems/map-lights.ts; sim/lamps/lamps.ts). */
   floodHead: FLOOD_HEAD,
-  /** A flashlight's beam: its reach (m) and half-angle (rad) — client/rig/draw.ts FLASHLIGHT's radius and outer cone. */
-  beam: { range: 14, half: 0.42 },
   /** Height (m) an area's light is judged from: a flare or a fire burning on the ground. */
   areaZ: 0.5,
 } as const;
@@ -96,8 +104,7 @@ export const DARK_SIGHT = {
 export const EXPOSURE = {
   /** A lamp's light fades from its bright pool (DARK_SIGHT.lamp of its radius) to nothing at this share of its radius. */
   lampEdge: 1.1,
-  /** A beam's spill: it fades out over this many radians past its cone, and over this many metres past its reach. */
-  beamSpill: 0.16,
+  /** A beam fades out over this many metres past its reach (its soft edge and spill are its cone's: DARK_SIGHT.coneLit). */
   beamFade: 3,
   /** An area's light (a flare, a fire) fades from its radius to nothing at this share of it. */
   areaEdge: 1.3,
@@ -250,24 +257,35 @@ function areaLightReaches(ctx: SimContext, a: Readonly<Known<AreaEntity>>, def: 
   return !roofBetween(ctx.map, a.x, a.y, z, s.x, s.y, eye) && lightLine(ctx, a.x, a.y, z, s.x, s.y, eye);
 }
 
-/** A lamp as the dark rule reads one: where it hangs, how far it shines, its aim when it is a cone (the map's: sim/lamps/lamps.ts; a built one: sim/build/work-light.ts). */
+/** A lamp as the dark rule reads one: where it hangs, how far it shines, its cone (the map's: sim/lamps/lamps.ts; a built one: sim/build/work-light.ts). */
 interface Lamp {
   readonly x: number;
   readonly y: number;
   readonly z: number;
   readonly radius: number;
-  readonly cone: { readonly x: number; readonly y: number } | null;
+  readonly cone: LampCone | null;
 }
 
-/** `s` stands in lamp `l`'s bright pool (inside its cone, the cosine of whose half-angle is `cos`), a line from it reaching its eyes. */
-function inPool(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number): boolean {
+/**
+ * How much a cone's light shows of a body by its share there (coneShare): 1 from DARK_SIGHT.coneLit up (it is lit),
+ * fading to nothing at the cone's edge. Its spill (CONE.spill: what lights the floor round a lamp and the hands of
+ * whoever carries it) shows nobody.
+ */
+export const coneShows = (share: number): number => clamp01((share - CONE.spill) / (DARK_SIGHT.coneLit - CONE.spill));
+
+/** The share of lamp `l`'s light its cone sends to `s`'s eyes, `eye` up (1: it has no cone). */
+const coneOn = (l: Lamp, s: Readonly<KnownSoldier>, eye: number): number => coneToward(l.cone, s.x - l.x, s.y - l.y, eye - l.z);
+
+/** `s` stands in lamp `l`'s bright pool (where its cone sends DARK_SIGHT.coneLit to its eyes), a line from it reaching its eyes. */
+function inPool(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp): boolean {
   const dx = s.x - l.x;
   const dy = s.y - l.y;
   const d2 = dx * dx + dy * dy;
   const reach = l.radius * DARK_SIGHT.lamp;
   if (d2 > reach * reach) return false;
-  if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return false;
-  return lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eyeHeight(s));
+  const eye = eyeHeight(s);
+  if (coneOn(l, s, eye) < DARK_SIGHT.coneLit) return false;
+  return lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eye);
 }
 
 /**
@@ -277,51 +295,74 @@ function inPool(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number
  */
 function inLampLight(ctx: SimContext, s: Readonly<KnownSoldier>): boolean {
   const lamps = mapLamps(ctx.map);
-  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i) && inPool(ctx, s, lamps[i]!, DARK_SIGHT.floodCos)) return true;
-  for (const l of builtLamps(ctx)) if (inPool(ctx, s, l, l.cos)) return true;
-  for (const l of kindLamps(ctx)) if (inPool(ctx, s, l, DARK_SIGHT.floodCos)) return true;
+  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i) && inPool(ctx, s, lamps[i]!)) return true;
+  for (const l of builtLamps(ctx)) if (inPool(ctx, s, l)) return true;
+  for (const l of kindLamps(ctx)) if (inPool(ctx, s, l)) return true;
   return false;
 }
 
-/** How much lamp `l`'s fading edge shows of `s`, when that is over `least` (else `least`): between its bright pool and EXPOSURE.lampEdge of its radius, a line reaching. */
-function edgeOf(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, cos: number, least: number): number {
+/**
+ * How much lamp `l`'s fading edge shows of `s`, when that is over `least` (else `least`): between its bright pool and
+ * EXPOSURE.lampEdge of its radius, and over its cone's soft edge (`coneShows`), a line reaching.
+ */
+function edgeOf(ctx: SimContext, s: Readonly<KnownSoldier>, l: Lamp, least: number): number {
   const dx = s.x - l.x;
   const dy = s.y - l.y;
   const d2 = dx * dx + dy * dy;
   const outer = l.radius * EXPOSURE.lampEdge;
   if (d2 >= outer * outer) return least;
-  if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < cos) return least;
+  const eye = eyeHeight(s);
   const full = l.radius * DARK_SIGHT.lamp;
-  const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full));
-  return e > least && lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eyeHeight(s)) ? e : least;
+  const e = Math.min(1, (outer - Math.sqrt(d2)) / (outer - full), coneShows(coneOn(l, s, eye)));
+  return e > least && lightLine(ctx, l.x, l.y, l.z, s.x, s.y, eye) ? e : least;
 }
 
 /** The most a lamp's fading edge shows of `s` (over `least`: what it has already): the map's lamps that burn, and the built ones. */
 function lampEdge(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): number {
   const lamps = mapLamps(ctx.map);
   let best = least;
-  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i)) best = edgeOf(ctx, s, lamps[i]!, DARK_SIGHT.floodCos, best);
-  for (const l of builtLamps(ctx)) best = edgeOf(ctx, s, l, l.cos, best);
-  for (const l of kindLamps(ctx)) best = edgeOf(ctx, s, l, DARK_SIGHT.floodCos, best);
+  for (let i = 0; i < lamps.length; i++) if (lampLit(ctx.state, i)) best = edgeOf(ctx, s, lamps[i]!, best);
+  for (const l of builtLamps(ctx)) best = edgeOf(ctx, s, l, best);
+  for (const l of kindLamps(ctx)) best = edgeOf(ctx, s, l, best);
   return best;
 }
 
-/** The most the spill of another's flashlight shows of `s` (over `least`): just outside its cone, or just past its reach, eye to eye. */
+/** One beam at a time (reused). */
+const beam = lampBeam0();
+/** How far from its bearer's centre a lamp may sit (m: ahead of its shoulder, leant in): a reach's slack. */
+const REACH_SLACK = 1;
+
+/**
+ * How much living soldier `o`'s flashlight shows of `s`, when that is over `least` (else `least`): 1 where it stands
+ * lit in the beam — its cone (sim/lamp.ts, from the lamp on `o`'s shoulder) sending DARK_SIGHT.coneLit of its strength
+ * to `s`'s eyes within its reach —; over its soft edge, less (`coneShows`); past its reach, fading out over
+ * EXPOSURE.beamFade m. Only where a line from the lamp reaches its eyes through no dense smoke.
+ */
+export function beamOn(ctx: SimContext, o: Readonly<KnownSoldier>, s: Readonly<KnownSoldier>, least: number): number {
+  const lamp = o === s || !o.alive ? null : shiningLamp(o);
+  if (!lamp) return least;
+  // (Far out of its reach whatever its lamp's place on the body: nothing to work out.)
+  const far0 = lamp.range + EXPOSURE.beamFade + REACH_SLACK;
+  if ((s.x - o.x) * (s.x - o.x) + (s.y - o.y) * (s.y - o.y) > far0 * far0) return least;
+  lampBeam(o, lamp, beam, ctx.map);
+  const eye = eyeHeight(s);
+  const dx = s.x - beam.x;
+  const dy = s.y - beam.y;
+  const dz = eye - beam.z;
+  const far = beam.range + EXPOSURE.beamFade;
+  const d2 = dx * dx + dy * dy + dz * dz;
+  if (d2 >= far * far) return least;
+  const d = Math.sqrt(d2);
+  const share = d < 1e-6 ? 1 : coneShare((dx * beam.ax + dy * beam.ay + dz * beam.az) / d, beam.ci, beam.co);
+  const e = Math.min(coneShows(share), d <= beam.range ? 1 : (far - d) / EXPOSURE.beamFade);
+  if (e <= least) return least;
+  return lightLine(ctx, beam.x, beam.y, beam.z, s.x, s.y, eye) && smokeClear(ctx.world.sightBlockers(), beam.x, beam.y, s.x, s.y) ? e : least;
+}
+
+/** The most the soft edge of another's flashlight shows of `s` (over `least`), or its light just past its reach. */
 function beamSpill(ctx: SimContext, s: Readonly<KnownSoldier>, least: number): number {
-  const { range, half } = DARK_SIGHT.beam;
-  const far = range + EXPOSURE.beamFade;
   let best = least;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive || !o.flashlight) continue;
-    const dx = s.x - o.x;
-    const dy = s.y - o.y;
-    const d2 = dx * dx + dy * dy;
-    if (d2 > far * far) continue;
-    const off = d2 > 1e-6 ? Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) : 0;
-    if (off >= half + EXPOSURE.beamSpill) continue;
-    const e = Math.min(1, (half + EXPOSURE.beamSpill - off) / EXPOSURE.beamSpill, (far - Math.sqrt(d2)) / EXPOSURE.beamFade);
-    if (e > best && eyeLine(ctx, o, s, true)) best = e;
-  }
+  for (const o of ctx.state.soldiers) if (o.flashlight && best < 1) best = beamOn(ctx, o, s, best);
   return best;
 }
 
@@ -342,18 +383,8 @@ function areaEdge(ctx: SimContext, s: Readonly<KnownSoldier>, reach: number, lea
   return best;
 }
 
-/** In another living soldier's flashlight beam, eye to eye (dense smoke swallows it). */
+/** In another living soldier's flashlight beam (beamOn: from its lamp, a line reaching; dense smoke swallows it). */
 function inBeam(ctx: SimContext, s: Readonly<KnownSoldier>): boolean {
-  const { range, half } = DARK_SIGHT.beam;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive || !o.flashlight) continue;
-    const dx = s.x - o.x;
-    const dy = s.y - o.y;
-    const d2 = dx * dx + dy * dy;
-    if (d2 > range * range) continue;
-    if (d2 > 1e-6 && Math.abs(angleDiff(o.aim, smath.atan2(dy, dx))) > half) continue;
-    // The line between their eyes, as sight asks it (one trace a pair a look: sim/perception/look.ts).
-    if (eyeLine(ctx, o, s, true)) return true;
-  }
+  for (const o of ctx.state.soldiers) if (o.flashlight && beamOn(ctx, o, s, 0) >= 1) return true;
   return false;
 }

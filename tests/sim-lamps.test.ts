@@ -10,7 +10,7 @@ import { CONTENT_REGISTRIES, SWITCHES } from "../src/sim/content";
 import { FUSE_BOX, LIGHT_SWITCH } from "../src/sim/content/switches";
 import { litNow } from "../src/sim/dark-sight";
 import { hashValue } from "../src/sim/hash";
-import { allDark, LAMP, lampLit, lampOfProp, lampsOn, mapLamps, propLit, setLamps } from "../src/sim/lamps/lamps";
+import { allDark, FLOOD_CONE, LAMP, lampLit, lampOfProp, lampsOn, mapLamps, propLit, setLamps } from "../src/sim/lamps/lamps";
 import { SWITCH, SWITCH_REACH, switchOn } from "../src/sim/lamps/switch";
 import type { SwitchEntity } from "../src/sim/lamps/types";
 import { parseMap } from "../src/sim/map-parser";
@@ -82,8 +82,9 @@ describe("the map's lamps", () => {
       ["floodlight", "yard"],
     ]);
     expect(lamps.map((l) => lampOfProp(s.map, l.prop))).toEqual([0, 1, 2, 3]);
-    // A floodlight's light is at its head, out along its aim; it shines in a cone.
-    expect(lamps[3]).toMatchObject({ x: 11.85, y: 10.5, cone: { x: 1, y: 0 } });
+    // A floodlight's light is at its head, out along its aim; it shines in a cone, pitched down onto the ground ahead.
+    expect(lamps[3]).toMatchObject({ x: 11.85, y: 10.5 });
+    expect(lamps[3]!.cone).toMatchObject({ x: expect.closeTo(Math.cos(FLOOD_CONE.pitch), 9), y: 0, z: expect.closeTo(-Math.sin(FLOOD_CONE.pitch), 9) });
     expect(lamps[0]!.cone).toBeNull();
     expect(lampsOn(s.map, "room")).toEqual([0, 1]);
     expect(lampsOn(s.map, "yard")).toEqual([3]);

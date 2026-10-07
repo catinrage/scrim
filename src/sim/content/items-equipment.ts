@@ -23,10 +23,17 @@
  *   (a sensor that reads heat, not light: less than bare eyes, far less than
  *   night vision's).
  *
+ * - Flashlight: a tactical lamp on the left shoulder strap (the worn slot
+ *   "shoulder"): F switches its light (`Soldier.flashlight`, sim/lamp.ts),
+ *   which shines from the lamp itself — 1.45 m up standing, lower crouched —
+ *   along the facing, pitched a little down, so its pool starts ahead of the
+ *   feet; its cone is soft (core/light-cone.ts). Without one, F does nothing.
+ *   Taken off with K, picked up with E, given by the sandbox panel.
+ *
  * APPEND-ONLY: a new item goes at the end of EQUIPMENT_ITEMS, a new crate at
  * the end of SUPPLY_DEFS.
  */
-import type { ChannelBreaks, ItemDef } from "../items/types";
+import type { ChannelBreaks, ItemDef, LampDef } from "../items/types";
 import type { SupplyDef } from "../supply/types";
 
 /** A consumable's channel breaks on a run (a walk keeps it: half a soldier's 5 m/s) and when a blow lands. */
@@ -116,7 +123,40 @@ export const THERMAL_GOGGLES: ItemDef = {
   worn: { slot: "eyes", toggle: 0.5, passive: { doses: { blinded: 0.5 }, battery: 120, recharge: 1 / 3, darkSight: true, thermal: true } },
 };
 
-/** Phase 6's items, in the registry's order. */
+/**
+ * The flashlight's lamp: on the front of the left shoulder strap (the rig's shoulder, client/looks/equipment/
+ * flashlight.ts, drawn there), 1.45 m up standing and 0.68 m in a full crouch (under a low wall's top, as the eyes
+ * are: D27), pitched 7° down — its pool on the floor starts about two metres ahead and stretches out as an ellipse —;
+ * its core 9° either side of the axis, its soft edge 34°; 14 m of reach, as the beam always had.
+ */
+export const FLASHLIGHT_LAMP: LampDef = {
+  forward: 0.18,
+  left: 0.2,
+  below: { stand: 0.15, crouch: 0.07 },
+  lean: 0.3,
+  pitch: 0.12,
+  range: 14,
+  inner: 0.16,
+  outer: 0.6,
+};
+
+export const FLASHLIGHT: ItemDef = {
+  id: "flashlight",
+  name: "Flashlight",
+  category: "equipment",
+  tags: ["gear", "light"],
+  // Weightless: the light every soldier always had, now a thing of its own, slows nobody (sim/items/weight.ts).
+  weight: 0,
+  runSpeed: 5.0,
+  drawTime: 0,
+  stack: 1,
+  droppable: "hand",
+  aim: "chest",
+  // Not switched by its slot's key: F is its switch (sim/soldier-step.ts), its light the soldier's `flashlight`.
+  worn: { slot: "shoulder", toggle: 0, fixed: true, passive: {}, lamp: FLASHLIGHT_LAMP },
+};
+
+/** Phase 6's items, in the registry's order (the flashlight came later: content/index.ts adds it at the end). */
 export const EQUIPMENT_ITEMS: readonly ItemDef[] = [BANDAGE, MEDKIT, AMMO_BOX, GAS_MASK, NIGHT_VISION, THERMAL_GOGGLES];
 
 /**

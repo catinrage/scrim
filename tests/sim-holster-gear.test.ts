@@ -90,10 +90,12 @@ describe("drop gear", () => {
     putIn(sim.state, s, "gas-mask");
     tap(sim, s, { dropGear: EYES });
     expect(loose(sim)).toEqual([]);
+    // (The flashlight on its shoulder came with its kit: it is the first piece.)
     tap(sim, s, { dropGear: DROP_GEAR_ANY });
     tap(sim, s, { dropGear: DROP_GEAR_ANY });
-    expect(loose(sim).map((d) => d.item.def)).toEqual(["lockpick", "gas-mask"]);
-    expect(s.items.some((it) => it.def === "lockpick" || it.def === "gas-mask")).toBe(false);
+    tap(sim, s, { dropGear: DROP_GEAR_ANY });
+    expect(loose(sim).map((d) => d.item.def)).toEqual(["flashlight", "lockpick", "gas-mask"]);
+    expect(s.items.some((it) => it.def === "flashlight" || it.def === "lockpick" || it.def === "gas-mask")).toBe(false);
   });
 
   test("a cloak (never switched) is on wherever it is; a command's drop-gear is checked", () => {

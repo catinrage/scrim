@@ -162,10 +162,15 @@ vec3 mistLamps(vec3 pos, float dens) {
     float u = r / R;
     float win = (1.0 - u * u) * (1.0 - u * u);
     vec4 C = uLightC[i];
-    if (C.w > -1.0) win *= r > 0.05 ? smoothstep(C.w, C.z, dot(d / r, C.xy)) : 1.0;
-    if (win <= 0.0) continue;
     float h = lp.z;
     float top = max(MIST_TOP, h + 0.6);
+    // A cone's shaft: its soft cone (core/light-cone.ts) where the column over pos comes nearest its axis — at the
+    // axis's height that far out (a lamp pitched down lights the mist lower further on).
+    if (C.w > -1.0 && r > 0.05) {
+      float zq = clamp(h - sqrt(max(1.0 - dot(C.xy, C.xy), 0.0)) / max(length(C.xy), 0.05) * r, pos.z, top);
+      win *= coneAt(i, normalize(vec3(d, zq - h)));
+    }
+    if (win <= 0.0) continue;
     float rr = max(r, 0.2);
     float column = (atan((top - h) / rr) - atan((pos.z - h) / rr)) / rr;
     if (column <= 0.0) continue;

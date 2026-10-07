@@ -19,6 +19,7 @@ import { BUILDING } from "./building";
 import { say } from "./say";
 import type { BuildingEntity, LightWork, WorkState } from "./types";
 import { workOf, type WorkBehaviour } from "./works";
+import { lampCone, type LampCone } from "../lamps/cone";
 
 /** A lamp's state: its switch, how warm it is (0 dark .. 1 full), and what its head has left. */
 export interface LightState extends WorkState {
@@ -73,7 +74,7 @@ export const LIGHT: WorkBehaviour<LightWork, LightState> = {
     if (st.warm < LIT.from) return null;
     const cx = smath.cos(e.angle);
     const cy = smath.sin(e.angle);
-    return { x: e.x + cx * LIT.out, y: e.y + cy * LIT.out, z: work.z, radius: work.radius, cone: { x: cx, y: cy }, cos: smath.cos(work.outer), warm: st.warm };
+    return { x: e.x + cx * LIT.out, y: e.y + cy * LIT.out, z: work.z, radius: work.radius, cone: lampCone(e.angle, work.pitch ?? 0, work.inner, work.outer), warm: st.warm };
   },
 };
 
@@ -83,9 +84,8 @@ export interface BuiltLamp {
   readonly y: number;
   readonly z: number;
   readonly radius: number;
-  /** Its aim (a unit vector) and the cosine of its cone's half-angle. */
-  readonly cone: { readonly x: number; readonly y: number };
-  readonly cos: number;
+  /** Its cone (its aim, pitch and angles: sim/lamps/cone.ts). */
+  readonly cone: LampCone;
   /** How warm it is, LIT.from..1. */
   readonly warm: number;
 }

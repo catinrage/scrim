@@ -78,7 +78,10 @@ export interface LightView {
   /** HDR colour × intensity. */
   color: RGB;
   radius: number;
-  /** Cone direction (unit, floor plane) and cosines of the inner/outer half-angles. Omni: coneOuter <= -1. */
+  /**
+   * Its cone: the x and y of its unit axis (their length the cosine of its pitch down: the shaders take z from them,
+   * core/light-cone.ts) and the cosines of its core's and its soft edge's half-angles. Omni: coneOuter <= -1.
+   */
   coneX: number;
   coneY: number;
   coneInner: number;

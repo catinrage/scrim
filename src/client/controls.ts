@@ -6,6 +6,7 @@
 import type { Action, InputSource } from "../core/input";
 import { BUTTON, DROP_GEAR_ANY, IMPULSE_BUTTONS, type BuildOrder, type Command, type PingCommand } from "../sim/command";
 import { heldDef } from "../sim/items/inventory";
+import { WORN_SLOTS } from "../sim/items/types";
 import type { KnownSoldier } from "../sim/known";
 
 /** Actions → Command button bits (every BUTTON bit has one). */
@@ -29,13 +30,17 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
 
 /**
  * Actions → `Command.equip`, a worn slot's index (WORN_SLOTS: 0 the face — the gas mask —, 1 the eyes — night vision or
- * thermal goggles —, 2 the arm — what is used there: an hourglass).
+ * thermal goggles —, 2 the arm — what is used there: an hourglass). The shoulder's (3: the flashlight) has no key of
+ * its own: F switches its light.
  */
 export const WORN_ACTIONS: readonly (readonly [Action, number])[] = [
   ["mask", 0],
   ["nightVision", 1],
   ["armGear", 2],
 ];
+
+/** The shoulder's worn slot (WORN_SLOTS: the flashlight's), which F names with the drop-gear key down. */
+export const SHOULDER_SLOT = WORN_SLOTS.indexOf("shoulder");
 
 /**
  * Actions → Command.slot, a category's index (sim/content/categories.ts: its `key`): 1–4 the primary, the sidearm,
@@ -89,6 +94,8 @@ export class CommandSampler {
   private latchedGear = -1;
   /** A worn slot's key was pressed while the drop-gear key was down: letting go of it drops nothing more. */
   private gearPicked = false;
+  /** F pressed with the drop-gear key down (it dropped the lamp): held, it is no press of F's until let go of. */
+  private lampDrop = false;
   /**
    * A menu took the controls while a pin was out: Fire stays held for it (a
    * menu never throws a grenade) until the player presses Fire again in play,
@@ -133,7 +140,7 @@ export class CommandSampler {
   /** Latch this frame's presses (call once per rendered frame, before stepping). */
   latch(input: InputSource): void {
     if (!this.enabled) return;
-    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit) && !(bit === BUTTON.Respawn && this.respawnHeld)) this.latched |= bit;
+    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit) && !(bit === BUTTON.Respawn && this.respawnHeld) && !this.dropsLamp(input, bit)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
     this.latchGear(input);
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;
@@ -142,8 +149,9 @@ export class CommandSampler {
 
   /**
    * The worn slots' keys, and the drop-gear key: a worn key pressed alone toggles its slot (`Command.equip`); pressed
-   * while the drop-gear key is down, it drops that slot's piece instead; the drop-gear key let go of with no worn key
-   * pressed meanwhile drops the first piece carried (`Command.dropGear`).
+   * while the drop-gear key is down, it drops that slot's piece instead — and F so drops the flashlight off the
+   * shoulder (its light is F's alone, never its slot's); the drop-gear key let go of with no worn key pressed
+   * meanwhile drops the first piece carried (`Command.dropGear`).
    */
   private latchGear(input: InputSource): void {
     if (input.pressed("dropGear")) this.gearPicked = false;
@@ -155,10 +163,21 @@ export class CommandSampler {
         this.gearPicked = true;
       } else this.latchedEquip = slot;
     }
+    if (gear && input.pressed("flashlight")) {
+      this.latchedGear = SHOULDER_SLOT;
+      this.gearPicked = true;
+      this.lampDrop = true;
+    }
+    if (!input.isDown("flashlight")) this.lampDrop = false;
     if (input.released("dropGear")) {
       if (!this.gearPicked) this.latchedGear = DROP_GEAR_ANY;
       this.gearPicked = false;
     }
+  }
+
+  /** F pressed while the drop-gear key is down drops the lamp (latchGear): it does not switch its light too. */
+  private dropsLamp(input: InputSource, bit: number): boolean {
+    return bit === BUTTON.Flashlight && input.isDown("dropGear");
   }
 
   /** How the walk key works: held (false), or pressed on and off; a change of mode starts from not walking. */
@@ -224,6 +243,8 @@ export class CommandSampler {
     let buttons = this.latched | this.crouchBit();
     // Held state for ordinary buttons; impulses only ever come from a latched press.
     for (const [action, bit] of BUTTON_ACTIONS) if ((bit & IMPULSE_BUTTONS) === 0 && !this.toggled(bit) && input.isDown(action)) buttons |= bit;
+    // F that dropped the lamp (with the drop-gear key) switches nothing, for as long as it is held.
+    if (this.lampDrop) buttons &= ~BUTTON.Flashlight;
     if (this.holdPin) {
       // The player's own Fire (held, or a click this frame) takes the pin back; until then it stays held.
       if ((buttons & BUTTON.Fire) !== 0) this.holdPin = false;

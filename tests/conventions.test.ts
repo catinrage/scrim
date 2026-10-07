@@ -13,7 +13,7 @@ async function sources(pattern: string): Promise<{ path: string; text: string }[
 const importsOf = (text: string): string[] => [...text.matchAll(/(?:import|export)[^;]*?from\s+"([^"]+)"/g)].map((m) => m[1]!);
 
 /** The core modules the sim may use: pure, no DOM, no clock, no Math.random (checked below). */
-const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math", "src/core/smath"]);
+const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math", "src/core/smath", "src/core/light-cone"]);
 
 /**
  * Where an import of `spec` from the file at `from` (a path from the project root) leads, without its `.ts`
@@ -63,7 +63,7 @@ describe("project conventions", () => {
   });
 
   test("the sim and the core modules it uses never read the clock or Math.random", async () => {
-    const files = [...(await sources("src/sim/**/*.ts")), ...(await sources("src/core/{events,rng,math,smath}.ts")), ...(await sources("src/core/smath/*.ts"))];
+    const files = [...(await sources("src/sim/**/*.ts")), ...(await sources("src/core/{events,rng,math,smath,light-cone}.ts")), ...(await sources("src/core/smath/*.ts"))];
     for (const { path, text } of files) {
       const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect({ path, bad: /Math\.random|performance\.now|Date\.now|new Date\(|document\.|window\./.test(code) }).toEqual({ path, bad: false });

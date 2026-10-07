@@ -17,7 +17,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { DrawLists } from "../src/client/frame-builder";
-import { addFlashlight, bodyBuffers, keepLightOut } from "../src/client/rig/draw";
+import { bodyBuffers, keepLightOut } from "../src/client/rig/draw";
+import { addLampLight } from "../src/client/rig/lamp-light";
+import { createSoldier } from "../src/sim/state";
 import { LOW_TOP_SLACK, marchReach, rowSees, shadowEnd, SIGHT_EPS, type Reach } from "../src/client/sight";
 import { Rng } from "../src/core/rng";
 import { SHADOW_FS } from "../src/render/glsl/entity-soldier-shadow";
@@ -113,18 +115,21 @@ describe("a light over a low block", () => {
     expect(marchReach(YARD, 3.5, 7.5, 1, 0, 14, LANTERN_Z, reach()).hard).toBeCloseTo(2.5, 6);
   });
 
-  test("a flashlight (or a muzzle flash) the barrel pushes into a wall is pulled back to its face; over a crate it stays", () => {
+  test("a shoulder lamp a crouch leans into a wall (or a muzzle flash) is pulled back to its face; a gun's light over a crate stays", () => {
     const lights: unknown[] = [];
     const out = { lights: { add: (l: unknown) => lights.push(l) } } as unknown as DrawLists;
     const light = bodyBuffers().light;
-    // Flush against the wall (6, 7) facing east: the barrel's light would sit 0.4 m inside it.
-    addFlashlight(out, { x: 6.65, y: 7.5, z: FLASHLIGHT_Z, dirX: 1, dirY: 0, dirZ: 0 }, light, YARD, 5.7, 7.5);
-    expect(light.x).toBeCloseTo(5.96, 6);
-    expect(light.y).toBeCloseTo(7.5, 6);
-    // Flush against the crate (10, 3): the light hangs over it.
-    addFlashlight(out, { x: 10.65, y: 3.5, z: FLASHLIGHT_Z, dirX: 1, dirY: 0, dirZ: 0 }, light, YARD, 9.7, 3.5);
-    expect(light.x).toBeCloseTo(10.4, 6);
-    expect(lights).toHaveLength(2);
+    // Crouched flush against the wall (6, 7) facing east, its flashlight on: the lens leans 0.1 m into the wall's tile.
+    const s = { ...createSoldier(1, { name: "lamp", team: 0, x: 5.7, y: 7.5 }), aim: 0, crouch: 1, flashlight: true };
+    addLampLight(out, s, null, light, YARD);
+    expect(light.x).toBeGreaterThan(5.95);
+    expect(light.x).toBeLessThan(5.97);
+    expect(light.y).toBeLessThan(7.5);
+    // A gun's light flush against the crate (10, 3), over its top: it hangs over it.
+    const gun = { x: 10.4, y: 3.5, z: FLASHLIGHT_Z };
+    keepLightOut(YARD, 9.7, 3.5, gun);
+    expect(gun.x).toBeCloseTo(10.4, 6);
+    expect(lights).toHaveLength(1);
     // A muzzle flash (chest height) at a barrel poking into the wall diagonally: back along the line from the soldier.
     const flash = { x: 6.3, y: 7.3, z: 1.25 };
     keepLightOut(YARD, 5.6, 6.6, flash);

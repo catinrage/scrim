@@ -39,6 +39,12 @@ import { budgeted, TIER } from "../effects-core";
 import { DUST } from "../effects-palette";
 import { ownSoldier } from "../../../sim/view";
 
+/** A fan's light (a cone, `len` m down its way along (ux, uy) from `z` up, `arc` either side): pitched to light the floor half way along. */
+function fanCone(ux: number, uy: number, z: number, len: number, arc: number): { x: number; y: number; inner: number; outer: number } {
+  const level = Math.cos(Math.atan2(z, len / 2));
+  return { x: ux * level, y: uy * level, inner: Math.cos(arc * 0.8), outer: Math.cos(arc * 1.25) };
+}
+
 /** The fan as it is drawn. */
 export const FAN = {
   /** The fronts' pieces: about this long (m), no more than this many across the cone. */
@@ -195,8 +201,9 @@ export function screamFxSystem(): ClientSystem {
       seed: rng.next() * 61,
       rings: Array.from({ length: look.ripples }, ring),
       hazes: FAN.haze.map(() => ({ x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 })),
-      // Thrown down the cone from its mouth, a little wider than it; walls shadow it.
-      light: { x: e.x, y: e.y, z: e.z + FAN.lamp, color: [0, 0, 0], radius: e.length, cone: { x: ux, y: uy, inner: Math.cos(e.arc * 0.8), outer: Math.cos(e.arc * 1.25) }, shadows: true, priority: 2, falloff: FAN.falloff },
+      // Thrown down the cone from its mouth, a little wider than it, pitched down onto the floor half way along it (a
+      // soft cone: core/light-cone.ts); walls shadow it.
+      light: { x: e.x, y: e.y, z: e.z + FAN.lamp, color: [0, 0, 0], radius: e.length, cone: fanCone(ux, uy, e.z + FAN.lamp, e.length, e.arc), shadows: true, priority: 2, falloff: FAN.falloff },
     });
     if (seen) air(ctx, e, look);
   }

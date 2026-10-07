@@ -62,7 +62,7 @@ describe("sanitising the appended fields", () => {
   test("item, equip and seat are whole indices in range, else -1", () => {
     expect(sanitizeCommand(cmd({ item: 12 })).item).toBe(12);
     for (const bad of [-3, 1.5, NaN, Infinity]) expect(sanitizeCommand(cmd({ item: bad })).item).toBe(-1);
-    expect(WORN_SLOTS.map((_, i) => sanitizeCommand(cmd({ equip: i })).equip)).toEqual([0, 1, 2]);
+    expect(WORN_SLOTS.map((_, i) => sanitizeCommand(cmd({ equip: i })).equip)).toEqual([0, 1, 2, 3]);
     expect(sanitizeCommand(cmd({ equip: WORN_SLOTS.length })).equip).toBe(-1);
     expect(sanitizeCommand(cmd({ seat: SEAT_MAX - 1 })).seat).toBe(SEAT_MAX - 1);
     expect(sanitizeCommand(cmd({ seat: SEAT_MAX })).seat).toBe(-1);
