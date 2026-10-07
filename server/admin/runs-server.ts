@@ -48,23 +48,23 @@ function putOut(c: AdminContext, text: string, reason: string | undefined, verb:
   const seat = clientNamed(host, text);
   if (typeof seat === "string") {
     const bot = botNamed(host.match.sim, text);
-    c.fail(typeof bot === "string" ? seat : `"${bot.name}" is a bot: bot.kick takes it out.`);
+    c.fail(typeof bot === "string" ? seat : `${JSON.stringify(bot.name)} is a bot: bot.kick takes it out.`);
     return null;
   }
   if (seat.operator) {
-    c.fail(`"${seat.name}" is the server's operator: it is not put out of its own server.`);
+    c.fail(`${JSON.stringify(seat.name ?? "")} is the server's operator: it is not put out of its own server.`);
     return null;
   }
   const why = oneLine(reason ?? "", REASON_MOST).trim();
   const address = host.addressOf(seat);
   host.match.drop(seat, { code: CLOSE.Kicked, reason: why === "" ? `${verb} by the server's operator` : `${verb}: ${why}` });
-  c.changed(`${verb.toLowerCase()}: "${seat.name}" (client ${seat.id}, ${address})${why === "" ? "" : `: ${why}`}`);
+  c.changed(`${verb.toLowerCase()}: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}, ${address})${why === "" ? "" : `: ${why}`}`);
   return { address, name: seat.name ?? "" };
 }
 
 const kick: AdminRun = (c, [who, reason]) => {
   const out = putOut(c, String(who), reason === undefined ? undefined : String(reason), "Kicked");
-  if (out) c.say(`"${out.name}" is out.`);
+  if (out) c.say(`${JSON.stringify(out.name)} is out.`);
 };
 
 const ban: AdminRun = (c, [who, reason]) => {
@@ -81,7 +81,7 @@ const ban: AdminRun = (c, [who, reason]) => {
   const out = putOut(c, text, why === "" ? undefined : why, "Banned");
   if (!out) return;
   if (!host.bans.add(out.address, why, out.name)) return c.fail("The ban list is full: unban some first.");
-  c.say(`"${out.name}" is out, and ${out.address} is banned while the server runs.`);
+  c.say(`${JSON.stringify(out.name)} is out, and ${out.address} is banned while the server runs.`);
 };
 
 const unban: AdminRun = (c, [which]) => {
@@ -94,7 +94,7 @@ const unban: AdminRun = (c, [which]) => {
 const banlist: AdminRun = (c) => {
   const all = c.host.bans.all;
   if (all.length === 0) return c.say("Nobody is banned.");
-  all.forEach((b, i) => c.row(`#${i + 1}`, `${b.address}${b.name !== "" ? ` · "${b.name}"` : ""}${b.reason !== "" ? ` · ${b.reason}` : ""}`));
+  all.forEach((b, i) => c.row(`#${i + 1}`, `${b.address}${b.name !== "" ? ` · ${JSON.stringify(b.name)}` : ""}${b.reason !== "" ? ` · ${b.reason}` : ""}`));
 };
 
 export const SERVER_RUNS: Readonly<Record<string, AdminRun>> = { status, say, changelevel, quit, kick, ban, unban, banlist };

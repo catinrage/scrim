@@ -58,7 +58,7 @@ import { strikeOf } from "../src/sim/strike/state";
 import { matchOf } from "../src/sim/teams/match";
 import { homeOf, isFrozen, modeById, modes } from "../src/sim/teams/modes";
 import { teamDef } from "../src/sim/teams/teams";
-import { Bans, printed, runLine, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./admin";
+import { Bans, printed, RconGuard, runLine, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./admin";
 import { RemoteConsole } from "./admin/remote";
 import type { ServerConfig } from "./config";
 import { oneLine } from "./log-line";
@@ -142,6 +142,8 @@ export class Dedicated implements AdminHost {
   listening: { readonly port: number; readonly udp: number | null } | null = null;
   /** The clients' console lines (server/admin/remote.ts), run between two ticks. */
   private readonly remote: RemoteConsole;
+  /** Guesses at its secret words — the admin token, the password — by address: rcon's and the door's (server/admin/rcon.ts). */
+  private readonly guard: RconGuard;
   /** What the console does to the match's time: a restart asked for, a pause, the sides kept through a change of map (server/match-clock.ts). */
   private readonly clock: MatchClock;
   /** The match's mode and map now, its seats a side, and its rules as the console has set them (by id). */
@@ -163,7 +165,8 @@ export class Dedicated implements AdminHost {
     private readonly o: DedicatedOptions,
   ) {
     this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter };
-    this.remote = new RemoteConsole(o.now ?? (() => this.elapsed));
+    this.guard = new RconGuard(o.now ?? (() => this.elapsed));
+    this.remote = new RemoteConsole(this.guard);
     this.clock = new MatchClock({
       restart: () => {
         this.o.log("the match restarts (mp.restartgame)");
@@ -181,7 +184,7 @@ export class Dedicated implements AdminHost {
     this.rules = { ...config.matchRules };
     this.seating = new Seating();
     this.current = this.makeMatch(config.seed ?? o.seed);
-    this.o.log(`"${config.name}": ${modeById(config.mode).name} on ${mapById(config.map).name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
+    this.o.log(`${JSON.stringify(config.name)}: ${modeById(config.mode).name} on ${mapById(config.map).name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, content ${hex(this.content)}`);
     const rules = Object.entries(config.matchRules);
     if (rules.length > 0) this.o.log(`rules: ${rules.map(([id, v]) => `${id} ${typeof v === "boolean" ? (v ? "on" : "off") : v}`).join(", ")}`);
     // (Nobody plays yet: a server that waits starts with its clock standing.)
@@ -249,6 +252,7 @@ export class Dedicated implements AdminHost {
         closing: () => this.closing || this.current.ended,
         password: () => this.settings.password,
         banned: () => this.bans.has(address),
+        guesses: { locked: () => this.guard.locked(address), wrong: () => void this.guard.wrong(address) },
         ...(this.o.later ? { later: this.o.later } : {}),
       },
       (who) => {
@@ -258,7 +262,7 @@ export class Dedicated implements AdminHost {
         const seat = this.current.connect(end as LinkEnd<ServerMessage, ClientMessage>, { soldier: -1, operator: who.operator, waiting: true, name: who.name });
         this.links.set(seat, link);
         if (who.operator) this.clock.hostCame();
-        this.o.log(`join: "${who.name}" from ${oneLine(from)} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
+        this.o.log(`join: ${JSON.stringify(who.name)} from ${oneLine(from)} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
         // (The operator is never put out of its own match: a hosted game goes with its host.)
         if (!who.operator) link.awaited = this.expectReady(seat, end);
       },
@@ -274,7 +278,7 @@ export class Dedicated implements AdminHost {
   private expectReady(seat: SeatView, end: DoorEnd): (() => void) | null {
     const cancel = this.o.later?.(() => {
       if (!end.open || seat.waiting !== true) return;
-      this.o.log(`slow: "${seat.name}" (client ${seat.id}) did not say it was ready in ${READY_WAIT_MS / 1000} s: its place is free again`);
+      this.o.log(`slow: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) did not say it was ready in ${READY_WAIT_MS / 1000} s: its place is free again`);
       end.close({ code: CLOSE.Silent, reason: "Not ready in time" });
     }, READY_WAIT_MS);
     if (!cancel) return null;
@@ -290,16 +294,16 @@ export class Dedicated implements AdminHost {
     const seated = seating.join(sim, seat.id, seat.name ?? "", side);
     if (!seated) {
       // (It waits on, told why: a client that is ready is seated or refused, never left without a body in silence.)
-      this.o.log(`ready: "${seat.name}" (client ${seat.id}) could not be put in the match`);
+      this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) could not be put in the match`);
       return { refused: "The match has no room for another player." };
     }
     if (seated.refused !== undefined) {
-      this.o.log(`ready: "${seat.name}" (client ${seat.id}) was not given the side it asked for (${seated.refused})`);
+      this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) was not given the side it asked for (${seated.refused})`);
       return { refused: seated.message };
     }
     this.clock.takeSide(key);
     const plays = teamDef(sim.state, seated.team).name;
-    this.o.log(`ready: "${seated.name}" (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
+    this.o.log(`ready: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
     this.links.get(seat)?.awaited?.();
     // (The first player: the match goes on — its clock is told to run before the player's first state says who it is.)
     this.settle();
@@ -317,7 +321,7 @@ export class Dedicated implements AdminHost {
     const stays = back !== null && seat.soldier >= 0 && sim.soldier(seat.soldier) !== undefined;
     // (The words a link closed with are its client's own: one line of the log, whatever they hold.)
     const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
-    this.o.log(`leave: "${seat.name}" (client ${seat.id})${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
+    this.o.log(`leave: ${JSON.stringify(seat.name ?? "")} (client ${seat.id})${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
     // (The last player: the match waits.)
     this.settle();
     // A hosted game goes with its host.

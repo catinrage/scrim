@@ -46,7 +46,7 @@ export function printStatus(c: AdminContext): void {
   const sim = match.sim;
   const mode = modeById(host.mode);
   const addresses = caller.operator;
-  c.head(`"${settings.name}"`);
+  c.head(JSON.stringify(settings.name));
   c.row("version", `Scrim ${buildLabel(BUILD)} · protocol ${PROTOCOL}`);
   const port = host.listening?.port ?? config.port;
   const udp = host.listening ? host.listening.udp : config.udp === null ? null : config.udp === 0 ? config.port : config.udp;
@@ -63,9 +63,9 @@ export function printStatus(c: AdminContext): void {
     const side = seat.waiting ? "joining" : soldier ? teamDef(sim.state, soldier.team).name : "watching";
     const ping = match.pingOf(seat);
     const loss = Math.round(match.lossOf(seat) * 100);
-    const facts = [`"${seat.name ?? ""}"${seat.operator ? " (operator)" : ""}${caller.seat === seat ? " (you)" : ""}`, side, ping === null ? "– ms" : `${ping} ms`, `${loss} %`];
+    const facts = [`${JSON.stringify(seat.name ?? "")}${seat.operator ? " (operator)" : ""}${caller.seat === seat ? " (you)" : ""}`, side, ping === null ? "– ms" : `${ping} ms`, `${loss} %`];
     if (addresses) facts.push(host.addressOf(seat));
     c.row(`#${seat.id}`, facts.join(" · "));
   }
-  for (const bot of bots) c.row("BOT", `"${bot.name}" · ${teamDef(sim.state, bot.team).name}`);
+  for (const bot of bots) c.row("BOT", `${JSON.stringify(bot.name)} · ${teamDef(sim.state, bot.team).name}`);
 }

@@ -252,7 +252,9 @@ export type RefusalReason =
   /** The server has a password, and the client gave none, or another (`sv.password`). */
   | "password"
   /** Its address is banned from the server (`ban`). */
-  | "banned";
+  | "banned"
+  /** Its address sent too many wrong words (a token, a password) of late: refused a while. */
+  | "locked";
 
 /** A server's door would not let the client in: why, in words the player can read. The link closes after it. */
 export interface RefusedMessage {

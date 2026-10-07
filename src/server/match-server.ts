@@ -66,6 +66,7 @@ import type { Replay } from "../sim/replay";
 import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
+import { TICK_DT } from "../sim/types";
 import { toolsOn } from "../sim/teams/modes";
 import { act, deal, placesOf } from "./acting";
 import { isCommands, isRecord } from "./checks";
@@ -84,6 +85,8 @@ const MAX_SCALE = 8;
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
 const NO_REPEATS: readonly TickCommands[] = [];
+/** A tick, ms. */
+const TICK_MS = TICK_DT * 1000;
 /** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
 const SEEK_STEPS = 64;
 /** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
@@ -282,6 +285,11 @@ export class MatchServer {
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
     return made;
+  }
+
+  /** The server's time, ms: the host's clock, else the ticks made (what a client's budgets are kept by: src/server/budget.ts). */
+  get clockMs(): number {
+    return this.now ? this.now() : this.made * TICK_MS;
   }
 
   /** Ticks made so far (see the header): a state is of that tick, a command is for one to come. */
@@ -491,7 +499,7 @@ export class MatchServer {
     if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
-      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, this.cheats?.() === true && toolsOn(this.sim.state)));
+      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, this.cheats?.() === true && toolsOn(this.sim.state), this.clockMs));
       return true;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
@@ -499,11 +507,21 @@ export class MatchServer {
     return false;
   }
 
-  /** A line for the server's console: its shape held to, then whoever hosts the console judges it (`ServerOptions.console`). */
+  /**
+   * A line for the server's console: its shape held to, and its client's budget (server/seat.ts `lines`: a few a
+   * second — past it a line is dropped, and the client told so once); then whoever hosts the console judges it
+   * (`ServerOptions.console`).
+   */
   private consoleLine(seat: Seat, message: ConsoleRequest): void {
     const { seq, line, rcon } = message;
     if (!this.consoled || !Number.isSafeInteger(seq) || typeof line !== "string" || line.length > CONSOLE_LINE_MOST) return;
     if (rcon !== undefined && (typeof rcon !== "string" || rcon.length > CONSOLE_LINE_MOST)) return;
+    if (!seat.lines.take(this.clockMs)) {
+      if (!seat.linesDropped) this.print(seat, seq, [{ kind: "error", text: "Too many console lines at once: the rest are dropped for a moment." }]);
+      seat.linesDropped = true;
+      return;
+    }
+    seat.linesDropped = false;
     this.consoled(seat, { t: "console", seq, line, ...(rcon !== undefined ? { rcon } : {}) });
   }
 

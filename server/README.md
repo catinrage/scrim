@@ -15,6 +15,10 @@ three places:
 - **rcon:** anyone else who knows the token: `rcon_password <token>`, then `rcon <command>`. Three wrong passwords a
   minute from one address and it is refused for five minutes. The token is never logged nor printed.
 
+Bans and rcon's lock-out go by the client's address. Behind a reverse proxy (a TLS front, a tunnel) every client
+comes from the proxy's: give its address as `--trusted-proxy=ADDRESS` (`"trustedProxy"` in `server.json`) and the
+address its `X-Forwarded-For` says is taken instead — from that proxy alone (anyone else's header is ignored).
+
 A guest may run `status` and `help`; anything else is refused ("only the server's operator may do that"). Names are
 the app's, with dots; CS2's spellings work too, and so does any name with its first `_` for a dot (`mp_round_time`).
 

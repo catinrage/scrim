@@ -46,12 +46,12 @@ const startup = (get: (host: AdminHost) => string): Own => ({ get });
 
 const OWN: Readonly<Record<string, Own>> = {
   "sv.name": {
-    get: (h) => `"${h.settings.name}"`,
+    get: (h) => JSON.stringify(h.settings.name),
     set(c, text) {
       const name = text.trim().slice(0, 64);
       if (name === "") return c.fail("sv.name takes a name: an empty one is none.");
       c.host.settings.name = name;
-      settled(c, "sv.name", `"${name}"`, "shown to whoever joins from now on");
+      settled(c, "sv.name", JSON.stringify(name), "shown to whoever joins from now on");
     },
   },
   "sv.password": {

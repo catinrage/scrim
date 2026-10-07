@@ -11,19 +11,16 @@ import type { SeatView } from "../../src/server/seat";
 import { oneLine } from "../log-line";
 import { loggable, runLine } from "./console";
 import type { AdminHost, Caller } from "./host";
-import { RconGuard } from "./rcon";
+import type { RconGuard } from "./rcon";
 
 /** The most lines a client's console line is answered with. */
 const PRINTED_MOST = 400;
 
 export class RemoteConsole {
   private readonly lines: { readonly match: MatchServer; readonly seat: SeatView; readonly request: ConsoleRequest }[] = [];
-  private readonly rcon: RconGuard;
 
-  /** `now`: the host's clock, ms (what the rcon guard counts a minute by). */
-  constructor(now: () => number) {
-    this.rcon = new RconGuard(now);
-  }
+  /** `rcon`: the guard of the server's secret words, by address (the door's too: server/admin/rcon.ts). */
+  constructor(private readonly rcon: RconGuard) {}
 
   /** Client `seat` of `match` sent a line: run at the next `run`. */
   push(match: MatchServer, seat: SeatView, request: ConsoleRequest): void {
@@ -48,7 +45,7 @@ export class RemoteConsole {
 
   /** Who runs client `seat`'s line: its operator, a guest — or, with an rcon word, the operator when that is the admin token. */
   private callerOf(host: AdminHost, seat: SeatView, request: ConsoleRequest): Caller | { readonly refused: string } {
-    const name = `"${oneLine(seat.name ?? "", 40)}" (client ${seat.id})`;
+    const name = `${JSON.stringify(oneLine(seat.name ?? "", 40))} (client ${seat.id})`;
     if (request.rcon === undefined) return { who: name, operator: seat.operator, seat };
     const address = host.addressOf(seat);
     const verdict = this.rcon.judge(address, request.rcon, host.config.adminToken);

@@ -4,13 +4,15 @@
  * commands beside the server, a line each: `server.cfg` runs as the server starts — server/main.ts).
  */
 import { ADMIN_COMMANDS, ADMIN_GROUPS, adminUsage, adminVariables, lookup, namesOf, shippedAdmin, type AdminCommandDef, type AdminVarDef } from "../../src/server/admin/defs";
-import { EXEC_DEPTH, OPERATOR_ONLY, type AdminContext, type AdminRun } from "./console";
+import { EXEC_DEPTH, EXEC_LINES_MOST, OPERATOR_ONLY, type AdminContext, type AdminRun } from "./console";
 import { printVariable, variableValue } from "./variables";
 
 /** Lines `find` prints at most (it says how many more there are). */
 const FIND_MAX = 40;
 /** A file of commands is named so: letters, digits, dots, dashes — nothing that leaves the server's folder. */
 const FILE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/;
+/** What Windows takes for a device whatever its folder or extension (CON, NUL, COM1 …): never a file of commands. */
+const DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d|conin\$|conout\$|clock\$)(?:\.|$)/i;
 
 /** A command's line in a listing: how it is used, its other names, its help. */
 function commandRow(c: AdminContext, def: AdminCommandDef): void {
@@ -77,13 +79,17 @@ export function commandLines(text: string): string[] {
 
 const exec: AdminRun = (c, [file]) => {
   const given = String(file);
-  if (!FILE_NAME.test(given)) return c.fail(`exec: "${given}" is no file's name beside the server (letters, digits, dots and dashes: server.cfg, practice.cfg).`);
+  if (!FILE_NAME.test(given) || given.includes("..") || DEVICE.test(given)) return c.fail(`exec: "${given}" is no file's name beside the server (letters, digits, dots and dashes: server.cfg, practice.cfg).`);
   if (c.depth >= EXEC_DEPTH) return c.fail(`exec ${given}: files run each other ${EXEC_DEPTH} deep at most.`);
   const name = given.includes(".") ? given : `${given}.cfg`;
   const text = c.host.readFile(name);
   if (text === null) return c.fail(`exec: no file "${name}" beside the server.`);
-  const lines = commandLines(text);
+  const all = commandLines(text);
+  // (Files that run each other run EXEC_LINES_MOST lines at most for the line typed, all told.)
+  const lines = all.slice(0, Math.max(0, c.budget.lines));
+  c.budget.lines -= lines.length;
   for (const l of lines) c.run(l);
+  if (lines.length < all.length) c.fail(`exec ${name}: files of commands run ${EXEC_LINES_MOST} lines at most for one line typed — ${all.length - lines.length} left out.`);
   c.say(`exec ${name}: ${lines.length} line${lines.length === 1 ? "" : "s"} run.`);
 };
 

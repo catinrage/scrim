@@ -34,13 +34,17 @@ export interface ConsoleServer {
   join(name: string, o?: { readonly token?: string; readonly password?: string; readonly ready?: boolean; readonly side?: number; readonly from?: string }): TestClient;
   /** Real seconds pass for the server (a tick's at a time). */
   pass(seconds: number): void;
+  /** The server's clock goes on `ms`, and nothing else happens. */
+  tick(ms: number): void;
 }
 
 export function consoleServer(config: Readonly<Record<string, unknown>> = {}, o: Partial<DedicatedOptions> = {}): ConsoleServer {
   const made = configOf({ port: 0, logEvery: 0, seed: 7, bots: "2v2", adminToken: "sesame", ...config });
   if (made.errors.length > 0) throw new Error(made.errors.join("; "));
   const log: string[] = [];
-  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line), ...o });
+  // (The server's clock, ms: a console line comes a moment after the one before — a client's budget is a few a second.)
+  let clock = 0;
+  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line), now: () => clock, ...o });
   let seq = 0;
   return {
     dedicated,
@@ -65,6 +69,7 @@ export function consoleServer(config: Readonly<Record<string, unknown>> = {}, o:
         closed: () => closed,
         send,
         console(line, rcon) {
+          clock += 300;
           const mine = ++seq;
           send({ t: "console", seq: mine, line, ...(rcon !== undefined ? { rcon } : {}) });
           dedicated.advance(0);
@@ -76,7 +81,13 @@ export function consoleServer(config: Readonly<Record<string, unknown>> = {}, o:
       };
     },
     pass(seconds) {
-      for (let t = 0; t < seconds - 1e-9; t += TICK_DT) dedicated.advance(TICK_DT);
+      for (let t = 0; t < seconds - 1e-9; t += TICK_DT) {
+        clock += TICK_DT * 1000;
+        dedicated.advance(TICK_DT);
+      }
+    },
+    tick(ms) {
+      clock += ms;
     },
   };
 }

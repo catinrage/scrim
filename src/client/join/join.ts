@@ -177,6 +177,7 @@ const REFUSAL_TITLE: Readonly<Record<RefusedMessage["reason"], string>> = {
   closing: "Server closing",
   password: "Password needed",
   banned: "Banned",
+  locked: "Too many tries",
 };
 
 /** What a refusal means when the server's own words did not arrive (its close says which it was: server/door.ts). */
@@ -188,6 +189,7 @@ const REFUSAL_WORDS: Readonly<Record<RefusedMessage["reason"], string>> = {
   closing: "The server is shutting down.",
   password: "The server asks for a password: type it under Join a server.",
   banned: "This address is banned from the server.",
+  locked: "Too many wrong passwords from here: try again in a few minutes.",
 };
 
 /** A refusal as the player is told it: the server's own words. */

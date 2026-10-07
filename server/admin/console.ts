@@ -37,6 +37,8 @@ export interface AdminContext {
   readonly caller: Caller;
   /** How deep in files of commands the line is (`exec`: 0, the line typed). */
   readonly depth: number;
+  /** The lines files of commands may still run for the line typed, all of them together (`exec`: EXEC_LINES_MOST). */
+  readonly budget: { lines: number };
   say(text: string): void;
   row(name: string, text: string): void;
   head(text: string): void;
@@ -56,6 +58,8 @@ export const ADMIN_RUNS: Record<string, AdminRun> = {};
 
 /** How deep files of commands may run one another (`exec` in a file: a loop stops here). */
 export const EXEC_DEPTH = 4;
+/** The most lines files of commands run for one line typed, all of them together. */
+export const EXEC_LINES_MOST = 512;
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -113,24 +117,25 @@ function readArgs(def: AdminCommandDef, words: readonly Word[]): { readonly valu
 }
 
 /** The console as a behaviour sees it, for `caller`'s line, printing to `print`. */
-function contextOf(host: AdminHost, caller: Caller, print: Printer, depth: number): AdminContext {
+function contextOf(host: AdminHost, caller: Caller, print: Printer, depth: number, budget: { lines: number }): AdminContext {
   return {
     host,
     caller,
     depth,
+    budget,
     say: (text) => print(line("say", text)),
     row: (name, text) => print(line("row", text, name)),
     head: (text) => print(line("head", text)),
     warn: (text) => print(line("warn", text)),
     fail: (text) => print(line("error", text)),
     changed: (text) => host.log(`${text} (${caller.who})`),
-    run: (text) => runLine(host, text, caller, print, depth + 1),
+    run: (text) => runLine(host, text, caller, print, depth + 1, budget),
   };
 }
 
 /** Run `text` on `host` as `caller`, printing to `print` (see the header). */
-export function runLine(host: AdminHost, text: string, caller: Caller, print: Printer, depth = 0): void {
-  const c = contextOf(host, caller, print, depth);
+export function runLine(host: AdminHost, text: string, caller: Caller, print: Printer, depth = 0, budget = { lines: EXEC_LINES_MOST }): void {
+  const c = contextOf(host, caller, print, depth, budget);
   const parsed = parseLine(text.trim());
   if (parsed.open) return c.fail("A quote is opened and never closed.");
   const [first, ...rest] = parsed.words;

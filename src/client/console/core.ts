@@ -45,8 +45,11 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 export class ConsoleCore {
   readonly log: ConsoleLog;
   readonly history: ConsoleHistory;
-  /** The password `rcon` sends (`rcon_password`): kept here, for as long as the page is open — never stored, never in the history. */
-  private rcon: string | null = null;
+  /**
+   * The password `rcon` sends (`rcon_password`), and the server it was given for: kept here while the page is on that
+   * server — never stored, never in the history —, forgotten as it leaves it (`rconWord`).
+   */
+  private rcon: { readonly password: string; readonly server: string; readonly join: number } | null = null;
 
   constructor(
     readonly env: ConsoleEnv,
@@ -67,9 +70,18 @@ export class ConsoleCore {
   }
 
   /** Run a line as it was typed: echoed, kept in the history, carried out (see the header). */
+  /** The rcon password, while the page is on the server it was given for (on another, or none: forgotten). */
+  private rconWord(): string | null {
+    const session = this.env.session;
+    if (this.rcon && (this.rcon.server !== (session?.server ?? null) || this.rcon.join !== (session?.joins ?? 0))) this.rcon = null;
+    return this.rcon?.password ?? null;
+  }
+
   run(line: string): void {
     const text = line.trim();
     if (text === "") return;
+    // (A server left: its rcon password with it.)
+    this.rconWord();
     const parsed = parseLine(text);
     const [first, ...rest] = parsed.words;
     const name = (first?.text ?? "").toLowerCase();
@@ -160,12 +172,18 @@ export class ConsoleCore {
       server: (line, rcon = false) => {
         const admin = s.match?.admin;
         if (!s.match || !s.remote || !admin) return fail(noServer(parseLine(line).words[0]?.text ?? line));
-        if (rcon && this.rcon === null) return fail("rcon needs the server's password first: rcon_password <password>.");
+        const word = this.rconWord();
+        if (rcon && word === null) return fail("rcon needs the server's password first: rcon_password <password>.");
         admin.run(line, (lines) => {
           for (const l of lines) log.add(l.kind, l.text, l.name ?? "");
-        }, rcon ? (this.rcon ?? undefined) : undefined);
+        }, rcon ? (word ?? undefined) : undefined);
       },
-      setRcon: (password) => void (this.rcon = password),
+      setRcon: (password) => {
+        const server = this.env.session?.server ?? null;
+        if (password !== null && server === null) return false;
+        this.rcon = password === null || server === null ? null : { password, server, join: this.env.session?.joins ?? 0 };
+        return true;
+      },
     };
   }
 }

@@ -24,8 +24,16 @@ import type { LinkEnd } from "../net/link";
 import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../net/protocol";
 import type { SimWhole } from "../sim/context";
 import type { SimState } from "../sim/state";
+import { Budget } from "./budget";
 import { CommandBuffer } from "./command-buffer";
 import { Echoes } from "./latency";
+
+/** A guest's sandbox tools under `sv.cheats`, a second and at once (server/acting.ts). */
+export const GUEST_TOOLS_PER_SECOND = 2;
+export const GUEST_TOOLS_BURST = 6;
+/** Console lines a client may send the server, a second and at once. */
+export const CONSOLE_PER_SECOND = 4;
+export const CONSOLE_BURST = 8;
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -132,6 +140,12 @@ export class Seat implements SeatView {
   readonly echoes = new Echoes();
   /** Its link is down and its seat is held for it: nothing is sent to it, and its row says so. */
   away = false;
+  /** What a guest may ask of the sandbox's tools under `sv.cheats` (server/acting.ts GUEST_TOOLS). */
+  readonly tools = new Budget(GUEST_TOOLS_PER_SECOND, GUEST_TOOLS_BURST);
+  /** What it may send the server's console (server/admin/remote.ts): its lines past it are dropped, said once. */
+  readonly lines = new Budget(CONSOLE_PER_SECOND, CONSOLE_BURST);
+  /** Lines of its were dropped, and it was told so (it is told again only after one has passed). */
+  linesDropped = false;
 
   constructor(
     readonly id: number,

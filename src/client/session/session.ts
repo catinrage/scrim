@@ -149,8 +149,14 @@ export class Session implements MatchHost {
    * console).
    */
   play(plan: MatchPlan): boolean {
-    return this.send({ type: plan.join || plan.hosting ? "join" : "play", spec: specOf(plan) });
+    const server = plan.join !== undefined || plan.hosting !== undefined;
+    const took = this.send({ type: server ? "join" : "play", spec: specOf(plan) });
+    if (took && server) this.joins++;
+    return took;
   }
+
+  /** How many times a server was asked for (a join, a game hosted): a change of map's joining again is none (the console's rcon password goes with a join: client/console). */
+  joins = 0;
 
   /**
    * Join a server elsewhere, in the place of whatever runs: the one way in (see the header) — the menu's Join, the

@@ -24,6 +24,7 @@
  *     "idle": "pause",               with nobody playing the match waits ("run": it plays on)
  *     "password": "",                whoever joins must give it ("": nobody need) — the console's sv.password
  *     "cheats": false,               the sandbox's tools for everyone where the mode has them — sv.cheats
+ *     "trustedProxy": "127.0.0.1",   a reverse proxy in front of it: its X-Forwarded-For is believed (bans, rcon)
  *     "udp": 4477,                   the datagram port (default: the same number as "port"; "off": none)
  *     "restartAfter": 15, "logEvery": 60
  *   }
@@ -138,6 +139,8 @@ export interface ServerConfig {
   readonly password: string;
   /** The sandbox's tools are everyone's, where the mode has them — what its console's `sv.cheats` starts as. */
   readonly cheats: boolean;
+  /** A reverse proxy's address whose `X-Forwarded-For` is believed (server/forwarded.ts); "": none. */
+  readonly trustedProxy: string;
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
@@ -170,6 +173,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   console: null,
   password: "",
   cheats: false,
+  trustedProxy: "",
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -203,6 +207,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--console": "console",
   "--password": "password",
   "--cheats": "cheats",
+  "--trusted-proxy": "trustedProxy",
 };
 /** Those that are said without a value. */
 const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats"]);
@@ -211,7 +216,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -310,7 +315,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin") from[key] = value;
   const bad = (key: string, what: string): void => void errors.push(`${key}: ${JSON.stringify(from[key])} is not ${what}`);
   const d = DEFAULT_CONFIG;
-  const text = (key: "name" | "host" | "adminToken" | "password"): string => {
+  const text = (key: "name" | "host" | "adminToken" | "password" | "trustedProxy"): string => {
     if (from[key] === undefined) return d[key];
     if (typeof from[key] === "string") return from[key] as string;
     bad(key, "text");
@@ -482,6 +487,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     console: reads,
     password: text("password").slice(0, 64),
     cheats,
+    trustedProxy: text("trustedProxy").trim(),
   };
   return { config, errors };
 }

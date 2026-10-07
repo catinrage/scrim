@@ -34,6 +34,7 @@ import type { RefusedMessage } from "../src/net/protocol";
 import { newSession, type BadWhy, type Session } from "../src/net/wire";
 import { CLOSE, closeReason, closingFor, decodeFrame, encodeFrame, type WsStats } from "../src/net/ws-link";
 import { originAllowed } from "../src/server/door";
+import { clientAddress } from "./forwarded";
 
 export interface RateLimit {
   /** Messages a client may send a second, over time. */
@@ -78,6 +79,8 @@ export interface WsHostOptions {
   onFault?(error: unknown, peer: Peer): void;
   /** The clock the rate limit reads (ms; default `performance.now`). */
   readonly now?: () => number;
+  /** A proxy's address whose `X-Forwarded-For` says where its clients are (server/forwarded.ts); absent or "": none is trusted. */
+  readonly trustedProxy?: string;
 }
 
 export interface WsHost {
@@ -236,7 +239,8 @@ export function listenWs(o: WsHostOptions): WsHost {
       if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return o.fetch?.(req) ?? new Response(ABOUT, { headers: { "content-type": "text/plain; charset=utf-8" } });
       const origin = req.headers.get("origin");
       if (!originAllowed(origin, o.origins)) return new Response("This page may not connect to this server.\n", { status: 403 });
-      const peer: Peer = { address: srv.requestIP(req)?.address ?? "?", origin };
+      // (Behind a proxy its operator trusts, the address that proxy says: server/forwarded.ts.)
+      const peer: Peer = { address: clientAddress(srv.requestIP(req)?.address ?? "?", req.headers.get("x-forwarded-for"), o.trustedProxy ?? ""), origin };
       if (srv.upgrade(req, { data: { peer, end: null } })) return undefined as unknown as Response;
       return new Response("Not a WebSocket upgrade.\n", { status: 400 });
     },

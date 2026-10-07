@@ -130,7 +130,7 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
   sv({ id: "sv.cheats", help: "The sandbox's tools are everyone's, where the mode has them (competitive Strike has none).", takes: "on or off", aliases: [{ name: "sv_cheats" }] }),
   sv({ id: "sv.pause_empty", help: "With nobody playing the match waits (off: it plays on, the bots among themselves).", takes: "on or off", aliases: [{ name: "sv_hibernate_when_empty" }] }),
   sv({ id: "sv.restart_after", help: "Seconds a match that ends and stands (a heist) waits before it starts over.", takes: "seconds" }),
-  startup("sv.admin_token", "The word that makes a client the server's operator (and rcon's password). Set only at its start: --admin-token or SCRIM_ADMIN_TOKEN.", "set at the start only"),
+  { ...startup("sv.admin_token", "The word that makes a client the server's operator (and rcon's password). Set only at its start: --admin-token or SCRIM_ADMIN_TOKEN.", "set at the start only"), secret: true },
   startup("sv.port", "The port it listens on (--port).", "set at the start only"),
   startup("sv.udp", "The port of its datagram lane (--udp).", "set at the start only"),
   startup("sv.host", "The address it listens on (--host).", "set at the start only"),

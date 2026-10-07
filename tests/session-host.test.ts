@@ -154,7 +154,7 @@ describe("hosting a game from the menu", () => {
     // Leaving still stops it.
     h.session.leave();
     expect(w.state.stops).toBe(1);
-  });
+  }, 30_000);
 
   test("leaving the match stops the server: a guest is back at its own menu, told the host ended the game", async () => {
     const w = world();

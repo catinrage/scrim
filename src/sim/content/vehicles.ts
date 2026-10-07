@@ -169,3 +169,9 @@ export const HUMVEE: VehicleDef = {
 
 /** Every vehicle, in the registry's order. */
 export const VEHICLE_DEFS: readonly VehicleDef[] = [PICKUP, HUMVEE];
+
+/**
+ * The most hulls a match holds at once, vehicles and wrecks together (appended, M9): a `spawnVehicle` past it is
+ * refused (sim/sim.ts) — whoever asks, the sandbox's operator or, on a server with `sv.cheats`, a guest.
+ */
+export const VEHICLES_MOST = 32;

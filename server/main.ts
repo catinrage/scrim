@@ -42,7 +42,6 @@
  * No DOM and no client code: what it imports of the game is the sim, the
  * maps, the net and the server modules.
  */
-import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { BUILD, buildLabel } from "../src/core/build-info";
 import type { Closing } from "../src/net/link";
@@ -55,6 +54,7 @@ import { oneLine } from "./log-line";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
 import { watchTerminal } from "./terminal";
+import { readCommandFile } from "./command-file";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
 
@@ -128,14 +128,8 @@ const dedicated = new Dedicated(config, {
   hostLeft: () => void setTimeout(() => stop("the host has left"), 0),
   // Its console's `quit`: as Ctrl-C, once the match's turn is over.
   quit: () => void setTimeout(() => stop("asked by its console"), 0),
-  // A file of commands beside it (`exec`: its name is one, nothing that leaves the folder — server/admin/runs-console.ts).
-  readFile: (name) => {
-    try {
-      return readFileSync(name, "utf8");
-    } catch {
-      return null;
-    }
-  },
+  // A file of commands beside it (`exec`: its name is one, nothing that leaves the folder — server/command-file.ts).
+  readFile: (name) => readCommandFile(process.cwd(), name),
 });
 const times = new TickTimes();
 const started = performance.now();
@@ -149,6 +143,7 @@ function listen(): WsHost {
       hostname: config.host,
       origins: config.origins,
       compress: config.compress,
+      trustedProxy: config.trustedProxy,
       // (What a socket brings is not trusted to be a message: the door and the match check each one.)
       // (Its link gets a lane of its own for what may be lost, where the server has one: src/net/lane.ts.)
       onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address, peer.address),

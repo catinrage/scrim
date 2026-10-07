@@ -120,8 +120,8 @@ export interface ConsoleContext {
    * no server to ask, or no password yet.
    */
   server(line: string, rcon?: boolean): void;
-  /** The password rcon sends from now on (null: none). */
-  setRcon(password: string | null): void;
+  /** The password rcon sends from now on, to the server the page is on (null: none). False: the page is on no server. */
+  setRcon(password: string | null): boolean;
 }
 
 /** What a command does, given its arguments in order (one left out: undefined). */

@@ -49,6 +49,8 @@ export interface ConsoleSession {
   disconnect?(): boolean;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
   readonly server?: string | null;
+  /** How many times a server was asked for (a change of map's joining again is none); absent: not known. */
+  readonly joins?: number;
   /** The match's tape kept by hand, a tape watched in the match's place (client/session/replays.ts); absent: this session has neither. */
   readonly replays?: {
     /** Keep the tape of the match that runs: its entry in the player's store, or why not. */

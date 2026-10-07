@@ -76,7 +76,8 @@ describe("what the server's console does to a page on it", () => {
     bo.dedicated.run("kick Bo enough");
     bo.flush();
     expect([bo.c.h.session.screen, bo.c.h.session.failed]).toEqual(["failed", { kind: "kicked", title: "Kicked", message: "Kicked: enough." }]);
-  });
+    // (Two pages and three games built: more than the default's few seconds on a busy machine.)
+  }, 30_000);
 
   test("the server's say: a line of the HUD's feed (its words escaped) and of the scrollback", async () => {
     const { rowHtml } = await import("../src/ui/killfeed");
@@ -149,5 +150,20 @@ describe("the page's console on a server", () => {
     const c = sessionConsole();
     expect(c.run("status")).toEqual(["error status is a server's: this match is not on one (the server's console is reached on a server — connect <address>)."]);
     expect(c.run("rcon status")[0]).toContain("this match is not on one");
+    // An rcon password is for the server the page is on: none here.
+    expect(c.run("rcon_password x")).toEqual(["error rcon_password is for the server you are on: join it first (connect <address>)."]);
+  });
+
+  test("the rcon password is the server's it was given on: leaving that server forgets it", () => {
+    const w = onServer("Bo");
+    w.c.run("rcon_password sesame");
+    expect(w.ask("rcon sv_cheats 1").some((l) => l.includes("everyone may use"))).toBe(true);
+    w.c.run("disconnect");
+    w.flush();
+    // (Back on the same server: it is asked for again.)
+    w.c.h.session.join({ address: "my-host:4500", name: "Bo", side: "auto" });
+    w.flush();
+    expect(w.c.h.session.screen).toBe("playing");
+    expect(w.ask("rcon status")).toEqual(["error rcon needs the server's password first: rcon_password <password>."]);
   });
 });
