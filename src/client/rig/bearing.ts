@@ -97,6 +97,9 @@ export interface Bearing {
   // appended (Nightfall: the Hollow's hunched gait)
   /** A stoop whatever the pace (m at the chest: the back bent, the head forward), over the rig's own. Absent: none. */
   readonly stoop?: number;
+  // appended (the idle: rig/breath.ts)
+  /** How it breathes standing still: its rate and its size by these (absent: a soldier's). */
+  readonly breath?: { readonly rate: number; readonly size: number };
 }
 
 const EMPTY: HoldPlacement = { forward: 0.11, right: 0.2, up: 0.93, shoulderYaw: 0, stanceYaw: 0.12, bladed: false, freeHand: P(0.11, -0.2, 0.93), yawOffset: 0, inHand: true, elbowL: -0.3, elbowR: 0.3 };
@@ -161,6 +164,8 @@ export const BEARINGS: Readonly<Record<BearingId, Bearing>> = {
     scan: 0,
     scanRate: 0,
     stoop: 0.09,
+    // Standing, a Hollow heaves: slow, deep breaths through its stoop.
+    breath: { rate: 0.7, size: 1.5 },
   },
 };
 

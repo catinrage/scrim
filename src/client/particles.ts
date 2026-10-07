@@ -40,8 +40,12 @@ export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Trace
  * the taser, client/systems/taser.ts): a thin wire, placed as the Beam (from
  * its head back `stretch` metres, round caps), lit as a thin cylinder with a
  * sheen along it — its colour is its albedo; draw it a pixel or so wide.
+ * Shade: a soft disc lying on the floor (an incoming shell's shadow, a
+ * warning's glow on the ground), drawn as a Puff but flat: the smoke, dust
+ * and fire kinds are volumes, depth-tested at their top so they veil whoever
+ * stands in them (render/glsl/particle-volume.ts); a Shade stays under them.
  */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18, Stream: 19, Wire: 20 } as const;
+export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18, Stream: 19, Wire: 20, Shade: 21 } as const;
 
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {

@@ -137,12 +137,12 @@ describe("the fall", () => {
     const s = called();
     s.run(0.4);
     const early = s.build();
-    const shadow0 = drawn(early.lit, LIT_KIND.Puff).find((p) => near(p, 12.5, 4.5))!;
+    const shadow0 = drawn(early.lit, LIT_KIND.Shade).find((p) => near(p, 12.5, 4.5))!;
     expect(shadow0.color[0]).toBeLessThan(0.1);
     expect(drawn(early.lit, LIT_KIND.Core).some((p) => near(p, 12.5, 4.5) && p.z < 0.2)).toBe(false);
     s.run(1.8);
     const late = s.build();
-    const shadow1 = drawn(late.lit, LIT_KIND.Puff).find((p) => near(p, 12.5, 4.5))!;
+    const shadow1 = drawn(late.lit, LIT_KIND.Shade).find((p) => near(p, 12.5, 4.5))!;
     expect(shadow1.size).toBeGreaterThan(shadow0.size * 2);
     expect(shadow1.alpha).toBeGreaterThan(shadow0.alpha);
     expect(shadow1.size).toBeGreaterThan(L().shadow / 2);

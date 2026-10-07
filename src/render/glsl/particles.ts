@@ -33,10 +33,16 @@
  *      wall face as a wall mark; emissive, its heat's colour) · 19 stream (a
  *      blob of a flamethrower's burning fuel along its flight, cooling to black
  *      smoke at its rim; emissive: particle-fire.ts) · 20 wire (a taser's: a
- *      thin lit cylinder, placed as the beam core)
+ *      thin lit cylinder, placed as the beam core) · 21 shade (a soft disc
+ *      lying on the floor — a shadow, a warning's glow —: drawn as 0, flat)
  * Velocity-stretched quads let tracers and sparks streak; oriented particles
  * pass a unit direction instead of a velocity. Puffs, motes and smoke are lit
  * per vertex (cheap for big overlapping smoke); small solid bits per pixel.
+ *
+ * Volumes (particle-volume.ts): smoke, dust, gas and fire are depth-tested at
+ * their top, not their centre, so they veil the bodies standing in them (a
+ * soldier in a rocket's trail is under the smoke, not on it); flat and solid
+ * kinds at their own height.
  *
  * Inside a smoke cloud (smoke-veil.ts, per vertex): lit things fade with the
  * smoke above them (brass, blood, chips, a muzzle flash's star, dust — not
@@ -53,6 +59,7 @@
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 import { PARTICLE_FIRE } from "./particle-fire";
+import { PARTICLE_VOLUME } from "./particle-volume";
 import { SMOKE_CARVE_LOOK } from "./smoke-carve";
 import { SMOKE_LOOK_FS, SMOKE_LOOK_VS } from "./smoke-look";
 import { SMOKE_VEIL } from "./smoke-veil";
@@ -170,6 +177,7 @@ ${LIGHTING}
 ${SMOKE_VEIL}
 ${WALL_CUT}
 ${WALL_CUT_NEAR}
+${PARTICLE_VOLUME}
 ${ATTRIBUTES}
 flat out float vVeil;
 flat out vec4 vCut;
@@ -197,6 +205,8 @@ void main() {
   vSun = vec3(0.0);
   vAmb = vec3(1.0);
   gl_Position = projectWorld(w.xy, w.z);
+  // A lick of flame is a volume: depth-tested at its top, over what stands in it (particle-volume.ts).
+  if (glowVolume(vKind)) gl_Position.z = depthOf(volumeTopZ(aPos.z, aPos.w)) * 2.0 - 1.0;
 }
 `;
 
@@ -210,6 +220,7 @@ ${SMOKE_CARVE_LOOK}
 ${SMOKE_LOOK_VS}
 ${WALL_CUT}
 ${WALL_CUT_NEAR}
+${PARTICLE_VOLUME}
 ${ATTRIBUTES}
 flat out vec4 vCut;
 flat out uint vCarves;
@@ -225,13 +236,14 @@ ${PLACE}
 #define K_FUEL 15
 #define K_CORE 16
 #define K_STREAM 19
+#define K_SHADE 21
 void main() {
   // At the lens or over it nothing can be drawn (it would project mirrored): hidden (client/altitude.ts).
   if (aPos.z > CAM_H - LENS_GAP) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = placeCorner(true);
   // A puff, blast smoke, gas or fire by a wall is not drawn inside it or past it (its fragments test the wall: wall-cut.ts);
   // a blast's ball of fire not even above the wall's top (over it only a thin lip of it shows).
-  bool soft = vKind == 0 || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
+  bool soft = vKind == 0 || vKind == K_SHADE || vKind == 7 || vKind == K_GAS || vKind == K_FLAMES || vKind == K_FUEL || vKind == K_CORE || vKind == K_STREAM;
   float reach = aPos.w * 1.42 * max(vStretch, 1.0);
   bool cut = vKind == K_FIRE ? fireCutNear(aPos.xy, reach, aPos.z) : soft && wallCutNear(aPos.xy, reach, aPos.z);
   vCut = vec4(aPos.xyz, cut ? 1.0 : 0.0);
@@ -253,7 +265,7 @@ void main() {
 #else
   vLamps = vKind == K_CARVED && SMOKE_LIT > 0 ? smokeLampMask(aPos.xy, aPos.z, aPos.w * 1.42) : 0u;
 #endif
-  if (vKind == 0 || vKind == 1 || vKind == 7 || vKind == K_CARVED || vKind == K_GAS) {
+  if (vKind == 0 || vKind == K_SHADE || vKind == 1 || vKind == 7 || vKind == K_CARVED || vKind == K_GAS) {
     // Soft stuff is lit per corner: the sun reaching it (the fragment shader turns it by the puff's
     // own round normal) and the sky, bounce and lamps round it (a corner's normal leans out of the puff).
     vec2 out2 = vDir * aCorner.x + vec2(-vDir.y, vDir.x) * aCorner.y;
@@ -273,6 +285,8 @@ void main() {
     if (vKind == 7 || vKind == K_CARVED) smokeSelfShadow(lw + vec3(0.0, 0.0, aPos.w * 0.3), vSun, vAmb);
   }
   gl_Position = projectWorld(w.xy, w.z);
+  // Smoke, dust, gas and fire are volumes: depth-tested at their top, they veil whoever stands in them (particle-volume.ts).
+  if (litVolume(vKind)) gl_Position.z = depthOf(volumeTopZ(aPos.z, aPos.w)) * 2.0 - 1.0;
 }
 `;
 
@@ -450,8 +464,8 @@ void main() {
   float gloss = 8.0;
   // Its alpha is its own (not faded at the quad's rim nor by vColor.a below).
   bool own = false;
-  if (vKind == 0 || vKind == 1) {
-    // Puff (soft, a little noise so clouds do not look like discs) and dust mote: lit per vertex.
+  if (vKind == 0 || vKind == 1 || vKind == 21) {
+    // Puff (soft, a little noise so clouds do not look like discs; a shade on the floor too) and dust mote: lit per vertex.
     a = vKind == 1 ? exp(-r * r * 5.0) : exp(-r * r * 2.6) * (0.75 + 0.25 * vnoise(vLocal * 2.5 + vWorld.xy * 1.7));
     col = vColor.rgb * puffLight(vLocal * 0.8, 0.0);
   } else if (vKind == 7 || vKind == 12) {

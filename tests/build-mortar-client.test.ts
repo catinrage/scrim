@@ -172,7 +172,7 @@ describe("where its shell will land", () => {
     const closingLate = late.filter((d) => d > 0.5 && d < radius - 0.05);
     expect(Math.max(...closingLate)).toBeLessThan(Math.min(...closingEarly) - 1);
     // The ground inside it is tinted.
-    expect(ofKind(frame().lit, LIT_KIND.Puff).some((p) => Math.hypot(p.x - 20, p.y - 12) < 1e-6)).toBe(true);
+    expect(ofKind(frame().lit, LIT_KIND.Shade).some((p) => Math.hypot(p.x - 20, p.y - 12) < 1e-6)).toBe(true);
     // It lands (or is gone): the mark goes with it.
     h.emit("entityEnd", { entityId: 9001, kind: "projectile", reason: "went-off" });
     expect(ofKind(frame().lit, LIT_KIND.Beam)).toHaveLength(0);
