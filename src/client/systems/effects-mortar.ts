@@ -48,7 +48,7 @@ const SHADOW = { from: 40, wide: 2.4, tight: 0.5, alpha: 0.62 } as const;
 const frame = mountFrame();
 const at = { x: 0, y: 0, z: 0 };
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-const shadow: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [0.03, 0.025, 0.02], alpha: 0, kind: LIT_KIND.Puff };
+const shadow: FrameParticle = { x: 0, y: 0, z: 0, size: 1, color: [0.03, 0.025, 0.02], alpha: 0, kind: LIT_KIND.Shade };
 
 interface Flash extends LightInput {
   age: number;

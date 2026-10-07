@@ -314,8 +314,8 @@ export function fallSystem(): ClientSystem {
         if (!ctx.visibility.enabled || ctx.visibility.canSee(f.x, f.y, f.z + 0.1)) {
           const grow = 0.18 + 0.82 * u * u;
           const darker = L.dark * (0.25 + 0.75 * u);
-          ctx.lit.emit({ x: f.x, y: f.y, z: f.z + 0.02, size: (L.shadow / 2) * grow * SHADE.wide[0], color: SHADOW, alpha: darker * SHADE.wide[1], kind: LIT_KIND.Puff });
-          ctx.lit.emit({ x: f.x, y: f.y, z: f.z + 0.025, size: (L.shadow / 2) * grow * SHADE.heart[0], color: SHADOW, alpha: darker * SHADE.heart[1], kind: LIT_KIND.Puff });
+          ctx.lit.emit({ x: f.x, y: f.y, z: f.z + 0.02, size: (L.shadow / 2) * grow * SHADE.wide[0], color: SHADOW, alpha: darker * SHADE.wide[1], kind: LIT_KIND.Shade });
+          ctx.lit.emit({ x: f.x, y: f.y, z: f.z + 0.025, size: (L.shadow / 2) * grow * SHADE.heart[0], color: SHADOW, alpha: darker * SHADE.heart[1], kind: LIT_KIND.Shade });
           const heat = Math.max(0, (u - GLOW_FROM) / (1 - GLOW_FROM));
           if (heat > 0) {
             const flick = 0.85 + 0.15 * Math.sin(time * 31 + id);

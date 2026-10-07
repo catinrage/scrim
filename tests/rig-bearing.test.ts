@@ -200,7 +200,8 @@ describe("a thief's bearing (prowler)", () => {
     expect(dist3(laden.handL, laden.shoulderL)).toBeLessThan(0.25);
     expect(thief.local(laden.chest).x).toBeGreaterThan(chest + 0.05);
     const after = thief.run(1.5);
-    expect(dist3(after.handL, free.handL)).toBeLessThan(0.01);
+    // (Back where it was, the idle's sway and weight shift aside: rig/breath.ts, a few centimetres at most.)
+    expect(dist3(after.handL, free.handL)).toBeLessThan(0.035);
     // Nothing jumped on the way there or back.
     expect(thief.step).toBeLessThan(0.03);
   });

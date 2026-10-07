@@ -575,6 +575,8 @@ export class Renderer {
    * layer, lanterns under roofs: over whatever flies under them, as over the soldiers (overhead round) — and the
    * particles above it, the entities aloft (a drone in the air: over all of it), then the weather (`weather`: the
    * frame's own, not a window's) — into `target`. The particle batches are uploaded once a frame, before (`render`).
+   * The particles are depth-tested against the bodies drawn before them; smoke, dust, gas and fire at the top of their
+   * ball, so they veil whoever stands in them (glsl/particle-volume.ts).
    */
   private drawWorld(view: FrameView, target: RenderTarget, afterScene: (() => void) | null, weather: boolean): void {
     const { gl, timer } = this;

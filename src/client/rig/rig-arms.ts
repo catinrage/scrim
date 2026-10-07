@@ -46,8 +46,7 @@ export interface ArmsInput {
   kick: number;
   /** The grip's bob (m): the step's, the breath's. */
   bob: number;
-  /** The breath's sway of the gun (rad). */
-  swayYaw: number;
+  /** The breath's lift of the muzzle (rad; the gun never turns off its aim: breath.ts). */
   swayPitch: number;
   layer: ActionPose;
   /** What is shown in hand, its look and how it is held. */
@@ -101,7 +100,6 @@ export const armsInput = (layer: ActionPose, hold: HoldPlacement): ArmsInput => 
   kickBack: { x: 0, y: 0, z: 0 },
   kick: 0,
   bob: 0,
-  swayYaw: 0,
   swayPitch: 0,
   layer,
   shown: null,
@@ -175,7 +173,7 @@ export function poseArms(pose: LivePose, s: ArmsState, a: ArmsInput): void {
   const height = hold.raised ? hold.up + (hold.raised.up - hold.up) * lift : hold.up;
   inFrameTo(grip, frame, aim, forward + gun.forward, hold.right + gun.right + past, height + gun.up + a.bob);
   const toAim = Math.hypot(a.aimX - grip.x, a.aimY - grip.y) > 1.5 ? Math.atan2(a.aimY - grip.y, a.aimX - grip.x) : aim;
-  const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5 + a.swayYaw;
+  const gunYaw = aim + clamp(angleDiff(aim, toAim), -0.3, 0.3) + hold.yawOffset + gun.yaw + kick * 0.5;
   const gunPitch = gun.pitch + kick * 1.4 + a.swayPitch;
   gunAt.yaw = gunYaw;
   gunAt.pitch = gunPitch;

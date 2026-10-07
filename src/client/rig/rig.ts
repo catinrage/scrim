@@ -15,8 +15,9 @@
  *  - death: a fall along the killing blow (death.ts);
  *  - flashed: the off-hand over the eyes, the head turned away (blind.ts);
  *  - tased: down on its knees, rigid and arched, the fists clenched in, shaking (shock.ts);
- *  - standing still with idle hands, it breathes: millimetres of chest, a
- *    slight sway of the gun, now and then a weight shift or a glance
+ *  - standing still, its aim still and its hands idle, it breathes: the
+ *    chest heaves, the upper body and the gun sway a centimetre (the gun
+ *    still pointing where it aims), now and then a weight shift or a glance
  *    (breath.ts);
  *  - with a bearing (a thief's, a guard's: bearing.ts, rig-manner.ts): empty
  *    hands that swing with the stride, a torch in the off hand, a sidearm
@@ -39,7 +40,7 @@ import { actionLayer, actionPose, createActions, type ActionState } from "./acti
 import { CROUCH_POSE, crouchEase, crouchFeet, pelvisDropOf, stillOf } from "./crouch";
 import { blindLayer, easeBlind } from "./blind";
 import { easeShock, shockLayer } from "./shock";
-import { breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
+import { BREATH, breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
 import { boundLayer, easeBound } from "./bound";
 import { bendSpine, manner, mannerArms, mannerHands, mannerInto, mannerState, noManner, offYawOf, resetManner, stepManner } from "./rig-manner";
@@ -115,6 +116,9 @@ export class SoldierRig {
   private readonly breath = createBreath();
   private readonly breathIn: BreathInput = { dt: 0, time: 0, idle: false, run: 0, crouch: 0, seed: 0 };
   private readonly breathOut = breathPose();
+  /** The aim last frame (NaN: none yet) and how fast it turns (rad/s, eased): turning it is aiming, no idle. */
+  private lastAim = Number.NaN;
+  private aimRate = 0;
   /** The crouched stance's rest spots for the boots (crouch.ts crouchFeet; reused). */
   private readonly crouchRest: [number, number][] = [
     [0, 0],
@@ -176,6 +180,8 @@ export class SoldierRig {
     this.shieldUp = -1;
     this.shake = 0;
     this.breath.still = this.breath.weight = this.breath.exertion = 0;
+    this.lastAim = Number.NaN;
+    this.aimRate = 0;
     resetManner(this.manner);
     this.bound = 0;
     this.raise = 0;
@@ -347,19 +353,24 @@ export class SoldierRig {
     // Down on one knee for a kit action (a crate set down) as much as the stance says.
     const c = crouchEase(Math.max(inp.crouch ?? 0, layer.kneel, m.kneel));
     const bobShare = (1 - (1 - CROUCH_POSE.bob) * c) * m.bob;
-    // Standing still with idle hands, it breathes (breath.ts): millimetres, out of step with the others.
+    // Standing still, its aim still, its hands idle, it breathes (breath.ts): out of step with the others.
+    if (dt > 0) this.aimRate = damp(this.aimRate, Number.isNaN(this.lastAim) ? 0 : Math.abs(angleDiff(this.lastAim, inp.aim)) / dt, 12, dt);
+    this.lastAim = inp.aim;
     const bi = this.breathIn;
     bi.dt = dt;
     bi.time = inp.time;
-    bi.idle = moving < 0.02 && !handsBusy(this.actions, inp.time, inp.grenadeHold) && (inp.blind ?? 0) < 0.05 && !m.busy;
+    bi.idle = moving < 0.02 && this.aimRate < BREATH.turn && !((inp.scope ?? 0) > 0) && !handsBusy(this.actions, inp.time, inp.grenadeHold) && (inp.blind ?? 0) < 0.05 && !m.busy;
     bi.run = run;
     bi.crouch = c;
     bi.seed = this.seed;
+    bi.rate = m.bearing?.breath?.rate;
+    bi.size = m.bearing?.breath?.size;
     const br = stepBreath(this.breath, bi, this.breathOut);
 
     // Springs: lean into acceleration (and a little into a run), flinch, recoil.
-    let leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06);
-    let leanY = clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06);
+    // (Standing idle, the upper body's slow sway leans it too: the head, the chest and the gun ride it.)
+    let leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06) + Math.cos(inp.aim) * br.swayFwd - Math.sin(inp.aim) * br.swaySide;
+    let leanY = clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06) + Math.sin(inp.aim) * br.swayFwd + Math.cos(inp.aim) * br.swaySide;
     // Dazed (P7d: a status's wobble), the upper body reels in a slow loop, out of step with the others.
     const sway = inp.sway ?? 0;
     if (sway > 0) {
@@ -446,8 +457,10 @@ export class SoldierRig {
     const top = BODY.shoulderHeight - BODY.pelvisHeight - BODY.chestRise;
     // Up the spine, which leans forward crouched: the shoulders further in than the chest.
     const shoulderFwd = CROUCH_POSE.shoulderLean * c;
-    inFrameTo(p.shoulderL, chest, shoulderYaw, shoulderFwd, -BODY.shoulderHalfWidth, top + br.shoulders + roll * BODY.shoulderHalfWidth);
-    inFrameTo(p.shoulderR, chest, shoulderYaw, shoulderFwd, BODY.shoulderHalfWidth, top + br.shoulders - roll * BODY.shoulderHalfWidth);
+    // (A breath widens them a hair.)
+    const half = BODY.shoulderHalfWidth + br.spread;
+    inFrameTo(p.shoulderL, chest, shoulderYaw, shoulderFwd, -half, top + br.shoulders + roll * BODY.shoulderHalfWidth);
+    inFrameTo(p.shoulderR, chest, shoulderYaw, shoulderFwd, half, top + br.shoulders - roll * BODY.shoulderHalfWidth);
 
     // The weapon and the arms (rig-arms.ts): the hold's grip spot in the aim frame, moved by the action and riding
     // the torso (down with it crouched).
@@ -466,9 +479,8 @@ export class SoldierRig {
     a.aimY = m.working > 0 ? inp.y + Math.sin(aim) * 4 : inp.aimY;
     a.dt = dt;
     a.kick = kick;
-    // The gun rides the step, and the chest's breath.
+    // The gun rides the step, and the chest's breath (and the idle's sway, through the lean); it keeps pointing at the aim.
     a.bob = -0.012 * swing * moving + br.lift * 0.6;
-    a.swayYaw = br.gunYaw;
     a.swayPitch = br.gunPitch;
     a.shown = shown;
     a.look = look;
