@@ -29,7 +29,7 @@
  */
 import type { SimWhole } from "../context";
 import { GROUPS, STATE_GROUPS, type FieldGroup } from "../field-groups";
-import type { PlayerView } from "../perception/player";
+import { nobodys, type PlayerView } from "../perception/player";
 import { pingSeenBy } from "../pings";
 import type { SimState, Soldier } from "../state";
 import { modeById, type ModeState } from "../teams/modes";
@@ -51,8 +51,8 @@ export interface ClientState {
 function modeFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): ModeState {
   const st = ctx.state;
   const mode = modeById(st.mode.id);
-  // (A spectator sees every side's; a player with the fog off still plays for one.)
-  const all = view.id < 0;
+  // (A spectator sees every side's; a player with the fog off still plays for one, and one who watches with a side knows that side's.)
+  const all = nobodys(view);
   return mode.project && !all ? mode.project(st.mode.state, { team: view.team, all }, st) : st.mode.state;
 }
 
@@ -67,7 +67,7 @@ const EYES = GROUPS.public | GROUPS.presence;
  * copy it last had.
  */
 function lately(k: Knowledge, view: Readonly<PlayerView>, s: Readonly<Soldier>, tick: number, groups: number): number {
-  if (view.id < 0 || s.id === view.id) return groups;
+  if (nobodys(view) || s.id === view.id) return groups;
   if (groups === EYES) {
     const had = k.eyed.get(s.id);
     if (had) {
@@ -146,7 +146,7 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
   }
   k.soldiers = known;
   k.entities = things;
-  const spectator = view.id < 0;
+  const spectator = nobodys(view);
   // (Whose records a sighting is: its team's — membership, not a relation.)
   const team = view.team;
   // Field by field, in the state's own order: what is public as it is; what this filter knows how to share, shared;

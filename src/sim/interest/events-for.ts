@@ -36,7 +36,7 @@ import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
 import type { SimWhole } from "../context";
 import type { SimEventMap, SimEventType } from "../events";
-import { viewHolds, viewSeesPoint } from "../perception/player";
+import { nobodys, viewHolds, viewSeesPoint } from "../perception/player";
 import type { HeardSound } from "../sounds";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
@@ -88,7 +88,7 @@ function ours(at: Looking, ids: readonly number[] | undefined): boolean {
     if (id < 0) continue;
     if (id === view.id) return true;
     const s = soldierOf(ctx, id);
-    if (s && view.id >= 0 && friendly(ctx.state, view, s)) return true;
+    if (s && !nobodys(view) && friendly(ctx.state, view, s)) return true;
   }
   return false;
 }
@@ -132,7 +132,8 @@ function lineSeen(at: Looking, a: Readonly<Spot>, b: Readonly<Spot>): number {
 /** The thing the event happens to is in the player's sight now (its own or a friend's: always). */
 function thingSeen(at: Looking, e: Readonly<Entity>): boolean {
   const { ctx, view } = at;
-  if (view.id >= 0 && (e.owner === view.id || (e.team >= 0 && friendly(ctx.state, view, { id: e.owner, team: e.team })))) return true;
+  if (view.id >= 0 && e.owner === view.id) return true;
+  if (!nobodys(view) && e.team >= 0 && friendly(ctx.state, view, { id: e.owner, team: e.team })) return true;
   return entityPerceived(at, e);
 }
 
@@ -239,7 +240,7 @@ function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickE
   const veil = rule.veil?.(ev.payload as never);
   if (!veil) return ev;
   const { ctx, view } = at;
-  if (view.id < 0 || friendly(ctx.state, view, { id: -1, team: veil.side })) return ev;
+  if (nobodys(view) || friendly(ctx.state, view, { id: -1, team: veil.side })) return ev;
   return { type: ev.type, tick: ev.tick, seq: ev.seq, payload: { ...ev.payload, ...veil.fields } as SimEventMap[SimEventType] };
 }
 
@@ -338,18 +339,20 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
       }
       continue;
     }
-    if (to === "public" || view.id < 0) {
+    if (to === "public" || nobodys(view)) {
       out.push(whole(at, rule, ev));
       continue;
     }
     const of = rule.of?.(payload);
+    // (One who watches with a side is no soldier: what is a soldier's own is never its.)
+    const mine = view.id >= 0 && of?.includes(view.id) === true;
     if (to === "owner") {
-      if (of?.includes(view.id)) out.push(ev);
+      if (mine) out.push(ev);
       continue;
     }
     if (to === "team") {
       const side = rule.side?.(payload);
-      if ((side && friendly(ctx.state, view, side)) || of?.includes(view.id)) out.push(whole(at, rule, ev));
+      if ((side && friendly(ctx.state, view, side)) || mine) out.push(whole(at, rule, ev));
       continue;
     }
     // Seen, or heard.

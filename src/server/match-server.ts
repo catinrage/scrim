@@ -14,8 +14,13 @@
  *   (`ServerOptions.sides`: the team pick) — until it says it is ready: then
  *   its player is put in the match (`ServerOptions.seated`: on the side it
  *   asked for, or told why not — it waits on) and it is sent the match whole
- *   again, as that player may know it. A client that leaves is taken out
- *   between two ticks (`ServerOptions.left`).
+ *   again, as that player may know it — or it watches (server/people.ts). A
+ *   client that leaves is taken out between two ticks (`ServerOptions.left`).
+ *   One whose link **drops** keeps its seat a while where the host says so
+ *   (`ServerOptions.hold`: server/holding.ts): its body is its mode's
+ *   meanwhile (sim/presence.ts), nothing is sent to it, and it has the seat
+ *   again when it comes back with the word its hello gave it (`resume`) —
+ *   else, its time up, it leaves as anyone does.
  * - **Ticks** are made at 64 Hz from the real time whoever hosts it feeds in
  *   (`advance`: sim/fixed-step.ts), and counted (`steps`: the clock both ends
  *   speak of). A tick takes, of every client, the commands stamped for it
@@ -59,8 +64,8 @@
 import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
-import { cleanAsk } from "../sim/perception/watch";
+import { PROTOCOL, type ClientMessage, type ClockRequest, type ConsoleLine, type ServerMessage, type WireEvent } from "../net/protocol";
+import { dropped } from "../net/ws-link";
 import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
@@ -72,12 +77,15 @@ import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { TICK_DT } from "../sim/types";
 import { freshSalt } from "../sim/random";
-import { act, deal, placesOf } from "./acting";
+import type { SimAction } from "../sim/actions";
+import { act, deal, mayAct, placesOf } from "./acting";
 import type { Judging } from "./policy";
-import { isCommands, isRecord } from "./checks";
+import { isRecord } from "./checks";
+import { consoleLine, queue, watchAs } from "./hearing";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
-import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
+import { People } from "./people";
+import { Seat, SHARE_ALL, watcherId, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
 import { MatchFiles } from "./match-files";
@@ -93,7 +101,6 @@ const REPLAY_STEPS = 16;
 /** Past this many logged actions the server keeps the newest half (sim/sim.ts `actionLog`): a recorder keeps its own record. */
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
-const NO_REPEATS: readonly TickCommands[] = [];
 /** A tick, ms. */
 const TICK_MS = TICK_DT * 1000;
 /**
@@ -108,7 +115,10 @@ const SEEK_SLICE = 8;
 const SEEK_MS = 9;
 /** A client's link closed: what stands in the inbox for it, so that it leaves between two ticks like everything else it does. */
 const GONE = { t: "gone" } as const;
-type Taken = ClientMessage | typeof GONE;
+/** It dropped — no goodbye, no cause of the server's (net/ws-link.ts `dropped`): its seat may be held for it. */
+const LOST = { t: "lost" } as const;
+type Taken = ClientMessage | typeof GONE | typeof LOST;
+export { SILENT_MS } from "./people";
 
 export class MatchServer {
   /** The authoritative sim. The server's to step: whoever else writes to it (a test, the debug harness) says so with `sync()`. */
@@ -117,10 +127,12 @@ export class MatchServer {
   readonly players: readonly number[];
   /** The match's clock: eight ticks a call at most — sixteen for a replay, which may be watched at 8× (`MAX_SCALE`) on a 60 Hz screen. */
   private readonly clock: FixedStep;
-  private readonly seats = new Set<Seat>();
+  /** Who is in it: the seats, and what becomes of one as its client comes, drops, comes back, watches or leaves (server/people.ts). */
+  private readonly people: People;
+  private readonly seats: Set<Seat>;
   private readonly filter: ShareFilter;
   private readonly left: ServerOptions["left"];
-  private readonly seated: ServerOptions["seated"];
+  private readonly resumed: ServerOptions["resumed"];
   private readonly info: ServerOptions["info"];
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
@@ -177,7 +189,11 @@ export class MatchServer {
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;
     this.left = options.left;
-    this.seated = options.seated;
+    this.resumed = options.resumed;
+    // (A client gone for good: the replay files on their way to it go too, then whoever kept something for it is told.)
+    const left = options.left;
+    this.people = new People(this.sim, { ...options, left: (seat, sim) => (this.files.drop(seat as Seat), left?.(seat, sim)) }, () => this.dirty);
+    this.seats = this.people.seats;
     this.info = options.info;
     this.sides = options.sides;
     this.consoled = options.console;
@@ -212,10 +228,18 @@ export class MatchServer {
     this.sync();
     const seat = new Seat(this.nextSeat++, end, init);
     this.seats.add(seat);
+    if (seat.watcher) this.sim.dispatch({ type: "watch", id: watcherId(seat.id), name: seat.name, team: seat.side });
+    this.greet(seat, false);
+    return seat;
+  }
+
+  /** `seat`'s hello, on its link: who it is and the match whole — and, where seats are held, the word to come back with. */
+  private greet(seat: Seat, resumed: boolean): void {
+    const end = seat.end;
     // (Whatever the client has said already waits until it has its hello: the first thing it is sent.)
     this.busy = true;
     try {
-      end.onClose(() => this.leave(seat));
+      end.onClose((why) => this.leave(seat, why));
       end.receive((message) => this.receive(seat, message));
       const share = this.stateFor(seat);
       // (One that waits is sent the match whole again once its player is in it.)
@@ -225,13 +249,44 @@ export class MatchServer {
       // (One that waits is told how the sides stand: its player may ask for one.)
       const sides = seat.waiting ? this.sides?.(this.sim) : undefined;
       if (sides) seat.sides = JSON.stringify(sides);
-      const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}), ...(sides ? { sides } : {}) };
+      // (Where seats are held, the word to come back with: its seat's, for as long as the seat is.)
+      const holding = this.people.holding;
+      const word = holding && holding.gives(seat) ? holding.wordOf(seat.id) : undefined;
+      const again = { ...(word !== undefined ? { resume: word, hold: holding!.seconds } : {}), ...(resumed ? { resumed: true as const } : {}), ...(seat.watcher ? { watch: seat.side } : {}) };
+      const more = { ...(seat.waiting ? { waiting: true } : {}), ...(info ? { server: info } : {}), ...(sides ? { sides } : {}), ...again };
       end.send({ t: "hello", n: ++seat.sent, protocol: PROTOCOL, you: seat.soldier, operator: seat.operator, scale: seat.scale, snapshot: this.out.snapshotOf(share.state, kept), step: this.made, ...more });
     } finally {
       this.busy = false;
     }
     this.drain();
-    return seat;
+  }
+
+  /**
+   * The client whose word this is comes back on another link (`end`; `from`: where it comes from): it has its seat
+   * again — the same soldier, as its mode kept it (sim/presence.ts), or the same place among those who watch — and is
+   * sent its hello there: the match whole as it may know it, and its word again. Its old link, if it never closed, is
+   * closed: whoever holds the word is that client. Null, with nothing done: the word is nobody's — never given, its
+   * seat's time up, or the match started again since.
+   */
+  resume(word: unknown, end: LinkEnd<ServerMessage, ClientMessage>, from = ""): SeatView | null {
+    if (this.closed) throw new Error("MatchServer.resume: the match has ended");
+    if (this.busy) throw new Error("MatchServer.resume while a tick is made or a state is sent: a client comes back between two");
+    const old = this.people.claimed(word);
+    if (!old) return null;
+    // Its body is its player's again: the others hear it; the client itself is sent the match whole.
+    if (old.away && old.soldier >= 0) this.sim.dispatch({ type: "back", id: old.soldier });
+    this.sync();
+    const fresh = this.people.renew(old, end, from);
+    // (What was on its way to the old link stops there: it asks again on this one.)
+    this.files.drop(old);
+    this.greet(fresh, true);
+    this.resumed?.(fresh, old, this.sim);
+    return fresh;
+  }
+
+  /** How many seats are held for clients whose links dropped. */
+  get held(): number {
+    return this.people.held;
   }
 
   /** How a client's commands have been arriving (server/command-buffer.ts: tests, a net graph on the server's side); undefined: no such client. */
@@ -263,19 +318,12 @@ export class MatchServer {
     return shadow ? (plainOf(shadow) as SimState) : undefined;
   }
 
-  /** A client's link closed: it leaves once nothing is under way — between two ticks, where its soldier may be taken out. */
-  private leave(seat: Seat): void {
-    if (this.closed || !this.seats.has(seat)) return;
-    this.inbox.push([seat, GONE]);
+  /** A client's link closed: it leaves — or, its link dropped, is held — once nothing is under way: between two ticks, where its soldier may be taken out. */
+  private leave(seat: Seat, why: Closing): void {
+    // (The link of a seat held already, or of one whose client is back on another: nobody's leaving.)
+    if (this.closed || !this.seats.has(seat) || seat.away) return;
+    this.inbox.push([seat, dropped(why.code) ? LOST : GONE]);
     this.drain();
-  }
-
-  /** The client is gone: forgotten, and whoever kept something for it told. True when that changed the match. */
-  private farewell(seat: Seat): boolean {
-    if (!this.seats.delete(seat)) return false;
-    this.files.drop(seat);
-    this.left?.(seat, this.sim);
-    return this.dirty;
   }
 
   private follow(e: { soldierId: number; fromId: number }): void {
@@ -312,6 +360,8 @@ export class MatchServer {
     const log = this.sim.actionLog;
     if (log.length > LOG_CAP && (made > 0 || !this.recorder)) log.splice(0, log.length - LOG_CAP / 2);
     this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
+    // Who came and went (on real time: a match that stands still holds no seat the longer for it).
+    if (this.people.tend(realSeconds, this.latency)) this.sync();
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
     // The replay files asked for: their next pieces, as the link's shares allow.
@@ -384,10 +434,11 @@ export class MatchServer {
     out.clear();
     const driven = this.driven;
     driven.clear();
-    for (const seat of this.seats) if (seat.soldier >= 0) driven.add(seat.soldier);
+    // (A seat that is held drives nothing: its body is its mode's until its client is back.)
+    for (const seat of this.seats) if (seat.soldier >= 0 && !seat.away) driven.add(seat.soldier);
     // Its own soldier's are judged by the picture each was given by — no older than its link makes one (late or not) —;
     // whatever else it may drive, at the present. (A client that watches drives nobody.)
-    for (const seat of this.seats) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out, { cap: this.rewindCap(seat), exists: this.exists });
+    for (const seat of this.seats) if (!seat.away) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out, { cap: this.rewindCap(seat), exists: this.exists });
     return out;
   }
 
@@ -425,7 +476,7 @@ export class MatchServer {
 
   private tellPace(seat: Seat): void {
     const scale = this.clock.timeScale;
-    if (seat.scale === scale) return;
+    if (seat.scale === scale || seat.away) return;
     seat.scale = scale;
     seat.end.send({ t: "clock", n: ++seat.sent, scale });
   }
@@ -515,6 +566,8 @@ export class MatchServer {
 
   private receive(seat: Seat, message: ClientMessage): void {
     if (this.closed) return;
+    // (Whatever it says, its link carries it: a page whose frames are slow answers its echoes late, and is there.)
+    this.latency?.heard(seat);
     this.inbox.push([seat, message]);
     this.drain();
   }
@@ -542,54 +595,36 @@ export class MatchServer {
 
   /** One message of a client's (never trusted: a malformed one is dropped). True when there is something to send for it. */
   private take(seat: Seat, taken: Taken): boolean {
-    if (taken === GONE) return this.farewell(seat);
+    if (taken === GONE || taken === LOST) return this.people.farewell(seat, taken === LOST);
     const message = taken as ClientMessage;
-    if (!isRecord(message) || !this.seats.has(seat)) return false;
-    // One that waits has one thing to say: that it is ready.
-    if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
-    if (message.t === "cmd") this.queue(seat, message);
+    if (!isRecord(message) || !this.seats.has(seat) || seat.away) return false;
+    // One that waits has one thing to say: that it is ready (to play, or to watch).
+    if (seat.waiting) return message.t === "ready" ? this.people.admit(seat, message.side, message.watch === true) : false;
+    // One that watches commands nobody: what it holds of its states is taken, its commands are not (its actions are
+    // judged as anyone's: server/policy.ts — a guest's name no soldier of its own).
+    if (seat.watcher && message.t === "cmd" && (!Array.isArray(message.commands) || message.commands.length > 0)) {
+      seat.refused++;
+      return false;
+    }
+    if (message.t === "cmd") queue(seat, message, { out: this.out, playing: this.playing !== null, compensate: this.compensate, arrival: this.arrival });
     else if (message.t === "act") {
+      // (A restart deals the soldiers' ids again: whoever is away is let go first, while its body is still its own.)
+      const reset = isRecord(message.action) && message.action.type === "reset" && mayAct(seat, message.action as SimAction, this.sim.state, this.judging);
+      if (reset) this.people.letGo();
       const acted = act(this.sim, this.seats, seat, message, this.judging, this.clockMs);
+      if (reset) this.people.rewatch();
       seat.answers.push(acted.answer);
       // (Refused, nothing changed: its answer goes to it alone — or, past its budget, with its next state.)
       if (!acted.done && acted.now) seat.owed = true;
       return acted.done;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
-    else if (message.t === "watch") return this.watchAs(seat, message);
-    else if (message.t === "console") this.consoleLine(seat, message);
-    return false;
-  }
-
-  /**
-   * How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that
-   * a held match shows it. A guest's changes are budgeted with its actions (server/seat.ts `asks`).
-   */
-  private watchAs(seat: Seat, message: WatchMessage): boolean {
-    const ask = cleanAsk(message);
-    if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
-    if (!seat.operator && !seat.asks.take(this.clockMs)) return false;
-    seat.watch = ask;
-    return true;
-  }
-
-
-  /**
-   * A line for the server's console: its shape held to, and its client's budget (server/seat.ts `lines`: a few a
-   * second — past it a line is dropped, and the client told so once); then whoever hosts the console judges it
-   * (`ServerOptions.console`).
-   */
-  private consoleLine(seat: Seat, message: ConsoleRequest): void {
-    const { seq, line, rcon } = message;
-    if (!this.consoled || !Number.isSafeInteger(seq) || typeof line !== "string" || line.length > CONSOLE_LINE_MOST) return;
-    if (rcon !== undefined && (typeof rcon !== "string" || rcon.length > CONSOLE_LINE_MOST)) return;
-    if (!seat.lines.take(this.clockMs)) {
-      if (!seat.linesDropped) this.print(seat, seq, [{ kind: "error", text: "Too many console lines at once: the rest are dropped for a moment." }]);
-      seat.linesDropped = true;
-      return;
+    else if (message.t === "watch") return watchAs(seat, message, this.clockMs);
+    else if (message.t === "console") {
+      const line = this.consoled ? consoleLine(seat, message, this.clockMs, (lines) => this.print(seat, message.seq, lines)) : null;
+      if (line) this.consoled!(seat, line);
     }
-    seat.linesDropped = false;
-    this.consoled(seat, { t: "console", seq, line, ...(rcon !== undefined ? { rcon } : {}) });
+    return false;
   }
 
   // ------------------------------------------------------------------ the server's console
@@ -637,64 +672,7 @@ export class MatchServer {
     return this.seats.has(seat as Seat) ? (seat as Seat) : null;
   }
 
-  private queue(seat: Seat, message: CommandsMessage): void {
-    if (!Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
-    const back = message.back;
-    if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
-    // What it says it holds of its states and their events (server/sending.ts): never more than it was sent, and
-    // never less than it said before (a message may come late).
-    const { have, heard } = message;
-    if (Number.isSafeInteger(have) && have! >= seat.have && have! <= seat.states) {
-      // (The newest word of it: with how its link has been losing — server/sending.ts.)
-      seat.have = have!;
-      this.out.told(seat, message.lost, message.waits === true);
-    }
-    if (Number.isSafeInteger(heard) && heard! > seat.heard && heard! <= seat.said) seat.heard = heard!;
-    // (A replay's inputs are the recorded ones: nobody's commands wait.)
-    if (this.playing) return;
-    // How old its picture of the others was as it gave them (lag compensation: sim/rewind.ts), when it says.
-    const seen = message.seen;
-    const age = this.compensate && typeof seen === "number" && Number.isFinite(seen) ? message.tick - seen : Number.NaN;
-    // Kept under the tick each is stamped for, and taken as that tick is made (server/command-buffer.ts).
-    seat.commands.put(message.tick, message.commands, back ?? NO_REPEATS, this.arrival, age);
-  }
 
-  /**
-   * A waiting client is ready: its player is put in the match (`ServerOptions.seated`: on the side it asked for), and
-   * it is sent the match whole as that player may know it, with who it is. A side that is not given: it waits on, told
-   * why and how the sides stand.
-   */
-  private ready(seat: Seat, message: ReadyMessage): boolean {
-    if (this.seated) {
-      const got = this.seated(seat, this.sim, message.side);
-      if (typeof got !== "number") {
-        this.tellSides(seat, got.refused);
-        return this.dirty;
-      }
-      seat.soldier = got;
-    }
-    seat.waiting = false;
-    seat.shadow = null;
-    // (Said with its state, whoever it is: the client's hello named nobody.)
-    seat.told = Number.NaN;
-    return true;
-  }
-
-  /**
-   * Tell a client that waits how the sides stand now (`ServerOptions.sides`), when that is not what it was last told —
-   * or, with `refused`, in any case: why the side it asked for was not given.
-   */
-  private tellSides(seat: Seat, refused?: string): void {
-    const sides = this.sides?.(this.sim);
-    if (!sides) {
-      if (refused !== undefined) seat.end.send({ t: "sides", n: ++seat.sent, pick: false, sides: [], refused });
-      return;
-    }
-    const said = JSON.stringify(sides);
-    if (refused === undefined && said === seat.sides) return;
-    seat.sides = said;
-    seat.end.send({ t: "sides", n: ++seat.sent, pick: sides.pick, sides: sides.sides, ...(refused !== undefined ? { refused } : {}) });
-  }
 
   /**
    * The match again, from its first tick (the sim's `reset`: the same roster, rules and seed), on the host's own word
@@ -703,9 +681,12 @@ export class MatchServer {
    */
   restart(): void {
     if (this.closed || this.busy || this.playing) return;
+    // (Whoever is away is let go first, while its body is still its own: the restart deals the ids again.)
+    this.people.letGo();
     const places = placesOf(this.sim, this.seats);
     this.sim.dispatch({ type: "reset" });
     deal(this.sim, places);
+    this.people.rewatch();
     this.sync();
   }
 
@@ -760,8 +741,9 @@ export class MatchServer {
       seat.owed = false;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
       // sides stand, when somebody came or went.)
-      if (seat.waiting) this.tellSides(seat);
-      else this.out.state(seat, this.stateFor(seat, events), tick, step, rounded);
+      if (seat.waiting) this.people.tellSides(seat);
+      // (One whose link is down is sent nothing: it has the match whole when it is back.)
+      else if (!seat.away) this.out.state(seat, this.stateFor(seat, events), tick, step, rounded);
     }
   }
 

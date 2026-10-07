@@ -338,5 +338,14 @@ export function stepMode(ctx: SimContext): void {
 /** The side one who comes in now plays for under the mode in play (`seat`), asked for `asked` (-1: none); null: the mode leaves it to the seating. */
 export const seatOf = (ctx: SimRead, asked: number): number | null => modeOf(ctx).seat?.(ctx, ctx.state.mode.state, asked) ?? null;
 
+/** Does one who comes into the match now watch until the mode in play lets it in (`late` "watches", and not `joinable` now)? False: it plays at once. */
+export function comesLate(ctx: SimRead): boolean {
+  const m = modeOf(ctx);
+  return m.late === "watches" && !(m.joinable?.(ctx, ctx.state.mode.state) ?? false);
+}
+
+/** What one who only watches may know under the mode in play (`watchers`): everything, or what the side it watches with knows. */
+export const watchersOf = (ctx: { readonly state: Pick<SimState, "mode"> }): "all" | "side" => modeOf(ctx).watchers ?? "all";
+
 /** The side soldier `s` began the match on under the mode in play (`home`; absent: its team). */
 export const homeOf = (ctx: { readonly state: Pick<SimState, "mode"> }, s: Readonly<Pick<KnownSoldier, "id" | "team">>): number => modeOf(ctx).home?.(ctx.state.mode.state, s) ?? s.team;

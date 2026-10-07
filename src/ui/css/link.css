@@ -1,0 +1,95 @@
+/*
+ * The link's notice (ui/link-notice.ts): one line at the top middle while the server has gone quiet (amber) or the
+ * link is lost and being come back on (red, its dot beating) — CS's "connection problem", in the HUD's print on a
+ * pool of its warm shade. Nothing while the link is up.
+ */
+.link-notice {
+  position: absolute;
+  /* Under a mode's bar at the top (Strike's score and clock): over the match, never over its figures. */
+  top: 18%;
+  left: 50%;
+  translate: -50% 0;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.55rem 1.8rem;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-shadow: var(--legible);
+  pointer-events: none;
+  --tone: var(--amber);
+  animation: rise 0.4s var(--ease-out) both;
+}
+
+.link-notice[data-phase="lost"] {
+  --tone: var(--blood);
+}
+
+.link-notice[hidden] {
+  display: none;
+}
+
+/* The sandbox's rule chips sit where it prints, under the mode's bar: they step aside while it is up. */
+#ui:has(> .link-notice:not([hidden])) .hud-status {
+  visibility: hidden;
+}
+
+/* The pool of shade: it reads over bright sand and over the night alike. */
+.link-notice::before {
+  content: "";
+  position: absolute;
+  inset: -0.6rem -1.2rem;
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.7), rgba(14, 8, 3, 0.44) 66%, rgba(14, 8, 3, 0));
+  z-index: -1;
+}
+
+.link-notice-dot {
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 10px var(--tone);
+}
+
+.link-notice[data-phase="lost"] .link-notice-dot {
+  animation: link-beat 1s var(--ease-in-out) infinite;
+}
+
+.link-notice-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--tone);
+}
+
+.link-notice-detail {
+  padding-left: 0.7rem;
+  border-left: 1px solid rgba(255, 214, 160, 0.28);
+  color: var(--text-soft);
+}
+
+@keyframes link-beat {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-notice,
+  .link-notice-dot {
+    animation: none !important;
+  }
+}

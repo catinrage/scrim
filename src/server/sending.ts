@@ -235,7 +235,8 @@ export class Sending {
     const events = this.events(seat, rounded ? eventsAtPrecision(fresh, rounded) : fresh, datagram, count);
     // Its number, and its events': said where the client's own count may not be the server's (a state before it was lost).
     const numbers = datagram || !seat.counted ? { count, said: this.first } : {};
-    const more = { ...(answers ? { answers } : {}), ...(you !== undefined ? { you } : {}), ...numbers };
+    // (Who it is — and, one that watches from now on, with which side.)
+    const more = { ...(answers ? { answers } : {}), ...(you !== undefined ? { you } : {}), ...(you !== undefined && seat.watcher ? { watch: seat.side } : {}), ...numbers };
     seat.states = count;
     seat.counted = !datagram;
     if (!datagram) seat.sure = count;

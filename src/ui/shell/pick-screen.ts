@@ -29,6 +29,9 @@ export interface PickOption {
   readonly color: string | null;
   /** It takes nobody more. */
   readonly full: boolean;
+  // appended (M8b: watchers)
+  /** It watches the match instead of playing for a side (a spectator). Absent: it plays. */
+  readonly watch?: true;
 }
 
 /** Under the title while nothing was refused. */
@@ -41,7 +44,10 @@ const count = (n: number, one: string): string => (n === 0 ? `No ${one}s` : `${n
 /** The tiles for `view`: "auto" first, then the match's sides in their order (none where it has none to pick). */
 export function pickOptions(view: PickView): PickOption[] {
   const out: PickOption[] = [{ side: null, title: "Auto", count: view.sided ? "The smaller side" : "Join the match", color: null, full: false }];
-  if (!view.sided) return out;
+  if (!view.sided) {
+    if (view.spectate) out.push(SPECTATE_TILE);
+    return out;
+  }
   for (const s of view.sides) {
     // (A side the client's own state does not know is not one it can print: the server's list and the match's teams agree.)
     if (!view.teams.teams[s.team]) continue;
@@ -49,8 +55,15 @@ export function pickOptions(view: PickView): PickOption[] {
     // (A tile's line is short: a side that is full says so, and how many play for it.)
     out.push({ side: s.team, title: teamDef(view.teams, s.team).name, count: full ? `Full · ${count(s.people, "player")}` : `${count(s.people, "player")} · ${count(s.bots, "bot")}`, color: teamCss(view.teams, s.team), full });
   }
+  if (view.spectate) out.push(SPECTATE_TILE);
   return out;
 }
+
+/** The last tile, where the player may watch instead of playing: everything, with no side. */
+const SPECTATE_TILE: PickOption = { side: null, title: "Spectate", count: "Watch the match", color: null, full: false, watch: true };
+
+/** A tile's mark (its `data-side`, a modal's answer): its side, "auto", or "watch". */
+const markOf = (o: PickOption): string => (o.watch ? "watch" : o.side === null ? "auto" : String(o.side));
 
 /** The small print over the pick: whose game it is. */
 export const pickNote = (view: Pick<PickView, "address" | "hosting">): string => (view.hosting ? "Host a game · your side" : `Join a server · ${view.address}`);
@@ -62,7 +75,7 @@ export function pickModal(view: PickView, focus: number): ModalView {
     note: pickNote(view),
     title: "Pick a side",
     text: view.refused ?? (view.sided ? PICK_TEXT : PICK_TEXT_FREE),
-    answers: options.map((o) => ({ id: o.side === null ? "auto" : String(o.side), label: `${o.title}: ${o.count}` })),
+    answers: options.map((o) => ({ id: markOf(o), label: `${o.title}: ${o.count}` })),
     focus: Math.min(options.length - 1, Math.max(0, focus)),
     ...(view.refused ? { alarm: true } : {}),
   };
@@ -127,7 +140,7 @@ export class PickPanel {
     if (this.text.textContent !== text) this.text.textContent = text;
     this.root.classList.toggle("is-alarm", view.refused !== null);
     this.root.classList.toggle("is-pending", view.pending);
-    const built = options.map((o) => `${o.side}\u0000${o.title}\u0000${o.color}`).join("\u0001");
+    const built = options.map((o) => `${markOf(o)}\u0000${o.title}\u0000${o.color}`).join("\u0001");
     if (built !== this.built) {
       this.built = built;
       this.counts = [];
@@ -135,7 +148,7 @@ export class PickPanel {
         const b = el("button", "side-tile");
         b.type = "button";
         b.tabIndex = -1;
-        b.dataset.side = o.side === null ? "auto" : String(o.side);
+        b.dataset.side = markOf(o);
         if (o.color) b.style.setProperty("--team", o.color);
         const counted = el("span", "side-tile-count k-label");
         this.counts.push(counted);

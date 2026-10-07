@@ -12,9 +12,24 @@
  * - **the seats** (src/server/seating.ts): the match is its recipe's bots; a
  *   client that is ready takes a bot's place — on the side its player asked
  *   for (the team pick), else on the smaller one — and one that leaves gives
- *   it back;
- * - **an empty server waits** (`sv.pause_empty`): while nobody plays, no
- *   tick is made — the match stands where it was and goes on with the first
+ *   it back, or leaves its body to that bot, as its mode says;
+ * - **a seat that outlives its link** (`sv.reconnect_time`:
+ *   src/server/holding.ts): a player whose link drops keeps its seat that
+ *   long, its body its mode's meanwhile (a bot plays it, or it stands), and
+ *   has it again — its body, its money, its kit — when its client comes back
+ *   with the word its hello gave it, from whatever address; past that it has
+ *   left. The word is never written to the log;
+ * - **late joiners by the mode's rule** (`GameModeDef.late`): in a mode whose
+ *   late joiners watch (Strike, Heist), one who is ready while the match is
+ *   under way watches with the side it will play for until the mode lets it
+ *   in (Strike's next freeze) — it never takes a living bot's place
+ *   mid-round; elsewhere it plays at once;
+ * - **watchers** (`ReadyMessage.watch`): a client that is ready to watch has
+ *   no soldier and takes nobody's place; it knows what its mode lets a watcher
+ *   know (`GameModeDef.watchers`: everything, or what the side it names
+ *   knows);
+ * - **an empty server waits** (`sv.pause_empty`): while nobody is there — no
+ *   player whose link is up, no watcher —, no tick is made — the match stands where it was and goes on with the first
  *   player who is in it — unless it is told to run on. It is the match's
  *   own clock that stands (its pace is 0, said to every client as any pause
  *   is): a client let in to wait keeps time with a server that stood still;
@@ -51,12 +66,14 @@ import { BUILD, buildLabel } from "../src/core/build-info";
 import { dictionary } from "../src/net/wire/dictionary";
 import { mapById, mapSuits, MAPS } from "../src/maps";
 import type { Closing, LinkEnd } from "../src/net/link";
-import { PROTOCOL, type ClientMessage, type ServerInfo, type ServerMessage } from "../src/net/protocol";
+import { PROTOCOL, type ClientMessage, type RefusedMessage, type ServerInfo, type ServerMessage } from "../src/net/protocol";
 import { CLOSE } from "../src/net/ws-link";
-import { knock, type DoorEnd } from "../src/server/door";
+import { knock, NOT_KEPT, type DoorEnd } from "../src/server/door";
+import { PER_ADDRESS } from "../src/server/holding";
 import { MatchServer } from "../src/server/match-server";
 import type { SeatView } from "../src/server/seat";
 import { Seating } from "../src/server/seating";
+import type { Seated } from "../src/server/server-options";
 import { contentHash } from "../src/sim/content";
 import { hashValue } from "../src/sim/hash";
 import { interestFilter } from "../src/sim/interest";
@@ -64,7 +81,7 @@ import type { RuleValue } from "../src/sim/match-rules";
 import type { Sim } from "../src/sim/sim";
 import { strikeOf } from "../src/sim/strike/state";
 import { matchOf } from "../src/sim/teams/match";
-import { homeOf, isFrozen, modeById, modes } from "../src/sim/teams/modes";
+import { comesLate, homeOf, isFrozen, modeById, modes, watchersOf } from "../src/sim/teams/modes";
 import { teamDef } from "../src/sim/teams/teams";
 import { Bans, printed, RconGuard, runLine, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./admin";
 import { RemoteConsole } from "./admin/remote";
@@ -119,6 +136,10 @@ export interface ServerStatus {
   readonly players: number;
   readonly clients: number;
   readonly maxPlayers: number;
+  // appended (M8b: seats held, watchers)
+  /** The seats held for players whose links dropped (they are among `players`), and the clients that watch. */
+  readonly held: number;
+  readonly watchers: number;
   readonly bots: number;
   readonly tick: number;
   /** Seconds of the match played. */
@@ -128,6 +149,8 @@ export interface ServerStatus {
 }
 
 const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart(8, "0");
+/** The system's dice: 32 bits nobody outside can foresee (what a held seat's word is made of, where the host hands in none). */
+const systemDice = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 /**
  * How long a guest that was let in may take to say it is ready — to load the match and to pick its side (ms). One
@@ -182,7 +205,7 @@ export class Dedicated implements AdminHost {
     readonly config: ServerConfig,
     private readonly o: DedicatedOptions,
   ) {
-    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic };
+    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime: config.reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic };
     this.replays = new ServerReplays(config.replays !== "" && o.replayDisk ? o.replayDisk(config.replays) : null, { keep: () => this.settings.replaysKeep, log: (line) => this.o.log(line) });
     this.guard = new RconGuard(o.now ?? (() => this.elapsed));
     this.remote = new RemoteConsole(this.guard);
@@ -253,7 +276,7 @@ export class Dedicated implements AdminHost {
       known: true,
       precise: !this.config.exact,
       bases: this.config.bases,
-      seated: (seat, sim, side) => this.seat(seating, seat, sim, side),
+      seated: (seat, sim, side, watch) => (watch ? this.watch(seat, sim, side) : this.seat(seating, seat, sim, side)),
       sides: (sim) => seating.sides(sim),
       left: (seat) => {
         filter.left(seat);
@@ -267,6 +290,12 @@ export class Dedicated implements AdminHost {
       tapeEnds: (tape, why) => sitting?.ended(tape, why),
       ...(this.o.now ? { now: this.o.now } : {}),
       ...(this.o.random ? { random: this.o.random } : {}),
+      // A seat outlives its link (`sv.reconnect_time`, read as it stands): every client may be held at once (a blip of
+      // the server's own line), a few of one address; a hosted game's host is not — it goes with its game. (Its words
+      // are the host's dice, else the system's: never the match's own — a test's match stays a test's.)
+      hold: { get seconds() { return d.settings.reconnectTime; }, perAddress: PER_ADDRESS, operators: !this.config.hosted, dice: this.o.random ?? systemDice },
+      dropped: (seat) => this.dropped(seat),
+      resumed: (seat, was) => this.links.delete(was),
     });
     sitting = new Sitting(match, {
       replays: this.replays,
@@ -301,7 +330,8 @@ export class Dedicated implements AdminHost {
         // (Heard before the match hears it: the log says why a client left as it says that it did.)
         const link: Link = { from, address, why: null, awaited: null };
         end.onClose((why) => void (link.why = why));
-        const seat = this.current.connect(end as LinkEnd<ServerMessage, ClientMessage>, { soldier: -1, operator: who.operator, waiting: true, name: who.name });
+        if (who.resume !== undefined) return this.back(who.resume, end, link);
+        const seat = this.current.connect(end as LinkEnd<ServerMessage, ClientMessage>, { soldier: -1, operator: who.operator, waiting: true, name: who.name, from: address });
         this.links.set(seat, link);
         if (who.operator) this.clock.hostCame();
         this.o.log(`join: ${JSON.stringify(who.name)} from ${oneLine(from)} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
@@ -310,6 +340,51 @@ export class Dedicated implements AdminHost {
       },
       (why) => this.o.log(`refused: ${oneLine(from)}: ${why.reason}`),
     );
+  }
+
+  /** A client comes back with the word of a seat: it has that seat again (src/server/match-server.ts `resume`), or is told it was not kept. The word is never logged. */
+  private back(word: string, end: DoorEnd, link: Link): RefusedMessage | void {
+    const seat = this.current.resume(word, end as LinkEnd<ServerMessage, ClientMessage>, link.address);
+    if (!seat) {
+      this.o.log(`back: a client from ${oneLine(link.from)} asked for a seat that was not kept`);
+      return { t: "refused", reason: "resume", message: NOT_KEPT };
+    }
+    this.links.set(seat, link);
+    this.o.log(`back: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) from ${oneLine(link.from)} has its seat again${seat.watcher ? " (it watches)" : ""}; ${this.present} here`);
+    // (The first one back: the match goes on.)
+    this.settle();
+  }
+
+  /** A client's link dropped, and its seat is held for it: its body is its mode's until it is back, or its time is up. */
+  private dropped(seat: SeatView): void {
+    const why = this.links.get(seat)?.why;
+    const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
+    const body = seat.soldier >= 0 ? `; ${this.awayRule()}` : "";
+    this.o.log(`away: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) lost its link${said}; its seat is held for ${this.settings.reconnectTime} s${body}; ${this.present} here`);
+    // (The last one there: the match waits.)
+    this.settle();
+  }
+
+  /** What becomes of a body while its player is away, as the log says it. */
+  private awayRule(): string {
+    const rule = modeById(this.mode).away ?? "stands";
+    return rule === "bot" ? "a bot plays its body meanwhile" : rule === "out" ? "its body is taken out meanwhile" : "its body stands where it was";
+  }
+
+  /**
+   * A client is ready to watch: it has no soldier, and takes nobody's place. Where the mode's watchers know only what
+   * a side knows, it watches with the side it names — none named, it is refused in words its player can read.
+   */
+  private watch(seat: SeatView, sim: Sim, side: unknown): Seated {
+    let team = -1;
+    if (watchersOf(sim) === "side") {
+      if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= sim.state.teams.length) return { refused: `In ${modeById(sim.state.mode.id).name} a watcher sees what one side sees: pick the side to watch with.` };
+      team = side;
+    }
+    this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) watches${team >= 0 ? ` with ${teamDef(sim.state, team).name}` : ""}; ${this.watching + 1} watching`);
+    // (Its match goes on, if it waited for somebody to be there, as the next wake of the host looks: `advance`.)
+    this.links.get(seat)?.awaited?.();
+    return { watches: team };
   }
 
   /**
@@ -328,11 +403,17 @@ export class Dedicated implements AdminHost {
     return cancel;
   }
 
-  /** A client is ready: its player takes a bot's place on the side it asked for — or, back after a change of map, the one it had — or on the smaller one. */
-  private seat(seating: Seating, seat: SeatView, sim: Sim, asked: unknown): number | { readonly refused: string } {
+  /**
+   * A client is ready: its player takes a bot's place on the side it asked for — or, back after a change of map, the
+   * one it had — or on the smaller one. In a mode whose late joiners watch, one who comes while the match is under way
+   * watches with that side until the mode lets it in (`GameModeDef.late`, `joinable`): it is asked for again, and
+   * plays from then.
+   */
+  private seat(seating: Seating, seat: SeatView, sim: Sim, asked: unknown): Seated {
     const key = `${this.addressOf(seat)}\n${seat.name ?? ""}`;
     const had = this.clock.sideOf(key);
     const side = asked === undefined && had !== undefined && had < sim.state.teams.length ? had : asked;
+    if (comesLate(sim)) return this.later(seating, seat, sim, side);
     const seated = seating.join(sim, seat.id, seat.name ?? "", side);
     if (!seated) {
       // (It waits on, told why: a client that is ready is seated or refused, never left without a body in silence.)
@@ -347,11 +428,26 @@ export class Dedicated implements AdminHost {
     // (Who played in the sitting: a guest may fetch its replay.)
     this.taping.seat(this.playerKey(seat));
     const plays = teamDef(sim.state, seated.team).name;
-    this.o.log(`ready: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
+    this.o.log(`${seat.later ? "in" : "ready"}: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
     this.links.get(seat)?.awaited?.();
     // (The first player: the match goes on — its clock is told to run before the player's first state says who it is.)
     this.settle();
     return seated.soldier;
+  }
+
+  /** One who came late watches with the side it will play for (see `seat`): its side judged now, nothing done. */
+  private later(seating: Seating, seat: SeatView, sim: Sim, side: unknown): Seated {
+    const team = seating.sideOf(sim, side);
+    if (team === null) return { refused: "The match has no room for another player." };
+    if (typeof team !== "number") {
+      if (seat.waiting) this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) was not given the side it asked for (${team.refused})`);
+      return { refused: team.message };
+    }
+    if (seat.watcher !== true || seat.side !== team) {
+      this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) came late: it watches with ${teamDef(sim.state, team).name} until the mode lets it in`);
+      this.links.get(seat)?.awaited?.();
+    }
+    return { watches: team, later: true };
   }
 
   /** A client of `match` has left: its body is the bot's whose place it took, or goes and that bot is back, as its mode says (not once the match has ended, nor in a match a change of map left behind). */
@@ -364,8 +460,9 @@ export class Dedicated implements AdminHost {
     // (Its body stayed, the bot's from now on; or it went, and the bot came back.)
     const stays = back !== null && seat.soldier >= 0 && sim.soldier(seat.soldier) !== undefined;
     // (The words a link closed with are its client's own: one line of the log, whatever they hold.)
-    const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
-    this.o.log(`leave: ${JSON.stringify(seat.name ?? "")} (client ${seat.id})${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
+    // (A seat that was held: its time ran out, or the match started again — no word of the link's is news now.)
+    const said = seat.away ? " (away: its seat is let go)" : why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
+    this.o.log(`leave: ${JSON.stringify(seat.name ?? "")} (client ${seat.id})${seat.watcher ? ", who watched" : ""}${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
     // (The last player: the match waits.)
     this.settle();
     // A hosted game goes with its host.
@@ -384,9 +481,27 @@ export class Dedicated implements AdminHost {
 
   // ------------------------------------------------------------------ time
 
-  /** Nobody plays, and the match waits for its first player (`sv.pause_empty`: not on a server told to run on). */
+  /** Who is there: the clients in the match whose links are up — players and watchers (not one still loading, not a seat held). */
+  get present(): number {
+    // (The players by the seating — one being seated counts already —, less those whose seats are held; and who watches.)
+    let n = this.seating.count;
+    for (const seat of this.current.joined) {
+      if (seat.away && !seat.watcher) n--;
+      else if (seat.watcher && !seat.away) n++;
+    }
+    return n;
+  }
+
+  /** The clients that watch: a spectator, or one who came late and watches until its mode lets it in. */
+  get watching(): number {
+    let n = 0;
+    for (const seat of this.current.joined) if (seat.watcher) n++;
+    return n;
+  }
+
+  /** Nobody is there, and the match waits for the first who is (`sv.pause_empty`: not on a server told to run on). */
   get paused(): boolean {
-    return this.settings.idle === "pause" && this.seating.count === 0 && !this.current.ended;
+    return this.settings.idle === "pause" && this.present === 0 && !this.current.ended;
   }
 
   /**
@@ -414,9 +529,11 @@ export class Dedicated implements AdminHost {
     this.remote.run(this);
     this.clock.pass(realSeconds);
     this.settle();
-    // (A match that waits makes no tick, but the replays on their way go on.)
     if (this.paused) {
-      this.current.files.pump(realSeconds);
+      // (Its clock stands — pace 0: no tick is made —, and who came and went is tended all the same: a seat is held on
+      // real time, never the longer for a match that waits; the replays on their way go on with it.)
+      this.current.advance(realSeconds);
+      this.settle();
       return 0;
     }
     const made = this.current.advance(realSeconds);
@@ -536,7 +653,9 @@ export class Dedicated implements AdminHost {
       players: this.seating.count,
       clients: this.current.clients,
       maxPlayers: this.settings.maxPlayers,
-      bots: sim.state.soldiers.filter((s) => s.isBot && !s.summon).length,
+      held: this.current.held,
+      watchers: this.watching,
+      bots: sim.state.soldiers.filter((s) => s.isBot && !s.summon && !s.away).length,
       tick: sim.state.tick,
       time: Math.round(sim.state.time * 10) / 10,
       paused: this.paused,

@@ -168,9 +168,15 @@ describe("Strike over a link", () => {
     const tick = sim.state.tick;
     for (let i = 0; i < 64; i++) s.dedicated.advance(1 / 64);
     expect([sim.state.tick, s.dedicated.status().paused, fallen.isBot, fallen.alive, strikeIn(sim).winner]).toEqual([tick, true, true, false, 0]);
-    // Ada again: she takes a Raiders bot's place, and the match goes on.
-    const back = await joined(s, "Ada", 0);
-    await ticks(s, [[back]], 3);
-    expect([sim.state.tick > tick, sim.soldier(back.you)!.team, sim.state.soldiers.length, same(s, back)]).toEqual([true, 0, 2, true]);
+    // Ada again, mid-round: she watches with the Raiders — the match goes on for her — and takes a Raiders bot's place
+    // at the next freeze, never a living bot's mid-round (sim/teams/mode-strike.ts \`late\`).
+    const back = await arrive(s, "Ada");
+    back.enter(0);
+    await until(() => driverOf(back).watch === 0, "Ada watching with the Raiders");
+    expect([back.you, s.dedicated.status().watchers]).toEqual([-1, 1]);
+    await ticksUntil(s, [[back]], () => back.you >= 0, "Ada's seat at the next freeze", 30);
+    expect([sim.state.tick > tick, strikeIn(sim).phase, sim.soldier(back.you)!.team, sim.state.soldiers.length]).toEqual([true, STRIKE_PHASE.Freeze, 0, 2]);
+    await ticks(s, [[back]], 2);
+    expect(same(s, back)).toBe(true);
   }, 60_000);
 });

@@ -69,6 +69,14 @@ export interface TestServer {
   readonly log: string[];
   /** The seat of the client that joined as `name` (it must be there). */
   seat(name: string): SeatView;
+  /** Every link that opened, in order, with where it came from. */
+  readonly links: TestHost["links"];
+}
+
+/** The socket under a server's end of a link is cut, as a cable pulled: no close frame, the client hears its socket's 1006. */
+export function cut(end: WsServerEnd): void {
+  // (The host's socket, as Bun keeps it: a test reaches under the end for what no server does on purpose.)
+  (end as unknown as { readonly socket: { terminate(): void } }).socket.terminate();
 }
 
 /** A test's clients play faster than the clock: no rate a real client keeps to holds them (the limit itself: tests/net-ws.test.ts). */
@@ -89,6 +97,7 @@ export function testServer(config: Readonly<Record<string, unknown>> = {}, host:
     host: h.host,
     url: h.url,
     log,
+    links: h.links,
     seat(name) {
       const seat = dedicated.match.joined.find((s) => s.name === name);
       if (!seat) throw new Error(`No client "${name}" on the server (${dedicated.match.joined.map((s) => s.name).join(", ")})`);
@@ -99,15 +108,17 @@ export function testServer(config: Readonly<Record<string, unknown>> = {}, host:
 
 /**
  * One tick of a server and its clients, in step: each client's own tick first — its script's command goes out, and
- * is waited for —, then the server's tick, then every client whose player is in the match is shown it. So what a
+ * is waited for (one that watches sends none) —, then the server's tick, then every client whose player is in the match
+ * — or that watches it — is shown it. So what a
  * test reads after a round is the same on both ends of every socket, tick after tick, on a machine of any speed.
  */
 export async function round(server: TestServer, clients: readonly (readonly [HeadlessClient, BotScript?])[]): Promise<void> {
   const match = server.dedicated.match;
-  const want = server.host.traffic.received + clients.length;
+  // (One that watches commands nobody: it sends nothing a tick — net/protocol.ts "Watching".)
+  const want = server.host.traffic.received + clients.filter(([c]) => !c.driver.watcher).length;
   for (const [client, play] of clients) client.advance(TICK_DT, play);
   await until(() => server.host.traffic.received >= want, "the clients' commands");
   server.dedicated.advance(TICK_DT);
   const tick = match.sim.state.tick;
-  await until(() => clients.every(([c]) => c.you < 0 || c.sim.state.tick === tick || c.lost !== null), `tick ${tick} at every client`);
+  await until(() => clients.every(([c]) => (c.you < 0 && !c.driver.watcher) || c.sim.state.tick === tick || c.lost !== null), `tick ${tick} at every client`);
 }

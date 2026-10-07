@@ -23,6 +23,11 @@
  *   password that is wrong is one more guess from its address; past a few a
  *   minute (the guard rcon's words go through too: server/admin/rcon.ts) the
  *   address is refused a while — a hello with any word, the right one too.
+ * - **Back for its seat** (`JoinMessage.resume`: the word its hello gave it —
+ *   server/holding.ts): it passes the door as anyone does — its protocol, its
+ *   content, a ban, the password — but for the room: its seat is its place.
+ *   Whether the word is anybody's is the match's to say (`admit` answers the
+ *   refusal): the door knows no word.
  *
  * Plain TypeScript, no socket and no clock: a link's end in, a verdict out
  * (the tests knock over a loopback); whoever hosts it hands in the timer a
@@ -82,7 +87,13 @@ export interface DoorOptions {
 export interface Admitted {
   readonly name: string;
   readonly operator: boolean;
+  // appended (M8b: a seat that outlives its link)
+  /** It asks for the seat it had: the word it says is its own (as it came: the match judges it). Absent: it asks for a new one. */
+  readonly resume?: string;
 }
+
+/** What a client is told whose seat was not kept. */
+export const NOT_KEPT = "The server did not keep your place in the match: you were away too long, or the match started again.";
 
 export type Verdict = { readonly admitted: Admitted; readonly refused?: undefined } | { readonly refused: RefusedMessage; readonly admitted?: undefined };
 
@@ -126,6 +137,8 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
   if (!operator && password !== "" && !(typeof m.password === "string" && sameWord(m.password, password))) {
     return refuse("password", typeof m.password === "string" && m.password !== "" ? "The password is wrong." : "This server asks for a password.");
   }
+  // One that comes back for its seat has its place already: the room is not asked.
+  if (m.resume !== undefined) return typeof m.resume === "string" ? { admitted: { name: cleanName(m.name), operator, resume: m.resume } } : refuse("resume", NOT_KEPT);
   if (!operator && !o.room()) return refuse("full", "The server is full.");
   return { admitted: { name: cleanName(m.name), operator } };
 }
@@ -143,11 +156,11 @@ export type DoorEnd = LinkEnd<ServerMessage | RefusedMessage, ClientMessage | Jo
 
 /**
  * Stand at the door of a link that has just opened: its client's first message is judged (`judgeHello`). Let in,
- * `admit` gets who it is — the link is then the match's (`MatchServer.connect`, which takes over what it receives);
- * refused, the client is told why (`refused` hears it too) and the link is closed. One that says nothing in time is
- * closed without a word.
+ * `admit` gets who it is — the link is then the match's (`MatchServer.connect`, which takes over what it receives) —
+ * unless it answers a refusal of its own (the seat asked for again was not kept); refused, the client is told why
+ * (`refused` hears it too) and the link is closed. One that says nothing in time is closed without a word.
  */
-export function knock(end: DoorEnd, o: DoorOptions, admit: (who: Admitted) => void, refused: (why: RefusedMessage) => void = () => {}): void {
+export function knock(end: DoorEnd, o: DoorOptions, admit: (who: Admitted) => RefusedMessage | void, refused: (why: RefusedMessage) => void = () => {}): void {
   let judged = false;
   const cancel =
     o.later?.(() => {
@@ -166,12 +179,10 @@ export function knock(end: DoorEnd, o: DoorOptions, admit: (who: Admitted) => vo
     const locked = guessing(m) ? (o.guesses?.locked() ?? 0) : 0;
     const verdict = locked > 0 ? refuse("locked", `Too many wrong passwords from here: try again in ${locked} s.`) : judgeHello(message, o);
     if (locked === 0 && m && o.guesses && wrongWord(m, verdict)) o.guesses.wrong();
-    if (verdict.refused) {
-      refused(verdict.refused);
-      end.send(verdict.refused);
-      end.close({ code: CLOSE.Refused, reason: verdict.refused.reason });
-      return;
-    }
-    admit(verdict.admitted);
+    const no = verdict.refused ?? admit(verdict.admitted);
+    if (!no) return;
+    refused(no);
+    end.send(no);
+    end.close({ code: CLOSE.Refused, reason: no.reason });
   });
 }

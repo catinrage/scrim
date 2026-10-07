@@ -57,6 +57,7 @@ import { openMatch } from "./listen";
 import { LocalPlayer } from "./local-player";
 import { MatchFollow } from "./match-follow";
 import { recipeOf } from "./match-recipe";
+import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
 import { clearMatchLayer } from "./match-layer";
@@ -388,6 +389,16 @@ export class Game implements ClientContext {
     return this.driver.admin ?? null;
   }
 
+  /** It watches by its server's word (`ClientContext.watcher`): with which side, and whether it plays once its mode lets it in; null: it plays. */
+  get watcher(): { readonly side: number; readonly waits: boolean } | null {
+    return this.driver.watcher ?? null;
+  }
+
+  /** How the match's link stands (`ClientContext.trouble`: client/net/link-trouble.ts); null: it is up. */
+  trouble(): LinkTrouble | null {
+    return this.driver.trouble?.() ?? null;
+  }
+
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */
   dispatch<A extends SimAction>(action: A): ActionResult<A> | undefined {
     return this.driver.dispatch(action);
@@ -439,10 +450,11 @@ export class Game implements ClientContext {
 
   /**
    * The match is shown and its player at the controls: a server that waits for this client to be ready is told
-   * (`SimDriver.enter`: M8a's ready step) — `side`: the side the player asks to play for (none: the server's choice).
+   * (`SimDriver.enter`: M8a's ready step) — `side`: the side the player asks to play for (none: the server's choice);
+   * `watch`: it asks to watch, not to play (with that side, where the mode's watchers know a side's alone).
    */
-  enter(side?: number): void {
-    this.driver.enter?.(side);
+  enter(side?: number, watch = false): void {
+    this.driver.enter?.(side, watch);
   }
 
   /**
@@ -605,8 +617,10 @@ export class Game implements ClientContext {
     // monitor show more floor, and no more of the enemy — sim/perception/screen.ts.) Down, the player looks as it
     // asks to watch (client/dead-watch.ts): through the eyes of the one it follows, from where that one is drawn.
     const ask = watching ? undefined : this.deadWatch.ask;
-    if (eye) this.visibility.update(this.sim, eyes, eye, true, ask);
-    else this.visibility.update(this.sim, eyes, this.watchedPose(frame) ?? this.local.pose(), false, ask);
+    // (One who watches with a side — a server's watcher, a late joiner — looks as that side's dead do: sim/perception/player.ts.)
+    const side = watching ? undefined : this.driver.watcher?.side;
+    if (eye) this.visibility.update(this.sim, eyes, eye, true, ask, side);
+    else this.visibility.update(this.sim, eyes, this.watchedPose(frame) ?? this.local.pose(), false, ask, side);
     // The settings' zoom on foot, no further out than the match's screen while the fog hides anything (client/view-box.ts);
     // a seat's view, a vehicle's, a drone's feed set their own in their systems' update, below.
     if (!watching) this.camera.baseViewHeight = zoomedViewHeight(this.settings.viewHeight, this.visibility.enabled ? this.sim.rules : null);

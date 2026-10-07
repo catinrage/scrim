@@ -21,7 +21,7 @@
  * Pure questions: nothing written.
  */
 import type { SimWhole } from "../context";
-import type { PlayerView } from "../perception/player";
+import { nobodys, type PlayerView } from "../perception/player";
 import { heardThrough } from "../portals/hearing";
 import { links } from "../portals/transit";
 
@@ -35,7 +35,7 @@ export interface Ear {
 
 /** Where the player with view `view` hears from: its soldier's place — alive, or where it fell —, or whose it watches (null: it has none — a spectator, who is sent everything). */
 export function earOf(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): Ear | null {
-  if (view.id < 0) return null;
+  if (nobodys(view)) return null;
   const ids = view.hears.length > 0 ? view.hears : [view.id];
   let ear: { x: number; y: number; also?: { x: number; y: number }[] } | null = null;
   for (const id of ids) {

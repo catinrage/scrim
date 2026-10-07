@@ -143,6 +143,15 @@
   font-size: 0.66rem;
 }
 
+/* One who watches a live match with no soldier: what it is, over the bar ("Watching with Raiders", when it plays). */
+.spec-note {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
 /* Nobody to watch: one line, over the darkened screen. */
 .spec.is-waiting {
   bottom: auto;

@@ -23,8 +23,9 @@
  * is no frame — text, bytes the wire cannot read —, closes the link: a client
  * keeps nothing of a server it cannot read, and says so. Bytes of another
  * build (the wire's hello tells: another format, another dictionary) close it
- * as a refusal does, in words the player can read. Nothing is tried again: a
- * link that closed stays closed (reconnect is M8b's).
+ * as a refusal does, in words the player can read. A link that closed stays
+ * closed; a client whose link dropped comes back on another (`dropped`: its
+ * seat is held for it — server/holding.ts, client/join/join.ts).
  */
 import { GOODBYE, type Closing, type Lane, type LinkEnd } from "./link";
 import { newSession, pack, unpack, type BadWhy, type Session } from "./wire";
@@ -54,7 +55,19 @@ export const CLOSE = {
   Changing: 4007,
   /** A message too large. */
   TooBig: 4009,
+  // appended (M8b: a seat that outlives its link — server/holding.ts)
+  /** Its client came back on another link and has its seat there (server/match-server.ts `resume`): this one is closed. */
+  Replaced: 4010,
+  /** No word came over it for too long — either end's say: it is let go as dead, and its client comes back on another. */
+  Stale: 4011,
 } as const;
+
+/**
+ * Did a link close in a way that leaves its client's seat to be held (server/holding.ts), and its client to come back
+ * on another (client/join/join.ts): it broke, it went without a goodbye, or an end let it go as stale. Never a plain
+ * goodbye (it left), never another close of this game's own (an end's word, for cause).
+ */
+export const dropped = (code: number): boolean => code === CLOSE.Stale || (code !== CLOSE.Bye && !(code >= 4000 && code < 5000));
 
 /** A lane's byte, a frame's first ("r", "u"). */
 const MARK: Readonly<Record<Lane, number>> = { reliable: 0x72, unreliable: 0x75 };

@@ -19,7 +19,7 @@
  * no score and no mode counts it — and has no row. Who meets one knows it by its body.
  */
 import type { SimWhole } from "../context";
-import type { PlayerView } from "../perception/player";
+import { nobodys, type PlayerView } from "../perception/player";
 import type { RosterRow } from "../state";
 import { modeById } from "../teams/modes";
 import { friendly } from "../teams/teams";
@@ -37,7 +37,7 @@ export function rowOf(s: Readonly<RosterRow>): RosterRow {
 /** Everyone's row as the player with view `view` may know it, in roster order. */
 export function rosterFor(ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): RosterRow[] {
   const st = ctx.state;
-  const hides = view.id >= 0 && modeById(st.mode.id).hidesDead === true;
+  const hides = !nobodys(view) && modeById(st.mode.id).hidesDead === true;
   const out: RosterRow[] = [];
   for (const s of st.soldiers) {
     if (s.summon) continue;

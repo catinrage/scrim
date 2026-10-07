@@ -357,6 +357,9 @@ export class GameUi {
     const marks = !!mode?.watch?.length || !!mode?.objective?.marker;
     this.watch.render(marks ? mode : null, marks ? this.watchFrames.of(ctx, frame, me, proj, w, h, glare) : IDLE_WATCH);
     const banner = !!mode?.banner;
+    // (One who watches with no soldier of its own — a server's watcher, a late joiner — has no vitals, arms or keys of
+    // play to show: the spectator's bar is its HUD; the radar and the mode's bar stay.)
+    this.hud.root.classList.toggle("is-bodiless", me === undefined && ctx.localId < 0);
     if (me) {
       // Manning a gun, the arms block is the gun's (ui/seat-hud.ts).
       const live = seatedHud(ctx.sim, me, hudModel(me, ctx.sim.rules), ctx.sim.rules);

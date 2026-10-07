@@ -154,6 +154,14 @@ const NO_COMMANDS: ReadonlyMap<number, Command> = new Map();
 /** No actions with a step's commands. */
 const NO_ACTIONS: readonly SimAction[] = [];
 
+/** Are the keys `live` has the first of `whole`'s, in its order (so that assigning `whole` over it keeps `whole`'s order)? */
+function keysLead(live: object, whole: object): boolean {
+  const want = Object.keys(whole);
+  let i = 0;
+  for (const k in live) if (want[i++] !== k) return false;
+  return true;
+}
+
 export class Sim implements SimContext {
   readonly map: GameMap;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
@@ -266,6 +274,9 @@ export class Sim implements SimContext {
     const live = this.state as unknown as Record<string, unknown>;
     const retile = !samePlain(this.state.tiles, state.tiles);
     for (const k in live) if (!Object.hasOwn(state, k)) delete live[k];
+    // (In the snapshot's own order: a key the state lacked goes where the snapshot has it, not at the end — the hash
+    // walks keys as they were written, and a replica must be its server's to the bit; net/delta-apply.ts `refill`.)
+    if (!keysLead(live, state)) for (const k in live) delete live[k];
     Object.assign(live, state);
     if (retile) this.map.applyTiles(this.state.tiles);
     this.world.rebuild();

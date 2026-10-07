@@ -19,6 +19,11 @@
  *   (client/dead-watch.ts `respawnReady`) — never both at one press; the bar's hint says which.
  * - **The bar** (ui/spectate-bar.ts): whom, the rule, the one watched's health and weapon, the keys.
  *
+ * - **One who watches a live match** by its server's word (`ClientContext.watcher`: no soldier — a server's watcher,
+ *   or one who came late and plays once its mode lets it in) watches as the dead do: with a side where the mode's
+ *   watchers know a side's alone, as that side's dead (held to its side: sim/perception/watch.ts `sideRule`); with
+ *   none, anyone, with a free camera — it is sent everything. The bar says which, and when it plays.
+ *
  * Alive again the camera is its own. Not a match that is watched, not played (client/spectate.ts: a replay's bar and
  * camera): there this does nothing. The player is still the player: its id, its HUD, what it owns.
  */
@@ -26,9 +31,9 @@ import { ITEMS } from "../../sim/content";
 import { held } from "../../sim/items/inventory";
 import { formatRule, ruleById } from "../../sim/match-rules";
 import { playerScreen } from "../../sim/perception/screen";
-import { freeCameraOf, nextWatched, resolveWatch, SPECTATE, spectateOf, watchable } from "../../sim/perception/watch";
+import { freeCameraOf, nextWatched, resolveWatch, sideRule, SPECTATE, spectateOf, watchable, type SpectateRule } from "../../sim/perception/watch";
 import { eyeHeight } from "../../sim/stance";
-import { respawnDelayOf } from "../../sim/teams/modes";
+import { respawnDelayOf, watchersOf } from "../../sim/teams/modes";
 import { friendly, sharesSight, teamDef } from "../../sim/teams/teams";
 import { MAX_HP } from "../../sim/types";
 import { ownSoldier } from "../../sim/view";
@@ -54,6 +59,33 @@ export const WAIT_DARK = { level: 0.42, rate: 1.2 } as const;
 export const WAITING = "Waiting for the next round";
 
 const SPECTATE_RULE = ruleById("spectate");
+/** What the bar says of one who came late, and watches until its mode lets it in. */
+export const LATE = "You play when the next round begins";
+
+/** How the one who watches may: whom (the rule), and whether a free camera is its to take. */
+interface Ways {
+  readonly rule: SpectateRule;
+  readonly free: boolean;
+  /** The bar's line over whom it follows ("" none). */
+  readonly note: string;
+}
+
+/**
+ * Who watches, and how it may (see the header): the local soldier, down — by the match's rule —; or, with none, one
+ * who watches a live match by its server's word, as itself: no soldier (`id` -1) of the side it watches with.
+ */
+function watcherOf(ctx: ClientContext): { readonly me: Readonly<KnownSoldier>; readonly ways: Ways } | null {
+  const own = ownSoldier(ctx.sim, ctx.localId);
+  const st = ctx.sim.state;
+  if (own) return { me: own, ways: { rule: spectateOf(st), free: freeCameraOf(st), note: "" } };
+  const w = ctx.watcher;
+  if (!w || ctx.localId >= 0) return null;
+  const sided = w.side >= 0 && w.side < st.teams.length && watchersOf(ctx.sim) === "side";
+  const me = { id: -1, team: sided ? w.side : -1, alive: false } as unknown as Readonly<KnownSoldier>;
+  const side = sided ? ` with ${teamDef(st, w.side).name}` : "";
+  const note = w.waits ? LATE : `Watching${side}`;
+  return { me, ways: sided ? { rule: sideRule(st), free: freeCameraOf(st), note } : { rule: SPECTATE.Everyone, free: true, note } };
+}
 
 export function spectateSystem(): ClientSystem {
   let bar: SpectateBar | null = null;
@@ -81,13 +113,13 @@ export function spectateSystem(): ClientSystem {
    * The keys, while the controls are the player's (no menu holds them). Space (the free camera) gives way to the
    * respawn once that is ready, where they share the key: one press never does both (client/controls.ts `respawnHeld`).
    */
-  const steer = (ctx: ClientContext, dw: DeadWatch, respawns: boolean): void => {
+  const steer = (ctx: ClientContext, dw: DeadWatch, respawns: boolean, canFree: boolean): void => {
     const input = ctx.input;
     const step = (input.pressed("spectateNext") ? 1 : 0) - (input.pressed("spectatePrev") ? 1 : 0);
     if (step !== 0) dw.set(nextWatched(mates, dw.ask.follow, step), false);
     else if (input.pressed("spectateMode") && !(respawns && input.pressed("respawn"))) {
       if (dw.now.free) dw.set(dw.ask.follow, false);
-      else if (freeCameraOf(ctx.sim.state)) dw.set(dw.ask.follow, true);
+      else if (canFree) dw.set(dw.ask.follow, true);
     }
   };
 
@@ -154,9 +186,10 @@ export function spectateSystem(): ClientSystem {
     },
     update(ctx, frame) {
       const dw = ctx.deadWatch;
-      const me = ownSoldier(ctx.sim, ctx.localId);
+      const who = watcherOf(ctx);
+      const me = who?.me;
       model = null;
-      if (!dw || ctx.watch || ctx.backdrop || !me || me.alive) {
+      if (!dw || ctx.watch || ctx.backdrop || !who || !me || me.alive) {
         mates.length = 0;
         dw?.reset();
         dw?.tell(ctx);
@@ -165,11 +198,17 @@ export function spectateSystem(): ClientSystem {
         return;
       }
       const st = ctx.sim.state;
-      watchable(st, me, mates);
+      const ways = who.ways;
+      watchable(st, me, mates, ways.rule);
       const live = ctx.controlsLive ?? true;
       const respawns = respawnReady(ctx.sim, me);
-      if (live) steer(ctx, dw, respawns);
-      resolveWatch(st, me, dw.ask, dw.now);
+      if (live) steer(ctx, dw, respawns, ways.free);
+      resolveWatch(st, me, dw.ask, dw.now, ways.rule);
+      // (One who watches with no side is sent everything: its free camera is its own, whatever the dead's rule.)
+      if (ways.free && dw.ask.free && !dw.now.free) {
+        dw.now.free = true;
+        dw.now.follow = -1;
+      }
       // What it follows now is what it asks for (the server's "next after" is then the client's); a free camera the
       // rule took away is asked for no more.
       if (dw.now.follow >= 0) dw.set(dw.now.follow, false);
@@ -178,23 +217,25 @@ export function spectateSystem(): ClientSystem {
       const waiting = !dw.now.free && dw.now.follow < 0;
       // Darkened only where the dead wait for the next round: a respawn's wait keeps the fallen body's view as it is,
       // with its own prompt and timer (ui/hud-view.ts).
-      const forRound = respawnDelayOf(ctx.sim, me) === null;
+      // (One who watches with no soldier has no respawn of its own: it waits as a round's dead do.)
+      const forRound = me.id < 0 || respawnDelayOf(ctx.sim, me) === null;
       dim = waiting && forRound ? Math.min(WAIT_DARK.level, dim + WAIT_DARK.rate * frame.realDt) : Math.max(0, dim - WAIT_DARK.rate * 2 * frame.realDt);
-      const rule = SPECTATE_RULE ? formatRule(SPECTATE_RULE, spectateOf(st)) : "";
+      const rule = SPECTATE_RULE ? formatRule(SPECTATE_RULE, ways.rule) : "";
+      const note = ways.note !== "" ? { note: ways.note } : {};
       if (waiting) {
         if (held) release(ctx);
-        model = { mode: "none", rule, followed: null, more: false, canFree: false, waiting: forRound ? WAITING : "", respawn: respawns };
+        model = { mode: "none", rule, followed: null, more: false, canFree: false, waiting: ways.note || (forRound ? WAITING : ""), respawn: respawns };
         return;
       }
-      const canFree = freeCameraOf(st);
+      const canFree = ways.free;
       if (dw.now.free) {
         freeFrame(ctx, frame, live);
-        model = { mode: "free", rule, followed: null, more: mates.length > 0, canFree, waiting: "", respawn: respawns };
+        model = { mode: "free", rule, followed: null, more: mates.length > 0, canFree, waiting: "", respawn: respawns, ...note };
         return;
       }
       followFrame(ctx, frame, dw.now.follow);
       const s = ctx.sim.soldier(dw.now.follow);
-      model = { mode: "follow", rule, followed: s ? followedModel(ctx, me, s) : null, more: mates.length > 1, canFree, waiting: "", respawn: respawns };
+      model = { mode: "follow", rule, followed: s ? followedModel(ctx, me, s) : null, more: mates.length > 1, canFree, waiting: "", respawn: respawns, ...note };
     },
     draw(ctx, frame, out) {
       if (dim > 0) out.post.fade = Math.max(out.post.fade, dim);
@@ -204,7 +245,8 @@ export function spectateSystem(): ClientSystem {
       const rules = ctx.sim.rules;
       // The colour comes back to what is watched (the effects drained it for the fall: systems/effects-post.ts).
       out.post.lowHp = Math.min(out.post.lowHp, WATCH_DRAIN);
-      if (dw.now.free && spectateOf(ctx.sim.state) === SPECTATE.Everyone) {
+      const who = watcherOf(ctx);
+      if (dw.now.free && who?.ways.rule === SPECTATE.Everyone) {
         // Nothing hidden: no eye darkens the scene.
         setFog(out.fog, false, free.spot.x, free.spot.y, 0);
         out.fog.view = null;
@@ -212,7 +254,7 @@ export function spectateSystem(): ClientSystem {
       }
       // The eye the scene is darkened from: the one followed, or — a free camera of its side's — the living team mate
       // nearest it (the systems' own questions ask every one of their eyes: client/visibility.ts).
-      const me = ownSoldier(ctx.sim, ctx.localId);
+      const me = who?.me;
       const eye = dw.now.free ? (me ? nearestFriend(ctx, me, free.spot.x, free.spot.y) : undefined) : ctx.sim.soldier(dw.now.follow);
       if (!eye) return;
       frame.interp.pose(eye.id, eye.x, eye.y, eye.crouch, eye.aim, frame.alpha, pose);

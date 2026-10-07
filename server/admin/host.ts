@@ -19,6 +19,9 @@ export interface ServerSettings {
   cheats: boolean;
   idle: "pause" | "run";
   restartAfter: number;
+  // appended (M8b: a seat that outlives its link)
+  /** Seconds a dropped player's seat is kept for it to come back (`sv.reconnect_time`; 0: none is). */
+  reconnectTime: number;
   // appended (docs/plan D23: the server's replays)
   /** How many replays its folder keeps (`sv.replays_keep`; 0: none written). */
   replaysKeep: number;

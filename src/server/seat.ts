@@ -58,7 +58,23 @@ export interface SeatView {
   // appended (spectating: sim/perception/watch.ts)
   /** How its client last asked to watch while its player is down (`watch`: net/protocol.ts) — the filter judges it by the rule. */
   readonly watch?: Readonly<WatchAsk>;
+  // appended (M8b: seats that outlive a link, watchers — server/people.ts)
+  /** Its link is down and its seat is held for it (server/holding.ts): nothing is sent to it. Absent or false: it is linked. */
+  readonly away?: boolean;
+  /** While it is away: how long its seat is held yet (s of the host's real time). */
+  readonly held?: number;
+  /** It watches: no soldier (`soldier` −1), no commands — on the roster as a watcher. Absent or false: it plays, or waits. */
+  readonly watcher?: boolean;
+  /** The side a watcher watches with (a team in play; -1: none): what it may know where the mode's watchers know a side's alone. */
+  readonly side?: number;
+  /** It watches until its mode lets it play (a late joiner: `GameModeDef.late`). */
+  readonly later?: boolean;
+  /** Where its link comes from, as the host knows it (an address; "": nowhere named). */
+  readonly from?: string;
 }
+
+/** A watcher's number on the roster (`SimState.watchers`): below every soldier's and below −1 ("nobody"), one for each client. */
+export const watcherId = (client: number): number => -1 - client;
 
 /** What a client is sent of a match: the state it may have, and the events it may hear, in order. */
 export interface ClientShare {
@@ -93,6 +109,11 @@ export interface SeatInit {
   readonly waiting?: boolean;
   /** Its player's name. */
   readonly name?: string;
+  // appended (M8b: seats that outlive a link, watchers)
+  /** Where its link comes from (an address: seats are held for no more than a few of one — server/holding.ts). */
+  readonly from?: string;
+  /** It watches, with this side (-1: none): a seat taken up again as it was. Absent: it does not. */
+  readonly watch?: number;
 }
 
 /** The server's own record of a client. */
@@ -161,6 +182,19 @@ export class Seat implements SeatView {
   readonly lines = new Budget(CONSOLE_PER_SECOND, CONSOLE_BURST);
   /** Lines of its were dropped, and it was told so (it is told again only after one has passed). */
   linesDropped = false;
+  /** While it is away: how long its seat is held yet (s of the host's real time). */
+  held = 0;
+  readonly from: string;
+  /** It watches, with side `side` (see `SeatView`). */
+  watcher: boolean;
+  side: number;
+  /**
+   * It watches until its mode lets it in (a late joiner: `GameModeDef.late`): the side it asked to play for, as it said
+   * it (`undefined`: none asked for). Null: it is not waiting to play.
+   */
+  waitsToPlay: { readonly side: unknown } | null = null;
+  /** What a watcher sent that a watcher may not (it is not taken: tests, a host's log). */
+  refused = 0;
 
   constructor(
     readonly id: number,
@@ -172,6 +206,14 @@ export class Seat implements SeatView {
     this.waiting = init.waiting === true;
     this.name = init.name ?? "";
     this.told = this.soldier;
+    this.from = init.from ?? "";
+    this.watcher = init.watch !== undefined;
+    this.side = init.watch ?? -1;
+  }
+
+  /** It watches until its mode lets it play (`SeatView.later`). */
+  get later(): boolean {
+    return this.waitsToPlay !== null;
   }
 
   /** Whose state it is sent (net/delta-plan.ts `View`). */
