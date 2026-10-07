@@ -24,7 +24,7 @@ import { hashValue } from "../src/sim/hash";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_SIDE } from "../src/sim/heist/types";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
-import { classOf, copyKnowledge, interestOf, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
+import { classOf, copyKnowledge, interestOf, LATELY_TICKS, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
 import { newItem, type ItemInstance } from "../src/sim/items/inventory";
 import { playerView, viewHolds } from "../src/sim/perception/player";
 import { pingSeenBy } from "../src/sim/pings";
@@ -36,7 +36,7 @@ import { friendly } from "../src/sim/teams/teams";
 import type { Entity } from "../src/sim/world/entity";
 import { kindOf } from "../src/sim/world/kinds";
 import { serve, type Served } from "./interest-fixtures";
-import { hears, hums, knows, lifted, maySee, onItsScreen } from "./interest-oracle";
+import { hears, hums, knows, lifted, maySee, onItsScreen, weakFields } from "./interest-oracle";
 import { cmd } from "./sim-fixtures";
 
 const REST = createSoldier(0, { name: "", team: 0, x: 0, y: 0 }, { nextItemUid: 1 }, []) as unknown as Record<string, unknown>;
@@ -50,15 +50,37 @@ function trueGroups(how: string, spectator: boolean): FieldGroup[] {
   return how === "friend" ? ["public", "presence", "team"] : ["public", "presence"];
 }
 
+/** Known, and not by the player's own eyes (the radar's, its ears', by its light): sent trimmed. */
+const weak = (how: string, spectator: boolean): boolean => !spectator && /team|ears|light/.test(how);
+
+/** A body known only so, against the truth: its public fields as they are, what that knowledge gives as it gives it, the rest at rest. */
+function checkWeak(tick: number, got: Soldier, truth: Soldier, how: string): void {
+  const g = got as unknown as Record<string, unknown>;
+  const t = truth as unknown as Record<string, unknown>;
+  const given = weakFields(truth, how);
+  for (const key of Object.keys(SOLDIER)) {
+    if (key === "items" || key === "hand") continue;
+    const want = SOLDIER[key] === "public" ? t[key] : key in given ? given[key] : REST[key];
+    if (JSON.stringify(g[key]) !== JSON.stringify(want)) expect({ tick, soldier: truth.name, how, field: key, got: g[key] }).toEqual({ tick, soldier: truth.name, how, field: key, got: want });
+  }
+  // In its hands: nothing — but, heard, the barrel that spins or the fuel that pours, by what it is and how it spins.
+  const inHand = truth.items.find((it) => it.uid === truth.hand);
+  const def = inHand ? ITEMS.find(inHand.def) : undefined;
+  const humming = how.includes("ears") && inHand && def && (def.spin || def.fire?.kind === "stream") ? inHand : undefined;
+  expect({ tick, items: got.items.map((it) => [it.uid, it.def, it.spin]), hand: got.hand }).toEqual({ tick, items: humming ? [[humming.uid, humming.def, humming.spin]] : [], hand: humming ? humming.uid : (REST.hand as number) });
+}
+
 /** A body in a player's state against the truth: the fields of its groups as they are, the rest at rest. */
-function checkBody(tick: number, got: Soldier, truth: Soldier, how: string, spectator: boolean): void {
+function checkBody(tick: number, got: Soldier, truth: Soldier, how: string, spectator: boolean, seen: (id: number) => boolean): void {
+  if (weak(how, spectator)) return checkWeak(tick, got, truth, how);
   const groups = trueGroups(how, spectator);
   const g = got as unknown as Record<string, unknown>;
   const t = truth as unknown as Record<string, unknown>;
   const own = groups.includes("owner");
   for (const key of Object.keys(SOLDIER)) {
     if (key === "items") continue;
-    const want = groups.includes(SOLDIER[key]!) ? t[key] : REST[key];
+    // (Which guards notice it is its own to know of the guards it sees: M8b hardening.)
+    const want = key === "noticedBy" && how === "own" && !spectator ? truth.noticedBy.filter((n) => seen(n.by)) : groups.includes(SOLDIER[key]!) ? t[key] : REST[key];
     if (JSON.stringify(g[key]) !== JSON.stringify(want)) expect({ tick, soldier: truth.name, how, field: key, got: g[key] }).toEqual({ tick, soldier: truth.name, how, field: key, got: want });
   }
   // What it carries: whole to its owner; else each by its kind, the one in hand by how it is set, none by what is in it.
@@ -83,6 +105,34 @@ interface Watch {
   readonly prev: Map<number, ClientFrame>;
   /** Every body the match has left, by soldier and life ("id:life"): where it fell. */
   readonly falls: Map<string, { x: number; y: number }>;
+  /** By player: when its own eyes last saw each soldier, and in which life (the rule's "lately": sim/interest/bodies.ts LATELY). */
+  readonly eyed: Map<number, Map<number, { tick: number; life: number }>>;
+}
+
+/**
+ * How player `me` knows `s` this tick, as the rule says it (`knows`), with what its eyes saw lately: seen now, that is
+ * kept; not seen now but known another way within LATELY_TICKS of it, in the same life — "lately": sent as it was
+ * while seen; not known at all, forgotten.
+ */
+function knowsNow(w: Watch, sim: Sim, me: Soldier | undefined, s: Soldier): string {
+  const k = knows(sim, me, s);
+  if (!me || s.id === me.id) return k;
+  let eyed = w.eyed.get(me.id);
+  if (!eyed) w.eyed.set(me.id, (eyed = new Map()));
+  const tick = sim.state.tick;
+  if (k === "eyes") {
+    eyed.set(s.id, { tick, life: s.deaths });
+    return k;
+  }
+  if (k === "") eyed.delete(s.id);
+  if (!/team|ears|light/.test(k)) return k;
+  const had = eyed.get(s.id);
+  if (!had) return k;
+  if (!s.alive || had.life !== s.deaths || tick - had.tick > LATELY_TICKS || tick < had.tick) {
+    eyed.delete(s.id);
+    return k;
+  }
+  return "lately";
 }
 
 const spot: Spot = { x: 0, y: 0, z: 0 };
@@ -104,11 +154,12 @@ function checkFrame(w: Watch, player: number): void {
   // ---- The bodies: exactly the ones it knows, each by its groups.
   const how = new Map<number, string>();
   for (const s of st.soldiers) {
-    const k = knows(sim, me, s);
+    const k = knowsNow(w, sim, me, s);
     if (k !== "") how.set(s.id, k);
   }
   expect({ tick, player, bodies: f.state.soldiers.map((s) => s.id) }).toEqual({ tick, player, bodies: [...how.keys()] });
-  for (const got of f.state.soldiers) checkBody(tick, got, sim.soldier(got.id)!, how.get(got.id)!, spectator);
+  const seen = (id: number): boolean => ["eyes", "friend", "open"].includes(how.get(id) ?? "");
+  for (const got of f.state.soldiers) checkBody(tick, got, sim.soldier(got.id)!, how.get(got.id)!, spectator, seen);
 
   // ---- The state's own fields.
   const from = st as unknown as Record<string, unknown>;
@@ -198,8 +249,11 @@ function checkFrame(w: Watch, player: number): void {
       const rec = ev.payload as SimEventMap["sound"];
       expect(["shot", "step", "reload", "sound"]).toContain(src0.type);
       const want = src0.type === "sound" ? (src0.payload as SimEventMap["sound"]) : heardOf({ type: src0.type, ...src0.payload } as SimEvent, sim.soldier((src0.payload as { soldierId: number }).soldierId));
-      expect({ tick, sound: { ...rec, by: 0 } }).toEqual({ tick, sound: { ...want!, by: 0 } });
-      expect({ tick, of: rec.of, heard: hears(sim, me!, rec.x, rec.y, rec.z, soundReach(rec)) }).toEqual({ tick, of: rec.of, heard: true });
+      // What the ear has of it: what it is, and about where (a metre's grid) — not the muzzle, its height, nor the aim.
+      const { angle: _aim, ...told } = want!;
+      const placed = { ...told, x: Math.round(want!.x), y: Math.round(want!.y), z: Math.round(want!.z) };
+      expect({ tick, sound: { ...rec, by: 0 } }).toEqual({ tick, sound: { ...placed, by: 0 } });
+      expect({ tick, of: rec.of, heard: hears(sim, me!, want!.x, want!.y, want!.z, soundReach(rec)) }).toEqual({ tick, of: rec.of, heard: true });
       // Whose it is: nobody's — or a body the player knows, and never a decoy's owner's.
       if (rec.by !== -1) expect({ tick, of: rec.of, by: rec.by, known: known.has(rec.by) && src0.type !== "sound" && rec.by === want!.by }).toEqual({ tick, of: rec.of, by: rec.by, known: true });
       continue;
@@ -398,12 +452,12 @@ interface MatchPlan {
  * Play `plan`, holding every watched player's every tick to the rule; how often each was sent an enemy's body, a
  * sound, a kill row — and how often its own body came with who is noticing it (a heist's guards: sim/guards/noticed.ts).
  */
-function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; byLight: number; noticed: number; sim: Sim } {
+function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number; hiddenTicks: number; byLight: number; noticed: number; unseenNotice: number; sim: Sim } {
   const { sim } = createMatch(plan.recipe);
   plan.setup?.(sim);
   const players = plan.watch.map((i) => (i < 0 ? -1 : sim.state.soldiers[i]!.id));
-  const w: Watch = { served: serve(sim, players), prev: new Map(), falls: new Map() };
-  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, noticed: 0, sim };
+  const w: Watch = { served: serve(sim, players), prev: new Map(), falls: new Map(), eyed: new Map() };
+  const tally = { enemies: 0, sounds: 0, kills: 0, hiddenTicks: 0, byLight: 0, noticed: 0, unseenNotice: 0, sim };
   for (let t = 0; t < plan.ticks; t++) {
     w.served.step(plan.drive?.(sim, t));
     for (const e of w.served.events) {
@@ -419,12 +473,13 @@ function play(plan: MatchPlan): { enemies: number; sounds: number; kills: number
       const f = w.served.frame(player);
       tally.enemies += f.state.soldiers.filter((s) => !friendly(sim.state, me, s)).length;
       tally.hiddenTicks += sim.state.soldiers.length - f.state.soldiers.length;
-      tally.byLight += f.state.soldiers.filter((s) => knows(sim, me, sim.soldier(s.id)!) === "light").length;
+      tally.byLight += f.state.soldiers.filter((s) => knows(sim, me, sim.soldier(s.id)!).includes("light")).length;
       tally.sounds += f.events.filter((e) => e.type === "sound").length;
       tally.kills += f.events.filter((e) => e.type === "kill").length;
-      // Who is noticing it: its own to know — the truth, in its own body —, and in nobody else's copy of that body.
+      // Who is noticing it: its own to know — the truth, in its own body, of the guards it sees —, and in nobody else's copy of that body.
       const own = f.state.soldiers.find((s) => s.id === player)!;
-      expect(own.noticedBy).toEqual(me.noticedBy);
+      expect(own.noticedBy).toEqual(me.noticedBy.filter((n) => ["eyes", "friend", "open"].includes(knows(sim, me, sim.soldier(n.by)!))));
+      if (own.noticedBy.length < me.noticedBy.length) tally.unseenNotice++;
       if (own.noticedBy.length > 0) tally.noticed++;
       for (const s of f.state.soldiers) if (s.id !== player) expect({ tick: sim.state.tick, of: s.id, noticedBy: s.noticedBy }).toEqual({ tick: sim.state.tick, of: s.id, noticedBy: [] });
     }
@@ -494,8 +549,10 @@ describe("who sees what, tick by tick", () => {
     expect(truth.alarms).toBeGreaterThan(0);
     expect(truth.seenAt).toBeGreaterThan(0);
     expect(tally.hiddenTicks).toBeGreaterThan(50);
-    // The thief was told who was noticing it, tick by tick (what its HUD's fans are drawn from) — nobody else was.
+    // The thief was told who was noticing it, tick by tick (what its HUD's fans are drawn from) — nobody else was —, and
+    // never of a guard it did not see (one noticing it from out of its sight, in this run).
     expect(tally.noticed).toBeGreaterThan(30);
+    expect(tally.unseenNotice).toBeGreaterThan(0);
   }, 120_000);
 
   test("a dark night, every torch on: a body out of sight is known by the beam it throws where the player sees it fall", () => {

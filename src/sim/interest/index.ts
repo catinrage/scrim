@@ -22,7 +22,7 @@
  * those (state-for.ts) and the roster beside it (roster.ts); every event's class (event-classes.ts) and the filter
  * (events-for.ts).
  */
-export { bodyCopy, bodyGroups, bodyHum, BODY_HUM, BY_EAR, BY_LIGHT, LIGHT, lightShows, litBefore, UNSEEN } from "./bodies";
+export { bodyCopy, bodyGroups, bodyHum, BODY_HUM, BY_EAR, BY_LIGHT, BY_TEAM, EAR_GRID, knownCopy, LATELY, LATELY_TICKS, LIGHT, lightShows, litBefore, UNSEEN } from "./bodies";
 export { earOf, hums, inEarshot, type Ear } from "./ear";
 export { classOf, EVENT_RULES, ruleOf, soundReach, type EventClass, type EventRule, type Spot } from "./event-classes";
 export { eventsFor, type Held, type TickEvent } from "./events-for";

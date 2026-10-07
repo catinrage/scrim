@@ -245,16 +245,21 @@ function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickE
 
 const make = <K extends SimEventType>(type: K, payload: SimEventMap[K], tick: number, seq: number): TickEvent => ({ type, tick, seq, payload });
 
+/** The grid a sound heard and not seen is placed on (m): where it rang out, near enough to play it — not the muzzle. */
+export const SOUND_GRID = 1;
+const onGrid = (v: number): number => Math.round(v / SOUND_GRID) * SOUND_GRID;
+
 /**
  * A `sound` as a hearer gets it: put down to `by`, its fields in one order whoever made it — a soldier's (`heardOf`
  * writes them one way) or a decoy's (which writes them another): nothing of a record, not even how it is laid out,
- * says which.
+ * says which. What the ear has of it (M8b hardening): what it is — the event it sounds as, the gun whose voice it is
+ * and its mode (a suppressor), a step's floor and pace, a reload's stage — and where it rang out on `SOUND_GRID`: not
+ * the muzzle to the centimetre, its height (a stance), nor the aim.
  */
 function soundOf(e: Readonly<HeardSound>, by: number): HeardSound {
-  const out: HeardSound = { of: e.of, x: e.x, y: e.y, z: e.z, by };
+  const out: HeardSound = { of: e.of, x: onGrid(e.x), y: onGrid(e.y), z: onGrid(e.z), by };
   if (e.item !== undefined) out.item = e.item;
   if (e.mode !== undefined) out.mode = e.mode;
-  if (e.angle !== undefined) out.angle = e.angle;
   if (e.stage !== undefined) out.stage = e.stage;
   if (e.foot !== undefined) out.foot = e.foot;
   if (e.surface !== undefined) out.surface = e.surface;

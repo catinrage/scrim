@@ -162,16 +162,51 @@ export function hears(sim: Sim, me: Readonly<Soldier>, x: number, y: number, z: 
   return reach > 0 && heardThrough(sim.map, links(sim.world), me.x, me.y, x, y, Math.max(0.5, z), through) && Math.hypot(through.x - me.x, through.y - me.y) <= reach;
 }
 
-/** How the player who is `me` knows soldier `s`'s body: "" for not at all. */
-export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<Soldier>): "" | "own" | "friend" | "open" | "team" | "eyes" | "ears" | "light" {
+/**
+ * How the player who is `me` knows soldier `s`'s body: "" for not at all; its own, a friend's, everyone's (the fog
+ * lifted), its eyes'; else every other way it is known, joined — "team" (its team sees it: the radar), "ears", "light"
+ * (as "team+ears").
+ */
+export function knows(sim: Sim, me: Readonly<Soldier> | undefined, s: Readonly<Soldier>): string {
   if (!me) return "own";
   if (s.id === me.id) return "own";
   if (friendly(sim.state, me, s)) return "friend";
   if (lifted(sim, me)) return "open";
-  if (sharesSight(sim.state, me.team) && sightingOf(sim.state, me.team, s.id)?.seen === true) return "team";
   if (eyesSee(sim, me, s)) return "eyes";
-  if (!s.hidden && hums(me, s.x, s.y, bodyHum(s))) return "ears";
-  return lightSeen(sim, me, s) ? "light" : "";
+  const ways: string[] = [];
+  if (sharesSight(sim.state, me.team) && sightingOf(sim.state, me.team, s.id)?.seen === true) ways.push("team");
+  if (!s.hidden && hums(me, s.x, s.y, bodyHum(s))) ways.push("ears");
+  if (lightSeen(sim, me, s)) ways.push("light");
+  return ways.join("+");
+}
+
+/** How a body the player's own eyes do not see is placed when it is heard alone (m: sim/interest/bodies.ts EAR_GRID). */
+const EAR_GRID = 2;
+
+/**
+ * What a body known only some other way than by the player's eyes (`how`: "team", "ears", "light", joined) is sent
+ * of, beside its public fields — the rule as stated (M8b hardening): by team sight where it is and which way it faces
+ * (the radar); by its light, the light — where, which way, that it is on, its deck, what of it glows; by ear, about
+ * where (on a 2 m grid), its work, what of it sounds, a barrel spinning in its hands. Every other field: at rest.
+ */
+export function weakFields(s: Readonly<Soldier>, how: string): Record<string, unknown> {
+  const team = how.includes("team");
+  const light = how.includes("light");
+  const ear = how.includes("ears");
+  const out: Record<string, unknown> = { hidden: s.hidden };
+  const grid = (v: number): number => Math.round(v / EAR_GRID) * EAR_GRID;
+  out.x = team || light ? s.x : grid(s.x);
+  out.y = team || light ? s.y : grid(s.y);
+  if (team || light) out.aim = s.aim;
+  if (light) Object.assign(out, { flashlight: s.flashlight, lift: s.lift, perch: s.perch });
+  if (ear || light) {
+    out.status = s.status.filter((inst) => {
+      const def = STATUSES.get(inst.id);
+      return inst.amount > 0 && ((ear && (def.heard ?? 0) > 0) || (light && ((def.light ?? 0) > 0 || def.glows === true)));
+    });
+  }
+  if (ear) out.busy = s.busy;
+  return out;
 }
 
 const HEIGHTS = [0.1, 1, 1.6, 2] as const;

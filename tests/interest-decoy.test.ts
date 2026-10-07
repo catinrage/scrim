@@ -90,7 +90,8 @@ describe("a false sound and a real one are one record on the wire", () => {
     served.step();
     const real = got(served.frame(me.id), "sound");
     expect(bare(real[0]!)).toEqual(bare(step));
-    expect(bare(real[1]!)).toEqual({ ...bare(reload), x: owner.x, y: owner.y });
+    // (A reload is heard from its maker — about there: a metre's grid.)
+    expect(bare(real[1]!)).toEqual({ ...bare(reload), x: Math.round(owner.x), y: Math.round(owner.y) });
   });
 
   test("where the phantom stands in plain sight, it is still only a sound: there is nobody to see", () => {

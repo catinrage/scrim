@@ -185,6 +185,9 @@ function listen(run: Run, truth: Sim, raw: readonly Stamped[], got: ReadonlyMap<
   }
 }
 
+/** Is a body known so (tests/interest-oracle.ts `knows`) sent with its light? */
+const lights = (how: string): boolean => ["own", "friend", "open", "eyes"].includes(how) || how.includes("light");
+
 /** One run: `frames` frames of the session; its client sent the whole, or what its player may know. */
 function play(c: Case, filtered: boolean): Run {
   const { game } = games.make({ ...c.options, ...(filtered ? { filtered: true } : {}) });
@@ -222,9 +225,12 @@ function play(c: Case, filtered: boolean): Run {
     }
     for (const id of ext().corpsesShown()) lying.set(`${id}+`, 1);
     const me = sim.soldier(game.localId);
+    // (The torches whose light the player may have: of the bodies it sees, its friends', or whose light falls on its
+    // screen — a body its team or its ears know of is sent without its light: M8b hardening. A torch whose light falls
+    // nowhere it looks changes nothing of the frame.)
     const torches = ext()
       .torches()
-      .filter((id) => filtered || !me || !sim.soldier(id) || knows(sim, me, sim.soldier(id)!) !== "")
+      .filter((id) => !me || !sim.soldier(id) || lights(knows(sim, me, sim.soldier(id)!)))
       .sort((a, b) => a - b)
       .join();
     const fx = flashes();
@@ -364,7 +370,9 @@ describe("what a player sees and hears is what it did, whole state or filtered",
         const n = all.rings.filter((r) => r.kind === kind).length;
         const missed = unrung(all.rings, filtered.rings).filter((r) => r.kind === kind);
         const invented = unrung(filtered.rings, all.rings).filter((r) => r.kind === kind);
-        if (missed.length + invented.length > 1 + n * 0.05) expect({ kind, missed, invented }).toEqual({ kind, missed: [], invented: [] });
+        // (And one more: a sound heard and not seen comes from its place on a metre's grid — M8b hardening —, so one at the
+        // very edge of hearing may ring from there or not.)
+        if (missed.length + invented.length > 2 + n * 0.05) expect({ kind, missed, invented }).toEqual({ kind, missed: [], invented: [] });
         expect({ kind, rings: filtered.rings.filter((r) => r.kind === kind).length <= n + 1 }).toEqual({ kind, rings: true });
       }
       expect(all.feed.length).toBeGreaterThanOrEqual(c.feed);
