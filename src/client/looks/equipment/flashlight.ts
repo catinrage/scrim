@@ -2,8 +2,9 @@
  * The flashlight's look, model and icon (the item: sim/content/items-equipment.ts FLASHLIGHT; its light:
  * sim/lamp.ts, drawn by client/rig/lamp-light.ts).
  *
- * A tactical lamp on the front of the left shoulder strap, read from above first: a short black body on its strap
- * clip, the head flaring out with its cooling fins to a bright steel bezel, the lens set in it — pale glass that
+ * A tactical lamp on the front of the left shoulder strap, read from above first: a short body in olive drab (it
+ * reads against a dark uniform and on the ground) on its black strap clip, the black head flaring out with its
+ * cooling fins to a bright steel bezel, the lens set in it — pale glass that
  * catches the light while it is off, burning while it is on (the draw's `light` channel) —, the rubber switch on top
  * by the tail. It rides the left shoulder (`worn`: the rig's `shoulderL`) pointing where the body faces, pitched down
  * as its light is; on the floor it lies on its clip. Never held: worn equipment, switched by F.
@@ -29,12 +30,12 @@ export const FLASHLIGHT_MODEL: ModelDef = {
   rest: { roll: 0 },
   parts: [
     // The strap clip under it: a flat polymer plate, wider than the body.
-    box(-0.04, 0.006, { mat: "polymer", w: 0.018, h: 0.005, z: -0.017, round: 0.005, bevel: 0.003 }),
+    box(-0.04, 0.006, { mat: "black", w: 0.018, h: 0.005, z: -0.017, round: 0.005, bevel: 0.003 }),
     // The tail cap and the body.
     tube(-0.045, -0.036, { mat: "rubber", r: 0.0135, solid: true, bevel: 0.003 }),
-    tube(-0.036, 0.016, { mat: "black", r: 0.0145, solid: true, bevel: 0.002, detail: "ribs", n: 4 }),
+    tube(-0.036, 0.016, { mat: "od-green", r: 0.0145, solid: true, bevel: 0.002, detail: "ribs", n: 4 }),
     // The head: flaring out over its fins to the bezel.
-    tube(0.016, 0.04, { mat: "gunmetal", r: 0.0145, r1: 0.0195, solid: true, bevel: 0.002, detail: "ribs", n: 3 }),
+    tube(0.016, 0.04, { mat: "black", r: 0.0145, r1: 0.0195, solid: true, bevel: 0.002, detail: "ribs", n: 3 }),
     tube(0.04, LAMP_LENS - 0.001, { mat: "steel", r: 0.0205, solid: true, bevel: 0.0025 }),
     // The lens in the bezel: catches the light off, burns on.
     tube(LAMP_LENS - 0.006, LAMP_LENS, { mat: "light", r: 0.0165, solid: true, anim: "light" }),

@@ -126,7 +126,7 @@ export const THERMAL_GOGGLES: ItemDef = {
 /**
  * The flashlight's lamp: on the front of the left shoulder strap (the rig's shoulder, client/looks/equipment/
  * flashlight.ts, drawn there), 1.45 m up standing and 0.68 m in a full crouch (under a low wall's top, as the eyes
- * are: D27), pitched 7° down — its pool on the floor starts about two metres ahead and stretches out as an ellipse —;
+ * are: D27), pitched 10° down — its pool on the floor starts about a metre and a half ahead, brightest four to ten out —;
  * its core 9° either side of the axis, its soft edge 34°; 14 m of reach, as the beam always had.
  */
 export const FLASHLIGHT_LAMP: LampDef = {
@@ -134,7 +134,7 @@ export const FLASHLIGHT_LAMP: LampDef = {
   left: 0.2,
   below: { stand: 0.15, crouch: 0.07 },
   lean: 0.3,
-  pitch: 0.12,
+  pitch: 0.17,
   range: 14,
   inner: 0.16,
   outer: 0.6,

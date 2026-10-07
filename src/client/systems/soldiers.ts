@@ -3,8 +3,8 @@
  * fed the interpolated sim position, the aim and the sim's events, drawn by
  * the soldier shader with its sun and contact shadows; the bodies of the
  * fallen, which stay a while after their soldier respawns and which an HE
- * blast shoves away (rig/corpse-push.ts); and flashlights (shadowed cone
- * lights from the weapon's light). Training dummies and weapons on the floor
+ * blast shoves away (rig/corpse-push.ts); and flashlights (shadowed soft
+ * cones from the lamp on the shoulder: rig/lamp-light.ts). Training dummies and weapons on the floor
  * are world entities, drawn by their renderers (client/renderers/, P7c).
  *
  * A body left behind keeps the rig it fell on: its fall is its own, played on

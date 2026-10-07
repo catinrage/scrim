@@ -26,10 +26,10 @@ import { keepLightOut } from "./light-out";
  * The lamp's light: a warm white (HDR), its place in the light budget, and its falloff with distance (frame-uniforms
  * LIGHT_FALLOFF is a lamp's 0.35: a focused beam throws further). Its reach and cone are its lamp's (the sim's).
  */
-export const LAMP_LIGHT = { color: [2.3, 2.15, 1.85] as const, priority: 3, falloff: 0.16 } as const;
+export const LAMP_LIGHT = { color: [3.6, 3.36, 2.88] as const, priority: 3, falloff: 0.12 } as const;
 
 /** The glare at the lens: its core and halo (size m, strength by day and at full night). */
-export const LAMP_GLARE = { core: 0.022, halo: 0.11, day: 0.25, night: 1.1, haloDay: 0.03, haloNight: 0.16 } as const;
+export const LAMP_GLARE = { core: 0.015, halo: 0.05, day: 0.2, night: 0.9, haloDay: 0.02, haloNight: 0.1 } as const;
 
 export type LampLight = LightInput & { cone: NonNullable<LightInput["cone"]> };
 

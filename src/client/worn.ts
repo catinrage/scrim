@@ -1,10 +1,12 @@
 /**
  * What a team's members wear and carry that their hands do not hold (a team
- * look's `wears`: client/looks/types.ts WornLook; Heist: the guard's torch,
- * his holstered sidearm, keys and cuffs, the thief's noise makers and head
- * torch): where each sits on a rig's pose, whether it shows now, and where
- * the wearer's flashlight shines from. The worn-kit system draws them
- * (client/systems/worn-kit.ts); the soldiers system asks for the light.
+ * look's `wears`: client/looks/types.ts WornLook; Heist: the guard's
+ * holstered sidearm, keys and cuffs, the thief's noise makers) and what an
+ * item's look has ride the body (binoculars on their strap, the flashlight
+ * on its shoulder strap): where each sits on a rig's pose, whether it shows
+ * now, and where the lens of a worn lamp is (`lampLens`). The worn-kit system
+ * draws them (client/systems/worn-kit.ts); the lamp's light asks for the lens
+ * (client/rig/lamp-light.ts).
  *
  * A worn thing rides a joint of the pose (body space): the belt — the
  * pelvis, turned with the hips —, the head, or the off hand, turned with the
@@ -13,7 +15,6 @@
  */
 import { ITEMS } from "../sim/content";
 import { anchorsOf, lookOf, type ModelId, type WornLook } from "./looks";
-import type { TeamLook } from "./looks/team-looks";
 import type { Anchor } from "./rig/anchors";
 import type { RigPose } from "./rig/body";
 import { DRAW_SCALE } from "./rig/space";
@@ -86,31 +87,6 @@ export function wornPlace(w: WornLook, pose: RigPose, out: WornPlace): WornPlace
 }
 
 const where: WornPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
-
-/**
- * Where `s`'s flashlight shines from when its team look wears its light (a torch in the off hand, a head torch):
- * the worn light that shows now — at its model's muzzle (its lens), or at its own place without a model —, pointing
- * the way it faces (level: a light's cone is told by its direction on the floor). Into `out`; false: the look wears
- * no light now (the light is the weapon's, as ever).
- */
-export function wornLight(look: TeamLook | null, s: Wearer, pose: RigPose, out: Anchor): boolean {
-  if (!look?.wears) return false;
-  for (const w of look.wears) {
-    if (!w.light) continue;
-    const model = w.model === undefined ? undefined : wornNow(w, s, pose.weapon.id);
-    if (model === null) continue;
-    wornPlace(w, pose, where);
-    const lens = model === undefined ? 0 : (anchorsOf(model)?.muzzle ?? 0) * (w.scale ?? 1) * DRAW_SCALE.xy;
-    out.dirX = Math.cos(where.yaw);
-    out.dirY = Math.sin(where.yaw);
-    out.dirZ = 0;
-    out.x = where.x + out.dirX * lens;
-    out.y = where.y + out.dirY * lens;
-    out.z = where.z;
-    return true;
-  }
-  return false;
-}
 
 /** The lamp item whose look is drawn for a body whose kit this client is not told (sim/lamp.ts `shiningLamp`: the flashlight). */
 const LAMP_ITEM = "flashlight";

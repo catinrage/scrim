@@ -8,19 +8,22 @@
  *   2-crouched  the same, the player crouched: the lamp lower, its pool nearer
  *   3-edge      the beam's side close up: its edge a soft gradient, no line
  *   4-lamp      the lamp close up, its light on: the lens burning, a faint glare
- *   5-ground    the flashlight taken off with K, lying on the sand (at dusk, to be seen)
- *   6-smoke     the beam into a smoke cloud: the shaft it lights through the air
+ *   5-ground    the flashlight taken off with K, lying on the sand (by day, to be seen)
+ *   6-smoke     the beam into a smoke cloud: the cloud lit where the beam enters it
+ *   6-mist      the beam in a night's mist: the shaft it lights through the air (weather-mist.ts, the same soft cone)
  *   7-car       Dust Valley at night: a pickup's headlamps from their own bulbs down the road
  *   8-heist     Heist's depot at night: a guard's light across the yard
  *   9-nightfall Nightfall at midnight on the Depot: the survivors' lights
  *
- * FLASH_ONLY=1-shoulder,7-car: only those stills (and only the pages they need are opened).
+ * FLASH_ONLY=1-shoulder,7-car: only those stills (and only the pages they need are opened). Every still is written
+ * whatever the run's checks say; a check that fails fails the run.
  */
 import type { Page } from "playwright-core";
 import { fail, reopen, run, type Scenarios } from "./common";
 import { hold, warmUp } from "./effects-kit";
 import { noSmoke, oneCloud } from "./smoke-lights";
 import { frameAt, js, put, stage } from "./signature-kit";
+import { weatherNow } from "./weather";
 
 type Snap = (n: string) => Promise<void>;
 
@@ -113,9 +116,17 @@ async function yard(page: Page, snap: Snap): Promise<void> {
     await noSmoke(page);
   }
 
+  // The beam in the mist: its shaft through the air.
+  if (wanted("6-mist")) {
+    await put(page, foe, 40, 30, 0);
+    await weatherNow(page, "mist");
+    await still(page, snap, "6-mist", [ME.x + 5, ME.y, 13]);
+    await weatherNow(page, "clear");
+  }
+
   // Taken off with K (the drop-gear key: Command.dropGear, the shoulder's slot), lying on the sand at dusk.
   if (wanted("5-ground")) {
-    await run(page, `__scrim.timeOfDay("golden")`);
+    await run(page, `__scrim.timeOfDay("noon")`);
     await hold(page, 1 / 64, { dropGear: 3 });
     await hold(page, 0.8, { buttons: 0 });
     const after = await facts(page, me);
@@ -134,11 +145,10 @@ async function yard(page: Page, snap: Snap): Promise<void> {
 
 /** Dust Valley at night: a pickup with the player at its wheel, its headlamps on down the road. */
 async function car(page: Page, snap: Snap): Promise<void> {
-  const ROAD = { x: 60, y: 61.5 } as const;
+  // (The highway's straight east of the base: tools/scenarios/vehicles.ts ROAD.)
+  const ROAD = { x: 84, y: 66.5 } as const;
   await reopen(page, "map=dust-valley");
   await run(page, `(() => { const g = __scrim.game; g.restart(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: false }); g.applySettings(); g.sim.removeVehicles(); __scrim.timeOfDay("night"); g.settings.moonlight = ${MOON_LOW}; g.applySettings(); })()`);
-  const road = await get<{ x: number; y: number }>(page, `(() => { const p = __scrim.game.sim.map.data.spawns[0]; return { x: p.x, y: p.y }; })()`);
-  console.log(`[flashlight] valley spawn ${js(road)}`);
   await run(page, `__scrim.game.sim.spawnVehicle("pickup", ${ROAD.x}, ${ROAD.y}, 0)`);
   await run(page, `__scrim.teleport(${ROAD.x + 0.25}, ${ROAD.y - 1.6})`);
   await hold(page, 0.1);
@@ -148,12 +158,12 @@ async function car(page: Page, snap: Snap): Promise<void> {
   check(seat >= 0, "the player is at the pickup's wheel");
   await hold(page, 0.3);
   await warmUp(page);
-  await still(page, snap, "7-car", [ROAD.x + 7, ROAD.y, 18]);
+  await still(page, snap, "7-car", [ROAD.x + 8, ROAD.y, 20]);
 }
 
 /** Heist's depot at night: the yard from the dark lane, the guards' lights on. */
 async function heist(page: Page, snap: Snap): Promise<void> {
-  await reopen(page, "mode=heist");
+  await reopen(page, "mode=heist&map=depot");
   await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { godMode: true, fogOfWar: true, botsAi: false }); g.applySettings(); __scrim.camera(null); })()`);
   await hold(page, 0.6);
   const guards = await get<{ id: number; x: number; y: number; flashlight: boolean; aim: number }[]>(
@@ -162,11 +172,11 @@ async function heist(page: Page, snap: Snap): Promise<void> {
   );
   console.log(`[flashlight] the guards: ${js(guards)}`);
   check(guards.length > 0 && guards.every((g) => g.flashlight), "every guard's flashlight is on at night");
-  const g = guards[0]!;
-  await run(page, `__scrim.teleport(${g.x + Math.cos(g.aim) * 7}, ${g.y + Math.sin(g.aim) * 7 + 3})`);
-  await hold(page, 0.3);
+  // The thief in the dark lane west of the drive, looking up the yard at the office (tools/scenarios/heist-level.ts).
+  await run(page, `(() => { __scrim.teleport(28.5, 32.5); __scrim.setAim(36, 20); })()`);
+  await hold(page, 0.8);
   await warmUp(page);
-  await still(page, snap, "8-heist", [g.x + Math.cos(g.aim) * 4, g.y + Math.sin(g.aim) * 4, 14]);
+  await still(page, snap, "8-heist", [33, 27.5, 20]);
 }
 
 /** Nightfall at midnight on the Depot: the survivors' lights in the dark. */
@@ -176,17 +186,35 @@ async function nightfall(page: Page, snap: Snap): Promise<void> {
   await hold(page, 3);
   await run(page, `(() => { const g = __scrim.game; const n = g.sim.state.mode.state; n.startedAt = g.sim.state.time - 0.55 * n.length; })()`);
   await hold(page, 4);
+  // The player among the survivors — on open ground (no roof over it) near where most of them are —, its own light on,
+  // looking out where the nearest of them looks.
+  const near = await get<{ x: number; y: number; aim: number; cx: number; cy: number } | null>(
+    page,
+    `(() => { const g = __scrim.game; const m = g.sim.map; const us = g.sim.state.soldiers.filter((s) => s.alive && s.team === 0 && s.isBot && s.flashlight);
+      if (us.length === 0) return null;
+      const cx = us.reduce((a, s) => a + s.x, 0) / us.length, cy = us.reduce((a, s) => a + s.y, 0) / us.length;
+      const s = us.reduce((b, s) => (Math.hypot(s.x - cx, s.y - cy) < Math.hypot(b.x - cx, b.y - cy) ? s : b));
+      for (let r = 1.5; r < 8; r += 0.5) for (let k = 0; k < 16; k++) { const x = s.x + Math.cos(k * 0.39) * r, y = s.y + Math.sin(k * 0.39) * r;
+        if (m.isWalkable(Math.floor(x), Math.floor(y)) && !m.isCovered(Math.floor(x), Math.floor(y))) return { x, y, aim: s.aim, cx, cy }; }
+      return { x: s.x, y: s.y, aim: s.aim, cx, cy }; })()`,
+  );
+  if (near) {
+    await run(page, `(() => { __scrim.teleport(${near.x}, ${near.y}); __scrim.setAim(${near.x + Math.cos(near.aim) * 10}, ${near.y + Math.sin(near.aim) * 10}); })()`);
+    await pressF(page);
+    await hold(page, 0.3);
+  }
   const beams = await get<number>(page, `__scrim.game.sim.state.soldiers.filter((s) => s.alive && s.team === 0 && s.flashlight).length`);
   const hour = await get<number>(page, `Math.round(__scrim.game.sim.state.env.hour * 100) / 100`);
   console.log(`[flashlight] nightfall: ${beams} survivors' lights on at ${hour}`);
   check(beams >= 3, "the survivors' lights are on at midnight");
   await warmUp(page);
-  await still(page, snap, "9-nightfall", null);
+  const me = await get<{ x: number; y: number }>(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return { x: s.x, y: s.y }; })()`);
+  await still(page, snap, "9-nightfall", [near ? (near.cx + me.x) / 2 : me.x, near ? (near.cy + me.y) / 2 : me.y, 22]);
 }
 
 export const FLASHLIGHT_SCENARIOS: Scenarios = {
   async flashlight(page, snap) {
-    if (anyOf("1-shoulder", "2-crouched", "3-edge", "4-lamp", "5-ground", "6-smoke")) await yard(page, snap);
+    if (anyOf("1-shoulder", "2-crouched", "3-edge", "4-lamp", "5-ground", "6-smoke", "6-mist")) await yard(page, snap);
     if (wanted("7-car")) await car(page, snap);
     if (wanted("8-heist")) await heist(page, snap);
     if (wanted("9-nightfall")) await nightfall(page, snap);

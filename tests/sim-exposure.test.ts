@@ -116,9 +116,9 @@ describe("exposure: how visible a body is", () => {
     expect([guard.lit, guard.exposure]).toEqual([true, 1]);
     // 8 m down the beam: lit.
     expect([stand(30.5, 15.5).lit, s.exposure]).toEqual([true, 1]);
-    // On its soft edge (0.5 rad off its aim): partly — as much as its cone's share there shows (the rule's coneShows).
+    // On its soft edge (0.45 rad off its aim): partly — as much as its cone's share there shows (the rule's coneShows).
     const beam = lampBeam(guard, FLASHLIGHT_LAMP, lampBeam0());
-    stand(22.5 + 8 * Math.cos(0.5), 15.5 - 8 * Math.sin(0.5));
+    stand(22.5 + 8 * Math.cos(0.45), 15.5 - 8 * Math.sin(0.45));
     expect(s.lit).toBe(false);
     expect(s.exposure).toBeGreaterThan(0.2);
     expect(s.exposure).toBeLessThan(1);
