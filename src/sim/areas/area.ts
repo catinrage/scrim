@@ -156,15 +156,24 @@ function reflood(map: GameMap, a: AreaEntity, def: AreaDef): void {
 }
 
 /**
+ * How an area may be started besides by its definition (a rocket's smoke, sim/projectiles/trail.ts): its own size and
+ * life (`radius`, `duration`), and `quiet` — no canister lies at its heart, so a sight blocker does not announce itself
+ * as `smoke` (what a canister's look and sound go by).
+ */
+export type AreaLay = Pick<AreaFields, "radius" | "duration"> & { readonly quiet?: boolean };
+
+const AS_DEFINED: AreaLay = {};
+
+/**
  * Start an area of definition `id` at `at` (the `area` payload; later a
  * burning wreck, a flamethrower's patch, a mode's zone). A sight blocker
- * announces itself as `smoke`, every area as `area`; past its definition's
- * `max`, the oldest of it ends.
+ * announces itself as `smoke` (unless it is laid `quiet`), every area as
+ * `area`; past its definition's `max`, the oldest of it ends.
  */
-export function startArea(ctx: SimContext, id: string, at: AreaStart): AreaEntity {
+export function startArea(ctx: SimContext, id: string, at: AreaStart, lay: AreaLay = AS_DEFINED): AreaEntity {
   const def = AREAS.get(id);
-  const a = spawnArea(ctx, def, at);
-  if (def.sight) {
+  const a = spawnArea(ctx, def, at, lay);
+  if (def.sight && !lay.quiet) {
     ctx.emit("smoke", { grenadeId: at.source, smokeId: a.id, x: a.x, y: a.y, radius: a.radius, duration: a.duration, item: at.item });
   }
   ctx.emit("area", { areaId: a.id, def: def.id, item: at.item, sourceId: at.source, owner: at.owner, x: a.x, y: a.y, radius: a.radius, duration: a.duration });

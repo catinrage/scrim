@@ -4,7 +4,8 @@
  * the areas client system's, client/systems/areas.ts) and its numbers. A new
  * area is a definition (sim/content/areas.ts) and a look here.
  *
- *  - cloud: a smoke grenade's cloud (client/systems/effects-clouds.ts);
+ *  - cloud: a smoke grenade's cloud (client/systems/effects-clouds.ts) — and a rocket's smoke, the same puffs, fewer
+ *    of them and no canister (its `cloud`);
  *  - fire: a burning pool — its fuel burning on the ground, its flames in
  *    slices over it (leaning downwind; seen from above, out of the view as
  *    they rise), embers, smoke rising, heat haze, a flickering shadowed
@@ -267,6 +268,17 @@ export interface ColumnLook {
   readonly day: number;
 }
 
+/**
+ * A cloud's own numbers (appended, a rocket's smoke: sim/projectiles/trail.ts): how many of the smoke grenade's puffs
+ * it is drawn with (client/systems/effects-clouds.ts: a small cloud needs fewer for the same look), and whether a
+ * canister lies at its heart — drawn there (client/renderers/projectile.ts), hissing out its first seconds — or none
+ * (a rocket's trail, a backblast's cloud).
+ */
+export interface CloudLook {
+  readonly puffs: number;
+  readonly canister: boolean;
+}
+
 export interface AreaLook {
   readonly style: AreaStyle;
   readonly fire?: FireLook;
@@ -291,6 +303,9 @@ export interface AreaLook {
   readonly voice?: StreamVoice;
   // appended (what grows: an area that raises tiles — client/systems/arcana/hedge-fx.ts)
   readonly hedge?: HedgeLook;
+  // appended (a rocket's smoke)
+  /** A `cloud`'s own numbers: a smoke grenade's (28 puffs, a canister at its heart) when absent. */
+  readonly cloud?: CloudLook;
 }
 
 /** A Molotov's pool: a sheet of burning fuel, its flames licking up off it under a dark crown. */
@@ -395,9 +410,21 @@ export const AREA_LOOKS: Readonly<Record<string, AreaLook>> = {
   extraction: { style: "mark", mark: EXIT },
   // appended (Arcana: client/looks/arcana/, batch by batch)
   ...ARCANA_AREA_LOOKS,
+  // appended (a rocket's smoke: its trail and its tube's backblast) The smoke grenade's cloud, small: 16 of its puffs
+  // fill a puff of trail as its 28 fill a grenade's cloud; no canister.
+  "rocket-smoke": { style: "cloud", cloud: { puffs: 16, canister: false } },
 };
 
 const NONE: AreaLook = { style: "none" };
+
+/** A smoke grenade's cloud: 28 puffs, its canister at its heart. */
+export const GRENADE_CLOUD: CloudLook = { puffs: 28, canister: true };
+
+/** A cloud's own numbers (its area's look's `cloud`), for sight blocker `c`: a smoke grenade's by default (one made by hand, with no definition, too). */
+export function cloudLookOf(c: object): CloudLook {
+  const def = (c as { readonly def?: string }).def;
+  return (def === undefined ? undefined : areaLookOf(def).cloud) ?? GRENADE_CLOUD;
+}
 
 /** The look of area definition `def` (an unknown one: invisible). */
 export const areaLookOf = (def: string): AreaLook => AREA_LOOKS[def] ?? NONE;

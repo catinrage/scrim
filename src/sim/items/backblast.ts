@@ -16,9 +16,10 @@
  *   the further the wall is (rays across the cone), none from `reflect.reach`.
  *   Low cover under the tube does not reflect it (the gas goes over).
  *
- * `backblast` announces it (the client's cloud of dust and smoke blowing out
- * behind, splashing off the wall). Pure and deterministic: fixed rays, bodies
- * in roster and id order.
+ * `backblast` announces it (the client's flame and dust blowing out behind,
+ * splashing off the wall); the cloud it leaves (`smoke`) is smoke in the sim,
+ * as a grenade's (sim/projectiles/trail.ts). Pure and deterministic: fixed
+ * rays, bodies in roster and id order.
  */
 import * as smath from "../../core/smath";
 import { DUMMY, type DummyEntity } from "../dummies";
@@ -28,6 +29,7 @@ import { applyDamage } from "../damage/damage";
 import { applyStatus, DEAFENED } from "../damage/status";
 import { TILES_ONLY, traceLine, type Target } from "../hitscan";
 import { blastReaches } from "../projectiles/blast-reach";
+import { layBackblast } from "../projectiles/trail";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER } from "../world/entity";
 import type { BackblastDef, ItemDef } from "./types";
@@ -108,6 +110,8 @@ export function fireBackblast(ctx: SimContext, w: Wielder, def: ItemDef, bb: Bac
   const reflected = bb.reflect ? reflectedShare(ctx, end.x, end.y, z, blow, bb.arc, bb.reflect.reach) : 0;
   const result: BackblastResult = { x: end.x, y: end.y, z, wall: axis ? axis.t : -1, reflected };
   ctx.emit("backblast", { soldierId: w.id, item: def.id, x: end.x, y: end.y, z, angle: blow, length: bb.length, arc: bb.arc, wall: result.wall, reflected, ...mountOf(w) });
+  // The cloud it leaves behind the tube: smoke in the sim, as a grenade's (sim/projectiles/trail.ts).
+  if (bb.smoke) layBackblast(ctx, bb.smoke, end.x, end.y, blow, result.wall, { owner: w.id, team: w.team, item: def.id, source: -1 });
   const shooter: Side = { id: w.id, team: w.team };
   const ff = st.rules.friendlyFire;
   const dose = { source: def.id, by: w.id, fromX: end.x, fromY: end.y };

@@ -10,12 +10,14 @@
  * edge where it floods, the canister hisses at its heart for its first
  * seconds. A cloud a push carries along (sim/areas/push.ts: a gust of wind)
  * leans the way it goes: its top ahead of its foot, as far as it is fast.
+ * A rocket's smoke (sim/projectiles/trail.ts) is the same cloud, small: as
+ * many puffs as its area's look says (`cloud.puffs`), and no canister hissing.
  */
 import { hash2 } from "../../core/rng";
 import { floodsPoint, type Flood } from "../../sim/areas/flood";
 import { smokeExtent, type SmokeExtent } from "../../sim/smoke";
 import type { SmokeCloud } from "../../sim/state";
-import { areaLookOf } from "../looks/area-looks";
+import { areaLookOf, cloudLookOf, GRENADE_CLOUD } from "../looks/area-looks";
 import { LIT_KIND, type FrameParticle } from "../particles";
 import { smokeDisc } from "../sight-carve";
 import { floodSoft } from "../smoke-flood";
@@ -24,8 +26,8 @@ import { carveAside } from "./effects-carve";
 import { TIER, type FxEnv } from "./effects-core";
 import { SMOKE_GREY } from "./effects-palette";
 
-/** Puffs drawn per smoke cloud each frame. */
-export const SMOKE_PUFFS = 28;
+/** Puffs drawn per smoke grenade's cloud each frame (a smaller cloud's look may say fewer: `cloud.puffs`). */
+export const SMOKE_PUFFS = GRENADE_CLOUD.puffs;
 /** Puff centres lie within this share of the cloud's radius; puff sizes are this share of it. */
 const PUFF_REACH = 0.55;
 const PUFF_SIZE = [0.4, 0.56] as const;
@@ -51,8 +53,8 @@ export interface SmokePuff {
  * by the cloud, turning slowly, spread and sized by the current radius so the
  * cloud's edge is where the sim says it is.
  */
-export function smokePuffs(id: number, age: number, e: SmokeExtent, out: SmokePuff[] = []): SmokePuff[] {
-  const n = e.radius > 0 && e.density > 0 ? SMOKE_PUFFS : 0;
+export function smokePuffs(id: number, age: number, e: SmokeExtent, out: SmokePuff[] = [], count = SMOKE_PUFFS): SmokePuff[] {
+  const n = e.radius > 0 && e.density > 0 ? count : 0;
   const R = e.radius;
   // Reuses the puffs already in `out` (drawn every frame: no garbage).
   for (let i = 0; i < n; i++) {
@@ -127,7 +129,7 @@ export function drawSmokes(fx: FxEnv): number {
     const ground = map.groundAt(c.x, c.y);
     if (extent.radius <= 0 || extent.density <= 0) continue;
     const carves = c.carves.length > 0 ? (smokeDisc(c)?.carves ?? []) : [];
-    smokePuffs(c.id, c.age, extent, puffs);
+    smokePuffs(c.id, c.age, extent, puffs, cloudLookOf(c).puffs);
     // What a push left it with (an area's velocity; none: a cloud made by hand, or one at rest).
     const lx = ((c as { vx?: number }).vx ?? 0) * CARRIED_LEAN;
     const ly = ((c as { vy?: number }).vy ?? 0) * CARRIED_LEAN;
@@ -180,7 +182,7 @@ export function smokeWisps(fx: FxEnv, dt: number): void {
     if (!isSmoke(c)) continue;
     smokeExtent(c, extent);
     const ground = map.groundAt(c.x, c.y);
-    if (c.age < 4 && rng.chance(dt * 14) && fx.budget(ctx.lit, 1, TIER.Cosmetic) > 0) {
+    if (c.age < 4 && cloudLookOf(c).canister && rng.chance(dt * 14) && fx.budget(ctx.lit, 1, TIER.Cosmetic) > 0) {
       const a = rng.range(0, Math.PI * 2);
       ctx.lit.spawn({ x: c.originX ?? c.x, y: c.originY ?? c.y, z: ground + 0.1, vx: Math.cos(a) * rng.range(0.3, 0.9), vy: Math.sin(a) * rng.range(0.3, 0.9), vz: rng.range(0.6, 1.4), life: rng.range(1.2, 1.8), size: 0.12, sizeEnd: rng.range(0.7, 1.0), color: SMOKE_GREY, alpha: 0.5, drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.05 });
     }

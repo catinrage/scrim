@@ -3,6 +3,7 @@
  * beside items/types.ts — which is long enough — and re-exported there: a mortar's scatter, a recoilless tube's
  * backblast, and the fuze of a round that meets what flies.
  */
+import type { SmokePuffDef } from "../projectiles/types";
 
 /** How far off its aim point a round may land, by the range (m): `base` + `perMetre` × the range. */
 export interface DispersionDef {
@@ -33,6 +34,12 @@ export interface BackblastDef {
   readonly reflect?: { readonly reach: number; readonly damage: number; readonly push: number };
   /** Its bang: `deafened` at this dose on whoever it reaches (× how hard it reaches them; none when absent). */
   readonly deafen?: number;
+  // appended (a rocket's smoke: sim/projectiles/trail.ts)
+  /**
+   * The cloud of smoke it leaves behind the tube — smoke in the sim, as a smoke grenade's: a puff `at` m behind the
+   * tube's end along its axis, short of a wall it meets there. None when absent.
+   */
+  readonly smoke?: SmokePuffDef & { readonly at: number };
 }
 
 /**
