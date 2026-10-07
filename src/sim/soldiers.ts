@@ -187,4 +187,6 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   // A guard comes back calm, noticing nobody (sim/guards/alert.ts).
   s.alert = 0;
   s.notice = 0;
+  // Nothing arming (sim/armour/vest.ts).
+  s.arming = -1;
 }

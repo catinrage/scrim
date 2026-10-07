@@ -40,6 +40,7 @@ import { cancelChannel } from "./channel";
 import { cancelReload } from "./reload";
 import { releaseTrigger } from "./trigger";
 import { ownHands } from "./wielder";
+import { statusMod } from "../damage/status";
 
 /**
  * Raise `it` — also what is already in hand, when that changed (a pickup, the
@@ -61,7 +62,8 @@ export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemI
   }
   s.picks[index] = it.uid;
   const def = ITEMS.get(it.def);
-  const drawTime = def.drawTime;
+  // (Slower hands — a heavy suit's `draw`: sim/armour/ — raise it slower; exactly its own time with none.)
+  const drawTime = def.drawTime * statusMod(s, "draw");
   s.drawTimer = drawTime;
   ctx.emit("switch", { soldierId: s.id, slot: index, from: from ? from.def : null, to: def.id, drawTime });
 }

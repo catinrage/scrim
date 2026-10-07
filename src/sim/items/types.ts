@@ -19,6 +19,7 @@ import type { PulseAction, ScreamAction } from "./types-sonic";
 export type { PulseAction, PulseDef, ScreamAction } from "./types-sonic";
 import type { CallAction, RaiseAction } from "./types-summon";
 import type { PlateReflect } from "../melee/reflect";
+import type { ArmourDef } from "../armour/types";
 
 // What brings something into the world from elsewhere (types-summon.ts), under its name here.
 export type { CallAction, RaiseAction } from "./types-summon";
@@ -126,6 +127,14 @@ export interface ItemDef {
    * floor. Absent: it is let go of as any item is.
    */
   readonly lies?: EntityKindId;
+  // appended (body armour: sim/armour/)
+  /** Body armour (its category is the armour's slot): what it does while it is worn (sim/armour/types.ts). */
+  readonly armour?: ArmourDef;
+  /**
+   * The game modes it is not offered in (their ids): the sandbox's Give list leaves it out there, and a `give` of it is
+   * refused (sim/items/offered.ts). Absent: offered wherever giving is.
+   */
+  readonly notIn?: readonly string[];
 }
 
 /**

@@ -127,6 +127,9 @@ function bombClass(e: SimEventMap["bomb"]): EventClass {
   return e.what === "dropped" ? "seen" : "public";
 }
 
+/** How far a blast vest's beeps carry (m): about as far as a bomb's beep is made out close by. */
+const VEST_SOUND = 24;
+
 /** How far a Hollow's shriek as it stands up carries (m: the audio's `rise` cue). */
 const RISE_SOUND = 44;
 
@@ -438,6 +441,11 @@ export const EVENT_RULES: Rules = {
   rise: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1), sound: RISE_SOUND, hush: { soldierId: NOBODY } },
   // A flag taken, dropped, returned or captured is everyone's news: both flags are objective markers every player knows.
   flag: PUBLIC,
+  // Body armour (sim/armour/): a piece put on or taken off is seen with the body; a blast vest's beeps are heard round
+  // it (VEST_SOUND), seen with the body; thorns dealt back are seen where they land, and by both it is about.
+  armour: { to: "seen", of: (e) => [e.soldierId], body: (e) => e.soldierId },
+  vest: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1.1), sound: VEST_SOUND, hush: { soldierId: NOBODY } },
+  thorns: { to: "seen", of: (e) => [e.soldierId, e.targetId], at: (e, o) => put(o, e.x, e.y, 1) },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

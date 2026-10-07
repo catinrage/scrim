@@ -13,6 +13,7 @@
  * any other bearer is unaffected.
  */
 import { ITEMS } from "../content";
+import { armourOf } from "../armour/worn";
 import type { StatusDef } from "../damage/types";
 import type { ItemInstance } from "./inventory";
 import type { Passive, StatusId } from "./types";
@@ -41,12 +42,16 @@ export function statusBlocked(bearer: object, def: StatusDef): boolean {
   return false;
 }
 
-/** The factor on a dose of status `id` from what `bearer` wears on (exactly 1 with nothing that scales it). */
+/**
+ * The factor on a dose of status `id` from what `bearer` wears on — and its body armour (its `doses`: the bomb suit's
+ * flash and bang halved) — exactly 1 with nothing that scales it.
+ */
 export function doseScale(bearer: object, id: StatusId): number {
   let k = 1;
   for (const it of itemsOf(bearer) ?? []) {
     const f = passiveOn(it)?.doses?.[id];
     if (f !== undefined) k *= f;
   }
-  return k;
+  const worn = armourOf(bearer)?.doses?.[id];
+  return worn === undefined ? k : k * worn;
 }

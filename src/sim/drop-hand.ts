@@ -34,6 +34,7 @@ import type { ItemDef } from "./items/types";
 import { setScope } from "./loadout";
 import type { Soldier } from "./state";
 import { entityKinds } from "./world/kinds";
+import { noteWear } from "./armour/wear";
 
 /** Throw speeds (m/s): G tosses what is in hand forward, and what is worn a little less far (it is taken off first). */
 export const TOSS = { speed: 3, up: 1.2 } as const;
@@ -115,6 +116,7 @@ export function dropGear(ctx: SimContext, s: Soldier, which: number): void {
   if (s.lastHand === it.uid) s.lastHand = NO_ITEM;
   // Taken off, it does nothing (a cloak, which is never switched, is on wherever it is).
   it.on = def.worn?.fixed === true;
+  noteWear(ctx, s, it, false);
   spawnDrop(ctx, s, it, s.aim, TOSS_WORN);
 }
 

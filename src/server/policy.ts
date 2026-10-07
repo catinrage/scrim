@@ -8,7 +8,8 @@
  *   a debug operation (`debug`: the poke of a harness in its own page, never a client's over a link).
  * - **The mode's tools** (`MODE_TOOLS`: an item given, a soldier moved, the hour and the weather, a hull put down, bots
  *   put in and taken out, a body taken over) exist only where the mode has them and its rules leave them on
- *   (sim/teams/modes.ts `toolsOn`): in competitive Strike (D22) they are refused from anyone, the operator too.
+ *   (sim/teams/modes.ts `toolsOn`): in competitive Strike (D22) they are refused from anyone, the operator too. An
+ *   item the mode leaves out (`ItemDef.notIn`: body armour in Strike's practice) is given to nobody there.
  * - **The rules** are the operator's, and only those the mode offers (sim/match-rules/ `offered`: competitive Strike's
  *   are fixed — no infinite ammunition, no fog of war off, no free camera). A field of the rules no match rule stands
  *   for (god mode, the bots' switches) is one of the sandbox's tools, and judged as one. The mode's knobs alike.
@@ -23,6 +24,7 @@ import { OWN_ACTIONS, TOOL_ACTIONS, type ActionType, type SimAction } from "../s
 import { knobIn, MATCH_RULES, offered } from "../sim/match-rules";
 import type { SimState } from "../sim/state";
 import { toolsOn } from "../sim/teams/modes";
+import { itemOffered } from "../sim/items/offered";
 import { isRecord } from "./checks";
 
 /** The actions a match's server alone says (sim/presence.ts, spectating): no client's, the operator's neither. */
@@ -83,6 +85,8 @@ export function mayAct(who: Asker, action: SimAction, match: MatchOf, o: Judging
   const type = action.type;
   if (SERVER_ACTIONS.has(type) || type === "debug") return false;
   if (MODE_TOOLS.has(type) && !toolsOn(match)) return false;
+  // An item the mode leaves out (body armour in Strike's practice: sim/items/offered.ts) is given to nobody there.
+  if (type === "give" && !itemOffered(String((action as { item?: unknown }).item), match.mode.id)) return false;
   if (type === "setRules") return who.operator && every((action as { rules?: unknown }).rules, (k) => ruleFieldMay(k, match));
   if (type === "setModeOptions") return who.operator && every((action as { options?: unknown }).options, (k) => knobMay(k, match));
   if (who.operator) return true;

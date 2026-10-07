@@ -335,6 +335,14 @@ export interface Soldier {
    * life it was bought in.
    */
   helmet: boolean;
+  /** (Appended: body armour, sim/armour/.) How see-through it is to its enemies, 0 (whole) .. 1: they draw it at 1 − this. */
+  stealth: number;
+  /** m: its armour hides it now — enemies make it out only this near (the sight rule's); 0: it hides nothing. */
+  cloak: number;
+  /** The floor under it (map-types FLOOR's index), noted while its armour says to (a ghillie's look); -1: not noted. */
+  ground: number;
+  /** The tick its blast vest began arming, the Detonate key held since (sim/armour/vest.ts); -1: not arming. */
+  arming: number;
 }
 
 /** Who watches a match, as the roster names them (`SimState.watchers`): no body, no score. */
@@ -783,6 +791,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     money: 0,
     bought: [],
     helmet: false,
+    stealth: 0, cloak: 0, ground: -1, arming: -1, // (body armour's: sim/armour/)
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

@@ -485,3 +485,25 @@
     display: none;
   }
 }
+
+/* Body armour worn (ui/armour-hud.ts), at its least: its name, what its cloak says, a blast vest's hint and arming bar.
+   (Its finished look is the armour looks' track's.) */
+.hud-armour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.7rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-shadow: var(--legible);
+}
+
+.armour-state {
+  color: var(--amber-hot);
+}
+
+.bar--arming {
+  flex-basis: 100%;
+  margin-top: 0.2rem;
+}

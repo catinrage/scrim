@@ -63,7 +63,7 @@ import { leaveSeat } from "./seats/seats";
 import { players } from "./summons/bond";
 import { botTakes, comeBack, goAway, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
-import { ITEMS, VEHICLES } from "./content";
+import { VEHICLES } from "./content";
 import { VEHICLES_MOST } from "./content/vehicles";
 import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
@@ -79,6 +79,7 @@ import { resetLoadout } from "./loadout";
 import { PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 import { cleanSalt } from "./random";
+import { itemOffered } from "./items/offered";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -353,7 +354,8 @@ export class Sim implements SimContext {
       }
       case "give": {
         const s = this.soldier(a.id);
-        if (!s || !s.alive || !ITEMS.find(a.item)) return false;
+        // (Not one the match's mode leaves out: body armour in Strike — sim/items/offered.ts.)
+        if (!s || !s.alive || !itemOffered(a.item, this.state.mode.id)) return false;
         give(this, s, a.item);
         return true;
       }

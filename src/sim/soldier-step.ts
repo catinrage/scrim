@@ -39,7 +39,9 @@ import { heftAim } from "./melee/heft";
 import { soldierThrough } from "./portals/transit";
 import { releaseSeat, stepSeated } from "./seats/control";
 import { bodyRadius } from "./separate";
-import { moveSoldier, MOVE } from "./soldiers";
+import { moveSoldier } from "./soldiers";
+import { stepFar, stepLoud } from "./armour/steps";
+import { stepVest } from "./armour/vest";
 import { wearGuard } from "./spawn-guard";
 import { stepStance } from "./stance";
 import type { Soldier } from "./state";
@@ -142,6 +144,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   wearGuard(s);
   // The plan it holds up, if any (a builder's kit puts it down: sim/build/kit.ts).
   s.plan = cmd.build ?? null;
+  // A blast vest's Detonate key, whatever else it does: held, armed; let go, nothing (sim/armour/vest.ts).
+  if (hands) stepVest(ctx, s, cmd);
   // The deck it stood on is gone from under it (sim/build/work-platform.ts sets it down as it goes: this is for one that did not).
   if (s.perch >= 0 && !ctx.world.get(s.perch)) {
     s.perch = -1;
@@ -172,6 +176,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   carried(ctx, s);
   if (moved.step) {
     const speed = smath.hypot(s.vx, s.vy);
+    // (Loud running — and crouched, in armour whose steps are; heard further in a heavy suit: sim/armour/steps.ts.)
+    const far = stepFar(s);
     ctx.emit("step", {
       soldierId: s.id,
       x: s.x,
@@ -179,7 +185,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
       foot: s.foot,
       surface: ctx.map.floorSurface(Math.floor(s.x), Math.floor(s.y)),
       speed,
-      loud: !s.walking && speed > MOVE.quietSpeed,
+      loud: stepLoud(s, speed),
+      ...(far !== 1 ? { far } : {}),
     });
   }
   // (A body that carries no light — ActorDef.flashlight false: the Hollow — has nothing to switch.)

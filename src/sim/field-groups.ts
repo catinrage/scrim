@@ -184,6 +184,11 @@ export const SOLDIER_GROUPS = {
   missed: S,
   trail: S, // where it stood a few ticks ago (sim/rewind.ts): what a shot is judged against, never a client's to know
   away: P, // its player's link is down, its seat held (sim/presence.ts): the roster's news
+  // (Body armour, sim/armour/: what shows of it on the body — and what does not show is not sent at all.)
+  stealth: B, // how see-through it is to its enemies: whoever perceives the body draws it so
+  cloak: B, // how near its armour lets an enemy make it out: whoever perceives the body is that near
+  ground: B, // the floor under a ghillie: its look takes the colours
+  arming: B, // its blast vest arming: the body beeps and blinks
 } as const satisfies Groups<Soldier>;
 
 /**

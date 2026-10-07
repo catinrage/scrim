@@ -38,6 +38,7 @@ import { CTF_ICONS } from "./ctf/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import { NIGHTFALL_ICONS, NIGHTFALL_ITEM_LOOKS } from "./nightfall/claws";
+import { ARMOUR_ICONS, ARMOUR_LOOKS } from "./armour/looks";
 import { NIGHTFALL_STATUS_ICONS } from "./nightfall/sides";
 import type { IconDef, IconId, ItemLook, ModelId, ProjectileLook } from "./types";
 
@@ -116,6 +117,9 @@ ITEM_LOOKS.add(GARAND_LOOK, BINOCULARS_LOOK);
 // appended (Nightfall: the Hollow's claws and their statuses, client/looks/nightfall/)
 ICONS.add(...NIGHTFALL_ICONS).add(...NIGHTFALL_STATUS_ICONS);
 ITEM_LOOKS.add(...NIGHTFALL_ITEM_LOOKS);
+// appended (body armour: client/looks/armour/ — its looks at their least, until the armour looks' track)
+ICONS.add(...ARMOUR_ICONS);
+ITEM_LOOKS.add(...ARMOUR_LOOKS);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
