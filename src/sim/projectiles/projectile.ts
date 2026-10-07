@@ -39,6 +39,7 @@ import { MOTIONS, motionOf, type Strike } from "./motions";
 import { ready, setOff } from "./payloads";
 import type { ProjectileDef } from "./types";
 import type { Known } from "../known";
+import { layTrail, trailFrom, type TrailFrom } from "./trail";
 
 /**
  * A projectile in the world: the header's `angle` is how the renderer turns
@@ -175,6 +176,8 @@ function closeField(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef): v
 }
 
 const strike: Strike = { struck: false, nx: 0, ny: 0, nz: 0, body: -1 };
+/** Where the projectile being stepped was as its tick began (its trail's stretch: sim/projectiles/trail.ts). */
+const from: TrailFrom = { x: 0, y: 0, travelled: 0 };
 /** Who batted the projectile being stepped back this tick (sim/forces/forces.ts `pullLoose`). */
 const bat: Bat = { by: -1 };
 
@@ -212,7 +215,10 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
     if (bat.by >= 0) batted(ctx, p, def, bat.by);
   }
   strike.struck = false;
+  // Where it was as it set off this tick: a trail of smoke (its definition's) is laid along the stretch it flies.
+  if (def.trail && p.dudAt < 0) trailFrom(p, from);
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
+  if (def.trail && p.dudAt < 0) layTrail(ctx, p, def.trail, from);
   // One whose light sears (a spirit's orb: sim/areas/swallow.ts) burns its way through a darkness as it flies.
   if (def.sears && p.dudAt < 0) sear(ctx, { x: p.x, y: p.y, radius: def.sears.radius, power: def.sears.power, carve: searsNow(ctx, p.id, def.sears.every), item: p.item, owner: p.owner });
   // It arms once it has flown far and long enough (a dud's fuze never does) — and holds its field from then.

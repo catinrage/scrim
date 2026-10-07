@@ -13,7 +13,11 @@
  *   side) and full damage to the wall tiles it reaches (nothing breaks yet). Its
  *   backblast (sim/items/backblast.ts): a 6 m cone of hot gas out of the back of
  *   the tube that hurts and shoves anyone behind it — teammates as friendly fire
- *   allows — and that a wall within 3 m behind throws back at the shooter.
+ *   allows — and that a wall within 3 m behind throws back at the shooter. Its
+ *   smoke — the trail along the rocket's first 27 m, the cloud behind the tube —
+ *   is smoke as a grenade's (sim/projectiles/trail.ts: it hides, walls stop it,
+ *   bullets and blasts carve it, it drifts and thins): a few seconds of a thin
+ *   line, thicker by the launcher.
  * - **M32 MGL**: a six-round revolving cylinder, semi-automatic, reloaded
  *   round by round (the shell reload: a press with a round in it cuts it short).
  *   Its 40 mm HE rounds leave at 32 m/s on a low arc solved to come down on the
@@ -85,6 +89,10 @@ export const RPG_ROCKET: ProjectileDef = {
   incoming: 0.4,
   // Shot in the air (by what looks for what flies: sim/projectiles/intercept.ts), its warhead goes off there.
   intercept: "detonate",
+  // Its smoke (sim/projectiles/trail.ts): a thin line that hides what is behind it — a puff 2 m across every 1.8 m
+  // over its first 27 m (15 puffs), 4.5 s each, thinning over the last 1.5 s; by the launcher (its first 4 m) 2.6 m
+  // across and 5.5 s.
+  trail: { area: "rocket-smoke", every: 1.8, reach: 27, radius: 1, life: 4.5, near: { reach: 4, radius: 1.3, life: 5.5 } },
 };
 
 /** The 40 mm HE round: a low ballistic arc, armed from the muzzle (it bursts on any impact), no fuse of its own. */
@@ -160,6 +168,8 @@ export const RPG7: ItemDef = {
       push: 7,
       reflect: { reach: 3, damage: 55, push: 5 },
       deafen: 0.7,
+      // The cloud it leaves behind the tube: 4 m across, 2.2 m back (short of a wall), 5 s (sim/projectiles/trail.ts).
+      smoke: { area: "rocket-smoke", radius: 2, life: 5, at: 2.2 },
     },
   },
   // The PGO-7 optic: one level, most of the speed kept.
