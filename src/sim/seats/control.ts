@@ -31,7 +31,7 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { flyControl, releaseFly } from "../drone/fly";
 import type { DroneEntity } from "../drone/types";
-import { aimInArc, mountWielder, pivotOf, traverse } from "./mount";
+import { aimInArc, mountWielder, pileBrass, pivotOf, traverse } from "./mount";
 import { leaveSeat, moveSeat, placeInSeat, seatedIn, stowHand } from "./seats";
 import { driveControl, releaseDrive } from "../vehicles/drive-control";
 import type { VehicleEntity } from "../vehicles/types";
@@ -144,7 +144,9 @@ function stepMountHands(ctx: SimContext, s: Soldier, e: CrewedEntity, crew: Crew
   m.actionTimer = Math.max(0, m.actionTimer - TICK_DT);
   const w = mountWielder(ctx, e, crew.mounts[index]!, index, s);
   stepReload(ctx, w, m.item, def);
+  const shots = m.shotCount;
   const fired = useHeld(ctx, w, m.item, def, cmd, prev, cycling);
+  pileBrass(m, shots);
   if (!fired) m.fireCooldown = Math.max(0, m.fireCooldown);
   recoverAccuracy(m, def, TICK_DT, fired, m.item);
 }
