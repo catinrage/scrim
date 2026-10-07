@@ -28,8 +28,8 @@
  *
  *   bun desktop/net-check.ts [--cold] [<Chromium switches, the app's own options>]
  *
- * Which app: as desktop/boot-check.ts — the installed one, or `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right
- * after `bun run desktop:build` (copied to C:\Temp\scrim-net-check\app, where both run from; removed afterwards).
+ * Which app: as desktop/boot-check.ts — the check app (`bun run desktop:build:check`), or SCRIM_BOOT_APP_DIR=<folder>
+ * another (copied to C:\Temp\scrim-net-check\app, where both run from; removed afterwards).
  * Each app has a throwaway profile of its own (C:\Temp\scrim-net-check-a, -b): two instances at once, and neither
  * opens the profile the game is played with. SCRIM_NET_PORT names the server's port (default 4478), SCRIM_NET_HOST
  * the address the apps join it by (default localhost; WSL's own address — `hostname -I` — is this machine as another

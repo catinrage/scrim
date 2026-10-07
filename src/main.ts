@@ -179,7 +179,8 @@ async function boot(): Promise<void> {
   const appWindow = bridge ? new DesktopWindow(bridge, (mode, before) => profile.windowChanged(mode, before)) : null;
   const profile: SettingsHost = new SettingsHost(store, { input, root: document.documentElement, window: appWindow });
   profile.start();
-  registerTestDefs(params);
+  // (The shot harness's test-only content, in a build with the harness alone.)
+  if (globalThis.SCRIM_DEBUG_API !== false) registerTestDefs(params);
   // The page's toasts (ui/kit/toast.ts): over whatever screen is up — the menu, a match, its pause menu.
   // (Each effect that is off, and each program that failed under it, has its line in the game's log.)
   const toasts = new KitToasts(document.body);
@@ -279,11 +280,29 @@ async function boot(): Promise<void> {
   // address has no world yet either, and goes on: the server is being asked.)
   if (!session.started && session.screen !== "connecting" && session.screen !== "failed") return;
   track();
-  // The debug API follows the match that runs (the session's): the harness and the console hold one `__scrim`.
-  window.__scrim = createDebugApi(() => session.game, report, session);
   // `&bootshot=<frames>` (dev): the picture that many frames after the page plays, to the dev server too.
   const bootShot = Number(params.get("bootshot") ?? 0);
   if (bootPost && bootShot > 0) postBootShot(r, bootPost, bootShot);
+  // The debug harness, in a build that has one (src/core/debug-gate.ts: the dev server, a check build; never a release —
+  // the bundler cuts all of this out of one): `window.__scrim`, its helpers, what the checks drive the page by.
+  if (globalThis.SCRIM_DEBUG_API !== false) harness(session, r, report, joinScreen, curtain, manual);
+  window.addEventListener("resize", () => r.resize());
+  canvas.addEventListener("webglcontextlost", () => {
+    // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
+    // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
+    // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
+    session.haltOn(new ContextLostError());
+  });
+  canvas.focus({ preventScroll: true });
+}
+
+/**
+ * The debug harness (the shot harness's and the desktop checks' way in; src/core/debug-gate.ts): `window.__scrim`,
+ * following the match that runs (the session's), the page's own helpers under `__scrim.ext`, the renderer's figures.
+ */
+function harness(session: Session, r: Renderer, report: () => BootReport, joinScreen: JoinScreen, curtain: Curtain, manual: boolean): void {
+  // The debug API follows the match that runs (the session's): the harness and the console hold one `__scrim`.
+  window.__scrim = createDebugApi(() => session.game, report, session);
   registerPerfDebug(() => session.game, r);
   // `__scrim.ext.session`: the page's own way from one match to the next, for the scenarios and the console.
   registerDebug("session", {
@@ -308,14 +327,6 @@ async function boot(): Promise<void> {
   // it); `screen()`: what the join screen says (`__scrim.ext.net` is the link's own figures: client/systems/net-graph.ts).
   // `pick(side)`: answer the team pick, as its screen would (a team in play; null: the server's choice).
   registerDebug("server", { status: () => netStatus(session), screen: () => joinScreen.shown, pick: (side: number | null = null) => session.pickSide(side) });
-  window.addEventListener("resize", () => r.resize());
-  canvas.addEventListener("webglcontextlost", () => {
-    // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
-    // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
-    // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
-    session.haltOn(new ContextLostError());
-  });
-  canvas.focus({ preventScroll: true });
 }
 
 boot().catch((err: unknown) => {

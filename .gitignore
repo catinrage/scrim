@@ -4,6 +4,7 @@ node_modules
 # output
 out
 dist
+dist-check
 *.tgz
 
 # screenshots and rendered sounds, when the shot harness or tools/render-sounds.ts is pointed inside the repo

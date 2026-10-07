@@ -34,10 +34,18 @@ import { APP_NAME, ICON_FILE } from "./args";
 import { ICON_SOURCE, iconIco } from "./icon";
 import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { exeDetails, stageApp } from "./stage";
-import { PACKAGED_DIR } from "./windows";
+import { CHECK_PACKAGED_DIR, PACKAGED_DIR } from "./windows";
 
-const DIST = "dist";
-const STAGE = "release/stage";
+/**
+ * `--checks`: package a check app instead (`bun run desktop:build:check`) — the game's check build (dist-check/,
+ * `bun tools/build.ts --checks`: the debug harness in its page, what the desktop checks drive) into
+ * release/check/Scrim-win32-x64. Never installed: a release is what players get (src/core/debug-gate.ts).
+ */
+const checks = process.argv.includes("--checks");
+const DIST = checks ? "dist-check" : "dist";
+const STAGE = checks ? "release/stage-check" : "release/stage";
+const OUT = checks ? "release/check" : "release";
+const PACKAGED = checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
 const ICON_DIR = "release/icon";
 const ICON = `${ICON_DIR}/${ICON_FILE}`;
 
@@ -49,7 +57,7 @@ function giveUp(why: string): never {
 
 // The game's build, by its number: what the app is stamped with.
 const build = parseBuild(await Bun.file(`${DIST}/${BUILD_FILE}`).text().catch(() => null));
-if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build\`; \`bun run desktop:build\` does both)`);
+if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : ""}\` does both)`);
 const SERVER = `${SERVER_DIR}/${SERVER_EXE}`;
 if (!(await Bun.file(SERVER).exists())) giveUp(`no ${SERVER}: build the server program first (\`bun run server:build\`; \`bun run desktop:build\` does all of it)`);
 const electronVersion = ((await Bun.file("node_modules/electron/package.json").json()) as { version: string }).version;
@@ -57,7 +65,7 @@ const { author } = await readPackage();
 
 // What earlier builds left: the stage, the icon, and what was packaged under the app's old name.
 for (const stale of [STAGE, ICON_DIR, LEGACY_PACKAGED_DIR]) await rm(stale, { recursive: true, force: true });
-await stageApp(STAGE, DIST, build).catch((err: unknown) => {
+await stageApp(STAGE, DIST, build, checks).catch((err: unknown) => {
   for (const log of err instanceof AggregateError ? err.errors : []) console.error(log);
   giveUp(err instanceof Error ? err.message : String(err));
 });
@@ -65,7 +73,7 @@ await Bun.write(ICON, iconIco(decodePng(new Uint8Array(await Bun.file(ICON_SOURC
 
 await packager({
   dir: STAGE,
-  out: "release",
+  out: OUT,
   name: APP_NAME,
   platform: "win32",
   arch: "x64",
@@ -78,15 +86,15 @@ await packager({
   ...exeDetails(build, author),
   quiet: true,
 });
-const packaged = await filesUnder(PACKAGED_DIR);
+const packaged = await filesUnder(PACKAGED);
 try {
-  refuseStrangers(PACKAGED_DIR, packaged, PACKAGE_FILES);
+  refuseStrangers(PACKAGED, packaged, PACKAGE_FILES);
 } catch (err) {
   giveUp(err instanceof Error ? err.message : String(err));
 }
 const lacks = lacking(packaged, PACKAGE_REQUIRED);
-if (lacks.length > 0) giveUp(`${PACKAGED_DIR} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
-const size = (await Bun.$`du -sm ${PACKAGED_DIR}`.quiet().text()).split("\t")[0];
-const asar = Bun.file(`${PACKAGED_DIR}/resources/app.asar`).size;
-const server = Bun.file(`${PACKAGED_DIR}/resources/${SERVER_EXE}`).size;
-console.log(`\n  packaged ${PACKAGED_DIR}/ (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB; the server it hosts with, resources/${SERVER_EXE}: ${(server / 1048576).toFixed(1)} MB`);
+if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
+const size = (await Bun.$`du -sm ${PACKAGED}`.quiet().text()).split("\t")[0];
+const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
+const server = Bun.file(`${PACKAGED}/resources/${SERVER_EXE}`).size;
+console.log(`\n  packaged ${PACKAGED}/${checks ? " — a check app (the debug harness in its page): the desktop checks run it" : ""} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB; the server it hosts with, resources/${SERVER_EXE}: ${(server / 1048576).toFixed(1)} MB`);

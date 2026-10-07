@@ -24,8 +24,8 @@
  *
  *   bun desktop/host-check.ts [--cold] [<Chromium switches, the app's own options>]
  *
- * Which app: as desktop/boot-check.ts — the installed one, or `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right
- * after `bun run desktop:build` (copied to C:\Temp\scrim-host-check\app, where both run from; removed afterwards).
+ * Which app: as desktop/boot-check.ts — the check app (`bun run desktop:build:check`), or SCRIM_BOOT_APP_DIR=<folder>
+ * another (copied to C:\Temp\scrim-host-check\app, where both run from; removed afterwards).
  * Each app has a throwaway profile of its own (C:\Temp\scrim-host-check-a, -b). SCRIM_HOST_PORT names the game's port
  * (default 4478: not the usual one, which a server of the owner's may hold); the two reports go to SCRIM_BOOT_PORT and
  * the next (4469, 4470).

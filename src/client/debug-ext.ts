@@ -1,6 +1,7 @@
 /**
  * Per-track debug helpers, exposed as `window.__scrim.ext.<track>` for the shot
- * harness and the console (e.g. `__scrim.ext.effects.explode(20, 10)`). A track
+ * harness and the checks (e.g. `__scrim.ext.effects.explode(20, 10)`), in a build
+ * with the debug harness alone (src/core/debug-gate.ts). A track
  * registers its helpers from its own system's attach(), so nobody edits
  * client/debug.ts to add one.
  *
@@ -29,8 +30,14 @@ function unregister(track: string, helpers: DebugHelpers): void {
   if (EXT[track] === helpers) delete EXT[track];
 }
 
-/** Add (or replace) a track's helpers under `__scrim.ext[track]`. Returns the way to take them out again. */
+const NOTHING = (): void => {};
+
+/**
+ * Add (or replace) a track's helpers under `__scrim.ext[track]`. Returns the way to take them out again. In a build
+ * without the debug harness (a release: src/core/debug-gate.ts) nothing is kept: there is no `__scrim` to reach them.
+ */
 export function registerDebug(track: string, helpers: DebugHelpers): () => void {
+  if (globalThis.SCRIM_DEBUG_API === false) return NOTHING;
   EXT[track] = helpers;
   collecting.at(-1)?.set(track, helpers);
   return () => unregister(track, helpers);
