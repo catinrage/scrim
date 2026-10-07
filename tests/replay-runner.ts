@@ -5,11 +5,16 @@
  *
  *   node replay-runner.mjs <a replay file>
  *
+ * A replay as plain JSON (sim/replay.ts `encodeReplay`), or a replay file as a player or a server keeps one
+ * (`.scrim-replay`: src/replay/tape.ts) — tests/replays-v8.test.ts plays a dedicated server's.
+ *
  * Nothing here is Bun's: `node:fs` and the sim.
  */
 import { readFileSync } from "node:fs";
 import { mapById } from "../src/maps";
-import { engineFingerprint, parseReplay, playReplay, replayProblems, type ReplayResult } from "../src/sim/replay";
+import { TAPE_EXT } from "../src/replay/header";
+import { decodeTape } from "../src/replay/tape";
+import { engineFingerprint, parseReplay, playReplay, replayProblems, type Replay, type ReplayResult } from "../src/sim/replay";
 
 export interface ReplayReport extends ReplayResult {
   /** This engine's fingerprint of the sim (the recording engine's is in the file). */
@@ -19,6 +24,14 @@ export interface ReplayReport extends ReplayResult {
 
 const file = process.argv[2];
 if (!file) throw new Error("usage: replay-runner <a replay file>");
-const replay = parseReplay(readFileSync(file, "utf8"));
+/** The replay a file holds: a tape (its header checked, as the game reads one), or plain JSON. */
+function replayOfFile(path: string): Replay {
+  if (!path.endsWith(TAPE_EXT)) return parseReplay(readFileSync(path, "utf8"));
+  const read = decodeTape(new Uint8Array(readFileSync(path)));
+  if (read.refused !== undefined) throw new Error(read.refused);
+  return read.replay;
+}
+
+const replay = replayOfFile(file);
 const report: ReplayReport = { ...playReplay(replay, mapById), engine: engineFingerprint(), problems: replayProblems(replay) };
 process.stdout.write(`${JSON.stringify(report)}\n`);

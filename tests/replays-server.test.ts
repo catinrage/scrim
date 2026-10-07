@@ -5,8 +5,8 @@
  * a piece at a time and never in a tick's way; a guest fetches only its own unless the operator allows any.
  */
 import { describe, expect, test } from "bun:test";
-import { consoleServer, texts, type TestClient } from "./server-console-fixtures";
-import type { ReplayDisk } from "../server/replays";
+import { texts, type TestClient } from "./server-console-fixtures";
+import { play, shortServer, youOf } from "./server-replay-fixtures";
 import { TapeFetches } from "../src/client/net/tape-fetch";
 import { mapById } from "../src/maps";
 import { toBase64 } from "../src/net/base64";
@@ -14,70 +14,13 @@ import { TAPE_PIECE, type TapeMessage } from "../src/net/protocol";
 import { headerOf, headText, isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
 import { decodeTape } from "../src/replay/tape";
 import { TAPE_RATE, TAPES_RATE, TapeSending } from "../src/server/tape-send";
-import { idleCommand, type Command } from "../src/sim/command";
 import { playReplay } from "../src/sim/replay";
 import { TICK_DT } from "../src/sim/types";
-
-/** A folder of replays in memory: what a server writes and removes, as the disk would hold it. */
-class MemoryDisk implements ReplayDisk {
-  readonly files = new Map<string, Uint8Array>();
-  names(): string[] {
-    return [...this.files.keys()];
-  }
-  head(name: string, most: number): Uint8Array | null {
-    return this.files.get(name)?.slice(0, most) ?? null;
-  }
-  size(name: string): number | null {
-    return this.files.get(name)?.length ?? null;
-  }
-  async read(name: string): Promise<Uint8Array | null> {
-    return this.files.get(name)?.slice() ?? null;
-  }
-  async write(name: string, bytes: Uint8Array): Promise<boolean> {
-    this.files.set(name, bytes.slice());
-    return true;
-  }
-  remove(name: string): boolean {
-    return this.files.delete(name);
-  }
-}
-
-/** A clock of dates that moves a minute a call: every sitting's file has a name of its own. */
-function minutes(): () => Date {
-  let n = 0;
-  return () => new Date(Date.UTC(2026, 9, 7, 20, n++, 0));
-}
-
-/** The soldier the server says `client` is (its first state that names one). */
-function youOf(client: TestClient): number {
-  const said = client.inbox.find((m) => m.t === "state" && m.you !== undefined);
-  if (!said || said.t !== "state") throw new Error("the server never said who the client is");
-  return said.you!;
-}
-
-/** A player who runs, turns and fires, by the tick — and says how old its picture was (lag compensation's rewind). */
-function playerCommand(step: number): Command {
-  return { ...idleCommand(Math.atan2(Math.sin(step * 0.02), Math.cos(step * 0.015))), moveX: Math.cos(step * 0.011) > 0 ? 1 : -1, moveY: step % 180 < 90 ? 0 : 0.7, buttons: step % 50 < 12 ? 1 : 0 };
-}
-
-/** A server whose matches are short (`seconds` of Team Deathmatch), its folder in memory. */
-function shortServer(seconds = 6, config: Record<string, unknown> = {}) {
-  const disk = new MemoryDisk();
-  const server = consoleServer({ mode: "tdm", map: "dust-yard", bots: "2v2", minutes: seconds / 60, ...config }, { replayDisk: () => disk, date: minutes() });
-  return { ...server, disk };
-}
-
-/** Real seconds pass while `client` drives its soldier: its commands stamped for each tick the server makes next. */
-function play(server: ReturnType<typeof shortServer>, client: TestClient, seconds: number): void {
-  const me = youOf(client);
-  const match = server.dedicated.match;
-  for (let t = 0; t < seconds - 1e-9; t += TICK_DT) {
-    const tick = match.steps + 1;
-    client.send({ t: "cmd", tick, commands: [[me, playerCommand(tick)]], seen: tick - 3 });
-    server.tick(TICK_DT * 1000);
-    server.dedicated.advance(TICK_DT);
-  }
-}
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { replayDisk } from "../server/replay-disk";
+import { ServerReplays } from "../server/replays";
 
 /** Every piece of a replay file `client` was sent, put together. */
 function fetched(client: TestClient): { readonly fetches: TapeFetches; readonly pieces: TapeMessage[] } {
@@ -283,3 +226,36 @@ describe("a replay file on its way to a client", () => {
     expect(headerOf(headText(new Uint8Array(0)))).toBeNull();
   });
 });
+
+describe("the server's folder", () => {
+  test("only a name the server makes is ever a path; a file that is no replay is not listed, whatever its name", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "scrim-server-replays-"));
+    try {
+      const disk = replayDisk(dir);
+      expect(await disk.write("../evil.scrim-replay", new Uint8Array(3))).toBe(false);
+      expect(await disk.write("notes.txt", new Uint8Array(3))).toBe(false);
+      expect([disk.remove("../replays"), disk.size("/etc/passwd"), await disk.read("..\\x.scrim-replay")]).toEqual([false, null, null]);
+      // What lies in the folder already: a stray file, a replay's name over no replay, and a replay.
+      await writeFile(join(dir, "notes.txt"), "hello");
+      await writeFile(join(dir, "20261001-120000-dm-dust-yard.scrim-replay"), "no header here");
+      const server = shortServer(3);
+      play(server, server.join("Ada"), 3.5);
+      await server.dedicated.replays.settled();
+      const [[name, bytes]] = [...server.disk.files];
+      await writeFile(join(dir, name!), bytes!);
+      const replays = new ServerReplays(disk, { keep: () => 5, log: () => {} });
+      expect(replays.all.map((t) => t.name)).toEqual([name]);
+      expect([replays.find("../../etc/passwd"), replays.find("notes"), replays.find("1")?.name]).toEqual([null, null, name]);
+      expect(await replays.read(replays.all[0]!)).toEqual(bytes!);
+      // Written by the server: a name of its own making, in the folder and nowhere else.
+      const header = replays.all[0]!.header;
+      const made = replays.write(bytes!, { ...header, date: "2026-10-07T21:00:00Z" }, null, new Set(["a"]));
+      await replays.settled();
+      expect(made).toBe("20261007-210000-tdm-dust-yard.scrim-replay");
+      expect((await readdir(dir)).sort()).toEqual([made, name, "20261001-120000-dm-dust-yard.scrim-replay", "notes.txt"].sort());
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
