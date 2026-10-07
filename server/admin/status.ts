@@ -48,7 +48,9 @@ export function printStatus(c: AdminContext): void {
   const addresses = caller.operator;
   c.head(`"${settings.name}"`);
   c.row("version", `Scrim ${buildLabel(BUILD)} · protocol ${PROTOCOL}`);
-  if (addresses) c.row("address", `${config.host}:${config.port}${config.udp === null ? "" : `, datagrams on UDP ${config.udp === 0 ? config.port : config.udp}`}`);
+  const port = host.listening?.port ?? config.port;
+  const udp = host.listening ? host.listening.udp : config.udp === null ? null : config.udp === 0 ? config.port : config.udp;
+  if (addresses) c.row("address", `${config.host}:${port}${udp === null ? ", no datagram lane" : `, datagrams on UDP ${udp}`}`);
   c.row("map", `${mapById(host.map).name} (${host.map}) · ${mode.name} (${mode.id})`);
   c.row("score", scoreOf(sim));
   c.row("time", `${timeOf(sim)}${match.timeScale === 0 ? " · paused" : ""}`);

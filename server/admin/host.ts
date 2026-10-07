@@ -50,6 +50,8 @@ export interface AdminHost {
   readonly map: string;
   /** The addresses kept out (`ban`). */
   readonly bans: Bans;
+  /** The ports it listens on, once it does (null: not known — a test's server; its configuration's then). */
+  readonly listening: { readonly port: number; readonly udp: number | null } | null;
   /** Seats a side, by team: bots until a player takes one's place (`bot.quota`, `bot.add`, `bot.kick`). */
   readonly seats: readonly number[];
   /** A line of the server's log. */

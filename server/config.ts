@@ -129,6 +129,9 @@ export interface ServerConfig {
   readonly udpLoss: number;
   /** What a state sent as a datagram is made against (server/sending.ts `ServerOptions.bases`). */
   readonly bases: "expected" | "acknowledged";
+  // appended (M9: the server's console — server/admin/, server/terminal.ts)
+  /** Its standard input is its console (true), or never read as one (false); null: it is when that input is a terminal and the server no child that stops with its parent. */
+  readonly console: boolean | null;
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
@@ -158,6 +161,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   udp: 0,
   udpLoss: 0,
   bases: "expected",
+  console: null,
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -188,16 +192,20 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--udp": "udp",
   "--udp-loss": "udpLoss",
   "--bases": "bases",
+  "--console": "console",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
-               [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--stop-with-parent] [--hosted]
+               [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--console[=off]] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
+
+Its console (server/README.md lists every command and variable): typed at its terminal (--console reads a pipe too;
+--console=off never), by its operator in the game's console, or by rcon. server.cfg beside it runs as it starts.
 
 ${ruleUsage(DEFAULT_CONFIG.mode)}`;
 
@@ -422,6 +430,14 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (from.bases === "expected" || from.bases === "acknowledged") bases = from.bases;
     else bad("bases", 'what a datagram\'s state is made against ("expected" or "acknowledged")');
   }
+  // (Its console: asked for, refused, or — nothing said — its terminal's when it has one.)
+  let reads: boolean | null = d.console;
+  if (from.console !== undefined && from.console !== null) {
+    if (from.console === true || from.console === "true" || from.console === "on") reads = true;
+    else if (from.console === false || from.console === "false" || from.console === "off") reads = false;
+    else bad("console", 'true or false ("off": never)');
+  }
+  if (reads === true && (hosted || flag("stopWithParent"))) errors.push("console: a server that stops with its parent has its input for that: it reads no console from it");
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -449,6 +465,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     udp,
     udpLoss,
     bases,
+    console: reads,
   };
   return { config, errors };
 }

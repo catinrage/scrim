@@ -138,6 +138,8 @@ export class Dedicated implements AdminHost {
   private readonly links = new Map<SeatView, Link>();
   readonly settings: ServerSettings;
   readonly bans = new Bans();
+  /** The ports it listens on (server/main.ts says, once it does). */
+  listening: { readonly port: number; readonly udp: number | null } | null = null;
   /** The clients' console lines (server/admin/remote.ts), run between two ticks. */
   private readonly remote: RemoteConsole;
   /** What the console does to the match's time: a restart asked for, a pause, the sides kept through a change of map (server/match-clock.ts). */
