@@ -26,6 +26,7 @@ import { FixedStep } from "./loop";
 import type { OwnPose } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
+import type { ServerConsole } from "./net/server-console";
 
 export interface SimDriver {
   /** The sim as the client reads it: its state and its queries (sim/view.ts). */
@@ -135,6 +136,9 @@ export interface SimDriver {
    */
   readonly latency?: ReadonlyMap<number, number>;
   readonly latencySaid?: number;
+  // appended (M9: the server's console — client/net/server-console.ts)
+  /** The match's server's console, as this client reaches it: a line run there, what the server said to everyone. Absent: none (a sim stepped in the page). */
+  readonly admin?: ServerConsole;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

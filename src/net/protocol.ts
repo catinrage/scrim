@@ -92,6 +92,18 @@
  * fewer people, then fewer bodies). A side that is full, or a pick in a match
  * with no sides, is refused in words the player can read: the client waits
  * on, and says `ready` again.
+ *
+ * **The server's console** (M9: server/admin/). A client may send its
+ * server a line of the console (`console`): the server runs it as that
+ * client may — its operator anything, a guest `status` and `help` — or,
+ * with an `rcon` word, as whoever knows the server's admin token (judged
+ * there, a few tries a minute) — and answers with the lines it printed
+ * (`console`, under the line's `seq`). The server speaks to everyone in
+ * `say` (its console's `say`, and what it does to the match: a restart
+ * coming, a pause), and says what it says of itself again when that
+ * changes (`server`: its name, its cheats). A hello may carry the server's
+ * password (`JoinMessage.password`): a server that has one refuses a client
+ * without it, as it refuses an address its operator banned.
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -104,9 +116,10 @@ import type { StatePatch } from "./delta";
  * and repeated, how they arrive. 3: joining a server elsewhere — a client's `hello`, `ready`, `you`. 4: the team
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
  * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
- * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`.)
+ * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the server's console —
+ * `console` both ways, `say`, `server`; a hello's `password`.)
  */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -186,7 +199,23 @@ export interface EchoedMessage {
   readonly key: number;
 }
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage;
+// appended (M9: the server's console — see the header)
+/**
+ * A line for the server's console, as it was typed (see the header): run as this client may, or — `rcon`, the word it
+ * was given — as the server's operator, when that is its admin token. Its output comes back under `seq`.
+ */
+export interface ConsoleRequest {
+  readonly t: "console";
+  /** The client's number for it: the answer's. */
+  readonly seq: number;
+  readonly line: string;
+  readonly rcon?: string;
+}
+
+/** The longest line a console request carries (characters): more is no line of the console. */
+export const CONSOLE_LINE_MOST = 512;
+
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | ConsoleRequest;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;
@@ -202,6 +231,9 @@ export interface JoinMessage {
   readonly name: string;
   /** The word that makes it the match's operator, on a server that has one (its config's admin token). */
   readonly token?: string;
+  // appended (M9: the server's console — `sv.password`)
+  /** The server's password, on a server that has one (its operator's `sv.password`): without it a client is refused. */
+  readonly password?: string;
 }
 
 /** Why a server would not let a client in. */
@@ -215,7 +247,12 @@ export type RefusalReason =
   /** What it said first was no hello. */
   | "hello"
   /** The server is closing. */
-  | "closing";
+  | "closing"
+  // appended (M9: the server's console)
+  /** The server has a password, and the client gave none, or another (`sv.password`). */
+  | "password"
+  /** Its address is banned from the server (`ban`). */
+  | "banned";
 
 /** A server's door would not let the client in: why, in words the player can read. The link closes after it. */
 export interface RefusedMessage {
@@ -233,6 +270,9 @@ export interface ServerInfo {
   /** Players in it now, and at most. */
   readonly players: number;
   readonly maxPlayers: number;
+  // appended (M9: the server's console — `sv.cheats`)
+  /** The sandbox's tools are everyone's, where the match's mode has them (`sv.cheats`); absent: only its operator's. */
+  readonly cheats?: boolean;
 }
 
 /** How a side of a match stands, as a client that waits is told it (the team pick: see the header). */
@@ -370,4 +410,34 @@ export interface LatencyMessage {
   readonly of: readonly (readonly [id: number, ms: number])[];
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage;
+// appended (M9: the server's console — see the header)
+/** One line of a console's output: what it is (how a console prints it), its text, and — a row — the name before it. */
+export interface ConsoleLine {
+  readonly kind: "say" | "row" | "head" | "warn" | "error";
+  readonly text: string;
+  readonly name?: string;
+}
+
+/** What the server's console answered a client's line (`ConsoleRequest.seq`): the lines it printed, in order. */
+export interface ConsoleMessage {
+  readonly t: "console";
+  readonly n: number;
+  readonly seq: number;
+  readonly lines: readonly ConsoleLine[];
+}
+
+/** The server speaks to everyone: its console's `say`, or what it does to the match (a restart coming, a pause) — a line of the HUD's feed. */
+export interface SayMessage {
+  readonly t: "say";
+  readonly n: number;
+  readonly text: string;
+}
+
+/** What the server says of itself has changed (its name, its cheats): this, from now on. */
+export interface InfoMessage {
+  readonly t: "server";
+  readonly n: number;
+  readonly server: ServerInfo;
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage;

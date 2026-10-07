@@ -228,6 +228,13 @@ function cleanKnobs(raw: unknown): Record<string, number> | null {
  */
 export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund"]);
 
+/**
+ * The sandbox's tools, as actions (appended, M9): what a server's `sv.cheats` lets a guest ask too, where the mode in
+ * play has the tools (server/acting.ts) — of its own soldier, where one is named. Nobody else's body, the roster, the
+ * rules and the match itself stay the operator's.
+ */
+export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather"]);
+
 /** A joining soldier's fields, checked (null: not a soldier that can join). */
 function cleanJoin(raw: unknown): JoinInit | null {
   if (!raw || typeof raw !== "object") return null;

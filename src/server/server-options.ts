@@ -2,7 +2,7 @@
  * What a match's server is made with (server/match-server.ts `MatchServer`): what each client is sent and how, what
  * happens as one comes in or leaves, a replay recorded or played, the host's clock, lag compensation.
  */
-import type { ServerInfo, SidesInfo } from "../net/protocol";
+import type { ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
@@ -90,4 +90,13 @@ export interface ServerOptions {
    * (`CommandsMessage.seen`); the sim holds that to its cap. Default: on. False: every shot is judged at the present.
    */
   readonly compensate?: boolean;
+  // appended (M9: the server's console — server/admin/)
+  /**
+   * A client sent a line for the server's console (net/protocol.ts `ConsoleRequest`; its shape checked, nothing more:
+   * whoever hosts the console judges who may run what). Heard between two ticks, inside the match's own turn: it is
+   * run once that is over (a line may restart the match, or close it). Absent: a line is dropped.
+   */
+  readonly console?: (seat: SeatView, request: ConsoleRequest) => void;
+  /** The server's cheats are on (`sv.cheats`): a guest may use the sandbox's tools too, where the mode has them (server/acting.ts). Absent: never. */
+  readonly cheats?: () => boolean;
 }

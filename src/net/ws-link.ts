@@ -47,6 +47,11 @@ export const CLOSE = {
   Silent: 4004,
   /** The match's host ended it: a game hosted from the desktop app goes with its host (server/config.ts `hosted`). */
   HostEnded: 4005,
+  // appended (M9: the server's console)
+  /** The server's operator put the client out (`kick`, `ban`): the reason, its words. */
+  Kicked: 4006,
+  /** The server is changing its map (`changelevel`): the client joins it again, at once, on the new one. */
+  Changing: 4007,
   /** A message too large. */
   TooBig: 4009,
 } as const;

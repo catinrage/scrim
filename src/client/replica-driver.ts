@@ -70,6 +70,7 @@ import type { AheadPose } from "./net/prediction-stand-ins";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 import { Asks } from "./replica-asks";
 import { PREDICTED } from "./net/prediction-events";
+import { ServerConsole } from "./net/server-console";
 import type { ListenServer, ReplicaOptions } from "./replica-options";
 
 export { PREDICTED } from "./net/prediction-events";
@@ -104,6 +105,8 @@ export class ReplicaDriver implements SimDriver {
   readonly latency = new Map<number, number>();
   /** How often the server has said them (whoever prints them sees a new word by it). */
   latencySaid = 0;
+  /** The server's console, as this client reaches it (`SimDriver.admin`: client/net/server-console.ts): a line run there, what it said to everyone. */
+  readonly admin: ServerConsole;
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
   /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
@@ -176,6 +179,7 @@ export class ReplicaDriver implements SimDriver {
       send: (message) => this.link.send(this.acked(message), "unreliable"),
       hear: (said) => this.hearOwn(said),
     };
+    this.admin = new ServerConsole((message) => this.link.send(message));
     link.receive((message, lane) => this.take(message, lane));
   }
 
@@ -488,6 +492,8 @@ export class ReplicaDriver implements SimDriver {
       this.latencySaid++;
       return;
     }
+    // The server's console: a line's output, a word to everyone, what it says of itself (client/net/server-console.ts).
+    if (message.t === "console" || message.t === "say" || message.t === "server") return this.admin.take(message);
     if (message.t === "sides") {
       // How the sides stand now — and, the side asked for refused, the client waits on: it may say it is ready again.
       this.sides = { pick: message.pick, sides: message.sides, ...(message.refused !== undefined ? { refused: message.refused } : {}) };
@@ -508,6 +514,7 @@ export class ReplicaDriver implements SimDriver {
     this.sides = message.sides ?? null;
     this.scale = this.loop.timeScale = message.scale;
     this.step = message.step;
+    this.admin.info = message.server ?? null;
     if (this.timed) this.timeline = new Timeline(this.o.predict !== false ? new Prediction(replica) : null, message.step, message.scale, this.now());
   }
 

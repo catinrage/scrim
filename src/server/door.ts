@@ -16,6 +16,9 @@
  *   the match's operator; with no token configured nobody is. The operator
  *   is let in whatever the room: guests that fill a server do not keep out
  *   whoever runs it (a game hosted from the app always has its host).
+ * - **Kept out** (M9: the server's console): an address its operator banned
+ *   (`banned`), and — on a server with a password (`sv.password`) — a hello
+ *   that does not carry it. The operator's token lets its client in either way.
  *
  * Plain TypeScript, no socket and no clock: a link's end in, a verdict out
  * (the tests knock over a loopback); whoever hosts it hands in the timer a
@@ -62,6 +65,11 @@ export interface DoorOptions {
   readonly helloWaitMs?: number;
   /** How a wait is timed (the host's timer): returns the way to call it off. Absent: a client that says nothing is waited for as long as its link is open. */
   readonly later?: (fn: () => void, ms: number) => () => void;
+  // appended (M9: the server's console)
+  /** The server's password ("" or absent: none): a hello must carry it, but the operator's. */
+  readonly password?: () => string;
+  /** The address this link came from is banned (`ban`): it is refused, but the operator. */
+  readonly banned?: () => boolean;
 }
 
 /** A client let in: its player's name, and whether it runs the match. */
@@ -76,14 +84,14 @@ const hex = (n: number): string => (n >>> 0).toString(16).toUpperCase().padStart
 const refuse = (reason: RefusalReason, message: string): Verdict => ({ refused: { t: "refused", reason, message } });
 
 /** Are the two words the same? Compared whole whatever they hold, so the time it takes says nothing of where they differ. */
-function sameWord(a: string, b: string): boolean {
+export function sameWord(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i % Math.max(1, b.length));
   return diff === 0;
 }
 
 /** What a server makes of a client's first message (see the header). */
-export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing">): Verdict {
+export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing" | "password" | "banned">): Verdict {
   const m = message as Partial<JoinMessage> | null;
   if (!m || typeof m !== "object" || m.t !== "hello" || typeof m.protocol !== "number") return refuse("hello", "The server did not understand this game: it is not a version it knows.");
   if (o.closing?.()) return refuse("closing", "The server is shutting down.");
@@ -96,7 +104,12 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
   }
   const token = o.adminToken ?? "";
   const operator = token !== "" && typeof m.token === "string" && sameWord(m.token, token);
-  // (The token is judged first: the match's operator comes in whatever the room.)
+  // (The token is judged first: the match's operator comes in whatever the room, the ban or the password.)
+  if (!operator && o.banned?.()) return refuse("banned", "You are banned from this server.");
+  const password = o.password?.() ?? "";
+  if (!operator && password !== "" && !(typeof m.password === "string" && sameWord(m.password, password))) {
+    return refuse("password", typeof m.password === "string" && m.password !== "" ? "The password is wrong." : "This server asks for a password.");
+  }
   if (!operator && !o.room()) return refuse("full", "The server is full.");
   return { admitted: { name: cleanName(m.name), operator } };
 }
