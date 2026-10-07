@@ -3,13 +3,14 @@
  * the screen — whom its camera follows ("Spectating · Ada", her side) or "Free camera", the match's rule ("Team only"),
  * the one followed as CS shows them (health ✚, armour ◈ where its side is told it, the weapon in hand), and the keys
  * (next, previous, the free camera and back; in the free camera, move, faster, zoom). Where the dead watch nobody
- * (the rule None) a single line says what they wait for — "Waiting for the next round" — over the darkened screen;
- * a respawn's own prompt says its time (ui/hud-view.ts).
+ * (the rule None) and wait for the next round, a single line says so — "Waiting for the next round" — over the
+ * darkened screen; a respawn's own prompt says its time (ui/hud-view.ts). In a mode with respawns, once the respawn is
+ * ready the key it shares with the free camera's (Space) says Respawn.
  *
  * The keys are printed by action (`spectateNext` …: core/bindings.ts), not by label: they share their keys with
  * play's, and are rebound apart from them. In the HUD's own print and icons (css/spectate.css).
  */
-import { DEFAULT_BINDINGS, firstToken, tokenLabel, type BindableAction, type Bindings } from "../core/bindings";
+import { DEFAULT_BINDINGS, firstToken, tokenLabel, tokensOf, type BindableAction, type Bindings } from "../core/bindings";
 import { escapeHtml, fromHtml, show, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
 
@@ -43,6 +44,8 @@ export interface SpectateModel {
   readonly canFree: boolean;
   /** The line of a wait with nobody to watch ("" when the respawn's prompt has the screen). */
   readonly waiting: string;
+  /** The respawn is ready: its key brings the player back (and Space, where it shares it, is no longer the free camera's). */
+  readonly respawn: boolean;
 }
 
 /** The label of `action`'s first key (or mouse button, or wheel step) — "—" with none. */
@@ -59,16 +62,17 @@ const ARMOUR_ICON = `<svg class="vital-icon" viewBox="0 0 24 24" aria-hidden="tr
 /** Health at or below this shows red, as the HUD's own. */
 const LOW_HP = 30;
 
-/** The keys' line for `m`. */
+/** Do actions `a` and `c` share a key? */
+const shareKey = (b: Bindings, a: BindableAction, c: BindableAction): boolean => tokensOf(b[a]).some((t) => tokensOf(b[c]).includes(t));
+
+/** The keys' line for `m`: the free camera's key says what it does now — or, the respawn ready on the same key, the respawn. */
 function keysLine(m: SpectateModel, b: Bindings): string {
   const out: string[] = [];
-  if (m.mode === "free") {
-    out.push(hint(`${keyOf(b, "up")} ${keyOf(b, "left")} ${keyOf(b, "down")} ${keyOf(b, "right")}`, "Move"), hint(keyOf(b, "spectateFast"), "Faster"), hint("Wheel", "Zoom"));
-    out.push(hint(keyOf(b, "spectateMode"), "Follow"));
-    return out.join("");
-  }
-  if (m.more) out.push(hint(keyOf(b, "spectateNext"), "Next"), hint(keyOf(b, "spectatePrev"), "Previous"));
-  if (m.canFree) out.push(hint(keyOf(b, "spectateMode"), "Free camera"));
+  if (m.mode === "free") out.push(hint(`${keyOf(b, "up")} ${keyOf(b, "left")} ${keyOf(b, "down")} ${keyOf(b, "right")}`, "Move"), hint(keyOf(b, "spectateFast"), "Faster"), hint("Wheel", "Zoom"));
+  else if (m.more) out.push(hint(keyOf(b, "spectateNext"), "Next"), hint(keyOf(b, "spectatePrev"), "Previous"));
+  const camera = m.mode === "free" ? "Follow" : m.canFree ? "Free camera" : "";
+  if (camera && !(m.respawn && shareKey(b, "spectateMode", "respawn"))) out.push(hint(keyOf(b, "spectateMode"), camera));
+  if (m.respawn) out.push(hint(keyOf(b, "respawn"), "Respawn"));
   return out.join("");
 }
 

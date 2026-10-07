@@ -123,11 +123,17 @@ export class CommandSampler {
   plan: BuildOrder | null = null;
   /** The wheel turns the plan held up, not the weapon in hand: its next and prev are not the command's. */
   planTurns = false;
+  /**
+   * Down, and the respawn not ready yet (client/dead-watch.ts `respawnReady`): the respawn key's press is not the
+   * command's — the sim would not take it yet, and the spectator's key may share it (Space: the free camera,
+   * client/systems/spectate.ts), so one press never does both.
+   */
+  respawnHeld = false;
 
   /** Latch this frame's presses (call once per rendered frame, before stepping). */
   latch(input: InputSource): void {
     if (!this.enabled) return;
-    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit)) this.latched |= bit;
+    for (const [action, bit] of BUTTON_ACTIONS) if (input.pressed(action) && !this.toggled(bit) && !this.turnsPlan(bit) && !(bit === BUTTON.Respawn && this.respawnHeld)) this.latched |= bit;
     for (const [action, slot] of SLOT_ACTIONS) if (input.pressed(action)) this.latchedSlot = slot;
     this.latchGear(input);
     if (this.crouchToggle && input.pressed("crouch")) this.crouched = !this.crouched;

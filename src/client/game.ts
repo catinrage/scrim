@@ -49,7 +49,7 @@ import { FrameBuilder } from "./frame-builder";
 import type { GameInput, GameOptions, StepTimer } from "./game-options";
 import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
-import { DeadWatch } from "./dead-watch";
+import { DeadWatch, respawnReady } from "./dead-watch";
 import type { WatchAsk } from "../sim/perception/watch";
 import type { SimDriver } from "./driver";
 import { followLevel } from "./level-follow";
@@ -577,6 +577,9 @@ export class Game implements ClientContext {
       this.aimOverride = watching.aim(this.local.pose());
     }
     this.local.aiming.update(this, realSeconds, this.local.pose(), this.driver.alpha);
+    // Down, the respawn key is the command's only once the respawn is ready: before, Space is the spectator's.
+    const down = watching ? undefined : this.sim.soldier(this.localId);
+    this.controls.respawnHeld = down !== undefined && !down.alive && !respawnReady(this.sim, down);
     this.controls.latch(input);
     // What the settings ask of the match (a change is an action, once); the weather shown is the sim's, eased by its ticks.
     this.requests.follow();

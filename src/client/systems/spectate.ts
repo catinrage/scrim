@@ -13,8 +13,10 @@
  *   nearest the camera, the bodies any of them sees drawn; under Everyone nothing is hidden.
  * - **The picture** has its colour back (the death's drain says the player fell; what it watches is the game, a trace
  *   of the drain left: `WATCH_DRAIN`), and the picture's fog is drawn from the watched soldier's eye, on its screen.
- * - **Nobody to watch** (the rule None, or nobody left it may follow): the camera stays on its fallen body, the screen
- *   darkens, and the bar says what it waits for.
+ * - **Nobody to watch** (the rule None, or nobody left it may follow): the camera stays on its fallen body; where it
+ *   waits for the next round the screen darkens and the bar says so — a respawn's wait keeps today's view and prompt.
+ * - **Space** in a mode with respawns: the free camera and back until the respawn is ready, the respawn from then on
+ *   (client/dead-watch.ts `respawnReady`) — never both at one press; the bar's hint says which.
  * - **The bar** (ui/spectate-bar.ts): whom, the rule, the one watched's health and weapon, the keys.
  *
  * Alive again the camera is its own. Not a match that is watched, not played (client/spectate.ts: a replay's bar and
@@ -34,7 +36,7 @@ import type { KnownSoldier } from "../../sim/known";
 import { heldIcon } from "../../ui/format";
 import { SpectateBar, type FollowedModel, type SpectateModel } from "../../ui/spectate-bar";
 import { registerDebug } from "../debug-ext";
-import type { DeadWatch } from "../dead-watch";
+import { respawnReady, type DeadWatch } from "../dead-watch";
 import { FreeCamera } from "../free-camera";
 import type { Pose } from "../interpolate";
 import { teamCss } from "../looks/team-looks";
@@ -75,12 +77,15 @@ export function spectateSystem(): ClientSystem {
     held = known = wasFree = false;
   };
 
-  /** The keys, while the controls are the player's (no menu holds them). */
-  const steer = (ctx: ClientContext, dw: DeadWatch): void => {
+  /**
+   * The keys, while the controls are the player's (no menu holds them). Space (the free camera) gives way to the
+   * respawn once that is ready, where they share the key: one press never does both (client/controls.ts `respawnHeld`).
+   */
+  const steer = (ctx: ClientContext, dw: DeadWatch, respawns: boolean): void => {
     const input = ctx.input;
     const step = (input.pressed("spectateNext") ? 1 : 0) - (input.pressed("spectatePrev") ? 1 : 0);
     if (step !== 0) dw.set(nextWatched(mates, dw.ask.follow, step), false);
-    else if (input.pressed("spectateMode")) {
+    else if (input.pressed("spectateMode") && !(respawns && input.pressed("respawn"))) {
       if (dw.now.free) dw.set(dw.ask.follow, false);
       else if (freeCameraOf(ctx.sim.state)) dw.set(dw.ask.follow, true);
     }
@@ -162,7 +167,8 @@ export function spectateSystem(): ClientSystem {
       const st = ctx.sim.state;
       watchable(st, me, mates);
       const live = ctx.controlsLive ?? true;
-      if (live) steer(ctx, dw);
+      const respawns = respawnReady(ctx.sim, me);
+      if (live) steer(ctx, dw, respawns);
       resolveWatch(st, me, dw.ask, dw.now);
       // What it follows now is what it asks for (the server's "next after" is then the client's); a free camera the
       // rule took away is asked for no more.
@@ -170,23 +176,25 @@ export function spectateSystem(): ClientSystem {
       else if (dw.ask.free && !dw.now.free) dw.set(dw.ask.follow, false);
       dw.tell(ctx);
       const waiting = !dw.now.free && dw.now.follow < 0;
-      dim = waiting ? Math.min(WAIT_DARK.level, dim + WAIT_DARK.rate * frame.realDt) : Math.max(0, dim - WAIT_DARK.rate * 2 * frame.realDt);
+      // Darkened only where the dead wait for the next round: a respawn's wait keeps the fallen body's view as it is,
+      // with its own prompt and timer (ui/hud-view.ts).
+      const forRound = respawnDelayOf(ctx.sim, me) === null;
+      dim = waiting && forRound ? Math.min(WAIT_DARK.level, dim + WAIT_DARK.rate * frame.realDt) : Math.max(0, dim - WAIT_DARK.rate * 2 * frame.realDt);
       const rule = SPECTATE_RULE ? formatRule(SPECTATE_RULE, spectateOf(st)) : "";
       if (waiting) {
         if (held) release(ctx);
-        // (A respawn's own prompt says its time: ui/hud-view.ts.)
-        model = { mode: "none", rule, followed: null, more: false, canFree: false, waiting: respawnDelayOf(ctx.sim, me) === null ? WAITING : "" };
+        model = { mode: "none", rule, followed: null, more: false, canFree: false, waiting: forRound ? WAITING : "", respawn: respawns };
         return;
       }
       const canFree = freeCameraOf(st);
       if (dw.now.free) {
         freeFrame(ctx, frame, live);
-        model = { mode: "free", rule, followed: null, more: mates.length > 0, canFree, waiting: "" };
+        model = { mode: "free", rule, followed: null, more: mates.length > 0, canFree, waiting: "", respawn: respawns };
         return;
       }
       followFrame(ctx, frame, dw.now.follow);
       const s = ctx.sim.soldier(dw.now.follow);
-      model = { mode: "follow", rule, followed: s ? followedModel(ctx, me, s) : null, more: mates.length > 1, canFree, waiting: "" };
+      model = { mode: "follow", rule, followed: s ? followedModel(ctx, me, s) : null, more: mates.length > 1, canFree, waiting: "", respawn: respawns };
     },
     draw(ctx, frame, out) {
       if (dim > 0) out.post.fade = Math.max(out.post.fade, dim);

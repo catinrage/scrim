@@ -8,7 +8,22 @@
  *
  * Nothing of it is the match's: no action, no state, nothing in a replay.
  */
+import type { SimRead } from "../sim/context";
+import type { KnownSoldier } from "../sim/known";
 import { NO_ASK, newWatching, type WatchAsk, type Watching } from "../sim/perception/watch";
+import { MIN_DEAD_TIME } from "../sim/respawn";
+import { modeHurries, respawnDelayOf } from "../sim/teams/modes";
+
+/**
+ * Soldier `me`, down, may be back now at a press of the respawn key (Space): its mode brings it back by a wait, lets it
+ * cut the wait short (`GameModeDef.hurry`), and the fall has played (sim/respawn.ts `stepDead`, ui/format.ts
+ * `respawnModel`). Until then Space is the spectator's (the free camera); from then on it respawns.
+ */
+export function respawnReady(ctx: SimRead, me: Readonly<KnownSoldier>): boolean {
+  if (me.alive || me.respawnTimer === undefined || me.respawnTimer < 0) return false;
+  const delay = respawnDelayOf(ctx, me);
+  return delay !== null && modeHurries(ctx.state.mode.id) && delay - me.respawnTimer >= MIN_DEAD_TIME;
+}
 
 export class DeadWatch {
   /** What the player asks: the one it follows (-1: nobody named yet — the first it may), or its free camera. */
