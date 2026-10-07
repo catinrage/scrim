@@ -36,6 +36,11 @@
   display: none;
 }
 
+/* The sandbox's rule chips sit where it prints, under the mode's bar: they step aside while it is up. */
+#ui:has(> .link-notice:not([hidden])) .hud-status {
+  visibility: hidden;
+}
+
 /* The pool of shade: it reads over bright sand and over the night alike. */
 .link-notice::before {
   content: "";
