@@ -216,19 +216,26 @@ describe("what a server does not trust", () => {
   });
 
   test("one address has so many links open at once: past them an upgrade is refused, and a link that closes makes room", async () => {
-    const h = testHost({ perAddress: 3 });
-    const first = [0, 1, 2].map(() => wsClient<Note, Note>(h.url));
-    await until(() => h.links.length === 3 && first.every((c) => c.connected), "three links");
-    const fourth = new WebSocket(h.url);
+    // (This machine's own address is not held to it: the links come from another, as a proxy the server trusts says.)
+    const h = testHost({ perAddress: 3, trustedProxy: "127.0.0.1" });
+    const from = (address: string): WebSocket => new WebSocket(h.url, { headers: { "x-forwarded-for": address } } as never);
+    const first = [0, 1, 2].map(() => from("203.0.113.7"));
+    await until(() => h.links.length === 3, "three links");
+    expect(h.links.every((l) => l.peer.address === "203.0.113.7")).toBe(true);
+    const fourth = from("203.0.113.7");
     let refused = false;
     fourth.onerror = () => void (refused = true);
     fourth.onclose = () => void (refused = true);
     await until(() => refused, "the fourth refused");
     expect(h.host.links).toBe(3);
+    // Another address has its own.
+    from("198.51.100.2");
+    await until(() => h.host.links === 4, "another address");
     first[0]!.close();
-    await until(() => h.host.links === 2, "one closed");
-    const again = wsClient<Note, Note>(h.url);
-    await until(() => again.connected && h.host.links === 3, "room again");
+    await until(() => h.host.links === 3, "one closed");
+    from("203.0.113.7");
+    await until(() => h.host.links === 4, "room again");
+    for (const ws of first) ws.close();
   });
 
   test("what is no frame closes the link, whichever end it reaches", async () => {

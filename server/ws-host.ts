@@ -16,7 +16,8 @@
  * - **how many links from one address** (`perAddress`): past that many open
  *   at once an upgrade is answered 429 — one stranger cannot take every place
  *   of a server by opening sockets that wait (friends behind one router have
- *   room: the default is generous);
+ *   room: the default is generous; this machine's own address is not held to
+ *   it);
  * - **what a message is**: one that is no frame (not bytes, no lane's byte,
  *   nothing the wire can read: net/wire/) closes the link (`CLOSE.Malformed`);
  *   one of another build is told so first, in words its player can read;
@@ -53,8 +54,9 @@ export const DEFAULT_RATE: RateLimit = { perSecond: 240, burst: 480 };
 export const MAX_FROM_CLIENT = 16 * 1024;
 /** How much may wait to be sent to one client (bytes) before it is closed: several whole states. */
 export const BACKLOG = 4 * 1024 * 1024;
-/** The most links open at once from one address. */
+/** The most links open at once from one address (but this machine's own). */
 export const PER_ADDRESS = 8;
+const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 /** Where a link comes from. */
 export interface Peer {
@@ -255,7 +257,8 @@ export function listenWs(o: WsHostOptions): WsHost {
       // (Behind a proxy its operator trusts, the address that proxy says: server/forwarded.ts.)
       const peer: Peer = { address: clientAddress(srv.requestIP(req)?.address ?? "?", req.headers.get("x-forwarded-for"), o.trustedProxy ?? ""), origin };
       const had = open.get(peer.address) ?? 0;
-      if (had >= perAddress) return new Response("Too many connections from this address.\n", { status: 429 });
+      // (This machine's own — a check, a soak's clients, a proxy no address is trusted from — is not held to it.)
+      if (had >= perAddress && !LOOPBACK.has(peer.address)) return new Response("Too many connections from this address.\n", { status: 429 });
       open.set(peer.address, had + 1);
       if (srv.upgrade(req, { data: { peer, end: null, counted: true } })) return undefined as unknown as Response;
       release(peer.address);
