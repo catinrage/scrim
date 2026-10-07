@@ -73,7 +73,7 @@ describe("commands", () => {
     expect(driver.ack).toBe(32);
   });
 
-  test("stamped with the tick they are for: a tick takes its own and no other; a copy, a late one and one far ahead are dropped", () => {
+  test("stamped with the tick they are for: a tick takes its own; one that comes after its tick is waited for and run as it comes; a copy and one far ahead are dropped", () => {
     const server = new MatchServer(YARD);
     const me = server.players[0]!;
     const { link, seat, states } = rawClient(server, { soldier: me, operator: false });
@@ -87,15 +87,17 @@ describe("commands", () => {
     expect([states().at(-1)!.step, states().at(-1)!.ack, took()]).toEqual([1, 1, 1]);
     server.step();
     expect([states().at(-1)!.step, states().at(-1)!.ack, took()]).toEqual([2, 2, -1]);
-    // Nothing came for tick 3: it takes none, and the soldier's last command is held (the sim's rule).
+    // Nothing came for tick 3: the soldier waits for it (no step, nothing held), and the state says it is a tick behind.
     server.step();
-    expect([states().at(-1)!.ack, states().at(-1)!.held]).toEqual([2, 1]);
-    // What comes for a tick already made is too late; what is stamped half a second ahead is refused.
+    expect([states().at(-1)!.ack, states().at(-1)!.held, states().at(-1)!.pending]).toEqual([2, 0, 1]);
+    // What comes for a tick already made runs as it comes; what is stamped half a second ahead is refused.
     link.client.send(cmd(3, 1), "unreliable");
     link.client.send(cmd(5 + AHEAD_MOST, 1), "unreliable");
     server.step();
-    expect([states().at(-1)!.ack, took()]).toEqual([2, -1]);
-    expect(server.commandsOf(seat)).toMatchObject({ ack: 2, held: 2, late: 1, copies: 1, refused: 1, depth: 0 });
+    expect([states().at(-1)!.ack, took()]).toEqual([3, 1]);
+    const stats = server.commandsOf(seat)!;
+    expect(stats).toMatchObject({ ack: 3, held: 0, waited: 1, late: 1, copies: 1, refused: 1 });
+    expect([stats.depth, stats.pending]).toEqual([0, 1]);
     // And the client is told how they came: the one for tick 3 with no time to spare — that tick had just been made.
     expect([states().at(-1)!.of, states().at(-1)!.lead]).toEqual([3, 0]);
   });

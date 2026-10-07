@@ -46,13 +46,20 @@
  * that brought no command is predicted as the sim takes one (`command` null:
  * its last command held a while, then idle — `rules.commandHold`).
  *
+ * A **seated** soldier (an MG's gunner, a vehicle's, the drone's pilot) is
+ * predicted on a copy of what it sits in as well (`refresh(standIn, seatIn)`):
+ * its command drives that copy — the mounts turn and their hands fire, the
+ * vehicle's inputs, the drone's stick — and a flown drone takes its tick of
+ * flight (sim/drone/flight.ts `flyMotion`: nothing in its way but the map's
+ * edge). A vehicle's hull is not moved: its body is the server's.
+ *
  * WHAT REMAINS outside a prediction, and comes with the server's states: a
  * blow it takes and its death and respawn; a status someone doses it with;
  * the separation pass (two bodies eased apart); what E did (a gun taken up,
- * a door, a seat); a seated soldier's whole tick (its command drives the
- * thing it mans); kills, assists and the mode's score. The events of a
- * predicted step carry no stamp: matching them with the server's (a shot
- * heard twice) is the hands' prediction's work (M8b).
+ * a door, a seat); what it sits in, but for its command's part of it; kills,
+ * assists and the mode's score. The events of a predicted step carry no
+ * stamp: matching them with the server's (a shot heard twice) is the hands'
+ * prediction's work (M8b).
  */
 import { sanitizeCommand, type Command } from "./command";
 import type { SimContext, SimWhole } from "./context";
@@ -68,6 +75,13 @@ import { isFrozen } from "./teams/modes";
 import { TICK_DT } from "./types";
 import type { Entity } from "./world/entity";
 import { World } from "./world/world";
+import { DRONES } from "./content";
+import { DRONE } from "./drone/drone";
+import { flyMotion } from "./drone/flight";
+import type { DroneEntity } from "./drone/types";
+import { coolMount } from "./seats/mount";
+import { crewOf } from "./seats/seats";
+import type { CrewedEntity } from "./seats/types";
 
 export class InertContext implements SimContext {
   /** The replica's top level, copied: its counters and dice are this context's own; its lists and records are the replica's. */
@@ -83,6 +97,8 @@ export class InertContext implements SimContext {
   readonly spawned: Entity[] = [];
   /** The soldier being predicted (`SimContext.predicting`): the one body this context writes; -1 between predictions. */
   predicting = -1;
+  /** A copy of what the predicted soldier sits in, in its place in this context's world (`refresh`): what its seated step writes. Null: none. */
+  seatIn: Entity | null = null;
   /** The replica's entities and soldiers as its world was last indexed, record by record (a null between the two lists). */
   private readonly indexed: (object | null)[] = [];
 
@@ -97,20 +113,24 @@ export class InertContext implements SimContext {
   /**
    * The replica loaded a state (or anything in it changed): take its top level again and index its world afresh.
    * `standIn`: a copy of one of its soldiers, which takes that soldier's place in this context's roster — a prediction
-   * of it then writes the copy, and nothing of the replica at all.
+   * of it then writes the copy, and nothing of the replica at all; `seatIn`: a copy of what that soldier sits in, in
+   * its place among the entities (keep handing the same record: the index then follows it as it moves).
    */
-  refresh(standIn?: Soldier): void {
+  refresh(standIn?: Soldier, seatIn?: Entity): void {
     Object.assign(this.state, this.replica.state);
     if (standIn) this.state.soldiers = this.replica.state.soldiers.map((s) => (s.id === standIn.id ? standIn : s));
+    this.seatIn = seatIn ?? null;
+    if (seatIn) this.state.entities = this.replica.state.entities.map((e) => (e.id === seatIn.id ? seatIn : e));
     // The same records in the same places (a state that only moved them: most): the index follows their moves. Any
     // other — one came, went, or is another record now — and it is built again.
     if (this.sameRecords()) this.world.sync();
     else this.world.rebuild();
   }
 
-  /** Are the replica's entities and soldiers the records they were when the world was last indexed? (They are remembered as they are now.) */
+  /** Are this context's entities (the replica's, a seat's copy in its place) and the replica's soldiers the records they were when the world was last indexed? (They are remembered as they are now.) */
   private sameRecords(): boolean {
-    const { entities, soldiers } = this.replica.state;
+    const entities = this.state.entities;
+    const soldiers = this.replica.state.soldiers;
     const was = this.indexed;
     const n = entities.length + 1 + soldiers.length;
     let same = was.length === n;
@@ -142,11 +162,12 @@ export class InertContext implements SimContext {
  * Soldier `id`'s own step for tick `tick` under `command`, on the replica `ctx` reads: what the server will do with
  * that command, as far as the soldier's own step goes (see the header). `command` null: the tick brings none (it came
  * late, or never), and the soldier is given what the sim gives one then. `hands`: its hands too. False when there is
- * nothing to predict: no such soldier, or it is down, or seated (its command drives what it mans).
+ * nothing to predict: no such soldier, or it is down, or seated with no copy of what it sits in (`InertContext.seatIn`:
+ * its command drives that).
  */
 export function predictSoldier(ctx: InertContext, id: number, command: Command | null, tick: number, hands = false): boolean {
   const s: Soldier | undefined = ctx.state.soldiers.find((o) => o.id === id);
-  if (!s || !s.alive || s.seat >= 0) return false;
+  if (!s || !s.alive || (s.seat >= 0 && ctx.seatIn?.id !== s.seat)) return false;
   const hold = ctx.state.rules.commandHold;
   const cmd = sanitizeCommand(command ?? missingCommand(s, hold));
   ctx.state.tick = tick;
@@ -165,8 +186,24 @@ export function predictSoldier(ctx: InertContext, id: number, command: Command |
     if (s.status.length > 0) tickBearer(ctx, s, s.aim);
     // Then its health coming back, where the rules say so (sim/damage/regen.ts).
     regenOf(ctx, s);
+    // What it sits in takes its own tick's part that answers the command (after the soldiers): what it flies its tick of
+    // flight, as the stick asked; the guns it works their heat.
+    const e = ctx.seatIn;
+    if (e && s.seat === e.id) seatTick(ctx, s, e);
   } finally {
     ctx.predicting = -1;
   }
   return true;
+}
+
+/** The tick of what seated soldier `s` sits in (`e`, a copy) that its command drives: a flown drone's flight, the heat of the guns it works. */
+function seatTick(ctx: InertContext, s: Soldier, e: Entity): void {
+  if (e.kind === DRONE.id && (e as DroneEntity).mode === "fly") flyMotion(ctx.map, e as DroneEntity, DRONES.get((e as DroneEntity).def));
+  const crewed = e as CrewedEntity;
+  const seat = crewOf(e)?.seats[s.seatIndex];
+  if (!seat || !Array.isArray(crewed.mounts)) return;
+  for (const i of seat.mounts) {
+    const m = crewed.mounts[i];
+    if (m) coolMount(ctx, s.id, m);
+  }
 }

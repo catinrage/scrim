@@ -72,7 +72,7 @@ import { freshSalt } from "../sim/random";
 import { act, deal, placesOf } from "./acting";
 import type { Judging } from "./policy";
 import { isCommands, isRecord } from "./checks";
-import { judgedBy } from "./command-buffer";
+import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
@@ -218,7 +218,7 @@ export class MatchServer {
   }
 
   /** How a client's commands have been arriving (server/command-buffer.ts: tests, a net graph on the server's side); undefined: no such client. */
-  commandsOf(seat: SeatView): Pick<Seat["commands"], "ack" | "held" | "late" | "copies" | "refused" | "depth"> | undefined {
+  commandsOf(seat: SeatView): Pick<Seat["commands"], "ack" | "held" | "waited" | "late" | "dropped" | "copies" | "refused" | "depth" | "pending"> | undefined {
     return this.seats.has(seat as Seat) ? (seat as Seat).commands : undefined;
   }
 
@@ -352,8 +352,10 @@ export class MatchServer {
   }
 
   /**
-   * The commands tick `tick` takes: of each client, those it stamped for that tick. A client drives its own soldier;
-   * an operator's may name any other that no client is at the controls of (a debug puppet, a human body left idle).
+   * The commands tick `tick` takes: of each client, those of its ticks it runs now (server/command-buffer.ts: its own,
+   * on time — or late ones as they come, several in a tick; none while its soldier waits for them). A client drives
+   * its own soldier; an operator's may name any other that no client is at the controls of (a debug puppet, a human
+   * body left idle).
    */
   private gather(tick: number): Map<number, Command> {
     const out = this.commands;
@@ -361,21 +363,14 @@ export class MatchServer {
     const driven = this.driven;
     driven.clear();
     for (const seat of this.seats) if (seat.soldier >= 0) driven.add(seat.soldier);
-    for (const seat of this.seats) {
-      const commands = seat.commands.take(tick);
-      if (!commands) continue;
-      const age = seat.commands.age;
-      // Its own soldier's is judged by the picture it was given by — no older than its link makes one —; whatever else
-      // it may drive, at the present.
-      const cap = this.rewindCap(seat);
-      for (const [id, command] of commands) {
-        // (A client that watches has no soldier: "-1" is nobody's commands.)
-        if (id === seat.soldier && id >= 0) out.set(id, judgedBy(command, Math.min(age, cap)));
-        else if (seat.operator && !driven.has(id) && this.sim.soldier(id) !== undefined) out.set(id, judgedBy(command, Number.NaN));
-      }
-    }
+    // Its own soldier's are judged by the picture each was given by — no older than its link makes one (late or not) —;
+    // whatever else it may drive, at the present. (A client that watches drives nobody.)
+    for (const seat of this.seats) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out, { cap: this.rewindCap(seat), exists: this.exists });
     return out;
   }
+
+  /** Is there a soldier `id` in the match? */
+  private readonly exists = (id: number): boolean => this.sim.soldier(id) !== undefined;
 
   /**
    * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — the slowest

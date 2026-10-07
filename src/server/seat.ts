@@ -111,6 +111,8 @@ export class Seat implements SeatView {
   viewed = -1;
   /** Its commands that wait for their ticks, and how they have been arriving (server/command-buffer.ts). */
   readonly commands = new CommandBuffer();
+  /** The soldiers its last commands that ran named: a tick of its that brought none, or a wait, is theirs (server/command-buffer.ts `stepsTaken`). */
+  readonly drives = new Set<number>();
   /** Answers to its actions, not sent yet. */
   answers: ActionAnswer[] = [];
   /** The pace it was last told. */

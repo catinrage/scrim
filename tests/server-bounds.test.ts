@@ -7,6 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { mapForMode } from "../src/maps";
 import { loopback } from "../src/net/loopback";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
+import { stepsTaken, type Slot } from "../src/server/command-buffer";
 import { MatchServer } from "../src/server/match-server";
 import { AIM_ANGLE_MOST, AIM_DIST_MAX, idleCommand, sanitizeCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
@@ -58,5 +59,32 @@ describe("a command's numbers", () => {
     for (const v of [s.x, s.y, s.vx, s.vy, s.aim, s.aimDist]) expect(Number.isFinite(v)).toBe(true);
     expect(Math.abs(s.aim)).toBeLessThanOrEqual(AIM_ANGLE_MOST);
     expect({ x: other.x, y: other.y, aim: other.aim }).toEqual(was);
+  });
+});
+
+describe("the age of a step's picture", () => {
+  test("is held to the link's delay, a step run late too: its picture's age and how late it ran, no more than the cap", () => {
+    const own = 3;
+    const at = (tick: number, age: number): Slot => ({ tick, commands: [[own, idleCommand(0.5)]], age });
+    const judged = (ran: Slot[], cap: number) => {
+      const out = new Map<number, Command>();
+      stepsTaken(ran, 100, own, false, new Set([own]), new Set(), out, { cap, exists: () => true });
+      const c = out.get(own)!;
+      return c.steps ? c.steps.map((s) => s?.rewind) : [c.rewind];
+    };
+    // On time: as old as it says, within the cap.
+    expect(judged([at(100, 6)], 10)).toEqual([6]);
+    expect(judged([at(100, 14)], 10)).toEqual([10]);
+    // Run late (two ticks' steps in one): each as old as it was and as late as it ran — the cap still holds.
+    expect(judged([at(98, 5), at(99, 5)], 20)).toEqual([7, 6]);
+    expect(judged([at(98, 5), at(99, 5)], 6)).toEqual([6, 6]);
+  });
+
+  test("a client that watches drives nobody, and an operator only soldiers there are", () => {
+    const out = new Map<number, Command>();
+    stepsTaken([{ tick: 5, commands: [[-1, idleCommand()], [7, idleCommand()]], age: Number.NaN }], 5, -1, false, new Set(), new Set(), out);
+    expect([...out.keys()]).toEqual([]);
+    stepsTaken([{ tick: 5, commands: [[7, idleCommand()], [8, idleCommand()]], age: Number.NaN }], 5, -1, true, new Set(), new Set(), out, { cap: 10, exists: (id) => id === 8 });
+    expect([...out.keys()]).toEqual([8]);
   });
 });
