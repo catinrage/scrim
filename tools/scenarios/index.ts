@@ -67,6 +67,7 @@ import { CONSOLE_SCENARIOS } from "./console";
 import { HOST_SCENARIOS } from "./host";
 import { RULES_SCENARIOS } from "./rules";
 import { JOIN_SCENARIOS } from "./join";
+import { SERVER_CONSOLE_SCENARIOS } from "./server-console";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
 import { STRIKE_MAP_SCENARIOS } from "./strike-map";
@@ -118,6 +119,8 @@ ALL.push(CTF_SCENARIOS);
 ALL.push(STRIKE_ONLINE_SCENARIOS);
 // appended (the match rules — the setup's and Host a game's Rules, health climbing back: tools/scenarios/rules.ts)
 ALL.push(RULES_SCENARIOS);
+// appended (the server's console from the app: tools/scenarios/server-console.ts)
+ALL.push(SERVER_CONSOLE_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

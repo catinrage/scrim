@@ -40,6 +40,7 @@ export function serve(config: Readonly<Record<string, unknown>>, clocked = false
       : {}),
   });
   const host = listenWs({ port: 0, hostname: "127.0.0.1", origins: made.config.origins, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
+  dedicated.listening = { port: host.port, udp: null };
   const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds) });
   return {
     dedicated,
