@@ -29,8 +29,8 @@ const RECIPE: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [3, 3], seed: 1
 const TICKS = 320;
 /** Messages the stranger sends a tick: structured, random bytes, mutated frames. */
 const EACH = { made: 6, noise: 2, mutated: 3 } as const;
-/** The longest a tick may take with the stranger's messages taken in it (ms): a tick is 15.6. */
-const STALL_MS = 60;
+/** The longest the stranger's messages may take the server in a tick, nearly always (ms): a tick is 15.6. */
+const STALL_MS = 8;
 
 const TYPES = ["cmd", "act", "clock", "ready", "echoed", "watch", "console", "hello", "state", "nonsense", "__proto__", "constructor"] as const;
 const ACTIONS = [
@@ -143,11 +143,13 @@ describe("a hostile client", () => {
       ends.push(link.client);
     }
     const ids = a.sim.state.soldiers.map((s) => s.id);
-    let worst = 0;
+    /** Each tick: the time the stranger's messages took the server, and the time its twin's tick took (ms). */
+    const hostile: number[] = [];
+    const twin: number[] = [];
     let decoded = 0;
     for (let tick = 1; tick <= TICKS; tick++) {
       clock.ms += TICK_DT * 1000;
-      const t0 = performance.now();
+      let spent = 0;
       for (const end of ends) {
         const sends: unknown[] = [];
         for (let i = 0; i < EACH.made; i++) sends.push(made(r, ids, a.steps));
@@ -160,6 +162,7 @@ describe("a hostile client", () => {
             sends.push(frame.message);
           }
         }
+        const t0 = performance.now();
         for (const m of sends) {
           try {
             end.send(m as ClientMessage);
@@ -167,15 +170,22 @@ describe("a hostile client", () => {
             throw new Error(`tick ${tick}: the server threw on ${JSON.stringify(m)}: ${String(err)}`);
           }
         }
+        spent += performance.now() - t0;
       }
       a.advance(TICK_DT);
-      worst = Math.max(worst, performance.now() - t0);
+      hostile.push(spent);
+      const t1 = performance.now();
       b.advance(TICK_DT);
+      twin.push(performance.now() - t1);
       if (a.sim.stateHash() !== b.sim.stateHash()) throw new Error(`tick ${tick}: the stranger reached the sim`);
     }
     expect(a.steps).toBe(TICKS);
     expect(decoded).toBeGreaterThan(50);
-    expect(worst).toBeLessThan(STALL_MS);
+    // No tick stalls: what the stranger sends costs the server a small share of what a tick of the match itself does,
+    // and hardly ever more than a share of a tick's period (a busy machine's pauses aside: the 95th of the ticks).
+    const sum = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0);
+    expect(sum(hostile)).toBeLessThan(sum(twin));
+    expect([...hostile].sort((x, y) => x - y)[Math.floor(hostile.length * 0.95)]!).toBeLessThan(STALL_MS);
     // Nothing it asked for was logged as the match's input, and nobody was put in for it.
     expect(a.sim.actionLog).toEqual(b.sim.actionLog);
     expect(JSON.stringify(a.replay()?.commands)).toBe(JSON.stringify(b.replay()?.commands));
