@@ -469,9 +469,9 @@ export class Game implements ClientContext {
     this.controls.enabled = enabled;
   }
 
-  /** The player's controls are live (no menu or panel holds them): ClientContext.controlsLive. */
+  /** The player's controls are live (no menu or panel holds them — and somebody is at them: a match that is watched has nobody's): ClientContext.controlsLive. */
   get controlsLive(): boolean {
-    return this.controls.enabled;
+    return this.controls.enabled && !this.watching;
   }
 
   /** The pose of whom the local player follows while it is down, as the picture draws it; null: nobody (client/dead-watch.ts). */
@@ -578,7 +578,7 @@ export class Game implements ClientContext {
     this.camera.aspect = this.aspect();
     if (watching) {
       // The viewer's camera (free, or on a soldier) and zoom; the aim is the followed soldier's own, never the pointer's.
-      watching.frame(input, realSeconds, this.controls.enabled);
+      watching.frame(input, realSeconds, this.controls.enabled, this.settings.viewHeight);
       this.camera.baseViewHeight = watching.viewHeight(this.settings.viewHeight);
       this.aimOverride = watching.aim(this.local.pose());
     }

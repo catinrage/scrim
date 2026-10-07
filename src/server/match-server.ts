@@ -86,6 +86,8 @@ export type { ServerOptions } from "./server-options";
 
 /** The fastest pace a client may ask for. */
 const MAX_SCALE = 8;
+/** Ticks one `advance` makes at most while a replay plays: 8× on a 60 Hz screen is some nine a frame. */
+const REPLAY_STEPS = 16;
 /** Past this many logged actions the server keeps the newest half (sim/sim.ts `actionLog`): a recorder keeps its own record. */
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
@@ -106,7 +108,8 @@ export class MatchServer {
   readonly sim: Sim;
   /** The players the match was made with, in their order (sim/recipe.ts). */
   readonly players: readonly number[];
-  private readonly clock = new FixedStep();
+  /** The match's clock: eight ticks a call at most — sixteen for a replay, which may be watched at 8× (`MAX_SCALE`) on a 60 Hz screen. */
+  private readonly clock: FixedStep;
   private readonly seats = new Set<Seat>();
   private readonly filter: ShareFilter;
   private readonly left: ServerOptions["left"];
@@ -152,6 +155,7 @@ export class MatchServer {
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
     const made = "sim" in match ? match : createMatch(match);
+    this.clock = new FixedStep(TICK_DT, options.playback ? REPLAY_STEPS : 8);
     this.sim = made.sim;
     this.players = made.players;
     this.filter = options.filter ?? SHARE_ALL;

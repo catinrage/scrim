@@ -20,6 +20,7 @@ import { refused, type Dispatch } from "../sim/actions";
 import type { Replay } from "../sim/replay";
 import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { CommandSet, Sim } from "../sim/sim";
+import { TICK_DT } from "../sim/types";
 import type { SimEvents, SimView } from "../sim/view";
 import type { SimDriver } from "./driver";
 import type { GameOptions } from "./game-options";
@@ -33,7 +34,8 @@ export type WatchedTape = Extract<OpenedTape, { readonly replay: object }>;
 const SEEK_STEPS = 64;
 
 export class ReplayDriver implements SimDriver {
-  readonly loop = new FixedStep();
+  /** (Sixteen ticks a frame at most: a replay may be watched at 8× on a 60 Hz screen.) */
+  readonly loop = new FixedStep(TICK_DT, 16);
   /** The replay's inputs and its keyframes (sim/replay-seek.ts). */
   private readonly run: ReplayRun;
 
