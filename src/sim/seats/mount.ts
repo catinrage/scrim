@@ -7,8 +7,11 @@
  */
 import { angleDiff, wrapAngle } from "../../core/math";
 import * as smath from "../../core/smath";
+import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { statusMod } from "../damage/status";
+import { coolDown } from "../items/heat";
+import { TICK_DT } from "../types";
 import { newItem, type ItemUids } from "../items/inventory";
 import type { Wielder } from "../items/wielder";
 import type { Soldier } from "../state";
@@ -150,4 +153,13 @@ export function mountWielder(_ctx: SimContext, e: CrewedEntity, def: MountDef, i
   // A chilled gunner's hands work it slower (exactly 1 with none).
   w.pace = statusMod(s, "fireRate");
   return w;
+}
+
+/**
+ * A tick of mount `m`'s heat, after the soldiers (its entity's own step: an emplacement's, a vehicle's): one not being
+ * fired — none this tick, its cycle over — cools, manned or not (sim/items/heat.ts: an overheated gun frees itself as
+ * it cools). `gunner`: who works it (-1: nobody).
+ */
+export function coolMount(ctx: SimContext, gunner: number, m: MountState): void {
+  if (m.sinceShot > 0 && m.fireCooldown <= 0) coolDown(ctx, gunner, m.item, ITEMS.get(m.item.def), TICK_DT);
 }
