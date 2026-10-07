@@ -68,8 +68,8 @@ import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { TICK_DT } from "../sim/types";
-import { toolsOn } from "../sim/teams/modes";
 import { act, deal, placesOf } from "./acting";
+import type { Judging } from "./policy";
 import { isCommands, isRecord } from "./checks";
 import { judgedBy } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
@@ -111,6 +111,8 @@ export class MatchServer {
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
   private readonly cheats: ServerOptions["cheats"];
+  /** Its operator is the debug harness of the page it is stepped in (`ServerOptions.harness`). */
+  private readonly harness: boolean;
   /** What a client is sent of the state, and what it is held to have (server/sending.ts). */
   private readonly out: Sending;
   private readonly compensate: boolean;
@@ -155,6 +157,7 @@ export class MatchServer {
     this.sides = options.sides;
     this.consoled = options.console;
     this.cheats = options.cheats;
+    this.harness = options.harness === true;
     this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
     this.now = options.now;
@@ -485,10 +488,16 @@ export class MatchServer {
         let changed = false;
         for (const [seat, message] of this.inbox.splice(0)) changed = this.take(seat, message) || changed;
         if (changed) this.send();
+        else this.answer();
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** How a client's action is judged now (server/policy.ts). */
+  private get judging(): Judging {
+    return { playing: this.playing !== null, cheats: this.cheats?.() === true, harness: this.harness };
   }
 
   /** One message of a client's (never trusted: a malformed one is dropped). True when there is something to send for it. */
@@ -500,8 +509,11 @@ export class MatchServer {
     if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
-      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, this.cheats?.() === true && toolsOn(this.sim.state), this.clockMs));
-      return true;
+      const acted = act(this.sim, this.seats, seat, message, this.judging, this.clockMs);
+      seat.answers.push(acted.answer);
+      // (Refused, nothing changed: its answer goes to it alone — or, past its budget, with its next state.)
+      if (!acted.done && acted.now) seat.owed = true;
+      return acted.done;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
     else if (message.t === "watch") return this.watchAs(seat, message);
@@ -509,10 +521,14 @@ export class MatchServer {
     return false;
   }
 
-  /** How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that a held match shows it. */
+  /**
+   * How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that
+   * a held match shows it. A guest's changes are budgeted with its actions (server/seat.ts `asks`).
+   */
   private watchAs(seat: Seat, message: WatchMessage): boolean {
     const ask = cleanAsk(message);
     if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
+    if (!seat.operator && !seat.asks.take(this.clockMs)) return false;
     seat.watch = ask;
     return true;
   }
@@ -681,6 +697,17 @@ export class MatchServer {
     this.drain();
   }
 
+  /** Nothing changed, but answers are owed (actions refused): each client owed one is sent its state, with them. */
+  private answer(): void {
+    if (this.pending.length > 0) return this.send();
+    const tick = this.sim.state.tick;
+    for (const seat of this.seats) {
+      if (!seat.owed || this.closed) continue;
+      seat.owed = false;
+      if (!seat.waiting) this.out.state(seat, this.stateFor(seat, NO_EVENTS), tick, this.made, this.out.rounding());
+    }
+  }
+
   private send(): void {
     const events = this.pending.length > 0 ? this.pending : NO_EVENTS;
     if (events.length > 0) this.pending = [];
@@ -690,6 +717,7 @@ export class MatchServer {
     const rounded = this.out.rounding();
     for (const seat of this.seats) {
       if (this.closed) return;
+      seat.owed = false;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
       // sides stand, when somebody came or went.)
       if (seat.waiting) this.tellSides(seat);

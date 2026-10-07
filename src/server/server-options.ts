@@ -99,4 +99,11 @@ export interface ServerOptions {
   readonly console?: (seat: SeatView, request: ConsoleRequest) => void;
   /** The server's cheats are on (`sv.cheats`): a guest may use the sandbox's tools too, where the mode has them (server/acting.ts). Absent: never. */
   readonly cheats?: () => boolean;
+  // appended (M8b: hardening — server/policy.ts)
+  /**
+   * Its operator is the debug harness of the page that steps it (client/listen.ts, in a dev or check build alone:
+   * src/core/debug-gate.ts): it may ask for anything — a debug operation, the tools in a mode that has none. Absent: the
+   * operator is held to the mode's tools and rules as everyone is, and nobody's debug operation is taken.
+   */
+  readonly harness?: boolean;
 }
