@@ -66,7 +66,7 @@ export class ViewerBar {
     window.addEventListener("pointerdown", this.onPress, true);
     // The bar's key is not the game's, however it reached the page.
     this.offClaim = ctx.input.claimKeys?.((e) => this.intentOf(e) !== null) ?? (() => {});
-    registerDebug("spectate", {
+    registerDebug("viewer", {
       /** How what is watched stands, and the bar over it. */
       state: () => ({ ...factsOf(this.port), players: this.port.players().map((p) => p.id), list: listShown(this.state), pinned: this.state.pinned, live: this.live, differsAt: this.port.differsAt }),
       /** An intent, as a control of the bar would report it. */

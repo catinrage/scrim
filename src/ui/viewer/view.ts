@@ -107,7 +107,7 @@ export class BarView {
     private readonly handlers: BarHandlers,
   ) {
     const root = (this.root = el("section", "kit spectate"));
-    root.dataset.ui = "spectate";
+    root.dataset.ui = "viewer";
     root.dataset.nav = this.device;
     root.setAttribute("aria-label", "Watching");
     const act = (intent: BarIntent): void => this.handlers.act(intent);
