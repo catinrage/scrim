@@ -484,7 +484,10 @@ export interface MotorLook {
   readonly flameLife: number;
   readonly light: RGB;
   readonly lightRadius: number;
-  /** Its smoke trail. */
+  /**
+   * Its smoke trail — or, when its projectile leaves smoke in the sim (`ProjectileDef.trail`: drawn as a smoke
+   * grenade's cloud is), only the first wisp of it at the nozzle, short-lived, so smoke is not drawn twice.
+   */
   readonly smoke: TrailSmoke;
   /** The share of that smoke it still leaves once its motor has burnt out (a tracer's thin smoke; 0: none). */
   readonly coast: number;

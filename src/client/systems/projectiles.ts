@@ -9,7 +9,10 @@
  *    by day —, a warm light round it, and its smoke: puffs laid along the path
  *    it flew every `every` m, born thin and swelling, lingering and drifting on
  *    the one wind, so the trail stays where it was fired, thickens and slowly
- *    breaks up; once the motor is spent, its tracer's thinner smoke (`coast`);
+ *    breaks up; once the motor is spent, its tracer's thinner smoke (`coast`).
+ *    A rocket whose trail is smoke in the sim (`ProjectileDef.trail`, drawn as
+ *    a smoke grenade's cloud is: client/systems/effects-clouds.ts) has its
+ *    look say only the first wisp at the nozzle here, and no `coast`;
  *  - a faint glowing trail behind anything fast (its look's `trail`), and a
  *    glint on it, so the eye follows it.
  *

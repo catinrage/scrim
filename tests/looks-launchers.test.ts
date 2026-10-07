@@ -14,6 +14,7 @@ import { lyingAnim2 } from "../src/client/renderers/pickup";
 import { MAG_STATE, type RigInput } from "../src/client/rig/body";
 import { SoldierRig } from "../src/client/rig/rig";
 import { LAUNCHER_PROJECTILES } from "../src/sim/content/arsenal/launchers";
+import { PROJECTILES } from "../src/sim/content";
 
 const input = (inHand: string, empty: boolean, time: number): RigInput => ({ x: 10, y: 10, aim: 0, aimX: 20, aimY: 10, inHand, grenadeHold: 0, time, dt: 1 / 60, empty });
 
@@ -60,7 +61,9 @@ describe("what they fire", () => {
       if (look!.folded) expect(MODELS.has(look!.folded.model)).toBe(true);
       expect(look!.scale).toBeGreaterThan(0);
     }
-    // The rocket's motor: a flame, a light, a lingering trail.
-    expect(projectileLookOf("rpg-rocket")?.motor?.smoke.life).toBeGreaterThan(4);
+    // The rocket's motor: a flame, a light, a wisp at the nozzle — its lingering trail is smoke in the sim (its
+    // definition's `trail`, drawn as a smoke grenade's cloud), so the look's own smoke is gone in under a second.
+    expect(PROJECTILES.get("rpg-rocket").trail?.life).toBeGreaterThan(4);
+    expect(projectileLookOf("rpg-rocket")?.motor?.smoke.life).toBeLessThan(1);
   });
 });
