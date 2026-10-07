@@ -107,6 +107,15 @@
  * changes (`server`: its name, its cheats). A hello may carry the server's
  * password (`JoinMessage.password`): a server that has one refuses a client
  * without it, as it refuses an address its operator banned.
+ *
+ * **Replays fetched from the server** (docs/plan D23): a server that records
+ * its matches says so (`ServerInfo.replays`), and a client asks for one by a
+ * line of its console (`replay_get`: server/admin/runs-replays.ts). The file
+ * comes back as `tape` messages on the reliable lane, a piece at a time
+ * (`TAPE_PIECE` bytes at most, as base64), as fast as the server lets it
+ * (src/server/tape-send.ts: a client's share and everyone's, between two
+ * ticks, never holding one up) — or one message that says why it does not
+ * come (`refused`).
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -120,9 +129,10 @@ import type { StatePatch } from "./delta";
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
  * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
  * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the dead's `watch`. 9: the
- * server's console — `console` both ways, `say`, `server`; a hello's `password`.)
+ * server's console — `console` both ways, `say`, `server`; a hello's `password`. 10: replays fetched from the
+ * server — `tape`, and what a server says of itself: `replays`.)
  */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -287,6 +297,9 @@ export interface ServerInfo {
   // appended (M9: the server's console — `sv.cheats`)
   /** The sandbox's tools are everyone's, where the match's mode has them (`sv.cheats`); absent: only its operator's. */
   readonly cheats?: boolean;
+  // appended (replays fetched from the server — see the header)
+  /** It records its matches: a player may fetch the one it plays (`replay_get`). Absent: it keeps no replays. */
+  readonly replays?: boolean;
 }
 
 /** How a side of a match stands, as a client that waits is told it (the team pick: see the header). */
@@ -454,4 +467,25 @@ export interface InfoMessage {
   readonly server: ServerInfo;
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage;
+// appended (replays fetched from the server — see the header)
+/** The most bytes of a replay file one `tape` message carries (before base64). */
+export const TAPE_PIECE = 8 * 1024;
+
+/**
+ * A piece of a replay file the client asked for (see the header): transfer `id` (the server's own number for it, for
+ * this client) of the file `name` — a name a store makes (src/replay/header.ts `isTapeName`) — `size` bytes in all;
+ * this piece begins at byte `at` and is `data` (base64). The pieces come in order, and the last ends at `size`. With
+ * `refused`, there is nothing to send: why, in words the player can read.
+ */
+export interface TapeMessage {
+  readonly t: "tape";
+  readonly n: number;
+  readonly id: number;
+  readonly name: string;
+  readonly size: number;
+  readonly at: number;
+  readonly data: string;
+  readonly refused?: string;
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage | TapeMessage;

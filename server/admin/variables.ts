@@ -102,6 +102,24 @@ const OWN: Readonly<Record<string, Own>> = {
       settled(c, "sv.restart_after", `${n} s`, "a match that ends and stands starts over after it");
     },
   },
+  "sv.replays_keep": {
+    get: (h) => String(h.settings.replaysKeep),
+    set(c, text) {
+      const n = numberOf(text);
+      if (n === null || !Number.isInteger(n) || n < 0 || n > 1000) return c.fail(`sv.replays_keep takes 0 to 1000: "${text}" is none.`);
+      c.host.settings.replaysKeep = n;
+      settled(c, "sv.replays_keep", String(n), n === 0 ? "no replay is written from now on" : `the newest ${n} are kept, as the next one is written`);
+    },
+  },
+  "sv.replays_public": {
+    get: (h) => onOff(h.settings.replaysPublic),
+    set(c, text) {
+      const on = switchOf(text);
+      if (on === undefined) return c.fail(`sv.replays_public is on or off, not "${text}".`);
+      c.host.settings.replaysPublic = on;
+      settled(c, "sv.replays_public", onOff(on), on ? "anyone may fetch any replay" : "a player may fetch only those it played in");
+    },
+  },
   "sv.admin_token": startup((h) => (h.config.adminToken === "" ? "none (nobody is the operator; no rcon)" : "set")),
   "sv.port": startup((h) => String(h.config.port)),
   "sv.udp": startup((h) => (h.config.udp === null ? "off" : h.config.udp === 0 ? `${h.config.port} (as sv.port)` : String(h.config.udp))),

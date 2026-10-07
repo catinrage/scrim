@@ -21,13 +21,12 @@
  * was written by hand, a match on a server elsewhere — the server has its
  * tape, not this page.
  */
-import { lengthText, type TapePlayer } from "../../replay/header";
+import { lengthText } from "../../replay/header";
+import { metaOf, tapeDate } from "../../replay/meta";
 import type { TapeStatus } from "../../replay/recorder";
-import { resultOf, unfinished } from "../../replay/result";
-import { encodeTape, type Tape, type TapeMeta } from "../../replay/tape";
-import { rosterOf } from "../../sim/interest/roster";
+import { resultOf } from "../../replay/result";
+import { encodeTape, type Tape } from "../../replay/tape";
 import { modeById } from "../../sim/teams/modes";
-import { teamDef } from "../../sim/teams/teams";
 import { TICK_RATE } from "../../sim/types";
 import type { SimView } from "../../sim/view";
 import type { ReplayStore, Saved } from "./store";
@@ -69,26 +68,10 @@ interface Held {
   busy: Promise<unknown>;
 }
 
-const stamp = (date: Date): string => `${date.toISOString().slice(0, 19)}Z`;
+const stamp = tapeDate;
 
-/** The header's words for the match `game` plays, as it stands now. */
-export function metaOf(game: TapedGame, date: string, build: string, steps: number, full: boolean, kept: boolean): TapeMeta {
-  const st = game.sim.state;
-  const players: TapePlayer[] = rosterOf(st)
-    .slice(0, 64)
-    .map((r) => ({ id: r.id, name: r.name, team: r.team, bot: r.isBot }));
-  return {
-    build,
-    modeName: modeById(st.mode.id).name,
-    mapName: game.sim.map.data.def.name,
-    teams: st.teams.map((_, t) => teamDef(st, t).name),
-    players,
-    date,
-    // (A tape that filled before the match's end holds no end; one kept by hand while the match runs is its first part.)
-    ...((full ? null : resultOf(st)) ?? unfinished(steps, full ? "full" : kept ? "" : "left")),
-    kept,
-  };
-}
+/** The header's words for the match `game` plays (src/replay/meta.ts: a server's keeper makes them the same way). */
+export { metaOf } from "../../replay/meta";
 
 export class TapeKeeper {
   private readonly held = new WeakMap<object, Held>();
@@ -98,6 +81,16 @@ export class TapeKeeper {
   /** The player's store (the list, the console). */
   get store(): ReplayStore {
     return this.o.store;
+  }
+
+  /** A line of the game's log: something kept (a server's replay, client/session/replays.ts). */
+  note(text: string): void {
+    this.o.note?.(text);
+  }
+
+  /** A line of the game's log the player should know of: something that could not be kept. */
+  warn(text: string): void {
+    this.o.warn?.(text);
   }
 
   private of(game: TapedGame): Held {

@@ -42,6 +42,9 @@
  *   ticks take the replay's inputs, and clients only watch) — with a head
  *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
  *   every client is sent the world afresh, whole, with a `reset` to say so.
+ *   A replay file a client asked for is sent to it a piece at a time
+ *   (`sendFile`: src/server/tape-send.ts), between two ticks, within a share
+ *   of the link.
  *
  * - **The server's console** (server/admin/): a client's line is handed to
  *   whoever hosts the console (`ServerOptions.console`), which judges it; its
@@ -76,6 +79,7 @@ import { Latency, usualKeys } from "./latency";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
+import { TapeSending } from "./tape-send";
 
 export type { PlaybackInfo } from "../sim/replay-seek";
 export type { ServerOptions } from "./server-options";
@@ -143,6 +147,8 @@ export class MatchServer {
   private advancedAt = 0;
   private span = 0;
   private readonly off: () => void;
+  /** Replay files on their way to the clients that asked (src/server/tape-send.ts). */
+  private readonly files = new TapeSending<Seat>();
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
     const made = "sim" in match ? match : createMatch(match);
@@ -245,6 +251,7 @@ export class MatchServer {
   /** The client is gone: forgotten, and whoever kept something for it told. True when that changed the match. */
   private farewell(seat: Seat): boolean {
     if (!this.seats.delete(seat)) return false;
+    this.files.drop(seat);
     this.left?.(seat, this.sim);
     return this.dirty;
   }
@@ -285,7 +292,37 @@ export class MatchServer {
     this.span = (Math.max(0, realSeconds) * this.clock.timeScale) / this.clock.dt;
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
+    // The replay files asked for: their next pieces, as the link's shares allow.
+    this.sendFiles(realSeconds);
     return made;
+  }
+
+  /**
+   * Send client `seat` the replay file `bytes`, named `name` (a store's name: src/replay/header.ts), a piece at a time
+   * from the next `advance` on (src/server/tape-send.ts). Null: it is on its way; else why not, in a sentence.
+   */
+  sendFile(seat: SeatView, name: string, bytes: Uint8Array): string | null {
+    const own = this.own(seat);
+    if (!own || this.closed) return "That client is no longer here.";
+    const queued = this.files.queue(own, name, bytes);
+    return typeof queued === "number" ? null : queued.refused;
+  }
+
+  /** Tell client `seat` that the replay file `name` it asked for will not come, and why (a file that could not be read). */
+  refuseFile(seat: SeatView, name: string, why: string): void {
+    const own = this.own(seat);
+    if (own && !this.closed) own.end.send({ n: ++own.sent, ...this.files.refusal(name, why) });
+  }
+
+  /** `seconds` of real time passed: the replay files on their way are sent their next pieces (`advance` does it; a host whose match waits calls it itself). */
+  sendFiles(seconds: number): void {
+    if (this.closed || this.busy) return;
+    this.files.pump(seconds, (seat, piece) => seat.end.send({ n: ++seat.sent, ...piece }), (seat) => this.seats.has(seat));
+  }
+
+  /** Is a replay file on its way to client `seat`? */
+  sendingTo(seat: SeatView): boolean {
+    return this.files.sending(seat as Seat);
   }
 
   /** The server's time, ms: the host's clock, else the ticks made (what a client's budgets are kept by: src/server/budget.ts). */

@@ -72,6 +72,7 @@ import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 import { Asks } from "./replica-asks";
 import { PREDICTED } from "./net/prediction-events";
 import { ServerConsole } from "./net/server-console";
+import { TapeFetches } from "./net/tape-fetch";
 import type { ListenServer, ReplicaOptions } from "./replica-options";
 
 export { PREDICTED } from "./net/prediction-events";
@@ -108,6 +109,8 @@ export class ReplicaDriver implements SimDriver {
   latencySaid = 0;
   /** The server's console, as this client reaches it (`SimDriver.admin`: client/net/server-console.ts): a line run there, what it said to everyone. */
   readonly admin: ServerConsole;
+  /** The replay files the server sends this client, put together as they come (`SimDriver.fetches`: client/net/tape-fetch.ts). */
+  readonly fetches = new TapeFetches();
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
   ack = -1;
   /** The server's count of its ticks, as of the last state shown (net/protocol.ts `step`): the next tick's commands are stamped one more. */
@@ -500,6 +503,8 @@ export class ReplicaDriver implements SimDriver {
     }
     // The server's console: a line's output, a word to everyone, what it says of itself (client/net/server-console.ts).
     if (message.t === "console" || message.t === "say" || message.t === "server") return this.admin.take(message);
+    // A piece of a replay file it asked for (client/net/tape-fetch.ts).
+    if (message.t === "tape") return this.fetches.take(message);
     if (message.t === "sides") {
       // How the sides stand now — and, the side asked for refused, the client waits on: it may say it is ready again.
       this.sides = { pick: message.pick, sides: message.sides, ...(message.refused !== undefined ? { refused: message.refused } : {}) };

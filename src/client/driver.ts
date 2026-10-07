@@ -28,6 +28,7 @@ import type { OwnPose } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
+import type { TapeFetches } from "./net/tape-fetch";
 
 export interface SimDriver {
   /** The sim as the client reads it: its state and its queries (sim/view.ts). */
@@ -143,6 +144,9 @@ export interface SimDriver {
   // appended (spectating: sim/perception/watch.ts)
   /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts). Absent: nobody to tell (a sim stepped in the page). */
   watchAs?(ask: WatchAsk): void;
+  // appended (replays fetched from the server: client/net/tape-fetch.ts)
+  /** The replay files the match's server sends this client, as they come. Absent: none come (a sim stepped in the page). */
+  readonly fetches?: TapeFetches;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

@@ -35,7 +35,9 @@
  * variables — status, kick, changelevel, mp_*, sv_* …): typed at its
  * terminal when its input is one (server/terminal.ts; `--console` reads a
  * pipe too), by its operator in the game's console, or by `rcon` with its
- * admin token. A `server.cfg` beside it runs as it starts, as CS's does
+ * admin token. Its matches' replays go to a folder beside it (`replays/`;
+ * `--replays` names another, `off` none), the newest `sv.replays_keep`
+ * kept. A `server.cfg` beside it runs as it starts, as CS's does
  * (not a hosted game's: that is what the app asked for and nothing else).
  * `quit` stops it as Ctrl-C does.
  *
@@ -55,6 +57,7 @@ import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
 import { watchTerminal } from "./terminal";
 import { readCommandFile } from "./command-file";
+import { replayDisk } from "./replay-disk";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
 
@@ -130,6 +133,8 @@ const dedicated = new Dedicated(config, {
   quit: () => void setTimeout(() => stop("asked by its console"), 0),
   // A file of commands beside it (`exec`: its name is one, nothing that leaves the folder — server/command-file.ts).
   readFile: (name) => readCommandFile(process.cwd(), name),
+  // Its replays: a folder beside it (`--replays`), of files whose names it makes (server/replay-disk.ts).
+  replayDisk,
 });
 const times = new TickTimes();
 const started = performance.now();
@@ -230,8 +235,8 @@ function stop(why: string): void {
   dedicated.close(BYE);
   host.stop(BYE);
   udp?.stop();
-  // (The close frames go out before the process does.)
-  setTimeout(() => process.exit(0), 100);
+  // (The close frames go out before the process does — and the last replay is on the disk: a few seconds at most.)
+  void Promise.race([dedicated.replays.settled(), Bun.sleep(3000)]).finally(() => setTimeout(() => process.exit(0), 100));
 }
 process.on("SIGINT", () => stop("SIGINT"));
 process.on("SIGTERM", () => stop("SIGTERM"));
