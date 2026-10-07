@@ -18,8 +18,9 @@
  * - **A competitive game** fixes both (`GameModeDef.fixedWatch`: Strike's dead watch their side, with no free camera):
  *   its own rules count, whatever a match's were changed to — and the registry offers neither rule there (D22).
  * - **A spectator** with no soldier is nobody's rival, and this does not judge it: the mode's `watchers` "all" is
- *   Everyone with a free camera — everything sent, as before. "side" (Strike, Heist) needs a seat that watches with a
- *   side, which no server makes yet: it would watch as that side's dead do under Team only.
+ *   Everyone with a free camera — everything sent, as before. Where they are "side" (Strike, Heist) one who watches
+ *   with a side and has no soldier (a server's watcher, a late joiner) watches as that side's dead do — but never its
+ *   rivals: under Everyone it is held to Team only (`sideRule`).
  *
  * Pure questions: nothing written but the answer handed in.
  */
@@ -89,10 +90,18 @@ function aliveTo(st: WatchState, me: Me, row: Row, hides: boolean): boolean {
   return row.alive || (hides && !friendly(st, me, row));
 }
 
-/** The players `me`, down, may follow under the match's rule, in roster order (none while the rule is None), into `out`. */
-export function watchable(st: WatchState, me: Me, out: number[] = []): number[] {
-  out.length = 0;
+/** Whom one who watches with a side and has no soldier may follow (see the header): the side's dead's rule, Everyone held to Team. */
+export function sideRule(st: Pick<WatchState, "rules" | "mode">): SpectateRule {
   const rule = spectateOf(st);
+  return rule === SPECTATE.Everyone ? SPECTATE.Team : rule;
+}
+
+/**
+ * The players `me`, down, may follow under the match's rule (`rule`: another — one who watches with a side), in roster
+ * order (none while the rule is None), into `out`.
+ */
+export function watchable(st: WatchState, me: Me, out: number[] = [], rule: SpectateRule = spectateOf(st)): number[] {
+  out.length = 0;
   if (rule === SPECTATE.None) return out;
   const hides = modes()[st.mode.id]?.hidesDead === true;
   for (const row of st.roster ?? st.soldiers) {
@@ -123,9 +132,9 @@ const scratch: number[] = [];
  * camera where it is asked for and allowed; else the one asked for, the next after it, or the first it may follow;
  * else nobody (from where it fell).
  */
-export function resolveWatch(st: WatchState, me: Me, ask: Readonly<WatchAsk>, out: Watching = newWatching()): Watching {
+export function resolveWatch(st: WatchState, me: Me, ask: Readonly<WatchAsk>, out: Watching = newWatching(), rule: SpectateRule = spectateOf(st)): Watching {
   out.free = ask.free === true && freeCameraOf(st);
-  out.follow = out.free ? -1 : nextWatched(watchable(st, me, scratch), Number.isInteger(ask.follow) ? ask.follow : -1, 0);
+  out.follow = out.free ? -1 : nextWatched(watchable(st, me, scratch, rule), Number.isInteger(ask.follow) ? ask.follow : -1, 0);
   return out;
 }
 

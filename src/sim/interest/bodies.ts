@@ -26,7 +26,7 @@ import { DARK_SIGHT } from "../dark-sight";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
 import { clearLine } from "../los";
-import { viewHolds, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
+import { nobodys, viewHolds, viewSeesPoint, viewSeesSoldier, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { createSoldier, type Soldier } from "../state";
 import { sightingOf } from "../team-sight";
@@ -137,7 +137,8 @@ export function lightShows(ctx: SimWhole, view: Readonly<PlayerView>, s: Readonl
  * alone and BY_LIGHT when by its light alone. `ear`: where the player hears from (null: nowhere).
  */
 export function bodyGroups(ctx: SimWhole, view: Readonly<PlayerView>, ear: Readonly<Ear> | null, s: Readonly<Soldier>): number {
-  if (view.id < 0) return OWN;
+  // (Nobody's view — a spectator's — holds everything but the server's own; one who watches with a side knows a friend's as a friend does.)
+  if (nobodys(view)) return OWN;
   if (s.id === view.id) return OWN;
   const st = ctx.state;
   if (friendly(st, view, s)) return SIDE;

@@ -30,7 +30,7 @@ import type { SimWhole } from "../context";
 import type { TileChange } from "../damage/types";
 import { entityUnchanged, GROUPS, projectEntity, sameValue } from "../field-groups";
 import { mapLamps } from "../lamps/lamps";
-import { viewReaches, type PlayerView } from "../perception/player";
+import { nobodys, viewReaches, type PlayerView } from "../perception/player";
 import { clonePlain } from "../snapshot";
 import { friendly } from "../teams/teams";
 import type { Entity } from "../world/entity";
@@ -177,8 +177,9 @@ export function learnLamps(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowled
 /** The groups a view gets of entity `e`: an onlooker's; its side's for a friend's; its owner's for its own, or what it sits in; all but the server's for a spectator. */
 function groupsOf(at: Looking, e: Readonly<Entity>, friend: boolean): number {
   const v = at.view;
-  if (v.id < 0) return OWN;
-  if (e.owner === v.id || (e as { seats?: readonly number[] }).seats?.includes(v.id)) return OWN;
+  if (nobodys(v)) return OWN;
+  // (Its own, or what it sits in — a soldier's; one who watches with a side is none, and nobody's thing is not its own.)
+  if (v.id >= 0 && (e.owner === v.id || (e as { seats?: readonly number[] }).seats?.includes(v.id))) return OWN;
   return friend ? SIDE : ONLOOKER;
 }
 
@@ -225,7 +226,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
   const { ctx, view } = at;
   const st = ctx.state;
   const things = k.things;
-  const mine = view.id >= 0;
+  const sided = !nobodys(view);
   out.length = 0;
   for (const b of briefsOf(pass, ctx)) {
     const e = b.e;
@@ -235,7 +236,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
       continue;
     }
     let friend = false;
-    if (e.team >= 0 && mine) {
+    if (e.team >= 0 && sided) {
       side.id = e.owner;
       side.team = e.team;
       friend = friendly(st, view, side);

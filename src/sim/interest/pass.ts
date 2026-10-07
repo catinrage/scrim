@@ -17,7 +17,7 @@
  */
 import type { SimWhole } from "../context";
 import { entityUnchanged, GROUPS, projectEntity } from "../field-groups";
-import type { PlayerView } from "../perception/player";
+import { nobodys, type PlayerView } from "../perception/player";
 import type { RosterRow, Soldier } from "../state";
 import { modeById } from "../teams/modes";
 import type { Entity } from "../world/entity";
@@ -112,6 +112,6 @@ export function bodyOf(pass: Pass, s: Readonly<Soldier>, groups: number): Soldie
 
 /** Everyone's row as the player with view `view` may know it (sim/interest/roster.ts): one list for every player the mode hides nothing from. */
 export function rosterIn(pass: Pass, ctx: Pick<SimWhole, "state">, view: Readonly<PlayerView>): RosterRow[] {
-  if (view.id >= 0 && modeById(ctx.state.mode.id).hidesDead === true) return rosterFor(ctx, view);
+  if (!nobodys(view) && modeById(ctx.state.mode.id).hidesDead === true) return rosterFor(ctx, view);
   return (pass.roster ??= rosterFor(ctx, view));
 }

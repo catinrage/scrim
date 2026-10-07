@@ -24,8 +24,11 @@
  * sees in the dark — through a window, as near as the window is) and its **veil** does not hide it (sim/veil.ts: a
  * veiled body is made out only within its veil's reach of the eye, as the crow flies — by any eye, a camera's too).
  *
- * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier), the dead's free
- * camera where they may watch everyone. A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
+ * What lifts the fog (`all`): the match's rule (`rules.fogOfWar` off), a spectator (no soldier, no side), the dead's
+ * free camera where they may watch everyone. One who **watches with a side** and has no soldier (a server's watcher or
+ * late joiner, where the mode's watchers know a side's alone: sim/teams/modes.ts `watchers`) watches as that side's
+ * dead do (`sideWatchView`) and is no spectator: nothing is known to it that its side does not know (`nobodys` tells
+ * the two apart). A friend (sim/teams/teams.ts `friendly`: itself, its team unless a free-for-all,
  * its allies) is always known; what its **team** sees beyond its own eyes is the team's sightings (the radar:
  * sim/team-sight.ts), never the enemy's body.
  *
@@ -56,7 +59,8 @@ import { kindOf } from "../world/kinds";
 import { flownBy, playerScreen } from "./screen";
 import type { BotView } from "./view";
 import { inArc, type Viewer } from "./viewer";
-import { resolveWatch, SPECTATE, spectateOf, type WatchAsk, type Watching } from "./watch";
+import { resolveWatch, sideRule, SPECTATE, spectateOf, type WatchAsk, type Watching } from "./watch";
+import { watchersOf } from "../teams/modes";
 import type { KnownSoldier } from "../known";
 
 /** One eye of a player's view. */
@@ -180,12 +184,22 @@ const NO_ASK_HERE: Readonly<WatchAsk> = { follow: -1, free: false };
 const watching: Watching = { follow: -1, free: false };
 
 /**
- * The view of the player who is soldier `id` (-1, or no such soldier: a spectator), into `out` (made afresh when none
- * is handed in). `ask`: how its client asks to watch while it is down (sim/perception/watch.ts) — judged by the rule.
+ * Nobody's view: no soldier and no side — one who watches with nothing kept from it (a spectator, where the mode's
+ * watchers may know everything). One who watches with a side is not this, whatever the fog: it knows what its side
+ * knows, and an owner's own fields of nobody.
  */
-export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayerView(), ask: Readonly<WatchAsk> = NO_ASK_HERE): PlayerView {
+export const nobodys = (v: Readonly<Pick<PlayerView, "id" | "team">>): boolean => v.id < 0 && v.team === NO_TEAM;
+
+/**
+ * The view of the player who is soldier `id` (-1, or no such soldier: a spectator — or, `side` a team in play where the
+ * mode's watchers know a side's alone, one who watches with that side), into `out` (made afresh when none is handed
+ * in). `ask`: how its client asks to watch while it is down, or while it watches (sim/perception/watch.ts) — judged by
+ * the rule.
+ */
+export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayerView(), ask: Readonly<WatchAsk> = NO_ASK_HERE, side: number = NO_TEAM): PlayerView {
   const st = ctx.state;
   const me = id >= 0 ? soldierOf(st, id) : undefined;
+  if (!me && Number.isInteger(side) && side >= 0 && side < st.teams.length && watchersOf(ctx) === "side") return sideWatchView(ctx, out, side, ask);
   out.count = 0;
   out.follows = -1;
   out.free = false;
@@ -229,6 +243,44 @@ function watchView(ctx: SimRead, out: PlayerView, me: Readonly<KnownSoldier>, as
   out.hears.push(me.id);
   for (const s of st.soldiers) {
     if (!s.alive || s.id === me.id || s.summon || !friendly(st, me, s)) continue;
+    addEyesOf(ctx, out, s);
+    out.hears.push(s.id);
+  }
+  return out;
+}
+
+/**
+ * The view of one who watches with side `team` and has no soldier (see the file's comment): as that side's dead watch,
+ * held to its side (sim/perception/watch.ts `sideRule`) — the eyes and the ear of the one it follows, or a free
+ * camera's side's; nobody to follow, none at all: it knows its side and what its side shares, and sees nothing.
+ */
+function sideWatchView(ctx: SimRead, out: PlayerView, team: number, ask: Readonly<WatchAsk>): PlayerView {
+  const st = ctx.state;
+  out.count = 0;
+  out.follows = -1;
+  out.free = false;
+  out.hears.length = 0;
+  out.sight = sightReach(st.rules);
+  out.id = -1;
+  out.team = team;
+  out.shares = st.rules.radar && sharesSight(st, team);
+  out.all = !st.rules.fogOfWar;
+  out.blind = false;
+  if (out.all) return out;
+  const me = { id: -1, team };
+  const w = resolveWatch(st, me, ask, watching, sideRule(st));
+  const followed = w.follow >= 0 ? soldierOf(st, w.follow) : undefined;
+  if (followed) {
+    out.follows = followed.id;
+    out.blind = blindness(followed) >= WHITEOUT;
+    out.hears.push(followed.id);
+    addEyesOf(ctx, out, followed);
+    return out;
+  }
+  if (!w.free) return out;
+  out.free = true;
+  for (const s of st.soldiers) {
+    if (!s.alive || s.summon || !friendly(st, me, s)) continue;
     addEyesOf(ctx, out, s);
     out.hears.push(s.id);
   }
@@ -386,7 +438,8 @@ export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number,
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<KnownSoldier>): boolean {
   if (v.all || s.id === v.id || s.id === v.follows) return true;
-  if (v.id >= 0 && friendly(ctx.state, v, s)) return true;
+  // (Its own side's, whoever looks — its soldier, or one who watches with the side.)
+  if (!nobodys(v) && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
   if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));
   const f = s.fell;
