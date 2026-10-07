@@ -23,6 +23,7 @@ import { ECHO_EVERY_MS, LATENCY_TELL_MS } from "../src/server/latency";
 import type { ServerOptions } from "../src/server/match-server";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
+import { playReplay, type Replay } from "../src/sim/replay";
 import { NetWorld, type JoinOptions, type NetClient } from "./lag-fixtures";
 
 /** Team Deathmatch on Dust Yard: two players and three bots that stand. */
@@ -174,9 +175,13 @@ describe("a client that lies about its round trip", () => {
 });
 
 describe("a round trip is real time: it is not the sim's", () => {
-  /** Twenty seconds of two players on links that take time; `measured`: the server has a clock, and measures them. */
-  function played(measured: boolean) {
-    const options: ServerOptions = { record: { mode: "tdm", map: DUST_YARD.id, bots: [1, 2], seed: 3, options: RECIPE.options! } };
+  /**
+   * Twenty seconds of two players on links that take time; `measured`: the server has a clock, and measures them. (What
+   * the measure does shape is how old a picture a round is judged by — the rewind's cap is each link's delay: the
+   * shots are judged at the present here, `compensate`, for the two to be the same match.)
+   */
+  function played(measured: boolean, compensate = false) {
+    const options: ServerOptions = { record: { mode: "tdm", map: DUST_YARD.id, bots: [1, 2], seed: 3, options: RECIPE.options! }, compensate };
     const w = measured ? world(options) : new NetWorld(RECIPE, options);
     const a = w.join({ lag: { ping: 80, seed: 1 }, play });
     w.join({ lag: { ping: 30, seed: 2 }, play });
@@ -196,6 +201,15 @@ describe("a round trip is real time: it is not the sim's", () => {
     expect(withIt.replay).toBe(without.replay);
     expect(withIt.replica).toBe(without.replica);
     for (const text of [withIt.state, withIt.replay, withIt.replica]) expect(/latency|"echo/.test(text)).toBe(false);
+  }, 60_000);
+
+  test("with its rounds judged by each link's delay, the measured match is still its inputs: its replay plays back to its hash", () => {
+    const withIt = played(true, true);
+    const replay = JSON.parse(withIt.replay) as Replay;
+    expect(replay.commands.some(([, , c]) => c?.rewind !== undefined)).toBe(true);
+    const back = playReplay(replay, () => DUST_YARD);
+    expect(back.ok).toBe(true);
+    expect(back.final).toBe(replay.final);
   }, 60_000);
 });
 

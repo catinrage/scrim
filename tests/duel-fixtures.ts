@@ -77,6 +77,8 @@ export interface DuelOptions {
 
   /** The match is recorded (`replay` in the result). */
   readonly record?: boolean;
+  /** The server has a clock (the world's): it measures each link's round trip, and holds a rewind to that link's delay. */
+  readonly clock?: boolean;
 }
 
 export interface DuelResult {
@@ -97,12 +99,16 @@ export interface DuelResult {
 
 /** The duel's world: the two players placed, the shooter armed, each behind its link. `body`: what the body's player does. */
 function duel(o: DuelOptions, start: { x: number; y: number }, body: (tick: number, me: { x: number; y: number }) => Command, fair: boolean, defaultEvery: number): DuelResult {
+  // (The world's clock, once there is a world: the server reads it as it is made.)
+  let made: NetWorld | null = null;
   const server: ServerOptions = {
+    ...(o.clock ? { now: () => made?.ms ?? 0 } : {}),
     ...(o.compensate === false ? { compensate: false } : {}),
     ...(o.record ? { record: { ...RECIPE, map: DUEL_YARD_DEF.id } } : {}),
     ...(o.guest ? { ...shares(true), known: true, precise: true } : {}),
   };
   const world = new NetWorld(RECIPE, server);
+  made = world;
   const sim = world.server.sim;
   const [shooterId, bodyId] = [world.server.players[0]!, world.server.players[1]!];
   const shooter = sim.soldier(shooterId)!;

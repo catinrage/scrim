@@ -58,7 +58,7 @@ import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
 import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
 import { cleanAsk } from "../sim/perception/watch";
-import type { Command } from "../sim/command";
+import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
 import { TapeRecorder, type TapeStatus } from "../replay/recorder";
@@ -88,6 +88,11 @@ const NO_EVENTS: readonly WireEvent[] = [];
 const NO_REPEATS: readonly TickCommands[] = [];
 /** A tick, ms. */
 const TICK_MS = TICK_DT * 1000;
+/**
+ * How far behind the newest state a client draws the others, at most, in ticks (client/net/tuning.ts: two states and
+ * half of one to spare, one more on a link that loses): what a picture is older than its link's round trip.
+ */
+const PICTURE_TICKS = 4;
 /** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
 const SEEK_STEPS = 64;
 /** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
@@ -357,13 +362,27 @@ export class MatchServer {
       const commands = seat.commands.take(tick);
       if (!commands) continue;
       const age = seat.commands.age;
-      // Its own soldier's is judged by the picture it was given by; whatever else it may drive, at the present.
+      // Its own soldier's is judged by the picture it was given by — no older than its link makes one —; whatever else
+      // it may drive, at the present.
+      const cap = this.rewindCap(seat);
       for (const [id, command] of commands) {
-        if (id === seat.soldier) out.set(id, judgedBy(command, age));
+        if (id === seat.soldier) out.set(id, judgedBy(command, Math.min(age, cap)));
         else if (seat.operator && !driven.has(id)) out.set(id, judgedBy(command, Number.NaN));
       }
     }
     return out;
+  }
+
+  /**
+   * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — the slowest
+   * round trip of late (server/latency.ts), and the ticks its client draws the world behind the newest state —, the
+   * sim's own cap at most. A client that says its picture was older gains nothing past its own link's delay; one not
+   * measured yet is judged at the present. A host with no clock measures nothing: the sim's cap alone.
+   */
+  private rewindCap(seat: Seat): number {
+    if (!this.latency || !this.now) return REWIND_MOST;
+    const ms = seat.echoes.worst(this.now());
+    return ms === null ? 0 : Math.min(REWIND_MOST, Math.ceil(ms / TICK_MS) + PICTURE_TICKS);
   }
 
   /** How far the frame stands between the last tick and the next, 0..1 (1 once a replay is over: the world stands). */
