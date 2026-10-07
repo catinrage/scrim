@@ -76,6 +76,9 @@ export interface CommandDef {
   readonly match?: boolean;
   /** It puts another match in the place of the one that runs: a match on a server elsewhere is that server's to change. */
   readonly local?: boolean;
+  // appended (M9: the server's console)
+  /** What follows its name is a secret (a password): echoed as dots, and never kept in the history. */
+  readonly secret?: boolean;
 }
 
 export const COMMANDS = new Registry<CommandDef>("command");
@@ -110,6 +113,15 @@ export interface ConsoleContext {
   clear(): void;
   /** The console steps aside (the line changes what is on screen: another match, the menu). */
   close(): void;
+  // appended (M9: the server's console — client/console/server-lines.ts)
+  /**
+   * Run `line` on the match's server (a server elsewhere), and print what it printed when it comes back — `rcon`: with
+   * the password `rcon_password` gave (as whoever knows the server's admin token). Refused, saying why, where there is
+   * no server to ask, or no password yet.
+   */
+  server(line: string, rcon?: boolean): void;
+  /** The password rcon sends from now on, to the server the page is on (null: none). False: the page is on no server. */
+  setRcon(password: string | null): boolean;
 }
 
 /** What a command does, given its arguments in order (one left out: undefined). */
@@ -148,7 +160,8 @@ export const isTool = (def: Pick<CommandDef, "group">): boolean => def.group ===
 export function refusalOf(def: CommandDef, s: Standing): string | null {
   if (isTool(def) && !s.tools) return `${def.id} is not part of ${s.mode}: it has no sandbox tools.`;
   if (def.match === true && !s.match) return `${def.id} needs a match: none is being played.`;
-  if (def.may === "operator" && !s.operator) return `${def.id} is for whoever runs the match: you are a guest in it.`;
+  // (A server whose cheats are on lets everyone use the tools: it judges each one asked — server/acting.ts.)
+  if (def.may === "operator" && !s.operator && !(isTool(def) && s.cheats)) return `${def.id} is for whoever runs the match: you are a guest in it.`;
   if (def.local === true && s.remote) return `${def.id} is the match's server's to do: this match is not the page's own.`;
   if (isTool(def) && s.replaying) return `${def.id} changes the match: a replay only plays what was recorded.`;
   return null;

@@ -22,6 +22,9 @@
  *     "exact": false,                every field to the bit, at about twice the bytes (default: others' bodies at their precision)
  *     "time": 19.5, "weather": "rain",   the hour and the weather it opens in (the mode's own when absent)
  *     "idle": "pause",               with nobody playing the match waits ("run": it plays on)
+ *     "password": "",                whoever joins must give it ("": nobody need) — the console's sv.password
+ *     "cheats": false,               the sandbox's tools for everyone where the mode has them — sv.cheats
+ *     "trustedProxy": "127.0.0.1",   a reverse proxy in front of it: its X-Forwarded-For is believed (bans, rcon)
  *     "udp": 4477,                   the datagram port (default: the same number as "port"; "off": none)
  *     "restartAfter": 15, "logEvery": 60
  *   }
@@ -129,6 +132,15 @@ export interface ServerConfig {
   readonly udpLoss: number;
   /** What a state sent as a datagram is made against (server/sending.ts `ServerOptions.bases`). */
   readonly bases: "expected" | "acknowledged";
+  // appended (M9: the server's console — server/admin/, server/terminal.ts)
+  /** Its standard input is its console (true), or never read as one (false); null: it is when that input is a terminal and the server no child that stops with its parent. */
+  readonly console: boolean | null;
+  /** The password whoever joins must give ("": none) — what its console's `sv.password` starts as. */
+  readonly password: string;
+  /** The sandbox's tools are everyone's, where the mode has them — what its console's `sv.cheats` starts as. */
+  readonly cheats: boolean;
+  /** A reverse proxy's address whose `X-Forwarded-For` is believed (server/forwarded.ts); "": none. */
+  readonly trustedProxy: string;
 }
 
 export const DEFAULT_CONFIG: ServerConfig = {
@@ -158,6 +170,10 @@ export const DEFAULT_CONFIG: ServerConfig = {
   udp: 0,
   udpLoss: 0,
   bases: "expected",
+  console: null,
+  password: "",
+  cheats: false,
+  trustedProxy: "",
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -188,16 +204,24 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--udp": "udp",
   "--udp-loss": "udpLoss",
   "--bases": "bases",
+  "--console": "console",
+  "--password": "password",
+  "--cheats": "cheats",
+  "--trusted-proxy": "trustedProxy",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
-               [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--stop-with-parent] [--hosted]
+               [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
+               [--trusted-proxy=ADDRESS] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
+
+Its console (server/README.md lists every command and variable): typed at its terminal (--console reads a pipe too;
+--console=off never), by its operator in the game's console, or by rcon. server.cfg beside it runs as it starts.
 
 ${ruleUsage(DEFAULT_CONFIG.mode)}`;
 
@@ -291,7 +315,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin") from[key] = value;
   const bad = (key: string, what: string): void => void errors.push(`${key}: ${JSON.stringify(from[key])} is not ${what}`);
   const d = DEFAULT_CONFIG;
-  const text = (key: "name" | "host" | "adminToken"): string => {
+  const text = (key: "name" | "host" | "adminToken" | "password" | "trustedProxy"): string => {
     if (from[key] === undefined) return d[key];
     if (typeof from[key] === "string") return from[key] as string;
     bad(key, "text");
@@ -371,7 +395,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent"): boolean => {
+  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats"): boolean => {
     const given = from[key];
     if (given === undefined || typeof given === "boolean") return given ?? d[key];
     if (given === "true" || given === "false") return given === "true";
@@ -422,6 +446,17 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (from.bases === "expected" || from.bases === "acknowledged") bases = from.bases;
     else bad("bases", 'what a datagram\'s state is made against ("expected" or "acknowledged")');
   }
+  // (Its console: asked for, refused, or — nothing said — its terminal's when it has one.)
+  let reads: boolean | null = d.console;
+  if (from.console !== undefined && from.console !== null) {
+    if (from.console === true || from.console === "true" || from.console === "on") reads = true;
+    else if (from.console === false || from.console === "false" || from.console === "off") reads = false;
+    else bad("console", 'true or false ("off": never)');
+  }
+  if (reads === true && (hosted || flag("stopWithParent"))) errors.push("console: a server that stops with its parent has its input for that: it reads no console from it");
+  // (A competitive game has no sandbox tools, for anyone: docs/plan D22.)
+  const cheats = flag("cheats");
+  if (cheats && def.tools === false) errors.push(`cheats: ${def.name} has no sandbox tools`);
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -449,6 +484,10 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     udp,
     udpLoss,
     bases,
+    console: reads,
+    password: text("password").slice(0, 64),
+    cheats,
+    trustedProxy: text("trustedProxy").trim(),
   };
   return { config, errors };
 }

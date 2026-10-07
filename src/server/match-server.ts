@@ -43,6 +43,12 @@
  *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
  *   every client is sent the world afresh, whole, with a `reset` to say so.
  *
+ * - **The server's console** (server/admin/): a client's line is handed to
+ *   whoever hosts the console (`ServerOptions.console`), which judges it; its
+ *   output goes back to that client (`print`), and what the server says to
+ *   everyone goes to every client (`say`, `inform`). A client may be put out
+ *   (`drop`: a kick).
+ *
  * A message that arrives while a tick is made or a state is being sent waits
  * for that to end (a loopback's client answers inside the server's own send):
  * nothing nests, and every client hears every event in the order it happened.
@@ -50,7 +56,7 @@
 import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
+import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
 import { cleanAsk } from "../sim/perception/watch";
 import type { Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -61,6 +67,8 @@ import type { Replay } from "../sim/replay";
 import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
+import { TICK_DT } from "../sim/types";
+import { toolsOn } from "../sim/teams/modes";
 import { act, deal, placesOf } from "./acting";
 import { isCommands, isRecord } from "./checks";
 import { judgedBy } from "./command-buffer";
@@ -78,6 +86,8 @@ const MAX_SCALE = 8;
 const LOG_CAP = 4096;
 const NO_EVENTS: readonly WireEvent[] = [];
 const NO_REPEATS: readonly TickCommands[] = [];
+/** A tick, ms. */
+const TICK_MS = TICK_DT * 1000;
 /** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
 const SEEK_STEPS = 64;
 /** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
@@ -99,6 +109,8 @@ export class MatchServer {
   private readonly seated: ServerOptions["seated"];
   private readonly info: ServerOptions["info"];
   private readonly sides: ServerOptions["sides"];
+  private readonly consoled: ServerOptions["console"];
+  private readonly cheats: ServerOptions["cheats"];
   /** What a client is sent of the state, and what it is held to have (server/sending.ts). */
   private readonly out: Sending;
   private readonly compensate: boolean;
@@ -141,6 +153,8 @@ export class MatchServer {
     this.seated = options.seated;
     this.info = options.info;
     this.sides = options.sides;
+    this.consoled = options.console;
+    this.cheats = options.cheats;
     this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
     this.now = options.now;
@@ -272,6 +286,11 @@ export class MatchServer {
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
     return made;
+  }
+
+  /** The server's time, ms: the host's clock, else the ticks made (what a client's budgets are kept by: src/server/budget.ts). */
+  get clockMs(): number {
+    return this.now ? this.now() : this.made * TICK_MS;
   }
 
   /** Ticks made so far (see the header): a state is of that tick, a command is for one to come. */
@@ -481,11 +500,12 @@ export class MatchServer {
     if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
-      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null));
+      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, this.cheats?.() === true && toolsOn(this.sim.state), this.clockMs));
       return true;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
     else if (message.t === "watch") return this.watchAs(seat, message);
+    else if (message.t === "console") this.consoleLine(seat, message);
     return false;
   }
 
@@ -495,6 +515,70 @@ export class MatchServer {
     if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
     seat.watch = ask;
     return true;
+  }
+
+
+  /**
+   * A line for the server's console: its shape held to, and its client's budget (server/seat.ts `lines`: a few a
+   * second — past it a line is dropped, and the client told so once); then whoever hosts the console judges it
+   * (`ServerOptions.console`).
+   */
+  private consoleLine(seat: Seat, message: ConsoleRequest): void {
+    const { seq, line, rcon } = message;
+    if (!this.consoled || !Number.isSafeInteger(seq) || typeof line !== "string" || line.length > CONSOLE_LINE_MOST) return;
+    if (rcon !== undefined && (typeof rcon !== "string" || rcon.length > CONSOLE_LINE_MOST)) return;
+    if (!seat.lines.take(this.clockMs)) {
+      if (!seat.linesDropped) this.print(seat, seq, [{ kind: "error", text: "Too many console lines at once: the rest are dropped for a moment." }]);
+      seat.linesDropped = true;
+      return;
+    }
+    seat.linesDropped = false;
+    this.consoled(seat, { t: "console", seq, line, ...(rcon !== undefined ? { rcon } : {}) });
+  }
+
+  // ------------------------------------------------------------------ the server's console
+
+  /** What the server's console printed for client `seat`'s line `seq` goes back to it (nothing for a client that has gone). */
+  print(seat: SeatView, seq: number, lines: readonly ConsoleLine[]): void {
+    const own = this.own(seat);
+    if (own && !this.closed) own.end.send({ t: "console", n: ++own.sent, seq, lines });
+  }
+
+  /** The server speaks to every client (its console's `say`, what it does to the match): a line of their HUD's feed. */
+  say(text: string): void {
+    if (this.closed) return;
+    for (const seat of this.seats) seat.end.send({ t: "say", n: ++seat.sent, text });
+  }
+
+  /** What the server says of itself changed (its name, its cheats): every client is told it anew. */
+  inform(): void {
+    const server = this.info?.();
+    if (!server || this.closed) return;
+    for (const seat of this.seats) seat.end.send({ t: "server", n: ++seat.sent, server });
+  }
+
+  /** Put client `seat` out (a kick): its link is closed with `why`, and it leaves between two ticks. False: no such client. */
+  drop(seat: SeatView, why: Closing): boolean {
+    const own = this.own(seat);
+    if (!own || this.closed) return false;
+    own.end.close(why);
+    return true;
+  }
+
+  /** Client `seat`'s round trip as the server measured it (ms; null: none — not measured yet, or the host has no clock). */
+  pingOf(seat: SeatView): number | null {
+    const own = this.own(seat);
+    return own && this.now ? own.echoes.figure(this.now()) : null;
+  }
+
+  /** The share of the states sent to client `seat` as datagrams that it said never came (0 .. 1; 0 on a link of one stream). */
+  lossOf(seat: SeatView): number {
+    return this.own(seat)?.loss ?? 0;
+  }
+
+  /** The server's own record of a client, when it is one of this match's. */
+  private own(seat: SeatView): Seat | null {
+    return this.seats.has(seat as Seat) ? (seat as Seat) : null;
   }
 
   private queue(seat: Seat, message: CommandsMessage): void {

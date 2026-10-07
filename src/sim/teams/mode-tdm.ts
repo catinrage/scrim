@@ -14,6 +14,7 @@ import { SANDBOX_TEAMS } from "../content/teams";
 import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
+import { MATCH_RETUNES } from "./retunes";
 import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
@@ -46,6 +47,8 @@ export const TDM: GameModeDef<MatchState> = {
   bots: [2, 3],
   map: "dust-yard",
   options: { scoreLimit: 25, timeLimit: 600, intermission: 10 },
+  // (Changed in play — a server's `mp.*` —, the match's clock reads its limits again at once: sim/teams/match.ts.)
+  retunes: MATCH_RETUNES,
   setup: (ctx, options) => startMatch(ctx, options),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnInTurn(ctx, s, joining),

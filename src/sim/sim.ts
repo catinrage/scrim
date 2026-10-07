@@ -64,13 +64,14 @@ import { players } from "./summons/bond";
 import { botTakes, comeBack, goAway, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
 import { ITEMS, VEHICLES } from "./content";
+import { VEHICLES_MOST } from "./content/vehicles";
 import type { VehicleEntity } from "./vehicles/types";
 import { roomForHull, spawnVehicle, VEHICLE } from "./vehicles/vehicle";
 import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { stepPings, type PingAsk } from "./pings";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
-import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, relationsOf, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
+import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, modeOf, relationsOf, retuneMode, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { restock } from "./items/inventory";
@@ -347,8 +348,9 @@ export class Sim implements SimContext {
       }
       case "spawnVehicle": {
         const d = VEHICLES.find(a.def);
-        // (A match played without vehicles has none, the sandbox's either.)
+        // (A match played without vehicles has none, the sandbox's either; a match holds VEHICLES_MOST hulls at most.)
         if (!d || !this.state.rules.vehicles || (a.roomy && !roomForHull(this, d, a.x, a.y, a.angle))) return -1;
+        if (this.world.all(VEHICLE).length + this.world.all(WRECK).length >= VEHICLES_MOST) return -1;
         return spawnVehicle(this, d, a.x, a.y, a.angle).id;
       }
       case "removeVehicles":
@@ -383,7 +385,24 @@ export class Sim implements SimContext {
         const s = this.soldier(a.id);
         return s ? shopOf(this, s, a.type, a.item) : NOBODY;
       }
+      case "setModeOptions":
+        return this.retune(a.options);
     }
+  }
+
+  /**
+   * The mode's knobs changed in play (the `setModeOptions` action): those the mode in play has go over the match's own —
+   * what a restart and the next match start from — and the mode takes what it says it takes now (sim/teams/modes.ts
+   * `retunes`). False: it has none of them.
+   */
+  private retune(options: Readonly<Record<string, number>>): boolean {
+    const own = modeOf(this).options ?? {};
+    const taken: Record<string, number> = {};
+    for (const [knob, value] of Object.entries(options)) if (Object.hasOwn(own, knob)) taken[knob] = value;
+    if (Object.keys(taken).length === 0) return false;
+    this.knobs = { ...this.knobs, ...taken };
+    retuneMode(this, taken);
+    return true;
   }
 
   /**

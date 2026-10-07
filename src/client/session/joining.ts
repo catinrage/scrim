@@ -22,6 +22,11 @@
  *   team pick: client/session/pick.ts, shown on the join screen). A match
  *   stepped in this page has nobody to wait for it, and is entered at once.
  *
+ * - **A change of map** (the server's `changelevel`: its link closes saying
+ *   so) is joined again at once (`rejoin`): the same server, as the same
+ *   player — the side it had kept by the server —, and a game this page
+ *   hosts goes on being hosted: its server is not stopped on the way.
+ *
  * It keeps why the last attempt failed (`failure`), for the failure screen
  * and for whoever reads the session.
  */
@@ -31,7 +36,7 @@ import type { JoinFailure, JoinRequest, JoinedMatch, Joining } from "../join/joi
 import type { SessionEvent } from "./machine";
 import { SidePick, type PickedGame, type PickView } from "./pick";
 import type { JoinPort, JoinView } from "./ports";
-import { joinedSpec, type MatchPlan, type MatchSpec } from "./spec";
+import { joinedSpec, specOf, type MatchPlan, type MatchSpec } from "./spec";
 
 /** A server asked for its match: whom, the attempt itself, and the match once it has answered. */
 export interface Attempt {
@@ -70,6 +75,8 @@ export class Joiner {
   private pick: SidePick | null = null;
   /** The team pick, while the player is asked which side to play for (null: nobody is asked). */
   picking: PickView | null = null;
+  /** A game this page hosts, carried to the next attempt (`rejoin`: a change of map): its server is not stopped on the way. */
+  private carry: Pick<Attempt, "hosting" | "hosted"> | null = null;
 
   constructor(
     /** How a server is joined, and how that is said (absent: this page joins none, and says so when asked). */
@@ -111,10 +118,13 @@ export class Joiner {
   /** Ask the server of `spec` for its match: the join screen says so, and `joined` or `lost` follows. */
   connect(spec: MatchSpec): void {
     this.drop();
-    const hosting = spec.plan.hosting ?? null;
+    // (A game hosted here, carried through a change of map: it is up, and joined again as it was.)
+    const carried = this.carry;
+    this.carry = null;
+    const hosting = carried?.hosting ?? spec.plan.hosting ?? null;
     // (A game to host is joined on this machine's own address, once it is up.)
     const request: JoinRequest = spec.plan.join ?? { address: ownAddress(hosting?.setup.port ?? 0), own: true };
-    const attempt: Attempt = { spec, request, handle: null, match: null, hosting, hosted: null };
+    const attempt: Attempt = { spec, request, handle: null, match: null, hosting, hosted: carried?.hosted ?? null };
     this.attempt = attempt;
     this.failure = null;
     const port = this.port;
@@ -122,7 +132,7 @@ export class Joiner {
       this.failure = NO_JOIN;
       return void this.host.send({ type: "lost" });
     }
-    if (hosting) return this.hostGame(attempt, hosting, port);
+    if (hosting && !carried) return this.hostGame(attempt, hosting, port);
     // (A page still under its own loading screen says it there: `connecting`.)
     if (!this.host.first()) port.show({ kind: "connecting", address: addressOf(request), cancel: () => this.host.leave() });
     this.ask(attempt, port);
@@ -168,6 +178,19 @@ export class Joiner {
         this.host.send({ type: "lost" });
       },
     });
+  }
+
+  /**
+   * The server is changing its map (see the header): the plan that joins it again — the same server, as the same
+   * player, the side left to the server (it kept the one the player had) —, a game hosted here carried over to it.
+   * Null: no server was joined.
+   */
+  rejoin(): MatchSpec | null {
+    const attempt = this.attempt;
+    if (!attempt?.match) return null;
+    this.carry = attempt.hosting ? { hosting: attempt.hosting, hosted: attempt.hosted } : null;
+    const { hosting: _hosting, ...plan } = attempt.spec.plan;
+    return specOf({ ...plan, join: { ...attempt.request, side: "auto" } });
   }
 
   /** A game this page hosted and could not join, or lost: its server has nobody to run it (nothing when it hosts none). */
@@ -224,7 +247,8 @@ export class Joiner {
     const attempt = this.attempt;
     this.attempt = null;
     if (attempt && !attempt.match) attempt.handle?.cancel();
-    // A game this page hosted goes with it: its server is stopped, and its guests are told the host ended it.
-    if (attempt?.hosting) this.port?.host?.stop();
+    // A game this page hosted goes with it: its server is stopped, and its guests are told the host ended it — but
+    // through a change of map, where it is joined again (`rejoin`).
+    if (attempt?.hosting && this.carry === null) this.port?.host?.stop();
   }
 }

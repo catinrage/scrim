@@ -67,6 +67,7 @@ import { CONSOLE_SCENARIOS } from "./console";
 import { HOST_SCENARIOS } from "./host";
 import { RULES_SCENARIOS } from "./rules";
 import { JOIN_SCENARIOS } from "./join";
+import { SERVER_CONSOLE_SCENARIOS } from "./server-console";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
 import { STRIKE_MAP_SCENARIOS } from "./strike-map";
@@ -123,6 +124,8 @@ ALL.push(STRIKE_ONLINE_SCENARIOS);
 ALL.push(RULES_SCENARIOS);
 // appended (smoke over the bodies in it, the idle of a body standing still: tools/scenarios/smoke-idle.ts)
 ALL.push(SMOKE_IDLE_SCENARIOS);
+// appended (the server's console from the app: tools/scenarios/server-console.ts)
+ALL.push(SERVER_CONSOLE_SCENARIOS);
 // appended (a rocket's smoke is a smoke grenade's: tools/scenarios/rocket-smoke.ts)
 ALL.push(ROCKET_SMOKE_SCENARIOS);
 // appended (spectating — following a mate, the free camera under Everyone and Team only, None: tools/scenarios/spectate.ts)

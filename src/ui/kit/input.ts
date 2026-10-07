@@ -99,4 +99,11 @@ export class KitInput {
   get typing(): boolean {
     return typeof document !== "undefined" && document.activeElement === this.input;
   }
+
+  /** What is typed is a secret (a server's password): shown as dots, never offered by the browser again. Returns itself. */
+  conceal(): this {
+    this.input.type = "password";
+    this.input.autocomplete = "new-password";
+    return this;
+  }
 }

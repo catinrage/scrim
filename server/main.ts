@@ -31,6 +31,14 @@
  * hosted game (`--hosted`: the desktop app's) when its host has left — its
  * clients are then told the host ended the game.
  *
+ * **Its console** (server/admin/, server/README.md: CS2's commands and
+ * variables — status, kick, changelevel, mp_*, sv_* …): typed at its
+ * terminal when its input is one (server/terminal.ts; `--console` reads a
+ * pipe too), by its operator in the game's console, or by `rcon` with its
+ * admin token. A `server.cfg` beside it runs as it starts, as CS's does
+ * (not a hosted game's: that is what the app asked for and nothing else).
+ * `quit` stops it as Ctrl-C does.
+ *
  * No DOM and no client code: what it imports of the game is the sim, the
  * maps, the net and the server modules.
  */
@@ -45,6 +53,8 @@ import { Dedicated } from "./dedicated";
 import { oneLine } from "./log-line";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
+import { watchTerminal } from "./terminal";
+import { readCommandFile } from "./command-file";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
 
@@ -116,6 +126,10 @@ const dedicated = new Dedicated(config, {
   },
   // (Heard between two ticks, inside the match's own turn: the server ends once that is over.)
   hostLeft: () => void setTimeout(() => stop("the host has left"), 0),
+  // Its console's `quit`: as Ctrl-C, once the match's turn is over.
+  quit: () => void setTimeout(() => stop("asked by its console"), 0),
+  // A file of commands beside it (`exec`: its name is one, nothing that leaves the folder — server/command-file.ts).
+  readFile: (name) => readCommandFile(process.cwd(), name),
 });
 const times = new TickTimes();
 const started = performance.now();
@@ -129,9 +143,10 @@ function listen(): WsHost {
       hostname: config.host,
       origins: config.origins,
       compress: config.compress,
+      trustedProxy: config.trustedProxy,
       // (What a socket brings is not trusted to be a message: the door and the match check each one.)
       // (Its link gets a lane of its own for what may be lost, where the server has one: src/net/lane.ts.)
-      onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address),
+      onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address, peer.address),
       // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
       onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
       fetch: (req) => {
@@ -171,6 +186,7 @@ if (config.udp !== null) {
     log(`no datagram lane: UDP port ${port} could not be had (${err instanceof Error ? err.message : String(err)}); players play on the WebSocket alone`);
   }
 }
+dedicated.listening = { port: host.port, udp: udp?.port ?? null };
 const addresses = reachAddresses(config.host, networkInterfaces());
 const lane = udp ? `; datagrams on UDP ${udp.port}${config.udpLoss > 0 ? ` (${(config.udpLoss * 100).toFixed(1)} % of them dropped on purpose)` : ""}${config.bases === "acknowledged" ? ", states against what was acknowledged" : ""}` : "; no datagram lane";
 log(`listening on ws://${config.host}:${host.port}${lane}${config.adminToken ? "; an admin token is set" : ""}${config.compress ? "; compressing" : ""}`);
@@ -222,3 +238,11 @@ process.on("SIGTERM", () => stop("SIGTERM"));
 // (The console's window closed, on Windows: the same as being told to end.)
 process.on("SIGHUP", () => stop("SIGHUP"));
 if (config.stopWithParent) watchParent(process.stdin, (word) => stop(word === "asked" ? "asked to stop" : "whoever started it has gone"));
+// Its console at its terminal: a line typed is run as its operator's, its output in the log (never a child's that stops
+// with its parent: that input is its parent's link).
+else if (config.console ?? process.stdin.isTTY === true) {
+  watchTerminal(process.stdin, (line) => dedicated.run(line));
+  log("its console reads this terminal: help lists the commands");
+}
+// server.cfg beside it, as CS: its lines run as it starts (a hosted game takes what the app asked for, and nothing else).
+if (!config.hosted && dedicated.readFile("server.cfg") !== null) dedicated.run("exec server.cfg");

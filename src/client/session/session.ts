@@ -149,8 +149,14 @@ export class Session implements MatchHost {
    * console).
    */
   play(plan: MatchPlan): boolean {
-    return this.send({ type: plan.join || plan.hosting ? "join" : "play", spec: specOf(plan) });
+    const server = plan.join !== undefined || plan.hosting !== undefined;
+    const took = this.send({ type: server ? "join" : "play", spec: specOf(plan) });
+    if (took && server) this.joins++;
+    return took;
   }
+
+  /** How many times a server was asked for (a join, a game hosted): a change of map's joining again is none (the console's rcon password goes with a join: client/console). */
+  joins = 0;
 
   /**
    * Join a server elsewhere, in the place of whatever runs: the one way in (see the header) — the menu's Join, the
@@ -299,6 +305,11 @@ export class Session implements MatchHost {
   /** The server's match is not there: what was being made of it and never showed ends here; the join screen says why, with the ways on. */
   private fail(): void {
     this.joiner.unseat();
+    // The server is changing its map: it is joined again at once, the side the player had kept (a game hosted here too).
+    if (this.joiner.failure?.kind === "changing") {
+      const again = this.joiner.rejoin();
+      if (again && this.send({ type: "join", spec: again })) return;
+    }
     // A game this page hosted and could not join, or lost: its server has nobody to run it.
     this.joiner.stopHosted();
     // The game went with its host: nothing to try again — the menu, and a word of why.

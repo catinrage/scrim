@@ -120,10 +120,13 @@ export interface JoinDraft {
   readonly name: string | null;
   /** What was wrong with it when Connect was last pressed ("": nothing). */
   readonly error: string;
+  // appended (M9: a server's password — `sv.password`)
+  /** The server's password, as typed ("" or absent: none: a server without one asks for nothing). Never remembered. */
+  readonly password?: string;
 }
 
-/** The rows of Join a server, in the order the focus walks them: the two lines, Connect, then the addresses remembered. */
-export const JOIN_ROW = { address: 0, name: 1, connect: 2, recent: 3 } as const;
+/** The rows of Join a server, in the order the focus walks them: the three lines, Connect, then the addresses remembered. */
+export const JOIN_ROW = { address: 0, name: 1, password: 2, connect: 3, recent: 4 } as const;
 
 /** Under the lines while nothing is wrong: what goes on the first. */
 export const JOIN_HINT = "A server's address: its name or number, and its port when it is not the usual one.";
@@ -177,8 +180,8 @@ export type ShellAction =
   | { readonly type: "press"; readonly row: number }
   /** A click on a setup row's step back (−1) or on (1). */
   | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
-  /** Something was typed on a line — Join a server's address or name, Host a game's port: the line's text as it stands. */
-  | { readonly type: "type"; readonly field: "address" | "name" | "port"; readonly text: string };
+  /** Something was typed on a line — Join a server's address, name or password, Host a game's port: the line's text as it stands. */
+  | { readonly type: "type"; readonly field: "address" | "name" | "password" | "port"; readonly text: string };
 
 export type ShellEffect =
   | { readonly type: "sound"; readonly sound: UiSound }
@@ -188,8 +191,8 @@ export type ShellEffect =
   | { readonly type: "quit" }
   /** Start the match `setup` describes, of game `game`. */
   | { readonly type: "start"; readonly setup: MatchSetup; readonly game: GameEntry }
-  /** Join the server at `address` (a socket's address: net/address.ts) as `name`. */
-  | { readonly type: "join"; readonly address: string; readonly name: string }
+  /** Join the server at `address` (a socket's address: net/address.ts) as `name` — with `password`, when one was typed. */
+  | { readonly type: "join"; readonly address: string; readonly name: string; readonly password?: string }
   /** Host game `game` with `setup` (what the app is asked to host: src/client/desktop-api.ts), and join it as its host; `draft`: the choices it was made from. */
   | { readonly type: "host"; readonly setup: HostSetup; readonly game: GameEntry; readonly draft: HostDraft };
 
@@ -297,7 +300,8 @@ function connect(state: ShellState, data: ShellData, address?: string): Step {
   }
   // (What was connected to stands on the line: a failure brings the player back to it.)
   const next: ShellState = { ...state, join: { ...draft, address: address ? shownAddress(url) : draft.address, error: "" } };
-  return { state: next, effects: [sound("start"), { type: "join", address: url, name: joinName(state, data) }] };
+  const password = draft.password ?? "";
+  return { state: next, effects: [sound("start"), { type: "join", address: url, name: joinName(state, data), ...(password !== "" ? { password } : {}) }] };
 }
 
 function accept(state: ShellState, data: ShellData): Step {
@@ -351,7 +355,7 @@ function back(state: ShellState): Step {
 }
 
 /** Something was typed on a line: the draft holds it, and what was wrong before is no longer said. */
-function typed(state: ShellState, field: "address" | "name" | "port", text: string): Step {
+function typed(state: ShellState, field: "address" | "name" | "password" | "port", text: string): Step {
   if (field === "port") {
     if (state.level !== "host" || !state.host) return same(state);
     const host = typePort(state.host, text);
@@ -359,7 +363,7 @@ function typed(state: ShellState, field: "address" | "name" | "port", text: stri
   }
   if (state.level !== "join") return same(state);
   const draft = draftOf(state);
-  if (draft[field] === text && draft.error === "") return same(state);
+  if ((draft[field] ?? "") === text && draft.error === "") return same(state);
   return { state: { ...state, join: { ...draft, [field]: text, error: "" } }, effects: [] };
 }
 

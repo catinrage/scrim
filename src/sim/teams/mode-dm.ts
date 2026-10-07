@@ -15,6 +15,7 @@ import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { roomFor, spawnInTurn, spawnSpot, teamSpawns, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
+import { MATCH_RETUNES } from "./retunes";
 import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
@@ -77,6 +78,7 @@ export const DM: GameModeDef<MatchState> = {
   relations: () => REL.Enemy,
   rules: { respawnDelay: 2, botRespawnDelay: 2 },
   options: { scoreLimit: 15, timeLimit: 600, intermission: 10 },
+  retunes: MATCH_RETUNES,
   setup: (ctx, options) => startMatch(ctx, options),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, _st, joining) => spawnAway(ctx, s, joining),

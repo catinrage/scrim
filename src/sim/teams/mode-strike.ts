@@ -35,6 +35,7 @@ import { spawnInTurn, spawnSpot } from "../respawn";
 import { buy, refund } from "../strike/buy";
 import { payKill } from "../strike/economy";
 import { joinStrike, startStrike, tickStrike } from "../strike/round";
+import { STRIKE_RETUNES } from "./retunes";
 import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
 import { roundLive, sideOf } from "../strike/state";
@@ -56,6 +57,7 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     // side (sim/perception/watch.ts: Team only, no free camera) — fixed in the competitive game, practice's to loosen.
     rules: { infiniteAmmo: false, spawnProtection: 0, spectate: SPECTATE.Team, freeCamera: false },
     options,
+    retunes: STRIKE_RETUNES,
     bots: STRIKE_BOTS,
     // Its own map: two sites, three lanes (src/maps/dust-strike/).
     map: "dust-strike",

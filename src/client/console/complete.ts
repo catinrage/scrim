@@ -18,6 +18,7 @@ import { kindOf, commandCandidates, valueCandidates, variableCandidates, type Ar
 import { COMMANDS, offered, usageOf } from "./defs";
 import { quoteWord, wordAtCaret } from "./parse";
 import { variableOffered } from "./variables";
+import { goesToServer, serverUsage } from "./server-lines";
 
 export interface Completion {
   /** The part of the line a candidate takes the place of: [start, end). */
@@ -71,8 +72,13 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
   let pool: readonly Candidate[] = NONE;
   let usage = "";
   let help = "";
+  const server = at.index > 0 && goesToServer(name, scope.standing) ? serverUsage(name, scope.standing) : null;
   if (at.index === 0) {
     if (at.typed !== "" || all) pool = [...commandCandidates(scope), ...variableCandidates(scope)];
+  } else if (server) {
+    // (The server's own: what it is, from its registry — its arguments are the server's to read.)
+    usage = server.usage;
+    help = server.help;
   } else if (command && offered(command, scope.standing)) {
     usage = usageOf(command);
     help = command.help;
@@ -91,7 +97,7 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
     const exact = fit.candidates.find((c) => c.value === at.typed.toLowerCase()) ?? (fit.candidates.length === 1 ? fit.candidates[0] : undefined);
     if (exact) {
       const def = COMMANDS.find(exact.value);
-      usage = def ? usageOf(def) : exact.value;
+      usage = def && !goesToServer(exact.value, scope.standing) ? usageOf(def) : (serverUsage(exact.value, scope.standing)?.usage ?? exact.value);
       help = exact.help;
     }
   }

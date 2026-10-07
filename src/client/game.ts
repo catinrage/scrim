@@ -58,6 +58,7 @@ import { LocalPlayer } from "./local-player";
 import { MatchFollow } from "./match-follow";
 import { recipeOf } from "./match-recipe";
 import type { NetStats } from "./net/timeline";
+import type { ServerConsole } from "./net/server-console";
 import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
@@ -380,6 +381,11 @@ export class Game implements ClientContext {
   /** Every player's round trip as the match's server said it (`ClientContext.latency`); null: it has no link to time. */
   get latency(): ReadonlyMap<number, number> | null {
     return this.driver.latency ?? null;
+  }
+
+  /** The match's server's console, as this client reaches it (`ClientContext.admin`); null: none. */
+  get admin(): ServerConsole | null {
+    return this.driver.admin ?? null;
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */

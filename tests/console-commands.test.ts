@@ -385,7 +385,8 @@ describe("what is refused", () => {
     const elsewhere = new ConsoleCore({ ...c.env, world: () => Object.create(c.game(), { remote: { value: true } }) as ReturnType<ConsoleEnv["world"]> } as ConsoleEnv, { log: c.core.log });
     const game = c.game();
     // (Its tape is the server's too: `record` says so through the match's own recorder — tests/replays-keeper.test.ts.)
-    for (const line of ["restart", "map dust-valley", "mode tdm"]) {
+    // (`map` names the server's `changelevel` there: it goes to the server — tests/console-server.test.ts.)
+    for (const line of ["restart", "mode tdm"]) {
       elsewhere.run(line);
       expect(c.core.log.lines.at(-1)?.text).toBe(`${line.split(" ")[0]} is the match's server's to do: this match is not the page's own.`);
     }

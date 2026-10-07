@@ -87,7 +87,15 @@ export type SimAction =
    */
   | { readonly type: "buy"; readonly id: number; readonly item: string }
   /** Soldier `id` gives back its last purchase of `item` this round, unused, while buying lasts. Result: as `buy` ("unbought", "used"). */
-  | { readonly type: "refund"; readonly id: number; readonly item: string };
+  | { readonly type: "refund"; readonly id: number; readonly item: string }
+  // appended (M9: a server's console — `mp.*` on a mode's knobs, server/admin/)
+  /**
+   * The knobs of the mode in play, changed in play (a score limit, a round's time …: its `options`): those it has, over
+   * the match's own (`Sim.modeOptions`: what a restart and the next match start from), and taken by the mode as it
+   * says (`GameModeDef.retunes`: "now" — a clock that re-reads its limit; "round" — at its next round). Result: whether
+   * the mode has any of them.
+   */
+  | { readonly type: "setModeOptions"; readonly options: Readonly<Record<string, number>> };
 
 export type ActionType = SimAction["type"];
 
@@ -115,6 +123,7 @@ export interface ActionResults {
   unwatch: boolean;
   buy: string;
   refund: string;
+  setModeOptions: boolean;
 }
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
@@ -174,6 +183,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   unwatch: false,
   buy: "refused",
   refund: "refused",
+  setModeOptions: false,
 };
 
 /**
@@ -195,12 +205,35 @@ const watcherId = (v: unknown): v is number => typeof v === "number" && Number.i
 export const NAME_MAX = 48;
 /** The longest id a purchase may name (a catalogue entry's: no content's is longer). */
 const BUY_ID_MAX = 64;
+/** The most knobs one `setModeOptions` names, and the shape of a knob's name (a mode's `options` key: camelCase). */
+const KNOBS_MOST = 32;
+const KNOB_NAME = /^[a-z][A-Za-z0-9]{0,31}$/;
+
+/** A mode's knobs as an action names them: names of their shape, finite numbers (null: none of that, or too many). */
+function cleanKnobs(raw: unknown): Record<string, number> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > KNOBS_MOST) return null;
+  const out: Record<string, number> = {};
+  for (const [key, value] of entries) {
+    if (!KNOB_NAME.test(key) || !finite(value)) return null;
+    out[key] = value;
+  }
+  return out;
+}
 
 /**
  * The actions a player may ask of its own soldier (their `id`) where it does not run the match (a guest of a server:
  * server/acting.ts): what is its own and harms nobody — the kit it wears, what it buys with its own money.
  */
 export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund"]);
+
+/**
+ * The sandbox's tools, as actions (appended, M9): what a server's `sv.cheats` lets a guest ask too, where the mode in
+ * play has the tools (server/acting.ts) — of its own soldier, where one is named. Nobody else's body, the roster, the
+ * rules and the match itself stay the operator's.
+ */
+export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather"]);
 
 /** A joining soldier's fields, checked (null: not a soldier that can join). */
 function cleanJoin(raw: unknown): JoinInit | null {
@@ -296,6 +329,10 @@ export function cleanAction(raw: SimAction): SimAction | null {
     case "refund":
       // (Which entries there are is the mode's to say, as it is applied.)
       return id(a.id) && typeof a.item === "string" && a.item.length <= BUY_ID_MAX ? { type: a.type, id: a.id, item: a.item } : null;
+    case "setModeOptions": {
+      const options = cleanKnobs(a.options);
+      return options ? { type: a.type, options } : null;
+    }
     default:
       return null;
   }

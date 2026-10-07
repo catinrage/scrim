@@ -24,7 +24,7 @@ import { addAt, rangeSim } from "./sim-fixtures";
 const RECENT = ["ws://192.168.1.20:4477", "ws://scrim.example.org:4500"];
 const data: ShellData = shellData(true, undefined, { recent: RECENT, name: "Ada" });
 const nav = (action: "up" | "down" | "left" | "right" | "accept" | "back"): ShellAction => ({ type: "nav", action });
-const type = (field: "address" | "name", text: string): ShellAction => ({ type: "type", field, text });
+const type = (field: "address" | "name" | "password", text: string): ShellAction => ({ type: "type", field, text });
 
 function run(state: ShellState, actions: readonly ShellAction[], d: ShellData = data): { state: ShellState; effects: ShellEffect[] } {
   const effects: ShellEffect[] = [];
@@ -40,13 +40,13 @@ const joins = (effects: readonly ShellEffect[]): ShellEffect[] => effects.filter
 const atJoin = (d: ShellData = data): ShellState => run(initialState(), [nav("down"), nav("accept")], d).state;
 
 describe("Join a server, in the menu", () => {
-  test("its level: the address line in focus, the name the page remembers, Connect, then the addresses remembered", () => {
+  test("its level: the address line in focus, the name the page remembers, the password, Connect, then the addresses remembered", () => {
     const s = atJoin();
-    expect([s.level, focusOf(s), rowCount(s, data)]).toEqual(["join", JOIN_ROW.address, 5]);
+    expect([s.level, focusOf(s), rowCount(s, data)]).toEqual(["join", JOIN_ROW.address, 6]);
     expect(sectionOf(s, data)).toEqual({ mark: "02", title: "Join a server", trail: ["Main"] });
     expect([draftOf(s), joinName(s, data), blurbOf(s, data)]).toEqual([{ address: "", name: null, error: "" }, "Ada", JOIN_HINT]);
-    // With nothing remembered: the two lines and Connect.
-    expect(rowCount(atJoin(shellData(false)), shellData(false))).toBe(3);
+    // With nothing remembered: the three lines and Connect.
+    expect(rowCount(atJoin(shellData(false)), shellData(false))).toBe(4);
     // Back is the main list, where it was left; in again, what was typed is still on its line.
     const typed = run(s, [type("address", "my-host"), nav("back")]);
     expect([typed.state.level, focusOf(typed.state)]).toEqual(["main", 1]);
@@ -60,13 +60,16 @@ describe("Join a server, in the menu", () => {
     // The level stays as it is: a server that does not answer brings the player back to what was typed.
     expect([typed.state.level, draftOf(typed.state).address]).toEqual(["join", " my-host:4500 "]);
     // A bare host: the usual port. Another name: that one. From the Connect row as from a line.
-    const named = run(atJoin(), [type("address", "192.168.1.9"), type("name", "Grace"), nav("down"), nav("down"), nav("accept")]);
+    const named = run(atJoin(), [type("address", "192.168.1.9"), type("name", "Grace"), nav("down"), nav("down"), nav("down"), nav("accept")]);
     expect(focusOf(named.state)).toBe(JOIN_ROW.connect);
     expect(joins(named.effects)).toEqual([{ type: "join", address: `ws://192.168.1.9:${DEFAULT_PORT}`, name: "Grace" }]);
+    // A password typed goes with the join (the server asks for it: sv.password); none typed, none is sent.
+    const locked = run(atJoin(), [type("address", "my-host"), type("password", "hunter2"), nav("accept")]);
+    expect(joins(locked.effects)).toEqual([{ type: "join", address: `ws://my-host:${DEFAULT_PORT}`, name: "Ada", password: "hunter2" }]);
   });
 
   test("what is no address is said under the lines, and nothing is asked; typing again takes the words away", () => {
-    const empty = run(atJoin(), [nav("down"), nav("down"), nav("accept")]);
+    const empty = run(atJoin(), [nav("down"), nav("down"), nav("down"), nav("accept")]);
     expect([joins(empty.effects), empty.effects.at(-1), focusOf(empty.state)]).toEqual([[], { type: "sound", sound: "deny" }, JOIN_ROW.address]);
     expect(blurbOf(empty.state, data)).toBe("Type the server's address first.");
     const bad = run(atJoin(), [type("address", "two words"), nav("accept")]);
@@ -77,7 +80,7 @@ describe("Join a server, in the menu", () => {
   });
 
   test("an address remembered connects at once, by the keyboard or a click, and stands on the line", () => {
-    const keys = run(atJoin(), [nav("down"), nav("down"), nav("down"), nav("down"), nav("accept")]);
+    const keys = run(atJoin(), [nav("down"), nav("down"), nav("down"), nav("down"), nav("down"), nav("accept")]);
     expect(joins(keys.effects)).toEqual([{ type: "join", address: RECENT[1]!, name: "Ada" }]);
     expect(draftOf(keys.state).address).toBe("scrim.example.org:4500");
     const click = run(atJoin(), [{ type: "press", row: JOIN_ROW.recent }]);

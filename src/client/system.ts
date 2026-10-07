@@ -42,6 +42,7 @@ import type { Hosted } from "./join/host";
 import type { Screen } from "./session/machine";
 import type { SettingsHost } from "./config/host";
 import type { NetStats } from "./net/timeline";
+import type { ServerConsole } from "./net/server-console";
 import type { DebugFacts } from "./debug-channel";
 import type { SpectatePort } from "./spectate";
 import type { DeadWatch } from "./dead-watch";
@@ -202,6 +203,12 @@ export interface ClientContext {
    * beside the roster: nothing of the sim's. Null or absent: nobody timed anyone (a match stepped in this page).
    */
   readonly latency?: ReadonlyMap<number, number> | null;
+  /**
+   * The match's server's console, as this client reaches it (appended, M9: client/net/server-console.ts): a line run
+   * there — judged there —, what the server said to everyone, what it says of itself. Null or absent: none (a match
+   * stepped in this page has no server to ask).
+   */
+  readonly admin?: ServerConsole | null;
   // appended (spectating: sim/perception/watch.ts, client/systems/spectate.ts)
   /**
    * How the local player watches while it is down: what it asks (whom it follows, its free camera) and what the

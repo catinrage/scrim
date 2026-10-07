@@ -2,9 +2,11 @@
  * The game's log, written (docs/plan/milestones/shell.md SH.5: "the game's
  * log beside what was typed"): what a match says of itself in the console's
  * scrollback (client/console/log.ts `GAME_LOG`) — that it began, who joined
- * and who left, who killed whom and with what. A line as it happens, from
- * the events this client is sent: a death out of sight comes as the feed
- * knows it (`kill`), nothing a player may not know is written.
+ * and who left, who killed whom and with what — and, on a server, what the
+ * server said to everyone (its console's `say`: client/net/server-console.ts).
+ * A line as it happens, from the events this client is sent: a death out of
+ * sight comes as the feed knows it (`kill`), nothing a player may not know is
+ * written.
  *
  * Nothing behind the menus (a backdrop is nobody's match). Its listeners are
  * the match's sim's: they go with it.
@@ -21,8 +23,16 @@ import type { ClientSystem } from "../system";
 const sourceName = (source: string): string => ITEMS.find(source)?.name ?? source;
 
 export function consoleLogSystem(): ClientSystem {
+  /** What the server said to everyone that is written already. */
+  let said = 0;
   return {
     name: "console-log",
+    update(ctx) {
+      const admin = ctx.admin;
+      if (!admin || admin.saidCount === said) return;
+      for (const text of admin.since(said)) GAME_LOG.note("Server", text);
+      said = admin.saidCount;
+    },
     attach(ctx) {
       if (ctx.backdrop) return;
       const sim = ctx.sim;

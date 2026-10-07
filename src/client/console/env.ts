@@ -23,7 +23,7 @@ import type { MatchPlan } from "../session/spec";
 import type { ClientContext, MatchChange } from "../system";
 
 /** A world as the console's commands use it: a game's own context (client/system.ts) is one. */
-export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "remote">>;
+export type ConsoleWorld = Pick<ClientContext, "sim" | "localId" | "dispatch" | "restart"> & Partial<Pick<ClientContext, "homeId" | "backdrop" | "remote" | "admin">>;
 
 /** The page's session, as the console asks it (client/session/session.ts `Session` is one). */
 export interface ConsoleSession {
@@ -49,6 +49,8 @@ export interface ConsoleSession {
   disconnect?(): boolean;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
   readonly server?: string | null;
+  /** How many times a server was asked for (a change of map's joining again is none); absent: not known. */
+  readonly joins?: number;
   /** The match's tape kept by hand, a tape watched in the match's place (client/session/replays.ts); absent: this session has neither. */
   readonly replays?: {
     /** Keep the tape of the match that runs: its entry in the player's store, or why not. */
@@ -94,6 +96,9 @@ export interface Standing {
   readonly remote: boolean;
   /** The match's mode, by its name ("": no match). */
   readonly mode: string;
+  // appended (M9: the server's console — `sv.cheats`)
+  /** The match's server lets everyone use the sandbox's tools (`sv.cheats`), where its mode has them: a guest's tool commands go to it too. */
+  readonly cheats: boolean;
 }
 
 export function standing(env: ConsoleEnv): Standing {
@@ -106,5 +111,5 @@ export function standing(env: ConsoleEnv): Standing {
   } catch {
     mode = id;
   }
-  return { world, match, operator: env.operator(), tools: match === null || toolsOn(match.sim.state), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode };
+  return { world, match, operator: env.operator(), tools: match === null || toolsOn(match.sim.state), replaying: match !== null && env.session?.replaying === true, remote: match?.remote === true, mode, cheats: match?.remote === true && match.admin?.cheats === true };
 }

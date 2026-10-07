@@ -29,6 +29,8 @@ import { ConsoleHistory } from "./history";
 import { ConsoleLog } from "./log";
 import { parseLine, type Word } from "./parse";
 import { printVariable, setVariable, variableOffered } from "./variables";
+import { goesToServer, noServer } from "./server-lines";
+import { lookup } from "../../server/admin/defs";
 
 export interface CoreOptions {
   /** Where it writes (default: a log of its own). */
@@ -44,6 +46,11 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 export class ConsoleCore {
   readonly log: ConsoleLog;
   readonly history: ConsoleHistory;
+  /**
+   * The password `rcon` sends (`rcon_password`), and the server it was given for: kept here while the page is on that
+   * server — never stored, never in the history —, forgotten as it leaves it (`rconWord`).
+   */
+  private rcon: { readonly password: string; readonly server: string; readonly join: number } | null = null;
 
   constructor(
     readonly env: ConsoleEnv,
@@ -64,24 +71,40 @@ export class ConsoleCore {
   }
 
   /** Run a line as it was typed: echoed, kept in the history, carried out (see the header). */
+  /** The rcon password, while the page is on the server it was given for (on another, or none: forgotten). */
+  private rconWord(): string | null {
+    const session = this.env.session;
+    if (this.rcon && (this.rcon.server !== (session?.server ?? null) || this.rcon.join !== (session?.joins ?? 0))) this.rcon = null;
+    return this.rcon?.password ?? null;
+  }
+
   run(line: string): void {
     const text = line.trim();
     if (text === "") return;
-    this.log.add("typed", text);
-    this.history.push(text);
+    // (A server left: its rcon password with it.)
+    this.rconWord();
+    const parsed = parseLine(text);
+    const [first, ...rest] = parsed.words;
+    const name = (first?.text ?? "").toLowerCase();
+    const own = first && !first.quoted ? COMMANDS.find(name) : undefined;
+    // (A secret is echoed as dots, and never kept: rcon_password.)
+    if (own?.secret === true) this.log.add("typed", `${first!.text} ${"•".repeat(8)}`);
+    else {
+      this.log.add("typed", text);
+      this.history.push(text);
+    }
     const scope = this.scope();
     const c = this.context(scope.standing);
-    const parsed = parseLine(text);
     if (parsed.open) return c.fail("A quote is opened and never closed.");
-    const [first, ...rest] = parsed.words;
     if (!first) return;
-    const name = first.text.toLowerCase();
     try {
-      const command = first.quoted ? undefined : COMMANDS.find(name);
+      // The server's own, on a server: the line goes to it as it was typed (client/console/server-lines.ts).
+      if (!first.quoted && goesToServer(name, scope.standing)) return c.server(text);
+      const command = own;
       if (command) return this.command(c, scope, command, rest);
       // (A rule answers to CS's own name too: mp_forcecamera is mp.spectate.)
       const variable = first.quoted ? undefined : (settingById(name) ?? aliasedSetting(name));
-      if (!variable) return c.fail(this.unknown(first.text, scope));
+      if (!variable) return c.fail(!first.quoted && lookup(name) ? noServer(name) : this.unknown(first.text, scope));
       if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);
       else setVariable(c, variable, rest.map((w) => w.text).join(" "));
@@ -148,6 +171,21 @@ export class ConsoleCore {
       },
       clear: () => log.clear(),
       close: () => this.o.close?.(),
+      server: (line, rcon = false) => {
+        const admin = s.match?.admin;
+        if (!s.match || !s.remote || !admin) return fail(noServer(parseLine(line).words[0]?.text ?? line));
+        const word = this.rconWord();
+        if (rcon && word === null) return fail("rcon needs the server's password first: rcon_password <password>.");
+        admin.run(line, (lines) => {
+          for (const l of lines) log.add(l.kind, l.text, l.name ?? "");
+        }, rcon ? (word ?? undefined) : undefined);
+      },
+      setRcon: (password) => {
+        const server = this.env.session?.server ?? null;
+        if (password !== null && server === null) return false;
+        this.rcon = password === null || server === null ? null : { password, server, join: this.env.session?.joins ?? 0 };
+        return true;
+      },
     };
   }
 }

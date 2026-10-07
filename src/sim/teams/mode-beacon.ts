@@ -27,6 +27,7 @@ import { BEACON_MODE, type BeaconState } from "../beacon/types";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
 import { matchOver, playing } from "./match";
+import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
 import type { GameModeDef } from "./modes";
 
@@ -35,6 +36,7 @@ export const BEACON: GameModeDef<BeaconState> = {
   name: "Beacon",
   teams: SANDBOX_TEAMS,
   options: BEACON_OPTIONS,
+  retunes: MATCH_RETUNES,
   env: BEACON_HOURS.dusk,
   // Five a side with the player, on the yard.
   bots: [4, 5],

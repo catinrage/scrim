@@ -3,7 +3,7 @@
  * goes back with the state that shows it, and each client's place in the roster through a restart.
  */
 import type { ActionAnswer, ActionMessage } from "../net/protocol";
-import { OWN_ACTIONS, refused, type ActionType, type SimAction } from "../sim/actions";
+import { OWN_ACTIONS, refused, TOOL_ACTIONS, type ActionType, type SimAction } from "../sim/actions";
 import type { Sim } from "../sim/sim";
 import { players } from "../sim/summons/bond";
 import { isRecord } from "./checks";
@@ -11,20 +11,34 @@ import type { Seat } from "./seat";
 
 /**
  * May `seat` ask for `action`? An operator, anything; a guest, only what is its own and harms nobody (sim/actions.ts
- * OWN_ACTIONS: the kit its soldier wears, what it buys with its own money) — and only of its own soldier. Nobody
- * while a replay is played (`playing`): its inputs are the recorded ones.
+ * OWN_ACTIONS: the kit its soldier wears, what it buys with its own money) — and, where the server's cheats are on
+ * (`cheats`: `sv.cheats`, in a mode with the sandbox's tools), the tools (TOOL_ACTIONS) — and only of its own soldier
+ * where the action names one. Nobody while a replay is played (`playing`): its inputs are the recorded ones.
  */
-export function mayAct(seat: Seat, action: SimAction, playing: boolean): boolean {
+export function mayAct(seat: Seat, action: SimAction, playing: boolean, cheats = false): boolean {
   if (playing) return false;
   if (seat.operator) return true;
-  if (!isRecord(action) || typeof action.type !== "string" || !OWN_ACTIONS.has(action.type as ActionType)) return false;
-  return seat.soldier >= 0 && (action as { id?: unknown }).id === seat.soldier;
+  if (!isRecord(action) || typeof action.type !== "string") return false;
+  const type = action.type as ActionType;
+  const tool = cheats && TOOL_ACTIONS.has(type);
+  if (!OWN_ACTIONS.has(type) && !tool) return false;
+  const id = (action as { id?: unknown }).id;
+  if (tool && id === undefined) return true;
+  return seat.soldier >= 0 && id === seat.soldier;
 }
 
-/** `seat`'s action, taken on `sim` now — between two ticks — and what it answered; `seats`: every client of the match. */
-export function act(sim: Sim, seats: Iterable<Seat>, seat: Seat, message: ActionMessage, playing: boolean): ActionAnswer {
+/** Is `action` one of the sandbox's tools? */
+const isTool = (action: unknown): boolean => isRecord(action) && typeof action.type === "string" && TOOL_ACTIONS.has(action.type as ActionType);
+
+/**
+ * `seat`'s action, taken on `sim` now — between two ticks — and what it answered; `seats`: every client of the match;
+ * `now`: the server's time, ms. A guest's sandbox tools under `sv.cheats` are budgeted (server/seat.ts `tools`: so
+ * many a second, so many at once): past it they are refused — a guest cannot fill the match with vehicles.
+ */
+export function act(sim: Sim, seats: Iterable<Seat>, seat: Seat, message: ActionMessage, playing: boolean, cheats = false, now = 0): ActionAnswer {
   const seq = typeof message.seq === "number" ? message.seq : -1;
-  if (!mayAct(seat, message.action, playing)) return { seq, result: refused(message.action) };
+  if (!mayAct(seat, message.action, playing, cheats)) return { seq, result: refused(message.action) };
+  if (!seat.operator && isTool(message.action) && !seat.tools.take(now)) return { seq, result: refused(message.action) };
   // A restart deals the soldiers' ids again: each client's player is where it was in the roster.
   const places = isRecord(message.action) && message.action.type === "reset" ? placesOf(sim, seats) : null;
   try {
