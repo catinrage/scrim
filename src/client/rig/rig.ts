@@ -464,9 +464,9 @@ export class SoldierRig {
     // (Reaching for a far spot its hands work at, the hips go forward over the front foot: m.shift.)
     const base = set3(BASE, inp.x + Math.cos(aim) * m.shift, inp.y + Math.sin(aim) * m.shift, 0);
     const lean = set3(LEAN, this.lean.x, this.lean.y, 0);
-    const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare * (heavy?.bob ?? 1) - drop + this.dip.v;
+    const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare * (heavy?.bob ?? 1) - drop;
     // The legs (rig-legs.ts): the pelvis within their reach of the planted boots, the hips, knees and ankles.
-    poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel);
+    poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel, Math.max(0, -this.dip.v));
     const pelvis = p.pelvis;
     const fl = this.gait.feet[0];
     const fr = this.gait.feet[1];
