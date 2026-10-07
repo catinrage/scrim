@@ -75,7 +75,7 @@ const hud = (page: Page) =>
     `(() => { const q = (s) => document.querySelector(s); const t = (s) => (q(s)?.textContent ?? "").trim(); const all = (s) => [...document.querySelectorAll(s)].map((n) => n.textContent.trim());
       const up = (s) => { const n = q(s); return !!n && !n.hidden; };
       return { caption: t(".mode-caption"), tiles: all(".mode-scores .mode-tile"), notes: all(".mode-tile-note"), clock: t(".mode-clock"), place: t('[data-ui="strike-place"]'), money: t('[data-ui="strike-money"]'),
-        buy: t('[data-ui="strike-buy"]'), purse: up('[data-ui="strike-purse"]'), watch: up('[data-ui="dead-view"]') ? t('[data-ui="dead-view"]') : "", banner: up('[data-ui="mode-banner"]') ? t(".mode-title") : "", detail: t(".mode-detail") }; })()`,
+        buy: t('[data-ui="strike-buy"]'), purse: up('[data-ui="strike-purse"]'), watch: up('[data-ui="spectate"]') ? t('[data-ui="spectate"]') : "", banner: up('[data-ui="mode-banner"]') ? t(".mode-title") : "", detail: t(".mode-detail") }; })()`,
   );
 
 interface Box {
@@ -266,8 +266,8 @@ const SHOTS = {
     let h = await hud(page);
     check(dead && !r.me.alive && r.alive[r.me.team] === 4, `the player is down, alone: its four team mates live (${js(r.alive)})`);
     const mates = await get<string[]>(page, `(() => { const g = __scrim.game; const me = g.sim.soldier(g.localId); return g.sim.state.soldiers.filter((s) => s.team === me.team && s.alive).map((s) => s.name); })()`);
-    check(/^Watching /i.test(h.watch) && mates.some((n) => h.watch.includes(n)) && /Next/.test(h.watch) && /Previous/.test(h.watch), `down, it watches a team mate: one line says whom, and the buttons that go on (${js(h.watch)})`);
-    const watched = await get<{ watched: number; mates: number[] }>(page, "__scrim.ext.deadView.state()");
+    check(/^Spectating/i.test(h.watch) && mates.some((n) => h.watch.includes(n)) && /Next/.test(h.watch) && /Previous/.test(h.watch), `down, it watches a team mate: one line says whom, and the buttons that go on (${js(h.watch)})`);
+    const watched = await get<{ watched: number; mates: number[] }>(page, "__scrim.ext.spectate.state()");
     const eye = await get<{ cam: number[]; mate: number[] }>(page, `(() => { const g = __scrim.game; const s = g.sim.soldier(${watched.watched}); return { cam: [g.camera.x, g.camera.y], mate: [s.x, s.y] }; })()`);
     check(watched.mates.length === 4 && Math.hypot(eye.cam[0]! - eye.mate[0]!, eye.cam[1]! - eye.mate[1]!) < 8, `the camera is on the one watched (${js(eye)})`);
     // The defenders, where they stand: the round is the attackers'.
@@ -284,8 +284,8 @@ const SHOTS = {
     console.log(`[strike] won: ${js({ winner: m.winner, reason: m.reason })}; ${js(h)}`);
     check(m.winner === r.me.team && h.caption.toLowerCase().includes("round 1 · raiders take it · the other side is down"), `the caption says who took the round, and why (${h.caption})`);
     check(h.tiles.length === 2 && r.scores.join() === "1,0" && h.notes.join() === "Attack · 4 of 5,Defend · 0 of 5", `the round is on the winner's tile, and who lives beside each side (${js(h.tiles)})`);
-    check(/^Watching /i.test(h.watch) && h.place === "" && h.money === `$${r.me.money.toLocaleString("en-US")}`, `still watching; the purse of one who is down: its money, no place (${js([h.watch, h.money])})`);
-    await hudLayout(page, "the HUD at a round's end", [".mode-bar", ".radar", ".strike-purse", ".dead-view", ".killfeed"]);
+    check(/^Spectating/i.test(h.watch) && h.place === "" && h.money === `$${r.me.money.toLocaleString("en-US")}`, `still watching; the purse of one who is down: its money, no place (${js([h.watch, h.money])})`);
+    await hudLayout(page, "the HUD at a round's end", [".mode-bar", ".radar", ".strike-purse", ".spec", ".killfeed"]);
     await still(page, snap, "3-won");
   },
 

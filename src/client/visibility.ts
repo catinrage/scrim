@@ -28,6 +28,7 @@
  */
 import type { BotView } from "../sim/bot-senses";
 import { newPlayerView, playerView, sightReach, viewSeesBody, viewSeesPoint, type PlayerView } from "../sim/perception/player";
+import { NO_ASK, type WatchAsk } from "../sim/perception/watch";
 import { eyeAt } from "../sim/stance";
 import { veilReach } from "../sim/veil";
 import { ownSoldier, type SimView } from "../sim/view";
@@ -95,15 +96,16 @@ export class Visibility implements VisibilityQuery {
    * Once per rendered frame, after the sim ticks: the local player's view as the sim's rule gives it, its eye at
    * `eye` — the local soldier's interpolated pose (its `z` the soldier's crouch, client/interpolate.ts) or, `sky`, the
    * camera of the drone it flies (its `z` the camera's height) — else where the last tick left it. A dead soldier
-   * still looks from where it fell; with no local soldier everything is seen.
+   * looks from where it fell, or as its `ask` to watch is let (sim/perception/watch.ts: the eyes of the one it follows
+   * — `eye` is then that one's pose —, or its free camera's side's); with no local soldier everything is seen.
    */
-  update(sim: SimView, localId: number, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false): void {
+  update(sim: SimView, localId: number, eye?: { readonly x: number; readonly y: number; readonly z?: number }, sky = false, ask: Readonly<WatchAsk> = NO_ASK): void {
     this.sim = sim;
-    const v = playerView(sim, localId, this.rule);
+    const v = playerView(sim, localId, this.rule, ask);
     const first = v.count > 0 ? v.eyes[0]! : null;
     // The eye between two ticks: the picture's. (A drone taken up or let go a frame ago: the rule's own place stands.)
     if (first && eye && first.sky === (sky && eye.z !== undefined)) {
-      const me = ownSoldier(sim, localId);
+      const me = v.follows >= 0 ? sim.soldier(v.follows) : ownSoldier(sim, localId);
       first.x = eye.x;
       first.y = eye.y;
       // (From where its feet are: on a platform's deck its eye is that much higher — sim/stance.ts `eyeHeight`.)

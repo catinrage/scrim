@@ -12,7 +12,7 @@
  * (`.k-key`: Enter, Esc, the arrows — never rebound) and are left alone.
  * A key that is no action's at first ("Esc", "Wheel") is printed as written.
  */
-import { BINDABLE, DEFAULT_BINDINGS, tokenKind, tokenLabel, tokensOf, type Bindings } from "../core/bindings";
+import { BINDABLE, CONTEXT, DEFAULT_BINDINGS, tokenKind, tokenLabel, tokensOf, type Bindings } from "../core/bindings";
 
 /** What to print instead of an action's first key's label, by that label ("E" → "F"); a label not in it is printed as it is. */
 export type KeyLabels = ReadonlyMap<string, string>;
@@ -36,6 +36,9 @@ function firstKeyLabel(tokens: string): string {
 export function keyLabels(bindings: Bindings): KeyLabels {
   const out = new Map<string, string>();
   for (const action of BINDABLE) {
+    // (An action of a context of its own shares its first key with one of play's — the spectator's next with fire —:
+    // what prints it asks for its key by the action, ui/spectate-bar.ts, and play's hints keep theirs.)
+    if (CONTEXT[action] !== undefined) continue;
     const first = firstKeyLabel(DEFAULT_BINDINGS[action]);
     if (first === "") continue;
     const now = firstKeyLabel(bindings[action] ?? "") || UNBOUND_LABEL;

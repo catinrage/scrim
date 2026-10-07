@@ -14,7 +14,7 @@
  *   level at the end: a draw). Rounds won are the teams' scores.
  * - **A round**: a freeze (everyone stands by, and may buy), the round
  *   itself, its end — sim/strike/round.ts. Nobody comes back inside one: the
- *   dead watch their side (`dead`: through their living friends' eyes).
+ *   dead watch their side (the rule `spectate`: a living team mate's eyes).
  * - **Kits**: a pistol and a knife (content/strike.ts STRIKE_KITS); what else
  *   is carried is bought, picked up, or kept from the round before. A death
  *   flings the gun in hand. The map's racks hand out nothing.
@@ -79,8 +79,6 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     thinks: (_ctx, _s, st) => st.phase !== STRIKE_PHASE.Freeze,
     // They play the bomb (sim/strike/bot-brain.ts); something summoned keeps its own mind.
     brain: (_ctx, s) => (s.summon === null ? STRIKE_BRAIN_ID : undefined),
-    // The dead watch their side.
-    dead: "team",
     project: (st, viewer, teams) => strikeFor(st, viewer, teams),
     ...(tools ? {} : { tools: false, fixedWatch: true as const }),
     // Five against five over a link: a game hosted for friends offers it, practice too.

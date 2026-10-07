@@ -23,6 +23,7 @@ import type { Shadow } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import type { ActionAnswer, ClientMessage, ServerMessage, WireEvent } from "../net/protocol";
 import type { SimWhole } from "../sim/context";
+import { NO_ASK, type WatchAsk } from "../sim/perception/watch";
 import type { SimState } from "../sim/state";
 import { CommandBuffer } from "./command-buffer";
 import { Echoes } from "./latency";
@@ -43,6 +44,9 @@ export interface SeatView {
   readonly waiting?: boolean;
   /** Its player's name, where it gave one (a server's door asks: server/door.ts). */
   readonly name?: string;
+  // appended (spectating: sim/perception/watch.ts)
+  /** How its client last asked to watch while its player is down (`watch`: net/protocol.ts) — the filter judges it by the rule. */
+  readonly watch?: Readonly<WatchAsk>;
 }
 
 /** What a client is sent of a match: the state it may have, and the events it may hear, in order. */
@@ -132,6 +136,8 @@ export class Seat implements SeatView {
   readonly echoes = new Echoes();
   /** Its link is down and its seat is held for it: nothing is sent to it, and its row says so. */
   away = false;
+  /** How its client last asked to watch while its player is down (nothing asked yet: the first it may follow). */
+  watch: Readonly<WatchAsk> = NO_ASK;
 
   constructor(
     readonly id: number,

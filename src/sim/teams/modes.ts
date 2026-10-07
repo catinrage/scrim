@@ -127,11 +127,8 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    */
   brain?(ctx: SimContext, s: Soldier, st: S): string | undefined;
   // appended (what each client may know: sim/perception/player.ts, sim/interest/)
-  /**
-   * What its dead see until they come back (a player's view): "fell" — only from where they fell, as their eyes left
-   * it (absent: this); "team" — through their living friends' eyes; "all" — the whole match, as a spectator.
-   */
-  readonly dead?: "fell" | "team" | "all";
+  // (What its dead watch is the match rules' `spectate` and `freeCamera` now — a mode's default in its `rules`:
+  // sim/perception/watch.ts. It was a field of its own here, `dead`.)
   /** Who is dead is a side's own knowledge: everyone else's roster shows its soldiers alive (sim/interest/roster.ts). Absent: everyone knows. */
   readonly hidesDead?: boolean;
   /**

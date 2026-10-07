@@ -44,6 +44,8 @@ import type { SettingsHost } from "./config/host";
 import type { NetStats } from "./net/timeline";
 import type { DebugFacts } from "./debug-channel";
 import type { SpectatePort } from "./spectate";
+import type { DeadWatch } from "./dead-watch";
+import type { WatchAsk } from "../sim/perception/watch";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -200,6 +202,15 @@ export interface ClientContext {
    * beside the roster: nothing of the sim's. Null or absent: nobody timed anyone (a match stepped in this page).
    */
   readonly latency?: ReadonlyMap<number, number> | null;
+  // appended (spectating: sim/perception/watch.ts, client/systems/spectate.ts)
+  /**
+   * How the local player watches while it is down: what it asks (whom it follows, its free camera) and what the
+   * match's rule made of it this frame — the fog asks the rule with it (client/visibility.ts). Absent in tests' bare
+   * contexts.
+   */
+  readonly deadWatch?: DeadWatch;
+  /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts); absent: nobody to tell. */
+  watchAs?(ask: WatchAsk): void;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

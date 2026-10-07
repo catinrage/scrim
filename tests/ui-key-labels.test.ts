@@ -8,7 +8,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { bindId } from "../src/client/config";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore } from "../src/client/config/store";
-import { BINDABLE, DEFAULT_BINDINGS, type Bindings } from "../src/core/bindings";
+import { BINDABLE, CONTEXT, DEFAULT_BINDINGS, type Bindings } from "../src/core/bindings";
 import { mapById } from "../src/maps";
 import { formatKeys, fromHtml } from "../src/ui/dom";
 import { hudModel } from "../src/ui/format";
@@ -64,7 +64,9 @@ describe("the labels the bindings give", () => {
     const first = BINDABLE.map((a) => [...keyLabels({ ...DEFAULT_BINDINGS, [a]: "F9" })]).filter((l) => l.length > 0);
     const labels = first.map((l) => l[0]![0]);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.length).toBe(BINDABLE.length);
+    // (But those of a context of their own — the spectator's, which share play's keys and print theirs by action.)
+    expect(labels.length).toBe(BINDABLE.filter((a) => CONTEXT[a] === undefined).length);
+    expect(keyLabels({ ...DEFAULT_BINDINGS, spectateNext: "KeyJ" }).size).toBe(0);
   });
 });
 

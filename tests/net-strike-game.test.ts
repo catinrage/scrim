@@ -280,7 +280,7 @@ describe("Strike in a game joined over a link of ping 100 ± 10", () => {
     const w = joined({ bots: "2v2", maxPlayers: 2, modeOptions: { freezeTime: 1, roundTime: 60, overTime: 1, buyTime: 5 } }, 0);
     const { game, input, sim } = w;
     const me = game.localId;
-    const watch = (): { watched: number; mates: number[] } => ext("deadView", "state")() as { watched: number; mates: number[] };
+    const watch = (): { watched: number; mates: number[] } => ext("spectate", "state")() as { watched: number; mates: number[] };
     w.framesUntil(() => strike(game.sim).phase === STRIKE_PHASE.Live, 200);
     // A round's marks: her shots' holes in the yard's south wall.
     const marks = (): number => (DEBUG_EXT.effects as unknown as { stats(): { wallMarks: number } }).stats().wallMarks;

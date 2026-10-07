@@ -71,7 +71,13 @@ export type Action =
   // appended (every item droppable; the owner's ask, 2026-10-07): 0 puts the hands away, and the drop-gear key takes
   // off and drops what is worn (tapped: the first piece; held with a worn slot's key: that one)
   | "holster"
-  | "dropGear";
+  | "dropGear"
+  // appended (spectating: client/systems/spectate.ts — CS's: while down, the left button the next player, the right
+  // the one before, Space (CS's jump) follow ↔ free camera, Shift a free camera faster)
+  | "spectateNext"
+  | "spectatePrev"
+  | "spectateMode"
+  | "spectateFast";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse
