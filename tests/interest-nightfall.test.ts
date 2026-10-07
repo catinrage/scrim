@@ -60,9 +60,10 @@ describe("a night's fog", () => {
       }
     }
     for (const id of [me.id, husk.id, far.id, -1]) expect(told.get(id)).toEqual([`turned:${mate.id}:${husk.id}:risen`]);
-    // Seen where it stands up: by the survivor beside it (in its few metres of dark sight), by its new side, and by the
-    // far survivor through its side's eyes (what its side spots marks its radar: D26).
-    expect([rose.get(me.id), rose.get(husk.id), rose.get(-1), rose.get(far.id)]).toEqual([1, 1, 1, 1]);
+    // Seen where it stands up: by the survivor beside it (in its few metres of dark sight), by its new side — and not by
+    // the far survivor, whose side's eyes put the body on its radar (D26), no more (M8b hardening: team sight is the
+    // radar's); the roster tells it who turned.
+    expect([rose.get(me.id), rose.get(husk.id), rose.get(-1), rose.get(far.id)]).toEqual([1, 1, 1, 0]);
     expect(inFrame(served.frame(me.id), mate.id)?.team).toBe(NIGHTFALL_SIDE.Hollow);
     expect(served.frame(far.id).state.roster?.find((r) => r.id === mate.id)?.team).toBe(NIGHTFALL_SIDE.Hollow);
   });

@@ -87,6 +87,11 @@ export class Sitting {
     return this.now.players;
   }
 
+  /** The match that runs has ended (its results, its intermission): what a guest may fetch of it now gives nothing away. */
+  get over(): boolean {
+    return this.now.ended !== null;
+  }
+
   /** The file of the match that runs, once written (its name). */
   get name(): string | null {
     return this.now.name;

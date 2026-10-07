@@ -14,6 +14,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { REWIND_MOST } from "../src/sim/command";
+import { KIND_TABLES, SOLDIER_GROUPS } from "../src/sim/field-groups";
 import { playReplay } from "../src/sim/replay";
 import { SOLDIER_RADIUS, TICK_DT } from "../src/sim/types";
 import { coverDuel, DUEL_YARD_DEF, strafeDuel, type DuelResult } from "./duel-fixtures";
@@ -127,6 +128,35 @@ describe("the victim's side: a round that strikes a body already behind a wall",
       expect(share(r)).toBeLessThan(0.2);
     }
   }, 60_000);
+});
+
+describe("the cap is each link's own delay (M8b hardening)", () => {
+  test("on a server with a clock, a client that claims an older picture than its link's is judged by its link: the lie gains nothing", () => {
+    const lie = (m: Parameters<NonNullable<Parameters<typeof coverDuel>[0]["tamper"]>>[0]) => (m.t === "cmd" ? { ...m, seen: m.tick - 64 } : m);
+    const honest = coverDuel({ lag: { ping: 20 }, seconds: 60, clock: true });
+    expect(honest.hits).toBeGreaterThan(80);
+    // Its link: 20 ms there and back, the picture a few ticks behind the newest state — well under the sim's cap.
+    const cheat = coverDuel({ lag: { ping: 20 }, seconds: 60, tamper: lie, aimBack: 8, clock: true });
+    expect(cheat.ages.length).toBeGreaterThan(0);
+    expect(most(cheat.ages)).toBeLessThan(REWIND_MOST / 2);
+    expect(most(cheat.ages)).toBeLessThanOrEqual(most(honest.ages) + 3);
+    // Aiming where it knows the body was eight ticks before, it strikes it no further in behind the wall than its link lets.
+    expect(most(cheat.behind)).toBeLessThan(most(honest.behind) + 3 * RUN);
+    expect(share(cheat)).toBeLessThan(share(honest));
+  }, 60_000);
+
+  test("an honest link is judged as before: a round held on the drawn body strikes at ping 100 ± 10", () => {
+    const on = strafeDuel({ lag: { ping: 100, jitter: 10 }, seconds: 40, clock: true });
+    expect(on.shots).toBeGreaterThan(60);
+    expect(share(on)).toBe(1);
+    expect(least(on.ages)).toBeGreaterThan(8.5);
+  }, 60_000);
+
+  test("drones and hulls are not rewound: a rewind puts soldiers back, nothing else", () => {
+    // (sim/rewind.ts keeps trails of soldiers alone: a hull or a drone is judged where it is, its lead the shooter's.)
+    expect(Object.keys(SOLDIER_GROUPS)).toContain("trail");
+    for (const kind of ["vehicle", "drone"] as const) expect(Object.keys(KIND_TABLES[kind])).not.toContain("trail");
+  });
 });
 
 describe("it replays", () => {

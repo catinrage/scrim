@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { texts, type TestClient } from "./server-console-fixtures";
-import { play, queued, shortServer, until, youOf } from "./server-replay-fixtures";
+import { play, queued, serverDice, shortServer, until, youOf } from "./server-replay-fixtures";
 import { TapeFetches } from "../src/client/net/tape-fetch";
 import { mapById } from "../src/maps";
 import { toBase64 } from "../src/net/base64";
@@ -83,6 +83,21 @@ describe("a server records its matches", () => {
     expect(second.replay.steps).toBe(4 * 64);
     expect(server.log.filter((l) => l.includes(" written again "))).toHaveLength(1);
     expect(server.dedicated.match.taping?.steps).toBe(7 * 64);
+  }, 60_000);
+
+  test("each match's spread is keyed afresh as its tape begins: a finished match's file holds its own key, never the one in play", async () => {
+    const server = shortServer(4, {}, { random: serverDice() });
+    const ada = server.join("Ada");
+    play(server, ada, 4 + 10 + 4 + 3);
+    await server.dedicated.replays.settled();
+    const [first, second] = await Promise.all([...server.disk.files.keys()].sort().map(async (n) => await decodeTape(server.disk.files.get(n)!)));
+    if (first!.refused !== undefined || second!.refused !== undefined) throw new Error("not a replay");
+    const keys = [first!.replay.recipe.salt, second!.replay.start?.state.salt, server.dedicated.match.sim.state.salt];
+    expect(keys.every((k) => Array.isArray(k) && k.length > 0)).toBe(true);
+    expect(JSON.stringify(keys[0])).not.toBe(JSON.stringify(keys[1]));
+    // (The second match's tape is still the one being recorded: the key in play is its own.)
+    expect(keys[2]).toEqual(keys[1]);
+    for (const read of [first!, second!]) expect(playReplay(read.replay, mapById)).toMatchObject({ ok: true, differsAt: -1 });
   }, 60_000);
 
   test("a restart writes two tapes: the match it cut short, and the one it began", async () => {
@@ -167,21 +182,31 @@ describe("a server records its matches", () => {
     expect(texts(bob.console("replay_get 2"))[0]).toContain("Sending Team Deathmatch on Dust Yard");
   }, 60_000);
 
-  test("the match being played is fetched as it stands — by whoever plays in it", async () => {
-    const server = shortServer(60);
+  test("the match being played: a guest fetches it once it has ended — not while it is played —, its operator at any time", async () => {
+    const server = shortServer(6);
     const ada = server.join("Ada", { from: "10.0.0.1" });
+    const op = server.join("Op", { from: "10.0.0.9", token: "sesame" });
     play(server, ada, 2);
-    expect(texts(ada.console("replay_get"))[0]).toContain("Sending the match being played (0:02");
-    await until(() => queued(server), "the match's tape on its way");
-    play(server, ada, 2);
-    const whole = fetched(ada).fetches.drain();
-    expect(whole).toHaveLength(1);
-    const read = await decodeTape(whole[0]!.bytes);
+    // (In play its tape is the whole of it — where everyone is, the spread's key: not a guest's to have.)
+    expect(texts(ada.console("replay_get"))[0]).toContain("still being played");
+    expect(texts(ada.console("replays")).join("\n")).toContain("fetched once it ends");
+    expect(texts(op.console("replay_get"))[0]).toContain("Sending the match being played (0:02");
+    await until(() => queued(server), "the match's tape on its way to its operator");
+    play(server, ada, 1);
+    const early = fetched(op).fetches.drain();
+    expect(early).toHaveLength(1);
+    const read = await decodeTape(early[0]!.bytes);
     if (read.refused !== undefined) throw new Error(read.refused);
     expect(read.header.ended).toBe("");
     expect(playReplay(read.replay, mapById).ok).toBe(true);
-    // (Nothing was written: no match has ended yet.)
-    expect(server.disk.files.size).toBe(0);
+    // Its end: the guest's turn (its results' "Download the replay").
+    play(server, ada, 3.5);
+    expect(texts(ada.console("replay_get"))[0]).toContain("Sending the match being played");
+    await until(() => queued(server), "the match's tape on its way to its player");
+    play(server, ada, 1);
+    const own = fetched(ada).fetches.drain();
+    expect(own).toHaveLength(1);
+    expect((await decodeTape(own[0]!.bytes)).header?.ended).toBe("time");
     // The server's own terminal has no link to send a file over.
     expect(server.run("replay_get")[0]).toContain("sends a replay to a player");
   }, 60_000);
@@ -190,7 +215,8 @@ describe("a server records its matches", () => {
 describe("a replay file on its way to a client", () => {
   test("in pieces on the reliable lane, at the client's share of the link — and every tick is made meanwhile", async () => {
     const server = shortServer(600);
-    const ada = server.join("Ada");
+    // (The operator: it may have the match while it is played.)
+    const ada = server.join("Ada", { token: "sesame" });
     play(server, ada, 1);
     // A large file in the folder, as an earlier run of the server left it (its header the newest).
     const made = await server.dedicated.sitting.file();

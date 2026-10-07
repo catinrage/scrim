@@ -4,7 +4,7 @@
  * (client/looks/emplacements/looks.ts), with the model shader at the soldiers' scale:
  *
  *  - under each mount, its base (a tripod and the spare cans stacked by it), turned with the emplacement;
- *  - the brass piling up under the gun, a layer more as its rounds go (the mount's `shotCount`);
+ *  - the brass piling up under the gun, a layer more as its rounds go (the mount's `brass`);
  *  - the mount's own model at its pivot, turned where it points (blended between ticks), kicked back a little by
  *    each round, its belt and can gone while a box change has them off, its charging handle hauled back twice as it
  *    ends, its barrel glowing as it heats — and over a hot barrel, a heat haze (a shimmer, the post's haze blob);
@@ -238,7 +238,7 @@ function lastSeen(d: MountDraw, e: Known<EmplacementEntity>, index: number, f: F
   seen.stage = m.reloadStage;
   seen.timer = m.reloadTimer;
   seen.heat = m.item.heat;
-  seen.shots = m.shotCount;
+  seen.shots = m.brass;
   seen.mag = m.item.mag;
   return seen;
 }

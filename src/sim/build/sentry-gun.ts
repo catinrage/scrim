@@ -26,7 +26,7 @@ import { recoverAccuracy } from "../items/spread";
 import { releaseTrigger } from "../items/trigger";
 import type { ItemDef } from "../items/types";
 import type { Wielder } from "../items/wielder";
-import { pivotOf } from "../seats/mount";
+import { pileBrass, pivotOf } from "../seats/mount";
 import type { MountDef, MountState } from "../seats/types";
 import { TICK_DT } from "../types";
 import type { BuildingEntity } from "./types";
@@ -100,7 +100,9 @@ export function stepGun(ctx: SimContext, e: BuildingEntity, mount: MountDef, ind
     button.held = down;
     button.pressed = down;
     button.cycling = cycling;
+    const shots = m.shotCount;
     fired = behaviourOf(fire).use(ctx, w, m.item, def, fire, button);
+    pileBrass(m, shots);
   }
   if (!fired) m.fireCooldown = Math.max(0, m.fireCooldown);
   recoverAccuracy(m, def, TICK_DT, fired, m.item);

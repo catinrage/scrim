@@ -2,7 +2,8 @@
  * The server's replays from its console (docs/plan D23; server/replays.ts, server/taping.ts): `replays` lists them,
  * `replay.get` (`replay_get`) sends one to the client that asked — into its player's Replays (client/session).
  *
- * **Whose.** The server's operator may fetch any. A guest may fetch the match being played, and a replay of this
+ * **Whose.** The server's operator may fetch any. A guest may fetch the match it plays once that has ended (a match
+ * in play is not handed out: its tape is the whole of it — where everyone is, its spread's key), and a replay of this
  * server's, when it played in it — known by its address and its name, for the files this run of the server wrote —
  * or any of them when the operator allows it (`sv.replays_public`). A replay a guest may not fetch is not named to it:
  * `replays` lists only its own, and asking for another is answered as for one that is not there.
@@ -33,7 +34,7 @@ function rowOf(tape: ServerTape): string {
 const replays: AdminRun = (c) => {
   const { host, caller } = c;
   const status = host.match.taping;
-  if (status && status.steps > 0) c.row("now", `the match being played · ${lengthText(status.steps)} so far${status.full ? " (its tape is full)" : ""} · replay.get fetches it`);
+  if (status && status.steps > 0) c.row("now", `the match being played · ${lengthText(status.steps)} so far · ${caller.operator || host.sitting.over ? "replay.get fetches it" : "fetched once it ends"}`);
   const mine = host.replays.all.map((tape, i) => ({ tape, place: i + 1 })).filter(({ tape }) => mayFetch(host, caller, tape));
   if (mine.length === 0) {
     const none = host.replays.all.length === 0 ? "No replay is kept here yet." : "None of the replays kept here is one you played in (sv.replays_public is off).";
@@ -48,6 +49,8 @@ function sendNow(c: AdminContext): void {
   const { host, caller } = c;
   const seat = caller.seat!;
   if (!mayFetch(host, caller, host.sitting)) return c.fail("You have not played in this match: there is nothing of yours to fetch yet.");
+  // (A match in play is not handed to a guest: a tape is the whole of it — where everyone is, the spread's key.)
+  if (!caller.operator && !host.sitting.over) return c.fail("This match is still being played: its replay can be fetched once it ends.");
   const status = host.match.taping;
   if (!status || status.lost !== null || status.steps === 0) return c.fail(status?.lost ?? (status ? "Nothing of this match has been played yet." : "This server does not record its matches."));
   const match = host.match;
@@ -55,12 +58,12 @@ function sendNow(c: AdminContext): void {
   c.changed(`replay.get: the match being played (${lengthText(status.steps)})`);
   c.say(`Sending the match being played (${lengthText(status.steps)}): it comes into your Replays.`);
   void sitting.file().then((made) => {
-    if (made.refused !== undefined) return match.refuseFile(seat, "", made.refused);
+    if (made.refused !== undefined) return match.files.refuse(seat, "", made.refused);
     const header = headerOf(headText(made.bytes));
     const name = sitting.name ?? (header ? tapeName(header) : null);
-    if (!name) return match.refuseFile(seat, "", "The match's tape could not be made into a file.");
-    const refused = match.sendFile(seat, name, made.bytes);
-    if (refused) match.refuseFile(seat, name, refused);
+    if (!name) return match.files.refuse(seat, "", "The match's tape could not be made into a file.");
+    const refused = match.files.send(seat, name, made.bytes);
+    if (refused) match.files.refuse(seat, name, refused);
   });
 }
 
@@ -78,9 +81,9 @@ const get: AdminRun = (c, [which]) => {
   c.say(`Sending ${tape.header.modeName} on ${tape.header.mapName} (${lengthText(tape.header.steps)}, ${kb(tape.size)}): it comes into your Replays.`);
   // (Read from the disk, then sent: the line is answered at once, the file follows.)
   void host.replays.read(tape).then((bytes) => {
-    if (!bytes) return match.refuseFile(seat, tape.name, "The replay could not be read on the server: it is gone, or damaged.");
-    const refused = match.sendFile(seat, tape.name, bytes);
-    if (refused) match.refuseFile(seat, tape.name, refused);
+    if (!bytes) return match.files.refuse(seat, tape.name, "The replay could not be read on the server: it is gone, or damaged.");
+    const refused = match.files.send(seat, tape.name, bytes);
+    if (refused) match.files.refuse(seat, tape.name, refused);
   });
 };
 

@@ -73,8 +73,11 @@ describe("a carried bomb", () => {
     served.step();
     // Nothing lies in the world: it is an item.
     for (const id of [carrier.id, mate.id, -1, e.id, d.id]) expect([id, bombIn(served, id)]).toEqual([id, undefined]);
-    // `e` sees the carrier in plain sight, and its team sees what it sees (team sight: `d` behind the block knows the body too).
-    for (const id of [carrier.id, mate.id, -1, e.id, d.id]) expect([id, carryingIn(served, id, carrier.id)]).toEqual([id, true]);
+    // `e` sees the carrier in plain sight; its team sees where he is (team sight: `d` behind the block has him on its
+    // radar), not what is on his back — what the radar needs, no more (M8b hardening).
+    for (const id of [carrier.id, mate.id, -1, e.id]) expect([id, carryingIn(served, id, carrier.id)]).toEqual([id, true]);
+    expect(served.frame(d.id).state.soldiers.some((s) => s.id === carrier.id)).toBe(true);
+    expect([d.id, carryingIn(served, d.id, carrier.id)]).toEqual([d.id, false]);
     // Out of every enemy's sight, the carrier — and the bomb on him — is gone from their shares; his side still has it.
     stand(sim, e, 31.5, 9.5);
     served.step();

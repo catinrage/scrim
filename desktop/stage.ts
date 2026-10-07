@@ -11,7 +11,7 @@
 import { cp, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BuildInfo } from "../src/core/build-info";
-import { buildDefine, type PackageInfo } from "../tools/build-info";
+import { buildDefine, harnessDefine, type PackageInfo } from "../tools/build-info";
 import { copyrightHolder, copyrightLine } from "../tools/copyright";
 import { APP_FILES, filesUnder, refuseStrangers } from "../tools/shipped";
 import { APP_NAME, PRELOAD_FILE } from "./args";
@@ -34,8 +34,12 @@ export function exeDetails(build: BuildInfo, author: PackageInfo["author"]): { a
   };
 }
 
-/** Stage the app into `stage` (emptied first) round the game built in `dist` as build `build`. */
-export async function stageApp(stage: string, dist: string, build: BuildInfo): Promise<void> {
+/**
+ * Stage the app into `stage` (emptied first) round the game built in `dist` as build `build`; `checks`: that game is a
+ * check build (tools/build.ts --checks: the debug harness in it), and the main process is told so — a release's says,
+ * in a test run, that it has nothing for a check to drive (src/core/debug-gate.ts; desktop/boot-report.ts).
+ */
+export async function stageApp(stage: string, dist: string, build: BuildInfo, checks = false): Promise<void> {
   const out = resolve(stage);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -48,7 +52,7 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo): P
     external: ["electron"],
     minify: true,
     env: "disable",
-    define: buildDefine(build),
+    define: { ...buildDefine(build), ...harnessDefine(checks) },
   });
   if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");
   // A sandboxed preload may require `electron` and nothing else: anything more would stop it, and the page would have no bridge.

@@ -8,6 +8,8 @@ import { APP_NAME } from "./args";
 export const EXE_NAME = `${APP_NAME}.exe`;
 /** What desktop/build.ts packages (@electron/packager's `<name>-win32-x64`). */
 export const PACKAGED_DIR = `release/${APP_NAME}-win32-x64`;
+/** Where `bun run desktop:build:check` packages a check app (the debug harness in its page: what the desktop checks drive). */
+export const CHECK_PACKAGED_DIR = `release/check/${APP_NAME}-win32-x64`;
 /** The app's folder under %USERPROFILE%. */
 export const INSTALL_FOLDER = APP_NAME;
 

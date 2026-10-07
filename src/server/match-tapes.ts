@@ -11,10 +11,14 @@
  *   sandbox) is recorded for as long as the server runs, an hour a tape.
  *
  * A listener only marks it; the tape is cut between two ticks, before the next is made (`beforeStep`): the tape so
- * far is handed to the host, and the next begins where the sim stands. Without a host that asks, there is one tape
+ * far is handed to the host, and the next begins where the sim stands. **A match keyed afresh**: where the match's
+ * spread has a key (`SimState.salt`, sim/random.ts — what a client must never know), each new match gets a key of its
+ * own as its tape begins (from the host's `dice`): a finished match's file, which a player may fetch, holds the key of that match
+ * alone, never the one in play. (The new tape begins at the state with the new key: it replays to the bit.) Without a host that asks, there is one tape
  * for the match server's life, and it stops when it is full (a page's own match: client/replays/keeper.ts).
  */
 import { TapeRecorder, type TapeLimits, type TapeStatus } from "../replay/recorder";
+import { freshSalt } from "../sim/random";
 import type { Tape } from "../replay/tape";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { CommandSet, Sim } from "../sim/sim";
@@ -39,6 +43,8 @@ export class MatchTapes {
     private readonly limits: TapeLimits | undefined,
     /** A tape has ended (`why`): the host keeps it. Absent: one tape, which stops when it is full. */
     private readonly ends?: (tape: Tape, why: TapeEnd) => void,
+    /** The host's dice, for a fresh key for the spread of each match that begins (absent: the match has none to change). */
+    private readonly dice?: () => number,
   ) {
     this.recorder = new TapeRecorder(sim, recipe, limits);
     if (!ends) return;
@@ -54,6 +60,8 @@ export class MatchTapes {
     this.begun = null;
     if (!why) return;
     const old = this.recorder.tape();
+    // (Keyed afresh before the new tape's state is taken: the key is part of it, and nothing of it was sent to anyone.)
+    if (this.dice && this.sim.state.salt) this.sim.state.salt = [...freshSalt(this.dice)];
     this.recorder = new TapeRecorder(this.sim, this.recipe, this.limits, true);
     if (this.lost !== null) this.recorder.spoil(this.lost);
     if (old && old.steps >= SHORTEST) this.ends(old, why);

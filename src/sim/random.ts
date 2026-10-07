@@ -85,3 +85,47 @@ export const streamSeed = (seed: number, stream: number): number =>
  */
 export const shotJitter = (soldierId: number, shotIndex: number, salt: number): number =>
   hash2(soldierId * 7919 + salt, shotIndex, 0x5eed) * 2 - 1;
+
+// appended (M8b hardening: the spread's salt — the lead's decision of M8)
+
+/**
+ * A match's spread key (`SimState.salt`): words nobody but its server knows, drawn from its dice as the match is made
+ * (server/match-server.ts), that every round's scatter is mixed with — so a client that counts the rounds a soldier has
+ * fired can no longer work out where the next will go. Absent (a match in its player's own page, the tests, the golden
+ * master: nothing rides on it there): the scatter is `shotJitter`'s, as it always was.
+ */
+export const SALT_WORDS = 4;
+
+/** `raw` as a salt: SALT_WORDS whole numbers, 0 .. 2³² − 1 — or null: none. */
+export function cleanSalt(raw: unknown): number[] | null {
+  if (!Array.isArray(raw) || raw.length !== SALT_WORDS) return null;
+  for (const w of raw) if (typeof w !== "number" || !Number.isInteger(w) || w < 0 || w > 0xffffffff) return null;
+  return raw.slice() as number[];
+}
+
+/** A fresh salt from `dice` (each draw 0 .. 2³² − 1: a server's, the system's). */
+export const freshSalt = (dice: () => number): number[] => Array.from({ length: SALT_WORDS }, () => dice() >>> 0);
+
+/** A 32-bit finalizer (one round of the keyed mix below). */
+function mix(x: number): number {
+  let h = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * The jitter in [-1, 1) of the `shotIndex`th round of `jitterId` (`salt`: which draw of it), keyed by `key` (a match's
+ * salt): four Feistel rounds over the pair, one word of the key each — a client without the key sees noise. No key:
+ * `shotJitter`, the bits every match without a salt has had.
+ */
+export function spreadJitter(key: readonly number[] | undefined, jitterId: number, shotIndex: number, salt: number): number {
+  if (!key || key.length !== SALT_WORDS) return shotJitter(jitterId, shotIndex, salt);
+  let l = (Math.imul(jitterId | 0, 7919) + salt) | 0;
+  let r = shotIndex | 0;
+  for (let i = 0; i < SALT_WORDS; i++) {
+    const t = l ^ mix((r ^ key[i]!) >>> 0);
+    l = r;
+    r = t;
+  }
+  return (mix((l ^ Math.imul(r, 0x9e3779b1)) >>> 0) / 4294967296) * 2 - 1;
+}

@@ -23,6 +23,8 @@ import { ECHO_EVERY_MS, LATENCY_TELL_MS } from "../src/server/latency";
 import type { ServerOptions } from "../src/server/match-server";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import type { MatchRecipe } from "../src/sim/recipe";
+import { playReplay, type Replay } from "../src/sim/replay";
+import { SALT_WORDS } from "../src/sim/random";
 import { NetWorld, type JoinOptions, type NetClient } from "./lag-fixtures";
 
 /** Team Deathmatch on Dust Yard: two players and three bots that stand. */
@@ -153,7 +155,8 @@ describe("a client that lies about its round trip", () => {
   });
 
   test("the keys are the host's dice: with a host's own, a client that knows the usual ones guesses nothing", () => {
-    // A host that hands in its own source (a server process: the system's): the keys asked are those, in order.
+    // A host that hands in its own source (a server process: the system's): the keys asked are those, in order (after
+    // those it keyed the match's spread with).
     const keys: number[] = [];
     let n = 7;
     const { w, a } = lying(
@@ -165,7 +168,10 @@ describe("a client that lies about its round trip", () => {
     );
     w.run(1200);
     let k = 7;
-    const expected = keys.map(() => (k = (Math.imul(k, 1103515245) + 12345) >>> 0));
+    const next = (): number => (k = (Math.imul(k, 1103515245) + 12345) >>> 0);
+    // (The first draws keyed the match's spread as it was made: sim/random.ts `freshSalt`.)
+    for (let i = 0; i < SALT_WORDS; i++) next();
+    const expected = keys.map(next);
     expect(keys.length).toBeGreaterThanOrEqual(3);
     expect(keys).toEqual(expected);
     expect(a.driver.latency.get(a.you)).toBe(80);
@@ -174,9 +180,13 @@ describe("a client that lies about its round trip", () => {
 });
 
 describe("a round trip is real time: it is not the sim's", () => {
-  /** Twenty seconds of two players on links that take time; `measured`: the server has a clock, and measures them. */
-  function played(measured: boolean) {
-    const options: ServerOptions = { record: { mode: "tdm", map: DUST_YARD.id, bots: [1, 2], seed: 3, options: RECIPE.options! } };
+  /**
+   * Twenty seconds of two players on links that take time; `measured`: the server has a clock, and measures them. (What
+   * the measure does shape is how old a picture a round is judged by — the rewind's cap is each link's delay: the
+   * shots are judged at the present here, `compensate`, for the two to be the same match.)
+   */
+  function played(measured: boolean, compensate = false) {
+    const options: ServerOptions = { record: { mode: "tdm", map: DUST_YARD.id, bots: [1, 2], seed: 3, options: RECIPE.options! }, compensate };
     const w = measured ? world(options) : new NetWorld(RECIPE, options);
     const a = w.join({ lag: { ping: 80, seed: 1 }, play });
     w.join({ lag: { ping: 30, seed: 2 }, play });
@@ -196,6 +206,15 @@ describe("a round trip is real time: it is not the sim's", () => {
     expect(withIt.replay).toBe(without.replay);
     expect(withIt.replica).toBe(without.replica);
     for (const text of [withIt.state, withIt.replay, withIt.replica]) expect(/latency|"echo/.test(text)).toBe(false);
+  }, 60_000);
+
+  test("with its rounds judged by each link's delay, the measured match is still its inputs: its replay plays back to its hash", () => {
+    const withIt = played(true, true);
+    const replay = JSON.parse(withIt.replay) as Replay;
+    expect(replay.commands.some(([, , c]) => c?.rewind !== undefined)).toBe(true);
+    const back = playReplay(replay, () => DUST_YARD);
+    expect(back.ok).toBe(true);
+    expect(back.final).toBe(replay.final);
   }, 60_000);
 });
 

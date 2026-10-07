@@ -17,8 +17,8 @@
  * round: it fails unless the meter heard the fault where it rains, the guard fired for it and named the ambience bus,
  * and the sound came back. That is the proof that this check hears such a fault, and that the guard heals it.
  *
- * Which app: as desktop/boot-check.ts — the installed one, or `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right
- * after `bun run desktop:build`; an app built before the sound stage posts none, and the check says so. `--dev` has
+ * Which app: as desktop/boot-check.ts — the check app (`bun run desktop:build:check`), or SCRIM_BOOT_APP_DIR=<folder>
+ * another; an app built before the sound stage posts none, and the check says so. `--dev` has
  * the app load the dev server's page (`bun run dev` in WSL) instead of its bundled build: a change to the audio is
  * heard in the app's own browser without building the app again. The profile is a throwaway one of its own
  * (C:\Temp\scrim-sound-check: SCRIM_BOOT_SCRATCH names another), its name marks the run's processes, and whatever is

@@ -62,7 +62,14 @@ export interface BootReportOptions extends FrameReportOptions {
   readonly net: number | null;
   /** The page plays its scripted minute of sound in the place of the frames (`--boot-sound`), and how; null: no. */
   readonly sound: SoundOptions | null;
+  // appended (M8b hardening: no debug interface in a production page — src/core/debug-gate.ts)
+  /** The page has the debug harness (`window.__scrim`) the run reads it by: a check app's, or the dev server's. False: a release's. */
+  readonly harness: boolean;
 }
+
+/** What a test run of a release says: its page has nothing for a check to read or drive. */
+export const NO_HARNESS =
+  "This app is a release: its page has no debug harness (window.__scrim), which a check reads the page by. Check a check app instead — `bun run desktop:build:check` packages one into release/check/Scrim-win32-x64, which the checks run by default.";
 
 export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
   const post = async (body: Record<string, unknown>): Promise<void> => {
@@ -101,6 +108,12 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
       return null;
     }
   };
+  if (!o.harness) {
+    // (Nothing to wait for: a release's page never has the boot report a run reads.)
+    await post({ stage: "fatal", ...info, fatal: NO_HARNESS, report: null });
+    await post({ stage: "done" });
+    return;
+  }
   const t0 = Date.now();
   let first = false;
   let last: Seen | null = null;

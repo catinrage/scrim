@@ -170,6 +170,19 @@ export const pressedNow = (cur: number, prev: number, b: number): boolean => (cu
 /** True on the tick a button goes up. */
 export const releasedNow = (cur: number, prev: number, b: number): boolean => (cur & b) === 0 && (prev & b) !== 0;
 
+/**
+ * An aim angle no command has reason to go past (rad, either way: eight turns). One past it is the same direction, back
+ * within a turn of zero — a number a client made up is held to its range like any other (a client's own are atan2's).
+ */
+export const AIM_ANGLE_MOST = 16 * Math.PI;
+const TURN = 2 * Math.PI;
+/** `a` (finite), the same direction within AIM_ANGLE_MOST: as it is when it is there already (one too large to say a direction of: 0). */
+function aimWithin(a: number): number {
+  if (Math.abs(a) <= AIM_ANGLE_MOST) return a;
+  const r = a - TURN * Math.round(a / TURN);
+  return Math.abs(r) <= Math.PI + 1e-9 ? r : 0;
+}
+
 /** An index in [0, n), or -1: what `item`, `equip` and `seat` accept (absent, fractional or out of range: none). */
 const indexIn = (v: number | undefined, n: number): number => (v !== undefined && Number.isInteger(v) && v >= 0 && v < n ? v : -1);
 
@@ -188,6 +201,12 @@ export const REWIND_GRID = 16;
 
 /** `v` to the nearest step of `grid`ths (its sign kept; 0 for −0). */
 const onGrid = (v: number, grid: number): number => Math.round(v * grid) / grid + 0;
+/** An aim within AIM_ANGLE_MOST, on its grid — a step further in where the grid's step would take it past (taken again, the same). */
+function aimOnGrid(a: number): number {
+  const turned = onGrid(aimWithin(a), AIM_TURN_GRID);
+  return Math.abs(turned) <= AIM_ANGLE_MOST ? turned : turned - Math.sign(turned) / AIM_TURN_GRID;
+}
+
 /** `v` to the step of `grid`ths at or toward zero (a move's length never grows past 1, a reach past its most). */
 const inGrid = (v: number, grid: number): number => Math.trunc(v * grid) / grid + 0;
 
@@ -211,7 +230,7 @@ export function sanitizeCommand(c: Command): Command {
   return {
     moveX: mx,
     moveY: my,
-    aimAngle: Number.isFinite(c.aimAngle) ? onGrid(c.aimAngle, AIM_TURN_GRID) : 0,
+    aimAngle: Number.isFinite(c.aimAngle) ? aimOnGrid(c.aimAngle) : 0,
     aimDist: Number.isFinite(c.aimDist) ? inGrid(Math.max(0, Math.min(AIM_DIST_MAX, c.aimDist)), AIM_REACH_GRID) : 4,
     buttons: (c.buttons | 0) & 0xffff,
     slot,

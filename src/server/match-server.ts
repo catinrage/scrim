@@ -43,7 +43,7 @@
  *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
  *   every client is sent the world afresh, whole, with a `reset` to say so.
  *   A replay file a client asked for is sent to it a piece at a time
- *   (`sendFile`: src/server/tape-send.ts), between two ticks, within a share
+ *   (`files`: src/server/match-files.ts), between two ticks, within a share
  *   of the link.
  *
  * - **The server's console** (server/admin/): a client's line is handed to
@@ -61,7 +61,7 @@ import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
 import { CONSOLE_LINE_MOST, PROTOCOL, REPEATS_MOST, type ClientMessage, type ClockRequest, type CommandsMessage, type ConsoleLine, type ConsoleRequest, type ReadyMessage, type ServerMessage, type TickCommands, type WatchMessage, type WireEvent } from "../net/protocol";
 import { cleanAsk } from "../sim/perception/watch";
-import type { Command } from "../sim/command";
+import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
 import { createMatch, type Match, type MatchRecipe } from "../sim/recipe";
 import type { TapeStatus } from "../replay/recorder";
@@ -71,15 +71,16 @@ import { ReplayRun, type PlaybackInfo } from "../sim/replay-seek";
 import type { Sim } from "../sim/sim";
 import type { SimState } from "../sim/state";
 import { TICK_DT } from "../sim/types";
-import { toolsOn } from "../sim/teams/modes";
+import { freshSalt } from "../sim/random";
 import { act, deal, placesOf } from "./acting";
+import type { Judging } from "./policy";
 import { isCommands, isRecord } from "./checks";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { Seat, SHARE_ALL, type ClientShare, type SeatInit, type SeatView, type ShareFilter } from "./seat";
 import { Sending } from "./sending";
 import type { ServerOptions } from "./server-options";
-import { TapeSending } from "./tape-send";
+import { MatchFiles } from "./match-files";
 import { MatchTapes } from "./match-tapes";
 
 export type { PlaybackInfo } from "../sim/replay-seek";
@@ -95,6 +96,11 @@ const NO_EVENTS: readonly WireEvent[] = [];
 const NO_REPEATS: readonly TickCommands[] = [];
 /** A tick, ms. */
 const TICK_MS = TICK_DT * 1000;
+/**
+ * How far behind the newest state a client draws the others, at most, in ticks (client/net/tuning.ts: two states and
+ * half of one to spare, one more on a link that loses): what a picture is older than its link's round trip.
+ */
+const PICTURE_TICKS = 4;
 /** Steps of a jump made in one `advance` when the host has no clock to say when to stop (`ServerOptions.seekClock`): about a frame's worth of a five-a-side. */
 const SEEK_STEPS = 64;
 /** With a clock: steps made between two looks at it, and the time (ms) a jump may take of one `advance`. */
@@ -119,6 +125,8 @@ export class MatchServer {
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
   private readonly cheats: ServerOptions["cheats"];
+  /** Its operator is the debug harness of the page it is stepped in (`ServerOptions.harness`). */
+  private readonly harness: boolean;
   /** What a client is sent of the state, and what it is held to have (server/sending.ts). */
   private readonly out: Sending;
   private readonly compensate: boolean;
@@ -152,11 +160,18 @@ export class MatchServer {
   private advancedAt = 0;
   private span = 0;
   private readonly off: () => void;
-  /** Replay files on their way to the clients that asked (src/server/tape-send.ts). */
-  private readonly files = new TapeSending<Seat>();
+  /** Replay files on their way to the clients that asked (src/server/match-files.ts): `sendFile` is `files.send`. */
+  readonly files = new MatchFiles<Seat>({
+    own: (seat) => this.own(seat),
+    send: (seat, piece) => seat.end.send({ n: ++seat.sent, ...piece }),
+    alive: (seat) => this.seats.has(seat),
+    ready: () => !this.closed && !this.busy,
+  });
 
   constructor(match: Match | MatchRecipe, options: ServerOptions = {}) {
-    const made = "sim" in match ? match : createMatch(match);
+    // A host with dice of its own keys its match's spread with them (sim/random.ts `spreadJitter`): its record has it.
+    const salt = !("sim" in match) && options.random && !options.playback && match.salt === undefined ? freshSalt(options.random) : null;
+    const made = "sim" in match ? match : createMatch(salt ? { ...match, salt } : match);
     this.clock = new FixedStep(TICK_DT, options.playback ? REPLAY_STEPS : 8);
     this.sim = made.sim;
     this.players = made.players;
@@ -167,14 +182,15 @@ export class MatchServer {
     this.sides = options.sides;
     this.consoled = options.console;
     this.cheats = options.cheats;
+    this.harness = options.harness === true;
     this.out = new Sending(this.sim, options);
     this.compensate = options.compensate !== false;
     this.now = options.now;
     this.latency = options.now ? new Latency(options.now, options.random ?? usualKeys()) : null;
     this.advancedAt = this.now?.() ?? 0;
     this.seekClock = options.seekClock;
-    // (Right after the match is made: what is logged from here on is recorded.)
-    if (options.record) this.recorder = new MatchTapes(this.sim, options.record, options.tapeLimits, options.tapeEnds);
+    // (Right after the match is made: what is logged from here on is recorded — a tape a match, each keyed afresh, where asked.)
+    if (options.record) this.recorder = new MatchTapes(this.sim, salt ? { ...options.record, salt } : options.record, options.tapeLimits, options.tapeEnds, salt ? options.random : undefined);
     if (options.playback) this.playing = new ReplayRun(options.playback, this.sim);
     this.logged = this.sim.actionLog.at(-1);
     // Every event the sim hands out, with its stamp, for the next send; a body taken over takes its player's seat along.
@@ -299,36 +315,8 @@ export class MatchServer {
     // Every client's round trip: the echoes now due, and — about once a second — the figures that changed.
     this.latency?.beat(this.seats);
     // The replay files asked for: their next pieces, as the link's shares allow.
-    this.sendFiles(realSeconds);
+    this.files.pump(realSeconds);
     return made;
-  }
-
-  /**
-   * Send client `seat` the replay file `bytes`, named `name` (a store's name: src/replay/header.ts), a piece at a time
-   * from the next `advance` on (src/server/tape-send.ts). Null: it is on its way; else why not, in a sentence.
-   */
-  sendFile(seat: SeatView, name: string, bytes: Uint8Array): string | null {
-    const own = this.own(seat);
-    if (!own || this.closed) return "That client is no longer here.";
-    const queued = this.files.queue(own, name, bytes);
-    return typeof queued === "number" ? null : queued.refused;
-  }
-
-  /** Tell client `seat` that the replay file `name` it asked for will not come, and why (a file that could not be read). */
-  refuseFile(seat: SeatView, name: string, why: string): void {
-    const own = this.own(seat);
-    if (own && !this.closed) own.end.send({ n: ++own.sent, ...this.files.refusal(name, why) });
-  }
-
-  /** `seconds` of real time passed: the replay files on their way are sent their next pieces (`advance` does it; a host whose match waits calls it itself). */
-  sendFiles(seconds: number): void {
-    if (this.closed || this.busy) return;
-    this.files.pump(seconds, (seat, piece) => seat.end.send({ n: ++seat.sent, ...piece }), (seat) => this.seats.has(seat));
-  }
-
-  /** Is a replay file on its way to client `seat`? */
-  sendingTo(seat: SeatView): boolean {
-    return this.files.sending(seat as Seat);
   }
 
   /** The server's time, ms: the host's clock, else the ticks made (what a client's budgets are kept by: src/server/budget.ts). */
@@ -397,9 +385,25 @@ export class MatchServer {
     const driven = this.driven;
     driven.clear();
     for (const seat of this.seats) if (seat.soldier >= 0) driven.add(seat.soldier);
-    // Its own soldier's are judged by the picture each was given by; whatever else it may drive, at the present.
-    for (const seat of this.seats) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out);
+    // Its own soldier's are judged by the picture each was given by — no older than its link makes one (late or not) —;
+    // whatever else it may drive, at the present. (A client that watches drives nobody.)
+    for (const seat of this.seats) stepsTaken(seat.commands.take(tick), tick, seat.soldier, seat.operator, driven, seat.drives, out, { cap: this.rewindCap(seat), exists: this.exists });
     return out;
+  }
+
+  /** Is there a soldier `id` in the match? */
+  private readonly exists = (id: number): boolean => this.sim.soldier(id) !== undefined;
+
+  /**
+   * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — the slowest
+   * round trip of late (server/latency.ts), and the ticks its client draws the world behind the newest state —, the
+   * sim's own cap at most. A client that says its picture was older gains nothing past its own link's delay; one not
+   * measured yet is judged at the present. A host with no clock measures nothing: the sim's cap alone.
+   */
+  private rewindCap(seat: Seat): number {
+    if (!this.latency || !this.now) return REWIND_MOST;
+    const ms = seat.echoes.worst(this.now());
+    return ms === null ? 0 : Math.min(REWIND_MOST, Math.ceil(ms / TICK_MS) + PICTURE_TICKS);
   }
 
   /** How far the frame stands between the last tick and the next, 0..1 (1 once a replay is over: the world stands). */
@@ -524,10 +528,16 @@ export class MatchServer {
         let changed = false;
         for (const [seat, message] of this.inbox.splice(0)) changed = this.take(seat, message) || changed;
         if (changed) this.send();
+        else this.answer();
       }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** How a client's action is judged now (server/policy.ts). */
+  private get judging(): Judging {
+    return { playing: this.playing !== null, cheats: this.cheats?.() === true, harness: this.harness };
   }
 
   /** One message of a client's (never trusted: a malformed one is dropped). True when there is something to send for it. */
@@ -539,8 +549,11 @@ export class MatchServer {
     if (seat.waiting) return message.t === "ready" ? this.ready(seat, message) : false;
     if (message.t === "cmd") this.queue(seat, message);
     else if (message.t === "act") {
-      seat.answers.push(act(this.sim, this.seats, seat, message, this.playing !== null, this.cheats?.() === true && toolsOn(this.sim.state), this.clockMs));
-      return true;
+      const acted = act(this.sim, this.seats, seat, message, this.judging, this.clockMs);
+      seat.answers.push(acted.answer);
+      // (Refused, nothing changed: its answer goes to it alone — or, past its budget, with its next state.)
+      if (!acted.done && acted.now) seat.owed = true;
+      return acted.done;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
     else if (message.t === "watch") return this.watchAs(seat, message);
@@ -548,10 +561,14 @@ export class MatchServer {
     return false;
   }
 
-  /** How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that a held match shows it. */
+  /**
+   * How `seat`'s player, down, asks to watch (judged by the rule as its share is made): true when that changed, so that
+   * a held match shows it. A guest's changes are budgeted with its actions (server/seat.ts `asks`).
+   */
   private watchAs(seat: Seat, message: WatchMessage): boolean {
     const ask = cleanAsk(message);
     if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
+    if (!seat.operator && !seat.asks.take(this.clockMs)) return false;
     seat.watch = ask;
     return true;
   }
@@ -720,6 +737,17 @@ export class MatchServer {
     this.drain();
   }
 
+  /** Nothing changed, but answers are owed (actions refused): each client owed one is sent its state, with them. */
+  private answer(): void {
+    if (this.pending.length > 0) return this.send();
+    const tick = this.sim.state.tick;
+    for (const seat of this.seats) {
+      if (!seat.owed || this.closed) continue;
+      seat.owed = false;
+      if (!seat.waiting) this.out.state(seat, this.stateFor(seat, NO_EVENTS), tick, this.made, this.out.rounding());
+    }
+  }
+
   private send(): void {
     const events = this.pending.length > 0 ? this.pending : NO_EVENTS;
     if (events.length > 0) this.pending = [];
@@ -729,6 +757,7 @@ export class MatchServer {
     const rounded = this.out.rounding();
     for (const seat of this.seats) {
       if (this.closed) return;
+      seat.owed = false;
       // (One that waits was sent what anyone may know, and hears no more until its player is in the match — but how the
       // sides stand, when somebody came or went.)
       if (seat.waiting) this.tellSides(seat);

@@ -25,9 +25,10 @@
  * counted in the match (boot-trace.json in the profile). `--query=join=ws://host:port --boot-net=20` joins a server
  * instead and says how that goes for 20 s (no frames are counted; desktop/net-check.ts checks two apps in one match).
  *
- * Which app: the installed one (%USERPROFILE%\Scrim\Scrim.exe), or with SCRIM_BOOT_APP_DIR=<folder> a packaged app
- * that is not installed — `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64` right after `bun run desktop:build`. The
- * folder is named as Windows or as WSL names it. One on WSL's own file system is first copied to the scratch folder,
+ * Which app: the check app (`bun run desktop:build:check` packages it into release/check/Scrim-win32-x64: the debug
+ * harness the check reads the page by is in its page — a release, the installed app, has none, and says so at once:
+ * src/core/debug-gate.ts), or with SCRIM_BOOT_APP_DIR=<folder> another packaged app. The folder is named as Windows or
+ * as WSL names it. One on WSL's own file system is first copied to the scratch folder,
  * and the copy is what runs (it is removed afterwards).
  *
  * The profile is the throwaway one whichever app runs, so a check never opens the profile the game is played with

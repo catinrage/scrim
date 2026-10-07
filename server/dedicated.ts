@@ -416,7 +416,7 @@ export class Dedicated implements AdminHost {
     this.settle();
     // (A match that waits makes no tick, but the replays on their way go on.)
     if (this.paused) {
-      this.current.sendFiles(realSeconds);
+      this.current.files.pump(realSeconds);
       return 0;
     }
     const made = this.current.advance(realSeconds);

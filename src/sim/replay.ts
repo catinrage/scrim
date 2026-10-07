@@ -42,6 +42,7 @@ import { takenCommand, type Command } from "./command";
 import { contentHash } from "./content";
 import type { MapDef } from "./map-types";
 import { createMatch, type Match, type MatchRecipe } from "./recipe";
+import { cleanSalt } from "./random";
 import type { CommandSet, Sim } from "./sim";
 import { SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 
@@ -340,6 +341,7 @@ function recipeProblem(recipe: unknown): string | null {
   if (recipe.mode !== undefined && typeof recipe.mode !== "string") return "its mode is no id";
   if (recipe.difficulty !== undefined && typeof recipe.difficulty !== "string") return "its difficulty is no id";
   if (recipe.seed !== undefined && !(typeof recipe.seed === "number" && Number.isFinite(recipe.seed))) return "its seed is no number";
+  if (recipe.salt !== undefined && cleanSalt(recipe.salt) === null) return "its salt is not one";
   if (recipe.bots !== undefined && !(isList(recipe.bots) && recipe.bots.length <= RECIPE_MAX && recipe.bots.every((n) => typeof n === "number" && Number.isFinite(n)))) return "its bots are not a count a team";
   const options = recipe.options;
   if (options === undefined) return null;

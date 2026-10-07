@@ -32,6 +32,9 @@ import { Echoes } from "./latency";
 /** A guest's sandbox tools under `sv.cheats`, a second and at once (server/acting.ts). */
 export const GUEST_TOOLS_PER_SECOND = 2;
 export const GUEST_TOOLS_BURST = 6;
+/** What a guest may ask of the match — actions, and changes of how it watches —, a second and at once (server/acting.ts). */
+export const GUEST_ASKS_PER_SECOND = 8;
+export const GUEST_ASKS_BURST = 24;
 /** Console lines a client may send the server, a second and at once. */
 export const CONSOLE_PER_SECOND = 4;
 export const CONSOLE_BURST = 8;
@@ -148,6 +151,10 @@ export class Seat implements SeatView {
   away = false;
   /** How its client last asked to watch while its player is down (nothing asked yet: the first it may follow). */
   watch: Readonly<WatchAsk> = NO_ASK;
+  /** What a guest may ask of the match at all (server/acting.ts GUEST_ASKS): past it, an action is refused unseen. */
+  readonly asks = new Budget(GUEST_ASKS_PER_SECOND, GUEST_ASKS_BURST);
+  /** It is owed its answers at once: actions of its were refused, and nothing changed for a state to carry them. */
+  owed = false;
   /** What a guest may ask of the sandbox's tools under `sv.cheats` (server/acting.ts GUEST_TOOLS). */
   readonly tools = new Budget(GUEST_TOOLS_PER_SECOND, GUEST_TOOLS_BURST);
   /** What it may send the server's console (server/admin/remote.ts): its lines past it are dropped, said once. */

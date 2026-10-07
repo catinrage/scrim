@@ -62,7 +62,7 @@ import type { ProjectileEntity } from "./projectiles/projectile";
 import type { PulseEntity } from "./pulse";
 import type { DecoyEntity } from "./decoys/types";
 import type { ForceEntity } from "./forces/held";
-import type { EmplacementEntity } from "./seats/types";
+import type { EmplacementEntity, MountState } from "./seats/types";
 import { clonePlain } from "./snapshot";
 import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
@@ -213,6 +213,34 @@ export const CARRIED_FIELDS: readonly (keyof ItemInstance)[] = ["uid", "def"];
 /** A weapon lying on the floor (a pickup's `item`): what shows in hand, and whether it is loaded. */
 export const LYING_ITEM_GROUPS = { ...ITEM_GROUPS, mag: B } as const satisfies Groups<ItemInstance>;
 
+/**
+ * A mount's fields (sim/seats/types.ts `MountState`: a gun on a pivot — an emplacement's, a hull's, a drone's, a
+ * building's), each mount of a kind's `mounts` list held to them (M8b hardening): where it points, its belt, its heat,
+ * its hands and its brass show on it; the count that seeds its spread (`shotCount`) is the server's.
+ */
+export const MOUNT_GROUPS = {
+  drawTimer: B,
+  fireCooldown: B,
+  reloadTimer: B,
+  reloadStage: B,
+  burst: B,
+  spread: B,
+  recoil: B,
+  shotCount: S,
+  sinceShot: B,
+  scope: B,
+  actionTimer: B,
+  triggerArmed: B,
+  grenadeHold: B,
+  burstLeft: B,
+  charge: B,
+  item: B,
+  yaw: B,
+  aimDist: B,
+  latched: B,
+  brass: B, // the rounds its brass pile shows
+} as const satisfies Groups<MountState>;
+
 /** The state's own fields (sim/state.ts `SimState`). */
 export const STATE_GROUPS = {
   tick: P,
@@ -240,6 +268,7 @@ export const STATE_GROUPS = {
   trailsFrom: S, // since when the soldiers' trails are kept (sim/rewind.ts)
   bench: S, // the bodies taken out while their players are away (sim/presence.ts): nobody's to see
   watchers: P, // who watches: on the roster, as watchers
+  salt: S, // the spread's key (sim/random.ts spreadJitter): what keeps where a round goes from a client
 } as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
@@ -497,10 +526,22 @@ export function projectEntity(e: Readonly<Entity>, groups: number): Partial<Enti
     any = true;
   }
   if (!any) return null;
-  // What lies on the floor shows what it is and whether it is loaded, not what else is in it.
-  const item = out.item;
-  if (item !== null && typeof item === "object" && !has(groups, "server")) out.item = pick(item, LYING_ITEM_GROUPS, groups);
+  if (!has(groups, "server")) {
+    // What lies on the floor shows what it is and whether it is loaded, not what else is in it.
+    const item = out.item;
+    if (item !== null && typeof item === "object") out.item = pick(item, LYING_ITEM_GROUPS, groups);
+    // A gun on a pivot shows what MOUNT_GROUPS says of it.
+    const mounts = out.mounts;
+    if (Array.isArray(mounts)) out.mounts = mounts.map((m: unknown) => (m !== null && typeof m === "object" ? pick(m, MOUNT_GROUPS, groups) : m));
+  }
   return out as Partial<Entity>;
+}
+
+/** Is `copy` what `projectEntity` made of mounts `list` for `groups`, each by MOUNT_GROUPS? */
+function sameMounts(list: unknown, copy: unknown, groups: number): boolean {
+  if (!Array.isArray(list) || !Array.isArray(copy) || list.length !== copy.length) return false;
+  for (let i = 0; i < list.length; i++) if (!samePicked(list[i] as object, copy[i], MOUNT_GROUPS, groups)) return false;
+  return true;
 }
 
 /** Are two plain values the same, field for field (numbers, strings, booleans, null, arrays and records of them)? */
@@ -555,6 +596,8 @@ export function entityUnchanged(e: Readonly<Entity>, copy: Readonly<Entity>, gro
     const v = from[k];
     if (k === "item" && lying && v !== null && typeof v === "object") {
       if (!samePicked(v, had[k], LYING_ITEM_GROUPS, groups)) return false;
+    } else if (k === "mounts" && lying && Array.isArray(v)) {
+      if (!sameMounts(v, had[k], groups)) return false;
     } else if (!sameValue(v, had[k])) return false;
     n++;
   }

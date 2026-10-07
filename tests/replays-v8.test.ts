@@ -9,14 +9,15 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { decodeTape } from "../src/replay/tape";
 import type { ReplayReport } from "./replay-runner";
-import { play, shortServer } from "./server-replay-fixtures";
+import { play, serverDice, shortServer } from "./server-replay-fixtures";
 
 const NODE = Bun.which("node");
 
 describe("a server's replay, recorded in Bun", () => {
   test("its files — a match cut short by a restart, and the one it began at its own state — pass the replay tool's check, and play under Node (V8) to every recorded hash and the server's own end", async () => {
     // A match cut short by a restart, and the one it began (its tape from the state it began at: sim/replay.ts `start`).
-    const server = shortServer(5);
+    // (A server with dice of its own: each match's spread keyed with them, the key in its tape.)
+    const server = shortServer(5, {}, { random: serverDice() });
     const ada = server.join("Ada");
     play(server, ada, 2);
     server.run("mp.restartgame 0");

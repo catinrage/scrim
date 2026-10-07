@@ -3,7 +3,14 @@
  * (not a test file itself): tests/replays-server.test.ts, tests/replays-v8.test.ts.
  */
 import { consoleServer, type TestClient } from "./server-console-fixtures";
+import type { DedicatedOptions } from "../server/dedicated";
 import type { ReplayDisk } from "../server/replays";
+
+/** A server's dice as a test has them: numbers no client could foresee, the same every run. */
+export function serverDice(seed = 99): () => number {
+  let x = seed >>> 0;
+  return () => (x = (Math.imul(x, 1103515245) + 12345) >>> 0);
+}
 import { idleCommand, type Command } from "../src/sim/command";
 import { TICK_DT } from "../src/sim/types";
 
@@ -50,9 +57,9 @@ export function playerCommand(step: number): Command {
 }
 
 /** A server whose matches are short (`seconds` of Team Deathmatch), its folder in memory. */
-export function shortServer(seconds = 6, config: Record<string, unknown> = {}) {
+export function shortServer(seconds = 6, config: Record<string, unknown> = {}, options: Partial<DedicatedOptions> = {}) {
   const disk = new MemoryDisk();
-  const server = consoleServer({ mode: "tdm", map: "dust-yard", bots: "2v2", minutes: seconds / 60, ...config }, { replayDisk: () => disk, date: minutes() });
+  const server = consoleServer({ mode: "tdm", map: "dust-yard", bots: "2v2", minutes: seconds / 60, ...config }, { replayDisk: () => disk, date: minutes(), ...options });
   return { ...server, disk };
 }
 
@@ -76,4 +83,4 @@ export async function until(done: () => boolean, what: string, most = 2000): Pro
 }
 
 /** A replay file is on its way to one of the server's clients (its making — a gzip — done). */
-export const queued = (server: ReturnType<typeof shortServer>): boolean => server.dedicated.match.joined.some((s) => server.dedicated.match.sendingTo(s));
+export const queued = (server: ReturnType<typeof shortServer>): boolean => server.dedicated.match.joined.some((s) => server.dedicated.match.files.to(s));

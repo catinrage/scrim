@@ -6,15 +6,16 @@
  * written into its head (src/client/page-policy.ts). The third-party notices go with it (tools/notices.ts), the
  * game's own copyright line in their header. Nothing else is in the folder it makes: it refuses a file the list of
  * what ships does not name (tools/shipped.ts), no variable of the environment is written into the bundle, and the
- * page's own comments stay behind. tools/build.ts runs it; the tests of what a build makes run it into a folder of
- * their own.
+ * page's own comments stay behind. A release has no debug harness (`window.__scrim`: src/core/debug-gate.ts); a check
+ * build — what the desktop checks package — has. tools/build.ts runs it; the tests of what a build makes run it into a
+ * folder of their own.
  */
 import type { BuildConfig } from "bun";
 import { rm } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { CONTENT_SECURITY_POLICY } from "../src/client/page-policy";
 import type { BuildInfo } from "../src/core/build-info";
-import { BUILD_FILE, buildDefine, readBuildInfo, ROOT } from "./build-info";
+import { BUILD_FILE, buildDefine, harnessDefine, readBuildInfo, ROOT } from "./build-info";
 import { glslStrip } from "./glsl-strip";
 import { NOTICES_FILE, shippedNotices } from "./notices";
 import { filesUnder, GAME_FILES, refuseStrangers } from "./shipped";
@@ -56,12 +57,22 @@ async function add(out: string, path: string, text: string): Promise<BuiltFile> 
   return { path, bytes: await Bun.write(`${out}/${path}`, text) };
 }
 
+/** How a build is made beside its number. */
+export interface GameBuildOptions {
+  /**
+   * A check build (`bun tools/build.ts --checks`: what the desktop checks package): the debug harness is in it —
+   * `window.__scrim`, which the checks drive the page by (src/core/debug-gate.ts). Default: a release, with none.
+   */
+  readonly checks?: boolean;
+}
+
 /** Build the page into `outDir` (emptied first), as build `info` (default: the tree's, now). */
-export async function buildGame(outDir: string, info?: BuildInfo): Promise<GameBuild> {
+export async function buildGame(outDir: string, info?: BuildInfo, o: GameBuildOptions = {}): Promise<GameBuild> {
   const out = resolve(outDir);
   const build = info ?? (await readBuildInfo());
   await rm(out, { recursive: true, force: true });
-  const result = await Bun.build({ entrypoints: [`${ROOT}/src/index.html`], outdir: out, ...productionBundle(), define: buildDefine(build) });
+  const define = { ...buildDefine(build), ...harnessDefine(o.checks === true) };
+  const result = await Bun.build({ entrypoints: [`${ROOT}/src/index.html`], outdir: out, ...productionBundle(), define });
   if (!result.success) throw new AggregateError(result.logs, "the game's bundle failed");
   const page = withPolicy(withoutComments(await Bun.file(`${out}/${PAGE_FILE}`).text()));
   const files = result.outputs.map((o) => ({ path: relative(out, o.path).replaceAll("\\", "/"), bytes: o.size })).filter((f) => f.path !== PAGE_FILE);
