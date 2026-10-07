@@ -53,7 +53,7 @@ export function shellWarningSystem(): ClientSystem {
   const offs: (() => void)[] = [];
   const core: Line = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: LIT_KIND.Beam, dirX: 1, dirY: 0, stretch: 1, seed: 0 };
   const halo: Line = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Beam, dirX: 1, dirY: 0, stretch: 1, seed: 0 };
-  const fill: Line = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Puff };
+  const fill: Line = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 0, kind: LIT_KIND.Shade };
 
   /** A line of the mark's light from (ax, ay) to (bx, by) at height `z`: `k` bright, its glow `g`. */
   const line = (ctx: ClientContext, ax: number, ay: number, bx: number, by: number, z: number, width: number, k: number, g: number): void => {
