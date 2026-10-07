@@ -76,9 +76,14 @@ describe("sv.*", () => {
     expect(s.dedicated.settings.cheats).toBe(true);
     const strike = consoleServer({ mode: "strike", bots: "1v1" });
     expect(strike.run("sv_cheats 1")[0]).toBe("error: sv.cheats: Strike has no sandbox tools — not for its operator, not for anyone.");
+    // As it starts: --cheats, refused for the competitive game too.
+    expect(consoleServer({ cheats: true }).dedicated.settings.cheats).toBe(true);
+    expect(() => consoleServer({ mode: "strike", cheats: true })).toThrow("cheats: Strike has no sandbox tools");
   });
 
   test("sv.password: kept a secret, and asked of whoever joins from then on", () => {
+    // (Set as it starts too: --password, server.json's "password".)
+    expect(consoleServer({ password: "x" }).join("Bo").inbox[0]).toMatchObject({ t: "refused", reason: "password" });
     const s = consoleServer();
     expect(s.run("sv_password hunter2")[0]).toContain("set");
     expect(s.run("sv.password")[0]).not.toContain("hunter2");

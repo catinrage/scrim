@@ -36,7 +36,9 @@ the app's, with dots; CS2's spellings work too, and so does any name with its fi
 
 ### Variables
 
-Alone a variable is printed; with a value it is set. Each set says when it takes effect, and goes in the log.
+Alone a variable is printed; with a value it is set. Each set says when it takes effect, and goes in the log. The
+flags and `server.json` set the same as the server starts (`--name`, `--password`, `--max-players`, `--cheats`,
+`--idle`, `--restart-after`, `--bots`, `--difficulty`, a rule's own flag: `--friendly-fire=1`).
 
 | Variable | CS2 | |
 | --- | --- | --- |

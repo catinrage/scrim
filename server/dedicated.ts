@@ -162,7 +162,7 @@ export class Dedicated implements AdminHost {
     readonly config: ServerConfig,
     private readonly o: DedicatedOptions,
   ) {
-    this.settings = { name: config.name, password: "", maxPlayers: config.maxPlayers, cheats: false, idle: config.idle, restartAfter: config.restartAfter };
+    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter };
     this.remote = new RemoteConsole(o.now ?? (() => this.elapsed));
     this.clock = new MatchClock({
       restart: () => {
