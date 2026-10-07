@@ -158,6 +158,11 @@ export class GameMap implements BlockQuery, WalkGrid {
     return this.inBounds(tx, ty) && (this.flags[ty * this.w + tx]! & TILE_FLAG.Covered) !== 0;
   }
 
+  /** The floor material of a tile (map-types FLOOR's index; outside: -1). */
+  floorAt(tx: number, ty: number): number {
+    return this.inBounds(tx, ty) ? this.data.floor[ty * this.w + tx]! : -1;
+  }
+
   /** Surface of the floor (or roof) of a tile. */
   floorSurface(tx: number, ty: number): Surface {
     if (!this.inBounds(tx, ty)) return "stone";

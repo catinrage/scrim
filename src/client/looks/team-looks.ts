@@ -23,6 +23,7 @@ import { ACTOR_LOOKS } from "./actor-looks";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
 import type { BearingId, WornLook } from "./manner-types";
 import { NIGHTFALL_TEAM_LOOKS } from "./nightfall/sides";
+import { SUITS } from "./armour/suits";
 
 /** The settings fields that remember the kit a player picks on a team (Settings › Kit; client/settings.ts). */
 export type KitPick = "skinRaiders" | "skinTaskForce";
@@ -183,16 +184,21 @@ export interface PaletteRow {
   readonly skin: SkinLook;
 }
 
-/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones); each actor look's row. */
+/** Each look's first row, by id (rebuilt when a look is added: tests add `test-` ones); each actor look's row; each suit's. */
 const bases = new Map<string, number>();
 const actorRows = new Map<string, number>();
+const suitRows = new Map<string, number>();
 let rows: PaletteRow[] = [];
 
+/** A suit's row has no side of its own: the body's team colour is read from its team's row (glsl `palette`). */
+const NO_SIDE: Rgb = [0, 0, 0];
+
 function paletteOf(): readonly PaletteRow[] {
-  if (bases.size !== TEAM_LOOKS.all.length || actorRows.size !== ACTOR_LOOKS.all.length) {
+  if (bases.size !== TEAM_LOOKS.all.length || actorRows.size !== ACTOR_LOOKS.all.length || suitRows.size !== SUITS.all.length) {
     rows = [];
     bases.clear();
     actorRows.clear();
+    suitRows.clear();
     for (const look of TEAM_LOOKS.all) {
       bases.set(look.id, rows.length);
       for (const skin of look.skins) rows.push({ look, skin });
@@ -203,11 +209,23 @@ function paletteOf(): readonly PaletteRow[] {
       actorRows.set(look.id, rows.length);
       rows.push({ look, skin: look.skin });
     }
+    // The armours' suits after them (client/looks/armour/suits.ts): a body wears one over its own row.
+    for (const suit of SUITS.all) {
+      suitRows.set(suit.id, rows.length);
+      rows.push({ look: { id: suit.id, color: NO_SIDE, sleeve: 1 }, skin: suit.skin });
+    }
   }
   return rows;
 }
 
-/** Every palette row in order — each team look's kits, looks in registry order, then each actor look's: what the soldier shader's tables hold. */
+/** The palette row of suit `id` (client/looks/armour/suits.ts), or 0: none — the body wears its own kit. */
+export function suitRow(id: string | undefined): number {
+  if (id === undefined) return 0;
+  paletteOf();
+  return suitRows.get(id) ?? 0;
+}
+
+/** Every palette row in order — each team look's kits, looks in registry order, then each actor look's, then each suit's: what the soldier shader's tables hold. */
 export const paletteRows = (): readonly PaletteRow[] => paletteOf();
 
 /** The palette row of actor `actor`'s own look, or -1: it has none (its team dresses it). */

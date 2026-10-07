@@ -62,6 +62,31 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     float fine = smoothstep(px * 1.5, px * 5.0, 0.0006);
     if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x + q.z, q.y - q.z * 0.7) * 1800.0) - 0.5) * 0.2 * fine;
 #endif
+  } else if (finish == FINISH_FABRIC) {
+    // Woven cloth (an armour's cordura, canvas, jute): its ripstop grid (\`grain\` cells a metre) of heavier threads
+    // and the fine crossing of the weave in each cell; only close up.
+#ifndef MODEL_HELD
+    vec2 w = vec2(q.x + q.z * 0.6, q.y - q.z * 0.6) * max(grain, 1.0);
+    float grid = smoothstep(px * 2.0, px * 5.0, 1.0 / max(grain, 1.0));
+    if (grid > 0.01) {
+      vec2 f = abs(fract(w) - 0.5);
+      float rip = smoothstep(0.36, 0.46, max(f.x, f.y));
+      float thread = sin(w.x * 25.13) * sin(w.y * 25.13) * smoothstep(px * 2.0, px * 5.0, 0.25 / max(grain, 1.0));
+      l.alb *= 1.0 + grid * (0.13 * rip + 0.07 * thread);
+    }
+#endif
+  } else if (finish == FINISH_HEX) {
+    // A stealth suit's weave (as the soldier's CAMO_HEX: render/glsl/entity-soldier-skins.ts weave): hexagonal cells,
+    // their ridges a shade darker, a sheen band running over them; the cells only close up.
+#ifndef MODEL_HELD
+    vec2 hq = vec2(q.x + q.z * 0.6, q.y - q.z * 0.6) * max(grain, 1.0);
+    vec2 ha = mod(hq, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+    vec2 hb = mod(hq - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+    vec2 hc = abs(dot(ha, ha) < dot(hb, hb) ? ha : hb);
+    float ridge = (1.0 - smoothstep(0.03, 0.09, 0.5 - max(dot(hc, vec2(0.5, 0.866)), hc.x))) * smoothstep(px * 1.5, px * 4.0, 1.0 / max(grain, 1.0));
+    float sheen = smoothstep(0.8, 1.0, sin(q.y * 9.0 + q.x * 4.0 - TIME * 1.7));
+    l.alb *= (1.0 - 0.32 * ridge) * (1.0 + (0.35 + 1.6 * ridge) * sheen);
+#endif
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);

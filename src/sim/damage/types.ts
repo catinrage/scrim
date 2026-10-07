@@ -70,6 +70,9 @@ export interface DamageInfo {
    * not break a channel (a bandage wrapped while bleeding). Absent: a blow.
    */
   pulse?: boolean;
+  // appended (body armour: a thorns vest's return — sim/armour/damage.ts)
+  /** It is a blow dealt back (a thorns vest's): nothing deals it back again. Absent: a blow. */
+  reflected?: boolean;
 }
 
 /** A band of a body's width a round can strike (a profile's `zones`): its outer edge and what it scales. */
@@ -157,6 +160,9 @@ export interface StatusMods {
   readonly swing?: number;
   /** Its rate of fire: a trigger's cycle takes 1 / this as long (chilled hands: 0.7, a cycle 1.43× as long). */
   readonly fireRate?: number;
+  // appended (body armour: a heavy suit's slow hands — sim/items/switching.ts `equip`)
+  /** How long raising what it switches to takes: × the item's `drawTime` (1.25: a quarter longer). */
+  readonly draw?: number;
 }
 
 /** A lasting effect (content: STATUSES), ticked in the status phase. */

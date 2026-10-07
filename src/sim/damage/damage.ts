@@ -14,7 +14,8 @@
  *    plate stands (sim/melee/shield.ts); god mode spares humans (a rule, checked here), then its
  *    kevlar absorbs its share of an armour-taking type (half, floored, while
  *    it lasts: `absorbArmour`; less of a round that says how much of it goes
- *    through: `armourPierce`); hp; `lastHit`; the `hit` event; at 0 hp its
+ *    through: `armourPierce`) — or, body armour worn, its reduction in the kevlar's place (sim/armour/damage.ts:
+ *    the kevlar keeps its points) —; hp; `lastHit`; the `hit` event; at 0 hp its
  *    death (sim/death.ts: killer, weapon and direction — the body falls
  *    along it —, the score, the weapon flung loose).
  * 4. An entity: its kind's `damage` (a training dummy reports the whole blow
@@ -24,6 +25,9 @@
  * 6. A round (a blow with a `punch`) jolts the aim of a soldier it hit and did
  *    not kill (sim/punch.ts): by the damage, halved through armour; the `hit`
  *    event says by how much.
+ * 7. Body armour: its wearer's blows harder by its `strikes` (before 1.), and
+ *    its thorns' share dealt back to whoever struck it (after 3.).
+ *    (sim/armour/damage.ts.)
  *
  * A blow that is not a number (NaN, ±Infinity: a slip in a caller, a hook or
  * a definition) is no blow — refused as it comes in, as a hook leaves it and
@@ -51,6 +55,8 @@ import { deflectBlow, guarded } from "../spawn-guard";
 import { armourShare, profileOf, resist } from "./profiles";
 import { ruledBlow } from "./ruled";
 import { applyStatus, damageScale, type StatusBearer } from "./status";
+import { armourOf } from "../armour/worn";
+import { dealBack, reducedBlow, reductionOf, struckHarder } from "../armour/damage";
 import type { DamageInfo } from "./types";
 
 export type { DamageInfo } from "./types";
@@ -90,6 +96,8 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
     blow = hook(ctx, targetId, blow);
     if (!blow || !Number.isFinite(blow.damage)) return 0;
   }
+  // Its dealer's armour may make it harder (the exo-suit's melee: sim/armour/damage.ts), whatever it strikes.
+  blow = struckHarder(ctx, blow);
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
   if (s) {
     // The match's rules over it: off its attacker's screen, a friend's share, the damage scale (sim/damage/ruled.ts).
@@ -128,10 +136,13 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   // (A helmet counts while the armour it is worn with lasts.)
   const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
   const spared = ctx.state.rules.godMode && !victim.isBot;
-  const share = armourShare(profile, blow.type);
+  // Body armour worn (sim/armour/damage.ts): its reduction stands in for the kevlar's share, whose points are kept.
+  const worn = armourOf(victim);
+  const share = worn ? 0 : armourShare(profile, blow.type);
+  const landed = worn ? reducedBlow(worn, blow) : blow;
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).
-  const armoured = victim.armour > 0 && share > 0;
-  const split = absorbArmour(spared ? 0 : Math.max(0, blow.damage), victim.armour, kevlarShare(share, blow));
+  const armoured = worn ? reductionOf(worn, blow.type) > 0 : victim.armour > 0 && share > 0;
+  const split = absorbArmour(spared ? 0 : Math.max(0, landed.damage), victim.armour, kevlarShare(share, blow));
   if (!Number.isFinite(split.hp) || !Number.isFinite(split.armour)) return 0;
   victim.armour -= split.armour;
   victim.hp = Math.max(0, victim.hp - split.hp);
@@ -166,6 +177,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);
+  // Thorns deal their share of it back to whoever struck (sim/armour/damage.ts).
+  if (worn?.thorns) dealBack(ctx, victim, worn, blow, split.hp, applyDamage);
   return split.hp;
 }
 

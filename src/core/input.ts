@@ -77,7 +77,9 @@ export type Action =
   | "spectateNext"
   | "spectatePrev"
   | "spectateMode"
-  | "spectateFast";
+  | "spectateFast"
+  // appended (body armour: the blast vest, sim/armour/vest.ts): held, it arms the vest worn
+  | "detonate";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse

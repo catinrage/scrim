@@ -57,7 +57,7 @@ describe("the kit", () => {
     expect(held(s)!.def).toBe("carbine");
     // Q goes to the knife, as it always did; each category's first item is its pick; nothing channelled.
     expect(lastSlot(s)).toBe(SLOT.knife);
-    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, s.items[6]!.uid, NO_ITEM]);
+    expect(s.picks).toEqual([s.items[0]!.uid, s.items[1]!.uid, s.items[2]!.uid, s.items[3]!.uid, NO_ITEM, NO_ITEM, NO_ITEM, s.items[6]!.uid, NO_ITEM, NO_ITEM]);
     expect(s.busy).toBeNull();
     const bare = addAt(sim, 7.5, 4.5, { primary: null });
     expect(bare.items.map((i) => i.def)).toEqual(["sidearm", "knife", "he", "flash", "smoke", "flashlight"]);
@@ -119,8 +119,11 @@ describe("keys, belts, the wheel and Q", () => {
     const s = addAt(sim, 5.5, 4.5);
     for (const slot of [4, 5, 6, 7, 8]) expect(press(sim, s.id, { slot })).toEqual([]);
     expect(categoryAt(7)!.worn).toBe(true);
+    // (Appended: the body armour's slot, 9, worn too — a category there is, never raised.)
+    expect(categoryAt(9)!.worn).toBe(true);
+    expect(press(sim, s.id, { slot: 9 })).toEqual([]);
     expect(sanitizeCommand(cmd({ slot: 8 })).slot).toBe(8);
-    expect(sanitizeCommand(cmd({ slot: 9 })).slot).toBe(-1);
+    expect(sanitizeCommand(cmd({ slot: 10 })).slot).toBe(-1);
     expect(sanitizeCommand(cmd({ slot: 2.5 })).slot).toBe(-1);
     expect(sanitizeCommand(cmd({ slot: 6 })).slot).toBe(6);
     expect(handSlot(s)).toBe(SLOT.primary);

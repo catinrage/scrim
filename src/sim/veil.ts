@@ -65,16 +65,21 @@ export function stepVeils(ctx: SimContext): void {
   }
 }
 
-/** How near a veiled soldier must be to be made out (m): its veil's `within` / how far it has gathered; Infinity with none. */
-export function veilReach(s: Readonly<Pick<KnownSoldier, "items" | "veil">>): number {
-  if (!(s.veil > 0)) return Number.POSITIVE_INFINITY;
+/**
+ * How near a veiled soldier must be to be made out (m): its veil's `within` / how far it has gathered — or its body
+ * armour's cloak, while that hides it (`Soldier.cloak`: sim/armour/conceal.ts), the nearer of the two; Infinity with
+ * neither.
+ */
+export function veilReach(s: Readonly<Pick<KnownSoldier, "items" | "veil" | "cloak">>): number {
+  const cloak = s.cloak > 0 ? s.cloak : Number.POSITIVE_INFINITY;
+  if (!(s.veil > 0)) return cloak;
   const worn = veilOf(s);
-  return worn ? worn.def.within / s.veil : Number.POSITIVE_INFINITY;
+  return worn ? Math.min(cloak, worn.def.within / s.veil) : cloak;
 }
 
-/** `target`'s veil hides it from an eye (dx, dy) m away: it has gathered, and the eye is beyond its reach. */
-export function veiledFrom(target: Readonly<Pick<KnownSoldier, "items" | "veil">>, dx: number, dy: number): boolean {
-  if (!(target.veil > 0)) return false;
+/** `target`'s veil (or cloak) hides it from an eye (dx, dy) m away: it has gathered, and the eye is beyond its reach. */
+export function veiledFrom(target: Readonly<Pick<KnownSoldier, "items" | "veil" | "cloak">>, dx: number, dy: number): boolean {
+  if (!(target.veil > 0) && !(target.cloak > 0)) return false;
   const reach = veilReach(target);
   return dx * dx + dy * dy > reach * reach;
 }

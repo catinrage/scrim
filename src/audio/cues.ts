@@ -663,6 +663,16 @@ const HANDLERS: Handlers = {
   // appended (Capture the Flag, sim/ctf/flag.ts) — a flag taken, dropped, returned, captured: a sting in the head, good
   // news or bad for the local player's side (audio/cues-ctf.ts).
   flag: flagCues,
+  // appended (body armour, sim/armour/; audio/synth-armour.ts): the local player's piece put on or taken off; a vest
+  // arming — its beeps over the hold's `time`, heard round it — or standing down. (Thorns bite in the blow's own sound.)
+  armour(e, w, out) {
+    if (e.soldierId === w.localId) atSoldier(w, e.soldierId, out, "armour", { z: 1.2, weapon: e.item, variant: e.on ? "on" : "off" });
+  },
+  vest(e, w, out) {
+    if (e.what === "arming") atSoldier(w, e.soldierId, out, "armour", { z: 1.3, weapon: e.item, variant: "arming", amount: e.time });
+    else if (e.what === "cancel" && e.why !== "died") atSoldier(w, e.soldierId, out, "armour", { z: 1.3, weapon: e.item, variant: "cancel" });
+  },
+  thorns: silent,
 };
 
 /**

@@ -83,6 +83,7 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
+import { ArmourLine, armourHud } from "./armour-hud";
 import { HullView, vehicleHullModel } from "./vehicle-hull";
 import { ControlPicker } from "./take-control";
 import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
@@ -142,6 +143,8 @@ export class GameUi {
   readonly callout: ModeCallout;
   readonly statuses: StatusRow;
   readonly worn: WornRow;
+  /** The body armour worn, on the vitals' line (ui/armour-hud.ts). */
+  readonly armour: ArmourLine;
   /** The hull's health of the vehicle the local player rides in (ui/vehicle-hull.ts). */
   readonly hull: HullView;
   layer: Layer = "none";
@@ -190,6 +193,7 @@ export class GameUi {
     this.statuses = new StatusRow(this.hud.vitals);
     this.hull = new HullView(this.hud.vitals);
     this.worn = new WornRow(this.hud.arms);
+    this.armour = new ArmourLine(this.hud.vitals);
     this.feed = new KillFeed(root);
     // Under the mode's banner: a guard's mark never stands over a result.
     this.watch = new WatchMarks(root);
@@ -240,6 +244,7 @@ export class GameUi {
     this.hud.setKeyLabels(labels);
     this.targeting.keys = labels;
     this.worn.keys = labels;
+    this.armour.relabel(labels);
     relabelKeys(this.root, labels);
   }
 
@@ -380,6 +385,7 @@ export class GameUi {
       this.statuses.render(statusChips(me));
       this.hull.render(vehicleHullModel(ctx.sim, me));
       this.worn.render(me.alive ? wornChips(me) : []);
+      this.armour.render(armourHud(me, ctx.sim.state.tick));
       const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
       // Flying a drone, its feed's HUD is the screen's (ui/drone-feed.ts): the soldier's crosshair and arms give way.
       const feed = this.menuOpen ? null : droneFeedModel(ctx.sim, feedOf(), ctx.localId, ctx.camera, ctx.aspect(), w, h, frame.interp, frame.alpha);

@@ -18,6 +18,7 @@ import { TEST_PREFIX } from "../../sim/registry";
 import { modes } from "../../sim/teams/modes";
 import { teamDef } from "../../sim/teams/teams";
 import { familyOf } from "../../ui/give-picker";
+import { offeredIn } from "../../sim/items/offered";
 import { formatSetting, SETTINGS, settingById, type SettingDef } from "../config";
 import { COMMANDS, offered, usageOf, type ArgDef, type ArgValue, type CommandDef } from "./defs";
 import type { ConsoleEnv, Standing } from "./env";
@@ -129,9 +130,10 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
     offer: (_scope, arg) => (arg.choices ?? []).map((c) => ({ value: c, hint: "", help: "" })),
   },
   // (An item's family is the Give group's: ui/give-picker.ts.)
+  // (Not one the match's mode leaves out: body armour in Strike — sim/items/offered.ts.)
   item: listed(
     "item",
-    () => ITEMS.all.filter((d) => !d.tags.includes("mounted")),
+    (scope) => ITEMS.all.filter((d) => !d.tags.includes("mounted") && offeredIn(d, scope.standing.match?.sim.state.mode.id)),
     (d) => familyOf(d),
   ),
   vehicle: listed("vehicle", () => VEHICLES.all),

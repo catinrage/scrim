@@ -62,6 +62,19 @@ export type { RigInput } from "./body";
 const RAISE_RATE = 14;
 /** Recoil impulse per metre of the weapon's kick (m/s per m). */
 const KICK_IMPULSE = 62;
+/** A heavy gait's footfall: how hard each `dip` m kicks the body's drop spring (m/s per m). */
+const DIP_KICK = 22;
+
+/** The feet's rest spots `rest`, `k` times as far apart (into `out`). */
+function widen(rest: readonly (readonly [number, number])[], k: number, out: [number, number][]): readonly (readonly [number, number])[] {
+  for (let i = 0; i < 2; i++) {
+    const a = rest[i] ?? [0, i === 0 ? -0.12 : 0.12];
+    out[i]![0] = a[0];
+    out[i]![1] = a[1] * k;
+  }
+  return out;
+}
+
 /** From this long after the blow (s) the fall lies still: its last pose is kept (death.ts FALL_TIME, and a margin). */
 const SETTLED = FALL_TIME + 0.05;
 
@@ -131,6 +144,14 @@ export class SoldierRig {
   private bound = 0;
   /** How far what it holds is raised to its hold's `raised` spot (binoculars to the eyes), eased. */
   private raise = 0;
+  /** A heavy gait's dip as each boot lands (rig/gait-styles.ts): the spring, and the boots set down so far. */
+  private readonly dip = spring1();
+  private plants = 0;
+  /** A heavy gait's stance (the feet's rest spots, widened). */
+  private readonly wideRest: [number, number][] = [
+    [0, 0],
+    [0, 0],
+  ];
 
   constructor(
     readonly id: number,
@@ -185,6 +206,7 @@ export class SoldierRig {
     resetManner(this.manner);
     this.bound = 0;
     this.raise = 0;
+    this.dip.v = this.dip.dv = 0;
   }
 
   // ------------------------------------------------------------------ events
@@ -269,6 +291,15 @@ export class SoldierRig {
     }
     if (what !== "toggle") return;
     this.actions.toggle = state === "start" ? { at, dur: time, item, mode } : null;
+  }
+
+  /**
+   * A blast vest arming (sim/armour/vest.ts): its trigger up in the off fist for the `time` s of the hold (and a
+   * moment over: it goes off at the end), or — `time` 0: let go of, or gone off — the hands back to what they held.
+   */
+  onTrigger(at: number, time: number): void {
+    if (time > 0) this.actions.kit = { at, dur: time + 0.25, hands: "trigger", off: false };
+    else if (this.actions.kit?.hands === "trigger") this.actions.kit = null;
   }
 
   /** A swing (`item`: what swung it — a shield's bash thrusts the plate, rig/shield-arm.ts; anything else swings the blade in hand). */
@@ -409,20 +440,33 @@ export class SoldierRig {
     gi.rest = crouchFeet(hold.bladed && moving < 0.5 ? BODY.feetBladed : BODY.feetSquare, c, kneel, this.crouchRest);
     gi.dt = dt;
     gi.stride = 1 - (1 - CROUCH_POSE.stride) * c;
+    // A heavy gait (an armour's: rig/gait-styles.ts): wider, its own stride, swing, lift and footfall.
+    const heavy = inp.gait;
+    if (heavy) gi.rest = widen(gi.rest, heavy.stance, this.wideRest);
+    gi.stride *= heavy?.stride ?? 1;
+    gi.swing = heavy?.swing;
+    gi.lift = heavy?.lift;
+    gi.slam = heavy?.slam;
     stepGait(this.gait, gi);
+    // Each boot it sets down jolts the body: it drops, and springs back.
+    if (this.gait.plants !== this.plants) {
+      this.plants = this.gait.plants;
+      this.dip.dv -= (heavy?.dip ?? 0) * DIP_KICK * moving;
+    }
+    stepSpring1(this.dip, 0, 420, 26, dt);
     const phase = gaitPhase(this.gait, this.phase);
     const swing = phase.foot >= 0 ? Math.sin(Math.PI * phase.t) : 0;
     if (m.bearing) mannerArms(this.manner, m.bearing, this.gait.feet[0].t, speed, gi.stride ?? 1, moving, run, c, angleDiff(aim, this.hipYaw), inp.lit ?? false, dt);
-    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare, 14, dt);
+    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare * (heavy?.sway ?? 1), 14, dt);
 
     // Pelvis: sways over the standing foot, bobs with the stride, sinks at a run, never out of the legs' reach.
     const p = this.live;
     // (Reaching for a far spot its hands work at, the hips go forward over the front foot: m.shift.)
     const base = set3(BASE, inp.x + Math.cos(aim) * m.shift, inp.y + Math.sin(aim) * m.shift, 0);
     const lean = set3(LEAN, this.lean.x, this.lean.y, 0);
-    const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare - drop;
+    const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare * (heavy?.bob ?? 1) - drop;
     // The legs (rig-legs.ts): the pelvis within their reach of the planted boots, the hips, knees and ankles.
-    poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel);
+    poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel, Math.max(0, -this.dip.v));
     const pelvis = p.pelvis;
     const fl = this.gait.feet[0];
     const fr = this.gait.feet[1];

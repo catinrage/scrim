@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ICONS, lookOf, strikeOf } from "../src/client/looks";
 import { ACTOR_LOOKS, actorLookOf } from "../src/client/looks/actor-looks";
+import { SUITS } from "../src/client/looks/armour/suits";
 import { itemModelRow } from "../src/client/looks/model-items";
 import { MODELS } from "../src/client/looks/models";
 import { actorRow, paletteRow, paletteRows } from "../src/client/looks/team-looks";
@@ -77,12 +78,12 @@ describe("the Bonecaller's look", () => {
     // Its light is green.
     expect(L().color[1]).toBeGreaterThan(L().color[0] * 3);
     expect(L().color[1]).toBeGreaterThan(L().color[2] * 2);
-    // The skeleton: the actor the wand raises has a look, whose row comes after every team's.
+    // The skeleton: the actor the wand raises has a look, whose row comes after every team's (and before the armours' suits).
     const bones = actorLookOf(SKELETON.id)!;
     expect(BONECALLER_RAISES.actor).toBe(SKELETON.id);
     expect(bones.skin).toMatchObject({ head: HEAD.Skull, torso: TORSO.Ribs, bones: true });
     expect(bones.chips).toBeDefined();
-    expect(actorRow(SKELETON.id)).toBe(paletteRows().length - ACTOR_LOOKS.all.length + ACTOR_LOOKS.all.indexOf(bones));
+    expect(actorRow(SKELETON.id)).toBe(paletteRows().length - SUITS.all.length - ACTOR_LOOKS.all.length + ACTOR_LOOKS.all.indexOf(bones));
     expect(paletteRows()[actorRow(SKELETON.id)]!.skin).toBe(bones.skin);
     // The shader knows the shapes: a skull, ribs, thin limbs for the rows that are bare bones.
     expect(SKIN_GLSL).toContain(`#define HEAD_SKULL ${HEAD.Skull}`);

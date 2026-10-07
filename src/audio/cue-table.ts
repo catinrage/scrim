@@ -151,7 +151,9 @@ export type CueName =
   | "hollow"
   | "dread"
   // appended (Capture the Flag's stings — audio/synth-ctf.ts): a flag taken, dropped, returned, captured
-  | "flag";
+  | "flag"
+  // appended (body armour — audio/synth-armour.ts): a piece put on or off, a blast vest's beeps
+  | "armour";
 
 export interface Cue {
   name: CueName;
@@ -374,6 +376,9 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   // (Strike's bomb) A beep made to carry — the fuse's: made out across a site and a street, and through the walls it
   // keeps its pitch (`through`: a 2.7 kHz tone the one wall muffle would erase) —; the keypad and the cutters, at arm's length.
   bomb: { kind: "grenade", reach: r(12, 70), dur: 0.3, reverb: 0.2, gap: 0.04, through: { cutoff: 3200, variant: "beep" } },
+  // (body armour) A piece put on or off, at arm's length; a blast vest's beeps made to be heard across a room (they
+  // are the warning).
+  armour: { kind: "foley", reach: r(6, 44), dur: 0.9, reverb: 0.2 },
   // (an en-bloc clip) The spring steel's bright ring as the empty clip flies out, and its clatter where it lands: made
   // to carry further than a reload's foley — across a yard, the tell that a Garand is empty.
   clip: { kind: "foley", reach: r(5, 34), dur: 1.1, reverb: 0.2 },

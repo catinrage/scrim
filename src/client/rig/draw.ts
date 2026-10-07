@@ -17,6 +17,7 @@ import { coverPack, coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } f
 import type { Rgb } from "./skins";
 import { DRAW_SCALE } from "./space";
 import { soldierShader } from "../looks/model-custom";
+import { armourBuffers, cloakShown, drawArmour, hidesOf, packArmour, type ArmourBuffers, type ArmourShown } from "./armour-draw";
 import { lampLight0, type LampLight } from "./lamp-light";
 
 // (Kept here for the gun's lights that pull back from a wall: rig/light-out.ts.)
@@ -52,12 +53,16 @@ export interface BodyBuffers {
   pose: Float32Array;
   shadow: Float32Array;
   light: LampLight;
+  // appended (the armours)
+  /** Its armour's paints (rig/armour-draw.ts). */
+  armour: ArmourBuffers;
 }
 
 export const bodyBuffers = (): BodyBuffers => ({
   pose: new Float32Array(EXTRA_FLOATS),
   shadow: new Float32Array(EXTRA_FLOATS),
   light: lampLight0(),
+  armour: armourBuffers(),
 });
 
 export interface SoldierLook {
@@ -99,6 +104,9 @@ export interface SoldierLook {
   // appended (no glow at night)
   /** Whose it is, for the quiet mark it keeps at night (MARK; the local player's is always its own). Absent: anyone's — lit by the world alone. */
   mark?: number;
+  // appended (the armours)
+  /** The armour it wears, as it shows now (client/armour-wear.ts; rig/armour-draw.ts draws it). Absent or null: none. */
+  armour?: ArmourShown | null;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -149,14 +157,18 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const mark = look.local ? MARK.Own : (look.mark ?? MARK.None);
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
+  const armour = look.armour ?? null;
   if (shadow) {
     const n = packShadow(pose, buf.shadow);
-    // Bare bones throw thin shadows (each capsule's radius is its fourth float).
-    const thin = look.thin ?? 1;
+    // Bare bones throw thin shadows (each capsule's radius is its fourth float); a bulky suit, thick ones.
+    const thin = (look.thin ?? 1) * (armour?.look.bulk ?? 1);
     if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
-    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
+    // (A cloaked body's shadow fades as the body does, and it shows no ring: its side's mark would give it away.)
+    const cloak = armour?.cloak ?? 0;
+    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha * cloakShown(cloak), cloak > 0.3 ? RING.None : ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
   }
   packPose(pose, buf.pose);
+  packArmour(armour, buf.pose);
   if (look.held > 0 && pose.weapon.id) buf.pose[60] = look.held;
   coverPose(quad.begin(pose.aim, cam.x, cam.y, cam.height), pose, 0.16 * SX);
   // What it wears on its back for what it carries, which reaches past the joints' cover.
@@ -175,10 +187,11 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     order,
     set4(P0, x, y, look.row, mark),
     set4(P1, time, look.alpha, look.seed, pose.fallen),
-    set4(P2, look.rim, look.flashlight ? 1 : 0, look.kit?.[2] ?? 0, look.crouch),
+    set4(P2, look.rim, look.flashlight ? 1 : 0, (look.kit?.[2] ?? 0) + hidesOf(armour), look.crouch),
     set4(P3, look.spin, look.heat, look.worn, look.kit?.[3] ?? 0),
     buf.pose,
   ).depth = true;
+  if (armour) drawArmour(out, cam, pose, armour, buf.armour, x, y, look.crouch, look.alpha, order);
 }
 
 /** A training dummy standing (or lying) at (x, y); `buf` holds its shadow's capsules. */

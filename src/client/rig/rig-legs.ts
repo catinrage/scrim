@@ -22,17 +22,19 @@ const POLE: MutV3 = { x: 0, y: 0, z: 0 };
 /**
  * Pose `p`'s pelvis, hips and legs for a body standing at `base` with its
  * hips turned `hipYaw`, its boots `feet`: the pelvis `side` across the hips
- * and `height` up, back off the `lean`, no higher than both legs reach;
- * `kneel` (0..1) of a kneel on the rear knee.
+ * and `height` up, back off the `lean`, no higher than both legs reach — and
+ * `drop` lower still (a heavy footfall's jolt); `kneel` (0..1) of a kneel on
+ * the rear knee.
  */
-export function poseLegs(p: LivePose, feet: readonly [Foot, Foot], hipYaw: number, base: V3, lean: V3, side: number, height: number, kneel: number): void {
+export function poseLegs(p: LivePose, feet: readonly [Foot, Foot], hipYaw: number, base: V3, lean: V3, side: number, height: number, kneel: number, drop = 0): void {
   const pelvis = inFrameTo(p.pelvis, base, hipYaw, 0, side, height);
   set3(pelvis, pelvis.x + -lean.x * 0.15, pelvis.y + -lean.y * 0.15, pelvis.z + 0);
   const fl = feet[0];
   const fr = feet[1];
   const ankleL = set3(ANKLE_L, fl.x, fl.y, BODY.ankleHeight + fl.lift);
   const ankleR = set3(ANKLE_R, fr.x, fr.y, BODY.ankleHeight + fr.lift + CROUCH_POSE.toesUp * kneel);
-  pelvis.z = Math.min(pelvis.z, reachHeight(hipAt(HIP, hipYaw, -1, pelvis), ankleL), reachHeight(hipAt(HIP, hipYaw, 1, pelvis), ankleR));
+  // (A heavy footfall's jolt, `drop`, comes on top: the body sinks into its knees even where the legs' reach holds it.)
+  pelvis.z = Math.min(pelvis.z, reachHeight(hipAt(HIP, hipYaw, -1, pelvis), ankleL), reachHeight(hipAt(HIP, hipYaw, 1, pelvis), ankleR)) - drop;
   hipAt(p.hipL, hipYaw, -1, pelvis);
   hipAt(p.hipR, hipYaw, 1, pelvis);
   solveTwoBoneTo(p.hipL, ankleL, BODY.thigh, BODY.shin, kneePole(POLE, fl.yaw), p.kneeL, p.ankleL);

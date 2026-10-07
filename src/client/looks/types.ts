@@ -21,6 +21,7 @@ import type { BoltLook, FieldLook, WarpLook } from "./types-jumps";
 import type { ElementLooks } from "./element-looks";
 import type { FallLook, NatureLooks } from "./types-nature";
 import type { WarnLook } from "./types-shell";
+import type { ArmourLook } from "./armour/types";
 
 // A jump's look, a bolt's and a field's (types-jumps.ts), under their names here.
 export type { BoltLook, FieldLook, GhostLook, WarpLook } from "./types-jumps";
@@ -671,6 +672,9 @@ export interface ItemLook {
    * floor, not dug in).
    */
   readonly deploy?: { readonly mark: boolean; readonly dust: boolean };
+  // appended (body armour: client/looks/armour/)
+  /** How a body wearing it is drawn (a piece of body armour: its pieces on the body, its suit, its gait, its cloak …). */
+  readonly armour?: ArmourLook;
 }
 
 /**
@@ -701,9 +705,10 @@ export interface WireLook {
  * How the hands work a channel on an item (client/rig/kit-hands.ts; Phase 6): the roll wound round the left forearm
  * (`wrap`: it leaves the wrap on the arm, client/kit-worn.ts), a case opened low in front (`case`), a crate set down on
  * the floor ahead (`set-down`), a mask pulled over the face (`face`), goggles flipped at the brow (`brow`); a scroll
- * held open in both hands before the chest and, at the last, thrust up at the sky (`read`).
+ * held open in both hands before the chest and, at the last, thrust up at the sky (`read`); a blast vest's trigger
+ * raised in the off fist (`trigger`: its arming, client/rig/kit-hands.ts).
  */
-export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work" | "read" | "raise";
+export type ChannelHandsId = "wrap" | "case" | "set-down" | "face" | "brow" | "work" | "read" | "raise" | "trigger";
 
 /** How a channel on an item is named on the channel bar, and how the hands work it. */
 export interface ChannelLook {

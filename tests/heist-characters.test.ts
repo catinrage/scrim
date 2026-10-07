@@ -10,6 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { ITEM_LOOKS, lookOf, type WornLook } from "../src/client/looks";
+import { SUITS } from "../src/client/looks/armour/suits";
 import { LOOT_LOOKS, SAFE_LOOKS } from "../src/client/looks/heist/looks";
 import { TORCH_LENS } from "../src/client/looks/heist/kit-models";
 import { MATERIALS, modelRow, MODELS } from "../src/client/looks/models";
@@ -64,8 +65,8 @@ describe("the heist's two characters as data", () => {
     for (const s of GUARDS.skins) expect({ id: s.id, head: s.head, torso: s.torso, pack: s.pack, patch: s.patch, soft: s.soft }).toEqual({ id: s.id, head: HEAD.Peak, torso: TORSO.Jacket, pack: PACK.None, patch: 0, soft: undefined });
     // The palette's rows stay where they were (appended looks: no row of another team moved; the actors' own looks
     // come after every team's).
-    // (Nightfall's two looks came after them: six rows more.)
-    expect([paletteBase(THIEVES), paletteBase(GUARDS), paletteRows().length]).toEqual([20, 22, 24 + 6 + ACTOR_LOOKS.all.length]);
+    // (Nightfall's two looks came after them: six rows more; the armours' suits after the actors'.)
+    expect([paletteBase(THIEVES), paletteBase(GUARDS), paletteRows().length]).toEqual([20, 22, 24 + 6 + ACTOR_LOOKS.all.length + SUITS.all.length]);
     // Nobody else wears these parts, patches or shoes: every other team's row is as it was.
     for (const { look, skin } of paletteRows().slice(0, 24)) {
       if (look === THIEVES || look === GUARDS) continue;

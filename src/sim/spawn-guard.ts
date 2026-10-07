@@ -29,7 +29,7 @@ export const SPAWN_PROTECTION = 3;
 export const gameSpawnProtection = (mode: Pick<GameModeDef, "rules">): number => mode.rules?.spawnProtection ?? SPAWN_PROTECTION;
 
 /** A soldier's own events that end its spawn protection: it fired, threw, or used an item. */
-export const ENDS_GUARD: ReadonlySet<SimEventType> = new Set<SimEventType>(["shot", "melee", "beam", "stream", "launch", "throw", "use", "deploy", "detonate"]);
+export const ENDS_GUARD: ReadonlySet<SimEventType> = new Set<SimEventType>(["shot", "melee", "beam", "stream", "launch", "throw", "use", "deploy", "detonate", "vest"]);
 
 /** Is soldier `s` protected now? */
 export const guarded = (s: Readonly<KnownSoldier>): boolean => s.spawnGuard > 0;

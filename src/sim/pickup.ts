@@ -28,6 +28,7 @@ import { mayCarry } from "./teams/actors";
 import { LAYER } from "./world/entity";
 import { interact } from "./world/interact";
 import type { Known } from "./known";
+import { noteWear } from "./armour/wear";
 
 /** Throw speeds (m/s): a swap just lets go (G tosses: sim/drop-hand.ts; a death flings: sim/death.ts DEATH_FLING). */
 const SWAP = { speed: 1.2, up: 0.8 } as const;
@@ -217,8 +218,11 @@ function receive(ctx: SimContext, s: Soldier, it: ItemInstance, at?: { x: number
   const out = letGoFor(s, it.def);
   if (out) {
     unstow(s, out.uid);
+    noteWear(ctx, s, out, false);
     if (mayDrop(ITEMS.get(out.def))) spawnDrop(ctx, s, out, s.aim, at ? STILL : SWAP, at && { x: at.x, y: at.y, z: at.z });
   }
   stow(s, it);
+  // (A piece of body armour is on from here: sim/armour/.)
+  noteWear(ctx, s, it, true);
   return it;
 }

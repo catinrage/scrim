@@ -113,8 +113,9 @@ describe("the fixtures' models", () => {
     // (And the bulkhead light on its wall: a map prop's model, client/looks/fixtures/bulkhead-model.ts.)
     const fixtures: string[] = [...DOOR_LOOKS.all.flatMap((l) => [l.leaf, l.frame, l.top]), ...SWITCH_LOOKS.all.flatMap((l) => [l.on, l.off]), BULKHEAD_LOOK.model];
     for (const id of fixtures) expect({ id, fixture: (flags(id) & 4) !== 0 }).toEqual({ id, fixture: true });
-    // Nothing else is: a weapon on the floor, a grenade, the noise maker keep the rim that finds them in the dark.
-    for (const m of MODELS.all) if (!fixtures.includes(m.id)) expect({ id: m.id, fixture: (flags(m.id) & 4) !== 0 }).toEqual({ id: m.id, fixture: false });
+    // Nothing else is: a weapon on the floor, a grenade, the noise maker keep the rim that finds them in the dark —
+    // but what is worn on a body (an armour's pieces: `dressed`), lit by the world's light alone as the body is.
+    for (const m of MODELS.all) if (!fixtures.includes(m.id)) expect({ id: m.id, fixture: (flags(m.id) & 4) !== 0 }).toEqual({ id: m.id, fixture: m.dressed === true });
     expect(MODEL_LIGHT).toContain("l.rim = fixture ? 0.0 : 0.15 * darkness();");
     expect(MODEL_LIGHT).toContain("& 4) != 0");
   });

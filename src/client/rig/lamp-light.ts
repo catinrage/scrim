@@ -18,6 +18,7 @@ import { lampBeam, lampBeam0, shiningLamp } from "../../sim/lamp";
 import type { DrawLists, LightInput } from "../frame-builder";
 import { GLOW_KIND, type FrameParticle, type Particles } from "../particles";
 import { lampLens } from "../worn";
+import { wornArmour } from "../looks/armour/worn";
 import type { Anchor } from "./anchors";
 import type { RigPose } from "./body";
 import { keepLightOut } from "./light-out";
@@ -56,10 +57,11 @@ export function lampLightOf(s: Readonly<KnownSoldier>, pose: RigPose | null, lig
   lampBeam(s, lamp, beam);
   const drawn = pose !== null && lampLens(s, pose, lens);
   // Across the floor from the lens the rig draws (it turns and leans with the body), else from the sim's place; up
-  // at the sim's height for its stance, along the sim's pitch.
+  // at the sim's height for its stance — raised as the lamp is on an armour that mounts it higher (a pauldron, a
+  // bomb suit's padding: client/looks/armour/types.ts `lamp`) —, along the sim's pitch.
   light.x = drawn ? lens.x : beam.x;
   light.y = drawn ? lens.y : beam.y;
-  light.z = beam.z;
+  light.z = beam.z + (drawn ? (wornArmour(s)?.lamp?.z ?? 0) : 0);
   const level = Math.hypot(beam.ax, beam.ay);
   const fl = drawn ? Math.hypot(lens.dirX, lens.dirY) : 0;
   light.cone.x = fl > 1e-6 ? (lens.dirX / fl) * level : beam.ax;

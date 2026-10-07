@@ -43,6 +43,7 @@ import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS } from "./equipment/flashligh
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
+import { ARMOUR_MATERIALS, ARMOUR_MODELS } from "./armour/models";
 import type { MaterialDef, ModelDef, ModelId } from "./model-types";
 
 export const MATERIALS = new Registry<MaterialDef>("material").add(...MATERIAL_DEFS);
@@ -105,6 +106,9 @@ MODELS.add(...CTF_MODELS);
 MODELS.add(...FLASHLIGHT_MODELS);
 // appended (Heist's guards: the duty flashlight, client/looks/equipment/flashlight.ts)
 MODELS.add(...DUTY_FLASHLIGHT_MODELS);
+// appended (the armours: what is worn on the body, client/looks/armour/ — and their materials)
+MATERIALS.add(...ARMOUR_MATERIALS);
+MODELS.add(...ARMOUR_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

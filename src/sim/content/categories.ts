@@ -18,4 +18,6 @@ export const CATEGORY_DEFS: readonly CategoryDef[] = [
   { id: "equipment", index: 7, key: "", capacity: 4, cycles: false, worn: true },
   // appended (Strike's bomb): its own slot, on the next key
   { id: "bomb", index: 8, key: "8", capacity: 1, cycles: false, worn: false },
+  // appended (body armour: content/armour.ts): its own slot, worn — one piece at a time (a second takes the first one's place)
+  { id: "armour", index: 9, key: "", capacity: 1, cycles: false, worn: true },
 ];

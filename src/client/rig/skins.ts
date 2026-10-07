@@ -21,12 +21,15 @@ export type Rgb = readonly [number, number, number];
 
 /** Headgear, as the shader numbers it (entity-soldier-heads.ts). */
 export const HEAD = { Shemagh: 0, Hood: 1, Headwrap: 2, Cap: 3, Helmet: 4, Visor: 5, FurHood: 6, Boonie: 7, Balaclava: 8, Peak: 9, Skull: 10 } as const;
-/** What is worn over the torso (entity-soldier-parts.ts vestColor). */
-export const TORSO = { Bandolier: 0, Hoodie: 1, ChestRig: 2, TanCarrier: 3, Carrier: 4, Heavy: 5, Parka: 6, LightRig: 7, Sneak: 8, Jacket: 9, Ribs: 10 } as const;
+/** What is worn over the torso (entity-soldier-parts.ts vestColor); `Suit`: a suit's own cloth, all over (an armour's: client/looks/armour/suits.ts). */
+export const TORSO = { Bandolier: 0, Hoodie: 1, ChestRig: 2, TanCarrier: 3, Carrier: 4, Heavy: 5, Parka: 6, LightRig: 7, Sneak: 8, Jacket: 9, Ribs: 10, Suit: 11 } as const;
 /** On the back. */
 export const PACK = { None: 0, Satchel: 1, Bedroll: 2, Assault: 3, Ruck: 4 } as const;
-/** The cloth's pattern (tops, sleeves, trousers). */
-export const CAMO = { None: 0, Tiger: 1, Woodland: 2, Snow: 3, Denim: 4 } as const;
+/**
+ * The cloth's pattern (tops, sleeves, trousers); appended for the armours' suits: `Hex`, a fine hexagonal weave (the
+ * stealth suit), and `Quilt`, padded channels stitched round the limbs (the bomb suit).
+ */
+export const CAMO = { None: 0, Tiger: 1, Woodland: 2, Snow: 3, Denim: 4, Hex: 5, Quilt: 6 } as const;
 
 export interface SkinLook {
   /** Settings id (remembered in the preferences): unique across every team. */
@@ -69,6 +72,9 @@ export interface SkinLook {
   // appended (the actors' looks, client/looks/actor-looks.ts: a skeleton)
   /** Bare bones: its limbs, shoulders and hands drawn thin (the shader's BONES). Absent: a body in its clothes. */
   readonly bones?: boolean;
+  // appended (the armours' suits: client/looks/armour/suits.ts)
+  /** How thick its limbs, shoulders, hands and neck are drawn against a body in its clothes (a padded suit's: over 1). Absent: 1. */
+  readonly bulk?: number;
 }
 
 /** How thin a bare-bones body's limbs are drawn against a clothed one's (the shader's BONE_THIN, and its shadow's capsules). */

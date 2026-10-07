@@ -36,7 +36,7 @@ export interface SonicEvents {
    * event itself: what a server sends a client that hears a shot, a step or a reload and may not see who made it — so
    * what reaches such a client of a real sound and of a false one is one and the same record.
    */
-  sound: { of: string; x: number; y: number; z: number; by: number; item?: string; mode?: number; angle?: number; stage?: string; foot?: 0 | 1; surface?: Surface; speed?: number };
+  sound: { of: string; x: number; y: number; z: number; by: number; item?: string; mode?: number; angle?: number; stage?: string; foot?: 0 | 1; surface?: Surface; speed?: number; far?: number };
   // a decoy — sim/decoys/decoy.ts
   /**
    * Decoy `entityId` (soldier `ownerId`'s, of side `team`; `item` what left it there) did something, at (x, y, z) —

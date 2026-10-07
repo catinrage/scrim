@@ -94,6 +94,7 @@ import { charged } from "./items/trigger";
 import { wornLamp } from "./lamp";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";
+import { vestPress } from "./bot-vest";
 
 type Span = readonly [number, number];
 
@@ -254,6 +255,8 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
+  // A blast vest worn: set off among its enemies (sim/bot-vest.ts: nothing without one).
+  out.buttons |= vestPress(ctx, s, b);
   // Worn kit: the mask in gas, night vision at night (-1: nothing to toggle — never mid-reload, and in a fight only the mask).
   const equip = kitEquip(ctx, s, target);
   if (equip >= 0) out.equip = equip;

@@ -16,6 +16,8 @@
 import { ITEMS } from "../sim/content";
 import { firstLamp } from "../sim/lamp";
 import { anchorsOf, lookOf, type ModelId, type WornLook } from "./looks";
+import { wornArmour } from "./looks/armour/worn";
+import type { Point3 } from "./looks/model-types";
 import type { Anchor } from "./rig/anchors";
 import type { RigPose } from "./rig/body";
 import { DRAW_SCALE } from "./rig/space";
@@ -73,14 +75,16 @@ function joint(w: WornLook, pose: RigPose, out: { x: number; y: number; z: numbe
 
 const at = { x: 0, y: 0, z: 0 };
 
-/** Where worn look `w` sits on `pose` (world, into `out`). */
-export function wornPlace(w: WornLook, pose: RigPose, out: WornPlace): WornPlace {
+/** Where worn look `w` sits on `pose` (world, into `out`), moved `by` from its place (in its own frame: an armour's lamp mount). */
+export function wornPlace(w: WornLook, pose: RigPose, out: WornPlace, by?: Point3): WornPlace {
   const yaw = joint(w, pose, at);
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  out.x = (at.x + c * w.at.x - s * w.at.y) * DRAW_SCALE.xy;
-  out.y = (at.y + s * w.at.x + c * w.at.y) * DRAW_SCALE.xy;
-  out.z = (at.z + w.at.z) * DRAW_SCALE.z;
+  const ax = w.at.x + (by?.x ?? 0);
+  const ay = w.at.y + (by?.y ?? 0);
+  out.x = (at.x + c * ax - s * ay) * DRAW_SCALE.xy;
+  out.y = (at.y + s * ax + c * ay) * DRAW_SCALE.xy;
+  out.z = (at.z + w.at.z + (by?.z ?? 0)) * DRAW_SCALE.z;
   out.yaw = yaw + (w.yaw ?? 0);
   out.pitch = w.pitch ?? 0;
   out.roll = w.roll ?? 0;
@@ -89,6 +93,9 @@ export function wornPlace(w: WornLook, pose: RigPose, out: WornPlace): WornPlace
 
 const where: WornPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
 
+
+/** Where an armour moves worn look `w` on `s` (a lamp's mount on its shoulder: client/looks/armour/types.ts `lamp`). */
+export const wornMount = (w: WornLook, s: Readonly<Pick<KnownSoldier, "items">>): Point3 | undefined => (w.light ? wornArmour(s)?.lamp : undefined);
 
 /**
  * Where the lens of the lamp `s` wears (its item's look, `ItemLook.worn` with `light`: the flashlight on its shoulder
@@ -101,7 +108,7 @@ export function lampLens(s: Readonly<Pick<KnownSoldier, "items">>, pose: RigPose
   const look = lookOf(id);
   const w = look?.worn;
   if (!look || !w?.light) return false;
-  wornPlace(w, pose, where);
+  wornPlace(w, pose, where, wornMount(w, s));
   const lens = (anchorsOf(look.model)?.muzzle ?? 0) * (w.scale ?? 1) * DRAW_SCALE.xy;
   const level = Math.cos(where.pitch);
   out.dirX = Math.cos(where.yaw) * level;

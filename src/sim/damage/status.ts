@@ -20,6 +20,7 @@ import { STATUSES } from "../content";
 import { mayWrite, type SimContext } from "../context";
 import { doseScale, statusBlocked } from "../items/passives";
 import { guardRefuses } from "../spawn-guard";
+import { armourOf } from "../armour/worn";
 import type { StatusId, StatusInstance, StatusMods } from "./types";
 import type { KnownSoldier } from "../known";
 
@@ -97,8 +98,10 @@ export const canTake = (bearer: Readonly<StatusBearer>, id: StatusId): boolean =
 
 /**
  * The bearer's modifier `key` now: the product over its statuses of each
- * one's mod scaled by its amount (1 + (m − 1) × min(amount, 1)). Exactly 1
- * with no status that has that mod — so every reader is unchanged then.
+ * one's mod scaled by its amount (1 + (m − 1) × min(amount, 1)), and the
+ * body armour it wears (its `mods`, whole: sim/armour/types.ts). Exactly 1
+ * with no status and no armour that has that mod — so every reader is
+ * unchanged then.
  */
 export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods): number {
   let m = 1;
@@ -106,7 +109,8 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
     const mod = STATUSES.get(inst.id).mods?.[key];
     if (mod !== undefined) m *= 1 + (mod - 1) * Math.min(1, inst.amount);
   }
-  return m;
+  const worn = armourOf(bearer)?.mods?.[key];
+  return worn === undefined ? m : m * worn;
 }
 
 /**

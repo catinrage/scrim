@@ -56,6 +56,14 @@ float gVeilFloor = 0.0;
 float gCrouch = 0.0;
 /** The height (m) its fringe and outline write their depth at (bodyOutAt): the floor; a model aloft's own (modelLight). */
 float gFringeZ = 0.0;
+/**
+ * How much of the body a cloak hides (0 none .. 1 all; soldierLight sets it: a stealth suit seen by an enemy, an
+ * armour's — client/rig/armour-draw.ts): bodyOutAt paints it the ground's colour (gGround) and leaves of it
+ * (1 − this)² to see, and its edges' shimmer (the world's light, nothing given off); its outline thins as much.
+ */
+float gCloak = 0.0;
+/** The ground a cloaked body shows (linear albedo: soldierLight sets it with the cloak). */
+vec3 gGround = vec3(0.0);
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -253,17 +261,32 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
   float e = gEdge * edgeStrength() * (1.0 - s.a) * EDGE_ALPHA;
   if (s.a < 0.002 && e < 0.002) discard;
   vec3 col = vec3(0.0);
+  float shown = 1.0;
   if (s.a >= 0.002) {
     // Back to the world: normals by the inverse scale, points by the scale.
     vec3 N = normalize(normalize(s.n) / vec3(gScale.x, gScale.x, gScale.y));
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
-    col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
-    col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
+    // Optical camouflage: under a cloak the skin shows the ground behind it — from overhead, the ground under it
+    // (gGround), lit as the ground is (facing up, no gloss) and a shade darker, never lighter —, all but clear; the
+    // shock pass's lens bends the ground through it (client/systems/armour-fx.ts). Only its edges, where the surface
+    // turns from the eye, shimmer: a flicker running over them.
+    float turn = 1.0 - clamp(N.z, 0.0, 1.0);
+    float edge = turn * sqrt(turn);
+    vec3 n = gCloak > 0.0 ? normalize(mix(N, vec3(0.0, 0.0, 1.0), gCloak)) : N;
+    vec3 alb = mix(s.alb, gGround * 0.92, gCloak);
+    col = shade(pos, n, alb, s.spec * (1.0 - gCloak), s.gloss, 1.0) + s.emi;
+    col += rimCol * pow(turn, 4.0) * rim * (1.0 - gCloak);
+    if (gCloak > 0.0) {
+      float glint = edge * (0.5 + 0.5 * sin(TIME * 6.5 + dot(pos, vec3(41.0, 37.0, 53.0))));
+      col *= 1.0 + gCloak * glint * vec3(0.45, 0.6, 0.75);
+      float keep = (1.0 - gCloak) * (1.0 - gCloak);
+      shown = min(1.0, keep + gCloak * (0.05 + 0.6 * glint));
+    }
     col = applyMist(warFogAt(col, base, fogZ), pos);
   }
-  float a = s.a * alpha;
-  // The outline thins in the weather's mist with the body it rings.
-  float ea = e > 0.0 ? e * alpha * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
+  float a = s.a * alpha * shown;
+  // The outline thins in the weather's mist with the body it rings (and under a cloak).
+  float ea = e > 0.0 ? e * alpha * (1.0 - gCloak) * (1.0 - gCloak) * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
   // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
   // mostly opaque, the floor on its fringe and edge (gFringeZ), so what lies below shows through them.

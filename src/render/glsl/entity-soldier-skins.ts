@@ -39,8 +39,8 @@ const vec3 SK_TEAM[${N}] = vec3[${N}](${ROWS.map((r) => vec3(r.look.color)).join
 const float SK_SLEEVE[${N}] = float[${N}](${ROWS.map((r) => n(r.look.sleeve)).join(", ")});
 /** How much of the team's colour each row's shoulders wear (a patch on each; none: plain sleeves). */
 const float SK_PATCH[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.patch ?? 1)).join(", ")});
-/** How thin each row's limbs are drawn: 1, or — bare bones (an actor's look: a skeleton) — BONE_THIN. */
-const float SK_THIN[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.bones ? BONE_THIN : 1)).join(", ")});
+/** How thin each row's limbs are drawn: 1, or — bare bones (an actor's look: a skeleton) — BONE_THIN; a padded suit's, thicker. */
+const float SK_THIN[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.bones ? BONE_THIN : (r.skin.bulk ?? 1))).join(", ")});
 ${table("SK_CLOTH", (s) => s.cloth)}
 ${table("SK_PANTS", (s) => s.pants)}
 ${table("SK_VEST", (s) => s.vest)}
@@ -108,8 +108,12 @@ int SKIN_K;
  * all of it by day).
  */
 void palette(float row, float shade, float keep) {
-  SKIN_K = clamp(int(row + 0.5), 0, PALETTE_ROWS - 1);
-  TEAM = SK_TEAM[SKIN_K];
+  int team = clamp(int(row + 0.5), 0, PALETTE_ROWS - 1);
+  // A suit worn over the kit (an armour's: client/looks/armour/suits.ts; uExtra[6].w, its row — 0: none) dresses the
+  // body in its own row; the team's colour stays its side's.
+  int suit = int(uExtra[6].w + 0.5);
+  SKIN_K = suit > 0 ? min(suit, PALETTE_ROWS - 1) : team;
+  TEAM = SK_TEAM[team];
   TEAM_EMI = TEAM * mix(0.025, 0.15, shade) * keep;
 }
 
@@ -117,12 +121,37 @@ void palette(float row, float shade, float keep) {
 const vec4 CAMO_SHAPE[5] = vec4[5](vec4(1.0), vec4(3.0, 11.0, 0.6, 0.64), vec4(7.0, 7.0, 0.56, 0.6), vec4(6.0, 6.0, 0.66, 0.5), vec4(3.0, 55.0, 0.64, 0.66));
 
 /**
+ * The suits' weaves (the armours'): \`CAMO_QUILT\`, padded channels round the cloth every 9 cm, each seam sunk and
+ * stitched (a bomb suit); \`CAMO_HEX\`, a fine hexagonal weave (a stealth suit) — 1.9 cm cells, their ridges a shade
+ * darker, a band of sheen running over them (lit by the world: it shows the suit is on, it gives off nothing). Fine
+ * work fades out where it would be under a few pixels.
+ */
+vec3 weave(vec3 base, int kind, vec2 p) {
+  if (kind == CAMO_QUILT) {
+    float v = abs(fract(p.y * 11.0) - 0.5) * 2.0;
+    float seam = 1.0 - smoothstep(0.0, 0.28, v);
+    float stitch = seam * step(0.5, fract(p.x * 60.0)) * smoothstep(gEdgePx * 2.0, gEdgePx * 5.0, 0.017);
+    return base * (1.0 - 0.38 * seam + 0.1 * smoothstep(0.4, 1.0, v)) * (1.0 + 0.5 * stitch);
+  }
+  vec2 q = p * 52.0;
+  vec2 a = mod(q, vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+  vec2 b = mod(q - vec2(0.5, 0.866), vec2(1.0, 1.732)) - vec2(0.5, 0.866);
+  vec2 c = abs(dot(a, a) < dot(b, b) ? a : b);
+  float ridge = 1.0 - smoothstep(0.03, 0.09, 0.5 - max(dot(c, vec2(0.5, 0.866)), c.x));
+  float fine = smoothstep(gEdgePx * 1.5, gEdgePx * 4.0, 0.019);
+  float sheen = smoothstep(0.82, 1.0, sin(p.y * 7.0 + p.x * 3.0 - TIME * 1.7));
+  return base * (1.0 - 0.32 * ridge * fine) * (1.0 + (0.35 + 1.6 * ridge * fine) * sheen);
+}
+
+/**
  * The cloth's pattern at p (a point on the cloth: round it, along it, roughly
  * metres): two layers of noise over the base colour, CAMO_A in blotches and
  * CAMO_B under them, shaped per kind — tiger stripe (long strokes round the
- * body, flecks), woodland, snow, denim (fine streaks down the leg).
+ * body, flecks), woodland, snow, denim (fine streaks down the leg); a suit's
+ * weave (weave()).
  */
 vec3 camo(vec3 base, int kind, vec2 p) {
+  if (kind >= CAMO_HEX) return weave(base, kind, p);
   vec4 k = CAMO_SHAPE[kind];
   vec2 q = p * k.xy;
   vec3 c = mix(base, CAMO_B, smoothstep(k.w, k.w + 0.05, vnoise(q * 1.7 + 13.1)));

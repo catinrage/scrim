@@ -214,6 +214,21 @@ vec3 vestColor(vec3 q, out float spec, out float team) {
     return c;
   }
 #endif
+#ifndef NO_TORSO_SUIT
+  if (TORSO_STYLE == TORSO_SUIT) {
+    // A suit's own cloth all over (an armour's: client/looks/armour/suits.ts), in its weave: side panels in its second
+    // colour under the arms, a yoke seam across the shoulders, a sealed seam down the front. (What is worn over it is
+    // the armour's own pieces.)
+    vec3 c = CAMO_TOP != CAMO_NONE ? camo(CLOTH, CAMO_TOP, torsoCloth(q)) : CLOTH;
+    float side = smoothstep(0.52, 0.62, abs(q.y)) * (1.0 - smoothstep(0.3, 0.5, abs(q.x))) * step(q.z, 0.5);
+    float yoke = 1.0 - smoothstep(0.015, 0.04, abs(q.z - 0.62));
+    float front = (1.0 - smoothstep(0.012, 0.03, abs(q.y))) * step(0.4, q.x) * step(q.z, 0.6);
+    c = mix(c, VEST * (0.9 + 0.12 * vnoise(q.yz * 30.0)), side);
+    c *= 1.0 - 0.3 * max(yoke, front);
+    spec = 0.14;
+    return c;
+  }
+#endif
 #ifndef NO_TORSO_RIBS
   if (TORSO_STYLE == TORSO_RIBS) {
     // A ribcage (an actor's look: a skeleton): hoops of bone round the chest, dark between them; the spine down

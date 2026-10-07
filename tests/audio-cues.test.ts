@@ -137,6 +137,9 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   intercepted: { projectileId: 31, def: "he", item: "he", ownerId: BOT, attackerId: ME, source: "interceptor-gun", x: 12, y: 5, z: 3.2, how: "detonate", mountId: 40 },
   clip: { soldierId: ME, weapon: "garand", rounds: 0 },
   flag: { what: "captured", entityId: 9, team: 1, by: ME, side: 0, x: 15, y: 5, note: "", value: 1 },
+  armour: { soldierId: ME, item: "plate-carrier", on: true, x: 12, y: 5 },
+  vest: { soldierId: ME, item: "blast-vest", what: "arming", why: "", time: 0.6, x: 12, y: 5 },
+  thorns: { soldierId: ME, targetId: BOT, item: "thorns-vest", damage: 10, damageType: "melee", x: 13, y: 5 },
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
@@ -290,6 +293,11 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   clip: ["clip"],
   // A flag captured (Capture the Flag): a sting in the head.
   flag: ["flag"],
+  // Body armour's (sim/armour/; audio/synth-armour.ts): the local player's piece put on, a vest's beeps; thorns bite in
+  // the blow's own sound.
+  armour: ["armour"],
+  vest: ["armour"],
+  thorns: [],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],

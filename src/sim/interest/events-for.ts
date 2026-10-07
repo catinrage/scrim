@@ -265,6 +265,7 @@ function soundOf(e: Readonly<HeardSound>, by: number): HeardSound {
   if (e.foot !== undefined) out.foot = e.foot;
   if (e.surface !== undefined) out.surface = e.surface;
   if (e.speed !== undefined) out.speed = e.speed;
+  if (e.far !== undefined) out.far = e.far;
   return out;
 }
 

@@ -46,6 +46,9 @@ export interface Gait {
   last: 0 | 1;
   /** Swings started so far (tests, footfall counting). */
   steps: number;
+  // appended (the armours' gaits: rig/gait-styles.ts)
+  /** Swings ended so far: boots set down (a heavy gait's dip at each). */
+  plants: number;
 }
 
 export interface GaitInput {
@@ -61,6 +64,12 @@ export interface GaitInput {
   dt: number;
   /** Steps this share of their usual length (1 when absent; shorter crouched: rig/crouch.ts). */
   stride?: number;
+  // appended (the armours' gaits: rig/gait-styles.ts)
+  /** A swing lasts this many times as long, a boot lifts this many times as high (1 when absent). */
+  swing?: number;
+  lift?: number;
+  /** How a boot comes down: 0 (absent) a smooth arc .. 1 lifted early, carried and slammed down at the end. */
+  slam?: number;
 }
 
 export const GAIT = {
@@ -125,7 +134,7 @@ function restSpotTo(out: Spot, i: 0 | 1, x: number, y: number, hipYaw: number, r
 export function createGait(x: number, y: number, hipYaw: number, rest: GaitInput["rest"]): Gait {
   const l = restSpot(0, x, y, hipYaw, rest);
   const r = restSpot(1, x, y, hipYaw, rest);
-  return { feet: [makeFoot(l.x, l.y, l.yaw), makeFoot(r.x, r.y, r.yaw)], idle: 1, striding: false, last: 1, steps: 0 };
+  return { feet: [makeFoot(l.x, l.y, l.yaw), makeFoot(r.x, r.y, r.yaw)], idle: 1, striding: false, last: 1, steps: 0, plants: 0 };
 }
 
 /** Step length for a speed: short shuffles when slow, the full stride from a brisk walk up. */
@@ -155,7 +164,7 @@ const spotScratch: Spot = { x: 0, y: 0, yaw: 0 };
 const foot = (k: number): 0 | 1 => (k === 0 ? 0 : 1);
 
 /** Seconds a stride swing takes at this speed (it fits in the time the body takes to cover a step). */
-const swingTime = (speed: number, k = 1): number => clamp((GAIT.swingShare * stepLength(speed, k)) / Math.max(speed, 0.1), GAIT.minSwing, GAIT.maxSwing);
+const swingTime = (speed: number, k = 1, slow = 1): number => clamp((GAIT.swingShare * stepLength(speed, k)) / Math.max(speed, 0.1), GAIT.minSwing, GAIT.maxSwing) * slow;
 
 /**
  * Swinging feet travel toward where their target will be when they come
@@ -166,21 +175,25 @@ function swingFeet(g: Gait, inp: GaitInput, targets: readonly Spot[], speed: num
     const i = foot(n);
     const f = g.feet[i];
     if (f.t < 0) continue;
-    if (g.striding) f.dur = Math.min(f.dur, swingTime(speed, inp.stride));
+    if (g.striding) f.dur = Math.min(f.dur, swingTime(speed, inp.stride, inp.swing));
     const tg = targets[i]!;
     const ahead = f.dur * (1 - f.t);
     f.toX = tg.x + inp.vx * ahead;
     f.toY = tg.y + inp.vy * ahead;
     f.toYaw = tg.yaw;
     f.t = Math.min(1, f.t + inp.dt / Math.max(f.dur, 1e-3));
-    const k = easeInOutSine(f.t);
+    // A slammed step (a heavy gait's) is carried forward early and high, and dropped at the end.
+    const slam = inp.slam ?? 0;
+    const k = slam > 0 ? easeInOutSine(f.t) + (1 - (1 - f.t) * (1 - f.t) - easeInOutSine(f.t)) * slam : easeInOutSine(f.t);
     f.x = f.fromX + (f.toX - f.fromX) * k;
     f.y = f.fromY + (f.toY - f.fromY) * k;
     f.yaw = f.fromYaw + angleDiff(f.fromYaw, f.toYaw) * k;
-    f.lift = Math.sin(Math.PI * f.t) * f.liftMax;
+    const arc = Math.sin(Math.PI * f.t);
+    f.lift = (slam > 0 ? arc + (smoothstep(0, 0.32, f.t) * (1 - smoothstep(0.8, 1, f.t)) - arc) * slam : arc) * f.liftMax;
     if (f.t >= 1) {
       f.t = -1;
       f.lift = 0;
+      g.plants++;
     }
   }
 }
@@ -218,14 +231,14 @@ export function stepGait(g: Gait, inp: GaitInput): void {
 
   if (moving > 0.05) {
     g.idle = 0;
-    const height = 0.03 + 0.022 * speed;
+    const height = (0.03 + 0.022 * speed) * (inp.lift ?? 1);
     const lead = step * GAIT.lead * moving;
     if (!g.striding) {
       g.striding = true;
       const swinging = g.feet[0].t >= 0 ? 0 : g.feet[1].t >= 0 ? 1 : null;
       if (swinging === null) {
         // Starting off: the foot further from its spot leads at once, quickly (the body is at speed in 0.1 s).
-        lift(g, off[0].d >= off[1].d ? 0 : 1, Math.min(swingTime(speed, inp.stride), GAIT.startSwing), height);
+        lift(g, off[0].d >= off[1].d ? 0 : 1, Math.min(swingTime(speed, inp.stride, inp.swing), GAIT.startSwing), height);
         return;
       }
       // A shuffle under way becomes the first step, quickened.
@@ -241,7 +254,7 @@ export function stepGait(g: Gait, inp: GaitInput): void {
     const next = otherFoot(g.last);
     const prev = g.feet[g.last];
     if (g.feet[next].t < 0 && (prev.t < 0 || prev.t > GAIT.overlap) && behindSpot(g, next, inp, speed) >= lead) {
-      lift(g, next, swingTime(speed, inp.stride), height);
+      lift(g, next, swingTime(speed, inp.stride, inp.swing), height);
       return;
     }
     // A planted foot left far off its spot (a sharp turn, a shove) goes as the other comes down.
@@ -249,7 +262,7 @@ export function stepGait(g: Gait, inp: GaitInput): void {
       const i = foot(k);
       const o = g.feet[otherFoot(i)];
       if (g.feet[i].t < 0 && off[i].d > step * GAIT.catchUp && (o.t < 0 || o.t > 0.5)) {
-        lift(g, i, swingTime(speed, inp.stride), height);
+        lift(g, i, swingTime(speed, inp.stride, inp.swing), height);
         return;
       }
     }

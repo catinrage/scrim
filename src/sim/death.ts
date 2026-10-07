@@ -33,6 +33,7 @@ import type { Soldier } from "./state";
 import { creditOf } from "./summons/bond";
 import { noteFall } from "./summons/remains";
 import { modeOf, respawnDelayOf } from "./teams/modes";
+import { disarmAtDeath } from "./armour/wear";
 
 /**
  * Throw speeds (m/s) of the gun a soldier dies with: it flies past where the
@@ -56,6 +57,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
   // Out of any seat it held: its gun lets go, the seat empties (sim/seats/seats.ts); the body falls where it stood.
   leaveSeat(ctx, victim, "died");
   cancelChannel(ctx, victim);
+  // A blast vest arming goes off no more (sim/armour/vest.ts).
+  disarmAtDeath(ctx, victim);
   cancelReload(ctx, victim);
   setScope(ctx, victim, 0);
   // A burst under way ends, a charge is lost (sim/items/trigger.ts).

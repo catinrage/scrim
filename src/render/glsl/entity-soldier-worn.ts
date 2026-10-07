@@ -100,14 +100,22 @@ void wrapArm(inout Surf s, vec3 el, vec3 ha, float amount, float fallen, float p
 }
 
 /**
+ * What an armour worn over the kit hides of it (client/rig/armour-draw.ts: the first packed float's 65536s): + 1, its
+ * helmet or hood covers the head — the kit's headgear is not drawn; + 2, its back unit takes the pack's place.
+ */
+float hoodOf(float packed) { return floor(packed / 65536.0 + 1e-4); }
+
+/**
  * The worn kit from its two packed floats (uP[2].z and uP[3].w; client/kit-worn.ts packKit): the first = mask × 255 +
  * 256 × goggles (0 none, else 1 + how far down × 254), the second = wrap × 255 + 256 × (glow × 255 + 256 × thermal) —
  * whole numbers, exact in a float. Returns (mask 0..1, goggles 0 or 1 + down, glow 0..1 — thermal's + 2 —, wrap 0..1).
  */
 vec4 wornOf(vec2 packed) {
-  float gz = floor(packed.x / 256.0 + 1e-4);
+  // (65536 × what an armour hides of the kit over it: hoodOf.)
+  float head = packed.x - 65536.0 * hoodOf(packed.x);
+  float gz = floor(head / 256.0 + 1e-4);
   float gw = floor(packed.y / 256.0 + 1e-4);
-  float mask = (packed.x - gz * 256.0) / 255.0;
+  float mask = (head - gz * 256.0) / 255.0;
   float wrap = (packed.y - gw * 256.0) / 255.0;
   float th = step(255.5, gw);
   return vec4(mask, gz > 0.5 ? 1.0 + (gz - 1.0) / 254.0 : 0.0, (gw - 256.0 * th) / 255.0 + 2.0 * th, wrap);

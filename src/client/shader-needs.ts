@@ -5,7 +5,8 @@
  * play is a hitch, or on some backends a frozen frame.
  *
  * - **The bodies' kits**: every kit of the looks of the teams in play (client/looks/team-looks.ts), and the actors'
- *   own looks (a skeleton) the content can raise: their headgear, what they wear over the torso, their packs.
+ *   own looks (a skeleton) the content can raise: their headgear, what they wear over the torso, their packs; and the
+ *   suits its body armour can dress a body in (their torso).
  * - **The materials**: every floor and wall material of the map's tiles (a tile under a solid shows once the solid
  *   goes), its painted ground and its rubble; and the wall materials the content can raise (a building's tile, a
  *   hedge, a door: a definition's `wall`).
@@ -24,6 +25,7 @@
  * page goes on to a match nobody knows yet.
  */
 import { areaLookOf } from "./looks/area-looks";
+import { lookOf } from "./looks";
 import { ACTOR_LOOKS } from "./looks/actor-looks";
 import { statusLookOf } from "./looks/status-looks";
 import { bodyRow, paletteBase, paletteRows, teamLook, type PaletteRow } from "./looks/team-looks";
@@ -163,6 +165,9 @@ export function contentFeatures(content: readonly Def[], out = new Set<string>()
     if (area.ice || area.water || (body?.kind === "wet" && body.print > 0)) out.add("STAMPS");
     const actor = ACTOR_LOOKS.find(def.id);
     if (actor) for (const row of rows) if (row.skin === actor.skin) rowFeatures(row, out);
+    // A piece of body armour whose suit dresses the body (client/looks/armour/suits.ts): the suit's torso (its headgear
+    // is hidden under the armour's hood; it carries no pack).
+    if (lookOf(def.id)?.armour?.suit !== undefined) out.add(featureId("TORSO", "Suit"));
   }
   return out;
 }

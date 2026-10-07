@@ -33,6 +33,7 @@ import { BEACON_SYSTEMS } from "./registry-beacon";
 import { NIGHTFALL_SYSTEMS } from "./registry-nightfall";
 import { CTF_SYSTEMS } from "./registry-ctf";
 import { SPECTATE_SYSTEMS } from "./registry-spectate";
+import { ARMOUR_SYSTEMS } from "./registry-armour";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -59,4 +60,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...NIGHTFALL_SYSTEMS,
   ...CTF_SYSTEMS,
   ...SPECTATE_SYSTEMS,
+  ...ARMOUR_SYSTEMS,
 ];

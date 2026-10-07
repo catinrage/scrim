@@ -35,6 +35,7 @@ import { links } from "./portals/transit";
 import type { SimContext } from "./context";
 import { stepLight } from "./dark-sight";
 import { stepVeils } from "./veil";
+import { offRadar, stepCloaks } from "./armour/conceal";
 import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
 import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
@@ -91,8 +92,10 @@ function look(ctx: SimContext): void {
   const now = st.time;
   // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
   stepLight(ctx);
-  // Whose veil gathers or breaks, by the light just judged (sim/veil.ts): the sight below obeys it.
+  // Whose veil gathers or breaks, by the light just judged (sim/veil.ts): the sight below obeys it. And whose body
+  // armour hides it now (sim/armour/conceal.ts): its cloak, as a veil's reach.
   stepVeils(ctx);
+  stepCloaks(ctx);
   forgetStale(st);
   const list = st.soldiers;
   const rules = st.rules;
@@ -143,8 +146,9 @@ function markedNow(st: SimState, team: number, id: number, now: number): boolean
   return i >= 0 && st.sightings[i]!.at === now;
 }
 
-/** `team` sees `enemy` now, `by` that member (the first to this tick keeps the credit). */
+/** `team` sees `enemy` now, `by` that member (the first to this tick keeps the credit) — unless it is never on a radar (a stealth suit's: sim/armour/conceal.ts). */
 function mark(st: SimState, team: number, enemy: Readonly<KnownSoldier>, by: number, now: number): void {
+  if (offRadar(enemy)) return;
   const list = st.sightings;
   const i = find(list, team, enemy.id);
   if (i < 0) {
@@ -174,8 +178,9 @@ function spottedByDevices(st: SimState, now: number): void {
 
 /**
  * Records no longer worth keeping, dropped silently: the enemy left the game,
- * is no longer the team's enemy (or the team no longer shares its sight), or
- * came back from the dead (a new life: `life` differs).
+ * is no longer the team's enemy (or the team no longer shares its sight),
+ * came back from the dead (a new life: `life` differs), or is never on a
+ * radar now (a stealth suit: sim/armour/conceal.ts).
  * An enemy lying dead keeps its record (unseen) until it respawns.
  */
 function forgetStale(st: SimState): void {
@@ -184,7 +189,7 @@ function forgetStale(st: SimState): void {
   for (let i = 0; i < list.length; i++) {
     const r = list[i]!;
     const s = soldierById(st, r.id);
-    if (!s || !sharesSight(st, r.team) || teamRelation(st, r.team, s.team) !== REL.Enemy || (s.alive && s.deaths !== r.life)) continue;
+    if (!s || !sharesSight(st, r.team) || teamRelation(st, r.team, s.team) !== REL.Enemy || (s.alive && s.deaths !== r.life) || offRadar(s)) continue;
     list[k++] = r;
   }
   list.length = k;
