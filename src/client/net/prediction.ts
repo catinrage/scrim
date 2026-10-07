@@ -150,9 +150,11 @@ export class Prediction {
   /**
    * The replica shows a new state — of the server's tick `step` — with the soldier's record as the server has it
    * (`restore` first): the copy is made afresh from it and stepped through every command sampled for a later tick, up
-   * to `upTo` (the last tick sampled). `ack`: the last tick whose commands the server took.
+   * to `upTo` (the last tick sampled). `ack`: the last tick whose commands the server took; `pending`: of the ticks up
+   * to `step`, how many the server has not run the soldier's commands for yet (they came late, and it waits for
+   * them: server/command-buffer.ts) — the state's soldier is as of the tick before them, and they are replayed too.
    */
-  rebase(id: number, step: number, ack: number, upTo: number): void {
+  rebase(id: number, step: number, ack: number, upTo: number, pending = 0): void {
     const s = this.replica.state.soldiers.find((o) => o.id === id) ?? null;
     const own = this.own;
     // (Another soldier than the one predicted until now — a body taken over — starts afresh: nothing of the old one's is carried over.)
@@ -173,22 +175,24 @@ export class Prediction {
     // From here on its own events are said here: those of the ticks sampled from now (the ones before are the server's).
     if (!was) this.events.begin(Math.max(step, upTo));
     const copy = clonePlain(s);
+    // The last of the soldier's ticks the server has run (its commands or none): the copy is of it.
+    const ran = step - Math.max(0, Math.min(pending, HISTORY));
     // A state a server cut for its player holds no last command (it is the server's own): the one it took last is here.
-    if (copy.lastCommand == null && ack > 0 && step - ack <= this.ctx.state.rules.commandHold) {
+    if (copy.lastCommand == null && ack > 0 && ran - ack <= this.ctx.state.rules.commandHold) {
       const taken = this.history.get(ack);
       if (taken) {
         copy.lastCommand = sanitizeCommand(taken);
-        copy.missed = step - ack;
+        copy.missed = ran - ack;
       }
     }
     this.copy = copy;
     this.base = step;
     this.baseTick = this.replica.state.tick;
     this.ctx.refresh(copy);
-    this.at = step;
+    this.at = ran;
     this.before(copy);
     this.steps(copy, upTo);
-    this.replayed = Math.max(0, upTo - step);
+    this.replayed = Math.max(0, upTo - ran);
     own.predicted = true;
     if (was) this.correct(wasX - copy.x, wasY - copy.y, true);
     // It was not predicted until now (it joined, stood up, left a seat): from where the state has it, eased.

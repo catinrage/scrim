@@ -1,22 +1,36 @@
 /**
- * A client's commands as its server keeps them until their ticks come
+ * A client's commands as its server keeps them until they are run
  * (docs/plan M8.3: a jitter buffer; server/match-server.ts).
  *
  * A command is **for a tick**: the client stamps it with the server tick it
  * is meant for (net/protocol.ts `CommandsMessage.tick`), ahead of the server's
  * clock by what its link takes, and repeats the last few with every message.
- * The server keeps each under its tick and takes it as that tick is made —
- * so what a tick takes depends on the stamps alone, never on when or how
- * often a message arrived:
+ * Each stamp is a step of the soldier's own, and the server runs every one of
+ * them once, in order — late ones too, as CS runs a player's usercmds:
  *
- * - **once**: the first copy of a tick's commands is kept, every later one is
- *   dropped (a repeat, a duplicate), and a tick that was made keeps nothing;
- * - **in order**: tick N takes the commands stamped N, and no others;
- * - **on time or not at all**: commands that arrive after their tick was made
- *   are dropped — that tick held the soldier's last command, by the sim's own
- *   rule (`rules.commandHold`) — and commands stamped further ahead than
- *   `AHEAD_MOST` are refused (a clock that far off is a broken one), so a
- *   client is never more than that many ticks deep in here.
+ * - **once, in order**: the first copy of a tick's commands is kept, every
+ *   later one is dropped (a repeat, a duplicate); the stamps are run one
+ *   after another, never two the same and never one before an earlier;
+ * - **on time**: stamped for the tick being made, it is run on that tick
+ *   (stamped further ahead than `AHEAD_MOST`, it is refused: a clock that far
+ *   off is a broken one);
+ * - **late, not lost**: when the commands of a tick have not come as it is
+ *   made — a stream held up by a lost segment, the commands of a few hundred
+ *   milliseconds coming at once after it — the soldier **waits** (it takes no
+ *   step: sim/command.ts `Command.steps`), and as they come they are run, up
+ *   to `CATCH_UP_MOST` a tick, until it has caught up. So no press of the
+ *   player's is lost and none is made twice, and its own prediction — every
+ *   command stepped once, in order — is what the server does
+ *   (client/net/prediction.ts: the state says how many ticks its soldier is
+ *   behind, `pending`, and the client replays from there);
+ * - **given up**: a tick whose commands will not come — a later one came
+ *   (the client passed it over: its clock jumped), or it is `LATE_MOST` late —
+ *   is run as one that brought none: the sim's rule (`rules.commandHold`, the
+ *   soldier's last held a while), and its commands are dropped if they come.
+ *
+ * A client gains nothing by sending in bursts: a stamp is a step, there is
+ * never one a tick more than the ticks made, and never more than
+ * `CATCH_UP_MOST` in one.
  *
  * It also tells the client how its commands arrive, which is what the client
  * steers its clock by (`report`): for the command that came the latest of
@@ -25,12 +39,16 @@
  * across the link.
  */
 import type { TickCommands } from "../net/protocol";
-import type { Command } from "../sim/command";
+import { STEPS_MOST, type Command } from "../sim/command";
 
 /** Commands stamped further ahead of the tick being made than this are refused (half a second). */
 export const AHEAD_MOST = 32;
-/** Ticks made without the client's commands that are remembered, to know a late arrival from a repeat. */
-const MISSED_KEPT = 64;
+/** A tick's commands are waited for this long after it is made, at most (half a second: a stream's resend at a ping of 400), then it is given up. */
+export const LATE_MOST = 32;
+/** The most of a client's ticks run in one of the server's: a late burst is caught up with this many a tick. */
+export const CATCH_UP_MOST = Math.min(4, STEPS_MOST);
+/** Ticks given up that are remembered, to know commands that came too late from a repeat. */
+const GIVEN_UP_KEPT = 64;
 
 /** How a client's commands arrived since it was last told (see the header). */
 export interface ArrivalReport {
@@ -40,25 +58,43 @@ export interface ArrivalReport {
   readonly lead: number;
 }
 
+/** One of the client's ticks, run now (`CommandBuffer.take`): its commands, or none (the sim's rule), and how old the picture was that they were given by. */
+export interface Slot {
+  /** The tick it was stamped for. */
+  readonly tick: number;
+  /** Its commands; null: they never came (given up), or the client has sent none yet. */
+  readonly commands: TickCommands | null;
+  /** How old the player's picture of the others was as it gave them, in ticks (NaN: it did not say). */
+  readonly age: number;
+}
+
 export class CommandBuffer {
-  /** Commands that wait for their tick, by it. */
+  /** Commands that wait to be run, by the tick each is stamped for. */
   private readonly waiting = new Map<number, TickCommands>();
   /** How old the picture was that each of them was given by, in ticks (those that said). */
   private readonly ages = new Map<number, number>();
-  /** How old the picture was that the commands last taken were given by, in ticks (NaN: none were taken, or they did not say). */
-  age = Number.NaN;
-  /** Ticks made lately with none of the client's commands (oldest first). */
-  private readonly missed: number[] = [];
-  /** The last tick made: what is stamped for it, or before, is late. */
+  /** Ticks given up lately (oldest first). */
+  private readonly givenUp: number[] = [];
+  /** The last tick made. */
   private made = 0;
-  /** A command of the client's has arrived: from then on a tick without one is held. */
+  /** The next of the client's ticks to run: those before it are done. */
+  private next = 1;
+  /** The latest tick any of the client's commands is stamped for. */
+  private newest = 0;
+  /** A command of the client's has arrived: from then on a tick without one is waited for. */
   private began = false;
-  /** The tick of the last commands a tick took (-1: none yet). */
+  /** The ticks run by the last `take`. */
+  private readonly ran: Slot[] = [];
+  /** The tick of the last commands run (-1: none yet). */
   ack = -1;
-  /** Ticks made with none of the client's commands, since its first arrived: each held its soldier's last. */
+  /** Ticks given up since its first commands came: each ran as one that brought none (the sim held its soldier's last). */
   held = 0;
-  /** Commands that came after their tick was made, and were dropped. */
+  /** Ticks made on which none of the client's ran: its soldier waited for commands on their way. */
+  waited = 0;
+  /** Commands that came after their tick was made, and were run all the same (caught up). */
   late = 0;
+  /** Commands that came after their tick was given up, and were dropped. */
+  dropped = 0;
   /** Commands that came again (a repeat, a duplicate), and commands refused as stamped too far ahead. */
   copies = 0;
   refused = 0;
@@ -66,36 +102,41 @@ export class CommandBuffer {
   private of = -1;
   private lead = 0;
 
-  /** Commands that wait for their tick. */
+  /** Commands that wait to be run. */
   get depth(): number {
     return this.waiting.size;
+  }
+
+  /** How many of the ticks made so far are still to run: the client's soldier is that far behind (0: up to date). */
+  get pending(): number {
+    return this.began ? Math.max(0, this.made - (this.next - 1)) : 0;
   }
 
   /**
    * A message arrived at `time` (the server's tick time: the ticks made, and how far the next one is): the commands
    * for `tick`, and in `back` those of the ticks before it, the newest first. Each is kept if it is the first for a
-   * tick still to be made. `age`: how old the player's picture of the others was as it gave them, in ticks (NaN: not
+   * tick still to run. `age`: how old the player's picture of the others was as it gave them, in ticks (NaN: not
    * said) — the repeats' too: a picture ages no faster than the ticks pass.
    */
   put(tick: number, commands: TickCommands, back: readonly TickCommands[], time: number, age = Number.NaN): void {
-    // A client's first commands, come after their tick: no tick was held for it yet (it had not begun), and it must
+    // A client's first commands, come after their tick: nothing was waited for yet (it had not begun), and it must
     // hear how late it is all the same.
-    if (!this.began && tick <= this.made) this.note(tick, tick - time);
+    if (!this.began && tick < this.next) this.note(tick, tick - time);
     this.began = true;
     this.learn(tick, commands, time, age);
     for (let i = 0; i < back.length; i++) this.learn(tick - 1 - i, back[i]!, time, age);
   }
 
   private learn(tick: number, commands: TickCommands, time: number, age: number): void {
-    if (tick <= this.made) {
-      // After its tick: a repeat of commands that were taken — or commands that came too late for it.
-      const at = this.missed.indexOf(tick);
+    if (tick < this.next) {
+      // Its tick is done: a repeat of commands that were run — or commands that came after it was given up.
+      const at = this.givenUp.indexOf(tick);
       if (at < 0) {
         this.copies++;
         return;
       }
-      this.missed.splice(at, 1);
-      this.late++;
+      this.givenUp.splice(at, 1);
+      this.dropped++;
     } else if (tick > this.made + AHEAD_MOST) this.refused++;
     else if (this.waiting.has(tick)) {
       this.copies++;
@@ -103,6 +144,8 @@ export class CommandBuffer {
     } else {
       this.waiting.set(tick, commands);
       if (age === age) this.ages.set(tick, age);
+      if (tick <= this.made) this.late++;
+      if (tick > this.newest) this.newest = tick;
     }
     this.note(tick, tick - time);
   }
@@ -114,29 +157,40 @@ export class CommandBuffer {
     this.lead = lead;
   }
 
-  /** Tick `tick` is being made: its commands, if they came in time (null: none — the sim holds the soldier's last). Asked once a tick, in order. */
-  take(tick: number): TickCommands | null {
+  /**
+   * Tick `tick` is being made: the client's ticks it runs, in order (see the header) — its own, on time; late ones
+   * as they came, `CATCH_UP_MOST` at most; none while the soldier waits. A client that has sent nothing yet runs one
+   * that brought none (the sim's rule), and is not waited for. Asked once a tick, in order; the list is reused.
+   */
+  take(tick: number): readonly Slot[] {
     if (tick <= this.made) throw new Error(`CommandBuffer.take(${tick}) after tick ${this.made}: a tick is made once, and in order`);
     this.made = tick;
-    const commands = this.waiting.get(tick) ?? null;
-    this.age = this.ages.get(tick) ?? Number.NaN;
-    if (commands) {
-      this.waiting.delete(tick);
-      this.ages.delete(tick);
-      this.ack = tick;
-    } else if (this.began) {
-      this.held++;
-      this.missed.push(tick);
-      if (this.missed.length > MISSED_KEPT) this.missed.shift();
+    const ran = this.ran;
+    ran.length = 0;
+    if (!this.began) {
+      this.next = tick + 1;
+      ran.push({ tick, commands: null, age: Number.NaN });
+      return ran;
     }
-    // (A tick skipped by whoever asks leaves nothing behind either.)
-    if (this.waiting.size > AHEAD_MOST)
-      for (const t of [...this.waiting.keys()])
-        if (t <= tick) {
-          this.waiting.delete(t);
-          this.ages.delete(t);
-        }
-    return commands;
+    while (ran.length < CATCH_UP_MOST && this.next <= tick) {
+      const at = this.next;
+      const commands = this.waiting.get(at);
+      if (commands) {
+        ran.push({ tick: at, commands, age: this.ages.get(at) ?? Number.NaN });
+        this.waiting.delete(at);
+        this.ages.delete(at);
+        this.ack = at;
+      } else if (this.newest > at || tick - at >= LATE_MOST) {
+        // It will not come (a later one has: it was passed over), or it is too late to wait for: one that brought none.
+        ran.push({ tick: at, commands: null, age: Number.NaN });
+        this.held++;
+        this.givenUp.push(at);
+        if (this.givenUp.length > GIVEN_UP_KEPT) this.givenUp.shift();
+      } else break;
+      this.next = at + 1;
+    }
+    if (ran.length === 0) this.waited++;
+    return ran;
   }
 
   /** How the client's commands arrived since this was last asked (null: none came), for its next state. */
@@ -158,4 +212,51 @@ export function judgedBy(command: Command, age: number): Command {
   if (command === null || typeof command !== "object" || !("rewind" in command)) return command;
   const { rewind: _claimed, ...rest } = command;
   return rest;
+}
+
+/** A soldier's steps of one tick (sim/command.ts `Command.steps`), as one command: the one alone; none (a step that brought none: no command); else a command that carries them. */
+function asCommand(steps: readonly (Command | null)[]): Command | null {
+  if (steps.length === 1) return steps[0]!;
+  return { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: 0, slot: -1, steps };
+}
+
+/**
+ * What the ticks a client ran on tick `tick` (`ran`, from `CommandBuffer.take`) give the soldiers they drive, into
+ * `out`: its own soldier `own` each step judged by the picture it was given by — as old as it was, and as many ticks
+ * older as it was run late (sim/rewind.ts: the sim holds it to its cap) —; any other it names (`operator`: a debug
+ * puppet, a body left idle — none in `driven`, which some other client is at the controls of) at the present.
+ * `drives`: the soldiers its last commands named, kept here — a tick that brought none, or a wait, is theirs.
+ */
+export function stepsTaken(ran: readonly Slot[], tick: number, own: number, operator: boolean, driven: ReadonlySet<number>, drives: Set<number>, out: Map<number, Command>): void {
+  const mine = (id: number): boolean => id === own || (operator && !driven.has(id));
+  // The usual: its own tick, on time, its commands alone.
+  const first = ran.length === 1 ? ran[0]! : null;
+  if (first?.commands) {
+    const { commands, age } = first;
+    drives.clear();
+    for (const [id, command] of commands) {
+      if (!mine(id)) continue;
+      drives.add(id);
+      out.set(id, judgedBy(command, id === own ? age : Number.NaN));
+    }
+    return;
+  }
+  const steps = new Map<number, (Command | null)[]>();
+  for (const id of drives) steps.set(id, []);
+  for (const slot of ran) {
+    if (slot.commands) {
+      drives.clear();
+      for (const [id, command] of slot.commands) {
+        if (!mine(id)) continue;
+        drives.add(id);
+        let list = steps.get(id);
+        if (!list) steps.set(id, (list = []));
+        list.push(judgedBy(command, id === own ? slot.age + (tick - slot.tick) : Number.NaN));
+      }
+    } else for (const list of steps.values()) list.push(null);
+  }
+  for (const [id, list] of steps) {
+    const command = asCommand(list);
+    if (command) out.set(id, command);
+  }
 }

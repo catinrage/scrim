@@ -105,14 +105,19 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
   const world = new NetWorld(FIGHT, options);
   const sim = world.server.sim;
   let me = -1;
+  let client: ReturnType<NetWorld["join"]> | null = null;
+  /** Of the server's ticks made so far, how many the player's commands are yet to run for (server/command-buffer.ts: late ones wait, and are run as they come). */
+  const pending = (): number => (client ? world.server.commandsOf(client.seat)!.pending : 0);
+  // The server's hands after each of the player's ticks it ran (the last of those a tick ran: a tick that caught up
+  // with a late burst ran several, and only the last is seen).
   const truth = new Map<number, Hand>();
   const step = sim.step.bind(sim);
   sim.step = (commands: CommandSet, actions) => {
     const tick = world.server.steps + 1;
     step(commands, actions);
-    truth.set(tick, handOf(sim.soldier(me)!));
+    truth.set(tick - pending(), handOf(sim.soldier(me)!));
   };
-  const client = world.join({ lag: { seed: 41, ...lag }, fps: o.fps ?? 60, play: (tick) => busy(tick) });
+  client = world.join({ lag: { seed: 41, ...lag }, fps: o.fps ?? 60, play: (tick) => busy(tick) });
   me = client.you;
   const prediction = client.driver.timing!.prediction!;
   // Its own events: what the server made of each kind, and how the player heard each (by the sim's tick and a key).
@@ -122,11 +127,13 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
     readonly tick: number;
     used: boolean;
   }
-  const made: Noted[] = [];
+  const made: (Noted & { readonly of: number })[] = [];
   const said: Noted[] = [];
   const told: Noted[] = [];
+  // (Each with the sim's tick it was made on, and the one of the player's ticks it came of: as many before as the
+  // player's commands were behind as it ran — the tick a prediction says it on.)
   sim.events.onAny((type, payload, stamp) => {
-    if (KINDS.includes(type) && (payload as { soldierId?: number }).soldierId === me) made.push({ key: keyOf(type, payload), tick: stamp.tick, used: false });
+    if (KINDS.includes(type) && (payload as { soldierId?: number }).soldierId === me) made.push({ key: keyOf(type, payload), tick: stamp.tick, of: stamp.tick - pending(), used: false });
   });
   client.replica.events.onAny((type, payload, stamp) => {
     if (!KINDS.includes(type) || (payload as { soldierId?: number }).soldierId !== me) return;
@@ -186,7 +193,7 @@ export function playHands(lag: LagOptions, seconds: number, o: { guest?: boolean
   for (const e of made) {
     const h = heard[kindOf(e.key)]!;
     h.made++;
-    const once = take(said, e.key, e.tick, 16);
+    const once = take(said, e.key, e.of, 16);
     const late = take(told, e.key, e.tick, 0);
     if (once) h.atOnce++;
     if (late && !once) h.late++;
