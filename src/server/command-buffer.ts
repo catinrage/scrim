@@ -137,7 +137,7 @@ export class CommandBuffer {
       }
       this.givenUp.splice(at, 1);
       this.dropped++;
-    } else if (tick > this.made + AHEAD_MOST) this.refused++;
+    } else if (tick > Math.max(this.made, Math.floor(time)) + AHEAD_MOST) this.refused++;
     else if (this.waiting.has(tick)) {
       this.copies++;
       return;
@@ -172,6 +172,9 @@ export class CommandBuffer {
       ran.push({ tick, commands: null, age: Number.NaN });
       return ran;
     }
+    // Ticks it was not asked about (made while nobody was at its controls: its seat held for a dropped link) are not
+    // its to run: those older than it would wait for are passed over whole.
+    if (tick - this.next > LATE_MOST) this.next = tick - LATE_MOST;
     while (ran.length < CATCH_UP_MOST && this.next <= tick) {
       const at = this.next;
       const commands = this.waiting.get(at);
@@ -228,6 +231,8 @@ function asCommand(steps: readonly (Command | null)[]): Command | null {
  * `drives`: the soldiers its last commands named, kept here — a tick that brought none, or a wait, is theirs.
  */
 export function stepsTaken(ran: readonly Slot[], tick: number, own: number, operator: boolean, driven: ReadonlySet<number>, drives: Set<number>, out: Map<number, Command>): void {
+  // (Nothing of a client that has sent nothing yet, or drives nobody: the sim's rule for those it would.)
+  if (drives.size === 0 && ran.every((slot) => slot.commands === null)) return;
   const mine = (id: number): boolean => id === own || (operator && !driven.has(id));
   // The usual: its own tick, on time, its commands alone.
   const first = ran.length === 1 ? ran[0]! : null;

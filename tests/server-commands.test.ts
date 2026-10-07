@@ -135,6 +135,21 @@ describe("the buffer alone", () => {
     expect(marksOf(buffer.take(4 + LATE_MOST))).toStrictEqual([4, 5]);
   });
 
+  test("ticks it was not asked about (its seat held for a dropped link) are passed over, not run: back, it is waited for no longer than ever", () => {
+    const buffer = new CommandBuffer();
+    buffer.put(1, marked(1, 1), [], 0);
+    buffer.take(1);
+    // Ten seconds of ticks nobody asked it about; then its commands again, on time.
+    buffer.put(642, marked(1, 642), [], 640.5);
+    expect(marksOf(buffer.take(641))).toStrictEqual([undefined, undefined, undefined, undefined]);
+    expect(buffer.pending).toBe(LATE_MOST - CATCH_UP_MOST + 1);
+    for (let tick = 642; tick < 652; tick++) {
+      buffer.put(tick + 1, marked(1, tick + 1), [], tick - 0.5);
+      buffer.take(tick);
+    }
+    expect([buffer.pending, buffer.ack, buffer.refused]).toEqual([0, 651, 0]);
+  });
+
   test("the client is told how its commands came: the tightest of those newly learnt, once", () => {
     const buffer = new CommandBuffer();
     expect(buffer.report()).toBeNull();
