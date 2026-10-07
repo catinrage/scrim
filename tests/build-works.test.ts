@@ -40,9 +40,14 @@ describe("the Floodlight Tower", () => {
     expect(lampOf(e).warm).toBe(1);
     const [lamp] = builtLamps(sim);
     // Its lamp hangs out from the mast along its facing, at its head's height; its cone is its definition's.
-    expect(lamp).toMatchObject({ y: 12.5, z: LAMP.z, radius: LAMP.radius, cone: { x: 1, y: 0 } });
+    expect(lamp).toMatchObject({ y: 12.5, z: LAMP.z, radius: LAMP.radius });
     expect(lamp!.x).toBeCloseTo(8.5 + LIT.out, 9);
-    expect(lamp!.cos).toBeCloseTo(Math.cos(LAMP.outer), 9);
+    // Pitched down toward the ground it covers (its definition's), its soft edge its definition's.
+    const pitch = LAMP.pitch ?? 0;
+    expect(lamp!.cone.x).toBeCloseTo(Math.cos(pitch), 9);
+    expect(lamp!.cone.y).toBeCloseTo(0, 9);
+    expect(lamp!.cone.z).toBeCloseTo(-Math.sin(pitch), 9);
+    expect([lamp!.cone.ci, lamp!.cone.co]).toEqual([expect.closeTo(Math.cos(LAMP.inner), 9), expect.closeTo(Math.cos(LAMP.outer), 9)]);
   });
 
   test("by night anyone in its beam is lit, friend and foe alike — and is seen past the dark-sight range; out of it, not", () => {

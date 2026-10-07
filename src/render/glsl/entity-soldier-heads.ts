@@ -159,16 +159,13 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
 #endif
 #ifndef NO_HEAD_BALACLAVA
   if (HEADGEAR == HEAD_BALACLAVA) {
-    // A tight black knit over the whole head, open on the eyes; a head torch's strap round it in the crew's colour,
-    // and its lamp at the brow, lit while the light is on.
+    // A tight black knit over the whole head, open on the eyes, a band round it in the crew's colour. (No head torch:
+    // a thief's light is the flashlight on the shoulder strap, as everyone's.)
     Hit h = ellipsoid(head + uh * 0.008, fh, rh, uh, vec3(0.106, 0.098, 0.1) * k, px);
     float slit = smoothstep(0.55, 0.68, h.q.x) * (1.0 - smoothstep(0.08, 0.14, abs(h.q.z + 0.1))) * (1.0 - smoothstep(0.5, 0.62, abs(h.q.y)));
     float harness = 1.0 - smoothstep(0.06, 0.1, abs(h.q.z - 0.46));
     vec3 c = mix(FACE * (0.85 + 0.3 * sin(h.q.y * 46.0)), SKIN * 0.7, slit);
     layHit(s, h, mix(c, TEAM * 0.8, harness), TEAM_EMI * harness, 0.05, 10.0);
-    Hit lamp = ellipsoid(head + fh * 0.1 * k + uh * 0.036, fh, rh, uh, vec3(0.024, 0.032, 0.026) * k, px);
-    float lens = step(0.35, lamp.q.x);
-    layHit(s, lamp, mix(STRAP, GEAR, lens), vec3(3.0, 2.8, 2.2) * lens * uP[2].y, mix(0.3, 2.0, lens), 90.0);
     return;
   }
 #endif

@@ -70,6 +70,7 @@ export interface SmokeLitLight {
   readonly y: number;
   readonly z: number;
   readonly radius: number;
+  /** The cone's unit axis's x and y (their length the cosine of its pitch: core/light-cone.ts). */
   readonly coneX: number;
   readonly coneY: number;
   /** Cosine of the cone's outer half-angle (<= −1: an omni light). */
@@ -77,13 +78,25 @@ export interface SmokeLitLight {
 }
 
 /**
+ * How far either side of its aim a cone reaches across the floor plan (rad): its edge's half-angle (cosine `cosOuter`)
+ * widened by the pitch of its axis (whose x and y are given): asin(sin a / cos p) — or all round (π) once the cone
+ * takes in the floor straight below it. A cull's bound (render/glsl/smoke-light.ts coneSpan is the same).
+ */
+function coneSpan(x: number, y: number, cosOuter: number): number {
+  const lc = Math.sqrt(x * x + y * y);
+  const sa = Math.sqrt(Math.max(1 - cosOuter * cosOuter, 0));
+  return cosOuter * lc > Math.sqrt(Math.max(1 - lc * lc, 0)) * sa ? Math.asin(Math.min(sa / Math.max(lc, 1e-4), 1)) : Math.PI;
+}
+
+/**
  * Which of `smokes` (bit k: smokes[k]) light `l` can reach: its reach touches the cloud's disc and,
- * for a cone, the disc reaches into the cone (the lighting's own 2D cone test). 0: the light touches
+ * for a cone, the disc reaches into the cone's span across the floor plan (coneSpan). 0: the light touches
  * no smoke, and carries no smoke rows.
  */
 export function smokeMask(l: SmokeLitLight, smokes: readonly SmokeView[]): number {
   let mask = 0;
-  const cone = l.coneOuter > -1 ? Math.acos(Math.min(1, Math.max(-1, l.coneOuter))) : Math.PI;
+  const cone = l.coneOuter > -1 ? coneSpan(l.coneX, l.coneY, l.coneOuter) : Math.PI;
+  const level = Math.hypot(l.coneX, l.coneY) || 1;
   for (let k = 0; k < smokes.length && k < 31; k++) {
     const c = smokes[k]!;
     // (Darkness takes no light: a light's row is cut at it instead, glsl/occlusion.ts — no smoke rows, no glow.)
@@ -94,7 +107,7 @@ export function smokeMask(l: SmokeLitLight, smokes: readonly SmokeView[]): numbe
     const dist = Math.hypot(dx, dy);
     if (dist >= l.radius + R) continue;
     if (cone < Math.PI && dist > R) {
-      const off = Math.acos(Math.min(1, Math.max(-1, (dx * l.coneX + dy * l.coneY) / dist)));
+      const off = Math.acos(Math.min(1, Math.max(-1, (dx * l.coneX + dy * l.coneY) / (dist * level))));
       if (off - Math.asin(Math.min(1, R / dist)) > cone) continue;
     }
     mask |= 1 << k;

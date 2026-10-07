@@ -39,6 +39,7 @@ import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import { STRIKE_MODELS } from "./strike/models";
 import { CTF_MATERIALS, CTF_MODELS } from "./ctf/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
+import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS } from "./equipment/flashlight";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
@@ -100,6 +101,10 @@ MODELS.add(...NIGHTFALL_MODELS);
 // appended (Capture the Flag's flag — its stands, its pole and its staff — and the stands' paints, client/looks/ctf/models.ts)
 MATERIALS.add(...CTF_MATERIALS);
 MODELS.add(...CTF_MODELS);
+// appended (the flashlight as an item: the lamp on the shoulder strap, client/looks/equipment/flashlight.ts)
+MODELS.add(...FLASHLIGHT_MODELS);
+// appended (Heist's guards: the duty flashlight, client/looks/equipment/flashlight.ts)
+MODELS.add(...DUTY_FLASHLIGHT_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

@@ -132,8 +132,8 @@ export const NIGHTFALL_STATUSES: readonly StatusDef[] = [
 /** The long guns the survivors carry, dealt in turn: a pump shotgun, an SMG, the Garand, a rifle. */
 export const NIGHTFALL_GUNS: readonly ItemId[] = ["nova", "ump45", "garand", "m4a4"];
 
-/** What a survivor carries besides its long gun: a sidearm, a knife, one flare. */
-export const SURVIVOR_KIT: readonly ItemId[] = ["p2000", "knife", "flare"];
+/** What a survivor carries besides its long gun: a sidearm, a knife, one flare, a flashlight. */
+export const SURVIVOR_KIT: readonly ItemId[] = ["p2000", "knife", "flare", "flashlight"];
 
 /** What the Hollow carry: their claws. */
 export const HOLLOW_KIT: readonly LoadoutEntry[] = [{ item: HOLLOW_CLAWS.id }];

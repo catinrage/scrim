@@ -24,7 +24,8 @@ import { arm, cmd, of, runTicks } from "./sim-fixtures";
 import { goLive, kill, QUICK, sides, strike, strikeSim, ticks, until, winRound } from "./strike-fixtures";
 
 /** What `s` carries, by id (a stack: with its count) — not the round's bomb: an attacker's at the dice's pick, it is no kit (tests/sim-strike-bomb*.test.ts). */
-const carries = (s: Soldier): string[] => s.items.filter((it) => it.def !== BOMB_ITEM.id).map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
+/** What `s` carries, the bomb and the flashlight on everyone's shoulder (tests/flashlight-item.test.ts) left out. */
+const carries = (s: Soldier): string[] => s.items.filter((it) => it.def !== BOMB_ITEM.id && it.def !== "flashlight").map((it) => (it.count === 1 ? it.def : `${it.def}×${it.count}`));
 
 /** A match with two a side, rich, in the first round's freeze. */
 function scene(options = QUICK): { sim: Sim; a0: Soldier; a1: Soldier; b0: Soldier; b1: Soldier } {

@@ -36,7 +36,7 @@ import { CARVE } from "../src/sim/smoke-carve";
 /** A full cloud (radius 3.5 m) at (x, y), with holes. */
 const cloud = (x = 0, y = 0, carves: CarveView[] = [], density = 1): SmokeView => ({ x, y, radius: 3.5, density, carves });
 const R = 3.5;
-/** A flashlight at (x, y), 1.3 m up, aimed along (cx, cy): the soldier's (rig/draw.ts FLASHLIGHT). */
+/** A cone light at (x, y), 1.3 m up, aimed level along (cx, cy). */
 const flashlight = (x: number, y: number, cx = 1, cy = 0): SmokeLitLight => ({ x, y, z: 1.3, radius: 14, coneX: cx, coneY: cy, coneOuter: Math.cos(0.42) });
 const lamp = (x: number, y: number, z: number, radius = 5): SmokeLitLight => ({ x, y, z, radius, coneX: 1, coneY: 0, coneOuter: -2 });
 /** A bullet's tunnel from (ax, ay) to (bx, by), fresh (fill 0) or at its open radius `radius`. */

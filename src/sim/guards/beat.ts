@@ -14,6 +14,7 @@ import { botGrid, NAV } from "../bot-nav";
 import type { SimContext } from "../context";
 import { DARK_SIGHT } from "../dark-sight";
 import type { GameMap } from "../game-map";
+import { coneToward } from "../lamps/cone";
 import { mapLamps, type MapLamp } from "../lamps/lamps";
 import { clearLine } from "../los";
 import { findPath, nearestWalkable } from "../pathfinding";
@@ -38,8 +39,9 @@ export function lampLights(map: GameMap, l: MapLamp, x: number, y: number): bool
   const d2 = dx * dx + dy * dy;
   const reach = l.radius * BEAT.share;
   if (d2 > reach * reach) return false;
-  if (l.cone && d2 > 1e-6 && (dx * l.cone.x + dy * l.cone.y) / Math.sqrt(d2) < DARK_SIGHT.floodCos) return false;
-  return clearLine(map, l.x, l.y, l.z, x, y, eyeAt(0));
+  const eye = eyeAt(0);
+  if (coneToward(l.cone, dx, dy, eye - l.z) < DARK_SIGHT.coneLit) return false;
+  return clearLine(map, l.x, l.y, l.z, x, y, eye);
 }
 
 /** The tiles' middles guard `s` walks from `a` to `b` on its rounds (without a key if there is such a way), or null: no way. */

@@ -21,8 +21,9 @@
  * own eyes do not see (M8b hardening: `knownCopy`) is sent with what that knowledge gives, and no more — its public
  * fields, and:
  * - **by team sight** (the radar's: CS shares spotted enemies on it): where it is and which way it faces;
- * - **by its light**: the light — where it stands, which way its beam points, that it is on, the statuses that glow —,
- *   not the body: no health, no stance, nothing in its hands;
+ * - **by its light**: the light — where it stands, which way its beam points, how low its lamp is, that it is on, the
+ *   lamp it throws it from (by its kind), the statuses that glow —,
+ *   not the body: no health, nothing in its hands;
  * - **by ear**: an approximate place (`EAR_GRID`) and what it is heard making — the work in its hands, the statuses
  *   that sound, the barrel that spins in them —: no aim, no health, nothing else it holds.
  * Known more than one way, it is sent what each gives, at the best place any gives.
@@ -30,7 +31,7 @@
 import * as smath from "../../core/smath";
 import { ITEMS, STATUSES } from "../content";
 import type { SimWhole } from "../context";
-import { DARK_SIGHT } from "../dark-sight";
+import { lampBeam, lampBeam0, shiningLamp } from "../lamp";
 import { CARRIED_FIELDS, GROUPS, ITEM_GROUPS, shows, SOLDIER_GROUPS, type FieldGroup } from "../field-groups";
 import { held, newItem, type ItemInstance } from "../items/inventory";
 import { clearLine } from "../los";
@@ -86,11 +87,13 @@ export function bodyHum(s: Readonly<Soldier>): number {
 }
 
 /**
- * How a flashlight's beam is judged (sim/dark-sight.ts DARK_SIGHT.beam: its reach and its cone): along its axis and
- * either side of it, a point of the floor every `step` m out to its reach or the first wall — and, at the wall, the
- * face it lights.
+ * How a flashlight's beam is judged (sim/lamp.ts: from the lamp on its shoulder, its reach and its cone): along its
+ * axis and either side of it — out to where its soft edge still lights a body (0.45 rad) —, a point of the floor every
+ * `step` m out to its reach or the first wall — and, at the wall, the face it lights.
  */
-const BEAM = { rays: [0, -0.3, 0.3], step: 2, from: 1.2, floor: 0.1, face: 1 } as const;
+const BEAM = { rays: [0, -0.25, 0.25, -0.45, 0.45], step: 2, floor: 0.1, face: 1 } as const;
+/** The beam judged (reused). */
+const beam = lampBeam0();
 /**
  * How a light is known (a body's here, a thing's in sim/interest/kinds.ts). `through`: where it falls on the
  * player's screen, whatever stands between — as the picture draws it today: the fog of war dims unseen ground and
@@ -128,21 +131,23 @@ export function lightShows(ctx: SimWhole, view: Readonly<PlayerView>, s: Readonl
       }
     }
   }
-  if (!s.flashlight) return false;
-  const range = DARK_SIGHT.beam.range;
-  if (!viewHolds(view, s.x, s.y, range)) return false;
+  const lamp = shiningLamp(s);
+  if (!lamp) return false;
+  lampBeam(s, lamp, beam, ctx.map);
+  const range = beam.range;
+  if (!viewHolds(view, beam.x, beam.y, range)) return false;
   // (Where it stands is lit too: the torch's own spill at its feet.)
   if (LIGHT.through && viewHolds(view, s.x, s.y)) return true;
   for (const off of BEAM.rays) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
     for (let d = BEAM.step; d <= range; d += BEAM.step) {
-      const px = s.x + ux * d;
-      const py = s.y + uy * d;
-      if (!clearLine(ctx.map, s.x, s.y, BEAM.from, px, py, BEAM.floor)) {
+      const px = beam.x + ux * d;
+      const py = beam.y + uy * d;
+      if (!clearLine(ctx.map, beam.x, beam.y, beam.z, px, py, BEAM.floor)) {
         // The beam ends here: what it lights is the face of what stopped it, seen from the beam's side.
         const back = d - BEAM.step * 0.5;
-        if (litBefore(ctx, view, s.x + ux * back, s.y + uy * back, BEAM.face)) return true;
+        if (litBefore(ctx, view, beam.x + ux * back, beam.y + uy * back, BEAM.face)) return true;
         break;
       }
       if (litBefore(ctx, view, px, py, BEAM.floor)) return true;
@@ -313,18 +318,31 @@ export function knownCopy(s: Readonly<Soldier>, groups: number): Soldier {
     out.y = onGrid(s.y);
   }
   if (light) {
+    // Its light: on, where it stands on (a deck), and how low it is (its lamp's height on its shoulder: sim/lamp.ts).
     out.flashlight = s.flashlight;
     out.lift = s.lift;
     out.perch = s.perch;
+    out.crouch = s.crouch;
   }
   const sounds = ear ? (id: string): boolean => (STATUSES.find(id)?.heard ?? 0) > 0 : (): boolean => false;
   const shines = light ? (id: string): boolean => (STATUSES.find(id)?.light ?? 0) > 0 || STATUSES.find(id)?.glows === true : (): boolean => false;
   if (ear || light) out.status = statusesOf(s, (id) => sounds(id) || shines(id));
+  const items: ItemInstance[] = [];
   if (ear) {
     out.busy = clonePlain(s.busy);
     const it = hummingItem(s);
-    out.items = it ? [it] : [];
+    if (it) items.push(it);
     out.hand = it ? it.uid : (plan.rest.hand as number);
   }
+  // By its light: the lamp it throws it from, by its kind (how strong a beam it is: sim/lamp.ts).
+  const lamp = light ? lampItem(s) : null;
+  if (lamp) items.push(lamp);
+  if (ear || light) out.items = items;
   return out as unknown as Soldier;
+}
+
+/** The lamp `s` wears (sim/lamp.ts), by its kind alone — the rest of it as its kind is made —, or null. */
+function lampItem(s: Readonly<Soldier>): ItemInstance | null {
+  for (const it of s.items) if (ITEMS.find(it.def)?.worn?.lamp) return { ...(freshItem(it.def) ?? it), uid: it.uid, def: it.def };
+  return null;
 }

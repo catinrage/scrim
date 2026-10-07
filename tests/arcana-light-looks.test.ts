@@ -526,7 +526,8 @@ describe("the Nightveil's look", () => {
   test("the HUD's chip: lit once the veil is whole, its bar how far it has gathered, never flat", () => {
     const { h, me } = setup();
     wear(h.ctx.sim, me, VEIL);
-    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: VEIL, icon: "nightveil", label: "Veil", on: false, battery: 0, flat: false }]);
+    // (Beside the flashlight on its shoulder, off.)
+    expect(wornChips(me)).toEqual([{ slot: 2, key: "T", item: VEIL, icon: "nightveil", label: "Veil", on: false, battery: 0, flat: false }, { slot: 3, key: "F", item: "flashlight", icon: "flashlight", label: "Light", on: false, battery: -1, flat: false }]);
     me.veil = 0.5;
     expect(wornChips(me)[0]).toMatchObject({ on: false, battery: 0.5, flat: false });
     me.veil = 1;

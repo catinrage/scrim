@@ -17,6 +17,7 @@ import { STATUSES } from "../src/sim/content";
 import { clearLine, lineOfSight } from "../src/sim/los";
 import { sightReach } from "../src/sim/perception/player";
 import { flownBy, playerScreen } from "../src/sim/perception/screen";
+import { lampBeam, lampBeam0, shiningLamp } from "../src/sim/lamp";
 import { heardThrough } from "../src/sim/portals/hearing";
 import { inWindow, peekX, peekY, seesWindow, spotX, spotY } from "../src/sim/portals/sight";
 import { links } from "../src/sim/portals/transit";
@@ -121,25 +122,28 @@ export function onItsScreen(sim: Sim, me: Readonly<Soldier>, x: number, y: numbe
 /**
  * The player who is `me` has living soldier `s`'s light before it — on its screen, whatever stands between (the fog
  * of war dims unseen ground, it does not put its lights out): the light a status hangs over it, within its reach of
- * the screen; its flashlight's, where it stands or where its beam falls — along its aim and 0.3 rad either side, on
- * the floor every 2 m out to the beam's 14 m or the first wall, and on that wall's face.
+ * the screen; its flashlight's, where it stands or where its beam falls — from the lamp on its shoulder (sim/lamp.ts),
+ * along its aim and 0.25 and 0.45 rad either side, on the floor every 2 m out to the beam's 14 m or the first wall,
+ * and on that wall's face.
  */
 export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
   if (!s.alive || s.hidden) return false;
   let glow = 0;
   for (const inst of s.status) if (inst.amount > 0) glow = Math.max(glow, STATUSES.get(inst.id).light ?? 0);
   if (glow > 0 && onItsScreen(sim, me, s.x, s.y, glow)) return true;
-  if (!s.flashlight) return false;
+  const lamp = shiningLamp(s);
+  if (!lamp) return false;
   if (onItsScreen(sim, me, s.x, s.y)) return true;
-  for (const off of [0, -0.3, 0.3]) {
+  const b = lampBeam(s, lamp, lampBeam0(), sim.map);
+  for (const off of [0, -0.25, 0.25, -0.45, 0.45]) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
     for (let d = 2; d <= 14; d += 2) {
-      if (!clearLine(sim.map, s.x, s.y, 1.2, s.x + ux * d, s.y + uy * d, 0.1)) {
-        if (onItsScreen(sim, me, s.x + ux * (d - 1), s.y + uy * (d - 1))) return true;
+      if (!clearLine(sim.map, b.x, b.y, b.z, b.x + ux * d, b.y + uy * d, 0.1)) {
+        if (onItsScreen(sim, me, b.x + ux * (d - 1), b.y + uy * (d - 1))) return true;
         break;
       }
-      if (onItsScreen(sim, me, s.x + ux * d, s.y + uy * d)) return true;
+      if (onItsScreen(sim, me, b.x + ux * d, b.y + uy * d)) return true;
     }
   }
   return false;
@@ -186,8 +190,9 @@ const EAR_GRID = 2;
 /**
  * What a body known only some other way than by the player's eyes (`how`: "team", "ears", "light", joined) is sent
  * of, beside its public fields — the rule as stated (M8b hardening): by team sight where it is and which way it faces
- * (the radar); by its light, the light — where, which way, that it is on, its deck, what of it glows; by ear, about
- * where (on a 2 m grid), its work, what of it sounds, a barrel spinning in its hands. Every other field: at rest.
+ * (the radar); by its light, the light — where, which way, how low (its stance), that it is on, its deck, what of it
+ * glows; by ear, about where (on a 2 m grid), its work, what of it sounds, a barrel spinning in its hands. Every
+ * other field: at rest.
  */
 export function weakFields(s: Readonly<Soldier>, how: string): Record<string, unknown> {
   const team = how.includes("team");
@@ -198,7 +203,7 @@ export function weakFields(s: Readonly<Soldier>, how: string): Record<string, un
   out.x = team || light ? s.x : grid(s.x);
   out.y = team || light ? s.y : grid(s.y);
   if (team || light) out.aim = s.aim;
-  if (light) Object.assign(out, { flashlight: s.flashlight, lift: s.lift, perch: s.perch });
+  if (light) Object.assign(out, { flashlight: s.flashlight, lift: s.lift, perch: s.perch, crouch: s.crouch });
   if (ear || light) {
     out.status = s.status.filter((inst) => {
       const def = STATUSES.get(inst.id);

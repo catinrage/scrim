@@ -139,8 +139,10 @@ describe("the lamp's light", () => {
     expect(l.x).toBeCloseTo(e.x + Math.cos(e.angle) * LIT.out, 5);
     expect(l.y).toBeCloseTo(e.y + Math.sin(e.angle) * LIT.out, 5);
     expect(l.z).toBe(work.z);
-    expect(l.coneX).toBeCloseTo(Math.cos(e.angle), 5);
-    expect(l.coneY).toBeCloseTo(Math.sin(e.angle), 5);
+    // Along its facing, pitched down as the sim's lamp is (its axis across the floor: the cosine of that pitch).
+    const level = Math.cos(work.pitch ?? 0);
+    expect(l.coneX).toBeCloseTo(Math.cos(e.angle) * level, 5);
+    expect(l.coneY).toBeCloseTo(Math.sin(e.angle) * level, 5);
     expect(l.coneOuter).toBeCloseTo(Math.cos(work.outer), 5);
     expect(l.radius).toBe(work.radius);
     // It throws shadows.

@@ -146,12 +146,8 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     float ndl = dot(n, L);
     if (ndl <= 0.0) continue;
     float u = d / R;
-    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x);
-    vec4 C = uLightC[i];
-    if (C.w > -1.0) {
-      float c = dot(-L.xy / max(length(L.xy), 1e-4), C.xy);
-      fall *= smoothstep(C.w, C.z, c);
-    }
+    // Its falloff, and its soft cone (core/light-cone.ts: a spot's core, penumbra and spill; 1 all round).
+    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x) * coneAt(i, -L);
     if (fall <= 0.0) continue;
     fall *= lightShadow(i, P);
     if (fall <= 0.0) continue;

@@ -74,6 +74,9 @@ describe("the content registries", () => {
       ...BINOCULAR_ITEMS.map((d) => d.id),
       // Nightfall's (content/nightfall.ts: the Hollow's claws).
       ...NIGHTFALL_CONTENT.items.map((d) => d.id),
+      // The flashlight as an item (content/items-equipment.ts: the lamp on the shoulder strap), then the guards' duty one.
+      "flashlight",
+      "duty-flashlight",
     ]);
   });
 

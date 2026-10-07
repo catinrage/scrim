@@ -1438,8 +1438,10 @@ mode without one is drawn as the sky has it. Heist's is `client/looks/heist/nigh
   weapon grip + yaw, model row / pitch / action travel / magazine state); the model row is the held item's model in
   the atlas (`client/looks/model-items.ts` `itemModelRow`; `SoldierLook.held` draws another: a scenario's A/B). Entity
   parameters per look are in [tracks/soldier.md](tracks/soldier.md).
-- **Flashlights**: a shadowed cone light from the weapon's light along the barrel (`FLASHLIGHT`); an enemy's is kept
-  when its body is hidden (light spills, like explosion light).
+- **Flashlights**: an item worn on the left shoulder (`sim/content/items-equipment.ts` FLASHLIGHT, its lamp
+  `sim/lamp.ts`): a shadowed soft cone (`core/light-cone.ts`, the same in the sim's dark rule) from the lens of the
+  lamp the rig wears, at the sim's height, pitched down (`client/rig/lamp-light.ts`); an enemy's is kept when its
+  body is hidden (light spills, like explosion light).
 - **Team skins** (skins round; palette rows since P6a): four faction skins a team, the kits (`rig/skins.ts`: names,
   part styles, colours) its team look wears (`client/looks/team-looks.ts` `TEAM_LOOKS`: the team's colour, ring
   paint, sleeve shade and kits, by its definition's id). The soldier shader's palette is generated from them

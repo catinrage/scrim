@@ -70,7 +70,7 @@ describe("money is its owner's", () => {
     expect([own.money, own.bought, own.helmet, own.armour]).toEqual([4000, me.bought, true, 100]);
     // A mate: where it is, its armour and helmet (its side's) and the rifle it now carries — not what it holds or bought.
     const friend = inFrame(f, mate.id)!;
-    expect([friend.x, friend.armour, friend.helmet, friend.items.map((i) => i.def)]).toEqual([mate.x, 100, true, ["galil", "glock-18", "knife"]]);
+    expect([friend.x, friend.armour, friend.helmet, friend.items.map((i) => i.def)]).toEqual([mate.x, 100, true, ["galil", "glock-18", "knife", "flashlight"]]);
     expect([friend.money, friend.bought, mate.money]).toEqual([0, [], 200]);
     // An enemy in plain sight: its body, and nothing of its purse, its purchases or its armour.
     const enemy = inFrame(f, foe.id)!;

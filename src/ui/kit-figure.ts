@@ -109,8 +109,8 @@ function head(look: SkinLook, team: Rgb): string {
     case HEAD.Boonie:
       return circle(2, 0, 12.5, gear, ` stroke="${t}" stroke-width="1.6"`) + circle(2, 0, 7, t);
     case HEAD.Balaclava:
-      // A black knit, the head torch's band round it, its lamp at the brow.
-      return circle(2, 0, 7, swatch(look.face)) + circle(2, 0, 5.4, "none", ` stroke="${t}" stroke-width="1.1"`) + circle(9, 0, 1.6, gear);
+      // A black knit, a band round it in the crew's colour (no head torch: the light is the shoulder's).
+      return circle(2, 0, 7, swatch(look.face)) + circle(2, 0, 5.4, "none", ` stroke="${t}" stroke-width="1.1"`);
     case HEAD.Peak:
       // The flat crown piped in the firm's colour, the visor out ahead — its edge bound in the same braid —, the badge.
       return ellipse(10.5, 0, 5, 6.8, "#0b0c0f", ` stroke="${t}" stroke-width="0.9"`) + circle(2, 0, 8.6, swatch(look.vest), ` stroke="${t}" stroke-width="1.2"`) + circle(7, 0, 1.3, "#c9c4ad");

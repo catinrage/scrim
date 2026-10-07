@@ -79,12 +79,12 @@ export interface WornChip {
 
 /**
  * The keys that work the worn slots (controls: KEY_BINDINGS' "mask", "nightVision" — the eyes' goggles, night vision or
- * thermal — and "armGear"), by slot.
+ * thermal —, "armGear", and "flashlight" — the shoulder's lamp, whose light F switches), by slot.
  */
-export const WORN_KEYS: readonly string[] = ["X", "N", "T"];
+export const WORN_KEYS: readonly string[] = ["X", "N", "T", "F"];
 
 /** The chips of what `s` wears, by slot. */
-export function wornChips(s: Pick<OwnSoldier, "items"> & Partial<Pick<OwnSoldier, "veil">>): WornChip[] {
+export function wornChips(s: Pick<OwnSoldier, "items"> & Partial<Pick<OwnSoldier, "veil" | "flashlight">>): WornChip[] {
   const out: WornChip[] = [];
   for (let slot = 0; slot < WORN_SLOTS.length; slot++) {
     const it = wornIn(s, slot);
@@ -102,7 +102,8 @@ export function wornChips(s: Pick<OwnSoldier, "items"> & Partial<Pick<OwnSoldier
       item: it.def,
       icon: look?.icon ?? null,
       label: look?.short ?? def.name,
-      on: veil !== null ? veil >= 1 : (ready ?? it.on),
+      // (appended) A lamp (the flashlight) is lit while its light is on: F's switch, the soldier's (sim/lamp.ts).
+      on: veil !== null ? veil >= 1 : def.worn?.lamp ? s.flashlight === true : (ready ?? it.on),
       battery: veil ?? (capacity === undefined ? -1 : clamp01(it.mag / capacity)),
       flat: veil !== null ? false : ready === null ? !it.on && !canSwitchOn(it, def) : !ready,
     });

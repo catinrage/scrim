@@ -98,7 +98,8 @@ export const SENTRY_TURRET: BuildingDef = {
       modules: [
         { id: "twin", name: "Twin gun", time: 4, mode: 1 },
         { id: "thermal", name: "Thermal optic", time: 3, thermal: true },
-        { id: "spot", name: "Spotlight", time: 3, spot: { radius: 24, inner: 9 * DEG, outer: 15 * DEG, color: [1, 0.95, 0.84], power: 1.3 } },
+        // (Its soft edge, core/light-cone.ts, lights a body out to about 15°, as its old hard one did.)
+        { id: "spot", name: "Spotlight", time: 3, spot: { radius: 24, inner: 9 * DEG, outer: 18 * DEG, color: [1, 0.95, 0.84], power: 1.3 } },
       ],
     },
   ],

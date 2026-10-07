@@ -10,7 +10,10 @@
 import { describe, expect, test } from "bun:test";
 import type { DrawLists } from "../src/client/frame-builder";
 import { marchReach, rowSees, shadowEnd, type Reach } from "../src/client/sight";
-import { addFlashlight, bodyBuffers, FLASHLIGHT, keepLightOut } from "../src/client/rig/draw";
+import { bodyBuffers, keepLightOut } from "../src/client/rig/draw";
+import { addLampLight } from "../src/client/rig/lamp-light";
+import { FLASHLIGHT_LAMP } from "../src/sim/content/items-equipment";
+import { createSoldier, type Soldier } from "../src/sim/state";
 import { beamStart } from "../src/client/systems/beams";
 import { GameMap } from "../src/sim/game-map";
 import { clearLine } from "../src/sim/los";
@@ -34,8 +37,10 @@ const YARD = grid([
   "H................H",
   "HHHHHHHHHHHHHHHHHH",
 ]);
-/** The rifle's light (rig/draw.ts, the barrel's height standing). */
+/** A gun's light (a muzzle flash), at a barrel's height standing. */
 const LIGHT_Z = 1.47;
+/** A soldier at (x, y) facing east, its flashlight on, standing (0) or crouched (1): its lamp leans out ahead crouched. */
+const bearer = (x: number, y: number, crouch: number): Soldier => ({ ...createSoldier(90_000, { name: "lamp", team: 0, x, y }), aim: 0, crouch, flashlight: true });
 /** Flush against the wall's west face (x 7): the sim's circle is 0.3 m. */
 const FLUSH_X = 6.7;
 const reach = (): Reach => ({ hard: 0, near: 0, far: 0, height: 0 });
@@ -44,9 +49,9 @@ const lights = (): { out: DrawLists; added: unknown[] } => {
   return { out: { lights: { add: (l: unknown) => added.push(l) } } as unknown as DrawLists, added };
 };
 
-/** The floor points past the wall (x 8.2 … 13) inside a cone of half-angle FLASHLIGHT.outer round east from (lx, ly). */
+/** The floor points past the wall (x 8.2 … 13) inside a cone of the flashlight's soft edge round east from (lx, ly). */
 function farFloor(lx: number, ly: number): { a: number; d: number; x: number; y: number }[] {
-  const half = Math.acos(FLASHLIGHT.outer);
+  const half = FLASHLIGHT_LAMP.outer;
   const out: { a: number; d: number; x: number; y: number }[] = [];
   for (let i = -12; i <= 12; i++) {
     const a = (half * i) / 12;
@@ -62,29 +67,36 @@ function farFloor(lx: number, ly: number): { a: number; d: number; x: number; y:
 }
 
 describe("a light carried flush against a wall", () => {
-  test("the flashlight the barrel pushes into the wall is pulled back in front of its face, and lights nothing past it", () => {
+  test("the shoulder lamp a crouch leans into the wall is pulled back in front of the face, and lights nothing past it", () => {
     const { out, added } = lights();
     const light = bodyBuffers().light;
-    // The muzzle 0.95 m out along the aim: 0.65 m into the wall; the light (0.25 m back from it) would sit in it.
-    addFlashlight(out, { x: FLUSH_X + 0.95, y: 3.5, z: LIGHT_Z, dirX: 1, dirY: 0, dirZ: 0 }, light, YARD, FLUSH_X, 3.5);
-    expect(added).toEqual([light]);
-    expect(light.x).toBeCloseTo(6.96, 6);
+    // Standing, the lens stays inside the soldier's own circle (0.3 m): never in the wall it stands flush against.
+    addLampLight(out, bearer(FLUSH_X, 3.5, 0), null, light, YARD);
+    expect(light.x).toBeCloseTo(FLUSH_X + FLASHLIGHT_LAMP.forward, 6);
+    expect(light.x - FLUSH_X).toBeLessThan(0.3);
+    // Crouched, the shoulders lean in: the lens would sit in the wall's tile; it is pulled back to the face.
+    addLampLight(out, bearer(FLUSH_X, 3.5, 1), null, light, YARD);
+    expect(added).toEqual([light, light]);
+    expect(FLUSH_X + FLASHLIGHT_LAMP.forward + FLASHLIGHT_LAMP.lean).toBeGreaterThan(7);
+    // (Back along the line from its centre to the lens, which runs out to the left too: just in front of the face.)
+    expect(light.x).toBeGreaterThan(6.95);
+    expect(light.x).toBeLessThan(6.97);
     expect(YARD.heightAt(Math.floor(light.x), Math.floor(light.y))).toBe(0);
     // Every floor point behind the wall in its cone: the row stops at the face, as the line rule does.
     const points = farFloor(light.x, light.y);
     expect(points.length).toBeGreaterThan(400);
     for (const p of points) {
-      const r = marchReach(YARD, light.x, light.y, Math.cos(p.a), Math.sin(p.a), FLASHLIGHT.radius, LIGHT_Z, reach());
+      const r = marchReach(YARD, light.x, light.y, Math.cos(p.a), Math.sin(p.a), FLASHLIGHT_LAMP.range, light.z, reach());
       expect(r.hard).toBeLessThan(0.1 / Math.cos(p.a));
-      expect(rowSees(r, p.d, LIGHT_Z, 0)).toBe(false);
-      expect(clearLine(YARD, light.x, light.y, LIGHT_Z, p.x, p.y, 0)).toBe(false);
+      expect(rowSees(r, p.d, light.z, 0)).toBe(false);
+      expect(clearLine(YARD, light.x, light.y, light.z, p.x, p.y, 0)).toBe(false);
     }
   });
 
   test("why it must be pulled back: from inside the wall's tile the row skips that tile and the floor beyond is lit", () => {
     // The light's own tile never stops its row (a lamp hung on a wall lights the room: client/sight.ts marchReach).
     const inside = { x: FLUSH_X + 0.7, y: 3.5 };
-    const r = marchReach(YARD, inside.x, inside.y, 1, 0, FLASHLIGHT.radius, LIGHT_Z, reach());
+    const r = marchReach(YARD, inside.x, inside.y, 1, 0, FLASHLIGHT_LAMP.range, LIGHT_Z, reach());
     expect(r.hard).toBeGreaterThan(5);
     expect(rowSees(r, 2, LIGHT_Z, 0)).toBe(true);
   });
@@ -117,13 +129,13 @@ describe("a light carried flush against a wall", () => {
     expect([start.x, start.y, start.z]).toEqual([at.x, at.y, at.z]);
   });
 
-  test("over a crate the light stays, and the crate still shadows the floor behind it", () => {
-    const { out } = lights();
-    const light = bodyBuffers().light;
-    // Flush against the crate's west face (x 12): the light hangs over the crate, 0.4 m into its tile.
-    addFlashlight(out, { x: 11.7 + 0.95, y: 4.5, z: LIGHT_Z, dirX: 1, dirY: 0, dirZ: 0 }, light, YARD, 11.7, 4.5);
+  test("over a crate a light stays, and the crate still shadows the floor behind it", () => {
+    // A muzzle flash flush against the crate's west face (x 12): over the crate, 0.4 m into its tile, at a barrel's
+    // height over the crate's top — it stays.
+    const light = { x: 11.7 + 0.7, y: 4.5, z: LIGHT_Z };
+    keepLightOut(YARD, 11.7, 4.5, light);
     expect(light.x).toBeCloseTo(12.4, 6);
-    const r = marchReach(YARD, light.x, light.y, 1, 0, FLASHLIGHT.radius, LIGHT_Z, reach());
+    const r = marchReach(YARD, light.x, light.y, 1, 0, FLASHLIGHT_LAMP.range, LIGHT_Z, reach());
     expect(r.height).toBeCloseTo(0.95, 5);
     const end = shadowEnd(r, LIGHT_Z);
     expect(rowSees(r, 0.3, LIGHT_Z, 0.95)).toBe(true);

@@ -502,7 +502,9 @@ describe("the Banshee Horn's looks", () => {
     // Its light: thrown down the cone from the mouth, shadowed by walls.
     const lights = f.lights.filter((l) => l.x === 27 && l.y === 5.5);
     expect(lights).toHaveLength(1);
-    expect(lights[0]!.coneX).toBeCloseTo(-1, 6);
+    // (Down its way, pitched onto the floor half way along it: its axis's x the cosine of that pitch, its y nothing.)
+    expect(lights[0]!.coneX).toBeLessThan(-0.85);
+    expect(lights[0]!.coneY).toBeCloseTo(0, 6);
     expect(lights[0]!.color[1]).toBeGreaterThan(0);
     // The scream over, its rings run out; the shimmer hangs a little longer, then that goes too.
     run(0.55);

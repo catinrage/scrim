@@ -306,7 +306,8 @@ interface Case {
 /** Every mode: a free-for-all, teams in the dark, the sandbox with its bots at war, a heist. */
 const CASES: readonly Case[] = [
   { name: "a free-for-all on Dust Yard", options: { map: DUST_YARD, mode: "dm", bots: [5], seed: 5 }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
-  { name: "a team deathmatch at midnight with no moon, torches on", options: { map: DUST_YARD, mode: "tdm", bots: [2, 4], seed: 31, settings: { timeOfDay: 0, moonlight: 0 } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
+  // (Seed 32: since the flashlight became a lamp on the shoulder, seed 31's first 12 s have no shot the player hears unseen.)
+  { name: "a team deathmatch at midnight with no moon, torches on", options: { map: DUST_YARD, mode: "tdm", bots: [2, 4], seed: 32, settings: { timeOfDay: 0, moonlight: 0 } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
   { name: "the sandbox, three of the other side walking in on the player's two", options: { map: DUST_YARD, bots: [2, 3], seed: 9, settings: { botsAi: true } }, from: { x: 32.5, y: 17.5 }, frames: 60 * 12, fades: 21, bodies: 101, sounds: 21, lit: 31, feed: 3, hidden: 501 },
   // (Nobody is armed to kill in a heist's first minute: no flash, no body, no row — guards in and out of sight, their steps, the alarm, the taser.
   // Its only rings were the guards' steps, and a step rings nowhere now: heard, never drawn — ui/ui-events.ts PING_RINGS.)

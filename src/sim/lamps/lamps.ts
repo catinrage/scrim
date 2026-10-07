@@ -16,6 +16,7 @@ import type { SimContext, SimRead } from "../context";
 import type { GameMap } from "../game-map";
 import { BULKHEAD_OUT, PROP_INFO, STREET_ARM } from "../map-types";
 import type { SimState } from "../state";
+import { lampCone, type LampCone } from "./cone";
 
 /** Why a lamp is dark (bits of its number in `state.lamps`; 0: it burns). */
 export const LAMP = {
@@ -28,6 +29,12 @@ export type LampBit = (typeof LAMP)[keyof typeof LAMP];
 
 /** A floodlight's head: this far (m) out from its pole along its aim (client/systems/map-lights.ts places its light there). */
 export const FLOOD_HEAD = 0.35;
+/**
+ * A floodlight's cone (sim/lamps/cone.ts; client/systems/map-lights.ts draws the same): pitched down from its pole's
+ * top toward the ground it covers, its core 40° either side of its aim and its soft edge 75° — a body is lit in it
+ * out to about 60° (DARK_SIGHT.coneLit), where the old hard cone ended (62.5°).
+ */
+export const FLOOD_CONE = { inner: (40 * Math.PI) / 180, outer: (75 * Math.PI) / 180, pitch: 0.35 } as const;
 /** A circuit name that means every lamp of the map (also: no name at all). */
 export const EVERY_LAMP = "*";
 
@@ -40,8 +47,8 @@ export interface MapLamp {
   readonly z: number;
   /** Its light's radius (m), as the client draws it. */
   readonly radius: number;
-  /** A floodlight's aim (a unit vector), or null: it shines all round. */
-  readonly cone: { readonly x: number; readonly y: number } | null;
+  /** A floodlight's cone (its aim, pitch and angles: FLOOD_CONE), or null: it shines all round. */
+  readonly cone: LampCone | null;
   /** The circuit it is on ("": none). */
   readonly circuit: string;
 }
@@ -78,7 +85,7 @@ function indexOf(map: GameMap): LampIndex {
       y: p.y + smath.sin(p.rot) * arm,
       z: light.height * (street ? p.scale : 1),
       radius: light.radius * Math.max(p.scale, 0.8),
-      cone: flood ? { x: smath.cos(p.rot), y: smath.sin(p.rot) } : null,
+      cone: flood ? lampCone(p.rot, FLOOD_CONE.pitch, FLOOD_CONE.inner, FLOOD_CONE.outer) : null,
       circuit: p.circuit ?? "",
     });
   }

@@ -93,8 +93,10 @@ export function lightDrawer(): WorkDrawer<LightWork> {
       l.color[0] = work.color[0] * k;
       l.color[1] = work.color[1] * k;
       l.color[2] = work.color[2] * k;
-      l.cone.x = c;
-      l.cone.y = n;
+      // Pitched down as the sim's (its work's `pitch`: sim/lamps/cone.ts), its soft edge the renderer's own.
+      const level = Math.cos(work.pitch ?? 0);
+      l.cone.x = c * level;
+      l.cone.y = n * level;
       out.lights.add(l);
       // The glare at the head: a hot core, a soft halo.
       const hx = v.x + c * lamp.at.x - n * lamp.at.y;
