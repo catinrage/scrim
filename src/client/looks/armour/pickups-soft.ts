@@ -7,7 +7,7 @@
  *  - the plate carrier, its plate half drawn out of the front bag (grey ceramic, the shooter's cut), its magazine
  *    pouches, its admin pouch and blank patch, its shoulder straps over to the back bag, its cummerbund's flaps;
  *  - the stealth suit folded in three, its hex weave's sheen over it, its hood and dark visor on top, the gloves;
- *  - the ghillie a bundle of jute, its strips draped over it down to the floor and spread on it;
+ *  - the ghillie folded in a soft mound, broad sheets of its jute slumped over it, a couple of strips trailing off;
  *  - the bomb suit's jacket folded, quilted, its collar's opening dark; its helmet beside it on its rim, the face
  *    shield toward the eye; its gloves;
  *  - the thorns vest folded, its studs, its boss and its spiked shoulder caps on top;
@@ -16,7 +16,7 @@
 import { box, disc, P, tube } from "../model-parts";
 import type { MaterialId, ModelDef, PartDef } from "../model-types";
 import { eodHelmet } from "./eod";
-import { norm, ribbon, type V } from "./ghillie";
+import { ribbon } from "./ghillie";
 import { seg, shell, spike } from "./kit";
 import { buckle, cord, molle, moved, panel, pickup, topPouch } from "./pickup-kit";
 
@@ -71,39 +71,54 @@ const STEALTH = pickup("armour-pickup-stealth", [
 ]);
 
 /**
- * The ghillie lying: rolled into a bundle — a loaf of netting in lumps, strips laid along its top, and the rest draped
- * off its shoulders down to the floor either side and spilling onto it, every which way; a dry leaf caught in it.
- * (An item's model: its 32 parts are spent on the drape, each strip one ribbon.)
+ * The ghillie lying: folded in a soft mound — its netting rolled on the folded underlayer, a few broad sheets of jute
+ * slumped over it from its top down each side and over each end to the floor (overlapping, each creased where it
+ * leaves the top), one along its crown, a couple of strips trailing off the edge, a dry leaf caught in it.
  */
 function bundle(): PartDef[] {
-  const tones: readonly MaterialId[] = ["burlap", "burlap-pale", "burlap-olive", "burlap-torn", "burlap", "burlap-leaf", "burlap-olive", "burlap-pale"];
-  const c = P(0, 0, 0.05);
-  const r = P(0.25, 0.13, 0.05);
-  const parts: PartDef[] = [shell(c, r, "burlap-olive"), shell(P(0.08, 0.02, 0.07), P(0.14, 0.09, 0.04), "burlap-torn"), shell(P(-0.1, -0.02, 0.068), P(0.13, 0.09, 0.04), "burlap")];
+  /** A sheet's edge: square, its corners just softened, a thin hem (a strip's ends are rounded off). */
+  const SHEET = { round: 0.012, bevel: 0.002 } as const;
   const h = (i: number, k: number): number => {
     const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  // Along its top, overlapping.
-  for (let i = 0; i < 6; i++) {
-    const x = -0.2 + i * 0.075 + (h(i, 1) - 0.5) * 0.03;
-    const y = (h(i, 2) - 0.5) * 0.08;
-    const w = 0.022 + 0.014 * h(i, 3);
-    parts.push(ribbon(P(x - 0.06, y, 0.112), P(x + 0.07, y + (h(i, 4) - 0.5) * 0.06, 0.108), [0, 0, 1], w, w * 0.8, tones[Math.floor(h(i, 5) * tones.length)]!));
+  const parts: PartDef[] = [shell(P(0, 0, 0.025), P(0.27, 0.17, 0.025), "burlap-torn"), shell(P(0, 0, 0.06), P(0.22, 0.13, 0.06), "burlap-olive")];
+  // The sheets down its sides, in turn either side, overlapping: from its top, creased at its shoulder, slumped to the floor.
+  const sides: readonly (readonly [number, number, MaterialId])[] = [
+    [-0.1, -1, "burlap"],
+    [-0.15, 1, "burlap-olive"],
+    [0.0, -1, "burlap-pale"],
+    [-0.05, 1, "burlap"],
+    [0.1, -1, "burlap-olive"],
+    [0.05, 1, "burlap-pale"],
+    [0.15, 1, "burlap"],
+  ];
+  sides.forEach(([x, s, mat], i) => {
+    const w = 0.055 + 0.015 * h(i, 1);
+    const top = P(x + (h(i, 2) - 0.5) * 0.02, s * 0.02, 0.14);
+    const shoulder = P(x + (h(i, 3) - 0.5) * 0.04, s * (0.11 + 0.02 * h(i, 4)), 0.095);
+    const foot = P(shoulder.x + (h(i, 5) - 0.5) * 0.06, s * (0.18 + 0.06 * h(i, 6)), 0.008);
+    parts.push(ribbon(top, shoulder, [0, s * 0.5, 1], w, w * 0.96, mat, SHEET), ribbon(shoulder, foot, [0, s, 0.6], w * 0.96, w * 0.88, mat, SHEET));
+  });
+  // Over each end, and one along its crown.
+  for (const s of [-1, 1]) {
+    const w = 0.06;
+    parts.push(ribbon(P(s * 0.12, 0, 0.14), P(s * 0.22, s * 0.01, 0.08), [s * 0.5, 0, 1], w, w * 0.95, s > 0 ? "burlap-pale" : "burlap", SHEET), ribbon(P(s * 0.22, s * 0.01, 0.08), P(s * 0.29, s * 0.03, 0.008), [s, 0, 0.6], w * 0.95, w * 0.85, s > 0 ? "burlap-pale" : "burlap", SHEET));
   }
-  // Off its shoulders down either side to the floor, and out over it.
-  const n = 22;
-  for (let i = 0; i < n; i++) {
-    const side = i % 2 === 0 ? 1 : -1;
-    const x = (((i + 0.5) / n) * 2 - 1) * r.x * 0.92 + (h(i, 11) - 0.5) * 0.05;
-    const a = (side * Math.PI) / 2 + (h(i, 12) - 0.5) * 0.9 + (Math.abs(x) > 0.18 ? Math.sign(x) * side * 0.5 : 0);
-    const from = P(x, side * (0.05 + 0.03 * h(i, 13)), 0.095 + 0.01 * h(i, 14));
-    const reach = 0.12 + 0.14 * h(i, 15);
-    const to = P(x + Math.cos(a) * reach, from.y + Math.sin(a) * reach, 0.003);
-    const w = 0.02 + 0.016 * h(i, 16);
-    parts.push(ribbon(from, to, norm([Math.cos(a), Math.sin(a), 1.6]), w, w * 0.6, tones[Math.floor(h(i, 17) * tones.length)]!));
-  }
-  parts.push(shell(P(0.05, -0.04, 0.115), P(0.03, 0.019, 0.004), "burlap-leaf", { yaw: 0.7 }));
+  parts.push(ribbon(P(-0.15, -0.005, 0.143), P(0.15, 0.01, 0.143), [0, 0, 1], 0.045, 0.04, "burlap-olive", SHEET));
+  // A couple of strips trailing off its edge onto the floor.
+  const trails: readonly (readonly [number, number])[] = [
+    [0.12, 1],
+    [-0.08, -1],
+    [0.2, -1],
+  ];
+  trails.forEach(([x, s], i) => {
+    const from = P(x, s * 0.2, 0.008);
+    const mid = P(x + 0.05 + 0.03 * h(i, 7), s * (0.29 + 0.03 * h(i, 8)), 0.004);
+    const end = P(mid.x + 0.07 + 0.04 * h(i, 9), s * (0.34 + 0.05 * h(i, 10)), 0.003);
+    parts.push(ribbon(from, mid, [0, 0, 1], 0.017, 0.014, "burlap-torn"), ribbon(mid, end, [0, 0, 1], 0.014, 0.008, "burlap-torn"));
+  });
+  parts.push(shell(P(0.06, -0.05, 0.146), P(0.03, 0.019, 0.004), "burlap-leaf", { yaw: 0.7 }), shell(P(-0.19, 0.14, 0.05), P(0.026, 0.016, 0.004), "burlap-leaf", { yaw: -0.4, roll: 0.5 }));
   return parts;
 }
 

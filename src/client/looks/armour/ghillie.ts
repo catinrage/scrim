@@ -37,9 +37,10 @@ const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /**
  * A flat ribbon from `a` to `b`, `w` → `w1` wide (halves), its face toward `n` (the model turn's roll that lays a
- * seg's plane on it: rig/armour-frames.ts turnAxes).
+ * seg's plane on it: rig/armour-frames.ts turnAxes); its corners rounded off (a strip's ends) unless `edge` says
+ * (a sheet's: square, soft-cornered, a thin edge).
  */
-export function ribbon(a: Point3, b: Point3, n: V, w: number, w1: number, mat: MaterialId): PartDef {
+export function ribbon(a: Point3, b: Point3, n: V, w: number, w1: number, mat: MaterialId, edge?: { readonly round: number; readonly bevel: number }): PartDef {
   const t = norm([b.x - a.x, b.y - a.y, b.z - a.z]);
   const yaw = Math.atan2(t[1], t[0]);
   const pitch = Math.atan2(t[2], Math.hypot(t[0], t[1]));
@@ -49,7 +50,7 @@ export function ribbon(a: Point3, b: Point3, n: V, w: number, w1: number, mat: M
   const d = dot(n, t);
   let m = norm([n[0] - t[0] * d, n[1] - t[1] * d, n[2] - t[2] * d]);
   if (dot(m, u0) < -0.2 && m[2] < 0) m = [-m[0], -m[1], -m[2]];
-  return seg(a, b, { mat, w, w1, h: 0, round: Math.min(w, w1) * 0.9, bevel: 0.006, roll: Math.atan2(-dot(r0, m), dot(u0, m)) });
+  return seg(a, b, { mat, w, w1, h: 0, round: edge?.round ?? Math.min(w, w1) * 0.9, bevel: edge?.bevel ?? 0.006, roll: Math.atan2(-dot(r0, m), dot(u0, m)) });
 }
 
 /** A long strip hanging from `a` toward `b` with a kink between (jute hangs crumpled), its face toward `n`. */
