@@ -24,6 +24,7 @@ import { clearRound } from "../src/sim/round-reset";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
+import { inFrame, serve } from "./interest-fixtures";
 import { addAt, arm, cmd, of, runTicks, type Logged } from "./sim-fixtures";
 import { shipped, withTestDefs } from "./test-defs";
 
@@ -127,6 +128,23 @@ describe("a rocket's trail is smoke", () => {
     const c = addAt(sim, 50.5, 2.5, { team: 0, name: "c" });
     const d = addAt(sim, 50.5, 8.5, { team: 0, name: "d" });
     expect(see(sim, c, d)).toBe(true);
+  });
+
+  test("what a player is sent follows a grenade's cloud's rule: the foe behind the trail is not, the trail itself is", () => {
+    const sim = yard();
+    const s = gunner(sim);
+    const me = addAt(sim, 20.5, 2.5, { team: 0, name: "me", aim: Math.PI / 2 });
+    const foe = addAt(sim, 20.5, 8.5, { team: 1, name: "foe", aim: -Math.PI / 2 });
+    const served = serve(sim, [me.id]);
+    served.step();
+    expect(inFrame(served.frame(me.id), foe.id)).toBeDefined();
+    served.run(ticks(0.8), (i) => new Map([[s.id, cmd({ aimAngle: 0, aimDist: 40, buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    const f = served.frame(me.id);
+    expect(inFrame(f, foe.id)).toBeUndefined();
+    // The puffs in sight are in its state (its own fog needs them); none beyond its sight is.
+    const sent = f.state.entities.filter((e) => e.kind === AREA.id && (e as AreaEntity).def === ROCKET_SMOKE_AREA.id);
+    expect(sent.length).toBeGreaterThan(5);
+    expect(sent.length).toBeLessThanOrEqual(smokes(sim).length);
   });
 
   test("a bullet carves a hole through it: down the tunnel the two see each other, and it fills back in", () => {
