@@ -14,7 +14,7 @@
  *   backblast (sim/items/backblast.ts): a 6 m cone of hot gas out of the back of
  *   the tube that hurts and shoves anyone behind it — teammates as friendly fire
  *   allows — and that a wall within 3 m behind throws back at the shooter. Its
- *   smoke — the trail along the rocket's first 27 m, the cloud behind the tube —
+ *   smoke — the trail along the rocket's first 22 m, the cloud behind the tube —
  *   is smoke as a grenade's (sim/projectiles/trail.ts: it hides, walls stop it,
  *   bullets and blasts carve it, it drifts and thins): a few seconds of a thin
  *   line, thicker by the launcher.
@@ -89,10 +89,10 @@ export const RPG_ROCKET: ProjectileDef = {
   incoming: 0.4,
   // Shot in the air (by what looks for what flies: sim/projectiles/intercept.ts), its warhead goes off there.
   intercept: "detonate",
-  // Its smoke (sim/projectiles/trail.ts): a thin line that hides what is behind it — a puff 2 m across every 1.8 m
-  // over its first 27 m (15 puffs), 4.5 s each, thinning over the last 1.5 s; by the launcher (its first 4 m) 2.6 m
-  // across and 5.5 s.
-  trail: { area: "rocket-smoke", every: 1.8, reach: 27, radius: 1, life: 4.5, near: { reach: 4, radius: 1.3, life: 5.5 } },
+  // Its smoke (sim/projectiles/trail.ts): a thin line that hides what is behind it — a puff 2.3 m across every 1.5 m
+  // (each well into the next: no gaps to see through) over its first 22 m (14 puffs), 4.5 s each, thinning over the
+  // last 1.5 s; by the launcher (its first 4 m) 2.9 m across and 5.5 s.
+  trail: { area: "rocket-smoke", every: 1.5, reach: 22, radius: 1.15, life: 4.5, near: { reach: 4, radius: 1.45, life: 5.5 } },
 };
 
 /** The 40 mm HE round: a low ballistic arc, armed from the muzzle (it bursts on any impact), no fuse of its own. */
