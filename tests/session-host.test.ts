@@ -129,6 +129,33 @@ describe("hosting a game from the menu", () => {
     expect(JSON.stringify([h.views.map((v) => (v && "address" in v ? v.address : null)), h.session.server, w.log])).not.toContain(TOKEN);
   });
 
+  test("a change of map from the host's console: the server is not stopped; the host joins it again as its host, on its side, and still hosts it", async () => {
+    const w = world();
+    const h = w.page();
+    h.session.play({ hosting: { setup: SETUP, name: "Ada" } });
+    await settled();
+    w.flush();
+    h.session.pickSide(1);
+    w.flush();
+    const first = h.session.game;
+    const dedicated = w.state.dedicated!;
+    // The host's console: the server's changelevel, as typed (client/console/server-lines.ts sends it so).
+    first.admin!.run("changelevel dust-valley", () => {});
+    w.flush();
+    dedicated.advance(0);
+    for (let i = 0; i < 4; i++) w.flush();
+    const again = h.session.game;
+    expect([w.state.stops, h.session.screen, again === first, again.sim.map.data.def.id, again.guest]).toEqual([0, "playing", false, "dust-valley", false]);
+    expect(h.session.hosting).toEqual({ port: 4477, addresses: ["192.168.1.20", "10.0.0.7"] });
+    const seat = dedicated.match.joined[0]!;
+    expect([seat.operator, dedicated.match.sim.soldier(seat.soldier)?.team]).toEqual([true, 1]);
+    // (Nobody was told the host ended it.)
+    expect(w.log.some((l) => l.includes("closing"))).toBe(false);
+    // Leaving still stops it.
+    h.session.leave();
+    expect(w.state.stops).toBe(1);
+  });
+
   test("leaving the match stops the server: a guest is back at its own menu, told the host ended the game", async () => {
     const w = world();
     const host = w.page();
