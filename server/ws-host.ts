@@ -13,6 +13,10 @@
  *   commands, an action): the socket closes on a larger one;
  * - **how many messages** (`rate`: a bucket of `burst` messages, refilled
  *   `perSecond`): a client that floods is closed (`CLOSE.Flood`);
+ * - **how many links from one address** (`perAddress`): past that many open
+ *   at once an upgrade is answered 429 — one stranger cannot take every place
+ *   of a server by opening sockets that wait (friends behind one router have
+ *   room: the default is generous);
  * - **what a message is**: one that is no frame (not bytes, no lane's byte,
  *   nothing the wire can read: net/wire/) closes the link (`CLOSE.Malformed`);
  *   one of another build is told so first, in words its player can read;
@@ -49,6 +53,8 @@ export const DEFAULT_RATE: RateLimit = { perSecond: 240, burst: 480 };
 export const MAX_FROM_CLIENT = 16 * 1024;
 /** How much may wait to be sent to one client (bytes) before it is closed: several whole states. */
 export const BACKLOG = 4 * 1024 * 1024;
+/** The most links open at once from one address. */
+export const PER_ADDRESS = 8;
 
 /** Where a link comes from. */
 export interface Peer {
@@ -67,6 +73,8 @@ export interface WsHostOptions {
   readonly maxMessage?: number;
   readonly rate?: RateLimit;
   readonly backlog?: number;
+  /** The most links open at once from one address (default PER_ADDRESS). */
+  readonly perAddress?: number;
   /** Seconds a socket may say nothing — no message, no answer to a ping — before it is closed (default 60). */
   readonly idleSeconds?: number;
   /** Deflate each message (the socket's own compression): fewer bytes on the wire for a little of the server's time. */
@@ -97,6 +105,8 @@ export interface WsHost {
 interface SocketData {
   readonly peer: Peer;
   end: WsServerEnd | null;
+  /** It is counted among its address's open links (`perAddress`) until it closes. */
+  counted: boolean;
 }
 
 type Socket = ServerWebSocket<SocketData>;
@@ -227,6 +237,9 @@ export function listenWs(o: WsHostOptions): WsHost {
   const rate = o.rate ?? DEFAULT_RATE;
   const now = o.now ?? (() => performance.now());
   const ends = new Set<WsServerEnd>();
+  /** Links open (or opening) by address. */
+  const open = new Map<string, number>();
+  const perAddress = o.perAddress ?? PER_ADDRESS;
   const traffic: WsStats = { sent: 0, received: 0, sentBytes: 0, receivedBytes: 0 };
   const server: Server<SocketData> = Bun.serve<SocketData>({
     port: o.port,
@@ -241,7 +254,11 @@ export function listenWs(o: WsHostOptions): WsHost {
       if (!originAllowed(origin, o.origins)) return new Response("This page may not connect to this server.\n", { status: 403 });
       // (Behind a proxy its operator trusts, the address that proxy says: server/forwarded.ts.)
       const peer: Peer = { address: clientAddress(srv.requestIP(req)?.address ?? "?", req.headers.get("x-forwarded-for"), o.trustedProxy ?? ""), origin };
-      if (srv.upgrade(req, { data: { peer, end: null } })) return undefined as unknown as Response;
+      const had = open.get(peer.address) ?? 0;
+      if (had >= perAddress) return new Response("Too many connections from this address.\n", { status: 429 });
+      open.set(peer.address, had + 1);
+      if (srv.upgrade(req, { data: { peer, end: null, counted: true } })) return undefined as unknown as Response;
+      release(peer.address);
       return new Response("Not a WebSocket upgrade.\n", { status: 400 });
     },
     websocket: {
@@ -263,9 +280,18 @@ export function listenWs(o: WsHostOptions): WsHost {
       },
       close(ws, code, reason) {
         ws.data.end?.finish({ code, reason });
+        if (ws.data.counted) {
+          ws.data.counted = false;
+          release(ws.data.peer.address);
+        }
       },
     },
   });
+  function release(address: string): void {
+    const n = (open.get(address) ?? 1) - 1;
+    if (n > 0) open.set(address, n);
+    else open.delete(address);
+  }
   return {
     port: server.port ?? o.port,
     get links() {

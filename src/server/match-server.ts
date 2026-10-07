@@ -366,8 +366,9 @@ export class MatchServer {
       // it may drive, at the present.
       const cap = this.rewindCap(seat);
       for (const [id, command] of commands) {
-        if (id === seat.soldier) out.set(id, judgedBy(command, Math.min(age, cap)));
-        else if (seat.operator && !driven.has(id)) out.set(id, judgedBy(command, Number.NaN));
+        // (A client that watches has no soldier: "-1" is nobody's commands.)
+        if (id === seat.soldier && id >= 0) out.set(id, judgedBy(command, Math.min(age, cap)));
+        else if (seat.operator && !driven.has(id) && this.sim.soldier(id) !== undefined) out.set(id, judgedBy(command, Number.NaN));
       }
     }
     return out;

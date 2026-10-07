@@ -215,6 +215,22 @@ describe("what a server does not trust", () => {
     expect(client.closed).toEqual({ code: CLOSE.Flood, reason: "Too many messages" });
   });
 
+  test("one address has so many links open at once: past them an upgrade is refused, and a link that closes makes room", async () => {
+    const h = testHost({ perAddress: 3 });
+    const first = [0, 1, 2].map(() => wsClient<Note, Note>(h.url));
+    await until(() => h.links.length === 3 && first.every((c) => c.connected), "three links");
+    const fourth = new WebSocket(h.url);
+    let refused = false;
+    fourth.onerror = () => void (refused = true);
+    fourth.onclose = () => void (refused = true);
+    await until(() => refused, "the fourth refused");
+    expect(h.host.links).toBe(3);
+    first[0]!.close();
+    await until(() => h.host.links === 2, "one closed");
+    const again = wsClient<Note, Note>(h.url);
+    await until(() => again.connected && h.host.links === 3, "room again");
+  });
+
   test("what is no frame closes the link, whichever end it reaches", async () => {
     const h = testHost();
     const raw = new WebSocket(h.url);
