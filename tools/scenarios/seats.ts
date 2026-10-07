@@ -79,8 +79,8 @@ export const SEATS_SCENARIOS: Scenarios = {
       const bots = sim.state.soldiers.filter((s) => s.isBot).length;
       await reopenLive(page, `join=${encodeURIComponent(`ws://${server.address}`)}&name=Ada&side=0&netgraph=0`);
       await until(page, "__scrim.game?.watcher?.side === 0 && __scrim.ext.spectate.state().watched >= 0", 120_000);
-      await inStep(page, sim);
-      await page.waitForTimeout(1000);
+      await inStep(page, sim, 60);
+      await page.waitForTimeout(500);
       const watching = await shown(page);
       console.log(`[seats] watching: ${JSON.stringify(watching)}`);
       const followed = sim.soldier(watching.watched);
