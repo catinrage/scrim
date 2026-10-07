@@ -96,7 +96,8 @@ export type Detail = keyof typeof DETAIL;
 
 /** How a material's surface is shaded (render/glsl/model-materials.ts). */
 /** (livery, appended with the vehicles: paint whose colour is the draw's — a pickup's faded blue, a technical's tan.) */
-export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7, livery: 8 } as const;
+/** (fabric, appended with the armours: woven cloth — cordura, canvas, jute —, its ripstop grid `grain` cells a metre.) */
+export const FINISH = { plain: 0, metal: 1, polymer: 2, wood: 3, paint: 4, rubber: 5, glass: 6, emissive: 7, livery: 8, fabric: 9 } as const;
 export type Finish = keyof typeof FINISH;
 
 /** Bits of a part's flags. solid: met by the ray in 3D; turned: has a turn; round: rounded tube caps; curve: the taper is t² (a blade). */
@@ -200,6 +201,15 @@ export interface ModelDef {
    * lets a weapon on the floor be found in the dark would make a door glow out of its wall).
    */
   readonly fixture?: boolean;
+  // appended (the armours: client/looks/armour/)
+  /**
+   * Worn on a body (an armour's piece, a suit's): drawn as a vehicle's hull is, with its draw's uExtra[1] and [2] — its
+   * paint (a `livery` part's colour: the wearer's team, the ground under a ghillie), its scorch and embers (a burning
+   * suit), how much of it shows (uExtra[1].w: a body fading in the fog, a translucent suit; 0 all of it) — and, as a
+   * fixture is, lit by the world's light alone: no rim of its own at night (the body it is worn on keeps none either).
+   * (Atlas H0 flags 2 and 4.)
+   */
+  readonly dressed?: boolean;
 }
 
 /** A material: how a part's surface looks. Colours are linear RGB. */

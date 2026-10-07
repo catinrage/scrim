@@ -13,12 +13,13 @@
  *        body (client/rig/draw.ts MARK: 0 anyone's, 1 the local player's, 2 a friend's)
  * uP[1]: time, alpha, seed, fallen (0 standing .. 1 lying)
  * uP[2]: rim strength, weapon light on (0/1), the worn kit's first packed float (Phase 6, entity-soldier-worn.ts wornOf;
- *        it was the skin: the row holds that), crouch (0 standing .. 1 crouched)
+ *        it was the skin: the row holds that; and an armour's hood, hoodOf), crouch (0 standing .. 1 crouched)
  * uP[3]: the held model's spin and heat animation values — a minigun's barrels' turn (rad) and their heat (0..1), a
  *        chainsaw's chain run (m) and its revs —, and what is worn for what it carries (an atlas row: a minigun's
  *        ammo pack; 0 none): entity-soldier-kit.ts; w (Phase 6) the worn kit's second packed float: a gas mask,
  *        night vision and its glow, a bandage's wrap (entity-soldier-worn.ts)
- * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state).
+ * uExtra: see client/rig/pack.ts (joints; weapon kind, pitch, action, magazine state); and what an armour sets in its
+ *        joints' spare w (client/rig/armour-draw.ts): [6].w its suit's palette row (0: none), [8].w its cloak (0..1).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
@@ -173,8 +174,8 @@ void main() {
   vec3 beltCol = mix(PANTS, STRAP * 1.2, band);
   layHit(s, belt, mix(beltCol, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
 
-  // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below.)
-  if (uP[3].z < 0.5) pack(s, chest, F, R, U, px, fallen);
+  // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below; so does an armour's back unit.)
+  if (uP[3].z < 0.5 && hoodOf(uP[2].z) < 1.5) pack(s, chest, F, R, U, px, fallen);
 #endif
 
 #if SEG(1)
@@ -224,7 +225,8 @@ void main() {
 #endif
 
 #if SEG(5)
-  headgear(s, head, fh, rh, U, bob, time, seed, px);
+  // (Under an armour's helmet or hood, none: it is drawn over the head instead.)
+  if (mod(hoodOf(uP[2].z), 2.0) < 0.5) headgear(s, head, fh, rh, U, bob, time, seed, px);
 #endif
 #if SEG(6)
   // Worn equipment over it (Phase 6): a gas mask, night vision.

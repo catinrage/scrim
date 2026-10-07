@@ -56,6 +56,12 @@ float gVeilFloor = 0.0;
 float gCrouch = 0.0;
 /** The height (m) its fringe and outline write their depth at (bodyOutAt): the floor; a model aloft's own (modelLight). */
 float gFringeZ = 0.0;
+/**
+ * How much of the body a cloak hides (0 none .. 1 all; soldierLight sets it: a stealth suit seen by an enemy, an
+ * armour's — client/rig/armour-draw.ts): bodyOutAt leaves 1 − this of it to see, more where its surface turns from the
+ * eye (its edges catch the light: the world's, brightened, nothing given off), and thins its outline with it.
+ */
+float gCloak = 0.0;
 
 void setupRay() {
   vec2 w = vWorld - uCam.xy;
@@ -253,17 +259,23 @@ void bodyOutAt(Surf s, vec2 base, float fogZ, float rim, vec3 rimCol, float alph
   float e = gEdge * edgeStrength() * (1.0 - s.a) * EDGE_ALPHA;
   if (s.a < 0.002 && e < 0.002) discard;
   vec3 col = vec3(0.0);
+  float shown = 1.0;
   if (s.a >= 0.002) {
     // Back to the world: normals by the inverse scale, points by the scale.
     vec3 N = normalize(normalize(s.n) / vec3(gScale.x, gScale.x, gScale.y));
     vec3 pos = rayAt(s.h) * vec3(gScale.x, gScale.x, gScale.y);
     col = shade(pos, N, s.alb, s.spec, s.gloss, 1.0) + s.emi;
     col += rimCol * pow(1.0 - clamp(N.z, 0.0, 1.0), 4.0) * rim;
+    if (gCloak > 0.0) {
+      float turn = 1.0 - clamp(N.z, 0.0, 1.0);
+      shown = min(1.0, 1.0 - gCloak + 0.55 * gCloak * turn * turn);
+      col *= 1.0 + 0.9 * gCloak * turn * turn;
+    }
     col = applyMist(warFogAt(col, base, fogZ), pos);
   }
-  float a = s.a * alpha;
-  // The outline thins in the weather's mist with the body it rings.
-  float ea = e > 0.0 ? e * alpha * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
+  float a = s.a * alpha * shown;
+  // The outline thins in the weather's mist with the body it rings (and under a cloak).
+  float ea = e > 0.0 ? e * alpha * (1.0 - 0.85 * gCloak) * mistTransmit(vec3(base, fogZ * 0.5)) : 0.0;
   outColor = vec4(col * a + EDGE_COL * ea, a + ea);
   // Depth (written by soldiers, dummies and dropped weapons: EntityDraw.depth): the body where it is
   // mostly opaque, the floor on its fringe and edge (gFringeZ), so what lies below shows through them.

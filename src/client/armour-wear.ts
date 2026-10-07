@@ -1,0 +1,155 @@
+/**
+ * What a body's armour shows now (rig/armour-draw.ts ArmourShown), kept per body by the soldiers system — so a body
+ * that falls keeps on what it wore, its corpse too: the armour it wore last while alive, as its look says (ARMOUR_LOOKS,
+ * by the item; client/looks/armour/), and what changes with the world and the sim:
+ *
+ * - its paints: the wearer's team colour, and — a ghillie's strips — the ground's under it, eased from one ground to
+ *   the next as it moves (client/looks/armour/ground.ts);
+ * - burning (a status whose look is fire): its embers while it burns, and the char it keeps after;
+ * - its loose pieces' sway: lagging the body as it starts and stops, swinging in the wind;
+ * - its lamp: steady, or (a blast vest) blinking faster as the trigger is held — and the trigger up in the fist;
+ * - a stealth suit's cloak: to an enemy, how much of it is hidden (client/looks/armour/cloak.ts `cloakOf`).
+ *
+ * Plain numbers, stepped once a frame; nothing allocates.
+ */
+import { clamp01, damp } from "../core/math";
+import { windAt, type WindNow } from "../sim/weather";
+import type { GameMap } from "../sim/game-map";
+import type { SimRules } from "../sim/state";
+import type { KnownSoldier } from "../sim/known";
+import { wornArmour } from "./looks/armour";
+import { groundTint } from "./looks/armour/ground";
+import type { ArmourLook } from "./looks/armour/types";
+import { statusLookOf } from "./looks/status-looks";
+import { suitRow } from "./looks/team-looks";
+import type { ArmourShown } from "./rig/armour-draw";
+import type { Rgb } from "./rig/skins";
+
+/** How fast the char comes on while it burns, and the embers follow the fire (1/s). */
+const CHAR_RATE = 0.12;
+const EMBER_RATE = 6;
+/** How far a body's start or stop throws its loose pieces (rad per m/s²), and the most they swing. */
+const LAG = 0.045;
+const SWING = 0.5;
+/** The wind's sway at a gust (rad) and its pace (rad/s). */
+const WIND = { sway: 0.16, rate: 1.7 } as const;
+
+const wind: WindNow = { x: 0, y: 0, speed: 0, gust: 0 };
+/** Faster than this (m/s) a stealth suit's wearer is on the move. */
+const MOVING = 0.4;
+
+/** What the wear reads of the match: its map (the ground under a ghillie) and its wind (a fringe's sway). */
+export interface WearWorld {
+  readonly map: GameMap;
+  readonly rules: Readonly<Pick<SimRules, "windX" | "windY">>;
+}
+
+/** Does `s` burn (a status whose look is fire)? */
+const burning = (s: Readonly<Pick<KnownSoldier, "status">>): boolean => s.status.some((x) => statusLookOf(x.id)?.body?.kind === "fire");
+
+export class ArmourWear implements ArmourShown {
+  /** The armour it wears (null: none). */
+  look!: ArmourLook;
+  worn = false;
+  team: Rgb = [0, 0, 0];
+  readonly ground: [number, number, number] = [0.3, 0.27, 0.2];
+  scorch = 0;
+  embers = 0;
+  led = 0;
+  armed = false;
+  cloak = 0;
+  swayPitch = 0;
+  swayRoll = 0;
+  suitRow = 0;
+  /** Its ground's colour known yet (the first frame takes it at once). */
+  private grounded = false;
+  private vx = 0;
+  private vy = 0;
+  private lagX = 0;
+  private lagY = 0;
+  private lastX = Number.NaN;
+  private lastY = Number.NaN;
+  /** A phase of its own for the wind's sway. */
+  private readonly seed: number;
+
+  constructor(id = 0) {
+    this.seed = (id * 0.618034) % 1;
+  }
+
+  /** What it shows, if it wears anything (rig/draw.ts SoldierLook.armour). */
+  get shown(): ArmourShown | null {
+    return this.worn ? this : null;
+  }
+
+  /** Taken off everything (a respawn: the body is new). */
+  reset(): void {
+    this.worn = false;
+    this.scorch = this.embers = this.cloak = this.led = 0;
+    this.armed = false;
+    this.grounded = false;
+    this.lastX = this.lastY = Number.NaN;
+    this.vx = this.vy = this.lagX = this.lagY = 0;
+  }
+
+  /**
+   * Soldier `s` this frame, alive, its body at (x, y) facing `facing` (world), its team's colour `team`, `snow` of
+   * lying snow round it, seen by an `enemy`: what it wears, its paints, its burning, its sway, its lamp, its cloak. A
+   * dead one's body keeps what it had (`follow` is not called).
+   */
+  follow(sim: WearWorld, s: KnownSoldier, x: number, y: number, facing: number, team: Rgb, time: number, dt: number, snow = 0, enemy = false): void {
+    const look = wornArmour(s);
+    if (!look) {
+      this.worn = false;
+      return;
+    }
+    if (!this.worn || this.look !== look) this.grounded = false;
+    this.look = look;
+    this.worn = true;
+    this.team = team;
+    this.suitRow = suitRow(look.suit);
+    this.led = look.led ?? 0;
+    const fire = burning(s);
+    if (dt > 0) {
+      this.embers = damp(this.embers, fire ? 1 : 0, EMBER_RATE, dt);
+      if (fire) this.scorch = clamp01(this.scorch + CHAR_RATE * dt);
+    }
+    if (look.ghillie) {
+      const settle = this.grounded ? look.ghillie.settle : 0;
+      groundTint(sim, x, y, look.ghillie.shade, this.ground, settle, dt, snow);
+      this.grounded = true;
+    }
+    this.stepSway(x, y, facing, sim, time, dt);
+    // A stealth suit, to an enemy: as much of it hidden as the sim leaves (still, or on the move), eased.
+    const st = look.stealth;
+    const target = st && enemy ? 1 - (Math.hypot(s.vx, s.vy) > MOVING ? st.moving : st.still) : 0;
+    this.cloak = dt > 0 ? damp(this.cloak, target, st?.rate ?? 8, dt) : this.cloak;
+  }
+
+  /** The loose pieces' sway: lagging the body's starts and stops (along and across its facing), and the wind's. */
+  private stepSway(x: number, y: number, facing: number, sim: WearWorld, time: number, dt: number): void {
+    if (dt <= 0) return;
+    if (Number.isNaN(this.lastX)) {
+      this.lastX = x;
+      this.lastY = y;
+    }
+    const vx = (x - this.lastX) / dt;
+    const vy = (y - this.lastY) / dt;
+    this.lastX = x;
+    this.lastY = y;
+    const ax = (vx - this.vx) / dt;
+    const ay = (vy - this.vy) / dt;
+    this.vx = damp(this.vx, vx, 20, dt);
+    this.vy = damp(this.vy, vy, 20, dt);
+    const c = Math.cos(facing);
+    const sn = Math.sin(facing);
+    const along = Math.max(-SWING, Math.min(SWING, (ax * c + ay * sn) * LAG));
+    const across = Math.max(-SWING, Math.min(SWING, (-ax * sn + ay * c) * LAG));
+    this.lagX = damp(this.lagX, along, 6, dt);
+    this.lagY = damp(this.lagY, across, 6, dt);
+    windAt(sim.rules, time, wind);
+    const blow = Math.min(1, 0.35 + wind.speed * 0.12 + wind.gust * 0.5);
+    const t = time * WIND.rate + this.seed * 6.283;
+    this.swayPitch = -this.lagX + WIND.sway * blow * Math.sin(t) * (0.6 + 0.4 * Math.sin(t * 0.37));
+    this.swayRoll = this.lagY + WIND.sway * blow * 0.7 * Math.sin(t * 1.31 + 1.7);
+  }
+}

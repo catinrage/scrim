@@ -62,6 +62,19 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     float fine = smoothstep(px * 1.5, px * 5.0, 0.0006);
     if (fine > 0.01) l.alb *= 1.0 + (vnoise(vec2(q.x + q.z, q.y - q.z * 0.7) * 1800.0) - 0.5) * 0.2 * fine;
 #endif
+  } else if (finish == FINISH_FABRIC) {
+    // Woven cloth (an armour's cordura, canvas, jute): its ripstop grid (\`grain\` cells a metre) of heavier threads
+    // and the fine crossing of the weave in each cell; only close up.
+#ifndef MODEL_HELD
+    vec2 w = vec2(q.x + q.z * 0.6, q.y - q.z * 0.6) * max(grain, 1.0);
+    float grid = smoothstep(px * 2.0, px * 5.0, 1.0 / max(grain, 1.0));
+    if (grid > 0.01) {
+      vec2 f = abs(fract(w) - 0.5);
+      float rip = smoothstep(0.36, 0.46, max(f.x, f.y));
+      float thread = sin(w.x * 25.13) * sin(w.y * 25.13) * smoothstep(px * 2.0, px * 5.0, 0.25 / max(grain, 1.0));
+      l.alb *= 1.0 + grid * (0.13 * rip + 0.07 * thread);
+    }
+#endif
   } else if (finish == FINISH_GLASS) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);

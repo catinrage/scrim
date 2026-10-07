@@ -56,10 +56,8 @@ import { blastPush, PUSH, pushVelocity, type BlastPush } from "../../sim/project
 import { blindness, isHeld, statusMod } from "../../sim/damage/status";
 import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
-import type { SimRead } from "../../sim/context";
 import { openFields, type Field } from "../../sim/forces/forces";
 import { HANDS, held, wielded } from "../../sim/items/inventory";
-import { boundOut, boundThrow } from "../../sim/items/throw";
 import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import { friendly as friendlyTo, type TeamsView } from "../../sim/teams/teams";
@@ -91,7 +89,6 @@ import { handsOn, handsOnMount, seatedHands } from "../mounts";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels, retractBarrels } from "../barrels";
-import { modelRow } from "../looks/models";
 import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
@@ -101,6 +98,9 @@ import { wornLight } from "../worn";
 import { clearCues, cueBody } from "../rig/cues";
 import type { KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
+import { drawnFor, inHands, wornRow } from "./soldier-hands";
+import { ArmourWear } from "../armour-wear";
+import { gaitStyleOf } from "../rig/gait-styles";
 
 /** A body nobody saw fall is laid down as one that fell this long ago (s): its fall is over. */
 const LONG_FALLEN = 60;
@@ -144,6 +144,9 @@ interface Body {
   // appended (the freeze grenade)
   /** Frozen solid (an ice look's `still`): the frame time its rig's clock stopped at (null: running). */
   stillAt: number | null;
+  // appended (the armours)
+  /** The armour it wears, as shown (client/armour-wear.ts): a fallen body keeps what it wore. */
+  armour: ArmourWear;
   // appended (Heist: the thief and the guard as characters)
   /** Its bearing, the work its hands are at, its load and its bonds (systems/body-state.ts). */
   state: BodyState;
@@ -154,32 +157,6 @@ export interface SoldierStats {
   hidden: number;
   corpses: number;
   flashlights: number;
-}
-
-/**
- * The item in a soldier's hands as the rig draws it: one with a look (an item without one is drawn as empty hands) —
- * with a riot shield in hand, the pistol held with it (the shield is the shields system's, on the off arm). One bound
- * to what it threw (sim/items/throw.ts: a rift dagger out there) is not in the hand until that is gone.
- */
-function inHands(sim: Pick<SimRead, "world">, s: KnownSoldier): ItemId | null {
-  const it = wielded(s);
-  if (!it || !lookOf(it.def)) return null;
-  const bound = boundThrow(ITEMS.get(it.def));
-  return bound && boundOut(sim, s.id, bound) ? null : it.def;
-}
-
-/** A switch's item as the rig draws it: a shield's, the pistol held with it (null: the shield alone, empty hands). */
-function drawnFor(sim: Pick<SimRead, "world">, s: KnownSoldier | undefined, id: ItemId): ItemId | null {
-  return ITEMS.find(id)?.shield ? (s ? inHands(sim, s) : null) : id;
-}
-
-/** The atlas row of what a soldier wears on its back for an item it carries (a minigun's ammo pack; 0: nothing). */
-function wornRow(s: KnownSoldier): number {
-  for (const it of s.items) {
-    const pack = lookOf(it.def)?.pack;
-    if (pack) return modelRow(pack);
-  }
-  return 0;
 }
 
 export function soldierSystem(): ClientSystem {
@@ -237,7 +214,7 @@ export function soldierSystem(): ClientSystem {
   /** Bodies gone from the state while they still showed: each fades where it stood, as the fog of war fades one. */
   const fading: { body: Body; soldier: KnownSoldier }[] = [];
 
-  const newBody = (rig: SoldierRig, seen: number, judged: boolean): Body => ({ rig, buf: bodyBuffers(), seen, judged, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState() });
+  const newBody = (rig: SoldierRig, seen: number, judged: boolean): Body => ({ rig, buf: bodyBuffers(), seen, judged, motion: corpseMotion(), shown: rig.pose, hand: null, mode: 0, lie: { x: 0, y: 0 }, melee: meleeRig(), lifted: null, blown: null, stillAt: null, state: bodyState(), armour: new ArmourWear(rig.id) });
   const bodyOf = (s: KnownSoldier): Body => {
     let b = bodies.get(s.id);
     if (!b) {
@@ -314,6 +291,7 @@ export function soldierSystem(): ClientSystem {
       }
       const b = bodyOf(s);
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
+      b.armour.reset();
       resetMotion(b.motion);
       b.blown = null;
       // Somewhere else now: seen or not is judged afresh there (how it showed where it fell does not follow it).
@@ -496,6 +474,7 @@ export function soldierSystem(): ClientSystem {
     look.heat = barrel?.heat ?? 0;
     look.worn = s.alive ? wornRow(s) : 0;
     look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
+    look.armour = b.armour.shown;
     return look;
   }
 
@@ -600,6 +579,7 @@ export function soldierSystem(): ClientSystem {
       if (f.body.seen < 0.02) fading.splice(i, 1);
     }
     restraints(ctx.sim, bound);
+    const me = ownSoldier(ctx.sim, ctx.localId);
     for (const s of ctx.sim.state.soldiers) {
       const b = settle(ctx, s, bodyOf(s));
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
@@ -612,6 +592,8 @@ export function soldierSystem(): ClientSystem {
       }
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
+      // What it wears over its kit (client/armour-wear.ts): kept on the body as it falls.
+      if (s.alive) b.armour.follow(ctx.sim, s, interp.x, interp.y, interp.angle, teamLook(teams, s.team)?.color ?? NO_PAINT, frame.time, frame.dt, ctx.weather.ground.snowCover, !!me && !friendlyTo(ctx.sim.state, me, s));
       const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
@@ -671,6 +653,7 @@ export function soldierSystem(): ClientSystem {
         bound: st.bound,
         boundFacing: st.boundFacing,
         scope: s.alive ? s.scope : 0,
+        gait: b.armour.shown ? gaitStyleOf(b.armour.look.gait) : undefined,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);
@@ -743,6 +726,7 @@ export function soldierSystem(): ClientSystem {
       look.crouch = 0;
       look.spin = look.heat = look.worn = 0;
       look.kit = null;
+      look.armour = body.armour.shown;
       drawSoldier(out, cam, body.shown, look, body.buf, frame.time, ORDER.corpse);
       stats.corpses++;
       shownCorpses.push(c.side.id);

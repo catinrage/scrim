@@ -6,6 +6,7 @@
  */
 import type { ItemId } from "../../sim/items/types";
 import type { Bearing } from "./bearing";
+import type { GaitStyle } from "./gait-styles";
 import { v3, type MutV3, type V3 } from "./vec";
 import type { RigCue, RigWork } from "./work";
 
@@ -109,6 +110,9 @@ export interface RigInput {
   // appended (the binoculars)
   /** The scope level it looks through (the sim's `Soldier.scope`; 0 or absent: none): a hold's `raised` spot (rig/holds.ts). */
   scope?: number;
+  // appended (the armours)
+  /** How heavily it walks (rig/gait-styles.ts: its armour's gait); absent: a soldier's stride. */
+  gait?: GaitStyle;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

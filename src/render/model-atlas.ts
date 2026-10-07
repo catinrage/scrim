@@ -13,7 +13,7 @@
  * A model's row: MODEL_HEADER texels, then PART_TEXELS per part.
  *   H0  part count, bore (the barrel's height over the grip), flags (bit 0: lies as a legacy weapon; bit 1: a vehicle's
  *       hull, reading its steering, embers, livery and scorch from uExtra[1] and [2]; bit 2: a fixture of the building,
- *       lit as the walls are — no rim light by night), the steps of the shader's loop over its parts (modelSteps: a
+ *       lit as the walls are — no rim light by night; a piece worn on a body sets both: ModelDef.dressed), the steps of the shader's loop over its parts (modelSteps: a
  *       step a part, a cluster's a step a tube)
  *   H1  bounds min x, y, z, bound radius (half the bounds' diagonal)
  *   H2  bounds max x, y, z, the reach from the origin (the farthest corner of the bounds: any turn stays inside it)
@@ -210,7 +210,7 @@ function putModel(out: Float32Array, m: ModelDef, row: number, more: number, mat
   const radius = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2;
   const legacy = m.rest?.legacy;
   const held = m.held;
-  out.set([m.parts.length, m.anchors?.bore ?? 0, (legacy ? 1 : 0) + (m.vehicle ? 2 : 0) + (m.fixture ? 4 : 0), modelSteps(m)], o);
+  out.set([m.parts.length, m.anchors?.bore ?? 0, (legacy ? 1 : 0) + (m.vehicle || m.dressed ? 2 : 0) + (m.fixture || m.dressed ? 4 : 0), modelSteps(m)], o);
   out.set([...b.min, radius], o + 4);
   out.set([...b.max, originReach(b)], o + 8);
   out.set([legacy?.mid ?? 0, m.rest?.roll ?? 0, legacy?.shadow[0] ?? 0, legacy?.shadow[1] ?? 0], o + 12);
