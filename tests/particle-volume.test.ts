@@ -6,6 +6,9 @@
 import { describe, expect, test } from "bun:test";
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { projectileLookOf } from "../src/client/looks";
+import { cloudLookOf } from "../src/client/looks/area-looks";
+import { smokePuffs } from "../src/client/systems/effects-clouds";
+import { PROJECTILES } from "../src/sim/content";
 import { SoldierRig } from "../src/client/rig/rig";
 import { BODY } from "../src/client/rig/body";
 import { VEIL } from "../src/client/smoke-veil";
@@ -41,16 +44,18 @@ describe("a volume of smoke is depth-tested at its top", () => {
     expect(over(0.2, 0.3, s.top)).toBe(false);
   });
 
-  test("a rocket's trail at the height of the tube: thin at birth it veils the body below the shoulders, swollen the whole soldier", () => {
+  test("a rocket's trail: its wisp at the nozzle veils the body below the shoulders; its smoke, a grenade's puffs, the whole soldier", () => {
     const s = standing();
-    const smoke = projectileLookOf("rpg-rocket")!.motor!.smoke!;
+    const wisp = projectileLookOf("rpg-rocket")!.motor!.smoke!;
     const z = BODY.shoulderHeight;
-    // Born thin: over the chest, under the head.
-    expect(over(z, smoke.size, s.shoulders - 0.1)).toBe(true);
-    expect(over(z, smoke.size, s.top)).toBe(false);
-    // Half swollen and on: over all of it.
-    expect(over(z, (smoke.size + smoke.sizeEnd) / 2, s.top)).toBe(true);
-    expect(over(z, smoke.sizeEnd, s.top)).toBe(true);
+    // The wisp at the nozzle, at the height of the tube: over the chest, under the head.
+    expect(over(z, wisp.size, s.shoulders - 0.1)).toBe(true);
+    expect(over(z, wisp.size, s.top)).toBe(false);
+    // Its trail is smoke in the sim, drawn with a smoke grenade's puffs (client/systems/effects-clouds.ts): a puff of
+    // it swollen covers the whole soldier standing in it, as a grenade's cloud does.
+    const trail = PROJECTILES.get("rpg-rocket").trail!;
+    const puffs = smokePuffs(1, 2, { radius: trail.radius, density: 1 }, [], cloudLookOf({ def: trail.area }).puffs);
+    expect(puffs.some((p) => over(p.z, p.size, s.top))).toBe(true);
   });
 
   test("never lifted to a wall's top (a puff behind a wall stays under it); one above it is drawn where it is", () => {

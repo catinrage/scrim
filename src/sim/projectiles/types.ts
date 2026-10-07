@@ -141,6 +141,31 @@ export interface ProjectileDef {
    * knocked out of the air, spent, without going off. Absent: rounds pass it by, as ever.
    */
   readonly intercept?: InterceptKind;
+  // appended (a rocket's smoke: sim/projectiles/trail.ts)
+  /** The smoke it leaves along its path in flight — smoke in the sim, as a smoke grenade's; none when absent. */
+  readonly trail?: SmokeTrailDef;
+}
+
+/**
+ * A puff of smoke laid where something fired or flew (sim/projectiles/trail.ts): an area of `area` — one that hides,
+ * by smoke's rules (content/areas.ts ROCKET_SMOKE_AREA) — `radius` m across once swollen, lasting `life` s (thinning
+ * over its area's `fade` at the end).
+ */
+export interface SmokePuffDef {
+  readonly area: AreaId;
+  readonly radius: number;
+  readonly life: number;
+}
+
+/**
+ * The smoke a rocket leaves along its path (sim/projectiles/trail.ts): a puff every `every` m it flies, over its
+ * first `reach` m — reach / every puffs a rocket at most —, each as `SmokePuffDef` says; over its first `near.reach`
+ * m, by the launcher, thicker: `near.radius` and `near.life`.
+ */
+export interface SmokeTrailDef extends SmokePuffDef {
+  readonly every: number;
+  readonly reach: number;
+  readonly near?: { readonly reach: number; readonly radius: number; readonly life: number };
 }
 
 /**
