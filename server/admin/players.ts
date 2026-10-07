@@ -14,8 +14,8 @@ import { players } from "../../src/sim/summons/bond";
 import { teamDef } from "../../src/sim/teams/teams";
 import type { AdminHost } from "./host";
 
-/** The soldiers of the match that are bots (no summon), in roster order. */
-export const botsOf = (sim: Sim): Soldier[] => players(sim.state).filter((s) => s.isBot);
+/** The soldiers of the match that are bots (no summon), in roster order — not a body a bot keeps for a player who is away: that one is the player's. */
+export const botsOf = (sim: Sim): Soldier[] => players(sim.state).filter((s) => s.isBot && s.away !== true);
 
 /** One of a list of things with a name, by `#n` (`id`), or its name — whole first, then its start where only one has it. */
 function pick<T>(list: readonly T[], text: string, name: (t: T) => string, id: (t: T) => number, what: string): T | string {
@@ -103,7 +103,7 @@ export function fitBots(host: AdminHost): { readonly added: number; readonly rem
   let added = 0;
   let removed = 0;
   sim.state.teams.forEach((_, team) => {
-    const people = players(sim.state).filter((s) => s.team === team && !s.isBot).length;
+    const people = players(sim.state).filter((s) => s.team === team && (!s.isBot || s.away === true)).length;
     const want = Math.min(MAX_BOTS_PER_TEAM, Math.max(0, (host.seats[team] ?? 0) - people));
     let bots = botsOf(sim).filter((s) => s.team === team);
     while (bots.length > want) {

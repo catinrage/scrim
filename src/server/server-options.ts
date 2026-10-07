@@ -6,7 +6,15 @@ import type { ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
 import type { Replay, ReplayRecipe } from "../sim/replay";
 import type { Sim } from "../sim/sim";
+import type { HoldOptions } from "./holding";
 import type { SeatView, ShareFilter } from "./seat";
+
+/**
+ * What a host answers a client that says it is ready (`ServerOptions.seated`): the soldier its player is from now on
+ * (-1: none); why not, in words its player can read — nothing was done, it waits on —; or that it watches, with a
+ * side (-1: none), and — `later` — is to be asked again, to play, until its mode lets it in.
+ */
+export type Seated = number | { readonly refused: string } | { readonly watches: number; readonly later?: boolean };
 
 export interface ServerOptions {
   /** What each client is sent of the whole (server/seat.ts); default: everything. */
@@ -23,9 +31,10 @@ export interface ServerOptions {
    * between two ticks — and answer the soldier it is from now on (-1: none). Absent: a ready client keeps the soldier
    * its seat was made with. `side`: the side it asked for (net/protocol.ts `ReadyMessage.side`, as it came: a
    * client's own word); one that is not given is answered `{ refused }` — why, in words its player can read — with
-   * nothing done: the client waits on, and is told.
+   * nothing done: the client waits on, and is told. `watch`: it asks to watch, not to play (`ReadyMessage.watch`); a
+   * host may answer that it watches all the same (a late joiner: `Seated`).
    */
-  readonly seated?: (seat: SeatView, sim: Sim, side?: unknown) => number | { readonly refused: string };
+  readonly seated?: (seat: SeatView, sim: Sim, side?: unknown, watch?: boolean) => Seated;
   /** What the server says of itself in its hello (a server elsewhere: its name, its map's hash, its players). */
   readonly info?: () => ServerInfo;
   /** How a state travels after the first: a patch against the last one sent (the default), or whole every time. */
@@ -99,4 +108,16 @@ export interface ServerOptions {
   readonly console?: (seat: SeatView, request: ConsoleRequest) => void;
   /** The server's cheats are on (`sv.cheats`): a guest may use the sandbox's tools too, where the mode has them (server/acting.ts). Absent: never. */
   readonly cheats?: () => boolean;
+  // appended (M8b: people come and go — server/people.ts, server/holding.ts)
+  /**
+   * Seats outlive their links: a client whose link drops keeps its seat for `hold.seconds`, its body its mode's
+   * meanwhile (sim/presence.ts), and has it again when it comes back with the word its hello gave it
+   * (`MatchServer.resume`). It needs the host's dice (`random`: a word nobody can guess). Absent: a link that closes
+   * is gone at once.
+   */
+  readonly hold?: HoldOptions;
+  /** A client's link dropped and its seat is held for it (a host's log). Called between two ticks, before its body is handed over. */
+  readonly dropped?: (seat: SeatView, sim: Sim) => void;
+  /** A client has the seat it had again, on another link: `seat` is its record from now on (the same number), `was` the one before. */
+  readonly resumed?: (seat: SeatView, was: SeatView, sim: Sim) => void;
 }

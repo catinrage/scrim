@@ -1,6 +1,7 @@
 /**
  * `status`, as CS2's (server/admin/): the server — its name, its build, where it listens —, its match — the map, the
- * mode, the score, the time —, and who plays: each client's number, name, side, ping and loss, and the bots. Its
+ * mode, the score, the time —, and who plays: each client's number, name, side, ping and loss — one whose link
+ * dropped with how long its seat is held yet, one who watches with the side it watches with —, and the bots. Its
  * clients' addresses are for its operator alone: a guest's `status` has none.
  */
 import { BUILD, buildLabel } from "../../src/core/build-info";
@@ -39,6 +40,13 @@ function timeOf(sim: Sim): string {
   return `match ${match.match}, ${clock(matchElapsed(st.time, match))} played${Number.isFinite(left) ? `, ${clock(left)} left` : ""}${match.phase === "over" ? " (over)" : ""}`;
 }
 
+/** How a client that watches is said: with its side, and whether it plays once its mode lets it in. */
+function watchingAs(sim: Sim, seat: { readonly side?: number; readonly later?: boolean }): string {
+  const side = seat.side ?? -1;
+  const team = side >= 0 && sim.state.teams[side] ? ` with ${teamDef(sim.state, side).name}` : "";
+  return `watching${team}${seat.later ? " until it may play" : ""}`;
+}
+
 /** Print the server's status (see the header). */
 export function printStatus(c: AdminContext): void {
   const { host, caller } = c;
@@ -54,16 +62,22 @@ export function printStatus(c: AdminContext): void {
   c.row("map", `${mapById(host.map).name} (${host.map}) · ${mode.name} (${mode.id})`);
   c.row("score", scoreOf(sim));
   c.row("time", `${timeOf(sim)}${match.timeScale === 0 ? " · paused" : ""}`);
-  const people = match.joined.filter((s) => !s.waiting).length;
+  const people = match.joined.filter((s) => !s.waiting && !s.watcher).length;
+  const watching = match.joined.filter((s) => s.watcher).length;
+  const joining = match.joined.filter((s) => s.waiting).length;
+  const held = match.held;
   const bots = botsOf(sim);
-  c.row("players", `${people} playing, ${match.clients - people} joining, ${bots.length} bots · ${settings.maxPlayers} at most${settings.password !== "" ? " · a password is asked" : ""}`);
+  const others = `${watching > 0 ? `, ${watching} watching` : ""}${held > 0 ? ` (${held} away, seats held)` : ""}`;
+  c.row("players", `${people} playing${others}, ${joining} joining, ${bots.length} bots · ${settings.maxPlayers} at most${settings.password !== "" ? " · a password is asked" : ""}`);
   c.head(`#  name · side · ping · loss${addresses ? " · address" : ""}`);
   for (const seat of match.joined) {
     const soldier = seat.soldier >= 0 ? sim.soldier(seat.soldier) : undefined;
-    const side = seat.waiting ? "joining" : soldier ? teamDef(sim.state, soldier.team).name : "watching";
+    const side = seat.waiting ? "joining" : seat.watcher ? watchingAs(sim, seat) : soldier ? teamDef(sim.state, soldier.team).name : "watching";
     const ping = match.pingOf(seat);
     const loss = Math.round(match.lossOf(seat) * 100);
-    const facts = [`${JSON.stringify(seat.name ?? "")}${seat.operator ? " (operator)" : ""}${caller.seat === seat ? " (you)" : ""}`, side, ping === null ? "– ms" : `${ping} ms`, `${loss} %`];
+    // (A seat held for a link that dropped: how long yet — "Ada · link lost, held 87 s".)
+    const link = seat.away ? [`link lost, held ${Math.max(0, Math.ceil(seat.held ?? 0))} s`] : [ping === null ? "– ms" : `${ping} ms`, `${loss} %`];
+    const facts = [`${JSON.stringify(seat.name ?? "")}${seat.operator ? " (operator)" : ""}${caller.seat === seat ? " (you)" : ""}`, side, ...link];
     if (addresses) facts.push(host.addressOf(seat));
     c.row(`#${seat.id}`, facts.join(" · "));
   }

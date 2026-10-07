@@ -17,6 +17,9 @@ export interface ServerSettings {
   cheats: boolean;
   idle: "pause" | "run";
   restartAfter: number;
+  // appended (M8b: a seat that outlives its link)
+  /** Seconds a dropped player's seat is kept for it to come back (`sv.reconnect_time`; 0: none is). */
+  reconnectTime: number;
 }
 
 /** Who runs a line: what the log calls it, whether it runs the server, and — a client's — its seat. */

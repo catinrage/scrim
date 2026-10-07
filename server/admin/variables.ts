@@ -2,7 +2,8 @@
  * The server's variables as its console reads and sets them (src/server/admin/defs.ts: the registry):
  *
  * - **`sv.*`**, the server's own settings (`AdminHost.settings`): its name, its password, the most players, its
- *   cheats, whether an empty match waits, how long a match that stands waits — each live, told to the clients where
+ *   cheats, whether an empty match waits, how long a match that stands waits, how long a dropped player's seat is
+ *   kept — each live, told to the clients where
  *   they show it; and those set only as it starts (its token, its ports, its pages …), printed and refused.
  * - **`bot.*`**: how many soldiers the match keeps (`bot.quota`: bots come and go) and how well they fight.
  * - **`mp.*`**, a match rule each (sim/match-rules/): a field of the rules changes at once (`setRules`); a knob of the
@@ -17,6 +18,7 @@ import { numberOf } from "../../src/server/admin/words";
 import { BOT_DIFFICULTIES } from "../../src/sim/content";
 import { formatRule, knobIn, offered, parseRule, ruleById, ruleNow, ruleTakes, ruleText, ruleValue, takesOf, type MatchRuleDef, type RuleValue } from "../../src/sim/match-rules";
 import { modeById } from "../../src/sim/teams/modes";
+import { MAX_RECONNECT_S } from "../config";
 import type { AdminContext } from "./console";
 import type { AdminHost } from "./host";
 import { fitBots, quotaSeats } from "./players";
@@ -100,6 +102,15 @@ const OWN: Readonly<Record<string, Own>> = {
       if (n === null || n < 0 || n > 3600) return c.fail(`sv.restart_after takes seconds, 0 to 3600: "${text}" is none.`);
       c.host.settings.restartAfter = n;
       settled(c, "sv.restart_after", `${n} s`, "a match that ends and stands starts over after it");
+    },
+  },
+  "sv.reconnect_time": {
+    get: (h) => `${h.settings.reconnectTime} s`,
+    set(c, text) {
+      const n = numberOf(text);
+      if (n === null || n < 0 || n > MAX_RECONNECT_S) return c.fail(`sv.reconnect_time takes seconds, 0 to ${MAX_RECONNECT_S}: "${text}" is none.`);
+      c.host.settings.reconnectTime = n;
+      settled(c, "sv.reconnect_time", `${n} s`, n > 0 ? "a player whose connection drops keeps its place that long" : "a player whose connection drops has left");
     },
   },
   "sv.admin_token": startup((h) => (h.config.adminToken === "" ? "none (nobody is the operator; no rcon)" : "set")),

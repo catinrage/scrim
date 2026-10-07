@@ -107,6 +107,23 @@
  * changes (`server`: its name, its cheats). A hello may carry the server's
  * password (`JoinMessage.password`): a server that has one refuses a client
  * without it, as it refuses an address its operator banned.
+ *
+ * **A seat outlives its link** (M8b: server/holding.ts). Where the server
+ * holds seats, its hello gives the client a word (`resume`) and says how long
+ * its seat is kept once its link drops (`hold`, s). A client that comes back
+ * says its `hello` with that word: refused (`resume`: its place was not kept)
+ * or let back into its seat — the server's `hello` follows as to anyone, the
+ * match whole as its player may know it, who it is, `resumed`, and a new word
+ * (the one it came with is void). A word names one seat of one match, and is
+ * never written to a log.
+ *
+ * **Watching** (D23). A `ready` may ask to watch instead of to play
+ * (`watch`), with the side to watch with where the mode's watchers know what
+ * a side knows (sim/teams/modes.ts `watchers`: the client has the mode too).
+ * One who comes late into a mode whose late joiners watch is put there too,
+ * with the side it will play for, and plays when the mode lets it in. A
+ * watcher has no soldier (`you` −1) and is told that it watches, and with
+ * which side (`watch`: the hello's, or a state's beside `you`).
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -120,9 +137,10 @@ import type { StatePatch } from "./delta";
  * pick — a `ready` names a side, `sides`. 5: every player's round trip — `echo`, `echoed`, `latency`. 6: a patch says
  * which of its fields rest, and several ticks are stepped one by one — net/delta.ts. 7: states as datagrams — a
  * state's `count`, `from` and `said`; a command's `have`, `heard`, `lost` and `waits`. 8: the dead's `watch`. 9: the
- * server's console — `console` both ways, `say`, `server`; a hello's `password`.)
+ * server's console — `console` both ways, `say`, `server`; a hello's `password`. 10: a seat that outlives its link —
+ * a hello's `resume`, `hold` and `resumed`, a client's `resume` — and watchers: a `ready` that watches, `watch`.)
  */
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -194,6 +212,9 @@ export interface ReadyMessage {
    * choice — the side with fewer people, then fewer bodies.
    */
   readonly side?: number;
+  // appended (M8b: watching — see the header)
+  /** Its player asks to watch, not to play (`side`: the side to watch with, where the mode's watchers know a side's alone). */
+  readonly watch?: true;
 }
 
 /** The answer to the server's `echo` (see the header): the key it brought, sent back at once. */
@@ -246,6 +267,9 @@ export interface JoinMessage {
   // appended (M9: the server's console — `sv.password`)
   /** The server's password, on a server that has one (its operator's `sv.password`): without it a client is refused. */
   readonly password?: string;
+  // appended (M8b: a seat that outlives its link — see the header)
+  /** The word the server's hello gave it (`HelloMessage.resume`): it asks for the seat it had, not for a new one. */
+  readonly resume?: string;
 }
 
 /** Why a server would not let a client in. */
@@ -266,7 +290,10 @@ export type RefusalReason =
   /** Its address is banned from the server (`ban`). */
   | "banned"
   /** Its address sent too many wrong words (a token, a password) of late: refused a while. */
-  | "locked";
+  | "locked"
+  // appended (M8b: a seat that outlives its link)
+  /** The seat it asks for again was not kept: its time ran out, the match started again, or the word is nobody's. */
+  | "resume";
 
 /** A server's door would not let the client in: why, in words the player can read. The link closes after it. */
 export interface RefusedMessage {
@@ -339,6 +366,15 @@ export interface HelloMessage {
   // appended (M9: the team pick)
   /** How the match's sides stand, to a client that waits (see the header); absent: the server says nothing of them — it seats whoever is ready. */
   readonly sides?: SidesInfo;
+  // appended (M8b: a seat that outlives its link, watchers — see the header)
+  /** The word to come back with should the link drop (absent: the server holds no seat for this client — a link that drops is gone). */
+  readonly resume?: string;
+  /** How long the seat is kept for a client whose link dropped (s): as long as it is worth trying again. */
+  readonly hold?: number;
+  /** The client has the seat it had: this is its match again, whole, after a link that dropped. */
+  readonly resumed?: true;
+  /** It watches (`you` −1), with this side (-1: none — it may know what anyone who watches may). Absent: it does not. */
+  readonly watch?: number;
 }
 
 /** The match after a tick, or after something else changed it (see the header). */
@@ -380,6 +416,9 @@ export interface StateMessage {
   readonly from?: number;
   /** The events the client was sent before the first of `events`: that one's number. Absent: they follow the last state's. */
   readonly said?: number;
+  // appended (M8b: watchers — see the header)
+  /** With `you`: the client watches from now on (`you` −1), with this side (-1: none). Absent: it plays, or nothing changed. */
+  readonly watch?: number;
 }
 
 /** The match's pace changed. */

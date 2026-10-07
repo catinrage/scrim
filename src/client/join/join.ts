@@ -17,8 +17,21 @@
  *   game does not have. After it has joined, the same hearer is told when the
  *   link is lost — the server closed it, or it broke.
  *
- * Nothing is tried again: whoever asked decides (the session's failure
- * screen offers it: client/session).
+ * A join that failed is not tried again: whoever asked decides (the
+ * session's failure screen offers it: client/session).
+ *
+ * **A match's link that drops** is another matter (docs/plan M8.8; CS the
+ * yardstick). Where the server holds seats (its hello gave a word:
+ * net/protocol.ts) and the link broke — or the server, which speaks all
+ * along, has said nothing for `SILENT_MS`, whatever the socket says —, the
+ * client comes back by itself: a new link, a hello with the word, again every
+ * `RETRY_MS` for as long as the seat is held — the driver says how that
+ * stands, for whoever shows it (client/replica-driver.ts `trouble`:
+ * "Connection lost · reconnecting 12 s"). The server's hello there is the
+ * match again, whole, into the same replica (`relink`): the game goes on.
+ * Told that its place was not kept, or the time over, the hearer is told once
+ * (`failed`, kind "dropped"). A link the client closed itself (it left) or the
+ * server closed for cause is never come back on.
  *
  * **The link's two lanes.** Where this client has a datagram socket to give
  * the link (`JoinEnv.datagrams`: the desktop app's, a headless client's) its
@@ -30,18 +43,18 @@
  */
 import { MAPS } from "../../maps";
 import { serverUrl, shownAddress } from "../../net/address";
-import { conditionedEnd } from "../../net/conditioned";
-import { LaneClient, type DatagramSocket } from "../../net/lane";
-import { GOODBYE, type Closing, type Lane, type LaneStats, type LinkEnd } from "../../net/link";
-import { PROTOCOL, type ClientMessage, type HelloMessage, type JoinMessage, type RefusedMessage, type ServerInfo, type ServerMessage } from "../../net/protocol";
-import { CLOSE, wsClient } from "../../net/ws-link";
+import type { DatagramSocket } from "../../net/lane";
+import type { Closing, Lane } from "../../net/link";
+import { PROTOCOL, type HelloMessage, type RefusedMessage, type ServerInfo } from "../../net/protocol";
+import { CLOSE, dropped } from "../../net/ws-link";
 import { contentHash } from "../../sim/content";
 import { hashValue } from "../../sim/hash";
 import { parseMap } from "../../sim/map-parser";
 import type { MapData, MapDef } from "../../sim/map-types";
 import type { MatchOpener } from "../listen";
-import { lagLink, type LagOptions } from "../net/lag";
+import type { LagOptions } from "../net/lag";
 import { ReplicaDriver } from "../replica-driver";
+import { serverLink, Tap, type JoinLink } from "./link";
 
 /** What kind of thing went wrong (the failure screen's mark; a test's handle). */
 export type JoinFailureKind =
@@ -63,7 +76,10 @@ export type JoinFailureKind =
   /** The server's operator put this client out (`kick`, `ban`): its words. */
   | "kicked"
   /** The server is changing its map (`changelevel`): the session joins it again at once (client/session/session.ts). */
-  | "changing";
+  | "changing"
+  // appended (M8b: a seat that outlives its link)
+  /** The match's link dropped and its seat could not be had again — the time ran out, or the server did not keep it. */
+  | "dropped";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -121,8 +137,7 @@ export interface JoinHearers {
   failed(why: JoinFailure): void;
 }
 
-/** A link's client end, with what a socket knows beside: whether anybody ever answered. */
-export type JoinLink = LinkEnd<ClientMessage | JoinMessage, ServerMessage | RefusedMessage> & { readonly connected?: boolean };
+export type { JoinLink } from "./link";
 
 export interface JoinEnv {
   /** How the link to a socket's address is made (default: a WebSocket). A test hands in its own. */
@@ -147,10 +162,11 @@ export interface JoinEnv {
    * this client has none, and both lanes travel on the WebSocket.
    */
   readonly datagrams?: (url: string) => DatagramSocket | null;
+  // appended (M8b: a link that drops — see the header)
+  /** How long after a try to come back that failed the next is made (ms; default RETRY_MS). */
+  readonly retryMs?: number;
 }
 
-/** How often a lane keeps its time (net/lane.ts `tick`), ms. */
-const LANE_BEAT_MS = 100;
 
 /** An attempt under way, or a match joined. */
 export interface Joining {
@@ -162,6 +178,13 @@ export interface Joining {
 
 /** How long a server has to answer a hello (ms): a socket that never opens is given up on, not waited for. */
 export const ANSWER_WAIT_MS = 12_000;
+/** A server that has said nothing for this long has lost its link (ms: client/replica-driver.ts `quiet`): the client comes back on another. */
+export const SILENT_MS = 4000;
+/** How often that is looked at (ms). */
+const LISTEN_EVERY_MS = 250;
+/** Coming back: how long a try has to be answered, and how long after one that failed the next is made (ms). */
+export const ATTEMPT_WAIT_MS = 4000;
+export const RETRY_MS = 1000;
 
 const timeout = (fn: () => void, ms: number): (() => void) => {
   const timer = setTimeout(fn, ms);
@@ -178,6 +201,7 @@ const REFUSAL_TITLE: Readonly<Record<RefusedMessage["reason"], string>> = {
   password: "Password needed",
   banned: "Banned",
   locked: "Too many tries",
+  resume: "Your place was not kept",
 };
 
 /** What a refusal means when the server's own words did not arrive (its close says which it was: server/door.ts). */
@@ -190,6 +214,7 @@ const REFUSAL_WORDS: Readonly<Record<RefusedMessage["reason"], string>> = {
   password: "The server asks for a password: type it under Join a server.",
   banned: "This address is banned from the server.",
   locked: "Too many wrong passwords from here: try again in a few minutes.",
+  resume: "The server did not keep your place in the match: you were away too long, or the match started again.",
 };
 
 /** A refusal as the player is told it: the server's own words. */
@@ -198,8 +223,17 @@ export function refusalFailure(refused: RefusedMessage): JoinFailure {
   return { kind: version ? "version" : "refused", title: REFUSAL_TITLE[refused.reason] ?? "Refused", message: refused.message };
 }
 
+/** What a player is told whose link dropped and did not come back while its seat was held. */
+export const GAVE_UP: JoinFailure = { kind: "dropped", title: "Connection lost", message: "The connection to the server was lost, and it did not come back in time. Your place in the match is gone." };
+
 /** What a guest is told when the game it was in went with its host. */
 export const HOST_ENDED: JoinFailure = { kind: "ended", title: "The host ended the game", message: "The player who hosted it has left, and the game went with them." };
+
+/** The refusal a link was closed for, when its words were lost on the way: the close still says which it was (null: it does not). */
+function refusedBy(why: Closing): RefusedMessage | null {
+  const reason = why.reason as RefusedMessage["reason"];
+  return why.code === CLOSE.Refused && Object.hasOwn(REFUSAL_WORDS, reason) ? { t: "refused", reason, message: REFUSAL_WORDS[reason] } : null;
+}
 
 /** A link that closed, as the player is told it; `joined`: the match had begun. */
 export function closedFailure(why: Closing, joined: boolean): JoinFailure {
@@ -213,8 +247,8 @@ export function closedFailure(why: Closing, joined: boolean): JoinFailure {
   if (why.code === CLOSE.Broken) return { kind: "closed", title: "Connection lost", message: joined ? "The connection to the server was lost." : "The connection was lost before the match began." };
   if (why.code === CLOSE.Refused) {
     // (Its words were lost on the way: the close still says which refusal it was.)
-    const reason = why.reason as RefusedMessage["reason"];
-    return Object.hasOwn(REFUSAL_WORDS, reason) ? refusalFailure({ t: "refused", reason, message: REFUSAL_WORDS[reason] }) : { kind: "refused", title: "Refused", message: "The server would not let this game in." };
+    const said = refusedBy(why);
+    return said ? refusalFailure(said) : { kind: "refused", title: "Refused", message: "The server would not let this game in." };
   }
   return { kind: "closed", title: "Server closed", message: `The server closed the connection${why.reason ? `: ${why.reason}` : "."}` };
 }
@@ -231,52 +265,11 @@ export function judgeServer(hello: HelloMessage, maps: readonly MapDef[]): { rea
   return { map };
 }
 
-const ON_THE_STREAM: LaneStats = { datagrams: false, lossIn: Number.NaN, lossOut: Number.NaN, sent: 0, taken: 0, bad: 0, again: 0, flood: 0, large: 0 };
-
-/** The driver's end of the link: everything goes through, but what arrives is looked at first (`joinServer`), and a close by the game is known to be one. */
-class Tap implements LinkEnd<ClientMessage, ServerMessage> {
-  handler: ((message: ServerMessage, lane: Lane) => void) | null = null;
-
-  constructor(
-    private readonly end: JoinLink,
-    private readonly leaving: () => void,
-  ) {}
-
-  get open(): boolean {
-    return this.end.open;
-  }
-
-  get datagrams(): boolean {
-    return this.end.datagrams === true;
-  }
-
-  /** How the link's unreliable lane is doing (one with no lane of its own is on the stream, and counts nothing). */
-  lane(): LaneStats {
-    return this.end.lane?.() ?? ON_THE_STREAM;
-  }
-
-  send(message: ClientMessage, lane?: Lane): void {
-    this.end.send(message, lane);
-  }
-
-  receive(handler: (message: ServerMessage, lane: Lane) => void): void {
-    this.handler = handler;
-  }
-
-  onClose(handler: (why: Closing) => void): void {
-    this.end.onClose(handler);
-  }
-
-  close(why: Closing = GOODBYE): void {
-    this.leaving();
-    this.end.close(why);
-  }
-}
-
 /** Join the server at `request.address` (see the header). The hearers are called later, never inside this call. */
 export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv = {}): Joining {
   const url = serverUrl(request.address);
   const later = env.later ?? timeout;
+  const now = env.now ?? ((): number => performance.now());
   let over = false;
   /** One word to whoever asked, once; `after`: what to do once it is said. */
   const fail = (why: JoinFailure): void => {
@@ -288,49 +281,19 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     later(() => fail({ kind: "address", title: "Not an address", message: `"${request.address.trim()}" is not a server's address. Type its host and, when it is not the usual one, its port: 192.168.1.20, or my-host:4500.` }), 0);
     return { url: null, cancel: () => void (over = true) };
   }
-  const stream: JoinLink = env.link ? env.link(url) : wsClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(url);
-  // A lane of its own for what may be lost, where this client has a socket for it (see the header): kept in time by a
-  // beat of its own, for as long as the link is open.
-  const carrier = env.datagrams?.(url) ?? null;
-  const laned = carrier ? new LaneClient<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>(stream, carrier, env.now ?? (() => performance.now())) : null;
-  if (laned) {
-    let off: () => void = () => {};
-    const beat = (): void => {
-      if (!laned.open) return;
-      laned.tick();
-      off = later(beat, LANE_BEAT_MS);
-    };
-    off = later(beat, LANE_BEAT_MS);
-    laned.onClose(() => off());
-  }
-  // (The link with its lane is the link; whether anybody ever answered is still the WebSocket's to say.)
-  const socket: JoinLink =
-    laned === null
-      ? stream
-      : {
-          get open() {
-            return laned.open;
-          },
-          get datagrams() {
-            return laned.datagrams;
-          },
-          get connected() {
-            return stream.connected;
-          },
-          lane: () => laned.lane(),
-          send: (message, lane) => laned.send(message, lane),
-          receive: (handler) => laned.receive(handler),
-          onClose: (handler) => laned.onClose(handler),
-          close: (why) => laned.close(why),
-        };
-  // (A link asked to take time: both its ways wait on this end, on the clock the driver keeps.)
-  const lag = request.net ? lagLink(request.net) : null;
-  const end: JoinLink = lag ? conditionedEnd(socket, { ...(lag.up ? { out: lag.up } : {}), ...(lag.down ? { in: lag.down } : {}), ...(lag.lanes ? { lanes: lag.lanes } : {}), ...(lag.seed !== undefined ? { seed: lag.seed } : {}) }, { now: env.now ?? (() => performance.now()), later }) : socket;
   const maps = env.maps ?? MAPS;
   let joined = false;
-  let refused: RefusedMessage | null = null;
   let parsed: MapData | null = null;
-  const tap = new Tap(end, () => void (over = true));
+  /** The link in use — the one the match came by, or the one being tried after it dropped (null: none, between two tries). */
+  let current: JoinLink | null = null;
+  /** The link dropped, and the client is coming back (see the header): since when (ms), and how long its seat is held (s). */
+  let away: { readonly since: number; readonly hold: number } | null = null;
+  const first = serverLink(url, request.net, env, later);
+  const tap = new Tap(first, () => {
+    over = true;
+    // (A try under way to come back is given up with the game.)
+    if (current && current !== first) current.close();
+  });
   const driver = new ReplicaDriver(tap, {
     map: () => {
       if (!parsed) throw new Error("The server's hello named no map this game has");
@@ -340,63 +303,134 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     timed: env.timed !== false,
     ...(env.now ? { now: env.now } : {}),
   });
-  const answered = later(() => {
-    if (joined || over) return;
-    const silent: JoinFailure = end.connected === false ? unreachable(url) : { kind: "closed", title: "No answer", message: `The server at ${shownAddress(url)} did not answer in time.` };
-    fail(silent);
-    end.close();
-  }, env.answerWaitMs ?? ANSWER_WAIT_MS);
-  end.onClose((why) => {
-    answered();
-    if (over) return;
-    // Refused: the server's own words. Never answered: nobody is there. Else the link was lost.
-    fail(refused ? refusalFailure(refused) : !joined && end.connected === false ? unreachable(url) : closedFailure(why, joined));
-  });
-  end.receive((message, lane) => {
-    if (over) return;
-    if (!joined) {
+
+  /** The match's link is gone (`why`): its seat is held, and the client comes back for it — or it is over, and said. */
+  const drop = (why: Closing): void => {
+    if (over || away) return;
+    current = null;
+    // (One that still waits to be let in has no seat to come back to: the server holds none for it.)
+    if (driver.word === null || driver.hold <= 0 || driver.waiting || !dropped(why.code)) return fail(closedFailure(why, true));
+    away = { since: now(), hold: driver.hold };
+    driver.reconnecting = { since: now(), hold: driver.hold };
+    again(0);
+  };
+  /** Try once more in `ms` — or give up: the seat's time is over. */
+  const again = (ms: number): void => {
+    later(() => {
+      if (over || !away || current) return;
+      if (now() - away.since >= away.hold * 1000) return fail(GAVE_UP);
+      // (The word of the seat, as the server last gave it: never shown, never logged.)
+      open(serverLink(url, request.net, env, later), driver.word);
+    }, ms);
+  };
+
+  /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
+  const greeted = (end: JoinLink, message: HelloMessage, lane: Lane): void => {
+    const judged = judgeServer(message, maps);
+    if (judged.failed) {
+      fail(judged.failed);
+      end.close();
+      return;
+    }
+    parsed = parseMap(judged.map);
+    tap.handler?.(message, lane);
+    if (!driver.joined) {
+      // (The driver would not take the hello: it says why to whoever asks for its sim.)
+      let reason = "The server's hello could not be read.";
+      try {
+        void driver.sim;
+      } catch (err) {
+        reason = err instanceof Error ? err.message : String(err);
+      }
+      fail({ kind: "version", title: "Different version", message: reason });
+      end.close();
+      return;
+    }
+    joined = true;
+    hear.joined({ url, server: message.server ?? null, map: judged.map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }) });
+    listen();
+  };
+
+  /** Say hello on `end` — for a seat of its own, or (`word`) for the one it had — and hear what comes of it. */
+  const open = (end: JoinLink, word: string | null): void => {
+    current = end;
+    let refused: RefusedMessage | null = null;
+    /** The server's hello came by this link: the match is on it. */
+    let live = false;
+    const answered = later(
+      () => {
+        if (live || over || current !== end) return;
+        current = null;
+        if (word !== null) again(env.retryMs ?? RETRY_MS);
+        else fail(end.connected === false ? unreachable(url) : { kind: "closed", title: "No answer", message: `The server at ${shownAddress(url)} did not answer in time.` });
+        end.close();
+      },
+      word !== null ? ATTEMPT_WAIT_MS : (env.answerWaitMs ?? ANSWER_WAIT_MS),
+    );
+    end.onClose((why) => {
+      answered();
+      if (over || current !== end) return;
+      // The match's own link: its seat may be held. One that was being tried: refused in words, or not there yet.
+      if (live) return drop(why);
+      current = null;
+      if (word !== null) {
+        const said = refused ?? refusedBy(why);
+        if (said) return fail(said.reason === "resume" ? { kind: "dropped", title: REFUSAL_TITLE.resume, message: said.message } : refusalFailure(said));
+        return again(env.retryMs ?? RETRY_MS);
+      }
+      // Refused: the server's own words. Never answered: nobody is there. Else the link was lost.
+      fail(refused ? refusalFailure(refused) : end.connected === false ? unreachable(url) : closedFailure(why, false));
+    });
+    end.receive((message, lane) => {
+      if (over || current !== end) return;
+      if (live) {
+        if (message.t !== "refused") tap.handler?.(message, lane);
+        return;
+      }
       if (message?.t === "refused") {
         refused = message;
         return;
       }
       if (message?.t !== "hello") return;
       answered();
-      const judged = judgeServer(message, maps);
-      if (judged.failed) {
-        fail(judged.failed);
-        end.close();
-        return;
-      }
-      parsed = parseMap(judged.map);
+      live = true;
+      if (!joined) return greeted(end, message, lane);
+      // Back, on another link: the driver takes the match whole again, into the replica its game shows.
+      away = null;
+      tap.swap(end);
+      driver.relink();
       tap.handler?.(message, lane);
-      if (!driver.joined) {
-        // (The driver would not take the hello: it says why to whoever asks for its sim.)
-        let reason = "The server's hello could not be read.";
-        try {
-          void driver.sim;
-        } catch (err) {
-          reason = err instanceof Error ? err.message : String(err);
-        }
-        fail({ kind: "version", title: "Different version", message: reason });
-        end.close();
-        return;
+    });
+    end.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: request.name ?? "Player", ...(request.token ? { token: request.token } : {}), ...(request.password ? { password: request.password } : {}), ...(word !== null ? { resume: word } : {}) });
+  };
+
+  /**
+   * While the match runs: a server that has said nothing for too long has lost its link, whatever the socket says (a
+   * cable pulled sends no goodbye) — the link is let go as stale, and the client comes back on another.
+   */
+  const listen = (): void => {
+    later(() => {
+      if (over) return;
+      const end = current;
+      // (Only where there is a seat to come back to: a server that holds none is waited for, as it always was.)
+      if (end && !away && driver.word !== null && driver.hold > 0 && !driver.waiting && driver.quiet >= SILENT_MS) {
+        const stale: Closing = { code: CLOSE.Stale, reason: "No word from the server" };
+        drop(stale);
+        end.close(stale);
       }
-      joined = true;
-      const map = judged.map;
-      hear.joined({ url, server: message.server ?? null, map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }) });
-      return;
-    }
-    if (message.t !== "refused") tap.handler?.(message, lane);
-  });
-  end.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: request.name ?? "Player", ...(request.token ? { token: request.token } : {}), ...(request.password ? { password: request.password } : {}) });
+      listen();
+    }, LISTEN_EVERY_MS);
+  };
+
+  open(first, null);
   return {
     url,
     cancel: () => {
-      answered();
       if (over && !joined) return;
       over = true;
       // (A game that was opened on it closes its driver, and with it the link; an attempt given up has no game.)
-      end.close();
+      current?.close();
+      if (current !== first) first.close();
     },
   };
 }

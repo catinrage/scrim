@@ -16,6 +16,7 @@
  */
 import type { WatchAsk } from "../sim/perception/watch";
 import type { SidesInfo } from "../net/protocol";
+import type { LinkTrouble } from "./net/link-trouble";
 import type { TapeStatus } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
 import type { Dispatch, Request } from "../sim/actions";
@@ -83,9 +84,10 @@ export interface SimDriver {
   readonly operator?: boolean;
   /**
    * The game is shown and its player at the controls: a server that waits for the client to be ready is told (nothing
-   * to do otherwise) — `side`: the side its player asks to play for (none: the server's choice).
+   * to do otherwise) — `side`: the side its player asks to play for (none: the server's choice); `watch`: it asks to
+   * watch, not to play (with that side, where the mode's watchers know a side's alone).
    */
-  enter?(side?: number): void;
+  enter?(side?: number, watch?: boolean): void;
   /** The match's server is elsewhere (at the other end of a socket): nothing of it is stepped in this page. Absent or false: it is here. */
   readonly remote?: boolean;
   // appended (the client's timing on a link that takes time: client/net/timeline.ts)
@@ -143,6 +145,14 @@ export interface SimDriver {
   // appended (spectating: sim/perception/watch.ts)
   /** Tell the match's server how the player asks to watch while it is down (`watch`: net/protocol.ts). Absent: nobody to tell (a sim stepped in the page). */
   watchAs?(ask: WatchAsk): void;
+  // appended (M8b: people come and go — a watcher, a link that drops)
+  /**
+   * The client watches, by its server's word (`you` is then -1): the side it watches with (-1: none), and whether it
+   * came late and plays once its mode lets it in (`waits`). Null or absent: it plays, or waits to be let in.
+   */
+  readonly watcher?: { readonly side: number; readonly waits: boolean } | null;
+  /** How the match's link stands where it can drop and be come back on (client/net/link-trouble.ts); null or absent: it is up. */
+  trouble?(): LinkTrouble | null;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

@@ -19,7 +19,8 @@
  *   that has none to pick (a free-for-all), is refused in words the player
  *   can read: nothing is done, and its client waits on.
  * - **Whose place**: that side's newest bot (the last of its bots in the
- *   roster) leaves, and the player joins as a new soldier — at the spawn its
+ *   roster — never the body a bot keeps for a player who is away: its seat is
+ *   held) leaves, and the player joins as a new soldier — at the spawn its
  *   mode gives one who joins, protected as every spawn is: never in the body
  *   the bot left, mid-fight. A side with no bot left simply grows.
  * - **Leaving**: what becomes of its body is its mode's (`GameModeDef.gone`:
@@ -67,7 +68,10 @@ export interface SeatRoom {
   readonly maxPlayers: number;
 }
 
-type Row = Pick<Soldier, "team" | "isBot">;
+type Row = Pick<Soldier, "team" | "isBot" | "away">;
+
+/** Is `s` a bot of the side's own — not a body a bot keeps while its player is away (that one is its player's)? */
+const ownBot = (s: Row): boolean => s.isBot && s.away !== true;
 
 /** The most people side `team` of `teams` takes; no room named: as many as come. */
 export function seatsOf(room: SeatRoom | undefined, team: number, teams: number): number {
@@ -83,7 +87,7 @@ export function sideCounts(roster: readonly Row[], teams: number, room?: SeatRoo
     let bots = 0;
     for (const s of roster) {
       if (s.team !== team) continue;
-      if (s.isBot) bots++;
+      if (ownBot(s)) bots++;
       else people++;
     }
     const seats = seatsOf(room, team, teams);
@@ -156,6 +160,28 @@ export class Seating {
   }
 
   /**
+   * The side a player who asks for `side` would play for now (`undefined`: none asked for — the server's choice; see
+   * the header): the team; null when the match would not have it (it has no team, or no side has room); a `NotSeated`
+   * when the side asked for is not given. Nothing is done.
+   */
+  sideOf(sim: Sim, side?: unknown): number | NotSeated | null {
+    const roster = players(sim.state);
+    const teams = sim.state.teams.length;
+    // The mode's own word first, where it has one (sim/teams/modes.ts `seat`: a night's late joiners are Hollow).
+    const own = seatOf(sim, typeof side === "number" ? side : -1);
+    if (own !== null) return own >= 0 && own < teams ? own : null;
+    if (side === undefined) {
+      const team = sideFor(roster, teams, this.room);
+      return team < 0 ? null : team;
+    }
+    if (teams <= 1) return { refused: "sides", message: "This game has no sides to pick: everyone plays for themselves." };
+    if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= teams) return { refused: "side", message: "There is no such side in this game." };
+    const asked = sideCounts(roster, teams, this.room)[side]!;
+    if (asked.people >= asked.seats) return { refused: "full", message: `${teamDef(sim.state, side).name} is full: ${asked.people} of ${asked.seats} are playing for it. Pick another side.` };
+    return side;
+  }
+
+  /**
    * Client `client`'s player comes into the match under `name` (see the header) — on side `side` when it asks for one
    * (`unknown`: a client's own word, checked here). Call it between two ticks. Null when the match would not have it
    * (it has no team, or no side has room); a `NotSeated` when the side asked for was not given.
@@ -163,24 +189,12 @@ export class Seating {
   join(sim: Sim, client: number, name: string): Seated | null;
   join(sim: Sim, client: number, name: string, side: unknown): Seated | NotSeated | null;
   join(sim: Sim, client: number, name: string, side?: unknown): Seated | NotSeated | null {
+    const team = this.sideOf(sim, side);
+    if (typeof team !== "number") return team;
     const roster = players(sim.state);
-    const teams = sim.state.teams.length;
-    let team: number;
-    // The mode's own word first, where it has one (sim/teams/modes.ts `seat`: a night's late joiners are Hollow).
-    const own = seatOf(sim, typeof side === "number" ? side : -1);
-    if (own !== null) team = own >= 0 && own < teams ? own : -1;
-    else if (side === undefined) team = sideFor(roster, teams, this.room);
-    else {
-      if (teams <= 1) return { refused: "sides", message: "This game has no sides to pick: everyone plays for themselves." };
-      if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= teams) return { refused: "side", message: "There is no such side in this game." };
-      const asked = sideCounts(roster, teams, this.room)[side]!;
-      if (asked.people >= asked.seats) return { refused: "full", message: `${teamDef(sim.state, side).name} is full: ${asked.people} of ${asked.seats} are playing for it. Pick another side.` };
-      team = side;
-    }
-    if (team < 0) return null;
     // That side's newest bot gives its place: it comes back as it was when the player leaves.
     let bot: Soldier | undefined;
-    for (const s of roster) if (s.team === team && s.isBot) bot = s;
+    for (const s of roster) if (s.team === team && ownBot(s)) bot = s;
     const back: JoinInit | null = bot ? { name: bot.name, team, isBot: true, primary: bot.spawnPrimary, skin: bot.skin, actor: bot.actor } : null;
     if (bot) sim.dispatch({ type: "removeSoldier", id: bot.id });
     const taken = new Set(players(sim.state).map((s) => s.name));

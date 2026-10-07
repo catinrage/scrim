@@ -26,6 +26,7 @@
  *     "cheats": false,               the sandbox's tools for everyone where the mode has them — sv.cheats
  *     "trustedProxy": "127.0.0.1",   a reverse proxy in front of it: its X-Forwarded-For is believed (bans, rcon)
  *     "udp": 4477,                   the datagram port (default: the same number as "port"; "off": none)
+ *     "reconnectTime": 120,          seconds a dropped player's seat is kept for it to come back (0: none is)
  *     "restartAfter": 15, "logEvery": 60
  *   }
  *
@@ -33,7 +34,7 @@
  * --max-players=10 --name="Friday night"`, and `--config=FILE`, `--host=`,
  * `--difficulty=`, `--limit=`, `--minutes=`, `--seed=`, `--admin-token=`,
  * `--origin=` (once for each), `--compress`, `--exact`, `--idle=pause|run`,
- * `--time=`, `--weather=`, `--log-every=`. (`--key value` works too.) The
+ * `--time=`, `--weather=`, `--reconnect-time=`, `--log-every=`. (`--key value` works too.) The
  * admin token may come by the environment instead (`SCRIM_ADMIN_TOKEN`: the
  * command line of a process can be read by others on its machine).
  *
@@ -59,6 +60,7 @@
 import { mapById, mapForMode, mapSuits, MAPS } from "../src/maps";
 import { DEFAULT_PORT } from "../src/net/address";
 import { DEFAULT_ORIGINS } from "../src/server/door";
+import { HOLD_S } from "../src/server/holding";
 import { BOT_DIFFICULTIES } from "../src/sim/content";
 import type { MapDef } from "../src/sim/map-types";
 import { MAX_BOTS_PER_TEAM } from "../src/sim/recipe";
@@ -141,7 +143,17 @@ export interface ServerConfig {
   readonly cheats: boolean;
   /** A reverse proxy's address whose `X-Forwarded-For` is believed (server/forwarded.ts); "": none. */
   readonly trustedProxy: string;
+  // appended (M8b: a seat that outlives its link — src/server/holding.ts)
+  /**
+   * Seconds a player's seat is kept once its link has dropped — what its console's `sv.reconnect_time` starts as: it
+   * comes back as itself within that time (its soldier, its money, its side), its body its mode's meanwhile. 0: a link
+   * that drops is a leave.
+   */
+  readonly reconnectTime: number;
 }
+
+/** The longest a dropped player's seat may be kept (s). */
+export const MAX_RECONNECT_S = 3600;
 
 export const DEFAULT_CONFIG: ServerConfig = {
   name: "Scrim server",
@@ -174,6 +186,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   password: "",
   cheats: false,
   trustedProxy: "",
+  reconnectTime: HOLD_S,
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -200,6 +213,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--hosted": "hosted",
   "--stop-with-parent": "stopWithParent",
   "--restart-after": "restartAfter",
+  "--reconnect-time": "reconnectTime",
   "--log-every": "logEvery",
   "--udp": "udp",
   "--udp-loss": "udpLoss",
@@ -214,7 +228,7 @@ const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hoste
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
-               [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--log-every=SECONDS]
+               [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
                [--trusted-proxy=ADDRESS] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
@@ -327,7 +341,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (n === null) bad(key, `a whole number from ${lo} to ${hi}`);
     return n ?? d[key];
   };
-  const seconds = (key: "restartAfter" | "logEvery"): number => {
+  const seconds = (key: "restartAfter" | "logEvery" | "reconnectTime"): number => {
     if (from[key] === undefined) return d[key];
     const n = amount(from[key]);
     if (n === null) bad(key, "a number of seconds");
@@ -488,6 +502,8 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     password: text("password").slice(0, 64),
     cheats,
     trustedProxy: text("trustedProxy").trim(),
+    // (An hour at most: a seat is kept for a link that dropped, not for a player who went home.)
+    reconnectTime: Math.min(MAX_RECONNECT_S, seconds("reconnectTime")),
   };
   return { config, errors };
 }

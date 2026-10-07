@@ -47,6 +47,20 @@
  * what was taken (`have`, `heard`), so that the server makes the next state
  * against it.
  *
+ * **A link that drops** (a server elsewhere that holds seats: net/protocol.ts
+ * "A seat outlives its link"). The hello's word and the time the seat is
+ * held are kept (`word`, `hold`), and how long the server has said nothing
+ * (`quiet`). Whoever made the link gives the driver another (`relink`:
+ * client/join/join.ts), and the server's hello there is taken into the same
+ * replica — the game's systems stay on it —: the state whole, the timeline
+ * and the prediction from the start again, and a `reset` to the replica's
+ * listeners, as after any jump: everything local starts afresh
+ * (client/match-follow.ts), nothing glides from where it was.
+ *
+ * **One that watches** (the server's word: `watch`, with the side it watches
+ * with) samples and sends no commands — but, where its states come as
+ * datagrams, what it holds of them.
+ *
  * (A server elsewhere without `timed` is a link that delivers at once, in
  * tests: states are shown as they arrive, and each tick's commands are
  * stamped for the tick after the last one shown.)
@@ -68,6 +82,7 @@ import type { SimEvents, SimView } from "../sim/view";
 import { SERVERS_TAPE, WRITTEN_BY_HAND, type SimDriver } from "./driver";
 import { Prediction, type OwnPose, type Said } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
+import { linkTrouble, type LinkTrouble } from "./net/link-trouble";
 import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 import { Asks } from "./replica-asks";
 import { PREDICTED } from "./net/prediction-events";
@@ -106,6 +121,23 @@ export class ReplicaDriver implements SimDriver {
   readonly latency = new Map<number, number>();
   /** How often the server has said them (whoever prints them sees a new word by it). */
   latencySaid = 0;
+  /** The word to come back with should the link drop, and how long the server holds the seat (s); null: it holds none. Never shown, never logged. */
+  word: string | null = null;
+  hold = 0;
+  /** It watches, by the server's word: the side it watches with (-1: none). Undefined: it plays, or waits. */
+  watch: number | undefined = undefined;
+  /** How often the match came back whole on another link (`relink`). */
+  resumes = 0;
+  /**
+   * The link dropped and whoever made it is coming back on another (client/join/join.ts): since when (ms on the
+   * driver's clock), and how long the server holds the seat (s). Null: the link is up.
+   */
+  reconnecting: { readonly since: number; readonly hold: number } | null = null;
+  /** The player asked to watch (`enter`): told that it watches all the same, it watches by its own wish — not one who came late. */
+  private askedToWatch = false;
+  /** When the server was last heard (ms on the driver's clock), and whether it speaks all along (it sent an echo: then silence is news). */
+  private heardAt = 0;
+  private spoken = false;
   /** The server's console, as this client reaches it (`SimDriver.admin`: client/net/server-console.ts): a line run there, what it said to everyone. */
   readonly admin: ServerConsole;
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
@@ -121,7 +153,7 @@ export class ReplicaDriver implements SimDriver {
   /** Messages taken from the server on the reliable lane (they are numbered). */
   private seen = 0;
   /** The states taken, and their events (net/chain.ts): what a state that comes as a datagram is held against. */
-  private readonly chain = new Chain();
+  private chain = new Chain();
   /** The last state came as a datagram: the commands say what the replica holds (`CommandsMessage.have`). */
   private acking = false;
   /** The number of the state the replica shows (net/protocol.ts `StateMessage.count`; the hello's is 0): tests hold the replica against what the server kept for that state. */
@@ -164,8 +196,9 @@ export class ReplicaDriver implements SimDriver {
       get you() {
         return driver.you;
       },
+      // (One that watches is at nobody's controls: its ticks pass unsampled, as one's that waits.)
       get waiting() {
-        return driver.waiting;
+        return driver.waiting || driver.watch !== undefined;
       },
       capture: () => this.capture?.(),
       // (A listener that throws stops no state from being shown: the game's own call is told once the frame is whole.)
@@ -201,6 +234,38 @@ export class ReplicaDriver implements SimDriver {
   /** Is the link to the server open (false once the driver is closed, or the server has gone)? */
   get linked(): boolean {
     return this.link.open;
+  }
+
+  /** How long the server has said nothing (`SimDriver.quiet`), ms: 0 until it has shown that it speaks all along, and while this client waits to be let in. */
+  get quiet(): number {
+    return this.spoken && !this.waiting && !this.ended && this.replica ? Math.max(0, this.now() - this.heardAt) : 0;
+  }
+
+  /** How the link stands (`SimDriver.trouble`: client/net/link-trouble.ts); null: it is up. */
+  trouble(): LinkTrouble | null {
+    if (this.ended) return null;
+    const r = this.reconnecting;
+    return linkTrouble(this.quiet, r ? { ms: this.now() - r.since, holdS: r.hold } : null);
+  }
+
+  /** It watches, by the server's word (`SimDriver.watcher`): with which side, and whether it came late and plays once its mode lets it in. */
+  get watcher(): { readonly side: number; readonly waits: boolean } | null {
+    return this.watch === undefined ? null : { side: this.watch, waits: !this.askedToWatch };
+  }
+
+  /**
+   * The link dropped, and the client is back on another (see the header): the server's hello follows there — its
+   * messages are numbered from the start again, and nothing that waited on the old link is owed.
+   */
+  relink(): void {
+    this.seen = 0;
+    this.inbox.length = 0;
+    this.chain = new Chain();
+    this.acking = false;
+    this.sentFor = 0;
+    this.asks.clear();
+    this.heardAt = this.now();
+    this.reconnecting = null;
   }
 
   get view(): SimView {
@@ -317,7 +382,10 @@ export class ReplicaDriver implements SimDriver {
     if (!timeline || this.ended) return 0;
     this.sample = commands;
     try {
-      return timeline.frame(this.now(), realSeconds, this.host);
+      const shown = timeline.frame(this.now(), realSeconds, this.host);
+      // One that watches commands nobody: where its states come as datagrams it says what it holds of them all the same.
+      if (shown > 0 && this.acking && this.watch !== undefined) this.link.send(this.acked({ t: "cmd", tick: this.step + 1, commands: [] }), "unreliable");
+      return shown;
     } finally {
       this.sample = null;
     }
@@ -325,6 +393,8 @@ export class ReplicaDriver implements SimDriver {
 
   /** The commands of one tick, on their way: stamped for the tick after the last one shown — the one the server makes next. */
   private send(given: CommandSet): void {
+    // (One that watches commands nobody.)
+    if (this.watch !== undefined) return;
     const commands: [number, Command][] = [];
     for (const [id, command] of given) commands.push([id, command]);
     this.sentFor = Math.max(this.sentFor + 1, this.step + 1);
@@ -375,12 +445,14 @@ export class ReplicaDriver implements SimDriver {
   /**
    * The game is shown and its player at the controls: a server that let the client in to wait is told it is ready
    * (`SimDriver.enter`) — for side `side`, when the player asked for one (none: the server chooses). A side that is not
-   * given leaves the client waiting (`sides.refused` says why), and it may ask again.
+   * given leaves the client waiting (`sides.refused` says why), and it may ask again. `watch`: it asks to watch, not
+   * to play (with side `side`, where the mode's watchers know a side's alone).
    */
-  enter(side?: number): void {
+  enter(side?: number, watch = false): void {
     if (!this.waiting || this.ended) return;
     this.waiting = false;
-    this.link.send({ t: "ready", ...(side === undefined ? {} : { side }) });
+    this.askedToWatch = watch;
+    this.link.send({ t: "ready", ...(side === undefined ? {} : { side }), ...(watch ? { watch: true as const } : {}) });
   }
 
   resync(): void {
@@ -450,6 +522,7 @@ export class ReplicaDriver implements SimDriver {
   /** A message from the server: applied now, or once the one being applied is done — never inside it. */
   private take(message: ServerMessage, lane: Lane): void {
     if (this.ended) return;
+    this.heardAt = this.now();
     this.inbox.push([message, lane]);
     if (this.applying) return;
     this.applying = true;
@@ -488,8 +561,12 @@ export class ReplicaDriver implements SimDriver {
       this.timeline?.pace(message.scale, this.now());
       return;
     }
-    // Its echo: sent back at once, as it came — the server times the round trip by it (server/latency.ts).
-    if (message.t === "echo") return this.link.send({ t: "echoed", key: message.key }, "unreliable");
+    // Its echo: sent back at once, as it came — the server times the round trip by it (server/latency.ts). (A server
+    // that sends them speaks all along: its silence is news from here on.)
+    if (message.t === "echo") {
+      this.spoken = true;
+      return this.link.send({ t: "echoed", key: message.key }, "unreliable");
+    }
     if (message.t === "latency") {
       for (const [id, ms] of message.of) {
         if (ms === LATENCY_NONE) this.latency.delete(id);
@@ -507,10 +584,13 @@ export class ReplicaDriver implements SimDriver {
       if (message.refused !== undefined) this.waiting = true;
       return;
     }
-    // The hello: the replica is made on the map it names, and goes on from the state it brings.
+    // The hello: the replica is made on the map it names, and goes on from the state it brings — or, the client back
+    // on another link, the same replica takes the match whole again (see the header).
     if (message.protocol !== PROTOCOL) throw new Error(`The server speaks protocol ${message.protocol}, this client ${PROTOCOL} (net/protocol.ts): one of them is another build's`);
     const snapshot = message.snapshot;
-    const replica = new ReplicaSim(this.o.map(snapshot.map), { mode: snapshot.state.mode.id });
+    const back = this.replica;
+    if (back && (snapshot.map !== back.map.data.def.id || snapshot.state.mode.id !== back.state.mode.id)) throw new Error("The server's match is another than the one this game shows: it cannot be taken up again");
+    const replica = back ?? new ReplicaSim(this.o.map(snapshot.map), { mode: snapshot.state.mode.id });
     loadWhole(replica, snapshot);
     replica.ask = this.dispatch;
     this.replica = replica;
@@ -521,7 +601,20 @@ export class ReplicaDriver implements SimDriver {
     this.scale = this.loop.timeScale = message.scale;
     this.step = message.step;
     this.admin.info = message.server ?? null;
+    this.word = message.resume ?? null;
+    this.hold = message.hold ?? 0;
+    this.watch = message.watch;
     if (this.timed) this.timeline = new Timeline(this.o.predict !== false ? new Prediction(replica) : null, message.step, message.scale, this.now());
+    if (!back) return;
+    // The match again, whole: what the server told of everyone's round trip is told anew, and everything local starts
+    // afresh — a `reset`, as after any jump (what happened meanwhile is told to nobody).
+    this.shown = 0;
+    this.ack = -1;
+    this.sealed = null;
+    this.latency.clear();
+    this.latencySaid++;
+    this.resumes++;
+    hearEvents(replica, [{ type: "reset", tick: replica.state.tick, seq: 0, payload: { seed: 0 } }], true);
   }
 
   /** A message of the reliable lane: the next one, or the link is broken. */
@@ -552,7 +645,11 @@ export class ReplicaDriver implements SimDriver {
     this.step = message.step;
     const fresh = replica.state.tick !== before;
     if (replica.state.tick > before) this.arrived++;
-    if (message.you !== undefined) this.you = message.you;
+    if (message.you !== undefined) {
+      this.you = message.you;
+      // (With who it is: whether it watches from now on, and with which side.)
+      this.watch = message.watch;
+    }
     // A body taken over takes the player along: its `control` event says so, as it does to the server's own seat
     // (server/match-server.ts `follow`: the server says `you` only for what no event tells).
     for (const e of message.events) if (e.type === "control" && (e as WireEvent<"control">).payload.fromId === this.you) this.you = (e as WireEvent<"control">).payload.soldierId;

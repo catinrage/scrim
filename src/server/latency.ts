@@ -43,6 +43,8 @@ export class Echoes {
   readonly took: number[] = [];
   /** What this client was last told of each soldier's figure. */
   readonly told = new Map<number, number>();
+  /** Since when it has answered nothing (ms: its last answer, or the first echo it was sent; NaN: it was asked nothing yet). */
+  since = Number.NaN;
 
   /** The quickest round trip of the window that ends at `now`, as it is told (see the header); null: none. */
   figure(now: number): number | null {
@@ -86,6 +88,7 @@ export class Latency {
       if ((out && now - e.sentAt < ECHO_LOST_MS) || now - e.lastAt < ECHO_EVERY_MS) continue;
       e.key = this.random() >>> 0;
       e.sentAt = e.lastAt = now;
+      if (Number.isNaN(e.since)) e.since = now;
       seat.end.send({ t: "echo", n: ++seat.sent, key: e.key });
     }
     if (now - this.toldAt < LATENCY_TELL_MS) return;
@@ -98,6 +101,7 @@ export class Latency {
     const e = seat.echoes;
     if (Number.isNaN(e.sentAt) || typeof key !== "number" || key !== e.key) return;
     const now = this.now();
+    e.since = now;
     e.at.push(now);
     e.took.push(Math.max(0, now - e.sentAt));
     if (e.at.length > KEPT) {
@@ -105,6 +109,15 @@ export class Latency {
       e.took.shift();
     }
     e.sentAt = Number.NaN;
+  }
+
+  /**
+   * How long `seat`'s client has answered no echo (ms; 0: it was asked nothing yet, or its link is known to be down):
+   * a link that says nothing for long is lost, whatever its socket says (server/people.ts `SILENT_MS`).
+   */
+  silent(seat: Seat): number {
+    const since = seat.echoes.since;
+    return Number.isNaN(since) || seat.away || seat.waiting ? 0 : Math.max(0, this.now() - since);
   }
 
   /** Every client in the match is told the figures that are not what it was last told. */
