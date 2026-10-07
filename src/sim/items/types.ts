@@ -573,6 +573,16 @@ export interface LampDef {
   readonly range: number;
   readonly inner: number;
   readonly outer: number;
+  /**
+   * How strong it is beside a flashlight's (absent: 1): drawn that much brighter, and so it shows a body that much
+   * further into its soft edge (sim/dark-sight.ts `coneShows`: lit where its share × power reaches DARK_SIGHT.coneLit).
+   */
+  readonly power?: number;
+  /**
+   * How its light thins with distance as drawn (the distance² coefficient: render/frame-uniforms.ts LIGHT_FALLOFF; absent:
+   * client/rig/lamp-light.ts LAMP_LIGHT's): a beam that throws further. The dark rule lights by the cone within `range`.
+   */
+  readonly falloff?: number;
 }
 
 /**

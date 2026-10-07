@@ -324,7 +324,7 @@ export const FREE_FOR_ALL: readonly SkinLook[] = [...RAIDERS, ...TASK_FORCE].map
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`), each a character of its own, not a soldier in other
  * cloth: a thief is dark from head to foot, and his crew's teal — a cool colour that keeps to the dark — is only the
- * harness of his head torch and the stitching of his sling; a guard wears his firm's amber where a night watchman
+ * band round his balaclava and the stitching of his sling; a guard wears his firm's amber where a night watchman
  * does, on the reflective braces of his jacket and the piping of his cap.
  */
 export const THIEVES_COLOR: Rgb = [0.03, 0.42, 0.4];
@@ -336,13 +336,14 @@ const LENS: Rgb = [0.5, 0.55, 0.6];
 
 /**
  * The thieves' kits: a close dark knit and a balaclava, soft shoes, nothing that rattles — a sling with the tool roll
- * on it, a head torch — and no pack: what they carry out rides on the back. Slim: no vest, no helmet.
+ * on it — and no pack: what they carry out rides on the back; their light is the flashlight on the shoulder strap, as
+ * everyone's. Slim: no vest, no helmet.
  */
 export const THIEVES: readonly SkinLook[] = [
   {
     id: "thief-prowler",
     name: "Prowler",
-    note: "Black knit and balaclava, a head torch, soft shoes",
+    note: "Black knit and balaclava, soft shoes",
     head: HEAD.Balaclava,
     torso: TORSO.Sneak,
     pack: PACK.None,

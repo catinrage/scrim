@@ -29,6 +29,10 @@
  *   along the facing, pitched a little down, so its pool starts ahead of the
  *   feet; its cone is soft (core/light-cone.ts). Without one, F does nothing.
  *   Taken off with K, picked up with E, given by the sandbox panel.
+ * - Duty flashlight: a heist guard's, on the same strap: a stronger lamp
+ *   with a tighter, brighter core (its beam reads on dark asphalt and in a
+ *   dark room — thieves play by seeing it), the same soft edge; it shows a
+ *   body as far into that edge as it is stronger (sim/dark-sight.ts).
  *
  * APPEND-ONLY: a new item goes at the end of EQUIPMENT_ITEMS, a new crate at
  * the end of SUPPLY_DEFS.
@@ -167,3 +171,18 @@ export const AMMO_CRATE: SupplyDef = { id: "ammo-box", uses: 6, reach: 1.4, need
 
 /** Every crate, in the registry's order. */
 export const SUPPLY_DEFS: readonly SupplyDef[] = [AMMO_CRATE];
+
+/**
+ * A heist guard's duty flashlight (HEIST_KITS.guards): the flashlight's lamp, its core tighter (6° either side of the
+ * axis), the whole of it twice as strong — drawn so, and so it shows a body out to about 23° off its axis, as the
+ * flashlight does at 26° —, its soft edge 30°, and a beam that throws further down a dark yard or room (it thins with
+ * distance less than a flashlight's): the thieves play by reading it.
+ */
+export const DUTY_LAMP: LampDef = { ...FLASHLIGHT_LAMP, inner: 0.1, outer: 0.52, power: 2, falloff: 0.05 };
+
+export const DUTY_FLASHLIGHT: ItemDef = {
+  ...FLASHLIGHT,
+  id: "duty-flashlight",
+  name: "Duty flashlight",
+  worn: { slot: "shoulder", toggle: 0, fixed: true, passive: {}, lamp: DUTY_LAMP },
+};

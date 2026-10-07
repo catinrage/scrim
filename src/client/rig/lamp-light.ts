@@ -2,7 +2,7 @@
  * A soldier's lamp drawn as light — the flashlight on its shoulder strap; where it shines from and which way is the
  * sim's (sim/lamp.ts), so what is drawn lit is what the dark rule calls lit:
  *
- *  - **the beam**: a shadowed cone light from the lens of the lamp the rig wears (client/worn.ts `lampLens`: it
+ *  - **the beam**: a shadowed cone light, as strong as its lamp (LampDef.power), from the lens of the lamp the rig wears (client/worn.ts `lampLens`: it
  *    follows the body as it turns, leans and breathes), at the sim's height for its stance and pitched down as the
  *    sim has it — so its pool on the floor starts ahead of the feet and stretches out as an ellipse, a low wall throws
  *    its shadow from a shoulder-high lamp (the light rows), and its edge is soft (core/light-cone.ts: a core, a
@@ -31,14 +31,14 @@ export const LAMP_LIGHT = { color: [3.6, 3.36, 2.88] as const, priority: 3, fall
 /** The glare at the lens: its core and halo (size m, strength by day and at full night). */
 export const LAMP_GLARE = { core: 0.015, halo: 0.05, day: 0.2, night: 0.9, haloDay: 0.02, haloNight: 0.1 } as const;
 
-export type LampLight = LightInput & { cone: NonNullable<LightInput["cone"]> };
+export type LampLight = LightInput & { cone: NonNullable<LightInput["cone"]>; color: [number, number, number] };
 
 /** A lamp's light, made once per body (its place and aim set each frame). */
 export const lampLight0 = (): LampLight => ({
   x: 0,
   y: 0,
   z: 0,
-  color: LAMP_LIGHT.color,
+  color: [...LAMP_LIGHT.color],
   radius: 0,
   cone: { x: 1, y: 0, inner: 1, outer: 0 },
   shadows: true,
@@ -67,6 +67,11 @@ export function lampLightOf(s: Readonly<KnownSoldier>, pose: RigPose | null, lig
   light.cone.inner = beam.ci;
   light.cone.outer = beam.co;
   light.radius = beam.range;
+  // As strong as its lamp (LampDef.power: a guard's duty flashlight), as the dark rule has it; as far as it throws.
+  light.falloff = lamp.falloff ?? LAMP_LIGHT.falloff;
+  light.color[0] = LAMP_LIGHT.color[0] * beam.power;
+  light.color[1] = LAMP_LIGHT.color[1] * beam.power;
+  light.color[2] = LAMP_LIGHT.color[2] * beam.power;
   if (map) keepLightOut(map, s.x, s.y, light);
   return true;
 }

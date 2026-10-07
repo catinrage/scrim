@@ -12,7 +12,8 @@
  *   6-smoke     the beam into a smoke cloud: the cloud lit where the beam enters it
  *   6-mist      the beam in a night's mist: the shaft it lights through the air (weather-mist.ts, the same soft cone)
  *   7-car       Dust Valley at night: a pickup's headlamps from their own bulbs down the road
- *   8-heist     Heist's depot at night: a guard's light across the yard
+ *   8-heist     Heist's depot at night: the guards' duty lights across the yard, on its asphalt
+ *   8-room      the depot's lobby with its lamps cut: the lobby guard's beam across the dark room, the thief in it
  *   9-nightfall Nightfall at midnight on the Depot: the survivors' lights
  *
  * FLASH_ONLY=1-shoulder,7-car: only those stills (and only the pages they need are opened). Every still is written
@@ -177,6 +178,17 @@ async function heist(page: Page, snap: Snap): Promise<void> {
   await hold(page, 0.8);
   await warmUp(page);
   await still(page, snap, "8-heist", [33, 27.5, 20]);
+  if (!wanted("8-room")) return;
+  // The lobby (x 35–40, y 10–17) with its lamps cut: the lobby guard turned to look up the room, the thief in its corner.
+  const lobby = guards.reduce((b, g) => (Math.hypot(g.x - 37.5, g.y - 15) < Math.hypot(b.x - 37.5, b.y - 15) ? g : b));
+  await run(
+    page,
+    `(() => { const g = __scrim.game; const st = g.sim.state; st.lamps = st.lamps.map(() => 2); g.puppets.set(${lobby.id}, { aimAngle: ${-Math.PI / 2 - 0.25} }); __scrim.teleport(36, 11.2); __scrim.setAim(39, 16); })()`,
+  );
+  await hold(page, 0.8);
+  const room = await get<{ lit: boolean; exposure: number; x: number; y: number }>(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return { lit: s.lit, exposure: Math.round(s.exposure * 100) / 100, x: s.x, y: s.y }; })()`);
+  console.log(`[flashlight] the thief in the dark lobby: ${js(room)}`);
+  await still(page, snap, "8-room", [37.5, 13.5, 9]);
 }
 
 /** Nightfall at midnight on the Depot: the survivors' lights in the dark. */
@@ -216,7 +228,7 @@ export const FLASHLIGHT_SCENARIOS: Scenarios = {
   async flashlight(page, snap) {
     if (anyOf("1-shoulder", "2-crouched", "3-edge", "4-lamp", "5-ground", "6-smoke", "6-mist")) await yard(page, snap);
     if (wanted("7-car")) await car(page, snap);
-    if (wanted("8-heist")) await heist(page, snap);
+    if (anyOf("8-heist", "8-room")) await heist(page, snap);
     if (wanted("9-nightfall")) await nightfall(page, snap);
   },
 };

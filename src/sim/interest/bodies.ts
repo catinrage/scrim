@@ -21,8 +21,9 @@
  * own eyes do not see (M8b hardening: `knownCopy`) is sent with what that knowledge gives, and no more — its public
  * fields, and:
  * - **by team sight** (the radar's: CS shares spotted enemies on it): where it is and which way it faces;
- * - **by its light**: the light — where it stands, which way its beam points, that it is on, the statuses that glow —,
- *   not the body: no health, no stance, nothing in its hands;
+ * - **by its light**: the light — where it stands, which way its beam points, how low its lamp is, that it is on, the
+ *   lamp it throws it from (by its kind), the statuses that glow —,
+ *   not the body: no health, nothing in its hands;
  * - **by ear**: an approximate place (`EAR_GRID`) and what it is heard making — the work in its hands, the statuses
  *   that sound, the barrel that spins in them —: no aim, no health, nothing else it holds.
  * Known more than one way, it is sent what each gives, at the best place any gives.
@@ -326,11 +327,22 @@ export function knownCopy(s: Readonly<Soldier>, groups: number): Soldier {
   const sounds = ear ? (id: string): boolean => (STATUSES.find(id)?.heard ?? 0) > 0 : (): boolean => false;
   const shines = light ? (id: string): boolean => (STATUSES.find(id)?.light ?? 0) > 0 || STATUSES.find(id)?.glows === true : (): boolean => false;
   if (ear || light) out.status = statusesOf(s, (id) => sounds(id) || shines(id));
+  const items: ItemInstance[] = [];
   if (ear) {
     out.busy = clonePlain(s.busy);
     const it = hummingItem(s);
-    out.items = it ? [it] : [];
+    if (it) items.push(it);
     out.hand = it ? it.uid : (plan.rest.hand as number);
   }
+  // By its light: the lamp it throws it from, by its kind (how strong a beam it is: sim/lamp.ts).
+  const lamp = light ? lampItem(s) : null;
+  if (lamp) items.push(lamp);
+  if (ear || light) out.items = items;
   return out as unknown as Soldier;
+}
+
+/** The lamp `s` wears (sim/lamp.ts), by its kind alone — the rest of it as its kind is made —, or null. */
+function lampItem(s: Readonly<Soldier>): ItemInstance | null {
+  for (const it of s.items) if (ITEMS.find(it.def)?.worn?.lamp) return { ...(freshItem(it.def) ?? it), uid: it.uid, def: it.def };
+  return null;
 }

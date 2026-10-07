@@ -56,8 +56,8 @@ export interface WornLook {
   readonly model?: ModelId;
   readonly lit?: boolean;
   /**
-   * The wearer's flashlight shines from it: from its model's muzzle, or — with no model: a head torch the body's
-   * shader draws — from `at` itself.
+   * The wearer's flashlight shines from it (an item's look: the flashlight on its strap, client/rig/lamp-light.ts):
+   * from its model's muzzle.
    */
   readonly light?: boolean;
 }

@@ -76,7 +76,7 @@ const FREE_LOOKS: readonly TeamLook[] = [{ id: "everyone", css: "#c890ff", color
 
 /**
  * The heist's sides (sim/content/teams.ts `thieves`, `guards`; appended after the deathmatch's, so no palette row
- * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the harness of a head torch
+ * moves): the thieves in teal, a cool colour that keeps to the dark — on their bodies only the band round a balaclava
  * and a sling's stitching (client/rig/skins.ts THIEVES) —, and the guards in a night watch's amber.
  */
 const HEIST_LOOKS: readonly TeamLook[] = [

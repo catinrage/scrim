@@ -14,7 +14,8 @@
 import { describe, expect, test } from "bun:test";
 import { CONE, CONE_GLSL, coneAxisZ, coneShare } from "../src/core/light-cone";
 import type { DrawLists } from "../src/client/frame-builder";
-import { lampLight0, lampLightOf } from "../src/client/rig/lamp-light";
+import { LAMP_LIGHT, lampLight0, lampLightOf } from "../src/client/rig/lamp-light";
+import { ITEMS } from "../src/sim/content";
 import { BEAM, lampLight, lampLights } from "../src/client/renderers/vehicle";
 import { VEHICLE_LOOK_DEFS } from "../src/client/looks/vehicles/looks";
 import { LIGHTING } from "../src/render/glsl/lighting";
@@ -164,9 +165,12 @@ const YARD: MapDef = {
 };
 
 describe("the dark rule agrees with what is drawn", () => {
-  test("a body is lit where the drawn cone (the client's light, from the sim's lamp) sends DARK_SIGHT.coneLit to its eyes", () => {
+  for (const item of ["flashlight", "duty-flashlight"]) {
+  test(`${item}: a body is lit where the drawn cone (the client's light, from the sim's lamp, as strong as it) sends DARK_SIGHT.coneLit to its eyes`, () => {
     const sim = new Sim(parseMap(YARD), { seed: 3, rules: { godMode: true, botsAi: false, gloom: 1 } });
     const holder = addAt(sim, 6.5, 10.5, { aim: 0 });
+    // (A guard's duty flashlight takes the flashlight's place on the shoulder: a stronger lamp, drawn brighter.)
+    if (item !== "flashlight") sim.give(holder.id, item);
     runTicks(sim, 1, () => new Map([[holder.id, cmd({ aimAngle: 0, buttons: BUTTON.Flashlight })]]));
     expect(holder.flashlight).toBe(true);
     const target = addAt(sim, 20.5, 10.5, { team: 1 });
@@ -174,6 +178,9 @@ describe("the dark rule agrees with what is drawn", () => {
     const light = lampLight0();
     expect(lampLightOf(holder, null, light, sim.map)).toBe(true);
     const axis = { x: light.cone.x, y: light.cone.y, z: coneAxisZ(light.cone.x, light.cone.y) };
+    // How strong it is drawn beside a flashlight.
+    const power = light.color[0] / LAMP_LIGHT.color[0];
+    expect(power).toBeCloseTo(ITEMS.get(item).worn!.lamp!.power ?? 1, 9);
     let lit = 0;
     let dark = 0;
     for (let dx = 1; dx <= 15; dx += 1.5) {
@@ -188,7 +195,7 @@ describe("the dark rule agrees with what is drawn", () => {
           const vz = eye - light.z;
           const d = Math.hypot(vx, vy, vz);
           const drawn = coneShare((vx * axis.x + vy * axis.y + vz * axis.z) / d, light.cone.inner, light.cone.outer);
-          const want = d <= light.radius && drawn >= DARK_SIGHT.coneLit;
+          const want = d <= light.radius && drawn * power >= DARK_SIGHT.coneLit;
           expect({ dx, dy, crouch, lit: litNow(sim, target) }).toEqual({ dx, dy, crouch, lit: want });
           if (want) lit++;
           else dark++;
@@ -198,6 +205,7 @@ describe("the dark rule agrees with what is drawn", () => {
     expect(lit).toBeGreaterThan(20);
     expect(dark).toBeGreaterThan(20);
   });
+  }
 
   test("its exposure on the soft edge is the drawn share's (coneShows), and nothing from the spill", () => {
     const sim = new Sim(parseMap(YARD), { seed: 3, rules: { godMode: true, botsAi: false, gloom: 1 } });

@@ -57,14 +57,15 @@ describe("a body known by ear alone", () => {
 });
 
 describe("a body known by its light alone", () => {
-  test("is the light: where it stands, its beam's way and how low its lamp is (its stance: sim/lamp.ts), that it is on — not its health nor its hands", () => {
+  test("is the light: where it stands, its beam's way and how low its lamp is (its stance), that it is on and its lamp by its kind (sim/lamp.ts) — not its health nor its hands", () => {
     const { sim, served, me, foe } = scene();
     foe.aim = Math.PI / 2;
     foe.flashlight = true;
     served.step();
     const body = inFrame(served.frame(me.id), foe.id)!;
     expect(body).toMatchObject({ x: foe.x, y: foe.y, aim: foe.aim, crouch: foe.crouch, flashlight: true });
-    expect([body.hp, body.items, body.hand]).toEqual([REST.hp, [], REST.hand]);
+    const lamp = foe.items.find((it) => it.def === "flashlight")!;
+    expect([body.hp, body.items.map((it) => [it.uid, it.def]), body.hand]).toEqual([REST.hp, [[lamp.uid, "flashlight"]], REST.hand]);
     void sim;
   });
 });

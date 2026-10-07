@@ -141,10 +141,10 @@ describe("the heist mode", () => {
     expect(sim.rules.gloom).toBeCloseTo(0.85, 12);
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, objective: HEIST_OBJECTIVE.Safe, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
     // What each carries: no weapon for the thief — a smoke, three noise makers, his lockpick and the flashlight on his
-    // shoulder; his hands are empty. A guard his taser, keys, cuffs and flashlight.
+    // shoulder; his hands are empty. A guard his taser, keys, cuffs and duty flashlight (a stronger lamp).
     expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["noise-maker", 3], ["lockpick", 1], ["flashlight", 1]]);
     expect(thief.hand).toBe(-1);
-    expect(yard.items.map((it) => it.def)).toEqual(["taser", "keys", "cuffs", "flashlight"]);
+    expect(yard.items.map((it) => it.def)).toEqual(["taser", "keys", "cuffs", "duty-flashlight"]);
     // Where they start: the thief on the driveway inside the gate, the guards at the map's posts, facing as posted.
     expect([thief.x, thief.y]).toEqual([HEIST_SPOTS.start.x, HEIST_SPOTS.start.y]);
     expect([yard.x, yard.y, yard.aim]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, Math.PI]);

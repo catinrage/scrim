@@ -267,11 +267,12 @@ interface Lamp {
 }
 
 /**
- * How much a cone's light shows of a body by its share there (coneShare): 1 from DARK_SIGHT.coneLit up (it is lit),
- * fading to nothing at the cone's edge. Its spill (CONE.spill: what lights the floor round a lamp and the hands of
- * whoever carries it) shows nobody.
+ * How much a cone's light shows of a body by its share there (coneShare), from a lamp `power` times a flashlight's
+ * strength (LampDef.power): 1 where share × power reaches DARK_SIGHT.coneLit (it is lit), fading to nothing at the
+ * cone's edge. Its spill (CONE.spill: what lights the floor round a lamp and the hands of whoever carries it) shows
+ * nobody.
  */
-export const coneShows = (share: number): number => clamp01((share - CONE.spill) / (DARK_SIGHT.coneLit - CONE.spill));
+export const coneShows = (share: number, power = 1): number => clamp01((share - CONE.spill) / (DARK_SIGHT.coneLit / power - CONE.spill));
 
 /** The share of lamp `l`'s light its cone sends to `s`'s eyes, `eye` up (1: it has no cone). */
 const coneOn = (l: Lamp, s: Readonly<KnownSoldier>, eye: number): number => coneToward(l.cone, s.x - l.x, s.y - l.y, eye - l.z);
@@ -354,7 +355,7 @@ export function beamOn(ctx: SimContext, o: Readonly<KnownSoldier>, s: Readonly<K
   if (d2 >= far * far) return least;
   const d = Math.sqrt(d2);
   const share = d < 1e-6 ? 1 : coneShare((dx * beam.ax + dy * beam.ay + dz * beam.az) / d, beam.ci, beam.co);
-  const e = Math.min(coneShows(share), d <= beam.range ? 1 : (far - d) / EXPOSURE.beamFade);
+  const e = Math.min(coneShows(share, beam.power), d <= beam.range ? 1 : (far - d) / EXPOSURE.beamFade);
   if (e <= least) return least;
   return lightLine(ctx, beam.x, beam.y, beam.z, s.x, s.y, eye) && smokeClear(ctx.world.sightBlockers(), beam.x, beam.y, s.x, s.y) ? e : least;
 }

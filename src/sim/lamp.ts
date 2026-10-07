@@ -37,11 +37,12 @@ export interface LampBeam {
   /** The cosines of its core's half-angle and of its edge's (coneShare's). */
   ci: number;
   co: number;
-  /** How far it lights (m). */
+  /** How far it lights (m), and how strong it is beside a flashlight (LampDef.power). */
   range: number;
+  power: number;
 }
 
-export const lampBeam0 = (): LampBeam => ({ x: 0, y: 0, z: 0, ax: 1, ay: 0, az: 0, ci: 1, co: 1, range: 0 });
+export const lampBeam0 = (): LampBeam => ({ x: 0, y: 0, z: 0, ax: 1, ay: 0, az: 0, ci: 1, co: 1, range: 0, power: 1 });
 
 /** The lamp `s` wears (an item worn whose definition has a `lamp`: the flashlight), or null. */
 export function wornLamp(s: Readonly<Pick<KnownSoldier, "items">>): LampDef | null {
@@ -106,6 +107,7 @@ export function lampBeam(s: LampBearer, lamp: LampDef, out: LampBeam, map?: Heig
   out.ci = t.ci;
   out.co = t.co;
   out.range = lamp.range;
+  out.power = lamp.power ?? 1;
   if (map) keepOut(map, s.x, s.y, out);
   return out;
 }

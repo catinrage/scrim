@@ -44,7 +44,28 @@ export const FLASHLIGHT_MODEL: ModelDef = {
   ],
 };
 
+/**
+ * A guard's duty flashlight (its stronger lamp: sim/content/items-equipment.ts DUTY_FLASHLIGHT): the same lamp on the
+ * same strap in duty black, its head and bezel wider round a bigger lens.
+ */
+export const DUTY_FLASHLIGHT_MODEL: ModelDef = {
+  id: "duty-flashlight",
+  anchors: ANCHORS,
+  rest: { roll: 0 },
+  parts: [
+    box(-0.04, 0.006, { mat: "black", w: 0.018, h: 0.005, z: -0.019, round: 0.005, bevel: 0.003 }),
+    tube(-0.045, -0.036, { mat: "rubber", r: 0.0135, solid: true, bevel: 0.003 }),
+    tube(-0.036, 0.012, { mat: "black", r: 0.0145, solid: true, bevel: 0.002, detail: "ribs", n: 4 }),
+    tube(0.012, 0.039, { mat: "gunmetal", r: 0.0145, r1: 0.0225, solid: true, bevel: 0.002, detail: "ribs", n: 3 }),
+    tube(0.039, LAMP_LENS - 0.001, { mat: "steel", r: 0.0235, solid: true, bevel: 0.0025 }),
+    tube(LAMP_LENS - 0.006, LAMP_LENS, { mat: "light", r: 0.0195, solid: true, anim: "light" }),
+    box(-0.03, -0.014, { mat: "rubber", w: 0.006, h: 0.0035, z: 0.0145, bevel: 0.002 }),
+  ],
+};
+
 export const FLASHLIGHT_MODELS: readonly ModelDef[] = [FLASHLIGHT_MODEL];
+/** Appended after the flashlight's, in the items' order. */
+export const DUTY_FLASHLIGHT_MODELS: readonly ModelDef[] = [DUTY_FLASHLIGHT_MODEL];
 
 export const FLASHLIGHT_LOOK: ItemLook = {
   id: "flashlight",
@@ -59,6 +80,9 @@ export const FLASHLIGHT_LOOK: ItemLook = {
   // the body faces, pitched down as its light is (sim/lamp.ts); its lens is where the light leaves it.
   worn: { on: "shoulderL", at: { x: 0.065, y: 0.025, z: 0.03 }, pitch: -FLASHLIGHT_LAMP.pitch, scale: SCALE, light: true },
 };
+
+/** The duty flashlight: worn as the flashlight is, its own model, the flashlight's icon. */
+export const DUTY_FLASHLIGHT_LOOK: ItemLook = { ...FLASHLIGHT_LOOK, id: "duty-flashlight", model: "duty-flashlight", short: "Duty light" };
 
 /**
  * Side view, the lens to the right (the kill feed's 64 × 20 frame): the tail cap, the body on its clip, the switch

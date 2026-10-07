@@ -36,7 +36,7 @@ import { BUILDING_ICONS, BUILDING_ITEM_LOOKS, BUILDING_PROJECTILE_LOOKS } from "
 import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks";
 import { CTF_ICONS } from "./ctf/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
-import { FLASHLIGHT_ICON, FLASHLIGHT_LOOK } from "./equipment/flashlight";
+import { DUTY_FLASHLIGHT_LOOK, FLASHLIGHT_ICON, FLASHLIGHT_LOOK } from "./equipment/flashlight";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import { NIGHTFALL_ICONS, NIGHTFALL_ITEM_LOOKS } from "./nightfall/claws";
 import { NIGHTFALL_STATUS_ICONS } from "./nightfall/sides";
@@ -120,6 +120,8 @@ ITEM_LOOKS.add(...NIGHTFALL_ITEM_LOOKS);
 // appended (the flashlight as an item: the lamp on the shoulder strap, client/looks/equipment/flashlight.ts)
 ICONS.add(FLASHLIGHT_ICON);
 ITEM_LOOKS.add(FLASHLIGHT_LOOK);
+// appended (Heist's guards: the duty flashlight)
+ITEM_LOOKS.add(DUTY_FLASHLIGHT_LOOK);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

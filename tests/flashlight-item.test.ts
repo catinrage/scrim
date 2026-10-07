@@ -46,7 +46,8 @@ describe("the flashlight is an item", () => {
   test("in every kit that had a light: the sandbox's and the match modes', Strike's, Heist's both sides, Nightfall's survivors — not the Hollow's", () => {
     expect(SANDBOX_KIT.rest).toContain("flashlight");
     for (const kit of STRIKE_KITS) expect(kit.map((e) => e.item)).toContain("flashlight");
-    expect([HEIST_KITS.thieves, HEIST_KITS.guards].map((k) => k.some((e) => e.item === "flashlight"))).toEqual([true, true]);
+    // (A heist guard's is the duty flashlight: a stronger lamp, its beam for the thieves to read.)
+    expect([HEIST_KITS.thieves.some((e) => e.item === "flashlight"), HEIST_KITS.guards.some((e) => e.item === "duty-flashlight")]).toEqual([true, true]);
     expect(SURVIVOR_KIT).toContain("flashlight");
     expect(HOLLOW_KIT.some((e) => e.item === "flashlight")).toBe(false);
     const sim = rangeSim();
