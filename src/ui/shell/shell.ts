@@ -33,6 +33,7 @@
  * page is a match's plan like any other, and the menu that follows it opens
  * on that page again.
  */
+import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
 import type { Game } from "../../client/game";
@@ -67,6 +68,8 @@ export interface ShellOptions {
    * stands on the one stage, and a view of another ground is not shown.
    */
   readonly restage?: (stage: string) => boolean;
+  /** The hour now for a stage at the computer's hour (client/backdrop/clock.ts); null or absent: every stage's own hour. */
+  readonly clock?: HourClock | null;
   /** The player's own settings — the defaults under what the page remembers: where a match's setup starts from. */
   readonly user: SandboxSettings;
   /** The page's settings, live: what the settings page changes. */
@@ -230,7 +233,7 @@ export class Shell implements MenuHandle {
     const def = STAGES[map] ?? this.opts.stage;
     this.game = game;
     this.stageDef = def;
-    this.director = new BackdropDirector(game, def, !prefersReducedMotion());
+    this.director = new BackdropDirector(game, def, !prefersReducedMotion(), backdropById, this.opts.clock ?? null);
     this.cameras = Object.values(BACKDROPS)
       .filter((b) => b.map === def.map)
       .map((b) => b.id);
