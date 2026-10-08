@@ -14,7 +14,8 @@
  *   soldier is (`poses`: the interpolator's `ahead`, client/interpolate.ts) — a mount by its yaw and reach, its place
  *   its hull's; a drone whole.
  * - **what it does not take**: a step that would take the soldier out of its seat, or to another, is the server's
- *   word (`kept`: those parts of the command are left out) — as taking a seat is.
+ *   word (`kept`: those parts of the command are left out) — as taking a seat is. (At a "hands" seat — a quad's
+ *   pillion — the number keys are its own weapons', and kept: its hands are predicted as on foot.)
  */
 import { BUTTON, pressedNow, type Command } from "../../sim/command";
 import { DRONE, KIT } from "../../sim/drone/drone";
@@ -47,6 +48,8 @@ export class SeatCopy {
   private crew: CrewDef | null = null;
   private mounts: readonly number[] = [];
   private drone = false;
+  /** Its seat's own hands are the soldier's (a quad's pillion: the "hands" control): its number keys are its weapons'. */
+  private hands = false;
   /** Its soldier's body rides it (a gunner at an emplacement, a vehicle's crew); false: the seat is remote (the drone's pilot stays where it knelt). */
   rides = false;
   /** The replica's own record of it while the copy is shown, and what the copy's showing took out of it. */
@@ -86,6 +89,7 @@ export class SeatCopy {
     this.crew = crew;
     this.mounts = seat.mounts;
     this.drone = e.kind === DRONE.id && seat.control === "fly";
+    this.hands = seat.control === "hands";
     this.rides = seat.remote !== true;
     return this.copy;
   }
@@ -97,6 +101,7 @@ export class SeatCopy {
     this.crew = null;
     this.mounts = [];
     this.drone = false;
+    this.hands = false;
     this.rides = false;
     this.from.clear();
     this.drawn.clear();
@@ -109,7 +114,8 @@ export class SeatCopy {
     let out = c;
     if (pressedNow(c.buttons, s.buttons, BUTTON.Use)) out = { ...out, buttons: out.buttons & ~BUTTON.Use };
     if (out.seat !== undefined && out.seat >= 0) out = { ...out, seat: -1 };
-    if (out.slot >= 0 && (crew.seatKeys || (this.drone && out.slot === categoryIndex(KIT)))) out = { ...out, slot: -1 };
+    // (A number key moves the crew between a vehicle's seats — the server's word —, but at a "hands" seat it is the soldier's own weapon's.)
+    if (out.slot >= 0 && ((crew.seatKeys && !this.hands) || (this.drone && out.slot === categoryIndex(KIT)))) out = { ...out, slot: -1 };
     return out;
   }
 
