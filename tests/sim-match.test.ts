@@ -23,6 +23,8 @@ import { addAt, arm, cmd, of, RANGE, runTicks } from "./sim-fixtures";
 import { BUTTON } from "../src/sim/command";
 import { held } from "../src/sim/items/inventory";
 import { ARENA } from "./sim-yards";
+import { DUST_YARD } from "../src/maps/dust-yard";
+import { parseMap } from "../src/sim/map-parser";
 import { withTestDefs } from "./test-defs";
 
 // The N-team proofs' third team (test-militia), for "any number of teams".
@@ -182,6 +184,21 @@ describe("Deathmatch", () => {
     const alone = new Sim(ARENA, { mode: "dm" });
     const first = alone.addSoldier({ name: "a", team: 0 });
     expect(spawnAway(alone, first, false)).not.toBeNull();
+  });
+
+  test("spawns are random: the dice pick among the points far enough away, not the same few in turn", () => {
+    const sim = new Sim(parseMap(DUST_YARD), { mode: "dm", seed: 3 });
+    const s = sim.addSoldier({ name: "a", team: 0 });
+    const picks = new Set<number>();
+    for (let i = 0; i < 40; i++) picks.add(spawnAway(sim, s, false)!.index);
+    expect(picks.size).toBeGreaterThan(4);
+    // The same seed, the same draws: a match replays.
+    const draws = (): number[] => {
+      const twin = new Sim(parseMap(DUST_YARD), { mode: "dm", seed: 3 });
+      const me = twin.addSoldier({ name: "a", team: 0 });
+      return [0, 1, 2, 3, 4].map(() => spawnAway(twin, me, false)!.index);
+    };
+    expect(draws()).toEqual(draws());
   });
 
   test("bots fight it out, each for himself: kills score for the soldiers and the leader is the one with the most", () => {

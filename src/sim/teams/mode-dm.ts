@@ -14,6 +14,7 @@ import { SANDBOX_KIT } from "../content/kits";
 import type { SimContext } from "../context";
 import { kitLoadout } from "../items/inventory";
 import { roomFor, spawnInTurn, spawnSpot, teamSpawns, type SpawnSpot } from "../respawn";
+import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { MATCH_RETUNES } from "./retunes";
 import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
@@ -50,21 +51,22 @@ const PLAYERS_SCORE: Standings = {
 };
 
 /**
- * Where a soldier (re)spawns in a deathmatch: among its team's spawn points (for `everyone`, every point on the map)
- * with room, those whose nearest living enemy is at least SPAWN_AWAY_SHARE as far as the best point's; one of them,
- * dealt by the soldier's id and deaths (no dice drawn). With no living enemy, the points in turn; with no room at any
- * point, a spare spot beside them.
+ * Where a soldier (re)spawns in a deathmatch: a random one (the gameplay dice) of its team's spawn points (for
+ * `everyone`, every point on the map) with room whose nearest living enemy is at least SPAWN_AWAY_SHARE as far as the
+ * best point's — with no living enemy, any point with room. With no room at any point, a spare spot beside them.
  */
 export function spawnAway(ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null {
   const st = ctx.state;
   const foes = st.soldiers.filter((o) => o.alive && o.id !== s.id && hostile(st, s, o));
-  if (foes.length === 0) return spawnInTurn(ctx, s, joining);
   const points = teamSpawns(ctx, s.team);
-  const away = points.map((p) => (roomFor(ctx, p.x, p.y, s.id, s) ? Math.min(...foes.map((o) => smath.hypot(o.x - p.x, o.y - p.y))) : -1));
-  const far = Math.max(...away);
-  if (far < 0) return spawnSpot(ctx, s.team, s.spawnIndex + 1, s.id, s);
-  const good = away.flatMap((d, i) => (d >= far * SPAWN_AWAY_SHARE ? [i] : []));
-  const index = good[(s.id * 7 + s.deaths * 3) % good.length]!;
+  const away = points.map((p) => {
+    if (!roomFor(ctx, p.x, p.y, s.id, s)) return -1;
+    return foes.length === 0 ? 1 : Math.min(...foes.map((o) => smath.hypot(o.x - p.x, o.y - p.y)));
+  });
+  const far = Math.max(-1, ...away);
+  if (far < 0) return joining ? spawnInTurn(ctx, s, joining) : spawnSpot(ctx, s.team, s.spawnIndex + 1, s.id, s);
+  const good = away.flatMap((d, i) => (d >= 0 && d >= far * SPAWN_AWAY_SHARE ? [i] : []));
+  const index = good[Math.min(good.length - 1, Math.floor(nextRandom(st) * good.length))]!;
   return { index, spawn: points[index]! };
 }
 
