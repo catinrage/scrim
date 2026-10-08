@@ -1,5 +1,8 @@
 # Parked: Lanes, big worlds, battle royale, the tank
 
+> **2026-10-08: big worlds (M16) and battle royale (M17) are un-parked by the owner (D29).** Their working plan and
+> handoff is [battle-royale.md](battle-royale.md), which replaces the outlines below. Lanes and the tank stay parked.
+
 > Part of the [Scrim plan](../README.md). Below the line: the text of the platform plan of 2026-10-01, an audit of commit
 > `b8c285b`. Paths and line numbers in it predate the rename (`window.__echo` is now `window.__scrim`) and may
 > have moved: search for the symbol.
