@@ -80,6 +80,8 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   door: (ctx, p) => void placeDoor(ctx, p),
   // appended (Heist: sim/heist/safe.ts)
   safe: (ctx, p) => void placeSafe(ctx, p),
+  // appended (the quad, sim/content/vehicles.ts)
+  quad: spawnVehicle,
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */

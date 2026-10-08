@@ -9,6 +9,7 @@
  */
 import type { WPoint } from "../../rig/holds";
 import { MG_NEST_LOOK, type MountLook } from "../emplacements/looks";
+import { QUAD_BARS, QUAD_GRIPS } from "./models-quad";
 import type { IconDef, ModelId } from "../types";
 
 type RGB = readonly [number, number, number];
@@ -23,6 +24,31 @@ export interface VehicleEngineVoice {
   /** How dark its note is (a diesel's low grumble 0.35 .. a petrol's buzz 1), and its level at full revs. */
   readonly tone: number;
   readonly gain: number;
+  // appended (the quad)
+  /** A small engine's rasp: an exhaust's buzz an octave over its note, this loud against it (0 or absent: none). */
+  readonly rasp?: number;
+}
+
+/** A starter's whirr as someone takes the wheel (audio/synth-vehicles.ts `starter`): its whine's pitch (Hz) and how long it cranks (s). */
+export interface StarterVoice {
+  readonly whine: number;
+  readonly crank: number;
+  readonly gain: number;
+}
+
+/**
+ * A rider out in the open, astride its seat (a quad's: client/rides.ts, rig/ride.ts), in the vehicle's frame (m):
+ * how high its pelvis sits, where its boots rest, its hands on the grips (or its own, a pillion's), how far it leans
+ * forward over the bars and into a turn (rad a m/s² of the turn), how far its hips swivel on the saddle toward its
+ * aim (rad either way).
+ */
+export interface RiderLook {
+  readonly pelvis: number;
+  readonly feet: readonly [WPoint, WPoint];
+  readonly grips?: readonly [WPoint, WPoint];
+  readonly hunch: number;
+  readonly lean: number;
+  readonly swivel: number;
 }
 
 /** A horn: its two notes (Hz) and its level. */
@@ -82,6 +108,17 @@ export interface VehicleLook {
    * beam's origin before) and the tail lamps' glow (at `tail`'s bulbs).
    */
   readonly lamps: readonly LampLook[];
+  // appended (the quad)
+  /** Its riders astride their seats, by seat (null: one sits inside, hidden, or stands in a ring). Absent: none. */
+  readonly riders?: readonly (RiderLook | null)[];
+  /** Its handlebars' steering column (its frame): its model's "turret" parts turn about it with the steering. */
+  readonly bars?: WPoint;
+  /** It pops over bumps on loose ground: a jolt up to `height` m on its springs every `every` m or so at speed. */
+  readonly bumps?: { readonly every: number; readonly height: number };
+  /** A starter's whirr as someone takes its wheel. */
+  readonly starter?: StarterVoice;
+  /** How much dust its wheels throw up, against a truck's (1 absent): its billows' size and how many (client/systems/vehicle-fx.ts). */
+  readonly dust?: number;
 }
 
 const P = (x: number, y: number, z: number): WPoint => ({ x, y, z });
@@ -161,6 +198,57 @@ export const HUMVEE_LOOK: VehicleLook = {
   lamps: [...lampPair("head", 2.39, 0.72, 1.02), ...lampPair("tail", -2.54, 0.94, 1.16)],
 };
 
+/**
+ * The quad: a utility ATV in a farmer's bright plastics, a technical's tan or the task force's olive drab; its two
+ * riders out in the open astride the saddle — the rider's hands on the grips, the pillion free to fight.
+ */
+export const QUAD_LOOK: VehicleLook = {
+  id: "quad",
+  body: "quad-body",
+  wheels: "quad-wheels",
+  wheelRadius: 0.3,
+  contacts: [P(0.62, -0.45, 0), P(0.62, 0.45, 0), P(-0.62, -0.45, 0), P(-0.62, 0.45, 0)],
+  // A raiders' quad in faded tan; the task force's in olive drab.
+  liveries: { raiders: [0.44, 0.35, 0.22], taskforce: [0.25, 0.28, 0.16] },
+  // A farmer's red, a green, a faded blue, a dull yellow, an orange, a sun-bleached camo brown.
+  civilian: [
+    [0.52, 0.07, 0.05],
+    [0.15, 0.3, 0.12],
+    [0.13, 0.24, 0.42],
+    [0.58, 0.44, 0.09],
+    [0.62, 0.24, 0.05],
+    [0.36, 0.27, 0.16],
+  ],
+  // Soft and short: it bobs, pitches and rolls more than a truck.
+  springs: { bob: 0.03, pitch: 0.012, roll: 0.016 },
+  headlight: { at: P(1.0, 0, 0.6), reach: 22 },
+  tail: [P(-1.07, -0.38, 0.6), P(-1.07, 0.38, 0.6)],
+  exhaust: { at: P(-1.06, 0.28, 0.59), dir: P(-1, 0.1, 0.05) },
+  mounts: [],
+  shadow: [
+    { a: P(0.82, 0, 0.42), b: P(-0.82, 0, 0.42), r: 0.48 },
+    { a: P(0.35, 0, 0.85), b: P(-0.75, 0, 0.85), r: 0.2 },
+  ],
+  // A single cylinder through a short pipe: a high buzz with a rasp; no gears (its belt drive winds up with the speed).
+  engine: { idle: 34, redline: 255, shifts: [], tone: 1, gain: 0.42, rasp: 0.55 },
+  horn: { notes: [470, 498], gain: 0.4 },
+  view: { height: 20, lead: 0.5, leadMax: 8 },
+  enter: "Ride the quad",
+  plate: 0,
+  // Its headlamps in its front guards' tips (models-quad.ts), its tail lamps in the rear guards'.
+  lamps: [...lampPair("head", 1.005, 0.4, 0.6), ...lampPair("tail", -1.07, 0.38, 0.6)],
+  riders: [
+    // The rider: low over the tank, its boots on the footboards, its hands on the grips; it leans into a turn.
+    { pelvis: 0.95, feet: [P(0.27, -0.33, 0.36), P(0.27, 0.33, 0.36)], grips: QUAD_GRIPS, hunch: 0.13, lean: 0.022, swivel: 0.2 },
+    // The pillion: up on its step, its boots on the pegs, its hips free to turn a long way toward its aim.
+    { pelvis: 1.0, feet: [P(-0.34, -0.37, 0.4), P(-0.34, 0.37, 0.4)], hunch: 0.02, lean: 0.012, swivel: 0.8 },
+  ],
+  bars: QUAD_BARS,
+  bumps: { every: 2.4, height: 0.05 },
+  starter: { whine: 520, crank: 0.55, gain: 0.5 },
+  dust: 0.72,
+};
+
 /** A circle (a wheel) of radius r at (x, y), as a path. */
 const wheelPath = (x: number, y: number, r: number): string => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 
@@ -179,7 +267,20 @@ export const VEHICLE_ICONS: readonly IconDef[] = [
     id: "humvee",
     path: ["M3 7.4H60.5L62 9.6V14.6H3Z", "M16 3.8H46L48.4 7.4H14Z", "M27 1.6H33V3.8H27Z", "M33 1.9H52.5V2.9H33Z", "M26.2 0.6H27.4V3.8H26.2Z", wheelPath(15.5, 15.4, 4.6), wheelPath(49, 15.4, 4.6)].join(""),
   },
+  {
+    // The quad: its fat wheels under the mudguards, the rack front and back, the saddle's step, the handlebars.
+    id: "quad",
+    path: [
+      "M10 8.6H24.5L26 7.6H39L41.5 8.6H54V11.6H10Z",
+      "M24 6.2H40.5V7.6H24Z",
+      "M38 6.2H40.6L44.5 2.8H48.4V3.9H45.2L41.6 7H38Z",
+      "M7.5 7H17.5V8H7.5Z",
+      "M46 7H57V8H46Z",
+      wheelPath(15, 14.4, 5.4),
+      wheelPath(49.5, 14.4, 5.4),
+    ].join(""),
+  },
 ];
 
 /** Every vehicle's look, in the registry's order (VEHICLE_LOOKS, client/looks/vehicle-looks.ts). */
-export const VEHICLE_LOOK_DEFS: readonly VehicleLook[] = [PICKUP_LOOK, HUMVEE_LOOK];
+export const VEHICLE_LOOK_DEFS: readonly VehicleLook[] = [PICKUP_LOOK, HUMVEE_LOOK, QUAD_LOOK];

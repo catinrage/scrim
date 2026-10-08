@@ -141,6 +141,9 @@ export const PLACEMENT_KINDS = {
    * `h` as a buy zone's.
    */
   flag: disc("fixture", 0),
+  // appended (the quad: sim/content/vehicles.ts)
+  /** A quad bike (an ATV): its hull's footprint. */
+  quad: vehicle(2.1, 1.2, false),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;
