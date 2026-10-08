@@ -10,6 +10,7 @@
  * depth, so it lies over the body where it is higher and under it where it is lower, part by part. Nothing allocates.
  */
 import type { CameraView } from "../../render/frame";
+import { CLOAK_OWN } from "../../render/glsl/entity-soldier-common";
 import { eyeAt } from "../../sim/stance";
 import type { DrawLists } from "../frame-builder";
 import type { ArmourLook } from "../looks/armour/types";
@@ -32,8 +33,10 @@ export interface ArmourShown {
   readonly led: number;
   /** A blast vest armed: its trigger up in the fist. */
   readonly armed: boolean;
-  /** How much of the body a cloak hides (0 none .. 1 all): a stealth suit seen by an enemy. */
+  /** How much of the body a cloak hides (0 none .. 1 all): a stealth suit seen by an enemy, or by its wearer. */
   readonly cloak: number;
+  /** …seen by its wearer (the player's own body, or the one a spectator follows): a little more of it shows (CLOAK_OWN). */
+  readonly cloakOwn: boolean;
   /** Its loose pieces' sway now (rad, at a piece's full `sway`: about its pitch and its roll). */
   readonly swayPitch: number;
   readonly swayRoll: number;
@@ -70,15 +73,22 @@ const STEP = 0.0003;
 
 /**
  * How much of a body under a cloak `cloak` (0..1) still shows — its pieces, its shadow, its outline (the soldier
- * shader's bodyOutAt keeps the same): (1 − cloak)², a fifth hidden leaving most of it, four fifths a trace.
+ * shader's bodyOutAt keeps the same): (1 − cloak)², a fifth hidden leaving most of it, four fifths a trace; to its
+ * wearer (`own`) never less than CLOAK_OWN's `keep` while it is cloaked.
  */
-export const cloakShown = (cloak: number): number => (1 - cloak) * (1 - cloak);
+export const cloakShown = (cloak: number, own = false): number => {
+  const keep = (1 - cloak) * (1 - cloak);
+  return own && cloak > 0 ? Math.max(keep, CLOAK_OWN.keep) : keep;
+};
 
-/** The pose buffer's spare floats for armour `a` (none: 0): the suit's row, the cloak, the ground the cloak shows. */
+/**
+ * The pose buffer's spare floats for armour `a` (none: 0): the suit's row, the cloak — negative when its wearer sees
+ * it (render/glsl/entity-soldier-light.ts gCloakOwn) —, the ground the cloak shows.
+ */
 export function packArmour(a: ArmourShown | null, pose: Float32Array): void {
   pose[SUIT_FLOAT] = a?.suitRow ?? 0;
   const cloak = a?.cloak ?? 0;
-  pose[CLOAK_FLOAT] = cloak;
+  pose[CLOAK_FLOAT] = a?.cloakOwn && cloak > 0 ? -cloak : cloak;
   for (let c = 0; c < 3; c++) pose[GROUND_FLOATS[c]!] = cloak > 0 ? a!.ground[c]! : 0;
 }
 
@@ -106,7 +116,7 @@ const DARK: [number, number, number, number] = [0, 0, 0, 0];
 export function drawArmour(out: DrawLists, cam: CameraView, pose: RigPose, a: ArmourShown, buf: ArmourBuffers, x: number, y: number, crouch: number, alpha: number, order: number): number {
   if (alpha < 0.02) return 0;
   const look = a.look;
-  const shown = alpha * cloakShown(a.cloak);
+  const shown = alpha * cloakShown(a.cloak, a.cloakOwn);
   const team = paint(buf.team, a.team, a, shown);
   const ground = paint(buf.ground, a.ground, a, shown);
   LIT[1] = a.led;

@@ -8,7 +8,8 @@
  * - burning (a status whose look is fire): its embers while it burns, and the char it keeps after;
  * - its loose pieces' sway: lagging the body as it starts and stops, swinging in the wind;
  * - its lamp: steady, or (a blast vest) blinking faster as the trigger is held — and the trigger up in the fist;
- * - a stealth suit's cloak: to an enemy, as see-through as the sim says (`Soldier.stealth`: drawn at 1 − it), eased.
+ * - a stealth suit's cloak: to an enemy, as see-through as the sim says (`Soldier.stealth`: drawn at 1 − it), eased;
+ *   to its wearer (and whoever watches through its eyes) the same, a little more of it shown (`cloakViewOf`).
  *
  * Plain numbers, stepped once a frame; nothing allocates.
  */
@@ -76,6 +77,7 @@ export class ArmourWear implements ArmourShown {
   arming = -1;
   private blink = 0;
   cloak = 0;
+  cloakOwn = false;
   swayPitch = 0;
   swayRoll = 0;
   suitRow = 0;
@@ -103,7 +105,7 @@ export class ArmourWear implements ArmourShown {
   reset(): void {
     this.worn = false;
     this.scorch = this.embers = this.cloak = this.led = 0;
-    this.armed = false;
+    this.armed = this.cloakOwn = false;
     this.arming = -1;
     this.grounded = false;
     this.lastX = this.lastY = Number.NaN;
@@ -112,10 +114,10 @@ export class ArmourWear implements ArmourShown {
 
   /**
    * Soldier `s` this frame, alive, its body at (x, y) facing `facing` (world), its team's colour `team`, `snow` of
-   * lying snow round it, seen by an `enemy`: what it wears, its paints, its burning, its sway, its lamp, its cloak. A
-   * dead one's body keeps what it had (`follow` is not called).
+   * lying snow round it, its cloak seen as `view` says (`cloakViewOf`): what it wears, its paints, its burning, its
+   * sway, its lamp, its cloak. A dead one's body keeps what it had (`follow` is not called).
    */
-  follow(sim: WearWorld, s: KnownSoldier, x: number, y: number, facing: number, team: Rgb, time: number, dt: number, snow = 0, enemy = false, arming = -1): void {
+  follow(sim: WearWorld, s: KnownSoldier, x: number, y: number, facing: number, team: Rgb, time: number, dt: number, snow = 0, view: CloakView = "none", arming = -1): void {
     const look = wornArmour(s);
     if (!look) {
       this.worn = false;
@@ -148,10 +150,12 @@ export class ArmourWear implements ArmourShown {
       this.grounded = true;
     }
     this.stepSway(x, y, facing, sim, time, dt);
-    // A stealth suit, to an enemy: as see-through as the sim says (still, on the move, whole after it fires), eased.
+    // A stealth suit, to an enemy and to its wearer: as see-through as the sim says (still, on the move, whole after
+    // it fires), eased; its wearer sees a little more of itself (rig/armour-draw.ts cloakShown).
     const st = look.stealth;
-    const target = st && enemy ? Math.min(1, Math.max(0, s.stealth)) : 0;
+    const target = st && view !== "none" ? Math.min(1, Math.max(0, s.stealth)) : 0;
     this.cloak = dt > 0 ? damp(this.cloak, target, st?.rate ?? 8, dt) : target;
+    this.cloakOwn = view === "own";
   }
 
   /** The loose pieces' sway: lagging the body's starts and stops (along and across its facing), and the wind's. */
@@ -184,11 +188,26 @@ export class ArmourWear implements ArmourShown {
 }
 
 /**
- * How hidden soldier `s` is to the local eye under a stealth suit's cloak (0: not — the local player itself, a friend,
- * or no cloak; else the sim's `stealth`, as an enemy sees it). Its wear eases toward it (ArmourWear `cloak`).
+ * How the local eye sees soldier `s`'s cloak (a stealth suit's, while it hides: `Soldier.stealth`):
+ * - `own` — its wearer's view: the local player itself, or the one it watches through the eyes of (a replay's viewer
+ *   following it — `localId` is then whom it follows —, a player who is down following it, a watcher with no soldier):
+ *   the optical camouflage, a little more of it shown, so the player can tell where it is;
+ * - `enemy` — an enemy's: the sim's `stealth` of it hidden;
+ * - `none` — a friend's (solid, a sheen over its weave), or no cloak.
  */
-export function cloakToLocal(ctx: Pick<ClientContext, "sim" | "localId">, s: KnownSoldier): number {
-  if (!(s.stealth > 0) || !s.alive) return 0;
+export type CloakView = "none" | "enemy" | "own";
+
+export function cloakViewOf(ctx: Pick<ClientContext, "sim" | "localId" | "deadWatch">, s: KnownSoldier): CloakView {
+  if (!(s.stealth > 0) || !s.alive) return "none";
+  if (s.id === ctx.localId || s.id === (ctx.deadWatch?.now.follow ?? -1)) return "own";
   const me = ownSoldier(ctx.sim, ctx.localId);
-  return me && me.id !== s.id && !friendly(ctx.sim.state, me, s) ? s.stealth : 0;
+  return me && !friendly(ctx.sim.state, me, s) ? "enemy" : "none";
+}
+
+/**
+ * How hidden soldier `s` is to the local eye under a stealth suit's cloak (0: not — a friend, or no cloak; else the
+ * sim's `stealth`, as an enemy or its wearer sees it: `cloakViewOf`). Its wear eases toward it (ArmourWear `cloak`).
+ */
+export function cloakToLocal(ctx: Pick<ClientContext, "sim" | "localId" | "deadWatch">, s: KnownSoldier): number {
+  return cloakViewOf(ctx, s) === "none" ? 0 : s.stealth;
 }

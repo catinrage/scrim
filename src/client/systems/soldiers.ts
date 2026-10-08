@@ -99,7 +99,7 @@ import { clearCues, cueBody } from "../rig/cues";
 import type { KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
 import { drawnFor, inHands, wornRow } from "./soldier-hands";
-import { ArmourWear, armingOf } from "../armour-wear";
+import { ArmourWear, armingOf, cloakViewOf } from "../armour-wear";
 import { gaitStyleOf } from "../rig/gait-styles";
 
 /** A body nobody saw fall is laid down as one that fell this long ago (s): its fall is over. */
@@ -601,7 +601,7 @@ export function soldierSystem(): ClientSystem {
       // z: how far down it is, blended between ticks (client/interpolate.ts).
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       // What it wears over its kit (client/armour-wear.ts): kept on the body as it falls.
-      if (s.alive) b.armour.follow(ctx.sim, s, interp.x, interp.y, interp.angle, teamLook(teams, s.team)?.color ?? NO_PAINT, frame.time, frame.dt, ctx.weather.ground.snowCover, !!me && !friendlyTo(ctx.sim.state, me, s), armingOf(s, ctx.sim.state.tick));
+      if (s.alive) b.armour.follow(ctx.sim, s, interp.x, interp.y, interp.angle, teamLook(teams, s.team)?.color ?? NO_PAINT, frame.time, frame.dt, ctx.weather.ground.snowCover, cloakViewOf(ctx, s), armingOf(s, ctx.sim.state.tick));
       const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
