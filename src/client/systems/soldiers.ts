@@ -557,15 +557,19 @@ export function soldierSystem(): ClientSystem {
   /**
    * Body `b` agrees with soldier `s` where no event said what became of it (a state with holes): dead with nobody
    * having seen it fall — it comes into the state dead, or its death was out of sight —, it lies where it is, its
-   * fall long over; alive with its rig still fallen — it stood up again out of sight —, the fallen body stays as
-   * its corpse and it stands in a new one.
+   * fall as far on as its remains say (one that comes into the state a moment after it fell is still going down, as
+   * a client that saw it fall draws it); alive with its rig still fallen — it stood up again out of sight —, the
+   * fallen body stays as its corpse and it stands in a new one.
    */
   function settle(ctx: ClientContext, s: KnownSoldier, b: Body): Body {
     if (!s.alive && !b.rig.dead && !tracers.pending(`s${s.id}`)) {
-      // Along the blow that felled it, as its remains say (sim/summons/remains.ts); with none, back the way it faced.
-      const angle = s.fell && s.fell.life === s.deaths ? s.fell.angle : s.aim + Math.PI;
+      // Along the blow that felled it, from when it fell, as its remains say (sim/summons/remains.ts); with none,
+      // back the way it faced, long ago.
+      const fell = s.fell && s.fell.life === s.deaths ? s.fell : null;
+      const angle = fell ? fell.angle : s.aim + Math.PI;
+      const at = fell ? now - Math.max(0, ctx.sim.state.time - fell.at) : now - LONG_FALLEN;
       b.rig.snap(toBody(s.x), toBody(s.y), s.aim);
-      b.rig.onDeath(now - LONG_FALLEN, angle, layFall(ctx.sim.map, s.x, s.y, angle));
+      b.rig.onDeath(at, angle, layFall(ctx.sim.map, s.x, s.y, angle));
       resetMotion(b.motion);
     } else if (s.alive && b.rig.dead) {
       keep(b, s);
