@@ -129,10 +129,11 @@ describe("the baton as seen", () => {
     expect(fireStyleOf("baton")?.strike).toBe("blunt");
     expect(iconOf("baton")).toBe("baton");
     const model = MODELS.get("baton");
-    // Grip, collars, three shafts stepping down, the tip: about 58 cm open, round all along.
+    // Grip, collars, three shafts stepping down, the tip: about 58 cm open, tubes and a knob. Its tubes are flat (round
+    // by their normals), so raised overhead it is drawn foreshortened, not end on as a row of discs.
     expect(model.parts.length).toBeGreaterThanOrEqual(8);
     expect(model.anchors!.muzzle - model.anchors!.butt).toBeGreaterThan(0.5);
-    expect(model.parts.every((p) => p.shape === "ball" || (p.shape === "tube" && p.h0 > 0))).toBe(true);
+    expect(model.parts.every((p) => p.shape === "ball" || (p.shape === "tube" && p.h0 === 0))).toBe(true);
   });
 
   test("its swing: a quick strike inside one blow's time, the heavy one falling from overhead after its wind-up", () => {

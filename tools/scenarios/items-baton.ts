@@ -103,18 +103,20 @@ async function baton(page: Page, snap: Snap): Promise<void> {
   await hud(page, false);
   await put(page, foe!, 23.6, 19.5, Math.PI, "knife");
   await put(page, me, 22.5, 19.5, 0, "baton");
-  await run(page, `(() => { const g = __scrim.game; g.puppets.set(${foe}, { aimAngle: ${Math.PI} }); __scrim.setAim(30, 19.5); })()`);
+  await run(page, `(() => { const g = __scrim.game; for (const id of ${js([me, foe])}) g.sim.soldier(id).spawnGuard = 0; g.puppets.set(${foe}, { aimAngle: ${Math.PI} }); __scrim.setAim(30, 19.5); })()`);
   await hold(page, 0.3);
   await warmUp(page);
   check((await facts(page, me)).hand === "baton", "the baton in hand");
   await frameAt(page, snap, "baton-hand", [22.7, 19.5, 2.2]);
   await hold(page, 1 / 64, { buttons: FIRE });
-  await hold(page, 0.06, { buttons: 0 });
+  await hold(page, 0.09, { buttons: 0 });
   await frameAt(page, snap, "baton-swing", [23, 19.5, 2.6]);
   await hold(page, 0.6, { buttons: 0 });
+  // The heavy blow: the baton raised over the head in its wind-up.
   await hold(page, 1 / 64, { buttons: ALT });
-  await hold(page, 0.2, { buttons: 0 });
+  await hold(page, 0.14, { buttons: 0 });
   await frameAt(page, snap, "baton-heavy", [23, 19.5, 2.6]);
+  if (process.env.ITEMS_CLOSE) await frameAt(page, snap, "baton-heavy-close", [22.4, 19.85, 1.0]);
   await hold(page, 0.4, { buttons: 0 });
   const dazed = await facts(page, foe!);
   console.log(`[items] the foe after the heavy blow: ${js(dazed)}`);

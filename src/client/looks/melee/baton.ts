@@ -4,14 +4,18 @@
  * A police officer's friction-lock extendable baton, drawn open (flicked out as it is raised): a black rubber grip
  * ribbed for the hand with a rounded end cap, then three telescoping shafts of black-chromed steel, each thinner than
  * the last, a bright steel collar where each locks into the one before, and the solid steel tip that does the work.
- * Drawn a touch stouter than life, so it reads as a rod at play zoom. In the right hand as the knife is held (`blade`);
+ * Its tubes are flat (round by their normals), as the blades' parts are: raised overhead for the heavy blow, a solid
+ * tube in the hand is drawn by its footprint along the axis facing the camera — end on, a row of discs.
+ * Drawn a third stouter than life (its length true), so it reads as a rod at play zoom, as the flashlight is drawn
+ * larger on the shoulder; its shafts in a black chrome of its own that keeps its black where a thin rod is all edge
+ * (gunmetal's worn edges turn it silver). In the right hand as the knife is held (`blade`);
  * swung as a baton (rig/swings.ts: a quick forehand strike, an overhead blow after its wind-up), with a faint steel
  * streak off the tip; its blows are a club's (`club`: a thud, a clack on armour and walls — audio/synth-baton.ts). On
  * the floor it lies open on its side.
  */
 import type { WeaponGeometry } from "../../rig/holds";
 import { ball, P, tube } from "../model-parts";
-import type { ModelDef } from "../model-types";
+import type { MaterialDef, ModelDef } from "../model-types";
 import type { IconDef, ItemLook } from "../types";
 
 /** Along the baton (m, the grip's hand at 0): the end cap, the grip's front, the three shafts' fronts, the tip. */
@@ -19,23 +23,39 @@ const B = { cap: -0.125, grip: 0.045, collar: 0.058, s1: 0.205, s2: 0.338, s3: 0
 
 const ANCHORS: WeaponGeometry = { butt: B.cap, muzzle: B.tip + 0.012, bore: 0, support: null, port: P(0.05, 0, 0), magWell: P(0, 0, 0), handle: P(0, 0, 0), travel: 0, kick: 0 };
 
+/** Black chrome: near-black, a hard mirror highlight, little edge wear (a rod is all edge). */
+const BLACK_CHROME: MaterialDef = {
+  id: "black-chrome",
+  albedo: [0.016, 0.017, 0.02],
+  spec: 0.95,
+  gloss: 72,
+  finish: "metal",
+  wear: 0.1,
+  wearTo: [0.26, 0.27, 0.29],
+  glow: [0, 0, 0],
+  grain: 380,
+};
+
+/** Its materials: appended to the atlas's after the armours' (client/looks/models.ts). */
+export const BATON_MATERIALS: readonly MaterialDef[] = [BLACK_CHROME];
+
 export const BATON_MODEL: ModelDef = {
   id: "baton",
   anchors: ANCHORS,
   rest: { roll: 0 },
   parts: [
     // The end cap, rounded, and the ribbed rubber grip.
-    tube(B.cap, B.cap + 0.014, { mat: "black", r: 0.0136, solid: true, caps: "round", bevel: 0.004 }),
-    tube(B.cap + 0.012, B.grip, { mat: "rubber", r: 0.0135, r1: 0.0128, solid: true, bevel: 0.003, detail: "ribs", n: 14 }),
+    tube(B.cap, B.cap + 0.016, { mat: "black", r: 0.0182, caps: "round", bevel: 0.005 }),
+    tube(B.cap + 0.014, B.grip, { mat: "rubber", r: 0.0178, r1: 0.017, bevel: 0.004, detail: "ribs", n: 14 }),
     // The grip's collar, then the shafts, each locked into the last at a bright collar.
-    tube(B.grip, B.collar, { mat: "steel", r: 0.0122, solid: true, bevel: 0.002 }),
-    tube(B.collar, B.s1, { mat: "gunmetal", r: 0.0108, r1: 0.0104, solid: true, bevel: 0.002 }),
-    tube(B.s1, B.s1 + 0.007, { mat: "steel", r: 0.0106, solid: true, bevel: 0.0015 }),
-    tube(B.s1 + 0.007, B.s2, { mat: "gunmetal", r: 0.0088, r1: 0.0084, solid: true, bevel: 0.0015 }),
-    tube(B.s2, B.s2 + 0.006, { mat: "steel", r: 0.0086, solid: true, bevel: 0.0012 }),
-    tube(B.s2 + 0.006, B.s3, { mat: "gunmetal", r: 0.007, r1: 0.0067, solid: true, bevel: 0.0012 }),
+    tube(B.grip, B.collar, { mat: "steel", r: 0.0162, bevel: 0.0025 }),
+    tube(B.collar, B.s1, { mat: "black-chrome", r: 0.0146, r1: 0.014, bevel: 0.0025 }),
+    tube(B.s1, B.s1 + 0.008, { mat: "steel", r: 0.0143, bevel: 0.002 }),
+    tube(B.s1 + 0.008, B.s2, { mat: "black-chrome", r: 0.0122, r1: 0.0117, bevel: 0.002 }),
+    tube(B.s2, B.s2 + 0.007, { mat: "steel", r: 0.012, bevel: 0.0018 }),
+    tube(B.s2 + 0.007, B.s3, { mat: "black-chrome", r: 0.0099, r1: 0.0095, bevel: 0.0018 }),
     // The tip: a steel knob.
-    ball(P(B.tip, 0, 0), { mat: "steel", r: 0.0128, bevel: 0.003 }),
+    ball(P(B.tip, 0, 0), { mat: "steel", r: 0.0168, bevel: 0.004 }),
   ],
 };
 
