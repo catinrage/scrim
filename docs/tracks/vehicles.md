@@ -39,23 +39,41 @@ tank is next (it needs a tracked drive and a turret with two mounts: see the rec
   MG nest) and fights from it as from a nest; a friend at a gun with nobody driving gets a bot at the wheel, which
   drives from patrol point to patrol point along the bots' paths (≤ 8 m/s, slowing into turns, backing off when
   stuck). Bots bail out of a burning hull.
-- **Sandbox.** F1 › Vehicles: Spawn pickup, Spawn Humvee (ahead of the player, where there is room), Remove vehicles.
+- **Sandbox.** F1 › Vehicles: Spawn pickup, Spawn Humvee, Spawn Quad (ahead of the player, where there is room),
+  Remove vehicles.
   Dust Valley has real ones where its vehicle placements stood: the task force's motor pool (two Humvees, a pickup)
   and its checkpoint's Humvee, the raiders' technical in the town, civilian pickups in the village and the desert (the
   `car` and `tank` placements wait for their definitions).
 
 ## Key numbers
 
-| | Pickup | Humvee |
-|---|---|---|
-| Hull (m), mass | 5.3 × 2.0 × 1.8, 2000 kg | 4.9 × 2.3 × 1.85, 4500 kg |
-| Top speed, reverse (m/s) | 19 (68 km/h), 6 | 16 (58 km/h), 5 |
-| 0–10 m/s, 0–90 % of top | 1.7 s, 4.3 s | 2.3 s, 4.7 s |
-| Slowest turning radius | ≈ 6 m | ≈ 7 m |
-| Hit points, profile | 450, `soft-car` | 1000, `armoured-car` |
-| Seats | driver, passenger | driver, gunner (M2), passenger, two rear |
+| | Pickup | Humvee | Quad |
+|---|---|---|---|
+| Hull (m), mass | 5.3 × 2.0 × 1.8, 2000 kg | 4.9 × 2.3 × 1.85, 4500 kg | 2.1 × 1.2 × 0.8–0.95, 380 kg |
+| Top speed, reverse (m/s) | 19 (68 km/h), 6; 15.2 in sand | 16 (58 km/h), 5 | 16 (58 km/h), 5; 16 in sand (it slides there) |
+| 0–13 m/s (firm ground) | 2.5 s | 3.6 s | 1.7 s |
+| Wheelbase, full lock at 5 m/s | 3.1 m, 0.75 rad/s | 3.3 m | 1.24 m, 1.6 rad/s |
+| Hit points, profile | 450, `soft-car` | 1000, `armoured-car` | 160, `soft-car` |
+| Seats | driver, passenger | driver, gunner (M2), passenger, two rear | rider, pillion (its own weapon), both in the open |
 
 Sim cost: ≈ 8 µs a tick per driven vehicle (a parked, empty one sleeps: nearly nothing).
+
+## The quad
+
+A small, quick four-wheeler (`QUAD`): its rider drives (no weapon); its **pillion** sits at a `"hands"` seat
+(`sim/seats/hands-seat.ts`) and fights with its own hands as on foot — aiming anywhere, firing, reloading, switching
+(the number keys are its weapons', not the seats'), throwing — less what the seat `barred` (nothing set down off the
+saddle), predicted and lag-compensated as a soldier's own. Both sit out in the open (`inside` absent, the `"sit"`
+stance: upright, Crouch does nothing): rounds and blasts find them, a crash throws them about (`occupants.open`). Its
+hull is knee to waist high (`sections` 0.8 / 0.95 / 0.85): a crouched soldier behind it is covered, a standing one is
+not. `WheeledDrive.ground` gives each drive a share of its top speed and grip, and an extra slide, by the floor's
+surface: the pickup bogs down in the sand, the quad keeps its speed there and slides. Its riders are drawn astride
+(`client/rides.ts`, `client/rig/ride.ts`): hands on the grips, which turn with the bars (`VehicleLook.bars`), the
+rider leaning into a turn, the pillion's hips swivelling toward its aim; the body pops over loose ground
+(`VehicleLook.bumps`, visual: the sim's hulls have no height). Its engine buzzes (`VehicleEngineVoice.rasp`), a starter
+cranks as someone takes the bars (`VehicleLook.starter`). Bots take the pillion as a gun seat, a friend drives;
+nobody to drive and nothing to shoot for 12 s, the pillion climbs off. Dust Valley has three
+(`maps/dust-valley/quads.ts`). Stills: `bun tools/shot.ts quad <outDir>` (`QUAD_ONLY=look,ride,shoot,night,wreck`).
 
 ## The recipe for a new vehicle
 
