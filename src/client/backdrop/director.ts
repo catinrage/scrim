@@ -14,6 +14,9 @@
  *   the hour by one action, which the sim eases the short way round the
  *   clock (sim/environment.ts), the weather by the settings, as ever —, and
  *   it cuts to another backdrop through the game's own dip to black (`show`).
+ *   A stage at the computer's hour (`StageDef.clock`, clock.ts) follows the
+ *   clock while nothing else is asked for: every half minute, the hour it
+ *   reads now, eased in as any other (a step of seconds: never seen).
  *
  * The camera is pinned through the camera's override (the scenarios' hook) —
  * nothing else in the game moves it then — and the camera follows the same
@@ -23,7 +26,7 @@
  */
 import { clamp, damp } from "../../core/math";
 import { mapById } from "../../maps";
-import { hoursBetween } from "../../sim/daylight";
+import { hoursBetween, wrapHours } from "../../sim/daylight";
 import { DEFAULT_MODE } from "../../sim/teams/modes";
 import type { CameraOverride, Point } from "../camera";
 import type { FadeCut } from "../fade";
@@ -32,6 +35,7 @@ import type { SimView } from "../../sim/view";
 import { backdropById, type BackdropDef, type StageDef } from "../looks/backdrops";
 import type { SandboxSettings } from "../settings";
 import { PRESET_WIND, type WeatherKind } from "../weather";
+import type { HourClock } from "./clock";
 import { CameraLoop } from "./path";
 import { Sentries } from "./sentries";
 
@@ -87,6 +91,9 @@ export const DIRECTOR = {
   hourRate: 2.0,
   /** The dip to black a cut to another backdrop goes through. */
   cut: { from: 0.94, seconds: 0.6 } as FadeCut,
+  /** How often a stage at the computer's hour reads the clock again (real seconds), and the least change it asks for (hours: a few seconds). */
+  clockEvery: 30,
+  clockStep: 0.001,
 } as const;
 
 /** What the director asks of the game. */
@@ -125,19 +132,25 @@ export class BackdropDirector {
   private leanY = 0;
   private pointerX = 0;
   private pointerY = 0;
-  /** The hour the sim was last asked to head for (the stage's own at first: the match opened at it). */
+  /** The hour the sim was last asked to head for (the one the match opened at, at first). */
   private heading: number;
+  /** A scene of the menu's own is asked for (`preview`): the clock waits until it goes. */
+  private previewing = false;
+  /** Real seconds since the clock was last read. */
+  private sinceClock = 0;
   private readonly out: BackdropReadout;
 
   /**
    * `motion` false (the player prefers reduced motion): the camera stands at the start of its loop and does not lean.
-   * `lookup`: the backdrops by id (the game's by default).
+   * `lookup`: the backdrops by id (the game's by default). `clock`: the hour now, for a stage at the computer's hour
+   * (`StageDef.clock`; null: the stage's own hour, fixed).
    */
   constructor(
     private readonly host: BackdropHost,
     private readonly stage: StageDef,
     private motion = true,
     private readonly lookup: (id: string) => BackdropDef | undefined = backdropById,
+    private readonly clock: HourClock | null = null,
   ) {
     const def = lookup(stage.backdrop);
     if (!def) throw new Error(`The stage's backdrop "${stage.backdrop}" is not a backdrop`);
@@ -145,7 +158,8 @@ export class BackdropDirector {
     this.shown = def.id;
     this.loop = new CameraLoop(def.path);
     this.sentries = new Sentries(host, stage.guards);
-    this.heading = stage.hour;
+    // (The hour the match was made at: the stage's, or the clock's as the page read it — client/backdrop/clock.ts stageAt.)
+    this.heading = host.settings.timeOfDay;
     // The weather as it has been for a while: the ground already wet (the first frame starts in the weather asked for).
     host.weather.settle(host.settings, { ...stage.ground });
     this.out = { map: host.sim.map.data.def.name, x: 0, y: 0, hour: stage.hour, weather: stage.weather, weatherIntensity: stage.weatherIntensity, guards: stage.guards.length };
@@ -181,9 +195,21 @@ export class BackdropDirector {
     s.weather = to.weather;
     s.weatherIntensity = to.weatherIntensity;
     s.windStrength = PRESET_WIND[to.weather];
-    if (to.hour === this.heading) return;
-    this.heading = to.hour;
-    this.host.dispatch({ type: "setTimeOfDay", hour: to.hour, ease: DIRECTOR.hourRate });
+    this.previewing = scene !== null;
+    this.sinceClock = 0;
+    this.head(scene ? scene.hour : this.ownHour());
+  }
+
+  /** The hour the stage shows of its own: the clock's now, for a stage at the computer's hour; else the stage's. */
+  ownHour(): number {
+    return this.stage.clock && this.clock ? wrapHours(this.clock()) : this.stage.hour;
+  }
+
+  /** Ask the sim to head for `hour` (one action, eased), unless it heads there already. */
+  private head(hour: number): void {
+    if (Math.abs(hoursBetween(this.heading, hour)) < DIRECTOR.clockStep) return;
+    this.heading = hour;
+    this.host.dispatch({ type: "setTimeOfDay", hour, ease: DIRECTOR.hourRate });
   }
 
   /** The pointer, −1..1 from the middle of the screen each way: the camera leans a little toward it. */
@@ -200,6 +226,14 @@ export class BackdropDirector {
   /** Once a rendered frame, before the camera is read: `realDt` real seconds, `dt` game seconds since the last. */
   update(realDt: number, dt: number): void {
     this.sentries.update(dt, this.host.sim.rules.botFlashlights);
+    // The computer's hour moves on: so does the stage's, while the menu shows its own.
+    if (this.stage.clock && this.clock && !this.previewing) {
+      this.sinceClock += realDt;
+      if (this.sinceClock >= DIRECTOR.clockEvery) {
+        this.sinceClock = 0;
+        this.head(this.ownHour());
+      }
+    }
     if (this.motion) {
       this.travelled += this.def.speed * realDt;
       this.leanX = damp(this.leanX, this.pointerX * DIRECTOR.leanX, DIRECTOR.leanRate, realDt);

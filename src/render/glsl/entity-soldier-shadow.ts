@@ -23,7 +23,8 @@
  *
  * uP[0]: base x, y, contact radius, ring (0 none, 1 team, 2 local player)
  * uP[1]: capsule count (≤ 8), alpha, how much of its old glow the ring keeps at night (0 none .. 1: client/rig/draw.ts RING_GLOW), crouch (0 standing .. 1 crouched)
- * uP[2]: the ring's paint (linear: its team look's `ring`, client/looks/team-looks.ts)
+ * uP[2]: the ring's paint (linear: its team look's `ring`, client/looks/team-looks.ts), and how much of the shadow
+ *        alone is hidden (0 none .. 1: a cloak its wearer sees — its shadow faded with its body, its ring whole)
  * uExtra[2i] = (A.xyz, radius), uExtra[2i + 1] = (B.xyz, 0)
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
@@ -81,7 +82,7 @@ void main() {
   float r = uP[0].z;
   float dc = length(P - base);
   float contact = (1.0 - smoothstep(r * 0.2, r, dc)) * 0.5;
-  float a = (1.0 - (1.0 - sunA * 0.94) * (1.0 - contact)) * uP[1].y;
+  float a = (1.0 - (1.0 - sunA * 0.94) * (1.0 - contact)) * uP[1].y * (1.0 - uP[2].w);
   // The ring: about a pixel and a half wide whatever the zoom.
   float kind = uP[0].w;
   float px = pxSize();

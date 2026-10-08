@@ -22,11 +22,14 @@ import { lampLight0, lampLightOf } from "../src/client/rig/lamp-light";
 import { restPose } from "../src/client/rig/body";
 import { SoldierRig, type RigInput } from "../src/client/rig/rig";
 import { GAIT_STYLES } from "../src/client/rig/gait-styles";
-import { ArmourWear, armingOf } from "../src/client/armour-wear";
+import { ArmourWear, armingOf, cloakToLocal, cloakViewOf } from "../src/client/armour-wear";
+import type { DeadWatch } from "../src/client/dead-watch";
 import { FLOOR_TINT, groundAt } from "../src/client/looks/armour/ground";
-import { CLOAK_FLOAT, GROUND_FLOATS, HOOD, hidesOf, packArmour, SUIT_FLOAT } from "../src/client/rig/armour-draw";
+import { CLOAK_FLOAT, cloakShown, GROUND_FLOATS, HOOD, hidesOf, packArmour, SUIT_FLOAT } from "../src/client/rig/armour-draw";
+import { CLOAK_OWN } from "../src/render/glsl/entity-soldier-common";
 import { suitRow } from "../src/client/looks/team-looks";
 import type { KnownSoldier } from "../src/sim/known";
+import { addAt, rangeSim } from "./sim-fixtures";
 
 const WORLD = { map: new GameMap(parseMap({ id: "test-ground", name: "Test Ground", map: ["HHHHHHHH", "HA.....H", "H...::BH", "HHHHHHHH"] })), rules: { windX: 0, windY: 0 } };
 
@@ -146,26 +149,69 @@ describe("the heavy gaits", () => {
 });
 
 describe("what the wear shows", () => {
-  test("a stealth suit is see-through to an enemy alone, as the sim says, eased; its friends see it whole", () => {
+  test("a stealth suit is see-through to an enemy and to its wearer, as the sim says, eased; its friends see it whole", () => {
     const enemy = new ArmourWear();
     const friend = new ArmourWear();
+    const own = new ArmourWear();
     const s = body("stealth-suit", { stealth: 0.8 });
     for (let i = 0; i < 120; i++) {
-      enemy.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, true);
-      friend.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, false);
+      enemy.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, "enemy");
+      friend.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, "none");
+      own.follow(WORLD, s, 2.5, 1.5, 0, [0, 0, 1], i / 60, 1 / 60, 0, "own");
     }
     expect(enemy.cloak).toBeCloseTo(0.8, 3);
     expect(friend.cloak).toBe(0);
+    expect([own.cloak, own.cloakOwn, enemy.cloakOwn]).toEqual([enemy.cloak, true, false]);
     // Cloaked, its skin shows the ground under it (the sand here); whole, the shader is told no ground.
     const pose = new Float32Array(64);
     packArmour(enemy.shown, pose);
     GROUND_FLOATS.forEach((f, c) => expect(pose[f]!).toBeCloseTo(FLOOR_TINT[FLOOR.sand]![c]!, 3));
+    expect(pose[CLOAK_FLOAT]).toBeCloseTo(0.8, 3);
     packArmour(friend.shown, pose);
     expect(GROUND_FLOATS.map((f) => pose[f])).toEqual([0, 0, 0]);
+    expect(pose[CLOAK_FLOAT]).toBe(0);
+    // Its wearer's: the same ground, the cloak told to the shader as its wearer's (negative: gCloakOwn).
+    packArmour(own.shown, pose);
+    GROUND_FLOATS.forEach((f, c) => expect(pose[f]!).toBeCloseTo(FLOOR_TINT[FLOOR.sand]![c]!, 3));
+    expect(pose[CLOAK_FLOAT]).toBeCloseTo(-0.8, 3);
     // A plain piece hides nothing whatever the sim says.
     const vest = new ArmourWear();
-    vest.follow(WORLD, body("vest-light", { stealth: 0.8 }), 2.5, 1.5, 0, [0, 0, 1], 0, 1 / 60, 0, true);
+    vest.follow(WORLD, body("vest-light", { stealth: 0.8 }), 2.5, 1.5, 0, [0, 0, 1], 0, 1 / 60, 0, "enemy");
     expect(vest.cloak).toBe(0);
+  });
+
+  test("to its wearer a cloak leaves a little more of the body to see — a third or so, still or moving —, to an enemy a trace", () => {
+    // Still (the sim's 0.8) and on the move (0.6): an enemy sees a twenty-fifth and a sixth of its pieces, shadow and outline …
+    expect([cloakShown(0.8), cloakShown(0.6)].map((v) => Math.round(v * 100) / 100)).toEqual([0.04, 0.16]);
+    // … its wearer about a third, the shader's own floor (render/glsl/entity-soldier-common.ts CLOAK_OWN).
+    for (const c of [0.6, 0.8, 1]) expect(cloakShown(c, true)).toBe(CLOAK_OWN.keep);
+    expect(CLOAK_OWN.keep).toBeGreaterThanOrEqual(0.3);
+    expect(CLOAK_OWN.keep).toBeLessThanOrEqual(0.4);
+    // Uncloaked (stood up, a shot just fired), whole either way; a faint cloak shows as much to both.
+    expect([cloakShown(0, true), cloakShown(0), cloakShown(0.1, true)]).toEqual([1, 1, cloakShown(0.1)]);
+  });
+
+  test("who sees a cloak how: the wearer and whoever watches through its eyes its own way, an enemy hidden, a friend whole", () => {
+    const sim = rangeSim();
+    const me = addAt(sim, 3.5, 3.5, { team: 0 });
+    const mate = addAt(sim, 4.5, 3.5, { team: 0 });
+    const foe = addAt(sim, 6.5, 3.5, { team: 1 });
+    for (const s of [me, mate, foe]) s.stealth = 0.8;
+    const ctx = (localId: number, follow = -1) => ({ sim, localId, deadWatch: { now: { follow, free: false } } as DeadWatch });
+    // The player's own body; a team mate's; an enemy's.
+    expect([me, mate, foe].map((s) => cloakViewOf(ctx(me.id), s))).toEqual(["own", "none", "enemy"]);
+    expect([me, mate, foe].map((s) => cloakToLocal(ctx(me.id), s))).toEqual([0.8, 0, 0.8]);
+    // Down, following its team mate: the one it watches through the eyes of is seen as its wearer sees itself.
+    me.alive = false;
+    expect([mate, foe].map((s) => cloakViewOf(ctx(me.id, mate.id), s))).toEqual(["own", "enemy"]);
+    // A replay's viewer following the enemy (localId is whom it follows): its own way; the rest as that one's side sees them.
+    expect([foe, mate].map((s) => cloakViewOf(ctx(foe.id), s))).toEqual(["own", "enemy"]);
+    // A watcher with no soldier, its free camera: nobody's eyes — everyone whole.
+    expect([mate, foe].map((s) => cloakViewOf(ctx(-1), s))).toEqual(["none", "none"]);
+    // Not hiding (stood up, moving, a shot fired), or dead: no cloak to see.
+    foe.stealth = 0;
+    mate.alive = false;
+    expect([foe, mate].map((s) => cloakViewOf(ctx(foe.id), s))).toEqual(["none", "none"]);
   });
 
   test("a ghillie takes the ground's colours under it, easing to new ground as it moves", () => {
@@ -194,7 +240,7 @@ describe("what the wear shows", () => {
       let n = 0;
       let was = 0;
       for (let i = 0; i < 120; i++) {
-        wear.follow(WORLD, body("blast-vest"), 2.5, 1.5, 0, [0, 0, 1], i / 120, 1 / 120, 0, false, arming);
+        wear.follow(WORLD, body("blast-vest"), 2.5, 1.5, 0, [0, 0, 1], i / 120, 1 / 120, 0, "none", arming);
         if (wear.led > was) n++;
         was = wear.led;
       }

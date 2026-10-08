@@ -84,7 +84,7 @@ export function wornKitSystem(): ClientSystem {
       const pose = livePose(s.id);
       // (Down in the sim, its fall not shown yet, it still stands in its kit; a fallen body's is not drawn.)
       if (!pose || pose.fallen > 0 || !visible(ctx, s)) continue;
-      // (Under a stealth suit's cloak, to an enemy's eye, its kit goes with its body.)
+      // (Under a stealth suit's cloak, to an enemy's eye and to its wearer's, its kit goes with its body.)
       if (cloakShown(cloakToLocal(ctx, s)) < 0.5) continue;
       const order = (s.id === ctx.localId ? ORDER.local : ORDER.soldier) + AFTER;
       let n = 0;
