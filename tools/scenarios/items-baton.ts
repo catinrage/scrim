@@ -133,7 +133,7 @@ async function baton(page: Page, snap: Snap): Promise<void> {
   check(lying.includes("baton") && lying.includes("power-torch"), "the baton and the torch lie on the paving");
   await run(page, `__scrim.teleport(20.5, 21.5)`);
   await hold(page, 0.2);
-  await frameAt(page, snap, "floor", [23.3, 19.5, 2.4]);
+  await frameAt(page, snap, "floor", [24.3, 19.5, 1.7]);
 }
 
 export const ITEMS_BATON_SCENARIOS: Scenarios = {
