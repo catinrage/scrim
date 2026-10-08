@@ -54,8 +54,10 @@ BodyLight soldierLight(vec2 base, float night, float dim) {
   float moon = min(1.0, dot(uSunCol.rgb, vec3(0.3, 0.5, 0.2)) * MOON_FULL);
   l.rimCol = mix(vec3(0.9, 0.88, 0.82), vec3(0.45, 0.58, 0.95) * moon + (TEAM * 2.0 + 0.1) * (gMark * MARK_EDGE), night);
   l.alpha = uP[1].y;
-  // A cloak over it (an armour's: uExtra[8].w, client/rig/armour-draw.ts) and the ground it shows: bodyOutAt thins it.
-  gCloak = clamp(uExtra[8].w, 0.0, 1.0);
+  // A cloak over it (an armour's: uExtra[8].w, client/rig/armour-draw.ts — negative: seen by its wearer) and the ground
+  // it shows: bodyOutAt thins it.
+  gCloak = clamp(abs(uExtra[8].w), 0.0, 1.0);
+  gCloakOwn = step(uExtra[8].w, -0.001);
   gGround = vec3(uExtra[9].w, uExtra[10].w, uExtra[11].w);
   return l;
 }

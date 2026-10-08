@@ -285,7 +285,8 @@ export const SHELL_SCENARIOS: Scenarios = {
   },
 
   async "shell-live"(page) {
-    await reopenLive(page, "menu=1");
+    // (At the stage's own hour, named in the address: a live menu's is the computer's clock — client/backdrop/clock.ts.)
+    await reopenLive(page, `menu=1&time=${MENU_STAGE.hour}`);
     /** Wait until `condition` (page JS) holds; false after `ms`. */
     const until = (condition: string, ms = 60_000): Promise<boolean> =>
       page.waitForFunction(condition, null, { timeout: ms, polling: 100 }).then(
