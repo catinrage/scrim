@@ -50,8 +50,8 @@ export const GIVE_FAMILIES: readonly GiveFamilyDef[] = [
   { label: "Grenades", category: "grenade" },
   { label: "Deployables", category: "deployable" },
   { label: "Consumables", category: "consumable" },
-  // (What is worn, and the gear held in the hands that is no weapon: the binoculars.)
-  { label: "Equipment", category: "equipment", tags: ["gear"] },
+  // (What is worn, and the gear and tools held in the hands that are no weapon: the binoculars, handcuffs.)
+  { label: "Equipment", category: "equipment", tags: ["gear", "tool"] },
   // Body armour (content/armour.ts): its slot's pieces.
   { label: "Armour", category: "armour", tags: ["armour"] },
   // The unusual items (docs/plan/milestones/arcana.md), by the tag every one of them carries: sandbox only.

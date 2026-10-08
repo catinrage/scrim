@@ -40,7 +40,8 @@ function setup(stun = 3): { sim: Sim; thief: Soldier; guard: Soldier } {
 
 describe("the cuffs", () => {
   test("are a tool with an action of their own: two seconds on a stunned enemy within 1.3 m, and a status that holds", () => {
-    expect(CUFFS_ITEM).toMatchObject({ category: "equipment", tags: ["tool", "cuffs"] });
+    // (In the kit pouch, key 7: held in the hand as well — tests/sandbox-cuffs.test.ts.)
+    expect(CUFFS_ITEM).toMatchObject({ category: "consumable", tags: ["tool", "cuffs"] });
     expect(ACTION).toMatchObject({ kind: "restrain", time: 2, reach: 1.3, needs: "stunned", status: "cuffed" });
     expect(hasBehaviour("restrain")).toBe(true);
     expect(ITEMS.get("cuffs")).toBe(CUFFS_ITEM);

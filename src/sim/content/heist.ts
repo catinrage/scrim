@@ -8,7 +8,9 @@
  *   picks a lock over a held E (a safe's, a locked door's), `keys` open a
  *   locked door at once. Code names a tag, never an item.
  * - **The cuffs** are a tool with an action of their own (`restrain`, sim/items/restrain.ts): E held on a stunned
- *   enemy leaves him `cuffed` — held for good.
+ *   enemy leaves him `cuffed` — held for good. Unlike the picks and the keys they are held in the hand too (the kit
+ *   pouch, key 7, as the binoculars are), so a soldier given them anywhere — the sandbox's Give panel — has them in
+ *   hand, and Fire held does what E does.
  * - **The safe** (SAFES; the `safe` entity kind, sim/heist/safe.ts): its lock gives to a held E with the tool it asks
  *   for, and what it holds lies in its open mouth.
  * - **The loot** (LOOTS; the `loot` entity kind, sim/heist/loot.ts): a bag, heavy with what was in the safe. Whoever
@@ -50,12 +52,14 @@ export const KEYS: ItemDef = {
 
 /**
  * A guard's handcuffs: E held two seconds within 1.3 m of an enemy a taser has stunned — standing over him, unhurt —
- * and he is `cuffed` (content/statuses.ts): held where he kneels for the rest of the match.
+ * and he is `cuffed` (content/statuses.ts): held where he kneels for the rest of the match. In the kit pouch (key 7):
+ * they were filed with the worn equipment, which no key raises, so outside a guard's kit nobody could hold them; in
+ * hand, Fire held does what E does.
  */
 export const CUFFS: ItemDef = {
   id: "cuffs",
   name: "Handcuffs",
-  category: "equipment",
+  category: "consumable",
   tags: ["tool", "cuffs"],
   weight: 0.3,
   runSpeed: 5.0,
