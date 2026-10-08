@@ -66,13 +66,13 @@ describe("the high-power torch", () => {
     expect(POWER_TORCH_LAMP.inner).toBeLessThan(DUTY_LAMP.inner);
     expect(POWER_TORCH_LAMP.outer).toBeLessThan(DUTY_LAMP.outer);
     expect(POWER_TORCH_LAMP.range).toBeGreaterThan(FLASHLIGHT_LAMP.range * 1.5);
-    expect(POWER_TORCH_LAMP.falloff!).toBeLessThan(DUTY_LAMP.falloff!);
+    expect(POWER_TORCH_LAMP.falloff!).toBeLessThan(LAMP_LIGHT.falloff / 1.5);
     // The same soft cone: full in its core, fading smoothly to a little spill at its edge.
     const share = (deg: number) => coneShare(Math.cos(deg * DEG), Math.cos(POWER_TORCH_LAMP.inner), Math.cos(POWER_TORCH_LAMP.outer));
     expect(share(3)).toBe(1);
-    expect(share(14)).toBeGreaterThan(0.4);
-    expect(share(14)).toBeLessThan(0.75);
-    expect(share(24)).toBeCloseTo(0.045, 3);
+    expect(share(10)).toBeGreaterThan(0.4);
+    expect(share(10)).toBeLessThan(0.75);
+    expect(share(18.33)).toBeCloseTo(0.045, 3);
   });
 
   test("the dark rule: it shows a body twenty metres out that a flashlight leaves dark — and none as far off its axis", () => {
@@ -82,10 +82,10 @@ describe("the high-power torch", () => {
     expect([torch.litAt(20, 0), duty.litAt(20, 0), flashlight.litAt(20, 0)]).toEqual([true, false, false]);
     expect(torch.litAt(23, 3)).toBe(true);
     expect(torch.litAt(26, 0)).toBe(false);
-    // Narrower: 19.5° to the left of its facing at 12 m (on the lamp's side; its axis pitched 10° down) the flashlight
-    // (out to some 24°) and the duty light (22°) show him, the torch (18°) does not; 15° off, it does.
-    expect([torch.litAt(12, -19.5), duty.litAt(12, -19.5), flashlight.litAt(12, -19.5)]).toEqual([false, true, true]);
-    expect(torch.litAt(12, -15)).toBe(true);
+    // Narrower: 17° to the right of its facing at 12 m (away from the lamp's shoulder) the flashlight (out to some
+    // 22°) and the duty light (20.5°) show him, the torch (13°) does not; 10° off, it does.
+    expect([torch.litAt(12, 17), duty.litAt(12, 17), flashlight.litAt(12, 17)]).toEqual([false, true, true]);
+    expect(torch.litAt(12, 10)).toBe(true);
   });
 
   test("drawn as the rule has it: three times the flashlight's colour, its cone, its reach, its throw", () => {
@@ -94,7 +94,7 @@ describe("the high-power torch", () => {
     expect(lampLightOf(holder, null, light)).toBe(true);
     const beam = lampBeam(holder, POWER_TORCH_LAMP, lampBeam0());
     for (const [i, c] of light.color.entries()) expect(c / LAMP_LIGHT.color[i]!).toBeCloseTo(3, 12);
-    expect([light.cone.inner, light.cone.outer, light.radius, light.falloff]).toEqual([beam.ci, beam.co, 24, 0.03]);
+    expect([light.cone.inner, light.cone.outer, light.radius, light.falloff]).toEqual([beam.ci, beam.co, 24, 0.06]);
   });
 
   test("its look: a bigger head on the strap, its lens where its light leaves, an icon of its own", () => {

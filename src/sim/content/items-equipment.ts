@@ -193,11 +193,13 @@ export const DUTY_FLASHLIGHT: ItemDef = {
 /**
  * The high-power torch's lamp (the sandbox's Give panel; not in any kit): the flashlight's place on the strap, its
  * lens a little further out on the bigger head; three times the flashlight's strength (the duty flashlight's is
- * twice), in a narrower beam — its core 4° either side of the axis, its soft edge out to 24° — that throws 24 m and
- * thins with distance far less than either (a big reflector's throw). It shows a body out to about 20° off its axis
- * (the flashlight 26°, the duty flashlight 24°), as far out as its light reaches.
+ * twice), in a narrower beam — its core 3.4° either side of the axis, its soft edge out to 18° — held flatter (5°
+ * down, the flashlight's 10°: its hot spot lies out on the floor, not at the feet) that throws 24 m (the others 14),
+ * thinning with distance half as fast as the flashlight's (its falloff 0.06: as little and its spill, three times as
+ * strong, would light the whole yard round it). It shows a body out to about 16° off its axis (the flashlight 26°, the
+ * duty flashlight 24°), as far out as its light reaches.
  */
-export const POWER_TORCH_LAMP: LampDef = { ...FLASHLIGHT_LAMP, forward: 0.2, range: 24, inner: 0.07, outer: 0.42, power: 3, falloff: 0.03 };
+export const POWER_TORCH_LAMP: LampDef = { ...FLASHLIGHT_LAMP, forward: 0.2, pitch: 0.09, range: 24, inner: 0.06, outer: 0.32, power: 3, falloff: 0.06 };
 
 export const POWER_TORCH: ItemDef = {
   ...FLASHLIGHT,
