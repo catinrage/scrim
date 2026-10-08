@@ -1,7 +1,8 @@
 /**
  * How the rig swings a blade (its look's `swing`, client/looks): the knife's
- * quick slash and its stab, a machete's wide sweep and its overhead chop, and
- * a sword's sweep and lunge
+ * quick slash and its stab, a machete's wide sweep and its overhead chop, a
+ * sword's sweep and lunge, and a baton's quick forehand strike and its
+ * overhead blow
  * (rig/actions.ts plays them on the sim's `melee` event; a wind-up before a
  * chop is the sim's channel, its `busy` event). Keys are the right hand's in
  * the aim frame (forward, right, up: body space) and the blade's turn off
@@ -110,6 +111,43 @@ const SWORD = {
   },
 };
 
+/** The baton's ready: a little higher and further out than the knife's, its tip up by the shoulder's line. */
+const READY_BATON = onBody(0.3, 0.22, 1.14);
+
+/**
+ * A baton: a quick forehand strike — cocked up by the right ear with a flick of the wrist, whipped down and across the
+ * front to low on the left, back to the ready, all inside one blow's third of a second —; and from overhead (where the
+ * wind-up left it) the heavy blow falling straight in front, the shoulders behind it.
+ */
+const BATON = {
+  slash: {
+    end: 0.3,
+    right: [
+      [0, READY_BATON],
+      [0.05, onBody(0.1, 0.38, 1.44)],
+      [0.1, onBody(0.56, 0.14, 1.2)],
+      [0.16, onBody(0.42, -0.2, 1.0)],
+      [0.3, READY_BATON],
+    ] as HandKeys,
+    twist: [[0, 0], [0.05, 0.4], [0.12, -0.42], [0.3, 0]] as NumKeys,
+    yaw: [[0, 0], [0.05, 0.85], [0.1, 0.15], [0.16, -0.75], [0.3, 0]] as NumKeys,
+    pitch: [[0, 0], [0.05, 0.85], [0.1, -0.2], [0.16, -0.5], [0.3, 0]] as NumKeys,
+  },
+  heavy: {
+    end: 0.5,
+    right: [
+      [0, RAISED],
+      [0.04, onBody(0.42, 0.14, 1.5)],
+      [0.09, onBody(0.62, 0.06, 0.96)],
+      [0.18, onBody(0.56, 0.04, 0.9)],
+      [0.5, READY_BATON],
+    ] as HandKeys,
+    twist: [[0, 0.45], [0.09, -0.3], [0.18, -0.25], [0.5, 0]] as NumKeys,
+    yaw: [[0, 0.9], [0.04, 0.3], [0.09, 0], [0.5, 0]] as NumKeys,
+    pitch: [[0, 1.0], [0.04, 0.4], [0.09, -0.6], [0.18, -0.65], [0.5, 0]] as NumKeys,
+  },
+};
+
 type SwingKeys = (typeof KNIFE)["slash"];
 
 const pose = (k: SwingKeys, t: number): SwingPose | null =>
@@ -117,7 +155,7 @@ const pose = (k: SwingKeys, t: number): SwingPose | null =>
 
 /** A swing of style `style` (heavy: the stab, the chop) `t` s after its `melee` event, or null once it is over. */
 export function swingPose(style: SwingStyleId | undefined, heavy: boolean, t: number): SwingPose | null {
-  const set = style === "machete" ? MACHETE : style === "sword" ? SWORD : KNIFE;
+  const set = style === "machete" ? MACHETE : style === "sword" ? SWORD : style === "baton" ? BATON : KNIFE;
   return pose(heavy ? set.heavy : set.slash, t);
 }
 
@@ -126,6 +164,6 @@ export function windupPose(style: SwingStyleId | undefined, u: number): SwingPos
   // Up and back in the first 40 % of it, then held there, cocked, until the blow.
   const k = Math.min(1, Math.max(0, u / 0.4));
   const e = 1 - (1 - k) * (1 - k);
-  const ready = style === "machete" ? READY_MACHETE : READY_KNIFE;
+  const ready = style === "machete" ? READY_MACHETE : style === "baton" ? READY_BATON : READY_KNIFE;
   return { right: { a: ready, b: RAISED, k: e }, twist: 0.45 * e, yaw: 0.9 * e, pitch: 1.0 * e };
 }

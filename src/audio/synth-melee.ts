@@ -16,6 +16,7 @@ import { lookOf } from "../client/looks";
 import { melee as smallBlade } from "./synth-guns";
 import { wobble, type Recipe } from "./synth-kit";
 import { arc } from "./synth-taser";
+import { batonSwing } from "./synth-baton";
 
 /** A swing: its look's whoosh (a small blade's by default). */
 export const swing: Recipe = (c, out, t, cue) => {
@@ -34,6 +35,11 @@ export const swing: Recipe = (c, out, t, cue) => {
     c.burst(out, t + 0.02, { type: "lowpass", freq: 320, q: 0.6, attack: 0.05, decay: 0.2, gain: 0.26 * g, brown: true });
     c.ring(out, t + 0.03, 3300 * wobble(0.03), [1, 2.6], 0.24, 0.022 * g);
     if (heavy) c.tone(out, t + 0.06, { f0: 120, f1: 70, decay: 0.12, gain: 0.16 * g });
+    return;
+  }
+  // A baton's thin whip, or its heavy blow's rush (audio/synth-baton.ts).
+  if (style === "baton") {
+    batonSwing(c, out, t, cue);
     return;
   }
   // A taser's drive stun (Phase 4): its arc across the electrodes, touching or not (audio/synth-taser.ts).

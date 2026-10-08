@@ -79,11 +79,15 @@ export type CycleStyleId = "pump" | "bolt";
  * client/systems/arcana/call-fx.ts — nothing leaves the hand).
  Sound: `pulse` a wave sent out (a bell rung: the rig swings it as a blade; its look's
  * `sonic.pulse` draws the wave, client/systems/arcana/pulse-fx.ts). `scream` a horn blown (its look's `sonic.scream`,
- * client/systems/arcana/scream-fx.ts: nothing leaves a muzzle, nobody is struck by a round).
+ * client/systems/arcana/scream-fx.ts: nothing leaves a muzzle, nobody is struck by a round). `club` a blunt weapon
+ * swung as a blade is (a baton): its blows land with a thud, a clack on armour and on walls, and leave no hole.
  */
-export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain" | "pulse" | "scream" | "raise";
-/** The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt. */
-export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade";
+export type FireStyleId = "gun" | "shotgun" | "melee" | "throw" | "suppressed" | "minigun" | "energy" | "projectile" | "consume" | "deploy" | "none" | "saw" | "shield" | "beam" | "stream" | "taser" | "restrain" | "thrown-blade" | "gust" | "build" | "call" | "sustain" | "pulse" | "scream" | "raise" | "club";
+/**
+ * The sound of raising it: a rifle's sling and rattle, a pistol's holster, a blade's shing, a grenade off the belt; a
+ * baton flicked open, its sections locking out (`baton`).
+ */
+export type DrawSoundId = "rifle" | "pistol" | "blade" | "grenade" | "baton";
 /** What its casings are (the audio's tinkle): brass, a shotgun hull, none. */
 export type CasingSoundId = "brass" | "shell" | "none";
 /** A thrown one striking things: a solid body's clack, a hollow canister's ring over it, a blade's steel singing. */
@@ -98,13 +102,17 @@ export type BoltSoundId = "handle" | "slide" | "cycle" | "cylinder" | "cover";
  * off, a riot shield brought up off the back.
  */
 export type ToggleStyleId = "selector" | "suppressor" | "shield";
-/** How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead chop, a shield's shove, a sword's sweep and lunge. */
-export type SwingStyleId = "knife" | "machete" | "bash" | "sword";
+/**
+ * How the rig swings a blade (client/rig/swings.ts): the knife's slash and stab, a machete's wide sweep and overhead
+ * chop, a shield's shove, a sword's sweep and lunge; a baton's quick forehand strike and its overhead blow.
+ */
+export type SwingStyleId = "knife" | "machete" | "bash" | "sword" | "baton";
 /**
  * What a swing sounds like (audio/synth-melee.ts): a knife's whoosh, a machete's heavier sweep, a shield's shove; a
- * taser's arc across its electrodes (a drive stun: audio/synth-taser.ts).
+ * taser's arc across its electrodes (a drive stun: audio/synth-taser.ts); a baton's thin whip through the air
+ * (audio/synth-baton.ts).
  */
-export type SwingSoundId = "knife" | "machete" | "bash" | "arc";
+export type SwingSoundId = "knife" | "machete" | "bash" | "arc" | "baton";
 
 /** What a charge sounds like as it builds: a revolver's hammer drawn back. */
 export type ChargeSoundId = "hammer";

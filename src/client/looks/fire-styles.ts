@@ -93,4 +93,7 @@ export const FIRE_STYLES: Readonly<Record<FireStyleId, FireStyle>> = {
   scream: { muzzleSparks: 0, pellets: false, strike: "none" },
   // (Arcana) The dead raised over a channel: nothing out of a muzzle, nobody struck — what was raised does the striking.
   raise: { muzzleSparks: 0, pellets: false, strike: "none" },
+  // A blunt weapon swung as a blade is (a baton: the rig swings it, rig/actions.ts): its blows land blunt — a thud on a
+  // body, a clack on armour and on a wall (audio/synth-baton.ts), no hole in the wall (client/systems/effects-impacts.ts).
+  club: { muzzleSparks: 0, pellets: false, strike: "blunt" },
 };

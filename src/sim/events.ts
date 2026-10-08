@@ -157,6 +157,9 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
      * blast, a dummy, a killing round, a punch already at its cap).
      */
     punch?: number;
+    // appended (the baton: a club's blow clacks on plates — audio/synth-baton.ts)
+    /** A piece of body armour (sim/armour/) took some of it. Absent: none did (kevlar's share is `armourDamage`). */
+    armoured?: boolean;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {

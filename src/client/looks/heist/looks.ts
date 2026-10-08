@@ -1,7 +1,8 @@
 /**
  * Heist's item looks (P7a's recipe: a definition, a look, a model — the
- * models are models.ts): the thief's lockpick, the guard's keys and his
- * handcuffs, tools that are carried and never raised (nothing fires), what
+ * models are models.ts): the thief's lockpick and the guard's keys, tools
+ * that are carried and never raised (nothing fires), and his handcuffs —
+ * held by their chain when raised (key 7), worked with E or Fire —, what
  * the dial calls the work done with them, and their icons — side views in
  * the kill feed's 64 × 20 frame, as every item's. And how the safe, the loot
  * and cuffs locked on someone are drawn (their renderers').

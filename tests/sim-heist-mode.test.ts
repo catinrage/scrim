@@ -144,7 +144,9 @@ describe("the heist mode", () => {
     // shoulder; his hands are empty. A guard his taser, keys, cuffs and duty flashlight (a stronger lamp).
     expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["noise-maker", 3], ["lockpick", 1], ["flashlight", 1]]);
     expect(thief.hand).toBe(-1);
-    expect(yard.items.map((it) => it.def)).toEqual(["taser", "keys", "cuffs", "duty-flashlight"]);
+    // (The cuffs in the kit pouch, key 7 — a category before the equipment's: tests/sandbox-cuffs.test.ts.)
+    expect(yard.items.map((it) => it.def)).toEqual(["taser", "cuffs", "keys", "duty-flashlight"]);
+    expect(yard.hand).toBe(yard.items[0]!.uid);
     // Where they start: the thief on the driveway inside the gate, the guards at the map's posts, facing as posted.
     expect([thief.x, thief.y]).toEqual([HEIST_SPOTS.start.x, HEIST_SPOTS.start.y]);
     expect([yard.x, yard.y, yard.aim]).toEqual([HEIST_SPOTS.yardPost.x, HEIST_SPOTS.yardPost.y, Math.PI]);

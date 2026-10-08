@@ -11,6 +11,11 @@
  *   and then cuts everything in front of it every pulse while held, a tank of
  *   fuel running down as it screams (its magazine: a reload refuels it). Heavy
  *   (7 kg) and slow to swing round (its turn rate), and loud: bots hear it far.
+ * - **Baton** (appended: the owner's ask): a police officer's extendable
+ *   baton, blunt (the `melee` type: no bleeding). Fire strikes fast — a
+ *   little under the knife's slash a blow, quicker —; Alt brings it down
+ *   overhead after a short wind-up, harder, and dazes. Registered at the end
+ *   of the items (content/index.ts), as the flashlight was.
  * - **Riot shield**: a primary (key 1), held on the off arm with the sidearm
  *   in the other hand (none carried: the shield alone). Alt swings it between
  *   two stances (0.3 s): **in front** — 110° covered from the shins to the
@@ -147,3 +152,26 @@ export const RIOT_SHIELD: ItemDef = {
 };
 
 export const MELEE_ITEMS: readonly ItemDef[] = [MACHETE, CHAINSAW, RIOT_SHIELD];
+
+/** The baton's blows: 1.2 m past the body's edge (the knife's 1.1, the machete's 1.35), at 1.15 m; blunt: no bleeding. */
+const BATON_BLOW = { damageType: "melee", reach: 1.2, height: 1.15 } as const;
+
+export const BATON: ItemDef = {
+  id: "baton",
+  name: "Baton",
+  category: "melee",
+  tags: ["blunt", "baton"],
+  weight: 0.55,
+  runSpeed: 5.0,
+  // Flicked open as it comes out of its holder: quicker than the knife is drawn.
+  drawTime: 0.25,
+  stack: 1,
+  droppable: "hand",
+  aim: "chest",
+  // Fast blows: 38 each (the knife's slash 45) at 190 a minute (its 150), 120 a second to its 112.
+  fire: { kind: "melee", trigger: { press: "hold", rpm: 190 }, damage: 38, ...BATON_BLOW, arc: 0.65, heavy: false },
+  // Overhead: 0.18 s up, then 55 straight ahead (the knife's stab 65), a brief daze; a second to the next.
+  alt: { kind: "melee", trigger: { press: "hold", rpm: 60 }, damage: 55, ...BATON_BLOW, arc: 0.45, heavy: true, windup: 0.18, daze: 0.6 },
+  // A bot closes in and strikes from 1.35 m, centre to centre (a little inside its 1.5 to a body's edge).
+  bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.35 },
+};

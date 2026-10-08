@@ -10,8 +10,8 @@
  * as its light is; on the floor it lies on its clip. Never held: worn equipment, switched by F.
  */
 import type { WeaponGeometry } from "../../rig/holds";
-import { FLASHLIGHT_LAMP } from "../../../sim/content/items-equipment";
-import { box, P, tube } from "../model-parts";
+import { FLASHLIGHT_LAMP, POWER_TORCH_LAMP } from "../../../sim/content/items-equipment";
+import { box, P, ring, tube } from "../model-parts";
 import type { ModelDef } from "../model-types";
 import type { IconDef, ItemLook } from "../types";
 
@@ -99,5 +99,70 @@ export const FLASHLIGHT_ICON: IconDef = {
     "M40 6.2H41V13.8H40ZM42.6 5.6H43.6V14.4H42.6Z",
     "M47 3.6H50.6Q51.8 3.6 51.8 4.8V15.2Q51.8 16.4 50.6 16.4H47Z",
     "M48.8 6H50.2V14H48.8Z",
+  ].join(""),
+};
+
+/** The high-power torch's lens: further out than the flashlight's, at the front of its big head (its anchors' muzzle). */
+export const TORCH_LENS = 0.066;
+
+/**
+ * The high-power torch (sim/content/items-equipment.ts POWER_TORCH: three times the flashlight's light, a narrower
+ * beam that throws far): on the same strap clip, a longer gunmetal body knurled for the grip, its rubber tail switch,
+ * and a big black reflector head — half again the flashlight's across — flaring out over deep cooling fins to a
+ * crenellated steel strike bezel round a wide lens. Read from above it is a fat cone on the shoulder, not a stub.
+ */
+export const POWER_TORCH_MODEL: ModelDef = {
+  id: "power-torch",
+  anchors: { ...ANCHORS, butt: -0.062, muzzle: TORCH_LENS },
+  rest: { roll: 0 },
+  parts: [
+    // The clip, longer under the longer body.
+    box(-0.05, 0.01, { mat: "black", w: 0.02, h: 0.005, z: -0.021, round: 0.005, bevel: 0.003 }),
+    // The tail cap and its switch boot, the knurled body, a steel ring where the head screws on.
+    tube(-0.062, -0.05, { mat: "rubber", r: 0.0155, r1: 0.0165, solid: true, bevel: 0.004 }),
+    tube(-0.05, 0.004, { mat: "gunmetal", r: 0.0165, solid: true, bevel: 0.002, detail: "knurl", n: 9 }),
+    tube(0.004, 0.009, { mat: "steel", r: 0.0172, solid: true, bevel: 0.0015 }),
+    // The head: its fins flaring out to the reflector's housing, the housing, the strike bezel and the lens in it.
+    tube(0.009, 0.036, { mat: "black", r: 0.0172, r1: 0.029, solid: true, bevel: 0.002, detail: "ribs", n: 5 }),
+    tube(0.036, 0.055, { mat: "black", r: 0.029, r1: 0.0305, solid: true, bevel: 0.002 }),
+    tube(0.055, TORCH_LENS - 0.0005, { mat: "steel", r: 0.0318, solid: true, bevel: 0.003, detail: "slots", n: 6 }),
+    tube(TORCH_LENS - 0.007, TORCH_LENS, { mat: "light", r: 0.026, solid: true, anim: "light" }),
+    // The switch on top by the tail, and a lanyard ring at the tail.
+    box(-0.044, -0.03, { mat: "rubber", w: 0.0075, h: 0.004, z: 0.0168, bevel: 0.002 }),
+    ring(P(-0.064, 0, 0), { mat: "steel", r: 0.006, tube: 0.0013 }),
+  ],
+};
+
+/** Appended after the duty flashlight's, in the items' order. */
+export const POWER_TORCH_MODELS: readonly ModelDef[] = [POWER_TORCH_MODEL];
+
+/** The high-power torch: worn as the flashlight is, on the same strap, pitched down as its light is (sim/lamp.ts). */
+export const POWER_TORCH_LOOK: ItemLook = {
+  ...FLASHLIGHT_LOOK,
+  id: "power-torch",
+  model: "power-torch",
+  icon: "power-torch",
+  short: "Torch",
+  sound: { draw: "grenade", clatter: 0.55 },
+  // A touch further out to the shoulder's edge and up than the flashlight, the big head clear of the jaw.
+  worn: { on: "shoulderL", at: { x: 0.06, y: 0.015, z: 0.04 }, pitch: -POWER_TORCH_LAMP.pitch, scale: SCALE, light: true },
+};
+
+/**
+ * Side view, the lens to the right: the tail cap and lanyard ring, the long knurled body on its clip, the switch, the
+ * big head flaring over its fins, the crenellated bezel, the lens a tall slot of light in it.
+ */
+export const POWER_TORCH_ICON: IconDef = {
+  id: "power-torch",
+  path: [
+    "M6 8A2 2 0 1 1 6 12A2 2 0 1 1 6 8ZM6 9.1A0.9 0.9 0 1 0 6 10.9A0.9 0.9 0 1 0 6 9.1Z",
+    "M9 7H12.4V13H9Q8 13 8 12V8Q8 7 9 7Z",
+    "M12.4 6.6H31V13.4H12.4Z",
+    "M17 5H23V6.6H17Z",
+    "M14 14.4H29.4V16.2H14Z",
+    "M31 6.6L38 2.6H50V17.4H38L31 13.4Z",
+    "M37 5H38.2V15H37ZM40.4 3.8H41.6V16.2H40.4ZM43.8 3.2H45V16.8H43.8Z",
+    "M50 1.4H54V3H55V5.6H54V7.8H55V12.2H54V14.4H55V17H54V18.6H50Z",
+    "M51.6 4H52.8V16H51.6Z",
   ].join(""),
 };

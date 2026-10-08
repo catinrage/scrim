@@ -63,6 +63,7 @@ import { AirLockView } from "./air-lock";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
+import { cuffHint } from "./cuff-hints";
 import { heistHint } from "./heist-hints";
 import { bombHint } from "./bomb-model";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
@@ -673,6 +674,9 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
+    // Cuffs carried and an enemy in reach to put them on (ui/cuff-hints.ts): E's first business (sim/pickup.ts).
+    const cuffs = me.seat >= 0 ? "" : cuffHint(ctx.sim, me);
+    if (cuffs) return cuffs;
     // A door or a switch in reach (ui/fixture-hints.ts).
     const fixture = fixtureHint(ctx.sim, me, e);
     if (fixture) return fixture;

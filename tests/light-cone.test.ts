@@ -165,11 +165,12 @@ const YARD: MapDef = {
 };
 
 describe("the dark rule agrees with what is drawn", () => {
-  for (const item of ["flashlight", "duty-flashlight"]) {
+  for (const item of ["flashlight", "duty-flashlight", "power-torch"]) {
   test(`${item}: a body is lit where the drawn cone (the client's light, from the sim's lamp, as strong as it) sends DARK_SIGHT.coneLit to its eyes`, () => {
     const sim = new Sim(parseMap(YARD), { seed: 3, rules: { godMode: true, botsAi: false, gloom: 1 } });
     const holder = addAt(sim, 6.5, 10.5, { aim: 0 });
-    // (A guard's duty flashlight takes the flashlight's place on the shoulder: a stronger lamp, drawn brighter.)
+    // (A guard's duty flashlight, or the high-power torch, takes the flashlight's place on the shoulder: a stronger lamp,
+    // drawn brighter.)
     if (item !== "flashlight") sim.give(holder.id, item);
     runTicks(sim, 1, () => new Map([[holder.id, cmd({ aimAngle: 0, buttons: BUTTON.Flashlight })]]));
     expect(holder.flashlight).toBe(true);
@@ -183,7 +184,8 @@ describe("the dark rule agrees with what is drawn", () => {
     expect(power).toBeCloseTo(ITEMS.get(item).worn!.lamp!.power ?? 1, 9);
     let lit = 0;
     let dark = 0;
-    for (let dx = 1; dx <= 15; dx += 1.5) {
+    // (Out past the torch's 24 m.)
+    for (let dx = 1; dx <= 26; dx += 1.5) {
       for (let dy = -9; dy <= 9; dy += 1.5) {
         for (const crouch of [0, 1]) {
           target.x = holder.x + dx;
