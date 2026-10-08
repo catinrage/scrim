@@ -12,6 +12,7 @@
  *   6-smoke     the beam into a smoke cloud: the cloud lit where the beam enters it
  *   6-mist      the beam in a night's mist: the shaft it lights through the air (weather-mist.ts, the same soft cone)
  *   7-car       Dust Valley at night: a pickup's headlamps from their own bulbs down the road
+ *   7-car-mist  the same in a mist: the headlamps' shafts down the road
  *   8-heist     Heist's depot at night: the guards' duty lights across the yard, on its asphalt
  *   8-room      the depot's lobby with its lamps cut: the lobby guard's beam across the dark room, the thief in it
  *   9-nightfall Nightfall at midnight on the Depot: the survivors' lights
@@ -160,6 +161,13 @@ async function car(page: Page, snap: Snap): Promise<void> {
   await hold(page, 0.3);
   await warmUp(page);
   await still(page, snap, "7-car", [ROAD.x + 8, ROAD.y, 20]);
+  // The same in a night's mist, the street's lamps cut: the shafts the headlamps light down the road.
+  if (wanted("7-car-mist")) {
+    await run(page, `(() => { const st = __scrim.game.sim.state; st.lamps = st.lamps.map(() => 2); })()`);
+    await weatherNow(page, "mist");
+    await still(page, snap, "7-car-mist", [ROAD.x + 8, ROAD.y, 20]);
+    await weatherNow(page, "clear");
+  }
 }
 
 /** Heist's depot at night: the yard from the dark lane, the guards' lights on. */
@@ -227,7 +235,7 @@ async function nightfall(page: Page, snap: Snap): Promise<void> {
 export const FLASHLIGHT_SCENARIOS: Scenarios = {
   async flashlight(page, snap) {
     if (anyOf("1-shoulder", "2-crouched", "3-edge", "4-lamp", "5-ground", "6-smoke", "6-mist")) await yard(page, snap);
-    if (wanted("7-car")) await car(page, snap);
+    if (anyOf("7-car", "7-car-mist")) await car(page, snap);
     if (anyOf("8-heist", "8-room")) await heist(page, snap);
     if (wanted("9-nightfall")) await nightfall(page, snap);
   },

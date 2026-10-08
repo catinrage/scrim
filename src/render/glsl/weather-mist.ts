@@ -23,8 +23,13 @@
  *   scattered along the view ray through the mist over this point (a closed
  *   form: ∫ dz / (r² + (z − h)²)), cut by the light's occlusion row at its
  *   own height and dimmed by the smoke on its way (lightSmoke) — so lanterns
- *   wear soft halos, a flashlight's cone shows as a beam, walls and pillars
- *   cut shafts through them, and a smoke cloud stops the beam.
+ *   wear soft halos, walls and pillars cut shafts through them, and a smoke
+ *   cloud stops the beam. A cone light (a flashlight, a headlamp, a
+ *   floodlight) lights a shaft instead (SHAFT, coneShaftAt): the air along
+ *   its cone, at each point by the light that passes there — falling off with
+ *   distance as the lamp's own light does, over the stretch of the column the
+ *   cone crosses there, which grows with the distance, so nothing piles up at
+ *   the lens —, soft at its edge (the same cone), faint: a hint of the beam.
  *
  * Free when the air is clear: one uniform test, and compiled out of the
  * weather-free programs (NO_WEATHER, render/weather-free.ts).
@@ -47,6 +52,27 @@ export const MIST_PROFILE = {
   /** How high the distance fade keeps its full strength in ground mist (m, a scale): the walls and roofs fade a little less. */
   fadeHeight: 4.0,
 } as const;
+
+/**
+ * A cone light's shaft in the mist (mistLamps): how bright the air it lights is beside a halo's (`strength`), and the
+ * half height of its cone over each metre out, as a share of its edge's (`spread`: between its core's and its edge's).
+ */
+export const SHAFT = { strength: 0.3, spread: 0.6 } as const;
+
+/**
+ * CPU twin of a cone's shaft in mistLamps, before the light's colour, its window, its shadow and the mist's density:
+ * the column over a point `r` m across the floor from a cone light `h` m up — its axis pitched down by `pitch` (rad),
+ * the point straight down its axis's heading —, from `z` m (the surface there) to `top`: the light that passes at
+ * the axis's height there (falling off as the lamp's: 1 / (1 + falloff · d²)), times the stretch of the column the
+ * cone crosses (its half height `spread` × tan(edge) × d).
+ */
+export function coneShaftAt(r: number, z: number, h: number, pitch: number, cosOuter: number, falloff: number, top: number): number {
+  const zq = h - Math.tan(pitch) * r;
+  const d2 = r * r + (zq - h) * (zq - h);
+  const half = Math.sqrt(d2) * SHAFT.spread * (Math.sqrt(1 - cosOuter * cosOuter) / Math.max(cosOuter, 0.2));
+  const len = Math.max(0, Math.min(top, zq + half) - Math.max(z, zq - half));
+  return (len / (1 + d2 * falloff)) * SHAFT.strength;
+}
 
 /** Koschmieder's constant (−ln 0.02): at the visibility 2 % of a thing's contrast is left. */
 const CONTRAST = 3.912;
@@ -79,6 +105,9 @@ export const MIST = /* glsl */ `
 #define MIST_LAMP 0.16
 /** A line light's share of that (a beam: a line of lamps, each fainter). */
 #define MIST_LINE 0.3
+/** A cone light's shaft (SHAFT): its strength beside a halo's, its cone's half height a metre out over its edge's tangent. */
+#define SHAFT_STRENGTH ${SHAFT.strength.toFixed(3)}
+#define SHAFT_SPREAD ${SHAFT.spread.toFixed(3)}
 /** The mist's and the blowing dust's extinction at full strength (1/m; client/weather.ts EXTINCTION): their shares of the air's. */
 #define MIST_SIGMA ${EXTINCTION.mist.toFixed(4)}
 #define DUST_SIGMA ${EXTINCTION.dust.toFixed(4)}
@@ -147,7 +176,7 @@ vec3 mistLight(vec3 pos) {
 /**
  * The lamps' light scattered toward the camera along the view ray through
  * the mist over pos (dens: scattering density, 0..~1): halos round lamps,
- * beams of cone lights, cut by each light's occlusion row at its height.
+ * shafts of cone lights, cut by each light's occlusion row at its height.
  */
 vec3 mistLamps(vec3 pos, float dens) {
   vec3 sum = vec3(0.0);
@@ -164,17 +193,24 @@ vec3 mistLamps(vec3 pos, float dens) {
     vec4 C = uLightC[i];
     float h = lp.z;
     float top = max(MIST_TOP, h + 0.6);
-    // A cone's shaft: its soft cone (core/light-cone.ts) where the column over pos comes nearest its axis — at the
-    // axis's height that far out (a lamp pitched down lights the mist lower further on).
-    if (C.w > -1.0 && r > 0.05) {
-      float zq = clamp(h - sqrt(max(1.0 - dot(C.xy, C.xy), 0.0)) / max(length(C.xy), 0.05) * r, pos.z, top);
-      win *= coneAt(i, normalize(vec3(d, zq - h)));
+    float zq = h;
+    float column;
+    if (C.w > -1.0) {
+      // A cone's shaft (coneShaftAt, its twin): where the column over pos meets the axis's height that far out (a lamp
+      // pitched down lights the mist lower further on), the light that passes there — falling off as the lamp's own,
+      // soft at the cone's edge — over the stretch of the column the cone crosses, which grows with the distance.
+      float lev = max(length(C.xy), 0.05);
+      zq = h - sqrt(max(1.0 - lev * lev, 0.0)) / lev * r;
+      vec3 toQ = vec3(d, zq - h);
+      float d2 = max(dot(toQ, toQ), 1e-6);
+      float span = sqrt(d2) * SHAFT_SPREAD * sqrt(max(1.0 - C.w * C.w, 0.0)) / max(C.w, 0.2);
+      column = max(min(top, zq + span) - max(pos.z, zq - span), 0.0) * coneAt(i, toQ * inversesqrt(d2)) / (1.0 + d2 * uLightD[i].x) * SHAFT_STRENGTH;
+    } else {
+      float rr = max(r, 0.2);
+      column = (atan((top - h) / rr) - atan((pos.z - h) / rr)) / rr;
     }
-    if (win <= 0.0) continue;
-    float rr = max(r, 0.2);
-    float column = (atan((top - h) / rr) - atan((pos.z - h) / rr)) / rr;
-    if (column <= 0.0) continue;
-    vec3 q = vec3(pos.xy, clamp(h, pos.z, top));
+    if (win * column <= 0.0) continue;
+    vec3 q = vec3(pos.xy, clamp(zq, pos.z, top));
     // Walls cut its shafts, and a smoke cloud on its way dims them (smoke-light.ts). A line light (a beam) is a line of
     // lamps: its halo along it, fainter.
     win *= lightShadow(i, q) * lightSmoke(i, q) * (C.w < -3.0 ? MIST_LINE : 1.0);
