@@ -7,7 +7,7 @@
  * this frame (`publishRide`: its bob and its pop over bumps, the bars' steering) for its riders to ride along with it.
  */
 import { VEHICLES } from "../sim/content";
-import type { KnownSoldier } from "../sim/known";
+import type { Known, KnownSoldier } from "../sim/known";
 import type { VehicleEntity } from "../sim/vehicles/types";
 import { VEHICLE } from "../sim/vehicles/vehicle";
 import { forwardSpeed } from "../sim/vehicles/drive";
@@ -46,11 +46,11 @@ const hull: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const self: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 
 /** The seat `s` rides astride, its look and its hull (null: it rides none in the open). */
-function seatOf(sim: SimView, s: Readonly<KnownSoldier>): { e: VehicleEntity; rider: RiderLook; at: WPoint } | null {
+function seatOf(sim: SimView, s: Readonly<KnownSoldier>): { e: Known<VehicleEntity>; rider: RiderLook; at: WPoint } | null {
   if (!s.alive || s.seat < 0) return null;
   const e = sim.world.get(s.seat);
   if (e?.kind !== VEHICLE.id) return null;
-  const v = e as unknown as VehicleEntity;
+  const v = e as Known<VehicleEntity>;
   const rider = VEHICLE_LOOKS.find(v.def)?.riders?.[s.seatIndex];
   const at = VEHICLES.get(v.def).seats[s.seatIndex]?.at;
   return rider && at ? { e: v, rider, at } : null;
