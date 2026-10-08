@@ -1,8 +1,10 @@
 /**
  * The vehicles' one-shots (docs/tracks/vehicles.md "Sounds"; cues in audio/cues.ts): a round ringing off a hull, a
  * crash, fire catching in an engine, and a vehicle going up — the deep boom and the rain of metal under the blast's own
- * bang (its `explode` plays that). Their loops — the engine, a skid, the horn — are audio/vehicle-loops.ts.
+ * bang (its `explode` plays that); a starter cranking as someone takes the wheel (a look with a `starter`: the
+ * quad's). Their loops — the engine, a skid, the horn — are audio/vehicle-loops.ts.
  */
+import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { between, type Recipe } from "./synth-kit";
 
 /** A round on a hull: a hard tick, a bright ping of sheet or plate (the amount: 1 armour, 0 sheet metal), a rattle. */
@@ -49,4 +51,31 @@ export const wreck: Recipe = (c, out, t, cue) => {
     c.click(out, at, between(1500, 4200), 0.09 * g, between(0.01, 0.04), 3);
     if (Math.random() < 0.5) c.ring(out, at, between(500, 1300), [1, 2.6, 4.1], 0.12, 0.05 * g);
   }
+};
+
+/** How many strokes a second a starter cranks the engine over at, and how soon it catches after the last (s). */
+const CRANK = { strokes: 9, catch: 0.03 } as const;
+
+/**
+ * A starter (cue.weapon: the vehicle's id — its look's `starter`): its motor whirring the engine over, a stroke at a
+ * time against the compression, for its `crank` s; then the engine catching — a stutter of pops and a blip of revs —
+ * before its loop takes over.
+ */
+export const starter: Recipe = (c, out, t, cue) => {
+  const voice = cue.weapon ? VEHICLE_LOOKS.find(cue.weapon)?.starter : undefined;
+  if (!voice) return;
+  const g = cue.gain * voice.gain;
+  const strokes = Math.max(2, Math.round(voice.crank * CRANK.strokes));
+  for (let i = 0; i < strokes; i++) {
+    const at = t + i / CRANK.strokes + between(-0.006, 0.006);
+    // Each stroke: the motor's whine sagging under the load and picking up, a gear's grind, the engine's chuff.
+    c.tone(out, at, { type: "sawtooth", f0: voice.whine * 1.04, f1: voice.whine * 0.86, glide: 0.08, attack: 0.008, decay: 0.09, gain: 0.11 * g });
+    c.burst(out, at, { type: "bandpass", freq: voice.whine * 3.2, q: 3, attack: 0.004, decay: 0.07, gain: 0.08 * g });
+    c.burst(out, at + 0.03, { type: "lowpass", freq: 420, q: 0.7, attack: 0.01, decay: 0.06, gain: 0.22 * g, brown: true });
+  }
+  // It catches: a stutter of firing pops, then the revs blip up and settle into the idle.
+  const lit = t + strokes / CRANK.strokes + CRANK.catch;
+  for (let i = 0; i < 4; i++) c.tone(out, lit + i * between(0.03, 0.045), { type: "square", f0: between(95, 120), f1: 55, glide: 0.05, attack: 0.002, decay: 0.05, gain: 0.3 * g });
+  c.tone(out, lit + 0.12, { type: "sawtooth", f0: 70, f1: 210, glide: 0.18, attack: 0.02, decay: 0.42, gain: 0.2 * g });
+  c.burst(out, lit + 0.12, { type: "bandpass", freq: 700, freq1: 1800, q: 1.4, attack: 0.03, decay: 0.35, gain: 0.12 * g });
 };

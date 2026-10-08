@@ -82,8 +82,11 @@ const HULL_FIRE = {
   lean: 0.28,
   maxLean: 0.8,
 } as const;
-/** A vehicle going up: its fireball's size (an HE's is 1). */
-const WRECK_FIREBALL = 2.3;
+/**
+ * A vehicle going up: its fireball's size (an HE's is 1) — a truck's (its blast's reach `reach` m or more), a smaller
+ * one's (a quad's) as much smaller as its blast reaches less.
+ */
+const WRECK_FIREBALL = { size: 2.3, reach: 6.5 } as const;
 
 /** What the system keeps per vehicle: each wheel's travel since its last stamp and where it was, the clocks. */
 interface Track {
@@ -435,7 +438,8 @@ export function vehicleFxSystem(): ClientSystem {
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1.5)) return;
     const lit = ctx.lit;
     // A big ball of fire climbing over the grenade's blast: white-hot at its heart, orange tongues, a dark rolling cloud.
-    fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), WRECK_FIREBALL, ctx.sim.state.time, rand());
+    const size = WRECK_FIREBALL.size * Math.min(1, def.explosion.radius / WRECK_FIREBALL.reach);
+    fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), size, ctx.sim.state.time, rand());
     // Its smoke rolls up as the ball of fire cools into it (a moment later: fade in slowly).
     const smoke = budgeted(lit, 22, TIER.Normal);
     for (let i = 0; i < smoke; i++) {

@@ -20,7 +20,7 @@ import { breath, cough, crackle, equip, heartbeat } from "./synth-equipment";
 import { flyby, launch } from "./synth-launchers";
 import { drone } from "./synth-drone";
 import { bounce, cloud, debris, explode, flashbang, pin, throwSound } from "./synth-grenades";
-import { clang, crash, ignite, wreck } from "./synth-vehicles";
+import { clang, crash, ignite, starter, wreck } from "./synth-vehicles";
 import { shatter, torch, vent as gasVent } from "./synth-fire";
 import { taser } from "./synth-taser";
 import { ping } from "./synth-ping";
@@ -204,6 +204,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   dread,
   // appended (Capture the Flag's stings)
   flag,
+  // appended (the quad: a starter as someone takes the wheel)
+  starter,
 };
 
 /** Echo level of the loud cues (a shot's echoes a little under the shot). */
