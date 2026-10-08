@@ -129,9 +129,10 @@ function set4(a: number[], x: number, y: number, z: number, w: number): number[]
 /**
  * The sun shadow and contact shadow of the `n` capsules packed in `buf`
  * (world) for a body standing at (x, y), and its ground ring (`ring`: RING's kind, painted `paint`; `glow`: how much
- * of its old glow in the dark it keeps — RING_GLOW: none, and it is as dim as the ground it is painted on).
+ * of its old glow in the dark it keeps — RING_GLOW: none, and it is as dim as the ground it is painted on); both
+ * faded by `alpha`, and the shadow alone by `hide` (0 none .. 1 all: a cloak its wearer sees, its ring kept whole).
  */
-export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, paint: Rgb, crouch = 0, glow = 0): void {
+export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n: number, x: number, y: number, contact: number, alpha: number, ring: number, paint: Rgb, crouch = 0, glow = 0, hide = 0): void {
   const sun = out.sky.sunDir;
   const pad = Math.max(contact, 0.2 / Math.max(sun[2], 0.2)) + 0.1;
   quad.begin(Math.atan2(-sun[1], -sun[0]), cam.x, cam.y, cam.height).point(x, y, 0, pad);
@@ -148,7 +149,7 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
     }
   }
   quad.end();
-  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, glow, crouch), set4(P2, paint[0], paint[1], paint[2], 0), undefined, buf);
+  out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, glow, crouch), set4(P2, paint[0], paint[1], paint[2], hide), undefined, buf);
 }
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
@@ -163,9 +164,12 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
     // Bare bones throw thin shadows (each capsule's radius is its fourth float); a bulky suit, thick ones.
     const thin = (look.thin ?? 1) * (armour?.look.bulk ?? 1);
     if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
-    // (A cloaked body's shadow fades as the body does, and it shows no ring: its side's mark would give it away.)
+    // (A cloaked body's shadow fades as the body does, and to an enemy it shows no ring: its side's mark would give it
+    // away. Its wearer keeps its own ring whole: where it stands.)
     const cloak = armour?.cloak ?? 0;
-    drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha * cloakShown(cloak), cloak > 0.3 ? RING.None : ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
+    const shown = cloakShown(cloak, armour?.cloakOwn === true);
+    if (armour?.cloakOwn) drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha, ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0, 1 - shown);
+    else drawShadow(out, cam, buf.shadow, n, x, y, (0.45 + pose.fallen * 0.5) * SX, look.alpha * shown, cloak > 0.3 ? RING.None : ring, look.ring, look.crouch, RING_GLOW[mark] ?? 0);
   }
   packPose(pose, buf.pose);
   packArmour(armour, buf.pose);

@@ -33,6 +33,9 @@
  *   with a tighter, brighter core (its beam reads on dark asphalt and in a
  *   dark room — thieves play by seeing it), the same soft edge; it shows a
  *   body as far into that edge as it is stronger (sim/dark-sight.ts).
+ * - High-power torch: on the same strap, a big reflector head: three times
+ *   the flashlight's strength in a narrower beam that throws far further
+ *   down a dark street, the same soft edge (the cone of core/light-cone.ts).
  *
  * APPEND-ONLY: a new item goes at the end of EQUIPMENT_ITEMS, a new crate at
  * the end of SUPPLY_DEFS.
@@ -185,4 +188,24 @@ export const DUTY_FLASHLIGHT: ItemDef = {
   id: "duty-flashlight",
   name: "Duty flashlight",
   worn: { slot: "shoulder", toggle: 0, fixed: true, passive: {}, lamp: DUTY_LAMP },
+};
+
+/**
+ * The high-power torch's lamp (the sandbox's Give panel; not in any kit): the flashlight's place on the strap, its
+ * lens a little further out on the bigger head; three times the flashlight's strength (the duty flashlight's is
+ * twice), in a narrower beam — its core 3.4° either side of the axis, its soft edge out to 18° — held flatter (5°
+ * down, the flashlight's 10°: its hot spot lies out on the floor, not at the feet) that throws 24 m (the others 14),
+ * thinning with distance half as fast as the flashlight's (its falloff 0.06: as little and its spill, three times as
+ * strong, would light the whole yard round it). It shows a body out to about 16° off its axis (the flashlight 26°, the
+ * duty flashlight 24°), as far out as its light reaches.
+ */
+export const POWER_TORCH_LAMP: LampDef = { ...FLASHLIGHT_LAMP, forward: 0.2, pitch: 0.09, range: 24, inner: 0.06, outer: 0.32, power: 3, falloff: 0.06 };
+
+export const POWER_TORCH: ItemDef = {
+  ...FLASHLIGHT,
+  id: "power-torch",
+  name: "High-power torch",
+  // A big head and its battery: half a kilo, inside any load's allowance (sim/items/weight.ts).
+  weight: 0.45,
+  worn: { slot: "shoulder", toggle: 0, fixed: true, passive: {}, lamp: POWER_TORCH_LAMP },
 };

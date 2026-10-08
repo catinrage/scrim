@@ -21,7 +21,9 @@ import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, 
 import { prepareShell, userSettings } from "../src/ui/shell/open";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore, V1_KEY } from "../src/client/config/store";
+import { localHour } from "../src/client/backdrop/clock";
 import { backdropOptions } from "../src/client/backdrop/director";
+import { hoursBetween } from "../src/sim/daylight";
 import { adjustSetup, baselineOf, defaultSetup, mapsOf, matchUrl, setupChoices, setupPlan, setupRows, withoutSetup, type MatchSetup } from "../src/ui/shell/setup";
 import { versionLine } from "../src/ui/shell/shell";
 import { withTestDefs } from "./test-defs";
@@ -47,11 +49,17 @@ describe("the gate", () => {
   });
 
   test("every page has the menu — the way back from a match its address opened —, with the backdrop's game to build: nobody playing", () => {
-    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0", "menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm"]) {
+    for (const q of ["", "manual", "map=dust-yard&bots=2v3&mode=tdm", "menu=0", "menu=1", "menu=1&manual", "menu=1&map=dust-valley&bots=4v4&mode=dm", "time=6&mode=tdm", "menu=1&time=6"]) {
+      const before = localHour(new Date());
       const options = prepareShell(params(q)).backdrop();
       // The menu's own stage, whatever else the address says: a match's options are for a match.
-      expect(options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { timeOfDay: MENU_STAGE.hour, weather: MENU_STAGE.weather, botsAi: false } });
+      expect(options).toMatchObject({ backdrop: true, bots: [], mode: "sandbox", settings: { weather: MENU_STAGE.weather, botsAi: false } });
       expect(options.map?.id).toBe(MENU_STAGE.map);
+      // At the computer's hour — the stage's own on the shot harness's page; the address's on a page that opens on the menu.
+      const hour = options.settings!.timeOfDay!;
+      if (q === "menu=1&time=6") expect(hour).toBe(6);
+      else if (params(q).has("manual")) expect(hour).toBe(MENU_STAGE.hour);
+      else expect(Math.abs(hoursBetween(before, hour))).toBeLessThan(0.01);
     }
   });
 

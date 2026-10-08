@@ -7,6 +7,8 @@
  *   lineup-night:  the same by night, close up and at play zoom (lineup-night-close, lineup-night-play: one of them)
  *   stealth:       stealth suits seen by an enemy — standing still on sand and on stony ground, one on the move — and one
  *                  by its own side
+ *   stealth-own:   the player's own stealth suit as it sees itself, still on sand and on stone (stealth-own-sand,
+ *                  stealth-own-stone; stealth-own-play at play zoom)
  *   ghillie:       a ghillie crouched on sand, and one on stone
  *   gait:          the juggernaut and the bomb suit walking
  *   blast:         a blast vest arming (the HUD's arming bar), and another's blast (blast-arming, blast-detonate: one)
@@ -120,6 +122,31 @@ const STAGES: Readonly<Record<string, (page: Page, snap: Snap) => Promise<void>>
     console.log(`[armour] stealth (id, team, stealth, floor): ${await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.id, s.team, Math.round(s.stealth * 100) / 100, s.ground]))`)}`);
     await frameAt(page, snap, "stealth", [42.6, 16.5, 4.4]);
     await puppet(page, walker!, null);
+  },
+  async "stealth-own"(page, snap) {
+    // The player in a stealth suit as it sees itself, standing still: on the sand, then on the first stony ground near
+    // it — close up (stealth-own-sand, stealth-own-stone) and at play zoom (stealth-own-play); a friend in one beside it
+    // (solid to its own side).
+    const [me, friend] = await scene(page, "noon", [0]);
+    // (The paving west of the sand, in the open; else the cracked earth south of it.)
+    const rock = await stonyNear(page, [
+      [34.5, 18.5],
+      [35.5, 18.5],
+      [39.5, 18.6],
+    ]);
+    await dress(page, me!, 42.4, 15.6, 0.5, "stealth-suit");
+    await dress(page, friend!, 40.6, 14.9, 0.4, "stealth-suit");
+    await run(page, `__scrim.setAim(47, 18)`);
+    await hold(page, 1.2);
+    const cloak = async () => (await run(page, `JSON.stringify(__scrim.game.sim.state.soldiers.map((s) => [s.id, Math.round(s.stealth * 100) / 100, s.ground]))`)) as string;
+    console.log(`[armour] stealth-own on sand (id, stealth, floor): ${await cloak()}`);
+    await frameAt(page, snap, "stealth-own-sand", [42.0, 15.4, 4.4]);
+    await frameAt(page, snap, "stealth-own-play", [42.0, 15.6, 13]);
+    await put(page, me!, rock[0], rock[1], 0.5, "carbine");
+    await run(page, `__scrim.setAim(${rock[0] + 5}, ${rock[1] + 1})`);
+    await hold(page, 1.2);
+    console.log(`[armour] stealth-own on stone: ${await cloak()}`);
+    await frameAt(page, snap, "stealth-own-stone", [rock[0] + 0.4, rock[1] - 0.2, 4.4]);
   },
   async ghillie(page, snap) {
     // Two of the player's side in ghillies, down and still: one on the sand, one on the stone by the paving.

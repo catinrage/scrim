@@ -80,6 +80,9 @@ describe("the content registries", () => {
       "duty-flashlight",
       // Body armour (content/armour.ts: the eleven pieces).
       ...ARMOUR_ITEMS.map((d) => d.id),
+      // The owner's asks: the high-power torch, the baton.
+      "power-torch",
+      "baton",
     ]);
   });
 

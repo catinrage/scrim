@@ -11,6 +11,7 @@
  */
 import { lookOf, type ShotVoice, type SoundLook } from "../client/looks";
 import type { AudioCore } from "./engine";
+import { batonFlick } from "./synth-baton";
 import { coverSlam } from "./synth-heavy";
 import { between, wobble, type Recipe } from "./synth-kit";
 import { loadSound } from "./synth-launchers";
@@ -152,6 +153,8 @@ function boltSound(c: AudioCore, out: AudioNode, t: number, weapon: string | nul
 export const draw: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
   const style = soundOf(cue.weapon)?.draw;
+  // A baton flicked open (audio/synth-baton.ts).
+  if (style === "baton") return batonFlick(c, out, t, g);
   if (style === "blade") {
     c.burst(out, t, { type: "highpass", freq: 4800, freq1: 7000, q: 1, attack: 0.03, decay: 0.2, gain: 0.18 * g });
     c.ring(out, t + 0.05, 3100 * wobble(0.02), [1, 2.4, 3.9], 0.4, 0.05 * g);

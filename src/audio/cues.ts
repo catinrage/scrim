@@ -480,7 +480,9 @@ const HANDLERS: Handlers = {
       out.push(cue("impact", e.x, e.y, { z: e.z, weapon, surface: "metal", gain: firesPellets(e.source) ? 0.5 : 0.9, delay }));
     } else if (weapon) {
       const name = e.targetKind === "dummy" ? "dummyHit" : "bodyHit";
-      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(solid ? { variant: "solid" } : {}) }));
+      // A club's blow on plates that took it (a riot suit's) clacks on them (audio/synth-baton.ts).
+      const variant = solid ? "solid" : e.armoured && strikeOf(weapon) === "blunt" ? "armour" : "";
+      out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(variant ? { variant } : {}) }));
     }
     if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
       out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : solid ? "solid" : "hit", amount: e.damage, delay }));

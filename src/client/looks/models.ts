@@ -39,7 +39,8 @@ import { HEIST_KIT_MODELS } from "./heist/kit-models";
 import { STRIKE_MODELS } from "./strike/models";
 import { CTF_MATERIALS, CTF_MODELS } from "./ctf/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
-import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS } from "./equipment/flashlight";
+import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS, POWER_TORCH_MODELS } from "./equipment/flashlight";
+import { BATON_MATERIALS, BATON_MODELS } from "./melee/baton";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
@@ -109,6 +110,11 @@ MODELS.add(...DUTY_FLASHLIGHT_MODELS);
 // appended (the armours: what is worn on the body, client/looks/armour/ — and their materials)
 MATERIALS.add(...ARMOUR_MATERIALS);
 MODELS.add(...ARMOUR_MODELS);
+// appended (the owner's ask: the high-power torch on the shoulder strap, client/looks/equipment/flashlight.ts)
+MODELS.add(...POWER_TORCH_MODELS);
+// appended (the owner's ask: the baton and its black chrome, client/looks/melee/baton.ts)
+MATERIALS.add(...BATON_MATERIALS);
+MODELS.add(...BATON_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

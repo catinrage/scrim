@@ -13,7 +13,7 @@ import type { Surface } from "../../sim/map-types";
 import { DECAL_KIND } from "../../render/decals";
 import { GLOW_KIND, LIT_KIND, type Landing } from "../particles";
 import type { RGB } from "../../core/math";
-import { firesPellets, strikesOnAndOn } from "../looks";
+import { firesPellets, strikeOf, strikesOnAndOn } from "../looks";
 import { actorLookOf } from "../looks/actor-looks";
 import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
@@ -68,17 +68,20 @@ function showImpact(fx: FxEnv, e: SimEventMap["impact"]): void {
   // A shotgun's pellets (its look's fire style) strike with half the dust and chips and a smaller hole.
   const pellet = firesPellets(e.weapon);
   if (e.nz > 0.5) floorImpact(fx, e, pellet);
-  else wallImpact(fx, e, pellet);
+  else wallImpact(fx, e, pellet, strikeOf(e.weapon) === "blunt");
 }
 
-function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void {
+/** A club's blow on a wall (a baton, a shield's bash): a few sparks off a steel tip, a little dust and grit, no hole. */
+const BLUNT = { sparks: 0.35, chips: 0.4 } as const;
+
+function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean, blunt = false): void {
   const { ctx, rng } = fx;
   const surf = e.surface;
   const x = e.x + e.nx * 0.02;
   const y = e.y + e.ny * 0.02;
   const k = pellet ? 0.5 : 1;
   // Sparks off stone and metal, flying out of the face.
-  const sparks = fx.budget(ctx.glow, Math.round(SPARKS[surf] * k), TIER.Normal);
+  const sparks = fx.budget(ctx.glow, Math.round(SPARKS[surf] * k * (blunt ? BLUNT.sparks : 1)), TIER.Normal);
   for (let i = 0; i < sparks; i++) {
     const a = Math.atan2(e.ny, e.nx) + rng.range(-1.2, 1.2);
     const v = rng.range(1.5, 6.5);
@@ -90,13 +93,14 @@ function wallImpact(fx: FxEnv, e: SimEventMap["impact"], pellet: boolean): void 
   }
   // A puff of dust off the face.
   const dust = DUST[surf];
-  const puffs = fx.budget(ctx.lit, surf === "metal" ? 1 : pellet ? 1 : 3, TIER.Cosmetic);
+  const puffs = fx.budget(ctx.lit, surf === "metal" || pellet || blunt ? 1 : 3, TIER.Cosmetic);
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
     ctx.lit.spawn({ x, y, z: e.z + rng.range(-0.05, 0.05), vx: e.nx * v + rng.range(-0.3, 0.3), vy: e.ny * v + rng.range(-0.3, 0.3), vz: rng.range(-0.1, 0.3), life: rng.range(0.6, 1.3), size: rng.range(0.05, 0.09), sizeEnd: rng.range(0.28, 0.5), color: dust, alpha: rng.range(0.3, 0.5), drag: 3, gravity: 0.3, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.03 });
   }
   // Chips that fall and bounce (splinters off crates, sand out of sandbags).
-  chips(fx, x, y, e.z, e.nx, e.ny, surf, Math.round(CHIP_COUNT[surf] * k));
+  chips(fx, x, y, e.z, e.nx, e.ny, surf, Math.round(CHIP_COUNT[surf] * k * (blunt ? BLUNT.chips : 1)));
+  if (blunt) return;
   // The hole: in the face decal layer where it struck a tile's face (it stays, lit with the wall).
   const size = pellet ? 0.09 : 0.13;
   const marks = wallMarksAlive(fx);
@@ -200,20 +204,25 @@ export function onHit(fx: FxEnv, e: SimEventMap["hit"]): void {
   const by = body?.y;
   // A body that does not bleed (its actor's look: a skeleton's bones) sheds chips of what it is made of instead.
   const chips = body ? actorLookOf(body.actor)?.chips : undefined;
+  // A club's blow (a baton, a shield's bash) bruises more than it bleeds: a little blood, none on the wall behind.
+  const blunt = strikeOf(e.source) === "blunt";
   fx.whenTracerArrives(e.attackerId, e.source, e.x, e.y, () => {
-    showHit(fx, e, chips);
-    if (!chips) wallSplash(fx, e, bx, by);
+    showHit(fx, e, chips, blunt);
+    if (!chips && !blunt) wallSplash(fx, e, bx, by);
   });
 }
 
-function showHit(fx: FxEnv, e: SimEventMap["hit"], chips?: RGB): void {
+/** How much of a wound's blood a club's blow draws. */
+const BLUNT_BLOOD = 0.3;
+
+function showHit(fx: FxEnv, e: SimEventMap["hit"], chips?: RGB, blunt = false): void {
   const { ctx, rng } = fx;
   const side = e.targetKind === "soldier" ? fx.sideOf(e.targetId) : null;
   const struck = e.targetKind === "soldier" ? ctx.sim.soldier(e.targetId) : undefined;
   const hidden = fx.hiddenSoldier(side, e.x, e.y, struck ? eyeHeight(struck) : undefined);
-  // A blast sprays blood all round (its damage type); a pellet's wound is small (its gun's fire style).
+  // A blast sprays blood all round (its damage type); a pellet's wound is small (its gun's fire style), a club's too.
   const blast = e.damageType === EXPLOSIVE;
-  const k = Math.min(1.6, 0.5 + e.damage / 40) * (firesPellets(e.source) ? 0.45 : 1);
+  const k = Math.min(1.6, 0.5 + e.damage / 40) * (firesPellets(e.source) ? 0.45 : 1) * (blunt && !chips && e.targetKind === "soldier" ? BLUNT_BLOOD : 1);
   if (hidden) return;
   if (e.targetKind === "dummy") {
     straw(fx, e.x, e.y, e.z * 0.9, e.angle, Math.round(8 * k));

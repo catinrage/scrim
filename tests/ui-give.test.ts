@@ -133,3 +133,34 @@ describe("the HUD names a gun's mode", () => {
     expect(hudModel(s, sim.rules).mode).toBe("");
   });
 });
+
+describe("the Give picker's layout (ui/css/give.css)", () => {
+  /** The declarations of the first rule whose selector is exactly `selector`. */
+  async function rule(selector: string): Promise<Record<string, string>> {
+    const css = await Bun.file(new URL("../src/ui/css/give.css", import.meta.url)).text();
+    const at = css.search(new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{`));
+    expect(at).toBeGreaterThanOrEqual(0);
+    const body = css.slice(css.indexOf("{", at) + 1, css.indexOf("}", at));
+    return Object.fromEntries(body.split(";").flatMap((d) => (d.includes(":") ? [[d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]] : [])));
+  }
+  const rem = (v: string | undefined): number => Number(/^([\d.]+)rem$/.exec(v ?? "")?.[1] ?? Number.NaN);
+
+  test("a family's title has clear space above it, parting it from the family before, and sits close over its own chips", async () => {
+    const family = await rule(".give-family");
+    const title = await rule(".give-family-title");
+    const above = rem(family["margin-top"]);
+    const below = rem(family.gap) + rem(title["padding-bottom"]);
+    expect(above).toBeGreaterThan(0);
+    expect(below).toBeGreaterThan(0);
+    expect(above).toBeGreaterThanOrEqual(1.5 * below);
+    // (A hairline under it, as the settings page heads a group.)
+    expect(title["border-bottom"]).toContain("solid");
+  });
+
+  test("an item's name is never cut short: two lines where one is too short for it", async () => {
+    const name = await rule(".give-name");
+    expect(name["-webkit-line-clamp"]).toBe("2");
+    expect(name["white-space"]).toBeUndefined();
+    expect(name["text-overflow"]).toBeUndefined();
+  });
+});
