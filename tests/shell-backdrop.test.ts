@@ -10,10 +10,12 @@ import { CameraLoop } from "../src/client/backdrop/path";
 import { SENTRY } from "../src/client/backdrop/sentries";
 import { BACKDROPS, MENU_STAGE, type BackdropDef, type StageDef } from "../src/client/looks/backdrops";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
+import { LAMP_LIGHT } from "../src/client/rig/lamp-light";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { mapById } from "../src/maps";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
+import { lampBeam, lampBeam0, shiningLamp } from "../src/sim/lamp";
 import { gamesToEnd } from "./game-fixtures";
 
 /** The games a test makes end with it. */
@@ -287,5 +289,30 @@ describe("the director", () => {
     // The one shown already: nothing to cut to.
     expect(picky.show(MENU_STAGE.backdrop)).toBe(true);
     expect(() => new BackdropDirector(stageGame().game, { ...MENU_STAGE, backdrop: "no-such-backdrop" })).toThrow("is not a backdrop");
+  });
+});
+
+describe("the menu's lights are a match's", () => {
+  test("its air is a match's (no mist to light a lamp's beam into a shaft), and each guard's lamp is the match's light from its shoulder", () => {
+    // (In a mist, however thin, every beam lights the air — the guards' shoulder lamps a bright spray, unlike a match.)
+    expect([MENU_STAGE.weather, MENU_STAGE.weatherIntensity]).toEqual(["clear", 0]);
+    const { game, renderer } = games.make(backdropOptions(MENU_STAGE, DEFAULT_SETTINGS));
+    const director = new BackdropDirector(game, MENU_STAGE, false);
+    play(game, director, 2, true);
+    expect(game.weather.mix.mist).toBe(0);
+    const guards = director.guards.map((id) => game.sim.soldier(id)!);
+    expect(guards.length).toBe(MENU_STAGE.guards.length);
+    expect(guards.every((s) => s.flashlight)).toBe(true);
+    const lights = renderer.frames.at(-1)!.lights;
+    const beam = lampBeam0();
+    for (const s of guards) {
+      lampBeam(s, shiningLamp(s)!, beam);
+      // Its light as the sim shines it, drawn from the lens on its shoulder: at the lamp's height, its cone, its reach,
+      // its strength — the match's (client/rig/lamp-light.ts).
+      const l = lights.find((l) => l.coneInner === beam.ci && Math.hypot(l.x - beam.x, l.y - beam.y) < 0.3);
+      expect(l).toBeDefined();
+      expect([l!.z, l!.coneOuter, l!.radius]).toEqual([beam.z, beam.co, beam.range]);
+      expect([...l!.color]).toEqual(LAMP_LIGHT.color.map((c) => c * beam.power));
+    }
   });
 });
