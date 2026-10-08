@@ -293,13 +293,10 @@ describe("the director", () => {
 });
 
 describe("the menu's lights are a match's", () => {
-  test("its air is a match's (no mist to light a lamp's beam into a shaft), and each guard's lamp is the match's light from its shoulder", () => {
-    // (In a mist, however thin, every beam lights the air — the guards' shoulder lamps a bright spray, unlike a match.)
-    expect([MENU_STAGE.weather, MENU_STAGE.weatherIntensity]).toEqual(["clear", 0]);
+  test("each guard's lamp is the match's light from its shoulder (its shaft in the stage's mist is any beam's: tests/weather-mist.test.ts)", () => {
     const { game, renderer } = games.make(backdropOptions(MENU_STAGE, DEFAULT_SETTINGS));
     const director = new BackdropDirector(game, MENU_STAGE, false);
     play(game, director, 2, true);
-    expect(game.weather.mix.mist).toBe(0);
     const guards = director.guards.map((id) => game.sim.soldier(id)!);
     expect(guards.length).toBe(MENU_STAGE.guards.length);
     expect(guards.every((s) => s.flashlight)).toBe(true);
