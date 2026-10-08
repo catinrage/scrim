@@ -327,7 +327,7 @@ export class GameUi {
       const cone = seatedCone(ctx.sim, me) ?? spreadCone(me);
       const view = ctx.camera.view();
       // An unscoped gun with a hip spread (a sniper) rings the whole of its spread at the pointer (never from a seat).
-      const up = ownItemUp(me);
+      const up = ownItemUp(ctx.sim, me);
       const hip = up !== null && showsHipRing(aimedOf(ITEMS.get(up.def), up)?.spread, me.scope);
       this.crosshair.tick(frame.realDt, spreadPixels(cone, dist, view, this.viewH, AIM_HEIGHT), hipRingPixels(hip, cone, dist, view, this.viewH, AIM_HEIGHT));
     }

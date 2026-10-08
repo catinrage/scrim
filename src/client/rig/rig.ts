@@ -49,6 +49,7 @@ import { carryGait, createGait, gaitPhase, snapGait, stepGait, type Gait, type G
 import { holdOf } from "./holds";
 import { armsInput, armsState, poseArms } from "./rig-arms";
 import { poseLegs } from "./rig-legs";
+import { poseRideLegs, rideHips } from "./ride";
 import { hipTarget, limitTwist, spring1, spring2, stepSpring1, stepSpring2, type HipChoice } from "./torso";
 import { inFrameTo, normTo, offsetTo, set3, type MutV3 } from "./vec";
 import { easeShake, easeShield, shakeAt, thrustAt } from "./shield-arm";
@@ -152,6 +153,8 @@ export class SoldierRig {
     [0, 0],
     [0, 0],
   ];
+  /** Astride a saddle last frame (rig/ride.ts): off it, it stands where it stepped down. */
+  private riding = false;
 
   constructor(
     readonly id: number,
@@ -362,7 +365,10 @@ export class SoldierRig {
   update(inp: RigInput): RigPose {
     const dt = Math.max(0, inp.dt);
     if (this.death) return this.fall(inp.time);
-    if (Math.hypot(inp.x - this.lastX, inp.y - this.lastY) > Math.max(1, dt * 12)) this.snap(inp.x, inp.y, inp.aim);
+    // Astride a saddle (a quad's: rig/ride.ts) — and off it, on its feet where it stepped down.
+    const ride = inp.ride ?? null;
+    if (Math.hypot(inp.x - this.lastX, inp.y - this.lastY) > Math.max(1, dt * 12) || (!ride && this.riding)) this.snap(inp.x, inp.y, inp.aim);
+    this.riding = ride !== null;
     this.trackVelocity(inp.x, inp.y, dt);
     // Its bearing, the work its hands are at, a cued reach (rig-manner.ts): which way the body faces, whether a
     // sidearm is out of its holster, how far down it kneels. Without any of them: the aim, what is in hand, nothing.
@@ -377,7 +383,8 @@ export class SoldierRig {
     // a bearing's own way with empty hands).
     const look = lookOf(shown);
     const hold = shown === null && m.bearing ? m.bearing.empty : holdOf(look);
-    const speed = Math.hypot(this.vx, this.vy);
+    // (A rider is carried: its legs and its body do not go at the speed it goes.)
+    const speed = ride ? 0 : Math.hypot(this.vx, this.vy);
     const moving = smoothstep(0.25, 0.9, speed);
     const run = smoothstep(2.6, 4.4, speed);
     // Crouched: everything below bends toward CROUCH_POSE by this much (crouch.ts).
@@ -400,8 +407,9 @@ export class SoldierRig {
 
     // Springs: lean into acceleration (and a little into a run), flinch, recoil.
     // (Standing idle, the upper body's slow sway leans it too: the head, the chest and the gun ride it.)
-    let leanX = clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06) + Math.cos(inp.aim) * br.swayFwd - Math.sin(inp.aim) * br.swaySide;
-    let leanY = clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06) + Math.sin(inp.aim) * br.swayFwd + Math.cos(inp.aim) * br.swaySide;
+    // (A rider leans into its turn instead, as its seat says.)
+    let leanX = (ride ? -Math.sin(ride.heading) * ride.side : clamp(this.ax * 0.004, -0.09, 0.09) + clamp(this.vx * 0.012, -0.06, 0.06)) + Math.cos(inp.aim) * br.swayFwd - Math.sin(inp.aim) * br.swaySide;
+    let leanY = (ride ? Math.cos(ride.heading) * ride.side : clamp(this.ay * 0.004, -0.09, 0.09) + clamp(this.vy * 0.012, -0.06, 0.06)) + Math.sin(inp.aim) * br.swayFwd + Math.cos(inp.aim) * br.swaySide;
     // Dazed (P7d: a status's wobble), the upper body reels in a slow loop, out of step with the others.
     const sway = inp.sway ?? 0;
     if (sway > 0) {
@@ -423,41 +431,18 @@ export class SoldierRig {
     const stanceYaw = m.bearing ? m.stance : hold.stanceYaw;
     const shoulderYaw = aim + holdYaw + layer.twist + kick * 2.5 + flinchTwist + m.twist;
     const hip = hipTarget(aim + holdYaw, stanceYaw - holdYaw, Math.atan2(this.vy, this.vx), speed, this.backward, this.hip);
-    this.backward = hip.backward;
-    this.hipYaw = limitTwist(shoulderYaw, dampAngle(this.hipYaw, hip.yaw, 9, dt));
+    this.backward = ride ? false : hip.backward;
+    // (Astride a saddle, the hips face along the hull, turned toward the aim as far as the seat lets them.)
+    this.hipYaw = limitTwist(shoulderYaw, dampAngle(this.hipYaw, ride ? rideHips(ride, shoulderYaw) : hip.yaw, 9, dt));
 
     // Feet.
     // Crouched and still, a kneel (the rear knee down, its shin back); crouch-walking, a low squat (crouch.ts).
     const still = stillOf(moving);
     const kneel = c * still;
     const drop = pelvisDropOf(c, still);
-    const gi = this.gaitIn;
-    gi.x = inp.x;
-    gi.y = inp.y;
-    gi.vx = this.vx;
-    gi.vy = this.vy;
-    gi.hipYaw = this.hipYaw;
-    gi.rest = crouchFeet(hold.bladed && moving < 0.5 ? BODY.feetBladed : BODY.feetSquare, c, kneel, this.crouchRest);
-    gi.dt = dt;
-    gi.stride = 1 - (1 - CROUCH_POSE.stride) * c;
-    // A heavy gait (an armour's: rig/gait-styles.ts): wider, its own stride, swing, lift and footfall.
     const heavy = inp.gait;
-    if (heavy) gi.rest = widen(gi.rest, heavy.stance, this.wideRest);
-    gi.stride *= heavy?.stride ?? 1;
-    gi.swing = heavy?.swing;
-    gi.lift = heavy?.lift;
-    gi.slam = heavy?.slam;
-    stepGait(this.gait, gi);
-    // Each boot it sets down jolts the body: it drops, and springs back.
-    if (this.gait.plants !== this.plants) {
-      this.plants = this.gait.plants;
-      this.dip.dv -= (heavy?.dip ?? 0) * DIP_KICK * moving;
-    }
-    stepSpring1(this.dip, 0, 420, 26, dt);
-    const phase = gaitPhase(this.gait, this.phase);
-    const swing = phase.foot >= 0 ? Math.sin(Math.PI * phase.t) : 0;
-    if (m.bearing) mannerArms(this.manner, m.bearing, this.gait.feet[0].t, speed, gi.stride ?? 1, moving, run, c, angleDiff(aim, this.hipYaw), inp.lit ?? false, dt);
-    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare * (heavy?.sway ?? 1), 14, dt);
+    // (Astride a saddle: no steps — its boots rest where the seat puts them.)
+    const swing = ride ? 0 : this.stepFeet(inp, hold, c, kneel, moving, run, bobShare, aim, speed, m, dt);
 
     // Pelvis: sways over the standing foot, bobs with the stride, sinks at a run, never out of the legs' reach.
     const p = this.live;
@@ -465,8 +450,10 @@ export class SoldierRig {
     const base = set3(BASE, inp.x + Math.cos(aim) * m.shift, inp.y + Math.sin(aim) * m.shift, 0);
     const lean = set3(LEAN, this.lean.x, this.lean.y, 0);
     const height = BODY.pelvisHeight - BODY.runCrouch * run - 0.02 * moving + 0.025 * swing * moving * bobShare * (heavy?.bob ?? 1) - drop;
-    // The legs (rig-legs.ts): the pelvis within their reach of the planted boots, the hips, knees and ankles.
-    poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel, Math.max(0, -this.dip.v));
+    // The legs (rig-legs.ts): the pelvis within their reach of the planted boots, the hips, knees and ankles — or on a
+    // saddle, its boots on their rests (rig/ride.ts).
+    if (ride) poseRideLegs(p, this.hipYaw, base, lean, ride);
+    else poseLegs(p, this.gait.feet, this.hipYaw, base, lean, this.sway + br.hipShift, height, kneel, Math.max(0, -this.dip.v));
     const pelvis = p.pelvis;
     const fl = this.gait.feet[0];
     const fr = this.gait.feet[1];
@@ -477,7 +464,7 @@ export class SoldierRig {
     // Crouched, the torso hunches and leans in over the gun, the head low and forward (a bearing's run, a load on
     // the back and a spot the hands work at lean it further: m.hunch).
     const upright = CROUCH_POSE.lean * c + br.swell;
-    const bent = m.hunch * run + m.lean;
+    const bent = m.hunch * run + m.lean + (ride ? ride.hunch : 0);
     const rise = BODY.chestRise + (CROUCH_POSE.chestRise - BODY.chestRise) * c + br.lift;
     // The spine keeps its length as the manner bends it further (rig-manner.ts `bendSpine`): the chest comes down as
     // it goes forward, and no further than a back bends.
@@ -561,10 +548,12 @@ export class SoldierRig {
     p.shoulderRoll = roll;
     p.headYaw = aim + (shoulderYaw - aim) * 0.3 + br.glance + (sway > 0 ? Math.sin(inp.time * 2.9 + this.seed * 3.7) * sway * 2.5 : 0) + m.look;
     p.bob = (swing - 0.5) * 0.03 * moving;
-    p.footYawL = fl.yaw;
-    p.footYawR = fr.yaw;
+    if (!ride) {
+      p.footYawL = fl.yaw;
+      p.footYawR = fr.yaw;
+      p.toes = kneel;
+    }
     p.fallen = 0;
-    p.toes = kneel;
     this.pose = p;
     // Getting up (`onRise`): the fall from this very pose, played backwards — nothing else is laid over it meanwhile.
     const up = this.rise;
@@ -595,6 +584,42 @@ export class SoldierRig {
     const t = Math.max(0, time - d.at) * (d.rate ?? 1);
     this.pose = t >= SETTLED ? (this.fallen ??= deathPose(d, t)) : deathPose(d, t);
     return this.pose;
+  }
+
+  /**
+   * The boots' steps this frame (gait.ts): toward where the body goes, at the stance and stride its crouch, its hold
+   * and a heavy gait give; each footfall's jolt; a bearing's arms swinging with them; the hips' sway over the standing
+   * foot. The stride's swing now (0 between steps .. 1 mid-step).
+   */
+  private stepFeet(inp: RigInput, hold: ReturnType<typeof holdOf>, c: number, kneel: number, moving: number, run: number, bobShare: number, aim: number, speed: number, m: ReturnType<typeof stepManner>, dt: number): number {
+    const gi = this.gaitIn;
+    gi.x = inp.x;
+    gi.y = inp.y;
+    gi.vx = this.vx;
+    gi.vy = this.vy;
+    gi.hipYaw = this.hipYaw;
+    gi.rest = crouchFeet(hold.bladed && moving < 0.5 ? BODY.feetBladed : BODY.feetSquare, c, kneel, this.crouchRest);
+    gi.dt = dt;
+    gi.stride = 1 - (1 - CROUCH_POSE.stride) * c;
+    // A heavy gait (an armour's: rig/gait-styles.ts): wider, its own stride, swing, lift and footfall.
+    const heavy = inp.gait;
+    if (heavy) gi.rest = widen(gi.rest, heavy.stance, this.wideRest);
+    gi.stride *= heavy?.stride ?? 1;
+    gi.swing = heavy?.swing;
+    gi.lift = heavy?.lift;
+    gi.slam = heavy?.slam;
+    stepGait(this.gait, gi);
+    // Each boot it sets down jolts the body: it drops, and springs back.
+    if (this.gait.plants !== this.plants) {
+      this.plants = this.gait.plants;
+      this.dip.dv -= (heavy?.dip ?? 0) * DIP_KICK * moving;
+    }
+    stepSpring1(this.dip, 0, 420, 26, dt);
+    const phase = gaitPhase(this.gait, this.phase);
+    const swing = phase.foot >= 0 ? Math.sin(Math.PI * phase.t) : 0;
+    if (m.bearing) mannerArms(this.manner, m.bearing, this.gait.feet[0].t, speed, gi.stride ?? 1, moving, run, c, angleDiff(aim, this.hipYaw), inp.lit ?? false, dt);
+    this.sway = damp(this.sway, phase.foot < 0 ? 0 : (phase.foot === 0 ? 1 : -1) * swing * 0.028 * moving * bobShare * (heavy?.sway ?? 1), 14, dt);
+    return swing;
   }
 
   /** Smoothed velocity and acceleration from the interpolated positions (walls and stops included). */

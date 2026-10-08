@@ -87,6 +87,7 @@ import { DRAW_SCALE, toBody } from "../rig/space";
 import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { handsOn, handsOnMount, seatedHands } from "../mounts";
+import { rideInput, rideOf } from "../rides";
 import { punchedPoint, publishPunches, retractPunches, ShownPunch } from "../shown-punch";
 import { TracerClock } from "../tracer";
 import { Barrels, publishBarrels, retractBarrels } from "../barrels";
@@ -196,8 +197,9 @@ export function soldierSystem(): ClientSystem {
   const punches = new ShownPunch();
   /** The local player's aim point, turned by its punch (reused). */
   const aimAt = { x: 0, y: 0 };
-  /** A seated soldier's hands on its mount's grips (reused). */
+  /** A seated soldier's hands on its mount's grips, a rider's seat astride a saddle (reused). */
   const mountHands = seatedHands();
+  const rideIn = rideInput();
   /** Whom cuffs are going on this frame, how far they have got and from which side (systems/body-state.ts `restraints`). */
   const bound = new Map<number, Restraint>();
   /** The ghosts soldiers left along a way they came back (rig/ghosts.ts). */
@@ -662,6 +664,8 @@ export function soldierSystem(): ClientSystem {
         boundFacing: st.boundFacing,
         scope: s.alive ? s.scope : 0,
         gait: b.armour.shown ? gaitStyleOf(b.armour.look.gait) : undefined,
+        // Astride a saddle (a quad's riders: client/rides.ts).
+        ride: s.alive ? rideOf(ctx.sim, s, frame.interp, frame.alpha, rideIn) : null,
       });
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);

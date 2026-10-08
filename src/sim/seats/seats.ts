@@ -43,6 +43,16 @@ export function seatedIn(ctx: SimRead, s: Readonly<KnownSoldier>): { e: CrewedEn
   return e && crew ? { e: e as CrewedEntity, crew } : null;
 }
 
+/**
+ * Whether `s`'s hands are its own: on its feet, or at a "hands" seat (a quad's pillion: sim/seats/hands-seat.ts) —
+ * not a seat's whose command works a gun, a wheel or a drone.
+ */
+export function ownHandsFree(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "seat" | "seatIndex">>): boolean {
+  if (s.seat < 0) return true;
+  const e = ctx.world.get(s.seat);
+  return (e ? crewOf(e) : null)?.seats[s.seatIndex]?.control === "hands";
+}
+
 /** The first empty seat of `e` (-1: all taken). */
 export const freeSeat = (e: Readonly<Known<CrewedEntity>>): number => e.seats.indexOf(-1);
 

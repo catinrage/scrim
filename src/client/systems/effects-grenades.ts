@@ -168,9 +168,9 @@ export function grenadeTrails(fx: FxEnv): void {
 export function drawArc(fx: FxEnv, frame: FrameInfo, out: DrawLists): number {
   const { ctx } = fx;
   const s = ownSoldier(ctx.sim, ctx.localId);
-  // A throw in hand (a grenade on the belt), up and ready — never from a seat (its hands are the gun's) —: the arc of
-  // what it throws, in its look's colour.
-  const up = s && s.alive ? ownItemUp(s) : null;
+  // A throw in hand (a grenade on the belt), up and ready — never from a seat whose hands are its gun's (a quad's
+  // pillion throws its own) —: the arc of what it throws, in its look's colour.
+  const up = s && s.alive ? ownItemUp(ctx.sim, s) : null;
   const fire = up ? ITEMS.get(up.def).fire : undefined;
   const look = up && fire?.kind === "throw" ? grenadeLook(up.def) : undefined;
   if (!s || fire?.kind !== "throw" || !look || s.drawTimer > 0 || s.actionTimer > 0) return 0;

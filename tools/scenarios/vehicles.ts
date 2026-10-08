@@ -16,10 +16,10 @@ import { fail, reopen, run, warmUp, type Scenarios } from "./common";
 const js = (v: unknown): string => JSON.stringify(v);
 
 /** Where on the highway (east of the checkpoint: open asphalt, 10 m wide, running east–west at y ≈ 66). */
-const ROAD = { x: 84, y: 66.5 } as const;
+export const ROAD = { x: 84, y: 66.5 } as const;
 
 /** Step `seconds` tick by tick with the local player's command forced (null: none), then render. */
-const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
+export const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
   run(page, `(() => { const g = __scrim.game; const before = g.forced; ${cmd ? `g.forced = { ...before, ...${js(cmd)} };` : ""} try { for (let t = 0; t < ${seconds} - 1e-9; t += 1 / 64) g.advance(1 / 64, false); } finally { g.forced = before; } g.render(); })()`);
 
 const USE = 8;
@@ -27,26 +27,26 @@ const FIRE = 1;
 const HANDBRAKE = 1 << 9;
 
 /** Press E for a tick, then let go. */
-async function pressUse(page: Page): Promise<void> {
+export async function pressUse(page: Page): Promise<void> {
   await hold(page, 1 / 64, { buttons: USE });
   await hold(page, 1 / 64, { buttons: 0 });
 }
 
 /** A still world on Dust Valley: no bots, the player unhurt; the hour; the map's vehicles (else none). */
-async function onValley(page: Page, time: string, mapVehicles = false): Promise<void> {
+export async function onValley(page: Page, time: string, mapVehicles = false): Promise<void> {
   const id = await run(page, `__scrim.game.sim.map.data.def.id`);
   if (id !== "dust-valley") await reopen(page, "map=dust-valley");
   await run(page, `(() => { const g = __scrim.game; g.restart(); for (const s of g.sim.state.soldiers.filter((s) => s.isBot)) g.sim.removeSoldier(s.id); Object.assign(g.settings, { botsAi: false, godMode: true, fogOfWar: false }); g.applySettings(); ${mapVehicles ? "" : "g.sim.removeVehicles();"} __scrim.timeOfDay(${js(time)}); })()`);
 }
 
 /** Put a vehicle of `def` down at (x, y) facing `angle`: its id. */
-const spawn = (page: Page, def: string, x: number, y: number, angle: number): Promise<unknown> => run(page, `__scrim.game.sim.spawnVehicle(${js(def)}, ${x}, ${y}, ${angle}).id`);
+export const spawn = (page: Page, def: string, x: number, y: number, angle: number): Promise<unknown> => run(page, `__scrim.game.sim.spawnVehicle(${js(def)}, ${x}, ${y}, ${angle}).id`);
 
 /** The local player's seat: [entity, index] (-1s: none). */
-const seat = (page: Page): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return [s.seat, s.seatIndex]; })()`);
+export const seat = (page: Page): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(__scrim.game.localId); return [s.seat, s.seatIndex]; })()`);
 
 /** Drive: throttle (+1 forward), steering (+1 right), the handbrake. */
-const driveCmd = (throttle: number, steer = 0, handbrake = false): Record<string, unknown> => ({ moveX: steer, moveY: -throttle, buttons: handbrake ? HANDBRAKE : 0 });
+export const driveCmd = (throttle: number, steer = 0, handbrake = false): Record<string, unknown> => ({ moveX: steer, moveY: -throttle, buttons: handbrake ? HANDBRAKE : 0 });
 
 async function look(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await onValley(page, "noon");
@@ -70,7 +70,7 @@ async function look(page: Page, snap: (name: string) => Promise<void>): Promise<
 }
 
 /** The open sand south of the base (the south track's desert): 50 m of it east–west at y ≈ 114. */
-const SAND = { x: 12, y: 115.5 } as const;
+export const SAND = { x: 12, y: 115.5 } as const;
 
 async function drive(page: Page, snap: (name: string) => Promise<void>): Promise<void> {
   await onValley(page, "noon");
@@ -119,11 +119,11 @@ async function pool(page: Page, snap: (name: string) => Promise<void>): Promise<
 }
 
 /** Add a bot of team `team` at (x, y) facing `aim`: its id. */
-const bot = (page: Page, name: string, team: number, x: number, y: number, aim: number): Promise<unknown> =>
+export const bot = (page: Page, name: string, team: number, x: number, y: number, aim: number): Promise<unknown> =>
   run(page, `__scrim.game.sim.addSoldier({ name: ${js(name)}, team: ${team}, isBot: true, x: ${x}, y: ${y}, aim: ${aim} }).id`);
 
 /** Soldier `id` presses E for a tick (a puppet: the bots' AI is off), then lets go. */
-async function puppetUse(page: Page, id: number): Promise<void> {
+export async function puppetUse(page: Page, id: number): Promise<void> {
   await run(page, `__scrim.game.puppets.set(${id}, { buttons: ${USE} })`);
   await hold(page, 1 / 64);
   await run(page, `__scrim.game.puppets.set(${id}, { buttons: 0 })`);
@@ -131,7 +131,7 @@ async function puppetUse(page: Page, id: number): Promise<void> {
 }
 
 /** Soldier `id`'s seat: [entity, index]. */
-const seatOf = (page: Page, id: number): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(${id}); return [s.seat, s.seatIndex]; })()`);
+export const seatOf = (page: Page, id: number): Promise<unknown> => run(page, `(() => { const s = __scrim.game.sim.soldier(${id}); return [s.seat, s.seatIndex]; })()`);
 
 /** The Humvee's gunner firing the M2 from its ring at raiders down the road, a bot at the wheel. */
 async function gunner(page: Page, snap: (name: string) => Promise<void>): Promise<void> {

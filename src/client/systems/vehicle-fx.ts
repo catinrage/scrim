@@ -179,7 +179,9 @@ export function vehicleFxSystem(): ClientSystem {
       // Dust off the rear wheels (the front ones' is in it), thicker the faster.
       const dusty = DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
       if (dusty > 0 && onFloor) {
-        t.dust += dt * dusty * DUST_RATE;
+        // (A small vehicle's narrow tyres throw smaller billows, fewer: its look's `dust`.)
+        const kick = look.dust ?? 1;
+        t.dust += dt * dusty * DUST_RATE * kick;
         const n = budgeted(lit, Math.floor(t.dust), TIER.Cosmetic);
         t.dust -= Math.floor(t.dust);
         for (let k = 0; k < n; k++) {
@@ -192,8 +194,8 @@ export function vehicleFxSystem(): ClientSystem {
             vy: -e.vy * range(0.12, 0.35) + wind.y * 2 + range(-1.3, 1.3),
             vz: range(0.4, 1.4),
             life: range(2.4, 4.4) * (0.6 + 0.5 * dusty),
-            size: range(0.55, 0.9),
-            sizeEnd: range(2.8, 4.6) * (0.65 + 0.45 * dusty),
+            size: range(0.55, 0.9) * kick,
+            sizeEnd: range(2.8, 4.6) * (0.65 + 0.45 * dusty) * kick,
             color: paler(DUST[surf], range(0.3, 0.5)),
             alpha: range(0.55, 0.78) * (0.45 + 0.55 * dusty),
             drag: 1.1,
