@@ -3,6 +3,9 @@
 > Part of the [Scrim plan](../README.md) (decision **D29**). This file is the **handoff**: anyone (the lead, or an agent
 > picking the work up after a usage limit or a new session) reads this file first, then the status table (§9), then the
 > track they are given. The old outline is in [parked.md](parked.md) (M16, M17); this file replaces it.
+>
+> **PAUSED by the owner on 2026-10-08.** Three tracks were stopped mid-work; §12 says exactly where each stands and how
+> to continue. Do not resume until the owner says so.
 
 ## 0. How to pick this up (read first)
 
@@ -175,11 +178,11 @@ revive, team spectating, team pings), and polish.
 | # | Row | Branch | Status | Landed |
 | --- | --- | --- | --- | --- |
 | 0 | This plan written; D29 recorded | `track/plan-br` | ☑ | 3576db58 |
-| 1 | W1 big world foundation | `track/big-world` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/big-world`) | |
+| 1 | W1 big world foundation | `track/big-world` | ⏸ paused 2026-10-08: 2 commits + uncommitted work (§12) | |
 | 2 | W2 hierarchical pathfinding | `track/hpa` | ☐ | |
 | 3 | W3 64 soldiers at budget | `track/scale-64` | ☐ | |
-| 4 | W4 water and swimming | `track/water` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/water`) | |
-| 5 | W5 new terrains and concealment | `track/terrain` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/terrain`) | |
+| 4 | W4 water and swimming | `track/water` | ⏸ paused 2026-10-08: 1 commit + uncommitted work (§12) | |
+| 5 | W5 new terrains and concealment | `track/terrain` | ⏸ paused 2026-10-08: uncommitted work only (§12) | |
 | 6 | R1 the map, Riverbend | `track/riverbend` | ☐ | |
 | 7 | R2 the mode | `track/br-mode` | ☐ | |
 | 8 | R3 the plane drop | `track/plane-drop` | ☐ | |
@@ -209,3 +212,45 @@ revive, team spectating, team pings), and polish.
 3. Time and weather: a fixed hour per match (default), or time moving during a match (a sunset battle royale)?
    Weather by region?
 4. The optional places: snowy high ground, a military base, docks — which ones, if any?
+
+## 12. Paused 2026-10-08 — where each track stands
+
+The owner paused battle royale while three tracks were mid-work. Their worktrees keep everything (commits on their
+branches, and **uncommitted changes in the worktree**, which may not compile yet). Nothing of them is on `main`. To
+continue a track: `cd /home/catinrage/projects/game/.echo-strike-wt/<name>`, read `git log --oneline main..HEAD`,
+`git status` and `git diff`, merge `main`, finish what was in progress (below), make it green (`bunx tsc --noEmit`,
+the track's tests, the full suite once), commit in small steps, then report as §0 says. The briefs the agents were given
+are the tracks' rows in §6 plus the rules of §0; reuse them.
+
+**W1 `track/big-world`** (worktree `.echo-strike-wt/big-world`)
+- Committed: `ae5a1292` the 768 × 768 test map `test-big`, built when first read; `42ddf587` A*'s scratch kept between
+  searches (a path costs what it touches).
+- Uncommitted: a paged/atlased wall-distance field for big maps (new `src/render/dist-field.ts`,
+  `src/render/dist-pages.ts`, `tests/level-atlas.ts`; changes in `level-textures.ts`, `renderer.ts`,
+  `frame-uniforms.ts`, `glsl/common.ts`, `glsl/lighting.ts`, `client/game.ts`, test fakes and two scenarios).
+- Stopped while: rewriting the tile-change test suite for the paged layout and adding a big-map suite.
+- Next: finish the paged distance field (§4.1) and its tests; then the rest of W1 (load time, culling, the full-map
+  screen on M, the radar, nothing per tick over the map's area, map edges, a soak), measured against Dust Valley.
+
+**W4 `track/water`** (worktree `.echo-strike-wt/water`)
+- Committed: `62149732` the `shallow` and `deep` floors, wading and swimming rules, and the test map `test-river`.
+- Uncommitted: the water's look (new `src/render/water.ts`, `src/render/glsl/water.ts`; a change in
+  `src/render/frame.ts`).
+- Stopped while: adding the water's field to `FrameView` and its render pass.
+- Next: the render pass and the look (§5 "Water and swimming": waves with the current, reflections, foam, the bed in
+  shallow water, ripples and splashes, swimmers and waders drawn), shader budget, stills by day, dusk and night.
+
+**W5 `track/terrain`** (worktree `.echo-strike-wt/terrain`)
+- Committed: nothing yet.
+- Uncommitted: new materials (floors and walls added in `src/sim/map-types.ts`, `src/sim/content/materials.ts`,
+  `src/sim/map-parser.ts`, the builder's `encode.ts` and `map-builder.ts`; shaders `glsl/materials-brick.ts`,
+  `materials-timber.ts`, `materials-wild.ts`, changes in `materials.ts`, `scene.ts`, `scene-parts.ts`;
+  `client/overhead.ts`, `client/shader-needs.ts`, the ghillie's ground colours in `client/looks/armour/ground.ts`) and
+  a first `src/maps/test-terrain.ts` (registered in `src/maps/index.ts`).
+- Stopped while: writing the first version of `test-terrain` to see the materials (looking at `test-yard` for a map's
+  shape and spawns).
+- Next: make it compile and commit the materials; finish `test-terrain`; then the props (trees with canopies, bushes,
+  tall grass and crops, farm and city kits, bridges), concealment in grass and crops, canopies hiding from above (§5).
+- Note: W4 appends `shallow` and `deep` to the same floor list; whichever lands second keeps both (16 floors at most).
+
+Stills the agents took are in each worktree's `stills/` (not committed).
