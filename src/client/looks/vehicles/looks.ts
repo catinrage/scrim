@@ -207,7 +207,7 @@ export const QUAD_LOOK: VehicleLook = {
   body: "quad-body",
   wheels: "quad-wheels",
   wheelRadius: 0.3,
-  contacts: [P(0.62, -0.45, 0), P(0.62, 0.45, 0), P(-0.62, -0.45, 0), P(-0.62, 0.45, 0)],
+  contacts: [P(0.62, -0.47, 0), P(0.62, 0.47, 0), P(-0.62, -0.47, 0), P(-0.62, 0.47, 0)],
   // A raiders' quad in faded tan; the task force's in olive drab.
   liveries: { raiders: [0.44, 0.35, 0.22], taskforce: [0.25, 0.28, 0.16] },
   // A farmer's red, a green, a faded blue, a dull yellow, an orange, a sun-bleached camo brown.

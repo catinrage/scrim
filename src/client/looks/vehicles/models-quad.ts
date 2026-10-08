@@ -19,7 +19,7 @@ import { rod, slab, wheel } from "./model-kit";
 
 const FRONT = 0.62;
 const REAR = -0.62;
-const TRACK = 0.45;
+const TRACK = 0.47;
 const R = 0.3;
 /** The steering column's pivot (the look's `bars`): the handlebars turn about it. */
 export const QUAD_BARS = P(0.44, 0, 0.9);
@@ -34,18 +34,17 @@ const bar = (p: PartDef): PartDef => ({ ...p, anim: "turret" });
 
 /** A mudguard over the wheel at x `at` on side `side`: its flat top, sloping down fore and aft, its black lip. */
 function mudguard(at: number, side: number, rear: boolean): PartDef[] {
-  const y = side * TRACK;
   const top = rear ? 0.68 : 0.66;
-  const fore = at + (rear ? 0.26 : 0.27);
-  const aft = at - (rear ? 0.33 : 0.26);
-  // (A little inboard of the tyre: its shoulder and tread show beside and beyond it from above.)
-  const g = side * (TRACK - 0.02);
+  const fore = at + (rear ? 0.2 : 0.21);
+  const aft = at - (rear ? 0.3 : 0.2);
+  // (Inboard of the tyre: its shoulder shows beside it from above, its tread fore and aft of it.)
+  const g = side * (TRACK - 0.06);
   return [
-    box(aft, fore, { mat: "livery", w: 0.125, w1: 0.115, y: g, h: 0.022, z: top, bevel: 0.03 }),
-    slab(P(fore - 0.02, g, top), P(fore + 0.12, g, top - 0.2), 0.115, 0.02, "livery", { bevel: 0.025 }),
-    slab(P(aft + 0.02, g, top), P(aft - 0.1, g, top - 0.22), 0.115, 0.02, "livery", { bevel: 0.025 }),
+    box(aft, fore, { mat: "livery", w: 0.115, w1: 0.105, y: g, h: 0.022, z: top, bevel: 0.03 }),
+    slab(P(fore - 0.02, g, top), P(fore + 0.08, g, top - 0.2), 0.105, 0.02, "livery", { bevel: 0.025 }),
+    slab(P(aft + 0.02, g, top), P(aft - 0.07, g, top - 0.2), 0.105, 0.02, "livery", { bevel: 0.025 }),
     // The black flare along its outer edge.
-    box(aft - 0.03, fore + 0.04, { mat: "black", w: 0.016, y: g + side * 0.12, h: 0.035, z: top - 0.03, bevel: 0.012 }),
+    box(aft - 0.02, fore + 0.04, { mat: "black", w: 0.016, y: g + side * 0.11, h: 0.035, z: top - 0.03, bevel: 0.012 }),
   ];
 }
 
@@ -131,7 +130,7 @@ export const QUAD_BODY: ModelDef = {
 export const QUAD_WHEELS: ModelDef = {
   id: "quad-wheels",
   vehicle: true,
-  parts: [wheel(FRONT, -TRACK, R, 0.12, true, 11), wheel(FRONT, TRACK, R, 0.12, true, 11), wheel(REAR, -TRACK, R, 0.135, false, 11), wheel(REAR, TRACK, R, 0.135, false, 11)],
+  parts: [wheel(FRONT, -TRACK, R, 0.125, true, 11), wheel(FRONT, TRACK, R, 0.125, true, 11), wheel(REAR, -TRACK, R, 0.14, false, 11), wheel(REAR, TRACK, R, 0.14, false, 11)],
 };
 
 export const QUAD_MODELS: readonly ModelDef[] = [QUAD_BODY, QUAD_WHEELS];
