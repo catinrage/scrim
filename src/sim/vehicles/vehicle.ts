@@ -32,9 +32,9 @@ import { solidBox } from "../world/blockers";
 import { stepsOf } from "../world/steps";
 import { collide, hullOf } from "./collide";
 import { releaseDrive } from "./drive-control";
-import { DRIVES } from "./drive";
+import { DRIVES, FIRM } from "./drive";
 import { burn, crashHarm, damageVehicle } from "./harm";
-import { VEHICLE_STATE, type VehicleDef, type VehicleEntity } from "./types";
+import { VEHICLE_STATE, type GroundShare, type VehicleDef, type VehicleEntity } from "./types";
 import type { Known, KnownSoldier } from "../known";
 
 /** The farthest any vehicle is boarded from, centre to soldier (m): each definition's own reach is tested in `can`. */
@@ -147,7 +147,7 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
   const dt = TICK_DT / n;
   let hardest = 0;
   for (let k = 0; k < n; k++) {
-    DRIVES[def.drive.kind]!(e, def.drive, dt);
+    DRIVES[def.drive.kind]!(e, def.drive, dt, groundUnder(ctx, e, def));
     e.x += e.vx * dt;
     e.y += e.vy * dt;
     const crash = collide(ctx, e, def);
@@ -167,6 +167,12 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
     placeInSeat(s, e, def, i);
     ctx.world.touch(s);
   }
+}
+
+/** What the floor under the middle of `e` does to its drive (`WheeledDrive.ground`: firm where it names nothing). */
+function groundUnder(ctx: SimRead, e: VehicleEntity, def: VehicleDef): GroundShare {
+  const ground = def.drive.ground;
+  return ground ? (ground[ctx.map.floorSurface(Math.floor(e.x), Math.floor(e.y))] ?? FIRM) : FIRM;
 }
 
 /** Its mounts: one nobody works runs its cycle out; what is not firing cools, manned or not. */

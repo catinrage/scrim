@@ -10,6 +10,7 @@
 import type { BlastPayload } from "../projectiles/types";
 import type { CrewDef, CrewedEntity } from "../seats/types";
 import type { Entity } from "../world/entity";
+import type { Surface } from "../map-types";
 
 /** The hull: a box in plan filling a band of heights from the floor. */
 export interface HullDef {
@@ -65,6 +66,24 @@ export interface WheeledDrive {
   readonly drift: number;
   /** The rear's grip under the handbrake (a share of `grip`). */
   readonly handbrakeGrip: number;
+  // appended (the quad: off the road)
+  /**
+   * What the ground under it does to its drive, by the floor's surface (sim/map-types.ts `Surface`: sand, earth —
+   * packed earth and gravel —, stone — asphalt, paving, setts): a share of its top speed and of its tyres' grip there
+   * (each 1 where absent), and how much more it slides. A pickup bogs down a little in the sand; a quad's knobbly
+   * tyres keep their speed on it, and slide. Absent: the same on every ground.
+   */
+  readonly ground?: Readonly<Partial<Record<Surface, GroundShare>>>;
+}
+
+/**
+ * What one ground does to a wheeled drive (`WheeledDrive.ground`): shares of its top speed and its grip (1 absent),
+ * and how much further past its grip a turn goes as a slide there (added to its `drift`; 0 absent): loose sand.
+ */
+export interface GroundShare {
+  readonly top?: number;
+  readonly grip?: number;
+  readonly drift?: number;
 }
 
 /** A drive, by kind (a tracked one comes with the tank). */
@@ -88,6 +107,12 @@ export interface OccupantHarm {
   /** A crash harder than `crash` m/s hurts those inside by `perSpeed` a m/s past it. */
   readonly crash: number;
   readonly perSpeed: number;
+  // appended (the quad)
+  /**
+   * Its riders sit out in the open (a quad's): a blow is theirs as their own bodies meet it — no share of the hull's —,
+   * but a crash throws them about as it would those inside (`crash`, `perSpeed`). Absent: only those inside feel one.
+   */
+  readonly open?: boolean;
 }
 
 /** Collisions: a crash into something solid hurts the hull past `speed` m/s, `perSpeed` a m/s more. */

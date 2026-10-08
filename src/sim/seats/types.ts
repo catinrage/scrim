@@ -30,15 +30,18 @@ export interface Point3 {
  * What a seated soldier's command drives (CONTROLS): "aim" — its mounts turn toward the aim inside their arcs and
  * fire through their triggers (an MG's gunner, a mortar's crew, a Humvee's gunner); "none" — a passenger; "fly" — the
  * drone's pilot flies it (sim/drone/fly.ts); "drive" (the vehicles: sim/vehicles/) — the stick is the throttle and
- * the steering, Space the handbrake, H the horn.
+ * the steering, Space the handbrake, H the horn; "hands" (appended: a quad's pillion, sim/seats/hands-seat.ts) — its
+ * own hands, as on its feet: it aims anywhere, fires, reloads, switches and throws what it carries (less what the
+ * seat bars: `SeatDef.barred`), its legs still; the number keys are its weapons', not the seats'.
  */
-export type SeatControl = "aim" | "none" | "fly" | "drive";
+export type SeatControl = "aim" | "none" | "fly" | "drive" | "hands";
 
 /**
  * How a seat holds its soldier: "stand" — up behind the gun, exposed over the parapet; Crouch ducks behind it (and
- * nothing fires while ducked); "kneel" — down beside the tube all along, covered by the pit's bags.
+ * nothing fires while ducked); "kneel" — down beside the tube all along, covered by the pit's bags; "sit" (appended:
+ * astride a quad's saddle) — upright all along, its chest where a standing soldier's is: Crouch does nothing.
  */
-export type SeatStance = "stand" | "kneel";
+export type SeatStance = "stand" | "kneel" | "sit";
 
 export interface SeatDef {
   /** "gunner", "operator" (later "driver", "passenger", "pilot"). */
@@ -68,6 +71,13 @@ export interface SeatDef {
    * standing up through the roof); 0 on the floor.
    */
   readonly inside?: boolean;
+  // appended (a quad's pillion: the "hands" control)
+  /**
+   * What a "hands" seat's soldier may not do with its own hands (action kinds, sim/items/behaviours.ts): Fire or Alt
+   * of an item whose action is one of these does nothing from the seat ("deploy": nothing is set down off a moving
+   * saddle). Absent: nothing barred.
+   */
+  readonly barred?: readonly string[];
 }
 
 export interface MountDef {
