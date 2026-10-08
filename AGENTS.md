@@ -24,6 +24,7 @@ bun run start          # serves dist/ as it was built (never bundles: build firs
 bun run check          # typecheck + test + build: what "green" means
 bun run gate           # the merge gate, one round: every track/* branch whose merge is green lands on main
 bun run gate --loop 300    # the same every 5 minutes (tools/merge-gate.sh; log: merge-gate.log in SCRIM_WT_DIR)
+bash tools/land-one.sh track/<name>   # the lead lands one branch alone (scratch merge, tsc, suite); then `… go <head>`
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match as a replay file; `check <file>` plays it back
 bun run desktop:build && bun run desktop:install    # the desktop app, a release (no window.__scrim: src/core/debug-gate.ts)

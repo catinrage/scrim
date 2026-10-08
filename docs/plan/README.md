@@ -57,7 +57,7 @@ downloaded to clients.
 | D8 | Content is scoped per match (content sets built from packages), when packages arrive (M4). |
 | D9 | Code layout `src/engine`, `src/kits`, `src/games`, `server/`: one scripted move, when the tree is quiet. |
 | D10 | Lanes (MOBA): a prototype behind a go/no-go gate. Parked (D19). |
-| D11 | Big maps: a chunked world, only if battle royale is confirmed. Parked (D19). |
+| D11 | Big maps: a chunked world, only if battle royale is confirmed. *Battle royale confirmed 2026-10-08 (D29): big worlds are under way.* |
 | D12 | Reference games: **Heist** first (it proves the base is not bound to guns), then Strike (bomb defusal; the competitive game for networked play). *Revised 2026-10-01: the owner discarded a first Strike test.* |
 | D13 | Bun is pinned exactly: 1.4.2. |
 | D14 | Script trust, like SourceMod: the operator chooses and trusts the scripts; isolation is for robustness. |
@@ -65,7 +65,7 @@ downloaded to clients.
 | D16 | **Primary client: the desktop app** (Electron on ANGLE Vulkan). Budgets and checks target it first. The browser build stays supported, best effort: Chrome on Windows compiles shaders slowly through FXC. *Owner, 2026-10-01.* |
 | D17 | **Game-first.** Games are built on today's code; kits and packages are extracted from working games. No kit without a game that needs it. |
 | D18 | **Deterministic maths is mandatory in the sim** (`smath`): transcendental functions built from + − × ÷ √, so results match bit for bit in Bun (JavaScriptCore) and V8. Replays and the golden master become portable. The netcode never depends on it: it reconciles by state. |
-| D19 | **Parked:** Lanes, battle royale, big worlds, the tank. No work, and no kits built for them, until the owner un-parks one. |
+| D19 | **Parked:** Lanes, battle royale, big worlds, the tank. No work, and no kits built for them, until the owner un-parks one. *Battle royale and big worlds un-parked by the owner on 2026-10-08 (D29); Lanes and the tank stay parked.* |
 | D20 | **Light process:** a local merge gate (type check + the full suite on every merge), cheap checks by agents (§5), a nightly check on GitHub. |
 | D21 | **Servers are self-hosted only, for now:** a dedicated server, or a game hosted from the desktop app; players connect by address. No official servers and no master server list yet. *Owner, 2026-10-01.* |
 | D22 | **Competitive Strike has no sandbox tools;** they exist only in practice mode. *Owner, 2026-10-01.* |
@@ -74,6 +74,7 @@ downloaded to clients.
 | D26 | **The fog of war shows the player's own sight alone** (*owner, 2026-10-06*): enemies and allies are drawn only where the player's eyes see them; what teammates spot marks the radar, which also shows teammates (CS). The bots' shared team sight is unchanged. The visible world never grows with the window: any shape shows at most the 16:9 box at the current zoom. |
 | D27 | **Low walls are crouch cover, as in CS** (*owner, 2026-10-06*): crouched heights sit under a low wall's top (eye 0.75 m, chest and muzzle 0.65 m, top 0.9 m, against 0.95 m), so a soldier crouched against one neither sees, is seen, shoots nor is shot across it; standing, it sees and shoots over. Players and bots alike, through the one line rule. |
 | D28 | **Footsteps are heard, not drawn** (*owner, 2026-10-06*): no ring or radar ping for a step, whoever takes it; others' steps are placed by an HRTF panner (screen-up ahead), heard to about 25 m. Every other sound keeps its ring (§1's "sound made visible as rings", footsteps excepted). |
+| D29 | **Battle royale, on a big map** (*owner, 2026-10-08*): one map of **768 × 768 m** (Riverbend), **64 players** (bots fill), terrains **desert, grassland and farms, forest, city** and **a river with swimming**, **a plane drop**. The lead's defaults until the owner says otherwise: one fixed curated map, solo first, a fixed hour per match, one global weather. The working plan and handoff: [battle-royale.md](milestones/battle-royale.md). |
 | D23 | **Spectating and replay sharing are in scope for the first servers:** spectators join as viewers, and a server records every match as a small replay file (inputs, seed, content hash) that plays on any machine, which D18 makes possible. *Owner, 2026-10-01.* |
 
 ## 4. Order of work
@@ -142,7 +143,8 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 | **Paused by the owner** (2026-10-02: "pause new item and buildings agents, and focus on the main fundamental tasks"). Done before the pause: all twenty items, and 14 of the 23 buildings (the system and the first three, the sentries, walls and ground) | Buildings, batch 4: eyes, ears, light and support (Generator, Listening Post, Camera Post, Smoke Stack, Decoy Projector, Respawn Beacon) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
 | | Buildings, batch 5: fantasy (Rune Ward, Sun Mirror, Bone Obelisk) — not started | | [Buildings](milestones/buildings.md) | ⏸ |
 | | The Arcana polish list; Heist's art pass (props, windows, beacons) | | [Arcana](milestones/arcana.md), [M14](milestones/m14-heist.md) | ⏸ |
-| **Parked** | Lanes, battle royale, big worlds, the tank | | [parked](milestones/parked.md) | ⏸ |
+| **Now** (2026-10-08) | **Battle royale** (D29): big-world engine work (W1–W5), the map Riverbend, the mode, the plane drop, loot, the zone, bots, HUD, squads. The plan, the status of every track and how to pick it up: [battle-royale.md](milestones/battle-royale.md) §9 | `track/big-world` … | [Battle royale](milestones/battle-royale.md) | ◐ |
+| **Parked** | Lanes, the tank | | [parked](milestones/parked.md) | ⏸ |
 
 ## 5. Rules for every agent
 
@@ -177,7 +179,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
 
 | File | What |
 | --- | --- |
-| [milestones/](milestones/) | One file per milestone (M0–M14), [the shell](milestones/shell.md) (menus, settings, console), [Arcana](milestones/arcana.md) (twenty unusual items), [Buildings](milestones/buildings.md) (a construction kit), [parked](milestones/parked.md) (M15–M17, the tank), [tracks](milestones/tracks.md) (performance, security). Each starts with the lead's notes: what of it is being done, and when. |
+| [milestones/](milestones/) | One file per milestone (M0–M14), [the shell](milestones/shell.md) (menus, settings, console), [Arcana](milestones/arcana.md) (twenty unusual items), [Buildings](milestones/buildings.md) (a construction kit), [battle royale](milestones/battle-royale.md) (M16–M17, the working plan and handoff), [parked](milestones/parked.md) (M15, the tank), [tracks](milestones/tracks.md) (performance, security). Each starts with the lead's notes: what of it is being done, and when. |
 | [defects.md](defects.md) | The defect register: about 150 audited defects with location, fix and owning milestone. |
 | [architecture.md](architecture.md) | The target architecture: layers, package manifest, content sets, actors, input, stats, abilities, economy, rounds, objectives, perception, networking, scripting, maps. |
 | [repo-map.md](repo-map.md) | Where the code is today: the repository map, key contracts, strengths, lessons from the history. |
