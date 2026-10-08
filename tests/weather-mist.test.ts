@@ -15,7 +15,7 @@ import { SHADOW_FS } from "../src/render/glsl/entity-soldier-shadow";
 import { LIGHTING } from "../src/render/glsl/lighting";
 import { LIT_PARTICLE_FS, PARTICLE_VS } from "../src/render/glsl/particles";
 import { SCENE_FS, SCENE_PART_NAMES } from "../src/render/glsl/scene";
-import { MIST, MIST_PROFILE, mistVeilAt } from "../src/render/glsl/weather-mist";
+import { coneShaftAt, MIST, MIST_PROFILE, mistVeilAt, SHAFT } from "../src/render/glsl/weather-mist";
 import type { Program } from "../src/render/gl";
 import { clearLabel, WeatherFreePrograms, withoutWeather } from "../src/render/weather-free";
 import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
@@ -70,6 +70,46 @@ describe("the mist's profile", () => {
     expect(MIST).toContain(`#define MIST_HAZE ${P.haze.toFixed(3)}`);
     expect(MIST).toContain(`#define MIST_FADE_HEIGHT ${P.fadeHeight.toFixed(3)}`);
     expect(SCENE_FS).toContain(`#define MIST_SCALE ${P.scale.toFixed(3)}`);
+  });
+});
+
+describe("a cone light's shaft in the mist", () => {
+  // A shoulder lamp (sim/lamp.ts: 1.45 m up, 10° down, its edge at 34°, client/rig/lamp-light.ts's falloff), a headlamp
+  // (client/renderers/vehicle.ts BEAM: 0.8 m up, 2.6° down, its edge at 32°) and a floodlight (40°/75°, 20° down, 3.2 m).
+  const top = MIST_PROFILE.top;
+  const lamp = (r: number) => coneShaftAt(r, 0, 1.45, 0.17, 0.825, 0.12, top);
+  const head = (r: number) => coneShaftAt(r, 0, 0.8, 0.045, Math.cos(0.56), 0.05, top);
+  const flood = (r: number) => coneShaftAt(r, 0, 3.2, 0.35, Math.cos(1.31), 0.35, top);
+
+  test("the air along the cone is lit, not piled up at the lens: dark at it, brightest metres out, fading with the lamp's light", () => {
+    for (const shaft of [lamp, head, flood]) {
+      expect(shaft(0)).toBe(0);
+      const peak = Math.max(...[0.5, 1, 2, 3, 4, 6].map(shaft));
+      expect(shaft(0.25)).toBeLessThan(peak * 0.5);
+      expect(shaft(14)).toBeLessThan(peak * 0.4);
+    }
+    // (A floodlight's cone is wide: the air round its head is lit within a metre or two.)
+    expect(Math.max(head(3), head(4))).toBeGreaterThan(head(1));
+    // A shoulder lamp's: brightest two to five metres out, as its pool on the floor is.
+    const peak = [1, 2, 3, 4, 5, 6, 8].reduce((b, r) => (lamp(r) > lamp(b) ? r : b), 1);
+    expect(peak).toBeGreaterThanOrEqual(2);
+    expect(peak).toBeLessThanOrEqual(5);
+  });
+
+  test("faint: no brighter than a lamp's halo a metre and a half off, and only the air over a surface is lit", () => {
+    // (The halo's column over a point r m from a lamp h m up: mistLamps' closed form.)
+    const halo = (r: number, h: number) => (Math.atan((top - h) / r) - Math.atan(-h / r)) / r;
+    expect(Math.max(lamp(2), lamp(3), lamp(4))).toBeLessThan(halo(1.5, 1.45));
+    expect(SHAFT.strength).toBeLessThanOrEqual(0.5);
+    // Over a wall's top above the beam there is no air of it to light.
+    expect(coneShaftAt(3, 3.5, 1.45, 0.17, 0.825, 0.12, top)).toBe(0);
+  });
+
+  test("the shader is built from the same numbers, and every cone light takes it (a flashlight's, a headlamp's, a floodlight's)", () => {
+    expect(MIST).toContain(`#define SHAFT_STRENGTH ${SHAFT.strength.toFixed(3)}`);
+    expect(MIST).toContain(`#define SHAFT_SPREAD ${SHAFT.spread.toFixed(3)}`);
+    // (Cone lights are told by their cone, uLightC.w above −1: there is no special case by kind.)
+    expect(MIST).toMatch(/if \(C\.w > -1\.0\) \{[\s\S]*SHAFT_SPREAD[\s\S]*SHAFT_STRENGTH/);
   });
 });
 
