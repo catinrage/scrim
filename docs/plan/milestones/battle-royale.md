@@ -174,12 +174,12 @@ revive, team spectating, team pings), and polish.
 
 | # | Row | Branch | Status | Landed |
 | --- | --- | --- | --- | --- |
-| 0 | This plan written; D29 recorded | `track/plan-br` | ☑ | (this commit) |
-| 1 | W1 big world foundation | `track/big-world` | ☐ | |
+| 0 | This plan written; D29 recorded | `track/plan-br` | ☑ | 3576db58 |
+| 1 | W1 big world foundation | `track/big-world` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/big-world`) | |
 | 2 | W2 hierarchical pathfinding | `track/hpa` | ☐ | |
 | 3 | W3 64 soldiers at budget | `track/scale-64` | ☐ | |
-| 4 | W4 water and swimming | `track/water` | ☐ | |
-| 5 | W5 new terrains and concealment | `track/terrain` | ☐ | |
+| 4 | W4 water and swimming | `track/water` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/water`) | |
+| 5 | W5 new terrains and concealment | `track/terrain` | ◐ started 2026-10-08 (worktree `.echo-strike-wt/terrain`) | |
 | 6 | R1 the map, Riverbend | `track/riverbend` | ☐ | |
 | 7 | R2 the mode | `track/br-mode` | ☐ | |
 | 8 | R3 the plane drop | `track/plane-drop` | ☐ | |
