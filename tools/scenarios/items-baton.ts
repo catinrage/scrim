@@ -71,10 +71,12 @@ async function cuffs(page: Page, snap: Snap): Promise<void> {
   const [me, viper] = (await stage(page, { time: "noon", keepBots: 1, ai: false, god: false })) as [number, number];
   await put(page, viper!, 24.5, 19.5, Math.PI);
   await put(page, me, 21.5, 19.5, 0, "taser");
-  await run(page, `(() => { const g = __scrim.game; g.puppets.set(${viper}, { aimAngle: ${Math.PI} }); __scrim.setAim(30, 19.5); })()`);
-  await hold(page, 0.2);
-  await hold(page, 1 / 64, { buttons: FIRE });
+  await run(page, `(() => { const g = __scrim.game; for (const id of ${js([me, viper])}) g.sim.soldier(id).spawnGuard = 0; g.puppets.set(${viper}, { aimAngle: ${Math.PI} }); __scrim.setAim(30, 19.5); })()`);
+  await hold(page, 0.6);
+  const events = await run(page, `(() => { window.__items = []; for (const t of ["shot", "launch", "hit", "status", "stun"]) __scrim.game.sim.events.on(t, (e) => window.__items.push(t)); return 1; })()`);
+  await hold(page, 3 / 64, { buttons: FIRE });
   await hold(page, 0.4, { buttons: 0 });
+  console.log(`[items] taser: ${events} ${js(await get<string[]>(page, "window.__items"))} ${js(await facts(page, me))}`);
   check((await facts(page, viper!)).statuses.includes("stunned"), "the taser's probes stunned Viper");
   await give(page, me, "cuffs");
   await run(page, `__scrim.teleport(23.4, 19.5)`);

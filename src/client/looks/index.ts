@@ -37,6 +37,7 @@ import { STRIKE_BLAST_EXTRAS, STRIKE_ICONS, STRIKE_LOOKS } from "./strike/looks"
 import { CTF_ICONS } from "./ctf/looks";
 import { BINOCULARS_ICON, BINOCULARS_LOOK } from "./equipment/binoculars";
 import { DUTY_FLASHLIGHT_LOOK, FLASHLIGHT_ICON, FLASHLIGHT_LOOK, POWER_TORCH_ICON, POWER_TORCH_LOOK } from "./equipment/flashlight";
+import { BATON_ICON, BATON_LOOK } from "./melee/baton";
 import { GARAND_ICON, GARAND_LOOK } from "./arsenal/garand";
 import { NIGHTFALL_ICONS, NIGHTFALL_ITEM_LOOKS } from "./nightfall/claws";
 import { ARMOUR_BLAST_EXTRAS, ARMOUR_ICONS, ARMOUR_LOOKS } from "./armour/looks";
@@ -130,6 +131,9 @@ BLAST_EXTRAS.add(...ARMOUR_BLAST_EXTRAS);
 // appended (the owner's ask: the high-power torch, client/looks/equipment/flashlight.ts)
 ICONS.add(POWER_TORCH_ICON);
 ITEM_LOOKS.add(POWER_TORCH_LOOK);
+// appended (the owner's ask: the baton, client/looks/melee/baton.ts)
+ICONS.add(BATON_ICON);
+ITEM_LOOKS.add(BATON_LOOK);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();

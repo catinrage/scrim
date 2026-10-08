@@ -10,9 +10,12 @@
  */
 import { lookOf, strikeOf } from "../client/looks";
 import { casingSound, impactSound, stepSound } from "./surfaces";
+import { bluntBody, bluntImpact } from "./synth-baton";
 import { between, wobble, type Recipe } from "./synth-kit";
 
 export const impact: Recipe = (c, out, t, cue) => {
+  // A club's blow (a baton, a shield's bash): a clack, a clang, a knock or a thump by the surface.
+  if (strikeOf(cue.weapon) === "blunt") return bluntImpact(c, out, t, cue);
   const g = cue.gain * (cue.variant === "floor" ? 0.8 : 1);
   const w = wobble(0.08);
   if (strikeOf(cue.weapon) === "blade") {
@@ -54,8 +57,9 @@ export const ricochet: Recipe = (c, out, t, cue) => {
   c.burst(out, t, { freq: 3000, freq1: 1400, q: 6, attack: 0.005, decay: 0.3, gain: 0.06 * g });
 };
 
-/** A round into a body: a wet, low slap. */
+/** A round into a body: a wet, low slap (a club's blow: a thud, a clack on plates — audio/synth-baton.ts). */
 export const bodyHit: Recipe = (c, out, t, cue) => {
+  if (strikeOf(cue.weapon) === "blunt") return bluntBody(c, out, t, cue);
   const g = cue.gain;
   const w = wobble(0.06);
   c.burst(out, t, { type: "lowpass", freq: 420 * w, q: 0.8, attack: 0.001, decay: 0.07, gain: 0.55 * g });

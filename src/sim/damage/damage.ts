@@ -122,6 +122,9 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
   return dealt;
 }
 
+/** The `hit` event's mark of a blow a piece of body armour took some of. */
+const ARMOURED = { armoured: true } as const;
+
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
@@ -174,6 +177,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
     damageType: blow.type,
     ...(blow.zone !== undefined ? { zone: blow.zone } : {}),
     ...(punch !== 0 ? { punch } : {}),
+    ...(worn && armoured ? ARMOURED : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);

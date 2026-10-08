@@ -37,7 +37,7 @@ import { FIRE_GAS_AMMO, FIRE_GAS_ITEMS, FIRE_GAS_PROJECTILES } from "./fire-gas"
 import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
-import { MELEE_AMMO, MELEE_ITEMS } from "./melee";
+import { BATON, MELEE_AMMO, MELEE_ITEMS } from "./melee";
 import { LASER_AMMO, LASER_ITEMS } from "./laser";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
@@ -253,6 +253,8 @@ ITEMS.add(DUTY_FLASHLIGHT);
 ITEMS.add(...ARMOUR_ITEMS);
 // appended (the owner's ask: a more powerful light, content/items-equipment.ts): the high-power torch on the shoulder
 ITEMS.add(POWER_TORCH);
+// appended (the owner's ask: a police baton, content/melee.ts): fast blunt blows, a heavy one that dazes
+ITEMS.add(BATON);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;
