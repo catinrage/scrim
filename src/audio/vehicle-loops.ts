@@ -5,7 +5,8 @@
  *
  * - its engine: its firing pulses (a sawtooth and a square an octave under, through a low-pass as dark as its look's
  *   `tone`) at the rate its revs give — the revs by its speed through its gears (each shift drops them back, the
- *   gear changes heard), climbing with the throttle, idling at rest — over a brown rumble that swells under load;
+ *   gear changes heard), climbing with the throttle, idling at rest — over a brown rumble that swells under load; a
+ *   small engine's rasp over it (its look's `rasp`: a square an octave up, band-passed — a quad's buzz);
  * - a skid's screech (band-passed noise) as it slides;
  * - its horn (two square notes through a band-pass) while it is held;
  * - placed like any sound (distance, the air, walls, pan: audio/spatial.ts), moved smoothly as it moves.
@@ -24,6 +25,8 @@ const REACH = { half: 10, max: 90 } as const;
 const SKID = { from: 1.2, full: 5 } as const;
 /** A loop quiet this long (s) is stopped. */
 const QUIET_FOR = 0.6;
+/** A small engine's rasp: the band its exhaust's buzz sits in at idle (Hz), widening up with the revs. */
+const RASP = { band: 1100 } as const;
 
 /** What a loop needs of a vehicle this frame (filled in place by the director: nothing allocated per frame). */
 export interface VehicleSound {
@@ -69,6 +72,8 @@ export class VehicleLoop {
   private readonly hornA: OscillatorNode;
   private readonly hornB: OscillatorNode;
   private readonly horn: GainNode;
+  /** A small engine's rasp (its look's `rasp`; null: none): its square an octave over the note, and its level. */
+  private readonly rasp: { readonly osc: OscillatorNode; readonly band: BiquadFilterNode; readonly gain: GainNode } | null;
   /** Where each noise source starts in its buffer (two vehicles' rumbles must not be the same noise). */
   private readonly offsets = new Map<AudioScheduledSourceNode, number>();
   private stopped = false;
@@ -105,6 +110,18 @@ export class VehicleLoop {
     this.saw.connect(this.tone);
     this.sub.connect(subGain).connect(this.tone);
     this.tone.connect(this.engine).connect(this.lp);
+    // A small engine's rasp: its pulses an octave up, band-passed round its exhaust's buzz (none for a truck's).
+    if ((v.rasp ?? 0) > 0) {
+      const osc = this.osc("square", v.idle * 2);
+      const band = ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.Q.value = 1.6;
+      band.frequency.value = RASP.band;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(band).connect(gain).connect(this.lp);
+      this.rasp = { osc, band, gain };
+    } else this.rasp = null;
     // The exhaust's rumble under load.
     const rumbleSrc = this.noise(core.brown);
     const rumbleLp = ctx.createBiquadFilter();
@@ -171,6 +188,12 @@ export class VehicleLoop {
     const on = s.running ? 1 : 0;
     this.engine.gain.setTargetAtTime(on * v.gain * (0.35 + 0.35 * r + 0.3 * load), t, FOLLOW);
     this.rumble.gain.setTargetAtTime(on * v.gain * (0.15 + 0.6 * load * (0.4 + r)), t, FOLLOW);
+    if (this.rasp) {
+      // The buzz climbs with the revs and bites under the throttle.
+      this.rasp.osc.frequency.setTargetAtTime(f * 2, t, FOLLOW);
+      this.rasp.band.frequency.setTargetAtTime(RASP.band * (1 + 1.2 * r), t, FOLLOW);
+      this.rasp.gain.gain.setTargetAtTime(on * v.gain * (v.rasp ?? 0) * (0.25 + 0.45 * r + 0.3 * load), t, FOLLOW);
+    }
     const skid = Math.max(0, Math.min(1, (s.slip - SKID.from) / (SKID.full - SKID.from)));
     this.skid.gain.setTargetAtTime(0.5 * skid * skid, t, 0.05);
     this.horn.gain.setTargetAtTime(s.horn ? this.look.horn.gain : 0, t, 0.02);

@@ -82,8 +82,11 @@ const HULL_FIRE = {
   lean: 0.28,
   maxLean: 0.8,
 } as const;
-/** A vehicle going up: its fireball's size (an HE's is 1). */
-const WRECK_FIREBALL = 2.3;
+/**
+ * A vehicle going up: its fireball's size (an HE's is 1) — a truck's (its blast's reach `reach` m or more), a smaller
+ * one's (a quad's) as much smaller as its blast reaches less.
+ */
+const WRECK_FIREBALL = { size: 2.3, reach: 6.5 } as const;
 
 /** What the system keeps per vehicle: each wheel's travel since its last stamp and where it was, the clocks. */
 interface Track {
@@ -179,7 +182,9 @@ export function vehicleFxSystem(): ClientSystem {
       // Dust off the rear wheels (the front ones' is in it), thicker the faster.
       const dusty = DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
       if (dusty > 0 && onFloor) {
-        t.dust += dt * dusty * DUST_RATE;
+        // (A small vehicle's narrow tyres throw smaller billows, fewer: its look's `dust`.)
+        const kick = look.dust ?? 1;
+        t.dust += dt * dusty * DUST_RATE * kick;
         const n = budgeted(lit, Math.floor(t.dust), TIER.Cosmetic);
         t.dust -= Math.floor(t.dust);
         for (let k = 0; k < n; k++) {
@@ -192,8 +197,8 @@ export function vehicleFxSystem(): ClientSystem {
             vy: -e.vy * range(0.12, 0.35) + wind.y * 2 + range(-1.3, 1.3),
             vz: range(0.4, 1.4),
             life: range(2.4, 4.4) * (0.6 + 0.5 * dusty),
-            size: range(0.55, 0.9),
-            sizeEnd: range(2.8, 4.6) * (0.65 + 0.45 * dusty),
+            size: range(0.55, 0.9) * kick,
+            sizeEnd: range(2.8, 4.6) * (0.65 + 0.45 * dusty) * kick,
             color: paler(DUST[surf], range(0.3, 0.5)),
             alpha: range(0.55, 0.78) * (0.45 + 0.55 * dusty),
             drag: 1.1,
@@ -433,7 +438,8 @@ export function vehicleFxSystem(): ClientSystem {
     if (ctx.visibility.enabled && !ctx.visibility.canSee(e.x, e.y, 1.5)) return;
     const lit = ctx.lit;
     // A big ball of fire climbing over the grenade's blast: white-hot at its heart, orange tongues, a dark rolling cloud.
-    fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), WRECK_FIREBALL, ctx.sim.state.time, rand());
+    const size = WRECK_FIREBALL.size * Math.min(1, def.explosion.radius / WRECK_FIREBALL.reach);
+    fireballs.add(ctx.sim.map, e.x, e.y, 0.6, ctx.sim.map.groundAt(e.x, e.y), size, ctx.sim.state.time, rand());
     // Its smoke rolls up as the ball of fire cools into it (a moment later: fade in slowly).
     const smoke = budgeted(lit, 22, TIER.Normal);
     for (let i = 0; i < smoke; i++) {

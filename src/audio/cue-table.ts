@@ -153,7 +153,9 @@ export type CueName =
   // appended (Capture the Flag's stings — audio/synth-ctf.ts): a flag taken, dropped, returned, captured
   | "flag"
   // appended (body armour — audio/synth-armour.ts): a piece put on or off, a blast vest's beeps
-  | "armour";
+  | "armour"
+  // appended (the quad — audio/synth-vehicles.ts): a starter cranking as someone takes the wheel
+  | "starter";
 
 export interface Cue {
   name: CueName;
@@ -392,6 +394,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   dread: { kind: "ui", reach: r(1, 1), dur: 2.6, reverb: 0.2 },
   // (Capture the Flag's stings) In the head, as Heist's are: a capture's longest.
   flag: { kind: "ui", reach: r(1, 1), dur: 1.9, reverb: 0.14 },
+  // (the quad) A starter cranking and the engine catching: a small sound, heard across a yard.
+  starter: { kind: "foley", reach: r(5, 40), dur: 1.6, reverb: 0.18 },
 };
 
 export interface Point {

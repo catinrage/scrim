@@ -23,6 +23,8 @@ export function vehicleHint(_sim: SimView, s: Readonly<OwnSoldier>, e: KnownEnti
     const seat = def.seats[s.seatIndex];
     if (seat?.control === "drive") return `[W][S] Drive · [A][D] Steer · [Space] Brake · [H] Horn · [E] Get out${seats}`;
     if (seat?.control === "aim") return `[E] Get out · [C] Duck${seats}`;
+    // (A pillion's number keys are its own weapons'.)
+    if (seat?.control === "hands") return "[E] Get out";
     return `[E] Get out${seats}`;
   }
   const look = VEHICLE_LOOKS.find(v.def);
@@ -33,7 +35,7 @@ export function vehicleHint(_sim: SimView, s: Readonly<OwnSoldier>, e: KnownEnti
 /**
  * The arms block of a soldier in a vehicle's seat with no gun (its wheel, a passenger's): the vehicle — its icon and
  * name, its speed (km/h) where a gun's mode goes. (Its hull's health is a block of its own over the health, for all
- * aboard: ui/vehicle-hull.ts.) Null when `s` rides nothing.
+ * aboard: ui/vehicle-hull.ts.) Null when `s` rides nothing, or fights with its own weapon from its seat (a pillion).
  */
 export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): HudModel | null {
   const e = s.seat >= 0 ? sim.world.get(s.seat) : undefined;
@@ -41,6 +43,8 @@ export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): 
   const v = e?.kind === VEHICLE.id ? ownThing<VehicleEntity>(e as Known<VehicleEntity>, s) : undefined;
   if (!v) return null;
   const def = VEHICLES.get(v.def);
+  // A pillion fights with its own weapon: its arms block is that one's.
+  if (def.seats[s.seatIndex]?.control === "hands") return null;
   const kmh = Math.round(Math.abs(forwardSpeed(v)) * 3.6);
   return {
     ...m,

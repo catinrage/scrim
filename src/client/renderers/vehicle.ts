@@ -32,6 +32,7 @@ import { spring1, stepSpring1, type Spring1 } from "../rig/torso";
 import type { ClientContext } from "../system";
 import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
+import { forgetRide, publishRide } from "../rides";
 import type { Known } from "../../sim/known";
 
 /** Draw orders: its shadow under the soldiers' (4), the wheels and the body among the bodies, the gun over them. */
@@ -88,6 +89,12 @@ interface Show {
   /** Each mount's kick and haze. */
   readonly kick: number[];
   readonly haze: ShockView[];
+  /** Its pop over bumps (its look's `bumps`): the body's jolt on its springs (m), the road since the last, to the next (m). */
+  readonly hop: Spring1;
+  road: number;
+  next: number;
+  /** How high the body rides off its rest this frame (m): its bob and its pop. */
+  z: number;
 }
 
 const wheels = placeOf();
@@ -132,6 +139,10 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
         lamps: (VEHICLE_LOOKS.find(e.def)?.lamps ?? []).map(lampLight),
         kick: def.mounts.map(() => 0),
         haze: def.mounts.map(() => ({ x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 })),
+        hop: spring1(),
+        road: 0,
+        next: 1,
+        z: 0,
       };
       shows.set(e.id, s);
     }
@@ -173,6 +184,10 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
         const braking = (e.throttle !== 0 && Math.sign(e.throttle) !== Math.sign(fwd) && Math.abs(fwd) > 0.3) || (e.handbrake && Math.abs(fwd) > 0.3 && e.seats.some((id) => id >= 0));
         s.brake += ((braking ? 1 : 0) - s.brake) * Math.min(1, dt * 18);
         for (let i = 0; i < s.kick.length; i++) s.kick[i]! *= Math.exp(-KICK.rate * dt);
+        // Over loose ground at speed a light one pops on its springs (its look's `bumps`); its riders ride along.
+        if (look.bumps) popOver(ctx, e, look.bumps, s, fwd, dt);
+        s.z = Math.sin(s.bob) * look.springs.bob * Math.min(1, Math.abs(fwd) / 6) + s.hop.v;
+        if (look.riders) publishRide(e.id, s.z, s.steer);
       }
     },
     visible(ctx, e, pose) {
@@ -191,7 +206,8 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
       // turn), steering and embers, livery and scorch.
       const ex = s.extra;
       ex[0] = 0;
-      ex[1] = def.mounts.length > 0 ? mountAt(e, 0, f.interp, f.alpha, frame).yaw - yaw : 0;
+      // (With no mount, a look with handlebars turns them with the steering: its model's turret parts about `bars`.)
+      ex[1] = def.mounts.length > 0 ? mountAt(e, 0, f.interp, f.alpha, frame).yaw - yaw : look.bars ? s.steer : 0;
       ex[2] = 0;
       ex[3] = s.wheel;
       ex[4] = s.steer;
@@ -204,9 +220,8 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
       // The wheels, level, a soft contact shadow under the hull.
       place(wheels, x, y, 0, yaw, 0, 0, ex, 0.55);
       drawModel(out, cam, modelRow(look.wheels), wheels, VEHICLE_ORDER.wheels);
-      // The body on its springs, its lamps.
-      const bob = Math.sin(s.bob) * look.springs.bob * Math.min(1, Math.abs(s.fwd) / 6);
-      place(body, x, y, bob, yaw, s.pitch.v, s.roll.v, ex, 0);
+      // The body on its springs (bobbing, popping over bumps), its lamps.
+      place(body, x, y, s.z, yaw, s.pitch.v, s.roll.v, ex, 0);
       const lit = lightsOn(ctx, e);
       bodyAnim[0] = s.brake;
       bodyAnim[1] = lit ? 1 : 0;
@@ -218,8 +233,10 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
     },
     forget(id) {
       shows.delete(id);
+      forgetRide(id);
     },
     reset() {
+      for (const id of shows.keys()) forgetRide(id);
       shows.clear();
     },
     held: () => shows.size,
@@ -228,6 +245,28 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
       offs.length = 0;
     },
   };
+}
+
+/** A pop over a bump: the body's spring, how stiff (1/s²) and damped (1/s); its kick pitches the nose up a little (rad per m). */
+const HOP = { stiff: 170, damp: 9, pitch: 0.5 } as const;
+
+/**
+ * A light vehicle (its look's `bumps`) over sand or earth at speed: every `every` m or so (a little more or less) the
+ * body pops up on its springs, as hard as it goes (full at 10 m/s), its nose kicked up; on a hard road it settles.
+ */
+function popOver(ctx: ClientContext, e: Readonly<Known<VehicleEntity>>, bumps: NonNullable<VehicleLook["bumps"]>, s: Show, fwd: number, dt: number): void {
+  const ground = ctx.sim.map.floorSurface(Math.floor(e.x), Math.floor(e.y));
+  if (ground === "sand" || ground === "earth") {
+    s.road += Math.abs(fwd) * dt;
+    if (s.road >= s.next) {
+      s.road = 0;
+      s.next = bumps.every * (0.55 + 0.9 * Math.random());
+      const k = bumps.height * Math.sqrt(HOP.stiff) * Math.min(1, Math.abs(fwd) / 10) * (0.45 + 0.55 * Math.random());
+      s.hop.dv += k;
+      s.pitch.dv -= k * HOP.pitch * Math.sign(fwd);
+    }
+  }
+  stepSpring1(s.hop, 0, HOP.stiff, HOP.damp, dt);
 }
 
 /**

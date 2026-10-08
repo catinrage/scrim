@@ -10,6 +10,10 @@
  *   (sim/bot-nav.ts), at a sane speed slowing into its turns, backing off a moment when it is stuck against
  *   something; with nobody at the gun it climbs up to the gun itself.
  * - **Bailing out**: once the hull burns, E — out while it can.
+ * - **A pillion** (a quad's: the "hands" seat, sim/seats/hands-seat.ts) is its gun seat: a passing bot climbs on
+ *   behind (E takes the wheel first; it moves back), a friend nearby comes to drive it, and it fights from the saddle
+ *   with its own weapon — the soldier brain's fight, its legs the seat's (`ride` answers FIGHT: sim/bots.ts). Nobody
+ *   at the bars and nothing to shoot for RIDE.wait s, it climbs off.
  *
  * Nothing here draws a random number on a map without vehicles (the golden master's).
  */
@@ -50,15 +54,25 @@ export const RIDE = {
   stuck: 1.5,
   crawl: 0.4,
   back: 1.2,
+  /** A pillion with nobody at the bars and nothing to shoot climbs off after this long (s). */
+  wait: 12,
+  /** A goal this near the hull (m) is reached: a nimble hull would only circle it, never closing on it to a soldier's step. */
+  reach: 4,
 } as const;
+
+/** What `ride` answers for a pillion that fights from its saddle with its own weapon: the soldier brain's fight (sim/bots.ts). */
+export const FIGHT = "fight";
 
 const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 /** A press: the button down this tick only if it was up last tick. */
 const edge = (s: Soldier, bit: number): number => ((s.buttons & bit) !== 0 ? 0 : bit);
 const still = (s: Soldier, buttons = 0): Command => ({ moveX: 0, moveY: 0, aimAngle: s.aim, aimDist: 8, buttons, slot: -1 });
 
-/** The index of `def`'s first seat with a gun, and of its wheel (-1: none). */
-const gunSeat = (def: VehicleDef): number => def.seats.findIndex((q) => q.mounts.length > 0);
+/** The index of `def`'s first seat that fights — with a gun, else with its own hands (a quad's pillion) —, and of its wheel (-1: none). */
+function gunSeat(def: VehicleDef): number {
+  const gun = def.seats.findIndex((q) => q.mounts.length > 0);
+  return gun >= 0 ? gun : def.seats.findIndex((q) => q.control === "hands");
+}
 const wheelSeat = (def: VehicleDef): number => def.seats.findIndex((q) => q.control === "drive");
 
 /** A friend of `s`'s (not `s` itself) at `e`'s gun. */
@@ -139,7 +153,7 @@ export function rideIntent(ctx: SimContext, s: Soldier, b: BotBrain): ManIntent 
  * A bot seated in a vehicle: its command (null: it sits in something else — an emplacement's, sim/bot-operator.ts).
  * Out once it burns; to the gun while it is free, to the wheel for a friend at the gun; then the gun or the wheel.
  */
-export function ride(ctx: SimContext, s: Soldier, b: BotBrain): Command | null {
+export function ride(ctx: SimContext, s: Soldier, b: BotBrain): Command | typeof FIGHT | null {
   const seated = seatedIn(ctx, s);
   if (!seated || seated.e.kind !== VEHICLE.id) return null;
   const e = seated.e as VehicleEntity;
@@ -165,7 +179,21 @@ export function ride(ctx: SimContext, s: Soldier, b: BotBrain): Command | null {
     return c;
   }
   if (seat.control === "drive") return drive(ctx, s, b, e);
+  if (seat.control === "hands") return pillion(s, b, e, def);
   return still(s);
+}
+
+/**
+ * A pillion (a "hands" seat): it fights from the saddle (FIGHT) — but with nobody at the bars and nothing to shoot for
+ * RIDE.wait s it climbs off (E), and leaves vehicles alone a while.
+ */
+function pillion(s: Soldier, b: BotBrain, e: VehicleEntity, def: VehicleDef): Command | typeof FIGHT {
+  b.manIdle = driverOf(e, def) >= 0 || b.mode === "engage" ? 0 : b.manIdle + TICK_DT;
+  if (b.manIdle <= RIDE.wait) return FIGHT;
+  b.manIdle = 0;
+  b.rideGoal = -1;
+  b.rideCooldown = RIDE.pass;
+  return still(s, edge(s, BUTTON.Use));
 }
 
 /** A patrol point for the drive (another than the one it headed for). */
@@ -183,7 +211,7 @@ function drive(ctx: SimContext, s: Soldier, b: BotBrain, e: VehicleEntity): Comm
   const fwd = forwardSpeed(e);
   if (b.goalX < 0) nextGoal(ctx, s, b);
   const nav = navigate(ctx, s, b, b.goalX, b.goalY);
-  if (nav.arrived || nav.failed) {
+  if (nav.arrived || nav.failed || smath.hypot(b.goalX - e.x, b.goalY - e.y) < RIDE.reach) {
     nextGoal(ctx, s, b);
     return { ...still(s), moveY: clamp1(fwd * RIDE.hold) };
   }

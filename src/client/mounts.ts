@@ -13,7 +13,7 @@ import { arcAt, arcTable, type ArcTable } from "../sim/projectiles/arc";
 import { inFrame, pivotOf } from "../sim/seats/mount";
 import { held, heldDef, type Holding, type ItemLike } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
-import { crewOf, seatedIn, seatWeapon } from "../sim/seats/seats";
+import { crewOf, ownHandsFree, seatedIn, seatWeapon } from "../sim/seats/seats";
 import { chestAt } from "../sim/stance";
 import type { SimView } from "../sim/view";
 import type { CrewedEntity, EmplacementEntity, MountDef, MountState } from "../sim/seats/types";
@@ -24,6 +24,7 @@ import { BUILDING_LOOKS } from "./looks/buildings";
 import type { HeadLook } from "./looks/buildings/types";
 import { EMPLACEMENT_LOOKS, type EmplacementLook, type MountLook } from "./looks/emplacement-looks";
 import { VEHICLE_LOOKS } from "./looks/vehicle-looks";
+import { rideGrips } from "./rides";
 import type { Known, KnownSoldier } from "../sim/known";
 
 /** Something with mounts and a definition (an emplacement, a vehicle: sim/seats/). */
@@ -240,6 +241,8 @@ const hands = mountFrame();
 export function handsOnMount(sim: SimView, s: Readonly<KnownSoldier>, interp: Interpolator, alpha: number, out: SeatedHands): SeatedHands | null {
   // A remote seat (the drone's pilot): both hands on its controller, in front of the chest.
   if (pilotHands(sim, s, interp, alpha, out)) return out;
+  // Astride a saddle at the bars (a quad's rider): both hands on the grips, turned with the steering (client/rides.ts).
+  if (rideGrips(sim, s, interp, alpha, out)) return out;
   const seat = seatWeapon(sim, s);
   const look = seat ? mountLookOf((seat.e as Crewed).def, seat.index) : undefined;
   if (!seat || !look) return null;
@@ -358,9 +361,10 @@ export function eventMount(sim: SimView, mountId: number | undefined, item: stri
 /**
  * What `s` holds up in its own hands — what its held-item UI is drawn for: a grenade's throw arc and rings, a gun's
  * hip-spread ring — or null: seated, its hands are the seat's (the sim puts the item away; this also covers the frame
- * an item is raised while it sits, before the next tick puts that away too).
+ * an item is raised while it sits, before the next tick puts that away too) — but at a "hands" seat (a quad's
+ * pillion) they are its own.
  */
-export const ownItemUp = <I extends ItemLike>(s: Holding<I> & { readonly seat: number }): I | null => (s.seat >= 0 ? null : held(s));
+export const ownItemUp = <I extends ItemLike>(sim: SimView, s: Holding<I> & Readonly<Pick<KnownSoldier, "seat" | "seatIndex">>): I | null => (ownHandsFree(sim, s) ? held(s) : null);
 
 /** What `s` aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/aim.ts `cursorAimHeight`). */
 export function aimedItem(sim: SimView, s: Readonly<KnownSoldier>): ItemDef {

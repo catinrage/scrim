@@ -14,7 +14,8 @@
  * (sim/seats/emplacement.ts), manned or not.
  *
  * Its own hands hold nothing all along: anything raised meanwhile (the sandbox's Give) is put away at once
- * (`stowHand`), to come up as it leaves.
+ * (`stowHand`), to come up as it leaves — except at a "hands" seat (a quad's pillion: sim/seats/hands-seat.ts),
+ * whose soldier aims, fires and throws with its own, its legs still.
  */
 import { angleDiff } from "../../core/math";
 import * as smath from "../../core/smath";
@@ -37,6 +38,7 @@ import { driveControl, releaseDrive } from "../vehicles/drive-control";
 import type { VehicleEntity } from "../vehicles/types";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
 import type { Known } from "../known";
+import { handsControl } from "./hands-seat";
 
 /** Past this far down, a gunner at a "stand" seat is ducked behind the parapet: its gun does not fire. */
 export const DUCKED = 0.5;
@@ -53,16 +55,24 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   }
   const { e, crew } = seated;
   const seat = crew.seats[s.seatIndex]!;
-  stowHand(s);
+  // (A "hands" seat's soldier keeps what it holds up: sim/seats/hands-seat.ts.)
+  if (seat.control !== "hands") stowHand(s);
   const prev = s.buttons;
   seatStance(ctx, s, seat, cmd, prev);
   // Out (where its seat lets it: a vehicle's door; boxed in, it stays).
   if (pressedNow(cmd.buttons, prev, BUTTON.Use) && leaveSeat(ctx, s, "left")) return false;
   if (cmd.seat !== undefined && cmd.seat >= 0 && cmd.seat < crew.seats.length) moveSeat(ctx, s, cmd.seat);
-  // A vehicle's number keys move its crew between seats (a mortar's pick its shells: the "aim" control).
-  if (crew.seatKeys && cmd.slot >= 0 && cmd.slot < crew.seats.length) moveSeat(ctx, s, cmd.slot);
-  settlePunch(s, TICK_DT);
+  // A vehicle's number keys move its crew between seats (a mortar's pick its shells: the "aim" control) — at a "hands"
+  // seat they are its own weapons'.
+  if (crew.seatKeys && seat.control !== "hands" && cmd.slot >= 0 && cmd.slot < crew.seats.length) moveSeat(ctx, s, cmd.slot);
   const now = crew.seats[s.seatIndex]!;
+  // Its own hands (a quad's pillion): its aim, its gun, its throws; it stands where the seat is.
+  if (now.control === "hands") {
+    handsControl(ctx, s, now, now === seat ? cmd : { ...cmd, slot: -1 });
+    placeInSeat(s, e, crew, s.seatIndex);
+    return true;
+  }
+  settlePunch(s, TICK_DT);
   if (now.control === "aim") aimControl(ctx, s, e, crew, now, crew.seatKeys ? { ...cmd, slot: -1 } : cmd, prev);
   else if (now.control === "fly" && !flyControl(ctx, s, e, cmd, prev)) return false;
   else if (now.control === "drive") driveControl(e, s, now, cmd);
@@ -88,11 +98,15 @@ export function releaseSeat(ctx: SimContext, s: Soldier): void {
   else if (control === "fly") releaseFly(seated.e as DroneEntity);
 }
 
-/** Down or up: a "kneel" seat keeps it down all along; a "stand" seat as its Crouch says (a `stance` event as it changes). */
+/**
+ * Down or up: a "kneel" seat keeps it down all along, a "sit" seat (a saddle) up; a "stand" seat as its Crouch says (a
+ * `stance` event as it changes).
+ */
 function seatStance(ctx: SimContext, s: Soldier, seat: SeatDef, cmd: Command, prev: number): void {
   const kneel = seat.stance === "kneel";
-  const want = kneel || hasButton(cmd.buttons, BUTTON.Crouch);
-  if (!kneel && want !== hasButton(prev, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
+  const sit = seat.stance === "sit";
+  const want = kneel || (!sit && hasButton(cmd.buttons, BUTTON.Crouch));
+  if (!kneel && !sit && want !== hasButton(prev, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / CROUCH.time;
   s.crouch = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
 }

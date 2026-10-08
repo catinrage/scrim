@@ -113,6 +113,24 @@ export interface RigInput {
   // appended (the armours)
   /** How heavily it walks (rig/gait-styles.ts: its armour's gait); absent: a soldier's stride. */
   gait?: GaitStyle;
+  // appended (the quad: its riders astride the saddle, rig/ride.ts)
+  /** Astride a saddle (client/rides.ts): no gait — its pelvis on the seat, its boots on the rests. Absent or null: on its feet. */
+  ride?: RideInput | null;
+}
+
+/** A rider astride a saddle, as the rig poses it (rig/ride.ts; body space). */
+export interface RideInput {
+  /** The hull's heading (rad): the hips face along it, swivelling toward the aim at most `swivel` rad either way. */
+  heading: number;
+  swivel: number;
+  /** The pelvis's height. */
+  pelvis: number;
+  /** Where its ankles go (its boots on the rests), left and right. */
+  readonly footL: MutV3;
+  readonly footR: MutV3;
+  /** How far its chest leans forward (over the bars), and sideways into a turn (+ to its right), body units. */
+  hunch: number;
+  side: number;
 }
 
 /** Where a seated soldier's hands hold its mount (body space). */

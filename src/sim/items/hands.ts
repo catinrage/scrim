@@ -44,8 +44,12 @@ import { HANDS, held, heldDef, pairOf, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
 
-/** One tick of a living soldier's hands. `cmd` is sanitised; `s.buttons` still holds last tick's buttons. */
-export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
+/**
+ * One tick of a living soldier's hands. `cmd` is sanitised; `s.buttons` still holds last tick's buttons. `riding`: it
+ * sits in a "hands" seat (a quad's pillion: sim/seats/hands-seat.ts) — its hands are its own, but nothing is taken up
+ * off the floor (E, walking over it) and no hold of E is kept: E is the seat's.
+ */
+export function stepHands(ctx: SimContext, s: Soldier, cmd: Command, riding = false): void {
   const prev = s.buttons;
   // Was the item still cycling when this tick began? (Only then does a shot carry the remainder.)
   const cycling = s.fireCooldown > 0;
@@ -56,21 +60,23 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command): void {
   settlePunch(s, TICK_DT);
 
   handleSwitching(ctx, s, cmd);
-  if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
-  // E manned a gun (sim/seats/seats.ts): its hands put away, they are the seat's from the next tick.
-  if (s.seat >= 0) return;
+  if (!riding) {
+    if (pressedNow(cmd.buttons, prev, BUTTON.Use)) tryPickup(ctx, s);
+    // E manned a gun (sim/seats/seats.ts): its hands put away, they are the seat's from the next tick.
+    if (s.seat >= 0) return;
+  }
   if (pressedNow(cmd.buttons, prev, BUTTON.Drop)) dropHeld(ctx, s);
   // The drop-gear key: worn equipment taken off and put down (sim/drop-hand.ts).
   if (cmd.dropGear !== undefined) dropGear(ctx, s, cmd.dropGear);
-  // Walking over a weapon whose slot is empty picks it up (CS's rule: sim/pickup.ts).
-  autoPickup(ctx, s);
+  // Walking over a weapon whose slot is empty picks it up (CS's rule: sim/pickup.ts) — not rolling over one.
+  if (!riding) autoPickup(ctx, s);
   // V: the detonators carried, whatever is in hand (sim/items/gadget.ts: a satchel's remote).
   if (pressedNow(cmd.buttons, prev, BUTTON.Gadget)) pressGadget(ctx, s);
   // A channel under way runs its time — done, what it does happens (its behaviour's `finish`) —; free hands may toggle
   // worn equipment (sim/items/channel.ts, toggle.ts).
   // (A held E — a lock picked, a fuse pulled: sim/world/interact.ts — stops short when what it is on is out of reach;
   // done, its entity's kind does what it does.)
-  keepHold(ctx, s);
+  if (!riding) keepHold(ctx, s);
   const channel = stepChannel(ctx, s, cmd);
   if (channel !== null && channel !== RUNNING) {
     if (channel.done.entity !== undefined) finishHold(ctx, s, channel.done);

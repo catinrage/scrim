@@ -14,7 +14,7 @@ import { BUTTON, hasButton } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext, SimRead } from "../context";
 import { cancelChannel } from "../items/channel";
-import { bestItem, heldDef, itemOf, NO_ITEM } from "../items/inventory";
+import { bestItem, held, heldDef, itemOf, NO_ITEM } from "../items/inventory";
 import { cancelReload, stopReload } from "../items/reload";
 import { equip } from "../items/switching";
 import { releaseTrigger } from "../items/trigger";
@@ -26,6 +26,7 @@ import { roomAt } from "../world/blockers";
 import { tilesClear } from "../los";
 import { kindOf } from "../world/kinds";
 import { inFrame, seatSpot } from "./mount";
+import { readyHands } from "./hands-seat";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";
 import type { Known, KnownSoldier } from "../known";
 
@@ -40,6 +41,16 @@ export function seatedIn(ctx: SimRead, s: Readonly<KnownSoldier>): { e: CrewedEn
   const e = ctx.world.get(s.seat);
   const crew = e ? crewOf(e) : null;
   return e && crew ? { e: e as CrewedEntity, crew } : null;
+}
+
+/**
+ * Whether `s`'s hands are its own: on its feet, or at a "hands" seat (a quad's pillion: sim/seats/hands-seat.ts) —
+ * not a seat's whose command works a gun, a wheel or a drone.
+ */
+export function ownHandsFree(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "seat" | "seatIndex">>): boolean {
+  if (s.seat < 0) return true;
+  const e = ctx.world.get(s.seat);
+  return (e ? crewOf(e) : null)?.seats[s.seatIndex]?.control === "hands";
 }
 
 /** The first empty seat of `e` (-1: all taken). */
@@ -102,7 +113,9 @@ export function stowHand(s: Soldier): void {
 export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): boolean {
   const crew = crewOf(e);
   if (!crew || !canSit(s) || e.seats[index] !== -1) return false;
-  putAwayHands(ctx, s);
+  // (At a "hands" seat — a quad's pillion — what it holds stays up: sim/seats/hands-seat.ts.)
+  if (crew.seats[index]?.control === "hands") readyHands(ctx, s);
+  else putAwayHands(ctx, s);
   e.seats[index] = s.id;
   s.seat = e.id;
   s.seatIndex = index;
@@ -112,9 +125,9 @@ export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: nu
   const down = hasButton(s.buttons, BUTTON.Fire);
   for (const m of mounts) e.mounts[m]!.latched = down;
   const first = mounts[0];
-  // Facing where its gun points, or along the hull (at a remote seat, as it was).
+  // Facing where its gun points, or along the hull (at a remote seat, as it was; at a "hands" seat, where it aims).
   if (first !== undefined) s.aim = e.mounts[first]!.yaw;
-  else if (!seat.remote) s.aim = e.angle;
+  else if (!seat.remote && seat.control !== "hands") s.aim = e.angle;
   ctx.world.touch(s);
   ctx.emit("seat", { soldierId: s.id, entityId: e.id, seat: index, taken: true, reason: "took", x: s.x, y: s.y });
   return true;
@@ -188,7 +201,8 @@ export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" 
   const own = itemOf(s, s.putAway);
   s.putAway = NO_ITEM;
   if (own) s.hand = own.uid;
-  if ((reason !== "left" && reason !== "lost") || !s.alive) return true;
+  // (Its hands were its own all along — a "hands" seat's —: what they hold stays up as it was.)
+  if ((reason !== "left" && reason !== "lost") || !s.alive || (!own && s.hand !== NO_ITEM)) return true;
   // … and out of the seat on its feet, it comes up, drawn afresh (Q still goes back to what it did).
   const up = own ?? bestItem(s, ctx.state.rules);
   if (up) equip(ctx, s, up, own);
@@ -200,8 +214,12 @@ export function moveSeat(ctx: SimContext, s: Soldier, index: number): void {
   const seated = seatedIn(ctx, s);
   if (!seated || index === s.seatIndex || seated.e.seats[index] !== -1) return;
   const e = seated.e;
+  const stowed = s.putAway !== NO_ITEM;
   leaveSeat(ctx, s, "moved");
-  takeSeat(ctx, s, e, index);
+  if (!takeSeat(ctx, s, e, index) || !stowed || seated.crew.seats[index]?.control !== "hands") return;
+  // From a seat that put its hands away to one where they are its own: what it held comes up, drawn afresh.
+  const up = held(s);
+  if (up) equip(ctx, s, up, up);
 }
 
 /**

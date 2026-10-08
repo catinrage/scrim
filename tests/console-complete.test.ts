@@ -71,7 +71,7 @@ describe("an argument", () => {
     expect([values(a, 3), ghostOf(a), a.candidates[0]]).toEqual([["ak47", "aug", "awp"], "k47", { value: "ak47", hint: "AK-47", help: "Rifles" }]);
     expect(c.core.complete("give ", 5).candidates.length).toBeGreaterThan(60);
     expect(c.core.complete("give ", 5).candidates.some((x) => x.value.startsWith("test-"))).toBe(false);
-    expect(values(c.core.complete("spawn ", 6))).toEqual(["pickup", "humvee"]);
+    expect(values(c.core.complete("spawn ", 6))).toEqual(["pickup", "humvee", "quad"]);
     // The grounds the match's mode is played on; the modes a page can play; no test's own.
     expect(values(c.core.complete("map ", 4))).toEqual(["dust-yard", "dust-valley"]);
     expect(values(c.core.complete("mode ", 5))).toEqual(["sandbox", "tdm", "dm", "heist", "strike", "strike-practice", "beacon", "nightfall", "ctf"]);

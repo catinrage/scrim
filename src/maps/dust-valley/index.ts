@@ -7,7 +7,7 @@
  * alleys, courtyards and a tunnel), and between them a checkpoint and a
  * crossroads on the highway, a village on the north road, a walled villa
  * compound, old ruins, an oasis and open desert with rock outcrops and a
- * wadi. Authored as data with the map builder (src/maps/builder); the plan
+ * wadi — and quads to cross it on. Authored as data with the map builder (src/maps/builder); the plan
  * is layout.ts, each district its own file.
  */
 import { encodeMap, MapBuilder, sealBorder } from "../builder";
@@ -24,6 +24,7 @@ import { roads } from "./roads";
 import { terrain } from "./terrain";
 import { town } from "./town";
 import { village } from "./village";
+import { quads } from "./quads";
 
 export { DISTRICTS, NODES, SPOTS, VALLEY } from "./layout";
 
@@ -47,6 +48,8 @@ export function buildDustValley(): MapDef {
   beacons(b);
   // Capture the Flag's two bases (flags.ts).
   flags(b);
+  // The quads (quads.ts): last, so every placement before them keeps its place.
+  quads(b);
   return encodeMap(b, { id: "dust-valley", name: "Dust Valley", radarRange: VALLEY_RADAR_RANGE, modes: [...FIGHT_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES] });
 }
 

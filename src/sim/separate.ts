@@ -70,7 +70,8 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
     if (!a.alive || a.hidden) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j]!;
-      if (!b.alive || b.hidden) continue;
+      // (Two of one crew out in the open — a quad's rider and pillion — sit where their seats put them.)
+      if (!b.alive || b.hidden || (a.seat >= 0 && a.seat === b.seat)) continue;
       const min = spacing(a, b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;

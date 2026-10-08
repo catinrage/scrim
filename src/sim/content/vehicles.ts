@@ -10,8 +10,14 @@
  *   passenger and two behind in its armoured cab, a gunner standing up through the roof in the ring with an M2 and its
  *   shield. Small arms chip it (~0.7 % a 5.56 round); the .50 bites; two RPGs or one AT mine wreck it.
  *
- * Both smoke from half their hit points, catch fire under a quarter and burn down in ~10 s — time to bail out — then
- * blow up, leaving a burning wreck.
+ * - **Quad** (appended: an ATV, a scout's or a farmer's): small, light, quick off the mark (0–50 km/h in ~2 s) and
+ *   nimble (a 1.24 m wheelbase), its top speed under the pickup's on a road (16 m/s) but kept in the sand, where its
+ *   knobbly tyres slide; a rider at the bars and a pillion behind who fights with its own weapon, both out in the open
+ *   (no cab: rounds find them, a crash throws them about). Knee to waist high: cover for a crouched soldier, nobody's
+ *   standing. Rifles hurt it (~11 % a 5.56 round off its side).
+ *
+ * All smoke from half their hit points, catch fire under a quarter and burn down in ~10 s — time to bail out — then
+ * blow up, leaving a burning wreck. The pickup bogs down in sand (four fifths of its top speed there).
  */
 import type { ResistanceProfile } from "../damage/types";
 import type { BlastPayload } from "../projectiles/types";
@@ -64,6 +70,20 @@ export const HUMVEE_BLAST = {
   bang: bang(6, 36),
 } as const satisfies BlastPayload;
 
+/** A quad going up: its small tank — a blast about a grenade's. */
+export const QUAD_BLAST = {
+  kind: "blast",
+  damage: 110,
+  radius: 4.5,
+  lift: 0.5,
+  bodyZ: 0.7,
+  penetration: 0.5,
+  push: true,
+  carve: true,
+  tiles: 0.3,
+  bang: bang(4, 26),
+} as const satisfies BlastPayload;
+
 /** How both crash: past 5 m/s a hit hurts the hull; past 3 m/s a soldier run over is hurt (and killed from ~10). */
 const CRASH = { speed: 5, perSpeed: 10, bounce: 0.15, runOver: { speed: 3, perSpeed: 14 } } as const;
 
@@ -102,6 +122,8 @@ export const PICKUP: VehicleDef = {
     grip: 8.5,
     drift: 0.35,
     handbrakeGrip: 0.35,
+    // (appended, with the quad) It bogs down a little in the sand: four fifths of its top speed there, a little less grip.
+    ground: { sand: { top: 0.8, grip: 0.9 } },
   },
   hp: 450,
   profile: "soft-car",
@@ -167,8 +189,61 @@ export const HUMVEE: VehicleDef = {
   ],
 };
 
+/** A quad's wreck: a small fire on a bare frame. */
+const QUAD_WRECK = { burn: 22, smoulder: 60, fire: 5, reach: 0.35 } as const;
+
+/**
+ * The quad's saddle: its rider ahead at the bars, its pillion behind; each steps off its own side. What a pillion's
+ * hands may not do off a moving saddle: set something down (a mine, a sandbag, a building), cuff someone.
+ */
+const PILLION_BARS = ["deploy", "build", "restrain"] as const;
+
+export const QUAD: VehicleDef = {
+  id: "quad",
+  name: "Quad",
+  placement: "quad",
+  // Its racks low (knee high), its tank and saddle about a low wall's height: a crouched soldier behind it is covered,
+  // a standing one's chest is over it. Its riders sit above it, out in the open.
+  hull: { length: 2.1, width: 1.2, height: 0.95, clearance: 0.25, sections: [{ length: 0.45, height: 0.8 }, { length: 1.2, height: 0.95 }, { length: 0.45, height: 0.85 }] },
+  mass: 380,
+  drive: {
+    kind: "wheeled",
+    top: 16,
+    reverse: 5,
+    accel: 11,
+    brake: 10,
+    coast: 1.4,
+    handbrake: 7,
+    wheelbase: 1.24,
+    steer: 0.6,
+    steerRate: 4.2,
+    steerFade: 9,
+    grip: 10,
+    drift: 0.45,
+    handbrakeGrip: 0.3,
+    // Its knobbly tyres keep its speed off the road; the sand and the dirt let them slide.
+    ground: { sand: { grip: 0.8, drift: 0.45 }, earth: { grip: 0.9, drift: 0.2 } },
+  },
+  hp: 160,
+  profile: "soft-car",
+  states: STATES,
+  // Nothing round its riders: a blast reaches them as their own bodies meet it; a crash throws them about.
+  occupants: { blast: 0, wreck: 120, crash: 8, perSpeed: 6, open: true },
+  crash: { speed: 5, perSpeed: 10, bounce: 0.2, runOver: { speed: 3, perSpeed: 10 } },
+  explosion: QUAD_BLAST,
+  wreck: QUAD_WRECK,
+  reach: 1.1,
+  seatKeys: true,
+  screen: { height: 20, lead: 0.5, leadMax: 8 },
+  mounts: [],
+  seats: [
+    { name: "rider", at: { x: 0.12, y: 0, z: 0 }, control: "drive", mounts: [], stance: "sit", exit: { x: 0.12, y: -1.1, z: 0 } },
+    { name: "pillion", at: { x: -0.5, y: 0, z: 0 }, control: "hands", mounts: [], stance: "sit", exit: { x: -0.5, y: 1.1, z: 0 }, barred: PILLION_BARS },
+  ],
+};
+
 /** Every vehicle, in the registry's order. */
-export const VEHICLE_DEFS: readonly VehicleDef[] = [PICKUP, HUMVEE];
+export const VEHICLE_DEFS: readonly VehicleDef[] = [PICKUP, HUMVEE, QUAD];
 
 /**
  * The most hulls a match holds at once, vehicles and wrecks together (appended, M9): a `spawnVehicle` past it is

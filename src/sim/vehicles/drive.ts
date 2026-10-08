@@ -12,12 +12,18 @@
  *     past it (`drift`) as a slide.
  *  4. The heading turns under the velocity; the tyres then take out as much of the sideways part as they grip (less
  *     under the handbrake): what is left slides — a drift, a skid (`slip`: the screech and the tyre marks).
+ *
+ * The ground under it (its definition's `ground`, by the floor's surface) may take some of its top speed and of its
+ * grip: a pickup bogged down in the sand, a quad sliding on it.
  */
 import * as smath from "../../core/smath";
-import type { VehicleEntity, WheeledDrive } from "./types";
+import type { GroundShare, VehicleEntity, WheeledDrive } from "./types";
 
-/** A drive: one tick of a hull's motion under its driver's input. */
-export type Drive = (e: VehicleEntity, def: WheeledDrive, dt: number) => void;
+/** A drive: one tick of a hull's motion under its driver's input, on `ground` (its definition's share for the floor under it). */
+export type Drive = (e: VehicleEntity, def: WheeledDrive, dt: number, ground?: GroundShare) => void;
+
+/** Ground that changes nothing (a drive with no `ground`, a surface it does not name). */
+export const FIRM: GroundShare = Object.freeze({});
 
 /** Below this speed a hull is at rest (m/s): it stops dead. */
 export const REST_SPEED = 0.05;
@@ -38,13 +44,14 @@ function pull(v: number, top: number): number {
   return Math.max(0, 1 - share * share);
 }
 
-/** The speed along the heading after a tick of throttle `t` (-1..1) and brakes. */
-function along(fwd: number, t: number, handbrake: boolean, def: WheeledDrive, dt: number): number {
+/** The speed along the heading after a tick of throttle `t` (-1..1) and brakes, toward a top speed of `top` here. */
+function along(fwd: number, t: number, handbrake: boolean, def: WheeledDrive, top: number, dt: number): number {
   let v = fwd;
   if (t > 0) {
-    // Rolling back: the throttle brakes first.
+    // Rolling back: the throttle brakes first. (Faster than the ground lets it go, it falls back as off the throttle.)
     if (v < -0.3) v = toward(v, 0, def.brake * t * dt);
-    else v = Math.min(def.top, v + def.accel * t * pull(v, def.top) * dt);
+    else if (v > top) v = Math.max(top, toward(v, 0, def.coast * dt));
+    else v = Math.min(top, v + def.accel * t * pull(v, top) * dt);
   } else if (t < 0) {
     if (v > 0.3) v = toward(v, 0, def.brake * -t * dt);
     else v = Math.max(-def.reverse, v - def.accel * 0.7 * -t * pull(v, def.reverse) * dt);
@@ -55,18 +62,21 @@ function along(fwd: number, t: number, handbrake: boolean, def: WheeledDrive, dt
   return v;
 }
 
-/** One tick of a wheeled hull (a bicycle model with grip and a little drift). */
-export const wheeled: Drive = (e, def, dt) => {
+/** One tick of a wheeled hull (a bicycle model with grip and a little drift), on `ground`. */
+export const wheeled: Drive = (e, def, dt, ground = FIRM) => {
   const c = smath.cos(e.angle);
   const s = smath.sin(e.angle);
   let fwd = e.vx * c + e.vy * s;
+  // What the ground leaves of its top speed and its tyres' grip (all of both on firm ground).
+  const top = def.top * (ground.top ?? 1);
+  const gripHere = def.grip * (ground.grip ?? 1);
   // 1. The front wheels toward the stick, inside the lock at this speed.
   e.steer = toward(e.steer, e.steerIn * steerLock(def, fwd), def.steerRate * dt);
   // 2. Along the heading.
-  fwd = along(fwd, e.throttle, e.handbrake, def, dt);
+  fwd = along(fwd, e.throttle, e.handbrake, def, top, dt);
   // 3. The bicycle's turn, held to what the tyres grip, a slide past it.
   const want = (fwd * smath.tan(e.steer)) / def.wheelbase;
-  const held = (def.grip * (1 + def.drift)) / Math.max(1, Math.abs(fwd));
+  const held = (gripHere * (1 + def.drift + (ground.drift ?? 0))) / Math.max(1, Math.abs(fwd));
   const turn = Math.max(-held, Math.min(held, want));
   e.spin += (turn - e.spin) * Math.min(1, YAW_FOLLOW * dt);
   // 4. The heading turns under the velocity; the tyres take out what they grip of the sideways part.
@@ -79,7 +89,7 @@ export const wheeled: Drive = (e, def, dt) => {
   const vy = s * fwd + c * lat;
   let f2 = vx * c2 + vy * s2;
   let l2 = -vx * s2 + vy * c2;
-  const grip = def.grip * (e.handbrake ? def.handbrakeGrip : 1) * dt;
+  const grip = gripHere * (e.handbrake ? def.handbrakeGrip : 1) * dt;
   const lost = Math.min(Math.abs(l2), grip);
   l2 -= Math.sign(l2) * lost;
   // A slide scrubs a little speed off along the heading too.

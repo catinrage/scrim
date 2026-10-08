@@ -24,7 +24,7 @@ import { bombBeepCues } from "./cues-strike";
 import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
-import { PROJECTILES } from "../sim/content";
+import { PROJECTILES, VEHICLES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
@@ -311,8 +311,14 @@ const HANDLERS: Handlers = {
   portalFizzle(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: e.z, variant: "fizzle", amount: e.end, local: e.owner === w.localId }));
   },
-  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio).
-  seat: silent,
+  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio). Taking a
+  // vehicle's wheel: its starter cranking, when its look has one (the quad's).
+  seat(e, w, out) {
+    if (!e.taken || e.reason !== "took") return;
+    const def = w.defOf?.(e.entityId) ?? null;
+    if (!def || !VEHICLE_LOOKS.find(def)?.starter || VEHICLES.find(def)?.seats[e.seat]?.control !== "drive") return;
+    out.push(cue("starter", e.x, e.y, { z: 0.6, weapon: def, local: e.soldierId === w.localId }));
+  },
   transit(e, w, out) {
     // Heard where it comes out; a round or a grenade quieter than a body.
     const soldier = e.what === "soldier";

@@ -202,11 +202,11 @@ describe("manning puts away what is in hand (the playtest: a grenade's arc drawn
 
   test("the client draws no held-item UI (the throw arc, the hip ring) for a seated soldier, even an item still in hand", () => {
     const { sim, s, it } = at("he");
-    expect(ownItemUp(s)).toBe(it);
+    expect(ownItemUp(sim, s)).toBe(it);
     pressUse(sim, s);
     // The frame between a Give raising something and the next tick putting it away.
     s.hand = it.uid;
-    expect(ownItemUp(s)).toBeNull();
+    expect(ownItemUp(sim, s)).toBeNull();
   });
 });
 

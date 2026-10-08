@@ -69,7 +69,7 @@ import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
-import { ride, rideIntent } from "./bot-vehicles";
+import { FIGHT, ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
 import type { BotPlan, Errand } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
@@ -201,8 +201,17 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   // A search's clock runs whatever else the bot does meanwhile (an order, a gun to man, a seat): searches time out.
   // (Not while it throws at the spot and waits for the blast: that is the search, and it goes on looking after.)
   if (b.mode === "search" && b.throwStage === THROW_STAGE.None) b.lostTimer += TICK_DT;
-  // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts).
-  if (s.seat >= 0) return ride(ctx, s, b) ?? operate(ctx, s, b);
+  // At a gun or a mortar: it works it (sim/bot-operator.ts); in a vehicle, its gun or its wheel (sim/bot-vehicles.ts) —
+  // or, a quad's pillion, it fights from the saddle as on its feet, its legs the seat's (`fromSaddle`).
+  const rode = s.seat >= 0 ? ride(ctx, s, b) : null;
+  if (s.seat >= 0 && rode !== FIGHT) return rode ?? operate(ctx, s, b);
+  const out = onFoot(ctx, s, b, plan);
+  return s.seat >= 0 ? fromSaddle(out) : out;
+}
+
+/** The soldier brain's tick for a soldier with its own legs and hands — or, from a saddle, its own hands (`fromSaddle`). */
+function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null): Command {
+  const saddled = s.seat >= 0;
   const arms = armoury(s, ctx.state.rules);
   const d = difficultyOf(ctx.state.rules, s);
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
@@ -240,8 +249,8 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   // A freeze grenade lobbed at a group or a foe holding its spot (sim/bot-lobs.ts: nothing without one); else a grenade
   // where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
   const thrown = urgent ? null : (kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target));
-  // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one).
-  const planted = urgent ? null : (thrown ?? plantStep(ctx, s, b, target));
+  // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one) — never off a saddle.
+  const planted = urgent ? null : (thrown ?? (saddled ? null : plantStep(ctx, s, b, target)));
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
   const ordered = urgent || planted || target ? null : orderIntent(ctx, s, b);
   // Out of a fight: the plan's errand (sim/bot-plan.ts) — a firm one (the bomb carried, a light raced to) comes before
@@ -262,6 +271,12 @@ export function soldierThink(ctx: SimContext, s: Soldier, b: BotBrain, plan: Bot
   if (equip >= 0) out.equip = equip;
   return out;
 }
+
+/** What a pillion's legs, E and the keys that would leave or change its seat do not do (they are the seat's). */
+const SADDLE_BARS = BUTTON.Use | BUTTON.Crouch | BUTTON.Drop | BUTTON.Respawn;
+
+/** A command thought on foot, for a soldier fighting from a saddle (a quad's pillion): its aim, its trigger and its hands', no more. */
+const fromSaddle = (c: Command): Command => ({ ...c, moveX: 0, moveY: 0, buttons: c.buttons & ~SADDLE_BARS, seat: -1 });
 
 /**
  * Out of a fight with nothing else to do: the plan's errand (sim/bot-plan.ts) — before a search when it is firm, and
