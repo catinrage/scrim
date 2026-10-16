@@ -43,8 +43,9 @@ export function goalText(st: MatchState): string {
 /** How it was won: "the score limit", "time's up". */
 const endedBy = (st: MatchState): string => (st.endedBy === "time" ? "time's up" : "the score limit");
 
+/** The match's clock: the time left — or, with no time limit, one that never runs out (Infinity: the bar's ∞). */
 function clockOf(v: ModeView, st: MatchState): ModeHudModel["clock"] {
-  if (st.timeLimit <= 0) return null;
+  if (st.timeLimit <= 0) return { seconds: Number.POSITIVE_INFINITY, urgent: false };
   const seconds = timeLeft(v.time, st);
   return { seconds, urgent: st.phase === MATCH.Play && seconds <= CLOCK_URGENT };
 }

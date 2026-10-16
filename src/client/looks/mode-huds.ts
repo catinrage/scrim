@@ -101,6 +101,7 @@ export interface ModeHudModel {
   /** What wins: "First to 25". */
   readonly goal: string;
   /** Time left (s) and whether it is running out; null: no clock. */
+  /** Seconds left (Infinity: a clock that never runs out — no time limit, the bar's ∞); null: no clock at all. */
   readonly clock: { readonly seconds: number; readonly urgent: boolean } | null;
   /** The bar's tiles, left to right (the clock sits in their middle). */
   readonly scores: readonly ModeScore[];

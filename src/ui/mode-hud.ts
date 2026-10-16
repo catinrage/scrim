@@ -48,7 +48,12 @@ function place(s: ModeScore): string {
 /** The bar's markup: caption, the tiles with the clock in their middle, the leaderboard. */
 export function barHtml(m: ModeHudModel): string {
   const half = Math.ceil(m.scores.length / 2);
-  const clock = m.clock ? `<span class="mode-clock${m.clock.urgent ? " is-urgent" : ""}">${clockText(m.clock.seconds)}</span>` : `<span class="mode-clock mode-clock--none">·</span>`;
+  const clock = !m.clock
+    ? `<span class="mode-clock mode-clock--none">·</span>`
+    : Number.isFinite(m.clock.seconds)
+      ? `<span class="mode-clock${m.clock.urgent ? " is-urgent" : ""}">${clockText(m.clock.seconds)}</span>`
+      : // A clock that never runs out (no time limit): ∞.
+        `<span class="mode-clock mode-clock--endless" title="No time limit" aria-label="No time limit">∞</span>`;
   const tiles = [...m.scores.slice(0, half).map(tile), clock, ...m.scores.slice(half).map(tile)].join("");
   const board = m.board.length > 0 ? `<ol class="mode-board">${m.board.map(place).join("")}</ol>` : "";
   return `<p class="mode-caption">${escapeHtml(m.title)}<span class="mode-goal">${escapeHtml(m.goal)}</span></p><div class="mode-scores">${tiles}</div>${board}`;
