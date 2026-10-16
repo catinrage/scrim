@@ -171,15 +171,17 @@ describe("a decoy plays its script", () => {
   test("the gun is its owner's own, as it is carried: through its suppressor if it wears one; with no gun, footsteps alone", () => {
     const quiet = make();
     const s = addAt(quiet, 3.5, 3.5, { team: 0, primary: "m4a1s" });
+    // It comes bare (sim/items/modes.ts startMode); its can screwed on, the decoy fires through it.
+    expect(gunOf(s)).toEqual({ item: "m4a1s", mode: 1 });
+    s.items.find((it) => it.def === "m4a1s")!.mode = 0;
     expect(gunOf(s)).toEqual({ item: "m4a1s", mode: 0 });
     decoyAt(quiet, s, 30.5, 5.5, ONE_SHOT);
     const [shot] = sounds(runTicks(quiet, 4));
     expect(shot).toMatchObject({ of: "shot", item: "m4a1s", mode: 0 });
     expect(soundRow(shot!)).toBe(SOUNDS.silenced);
-    // Its can screwed off: heard as far as any shot.
+    // Its can off (as it comes): heard as far as any shot.
     const loud = make();
     const l = addAt(loud, 3.5, 3.5, { team: 0, primary: "m4a1s" });
-    l.items.find((it) => it.def === "m4a1s")!.mode = 1;
     decoyAt(loud, l, 30.5, 5.5, ONE_SHOT);
     const [bare] = sounds(runTicks(loud, 4));
     expect(bare).toMatchObject({ item: "m4a1s", mode: 1 });

@@ -59,6 +59,9 @@ describe("an icon per mode", () => {
       const sim = rangeSim({ rules: { infiniteAmmo: true } });
       const s = addAt(sim, 5.5, 4.5);
       const it = arm(sim, s, id);
+      // It comes bare (sim/items/modes.ts startMode); screwed on, its own icon.
+      expect({ id, icon: hudModel(s, sim.state.rules).weapon }).toEqual({ id, icon: `${id}-bare` });
+      it.mode = 0;
       expect({ id, icon: hudModel(s, sim.state.rules).weapon }).toEqual({ id, icon: id });
       it.mode = 1;
       expect({ id, icon: hudModel(s, sim.state.rules).weapon, held: heldIcon(s) }).toEqual({ id, icon: `${id}-bare`, held: `${id}-bare` });

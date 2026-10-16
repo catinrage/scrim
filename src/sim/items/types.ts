@@ -101,7 +101,7 @@ export interface ItemDef {
   readonly heat?: HeatDef;
   /** Spins or revs up first (M134, chainsaw). */
   readonly spin?: SpinDef;
-  /** Variants a toggle switches (suppressor on / off, burst / auto): index 0 is the default. */
+  /** Variants a toggle switches (suppressor on / off, burst / auto): index 0 is the default (a suppressor's: off — sim/items/modes.ts startMode). */
   readonly modes?: readonly ItemMode[];
   /** Equipment. */
   readonly worn?: WornDef;

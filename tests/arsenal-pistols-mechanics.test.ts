@@ -66,6 +66,9 @@ describe("the Glock-18's selector", () => {
     tapAlt(sim, s.id);
     expect(hudModel(s, sim.state.rules)).toMatchObject({ weaponName: "Glock-18", mode: "Burst" });
     const usp = range("usp-s");
+    // It comes bare (sim/items/modes.ts startMode); screwed on:
+    expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor off" });
+    usp.it.mode = 0;
     expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor on" });
     usp.it.mode = 1;
     expect(hudModel(usp.s, usp.sim.state.rules)).toMatchObject({ weaponName: "USP-S", mode: "Suppressor off" });
@@ -126,6 +129,9 @@ describe("the R8 Revolver", () => {
 describe("the USP-S's suppressor", () => {
   test("Alt screws it off over 1.5 s (a channel: no round meanwhile), and on again; the shots say their mode", () => {
     const { sim, s, it } = range("usp-s");
+    // It comes bare (sim/items/modes.ts startMode): screwed on first.
+    expect(it.mode).toBe(1);
+    it.mode = 0;
     const first = of(hold(sim, s.id, FIRE, 0.05), "shot")[0]!;
     expect(first.mode).toBe(0);
     expect(tagsOf(ITEMS.get("usp-s"), it)).toContain("silenced");

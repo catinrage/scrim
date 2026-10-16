@@ -56,6 +56,8 @@ describe("the mode callout", () => {
 
   test("the M4A1-S's can: the dial says 'Removing suppressor' while it turns, then the callout 'Suppressor off' and its bare icon", () => {
     const { sim, s, it } = range("m4a1s");
+    // It comes bare (sim/items/modes.ts startMode): on, to be screwed off.
+    it.mode = 0;
     altThen(sim, s.id, 0.5);
     const turning = channelOf(s);
     expect(turning).toMatchObject({ what: "toggle", item: "m4a1s", label: "Removing suppressor" });
