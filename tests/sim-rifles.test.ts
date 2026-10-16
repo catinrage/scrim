@@ -11,7 +11,7 @@ import { AMMO, ITEMS } from "../src/sim/content";
 import { AK47, AUG, F2000, FAMAS, GALIL, M4A1S, M4A4, RIFLES, SG553, sway } from "../src/sim/content/arsenal/rifles";
 import { applyDamage, falloffDamage } from "../src/sim/damage/damage";
 import { held } from "../src/sim/items/inventory";
-import { fireOf } from "../src/sim/items/modes";
+import { fireOf, startMode } from "../src/sim/items/modes";
 import { recoilAt, spreadCone } from "../src/sim/items/spread";
 import type { HitscanAction, ItemDef } from "../src/sim/items/types";
 import { load } from "../src/sim/items/weight";
@@ -283,9 +283,10 @@ describe("fire rates and the FAMAS's fire selector", () => {
 });
 
 describe("the M4A1-S's suppressor", () => {
-  test("on as it comes; Alt screws it off over 1.5 s with the hands busy, and on again; each shot says its mode", () => {
+  test("off as it comes; screwed on, Alt screws it off over 1.5 s with the hands busy, and on again; each shot says its mode", () => {
     const { sim, s } = shooter("m4a1s");
-    expect(held(s)!.mode).toBe(0);
+    expect(held(s)!.mode).toBe(1);
+    held(s)!.mode = 0;
     expect(M4A1S.modes!.map((m) => [m.id, m.tags])).toEqual([
       ["suppressed", ["silenced"]],
       ["bare", []],
@@ -373,7 +374,8 @@ describe("recoil", () => {
   test("a spray follows the gun's pattern, each round within its seeded jitter", () => {
     for (const d of RIFLES) {
       const offsets = spray(d.id);
-      const f = fire(d);
+      // As it comes (an M4A1-S bare: sim/items/modes.ts startMode).
+      const f = fireOf(d, { mode: startMode(d) }) as HitscanAction;
       offsets.forEach((o, i) => expect({ id: d.id, i, off: Math.abs(o - recoilAt(f, i)) <= f.recoilJitter + 1e-9 }).toEqual({ id: d.id, i, off: true }));
     }
   });

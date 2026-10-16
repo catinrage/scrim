@@ -9,8 +9,10 @@
  * Emerald, so it reads as nothing else: not a tripwire's red, not a portal's blue or orange, not fire or a flare.
  * Right click turns it to the next of its six colours (the item's modes, sim/content/laser.ts): each mode's beam here
  * (LASER_BEAMS) — its glow and core, its light, its glow in smoke, the sparks' motes and the white heat of what it
- * burns — in that colour; the rifle's own crystal and coils keep their emerald.
+ * burns — in that colour; and the rifle's own glow with it — its lens, coils, conduit and cell (./colours.ts: a model
+ * a colour, in the hands and on the floor).
  */
+import { LASER_TINTS } from "./colours";
 import type { BeamLook, BeamVoice, IconDef, ItemLook, ModeLook } from "../types";
 
 /** The beam: an emerald glow round a white-hot core; its light along its length and where it strikes. */
@@ -48,8 +50,11 @@ export const LASER_BEAMS: Readonly<Record<string, BeamLook>> = {
   "white-cyan": tinted([1.0, 2.4, 2.8], [4.2, 4.8, 5.0], [1.9, 3.8, 4.3], [2.8, 4.6, 5.0], [5.4, 6.2, 6.4]),
 };
 
-/** What each colour changes of the look: its beam. */
-const LASER_MODE_LOOKS: readonly ModeLook[] = Object.entries(LASER_BEAMS).map(([mode, beam]) => ({ mode, beam }));
+/** What each colour changes of the look: its beam, and the rifle drawn in it (emerald's: the look's own model). */
+const LASER_MODE_LOOKS: readonly ModeLook[] = Object.entries(LASER_BEAMS).map(([mode, beam]) => {
+  const model = LASER_TINTS.find((t) => t.mode === mode)?.model;
+  return model ? { mode, beam, model } : { mode, beam };
+});
 
 /** Its loops: a low hum charging up as it comes on, a crackling buzz over it, a sizzle where it burns. */
 export const LASER_VOICE: BeamVoice = {
