@@ -1,5 +1,5 @@
 /**
- * The team menu over a match (CS's M — P here by default, "Pick a side" — and the pause menu's Team:
+ * The team menu over a match (CS's M, "Pick a side" — and the pause menu's Team:
  * ui/match-screens.ts): the ready step's pick again (ui/shell/pick-screen.ts) over the match the player is in — Auto,
  * each side with who is on it, Spectate where the match allows spectators —, where the player is now marked on its
  * tile. A tile asks the match's server (client/team-port.ts): the menu waits for its word — the player put where it

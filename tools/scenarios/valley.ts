@@ -126,7 +126,7 @@ async function radarZooms(page: Page, snap: (name: string) => Promise<void>): Pr
     if (now !== zoom) fail(`radar: expected the ${zoom} zoom, got ${now}`);
     await run(page, `__scrim.debugStep(0.25)`);
     await snap(`radar-${zoom}`);
-    await page.keyboard.press("KeyM");
+    await page.keyboard.press("KeyP");
     await run(page, `__scrim.debugStep(0.05)`);
   }
 }

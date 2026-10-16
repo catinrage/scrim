@@ -12,7 +12,7 @@
  * `spectate-choose` (ui/team-menu.ts, server/team-change.ts — choosing to spectate, CS's way), each in a match against
  * bots on the page's own machine:
  *
- *   team-menu:        Team Deathmatch, the team menu over the match by its key (P): Auto, the sides, Spectate, "Now"
+ *   team-menu:        Team Deathmatch, the team menu over the match by its key (M): Auto, the sides, Spectate, "Now"
  *                     on the player's side; Spectate chosen with the keys, and the player watches
  *   follow-bot:       Team Deathmatch, a spectator following a bot — the bar: Spectator, whom, the keys, Team's
  *   spectator-strike: competitive Strike mid-round, a spectator's free camera over the other side: nothing hidden
@@ -132,12 +132,12 @@ const place = (page: Page) => get<{ you: number; watcher: { side: number; waits:
 const CHOOSE = {
   async "team-menu"(page: Page, snap: (n: string) => Promise<void>): Promise<void> {
     await own(page, "mode=tdm");
-    await page.keyboard.press("KeyP");
+    await page.keyboard.press("KeyM");
     await hold(page, 0.4);
     const tiles = await get<string[]>(page, `[...document.querySelectorAll('[data-ui="team"] .side-tile')].map((b) => [...b.children].map((c) => c.textContent.trim()).join(" "))`);
     const shown = await place(page);
     console.log(`[spectate] team-menu: ${js(tiles)}; ${js(shown)}`);
-    check(shown.layer === "team" && tiles.length === 4, `P opens the team menu over the match (${js(shown)})`);
+    check(shown.layer === "team" && tiles.length === 4, `M opens the team menu over the match (${js(shown)})`);
     check(/^00 Auto/.test(tiles[0] ?? "") && /^Now/.test(tiles[1] ?? "") && /Spectate/.test(tiles[3] ?? ""), `Auto, the sides — the player's marked Now —, Spectate (${js(tiles)})`);
     await still(page, snap, "5-team-menu");
     // Spectate, with the keys: two tiles on, Enter.

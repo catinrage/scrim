@@ -82,7 +82,7 @@ export function hudSystem(): ClientSystem {
         key: (k: "pause" | "panel" | "back") => ui?.key(k),
         /** The radar's last line-of-sight cast: origin and reach per direction. */
         radarSight: () => ui?.radar.lastSight ?? null,
-        /** The radar's zoom (M cycles it): near, far or the whole map. */
+        /** The radar's zoom (P cycles it): near, far or the whole map. */
         radarZoom: () => ui?.radar.zoom ?? null,
         /** What the radar showed last frame: enemies the team sees, last-seen marks (fade 1 → 0), friends (ui/radar-contacts.ts); each one's team. */
         radarContacts: () =>
