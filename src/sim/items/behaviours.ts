@@ -21,7 +21,7 @@ import { deployBehaviour } from "./deploy";
 import { detonateBehaviour } from "./detonate";
 import { gustBehaviour } from "./gust";
 import { hitscanBehaviour } from "./hitscan";
-import type { ItemInstance } from "./inventory";
+import type { Busy, ItemInstance } from "./inventory";
 import { meleeBehaviour } from "./melee";
 import { projectileBehaviour } from "./projectile";
 import { pulseBehaviour } from "./pulse";
@@ -67,7 +67,7 @@ export interface ActionBehaviour<A extends ActionDef = ActionDef> {
    * A channel this behaviour started on `item` ran its time (sim/items/channel.ts): do what it does — heal, place,
    * switch. `s` is the soldier whose hands it took.
    */
-  finish?(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef): void;
+  finish?(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, done?: Readonly<Busy>): void;
 }
 
 type BehaviourFor<K extends ActionKind> = ActionBehaviour<Extract<ActionDef, { kind: K }>>;

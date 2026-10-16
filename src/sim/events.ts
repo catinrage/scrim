@@ -679,6 +679,7 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * - "loot": `by` took loot `entityId` up (`note` its definition, `value` what it is worth); "lootDropped": it was
    *   put down, where it lies now — `note` why: "dropped" (its carrier's Drop), "caught", "died", "gone";
    * - "cuffing": guard `by` began to cuff `target`; "caught": he locked them — cuffs `entityId` hold `target` for good;
+   *   "freed": `by`, a friend of `target`'s, took cuffs `entityId` off him (`note`: their item);
    * - "won": thief `by` got out through way out `entityId` with the loot (`value` the stars: 1..3); "lost": every
    *   thief is caught (`by` the guard who caught the last one, `target`).
    */

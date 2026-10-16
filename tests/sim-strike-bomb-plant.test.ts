@@ -117,9 +117,11 @@ describe("planting", () => {
     takeInHand(sim, carrier);
     holdFire(sim, carrier, 2);
     expect(busyOf(letGo(sim, 0.02))).toEqual([["deploy", BOMB_ITEM.id, "cancel", "released"]]);
-    // From the start again; this time he walks (faster than a shuffle).
+    // From the start again; this time his move keys go down: not heard — he plants on where he stands.
     holdFire(sim, carrier, 2);
-    expect(busyOf(holdFire(sim, carrier, 0.5, { moveX: -1 }))).toEqual([["deploy", BOMB_ITEM.id, "cancel", "moved"]]);
+    const x = carrier.x;
+    expect(busyOf(holdFire(sim, carrier, 0.5, { moveX: -1 }))).toEqual([]);
+    expect(carrier.x).toBeCloseTo(x, 2);
     letGo(sim, 0.3);
     stand(sim, carrier, SPOT.site.x, SPOT.site.y);
     // A blow.

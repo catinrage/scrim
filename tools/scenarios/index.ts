@@ -55,6 +55,7 @@ import { SHELL_SCENARIOS } from "./shell";
 import { HEIST_GUARDS_SCENARIOS } from "./heist-guards";
 import { ARCANA_SPACE_SCENARIOS } from "./arcana-space";
 import { HEIST_LOOKS_SCENARIOS } from "./heist-looks";
+import { CUFFS_HANDS_SCENARIOS } from "./cuffs-hands";
 import { ARCANA_ELEMENTS_SCENARIOS } from "./arcana-elements";
 import { ARCANA_LIGHT_SCENARIOS } from "./arcana-light";
 import { ARCANA_SOUND_SCENARIOS } from "./arcana-sound";
@@ -151,6 +152,8 @@ ALL.push(ARMOUR_SCENARIOS);
 ALL.push(ITEMS_BATON_SCENARIOS);
 // appended (the owner's asks: the laser rifle in its beam's colour, a suppressor off as a gun comes and as it lies)
 ALL.push(GUN_STATES_SCENARIOS);
+// appended (cuffs from behind, uncuffing, hands up: tools/scenarios/cuffs-hands.ts)
+ALL.push(CUFFS_HANDS_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

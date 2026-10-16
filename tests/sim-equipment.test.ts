@@ -63,19 +63,15 @@ describe("the bandage", () => {
     expect(held(s)).toMatchObject({ def: BANDAGE.id, count: 2 });
   });
 
-  test("a run breaks it (\"moved\"); a walk does not", () => {
-    const run = kitted(BANDAGE.id);
-    const log = hold(run.sim, run.s.id, cmd({ buttons: BUTTON.Fire, moveX: 1 }), 2.1);
-    expect(of(log, "busy").map((e) => [e.state, e.reason])).toEqual([
-      ["start", undefined],
-      ["cancel", "moved"],
-    ]);
-    expect(of(log, "use")).toHaveLength(0);
-
-    const walk = kitted(BANDAGE.id);
-    const walked = hold(walk.sim, walk.s.id, cmd({ buttons: BUTTON.Fire | BUTTON.Walk, moveX: 1 }), 2.1);
-    expect(of(walked, "busy").map((e) => e.state)).toEqual(["start", "done"]);
-    expect(walk.s.x).toBeGreaterThan(5);
+  test("it holds its wearer still (CS's way, 2026-10-16): run or walk keys down, it stands and wraps on", () => {
+    for (const buttons of [BUTTON.Fire, BUTTON.Fire | BUTTON.Walk]) {
+      const run = kitted(BANDAGE.id);
+      const x = run.s.x;
+      const log = hold(run.sim, run.s.id, cmd({ buttons, moveX: 1 }), 2.1);
+      expect(of(log, "busy").map((e) => e.state)).toEqual(["start", "done"]);
+      // (Its first tick moves it, before its hands start the wrap; then it stands.)
+      expect(run.s.x).toBeLessThan(x + 0.25);
+    }
   });
 
   test("a blow landing breaks it (\"hurt\"); the next press starts afresh", () => {

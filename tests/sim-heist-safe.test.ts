@@ -100,15 +100,18 @@ describe("the safe", () => {
     expect(thief.busy).toBeNull();
   });
 
-  test("the work is lost when E is let go, when the thief walks off, and when a blow lands", () => {
+  test("the work is lost when E is let go and when a blow lands — the move keys hold the thief still", () => {
     const { sim, thief, guard, safe } = setup();
     holdUse(sim, thief, 3);
     expect(busyOf(runTicks(sim, 1, () => new Map([[thief.id, cmd({ aimAngle: thief.aim })]])))).toEqual([[CRACK_SAFE, "cancel", "released"]]);
-    // From the start again, and this time it walks away (faster than a shuffle).
+    // From the start again, and this time its move keys go down: not heard — it works on where it is.
     holdUse(sim, thief, 3);
     expect(thief.busy?.left).toBeCloseTo(5, 1);
+    const x = thief.x;
     const walk = runTicks(sim, ticks(0.5), () => new Map([[thief.id, E(thief, { moveX: -1 })]]));
-    expect(busyOf(walk)).toEqual([[CRACK_SAFE, "cancel", "moved"]]);
+    expect(busyOf(walk)).toEqual([]);
+    expect(thief.x).toBeCloseTo(x, 2);
+    runTicks(sim, 1, () => new Map([[thief.id, cmd({ aimAngle: thief.aim })]]));
     // Hit while it works: the work is lost.
     thief.x = 9.5;
     thief.vx = 0;

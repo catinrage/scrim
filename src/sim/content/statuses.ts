@@ -147,6 +147,9 @@ export const STATUS_DEFS: readonly StatusDef[] = [
   // was put (no speed at all) and its hands attack nothing (`disarms`), while it may still look round, switch what it
   // holds, reload and buy. For as long as the freeze lasts (the dose names its hold; the round going live ends it).
   { id: "standby", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, mods: { speed: 0 }, keepOnDeath: false, cleansedBy: [], blockedBy: [], disarms: true },
+  // appended (the cuffs going on, sim/items/restrain.ts) Seized: someone's hands are putting a restraint on it — its
+  // amount how far they have got (0..1), kept up a few ticks at a time while they work: its HUD says "Being cuffed".
+  { id: "seized", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
 ];
 
 /**
