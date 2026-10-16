@@ -22,9 +22,9 @@ import { VEHICLE_LIGHTS, type VehicleEntity } from "./types";
 
 export const VEHICLE_SWITCH = {
   /** The headlamps' cone as the dark rule weighs it: dipped (rad), its core's and soft edge's half-angles (rad) — the beams drawn (client/renderers/vehicle.ts BEAM). */
-  pitch: 0.045,
-  inner: 0.14,
-  outer: 0.56,
+  pitch: 0.12,
+  inner: 0.18,
+  outer: 0.5,
 } as const;
 
 /** Lights left to themselves (VEHICLE_LIGHTS.Auto) are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */

@@ -51,12 +51,13 @@ const SPRING = { stiff: 90, damp: 11, most: 0.08 } as const;
 export { LIGHTS_FROM };
 /**
  * A headlamp's beam: its colour (HDR, a warm halogen white), its cone (cos inner, outer: a soft edge, core/light-cone.ts),
- * dipped `pitch` rad below level — from its bulb's own height the pool on the road starts a metre ahead of the bumper
- * and runs out as a long ellipse —, its place in the light budget and how slowly it fades (LightInput.falloff: a
- * lamp's is 0.35 — a headlamp throws its light far down the road); `ahead`: how far in front of the bulb the light
+ * dipped `pitch` rad below level — from its bulb's own height a bright warm pool on the road from a couple of metres
+ * ahead of the bumper, brightest some 6–10 m out, running on as a long ellipse: plain at night, as a flashlight's
+ * cone is —, its place in the light budget and how slowly it fades (LightInput.falloff: a lamp's is 0.35 — a
+ * headlamp throws its light far down the road); `ahead`: how far in front of the bulb the light
  * sits (m), clear of the lens.
  */
-export const BEAM = { color: [1.95, 1.72, 1.32] as const, inner: Math.cos(VEHICLE_SWITCH.inner), outer: Math.cos(VEHICLE_SWITCH.outer), pitch: VEHICLE_SWITCH.pitch, priority: 3, falloff: 0.05, ahead: 0.04, day: 0.35 } as const;
+export const BEAM = { color: [8.4, 7.5, 6.0] as const, inner: Math.cos(VEHICLE_SWITCH.inner), outer: Math.cos(VEHICLE_SWITCH.outer), pitch: VEHICLE_SWITCH.pitch, priority: 3, falloff: 0.03, ahead: 0.04, day: 0.35 } as const;
 /** The cosine of a headlamp's dip: its axis's share across the floor. */
 const DIP = Math.cos(BEAM.pitch);
 
