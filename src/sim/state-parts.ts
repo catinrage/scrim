@@ -1,9 +1,10 @@
 /**
  * Parts of the state's shape that stand on their own: the last blow a body
  * took, a smoke cloud and the holes carved through it, a team's sighting of
- * an enemy, a team in play, what a soldier is made from. They are part of sim/state.ts (which passes them on under their
- * names) and live here only to keep that file a readable size. PLAIN DATA
- * ONLY, as the rest of the state; APPEND-ONLY fields.
+ * an enemy, a team in play, what a soldier is made from, who watches. They
+ * are part of sim/state.ts (which passes them on under their names) and live
+ * here only to keep that file a readable size. PLAIN DATA ONLY, as the rest
+ * of the state; APPEND-ONLY fields.
  */
 import type { Flood } from "./areas/flood";
 import type { ItemId } from "./items/types";
@@ -145,4 +146,13 @@ export interface Purchase {
   /** The armour and the helmet it had before (an armour's refund puts them back). */
   armour: number;
   helmet: boolean;
+}
+
+/** Who watches a match, as the roster names them (`SimState.watchers`): no body, no score. */
+export interface WatcherRow {
+  /** Its number: under 0, and so no soldier's (the server's own for its client). */
+  id: number;
+  name: string;
+  /** The side it watches with (a team in play), where what a watcher may know is a side's; NO_TEAM: none. */
+  team: number;
 }

@@ -26,14 +26,14 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -343,15 +343,6 @@ export interface Soldier {
   ground: number;
   /** The tick its blast vest began arming, the Detonate key held since (sim/armour/vest.ts); -1: not arming. */
   arming: number;
-}
-
-/** Who watches a match, as the roster names them (`SimState.watchers`): no body, no score. */
-export interface WatcherRow {
-  /** Its number: under 0, and so no soldier's (the server's own for its client). */
-  id: number;
-  name: string;
-  /** The side it watches with (a team in play), where what a watcher may know is a side's; NO_TEAM: none. */
-  team: number;
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
