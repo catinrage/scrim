@@ -76,7 +76,7 @@ describe("uncuffing", () => {
     expect(freeingTool(both.friend, cuffsOn(both.sim, both.thief.id)!)?.free.tag).toBe("keys");
   });
 
-  test("with neither, E does nothing; nor can he free himself; nor do an enemy's keys", () => {
+  test("with neither, E does nothing; nor can he free himself; an enemy without a tool is not offered them", () => {
     const bare = scene();
     expect(interactable(bare.sim, bare.friend)).toBe(cuffsOn(bare.sim, bare.thief.id));
     holdE(bare.sim, bare.friend, 2);
@@ -88,12 +88,22 @@ describe("uncuffing", () => {
     holdE(self.sim, self.thief, 2);
     expect(statusOf(self.thief, "cuffed")).toBeDefined();
 
-    const foe = scene();
-    foe.sim.give(foe.guard.id, "keys");
-    foe.guard.x = 11.5;
-    expect(interactable(foe.sim, foe.guard)).toBeNull();
-    holdE(foe.sim, foe.guard, 2, { aimAngle: Math.PI });
-    expect(statusOf(foe.thief, "cuffed")).toBeDefined();
+    const bareFoe = scene();
+    bareFoe.guard.x = 11.5;
+    expect(interactable(bareFoe.sim, bareFoe.guard)).toBeNull();
+  });
+
+  test("an enemy with keys or a lockpick frees him too (the owner, 2026-10-16)", () => {
+    for (const tool of ["keys", "lockpick"]) {
+      const foe = scene();
+      foe.sim.give(foe.guard.id, tool);
+      foe.guard.x = 11.5;
+      expect(interactable(foe.sim, foe.guard)).toBe(cuffsOn(foe.sim, foe.thief.id));
+      // (E let go after the cuffing: a held E starts on a fresh press.)
+      runTicks(foe.sim, 2);
+      holdE(foe.sim, foe.guard, tool === "keys" ? 2 : 5, { aimAngle: Math.PI });
+      expect({ tool, cuffed: statusOf(foe.thief, "cuffed") === undefined ? "free" : "cuffed" }).toEqual({ tool, cuffed: "free" });
+    }
   });
 
   test("the HUD says how, or what it needs", () => {
