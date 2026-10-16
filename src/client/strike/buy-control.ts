@@ -12,8 +12,10 @@
  *   out, the player is down.
  * - Open: left and right (A D, the arrows, Q E) turn the groups, up and down
  *   (W S, the arrows, the wheel) walk the rows, Enter or Space buys the row
- *   in focus, R gives its last purchase back; a row's number buys it at
- *   once, a click on a row buys it, a click on its "Refund" gives it back.
+ *   in focus, Delete gives its last purchase back, R buys again what was
+ *   bought the round before (CS's rebuy: client/strike/rebuy.ts says what);
+ *   a row's number buys it at once, a click on a row buys it, a click on its
+ *   "Refund" gives it back.
  * - It only asks: what is bought is the server's to say (`BuyAsk`).
  */
 import type { Action } from "../../core/input";
@@ -51,8 +53,8 @@ export interface BuyFrame {
   readonly groups: readonly (readonly string[])[];
 }
 
-/** What a frame did to the list. */
-export type BuyChange = "open" | "close" | "yield" | "move" | "turn" | "ask";
+/** What a frame did to the list: `rebuy` — R asked for last round's purchases again (the system knows which). */
+export type BuyChange = "open" | "close" | "yield" | "move" | "turn" | "ask" | "rebuy";
 
 const wrap = (i: number, n: number): number => (n <= 0 ? 0 : ((i % n) + n) % n);
 
@@ -94,7 +96,8 @@ export class BuyControl {
     for (const a of f.nav) {
       if (a === "back") return this.shut("close");
       if (a === "accept") return this.want("buy", rows);
-      if (a === "reset" || a === "clear") return this.want("refund", rows);
+      if (a === "reset") return "rebuy";
+      if (a === "clear") return this.want("refund", rows);
       if (a === "left" || a === "right" || a === "prev" || a === "next") {
         this.group = wrap(this.group + (a === "right" || a === "next" ? 1 : -1), groups.length);
         this.focus = 0;
