@@ -283,7 +283,7 @@ describe("page URL options", () => {
 
   test("?bots=FvE (one count per team: ?bots=2v3v1), ?teams=a,b,c, ?ffa and ?map=<id>", () => {
     expect(optionsFromQuery(new URLSearchParams("bots=2v3")).bots).toEqual([2, 3]);
-    expect(optionsFromQuery(new URLSearchParams("bots=0v99")).bots).toEqual([0, 8]);
+    expect(optionsFromQuery(new URLSearchParams("bots=0v99")).bots).toEqual([0, 63]);
     expect(optionsFromQuery(new URLSearchParams("bots=2v3v1")).bots).toEqual([2, 3, 1]);
     expect(optionsFromQuery(new URLSearchParams("bots=lots")).bots).toBeUndefined();
     expect(optionsFromQuery(new URLSearchParams("bots=2v")).bots).toBeUndefined();

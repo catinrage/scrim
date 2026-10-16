@@ -6,7 +6,7 @@ import { CATEGORIES } from "../src/sim/content";
 import { controlsOn, isPausedLayer, layerOnBlur, nextLayer, type Layer } from "../src/ui/layers";
 import { bindId, settingsOf } from "../src/client/config";
 import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenLabel, tokensOf } from "../src/core/bindings";
-import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot } from "../src/ui/roster";
+import { addBot, botCount, MAX_BOTS_PER_TEAM, MAX_PLAYERS, removeBot } from "../src/ui/roster";
 import { scoreRows } from "../src/ui/scoreboard";
 import { addAt, rangeSim } from "./sim-fixtures";
 
@@ -176,7 +176,9 @@ describe("sandbox roster", () => {
     expect([botCount(sim, 0), botCount(sim, 1)]).toEqual([1, 2]);
     expect(removeBot(sim, 1)).not.toBe(id);
     expect(botCount(sim, 1)).toBe(1);
-    while (botCount(sim, 0) < MAX_BOTS_PER_TEAM) addBot(sim, 0);
+    // Up to a full match (64: the player, Viper's side's one, and the rest Hawk's side's), then no more.
+    while (addBot(sim, 0) >= 0);
+    expect([botCount(sim, 0), sim.state.soldiers.length, botCount(sim, 0) <= MAX_BOTS_PER_TEAM]).toEqual([MAX_PLAYERS - 2, MAX_PLAYERS, true]);
     expect(addBot(sim, 0)).toBe(-1);
     while (removeBot(sim, 0) >= 0);
     expect(botCount(sim, 0)).toBe(0);
