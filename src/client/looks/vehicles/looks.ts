@@ -29,7 +29,7 @@ export interface VehicleEngineVoice {
   readonly rasp?: number;
 }
 
-/** A starter's whirr as someone takes the wheel (audio/synth-vehicles.ts `starter`): its whine's pitch (Hz) and how long it cranks (s). */
+/** A starter's whirr as its engine is switched on (audio/synth-vehicles.ts `starter`): its whine's pitch (Hz) and how long it cranks (s). */
 export interface StarterVoice {
   readonly whine: number;
   readonly crank: number;
@@ -115,7 +115,7 @@ export interface VehicleLook {
   readonly bars?: WPoint;
   /** It pops over bumps on loose ground: a jolt up to `height` m on its springs every `every` m or so at speed. */
   readonly bumps?: { readonly every: number; readonly height: number };
-  /** A starter's whirr as someone takes its wheel. */
+  /** A starter's whirr as its engine is switched on. */
   readonly starter?: StarterVoice;
   /** How much dust its wheels throw up, against a truck's (1 absent): its billows' size and how many (client/systems/vehicle-fx.ts). */
   readonly dust?: number;
@@ -158,6 +158,8 @@ export const PICKUP_LOOK: VehicleLook = {
   ],
   // A four-cylinder petrol: a buzzing note, four gears.
   engine: { idle: 28, redline: 190, shifts: [5, 9.5, 14], tone: 0.8, gain: 0.55 },
+  // (Heard as its engine is switched on: audio/cues.ts `vehicleSwitch`.)
+  starter: { whine: 400, crank: 0.8, gain: 0.55 },
   horn: { notes: [415, 520], gain: 0.5 },
   view: { height: 21, lead: 0.55, leadMax: 9 },
   enter: "Drive the pickup",
@@ -190,6 +192,8 @@ export const HUMVEE_LOOK: VehicleLook = {
   ],
   // A V8 turbo-diesel: a low grumble, four gears.
   engine: { idle: 22, redline: 140, shifts: [4.5, 8.5, 12.5], tone: 0.4, gain: 0.65 },
+  // A diesel's heavy starter, slower to catch.
+  starter: { whine: 300, crank: 0.9, gain: 0.6 },
   horn: { notes: [330, 392], gain: 0.55 },
   view: { height: 22, lead: 0.55, leadMax: 8 },
   enter: "Get in the Humvee",

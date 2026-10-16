@@ -7,11 +7,12 @@
  *  - its wheels, level on the floor, turning with its speed, the front pair steering as the sim's front wheels do;
  *  - its body over them on its springs — pitching back as it pulls away and forward as it brakes, rolling out of a
  *    turn, bobbing over the ground as it goes — in its livery (its team's paint, or a civilian's faded colour picked
- *    by its id), its headlamps lit at night while someone is aboard, its tail lamps bright under the brakes;
+ *    by its id), its headlamps lit as its switch says (sim/vehicles/switches.ts: left to themselves, at night while
+ *    someone is aboard), its tail lamps bright under the brakes;
  *  - its mounts (the Humvee's M2 and its shield turning in the ring: the emplacements' gun, drawn ahead of the ring's
  *    centre), kicked back by each round, glowing as they heat;
- *  - its lamps' light, one from each bulb (its look's `lamps`): at night, while someone is aboard, each headlamp's
- *    shadowed cone ahead of it, toed in a little; after dusk each tail lamp's red glow on the ground behind it, dim
+ *  - its lamps' light, one from each bulb (its look's `lamps`): while lit, each headlamp's shadowed cone ahead of it,
+ *    toed in a little (by day a weaker one: `BEAM.day`); after dusk each tail lamp's red glow on the ground behind it, dim
  *    with the lights on, bright under the brakes.
  *
  * An enemy's vehicle is drawn while the eye sees any corner of it (the fog of war); an empty one (nobody's) always.
@@ -21,6 +22,7 @@ import type { CameraView, ShockView } from "../../render/frame";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import type { VehicleDef, VehicleEntity } from "../../sim/vehicles/types";
 import { forwardSpeed } from "../../sim/vehicles/drive";
+import { LIGHTS_FROM, lightsLit, VEHICLE_SWITCH } from "../../sim/vehicles/switches";
 import type { DrawLists, LightInput } from "../frame-builder";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
@@ -45,16 +47,17 @@ const HAZE = { from: 0.28, strength: 0.9 } as const;
  * that pull leans it (rad).
  */
 const SPRING = { stiff: 90, damp: 11, most: 0.08 } as const;
-/** Headlamps are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
-export const LIGHTS_FROM = 0.45;
+/** Headlamps left to themselves are lit from this dark (rules.dark: 0 day .. 1 night), while someone is aboard. */
+export { LIGHTS_FROM };
 /**
  * A headlamp's beam: its colour (HDR, a warm halogen white), its cone (cos inner, outer: a soft edge, core/light-cone.ts),
- * dipped `pitch` rad below level — from its bulb's own height the pool on the road starts a metre ahead of the bumper
- * and runs out as a long ellipse —, its place in the light budget and how slowly it fades (LightInput.falloff: a
- * lamp's is 0.35 — a headlamp throws its light far down the road); `ahead`: how far in front of the bulb the light
+ * dipped `pitch` rad below level — from its bulb's own height a bright warm pool on the road from a couple of metres
+ * ahead of the bumper, brightest some 6–10 m out, running on as a long ellipse: plain at night, as a flashlight's
+ * cone is —, its place in the light budget and how slowly it fades (LightInput.falloff: a lamp's is 0.35 — a
+ * headlamp throws its light far down the road); `ahead`: how far in front of the bulb the light
  * sits (m), clear of the lens.
  */
-export const BEAM = { color: [1.95, 1.72, 1.32] as const, inner: Math.cos(0.14), outer: Math.cos(0.56), pitch: 0.045, priority: 3, falloff: 0.05, ahead: 0.04 } as const;
+export const BEAM = { color: [8.4, 7.5, 6.0] as const, inner: Math.cos(VEHICLE_SWITCH.inner), outer: Math.cos(VEHICLE_SWITCH.outer), pitch: VEHICLE_SWITCH.pitch, priority: 3, falloff: 0.03, ahead: 0.04, day: 0.35 } as const;
 /** The cosine of a headlamp's dip: its axis's share across the floor. */
 const DIP = Math.cos(BEAM.pitch);
 
@@ -116,8 +119,11 @@ export function liveryOf(ctx: ClientContext, look: VehicleLook, e: Readonly<Know
   return look.civilian[k]!;
 }
 
-/** Is it lit (its headlamps on)? After dark, with someone aboard. */
-export const lightsOn = (ctx: ClientContext, e: Readonly<Known<VehicleEntity>>): boolean => ctx.sim.rules.dark >= LIGHTS_FROM && e.seats.some((id) => id >= 0);
+/** Is it lit (its headlamps on)? As its switch says (sim/vehicles/switches.ts). */
+export const lightsOn = (ctx: ClientContext, e: Readonly<Known<VehicleEntity>>): boolean => lightsLit(ctx.sim.rules, e);
+
+/** How strong a lit headlamp's beam is drawn at `dark` (0 day .. 1 night): all of it from LIGHTS_FROM, `BEAM.day` of it at noon. */
+export const beamPower = (dark: number): number => BEAM.day + (1 - BEAM.day) * Math.min(1, Math.max(0, dark) / LIGHTS_FROM);
 
 export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
   const shows = new Map<number, Show>();
@@ -229,7 +235,7 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
       drawMounts(f.interp, f.alpha, f.time, e, def, s, out, cam);
       // Its lamps' light: the headlamps' beams while lit, the tail lamps' glow after dusk (dim lit, bright braking).
       const dusk = Math.min(1, (ctx.sim.rules.dark - TAIL.from) / (1 - TAIL.from));
-      lampLights(look, s, x, y, yaw, lit, dusk > 0 ? dusk * Math.max(s.brake, lit ? TAIL.running : 0) : 0, out);
+      lampLights(look, s, x, y, yaw, lit, dusk > 0 ? dusk * Math.max(s.brake, lit ? TAIL.running : 0) : 0, out, beamPower(ctx.sim.rules.dark));
     },
     forget(id) {
       shows.delete(id);
@@ -361,9 +367,9 @@ export function lampLight(lamp: LampLook): LampLight {
 
 /**
  * Its lamps' light, one from each bulb: while `lit`, each headlamp's beam — from just ahead of its lens, along the way
- * it faces turned in by its toe; each tail lamp's red glow just behind it, at `tail` (0..1: 0 none).
+ * it faces turned in by its toe, at `power` (0..1); each tail lamp's red glow just behind it, at `tail` (0..1: 0 none).
  */
-export function lampLights(look: VehicleLook, s: Pick<Show, "lamps">, x: number, y: number, yaw: number, lit: boolean, tail: number, out: DrawLists): void {
+export function lampLights(look: VehicleLook, s: Pick<Show, "lamps">, x: number, y: number, yaw: number, lit: boolean, tail: number, out: DrawLists, power = 1): void {
   const c = Math.cos(yaw);
   const n = Math.sin(yaw);
   for (let i = 0; i < look.lamps.length; i++) {
@@ -382,6 +388,9 @@ export function lampLights(look: VehicleLook, s: Pick<Show, "lamps">, x: number,
       l.radius = look.headlight.reach;
       l.cone.x = Math.cos(aim) * DIP;
       l.cone.y = Math.sin(aim) * DIP;
+      l.color[0] = BEAM.color[0] * power;
+      l.color[1] = BEAM.color[1] * power;
+      l.color[2] = BEAM.color[2] * power;
     } else {
       l.color[0] = TAIL.color[0] * tail;
       l.color[1] = TAIL.color[1] * tail;

@@ -50,6 +50,9 @@ export const BUTTON = {
   // appended (body armour: the blast vest, sim/armour/vest.ts)
   /** Detonate (Y): held, it arms a blast vest worn — its `hold` s all along, and it goes off; let go, nothing. */
   Detonate: 1 << 15,
+  // appended (a vehicle's engine: sim/vehicles/switches.ts)
+  /** The engine (O): pressed at the wheel, it switches the vehicle's engine on or off. */
+  Engine: 1 << 16,
   // appended (the owner, 2026-10-16: hands up, sim/hands-up.ts)
   /** Hands up (J): a press raises the empty hands high, or lowers them. Only with nothing in hand. (Bit 16 is the vehicles' engine key: track/vehicle-lights.) */
   HandsUp: 1 << 17,

@@ -364,6 +364,9 @@ const VEHICLE = {
   lastSource: S,
   crash: S,
   struck: S,
+  // Its lights are seen, its engine heard, its starter too.
+  lights: B,
+  engine: B,
 } as const satisfies Own<VehicleEntity>;
 const WRECK = { def: B, age: B } as const satisfies Own<WreckEntity>;
 const SWITCH = { def: B, circuit: B } as const satisfies Own<SwitchEntity>;

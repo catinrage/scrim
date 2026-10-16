@@ -9,7 +9,9 @@
  *  - **Its tick** (the control phase, after the soldiers): seats held by nobody empty; with nobody at the wheel it
  *    rolls to a stop; it belongs to its crew's team (its placement's with nobody aboard); unmanned mounts run their
  *    cycle out and cool; its drive moves it (sim/vehicles/drive.ts), then it meets the world (collide.ts); a crash
- *    hurts, a fire burns it down (harm.ts); its crew follow their seats.
+ *    hurts, a fire burns it down (harm.ts); its crew follow their seats. Its engine off, the throttle does nothing
+ *    (switches.ts).
+ *  - **Its lights**: lit, its headlamps are a lamp the dark rule reads (switches.ts `headlampOf`).
  *  - **As a body**: a box from the floor to its height (bullets, blasts, rockets, mines) — a car's low bonnet and bed
  *    to theirs (`HullDef.sections`: sim/world/steps.ts) —, its hull's armour by the face a blow strikes (PROFILES); a
  *    box soldiers walk round and hulls collide with (LAYER.Blocker), whole.
@@ -34,7 +36,8 @@ import { collide, hullOf } from "./collide";
 import { releaseDrive } from "./drive-control";
 import { DRIVES, FIRM } from "./drive";
 import { burn, crashHarm, damageVehicle } from "./harm";
-import { VEHICLE_STATE, type GroundShare, type VehicleDef, type VehicleEntity } from "./types";
+import { headlampOf } from "./switches";
+import { VEHICLE_LIGHTS, VEHICLE_STATE, type GroundShare, type VehicleDef, type VehicleEntity } from "./types";
 import type { Known, KnownSoldier } from "../known";
 
 /** The farthest any vehicle is boarded from, centre to soldier (m): each definition's own reach is tested in `can`. */
@@ -82,6 +85,7 @@ export const VEHICLE: EntityKindDef<VehicleEntity> = {
   damage: damageVehicle,
   crew: (e) => VEHICLES.get(e.def),
   mass: (e) => VEHICLES.get(e.def).mass,
+  lamp: headlampOf,
   interact: {
     reach: BOARD_REACH,
     hold: 0,
@@ -146,6 +150,9 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
   const n = smath.hypot(e.vx, e.vy) > SUBSTEP_SPEED ? 2 : 1;
   const dt = TICK_DT / n;
   let hardest = 0;
+  // Its engine not running, the throttle asked pulls nothing (what was asked stays in the record: its brakes show).
+  const asked = e.throttle;
+  if (!e.engine) e.throttle = 0;
   for (let k = 0; k < n; k++) {
     DRIVES[def.drive.kind]!(e, def.drive, dt, groundUnder(ctx, e, def));
     e.x += e.vx * dt;
@@ -155,8 +162,10 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
       hardest = crash.speed;
       crashHarm(ctx, e, def, crash);
     }
-    if (e.dead) return;
+    if (e.dead) break;
   }
+  e.throttle = asked;
+  if (e.dead) return;
   e.crash = hardest;
   burn(ctx, e, def);
   if (e.dead) return;
@@ -219,6 +228,9 @@ function fields(def: VehicleDef, x: number, y: number, angle: number, home: numb
     lastSource: "",
     crash: 0,
     struck: [] as number[],
+    // Its lights as they always were until someone switches them; its engine off until someone starts it.
+    lights: VEHICLE_LIGHTS.Auto as VehicleEntity["lights"],
+    engine: false,
   };
 }
 

@@ -85,6 +85,8 @@ export type Action =
   // appended (chat: ui/chat/ — CS's messagemode and messagemode2): a line to everyone, a line to the side
   | "chatAll"
   | "chatTeam"
+  // appended (a vehicle's engine, sim/vehicles/switches.ts): at the wheel, the engine on and off
+  | "engine"
   // appended (hands up: sim/hands-up.ts)
   | "handsUp";
 

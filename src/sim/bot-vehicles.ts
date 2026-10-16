@@ -9,6 +9,8 @@
  * - **The wheel**: with a friend at the gun it drives from patrol point to patrol point along the bots' paths
  *   (sim/bot-nav.ts), at a sane speed slowing into its turns, backing off a moment when it is stuck against
  *   something; with nobody at the gun it climbs up to the gun itself.
+ * - **Its switches** at the wheel: its engine on (the throttle starts it; the engine key, should it be off while the
+ *   bot already presses on), its lights on after dark and off by day (F until they agree: sim/vehicles/switches.ts).
  * - **Bailing out**: once the hull burns, E — out while it can.
  * - **A pillion** (a quad's: the "hands" seat, sim/seats/hands-seat.ts) is its gun seat: a passing bot climbs on
  *   behind (E takes the wheel first; it moves back), a friend nearby comes to drive it, and it fights from the saddle
@@ -35,6 +37,7 @@ import { TICK_DT } from "./types";
 import { forwardSpeed } from "./vehicles/drive";
 import { VEHICLE_STATE, type VehicleDef, type VehicleEntity } from "./vehicles/types";
 import { driverOf, toHull, VEHICLE } from "./vehicles/vehicle";
+import { LIGHTS_FROM, lightsLit } from "./vehicles/switches";
 
 export const RIDE = {
   /** How near (m) a vehicle with its gun free must be for a passing bot to think of it; a friend's needing a driver. */
@@ -178,7 +181,7 @@ export function ride(ctx: SimContext, s: Soldier, b: BotBrain): Command | typeof
     }
     return c;
   }
-  if (seat.control === "drive") return drive(ctx, s, b, e);
+  if (seat.control === "drive") return switches(ctx, s, e, drive(ctx, s, b, e));
   if (seat.control === "hands") return pillion(s, b, e, def);
   return still(s);
 }
@@ -194,6 +197,15 @@ function pillion(s: Soldier, b: BotBrain, e: VehicleEntity, def: VehicleDef): Co
   b.rideGoal = -1;
   b.rideCooldown = RIDE.pass;
   return still(s, edge(s, BUTTON.Use));
+}
+
+/** At the wheel, its switches as `c` drives: the engine on while it presses on, the lights on after dark. */
+function switches(ctx: SimContext, s: Soldier, e: VehicleEntity, c: Command): Command {
+  let buttons = c.buttons;
+  // (A fresh press of the throttle starts it; one held from before needs the key.)
+  if (!e.engine && c.moveY !== 0 && e.throttle !== 0) buttons |= edge(s, BUTTON.Engine);
+  if (VEHICLES.get(e.def).headlight && lightsLit(ctx.state.rules, e) !== ctx.state.rules.dark >= LIGHTS_FROM) buttons |= edge(s, BUTTON.Flashlight);
+  return buttons === c.buttons ? c : { ...c, buttons };
 }
 
 /** A patrol point for the drive (another than the one it headed for). */

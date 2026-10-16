@@ -4,7 +4,8 @@
  * and its hull as the drone's feed shows its airframe — "Hull", a bar that empties as it is hurt, the share left —
  * flashing red as a blow lands, amber while it smokes, red and pulsing once it burns, with the word to get out. The
  * driver, the passengers and the gunner alike: a hull's hit points are its crew's to know (sim/field-groups.ts `hp`:
- * owner; the interest filter tells whoever sits in it), and nobody else is shown them.
+ * owner; the interest filter tells whoever sits in it), and nobody else is shown them. At the wheel, under the bar,
+ * its switches (sim/vehicles/switches.ts): the lights and the engine, on or off, with their keys.
  *
  * `vehicleHullModel` is the pure half (tests), `HullView` its DOM; it writes only what moved.
  */
@@ -14,6 +15,7 @@ import type { Known, OwnSoldier } from "../sim/known";
 import { ownThing, type SimView } from "../sim/view";
 import { VEHICLE_STATE, type VehicleEntity } from "../sim/vehicles/types";
 import { VEHICLE } from "../sim/vehicles/vehicle";
+import { lightsLit } from "../sim/vehicles/switches";
 import { fromHtml, part, replay, show, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
 
@@ -28,6 +30,14 @@ export interface VehicleHullModel {
   /** Its hit points left (0..1). */
   readonly hull: number;
   readonly state: HullState;
+  /** At the wheel, its switches (null: not at the wheel). */
+  readonly switches: VehicleSwitches | null;
+}
+
+/** A vehicle's switches as the driver's block shows them: its lights lit or not (null: it has none), its engine. */
+export interface VehicleSwitches {
+  readonly lights: boolean | null;
+  readonly engine: boolean;
 }
 
 const STATES: Readonly<Record<number, HullState>> = { [VEHICLE_STATE.Fine]: "fine", [VEHICLE_STATE.Smoking]: "smoking", [VEHICLE_STATE.Burning]: "burning" };
@@ -48,6 +58,7 @@ export function vehicleHullModel(sim: SimView, s: Readonly<OwnSoldier>): Vehicle
     seat: def.seats[s.seatIndex]?.name ?? "",
     hull: Math.max(0, Math.min(1, v.hp / Math.max(1, def.hp))),
     state: STATES[v.state] ?? "fine",
+    switches: def.seats[s.seatIndex]?.control === "drive" ? { lights: def.headlight ? lightsLit(sim.rules, v) : null, engine: v.engine } : null,
   };
 }
 
@@ -63,6 +74,10 @@ const MARKUP = /* html */ `
     <span class="hull-value"><span data-ui="value">100</span><span class="hull-unit">%</span></span>
   </div>
   <p class="hull-warn" data-ui="warn"></p>
+  <div class="hull-switches" data-ui="switches" hidden>
+    <span class="hull-switch" data-ui="lights"><kbd>F</kbd>Lights <b data-ui="lightsOn">off</b></span>
+    <span class="hull-switch" data-ui="engine"><kbd>O</kbd>Engine <b data-ui="engineOn">off</b></span>
+  </div>
 </section>`;
 
 export class HullView {
@@ -78,7 +93,7 @@ export class HullView {
   constructor(vitals: HTMLElement) {
     this.root = fromHtml(MARKUP);
     vitals.insertBefore(this.root, vitals.querySelector(".vitals-row"));
-    for (const name of ["glyph", "name", "seat", "value", "warn"]) this.p[name] = part(this.root, name);
+    for (const name of ["glyph", "name", "seat", "value", "warn", "switches", "lights", "lightsOn", "engine", "engineOn"]) this.p[name] = part(this.root, name);
     this.bar = this.root.querySelector<HTMLElement>(".hull-bar")!;
   }
 
@@ -99,8 +114,21 @@ export class HullView {
     this.w.prop(this.bar, "--fill", m.hull.toFixed(3));
     this.w.data(this.root, "state", m.state);
     this.w.text(p.warn!, WARNINGS[m.state]);
+    this.switches(m.switches);
     // Struck: the block flashes (not as a fire eats it, a little every tick).
     if (this.last >= 0 && m.hull < this.last - STRUCK) replay(this.root, "is-struck");
     this.last = m.hull;
+  }
+
+  /** The driver's switches: each its word and its state (on, off) for the look. */
+  private switches(sw: VehicleSwitches | null): void {
+    const p = this.p;
+    show(p.switches!, sw !== null);
+    if (!sw) return;
+    show(p.lights!, sw.lights !== null);
+    this.w.data(p.lights!, "on", sw.lights ? "on" : "off");
+    this.w.text(p.lightsOn!, sw.lights ? "on" : "off");
+    this.w.data(p.engine!, "on", sw.engine ? "on" : "off");
+    this.w.text(p.engineOn!, sw.engine ? "on" : "off");
   }
 }

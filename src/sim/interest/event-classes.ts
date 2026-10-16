@@ -286,6 +286,8 @@ export const EVENT_RULES: Rules = {
   // Who is away, back or gone: the roster's news, everyone's.
   presence: PUBLIC,
   vehicleHit: { to: "heard", of: (e) => [e.attackerId], at: (e, o) => put(o, e.x, e.y, e.z), sound: 45, hush: { entityId: NOBODY, attackerId: NOBODY, damage: 0, hpLeft: 0 } },
+  // A switch at the wheel: its click, a starter cranking, an engine dying — heard across a yard (cue-table: starter).
+  vehicleSwitch: { to: "heard", thing: (e) => e.entityId, of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, 0.8), sound: 40, hush: { soldierId: NOBODY } },
   vehicleState: { to: "heard", thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 1), sound: 50, hush: { entityId: NOBODY } },
   vehicleCrash: { to: "heard", thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 0.8), sound: 70, hush: { entityId: NOBODY, with: NOBODY } },
   vehicleWrecked: {

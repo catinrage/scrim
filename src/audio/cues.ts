@@ -25,7 +25,7 @@ import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
 import { reloadSounds } from "./reload-sounds";
-import { PROJECTILES, VEHICLES } from "../sim/content";
+import { PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
@@ -316,13 +316,16 @@ const HANDLERS: Handlers = {
   portalFizzle(e, w, out) {
     out.push(cue("portal", e.x, e.y, { z: e.z, variant: "fizzle", amount: e.end, local: e.owner === w.localId }));
   },
-  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio). Taking a
-  // vehicle's wheel: its starter cranking, when its look has one (the quad's).
-  seat(e, w, out) {
-    if (!e.taken || e.reason !== "took") return;
-    const def = w.defOf?.(e.entityId) ?? null;
-    if (!def || !VEHICLE_LOOKS.find(def)?.starter || VEHICLES.find(def)?.seats[e.seat]?.control !== "drive") return;
-    out.push(cue("starter", e.x, e.y, { z: 0.6, weapon: def, local: e.soldierId === w.localId }));
+  // Manning or leaving a gun (sim/seats/): its foley is the mount's look's (the emplacements' audio). A vehicle's
+  // engine is heard as it is switched on (`vehicleSwitch`), not as its wheel is taken.
+  seat: silent,
+  // A vehicle's switches (sim/vehicles/switches.ts): its lights' click; its engine's starter cranking (its look's), or
+  // the engine dying away.
+  vehicleSwitch(e, w, out) {
+    const local = e.soldierId === w.localId;
+    if (e.what === "lights") out.push(cue("flashlight", e.x, e.y, { z: 1, variant: e.on ? "on" : "off", local }));
+    else if (!e.on) out.push(cue("shutdown", e.x, e.y, { z: 0.6, weapon: e.def, local }));
+    else if (VEHICLE_LOOKS.find(e.def)?.starter) out.push(cue("starter", e.x, e.y, { z: 0.6, weapon: e.def, local }));
   },
   transit(e, w, out) {
     // Heard where it comes out; a round or a grenade quieter than a body.

@@ -69,6 +69,8 @@ export const BINDABLE = [
   // appended (chat: ui/chat/)
   "chatAll",
   "chatTeam",
+  // appended (a vehicle's engine: sim/vehicles/switches.ts)
+  "engine",
   // appended (hands up: sim/hands-up.ts)
   "handsUp",
 ] as const satisfies readonly Action[];
@@ -140,6 +142,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Chat as CS has it: U to the side (its messagemode2). CS's Y to everyone is the vest's here: I, beside U.
   chatAll: "KeyI",
   chatTeam: "KeyU",
+  // A driver's engine: O, on and off (CS has nothing on it; F at the wheel is the lights').
+  engine: "KeyO",
   // Hands up: J, beside the horn's H (which a driver needs at any moment).
   handsUp: "KeyJ",
 };

@@ -51,8 +51,8 @@ describe("the hull's health, for whoever rides in it", () => {
     expect(truck.seats).toEqual([driver.id, rider.id]);
     const served = serve(sim, [driver.id, rider.id, friend.id, foe.id]);
     served.step();
-    expect(shown(served, driver.id)).toEqual({ icon: "pickup", name: PICKUP.name, seat: "driver", hull: 1, state: "fine" });
-    expect(shown(served, rider.id)).toMatchObject({ name: PICKUP.name, seat: "passenger", hull: 1, state: "fine" });
+    expect(shown(served, driver.id)).toEqual({ icon: "pickup", name: PICKUP.name, seat: "driver", hull: 1, state: "fine", switches: { lights: false, engine: false } });
+    expect(shown(served, rider.id)).toMatchObject({ name: PICKUP.name, seat: "passenger", hull: 1, state: "fine", switches: null });
     for (const outside of [friend, foe]) {
       const client = clientOf(served, outside.id);
       expect(Object.keys(client.world.all(VEHICLE).find((v) => v.id === truck.id)!)).not.toContain("hp");
