@@ -48,6 +48,8 @@ const VERBS: Readonly<Record<string, string>> = { consume: "Using ", deploy: "Pl
  */
 export const HELD_LABELS: Readonly<Record<string, string>> = {
   "pick-lock": "Picking the lock",
+  // Cuffs taken off a friend (sim/heist/cuffs.ts), with keys or a lockpick.
+  uncuff: "Uncuffing",
   "power-off": "Cutting the power",
   "power-on": "Restoring the power",
   "switch-off": "Switching off",
