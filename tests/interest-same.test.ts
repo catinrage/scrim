@@ -374,7 +374,8 @@ describe("what a player sees and hears is what it did, whole state or filtered",
         // (And one more: a sound heard and not seen comes from its place on a metre's grid — M8b hardening —, so one at the
         // very edge of hearing may ring from there or not.)
         if (missed.length + invented.length > 2 + n * 0.05) expect({ kind, missed, invented }).toEqual({ kind, missed: [], invented: [] });
-        expect({ kind, rings: filtered.rings.filter((r) => r.kind === kind).length <= n + 1 }).toEqual({ kind, rings: true });
+        // (The count less those: what rings twice for one sound.)
+        expect({ kind, rings: filtered.rings.filter((r) => r.kind === kind).length <= n + 1 + invented.length }).toEqual({ kind, rings: true });
       }
       expect(all.feed.length).toBeGreaterThanOrEqual(c.feed);
       expect(all.rings.length).toBeGreaterThanOrEqual(c.rings ?? 1);
