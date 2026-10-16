@@ -44,6 +44,7 @@ import type { SettingsHost } from "./config/host";
 import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
+import type { ChatInbox } from "./net/chat-inbox";
 import type { DebugFacts } from "./debug-channel";
 import type { SpectatePort } from "./spectate";
 import type { DeadWatch } from "./dead-watch";
@@ -236,6 +237,9 @@ export interface ClientContext {
    * a sim stepped in the page).
    */
   readonly team?: TeamPort | null;
+  // appended (chat: client/net/chat-inbox.ts, ui/chat/)
+  /** Chat with the match's server: what the player says (Y, U), the lines it may read. Null or absent: nobody to talk to (a replay, a sim stepped in the page). */
+  readonly chat?: ChatInbox | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

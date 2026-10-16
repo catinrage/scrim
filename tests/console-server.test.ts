@@ -79,15 +79,13 @@ describe("what the server's console does to a page on it", () => {
     // (Two pages and three games built: more than the default's few seconds on a busy machine.)
   }, 30_000);
 
-  test("the server's say: a line of the HUD's feed (its words escaped) and of the scrollback", async () => {
-    const { rowHtml } = await import("../src/ui/killfeed");
+  test("the server's say: a line of everyone's chat, as Console (its words as text)", () => {
     const w = onServer("Bo");
     w.dedicated.run("say <b>gg</b> all");
     w.flush();
-    const admin = w.c.game().admin!;
-    expect([admin.saidCount, admin.since(0)]).toEqual([1, ["<b>gg</b> all"]]);
-    const row = rowHtml({ killer: "", killerTeam: -1, victim: "Server", victimTeam: -1, assister: "", assisterTeam: -1, flashAssist: false, source: "", local: false, self: false, age: 0, said: "<b>gg</b> all" }, () => null);
-    expect(row).toBe('<span class="feed-name feed-name--server">Server</span><span class="feed-said">&lt;b&gt;gg&lt;/b&gt; all</span>');
+    const chat = w.c.game().chat!;
+    expect(chat.lines.map((l) => [l.from, l.name, l.text])).toEqual([["console", "Console", "<b>gg</b> all"]]);
+    expect(w.log.some((l) => l.includes("say: <b>gg</b> all"))).toBe(true);
   });
 });
 

@@ -29,6 +29,7 @@ import type { OwnPose } from "./net/prediction";
 import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
+import type { ChatInbox } from "./net/chat-inbox";
 import type { TapeFetches } from "./net/tape-fetch";
 
 export interface SimDriver {
@@ -167,6 +168,9 @@ export interface SimDriver {
   change?(side?: number, watch?: boolean, answer?: (refused: string | null) => void): void;
   /** How the player's last ask of `change` stands (absent: it asked none, or there is nobody to ask). */
   readonly team?: TeamAsk;
+  // appended (chat: client/net/chat-inbox.ts, server/chat.ts)
+  /** Chat with the match's server: what the player says, the lines it may read. Absent: nobody to talk to (a sim stepped in the page, a replay). */
+  readonly chat?: ChatInbox;
 }
 
 /** How a player's ask to be elsewhere in the match stands (`SimDriver.team`). */

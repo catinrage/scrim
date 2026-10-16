@@ -82,8 +82,10 @@ export interface AdminHost {
   pauseMatch(): PauseWhen;
   /** The match goes on (`mp.unpause_match`): false — it was not paused, nor was a pause asked for. */
   unpauseMatch(): boolean;
-  /** The server speaks to everyone (`say`, and what it does to the match): their feed, and its log. */
+  /** The server speaks to everyone (what it does to the match): their feed, and its log. */
   say(text: string): void;
+  /** The server's console speaks in everyone's chat (`say`: "Console: …", server/chat.ts), and in its log. */
+  chat(text: string): void;
   /** Stop the server, as its terminal's Ctrl-C does: false — this host cannot stop (a test's server). */
   quit(): boolean;
   /** The text of the file of commands `name` beside the server (`exec`), or null: there is none. */

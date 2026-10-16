@@ -103,7 +103,7 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
   cmd({ id: "exec", group: "console", may: OPERATOR, args: [{ name: "file", type: "text" }], help: "Run a file of commands beside the server, a line each (server.cfg runs as it starts)." }),
   // ---- the server
   cmd({ id: "status", group: "server", may: ANYONE, args: [], help: "The server, its match and who plays: id, name, side, ping, loss (and, for its operator, their addresses)." }),
-  cmd({ id: "say", group: "server", may: OPERATOR, args: [{ name: "text", type: "text", rest: true }], help: "The server speaks to everyone: a line of their feed." }),
+  cmd({ id: "say", group: "server", may: OPERATOR, args: [{ name: "text", type: "text", rest: true }], help: "The server speaks to everyone: a line of their chat, as Console." }),
   cmd({ id: "changelevel", group: "server", may: OPERATOR, args: [{ name: "map", type: "map" }, { name: "mode", type: "mode", optional: true }], help: "A new match on that map (and mode); everyone joins it again, on the side they had.", aliases: ["map"] }),
   cmd({ id: "quit", group: "server", may: OPERATOR, args: [], help: "Stop the server: everyone is told, as when its host leaves.", aliases: ["exit"] }),
   // ---- the players

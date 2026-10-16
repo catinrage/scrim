@@ -22,7 +22,7 @@ const status: AdminRun = (c) => printStatus(c);
 const say: AdminRun = (c, [text]) => {
   const said = oneLine(String(text), 200).trim();
   if (said === "") return c.fail("say needs something to say.");
-  c.host.say(said);
+  c.host.chat(said);
   c.say(`Said: ${said}`);
 };
 
