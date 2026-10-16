@@ -132,13 +132,14 @@ describe("the rules", () => {
 });
 
 describe("what nobody may ask", () => {
-  test("what only the match's server says — away, back, gone, watching — is refused from the operator too", () => {
+  test("what only the match's server says — away, back, gone, watching, another side — is refused from the operator too", () => {
     const of: Record<string, SimAction> = {
       away: { type: "away", id: 0 },
       back: { type: "back", id: 0 },
       quit: { type: "quit", id: 0 },
       watch: { type: "watch", id: -5, name: "W", team: -1 },
       unwatch: { type: "unwatch", id: -5 },
+      leaveSide: { type: "leaveSide", id: 0 },
     };
     expect(Object.keys(of).sort()).toEqual([...SERVER_ACTIONS].sort());
     for (const action of Object.values(of)) expect(mayAct(OPERATOR, action, match("sandbox"), PLAIN)).toBe(false);

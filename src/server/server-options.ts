@@ -137,4 +137,13 @@ export interface ServerOptions {
    * one tape for the server's life, which stops when it is full.
    */
   readonly tapeEnds?: (tape: Tape, why: TapeEnd) => void;
+  // appended (the team menu: server/team-change.ts)
+  /**
+   * A client that has its seat asks for its player to be elsewhere (net/protocol.ts `TeamMessage`, CS's `jointeam` and
+   * `spectate`): to watch, or to play for `side` (a client's own word, as it came; undefined: the server's choice). Put
+   * it there — by actions on `sim`, between two ticks — and answer as `seated` does: the soldier it is from now on, that
+   * it watches (with a side; `later`: until its mode lets it in), or why not, in words its player can read (nothing
+   * done: the client is told). Absent: every change is refused.
+   */
+  readonly switched?: (seat: SeatView, sim: Sim, side: unknown, watch: boolean) => Seated;
 }

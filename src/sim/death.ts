@@ -46,14 +46,18 @@ export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
 /**
  * Death: the reload and scope stop, the body stops where it stands, the mode
  * scores it, the respawn clock starts, and the mode says what the body leaves
- * (the sandbox: the weapon in hand falls along the killing blow).
+ * (the sandbox: the weapon in hand falls along the killing blow). `switched`:
+ * its player changed sides (sim/presence.ts `leaveSide`: CS's team change) —
+ * nobody's kill, no assist, nothing scored, and the feed names nobody.
  */
-export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo): void {
+export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo, switched = false): void {
   const mode = modeOf(ctx);
   // Whose kill it is: a summon's is its master's, with the item that raised it (sim/summons/bond.ts).
   const info = creditOf(ctx.state, blow);
   // A summon is no player (sim/summons/summon.ts): its death scores for nobody, and nothing brings it back.
   const player = victim.summon === null;
+  // (A side changed: the life is counted — it is its body's —, and nobody scores it.)
+  const scored = player && !switched;
   // Out of any seat it held: its gun lets go, the seat empties (sim/seats/seats.ts); the body falls where it stood.
   leaveSeat(ctx, victim, "died");
   cancelChannel(ctx, victim);
@@ -79,10 +83,10 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
   // Its body lies where it fell, for a while (sim/summons/remains.ts: what may be raised).
   noteFall(ctx, victim, info.angle);
   // Who helped (sim/assists.ts: 41+ damage, or the flash it dies blinded by); its part in this life is over.
-  const assist = player ? assistOf(ctx, victim, info.attackerId) : null;
+  const assist = scored ? assistOf(ctx, victim, info.attackerId) : null;
   clearLedger(victim);
   // What it scores, and for whom (the sandbox: an enemy's kill, for the killer and its team; the assist).
-  if (player) mode.onKill(ctx, victim, info, ctx.state.mode.state, assist);
+  if (scored) mode.onKill(ctx, victim, info, ctx.state.mode.state, assist);
   victim.respawnTimer = player ? (respawnDelayOf(ctx, victim) ?? NO_RESPAWN) : NO_RESPAWN;
   ctx.emit("death", {
     victimId: victim.id,
@@ -96,6 +100,7 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo):
     damageType: info.type,
     ...(assist ? { assisterId: assist.id, flashAssist: assist.flash } : {}),
     ...(victim.summon ? { summon: victim.summon.item } : {}),
+    ...(switched ? { switched: true as const } : {}),
   });
   // Burning, bleeding … end with it; the whiteout and the ringing fade while it is down (sim/damage/status.ts).
   endStatusesAtDeath(ctx, victim);

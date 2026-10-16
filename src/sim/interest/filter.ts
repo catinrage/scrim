@@ -13,10 +13,12 @@
  * side one who watches watches with.
  *
  * **One who watches** — no soldier — is sent what its mode lets a watcher know (sim/teams/modes.ts `watchers`):
- * everything (a spectator: nobody's view), or what the side it watches with knows (as that side's dead watch, never
- * its rivals: sim/perception/player.ts `sideWatchView` — and never an owner's own fields of anybody). Where a watcher
- * knows a side's alone and this one names none, it is sent what anyone may know, and no more. The first time a client is asked for, it knows
- * the match as it opened and nothing since (sim/interest/knowledge.ts); `forget` drops a client that has left.
+ * everything, or what the side it watches with knows (as that side's dead watch, never its rivals:
+ * sim/perception/player.ts `sideWatchView` — and never an owner's own fields of anybody). One with no side is a
+ * spectator (CS's spectator team, where the match allows them: server/team-change.ts) and is sent everything, in
+ * every mode — nobody's view; one whose side is no team of the match is sent what anyone may know, and no more (fail
+ * closed). The first time a client is asked for, it knows the match as it opened and nothing since
+ * (sim/interest/knowledge.ts); `forget` drops a client that has left.
  *
  * `interestFilter(sim)` is that question in the shape of a match server's send-side seam (server/seat.ts
  * `ShareFilter`: a seat and the whole in, the share out), with what the server calls when a client has left:
@@ -42,7 +44,6 @@ import type { SimWhole } from "../context";
 import { newPlayerView, playerView, type PlayerView } from "../perception/player";
 import { NO_ASK, type WatchAsk } from "../perception/watch";
 import type { SimState } from "../state";
-import { watchersOf } from "../teams/modes";
 import { isTeam } from "../teams/teams";
 import { NO_TEAM } from "../types";
 import type { TickEvent } from "./events-for";
@@ -167,10 +168,11 @@ export function interestFilter<S extends SeatOf = SeatOf>(ctx?: SimWhole, exempt
       if (!state) throw new Error("interestFilter: an exempt seat is sent the whole, and none was handed in");
       return { state: state as SimState, events: whole.events as TickEvent[] };
     }
-    // One who watches with no side where a watcher knows a side's alone: nobody's eyes, and no spectator (fail closed).
-    const of = interest.ctx;
-    if (seat.watcher === true && watchersOf(of) === "side" && !isTeam(of.state, seat.side ?? NO_TEAM)) return { state: interest.lobby(), events: [] };
-    return interest.share(seat.id, seat.soldier, whole.events, seat.watch, seat.watcher === true ? (seat.side ?? NO_TEAM) : NO_TEAM);
+    // One who watches with a side that is no team of the match: nobody's eyes, and no spectator (fail closed). With no
+    // side at all it is a spectator, sent everything (see the file's comment).
+    const side = seat.watcher === true ? (seat.side ?? NO_TEAM) : NO_TEAM;
+    if (side !== NO_TEAM && !isTeam(interest.ctx.state, side)) return { state: interest.lobby(), events: [] };
+    return interest.share(seat.id, seat.soldier, whole.events, seat.watch, side);
   };
   return Object.defineProperties(filter, {
     interest: { get: () => interest },

@@ -61,7 +61,7 @@ import { placeAtSpawn } from "./soldiers";
 import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { leaveSeat } from "./seats/seats";
 import { players } from "./summons/bond";
-import { botTakes, comeBack, goAway, playerTakes, quit, unwatch, watch } from "./presence";
+import { botTakes, comeBack, goAway, leaveSide, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
 import { VEHICLES } from "./content";
 import { VEHICLES_MOST } from "./content/vehicles";
@@ -406,6 +406,8 @@ export class Sim implements SimContext {
       }
       case "setModeOptions":
         return this.retune(a.options);
+      case "leaveSide":
+        return leaveSide(this, a.id);
     }
   }
 

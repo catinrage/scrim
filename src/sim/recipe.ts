@@ -35,7 +35,7 @@ import { DEFAULT_SEED, Sim } from "./sim";
 import { gameSpawnProtection } from "./spawn-guard";
 import type { SimRules } from "./state";
 import { DEFAULT_MODE, modeById, type ModeOptions } from "./teams/modes";
-import { freeForAll, teamDef } from "./teams/teams";
+import { freeForAll, teamDef, type TeamsView } from "./teams/teams";
 import type { TeamId } from "./types";
 import { weatherSettings, type GroundState, type WeatherSettings } from "./weather-mix";
 
@@ -97,12 +97,12 @@ export interface Match {
 
 const isParsed = (map: MapDef | MapData): map is MapData => (map as MapData).def !== undefined;
 
-/** Bot `i` of team `team`'s roster (its definition's: names in the order they join, primaries dealt in turn). */
-function rosterBot(sim: Sim, team: TeamId, i: number): void {
-  const { names, primaries } = teamDef(sim.state, team).roster;
+/** Bot `i` of team `team`'s roster as it joins (its definition's: names in the order they join, primaries dealt in turn). */
+export function rosterBot(st: TeamsView, team: TeamId, i: number): JoinInit {
+  const { names, primaries } = teamDef(st, team).roster;
   const name = names[i] ?? `${names[i % names.length] ?? "Bot"} ${Math.floor(i / Math.max(1, names.length)) + 1}`;
   const primary = primaries[i % Math.max(1, primaries.length)];
-  sim.addSoldier({ name, team, isBot: true, ...(primary ? { primary } : {}) });
+  return { name, team, isBot: true, ...(primary ? { primary } : {}) };
 }
 
 /**
@@ -114,7 +114,7 @@ export function addBots(sim: Sim, bots: BotRoster): void {
   const order = [...teams.filter((t) => t !== 0), ...teams.filter((t) => t === 0)];
   const count = (t: TeamId): number => Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots[t] ?? 0)));
   const rounds = Math.max(0, ...order.map(count));
-  for (let i = 0; i < rounds; i++) for (const t of order) if (i < count(t)) rosterBot(sim, t, i);
+  for (let i = 0; i < rounds; i++) for (const t of order) if (i < count(t)) sim.addSoldier(rosterBot(sim.state, t, i));
 }
 
 /** The environment a match opens in: the options over the mode's own over the defaults (see the header). */

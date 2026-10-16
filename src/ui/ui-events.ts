@@ -391,7 +391,8 @@ export class UiEvents {
 
   private onDeath(e: SimEventMap["death"]): void {
     // Something summoned falling is no player's death: no row for it (what it killed is its master's row, as said).
-    if (e.summon !== undefined) return;
+    // (Nor a side changed: its player's leaving and coming are the feed's own lines.)
+    if (e.summon !== undefined || e.switched === true) return;
     const local = this.listener.localId;
     const entry = this.rowOf(e);
     if (e.victimKind === "soldier") this.counts.kills++;

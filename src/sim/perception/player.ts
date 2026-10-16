@@ -184,9 +184,9 @@ const NO_ASK_HERE: Readonly<WatchAsk> = { follow: -1, free: false };
 const watching: Watching = { follow: -1, free: false };
 
 /**
- * Nobody's view: no soldier and no side — one who watches with nothing kept from it (a spectator, where the mode's
- * watchers may know everything). One who watches with a side is not this, whatever the fog: it knows what its side
- * knows, and an owner's own fields of nobody.
+ * Nobody's view: no soldier and no side — one who watches with nothing kept from it (a spectator, in every mode where
+ * the match allows them). One who watches with a side is not this, whatever the fog: it knows what its side knows, and
+ * an owner's own fields of nobody.
  */
 export const nobodys = (v: Readonly<Pick<PlayerView, "id" | "team">>): boolean => v.id < 0 && v.team === NO_TEAM;
 

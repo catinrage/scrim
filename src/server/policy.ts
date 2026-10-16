@@ -4,8 +4,8 @@
  * what it may not ask for. Pure: the seat, the action and the match's mode and rules in, a verdict out
  * (server/acting.ts takes the action, or answers it refused).
  *
- * - **Nobody** asks for what only a match's server says (`SERVER_ACTIONS`: who is away, back, gone, watching), nor for
- *   a debug operation (`debug`: the poke of a harness in its own page, never a client's over a link).
+ * - **Nobody** asks for what only a match's server says (`SERVER_ACTIONS`: who is away, back, gone, watching, who changes
+ *   sides), nor for a debug operation (`debug`: the poke of a harness in its own page, never a client's over a link).
  * - **The mode's tools** (`MODE_TOOLS`: an item given, a soldier moved, the hour and the weather, a hull put down, bots
  *   put in and taken out, a body taken over) exist only where the mode has them and its rules leave them on
  *   (sim/teams/modes.ts `toolsOn`): in competitive Strike (D22) they are refused from anyone, the operator too. An
@@ -28,7 +28,7 @@ import { itemOffered } from "../sim/items/offered";
 import { isRecord } from "./checks";
 
 /** The actions a match's server alone says (sim/presence.ts, spectating): no client's, the operator's neither. */
-export const SERVER_ACTIONS: ReadonlySet<string> = new Set<ActionType>(["away", "back", "quit", "watch", "unwatch"]);
+export const SERVER_ACTIONS: ReadonlySet<string> = new Set<ActionType>(["away", "back", "quit", "watch", "unwatch", "leaveSide"]);
 
 /** The sandbox's tools as actions (docs/plan D22; `GameModeDef.tools`): none where the mode has none, whoever asks. */
 export const MODE_TOOLS: ReadonlySet<string> = new Set<string>([...TOOL_ACTIONS, "addSoldier", "removeSoldier", "takeControl"]);

@@ -95,7 +95,14 @@ export type SimAction =
    * says (`GameModeDef.retunes`: "now" — a clock that re-reads its limit; "round" — at its next round). Result: whether
    * the mode has any of them.
    */
-  | { readonly type: "setModeOptions"; readonly options: Readonly<Record<string, number>> };
+  | { readonly type: "setModeOptions"; readonly options: Readonly<Record<string, number>> }
+  // appended (choosing to spectate: a team change — server/team-change.ts; a match's server says it: nobody else may)
+  /**
+   * The player of soldier `id` leaves its side for another (CS's team change): its soldier, alive, falls where it stands
+   * — nobody's kill, nothing scored (sim/presence.ts `leaveSide`) —, and what it carried is let go of as a death lets
+   * go of it. Its body is then its mode's as a leaver's is (`quit`). False for nobody, one down already, or a summon.
+   */
+  | { readonly type: "leaveSide"; readonly id: number };
 
 export type ActionType = SimAction["type"];
 
@@ -124,6 +131,7 @@ export interface ActionResults {
   buy: string;
   refund: string;
   setModeOptions: boolean;
+  leaveSide: boolean;
 }
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
@@ -184,6 +192,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   buy: "refused",
   refund: "refused",
   setModeOptions: false,
+  leaveSide: false,
 };
 
 /**
@@ -316,6 +325,7 @@ export function cleanAction(raw: SimAction): SimAction | null {
       return typeof a.op === "string" && Array.isArray(a.args) ? { type: a.type, op: a.op, args: jsonCopy(a.args) as JsonValue[] } : null;
     case "away":
     case "back":
+    case "leaveSide":
       return id(a.id) ? { type: a.type, id: a.id } : null;
     case "quit":
       if (!id(a.id) || (a.as !== undefined && typeof a.as !== "string")) return null;

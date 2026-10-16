@@ -42,6 +42,9 @@
  *   with the state that shows it.
  * - **The clock** is the server's: slow motion and pause are requests it
  *   honours from an operator.
+ * - **The team menu**: a client that has its seat may ask for its player to
+ *   be elsewhere — to watch, or to play for a side (`team`: server/people.ts
+ *   `change`, as the host says — server/team-change.ts).
  * - **Replays**: it records the match it steps (`record`: the tape, from its
  *   first tick — src/replay/recorder.ts), or plays one back (`playback`: the
  *   ticks take the replay's inputs, and clients only watch) — with a head
@@ -620,6 +623,8 @@ export class MatchServer {
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
     else if (message.t === "watch") return watchAs(seat, message, this.clockMs);
+    // Its team menu (server/team-change.ts): to watch, or to play for a side — not while a replay plays.
+    else if (message.t === "team") return this.playing === null && this.people.change(seat, message.side, message.watch === true, this.clockMs);
     else if (message.t === "console") {
       const line = this.consoled ? consoleLine(seat, message, this.clockMs, (lines) => this.print(seat, message.seq, lines)) : null;
       if (line) this.consoled!(seat, line);

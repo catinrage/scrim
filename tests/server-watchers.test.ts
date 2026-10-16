@@ -2,7 +2,8 @@
  * Who only watches is sent what its mode lets a watcher know (D23; sim/teams/modes.ts `watchers`): in Strike, what
  * the side it watches with knows — through the eyes of the team mate it follows (sim/perception/player.ts
  * `sideWatchView`: as the side's dead watch, never its rivals) — and nothing of the other side's but what those eyes
- * see; a spectator with no side is refused there, in words. In Team Deathmatch a spectator is sent everything.
+ * see. A spectator with no side is sent everything, Strike's too (CS's spectator team, where the match allows them:
+ * mp.allow_spectators) — refused in words where it does not.
  */
 import { describe, expect, test } from "bun:test";
 import { playerView, viewSeesSoldier } from "../src/sim/perception/player";
@@ -76,13 +77,19 @@ describe("a watcher on a side", () => {
     expect([none.count, none.hears, none.all]).toEqual([0, [], false]);
   });
 
-  test("a spectator with no side is refused in Strike, in words; in Team Deathmatch it is sent everything", () => {
-    const s = held({ mode: "strike", map: "dust-yard", bots: "1v1", maxPlayers: 2, modeOptions: QUICK });
+  test("a spectator with no side is sent everything, in Strike as in Team Deathmatch — and refused in words where the match allows no spectators", () => {
+    const s = held({ mode: "strike", map: "dust-yard", bots: "1v1", maxPlayers: 2, modeOptions: QUICK, rules: { botsAi: false, allowSpectators: false } });
     const eve = s.join("Eve");
     eve.watch();
-    expect([eve.driver.waiting, eve.driver.sides?.refused]).toEqual([true, "In Strike a watcher sees what one side sees: pick the side to watch with."]);
-    eve.watch(1);
-    expect([eve.driver.watcher, eve.you]).toEqual([{ side: 1, waits: false }, -1]);
+    expect([eve.driver.waiting, eve.driver.sides?.refused]).toEqual([true, "This match allows no spectators."]);
+    s.dedicated.run("mp.allow_spectators 1");
+    eve.watch();
+    s.pass(1);
+    expect([eve.driver.watcher, eve.you, shareOf(s, "Eve").soldiers.length]).toEqual([{ side: -1, waits: false }, -1, s.dedicated.match.sim.state.soldiers.length]);
+    // With a side it names, it watches with that side, as the side's dead do.
+    const fay = s.join("Fay", "10.0.0.2");
+    fay.watch(1);
+    expect([fay.driver.watcher, fay.you]).toEqual([{ side: 1, waits: false }, -1]);
     const t = held();
     const cy = t.join("Cy");
     cy.watch();

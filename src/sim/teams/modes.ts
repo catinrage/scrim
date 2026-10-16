@@ -171,8 +171,10 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   /** For a mode whose late joiners watch: may one who is ready now come into play (a round or a match is about to begin)? Absent: never while it runs — the next match takes it. */
   joinable?(ctx: SimRead, st: S): boolean;
   /**
-   * What one who only watches may know: "all" — everything, as a casual match's spectator (absent: this) —, or
-   * "side": what the side it watches with knows, and nothing of the other's (no ghosting).
+   * What one who only watches with a side may know (a late joiner — `late` — or one who asked to watch with it): "all"
+   * — everything (absent: this) —, or "side": what that side knows, and nothing of the other's (no ghosting). A
+   * spectator with no side is sent everything whatever this says, where the match allows spectators (its rules'
+   * `allowSpectators`: server/team-change.ts).
    */
   readonly watchers?: "all" | "side";
   // appended (Strike: a mode of rounds with an economy — sim/strike/)
