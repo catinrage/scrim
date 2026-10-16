@@ -7,11 +7,12 @@
  * the status holds him (sim/damage/status.ts `isHeld`), and the cuffs are
  * what is seen on him, and whom to ask who caught whom (`owner`, `on`).
  *
- * **Taken off** (the owner, 2026-10-16): a friend of his holds E on them with a tool their restraint's action names
+ * **Taken off** (the owner, 2026-10-16): anyone but him holds E on them with a tool their restraint's action names
  * (`RestrainAction.free`: keys a second, a lockpick four; the first of them carried, in its order) — a held E
  * (sim/world/interact.ts: still, unhurt, E held all along). Done, the status ends, the cuffs go ("freed") and a `heist`
  * "freed" says who freed whom. With none of the tools E does nothing (the HUD says what it needs: ui/cuff-hints.ts);
- * he who wears them cannot reach them, and an enemy has no business with them.
+ * he who wears them cannot reach them. An enemy with keys or a lockpick frees him as well as a friend does (the
+ * owner, the same day); an enemy without one is not offered them at all (E stays with whatever else is near).
  */
 import { ITEMS } from "../content";
 import type { SimContext, SimRead } from "../context";
@@ -67,11 +68,12 @@ export function freeingTool<I extends CountedItem>(s: Carrying<I>, e: Pick<Cuffs
   return null;
 }
 
-/** May `s` work at `e`: alive, its hands its own, and whom they hold a friend of its — not itself, not an enemy. */
+/** May `s` work at `e`: alive, its hands its own, not him — a friend always (the HUD says what it needs), an enemy only with a tool that frees him. */
 function mayFree(ctx: SimRead, s: Readonly<KnownSoldier>, e: Known<CuffsEntity>): boolean {
   if (!s.alive || s.id === e.on || isHeld(s)) return false;
   const on = ctx.world.soldier(e.on);
-  return on !== undefined && on.alive && !hostile(ctx.state, s, on);
+  if (on === undefined || !on.alive) return false;
+  return !hostile(ctx.state, s, on) || freeingTool(s as Carrying<CountedItem>, e) !== null;
 }
 
 /** E held on them for the first way off `s` carries the tool for; none: E does nothing. */
