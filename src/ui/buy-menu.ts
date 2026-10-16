@@ -89,7 +89,7 @@ export class BuyMenuView {
     this.refund.addEventListener("click", () => handlers.refund());
     foot.append(this.note, this.refund);
     const hints = el("div", "buymenu-hints");
-    hints.append(keyHint(["up", "down"], "Select"), keyHint(["Enter"], "Buy"), keyHint(["R"], "Refund"), keyHint(["B"], "Close"));
+    hints.append(keyHint(["up", "down"], "Select"), keyHint(["Enter"], "Buy"), keyHint(["R"], "Rebuy"), keyHint(["Del"], "Refund"), keyHint(["B"], "Close"));
     this.root.append(head, this.tabs.root, this.list.root, foot, hints);
     mount.append(this.root);
   }
