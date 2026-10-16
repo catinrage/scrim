@@ -11,23 +11,24 @@
  * a radiator down each side, all glowing a dull red brightening to orange as it heats (anim "heat": the sim's heat,
  * client/barrels.ts); a vertical fore grip under it for the off hand; three emerald focusing coils round the core;
  * the flared EMITTER collar and its glowing LENS. Solid parts, so it reads from above in the hands and on its side
- * on the floor.
+ * on the floor. What glows emerald glows in the beam's colour in its other modes (./colours.ts: a model a colour).
  */
 import { heldMag, ON_SIDE, pistolGrip, trigger, W } from "../arsenal/rifles-kit";
 import { ball, box, P, tube } from "../model-parts";
-import type { ModelDef, PartDef } from "../model-types";
+import type { MaterialId, ModelDef, PartDef } from "../model-types";
+import { EMERALD, LASER_TINTS, type LaserColour } from "./colours";
 
 /** The bore's axis over the grip (m). */
 const Z = 0.056;
-const GLOW = "glow-laser";
 /** The cell's axis: along the top of the stock. */
 const CELL_Z = 0.084;
 
-/** A focusing coil round the core at x. */
-const coil = (x: number): PartDef => tube(x, x + 0.011, { mat: GLOW, r: 0.0205, z: Z, solid: true, bevel: 0.003 });
+/** A focusing coil round the core at x, glowing in `glow`. */
+const coil = (x: number, glow: MaterialId): PartDef => tube(x, x + 0.011, { mat: glow, r: 0.0205, z: Z, solid: true, bevel: 0.003 });
 
-export const LASER_RIFLE_MODEL: ModelDef = {
-  id: "laser-rifle",
+/** The rifle in colour `c` (./colours.ts): its lens, coils, conduit and telltale in its glow, the charge in its cell. */
+const laserRifle = (c: LaserColour): ModelDef => ({
+  id: c.model,
   anchors: {
     butt: -0.283,
     muzzle: 0.582,
@@ -43,7 +44,7 @@ export const LASER_RIFLE_MODEL: ModelDef = {
   },
   rest: ON_SIDE,
   // The cell in the off hand: a glass tube, the charge glowing in it.
-  held: heldMag(0.07, [0.06, 0.42, 0.13]),
+  held: heldMag(0.07, c.held),
   parts: [
     // The skeletal stock: a spine up to the cell's cradle, a frame raking down from the grip to the butt (the gap
     // between them its thumbhole), the rubber pad joining them.
@@ -54,13 +55,13 @@ export const LASER_RIFLE_MODEL: ModelDef = {
     // The energy cell on top of the stock, in its two clamps: the glass, its steel caps.
     box(-0.222, -0.206, { mat: "black", w: 0.019, h: 0.01, z: CELL_Z - 0.006, bevel: 0.004 }),
     box(-0.1, -0.084, { mat: "black", w: 0.019, h: 0.01, z: CELL_Z - 0.006, bevel: 0.004 }),
-    tube(-0.232, -0.074, { mat: "laser-cell", r: 0.0128, z: CELL_Z, solid: true, bevel: 0.004, anim: "mag" }),
+    tube(-0.232, -0.074, { mat: c.cell, r: 0.0128, z: CELL_Z, solid: true, bevel: 0.004, anim: "mag" }),
     tube(-0.24, -0.228, { mat: "steel", r: 0.0138, z: CELL_Z, solid: true, bevel: 0.003, anim: "mag" }),
     tube(-0.078, -0.066, { mat: "steel", r: 0.0138, z: CELL_Z, solid: true, bevel: 0.003, anim: "mag" }),
     // The receiver, a pale alloy panel down each flank, and the conduit along its spine carrying the charge forward.
     box(-0.03, 0.205, { mat: "graphite", w: 0.03, w1: 0.027, h: 0.033, h1: 0.029, z: Z, bevel: 0.014 }),
     box(0.012, 0.19, { mat: "paint-grey", w: 0.0308, w1: 0.0278, h: 0.011, h1: 0.009, z: Z - 0.008, bevel: 0.004 }),
-    box(-0.05, 0.2, { mat: GLOW, w: 0.0032, h: 0.0024, z: Z + 0.032, bevel: 0.0012 }),
+    box(-0.05, 0.2, { mat: c.glow, w: 0.0032, h: 0.0024, z: Z + 0.032, bevel: 0.0012 }),
     // The grip, its guard and the trigger.
     ...pistolGrip(0, { top: 0.024, len: 0.09, rake: 0.28, w: 0.0138, depth: 0.018, mat: "rubber", stipple: true }),
     box(0.004, 0.064, { mat: "black", w: 0.0052, h: 0.0024, z: -0.007, bevel: 0.0012 }),
@@ -77,15 +78,20 @@ export const LASER_RIFLE_MODEL: ModelDef = {
     box(0.255, 0.29, { mat: "rubber", w: 0.0118, h: 0.036, z: Z - 0.072, bevel: 0.009, turn: { pitch: 0.12 } }),
     // The core forward of the shroud, and its three focusing coils.
     tube(0.44, 0.54, { mat: "black", r: 0.0165, z: Z, solid: true, bevel: 0.003 }),
-    coil(0.455),
-    coil(0.483),
-    coil(0.511),
+    coil(0.455, c.glow),
+    coil(0.483, c.glow),
+    coil(0.511, c.glow),
     // The emitter: its flared collar, and the lens glowing in its mouth.
     tube(0.535, 0.574, { mat: "black", r: 0.0245, r1: 0.029, z: Z, solid: true, bevel: 0.004 }),
-    ball(P(0.572, 0, Z), { mat: GLOW, r: 0.011, ry: 0.0205, rz: 0.0205 }),
+    ball(P(0.572, 0, Z), { mat: c.glow, r: 0.011, ry: 0.0205, rz: 0.0205 }),
     // The charge's telltale on the left of the receiver.
-    ball(P(0.02, -0.0305, Z + 0.012), { mat: GLOW, r: 0.0042 }),
+    ball(P(0.02, -0.0305, Z + 0.012), { mat: c.glow, r: 0.0042 }),
   ],
-};
+});
+
+export const LASER_RIFLE_MODEL: ModelDef = laserRifle(EMERALD);
 
 export const LASER_MODELS: readonly ModelDef[] = [LASER_RIFLE_MODEL];
+
+/** The rifle in each of its other colours (appended after the rest: client/looks/models.ts). */
+export const LASER_COLOUR_MODELS: readonly ModelDef[] = LASER_TINTS.map(laserRifle);
