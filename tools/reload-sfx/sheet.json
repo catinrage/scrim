@@ -1,0 +1,2336 @@
+{
+  "clips": [
+    {
+      "id": "foley-start",
+      "seconds": 0.8,
+      "prompt": "a soldier tilting a rifle to reload: sling buckle and gear rattle, soft fabric rustle, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "foley-pouch",
+      "seconds": 0.7,
+      "prompt": "a tactical nylon pouch flap opened and a magazine drawn out, soft velcro rip and fabric slide, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-poly-mag-out",
+      "seconds": 0.6,
+      "prompt": "polymer pistol magazine release button click, the magazine sliding out of the grip, light plastic and steel, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-poly-mag-in",
+      "seconds": 0.5,
+      "prompt": "polymer pistol magazine slapped into the grip, crisp plastic click as it locks, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-poly-slide-back",
+      "seconds": 0.5,
+      "prompt": "polymer pistol slide pulled back to the rear stop, short metallic scrape ending in a click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-poly-slide-release",
+      "seconds": 0.5,
+      "prompt": "polymer pistol slide snapping forward into battery, one sharp light metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-steel-mag-out",
+      "seconds": 0.6,
+      "prompt": "all-steel pistol magazine release click, heavy steel magazine sliding out of the grip, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-steel-mag-in",
+      "seconds": 0.5,
+      "prompt": "steel pistol magazine seated hard into the grip, solid metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-steel-slide-back",
+      "seconds": 0.5,
+      "prompt": "heavy steel pistol slide racked back against its spring, deep metallic scrape and stop, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pistol-steel-slide-release",
+      "seconds": 0.5,
+      "prompt": "heavy steel pistol slide slamming forward into battery, sharp solid metal clack with a short ring, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "revolver-open",
+      "seconds": 0.6,
+      "prompt": "revolver cylinder latch pushed and the cylinder swung out on its crane, ratchety metal click and swing, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "revolver-eject",
+      "seconds": 0.7,
+      "prompt": "revolver ejector rod slapped, six empty brass cases sliding out of the cylinder together, metallic shuck, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "revolver-load",
+      "seconds": 0.6,
+      "prompt": "speedloader dropping six cartridges into a revolver cylinder, quick clustered brass clicks, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "revolver-close",
+      "seconds": 0.5,
+      "prompt": "revolver cylinder flicked shut and locking, one crisp heavy metallic snap, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "smg-mag-out",
+      "seconds": 0.6,
+      "prompt": "submachine gun magazine release click, stamped steel magazine pulled out of the well, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "smg-mag-in",
+      "seconds": 0.5,
+      "prompt": "submachine gun magazine pushed into the well and locking, firm metallic click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "smg-handle-back",
+      "seconds": 0.5,
+      "prompt": "submachine gun cocking handle yanked back and locked open, short light metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "smg-handle-release",
+      "seconds": 0.5,
+      "prompt": "submachine gun bolt slapped forward, sharp light metallic slam with a spring twang, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "p90-mag-out",
+      "seconds": 0.6,
+      "prompt": "translucent polymer top-mounted magazine unlatched and lifted off a bullpup gun, plastic click and slide, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "p90-mag-in",
+      "seconds": 0.6,
+      "prompt": "long polymer magazine laid on top of a bullpup gun and pressed down until it latches, plastic snap, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ar-mag-out",
+      "seconds": 0.6,
+      "prompt": "M4 rifle magazine release button click, aluminium magazine sliding out of the magwell, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ar-mag-in",
+      "seconds": 0.5,
+      "prompt": "aluminium rifle magazine slammed into an M4 magwell, crisp latching click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ar-handle-back",
+      "seconds": 0.5,
+      "prompt": "M4 rifle charging handle pulled to the rear, bolt carrier hitting the stop, short metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ar-handle-release",
+      "seconds": 0.6,
+      "prompt": "M4 rifle bolt carrier released and slamming home, sharp metallic slam with a spring ring, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ak-mag-out",
+      "seconds": 0.7,
+      "prompt": "AK-47 paddle release pressed and the steel magazine rocked forward out of the receiver, heavy rattle, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ak-mag-in",
+      "seconds": 0.6,
+      "prompt": "AK-47 steel magazine hooked in front and rocked back into the receiver, loud clunky metallic latch, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ak-handle-back",
+      "seconds": 0.5,
+      "prompt": "AK-47 side charging handle racked hard to the rear, loud rattly steel clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ak-handle-release",
+      "seconds": 0.6,
+      "prompt": "AK-47 bolt carrier slamming forward, loud loose rattly steel slam, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "battle-mag-out",
+      "seconds": 0.6,
+      "prompt": "heavy steel battle rifle magazine released and pulled out of the magwell, solid metal click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "battle-mag-in",
+      "seconds": 0.6,
+      "prompt": "heavy steel twenty round rifle magazine rocked into the magwell, deep solid latching clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "battle-handle-back",
+      "seconds": 0.5,
+      "prompt": "heavy roller-delayed rifle cocking lever pulled back and locked in its notch, solid steel clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "battle-handle-release",
+      "seconds": 0.6,
+      "prompt": "heavy rifle cocking lever slapped down, bolt slamming forward, loud deep metallic slam, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "sniper-mag-out",
+      "seconds": 0.6,
+      "prompt": "bolt-action sniper rifle box magazine release click, steel magazine pulled out, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "sniper-mag-in",
+      "seconds": 0.5,
+      "prompt": "sniper rifle box magazine pushed into the stock until it latches, firm metallic click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "bolt-up",
+      "seconds": 0.5,
+      "prompt": "bolt-action rifle bolt handle lifted, short dry metallic click as the lugs unlock, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "bolt-back",
+      "seconds": 0.5,
+      "prompt": "bolt-action rifle bolt drawn back to the rear stop, smooth metallic slide ending in a clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "bolt-forward",
+      "seconds": 0.5,
+      "prompt": "bolt-action rifle bolt pushed forward chambering a round, smooth metallic slide ending in a clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "bolt-down",
+      "seconds": 0.5,
+      "prompt": "bolt-action rifle bolt handle pressed down and locked, short solid metallic click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "garand-clip-in",
+      "seconds": 0.6,
+      "prompt": "M1 Garand en-bloc clip of eight rounds thumbed down into the receiver, steel clip clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "garand-oprod-back",
+      "seconds": 0.5,
+      "prompt": "M1 Garand operating rod handle pulled back, heavy steel clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "garand-oprod-release",
+      "seconds": 0.6,
+      "prompt": "M1 Garand bolt slamming forward, loud heavy steel slam with a short ring, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "shell-insert",
+      "seconds": 0.5,
+      "prompt": "a 12 gauge shotgun shell thumbed into the tube magazine, plastic hull click past the shell latch, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pump-back",
+      "seconds": 0.5,
+      "prompt": "pump-action shotgun fore-end racked back, chunky metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "pump-forward",
+      "seconds": 0.5,
+      "prompt": "pump-action shotgun fore-end pushed forward closing the action, sharp chunky metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "mg-cover-open",
+      "seconds": 0.7,
+      "prompt": "light machine gun feed cover latch released and the cover flipped up, heavy steel clack and spring, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "mg-box-off",
+      "seconds": 0.7,
+      "prompt": "a plastic ammunition box pulled off a light machine gun, belt links dragging and rattling, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "mg-box-on",
+      "seconds": 0.6,
+      "prompt": "a full ammunition box clipped onto a light machine gun, solid plastic and steel latch, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "mg-belt-lay",
+      "seconds": 0.8,
+      "prompt": "a linked ammunition belt laid into a machine gun feed tray, metallic link rattle, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "mg-cover-slam",
+      "seconds": 0.6,
+      "prompt": "light machine gun feed cover slammed shut and latched, loud heavy steel slam, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "minigun-chute-unlatch",
+      "seconds": 0.7,
+      "prompt": "a minigun feed chute coupling unlatched from the delinker, heavy steel lever and clunk, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ammo-can-off",
+      "seconds": 0.8,
+      "prompt": "a heavy steel ammunition can unclipped and lifted off a gun mount, deep metal clank and belt rattle, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "ammo-can-on",
+      "seconds": 0.7,
+      "prompt": "a full steel ammunition can set down hard and clamped onto a gun mount, heavy metal thunk, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "minigun-chute-latch",
+      "seconds": 0.6,
+      "prompt": "a minigun feed chute coupling snapped onto the delinker and locked, heavy steel latch clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m2-cover-open",
+      "seconds": 0.7,
+      "prompt": "a .50 calibre heavy machine gun top cover unlatched and swung up, big heavy steel clank, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m2-cover-slam",
+      "seconds": 0.7,
+      "prompt": "a .50 calibre heavy machine gun top cover slammed shut, very heavy steel slam, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m2-handle-back",
+      "seconds": 0.6,
+      "prompt": "a .50 calibre heavy machine gun charging handle hauled back, very heavy steel clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m2-handle-release",
+      "seconds": 0.7,
+      "prompt": "a .50 calibre heavy machine gun bolt slamming forward, massive steel slam with a ring, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "rpg-rocket-draw",
+      "seconds": 0.8,
+      "prompt": "an RPG rocket pulled out of a canvas backpack, canvas rustle and a metal tube bumping, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "rpg-rocket-slide",
+      "seconds": 0.6,
+      "prompt": "an RPG warhead's tail slid into the launcher tube, hollow steel scrape, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "rpg-rocket-seat",
+      "seconds": 0.5,
+      "prompt": "an RPG rocket seated in the launcher tube, hollow metallic thunk, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "rpg-hammer",
+      "seconds": 0.5,
+      "prompt": "a rocket launcher hammer thumbed back and cocked, heavy single steel click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m32-open",
+      "seconds": 0.7,
+      "prompt": "a revolver grenade launcher's big cylinder unlatched and swung open against its spring, heavy ratchet, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m32-round-in",
+      "seconds": 0.5,
+      "prompt": "a 40 mm grenade round pushed into a launcher chamber, hollow metallic thunk, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "m32-close",
+      "seconds": 0.6,
+      "prompt": "a revolver grenade launcher's cylinder swung shut and latched, heavy metallic clack, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "crate-open",
+      "seconds": 0.8,
+      "prompt": "a wooden ammunition crate lid with steel latches flipped open, wood knock and latch clicks, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "crate-shells",
+      "seconds": 0.9,
+      "prompt": "two mortar shells laid into a wooden crate, heavy steel bodies knocking on wood, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "crate-close",
+      "seconds": 0.7,
+      "prompt": "a wooden ammunition crate lid dropped shut and latched, wood thump and steel latch, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "can-lift",
+      "seconds": 0.7,
+      "prompt": "a half-full metal jerry can lifted off a belt hook, fuel sloshing inside, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "fuel-pour",
+      "seconds": 1.4,
+      "prompt": "fuel poured from a jerry can spout into a small tank, liquid glugging, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "can-stow",
+      "seconds": 0.6,
+      "prompt": "a metal jerry can hung back on a belt, hollow metal knock and a slosh, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "chainsaw-pull-start",
+      "seconds": 1.5,
+      "prompt": "a chainsaw starter cord ripped hard, the engine sputtering and catching to a rough idle, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "flame-valve-close",
+      "seconds": 0.7,
+      "prompt": "a flamethrower fuel valve wheel turned shut, metal squeak and a short gas hiss, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "flame-coupling-off",
+      "seconds": 0.7,
+      "prompt": "a high-pressure fuel hose coupling snapped off, metal clack and a short pressurised hiss, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "flame-coupling-on",
+      "seconds": 0.6,
+      "prompt": "a high-pressure fuel hose coupling pushed on and locked, solid metal snap, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "flame-valve-open",
+      "seconds": 0.8,
+      "prompt": "a flamethrower fuel valve opened with a clack, pressurised gas hiss and a small igniter click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "taser-cart-off",
+      "seconds": 0.5,
+      "prompt": "a plastic taser cartridge squeezed at its release tabs and pulled off, light plastic click, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "taser-cart-on",
+      "seconds": 0.5,
+      "prompt": "a plastic taser cartridge pushed onto the front of a stun gun, crisp plastic snap, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "laser-cell-out",
+      "seconds": 0.7,
+      "prompt": "a glowing glass energy cell unclamped and lifted out of a sci-fi rifle, metal clamp click and an electric fizz, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "laser-cell-in",
+      "seconds": 0.7,
+      "prompt": "a glass energy cell pressed into a sci-fi rifle's clamps, metal snap and a rising electric hum, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "laser-charge",
+      "seconds": 0.8,
+      "prompt": "a sci-fi rifle charging lever pulled and released, metallic clack and a short rising electronic whine, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "sun-cell-out",
+      "seconds": 0.7,
+      "prompt": "a brass and crystal power cell unlatched and lifted from an ornate rifle, brass click and a soft glassy chime, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "sun-cell-in",
+      "seconds": 0.8,
+      "prompt": "a crystal power cell set into a brass rifle cradle and locked, brass clack and a warm shimmering chime, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    },
+    {
+      "id": "sun-charge",
+      "seconds": 0.8,
+      "prompt": "an ornate brass rifle lever pulled and released, brass clack and a warm rising tone, close-mic foley, dry studio recording, single event starting immediately, no music, no voice, no reverb"
+    }
+  ],
+  "items": [
+    {
+      "item": "sidearm",
+      "kind": "mag",
+      "time": 1.8,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.018,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.45,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.081,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.18,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.252,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "glock-18",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "usp-s",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "p2000",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "p250",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "five-seven",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-polymer",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-poly-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-poly-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-poly-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-poly-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "cz75-auto",
+      "kind": "mag",
+      "time": 2.7,
+      "group": "pistol-steel",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.027,
+          "clip": "pistol-steel-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.675,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.122,
+          "clip": "pistol-steel-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.27,
+          "clip": "pistol-steel-slide-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.378,
+          "clip": "pistol-steel-slide-release"
+        }
+      ]
+    },
+    {
+      "item": "deagle",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "pistol-deagle",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.022,
+          "clip": "pistol-steel-mag-out",
+          "gain": 1.15
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "pistol-steel-mag-in",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.22,
+          "clip": "pistol-steel-slide-back",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "pistol-steel-slide-release",
+          "gain": 1.15
+        }
+      ]
+    },
+    {
+      "item": "tec-9",
+      "kind": "mag",
+      "time": 2.5,
+      "group": "pistol-tec9",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.025,
+          "clip": "pistol-steel-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.625,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.113,
+          "clip": "pistol-steel-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.35,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "r8-revolver",
+      "kind": "mag",
+      "time": 2.3,
+      "group": "revolver",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0.115,
+          "clip": "revolver-open"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0,
+          "clip": "revolver-eject"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.575,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.046,
+          "clip": "revolver-load"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.023,
+          "clip": "revolver-close"
+        }
+      ]
+    },
+    {
+      "item": "mac10",
+      "kind": "mag",
+      "time": 2.6,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.026,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.65,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.117,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.26,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.364,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "mp9",
+      "kind": "mag",
+      "time": 2.1,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.021,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.525,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.095,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.21,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.294,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "mp7",
+      "kind": "mag",
+      "time": 3.1,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.031,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.775,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.14,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.31,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.434,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "mp5sd",
+      "kind": "mag",
+      "time": 3,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.03,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.75,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.135,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.3,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.42,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "ump45",
+      "kind": "mag",
+      "time": 3.5,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.035,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.875,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.158,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.35,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.49,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "bizon",
+      "kind": "mag",
+      "time": 2.4,
+      "group": "smg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.024,
+          "clip": "smg-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.6,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.108,
+          "clip": "smg-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.24,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.336,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "p90",
+      "kind": "mag",
+      "time": 3.3,
+      "group": "smg-p90",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.033,
+          "clip": "p90-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.825,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.149,
+          "clip": "p90-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.33,
+          "clip": "smg-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.462,
+          "clip": "smg-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "carbine",
+      "kind": "mag",
+      "time": 2.4,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.024,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.6,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.108,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.24,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.336,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "m4a4",
+      "kind": "mag",
+      "time": 3.1,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.031,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.775,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.14,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.31,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.434,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "m4a1s",
+      "kind": "mag",
+      "time": 3.1,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.031,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.775,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.14,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.31,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.434,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "famas",
+      "kind": "mag",
+      "time": 3.3,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.033,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.825,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.149,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.33,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.462,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "aug",
+      "kind": "mag",
+      "time": 3.8,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.038,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.95,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.171,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.38,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.532,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "f2000",
+      "kind": "mag",
+      "time": 2.9,
+      "group": "rifle-ar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.029,
+          "clip": "ar-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.725,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.131,
+          "clip": "ar-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.29,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.406,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "ak47",
+      "kind": "mag",
+      "time": 2.45,
+      "group": "rifle-ak",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.025,
+          "clip": "ak-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.613,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.11,
+          "clip": "ak-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.269,
+          "clip": "ak-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.343,
+          "clip": "ak-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "galil",
+      "kind": "mag",
+      "time": 3,
+      "group": "rifle-ak",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.03,
+          "clip": "ak-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.75,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.135,
+          "clip": "ak-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.33,
+          "clip": "ak-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.42,
+          "clip": "ak-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "sg553",
+      "kind": "mag",
+      "time": 2.8,
+      "group": "rifle-ak",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.028,
+          "clip": "ak-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.7,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.126,
+          "clip": "ak-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "ak-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.392,
+          "clip": "ak-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "g3sg1",
+      "kind": "mag",
+      "time": 4.7,
+      "group": "sniper-auto",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.047,
+          "clip": "battle-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 1.175,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.212,
+          "clip": "battle-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.47,
+          "clip": "battle-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.658,
+          "clip": "battle-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "scar20",
+      "kind": "mag",
+      "time": 3.1,
+      "group": "sniper-auto",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.031,
+          "clip": "battle-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.775,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.14,
+          "clip": "battle-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.31,
+          "clip": "battle-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.434,
+          "clip": "battle-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "longshot",
+      "kind": "mag",
+      "time": 3.2,
+      "group": "sniper-bolt",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.032,
+          "clip": "sniper-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.8,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.144,
+          "clip": "sniper-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.224,
+          "clip": "bolt-up"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.352,
+          "clip": "bolt-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.448,
+          "clip": "bolt-forward"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.512,
+          "clip": "bolt-down"
+        }
+      ]
+    },
+    {
+      "item": "ssg08",
+      "kind": "mag",
+      "time": 3.7,
+      "group": "sniper-bolt",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.037,
+          "clip": "sniper-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.925,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.167,
+          "clip": "sniper-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.259,
+          "clip": "bolt-up"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.407,
+          "clip": "bolt-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.518,
+          "clip": "bolt-forward"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.592,
+          "clip": "bolt-down"
+        }
+      ]
+    },
+    {
+      "item": "awp",
+      "kind": "mag",
+      "time": 3.7,
+      "group": "sniper-awp",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.037,
+          "clip": "sniper-mag-out",
+          "gain": 1.15
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.925,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.167,
+          "clip": "sniper-mag-in",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.259,
+          "clip": "bolt-up",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.407,
+          "clip": "bolt-back",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.518,
+          "clip": "bolt-forward",
+          "gain": 1.15
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.592,
+          "clip": "bolt-down",
+          "gain": 1.15
+        }
+      ]
+    },
+    {
+      "item": "garand",
+      "kind": "mag",
+      "time": 2.2,
+      "group": "rifle-garand",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.55,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.099,
+          "clip": "garand-clip-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.242,
+          "clip": "garand-oprod-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.308,
+          "clip": "garand-oprod-release"
+        }
+      ]
+    },
+    {
+      "item": "scattergun",
+      "kind": "shell",
+      "time": 1.05,
+      "group": "shotgun-pump",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.2,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "shell",
+          "offset": 0,
+          "clip": "shell-insert"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.11,
+          "clip": "pump-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "pump-forward"
+        }
+      ]
+    },
+    {
+      "item": "nova",
+      "kind": "shell",
+      "time": 1.1,
+      "group": "shotgun-pump",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.2,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "shell",
+          "offset": 0,
+          "clip": "shell-insert"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.11,
+          "clip": "pump-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "pump-forward"
+        }
+      ]
+    },
+    {
+      "item": "sawedoff",
+      "kind": "shell",
+      "time": 1.15,
+      "group": "shotgun-pump",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.2,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "shell",
+          "offset": 0,
+          "clip": "shell-insert"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.11,
+          "clip": "pump-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "pump-forward"
+        }
+      ]
+    },
+    {
+      "item": "xm1014",
+      "kind": "shell",
+      "time": 1.05,
+      "group": "shotgun-semi",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.2,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "shell",
+          "offset": 0,
+          "clip": "shell-insert"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.11,
+          "clip": "ar-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "ar-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "mag7",
+      "kind": "mag",
+      "time": 2.5,
+      "group": "shotgun-mag",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.025,
+          "clip": "battle-mag-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.625,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.113,
+          "clip": "battle-mag-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.25,
+          "clip": "pump-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.35,
+          "clip": "pump-forward"
+        }
+      ]
+    },
+    {
+      "item": "m249",
+      "kind": "mag",
+      "time": 5.7,
+      "group": "mg-belt",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.342,
+          "clip": "mg-cover-open"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0,
+          "clip": "mg-box-off"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.912,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.114,
+          "clip": "mg-box-on"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.456,
+          "clip": "mg-belt-lay"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0,
+          "clip": "mg-cover-slam"
+        }
+      ]
+    },
+    {
+      "item": "negev",
+      "kind": "mag",
+      "time": 5.7,
+      "group": "mg-belt",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.342,
+          "clip": "mg-cover-open"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0,
+          "clip": "mg-box-off"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.912,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.114,
+          "clip": "mg-box-on"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.456,
+          "clip": "mg-belt-lay"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0,
+          "clip": "mg-cover-slam"
+        }
+      ]
+    },
+    {
+      "item": "m134",
+      "kind": "mag",
+      "time": 6,
+      "group": "minigun",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.36,
+          "clip": "minigun-chute-unlatch"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.18,
+          "clip": "ammo-can-off"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.3,
+          "clip": "ammo-can-on"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.66,
+          "clip": "mg-belt-lay"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0,
+          "clip": "minigun-chute-latch"
+        }
+      ]
+    },
+    {
+      "item": "m2",
+      "kind": "mag",
+      "time": 7,
+      "group": "mg-m2",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "m2-cover-open"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0,
+          "clip": "ammo-can-off"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0,
+          "clip": "ammo-can-on"
+        },
+        {
+          "stage": "magIn",
+          "offset": 1.071,
+          "clip": "mg-belt-lay",
+          "gain": 1.2
+        },
+        {
+          "stage": "bolt",
+          "offset": 0,
+          "clip": "m2-cover-slam"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.385,
+          "clip": "m2-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.77,
+          "clip": "m2-handle-release"
+        },
+        {
+          "stage": "bolt",
+          "offset": 1.155,
+          "clip": "m2-handle-back"
+        },
+        {
+          "stage": "bolt",
+          "offset": 1.494,
+          "clip": "m2-handle-release"
+        }
+      ]
+    },
+    {
+      "item": "rpg7",
+      "kind": "mag",
+      "time": 3,
+      "group": "launcher-rpg",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.3,
+          "clip": "rpg-rocket-draw"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.33,
+          "clip": "rpg-rocket-slide"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.57,
+          "clip": "rpg-rocket-seat"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.21,
+          "clip": "rpg-hammer"
+        }
+      ]
+    },
+    {
+      "item": "m32",
+      "kind": "shell",
+      "time": 1.65,
+      "group": "launcher-m32",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.15,
+          "clip": "m32-open"
+        },
+        {
+          "stage": "start",
+          "offset": 0.4,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "shell",
+          "offset": 0,
+          "clip": "m32-round-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.05,
+          "clip": "m32-close"
+        }
+      ]
+    },
+    {
+      "item": "m252",
+      "kind": "mag",
+      "time": 6,
+      "group": "mortar",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "crate-open"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0,
+          "clip": "crate-shells"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0,
+          "clip": "crate-close"
+        }
+      ]
+    },
+    {
+      "item": "chainsaw",
+      "kind": "mag",
+      "time": 3.2,
+      "group": "chainsaw",
+      "events": [
+        {
+          "stage": "magOut",
+          "offset": 0.128,
+          "clip": "can-lift"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0,
+          "clip": "fuel-pour"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.032,
+          "clip": "can-stow",
+          "gain": 0.8
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.16,
+          "clip": "chainsaw-pull-start"
+        }
+      ]
+    },
+    {
+      "item": "flamethrower",
+      "kind": "mag",
+      "time": 5.5,
+      "group": "flamethrower",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0.33,
+          "clip": "flame-valve-close"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.33,
+          "clip": "flame-coupling-off"
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.44,
+          "clip": "flame-coupling-on"
+        },
+        {
+          "stage": "magIn",
+          "offset": 2.09,
+          "clip": "flame-valve-open"
+        }
+      ]
+    },
+    {
+      "item": "taser",
+      "kind": "mag",
+      "time": 2,
+      "group": "taser",
+      "events": [
+        {
+          "stage": "magOut",
+          "offset": 0.02,
+          "clip": "taser-cart-off"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.54,
+          "clip": "foley-pouch",
+          "gain": 0.5
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.58,
+          "clip": "taser-cart-on"
+        }
+      ]
+    },
+    {
+      "item": "laser-rifle",
+      "kind": "mag",
+      "time": 2.6,
+      "group": "laser-rifle",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "start",
+          "offset": 0.416,
+          "clip": "laser-cell-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.52,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.429,
+          "clip": "laser-cell-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.208,
+          "clip": "laser-charge"
+        }
+      ]
+    },
+    {
+      "item": "sunlance",
+      "kind": "mag",
+      "time": 2.8,
+      "group": "sunlance",
+      "events": [
+        {
+          "stage": "start",
+          "offset": 0,
+          "clip": "foley-start",
+          "gain": 0.5
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.028,
+          "clip": "sun-cell-out"
+        },
+        {
+          "stage": "magOut",
+          "offset": 0.7,
+          "clip": "foley-pouch",
+          "gain": 0.6
+        },
+        {
+          "stage": "magIn",
+          "offset": 0.126,
+          "clip": "sun-cell-in"
+        },
+        {
+          "stage": "bolt",
+          "offset": 0.28,
+          "clip": "sun-charge"
+        }
+      ]
+    }
+  ]
+}
