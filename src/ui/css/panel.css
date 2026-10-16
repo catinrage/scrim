@@ -298,6 +298,70 @@
   color: #ff8a8a;
 }
 
+/* A section's tables: one, or a free-for-all's rows in two columns side by side (ui/scoreboard.ts scoreLayout). */
+.score-tables {
+  display: grid;
+  grid-template-columns: repeat(var(--score-columns, 1), 1fr);
+  column-gap: 1.6rem;
+  align-items: start;
+}
+
+/* A big match (up to 64: sim/recipe.ts) on one screen, never scrolled (Tab holds the board, it takes no pointer):
+   rows compact past a dozen to a column, dense past twenty — the same print, tighter; the board wider for its columns. */
+.scoreboard[data-density="compact"],
+.scoreboard[data-density="dense"] {
+  width: min(64rem, 96vw);
+  max-height: calc(100vh - 2rem);
+  padding: 1.2rem 1.8rem 1rem;
+  overflow: hidden;
+}
+
+.scoreboard[data-density="compact"] .score-head,
+.scoreboard[data-density="dense"] .score-head {
+  margin-bottom: 0.7rem;
+}
+
+.scoreboard[data-density="compact"] .score-table {
+  font-size: 0.8rem;
+}
+
+.scoreboard[data-density="compact"] .score-table td {
+  padding: 0.22rem 0.4rem;
+}
+
+.scoreboard[data-density="dense"] .score-table {
+  margin-top: 0.3rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+}
+
+.scoreboard[data-density="dense"] .score-table th {
+  padding: 0.15rem 0.4rem;
+}
+
+.scoreboard[data-density="dense"] .score-table td {
+  padding: 0.07rem 0.4rem;
+  line-height: 1.25;
+}
+
+.scoreboard[data-density="dense"] .score-tag {
+  padding: 0 0.3rem;
+  font-size: max(7px, 0.5rem);
+}
+
+.scoreboard[data-density="dense"] .score-team-total {
+  font-size: 1.5rem;
+}
+
+.scoreboard[data-density="dense"] .score-foot {
+  margin-top: 0.5rem;
+}
+
+#ui.has-panel .scoreboard[data-density="compact"],
+#ui.has-panel .scoreboard[data-density="dense"] {
+  width: min(64rem, calc(100% - var(--panel-w) - 2 * var(--gutter)));
+}
+
 .score-foot {
   margin: 1.2rem 0 0;
   font-size: 0.66rem;
