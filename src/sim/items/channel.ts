@@ -42,8 +42,8 @@ export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonl
 /** A channel still running this tick. */
 export const RUNNING = "running";
 
-/** Why a channel was broken short (the `busy` event's `reason`): its button let go, a run, a blow. */
-export type ChannelBreak = "released" | "moved" | "hurt";
+/** Why a channel was broken short (the `busy` event's `reason`): its button let go, a run, a blow — or whom it was on got away (cuffs: sim/items/restrain.ts). */
+export type ChannelBreak = "released" | "moved" | "hurt" | "slipped";
 
 /**
  * Begin a channel of `time` seconds on item `it` (null: on no item — a held E with bare hands,

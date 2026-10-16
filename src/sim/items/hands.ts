@@ -34,6 +34,7 @@ import { behaviourOf, behaviourOfKind, type ButtonState } from "./behaviours";
 import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
 import { finishHold, keepHold } from "../world/interact";
+import { keepRestraint } from "./restrain";
 import { fireOf } from "./modes";
 import { boundOut, boundThrow } from "./throw";
 import { toggleWorn } from "./toggle";
@@ -77,10 +78,12 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command, riding = fa
   // (A held E — a lock picked, a fuse pulled: sim/world/interact.ts — stops short when what it is on is out of reach;
   // done, its entity's kind does what it does.)
   if (!riding) keepHold(ctx, s);
+  // (Cuffs going on: lost when the one they are going on gets away — sim/items/restrain.ts.)
+  keepRestraint(ctx, s);
   const channel = stepChannel(ctx, s, cmd);
   if (channel !== null && channel !== RUNNING) {
     if (channel.done.entity !== undefined) finishHold(ctx, s, channel.done);
-    else if (channel.item) behaviourOfKind(channel.done.what)?.finish?.(ctx, s, channel.item, ITEMS.get(channel.item.def));
+    else if (channel.item) behaviourOfKind(channel.done.what)?.finish?.(ctx, s, channel.item, ITEMS.get(channel.item.def), channel.done);
   }
   // (Equipment that is used, not switched — an hourglass — works whatever the hands are doing.)
   if (cmd.equip !== undefined && cmd.equip >= 0) toggleWorn(ctx, s, cmd.equip, channel !== null);

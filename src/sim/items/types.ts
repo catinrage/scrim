@@ -402,6 +402,27 @@ export interface RestrainAction {
   readonly status: StatusId;
   /** What else stops its channel short: a walk, a blow landing. */
   readonly breaks?: ChannelBreaks;
+  // appended (the owner, 2026-10-16: cuffs from behind, and taken off again)
+  /** Put on one the status does not hold, from behind, the restraint in hand (absent: only on one it holds). */
+  readonly behind?: RestrainBehind;
+  /** What takes it off again: a friend's E held with a carried tool of `tag`, `time` s (the first carried, in order). */
+  readonly free?: readonly RestrainFree[];
+}
+
+/**
+ * Cuffs from behind (sim/items/restrain.ts): within `arc` rad of straight behind the enemy's facing; the work breaks
+ * when he steps more than `move` m from where he stood, or turns more than `turn` rad from his facing, as it began.
+ */
+export interface RestrainBehind {
+  readonly arc: number;
+  readonly move: number;
+  readonly turn: number;
+}
+
+/** A tool that takes a restraint off (its tag: "keys", "lockpick") and how long its held E takes (s). */
+export interface RestrainFree {
+  readonly tag: string;
+  readonly time: number;
 }
 
 /**

@@ -100,6 +100,9 @@ export interface Busy {
    * kind's (`InteractDef.done`).
    */
   entity?: number;
+  // appended (cuffs from behind: sim/items/restrain.ts)
+  /** The enemy a restraint is going on who is free to move (no status holds him), as he stood and faced when it began. */
+  on?: { readonly id: number; readonly x: number; readonly y: number; readonly aim: number };
 }
 
 /** Where item uids come from: the state's counter (a standalone soldier in a test brings its own). */

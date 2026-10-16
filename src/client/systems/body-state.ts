@@ -19,8 +19,7 @@
  *   back is to whoever puts them on.
  */
 import { clamp01 } from "../../core/math";
-import { ITEMS } from "../../sim/content";
-import { restrainOf, restrainTarget } from "../../sim/items/restrain";
+import { restraining } from "../../sim/items/restrain";
 import type { ItemId } from "../../sim/items/types";
 import type { SimView } from "../../sim/view";
 import { lookOf, type WorkStyleId } from "../looks";
@@ -84,6 +83,10 @@ export function boundOf(s: Pick<KnownSoldier, "status" | "alive">): number {
   return k;
 }
 
+/** Cuffs going on one on his feet: the hands at the small of his back, this far behind his centre (m) and this high (body space). */
+const BEHIND_REACH = 0.18;
+const BEHIND_HEIGHT = 0.95;
+
 /** How far through its channel a soldier is (0..1; 0 with none). */
 const progress = (s: Readonly<KnownSoldier>): number => (s.busy && s.busy.total > 0 ? clamp01(1 - s.busy.left / s.busy.total) : 0);
 
@@ -108,10 +111,9 @@ export function restraints(sim: SimView, out: Map<number, Restraint>): Map<numbe
   let n = 0;
   for (const s of sim.state.soldiers) {
     const b = s.busy;
-    if (!s.alive || !b || b.item === "") continue;
-    const def = ITEMS.find(b.item);
-    const action = def ? restrainOf(def) : null;
-    const on = action ? restrainTarget(sim, s, action) : null;
+    // (Cuffs going on one on his feet, from behind: he stands as he was until they are on — he may yet get away.)
+    if (!s.alive || !b || b.item === "" || b.on) continue;
+    const on = restraining(sim, s);
     if (!on) continue;
     const p = progress(s);
     const had = out.get(on.id);
@@ -142,12 +144,15 @@ function workOf(sim: SimView, s: Readonly<KnownSoldier>, st: BodyState): boolean
     w.y = toBody(spot.y);
     w.z = spot.z / DRAW_SCALE.z;
   } else {
-    const def = ITEMS.find(b.item);
-    const action = def ? restrainOf(def) : null;
-    const on = action ? restrainTarget(sim, s, action) : null;
+    const on = restraining(sim, s);
     if (!on) return false;
     const pose = livePose(on.id);
-    if (pose) wristsOf(pose, w);
+    // On his feet (from behind): at the small of his back, where his wrists are to go.
+    if (b.on) {
+      w.x = toBody(on.x - Math.cos(on.aim) * BEHIND_REACH);
+      w.y = toBody(on.y - Math.sin(on.aim) * BEHIND_REACH);
+      w.z = BEHIND_HEIGHT;
+    } else if (pose) wristsOf(pose, w);
     else {
       w.x = toBody(on.x);
       w.y = toBody(on.y);

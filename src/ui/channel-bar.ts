@@ -67,7 +67,7 @@ const WINDUP = "melee";
 export const FLICK = 0.35;
 
 /** What the dial says of a broken channel, by the `busy` event's reason. */
-export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted" };
+export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted", slipped: "They got away" };
 
 /**
  * The channel's name: a toggle into a mode, the mode's look's (the next mode: a toggle steps to it); its item's
