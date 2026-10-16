@@ -112,6 +112,8 @@ const AIM_DEADZONE = 0.35;
 export interface InputSource {
   /** A menu's keys stand back from the game (`Input.claimKeys`); absent on a source that hears no keys of its own (a test's). */
   claimKeys?(claim: (e: KeyboardEvent) => boolean): () => void;
+  /** Take the devices from the game while an overlay has the keys (`Input.hold`: the chat box's line); absent on a test's source. */
+  hold?(): () => void;
   isDown(action: Action): boolean;
   pressed(action: Action): boolean;
   released(action: Action): boolean;

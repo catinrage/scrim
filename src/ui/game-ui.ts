@@ -89,6 +89,7 @@ import { HullView, vehicleHullModel } from "./vehicle-hull";
 import { ControlPicker } from "./take-control";
 import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
 import { ownSoldier } from "../sim/view";
+import { ChatBox } from "./chat/chat-box";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -148,6 +149,8 @@ export class GameUi {
   readonly armour: ArmourLine;
   /** The hull's health of the vehicle the local player rides in (ui/vehicle-hull.ts). */
   readonly hull: HullView;
+  /** CS's chat box, bottom left (ui/chat/): null where there is nobody to talk to (a replay, a sim stepped in the page). */
+  readonly chat: ChatBox | null;
   layer: Layer = "none";
   private played = 0;
   /** The view's CSS height at the last draw (the crosshair's spread is sized against it). */
@@ -196,6 +199,8 @@ export class GameUi {
     this.worn = new WornRow(this.hud.arms);
     this.armour = new ArmourLine(this.hud.vitals);
     this.feed = new KillFeed(root);
+    const input = ctx.input;
+    this.chat = ctx.chat && !ctx.watch ? new ChatBox(this.hud.root, { inbox: ctx.chat, colorOf: (side) => teamCss(teams, side), ...(input.hold ? { hold: () => input.hold!() } : {}) }) : null;
     // Under the mode's banner: a guard's mark never stands over a result.
     this.watch = new WatchMarks(root);
     this.stealth = new StealthHud(root);
@@ -296,6 +301,13 @@ export class GameUi {
     if (over && this.layer === "none") this.setLayer("results");
     else if (!over && this.layer === "results") this.setLayer("none");
     if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
+    // Chat (CS's: I to everyone, U to the side) while no menu is up; a menu that comes up lets the line go.
+    if (this.chat) {
+      if (this.layer !== "none") this.chat.cancel();
+      else if (this.chat.mode === null && input.pressed("chatAll")) this.chat.open("all");
+      else if (this.chat.mode === null && input.pressed("chatTeam")) this.chat.open("team");
+      this.chat.update(frame.realDt);
+    }
     // The kit's screens hear their devices, and ease the hold of the frame behind them (real time: a pause stops the clock).
     this.screens.update(input, frame.realDt);
     // The viewer's bar has the keys and the buttons while no menu is up.
@@ -489,6 +501,7 @@ export class GameUi {
     this.watch.dispose();
     this.stealth.dispose();
     window.removeEventListener("keydown", this.onKey);
+    this.chat?.dispose();
     window.removeEventListener("blur", this.onBlur);
     this.screens.dispose();
     this.viewer?.dispose();
