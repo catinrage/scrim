@@ -493,6 +493,13 @@ export interface SimRules {
   spectate: number;
   /** The dead may leave the players and move a camera over the map — where `spectate` lets them watch anyone (not 2). */
   freeCamera: boolean;
+  // appended (choosing to spectate: CS's mp_allowspectators — server/team-change.ts)
+  /**
+   * Anyone may choose to watch the match instead of playing — a spectator, with no side, who sees all of it, in every
+   * mode (as CS's spectator team does). Off: nobody may become one (whoever is one already stays, as in CS); the dead
+   * of a side, and a late joiner held to its side, watch as before.
+   */
+  allowSpectators: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -545,6 +552,7 @@ export const DEFAULT_RULES: SimRules = {
   // (SPECTATE.None: the dead see from where they fell, as every mode's did but Strike's.)
   spectate: 2,
   freeCamera: false,
+  allowSpectators: true,
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
