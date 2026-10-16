@@ -4,9 +4,11 @@
  * free-for-all: rounds hit everyone but the shooter, bots fight anyone, no
  * shared sight). A kill scores for the killer (`kills`; nothing for a team),
  * and the first to the score limit wins, or whoever leads when the time
- * limit runs out (a tie: a draw). Soldiers come back quickly (2 s), away from
- * the others: at one of the map's spawn points — any team's — far from every
- * living soldier (`spawnAway`). The sandbox's kit; a death flings the gun.
+ * limit runs out (a tie: a draw). Soldiers come back quickly (2 s), anywhere
+ * on the map: a random place out of every enemy's sight and reach
+ * (sim/teams/dm-spawns.ts — no spawn points, as in CS's deathmatch); only
+ * where none is found, at one of the map's spawn points far from every living
+ * soldier (`spawnAway`). The sandbox's kit; a death flings the gun.
  * Matches end, freeze and begin again as TDM's do (sim/teams/match.ts).
  */
 import * as smath from "../../core/smath";
@@ -16,6 +18,7 @@ import { kitLoadout } from "../items/inventory";
 import { roomFor, spawnInTurn, spawnSpot, teamSpawns, type SpawnSpot } from "../respawn";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
+import { randomSpawn } from "./dm-spawns";
 import { MATCH_RETUNES } from "./retunes";
 import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
@@ -83,7 +86,7 @@ export const DM: GameModeDef<MatchState> = {
   retunes: MATCH_RETUNES,
   setup: (ctx, options) => startMatch(ctx, options),
   loadout: (_ctx, s) => kitLoadout(SANDBOX_KIT, s.spawnPrimary),
-  spawnAt: (ctx, s, _st, joining) => spawnAway(ctx, s, joining),
+  spawnAt: (ctx, s, _st, joining) => randomSpawn(ctx, s) ?? spawnAway(ctx, s, joining),
   // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)
   respawnDelay: (ctx, s) => rulesDelay(ctx, s),
   onKill: (ctx, victim, info, st, assist) => {

@@ -24,6 +24,7 @@ import { BUTTON } from "../src/sim/command";
 import { held } from "../src/sim/items/inventory";
 import { ARENA } from "./sim-yards";
 import { DUST_YARD } from "../src/maps/dust-yard";
+import { DM_SPAWN } from "../src/sim/teams/dm-spawns";
 import { parseMap } from "../src/sim/map-parser";
 import { withTestDefs } from "./test-defs";
 
@@ -167,20 +168,21 @@ describe("Deathmatch", () => {
     expect(match(tie)).toMatchObject({ phase: MATCH.Over, winner: -1, endedBy: "time" });
   });
 
-  test("a soldier spawns away from the others: at the spawn point far from every living enemy", () => {
+  test("a soldier spawns away from the others: out of every living enemy's reach, wherever the dice put it", () => {
     const sim = new Sim(ARENA, { mode: "dm" });
-    // Every living enemy by the west spawn (A): a soldier comes back at the east one (B), and the other way round.
+    // Every living enemy in the west: a soldier comes in away from them; moved east, it comes back away from them there.
     const west = [addAt(sim, 3.5, 6.5), addAt(sim, 4.5, 5.5)];
     const s = sim.addSoldier({ name: "late", team: 0 });
-    expect(Math.round(s.x)).toBeGreaterThan(20);
+    const away = (): number => Math.min(...west.map((o) => Math.hypot(o.x - s.x, o.y - s.y)));
+    expect(away()).toBeGreaterThanOrEqual(DM_SPAWN.gap);
     for (const o of west) {
       o.x += 24;
     }
     kill(sim, s.id, west[0]!.id);
     runTicks(sim, ticks(2) + 2);
     expect(s.alive).toBe(true);
-    expect(s.x).toBeLessThan(10);
-    // No enemy alive: the points in turn.
+    expect(away()).toBeGreaterThanOrEqual(DM_SPAWN.gap);
+    // The spawn points stay the way in where no place is found (sim/teams/dm-spawns.ts): far from the living.
     const alone = new Sim(ARENA, { mode: "dm" });
     const first = alone.addSoldier({ name: "a", team: 0 });
     expect(spawnAway(alone, first, false)).not.toBeNull();
