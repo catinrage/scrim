@@ -7,7 +7,11 @@
  * reads them). What reads a gun's Fire — the hands, its spread and recovery,
  * the crosshair, the bots' trigger — reads `fireOf`, the action as the mode
  * makes it. Each is built once and kept: definitions never change.
+ *
+ * A fresh item starts in `startMode`: its first mode — but a gun with a
+ * suppressor mode starts with the can off (SUPPRESSOR_ON_AT_START).
  */
+import { SUPPRESSOR_ON_AT_START } from "../content/arsenal/suppressor";
 import { deepFreeze } from "../registry";
 import type { ItemInstance } from "./inventory";
 import type { ActionDef, ItemDef, ItemMode } from "./types";
@@ -35,4 +39,12 @@ export function fireOf(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): A
 export function tagsOf(def: ItemDef, item: Pick<ItemInstance, "mode"> | null): readonly string[] {
   const mode = modeOf(def, item);
   return mode && mode.tags.length > 0 ? [...def.tags, ...mode.tags] : def.tags;
+}
+
+/** The mode a fresh `def` is made in (sim/items/inventory.ts newItem): 0, or a suppressed gun's first mode without its can. */
+export function startMode(def: Pick<ItemDef, "modes">): number {
+  const modes = def.modes;
+  if (!modes || SUPPRESSOR_ON_AT_START || !modes.some((m) => m.tags.includes("silenced"))) return 0;
+  const bare = modes.findIndex((m) => !m.tags.includes("silenced"));
+  return bare < 0 ? 0 : bare;
 }

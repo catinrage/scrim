@@ -137,8 +137,9 @@ export const M4A4: ItemDef = {
 };
 
 /**
- * The M4A1-S's suppressor (CS2's): on by default — its first mode, tagged
- * "silenced" (the looks, the bots' hearing) —; Alt screws it off or on over
+ * The M4A1-S's suppressor (CS2's): its first mode, tagged "silenced" (the
+ * looks, the bots' hearing) — a fresh one comes bare, the can off
+ * (./suppressor.ts) —; Alt screws it on or off over
  * 1.5 s (./suppressor.ts: the USP-S's time too; a channel: the hands do
  * nothing else meanwhile). Bare, its rounds fall
  * off sooner, its cone opens wider and it kicks harder.

@@ -111,6 +111,9 @@ describe("modes", () => {
     const sim = rangeSim();
     const s = addAt(sim, 3.5, 4.5);
     const pistol = arm(sim, s, SUPPRESSED.id);
+    // A suppressed gun comes with its can off (sim/items/modes.ts startMode): screwed on first.
+    expect(pistol.mode).toBe(1);
+    pistol.mode = 0;
     const log = runTicks(sim, ticks(1.5), (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Alt : BUTTON.Fire })]]));
     const busy = of(log, "busy");
     expect(busy.map((e) => [e.what, e.state])).toEqual([
