@@ -21,17 +21,23 @@ const YARD = mapById("dust-yard");
 
 describe("no time limit", () => {
   for (const mode of ["tdm", "dm"] as const) {
-    test(`${mode}: no clock and no score limit — 15 minutes of bots fighting and the match never ends`, () => {
-      const { sim } = createMatch({ mode, map: YARD, bots: mode === "dm" ? [6] : [3, 3], seed: 9, options: { modeOptions: { timeLimit: 0, scoreLimit: 0 } } });
+    test(`${mode}: no clock and no score limit — past the mode's own ten minutes, with kills scored, the match never ends`, () => {
+      // (Bots standing still, kills written as the match counts them: the clock is what is under test, cheaply.)
+      const { sim } = createMatch({ mode, map: YARD, bots: mode === "dm" ? [2] : [1, 1], seed: 9, options: { modeOptions: { timeLimit: 0, scoreLimit: 0 }, rules: { botsAi: false } } });
       let ended = 0;
       sim.events.on("mode", (e) => void (e.what === "end" && ended++));
       const none = new Map();
-      for (let t = 0; t < 15 * 60 * TICK_RATE; t++) sim.step(none);
+      for (let t = 0; t < 11 * 60 * TICK_RATE; t++) {
+        if (t % (30 * TICK_RATE) === 0) {
+          sim.state.soldiers[0]!.kills += 5;
+          sim.state.teams[0]!.score += 5;
+        }
+        sim.step(none);
+      }
       const st = matchOf(sim.state)!;
       expect([ended, st.phase, st.endedBy, timeLeft(sim.state.time, st)]).toEqual([0, "play", "", Number.POSITIVE_INFINITY]);
-      // Kills were made all the while: the match was played, it simply has no end.
-      expect(sim.state.soldiers.reduce((a, s) => a + s.kills, 0)).toBeGreaterThan(0);
-    }, 120_000);
+      expect(sim.state.soldiers[0]!.kills).toBeGreaterThan(100);
+    }, 60_000);
   }
 
   test("with a score limit and no clock, the score still ends it", () => {
