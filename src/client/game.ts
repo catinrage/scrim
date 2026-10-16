@@ -60,6 +60,7 @@ import { recipeOf } from "./match-recipe";
 import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
+import type { ChatInbox } from "./net/chat-inbox";
 import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
@@ -391,6 +392,11 @@ export class Game implements ClientContext {
   /** The match's server's console, as this client reaches it (`ClientContext.admin`); null: none. */
   get admin(): ServerConsole | null {
     return this.driver.admin ?? null;
+  }
+
+  /** Chat with the match's server (`ClientContext.chat`); null: nobody to talk to. */
+  get chat(): ChatInbox | null {
+    return this.driver.chat ?? null;
   }
 
   /** It watches by its server's word (`ClientContext.watcher`): with which side, and whether it plays once its mode lets it in; null: it plays. */

@@ -66,6 +66,9 @@ export const BINDABLE = [
   "spectateFast",
   // appended (the team menu: ui/team-menu.ts)
   "teamMenu",
+  // appended (chat: ui/chat/)
+  "chatAll",
+  "chatTeam",
 ] as const satisfies readonly Action[];
 
 export type BindableAction = (typeof BINDABLE)[number];
@@ -131,6 +134,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   // CS's team menu is its M, which is the radar's zoom here: P, to pick a side (or to spectate) — the menu's own title.
   // A gamepad's buttons are all taken: the pause menu's Team is its way there.
   teamMenu: "KeyP",
+  // Chat as CS has it: U to the side (its messagemode2). CS's Y to everyone is the vest's here: I, beside U.
+  chatAll: "KeyI",
+  chatTeam: "KeyU",
 };
 
 /**

@@ -87,6 +87,7 @@ import { Timeline, type NetStats, type TimelineHost } from "./net/timeline";
 import { Asks } from "./replica-asks";
 import { PREDICTED } from "./net/prediction-events";
 import { ServerConsole } from "./net/server-console";
+import { ChatInbox } from "./net/chat-inbox";
 import { TapeFetches } from "./net/tape-fetch";
 import type { ListenServer, ReplicaOptions } from "./replica-options";
 
@@ -150,6 +151,8 @@ export class ReplicaDriver implements SimDriver {
   private spoken = false;
   /** The server's console, as this client reaches it (`SimDriver.admin`: client/net/server-console.ts): a line run there, what it said to everyone. */
   readonly admin: ServerConsole;
+  /** Chat with the server (`SimDriver.chat`: client/net/chat-inbox.ts): what the player says, the lines it may read. */
+  readonly chat: ChatInbox;
   /** The replay files the server sends this client, put together as they come (`SimDriver.fetches`: client/net/tape-fetch.ts). */
   readonly fetches = new TapeFetches();
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
@@ -226,6 +229,7 @@ export class ReplicaDriver implements SimDriver {
       hear: (said) => this.hearOwn(said),
     };
     this.admin = new ServerConsole((message) => this.link.send(message));
+    this.chat = new ChatInbox((message) => this.link.send(message));
     link.receive((message, lane) => this.take(message, lane));
   }
 
@@ -609,6 +613,8 @@ export class ReplicaDriver implements SimDriver {
     }
     // The server's console: a line's output, a word to everyone, what it says of itself (client/net/server-console.ts).
     if (message.t === "console" || message.t === "say" || message.t === "server") return this.admin.take(message);
+    // A line of chat (client/net/chat-inbox.ts).
+    if (message.t === "chat") return this.chat.take(message);
     // A piece of a replay file it asked for (client/net/tape-fetch.ts).
     if (message.t === "tape") return this.fetches.take(message);
     if (message.t === "sides") {

@@ -98,6 +98,12 @@ export function hudSystem(): ClientSystem {
         radarGlare: () => (ui ? { afterimage: ui.radar.glare.afterimage, glare: Number(ui.radar.root.style.getPropertyValue("--glare") || 0) } : null),
         /** What the debug views drew last frame. */
         debug: () => ({ ...(ui?.debug.last ?? {}) }),
+        /** The chat box (ui/chat/): to whom it is open (null: shut), the line typed, the lines drawn as text. */
+        chat: () => (ui?.chat ? { mode: ui.chat.mode, draft: ui.chat.draft, shown: ui.chat.shownText() } : null),
+        /** Open the chat box as its key would ("all", "team"), put a line in it, send it. */
+        chatOpen: (mode: "all" | "team") => ui?.chat?.open(mode),
+        chatType: (text: string) => ui?.chat?.type(text),
+        chatSend: () => ui?.chat?.send(),
       });
     },
     update(ctx, frame) {

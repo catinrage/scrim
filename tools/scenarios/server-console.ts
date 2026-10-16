@@ -2,11 +2,11 @@
  * The server's console from the app (docs/plan M9; server/admin/): the page joins a real server (server/dedicated.ts
  * behind server/ws-host.ts, on its own loop) as its operator — the admin token in its address, as the host of a game
  * from the app is —, opens its console and types `status`: the server runs it and its lines come back; then the
- * server speaks to everyone (`say`) and the line is in the HUD's feed. A check that fails, fails the run.
+ * server speaks to everyone (`say`) and the line is in everyone's chat, as Console. A check that fails, fails the run.
  *
  *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts server-console [outDir]
  *
- * Stills: `status` (the console over the match, the server's status in it), `say` (the feed with the server's line).
+ * Stills: `status` (the console over the match, the server's status in it), `say` (the chat box with the server's line).
  */
 import type { Page } from "playwright-core";
 import { HeadlessClient } from "../net-client";
@@ -47,10 +47,10 @@ export const SERVER_CONSOLE_SCENARIOS: Scenarios = {
       await snap("status");
       await page.keyboard.press("Backquote");
       await until(page, "!__scrim.ext.console.state().open");
-      // The server speaks to everyone: a line of the HUD's feed.
+      // The server speaks to everyone: a line of the chat, as Console.
       real.dedicated.run("say Round two in a minute — gg so far");
-      await until(page, `__scrim.ext.ui.feed().some((r) => r.said === "Round two in a minute — gg so far")`, 20_000);
-      check(true, "the server's say is a line of the feed");
+      await until(page, `__scrim.ext.ui.chat().shown.includes("Console: Round two in a minute — gg so far")`, 20_000);
+      check(true, "the server's say is a line of the chat");
       await page.waitForTimeout(700);
       await snap("say");
     } finally {

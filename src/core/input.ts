@@ -81,7 +81,10 @@ export type Action =
   // appended (body armour: the blast vest, sim/armour/vest.ts): held, it arms the vest worn
   | "detonate"
   // appended (the team menu: ui/team-menu.ts — CS's M, which is the radar's here): a side, or spectate
-  | "teamMenu";
+  | "teamMenu"
+  // appended (chat: ui/chat/ — CS's messagemode and messagemode2): a line to everyone, a line to the side
+  | "chatAll"
+  | "chatTeam";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse
@@ -109,6 +112,8 @@ const AIM_DEADZONE = 0.35;
 export interface InputSource {
   /** A menu's keys stand back from the game (`Input.claimKeys`); absent on a source that hears no keys of its own (a test's). */
   claimKeys?(claim: (e: KeyboardEvent) => boolean): () => void;
+  /** Take the devices from the game while an overlay has the keys (`Input.hold`: the chat box's line); absent on a test's source. */
+  hold?(): () => void;
   isDown(action: Action): boolean;
   pressed(action: Action): boolean;
   released(action: Action): boolean;

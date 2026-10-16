@@ -38,6 +38,9 @@ export const GUEST_ASKS_BURST = 24;
 /** Console lines a client may send the server, a second and at once. */
 export const CONSOLE_PER_SECOND = 4;
 export const CONSOLE_BURST = 8;
+/** Lines of chat a client may send, a second and at once (CS's flood guard: a few in a breath, then one a second or so). */
+export const CHAT_PER_SECOND = 1;
+export const CHAT_BURST = 4;
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -182,6 +185,10 @@ export class Seat implements SeatView {
   readonly lines = new Budget(CONSOLE_PER_SECOND, CONSOLE_BURST);
   /** Lines of its were dropped, and it was told so (it is told again only after one has passed). */
   linesDropped = false;
+  /** What it may say in chat (server/chat.ts): its lines past it are dropped, and it is told so once. */
+  readonly chat = new Budget(CHAT_PER_SECOND, CHAT_BURST);
+  /** Lines of its chat were dropped, and it was told so (it is told again only after one has passed). */
+  chatDropped = false;
   /** While it is away: how long its seat is held yet (s of the host's real time). */
   held = 0;
   readonly from: string;
