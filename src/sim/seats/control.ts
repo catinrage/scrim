@@ -75,7 +75,7 @@ export function stepSeated(ctx: SimContext, s: Soldier, cmd: Command): boolean {
   settlePunch(s, TICK_DT);
   if (now.control === "aim") aimControl(ctx, s, e, crew, now, crew.seatKeys ? { ...cmd, slot: -1 } : cmd, prev);
   else if (now.control === "fly" && !flyControl(ctx, s, e, cmd, prev)) return false;
-  else if (now.control === "drive") driveControl(e, s, now, cmd);
+  else if (now.control === "drive") driveControl(ctx, e, s, now, cmd, prev);
   else if (now.control === "none") s.aim = e.angle;
   placeInSeat(s, e, crew, s.seatIndex);
   s.aimDist = cmd.aimDist;

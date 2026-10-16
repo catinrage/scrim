@@ -107,8 +107,8 @@ describe("the table the devices are read by", () => {
   });
 
   test("a rebound action moves; what is fixed stays whatever a player binds", () => {
-    const t = compileBindings({ ...DEFAULT_BINDINGS, fire: "KeyJ Mouse4 Pad2", respawn: "", next: "KeyX", prev: "", up: "Escape Pad9 KeyO" });
-    expect([t.keys.get("KeyJ"), t.mouse[1], t.mouse[4], t.wheelUp, t.wheelDown, t.keys.get("Space"), t.keys.get("KeyO")]).toEqual([["fire"], ["spectateNext"], ["fire"], [], [], ["spectateMode", "confirm"], ["up"]]);
+    const t = compileBindings({ ...DEFAULT_BINDINGS, fire: "KeyJ Mouse4 Pad2", respawn: "", next: "KeyX", prev: "", up: "Escape Pad9 KeyL" });
+    expect([t.keys.get("KeyJ"), t.mouse[1], t.mouse[4], t.wheelUp, t.wheelDown, t.keys.get("Space"), t.keys.get("KeyL")]).toEqual([["fire"], ["spectateNext"], ["fire"], [], [], ["spectateMode", "confirm"], ["up"]]);
     // A reserved token in a binding (a hand-edited store) binds nothing.
     expect([t.keys.get("Escape"), t.pad.filter(([b]) => b === 9).map(([, a]) => a)]).toEqual([["pause"], ["pause"]]);
     for (const [token, actions] of Object.entries(FIXED)) {

@@ -134,6 +134,7 @@ export const PICKUP: VehicleDef = {
   explosion: PICKUP_BLAST,
   wreck: WRECK,
   reach: 1.3,
+  headlight: { x: 2.6, z: 0.92, reach: 28 },
   seatKeys: true,
   // Those aboard see a little wider, and ahead the way it goes (the pickup's look holds the camera to it).
   screen: { height: 21, lead: 0.55, leadMax: 9 },
@@ -175,6 +176,7 @@ export const HUMVEE: VehicleDef = {
   explosion: HUMVEE_BLAST,
   wreck: WRECK,
   reach: 1.3,
+  headlight: { x: 2.34, z: 1.02, reach: 26 },
   seatKeys: true,
   screen: { height: 22, lead: 0.55, leadMax: 8 },
   // The M2 in the roof ring (its traverse about the ring's centre), all round; its muzzle over the roof.
@@ -233,6 +235,7 @@ export const QUAD: VehicleDef = {
   explosion: QUAD_BLAST,
   wreck: QUAD_WRECK,
   reach: 1.1,
+  headlight: { x: 1.0, z: 0.6, reach: 22 },
   seatKeys: true,
   screen: { height: 20, lead: 0.5, leadMax: 8 },
   mounts: [],

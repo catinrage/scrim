@@ -157,7 +157,24 @@ export interface VehicleDef extends CrewDef {
   readonly wreck: WreckDef;
   /** How near its hull a soldier must be to get in (m). */
   readonly reach: number;
+  // appended (the owner's ask, 2026-10-16: its lights on F, its engine on and off — sim/vehicles/switches.ts)
+  /**
+   * Its headlamps as the dark rule reads them (sim/dark-sight.ts, a kind's lamp): one cone from the middle of its nose,
+   * `x` m ahead of its centre and `z` m up, shining `reach` m down the road. Absent: it has no lights to switch.
+   */
+  readonly headlight?: HeadlightDef;
 }
+
+/** A vehicle's headlamps, as the sim reads them (`VehicleDef.headlight`): where the beam starts and how far it reaches. */
+export interface HeadlightDef {
+  readonly x: number;
+  readonly z: number;
+  readonly reach: number;
+}
+
+/** Its lights' switch (`VehicleEntity.lights`): as they always were (lit after dark with someone aboard), off, on. */
+export const VEHICLE_LIGHTS = { Auto: -1, Off: 0, On: 1 } as const;
+export type VehicleLights = (typeof VEHICLE_LIGHTS)[keyof typeof VEHICLE_LIGHTS];
 
 /** How hurt it is: fine, smoking, burning (sim/vehicles/wreck.ts: under 0 it is gone, a wreck in its place). */
 export const VEHICLE_STATE = { Fine: 0, Smoking: 1, Burning: 2 } as const;
@@ -194,6 +211,14 @@ export interface VehicleEntity extends CrewedEntity {
    * them is struck again until it has (sim/vehicles/collide.ts).
    */
   struck: number[];
+  // appended (the owner's ask, 2026-10-16: its lights and its engine — sim/vehicles/switches.ts)
+  /**
+   * Its lights' switch (VEHICLE_LIGHTS): Auto until anyone at its wheel has pressed F — lit after dark while someone is
+   * aboard, as they always were —, then off or on for good, whoever drives it.
+   */
+  lights: VehicleLights;
+  /** Its engine runs: off, the throttle does nothing and it rolls to a stop. */
+  engine: boolean;
 }
 
 /** A burnt-out hull where a vehicle blew up: cover that blocks, burning for a while, then smouldering for good. */

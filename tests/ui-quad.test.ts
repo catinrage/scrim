@@ -36,7 +36,9 @@ describe("the quad in its riders' HUD", () => {
     ] as const) {
       const client = clientOf(served, s.id);
       const me = ownSoldier(client, s.id)!;
-      expect(vehicleHullModel(client, me)).toEqual({ icon: "quad", name: QUAD.name, seat, hull: 1, state: "fine" });
+      // (The rider is at its bars: its switches — the lights by day left to themselves, the engine not yet started.)
+      const switches = seat === "rider" ? { lights: false, engine: false } : null;
+      expect(vehicleHullModel(client, me)).toEqual({ icon: "quad", name: QUAD.name, seat, hull: 1, state: "fine", switches });
       const e = client.world.get(q.id)!;
       if (seat === "rider") {
         expect(vehicleHud(client, me, m)).toMatchObject({ weaponName: QUAD.name, mode: "0 km/h" });

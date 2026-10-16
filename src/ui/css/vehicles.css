@@ -188,3 +188,59 @@
     box-shadow: 0 0 12px var(--blood-glow);
   }
 }
+
+/*
+ * The driver's switches under the hull (ui/vehicle-hull.ts): the lights and the engine, each its key cap, its word
+ * and its state — dim while off, the lamps' warm amber while lit, the bar's sage while the engine runs.
+ */
+.hull-switches {
+  display: flex;
+  gap: 0.9rem;
+  margin-top: 0.45rem;
+}
+
+.hull-switches[hidden],
+.hull-switch[hidden] {
+  display: none;
+}
+
+.hull-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color var(--dur) ease;
+}
+
+.hull-switch kbd {
+  margin: 0 0.1rem 0 0;
+  font-size: 0.56rem;
+}
+
+.hull-switch b {
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  opacity: 0.7;
+  transition: color var(--dur) ease, opacity var(--dur) ease, text-shadow var(--dur) ease;
+}
+
+.hull-switch[data-ui="lights"][data-on="on"] b {
+  opacity: 1;
+  color: var(--amber-hot);
+  text-shadow: 0 0 8px var(--amber-glow);
+}
+
+.hull-switch[data-on="on"] {
+  color: var(--text-soft);
+}
+
+.hull-switch[data-ui="engine"][data-on="on"] b {
+  opacity: 1;
+  color: #b9dcbf;
+  text-shadow: 0 0 8px rgba(185, 220, 191, 0.35);
+}

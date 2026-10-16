@@ -50,8 +50,14 @@ export const BUTTON = {
   // appended (body armour: the blast vest, sim/armour/vest.ts)
   /** Detonate (Y): held, it arms a blast vest worn — its `hold` s all along, and it goes off; let go, nothing. */
   Detonate: 1 << 15,
+  // appended (a vehicle's engine: sim/vehicles/switches.ts)
+  /** The engine (O): pressed at the wheel, it switches the vehicle's engine on (its starter cranks) or off. */
+  Engine: 1 << 16,
 } as const;
 export type ButtonName = keyof typeof BUTTON;
+
+/** The bits a command's buttons may hold (`sanitizeCommand` drops the rest): room for the bits still to come. */
+export const BUTTON_MASK = 0xffffff;
 
 /**
  * One-shot buttons: the client sets them on exactly one tick per press and
@@ -235,7 +241,7 @@ export function sanitizeCommand(c: Command): Command {
     moveY: my,
     aimAngle: Number.isFinite(c.aimAngle) ? aimOnGrid(c.aimAngle) : 0,
     aimDist: Number.isFinite(c.aimDist) ? inGrid(Math.max(0, Math.min(AIM_DIST_MAX, c.aimDist)), AIM_REACH_GRID) : 4,
-    buttons: (c.buttons | 0) & 0xffff,
+    buttons: (c.buttons | 0) & BUTTON_MASK,
     slot,
     // appended (foundation P3c)
     ...(c.aimZ !== undefined && Number.isFinite(c.aimZ) ? { aimZ: inGrid(Math.max(0, Math.min(AIM_Z_MAX, c.aimZ)), AIM_REACH_GRID) } : {}),

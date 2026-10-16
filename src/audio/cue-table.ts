@@ -155,7 +155,9 @@ export type CueName =
   // appended (body armour — audio/synth-armour.ts): a piece put on or off, a blast vest's beeps
   | "armour"
   // appended (the quad — audio/synth-vehicles.ts): a starter cranking as someone takes the wheel
-  | "starter";
+  | "starter"
+  // appended (a vehicle's engine switched off — audio/synth-vehicles.ts): its note sagging away, a last shudder
+  | "shutdown";
 
 export interface Cue {
   name: CueName;
@@ -396,6 +398,8 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   flag: { kind: "ui", reach: r(1, 1), dur: 1.9, reverb: 0.14 },
   // (the quad) A starter cranking and the engine catching: a small sound, heard across a yard.
   starter: { kind: "foley", reach: r(5, 40), dur: 1.6, reverb: 0.18 },
+  // An engine switched off: as far as its starter.
+  shutdown: { kind: "foley", reach: r(5, 40), dur: 0.9, reverb: 0.18 },
 };
 
 export interface Point {

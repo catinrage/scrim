@@ -1,8 +1,8 @@
 /**
  * The vehicles' one-shots (docs/tracks/vehicles.md "Sounds"; cues in audio/cues.ts): a round ringing off a hull, a
  * crash, fire catching in an engine, and a vehicle going up — the deep boom and the rain of metal under the blast's own
- * bang (its `explode` plays that); a starter cranking as someone takes the wheel (a look with a `starter`: the
- * quad's). Their loops — the engine, a skid, the horn — are audio/vehicle-loops.ts.
+ * bang (its `explode` plays that); a starter cranking as an engine is switched on (a look with a `starter`), and an
+ * engine dying as it is switched off. Their loops — the engine, a skid, the horn — are audio/vehicle-loops.ts.
  */
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { between, type Recipe } from "./synth-kit";
@@ -78,4 +78,25 @@ export const starter: Recipe = (c, out, t, cue) => {
   for (let i = 0; i < 4; i++) c.tone(out, lit + i * between(0.03, 0.045), { type: "square", f0: between(95, 120), f1: 55, glide: 0.05, attack: 0.002, decay: 0.05, gain: 0.3 * g });
   c.tone(out, lit + 0.12, { type: "sawtooth", f0: 70, f1: 210, glide: 0.18, attack: 0.02, decay: 0.42, gain: 0.2 * g });
   c.burst(out, lit + 0.12, { type: "bandpass", freq: 700, freq1: 1800, q: 1.4, attack: 0.03, decay: 0.35, gain: 0.12 * g });
+};
+
+/**
+ * An engine switched off (cue.weapon: the vehicle's id — its look's engine voice): its firing note sagging from idle to
+ * nothing as it runs down, the exhaust's last few chuffs further and further apart, a shudder as it stops.
+ */
+export const shutdown: Recipe = (c, out, t, cue) => {
+  const voice = cue.weapon ? VEHICLE_LOOKS.find(cue.weapon)?.engine : undefined;
+  const idle = voice?.idle ?? 28;
+  const g = cue.gain * (voice?.gain ?? 0.55);
+  // The note running down: a sawtooth from its idle's firing to a stop, darkening.
+  c.tone(out, t, { type: "sawtooth", f0: idle * 2, f1: idle * 0.6, glide: 0.45, attack: 0.005, decay: 0.5, gain: 0.32 * g });
+  c.burst(out, t, { type: "lowpass", freq: 520, freq1: 120, q: 0.8, attack: 0.01, decay: 0.45, gain: 0.4 * g, brown: true });
+  // Its last chuffs, each further from the one before.
+  let at = t + 0.05;
+  for (let i = 0; i < 4; i++) {
+    c.burst(out, at, { type: "lowpass", freq: 380, q: 0.7, attack: 0.006, decay: 0.07, gain: (0.3 - i * 0.05) * g, brown: true });
+    at += 0.07 + i * 0.05;
+  }
+  // The shudder as it stops: a low thump, the body settling.
+  c.tone(out, at, { f0: 52, f1: 34, glide: 0.12, attack: 0.004, decay: 0.18, gain: 0.35 * g });
 };

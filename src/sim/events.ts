@@ -764,6 +764,12 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * ping), more when a reload threw a part-spent one out with them still in it.
    */
   clip: { soldierId: number; weapon: ItemId; rounds: number; mountId?: number };
+  // --- appended (a vehicle's lights and engine: sim/vehicles/switches.ts)
+  /**
+   * Soldier `soldierId` at the wheel of vehicle `entityId` (of definition `def`) switched its `what` — "lights" or
+   * "engine" — `on` or off, where the vehicle stood. (An engine switched on runs at once; its starter is a sound.)
+   */
+  vehicleSwitch: { soldierId: number; entityId: number; def: string; what: string; on: boolean; x: number; y: number };
 }
 
 export type SimEventType = keyof SimEventMap;
