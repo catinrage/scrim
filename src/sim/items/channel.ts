@@ -9,9 +9,12 @@
  * While it runs the hands do nothing else: no round, no swing, no reload, no
  * scope. Letting go of its button (when it needs one held), switching away,
  * dropping, dying, or losing the item cancel it — and, when its action says
- * (`ChannelBreaks`, Phase 6), running (faster than its `speed`, the legs at
- * it: not the skid of a stop) or a blow
- * landing (`hurt`: not a status's own pulses); when its time runs out, the
+ * (`ChannelBreaks`, Phase 6), a blow landing (`hurt`: not a status's own
+ * pulses). **It holds its doer still, CS's way** (the owner, 2026-10-16): a
+ * channel whose action names a `speed` — a held E or Fire, a bandage, a plant,
+ * the cuffs — freezes the legs while it runs (`channelLegs`: the move keys
+ * are not heard; the aim turns as ever), where it once broke on a run. When
+ * its time runs out, the
  * behaviour that started it finishes it (`ActionBehaviour.finish`, called by
  * the hands: sim/items/hands.ts). The `busy` event says when one starts, is
  * done or is cancelled (and why, when it was broken: `reason` "released",
@@ -21,7 +24,6 @@
  * pulled): on the entity it acts on (`Busy.entity`), with the tool it needs
  * as its item — or none (bare hands).
  */
-import * as smath from "../../core/smath";
 import { hasButton, type Command } from "../command";
 import type { SimContext } from "../context";
 import { setScope } from "../loadout";
@@ -42,8 +44,8 @@ export type ChannelStep = null | typeof RUNNING | { readonly done: Busy; readonl
 /** A channel still running this tick. */
 export const RUNNING = "running";
 
-/** Why a channel was broken short (the `busy` event's `reason`): its button let go, a run, a blow. */
-export type ChannelBreak = "released" | "moved" | "hurt";
+/** Why a channel was broken short (the `busy` event's `reason`): its button let go, a run, a blow — or whom it was on got away (cuffs: sim/items/restrain.ts). */
+export type ChannelBreak = "released" | "moved" | "hurt" | "slipped";
 
 /**
  * Begin a channel of `time` seconds on item `it` (null: on no item — a held E with bare hands,
@@ -77,7 +79,7 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
     return null;
   }
   // Its button let go, or (its action says) the soldier running: it stops short.
-  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : running(s, cmd, b.speed) ? "moved" : null;
+  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : null;
   if (why) {
     cancelChannel(ctx, s, why);
     return null;
@@ -89,15 +91,12 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
   return { done: b, item: it };
 }
 
-/**
- * Is `s` running off a channel that breaks above `speed` (0: none does)? Faster than it, and its legs at it — the
- * command moves it. The skid of a stop is no run: a soldier who lets go of the keys and holds E (cuffs on a stunned
- * enemy walked up to, a door, the bomb) brakes from a run to a stand in a tenth of a second, and that was a "moved" on
- * the tick the work began, every time.
- */
-function running(s: Soldier, cmd: Command, speed: number): boolean {
-  if (speed <= 0 || (cmd.moveX === 0 && cmd.moveY === 0)) return false;
-  return smath.hypot(s.vx, s.vy) > speed;
+/** Does the channel under way hold `s` still (its action names a speed it once broke above)? */
+export const holdsStill = (s: Readonly<Pick<Soldier, "busy">>): boolean => s.busy !== null && s.busy.speed > 0;
+
+/** `cmd` as `s`'s legs hear it: held still by its channel, no move keys (the same command when it is not, or none were down). */
+export function channelLegs(s: Readonly<Pick<Soldier, "busy">>, cmd: Command): Command {
+  return holdsStill(s) && (cmd.moveX !== 0 || cmd.moveY !== 0) ? { ...cmd, moveX: 0, moveY: 0 } : cmd;
 }
 
 /** The channel under way, if any, stops short: nothing happens (`busy` "cancel", with why when it was broken). */

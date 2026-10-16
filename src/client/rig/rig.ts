@@ -23,7 +23,8 @@
  *    hands that swing with the stride, a torch in the off hand, a sidearm
  *    drawn from its holster; at work on a spot in the world (a lock, a pair
  *    of wrists: work.ts) it turns to it, kneels and brings both hands to it;
- *    bound, it is on its knees, its wrists behind its back (bound.ts).
+ *    bound, it is on its knees, its wrists behind its back (bound.ts);
+ *  - hands up: both empty hands high either side of the head (hands-up.ts).
  *
  * Time comes from the frame (slow-motion scaled dt and the interpolated sim
  * time), so the rig is smooth at any frame rate and in slow motion.
@@ -43,6 +44,7 @@ import { easeShock, shockLayer } from "./shock";
 import { BREATH, breathPose, createBreath, handsBusy, stepBreath, type BreathInput } from "./breath";
 import { BODY, clonePose, restPose, type LivePose, type RigInput, type RigPose } from "./body";
 import { boundLayer, easeBound } from "./bound";
+import { easeHandsUp, handsUpLayer } from "./hands-up";
 import { bendSpine, manner, mannerArms, mannerHands, mannerInto, mannerState, noManner, offYawOf, resetManner, stepManner } from "./rig-manner";
 import { deathPose, FALL_TIME, type DeathInfo, type FallLay } from "./death";
 import { carryGait, createGait, gaitPhase, snapGait, stepGait, type Gait, type GaitInput, type GaitPhase } from "./gait";
@@ -143,6 +145,8 @@ export class SoldierRig {
   private readonly now = manner();
   /** How far it is bound, eased (bound.ts). */
   private bound = 0;
+  /** How far its hands are up, eased (hands-up.ts). */
+  private up = 0;
   /** How far what it holds is raised to its hold's `raised` spot (binoculars to the eyes), eased. */
   private raise = 0;
   /** A heavy gait's dip as each boot lands (rig/gait-styles.ts): the spring, and the boots set down so far. */
@@ -208,6 +212,7 @@ export class SoldierRig {
     this.aimRate = 0;
     resetManner(this.manner);
     this.bound = 0;
+    this.up = 0;
     this.raise = 0;
     this.dip.v = this.dip.dv = 0;
   }
@@ -568,6 +573,9 @@ export class SoldierRig {
     // Tased: rigid, arched back, the fists clenched in, shaking (a layer of its own while it lasts: shock.ts).
     this.shock = easeShock(this.shock, inp.shock ?? 0, dt);
     if (this.shock > 1e-3) this.pose = shockLayer(this.pose, { amount: this.shock, time: inp.time, seed: this.seed });
+    // Hands up (the sim's `handsUp`): both empty hands high either side of the head (hands-up.ts).
+    this.up = easeHandsUp(this.up, inp.handsUp ?? 0, dt);
+    if (this.up > 1e-3) this.pose = handsUpLayer(this.pose, this.up, inp.time, this.seed);
     // Bound (cuffed, or the cuffs going on): on its knees, the wrists drawn behind its back (bound.ts).
     if (this.bound > 1e-3) this.pose = boundLayer(this.pose, this.bound);
     return this.pose;

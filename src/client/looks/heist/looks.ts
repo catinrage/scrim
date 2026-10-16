@@ -35,6 +35,8 @@ export const HEIST_LOOKS: readonly ItemLook[] = [
     fire: "none",
     sound: { draw: "grenade", clatter: 0.3 },
     icon: "keys",
+    // Down at a friend's cuffed wrists, a key worked in their lock (client/rig/work.ts; the dial's label: "Uncuffing").
+    channel: { label: "Uncuffing", work: "pick" },
   },
   {
     id: "cuffs",

@@ -28,6 +28,7 @@ export const BUTTON_ACTIONS: readonly (readonly [Action, number])[] = [
   ["holster", BUTTON.Holster],
   ["detonate", BUTTON.Detonate],
   ["engine", BUTTON.Engine],
+  ["handsUp", BUTTON.HandsUp],
 ];
 
 /**

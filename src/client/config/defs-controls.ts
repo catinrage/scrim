@@ -49,6 +49,7 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   nightVision: { group: "Kit", label: "Goggles", help: "Night vision or thermal goggles, down and up." },
   armGear: { group: "Kit", label: "Arm gear", help: "What is worn on the arm, used." },
   detonate: { group: "Kit", label: "Detonate vest", help: "Held: a blast vest worn arms, and goes off once it has. Let go first: nothing." },
+  handsUp: { group: "Kit", label: "Hands up", help: "Both empty hands high: a surrender everyone sees. Holster first (0); anything taken up lowers them." },
   buy: { group: "Kit", label: "Buy", help: "The buy list, in a game with money: opened and shut." },
   ping: { group: "Team", label: "Ping", help: "A mark for your side where the pointer is. Held: the ping wheel." },
   pingWheel: { group: "Team", label: "Ping wheel", help: "The wheel at once: enemy, go, defend, help, danger." },

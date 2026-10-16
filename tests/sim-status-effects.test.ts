@@ -51,6 +51,7 @@ describe("the statuses as data", () => {
       "laden",
       "cuffed",
       "standby",
+      "seized",
       // Arcana's (sim/content/arcana/: a batch's own tests say what they do).
       ...ARCANA_STATUSES.map((d) => d.id),
       // The buildings' (sim/content/buildings/: snared, caught in wire).

@@ -52,7 +52,8 @@ export const KEYS: ItemDef = {
 
 /**
  * A guard's handcuffs: E held two seconds within 1.3 m of an enemy a taser has stunned — standing over him, unhurt —
- * and he is `cuffed` (content/statuses.ts): held where he kneels for the rest of the match. In the kit pouch (key 7):
+ * and he is `cuffed` (content/statuses.ts): held where he kneels until a friend of his takes them off (keys, a lockpick:
+ * sim/heist/cuffs.ts). In hand, they go on one on his feet too, from behind him (sim/items/restrain.ts). In the kit pouch (key 7):
  * they were filed with the worn equipment, which no key raises, so outside a guard's kit nobody could hold them; in
  * hand, Fire held does what E does.
  */
@@ -67,7 +68,21 @@ export const CUFFS: ItemDef = {
   stack: 1,
   droppable: "hand",
   aim: "chest",
-  fire: { kind: "restrain", time: 2, reach: 1.3, needs: "stunned", status: "cuffed", breaks: { speed: 0.9, hurt: true } },
+  fire: {
+    kind: "restrain",
+    time: 2,
+    reach: 1.3,
+    needs: "stunned",
+    status: "cuffed",
+    breaks: { speed: 0.9, hurt: true },
+    // In hand, on one on his feet: from within 60° of straight behind him; he steps 0.3 m off, or turns 45°, it is lost.
+    behind: { arc: Math.PI / 3, move: 0.3, turn: Math.PI / 4 },
+    // A friend takes them off: keys in a second, a lockpick in four; with neither, not at all.
+    free: [
+      { tag: "keys", time: 1 },
+      { tag: "lockpick", time: 4 },
+    ],
+  },
 };
 
 /** Heist's items, in the registry's order. */

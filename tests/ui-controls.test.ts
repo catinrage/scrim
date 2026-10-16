@@ -34,7 +34,8 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["KeyG", "drop"],
       ["KeyF", "flashlight"],
       ["Tab", "scoreboard"],
-      ["KeyM", "radar"],
+      ["KeyP", "radar"],
+      ["KeyM", "teamMenu"],
       ["F1", "panel"],
       ["Escape", "pause"],
       ["Space", "respawn"],
@@ -45,6 +46,8 @@ describe("bindings (PLAN §4 Controls)", () => {
       ["KeyB", "buy"],
     ];
     for (const [key, action] of table) expect({ key, has: KEY_BINDINGS[key]?.includes(action) ?? false }).toEqual({ key, has: true });
+    // The team menu on CS's M, the radar's zoom on the P it left: each key does that alone.
+    expect([KEY_BINDINGS.KeyM, KEY_BINDINGS.KeyP]).toEqual([["teamMenu"], ["radar"]]);
   });
 
   test("every gameplay action reaches a command: buttons, slots, and the mouse's fire / alt / wheel", () => {

@@ -71,6 +71,8 @@ export const BINDABLE = [
   "chatTeam",
   // appended (a vehicle's engine: sim/vehicles/switches.ts)
   "engine",
+  // appended (hands up: sim/hands-up.ts)
+  "handsUp",
 ] as const satisfies readonly Action[];
 
 export type BindableAction = (typeof BINDABLE)[number];
@@ -122,7 +124,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   ping: "Mouse3 Alt+Mouse1 Pad14",
   pingWheel: "KeyZ",
   scoreboard: "Tab Pad8",
-  radar: "KeyM",
+  // (M is the team menu's, as CS has it: the radar's zoom takes the P it left.)
+  radar: "KeyP",
   horn: "KeyH",
   respawn: "Space Pad0",
   // (The backquote is the console's: ui/console.)
@@ -133,14 +136,16 @@ export const DEFAULT_BINDINGS: Bindings = {
   spectatePrev: "Mouse2 Pad6",
   spectateMode: "Space Pad3",
   spectateFast: "ShiftLeft ShiftRight Pad10",
-  // CS's team menu is its M, which is the radar's zoom here: P, to pick a side (or to spectate) — the menu's own title.
-  // A gamepad's buttons are all taken: the pause menu's Team is its way there.
-  teamMenu: "KeyP",
+  // CS's team menu, on its M: to pick a side (or to spectate). A gamepad's buttons are all taken: the pause menu's Team
+  // is its way there.
+  teamMenu: "KeyM",
   // Chat as CS has it: U to the side (its messagemode2). CS's Y to everyone is the vest's here: I, beside U.
   chatAll: "KeyI",
   chatTeam: "KeyU",
   // A driver's engine: O, on and off (CS has nothing on it; F at the wheel is the lights').
   engine: "KeyO",
+  // Hands up: J, beside the horn's H (which a driver needs at any moment).
+  handsUp: "KeyJ",
 };
 
 /**

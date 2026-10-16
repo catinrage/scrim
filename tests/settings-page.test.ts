@@ -243,8 +243,8 @@ describe("rebinding", () => {
     let step = run(p, at(p, "controls", bindId("mask")), [nav("accept"), { type: "captured", token: "Pad3" }]);
     expect([p.values.get(bindId("mask")), step.state.slot]).toEqual(["KeyX Pad3", 2]);
     // A key pressed while the gamepad's slot waits: the first key slot that is empty.
-    step = run(p, step.state, [nav("accept"), { type: "captured", token: "KeyJ" }]);
-    expect([p.values.get(bindId("mask")), step.state.slot]).toEqual(["KeyX KeyJ Pad3", 1]);
+    step = run(p, step.state, [nav("accept"), { type: "captured", token: "KeyL" }]);
+    expect([p.values.get(bindId("mask")), step.state.slot]).toEqual(["KeyX KeyL Pad3", 1]);
     // The wheel and a mouse button with Alt are keys like any other.
     run(p, at(p, "controls", bindId("horn")), [nav("accept"), { type: "captured", token: "Alt+Mouse2" }]);
     expect(p.values.get(bindId("horn"))).toBe("Alt+Mouse2");

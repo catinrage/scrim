@@ -343,6 +343,7 @@ export interface Soldier {
   ground: number;
   /** The tick its blast vest began arming, the Detonate key held since (sim/armour/vest.ts); -1: not arming. */
   arming: number;
+  handsUp: boolean; // (Appended.) Its empty hands held high, a surrender all can see (sim/hands-up.ts).
 }
 
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
@@ -790,7 +791,7 @@ export function createSoldier(id: number, init: SoldierInit, uids: ItemUids = { 
     money: 0,
     bought: [],
     helmet: false,
-    stealth: 0, cloak: 0, ground: -1, arming: -1, // (body armour's: sim/armour/)
+    stealth: 0, cloak: 0, ground: -1, arming: -1, handsUp: false, // (body armour's: sim/armour/; hands up)
   };
   if (loadout) fillLoadout(s, uids, loadout);
   else fillKit(s, uids, SANDBOX_KIT, primary);

@@ -107,7 +107,7 @@ describe("the table the devices are read by", () => {
   });
 
   test("a rebound action moves; what is fixed stays whatever a player binds", () => {
-    const t = compileBindings({ ...DEFAULT_BINDINGS, fire: "KeyJ Mouse4 Pad2", respawn: "", next: "KeyX", prev: "", up: "Escape Pad9 KeyL" });
+    const t = compileBindings({ ...DEFAULT_BINDINGS, handsUp: "", fire: "KeyJ Mouse4 Pad2", respawn: "", next: "KeyX", prev: "", up: "Escape Pad9 KeyL" });
     expect([t.keys.get("KeyJ"), t.mouse[1], t.mouse[4], t.wheelUp, t.wheelDown, t.keys.get("Space"), t.keys.get("KeyL")]).toEqual([["fire"], ["spectateNext"], ["fire"], [], [], ["spectateMode", "confirm"], ["up"]]);
     // A reserved token in a binding (a hand-edited store) binds nothing.
     expect([t.keys.get("Escape"), t.pad.filter(([b]) => b === 9).map(([, a]) => a)]).toEqual([["pause"], ["pause"]]);
@@ -136,7 +136,7 @@ describe("the devices follow the table", () => {
   test("a key rebound gives its action, and the old key no longer does; what was held is let go", () => {
     key("down", "KeyR");
     expect(input.isDown("reload")).toBe(true);
-    input.setBindings(compileBindings({ ...DEFAULT_BINDINGS, reload: "KeyL", fire: "KeyJ Mouse4", alt: "Mouse1", next: "", prev: "WheelDown" }));
+    input.setBindings(compileBindings({ ...DEFAULT_BINDINGS, handsUp: "", reload: "KeyL", fire: "KeyJ Mouse4", alt: "Mouse1", next: "", prev: "WheelDown" }));
     // The bindings changed under the key: it is up, though the finger is still on it.
     expect([input.isDown("reload"), input.released("reload")]).toEqual([false, true]);
     input.endFrame();

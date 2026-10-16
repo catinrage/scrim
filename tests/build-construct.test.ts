@@ -158,14 +158,17 @@ describe("leaving, and coming back", () => {
     expect(e.progress).toBe(turned);
   });
 
-  test("a run stops it short, and so does a blow: building is done kneeling, in the open", () => {
+  test("the move keys hold it still (CS's way), a blow stops it short: building is done kneeling, in the open", () => {
     const sim = buildSim();
     const s = builder(sim, 10.5, 6.5);
     const foe = addAt(sim, 30.5, 20.5, { team: 1 });
     holdPlan(sim, s, "supply-depot", 1);
-    // Running off with Fire still held.
+    // The move keys down with Fire still held: not heard — it works on where it kneels.
+    const x = s.x;
     const ran = runTicks(sim, 32, () => new Map([[s.id, cmd({ moveX: -1, aimAngle: 0, aimDist: 2, buttons: BUTTON.Fire })]]));
-    expect(busyOf(ran, s.id)).toEqual(["build:cancel:moved"]);
+    expect(busyOf(ran, s.id).filter((e) => e.includes("cancel"))).toEqual([]);
+    expect(Math.abs(s.x - x)).toBeLessThan(0.05);
+    runTicks(sim, 2, () => new Map([[s.id, cmd({ aimAngle: 0, aimDist: 2 })]]));
     // Back at it, then hit.
     sim.dispatch({ type: "teleport", id: s.id, x: 10.5, y: 6.5 });
     runTicks(sim, 4, () => new Map([[s.id, cmd({ aimAngle: 0, aimDist: 2 })]]));

@@ -666,6 +666,7 @@ export function soldierSystem(): ClientSystem {
         burden: st.burden,
         bound: st.bound,
         boundFacing: st.boundFacing,
+        handsUp: st.handsUp,
         scope: s.alive ? s.scope : 0,
         gait: b.armour.shown ? gaitStyleOf(b.armour.look.gait) : undefined,
         // Astride a saddle (a quad's riders: client/rides.ts).

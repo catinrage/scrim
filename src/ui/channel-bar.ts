@@ -20,6 +20,7 @@ import { lookOf, type IconId } from "../client/looks";
 import { clamp01 } from "../core/math";
 import type { SimEventMap } from "../sim/events";
 import { ITEMS } from "../sim/content";
+import { restrainOf, SEIZED } from "../sim/items/restrain";
 import { TICK_DT } from "../sim/types";
 import { fromHtml, part, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
@@ -48,6 +49,8 @@ const VERBS: Readonly<Record<string, string>> = { consume: "Using ", deploy: "Pl
  */
 export const HELD_LABELS: Readonly<Record<string, string>> = {
   "pick-lock": "Picking the lock",
+  // Cuffs taken off a friend (sim/heist/cuffs.ts), with keys or a lockpick.
+  uncuff: "Uncuffing",
   "power-off": "Cutting the power",
   "power-on": "Restoring the power",
   "switch-off": "Switching off",
@@ -67,7 +70,7 @@ const WINDUP = "melee";
 export const FLICK = 0.35;
 
 /** What the dial says of a broken channel, by the `busy` event's reason. */
-export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted" };
+export const BREAK_LABELS: Readonly<Record<string, string>> = { released: "Interrupted", moved: "Moved — hold still", hurt: "Hit — interrupted", slipped: "They got away" };
 
 /**
  * The channel's name: a toggle into a mode, the mode's look's (the next mode: a toggle steps to it); its item's
@@ -98,6 +101,8 @@ export function channelLabel(s: Pick<OwnSoldier, "items">, what: string, item: s
  */
 export function channelOf(s: OwnSoldier, alpha = 1): ChannelModel | null {
   const b = s.busy;
+  // Its hands free, someone else's may be at it: cuffs going on (the `seized` status) — it sees it coming.
+  if (!b && s.alive) return seizedOf(s);
   // A blade's wind-up (a machete's chop, Phase 4) is a swing, not something to wait on, nor is a flick (a shield swung
   // round: the mode callout says where it went): the dial stays out of them.
   if (!b || !s.alive || b.what === WINDUP || b.total <= FLICK) return null;
@@ -110,6 +115,22 @@ export function channelOf(s: OwnSoldier, alpha = 1): ChannelModel | null {
     progress: b.total > 0 ? clamp01(1 - left / b.total) : 1,
     left,
   };
+}
+
+/** What the dial says while cuffs go on the one it is under (sim/items/restrain.ts: `seized`). */
+export const SEIZED_LABEL = "Being cuffed";
+
+/**
+ * Cuffs going on `s` (it bears `seized`: its amount how far the hands have got, its source the restraint): the dial
+ * fills as theirs does, so it can turn round or run while there is time. Null: nobody is at it.
+ */
+export function seizedOf(s: Pick<OwnSoldier, "status">): ChannelModel | null {
+  const inst = s.status.find((st) => st.id === SEIZED);
+  if (!inst || inst.amount <= 0) return null;
+  const def = ITEMS.find(inst.source);
+  const time = (def && restrainOf(def)?.time) ?? 0;
+  const progress = clamp01(inst.amount);
+  return { what: SEIZED, item: inst.source, label: SEIZED_LABEL, icon: lookOf(inst.source)?.icon ?? null, progress, left: time * (1 - progress) };
 }
 
 /** How long a finished or broken channel stays on the dial as it fades (s, real time). */

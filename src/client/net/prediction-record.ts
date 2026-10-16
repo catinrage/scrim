@@ -5,7 +5,7 @@
  * taken out again before the next state is applied (a state is a patch against what the server sent, and the
  * fields that move by themselves take their steps from it: net/delta-apply.ts).
  *
- * - `BODY`: where it is, how it moves, where it aims, how low it is, its stride, its torch.
+ * - `BODY`: where it is, how it moves, where it aims, how low it is, its stride, its torch, its hands up.
  * - `HANDS`: its item's timers — the draw, the cycle, the reload and its stage, the burst, the bloom, the kick, a
  *   charge, a pin out, a swing — what is in hand and what was, its scope, and the jolt a hit gave its aim as it
  *   settles; and, held: what it carries (each item's rounds, spares, heat, spin, mode …), which of each category it
@@ -20,7 +20,7 @@ import type { Busy, ItemInstance } from "../../sim/items/inventory";
 import type { Soldier } from "../../sim/state";
 
 /** The fields of a soldier its own step writes without its hands (tests/sim-predict.test.ts), less the buttons. */
-export const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "walking", "stride", "foot", "flashlight"] as const;
+export const BODY = ["x", "y", "vx", "vy", "aim", "aimDist", "aimZ", "crouch", "walking", "stride", "foot", "flashlight", "handsUp"] as const;
 
 /** The flat fields its hands write (sim/items/hands.ts; tests/sim-predict.test.ts holds the list to what a predicted step writes). */
 export const HANDS = [

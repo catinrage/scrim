@@ -223,14 +223,14 @@ describe("a setting of the page, of the devices, of the window", () => {
 
   test("at the page's start, what the store holds of the page and of the bindings is applied", () => {
     const storage = new Memory();
-    storage.setItem(SETTINGS_KEY, JSON.stringify({ "access.ui_scale": 1.15, "access.reduce_motion": true, "bind.fire": "KeyJ" }));
+    storage.setItem(SETTINGS_KEY, JSON.stringify({ "access.ui_scale": 1.15, "access.reduce_motion": true, "bind.fire": "KeyL" }));
     const r = root();
     const devices = input();
     const host = new SettingsHost(new SettingsStore(storage), { root: r, input: devices });
     host.start();
     expect([r.props.get("--ui-scale"), r.dataset.motion, r.props.has("--hud-scale")]).toEqual(["1.15", "on", false]);
     expect(devices.tables).toHaveLength(1);
-    expect([devices.tables[0]!.keys.get("KeyJ"), devices.tables[0]!.mouse[1]]).toEqual([["fire"], ["spectateNext"]]);
+    expect([devices.tables[0]!.keys.get("KeyL"), devices.tables[0]!.mouse[1]]).toEqual([["fire"], ["spectateNext"]]);
   });
 
   test("the window's mode is the desktop app's: asked for through its bridge, read from what it last said, kept nowhere", () => {

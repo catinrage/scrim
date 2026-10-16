@@ -63,7 +63,7 @@ import { AirLockView } from "./air-lock";
 import { droneFeedModel } from "./drone-feed-model";
 import { droneHint } from "./drone-hints";
 import { fixtureHint } from "./fixture-hints";
-import { cuffHint } from "./cuff-hints";
+import { cuffHint, freeHint } from "./cuff-hints";
 import { heistHint } from "./heist-hints";
 import { bombHint } from "./bomb-model";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
@@ -82,6 +82,7 @@ import { ViewerBar } from "./viewer/bar";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
+import { HandsUpHint } from "./hands-up-hint";
 import { ModeCallout } from "./mode-callout";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 import { ArmourLine, armourHud } from "./armour-hud";
@@ -141,6 +142,7 @@ export class GameUi {
   readonly picker: ControlPicker;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
   readonly channel: ChannelBar;
+  private readonly handsUp = new HandsUpHint();
   /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
   readonly callout: ModeCallout;
   readonly statuses: StatusRow;
@@ -335,6 +337,7 @@ export class GameUi {
     this.debug.record(frame.realDt);
     this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ownSoldier(ctx.sim, ctx.localId);
+    this.handsUp.update(me, input.pressed("handsUp"), frame.realDt);
     this.crosshair.setLook(ctx.settings.crosshairStyle, ctx.settings.crosshairColor, ctx.settings.crosshairSize);
     if (me) {
       this.callout.watch(me);
@@ -391,7 +394,7 @@ export class GameUi {
       // run and no key to press, and what the dead do meanwhile is the rule's to show: client/systems/spectate.ts).
       const delay = up || banner ? null : respawnDelayOf(ctx.sim, me);
       this.hud.render(model, {
-        hint: me.alive ? planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
+        hint: me.alive ? this.handsUp.text || planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
         hintFade: glare,
         respawn: delay === null ? null : respawnModel(me, delay, modeHurries(ctx.sim.state.mode.id)),
         killer: delay === null ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -689,8 +692,8 @@ export class GameUi {
     if (drone) return drone;
     const seat = seatHint(ctx.sim, me, e);
     if (seat) return seat;
-    // Cuffs carried and an enemy in reach to put them on (ui/cuff-hints.ts): E's first business (sim/pickup.ts).
-    const cuffs = me.seat >= 0 ? "" : cuffHint(ctx.sim, me);
+    // Cuffs carried and an enemy in reach to put them on (ui/cuff-hints.ts): E's first business (sim/pickup.ts); a friend's to take off.
+    const cuffs = me.seat >= 0 ? "" : cuffHint(ctx.sim, me) || freeHint(ctx.sim, me, e);
     if (cuffs) return cuffs;
     // A door or a switch in reach (ui/fixture-hints.ts).
     const fixture = fixtureHint(ctx.sim, me, e);

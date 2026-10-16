@@ -6,6 +6,7 @@
  * APPEND ONLY.
  */
 import { PICK_LOCK } from "../../../sim/doors/door";
+import { UNCUFF } from "../../../sim/heist/cuffs";
 import { CRACK_SAFE } from "../../../sim/heist/safe";
 
 /** How a safe sounds as it gives (its `heist` "safe" event), by its definition's id (SAFES). */
@@ -49,4 +50,6 @@ export interface WorkSound {
 export const WORK_SOUNDS: Readonly<Record<string, WorkSound>> = {
   [PICK_LOCK]: { rake: "pick", step: "set", steps: 4, every: [0.2, 0.55], gain: 1 },
   [CRACK_SAFE]: { rake: "pick", step: "tumbler", steps: 5, every: [0.32, 0.8], gain: 1.15 },
+  // appended: cuffs taken off a friend — a key worked in the lock (or a pick), the ratchet let go.
+  [UNCUFF]: { rake: "pick", step: "set", steps: 2, every: [0.15, 0.4], gain: 0.8 },
 };

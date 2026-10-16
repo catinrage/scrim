@@ -1,7 +1,8 @@
 /**
- * A channel that a run breaks (sim/items/channel.ts: `breaks.speed` — cuffs, a held E on a door or the bomb, a
- * bandage) is broken by the soldier's legs, not by the skid of its stop: one that comes at a run, lets go of the keys
- * and holds the button on the same tick keeps its work while it brakes; one that keeps its keys down loses it.
+ * A channel that holds its doer still (sim/items/channel.ts: `breaks.speed` — cuffs, a held E on a door or the bomb,
+ * a bandage) is not broken by the skid of its stop: one that comes at a run, lets go of the keys and holds the button
+ * keeps its work while it brakes; and since the owner's word of 2026-10-16 (CS's way) one that keeps its keys down
+ * keeps it too — the legs do not hear them: it brakes to a stand and stays there.
  */
 import { describe, expect, test } from "bun:test";
 import { BUTTON } from "../src/sim/command";
@@ -27,7 +28,7 @@ function running(): { sim: Sim; me: Soldier; foe: Soldier } {
 
 const cancels = (log: ReturnType<typeof runTicks>, s: Soldier) => of(log, "busy").filter((e) => e.soldierId === s.id && e.state === "cancel").map((e) => e.reason);
 
-describe("a run breaks a channel, the skid of a stop does not", () => {
+describe("a channel holds its doer still: neither the skid of a stop nor the move keys break it", () => {
   test("keys let go and E held at a run: the cuffs go on while the soldier brakes", () => {
     const { sim, me, foe } = running();
     const log = runTicks(sim, ticks(2.3), () => new Map([[me.id, cmd({ aimAngle: 0, buttons: BUTTON.Use })]]));
@@ -35,15 +36,18 @@ describe("a run breaks a channel, the skid of a stop does not", () => {
     expect(statusOf(foe, "cuffed")?.amount).toBe(1);
   });
 
-  test("the keys kept down: the run breaks it (\"moved\")", () => {
+  test("the keys kept down: not heard — it brakes, stands, and the cuffs go on", () => {
     const { sim, me, foe } = running();
-    const log = runTicks(sim, ticks(0.5), () => new Map([[me.id, cmd({ aimAngle: 0, moveX: 1, buttons: BUTTON.Use })]]));
-    expect(cancels(log, me)).toEqual(["moved"]);
-    expect(statusOf(foe, "cuffed")).toBeUndefined();
+    runTicks(sim, ticks(0.3), () => new Map([[me.id, cmd({ aimAngle: 0, moveX: 1, buttons: BUTTON.Use })]]));
+    const at = me.x;
+    const log = runTicks(sim, ticks(2), () => new Map([[me.id, cmd({ aimAngle: 0, moveX: 1, buttons: BUTTON.Use })]]));
+    expect(cancels(log, me)).toEqual([]);
+    expect(Math.abs(me.x - at)).toBeLessThan(0.05);
+    expect(statusOf(foe, "cuffed")?.amount).toBe(1);
   });
 
-  test("a bandage on Fire: the same — the stop's skid keeps it, a run on breaks it", () => {
-    for (const [moveX, want] of [[0, []], [1, ["moved"]]] as const) {
+  test("a bandage on Fire: the same — the stop's skid keeps it, and so do the keys kept down", () => {
+    for (const [moveX, want] of [[0, []], [1, []]] as const) {
       const sim = rangeSim();
       const s = addAt(sim, 3.5, 4.5);
       sim.give(s.id, BANDAGE.id);
