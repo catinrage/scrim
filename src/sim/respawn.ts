@@ -12,6 +12,7 @@
  */
 import * as smath from "../core/smath";
 import { tileRange } from "./collision";
+import { traceTiles } from "./hitscan";
 import { BUTTON, pressedNow, type Command } from "./command";
 import type { SimContext } from "./context";
 import { resetLoadout } from "./loadout";
@@ -40,11 +41,15 @@ export function teamSpawns(ctx: Pick<SimContext, "map" | "state">, team: TeamId)
 }
 
 /**
- * Spare spots round a spawn point when every point is held: two rings, eight directions each, one and two soldiers'
- * spacings out (the newcomer's personal space twice, and SPAWN_GAP: 0.85 and 1.7 m for soldiers).
+ * Spare spots round a spawn point when every point is held: rings one, two … soldiers' spacings out (the newcomer's
+ * personal space twice, and SPAWN_GAP: 0.85, 1.7 … m for soldiers), eight directions on each of the first two and
+ * four more a ring beyond (a ring's spots stay about as far apart) — enough for a full match (sim/recipe.ts
+ * MAX_PLAYERS) round a map's handful of points.
  */
-const SPARE_RINGS = [1, 2] as const;
+const SPARE_RINGS = [1, 2, 3, 4, 5, 6] as const;
 const SPARE_DIRECTIONS = 8;
+/** Spots on spare ring `ring` (1: the first). */
+const spareDirections = (ring: number): number => (ring <= 2 ? SPARE_DIRECTIONS : 4 * ring);
 /** Room kept between two soldiers placed at spawn beyond their spacing (m). */
 const SPAWN_GAP = 0.05;
 
@@ -73,11 +78,13 @@ export function spawnSpot(ctx: SimContext, team: TeamId, first: number, selfId =
     const ring = rings * step;
     for (let k = 0; k < n; k++) {
       const p = spawns[at(k)]!;
-      for (let d = 0; d < SPARE_DIRECTIONS; d++) {
-        const a = p.angle + (d * 2 * Math.PI) / SPARE_DIRECTIONS;
+      const around = spareDirections(rings);
+      for (let d = 0; d < around; d++) {
+        const a = p.angle + (d * 2 * Math.PI) / around;
         const x = p.x + smath.cos(a) * ring;
         const y = p.y + smath.sin(a) * ring;
-        if (roomFor(ctx, x, y, selfId, self)) return { index: at(k), spawn: { ...p, x, y } };
+        // (Beyond the first two rings, only a spot in the open from the point: never one through a wall, in the next room.)
+        if (roomFor(ctx, x, y, selfId, self) && (rings <= 2 || !traceTiles(ctx.map, p.x, p.y, smath.cos(a), smath.sin(a), ring))) return { index: at(k), spawn: { ...p, x, y } };
       }
     }
   }

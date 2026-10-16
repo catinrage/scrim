@@ -60,8 +60,9 @@ export const HOST_LIMITS = {
   /** A registry's id: a mode, a map, a difficulty, a weather. */
   id: /^[a-z0-9][a-z0-9-]{0,31}$/,
   sides: 8,
-  seats: 8,
-  players: 16,
+  /** Seats a side, and the most players: a match's most soldiers (sim/recipe.ts MAX_PLAYERS — this file imports nothing). The seats in all are no more than that either. */
+  seats: 64,
+  players: 64,
   /** (Ports under 1024 are the system's own.) */
   portMin: 1024,
   portMax: 65535,
@@ -95,6 +96,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   const { bots } = r;
   if (!idOf(r.mode) || !idOf(r.map) || !idOf(r.difficulty) || !idOf(r.weather)) return null;
   if (!Array.isArray(bots) || bots.length < 1 || bots.length > HOST_LIMITS.sides || !bots.every((n) => whole(n, 0, HOST_LIMITS.seats))) return null;
+  if ((bots as number[]).reduce((a, n) => a + n, 0) > HOST_LIMITS.players) return null;
   if (typeof r.hour !== "number" || !Number.isFinite(r.hour) || r.hour < 0 || r.hour > 24) return null;
   if (!whole(r.maxPlayers, 1, HOST_LIMITS.players) || !whole(r.port, HOST_LIMITS.portMin, HOST_LIMITS.portMax)) return null;
   // (A form's limits: a whole score, minutes in quarters — each absent, or within its range.)

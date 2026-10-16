@@ -134,6 +134,12 @@
   color: var(--faint);
 }
 
+/* No time limit: the clock's ∞, a little larger than its digits (the sign sits low and small in most faces). */
+.mode-clock--endless {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
 .mode-clock.is-urgent {
   color: #ffb2a8;
   border-color: rgba(255, 59, 74, 0.55);

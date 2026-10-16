@@ -6,7 +6,7 @@
  * recipe deals them (sim/recipe.ts).
  */
 import type { JoinInit } from "../../src/sim/actions";
-import { MAX_BOTS_PER_TEAM } from "../../src/sim/recipe";
+import { MAX_BOTS_PER_TEAM, MAX_PLAYERS, roomLeft } from "../../src/sim/recipe";
 import type { SeatView } from "../../src/server/seat";
 import type { Sim } from "../../src/sim/sim";
 import type { Soldier } from "../../src/sim/state";
@@ -87,9 +87,10 @@ export function nextBot(sim: Sim, team: number): JoinInit {
   return { name, team, isBot: true, ...(primary ? { primary } : {}) };
 }
 
-/** A bot more on side `team`, by action: its id, or why not (a side holds `MAX_BOTS_PER_TEAM` bots at most). */
+/** A bot more on side `team`, by action: its id, or why not (a side holds `MAX_BOTS_PER_TEAM` bots at most, the match MAX_PLAYERS soldiers). */
 export function addBot(sim: Sim, team: number): number | string {
   if (botsOf(sim).filter((s) => s.team === team).length >= MAX_BOTS_PER_TEAM) return `${teamDef(sim.state, team).name} has ${MAX_BOTS_PER_TEAM} bots: no more.`;
+  if (roomLeft(sim.state) <= 0) return `The match holds ${MAX_PLAYERS} soldiers: no more.`;
   const id = sim.dispatch({ type: "addSoldier", init: nextBot(sim, team) }) ?? -1;
   return id >= 0 ? id : `${teamDef(sim.state, team).name} took no bot.`;
 }

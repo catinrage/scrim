@@ -9,7 +9,7 @@
  *  - `?live` (or nothing) — the real-time loop; bots think;
  *  - `?ai=0|1` — the bots' AI off / on, whatever the mode;
  *  - `?bots=FvE` — F bot teammates and E enemy bots (default 0v1: Viper), at
- *    most MAX_BOTS_PER_TEAM a side; one count per team in play (`?bots=2v3v3`
+ *    most MAX_BOTS_PER_TEAM a side and MAX_BOTS in all; one count per team in play (`?bots=2v3v3`
  *    with three teams);
  *  - `?map=<id>` — a map from the registry (default Dust Valley; `dust-yard`,
  *    `test-yard`);
@@ -27,7 +27,7 @@
  *    `?noreload=0` off), over the remembered setting;
  *  - `?mode=tdm|dm|heist` — a game mode (sim/teams/modes.ts; default the
  *    sandbox): Team Deathmatch or Deathmatch, with `?limit=N` (the score that
- *    wins; 0: none) and `?minutes=M` (the time limit; 0: none) over its own;
+ *    wins; 0 or none: no limit) and `?minutes=M` (the time limit; 0 or none: no clock) over its own;
  *    Heist, on its test map at night (the mode's own hour and moon, under
  *    the page's: `?time=` still sets the hour);
  *  - `?time=H` — the hour the match opens at (0..24, e.g. `19.5`; default 18,
@@ -56,7 +56,9 @@ import { mapById } from "../maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
 import { TEST_TEAM_DEFS } from "../sim/content/teams";
 import { modes } from "../sim/teams/modes";
-import { MAX_BOTS_PER_TEAM, type GameOptions } from "./game";
+import { isNoneWord } from "../sim/match-rules";
+import { capRoster } from "../sim/recipe";
+import type { GameOptions } from "./game";
 import { readRulesText, rulesPlan } from "./match-rules";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
 
@@ -90,7 +92,7 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const map = params.get("map");
   if (map) opts.map = mapById(map);
   const bots = params.get("bots") ?? "";
-  if (/^\d+(?:v\d+)*$/.test(bots)) opts.bots = bots.split("v").map((n) => Math.min(MAX_BOTS_PER_TEAM, Number(n)));
+  if (/^\d+(?:v\d+)*$/.test(bots)) opts.bots = capRoster(bots.split("v").map(Number));
   const teams = (params.get("teams") ?? "").split(",").filter((t) => t !== "");
   if (teams.length > 0) opts.teams = teams;
   if (params.has("ffa")) opts.freeForAll = true;
@@ -102,8 +104,9 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (noReload !== null) opts.settings = { ...opts.settings, noReloads: noReload !== "0" && noReload !== "off" && noReload !== "false" };
   const mode = params.get("mode");
   if (mode && modes()[mode]) opts.mode = mode;
-  const limit = count(params, "limit");
-  const minutes = count(params, "minutes");
+  // (A limit that is none — `?minutes=none`, `?limit=off` — is its 0: sim/match-rules `NONE_WORDS`.)
+  const limit = isNoneWord(params.get("limit") ?? "") ? 0 : count(params, "limit");
+  const minutes = isNoneWord(params.get("minutes") ?? "") ? 0 : count(params, "minutes");
   if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
   const hour = count(params, "time");
   if (hour !== null && hour <= 24) opts.settings = { ...opts.settings, timeOfDay: hour };

@@ -13,14 +13,14 @@
  * read again then.
  */
 import { requestBy, type Dispatch, type Request } from "../sim/actions";
-import { MAX_BOTS_PER_TEAM } from "../sim/recipe";
+import { MAX_BOTS_PER_TEAM, MAX_PLAYERS } from "../sim/recipe";
 import { rosterOf } from "../sim/interest/roster";
 import type { RosterRow } from "../sim/state";
 import type { SimView } from "../sim/view";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
 
-export { MAX_BOTS_PER_TEAM };
+export { MAX_BOTS_PER_TEAM, MAX_PLAYERS };
 
 /** Bots on a team (not the player's own soldier `home`, which the AI drives while the player controls another). */
 /** What the roster needs of the match: its state to read, and the way to ask it for a bot more or less (a `Sim` is one; so is the client's context). */
@@ -39,16 +39,19 @@ const requestOf = (sim: RosterHost): Request => (sim.request ? (action, answer) 
  */
 const botsOf = (sim: Pick<RosterHost, "state">, team: TeamId, home: number): RosterRow[] => rosterOf(sim.state).filter((s) => s.isBot && s.team === team && s.id !== home);
 
+/** Does the match hold MAX_PLAYERS (its roster: people and bots), so that no bot more comes? */
+export const isFull = (sim: Pick<RosterHost, "state">): boolean => rosterOf(sim.state).length >= MAX_PLAYERS;
+
 export const botCount = (sim: Pick<RosterHost, "state">, team: TeamId, home = -1): number => botsOf(sim, team, home).length;
 
 /**
  * Add a bot to `team` (its roster's first free name, the next gun in turn). `done` hears its id once the match has
  * answered (-1: refused). Returns its id when that is known at once (a match stepped in the page), else -1 — at the
- * cap, too, where nothing is asked.
+ * cap, too, where nothing is asked: MAX_BOTS_PER_TEAM a side, MAX_PLAYERS in the match (`isFull`).
  */
 export function addBot(sim: RosterHost, team: TeamId, home = -1, done?: (id: number) => void): number {
   const n = botCount(sim, team, home);
-  if (n >= MAX_BOTS_PER_TEAM) return -1;
+  if (n >= MAX_BOTS_PER_TEAM || isFull(sim)) return -1;
   const { names, primaries } = teamDef(sim.state, team).roster;
   const taken = new Set(rosterOf(sim.state).map((s) => s.name));
   const name = names.find((x) => !taken.has(x)) ?? `${names[n % names.length] ?? "Bot"} ${Math.floor(n / Math.max(1, names.length)) + 2}`;

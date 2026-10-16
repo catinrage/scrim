@@ -283,7 +283,8 @@ describe("the match again, and another in its place", () => {
     const plan: MatchPlan = { mode: "tdm", map: mapById("dust-yard"), bots: [2, 3], teams: ["raiders", "taskforce"], freeForAll: true, modeOptions: { scoreLimit: 9 }, settings: { botsAi: false } };
     const again = restartSpec(plan, { settings: { ...DEFAULT_SETTINGS, godMode: true }, bots: [1.9, 99, -3] });
     expect(again.plan).toBe(plan);
-    expect(again.options).toMatchObject({ mode: "tdm", bots: [1, 8, 0], prefs: {}, modeOptions: { scoreLimit: 9 } });
+    // (Whole, none below 0, 63 bots in all: sim/recipe.ts capRoster.)
+    expect(again.options).toMatchObject({ mode: "tdm", bots: [1, 62, 0], prefs: {}, modeOptions: { scoreLimit: 9 } });
     expect(again.options.settings).toMatchObject({ godMode: true });
     const dm = changedSpec(plan, { mode: "dm" });
     expect(dm.plan).toEqual({ mode: "dm", map: mapById("dust-yard"), settings: { botsAi: false } });

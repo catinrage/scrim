@@ -196,10 +196,18 @@ describe("a match's setup", () => {
     for (let i = 0; i < 5; i++) none = adjustSetup(none, "bots:0", -1);
     expect(none.bots).toEqual([0, 3]);
     expect(setupRows(none, tdm()).find((r) => r.field === "bots:0")).toMatchObject({ value: "No bots", less: false, more: true });
+    // A side takes bots up to the most a match takes in all (one player and 63 bots: sim/recipe.ts MAX_BOTS).
     let full: MatchSetup = s;
-    for (let i = 0; i < 20; i++) full = adjustSetup(full, "bots:1", 1);
-    expect(full.bots).toEqual([2, setupChoices().maxBots]);
+    for (let i = 0; i < 80; i++) full = adjustSetup(full, "bots:1", 1);
+    expect(full.bots).toEqual([2, setupChoices().maxTotal! - 2]);
     expect(adjustSetup(full, "bots:1", 1)).toBe(full);
+    expect(adjustSetup(full, "bots:0", 1)).toBe(full);
+    expect(setupRows(full, tdm()).filter((r) => r.field.startsWith("bots:")).map((r) => [r.less, r.more])).toEqual([[true, false], [true, false]]);
+    expect(adjustSetup(full, "bots:1", -1).bots).toEqual([2, setupChoices().maxTotal! - 3]);
+    // A free-for-all's one side: all 63.
+    let crowd = defaultSetup(menuGames().find((g) => g.id === "dm")!);
+    for (let i = 0; i < 80; i++) crowd = adjustSetup(crowd, "bots:0", 1);
+    expect(crowd.bots).toEqual([63]);
     expect(adjustSetup(s, "bots:7", 1)).toBe(s);
     expect(adjustSetup(s, "hour", 1).hour).toBe(18.5);
     expect(adjustSetup({ ...s, hour: 23.5 }, "hour", 1).hour).toBe(0);
@@ -299,7 +307,7 @@ describe("a match's setup", () => {
     // Nothing of the setup is changed in place, and the plan's roster is its own list.
     const setup = defaultSetup(tdm());
     const made = setupPlan({ ...setup, bots: [3, 3.9, 99] as number[] }, tdm());
-    expect([made.bots, setup.bots]).toEqual([[3, 3, 8], [2, 3]]);
+    expect([made.bots, setup.bots]).toEqual([[3, 3, 57], [2, 3]]);
   });
 
   test("the page opens what the address says: the mode, the map, the bots, the difficulty, the hour and the weather with its wind", () => {

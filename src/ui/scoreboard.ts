@@ -11,6 +11,10 @@
  * corner readout's own bounds (ui/net-info.ts); a bot reads BOT; a player
  * whose link is down and whose seat is held, "…"; a human nobody has timed —
  * alone, a match stepped in the page has no link — "–". It is always there.
+ *
+ * A big match (64 soldiers: sim/recipe.ts MAX_PLAYERS) fits on one screen without scrolling — the board is held with
+ * Tab and takes no pointer: its rows grow compact and then dense as its longest column grows, and a free-for-all's one
+ * section splits its rows into two columns (`scoreLayout`, tested).
  */
 import { teamCss } from "../client/looks/team-looks";
 import { LATENCY_AWAY } from "../net/protocol";
@@ -100,6 +104,31 @@ export function scoreRows(state: ScoreView, localId: number, latency?: Latency):
   });
 }
 
+/** How tall a board's rows are: roomy, as it always was; compact and dense for a big match's long columns. */
+export type ScoreDensity = "roomy" | "compact" | "dense";
+
+/** Rows a column holds before it grows compact, then dense; a lone section's rows before they split into two columns. */
+export const SCORE_FIT = { roomy: 12, compact: 20, split: 16 } as const;
+
+/** How the board lays out `teams`: how many columns each section's rows run in (in order), and how tall its rows are. */
+export interface ScoreLayout {
+  readonly columns: readonly number[];
+  readonly density: ScoreDensity;
+}
+
+/** The layout for `teams` (see the header): a lone section of more than SCORE_FIT.split rows in two columns; rows as tall as the longest column leaves room for. */
+export function scoreLayout(teams: readonly { readonly rows: readonly unknown[] }[]): ScoreLayout {
+  const columns = teams.map((t) => (teams.length === 1 && t.rows.length > SCORE_FIT.split ? 2 : 1));
+  const longest = Math.max(0, ...teams.map((t, i) => Math.ceil(t.rows.length / columns[i]!)));
+  return { columns, density: longest <= SCORE_FIT.roomy ? "roomy" : longest <= SCORE_FIT.compact ? "compact" : "dense" };
+}
+
+/** `rows` cut into `n` columns, top to bottom then on to the next: the first columns one longer where they do not share evenly. */
+export function scoreColumns<T>(rows: readonly T[], n: number): T[][] {
+  const per = Math.ceil(rows.length / Math.max(1, n));
+  return Array.from({ length: Math.max(1, n) }, (_, i) => rows.slice(i * per, (i + 1) * per));
+}
+
 /** The foot line in the sandbox (a game mode's is its name and goal). */
 export const SANDBOX_FOOT = "Sandbox · kills, assists and deaths since the yard was opened";
 
@@ -108,9 +137,10 @@ export class Scoreboard {
   private readonly w = new Writer();
   private readonly teamsBox: HTMLElement;
   private readonly footLine: HTMLElement;
-  private bodies: HTMLElement[] = [];
+  /** Each section's tables' bodies (two for a lone section split in columns). */
+  private bodies: HTMLElement[][] = [];
   private totals: HTMLElement[] = [];
-  /** The teams the sections were built for (their definitions, in order). */
+  /** The teams the sections were built for (their definitions, in order) and their columns. */
   private built = "";
   private lastKey = "";
 
@@ -142,32 +172,36 @@ export class Scoreboard {
   render(state: ScoreView, localId: number, foot: string | null = null, latency?: Latency): void {
     if (this.root.hidden) return;
     this.w.text(this.footLine, foot ?? SANDBOX_FOOT);
-    this.build(state);
     const teams = scoreRows(state, localId, latency);
+    const layout = scoreLayout(teams);
+    this.build(state, layout);
     const key = JSON.stringify(teams);
     if (key === this.lastKey) return;
     this.lastKey = key;
     teams.forEach((t, i) => {
       this.w.text(this.totals[i]!, String(t.kills));
-      this.bodies[i]!.replaceChildren(
-        ...t.rows.map((r) => {
-          const tr = el("tr", `score-row${r.local ? " is-local" : ""}${r.alive ? "" : " is-dead"}`);
-          const name = el("td", "c-name");
-          name.append(el("span", "score-name", r.name));
-          if (r.bot) name.append(el("span", "score-tag", "bot"));
-          if (!r.alive) name.append(el("span", "score-tag score-tag--dead", "down"));
-          const ping = el("td", "c-num c-ping", r.ping.text);
-          ping.dataset.tone = r.ping.tone;
-          tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)), ping);
-          return tr;
-        }),
-      );
+      const bodies = this.bodies[i]!;
+      scoreColumns(t.rows, bodies.length).forEach((rows, c) => bodies[c]!.replaceChildren(...rows.map((r) => this.row(r))));
     });
   }
 
-  /** A section per team in play, in its name and colour (built once per set of teams). */
-  private build(state: ScoreView): void {
-    const key = state.teams.map((t) => t.def).join(",");
+  /** A player's row: name (and its tags), K · A · D, PING. */
+  private row(r: ScoreRow): HTMLElement {
+    const tr = el("tr", `score-row${r.local ? " is-local" : ""}${r.alive ? "" : " is-dead"}`);
+    const name = el("td", "c-name");
+    name.append(el("span", "score-name", r.name));
+    if (r.bot) name.append(el("span", "score-tag", "bot"));
+    if (!r.alive) name.append(el("span", "score-tag score-tag--dead", "down"));
+    const ping = el("td", "c-num c-ping", r.ping.text);
+    ping.dataset.tone = r.ping.tone;
+    tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)), ping);
+    return tr;
+  }
+
+  /** A section per team in play, in its name and colour, its rows in `layout`'s columns (built again when either changes). */
+  private build(state: ScoreView, layout: ScoreLayout): void {
+    this.root.dataset.density = layout.density;
+    const key = `${state.teams.map((t) => t.def).join(",")}|${layout.columns.join(",")}`;
     if (key === this.built) return;
     this.built = key;
     this.lastKey = "";
@@ -184,11 +218,18 @@ export class Scoreboard {
       const total = el("span", "score-team-total");
       head.append(total);
       const heads = SCORE_COLUMNS.map((c) => `<th class="c-${c.key}"${c.title ? ` title="${c.title}"` : ""}>${c.head}</th>`).join("");
-      const table = fromHtml(`<table class="score-table"><thead><tr>${heads}</tr></thead><tbody></tbody></table>`);
-      const body = table.querySelector("tbody")!;
-      box.append(head, table);
+      const columns = layout.columns[team] ?? 1;
+      const tables = el("div", "score-tables");
+      tables.style.setProperty("--score-columns", String(columns));
+      const bodies: HTMLElement[] = [];
+      for (let c = 0; c < columns; c++) {
+        const table = fromHtml(`<table class="score-table"><thead><tr>${heads}</tr></thead><tbody></tbody></table>`);
+        bodies.push(table.querySelector("tbody")!);
+        tables.append(table);
+      }
+      box.append(head, tables);
       this.teamsBox.append(box);
-      this.bodies.push(body);
+      this.bodies.push(bodies);
       this.totals.push(total);
     });
   }

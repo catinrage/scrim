@@ -16,6 +16,7 @@
  * Pure and immutable: a step returns a new setup.
  */
 import { MAX_BOTS_PER_TEAM } from "../../client/game";
+import { capRoster, MAX_BOTS } from "../../sim/recipe";
 import type { MatchPlan } from "../../client/session/spec";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "../../client/weather";
@@ -96,6 +97,8 @@ export interface SetupChoices {
   readonly weathers: readonly Named<WeatherKind>[];
   /** Most bots a team takes. */
   readonly maxBots: number;
+  /** Most bots in all, every team's (absent: no more than `maxBots` a team). */
+  readonly maxTotal?: number;
 }
 
 /** The game's own choices: its maps (not a test's), its difficulties, the weather presets. */
@@ -104,7 +107,11 @@ export const setupChoices = (): SetupChoices => ({
   difficulties: BOT_DIFFICULTIES.all.filter((d) => !d.id.startsWith(TEST_PREFIX)).map((d) => ({ id: d.id, name: d.name })),
   weathers: WEATHER_KINDS.map((k) => ({ id: k, name: WEATHER_NAME[k] })),
   maxBots: MAX_BOTS_PER_TEAM,
+  maxTotal: MAX_BOTS,
 });
+
+/** How many more bots `bots` takes on any one team under `c`'s limit of them in all. */
+export const totalRoom = (bots: readonly number[], c: Pick<SetupChoices, "maxTotal">): number => (c.maxTotal === undefined ? Number.POSITIVE_INFINITY : c.maxTotal - bots.reduce((a, n) => a + n, 0));
 
 /** The maps game mode `mode` is offered: those that suit it, in the choices' order. */
 export const mapsOf = (c: Pick<SetupChoices, "maps">, mode: string): readonly MapChoice[] => c.maps.filter((m) => mapSuits(m, mode));
@@ -171,7 +178,7 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
       const n = setup.bots[t] ?? 0;
       // One team (a free-for-all): simply the bots; several: each side's, the player's first.
       const single = teams.length === 1;
-      return { field: `bots:${t}`, label: single ? "Bots" : team.name, note: single ? "" : t === 0 ? "your side" : "against you", value: botsText(n), less: n > 0, more: n < c.maxBots };
+      return { field: `bots:${t}`, label: single ? "Bots" : team.name, note: single ? "" : t === 0 ? "your side" : "against you", value: botsText(n), less: n > 0, more: n < c.maxBots && totalRoom(setup.bots, c) > 0 };
     }),
     { field: "difficulty", label: "Difficulty", note: "", value: nameOf(c.difficulties, setup.difficulty), less: difficulty > 0, more: difficulty >= 0 && difficulty < c.difficulties.length - 1 },
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
@@ -222,7 +229,7 @@ export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c
   const team = Number(field.slice("bots:".length));
   if (!Number.isInteger(team) || team < 0 || team >= setup.bots.length) return setup;
   const now = setup.bots[team]!;
-  const next = Math.min(c.maxBots, Math.max(0, now + dir));
+  const next = Math.min(c.maxBots, now + Math.max(0, totalRoom(setup.bots, c)), Math.max(0, now + dir));
   return next === now ? setup : { ...setup, bots: setup.bots.map((n, t) => (t === team ? next : n)) };
 }
 
@@ -291,7 +298,7 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
     mode: form?.mode ?? setup.mode,
     ...(form?.options ? { modeOptions: { ...form.options } } : {}),
     ...(setup.map !== game.map ? { map: mapById(setup.map) } : {}),
-    ...(!sameRoster(setup.bots, game.bots) ? { bots: setup.bots.map((n) => Math.min(MAX_BOTS_PER_TEAM, Math.max(0, Math.floor(n)))) } : {}),
+    ...(!sameRoster(setup.bots, game.bots) ? { bots: capRoster(setup.bots) } : {}),
     settings,
   };
 }

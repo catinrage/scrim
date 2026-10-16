@@ -76,6 +76,11 @@ describe("the sandbox's tools, by the panel's own actions", () => {
     expect(c.run("bots militia 2")[0]).toStartWith('error "militia" is no team in play');
     expect(c.run("bots raiders 99")[0]).toStartWith("error count is 0 to");
     expect(bots()).toEqual([2, 1]);
+    // A match holds 64 soldiers: the player and 63 bots at most — a side's count stops there.
+    expect(c.run("bots 40v40")).toEqual(["error A match takes 63 bots at most."]);
+    expect(bots()).toEqual([2, 1]);
+    expect(c.run("bots raiders 63")).toEqual(["row Raiders | 62 bots", "warn bots: the match took 62, not 63."]);
+    expect([bots(), truth(c).state.soldiers.length]).toEqual([[62, 1], 64]);
   });
 
   test("time, moonlight and weather set the match's own through the page's settings: an action each", () => {

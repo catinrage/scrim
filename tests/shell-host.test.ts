@@ -91,11 +91,16 @@ describe("Host a game, in the menu", () => {
     expect(hostRowsOf(dm, data).filter((r) => r.field.startsWith("bots")).map((r) => [r.label, r.value])).toEqual([["Seats", "6 seats"]]);
   });
 
-  test("a row steps as Play's does; the players, from one to sixteen; the port takes digits alone", () => {
+  test("a row steps as Play's does; the players, from one to sixty-four; the port takes digits alone", () => {
     const up = run(atHost(), [nav("up"), nav("up"), nav("up"), nav("right"), nav("right"), nav("up"), nav("up"), nav("up"), nav("up"), nav("up"), nav("left")]);
     expect([up.state.host!.players, up.state.host!.setup.bots, focusOf(up.state)]).toEqual([10, [2, 3], 1]);
     const draft = defaultHost(TDM);
-    expect([adjustHost({ ...draft, players: 16 }, "players", 1), adjustHost({ ...draft, players: 1 }, "players", -1).players]).toEqual([{ ...draft, players: 16 }, 1]);
+    expect([adjustHost({ ...draft, players: 64 }, "players", 1), adjustHost({ ...draft, players: 1 }, "players", -1).players, adjustHost({ ...draft, players: 16 }, "players", 1).players]).toEqual([{ ...draft, players: 64 }, 1, 17]);
+    // Seats up to a full server: 64 in all, the host's own among them (32 a side; a free-for-all's 64).
+    let full = draft;
+    for (let i = 0; i < 80; i++) full = adjustHost(adjustHost(full, "bots:0", 1), "bots:1", 1);
+    expect(full.setup.bots).toEqual([32, 32]);
+    expect(cleanHostSetup(hostSetup({ ...full, players: 64 }, "Ada").setup!)).not.toBeNull();
     expect(adjustHost(draft, "hour", 1).setup.hour).toBe(draft.setup.hour + 0.5);
     expect([typePort(draft, "44a78 9x").port, typePort(draft, "123456789").port, typePort(draft, String(HOST_PORT))]).toEqual(["44789", "12345", draft]);
     // Typed in the menu: on the port's line alone.

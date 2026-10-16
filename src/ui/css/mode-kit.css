@@ -365,6 +365,11 @@
   animation: none;
 }
 
+.mode-bar[data-look] .mode-clock--endless {
+  font-size: 1.7em;
+  line-height: 1;
+}
+
 .mode-bar[data-look] .mode-clock--none {
   min-width: 2.2em;
   color: var(--k-bone-faint);

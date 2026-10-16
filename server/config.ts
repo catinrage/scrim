@@ -67,7 +67,8 @@ import { DEFAULT_ORIGINS } from "../src/server/door";
 import { HOLD_S } from "../src/server/holding";
 import { BOT_DIFFICULTIES } from "../src/sim/content";
 import type { MapDef } from "../src/sim/map-types";
-import { MAX_BOTS_PER_TEAM } from "../src/sim/recipe";
+import { isNoneWord } from "../src/sim/match-rules";
+import { MAX_PLAYERS } from "../src/sim/recipe";
 import type { RuleValues } from "../src/sim/match-rules";
 import type { SimRules } from "../src/sim/state";
 import { modes } from "../src/sim/teams/modes";
@@ -244,7 +245,7 @@ const FLAGS: Readonly<Record<string, string>> = {
 const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
-               [--difficulty=normal] [--limit=SCORE] [--minutes=M] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
+               [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
                [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--stop-with-parent] [--hosted]
@@ -311,6 +312,9 @@ function amount(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+
+/** A limit given as none — "none", "off", "inf", "∞" … (sim/match-rules `NONE_WORDS`) — which a limit of 0 also is (the clock or the score that never ends a match). */
+const none = (v: unknown): boolean => typeof v === "string" && isNoneWord(v);
 
 /** Seats a side from `"5v5"`, `"3"` or `[5, 5]`; null for anything else. */
 export function parseBots(v: unknown): number[] | null {
@@ -386,8 +390,12 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     const given = parseBots(from.bots);
     if (!given) bad("bots", 'seats a side ("5v5", "6", [5, 5])');
     else if (given.length !== teams && given.length !== 1) errors.push(`bots: ${def.name} has ${teams} side${teams === 1 ? "" : "s"}, not ${given.length}`);
-    else if (given.some((n) => n > MAX_BOTS_PER_TEAM)) errors.push(`bots: ${MAX_BOTS_PER_TEAM} a side at most`);
-    else bots = Array.from({ length: teams }, (_, t) => given[given.length === 1 ? 0 : t]!);
+    else {
+      const seats = Array.from({ length: teams }, (_, t) => given[given.length === 1 ? 0 : t]!);
+      // (A match holds MAX_PLAYERS soldiers: its seats, people's and bots', are no more.)
+      if (seats.reduce((a, n) => a + n, 0) > MAX_PLAYERS) errors.push(`bots: ${MAX_PLAYERS} seats in all at most, not ${seats.join("v")}`);
+      else bots = seats;
+    }
   }
   let difficulty = d.difficulty;
   if (from.difficulty !== undefined) {
@@ -400,12 +408,12 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     else bad("modeOptions", "an object of numbers");
   }
   if (from.limit !== undefined) {
-    const limit = whole(from.limit, 0, 100_000);
+    const limit = none(from.limit) ? 0 : whole(from.limit, 0, 100_000);
     if (limit === null) bad("limit", "a score (a whole number; 0: none)");
     else modeOptions.scoreLimit = limit;
   }
   if (from.minutes !== undefined) {
-    const minutes = amount(from.minutes);
+    const minutes = none(from.minutes) ? 0 : amount(from.minutes);
     if (minutes === null) bad("minutes", "a number of minutes (0: no time limit)");
     else modeOptions.timeLimit = minutes * 60;
   }
@@ -495,7 +503,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     mode,
     map: map.id,
     bots,
-    maxPlayers: count("maxPlayers", 1, 64),
+    maxPlayers: count("maxPlayers", 1, MAX_PLAYERS),
     difficulty,
     modeOptions,
     rules,
