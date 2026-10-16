@@ -7,9 +7,8 @@
  * - The buy key (B) opens it, and shuts it again; so do the menu's back
  *   (Backspace, the right button) and whatever else takes the controls (the
  *   pause menu, the match's end) — and it shuts by itself when its moment
- *   has passed: the round goes live (the list holds the keys the player now
- *   wants to run with; it opens again while buy time lasts), buy time runs
- *   out, the player is down.
+ *   has passed: buy time runs out, the player is down. As in CS, the end of
+ *   the freeze does not shut it: left open, it stays while buy time lasts.
  * - Open: left and right (A D, the arrows, Q E) turn the groups, up and down
  *   (W S, the arrows, the wheel) walk the rows, Enter or Space buys the row
  *   in focus, Delete gives its last purchase back, R buys again what was
@@ -40,7 +39,7 @@ export interface BuyFrame {
    * this one shuts for it, and the controls are that one's to give back.
    */
   readonly taken: boolean;
-  /** The moment has passed since the last frame (the round went live, buy time ran out): an open list shuts. */
+  /** The moment has passed since the last frame (buy time ran out): an open list shuts. */
   readonly passed: boolean;
   /** The menu's actions this frame, in the order they came. */
   readonly nav: readonly NavAction[];

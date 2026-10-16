@@ -61,7 +61,7 @@ describe("the buy list's hands", () => {
     expect([opened().update(keys("pause"), frame()), opened().update(keys("panel"), frame())]).toEqual([null, null]);
     const c = opened();
     expect([c.update(keys(), frame({ able: false })), c.open]).toEqual(["close", false]);
-    // The round went live, or buy time ran out: shut, the keys the player's to run with — and it opens again when asked.
+    // Buy time ran out: shut, the keys the player's to run with — and it opens again when asked.
     const d = opened();
     expect([d.update(keys(), frame({ passed: true })), d.open]).toEqual(["close", false]);
     expect(d.update(keys("buy"), frame())).toBe("open");
@@ -294,17 +294,13 @@ describe("in a game", () => {
     input.pressedNow.add("buy");
     frames(1);
     expect([shown().open, game.controlsLive]).toEqual([false, true]);
-    // Left open as the round goes live, it shuts by itself: the keys are the player's to run with.
+    // Left open as the round goes live, it stays (CS's way): buy time still runs, and it shuts when that is over.
     input.pressedNow.add("buy");
     frames(1);
     expect([shown().open, strike(truth).phase]).toEqual([true, STRIKE_PHASE.Freeze]);
     while (strike(truth).phase === STRIKE_PHASE.Freeze) frames(1);
     frames(1);
-    expect([shown().open, game.controlsLive, shown().buy]).toEqual([false, true, true]);
-    // Buy time still runs: opened again, it stays until that is over.
-    input.pressedNow.add("buy");
-    frames(1);
-    expect(shown().open).toBe(true);
+    expect([shown().open, game.controlsLive, shown().buy]).toEqual([true, false, true]);
     frames(60);
     expect(shown().open).toBe(true);
     frames(70);
