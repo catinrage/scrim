@@ -340,8 +340,36 @@
 }
 
 .scoreboard[data-density="dense"] .score-table td {
-  padding: 0.07rem 0.4rem;
-  line-height: 1.25;
+  padding: 0.05rem 0.4rem;
+  line-height: 1.2;
+}
+
+/* On a short screen (720p) a dense board is tighter still, its heads too: 32 rows and the foot fit. */
+@media (max-height: 820px) {
+  .scoreboard[data-density="dense"] {
+    padding: 0.9rem 1.6rem 0.7rem;
+  }
+
+  .scoreboard[data-density="dense"] .score-head {
+    margin-bottom: 0.4rem;
+  }
+
+  .scoreboard[data-density="dense"] .score-team-head {
+    padding-bottom: 0.3rem;
+  }
+
+  .scoreboard[data-density="dense"] .score-table {
+    font-size: 0.7rem;
+  }
+
+  .scoreboard[data-density="dense"] .score-table td {
+    padding: 0.02rem 0.4rem;
+    line-height: 1.15;
+  }
+
+  .scoreboard[data-density="dense"] .score-table th {
+    padding: 0.1rem 0.4rem;
+  }
 }
 
 .scoreboard[data-density="dense"] .score-tag {
