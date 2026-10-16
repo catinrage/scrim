@@ -24,6 +24,7 @@ import { bombBeepCues } from "./cues-strike";
 import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
+import { reloadSounds } from "./reload-sounds";
 import { PROJECTILES, VEHICLES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
@@ -116,13 +117,17 @@ function heardWorld(w: CueWorld, from: Point): CueWorld {
 }
 
 /**
- * A reload's stage of `weapon` heard at `p` (its end and its being cut short are silent): the stage's own foley — and,
- * as a revolver's cylinder swings open, its empties spilling (its look's dump): a patter of brass. Where a soldier
- * reloads (`reload`), and where a sound of one rings out with nobody to it (`sound`: audio/cues-sonic.ts).
+ * A reload's stage of `weapon` heard at `p` (its end and its being cut short are silent): the stage's own foley — its
+ * recorded clips once they are decoded (audio/reload-sounds.ts: a stage with none is silent then), else synthesised —
+ * and, as a revolver's cylinder swings open, its empties spilling (its look's dump): a patter of brass. Where a soldier
+ * reloads (`reload`), and where a sound of one rings out with nobody to it (`sound`: audio/cues-sonic.ts). `by`: whose
+ * reload (a cancel stops its clips still to come).
  */
-export function reloadCues(weapon: string, stage: string, p: Point, local: boolean, w: CueWorld, out: Cue[]): void {
+export function reloadCues(weapon: string, stage: string, p: Point, local: boolean, w: CueWorld, out: Cue[], by = -1): void {
+  // (Cut short: its clips still to come never sound.)
+  if (stage === "cancel") reloadSounds.cancel(by);
   if (stage === "done" || stage === "cancel" || stage === "idle") return;
-  out.push(cue("reload", p.x, p.y, { local, weapon, variant: stage }));
+  if (!reloadSounds.plays(weapon) || reloadSounds.hasStage(weapon, stage)) out.push(cue("reload", p.x, p.y, { local, weapon, variant: stage, source: by }));
   const dump = stage === "magOut" ? lookOf(weapon)?.gun?.dump : undefined;
   if (!dump) return;
   for (let i = 0; i < dump.count; i++) {
@@ -519,7 +524,7 @@ const HANDLERS: Handlers = {
   },
   reload(e, w, out) {
     const p = w.soldierAt(e.soldierId);
-    if (p) reloadCues(e.weapon, e.stage, p, e.soldierId === w.localId, w, out);
+    if (p) reloadCues(e.weapon, e.stage, p, e.soldierId === w.localId, w, out, e.soldierId);
   },
   switch(e, w, out) {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });

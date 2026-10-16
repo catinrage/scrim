@@ -177,6 +177,13 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
+## Reload sounds
+
+The reloads' recorded sounds (`reloads-*.mp3`: a magazine released and seated, a charging handle, a bolt, a shell into
+a tube…) were generated for the game with ElevenLabs Sound Effects on the owner's own account; under ElevenLabs' terms
+the output is the owner's. They carry no third party's notice; they are named here so a reader knows where they came
+from (`tools/reload-sfx/` in the source).
+
 ## Electron
 
 The desktop app is built on Electron, which it carries whole. Electron's licence (also `LICENSE`, beside

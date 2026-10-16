@@ -52,7 +52,7 @@ export function soundCues(e: SimEventMap["sound"], w: CueWorld, out: Cue[]): voi
   } else if (e.of === "step") {
     cuesOf("step", { soldierId: e.by, x: e.x, y: e.y, foot: e.foot ?? 0, surface: e.surface ?? w.floorSurface(e.x, e.y), speed: e.speed ?? 0, loud: true }, world, out);
   } else if (e.of === "reload") {
-    reloadCues(e.item ?? "", e.stage ?? "", e, false, world, out);
+    reloadCues(e.item ?? "", e.stage ?? "", e, false, world, out, e.by);
   }
 }
 

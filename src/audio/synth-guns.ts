@@ -15,6 +15,7 @@ import { batonFlick } from "./synth-baton";
 import { coverSlam } from "./synth-heavy";
 import { between, wobble, type Recipe } from "./synth-kit";
 import { loadSound } from "./synth-launchers";
+import { reloadSounds } from "./reload-sounds";
 
 /** The sound look of the item a cue is about (undefined: none, or an item without a look). */
 const soundOf = (item: string | null): SoundLook | undefined => lookOf(item)?.sound;
@@ -81,8 +82,13 @@ export const dryfire: Recipe = (c, out, t, cue) => {
   c.tone(out, t, { f0: 900, f1: 700, decay: 0.02, gain: 0.08 * cue.gain });
 };
 
-/** Reload keyframes: start (a rustle), magOut, magIn, shell, bolt (charging handle, slide, bolt, pump). */
+/**
+ * A reload's stage: its recorded clips at the animation's moments (audio/reload-sounds.ts), or — until they are decoded,
+ * or for an item without — its keyframes synthesised: start (a rustle), magOut, magIn, shell, bolt (charging handle,
+ * slide, bolt, pump).
+ */
 export const reload: Recipe = (c, out, t, cue) => {
+  if (reloadSounds.schedule(out, t, cue.weapon, cue.variant, cue.gain, cue.source)) return;
   const g = cue.gain;
   // A launcher's reload sounds as its own (its look's `load`: audio/synth-launchers.ts).
   const load = soundOf(cue.weapon)?.load;
