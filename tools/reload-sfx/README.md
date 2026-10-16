@@ -26,8 +26,25 @@ for a tube start + one shell + the closing pump.
 The M2 and M252 are reloaded on their mounts: no hands animate them, so their events sit on the stage events and on
 the renderer's handle swing (the M2's charging handle worked twice through the `bolt` stage).
 
-## Generating
+## Generating and preparing
 
-One clip per id (ElevenLabs Sound Effects, the prompt and length as given; prompt influence high). Name the files
-`<id>.mp3`. `prepare.ts` (phase 2) trims each to its transient, fades its tail, normalises them together and encodes
-them for the game. The clips are generated on the owner's ElevenLabs account and are the owner's to ship.
+One clip per id, two takes each (ElevenLabs Sound Effects; the prompt and length as given), named `<id>.t1.mp3` and
+`<id>.t2.mp3` beside a `manifest.tsv` (clip, take, file, duration), kept out of the repo. Then
+
+    bun tools/reload-sfx/prepare.ts <raw dir>
+
+- measures each take (`analyse.ts`): where its sound starts, its transient (the first block at 30 % of its peak), how
+  fast that rises, how many separate events it holds, how long it rings, its noise floor — and chooses the better of
+  the two against its clip's room before the next event (`rooms.ts`). The choice and its reason go into `picks.tsv`;
+  write `human` in a row's third column to keep it as written (another take, or a reason of your own). It prints the
+  clips whose takes both look wrong (regenerate those);
+- cuts each clip to start on its transient (`shape.ts`: at most 10 ms of what comes before kept, faded in), ends one
+  sound where a second would start or soon after its room, trims the tail and fades it, and brings all to one level
+  (-20 dBFS RMS over the sound, peaks under -1 dBFS);
+- lays them end to end in one mono mp3 (`pack.ts`: `assets/sounds/reloads.mp3`, LAME V4, a gap between) and writes
+  where each lies and the sheet's events to `src/audio/reload-sounds.json`, which the game reads
+  (`src/audio/reload-sounds.ts`). A change to the sheet is prepared again (a test holds the two together).
+
+The game decodes the sprite once, the first time its world's sound runs, and finds its own decoder's shift by the
+sprite's first sound; until then, or if it cannot, a reload sounds as the synthesised foley did. The clips are the
+owner's (generated on the owner's ElevenLabs account; THIRD-PARTY-NOTICES.md says where they come from).
