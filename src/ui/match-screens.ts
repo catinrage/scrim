@@ -15,6 +15,9 @@
  * on real time — and the HUD, which is drawn over the frame, steps back. Not
  * behind the settings, where a change is to be seen.
  *
+ * The pause menu's Quit asks first (ui/quit-ask.ts): the question over the
+ * menu takes its devices until it is answered, and goes with the menu.
+ *
  * Which layer is up is the HUD's (ui/game-ui.ts, ui/layers.ts): it tells
  * this as a layer comes and goes (`show`), and this asks for another through
  * `MatchScreensHost`.
@@ -33,6 +36,7 @@ import type { ModeHudView } from "./mode-hud";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
 import { copyText } from "./pause/hosting";
 import { PauseView } from "./pause/view";
+import { QuitConfirm } from "./quit-ask";
 import { initialResults, reduceResults, resultOptions, sameOptions, type ResultChoice, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
@@ -73,6 +77,8 @@ export class MatchScreens {
   private readonly entries: readonly PauseEntry[];
   private pauseState: PauseState = initialPause();
   private readonly pauseView: PauseView;
+  /** "Quit Scrim?", asked over the pause menu before the app closes. */
+  private readonly quitting: QuitConfirm;
   /** The addresses to give, in a game the page hosts (each with its port; none: it hosts none). */
   private readonly addresses: readonly string[];
   /** The settings page: built when first asked for. */
@@ -120,6 +126,14 @@ export class MatchScreens {
     const hosted = session?.hosting ?? null;
     this.addresses = hosted ? giveAddresses(hosted) : [];
     this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
+    this.quitting = new QuitConfirm({
+      quit: quitApp,
+      sound: (sound) => this.sounds.play(sound),
+      grab: () => this.nav.device !== "pointer",
+      closed: () => this.pauseView.render(this.pauseState),
+      page: this.pauseView.root,
+    });
+    this.pauseView.root.append(this.quitting.modal.root);
     this.offer();
     this.nav = new NavDevices({
       act: (action) => this.navAct(action),
@@ -132,6 +146,11 @@ export class MatchScreens {
     });
     // A screen's key — and every key while one is waited for to be bound, or typed on a line — is not the game's, however it reached the page.
     this.offClaim = ctx.input.claimKeys?.((e) => (isKitLayer(host.layer()) && (this.settings?.capturing === true || this.settings?.typing === true)) || this.nav.claims(e)) ?? (() => {});
+  }
+
+  /** "Quit Scrim?" is asked over the pause menu (tests). */
+  get quitAsked(): boolean {
+    return this.quitting.open;
   }
 
   /** How far the frame is held now (PostParams.hold). */
@@ -155,7 +174,10 @@ export class MatchScreens {
       this.pauseView.setDevice(this.nav.device);
       this.pauseView.show(this.o.still);
       this.pauseView.render(this.pauseState);
-    } else this.pauseView.hide();
+    } else {
+      this.quitting.hide();
+      this.pauseView.hide();
+    }
     if (layer === "settings") {
       const settings = (this.settings ??= this.makeSettings());
       settings.setDevice(this.nav.device);
@@ -195,7 +217,9 @@ export class MatchScreens {
   /** A device's action, for the screen that is up. */
   private navAct(action: NavAction): void {
     const layer = this.host.layer();
-    if (layer === "pause") this.pauseAct({ type: "nav", action });
+    if (layer === "pause") {
+      if (!this.quitting.act(action)) this.pauseAct({ type: "nav", action });
+    }
     else if (layer === "settings") this.settings?.act(action);
     else if (layer === "results") this.resultsAct({ type: "nav", action });
     else if (layer === "team") this.team?.act(action);
@@ -208,7 +232,7 @@ export class MatchScreens {
   }
 
   private pauseAct(action: PauseAction): void {
-    if (this.host.layer() !== "pause") return;
+    if (this.host.layer() !== "pause" || this.quitting.open) return;
     const step = reducePause(this.pauseState, action, this.entries, this.pauseView.extras);
     this.pauseState = step.state;
     this.pauseView.render(step.state);
@@ -240,7 +264,8 @@ export class MatchScreens {
       case "leave":
         return this.ctx.host?.leave();
       case "quit":
-        return quitApp();
+        // Asked first: the app closes on its answer.
+        return this.quitting.show(true);
     }
   }
 

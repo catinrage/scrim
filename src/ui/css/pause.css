@@ -170,3 +170,13 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* "Quit Scrim?" is up (ui/quit-ask.ts): the list it stands over gives way to it, the foot rests. */
+.pause.is-asking .pause-col {
+  opacity: 0;
+  transition: opacity var(--k-mid) ease;
+}
+
+.pause.is-asking .pause-foot {
+  opacity: 0.22;
+}

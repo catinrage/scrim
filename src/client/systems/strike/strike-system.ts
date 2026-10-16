@@ -23,7 +23,6 @@
 import { placeAt } from "../../../sim/map-regions";
 import { buyZoneAt } from "../../../sim/strike/map";
 import { buyLeft, buyOpen, sideOf, strikeOf, strikeOn } from "../../../sim/strike/state";
-import { STRIKE_PHASE } from "../../../sim/strike/types";
 import { BUYS } from "../../../sim/content";
 import type { OwnSoldier } from "../../../sim/known";
 import { toolsOn } from "../../../sim/teams/modes";
@@ -82,8 +81,7 @@ export function strikeSystem(): ClientSystem {
   let saidLeft = 0;
   /** Debug: the list held open whatever the input says. */
   let pinned = false;
-  /** The round's phase and whether buying was open, last frame: what an open list shuts at the change of. */
-  let phase = "";
+  /** Whether buying was open last frame: an open list shuts as it closes (not as the round goes live: CS's way). */
   let buying = false;
 
   const hold = (ctx: ClientContext, on: boolean, mine: boolean): void => {
@@ -241,10 +239,9 @@ export function strikeSystem(): ClientSystem {
       const panel = ctx.input.pressed("panel") && !ctx.guest && toolsOn(ctx.sim.state);
       const taken = ctx.paused || ctx.host?.screen === "results" || ctx.input.pressed("pause") || panel;
       const live = holding || (ctx.controlsLive ?? true);
-      // The moment passes as the round goes live, and as buy time runs out.
+      // The moment passes as buy time runs out; the freeze's end leaves an open list open (CS's buy menu stays).
       const open = !!st && buyOpen(now, st);
-      const passed = !!st && ((st.phase !== phase && st.phase === STRIKE_PHASE.Live) || (buying && !open));
-      phase = st?.phase ?? "";
+      const passed = buying && !open;
       buying = open;
       const change = pinned ? null : control.update(ctx.input, { able, live, taken, passed, nav, pick, refund, tab, groups: model?.groups.map((g) => g.map((r) => r.id)) ?? [] });
       nav.length = 0;

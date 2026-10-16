@@ -284,6 +284,22 @@ export const SHELL_SCENARIOS: Scenarios = {
     check((await run(page, "window.__shellMark")) === "never reloaded", "and the page was never reloaded");
   },
 
+  /** "Quit Scrim?" over the main menu (ui/quit-ask.ts): the page as the desktop app's, Quit chosen, Cancel in focus. Still: `quit`. */
+  async "shell-quit"(page, snap) {
+    await asDesktop(page);
+    await reopen(page, "menu=1");
+    await run(page, "document.fonts.ready.then(() => true)");
+    await step(page, 9);
+    await warmUp(page);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    const asked = (await run(page, "JSON.stringify(__scrim.ext.shell.state().quitting)")) as string;
+    check(asked === JSON.stringify({ focus: 1, match: false }), `Quit asks first, Cancel in focus (${asked})`);
+    check((await run(page, "__desktop.calls.includes('quit')")) === false, "and nothing is closed yet");
+    await settle(page);
+    await snap("quit");
+  },
+
   async "shell-live"(page) {
     // (At the stage's own hour, named in the address: a live menu's is the computer's clock — client/backdrop/clock.ts.)
     await reopenLive(page, `menu=1&time=${MENU_STAGE.hour}`);
