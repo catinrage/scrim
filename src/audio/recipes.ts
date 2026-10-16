@@ -53,6 +53,7 @@ import { clip } from "./synth-clip";
 import { beacon } from "./synth-beacon";
 import { dread, hollow } from "./synth-nightfall";
 import type { Recipe } from "./synth-kit";
+import { reloadSounds } from "./reload-sounds";
 import {
   bodyHit,
   casing,
@@ -228,7 +229,9 @@ export function playCue(core: AudioCore, cue: Cue, p: Placement, room: RoomEcho 
   const enclosure = room?.enclosure ?? 0;
   // (All round the head where its info says so — somebody else's footstep —; the local player's own stays centred.)
   const around = info.around === true && cue.positional && !cue.local;
-  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: info.dur + (room ? ECHO_TAIL : 0), priority: cue.local, around }, enclosure, at);
+  // (A reload's recorded clips ring as long as its stage's last one: audio/reload-sounds.ts.)
+  const dur = cue.name === "reload" ? Math.max(info.dur, reloadSounds.span(cue.weapon, cue.variant)) : info.dur;
+  const v = core.channel(info.kind, p, { reverb: info.reverb, dur: dur + (room ? ECHO_TAIL : 0), priority: cue.local, around }, enclosure, at);
   if (!v) return null;
   RECIPES[cue.name](core, v.input, v.t, cue);
   if (cue.echo && room && room.taps.length > 0 && p.distance < ECHO_FAR) {
