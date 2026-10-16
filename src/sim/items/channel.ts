@@ -9,7 +9,8 @@
  * While it runs the hands do nothing else: no round, no swing, no reload, no
  * scope. Letting go of its button (when it needs one held), switching away,
  * dropping, dying, or losing the item cancel it — and, when its action says
- * (`ChannelBreaks`, Phase 6), running (faster than its `speed`) or a blow
+ * (`ChannelBreaks`, Phase 6), running (faster than its `speed`, the legs at
+ * it: not the skid of a stop) or a blow
  * landing (`hurt`: not a status's own pulses); when its time runs out, the
  * behaviour that started it finishes it (`ActionBehaviour.finish`, called by
  * the hands: sim/items/hands.ts). The `busy` event says when one starts, is
@@ -76,7 +77,7 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
     return null;
   }
   // Its button let go, or (its action says) the soldier running: it stops short.
-  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : b.speed > 0 && smath.hypot(s.vx, s.vy) > b.speed ? "moved" : null;
+  const why: ChannelBreak | null = b.hold !== 0 && !hasButton(cmd.buttons, b.hold) ? "released" : running(s, cmd, b.speed) ? "moved" : null;
   if (why) {
     cancelChannel(ctx, s, why);
     return null;
@@ -86,6 +87,17 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
   s.busy = null;
   ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "done", time: b.total });
   return { done: b, item: it };
+}
+
+/**
+ * Is `s` running off a channel that breaks above `speed` (0: none does)? Faster than it, and its legs at it — the
+ * command moves it. The skid of a stop is no run: a soldier who lets go of the keys and holds E (cuffs on a stunned
+ * enemy walked up to, a door, the bomb) brakes from a run to a stand in a tenth of a second, and that was a "moved" on
+ * the tick the work began, every time.
+ */
+function running(s: Soldier, cmd: Command, speed: number): boolean {
+  if (speed <= 0 || (cmd.moveX === 0 && cmd.moveY === 0)) return false;
+  return smath.hypot(s.vx, s.vy) > speed;
 }
 
 /** The channel under way, if any, stops short: nothing happens (`busy` "cancel", with why when it was broken). */
