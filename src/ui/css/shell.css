@@ -474,6 +474,15 @@ body.shell-on #view {
   transition: opacity var(--k-mid) ease;
 }
 
+/* "Quit Scrim?" is up (ui/quit-ask.ts): the list it stands over gives way to it, the foot rests. */
+.shell.is-asking .shell-col {
+  opacity: 0;
+}
+
+.shell.is-asking .shell-foot {
+  opacity: 0.22;
+}
+
 .shell:not([data-layer="menu"]) .shell-scrim,
 .shell:not([data-layer="menu"]) .shell-marks {
   opacity: 0;

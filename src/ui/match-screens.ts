@@ -131,6 +131,7 @@ export class MatchScreens {
       sound: (sound) => this.sounds.play(sound),
       grab: () => this.nav.device !== "pointer",
       closed: () => this.pauseView.render(this.pauseState),
+      page: this.pauseView.root,
     });
     this.pauseView.root.append(this.quitting.modal.root);
     this.offer();

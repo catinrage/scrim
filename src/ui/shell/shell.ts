@@ -167,6 +167,7 @@ export class Shell implements MenuHandle {
       sound: (sound) => this.sounds.play(sound),
       grab: () => this.nav.device !== "pointer",
       closed: () => this.view.render(this.state),
+      page: this.view.root,
     });
     this.view.root.append(this.quitting.modal.root);
     const mark = (id: string): string => `§ ${String(this.data.main.findIndex((e) => e.id === id) + 1).padStart(2, "0")}`;

@@ -81,6 +81,8 @@ export interface QuitConfirmOptions {
   grab(): boolean;
   /** The question was put away without quitting: the screen under it takes the focus again. */
   closed?(): void;
+  /** The screen it is asked over: `is-asking` while it is up (its rows rest behind the question). */
+  readonly page?: HTMLElement;
 }
 
 /** The question, held for a screen: its modal goes in the screen's root (`modal.root`). */
@@ -105,14 +107,14 @@ export class QuitConfirm {
   /** Ask (`match`: over a match). */
   show(match = false): void {
     this.ask = askQuit(match);
-    this.modal.render(quitView(this.ask), this.o.grab());
+    this.print();
   }
 
   /** Put it away without an answer (the screen under it went). */
   hide(): void {
     if (!this.ask) return;
     this.ask = null;
-    this.modal.render(null);
+    this.print();
   }
 
   /** A device's action: true when the question took it (it is up). */
@@ -127,8 +129,13 @@ export class QuitConfirm {
     const changed = step.ask !== this.ask;
     this.ask = step.ask;
     if (step.sound) this.o.sound(step.sound);
-    if (changed) this.modal.render(quitView(this.ask), this.o.grab());
+    if (changed) this.print();
     if (step.quit) this.o.quit();
     else if (!this.ask) this.o.closed?.();
+  }
+
+  private print(): void {
+    this.modal.render(quitView(this.ask), this.o.grab());
+    this.o.page?.classList.toggle("is-asking", this.ask !== null);
   }
 }

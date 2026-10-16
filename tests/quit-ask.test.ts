@@ -166,9 +166,11 @@ describe("the pause menu's Quit", () => {
     const quit = pause.querySelector<FakeElement>('[data-action="quit"]')!;
     quit.dispatchEvent(fakeEvent("click"));
     const modal = shownModal(pause);
+    expect(pause.classList.contains("is-asking")).toBe(true);
     expect([modal?.querySelector<FakeElement>(".k-modal-text")?.textContent, focused(modal), bridge.quits]).toEqual(["You will leave the match, and Scrim will close.", "cancel", 0]);
     key("Backspace");
     expect([shownModal(pause), (ui.layer as () => string)(), bridge.quits]).toEqual([null, "pause", 0]);
+    expect(pause.classList.contains("is-asking")).toBe(false);
     // Asked again, Enter on Cancel keeps the player too; then Quit chosen closes the app.
     quit.dispatchEvent(fakeEvent("click"));
     key("Enter");
