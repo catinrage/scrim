@@ -21,6 +21,7 @@ import { modeById } from "../../src/sim/teams/modes";
 import { MAX_RECONNECT_S } from "../config";
 import type { AdminContext } from "./console";
 import type { AdminHost } from "./host";
+import { MAX_PLAYERS } from "../../src/sim/recipe";
 import { fitBots, quotaSeats } from "./players";
 
 const YES = new Set(["1", "on", "true", "yes"]);
@@ -68,7 +69,7 @@ const OWN: Readonly<Record<string, Own>> = {
     get: (h) => String(h.settings.maxPlayers),
     set(c, text) {
       const n = numberOf(text);
-      if (n === null || !Number.isInteger(n) || n < 1 || n > 64) return c.fail(`sv.max_players takes 1 to 64: "${text}" is none.`);
+      if (n === null || !Number.isInteger(n) || n < 1 || n > MAX_PLAYERS) return c.fail(`sv.max_players takes 1 to ${MAX_PLAYERS}: "${text}" is none.`);
       c.host.settings.maxPlayers = n;
       const over = c.host.match.clients - n;
       settled(c, "sv.max_players", String(n), over > 0 ? `nobody more joins until ${over} of those in have left` : "from now on");
@@ -143,7 +144,7 @@ const OWN: Readonly<Record<string, Own>> = {
     get: (h) => String(h.seats.reduce((a, b) => a + b, 0)),
     set(c, text) {
       const n = numberOf(text);
-      if (n === null || !Number.isInteger(n) || n < 0 || n > 64) return c.fail(`bot.quota takes 0 to 64: "${text}" is none.`);
+      if (n === null || !Number.isInteger(n) || n < 0 || n > MAX_PLAYERS) return c.fail(`bot.quota takes 0 to ${MAX_PLAYERS}: "${text}" is none.`);
       const host = c.host;
       host.setSeats(quotaSeats(n, host.match.sim.state.teams.length));
       const { added, removed } = fitBots(host);

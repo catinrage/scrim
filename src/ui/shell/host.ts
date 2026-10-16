@@ -20,7 +20,7 @@ import { clockText, dayPart } from "../format";
 import { flagOf, ruleById } from "../../sim/match-rules";
 import type { GameEntry } from "./games";
 import { changedOf, ruleRows } from "./rules";
-import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
+import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, totalRoom, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
 
 /** A game being set up to host. */
 export interface HostDraft {
@@ -42,6 +42,9 @@ export const hostGames = (games: readonly GameEntry[]): GameEntry[] => games.fil
 
 /** The seats a game is hosted with by itself: the bots a match of it opens with, and the host's own seat on the first side. */
 export const hostSeats = (game: Pick<GameEntry, "bots">, maxSeats: number = HOST_LIMITS.seats): number[] => game.bots.map((n, t) => Math.min(maxSeats, n + (t === 0 ? 1 : 0)));
+
+/** What a host's rows of seats choose among: Play's, with a server's seats — HOST_LIMITS.seats a side, as many as its most players in all (the host's own among them). */
+export const hostChoices = (c: SetupChoices): SetupChoices => ({ ...c, maxBots: HOST_LIMITS.seats, maxTotal: HOST_LIMITS.players });
 
 /** A game's draft as the page would host it by itself. */
 export function defaultHost(game: GameEntry, base: SetupBaseline = baselineOf()): HostDraft {
@@ -69,8 +72,9 @@ const nameOf = (list: readonly { readonly id: string; readonly name: string }[],
  * the host's to set (ui/shell/rules.ts; their defaults the game's own, its form's: a server keeps nothing of this
  * page's). (The port is a line to type on, after them.)
  */
-export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = setupChoices()): HostRow[] {
+export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoices = setupChoices()): HostRow[] {
   const { setup } = draft;
+  const c = hostChoices(choices);
   const maps = mapsOf(c, game.id);
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
   const single = game.teams.length === 1;
@@ -80,7 +84,7 @@ export function hostRows(draft: HostDraft, game: GameEntry, c: SetupChoices = se
     { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: maps.length > 1, more: maps.length > 1 },
     ...game.teams.map((team, t): HostRow => {
       const n = setup.bots[t] ?? 0;
-      return { field: `bots:${t}`, label: single ? "Seats" : team.name, note: single ? "" : "seats", value: seatsText(n), less: n > 0, more: n < c.maxBots };
+      return { field: `bots:${t}`, label: single ? "Seats" : team.name, note: single ? "" : "seats", value: seatsText(n), less: n > 0, more: n < c.maxBots && totalRoom(setup.bots, c) > 0 };
     }),
     { field: "difficulty", label: "Difficulty", note: "", value: nameOf(c.difficulties, setup.difficulty), less: difficulty > 0, more: difficulty >= 0 && difficulty < c.difficulties.length - 1 },
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
@@ -96,7 +100,7 @@ export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: S
     const players = Math.min(HOST_LIMITS.players, Math.max(1, draft.players + dir));
     return players === draft.players ? draft : { ...draft, players, error: "" };
   }
-  const setup = adjustSetup(draft.setup, field, dir, c, game);
+  const setup = adjustSetup(draft.setup, field, dir, hostChoices(c), game);
   return setup === draft.setup ? draft : { ...draft, setup, error: "" };
 }
 

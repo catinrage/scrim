@@ -5,7 +5,7 @@
  * (the sandbox panel's pickers). Pure: no game, no page.
  */
 import { DEFAULT_MAP_ID, mapById, mapSuits } from "../../maps";
-import { MAX_BOTS_PER_TEAM } from "../../sim/recipe";
+import { capRoster } from "../../sim/recipe";
 import { DEFAULT_MODE, modeById } from "../../sim/teams/modes";
 import type { GameOptions } from "../game-options";
 import type { JoinedMatch } from "../join/join";
@@ -48,7 +48,7 @@ export interface MatchNow {
  * picked later starts from what the page opened, not from this match's toggles.
  */
 export function restartSpec(plan: MatchPlan, now: MatchNow): MatchSpec {
-  const bots = now.bots.map((n) => Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(n))));
+  const bots = capRoster(now.bots);
   return { options: { ...plan, bots, settings: { ...now.settings }, prefs: {} }, plan };
 }
 

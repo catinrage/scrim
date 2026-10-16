@@ -134,6 +134,8 @@ const NO = new Set(["0", "off", "false", "no"]);
 export function parseRule(def: MatchRuleDef, text: string): RuleValue | undefined {
   const t = text.trim().toLowerCase();
   if (def.type === "toggle") return YES.has(t) ? true : NO.has(t) ? false : undefined;
+  // (A rule whose 0 is none — no limit, no clock — takes the word for none too: `mp.timelimit none`, `--time-limit=off`.)
+  if (def.zero !== undefined && (isNoneWord(t) || t === def.zero.toLowerCase())) return ruleValue(def, 0);
   const named = labelled(def, t);
   if (named !== undefined) return ruleValue(def, named);
   const percent = def.format === "percent" && t.endsWith("%");
@@ -141,6 +143,12 @@ export function parseRule(def: MatchRuleDef, text: string): RuleValue | undefine
   if (body === "" || !/^-?\d*\.?\d+$/.test(body)) return undefined;
   return ruleValue(def, percent ? Number(body) / 100 : Number(body));
 }
+
+/** The words for none that a limit takes as its 0 (`parseRule`; a server's `--minutes=none`). */
+export const NONE_WORDS: ReadonlySet<string> = new Set(["none", "off", "no", "inf", "infinite", "infinity", "unlimited", "∞"]);
+
+/** Is `text` a word for none (NONE_WORDS, whatever its case and the space round it)? */
+export const isNoneWord = (text: string): boolean => NONE_WORDS.has(text.trim().toLowerCase());
 
 /** A value as a flag or a variable takes it back: "1" / "0", or the number. */
 export const ruleText = (def: MatchRuleDef, v: RuleValue): string => (def.type === "toggle" ? (v ? "1" : "0") : String(v));

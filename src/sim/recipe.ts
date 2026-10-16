@@ -42,8 +42,30 @@ import { weatherSettings, type GroundState, type WeatherSettings } from "./weath
 /** Bots per team in play (index = the team; team 0 is the first player's): [friends, enemies …]. */
 export type BotRoster = readonly number[];
 
-/** Most bots a side a match takes. */
-export const MAX_BOTS_PER_TEAM = 8;
+/** Most soldiers a match holds, people and bots (a server's most players too: server/config.ts). */
+export const MAX_PLAYERS = 64;
+
+/** Most bots a match takes: a full match with one person in it. */
+export const MAX_BOTS = MAX_PLAYERS - 1;
+
+/** Most bots a side a match takes (a free-for-all's one side: all of them). */
+export const MAX_BOTS_PER_TEAM = MAX_BOTS;
+
+/** Soldiers that count against MAX_PLAYERS: every one but a summon (sim/summons/: no player). */
+export const playersIn = (state: { readonly soldiers: readonly { readonly summon: unknown }[] }): number => state.soldiers.filter((s) => !s.summon).length;
+
+/** How many more soldiers a match takes before it holds MAX_PLAYERS. */
+export const roomLeft = (state: { readonly soldiers: readonly { readonly summon: unknown }[] }): number => Math.max(0, MAX_PLAYERS - playersIn(state));
+
+/** `bots` held to what a match takes: whole, none below 0, MAX_BOTS_PER_TEAM a side, and MAX_BOTS in all (the later sides give way). */
+export function capRoster(bots: BotRoster, most: number = MAX_BOTS): number[] {
+  let left = most;
+  return bots.map((n) => {
+    const take = Math.min(left, MAX_BOTS_PER_TEAM, Math.max(0, Math.floor(Number.isFinite(n) ? n : 0)));
+    left -= take;
+    return take;
+  });
+}
 
 /** A human in the match from its start: a soldier that is not a bot, joining its team's spawn. */
 export type PlayerInit = Omit<JoinInit, "isBot" | "x" | "y" | "aim">;
@@ -112,7 +134,9 @@ export function rosterBot(st: TeamsView, team: TeamId, i: number): JoinInit {
 export function addBots(sim: Sim, bots: BotRoster): void {
   const teams = sim.state.teams.map((_, t) => t);
   const order = [...teams.filter((t) => t !== 0), ...teams.filter((t) => t === 0)];
-  const count = (t: TeamId): number => Math.max(0, Math.min(MAX_BOTS_PER_TEAM, Math.floor(bots[t] ?? 0)));
+  // (No more soldiers than a match holds: those in it already count.)
+  const capped = capRoster(teams.map((t) => bots[t] ?? 0), roomLeft(sim.state));
+  const count = (t: TeamId): number => capped[t] ?? 0;
   const rounds = Math.max(0, ...order.map(count));
   for (let i = 0; i < rounds; i++) for (const t of order) if (i < count(t)) sim.addSoldier(rosterBot(sim.state, t, i));
 }

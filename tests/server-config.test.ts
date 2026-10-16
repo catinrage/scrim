@@ -40,7 +40,11 @@ describe("a server's configuration", () => {
     expect(configOf({ bots: 3 }).config.bots).toEqual([3, 3]);
     expect(configOf({ mode: "heist", map: "dust-yard" }).errors).toEqual(['map: Heist is not played on "dust-yard"']);
     expect(configOf({ mode: "dm", bots: "2v2" }).errors).toEqual(["bots: Deathmatch has 1 side, not 2"]);
-    expect(configOf({ bots: "9v9" }).errors).toEqual(["bots: 8 a side at most"]);
+    expect(configOf({ bots: "33v32" }).errors).toEqual(["bots: 64 seats in all at most, not 33v32"]);
+    expect([configOf({ bots: "32v32" }).errors, configOf({ bots: "32v32" }).config.bots]).toEqual([[], [32, 32]]);
+    expect([configOf({ mode: "dm", bots: "64", maxPlayers: 64 }).errors, configOf({ mode: "dm", bots: "64" }).config.bots]).toEqual([[], [64]]);
+    expect(configOf({ mode: "dm", bots: "65" }).errors).toEqual(["bots: 64 seats in all at most, not 65"]);
+    expect(configOf({ maxPlayers: 65 }).errors).toEqual(["maxPlayers: 65 is not a whole number from 1 to 64"]);
     expect([parseBots("5v5"), parseBots([2, 3]), parseBots("5x5"), parseBots([]), parseBots(-1)]).toEqual([[5, 5], [2, 3], null, null, null]);
   });
 

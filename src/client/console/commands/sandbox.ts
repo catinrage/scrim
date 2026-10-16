@@ -22,7 +22,8 @@
  * are no part of a mode without the sandbox's tools (docs/plan D22):
  * client/console/defs.ts refuses them there.
  */
-import { addBot, botCount, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from "../../../ui/roster";
+import { addBot, botCount, isFull, MAX_BOTS_PER_TEAM, removeBot, type RosterHost } from "../../../ui/roster";
+import { MAX_BOTS } from "../../../sim/recipe";
 import { vehicleSpot } from "../../../ui/vehicles-picker";
 import { ITEMS, VEHICLES } from "../../../sim/content";
 import { rosterRow } from "../../../sim/interest/roster";
@@ -60,7 +61,7 @@ function setBots(c: ConsoleContext, match: ConsoleWorld, team: number, want: num
   let left = Math.abs(want - count());
   const step = (): void => {
     const n = count();
-    if (n === want || left-- <= 0 || (n < want && n >= MAX_BOTS_PER_TEAM)) return done(n);
+    if (n === want || left-- <= 0 || (n < want && (n >= MAX_BOTS_PER_TEAM || isFull(host)))) return done(n);
     if (n < want) addBot(host, team, home, (id) => (id < 0 ? done(count()) : step()));
     else removeBot(host, team, home, step);
   };
@@ -117,6 +118,7 @@ export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
         const wants = side.split("v").map(Number);
         if (wants.length !== st.teams.length) return c.fail(`${st.teams.length} team${st.teams.length === 1 ? " is" : "s are"} in play: bots takes a count for each (${st.teams.map(() => "n").join("v")}).`);
         if (wants.some((n) => n > MAX_BOTS_PER_TEAM)) return c.fail(`A team takes ${MAX_BOTS_PER_TEAM} bots at most.`);
+        if (wants.reduce((a, n) => a + n, 0) > MAX_BOTS) return c.fail(`A match takes ${MAX_BOTS} bots at most.`);
         if (count !== undefined) return c.fail(`${def.id} ${side} sets every team's: it takes no count after it.`);
         // One team after the other; the count once the last is answered.
         const team = (t: number): void => (t < wants.length ? setBots(c, match, t, wants[t]!, () => team(t + 1)) : print());
