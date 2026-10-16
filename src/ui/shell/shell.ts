@@ -31,7 +31,8 @@
  * (`ShellOptions.state`). Settings and Replays open their pages over the menu
  * (pages.ts), the scene live behind them; a tape watched from the Replays
  * page is a match's plan like any other, and the menu that follows it opens
- * on that page again.
+ * on that page again. Quit asks first (ui/quit-ask.ts): the question over the
+ * menu holds its devices until it is answered.
  */
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
@@ -55,6 +56,7 @@ import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
 import { focusOf, gameOf, hostGameOf, hostsOf, initialState, reduce, rowCount, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
+import { QuitConfirm } from "../quit-ask";
 import { ShellPages } from "./pages";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
 import { ShellView } from "./view";
@@ -128,6 +130,8 @@ export class Shell implements MenuHandle {
   private readonly previews: Previews;
   /** The pages over the menu: Settings, Replays (pages.ts). */
   private readonly pages: ShellPages;
+  /** "Quit Scrim?", asked before the app closes. */
+  private readonly quitting: QuitConfirm;
   /** The menu was left to watch a tape of its Replays page. */
   private watched = false;
   /** The keyboard, the gamepad and which device is in hand (ui/kit/nav.ts). */
@@ -158,6 +162,13 @@ export class Shell implements MenuHandle {
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
     this.view.render(this.state);
+    this.quitting = new QuitConfirm({
+      quit: () => this.opts.quit?.(),
+      sound: (sound) => this.sounds.play(sound),
+      grab: () => this.nav.device !== "pointer",
+      closed: () => this.view.render(this.state),
+    });
+    this.view.root.append(this.quitting.modal.root);
     const mark = (id: string): string => `§ ${String(this.data.main.findIndex((e) => e.id === id) + 1).padStart(2, "0")}`;
     this.pages = new ShellPages({
       root: this.view.root,
@@ -198,7 +209,7 @@ export class Shell implements MenuHandle {
     });
     this.offDebug = registerDebug("shell", {
       /** The menu's state: its level, the row in focus, the match being set up, what is typed under Join a server, the camera shown, the ground behind it. */
-      state: () => ({ level: this.state.level, focus: focusOf(this.state), rows: rowCount(this.state, this.data), setup: this.state.setup, join: this.state.join ?? null, host: this.state.host ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.pages.open === "settings", replays: this.pages.open === "replays" }),
+      state: () => ({ level: this.state.level, focus: focusOf(this.state), rows: rowCount(this.state, this.data), setup: this.state.setup, join: this.state.join ?? null, host: this.state.host ?? null, backdrop: this.director?.shown ?? "", stage: this.stageDef.map, settings: this.pages.open === "settings", replays: this.pages.open === "replays", quitting: this.quitting.asked }),
       /** Type on a line — Join a server's address or name, Host a game's port —, as the keyboard would. */
       type: (field: "address" | "name" | "port", text: string) => this.apply({ type: "type", field, text }, 0),
       /** The pointer's own: a click on row `row`'s step back (−1) or on (1), and a click on row `row`. */
@@ -281,7 +292,7 @@ export class Shell implements MenuHandle {
 
   /** A device's action. */
   act(action: NavAction): void {
-    if (this.leaving || this.disposed || !this.atMenu || this.pages.act(action)) return;
+    if (this.leaving || this.disposed || !this.atMenu || this.quitting.act(action) || this.pages.act(action)) return;
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
 
@@ -349,7 +360,7 @@ export class Shell implements MenuHandle {
   }
 
   private pointer(action: ShellAction): void {
-    if (this.leaving || this.disposed || !this.atMenu || this.pages.open !== null) return;
+    if (this.leaving || this.disposed || !this.atMenu || this.pages.open !== null || this.quitting.open) return;
     this.apply(action, action.type === "step" ? action.dir : action.type === "press" ? 1 : 0);
   }
 
@@ -407,7 +418,8 @@ export class Shell implements MenuHandle {
         this.pages.show(effect.type);
         return;
       case "quit":
-        this.opts.quit?.();
+        // Asked first: the app closes on its answer.
+        this.quitting.show();
         return;
       case "start":
         // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.

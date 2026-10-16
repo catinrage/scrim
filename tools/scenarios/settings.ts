@@ -404,8 +404,15 @@ export const SETTINGS_SCENARIOS: Scenarios = {
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     check((await run(page, "document.querySelector('[data-ui=pause] .k-entry.is-focus').dataset.action")) === "quit", "the list goes round: up from Resume is Quit");
+    // Quit asks first ("Quit Scrim?", Cancel in focus): Escape keeps the player; Quit chosen asks the app to close.
     await page.keyboard.press("Enter");
-    check((await json<string[]>(page, "__desktop.calls")).includes("quit"), "Quit asks the app to close");
+    check((await run(page, "document.querySelector('[data-ui=pause] .k-modal:not([hidden]) .k-plate.is-focus')?.dataset.answer")) === "cancel" && !(await json<string[]>(page, "__desktop.calls")).includes("quit"), "Quit asks first, Cancel in focus");
+    await page.keyboard.press("Escape");
+    check((await layer()) === "pause" && (await run(page, "!!document.querySelector('[data-ui=pause] .k-modal[hidden]')")) === true && !(await json<string[]>(page, "__desktop.calls")).includes("quit"), "Escape: the question goes, the pause menu stays");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Enter");
+    check((await json<string[]>(page, "__desktop.calls")).includes("quit"), "Quit, chosen, asks the app to close");
     // The pointer: over an entry it takes the focus; a click on Resume goes back to the match.
     const resume = await json<{ x: number; y: number }>(page, "(() => { const b = document.querySelector('[data-ui=pause] [data-action=resume]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()");
     await page.mouse.move(resume.x, resume.y - 3);
