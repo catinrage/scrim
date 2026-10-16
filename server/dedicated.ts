@@ -25,9 +25,14 @@
  *   in (Strike's next freeze) — it never takes a living bot's place
  *   mid-round; elsewhere it plays at once;
  * - **watchers** (`ReadyMessage.watch`): a client that is ready to watch has
- *   no soldier and takes nobody's place; it knows what its mode lets a watcher
- *   know (`GameModeDef.watchers`: everything, or what the side it names
- *   knows);
+ *   no soldier and takes nobody's place; with no side it is a spectator, who
+ *   knows everything, in every mode — where the match allows spectators
+ *   (`mp.allow_spectators`) —; with a side, where its mode's watchers know a
+ *   side's alone (`GameModeDef.watchers`), what that side knows;
+ * - **the team menu** (`TeamMessage`: CS's jointeam and spectate —
+ *   src/server/team-change.ts): a client that has its seat may watch, or play
+ *   for another side, as the ready step would put it there — its old place
+ *   left as a leaver leaves one, its soldier fallen first on another side;
  * - **an empty server waits** (`sv.pause_empty`): while nobody is there — no
  *   player whose link is up, no watcher —, no tick is made — the match stands where it was and goes on with the first
  *   player who is in it — unless it is told to run on. It is the match's
@@ -81,7 +86,8 @@ import type { RuleValue } from "../src/sim/match-rules";
 import type { Sim } from "../src/sim/sim";
 import { strikeOf } from "../src/sim/strike/state";
 import { matchOf } from "../src/sim/teams/match";
-import { comesLate, homeOf, isFrozen, modeById, modes, watchersOf } from "../src/sim/teams/modes";
+import { comesLate, homeOf, isFrozen, modeById, modes } from "../src/sim/teams/modes";
+import { changeTeam, watchPlace } from "../src/server/team-change";
 import { teamDef } from "../src/sim/teams/teams";
 import { Bans, printed, RconGuard, runLine, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./admin";
 import { RemoteConsole } from "./admin/remote";
@@ -277,6 +283,7 @@ export class Dedicated implements AdminHost {
       precise: !this.config.exact,
       bases: this.config.bases,
       seated: (seat, sim, side, watch) => (watch ? this.watch(seat, sim, side) : this.seat(seating, seat, sim, side)),
+      switched: (seat, sim, side, watch) => this.change(seating, seat, sim, side, watch),
       sides: (sim) => seating.sides(sim),
       left: (seat) => {
         filter.left(seat);
@@ -372,19 +379,41 @@ export class Dedicated implements AdminHost {
   }
 
   /**
-   * A client is ready to watch: it has no soldier, and takes nobody's place. Where the mode's watchers know only what
-   * a side knows, it watches with the side it names — none named, it is refused in words its player can read.
+   * A client is ready to watch, or asks to by its team menu: it has no soldier, and takes nobody's place — a spectator
+   * with no side, or, where the mode's watchers know only what a side knows, with the side it names
+   * (src/server/team-change.ts `watchPlace`). Refused in words its player can read where the match allows no spectators.
    */
   private watch(seat: SeatView, sim: Sim, side: unknown): Seated {
-    let team = -1;
-    if (watchersOf(sim) === "side") {
-      if (typeof side !== "number" || !Number.isInteger(side) || side < 0 || side >= sim.state.teams.length) return { refused: `In ${modeById(sim.state.mode.id).name} a watcher sees what one side sees: pick the side to watch with.` };
-      team = side;
+    const place = watchPlace(sim, side);
+    const said = `${seat.waiting === true ? "ready" : "team"}: ${JSON.stringify(seat.name ?? "")} (client ${seat.id})`;
+    if (typeof place === "number") return place;
+    if ("refused" in place) {
+      this.o.log(`${said} may not watch: ${place.refused}`);
+      return place;
     }
-    this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) watches${team >= 0 ? ` with ${teamDef(sim.state, team).name}` : ""}; ${this.watching + 1} watching`);
+    const team = place.watches;
+    this.o.log(`${said} watches${team >= 0 ? ` with ${teamDef(sim.state, team).name}` : ""}; ${this.watching + (seat.watcher === true ? 0 : 1)} watching`);
     // (Its match goes on, if it waited for somebody to be there, as the next wake of the host looks: `advance`.)
     this.links.get(seat)?.awaited?.();
-    return { watches: team };
+    return place;
+  }
+
+  /** A client that has its seat asks by its team menu to watch, or to play for `side` (src/server/team-change.ts): put there as the ready step would, or told why not. */
+  private change(seating: Seating, seat: SeatView, sim: Sim, side: unknown, watch: boolean): Seated {
+    const host = {
+      seating,
+      seated: (s: SeatView, m: Sim, asked: unknown, w: boolean): Seated => (w ? this.watch(s, m, asked) : this.seat(seating, s, m, asked)),
+      gaveUp: (s: SeatView, back: string | null, fell: boolean): void => this.gaveUp(sim, seating, s, back, fell),
+    };
+    const got = changeTeam(host, seat, sim, side, watch);
+    if (typeof got !== "number" && "refused" in got) this.o.log(`team: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) stays where it is: ${got.refused}`);
+    return got;
+  }
+
+  /** A player gave its place up by its team menu: its body is the bot's, or it went and the bot is back — the log says which. */
+  private gaveUp(sim: Sim, seating: Seating, seat: SeatView, back: string | null, fell: boolean): void {
+    const stays = back !== null && seat.soldier >= 0 && sim.soldier(seat.soldier) !== undefined;
+    this.o.log(`team: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) leaves its place${fell ? ", its soldier fallen" : ""}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
   }
 
   /**
@@ -428,7 +457,7 @@ export class Dedicated implements AdminHost {
     // (Who played in the sitting: a guest may fetch its replay.)
     this.taping.seat(this.playerKey(seat));
     const plays = teamDef(sim.state, seated.team).name;
-    this.o.log(`${seat.later ? "in" : "ready"}: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
+    this.o.log(`${seat.later ? "in" : seat.waiting === true ? "ready" : "team"}: ${JSON.stringify(seated.name)} (client ${seat.id}) plays for ${plays}${seated.replaced ? `, in ${seated.replaced}'s place` : ""}; ${seating.count} playing`);
     this.links.get(seat)?.awaited?.();
     // (The first player: the match goes on — its clock is told to run before the player's first state says who it is.)
     this.settle();

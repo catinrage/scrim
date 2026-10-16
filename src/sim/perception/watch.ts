@@ -17,10 +17,11 @@
  * - Asked for nobody, or for one who is down or gone: the next after it in roster order, else the first.
  * - **A competitive game** fixes both (`GameModeDef.fixedWatch`: Strike's dead watch their side, with no free camera):
  *   its own rules count, whatever a match's were changed to — and the registry offers neither rule there (D22).
- * - **A spectator** with no soldier is nobody's rival, and this does not judge it: the mode's `watchers` "all" is
- *   Everyone with a free camera — everything sent, as before. Where they are "side" (Strike, Heist) one who watches
- *   with a side and has no soldier (a server's watcher, a late joiner) watches as that side's dead do — but never its
- *   rivals: under Everyone it is held to Team only (`sideRule`).
+ * - **A spectator** — no soldier and no side: CS's spectator team, where the match allows them (`allowSpectators`) —
+ *   is nobody's rival, and this does not judge it: Everyone with a free camera, in every mode — everything sent.
+ *   Where a mode's watchers know a side's alone (`watchers` "side": Strike, Heist) one who watches with a side and has
+ *   no soldier (a late joiner, a server's watcher) watches as that side's dead do — but never its rivals: under
+ *   Everyone it is held to Team only (`sideRule`).
  *
  * Pure questions: nothing written but the answer handed in.
  */

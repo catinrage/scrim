@@ -6,8 +6,9 @@
  *
  * Sized in em of the kit's unit (ui/kit/tokens.css --k-u) on the menu's own margins and column.
  */
-/* While the pause menu or its settings are up, the HUD — drawn over the frame, not part of it — steps back. */
-#ui.has-screen > :not(.pause):not(.settings) {
+/* While the pause menu, its settings or the team menu are up, the HUD — drawn over the frame, not part of it — steps
+   back. */
+#ui.has-screen > :not(.pause):not(.settings):not(.team-menu) {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 140ms ease;

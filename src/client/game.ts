@@ -68,6 +68,7 @@ import { createPost } from "./post";
 import { modeHudOf } from "./looks/mode-huds";
 import { pickedSkin, setTeamPalette, teamLook } from "./looks/team-looks";
 import { matchRulePort } from "./match-rule-port";
+import { teamPort, type TeamPort } from "./team-port";
 import { MatchRequests, rulesFrom, startingSettings } from "./match-settings";
 import type { SandboxSettings } from "./settings";
 import type { SettingsHost } from "./config/host";
@@ -137,6 +138,8 @@ export class Game implements ClientContext {
   readonly remote: boolean;
   /** Its match rules, as the page's settings reach them (the console's `mp.*`: client/match-rule-port.ts). */
   readonly matchRules = matchRulePort(() => this.sim, (a) => this.dispatch(a), () => this.guest);
+  /** The team menu's way to the match's server (`ClientContext.team`: client/team-port.ts); null: none to ask — a replay, a backdrop, a sim stepped here. */
+  readonly team: TeamPort | null;
   /** Debug: fields forced into the local player's command every tick. */
   forced: Partial<Command> | null = null;
   /** Debug: aim at this world point instead of the cursor. */
@@ -234,6 +237,7 @@ export class Game implements ClientContext {
     this.debug = debugChannelOf(this.driver);
     this.guest = this.driver.operator === false;
     this.remote = this.driver.remote === true;
+    this.team = this.backdrop || opts.replay ? null : teamPort(this.driver, this.sim);
     // The player's soldier; with none (a replay of a match nobody played), the one the options ask to watch.
     const me = this.sim.soldier(opened.you >= 0 ? opened.you : (this.sim.state.soldiers[opts.spectate ?? -1]?.id ?? -1)) ?? null;
     const start = me ?? { x: data.w / 2, y: data.h / 2, aim: 0 };

@@ -26,14 +26,14 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState } from "./state-parts";
+export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -345,15 +345,6 @@ export interface Soldier {
   arming: number;
 }
 
-/** Who watches a match, as the roster names them (`SimState.watchers`): no body, no score. */
-export interface WatcherRow {
-  /** Its number: under 0, and so no soldier's (the server's own for its client). */
-  id: number;
-  name: string;
-  /** The side it watches with (a team in play), where what a watcher may know is a side's; NO_TEAM: none. */
-  team: number;
-}
-
 /** `Soldier.sinceShot` stops counting here (a soldier who has not fired for a while). */
 export const SINCE_SHOT_CAP = 10;
 
@@ -493,6 +484,13 @@ export interface SimRules {
   spectate: number;
   /** The dead may leave the players and move a camera over the map — where `spectate` lets them watch anyone (not 2). */
   freeCamera: boolean;
+  // appended (choosing to spectate: CS's mp_allowspectators — server/team-change.ts)
+  /**
+   * Anyone may choose to watch the match instead of playing — a spectator, with no side, who sees all of it, in every
+   * mode (as CS's spectator team does). Off: nobody may become one (whoever is one already stays, as in CS); the dead
+   * of a side, and a late joiner held to its side, watch as before.
+   */
+  allowSpectators: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -545,6 +543,7 @@ export const DEFAULT_RULES: SimRules = {
   // (SPECTATE.None: the dead see from where they fell, as every mode's did but Strike's.)
   spectate: 2,
   freeCamera: false,
+  allowSpectators: true,
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */

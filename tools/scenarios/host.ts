@@ -226,7 +226,7 @@ export const HOST_SCENARIOS: Scenarios = {
       check(mine.remote && !mine.guest && mine.hosting?.addresses.join() === ADDRESSES.map((a) => `${a}:${served.host.port}`).join(), `the page is the game's host, and knows the addresses to give (${mine.hosting?.addresses.join(", ")})`);
       await until(page, "__scrim.ext.server.status().pick.sides[0].people === 1");
       const pick = await joinScreen(page);
-      check(pick?.title === "Pick a side" && pick.answers.map((a) => a.label).join(" | ") === "Auto: The smaller side | Raiders: 1 player · 2 bots | Task Force: No players · 3 bots", `the host is asked its side too, and sees the friend on one (${pick?.answers.map((a) => a.label).join(" | ")})`);
+      check(pick?.title === "Pick a side" && pick.answers.map((a) => a.label).join(" | ") === "Auto: The smaller side | Raiders: 1 player · 2 bots | Task Force: No players · 3 bots | Spectate: Watch the match", `the host is asked its side too — or to spectate —, and sees the friend on one (${pick?.answers.map((a) => a.label).join(" | ")})`);
       const tiles = await json<{ right: number; bottom: number; width: number; height: number }>(page, `(() => { const r = document.querySelector(".sides-row").getBoundingClientRect(); return { right: r.right, bottom: r.bottom, width: innerWidth, height: innerHeight }; })()`);
       check(tiles.right <= tiles.width && tiles.bottom <= tiles.height, `the tiles are inside the screen (${Math.round(tiles.right)} × ${Math.round(tiles.bottom)} of ${tiles.width} × ${tiles.height})`);
       // The friend's side in focus, as the player is about to take it.
@@ -270,9 +270,10 @@ export const HOST_SCENARIOS: Scenarios = {
         page,
         `({ entries: [...document.querySelectorAll(".pause .k-entry-label")].map((n) => n.textContent), addresses: [...document.querySelectorAll(".pause-host-address")].map((n) => n.textContent), note: document.querySelector(".pause-host-note")?.textContent ?? "", right: document.querySelector(".pause-host")?.getBoundingClientRect().right ?? 0, width: innerWidth })`,
       );
-      check(paused.entries.join("|") === "Resume|Settings|Main menu|Quit" && paused.addresses.join() === seated.hosting!.addresses.join(), `the pause menu of a hosted game: ${paused.entries.join(", ")}; the addresses to give: ${paused.addresses.join(", ")}`);
+      check(paused.entries.join("|") === "Resume|Team|Settings|Main menu|Quit" && paused.addresses.join() === seated.hosting!.addresses.join(), `the pause menu of a hosted game: ${paused.entries.join(", ")}; the addresses to give: ${paused.addresses.join(", ")}`);
       check(paused.note.includes(`port ${served.host.port}`) && paused.note.includes("forwarded") && paused.right <= paused.width, `it says what the internet needs ("${paused.note}"), inside the screen`);
-      for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+      // (Past the entries — Resume, Team, Settings, Main menu, Quit —: the first address.)
+      for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
       await page.waitForTimeout(300);
       await still("addresses");
       await page.keyboard.press("Enter");

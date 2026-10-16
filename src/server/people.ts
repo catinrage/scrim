@@ -6,6 +6,9 @@
  *   soldier on the side it asked for; refused, in words its player can read (it waits on); or to watch: no soldier,
  *   a row among the roster's watchers (`SimState.watchers`), with the side it watches with. One that is to play when
  *   its mode lets it in (a late joiner: `GameModeDef.late`) is asked for again as time passes (`tend`).
+ * - **Elsewhere** (`change`: the team menu — server/team-change.ts): a client that has its seat is put where it asks
+ *   as the host says (`ServerOptions.switched`) — to watch, or to play for a side —, or told why not, as the ready
+ *   step's are.
  * - **Dropped** (`farewell` with `lost`): where seats are held (server/holding.ts) and there is room to hold this one,
  *   the seat stays — marked away, its time counted down, nothing sent to it —, and its body is its mode's meanwhile
  *   (the `away` action: sim/presence.ts — a bot plays it, or it stands). Its client is back by `MatchServer.resume`.
@@ -37,7 +40,12 @@ export const SILENT_MS = 15_000;
 /** One who watches until its mode lets it in is asked for again this often (s of the host's real time). */
 const LATER_EVERY_S = 0.25;
 
-type PeopleOptions = Pick<ServerOptions, "hold" | "random" | "left" | "seated" | "sides" | "dropped">;
+type PeopleOptions = Pick<ServerOptions, "hold" | "random" | "left" | "seated" | "sides" | "dropped" | "switched">;
+
+/** What a change is answered where the host makes none (no `ServerOptions.switched`). */
+export const NO_CHANGE = "This server does not change teams.";
+/** What a change is answered past a guest's budget of asks (server/seat.ts `asks`). */
+export const TOO_MANY = "Too many changes at once: wait a moment.";
 
 export class People {
   /** The seats, in the order their clients came. */
@@ -161,8 +169,33 @@ export class People {
    */
   admit(seat: Seat, side: unknown, watch: boolean): boolean {
     const got: Seated = this.o.seated ? this.o.seated(seat, this.sim, side, watch) : watch ? { watches: typeof side === "number" ? side : -1 } : seat.soldier;
+    return this.place(seat, got, side, seat.waiting);
+  }
+
+  /**
+   * A client that has its seat asks for its player to be elsewhere (the team menu: see the header) — to watch, or to
+   * play for `side` —, as the host says: put there, it is sent who it is with its next state; refused, it is told why
+   * (and how the sides stand) and nothing changed. A guest's asks are budgeted with its actions (server/seat.ts
+   * `asks`); `now`: the server's time, ms. True when there is something to send.
+   */
+  change(seat: Seat, side: unknown, watch: boolean, now: number): boolean {
+    if (!seat.operator && !seat.asks.take(now)) {
+      this.tellSides(seat, TOO_MANY);
+      return false;
+    }
+    const got: Seated = this.o.switched ? this.o.switched(seat, this.sim, side, watch) : { refused: NO_CHANGE };
+    // (One that is to play once its mode lets it in is asked for again for the side it watches with: the one it chose.)
+    const later = typeof got !== "number" && "watches" in got && got.later === true ? got.watches : side;
+    return this.place(seat, got, later, true);
+  }
+
+  /**
+   * Put `seat`'s player where the host said (`got`, for side `side` as asked): a soldier, or one who watches — or,
+   * refused, nowhere new (`tell`: it is told why). True when there is something to send.
+   */
+  private place(seat: Seat, got: Seated, side: unknown, tell: boolean): boolean {
     if (typeof got !== "number" && "refused" in got) {
-      if (seat.waiting) this.tellSides(seat, got.refused);
+      if (tell) this.tellSides(seat, got.refused);
       return this.dirty();
     }
     if (typeof got === "number") {
@@ -174,7 +207,11 @@ export class People {
       seat.soldier = got;
     } else {
       seat.waitsToPlay = got.later ? { side } : null;
-      if (seat.watcher && seat.side === got.watches && !seat.waiting) return this.dirty();
+      if (seat.watcher && seat.side === got.watches && !seat.waiting) {
+        // (Watching as it did: nothing to say — but to one that asked, whose answer this is.)
+        if (tell) seat.told = Number.NaN;
+        return tell || this.dirty();
+      }
       if (seat.watcher) this.sim.dispatch({ type: "unwatch", id: watcherId(seat.id) });
       seat.watcher = true;
       seat.side = got.watches;

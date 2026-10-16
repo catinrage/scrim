@@ -374,8 +374,8 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
     // A death it does not see: the kill feed's row.
     if (ev.type === "death") {
       const d = ev.payload as SimEventMap["death"];
-      // (Something summoned falling out of sight is nobody's news: no player died, no row is owed.)
-      if (d.summon === undefined) out.push(make("kill", { victimId: d.victimId, victimKind: d.victimKind, killerId: d.killerId, source: d.source, headshot: d.headshot, damageType: d.damageType, assisterId: d.assisterId, flashAssist: d.flashAssist }, ev.tick, ev.seq));
+      // (Something summoned falling out of sight is nobody's news: no player died, no row is owed — nor a side changed.)
+      if (d.summon === undefined && d.switched === undefined) out.push(make("kill", { victimId: d.victimId, victimKind: d.victimKind, killerId: d.killerId, source: d.source, headshot: d.headshot, damageType: d.damageType, assisterId: d.assisterId, flashAssist: d.flashAssist }, ev.tick, ev.seq));
     }
     if (to !== "heard" || !ear || (got & PLACED) === 0) continue;
     if (rule.as) {

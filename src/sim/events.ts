@@ -182,6 +182,9 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
     // appended (what is raised: sim/summons/summon.ts)
     /** The victim was a summon, raised with this item: no player's death — nothing was scored, no feed names it. Absent: a player's. */
     summon?: string;
+    // appended (choosing to spectate: a team change — sim/presence.ts `leaveSide`)
+    /** Its player changed sides (CS's team change): no blow, nobody's kill, nothing scored — no feed names it (the player's leaving and coming are the feed's own lines). Absent: a death. */
+    switched?: true;
   };
   /** A dummy stood back up. */
   dummyReset: { dummyId: number };

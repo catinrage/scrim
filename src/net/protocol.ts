@@ -40,6 +40,9 @@
  * - `watch` (reliable): how its player, down, asks to watch — whom it
  *   follows, or its free camera (sim/perception/watch.ts). Said when that
  *   changes; the server judges it by the match's rule and sends that view.
+ * - `team` (reliable), from a client that has its seat: its player's team
+ *   menu (CS's `jointeam` and `spectate`) — to watch, or to play for a side
+ *   (below: "Watching").
  *
  * **Server → client**, on the reliable lane, numbered per client from 1
  * (`n`: a client that is handed one out of turn knows its link is broken) —
@@ -131,7 +134,19 @@
  * One who comes late into a mode whose late joiners watch is put there too,
  * with the side it will play for, and plays when the mode lets it in. A
  * watcher has no soldier (`you` −1) and is told that it watches, and with
- * which side (`watch`: the hello's, or a state's beside `you`).
+ * which side (`watch`: the hello's, or a state's beside `you`). One with no
+ * side is a spectator — where the match allows them (`rules.allowSpectators`:
+ * CS's mp_allowspectators) — and is sent the whole match, in every mode.
+ *
+ * **The team menu** (CS's; server/team-change.ts). A client that has its
+ * seat may ask to be elsewhere (`team`): to watch, or to play for a side —
+ * none named, the server's choice. The server judges it as it judges a
+ * `ready`: refused, it says why in a `sides` message (`refused`, with how the
+ * sides stand) and nothing changes; taken, the player leaves its place as a
+ * leaver does (its mode's `gone`: a bot keeps it, or it goes — on another
+ * side its soldier falls first, nobody's kill) and the next state says who
+ * it is now (`you`, `watch`): a soldier, or one who watches — with a side
+ * when its mode holds a newcomer back until it lets it in.
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -148,9 +163,10 @@ import type { StatePatch } from "./delta";
  * server's console — `console` both ways, `say`, `server`; a hello's `password`. 10: late commands are run, not
  * dropped — a state's `pending`. 11: replays fetched from the server — `tape`, and what a server says of itself:
  * `replays`. 12: a seat that outlives its link — a hello's `resume`, `hold` and `resumed`, a client's `resume` — and
- * watchers: a `ready` that watches, `watch`.)
+ * watchers: a `ready` that watches, `watch`. 13: the team menu — a seated client's `team`, a refusal's `sides` to it
+ * — and a spectator with no side sent the whole match in every mode.)
  */
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -241,6 +257,18 @@ export interface WatchMessage {
   readonly free: boolean;
 }
 
+// appended (the team menu — see the header)
+/**
+ * A client that has its seat asks for its player to be elsewhere in the match (see the header: "The team menu"): to
+ * watch (`watch`: a spectator — or, where the mode's watchers know a side's alone, with side `side`), or to play for
+ * side `side` (absent: the server's choice).
+ */
+export interface TeamMessage {
+  readonly t: "team";
+  readonly side?: number;
+  readonly watch?: true;
+}
+
 
 // appended (M9: the server's console — see the header)
 /**
@@ -258,7 +286,7 @@ export interface ConsoleRequest {
 /** The longest line a console request carries (characters): more is no line of the console. */
 export const CONSOLE_LINE_MOST = 512;
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest;
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest | TeamMessage;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;
@@ -449,7 +477,8 @@ export interface ClockMessage {
 
 /**
  * How the sides stand now, to a client that waits: sent when that changed since it was last told, and — with
- * `refused` — when the side it asked for was not given (why, in words its player can read): it waits on.
+ * `refused` — when the side it asked for was not given (why, in words its player can read): it waits on. To a client
+ * that has its seat, with `refused` alone: what its team menu asked was not done (see the header).
  */
 export interface SidesMessage extends SidesInfo {
   readonly t: "sides";

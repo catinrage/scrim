@@ -157,6 +157,26 @@ export interface SimDriver {
   // appended (replays fetched from the server: client/net/tape-fetch.ts)
   /** The replay files the match's server sends this client, as they come. Absent: none come (a sim stepped in the page). */
   readonly fetches?: TapeFetches;
+  // appended (the team menu: CS's jointeam and spectate — client/team-menu.ts, server/team-change.ts)
+  /**
+   * The player asks to be elsewhere in the match (its client has its seat): to watch (`watch`), or to play for side
+   * `side` (none: the server's choice). The server's answer is its next word: who the player is (`you`, `watcher`), or
+   * why not (`team`) — and `answer` hears it: null, taken; else why not. Absent: there is nobody to ask (a sim stepped
+   * in the page).
+   */
+  change?(side?: number, watch?: boolean, answer?: (refused: string | null) => void): void;
+  /** How the player's last ask of `change` stands (absent: it asked none, or there is nobody to ask). */
+  readonly team?: TeamAsk;
+}
+
+/** How a player's ask to be elsewhere in the match stands (`SimDriver.team`). */
+export interface TeamAsk {
+  /** It is on its way: the server has not answered it yet. */
+  readonly pending: boolean;
+  /** Why the last was not taken, in the server's words; null: it was taken, or none was refused. */
+  readonly refused: string | null;
+  /** How many the server has answered (whoever shows them sees a new word by it). */
+  readonly said: number;
 }
 
 /** How a game gets its driver for the sim it made (`GameOptions.driver`). */

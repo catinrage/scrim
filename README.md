@@ -76,7 +76,11 @@ bun run server:build                             # the server as a program: rele
   connections from the desktop app and from a page served on its own machine; a page served elsewhere is named to it
   (`--origin=https://play.example.com`; a page served over https needs a `wss://` address, so TLS in front of the
   server).
-- Not there yet: reconnecting, spectators, a server browser; Heist with more than one player.
+- **Spectate.** The pick offers Spectate beside the sides, and in play the team menu (P, or the pause menu's Team;
+  the console's `spectate` and `jointeam <side|auto>`, as CS has them) moves the player to watch the whole match, or
+  to another side — on a server and in a match against bots alike. A server takes spectators unless its
+  `mp.allow_spectators` is off (`--allow-spectators=0`).
+- Not there yet: a server browser; Heist with more than one player.
 - `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64 bun run desktop:net` (after `bun run desktop:build`) starts a server,
   two desktop apps that join it and a headless third player, and fails unless both apps play the same match and each
   one's walk shows in the other's picture. `… bun run desktop:host` has one app host a game through its menu and a

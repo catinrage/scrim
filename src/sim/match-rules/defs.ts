@@ -246,4 +246,15 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     except: COMPETITIVE,
     host: true,
   },
+  // ---- appended (choosing to spectate: server/team-change.ts — who may be in the match is every mode's, the competitive game's too)
+  {
+    id: "allowSpectators",
+    name: "Spectators",
+    help: "Anyone may choose to watch instead of playing, and sees the whole match, every side (CS's mp_allowspectators).",
+    group: "Match",
+    type: "toggle",
+    rule: "allowSpectators",
+    alias: "mp_allowspectators",
+    host: true,
+  },
 ];

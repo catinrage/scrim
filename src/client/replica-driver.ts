@@ -93,6 +93,9 @@ import type { ListenServer, ReplicaOptions } from "./replica-options";
 export { PREDICTED } from "./net/prediction-events";
 export type { ListenServer, ReplicaOptions } from "./replica-options";
 
+/** What the team menu's ask is answered while the client has no seat to change (it waits to be let in, or has left). */
+const NOT_YET = "You are not in the match: there is nothing to change.";
+
 /** With `watch`: every one of the first states is checked, then one in this many. */
 const WATCH_ALL = 48;
 const WATCH_EVERY = 8;
@@ -136,6 +139,12 @@ export class ReplicaDriver implements SimDriver {
   reconnecting: { readonly since: number; readonly hold: number } | null = null;
   /** The player asked to watch (`enter`): told that it watches all the same, it watches by its own wish — not one who came late. */
   private askedToWatch = false;
+  /** The team menu's asks (`change`), as the server answered them (`SimDriver.team`). */
+  readonly team = { pending: false, refused: null as string | null, said: 0 };
+  /** The last change asked was to watch (null: none is on its way): what `askedToWatch` is once the server takes it. */
+  private changeWatch: boolean | null = null;
+  /** Who hears the answer to the changes on their way, in the order they were asked. */
+  private readonly changeAnswers: ((refused: string | null) => void)[] = [];
   /** When the server was last heard (ms on the driver's clock), and whether it speaks all along (it sent an echo: then silence is news). */
   private heardAt = 0;
   private spoken = false;
@@ -458,6 +467,26 @@ export class ReplicaDriver implements SimDriver {
     this.link.send({ t: "ready", ...(side === undefined ? {} : { side }), ...(watch ? { watch: true as const } : {}) });
   }
 
+  /**
+   * The player asks to be elsewhere in the match (`SimDriver.change`: the team menu) — to watch, or to play for side
+   * `side` (none: the server's choice). Its answer is the server's next word: who the player is (`you`, `watch`) — or a
+   * `sides` that says why not (`team.refused`): the player stays where it was. Nothing while the client waits to be let
+   * in (that is the ready step's: `enter`).
+   */
+  change(side?: number, watch = false, answer?: (refused: string | null) => void): void {
+    if (this.waiting || this.ended || !this.replica) {
+      // (Nobody to ask yet — the player is not in the match —, or any more: said as a refusal, and nothing waits.)
+      this.team.refused = NOT_YET;
+      this.team.said++;
+      return answer?.(NOT_YET);
+    }
+    this.team.pending = true;
+    this.team.refused = null;
+    this.changeWatch = watch;
+    if (answer) this.changeAnswers.push(answer);
+    this.link.send({ t: "team", ...(side === undefined ? {} : { side }), ...(watch ? { watch: true as const } : {}) });
+  }
+
   resync(): void {
     this.loop.reset();
     if (!this.ended && this.operator) this.link.send({ t: "clock", tick: this.step, resync: true });
@@ -586,7 +615,10 @@ export class ReplicaDriver implements SimDriver {
       // How the sides stand now — and, the side asked for refused, the client waits on: it may say it is ready again.
       this.sides = { pick: message.pick, sides: message.sides, ...(message.refused !== undefined ? { refused: message.refused } : {}) };
       this.sidesSaid++;
-      if (message.refused !== undefined) this.waiting = true;
+      if (message.refused === undefined) return;
+      // (The team menu's ask refused: the player stays where it is.)
+      if (this.team.pending) this.answered(message.refused);
+      else this.waiting = true;
       return;
     }
     // The hello: the replica is made on the map it names, and goes on from the state it brings — or, the client back
@@ -622,6 +654,15 @@ export class ReplicaDriver implements SimDriver {
     hearEvents(replica, [{ type: "reset", tick: replica.state.tick, seq: 0, payload: { seed: 0 } }], true);
   }
 
+  /** The team menu's ask is answered: taken (`refused` null), or refused, and why — and whoever asked hears it. */
+  private answered(refused: string | null): void {
+    this.team.pending = false;
+    this.team.refused = refused;
+    this.team.said++;
+    this.changeWatch = null;
+    for (const hear of this.changeAnswers.splice(0)) hear(refused);
+  }
+
   /** A message of the reliable lane: the next one, or the link is broken. */
   private numbered(n: number): void {
     if (n !== this.seen + 1) throw new Error(`The server's message ${n} came after its message ${this.seen}: the link lost or reordered what must arrive whole and in order`);
@@ -652,8 +693,10 @@ export class ReplicaDriver implements SimDriver {
     if (replica.state.tick > before) this.arrived++;
     if (message.you !== undefined) {
       this.you = message.you;
-      // (With who it is: whether it watches from now on, and with which side.)
+      // (With who it is: whether it watches from now on, and with which side — and the team menu's ask, taken.)
       this.watch = message.watch;
+      if (this.changeWatch !== null) this.askedToWatch = this.changeWatch;
+      if (this.team.pending) this.answered(null);
     }
     // A body taken over takes the player along: its `control` event says so, as it does to the server's own seat
     // (server/match-server.ts `follow`: the server says `you` only for what no event tells).

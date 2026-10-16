@@ -27,6 +27,12 @@
  * a fallback and as what the tests compare the server's path with; a driver
  * handed in (`driver`: a test's) steps a local sim too.
  *
+ * **Its seats** are a server's (server/own-seats.ts): the player holds the
+ * place of the bot its side would have had, and its team menu (CS's
+ * jointeam and spectate: server/team-change.ts) takes it to watch the bots
+ * play — a bot keeps its place — and back, as a guest of a server elsewhere
+ * goes. A replay played has none: nobody is in it.
+ *
  * **Every match is recorded** from its first tick by whoever steps it
  * (docs/plan D23; src/replay/recorder.ts): the page's server keeps the tape
  * of the match it makes, unless it is told not to (`record: false`), plays a
@@ -36,6 +42,7 @@ import { DEBUG_API } from "../core/debug-gate";
 import { loopback, type LoopbackCopy } from "../net/loopback";
 import type { ClientMessage, ServerMessage } from "../net/protocol";
 import { MatchServer, type ServerOptions } from "../server/match-server";
+import { OwnSeats } from "../server/own-seats";
 import type { SeatView } from "../server/seat";
 import { interestFilter } from "../sim/interest";
 import type { MapData } from "../sim/map-types";
@@ -124,7 +131,9 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   const link = loopback<ClientMessage, ServerMessage>({ ...(o.wire ? { copy: o.wire } : {}), ...(o.net ? lagLink(o.net) : {}) });
   // (On a link that takes time the server has a clock, the link's own: it times its client's round trip by it.)
   // (Its operator is the page's own debug harness only where the build has one: src/core/debug-gate.ts.)
-  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(record ? { record: taped } : {}), ...playback, ...(o.net ? { now: () => link.now } : {}), harness: DEBUG_API });
+  // (Its seats: the player's, and the team menu's way to watch and back — not in a replay, where nobody is.)
+  const seats = o.replay ? null : new OwnSeats();
+  const server = new MatchServer(recipe, { ...shares(o.filtered), ...(seats ? seats.options() : {}), ...(record ? { record: taped } : {}), ...playback, ...(o.net ? { now: () => link.now } : {}), harness: DEBUG_API });
   const map = (id: string): MapData => {
     if (id !== mapId) throw new Error(`The server's match is on map "${id}", not "${mapId}"`);
     return recipe.map;
@@ -133,7 +142,9 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   const lag = o.net ? new LagHost({ link, server }) : null;
   const driver = new ReplicaDriver(link.client, { map, server, ...(o.watchReplica ? { watch: true } : {}), ...(lag ? { timed: true, pass: lag.pass, now: lag.now } : {}) });
   // The page's one client runs its match: its panel's actions are taken, its commands may drive any soldier.
-  server.connect(link.server, { soldier: server.players[0] ?? -1, operator: true });
+  const player = server.players[0] ?? -1;
+  const seat = server.connect(link.server, { soldier: player, operator: true, name: server.sim.soldier(player)?.name ?? "" });
+  seats?.took(server.sim, seat.id, player);
   // (The hello is here at once, however long the link takes: a game is made on the match it brings.)
   if (lag) link.flush();
   return { sim: driver.sim, driver, you: driver.you };

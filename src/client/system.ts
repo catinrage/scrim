@@ -48,6 +48,7 @@ import type { DebugFacts } from "./debug-channel";
 import type { SpectatePort } from "./spectate";
 import type { DeadWatch } from "./dead-watch";
 import type { WatchAsk } from "../sim/perception/watch";
+import type { TeamPort } from "./team-port";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -228,6 +229,13 @@ export interface ClientContext {
   readonly watcher?: { readonly side: number; readonly waits: boolean } | null;
   /** How the match's link stands (client/net/link-trouble.ts: quiet, or lost and being come back on); null or absent: it is up. */
   trouble?(): LinkTrouble | null;
+  // appended (the team menu: CS's jointeam and spectate — client/team-port.ts, server/team-change.ts)
+  /**
+   * Where the player asks to be in the match — watching, or playing for a side — and its server's word on it (the
+   * team menu, the console's `spectate` and `jointeam`). Null or absent: there is nobody to ask (a replay, a backdrop,
+   * a sim stepped in the page).
+   */
+  readonly team?: TeamPort | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

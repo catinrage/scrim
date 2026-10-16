@@ -16,10 +16,13 @@
  *   roster: sim/summons/summon.ts `strike`).
  * - **Who watches** (`SimState.watchers`): a row a watcher on the roster, no body and no score — so that everyone's
  *   scoreboard can name them.
+ * - **Another side** (`leaveSide`: CS's team change — server/team-change.ts): the soldier, alive, falls where it
+ *   stands — nobody's kill, nothing scored —, then its body is its mode's as a leaver's is (`quit`).
  *
  * Nothing of it exists in a match nobody was ever away from: no field, no event, the same bits.
  */
 import type { SimContext } from "./context";
+import { killSoldier } from "./death";
 import { ALERT, ALERT_WHY, setAlert } from "./guards/alert";
 import { stepNoticed } from "./guards/noticed";
 import { resetLoadout } from "./loadout";
@@ -172,5 +175,18 @@ export function unwatch(ctx: SimContext, id: number): boolean {
   if (!list || i < 0) return false;
   list.splice(i, 1);
   if (list.length === 0) delete ctx.state.watchers;
+  return true;
+}
+
+/**
+ * The player of soldier `id` leaves its side for another (the `leaveSide` action; see the header): its soldier falls
+ * where it stands, along its aim — nobody's kill, no assist, nothing scored (sim/death.ts `switched`) —, and what it
+ * carried is let go of as a death lets go of it (the bomb on its back falls there). False for nobody, one down already,
+ * or something summoned.
+ */
+export function leaveSide(ctx: SimContext, id: number): boolean {
+  const s = ctx.state.soldiers.find((o) => o.id === id);
+  if (!s || !s.alive || s.summon) return false;
+  killSoldier(ctx, s, { attackerId: -1, source: "world", damage: 0, angle: s.aim, x: s.x, y: s.y, z: 1, type: "crush", penetration: 0, byId: -1, fromAbove: false }, true);
   return true;
 }

@@ -152,6 +152,20 @@ export class Seating {
     return this.places.size;
   }
 
+  /** Does client `client`'s player have a place in the match (it plays)? */
+  has(client: number): boolean {
+    return this.places.has(client);
+  }
+
+  /**
+   * Client `client`'s player is in the match already — made with it (the page's own player: server/own-seats.ts) — in
+   * the place of `bot`: the bot its side would have had in its stead, who keeps the place when the player leaves it
+   * (null: nobody).
+   */
+  hold(client: number, bot: JoinInit | null): void {
+    this.places.set(client, bot);
+  }
+
   /** How the sides of `sim`'s match stand now, as a client that waits is told (net/protocol.ts `SidesInfo`). */
   sides(sim: Sim): SidesInfo {
     const teams = sim.state.teams.length;
@@ -162,10 +176,11 @@ export class Seating {
   /**
    * The side a player who asks for `side` would play for now (`undefined`: none asked for — the server's choice; see
    * the header): the team; null when the match would not have it (it has no team, or no side has room); a `NotSeated`
-   * when the side asked for is not given. Nothing is done.
+   * when the side asked for is not given. `except`: a soldier not counted — the asker's own, where it plays already (a
+   * team change: server/team-change.ts). Nothing is done.
    */
-  sideOf(sim: Sim, side?: unknown): number | NotSeated | null {
-    const roster = players(sim.state);
+  sideOf(sim: Sim, side?: unknown, except = -1): number | NotSeated | null {
+    const roster = players(sim.state).filter((s) => s.id !== except);
     const teams = sim.state.teams.length;
     // The mode's own word first, where it has one (sim/teams/modes.ts `seat`: a night's late joiners are Hollow).
     const own = seatOf(sim, typeof side === "number" ? side : -1);
