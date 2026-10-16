@@ -9,6 +9,7 @@
 import type { Flood } from "./areas/flood";
 import type { ItemId } from "./items/types";
 import type { TeamId } from "./types";
+import type { Soldier } from "./state";
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
@@ -156,3 +157,6 @@ export interface WatcherRow {
   /** The side it watches with (a team in play), where what a watcher may know is a side's; NO_TEAM: none. */
   team: number;
 }
+
+/** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
+export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius" | "away">;

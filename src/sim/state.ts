@@ -26,14 +26,14 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Purchase, Sighting, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
 
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
-export type { HitInfo, Noticing, Purchase, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
+export type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 
 // A bot's mind stands on its own (sim/bot-brain.ts), under its names here.
 export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
@@ -491,12 +491,7 @@ export interface SimRules {
    * of a side, and a late joiner held to its side, watch as before.
    */
   allowSpectators: boolean;
-  // appended (chat: server/chat.ts — CS's sv_deadtalk)
-  /**
-   * What the dead and the spectators say in chat reaches the living too. Off — CS's competitive way —: their lines
-   * reach only the dead and the spectators (and a dead player's to its side, only its dead). Chat is the server's, not
-   * the sim's: nothing here reads it.
-   */
+  /** (Appended: CS's sv_deadtalk, server/chat.ts.) The dead's and spectators' chat reaches the living too; off: only the dead and spectators. Not read by the sim. */
   deadTalk: boolean;
 }
 
@@ -553,9 +548,6 @@ export const DEFAULT_RULES: SimRules = {
   allowSpectators: true,
   deadTalk: false,
 };
-
-/** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
-export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius" | "away">;
 
 export interface SimState {
   tick: number;
