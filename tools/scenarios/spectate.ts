@@ -122,7 +122,7 @@ const SHOTS = {
 /** The match (`query`) at dusk, its bots thinking, the player in it; then a moment of play. */
 async function own(page: Page, query: string): Promise<void> {
   await reopen(page, query);
-  await stage(page, { time: "golden", ai: true, keepBots: 9, fog: true, god: true });
+  await stage(page, { time: "golden", ai: true, keepBots: 9, fog: true, god: false });
   await hold(page, 2);
 }
 

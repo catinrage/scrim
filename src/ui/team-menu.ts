@@ -53,6 +53,7 @@ export function teamView(ctx: TeamCtx, refused: boolean, back: () => void): Pick
     ...(st.rules.allowSpectators ? { spectate: true } : {}),
     menu: true,
     ...(current !== undefined ? { current } : {}),
+    ...(modeOf(ctx.sim).late === "watches" ? { rounds: true } : {}),
   };
 }
 

@@ -58,6 +58,8 @@ export interface PickView {
   readonly menu?: boolean;
   /** Where the player is now (the team menu's): the side it plays for, or "watch" — it spectates. Absent: nowhere yet. */
   readonly current?: number | "watch";
+  /** The match is played in rounds that hold a newcomer back (its mode's `late`: Strike's): what a change costs is said so. */
+  readonly rounds?: boolean;
 }
 
 /** The game whose player is to be seated, as far as the pick reads it. */

@@ -14,7 +14,7 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { STRIKE_MODE, STRIKE_PHASE } from "../src/sim/strike/types";
 import { teamDef, teamStates, versus } from "../src/sim/teams/teams";
 import { pauseEntries } from "../src/ui/pause/model";
-import { pickNote, pickOptions, TEAM_TEXT } from "../src/ui/shell/pick-screen";
+import { pickModal, pickNote, pickOptions, TEAM_TEXT } from "../src/ui/shell/pick-screen";
 import { TeamMenu } from "../src/ui/team-menu";
 import { gameConsole } from "./console-fixtures";
 import { blow } from "./damage-fixtures";
@@ -141,7 +141,7 @@ describe("the team menu", () => {
       [teamDef(st, 1).name, false],
       ["Spectate", false],
     ]);
-    expect([pickNote(view), view.refused ?? TEAM_TEXT]).toEqual([`Team · you play for ${teamDef(st, 0).name}`, TEAM_TEXT]);
+    expect([pickNote(view), pickModal(view, 0).text]).toEqual([`Team · you play for ${teamDef(st, 0).name}`, TEAM_TEXT]);
     // Its focus is where the player is: the server says it plays there already, and the menu stays.
     menu.act("accept");
     menu.update();

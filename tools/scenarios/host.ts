@@ -270,9 +270,10 @@ export const HOST_SCENARIOS: Scenarios = {
         page,
         `({ entries: [...document.querySelectorAll(".pause .k-entry-label")].map((n) => n.textContent), addresses: [...document.querySelectorAll(".pause-host-address")].map((n) => n.textContent), note: document.querySelector(".pause-host-note")?.textContent ?? "", right: document.querySelector(".pause-host")?.getBoundingClientRect().right ?? 0, width: innerWidth })`,
       );
-      check(paused.entries.join("|") === "Resume|Settings|Main menu|Quit" && paused.addresses.join() === seated.hosting!.addresses.join(), `the pause menu of a hosted game: ${paused.entries.join(", ")}; the addresses to give: ${paused.addresses.join(", ")}`);
+      check(paused.entries.join("|") === "Resume|Team|Settings|Main menu|Quit" && paused.addresses.join() === seated.hosting!.addresses.join(), `the pause menu of a hosted game: ${paused.entries.join(", ")}; the addresses to give: ${paused.addresses.join(", ")}`);
       check(paused.note.includes(`port ${served.host.port}`) && paused.note.includes("forwarded") && paused.right <= paused.width, `it says what the internet needs ("${paused.note}"), inside the screen`);
-      for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+      // (Past the entries — Resume, Team, Settings, Main menu, Quit —: the first address.)
+      for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
       await page.waitForTimeout(300);
       await still("addresses");
       await page.keyboard.press("Enter");

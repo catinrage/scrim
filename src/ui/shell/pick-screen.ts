@@ -45,11 +45,12 @@ export interface PickOption {
 export const PICK_TEXT = "Friends who pick the same side play together. Auto puts you on the side with fewer players.";
 /** The same, where the match has no sides (its server would not seat the player: the way on is to ask again, or to leave). */
 export const PICK_TEXT_FREE = "Everyone plays for themselves here.";
-/** The team menu's, over a match the player is in: what a change costs (server/team-change.ts). */
-export const TEAM_TEXT = "A change of side costs your life; in a round of Strike you play again from the next. Spectators see the whole match.";
+/** The team menu's, over a match the player is in: what a change costs (server/team-change.ts) — in a game of rounds, and in one of respawns. */
+export const TEAM_TEXT_ROUNDS = "Changing sides mid-round costs your life: you play again from the next round. Spectators see the whole match.";
+export const TEAM_TEXT = "Changing sides costs your life: you are back on the new side at once. Spectators see the whole match.";
 
 /** What the pick says under its title while nothing was refused. */
-const textOf = (view: Pick<PickView, "sided" | "menu">): string => (view.menu ? TEAM_TEXT : view.sided ? PICK_TEXT : PICK_TEXT_FREE);
+const textOf = (view: Pick<PickView, "sided" | "menu" | "rounds">): string => (view.menu ? (view.rounds ? TEAM_TEXT_ROUNDS : TEAM_TEXT) : view.sided ? PICK_TEXT : PICK_TEXT_FREE);
 
 const count = (n: number, one: string): string => (n === 0 ? `No ${one}s` : `${n} ${one}${n === 1 ? "" : "s"}`);
 
