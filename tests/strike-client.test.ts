@@ -96,13 +96,14 @@ describe("the buy list's hands", () => {
     expect([c.point(2, 3), c.focus, c.point(2, 3), c.point(5, 3), c.point(-1, 3)]).toEqual([true, 2, false, false, false]);
   });
 
-  test("Enter asks for the row in focus, R for its last purchase back; a row's number or a click asks at once — one ask a frame, gone the next", () => {
+  test("Enter asks for the row in focus, Delete for its last purchase back, R for last round's again; a row's number or a click asks at once — one ask a frame, gone the next", () => {
     const c = opened();
     c.update(keys(), nav("down"));
     expect([c.update(keys(), nav("accept")), c.ask]).toEqual(["ask", { what: "buy", id: "p250" }]);
     expect([c.update(keys(), frame()), c.ask]).toEqual([null, null]);
-    expect([c.update(keys(), nav("reset")), c.ask]).toEqual(["ask", { what: "refund", id: "p250" }]);
     expect([c.update(keys(), nav("clear")), c.ask]).toEqual(["ask", { what: "refund", id: "p250" }]);
+    // R: the rebuy (which entries is the system's to say), nothing of the row in focus.
+    expect([c.update(keys(), nav("reset")), c.ask, c.open]).toEqual(["rebuy", null, true]);
     // The third row by its number (or a click on it): the focus goes there, and it is asked for.
     expect([c.update(keys(), frame({ pick: 2 })), c.ask, c.focus]).toEqual(["ask", { what: "buy", id: "deagle" }, 2]);
     expect([c.update(keys(), frame({ pick: 0, refund: true })), c.ask, c.focus]).toEqual(["ask", { what: "refund", id: "glock-18" }, 0]);
@@ -174,6 +175,7 @@ interface StrikeDebug {
   money: number | null;
   place: string;
   buy: boolean;
+  rebuy: string[];
 }
 const shown = (): StrikeDebug => ext("strike", "state")() as StrikeDebug;
 
@@ -190,7 +192,7 @@ describe("in a game", () => {
   test("the purse: the player's money, where it stands, and the way to the list while it may buy", () => {
     const { game, frames, truth } = strikeGame();
     frames(2);
-    expect(shown()).toEqual({ open: false, group: 0, focus: 0, said: "", money: 800, place: "", buy: true });
+    expect(shown()).toEqual({ open: false, group: 0, focus: 0, said: "", money: 800, place: "", buy: true, rebuy: [] });
     // Out of its buy zone, under the yard's named place: no buying there.
     const me = truth.soldier(game.localId)!;
     [me.x, me.y] = [17, 2];
@@ -225,6 +227,40 @@ describe("in a game", () => {
     ext("strike", "refund")("kevlar");
     frames(2);
     expect([me.armour, me.money, me.bought]).toEqual([0, 800, []]);
+  });
+
+  test("R buys again what was bought the round before, as far as the player lacks it, and names what it could not", () => {
+    const { game, frames, truth } = strikeGame({ ...QUICK, freezeTime: 3, roundTime: 30, startMoney: 2000 });
+    frames(2);
+    ext("strike", "rebuy")();
+    frames(1);
+    expect(shown().said).toBe("Nothing bought in an earlier round");
+    for (const id of ["kevlar", "p250", "flash"]) ext("strike", "buy")(id);
+    frames(2);
+    const me = truth.soldier(game.localId)!;
+    expect([me.money, me.bought.map((p) => p.buy), shown().rebuy]).toEqual([850, ["kevlar", "p250", "flash"], []]);
+    // The round is lost: the player starts the next with its side's pistol and its money.
+    while (strike(truth).phase !== STRIKE_PHASE.Live) frames(1);
+    winRound(truth, 1 - me.team);
+    while (strike(truth).phase !== STRIKE_PHASE.Freeze) frames(1);
+    frames(2);
+    const has = (item: string): boolean => me.items.some((it) => it.def === item);
+    expect([me.alive, me.armour, has("glock-18"), has("p250"), has("flash"), shown().rebuy]).toEqual([true, 0, true, false, false, ["kevlar", "p250", "flash"]]);
+    const money = me.money;
+    ext("strike", "rebuy")();
+    frames(2);
+    expect([me.money, me.bought.map((p) => p.buy), me.armour, has("p250"), has("flash"), shown().said]).toEqual([money - 1150, ["kevlar", "p250", "flash"], 100, true, true, ""]);
+    // All of it is there: nothing to buy again.
+    ext("strike", "rebuy")();
+    frames(1);
+    expect(shown().said).toBe("Nothing to buy again");
+    // What cannot be paid for is named.
+    me.armour = 0;
+    me.money = 100;
+    frames(1);
+    ext("strike", "rebuy")();
+    frames(2);
+    expect([me.armour, shown().said]).toEqual([0, "Kevlar: Not enough money"]);
   });
 
   test("the buy key opens the list, which holds the controls; a row's key buys it; B gives them back; the pause menu takes them", () => {
