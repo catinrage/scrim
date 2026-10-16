@@ -491,6 +491,13 @@ export interface SimRules {
    * of a side, and a late joiner held to its side, watch as before.
    */
   allowSpectators: boolean;
+  // appended (chat: server/chat.ts — CS's sv_deadtalk)
+  /**
+   * What the dead and the spectators say in chat reaches the living too. Off — CS's competitive way —: their lines
+   * reach only the dead and the spectators (and a dead player's to its side, only its dead). Chat is the server's, not
+   * the sim's: nothing here reads it.
+   */
+  deadTalk: boolean;
 }
 
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
@@ -544,6 +551,7 @@ export const DEFAULT_RULES: SimRules = {
   spectate: 2,
   freeCamera: false,
   allowSpectators: true,
+  deadTalk: false,
 };
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */

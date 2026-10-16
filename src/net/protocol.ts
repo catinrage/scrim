@@ -147,6 +147,16 @@
  * side its soldier falls first, nobody's kill) and the next state says who
  * it is now (`you`, `watch`): a soldier, or one who watches — with a side
  * when its mode holds a newcomer back until it lets it in.
+ *
+ * **Chat** (CS's; server/chat.ts). A client says a line to everyone, or to
+ * its side (`chat`, `team`): the server cleans it (no control characters, at
+ * most `CHAT_TEXT_MOST` characters), holds it to the client's budget and
+ * relays it (`chat`) to whoever may hear it by the match's rule
+ * (`rules.deadTalk`: CS's sv_deadtalk) — with who said it, its side, and
+ * whether it was dead, a spectator, or said to a side. The server's console
+ * speaks there too (its `say`: `from` "console"), and tells a client alone
+ * what became of a line it sent (`from` "notice"). Real time, beside the
+ * match: never the sim's, never in a state, a replay or a hash.
  */
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
@@ -164,9 +174,9 @@ import type { StatePatch } from "./delta";
  * dropped — a state's `pending`. 11: replays fetched from the server — `tape`, and what a server says of itself:
  * `replays`. 12: a seat that outlives its link — a hello's `resume`, `hold` and `resumed`, a client's `resume` — and
  * watchers: a `ready` that watches, `watch`. 13: the team menu — a seated client's `team`, a refusal's `sides` to it
- * — and a spectator with no side sent the whole match in every mode.)
+ * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.)
  */
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -286,7 +296,18 @@ export interface ConsoleRequest {
 /** The longest line a console request carries (characters): more is no line of the console. */
 export const CONSOLE_LINE_MOST = 512;
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest | TeamMessage;
+// appended (chat — see the header)
+/** A line of chat, as it was typed: to everyone, or (`team`) to the player's side alone. */
+export interface ChatRequest {
+  readonly t: "chat";
+  readonly text: string;
+  readonly team?: true;
+}
+
+/** The most characters a line of chat keeps (CS's 127, near enough): the rest is cut off. */
+export const CHAT_TEXT_MOST = 128;
+
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest | TeamMessage | ChatRequest;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;
@@ -562,4 +583,22 @@ export interface TapeMessage {
   readonly refused?: string;
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage | TapeMessage;
+// appended (chat — see the header)
+/**
+ * A line of chat (see the header): a player's — its `name`, its `side` (a team in play, the colour its name is
+ * printed in; -1: none), whether it said it to its side (`team`), was dead (`dead`) or a spectator (`spec`) as it said
+ * it —, the server's console's (`say`), or a word to this client alone of a line it sent (`notice`: too many at once).
+ */
+export interface ChatMessage {
+  readonly t: "chat";
+  readonly n: number;
+  readonly from: "player" | "console" | "notice";
+  readonly name: string;
+  readonly side: number;
+  readonly text: string;
+  readonly team?: true;
+  readonly dead?: true;
+  readonly spec?: true;
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage | TapeMessage | ChatMessage;

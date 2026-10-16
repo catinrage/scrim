@@ -291,6 +291,8 @@ export class Dedicated implements AdminHost {
       },
       info: () => this.info(),
       console: (seat, request) => this.remote.push(match, seat, request),
+      // (Chat, as CS's log has it: who, to whom, what — on one line whatever it held.)
+      chatted: (seat, line) => this.o.log(`chat${line.team ? " (team)" : ""}: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}): ${oneLine(line.text, 200)}`),
       cheats: () => this.settings.cheats,
       // Recorded from its first tick (docs/plan D23): the recipe, its map by id (server/taping.ts makes the file).
       record: { ...recipe, map: this.map },
@@ -614,6 +616,11 @@ export class Dedicated implements AdminHost {
   say(text: string): void {
     this.o.log(`say: ${oneLine(text, 200)}`);
     this.current.say(text);
+  }
+
+  chat(text: string): void {
+    this.o.log(`say: ${oneLine(text, 200)}`);
+    this.current.sayInChat(text);
   }
 
   quit(): boolean {

@@ -257,4 +257,15 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     alias: "mp_allowspectators",
     host: true,
   },
+  // ---- appended (chat: server/chat.ts — who hears the dead is every mode's, the competitive game's too)
+  {
+    id: "deadTalk",
+    name: "Dead talk",
+    help: "The dead and the spectators' chat reaches the living too. Off: only the dead and the spectators read it (CS's sv_deadtalk).",
+    group: "Match",
+    type: "toggle",
+    rule: "deadTalk",
+    alias: "sv_deadtalk",
+    host: true,
+  },
 ];

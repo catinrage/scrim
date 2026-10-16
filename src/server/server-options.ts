@@ -2,7 +2,7 @@
  * What a match's server is made with (server/match-server.ts `MatchServer`): what each client is sent and how, what
  * happens as one comes in or leaves, a replay recorded or played, the host's clock, lag compensation.
  */
-import type { ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
+import type { ChatMessage, ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
 import type { TapeEnd } from "./match-tapes";
@@ -146,4 +146,7 @@ export interface ServerOptions {
    * done: the client is told). Absent: every change is refused.
    */
   readonly switched?: (seat: SeatView, sim: Sim, side: unknown, watch: boolean) => Seated;
+  // appended (chat: server/chat.ts)
+  /** A client's line of chat was relayed, as it went (a host's log). */
+  readonly chatted?: (seat: SeatView, line: Omit<ChatMessage, "n">) => void;
 }

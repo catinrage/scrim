@@ -81,7 +81,10 @@ export type Action =
   // appended (body armour: the blast vest, sim/armour/vest.ts): held, it arms the vest worn
   | "detonate"
   // appended (the team menu: ui/team-menu.ts — CS's M, which is the radar's here): a side, or spectate
-  | "teamMenu";
+  | "teamMenu"
+  // appended (chat: ui/chat/ — CS's messagemode and messagemode2): a line to everyone, a line to the side
+  | "chatAll"
+  | "chatTeam";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse

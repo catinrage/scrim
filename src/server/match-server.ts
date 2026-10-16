@@ -85,6 +85,7 @@ import { act, deal, mayAct, placesOf } from "./acting";
 import type { Judging } from "./policy";
 import { isRecord } from "./checks";
 import { consoleLine, queue, watchAs } from "./hearing";
+import { consoleChat, relay } from "./chat";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { People } from "./people";
@@ -139,6 +140,7 @@ export class MatchServer {
   private readonly info: ServerOptions["info"];
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
+  private readonly chatted: ServerOptions["chatted"];
   private readonly cheats: ServerOptions["cheats"];
   /** Its operator is the debug harness of the page it is stepped in (`ServerOptions.harness`). */
   private readonly harness: boolean;
@@ -200,6 +202,7 @@ export class MatchServer {
     this.info = options.info;
     this.sides = options.sides;
     this.consoled = options.console;
+    this.chatted = options.chatted;
     this.cheats = options.cheats;
     this.harness = options.harness === true;
     this.out = new Sending(this.sim, options);
@@ -629,6 +632,11 @@ export class MatchServer {
       const line = this.consoled ? consoleLine(seat, message, this.clockMs, (lines) => this.print(seat, message.seq, lines)) : null;
       if (line) this.consoled!(seat, line);
     }
+    // Chat (server/chat.ts): relayed to whoever may hear it — real time, nothing of the match's (not while a replay plays).
+    else if (message.t === "chat" && this.playing === null) {
+      const said = relay(seat, message, { seats: this.seats, state: this.sim.state, now: this.clockMs, send: (to, line) => to.end.send({ ...line, n: ++to.sent }) });
+      if (said) this.chatted?.(seat, said);
+    }
     return false;
   }
 
@@ -644,6 +652,14 @@ export class MatchServer {
   say(text: string): void {
     if (this.closed) return;
     for (const seat of this.seats) seat.end.send({ t: "say", n: ++seat.sent, text });
+  }
+
+  /** The server's console speaks in every client's chat (its `say`): "Console: …". */
+  sayInChat(text: string): void {
+    if (this.closed) return;
+    const line = consoleChat(text);
+    if (line.text === "") return;
+    for (const seat of this.seats) if (!seat.waiting && !seat.away) seat.end.send({ ...line, n: ++seat.sent });
   }
 
   /** What the server says of itself changed (its name, its cheats): every client is told it anew. */

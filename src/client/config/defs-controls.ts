@@ -62,6 +62,8 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   spectateMode: { group: "Spectating", label: "Free camera", help: "Down: leave the players for a camera of your own, and back (where the match allows one)." },
   spectateFast: { group: "Spectating", label: "Free camera faster", help: "Held: the free camera moves faster." },
   teamMenu: { group: "Spectating", label: "Team menu", help: "Choose a side to play for, or spectate: watch the whole match (CS's M)." },
+  chatAll: { group: "Team", label: "Chat", help: "A line to everyone. Enter sends it, Escape lets it go." },
+  chatTeam: { group: "Team", label: "Team chat", help: "A line to your side alone. Enter sends it, Escape lets it go." },
 };
 
 const HOLD = named(["hold", "toggle"], { hold: "Hold", toggle: "Toggle" });

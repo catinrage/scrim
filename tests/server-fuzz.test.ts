@@ -32,7 +32,7 @@ const EACH = { made: 6, noise: 2, mutated: 3 } as const;
 /** The longest the stranger's messages may take the server in a tick, nearly always (ms): a tick is 15.6. */
 const STALL_MS = 8;
 
-const TYPES = ["cmd", "act", "clock", "ready", "echoed", "watch", "console", "hello", "state", "nonsense", "__proto__", "constructor"] as const;
+const TYPES = ["cmd", "act", "clock", "ready", "echoed", "watch", "console", "chat", "hello", "state", "nonsense", "__proto__", "constructor"] as const;
 const ACTIONS = [
   "setRules", "setTimeOfDay", "setWeatherTarget", "settleWeather", "addSoldier", "removeSoldier", "takeControl", "setSkin", "give", "refill", "spawnVehicle",
   "removeVehicles", "reset", "teleport", "debug", "away", "back", "quit", "watch", "unwatch", "buy", "refund", "setModeOptions", "toString", "__proto__",
@@ -98,6 +98,8 @@ function made(r: Rng, ids: readonly number[], tick: number): unknown {
       return { t, follow: id(), free: anything(r) };
     case "console":
       return { t, seq: anything(r), line: r.pick(["status", "kick 1", "mp.friendly_fire 1", "say hi", "quit", ...WORDS]), ...(r.chance(0.3) ? { rcon: anything(r) } : {}) };
+    case "chat":
+      return { t, text: r.chance(0.6) ? r.pick(["gg", "rush b", "\u0000\u202e", ...WORDS]) : anything(r), ...(r.chance(0.4) ? { team: anything(r) } : {}) };
     default:
       return { t, ...(anything(r) as object | null) };
   }
