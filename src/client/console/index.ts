@@ -5,6 +5,7 @@
  * behaviours several of them share. Everything that runs or lists a command
  * imports from here.
  */
+import { CHAT_COMMANDS } from "./commands/chat";
 import { CONSOLE_COMMANDS } from "./commands/console";
 import { CONTROL_COMMANDS } from "./commands/controls";
 import { DEBUG_COMMANDS } from "./commands/debug";
@@ -16,7 +17,7 @@ import { TEAM_COMMANDS } from "./commands/team";
 import { COMMAND_RUNS, registerCommands } from "./defs";
 
 Object.assign(COMMAND_RUNS, SHARED_RUNS);
-registerCommands([...CONSOLE_COMMANDS, ...CONTROL_COMMANDS, ...SESSION_COMMANDS, ...TEAM_COMMANDS, ...SANDBOX_COMMANDS, ...DEBUG_COMMANDS, ...NET_COMMANDS]);
+registerCommands([...CONSOLE_COMMANDS, ...CONTROL_COMMANDS, ...SESSION_COMMANDS, ...TEAM_COMMANDS, ...CHAT_COMMANDS, ...SANDBOX_COMMANDS, ...DEBUG_COMMANDS, ...NET_COMMANDS]);
 
 export * from "./defs";
 export { ConsoleCore, type CoreOptions } from "./core";

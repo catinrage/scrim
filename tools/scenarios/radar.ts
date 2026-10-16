@@ -45,11 +45,11 @@ async function radarShot(page: Page, snap: (n: string) => Promise<void>, label: 
   await clip(page, label, Math.floor(r[0]! - pad), Math.floor(r[1]! - pad), Math.ceil(r[2]! + pad * 2), Math.ceil(r[3]! + pad * 2));
 }
 
-/** The radar's zoom, cycled with M until it is `zoom`. */
+/** The radar's zoom, cycled with P until it is `zoom`. */
 async function zoomTo(page: Page, zoom: string): Promise<void> {
   for (let i = 0; i < 3; i++) {
     if ((await run(page, "__scrim.ext.ui.radarZoom()")) === zoom) return;
-    await page.keyboard.press("KeyM");
+    await page.keyboard.press("KeyP");
     await hold(page, 1 / 64);
   }
   fail(`the radar would not zoom to ${zoom}`);
