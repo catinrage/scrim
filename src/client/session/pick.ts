@@ -18,12 +18,16 @@
  * player is — or that it watches (one who came late into a round of Strike
  * watches with its side until the next freeze).
  *
+ * The pick offers to **spectate** instead — CS's spectator team, with no
+ * side, the whole match to see — wherever the match allows spectators (its
+ * rules' `allowSpectators`: server/team-change.ts), joining or hosting, in
+ * every mode. The same choice is the team menu's in play (ui/team-menu.ts).
+ *
  * It is followed once a frame (`follow`): what the server said is read off
  * the game's driver, nothing is waited for with a clock.
  */
 import type { SideCount } from "../../net/protocol";
 import type { TeamsView } from "../../sim/teams/teams";
-import { modeById } from "../../sim/teams/modes";
 import type { SimDriver } from "../driver";
 
 /** What the pick shows (ui/shell/pick-screen.ts prints it). */
@@ -47,14 +51,19 @@ export interface PickView {
   /** Give up: back to the menu (null: the page has none). */
   readonly leave: (() => void) | null;
   // appended (M8b: watchers)
-  /** The player may watch instead of playing, with no side — where the mode's watchers may know everything (sim/teams/modes.ts `watchers`). */
+  /** The player may watch instead of playing, with no side: a spectator, where the match allows them (its rules' `allowSpectators`). */
   readonly spectate?: boolean;
+  // appended (the team menu: ui/team-menu.ts)
+  /** The choice is the team menu's, over a match the player is in already (absent: the ready step's). */
+  readonly menu?: boolean;
+  /** Where the player is now (the team menu's): the side it plays for, or "watch" — it spectates. Absent: nowhere yet. */
+  readonly current?: number | "watch";
 }
 
 /** The game whose player is to be seated, as far as the pick reads it. */
 export interface PickedGame {
   readonly driver: Pick<SimDriver, "waiting" | "sides" | "sidesSaid" | "you" | "watcher">;
-  readonly sim: { readonly state: TeamsView & { readonly mode: { readonly id: string } } };
+  readonly sim: { readonly state: TeamsView & { readonly mode: { readonly id: string }; readonly rules: { readonly allowSpectators: boolean } } };
   enter(side?: number, watch?: boolean): void;
 }
 
@@ -156,8 +165,8 @@ export class SidePick {
       pending: this.pending,
       choose: (side, watch) => this.choose(side, watch),
       leave: this.leave,
-      // (A spectator with no side, where the mode lets a watcher know everything: its own page's game has none to watch.)
-      ...(!this.hosting && (modeById(this.game.sim.state.mode.id).watchers ?? "all") === "all" ? { spectate: true } : {}),
+      // (A spectator with no side, wherever the match allows them: CS's spectator team, the host's too.)
+      ...(this.game.sim.state.rules.allowSpectators ? { spectate: true } : {}),
     });
   }
 

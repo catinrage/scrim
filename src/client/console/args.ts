@@ -204,6 +204,18 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
     },
     offer: (scope) => teamsOf(scope).map((t) => ({ value: t.id, hint: t.name, help: "" })),
   },
+  /** A side to play for (the team menu's `jointeam`): a team in play by its id, its name or its place (1, 2 …), or auto (0): its index, or -1. */
+  joinTeam: {
+    read(text, scope, arg) {
+      const word = text.toLowerCase();
+      if (word === "auto" || word === "0") return { value: -1 };
+      if (!/^\d+$/.test(word)) return ARG_KINDS.team!.read(text, scope, arg);
+      const n = Number(word);
+      const teams = teamsOf(scope).length;
+      return n <= teams ? { value: n - 1 } : { error: `${arg.name} is auto (0), or a side by its place (1 to ${teams}), its name or its id: ${text} is none.` };
+    },
+    offer: (scope) => [{ value: "auto", hint: "", help: "The side with fewer players." }, ...teamsOf(scope).map((t) => ({ value: t.id, hint: t.name, help: "" }))],
+  },
   /** A team in play — or a count for every team, as the page's address writes it ("2v3"): the team's index, or that text. */
   side: {
     read: (text, scope, arg) => (/^\d+(?:v\d+)*$/.test(text) ? { value: text } : ARG_KINDS.team!.read(text, scope, arg)),

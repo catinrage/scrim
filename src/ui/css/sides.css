@@ -122,3 +122,19 @@
   align-items: center;
   margin: 1.9em 0 0 -2.2em;
 }
+
+/* Where the player is now (the team menu's: ui/team-menu.ts): its number says "Now", in its side's colour. */
+.side-tile.is-current .side-tile-index {
+  color: var(--team, var(--k-gold));
+}
+
+/* The team menu over a match: the pick's sheet, laid over the frame the pause holds (ui/match-screens.ts). */
+.team-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+}
+
+.team-menu[hidden] {
+  display: none;
+}

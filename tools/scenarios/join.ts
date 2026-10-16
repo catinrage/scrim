@@ -134,7 +134,7 @@ export const JOIN_SCENARIOS: Scenarios = {
       // Its match shows, and has sides: the player is asked which to play for (the team pick), "auto" in focus.
       await until(page, "__scrim.ready && __scrim.screen === 'playing' && __scrim.ext.server.status().pick !== null", 180_000);
       const asked = await joinScreen(page);
-      check(asked?.title === "Pick a side" && asked.answers.map((a) => a.id).join() === "auto,0,1", `the match shows and the player is asked which side to play for (${asked?.answers.map((a) => a.label).join(" | ")})`);
+      check(asked?.title === "Pick a side" && asked.answers.map((a) => a.id).join() === "auto,0,1,watch", `the match shows and the player is asked which side to play for — or to spectate (${asked?.answers.map((a) => a.label).join(" | ")})`);
       await page.keyboard.press("Enter");
       await until(page, "__scrim.ext.server.status().you >= 0", 60_000);
       const mine = await status(page);

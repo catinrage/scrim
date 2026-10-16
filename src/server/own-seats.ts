@@ -4,9 +4,11 @@
  * the player may watch the bots play, and come back, by the path a server's guest takes.
  *
  * Its player is in the match from the start, made with it before the bots (sim/recipe.ts), in the place of the bot its
- * side would have had instead: the next its roster names. That bot keeps the place as a leaver's is kept when the player
- * goes to watch (a team mode's has its body; elsewhere the body goes and the bot comes in), and the player takes a bot's
- * place again when it comes back to play: the sides are as many as the match was made with, whoever plays.
+ * side would have had instead — the next its roster names —, where its side has bots: that bot keeps the place as a
+ * leaver's is kept when the player goes to watch (a team mode's has its body; elsewhere the body goes and the bot comes
+ * in), and the player takes a bot's place again when it comes back to play: the sides are as many as the match was made
+ * with, whoever plays. A side that is the player's alone (the sandbox's, a heist's thieves) keeps nobody's place: its
+ * body goes, and it grows again as the player comes back.
  */
 import { players } from "../sim/summons/bond";
 import { rosterBot } from "../sim/recipe";
@@ -20,12 +22,15 @@ export class OwnSeats implements TeamHost {
   /** As many as come: the page's match has no room to keep. */
   readonly seating = new Seating();
 
-  /** The page's client `client` plays soldier `soldier`, made with the match: it holds the place of the bot its side would have had. */
+  /** The page's client `client` plays soldier `soldier`, made with the match: it holds the place of the bot its side would have had (see the header). */
   took(sim: Sim, client: number, soldier: number): void {
     const s = sim.soldier(soldier);
     if (!s) return;
-    const bots = players(sim.state).filter((o) => o.team === s.team && o.isBot).length;
-    const bot = rosterBot(sim.state, s.team, bots);
+    // (Its side's bots: who is on the side, not a relation between two.)
+    const team = s.team;
+    const bots = players(sim.state).filter((o) => o.team === team && o.isBot).length;
+    if (bots === 0) return this.seating.hold(client, null);
+    const bot = rosterBot(sim.state, team, bots);
     this.seating.hold(client, { ...bot, name: freeName(bot.name, new Set(players(sim.state).map((o) => o.name))) });
   }
 

@@ -8,10 +8,12 @@
  * match's end with its way on (ui/mode-hud.ts: play again, the main menu),
  * up while the page's session says the match is over (client/session): the
  * world goes on behind it, Esc pauses over it, and B leaves it where it is —
- * it goes when play does.
+ * it goes when play does. `team` is the team menu (ui/team-menu.ts: CS's M —
+ * its own key, or the pause menu's Team): its key opens and shuts it over play
+ * and over the results; it holds the clock as the pause menu does.
  */
-export type Layer = "none" | "pause" | "settings" | "panel" | "pick" | "results";
-export type LayerKey = "pause" | "panel" | "back";
+export type Layer = "none" | "pause" | "settings" | "panel" | "pick" | "results" | "team";
+export type LayerKey = "pause" | "panel" | "back" | "team";
 
 export function nextLayer(layer: Layer, key: LayerKey): Layer {
   switch (key) {
@@ -21,11 +23,13 @@ export function nextLayer(layer: Layer, key: LayerKey): Layer {
       return layer === "panel" ? "none" : "panel";
     case "back":
       return layer === "settings" ? "pause" : layer === "results" ? "results" : "none";
+    case "team":
+      return layer === "team" ? "none" : layer === "none" || layer === "results" ? "team" : layer;
   }
 }
 
-/** The sim clock stops (pause menu and its settings). */
-export const isPausedLayer = (layer: Layer): boolean => layer === "pause" || layer === "settings";
+/** The sim clock stops (pause menu and its settings, the team menu). */
+export const isPausedLayer = (layer: Layer): boolean => layer === "pause" || layer === "settings" || layer === "team";
 
 /** The player's input turns into commands only with no layer up. */
 export const controlsOn = (layer: Layer): boolean => layer === "none";

@@ -226,7 +226,7 @@ export const HOST_SCENARIOS: Scenarios = {
       check(mine.remote && !mine.guest && mine.hosting?.addresses.join() === ADDRESSES.map((a) => `${a}:${served.host.port}`).join(), `the page is the game's host, and knows the addresses to give (${mine.hosting?.addresses.join(", ")})`);
       await until(page, "__scrim.ext.server.status().pick.sides[0].people === 1");
       const pick = await joinScreen(page);
-      check(pick?.title === "Pick a side" && pick.answers.map((a) => a.label).join(" | ") === "Auto: The smaller side | Raiders: 1 player · 2 bots | Task Force: No players · 3 bots", `the host is asked its side too, and sees the friend on one (${pick?.answers.map((a) => a.label).join(" | ")})`);
+      check(pick?.title === "Pick a side" && pick.answers.map((a) => a.label).join(" | ") === "Auto: The smaller side | Raiders: 1 player · 2 bots | Task Force: No players · 3 bots | Spectate: Watch the match", `the host is asked its side too — or to spectate —, and sees the friend on one (${pick?.answers.map((a) => a.label).join(" | ")})`);
       const tiles = await json<{ right: number; bottom: number; width: number; height: number }>(page, `(() => { const r = document.querySelector(".sides-row").getBoundingClientRect(); return { right: r.right, bottom: r.bottom, width: innerWidth, height: innerHeight }; })()`);
       check(tiles.right <= tiles.width && tiles.bottom <= tiles.height, `the tiles are inside the screen (${Math.round(tiles.right)} × ${Math.round(tiles.bottom)} of ${tiles.width} × ${tiles.height})`);
       // The friend's side in focus, as the player is about to take it.

@@ -93,6 +93,9 @@ import type { ListenServer, ReplicaOptions } from "./replica-options";
 export { PREDICTED } from "./net/prediction-events";
 export type { ListenServer, ReplicaOptions } from "./replica-options";
 
+/** What the team menu's ask is answered while the client has no seat to change (it waits to be let in, or has left). */
+const NOT_YET = "You are not in the match: there is nothing to change.";
+
 /** With `watch`: every one of the first states is checked, then one in this many. */
 const WATCH_ALL = 48;
 const WATCH_EVERY = 8;
@@ -471,7 +474,12 @@ export class ReplicaDriver implements SimDriver {
    * in (that is the ready step's: `enter`).
    */
   change(side?: number, watch = false, answer?: (refused: string | null) => void): void {
-    if (this.waiting || this.ended || !this.replica) return answer?.("The match is not yours to change yet.");
+    if (this.waiting || this.ended || !this.replica) {
+      // (Nobody to ask yet — the player is not in the match —, or any more: said as a refusal, and nothing waits.)
+      this.team.refused = NOT_YET;
+      this.team.said++;
+      return answer?.(NOT_YET);
+    }
     this.team.pending = true;
     this.team.refused = null;
     this.changeWatch = watch;

@@ -2,7 +2,8 @@
  * The spectator's bar (client/systems/spectate.ts): while the local player is down and watches, low in the middle of
  * the screen — whom its camera follows ("Spectating · Ada", her side) or "Free camera", the match's rule ("Team only"),
  * the one followed as CS shows them (health ✚, armour ◈ where its side is told it, the weapon in hand), and the keys
- * (next, previous, the free camera and back; in the free camera, move, faster, zoom). Where the dead watch nobody
+ * (next, previous, the free camera and back; in the free camera, move, faster, zoom; for one with no soldier, the team
+ * menu's — the way to play: ui/team-menu.ts). Where the dead watch nobody
  * (the rule None) and wait for the next round, a single line says so — "Waiting for the next round" — over the
  * darkened screen; a respawn's own prompt says its time (ui/hud-view.ts). In a mode with respawns, once the respawn is
  * ready the key it shares with the free camera's (Space) says Respawn.
@@ -49,6 +50,9 @@ export interface SpectateModel {
   // appended (M8b: one who watches a live match — client/systems/spectate.ts)
   /** A line over whom it follows: one who watches with no soldier — "Watching with Raiders", or when it plays. Absent: none. */
   readonly note?: string;
+  // appended (the team menu: ui/team-menu.ts)
+  /** The team menu's key is said ("Team"): one who watches with no soldier — a spectator, a late joiner — goes back to play by it. */
+  readonly team?: boolean;
 }
 
 /** The label of `action`'s first key (or mouse button, or wheel step) — "—" with none. */
@@ -76,6 +80,7 @@ function keysLine(m: SpectateModel, b: Bindings): string {
   const camera = m.mode === "free" ? "Follow" : m.canFree ? "Free camera" : "";
   if (camera && !(m.respawn && shareKey(b, "spectateMode", "respawn"))) out.push(hint(keyOf(b, "spectateMode"), camera));
   if (m.respawn) out.push(hint(keyOf(b, "respawn"), "Respawn"));
+  if (m.team) out.push(hint(keyOf(b, "teamMenu"), "Team"));
   return out.join("");
 }
 

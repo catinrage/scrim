@@ -1,7 +1,9 @@
 /**
  * The kit's screens over a match (docs/plan/milestones/shell.md SH.4, SH.6):
- * the pause menu (ui/pause), the settings page (ui/settings) and the way on
- * from a match's end (ui/results.ts, on the mode's banner: ui/mode-hud.ts).
+ * the pause menu (ui/pause), the settings page (ui/settings), the team menu
+ * (ui/team-menu.ts: a side, or spectate — the pause menu's Team, or its own
+ * key) and the way on from a match's end (ui/results.ts, on the mode's
+ * banner: ui/mode-hud.ts).
  * Each keeps its focus in a model; one set of devices (ui/kit/nav.ts
  * `NavDevices`) gives them the keyboard's and the gamepad's actions while one
  * of them is up — heard before the game's own input, so a menu's key is never
@@ -34,6 +36,7 @@ import { PauseView } from "./pause/view";
 import { initialResults, reduceResults, resultOptions, sameOptions, type ResultChoice, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
+import { TeamMenu } from "./team-menu";
 
 /**
  * How far the frame is held behind a layer (PostParams.hold: out of focus and dimmed) — whole or not at all: part of
@@ -42,7 +45,7 @@ import { SettingsScreen } from "./settings/screen";
  */
 const HOLD = { held: 1, rate: 9 } as const;
 /** The layers that are the kit's screens: their focus is a model's, their devices `NavDevices`. */
-const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results"]);
+const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results", "team"]);
 
 /** Is `layer` one of the kit's screens? */
 export const isKitLayer = (layer: Layer): boolean => KIT_LAYERS.has(layer);
@@ -74,6 +77,10 @@ export class MatchScreens {
   private readonly addresses: readonly string[];
   /** The settings page: built when first asked for. */
   private settings: SettingsScreen | null = null;
+  /** The team menu (null: the player has no server to ask — a replay). */
+  private readonly team: TeamMenu | null;
+  /** The layer the team menu was opened from: its way back (the pause menu, or the match). */
+  private teamFrom: Layer = "none";
   /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
   private results: ResultsState = initialResults();
   /**
@@ -99,8 +106,16 @@ export class MatchScreens {
     const session = ctx.host;
     this.sounds = new UiSounds(() => ctx.audio ?? null);
     this.previews = new Previews(() => ctx.audio ?? null);
-    // Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
-    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true });
+    // Team where the player may change sides, Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
+    const team = ctx.team && !ctx.watch ? ctx.team : null;
+    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true, team: team !== null });
+    this.team = team
+      ? new TeamMenu(root, ctx, {
+          back: () => host.setLayer(this.teamFrom === "pause" ? "pause" : "none"),
+          done: () => host.setLayer("none"),
+          sound: (sound) => this.sounds.play(sound),
+        })
+      : null;
     // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
     const hosted = session?.hosting ?? null;
     this.addresses = hosted ? giveAddresses(hosted) : [];
@@ -146,6 +161,12 @@ export class MatchScreens {
       settings.setDevice(this.nav.device);
       settings.show();
     } else this.settings?.hide();
+    if (layer === "team") {
+      // (Its way back is to whence it came: the pause menu, or the match.)
+      if (before !== "team") this.teamFrom = before;
+      this.team?.setDevice(this.nav.device);
+      if (before !== "team") this.team?.show();
+    } else this.team?.hide();
     if (layer === "results" && before !== "results") this.offer();
     this.o.mode.showActions(layer === "results");
     // (Back from the pause menu the way on is where it was left.)
@@ -156,6 +177,7 @@ export class MatchScreens {
   update(input: Pick<InputSource, "pressed">, realDt: number): void {
     this.nav.update(input, realDt);
     this.settings?.update();
+    this.team?.update();
     // (A download under way says how far it is.)
     if (this.host.layer() === "results") this.offer();
     const to = this.holdFor(this.host.layer());
@@ -176,11 +198,13 @@ export class MatchScreens {
     if (layer === "pause") this.pauseAct({ type: "nav", action });
     else if (layer === "settings") this.settings?.act(action);
     else if (layer === "results") this.resultsAct({ type: "nav", action });
+    else if (layer === "team") this.team?.act(action);
   }
 
   private setDevice(device: NavDevice): void {
     this.pauseView.setDevice(device);
     this.settings?.setDevice(device);
+    this.team?.setDevice(device);
   }
 
   private pauseAct(action: PauseAction): void {
@@ -209,6 +233,8 @@ export class MatchScreens {
         return this.host.setLayer("none");
       case "settings":
         return this.host.setLayer("settings");
+      case "team":
+        return this.host.setLayer("team");
       case "restart":
         return this.host.restartMatch();
       case "leave":
@@ -282,9 +308,9 @@ export class MatchScreens {
     });
   }
 
-  /** How far the frame is held behind `layer`: behind the pause menu and behind a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
+  /** How far the frame is held behind `layer`: behind the pause menu, the team menu and a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
   private holdFor(layer: Layer): number {
-    if (layer === "pause") return HOLD.held;
+    if (layer === "pause" || layer === "team") return HOLD.held;
     return layer === "results" && !this.o.mode.caption ? HOLD.held : 0;
   }
 

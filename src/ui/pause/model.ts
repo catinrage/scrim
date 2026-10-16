@@ -1,6 +1,6 @@
 /**
  * The pause menu's model (docs/plan/milestones/shell.md SH.6): its entries —
- * Resume, Settings, Restart, Main menu, Quit — which of them has the focus,
+ * Resume, Team, Settings, Restart, Main menu, Quit — which of them has the focus,
  * and what each input does. Pure and immutable, as the main menu's is
  * (ui/shell/model.ts): `reducePause(state, action, entries)` answers the next
  * state and the effects to carry out — a sound, or the entry chosen. What an
@@ -14,7 +14,7 @@
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
 
-export type PauseEntryId = "resume" | "settings" | "restart" | "leave" | "quit";
+export type PauseEntryId = "resume" | "settings" | "restart" | "leave" | "quit" | "team";
 
 export interface PauseEntry {
   readonly id: PauseEntryId;
@@ -25,6 +25,8 @@ export interface PauseEntry {
 
 const ENTRIES: readonly PauseEntry[] = [
   { id: "resume", label: "Resume", blurb: "Back to the match." },
+  // (CS's team menu: ui/team-menu.ts.)
+  { id: "team", label: "Team", blurb: "Play for another side, or spectate: watch the whole match." },
   { id: "settings", label: "Settings", blurb: "Video, sound, the controls and your kit." },
   { id: "restart", label: "Restart", blurb: "The match again, from its first second." },
   { id: "leave", label: "Main menu", blurb: "Leave the match." },
@@ -39,10 +41,14 @@ export interface PauseEnv {
   readonly quit: boolean;
   /** The match is the page's own to start again (absent: it is); false: it is a server's elsewhere. */
   readonly restart?: boolean;
+  // appended (the team menu: ui/team-menu.ts)
+  /** The player may ask the match's server to put it elsewhere — another side, or watching (absent: it may not: a replay). */
+  readonly team?: boolean;
 }
 
-/** The menu's entries here: Restart where the match is the page's own, Main menu where the page has one, Quit where it can close the app. */
-export const pauseEntries = (env: PauseEnv): PauseEntry[] => ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit) && (e.id !== "restart" || env.restart !== false));
+/** The menu's entries here: Team where the player may change sides, Restart where the match is the page's own, Main menu where the page has one, Quit where it can close the app. */
+export const pauseEntries = (env: PauseEnv): PauseEntry[] =>
+  ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit) && (e.id !== "restart" || env.restart !== false) && (e.id !== "team" || env.team === true));
 
 export interface PauseState {
   /** The entry in focus. */

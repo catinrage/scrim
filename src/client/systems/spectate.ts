@@ -19,10 +19,11 @@
  *   (client/dead-watch.ts `respawnReady`) — never both at one press; the bar's hint says which.
  * - **The bar** (ui/spectate-bar.ts): whom, the rule, the one watched's health and weapon, the keys.
  *
- * - **One who watches a live match** by its server's word (`ClientContext.watcher`: no soldier — a server's watcher,
- *   or one who came late and plays once its mode lets it in) watches as the dead do: with a side where the mode's
- *   watchers know a side's alone, as that side's dead (held to its side: sim/perception/watch.ts `sideRule`); with
- *   none, anyone, with a free camera — it is sent everything. The bar says which, and when it plays.
+ * - **One who watches a live match** by its server's word (`ClientContext.watcher`: no soldier — a spectator, or one
+ *   who came late and plays once its mode lets it in) watches as the dead do: with a side where the mode's watchers
+ *   know a side's alone, as that side's dead (held to its side: sim/perception/watch.ts `sideRule`); with none — a
+ *   spectator, in every mode —, anyone, with a free camera: it is sent everything. The bar says which, and when it
+ *   plays — and the team menu's key, its way to play (ui/team-menu.ts).
  *
  * Alive again the camera is its own. Not a match that is watched, not played (client/spectate.ts: a replay's bar and
  * camera): there this does nothing. The player is still the player: its id, its HUD, what it owns.
@@ -61,6 +62,8 @@ export const WAITING = "Waiting for the next round";
 const SPECTATE_RULE = ruleById("spectate");
 /** What the bar says of one who came late, and watches until its mode lets it in. */
 export const LATE = "You play when the next round begins";
+/** The bar's line over whom a spectator follows: no side, the whole match to watch (its server sends it everything). */
+export const SPECTATOR = "Spectator · the whole match";
 
 /** How the one who watches may: whom (the rule), and whether a free camera is its to take. */
 interface Ways {
@@ -68,6 +71,8 @@ interface Ways {
   readonly free: boolean;
   /** The bar's line over whom it follows ("" none). */
   readonly note: string;
+  /** It watches with no soldier: the team menu is its way to play (the bar says its key). */
+  readonly team?: boolean;
 }
 
 /**
@@ -83,8 +88,10 @@ function watcherOf(ctx: ClientContext): { readonly me: Readonly<KnownSoldier>; r
   const sided = w.side >= 0 && w.side < st.teams.length && watchersOf(ctx.sim) === "side";
   const me = { id: -1, team: sided ? w.side : -1, alive: false } as unknown as Readonly<KnownSoldier>;
   const side = sided ? ` with ${teamDef(st, w.side).name}` : "";
-  const note = w.waits ? LATE : `Watching${side}`;
-  return { me, ways: sided ? { rule: sideRule(st), free: freeCameraOf(st), note } : { rule: SPECTATE.Everyone, free: true, note } };
+  // (The team menu's key is the way to play for one that watches with no soldier: the bar says it.)
+  const team = ctx.team ? true : undefined;
+  const note = w.waits ? LATE : sided ? `Watching${side}` : SPECTATOR;
+  return { me, ways: sided ? { rule: sideRule(st), free: freeCameraOf(st), note, ...(team ? { team } : {}) } : { rule: SPECTATE.Everyone, free: true, note, ...(team ? { team } : {}) } };
 }
 
 export function spectateSystem(): ClientSystem {
@@ -221,7 +228,7 @@ export function spectateSystem(): ClientSystem {
       const forRound = me.id < 0 || respawnDelayOf(ctx.sim, me) === null;
       dim = waiting && forRound ? Math.min(WAIT_DARK.level, dim + WAIT_DARK.rate * frame.realDt) : Math.max(0, dim - WAIT_DARK.rate * 2 * frame.realDt);
       const rule = SPECTATE_RULE ? formatRule(SPECTATE_RULE, ways.rule) : "";
-      const note = ways.note !== "" ? { note: ways.note } : {};
+      const note = { ...(ways.note !== "" ? { note: ways.note } : {}), ...(ways.team ? { team: true } : {}) };
       if (waiting) {
         if (held) release(ctx);
         model = { mode: "none", rule, followed: null, more: false, canFree: false, waiting: ways.note || (forRound ? WAITING : ""), respawn: respawns };

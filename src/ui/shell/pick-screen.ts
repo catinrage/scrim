@@ -9,6 +9,10 @@
  * reports the pointer (`point`, `press`); which tile has the focus is the
  * screen's to keep. `pickOptions` and `pickModal` are the pure half: what the
  * session says, as it is printed.
+ *
+ * The same choice is the team menu's over a match the player is in (`menu`:
+ * ui/team-menu.ts — CS's M): where the player is now is marked on its tile
+ * ("Now"), and what a change costs is said in the pick's place.
  */
 import { teamCss } from "../../client/looks/team-looks";
 import type { PickView } from "../../client/session/pick";
@@ -32,30 +36,39 @@ export interface PickOption {
   // appended (M8b: watchers)
   /** It watches the match instead of playing for a side (a spectator). Absent: it plays. */
   readonly watch?: true;
+  // appended (the team menu)
+  /** It is where the player is now (the team menu's). Absent: it is not. */
+  readonly current?: true;
 }
 
 /** Under the title while nothing was refused. */
 export const PICK_TEXT = "Friends who pick the same side play together. Auto puts you on the side with fewer players.";
 /** The same, where the match has no sides (its server would not seat the player: the way on is to ask again, or to leave). */
 export const PICK_TEXT_FREE = "Everyone plays for themselves here.";
+/** The team menu's, over a match the player is in: what a change costs (server/team-change.ts). */
+export const TEAM_TEXT = "A change of side costs your life; in a round of Strike you play again from the next. Spectators see the whole match.";
+
+/** What the pick says under its title while nothing was refused. */
+const textOf = (view: Pick<PickView, "sided" | "menu">): string => (view.menu ? TEAM_TEXT : view.sided ? PICK_TEXT : PICK_TEXT_FREE);
 
 const count = (n: number, one: string): string => (n === 0 ? `No ${one}s` : `${n} ${one}${n === 1 ? "" : "s"}`);
 
 /** The tiles for `view`: "auto" first, then the match's sides in their order (none where it has none to pick). */
 export function pickOptions(view: PickView): PickOption[] {
   const out: PickOption[] = [{ side: null, title: "Auto", count: view.sided ? "The smaller side" : "Join the match", color: null, full: false }];
-  if (!view.sided) {
-    if (view.spectate) out.push(SPECTATE_TILE);
-    return out;
+  if (view.sided) {
+    for (const s of view.sides) {
+      // (A side the client's own state does not know is not one it can print: the server's list and the match's teams agree.)
+      if (!view.teams.teams[s.team]) continue;
+      // (Where the player plays now it is one of those counted: never full to it.)
+      const here = view.current === s.team;
+      const full = s.people >= s.seats && !here;
+      // (A tile's line is short: a side that is full says so, and how many play for it.)
+      const tile: PickOption = { side: s.team, title: teamDef(view.teams, s.team).name, count: full ? `Full · ${count(s.people, "player")}` : `${count(s.people, "player")} · ${count(s.bots, "bot")}`, color: teamCss(view.teams, s.team), full };
+      out.push(here ? { ...tile, current: true } : tile);
+    }
   }
-  for (const s of view.sides) {
-    // (A side the client's own state does not know is not one it can print: the server's list and the match's teams agree.)
-    if (!view.teams.teams[s.team]) continue;
-    const full = s.people >= s.seats;
-    // (A tile's line is short: a side that is full says so, and how many play for it.)
-    out.push({ side: s.team, title: teamDef(view.teams, s.team).name, count: full ? `Full · ${count(s.people, "player")}` : `${count(s.people, "player")} · ${count(s.bots, "bot")}`, color: teamCss(view.teams, s.team), full });
-  }
-  if (view.spectate) out.push(SPECTATE_TILE);
+  if (view.spectate) out.push(view.current === "watch" ? { ...SPECTATE_TILE, current: true } : SPECTATE_TILE);
   return out;
 }
 
@@ -65,8 +78,11 @@ const SPECTATE_TILE: PickOption = { side: null, title: "Spectate", count: "Watch
 /** A tile's mark (its `data-side`, a modal's answer): its side, "auto", or "watch". */
 const markOf = (o: PickOption): string => (o.watch ? "watch" : o.side === null ? "auto" : String(o.side));
 
-/** The small print over the pick: whose game it is. */
-export const pickNote = (view: Pick<PickView, "address" | "hosting">): string => (view.hosting ? "Host a game · your side" : `Join a server · ${view.address}`);
+/** The small print over the pick: whose game it is — or, the team menu's, where the player is. */
+export function pickNote(view: Pick<PickView, "address" | "hosting" | "menu" | "current" | "teams">): string {
+  if (view.menu) return view.current === "watch" ? "Team · you are spectating" : typeof view.current === "number" && view.teams.teams[view.current] ? `Team · you play for ${teamDef(view.teams, view.current).name}` : "Team";
+  return view.hosting ? "Host a game · your side" : `Join a server · ${view.address}`;
+}
 
 /** The pick as the kit's confirm would say it: what a scenario and a test read of it (`JoinScreen.shown`). */
 export function pickModal(view: PickView, focus: number): ModalView {
@@ -74,7 +90,7 @@ export function pickModal(view: PickView, focus: number): ModalView {
   return {
     note: pickNote(view),
     title: "Pick a side",
-    text: view.refused ?? (view.sided ? PICK_TEXT : PICK_TEXT_FREE),
+    text: view.refused ?? textOf(view),
     answers: options.map((o) => ({ id: markOf(o), label: `${o.title}: ${o.count}` })),
     focus: Math.min(options.length - 1, Math.max(0, focus)),
     ...(view.refused ? { alarm: true } : {}),
@@ -136,11 +152,11 @@ export class PickPanel {
     const options = pickOptions(view);
     const note = pickNote(view);
     if (this.note.textContent !== note) this.note.textContent = note;
-    const text = view.refused ?? (view.sided ? PICK_TEXT : PICK_TEXT_FREE);
+    const text = view.refused ?? textOf(view);
     if (this.text.textContent !== text) this.text.textContent = text;
     this.root.classList.toggle("is-alarm", view.refused !== null);
     this.root.classList.toggle("is-pending", view.pending);
-    const built = options.map((o) => `${markOf(o)}\u0000${o.title}\u0000${o.color}`).join("\u0001");
+    const built = options.map((o) => `${markOf(o)}\u0000${o.title}\u0000${o.color}\u0000${o.current === true}`).join("\u0001");
     if (built !== this.built) {
       this.built = built;
       this.counts = [];
@@ -152,7 +168,9 @@ export class PickPanel {
         if (o.color) b.style.setProperty("--team", o.color);
         const counted = el("span", "side-tile-count k-label");
         this.counts.push(counted);
-        b.append(el("span", "side-tile-index k-label", two(i)), el("span", "side-tile-name", o.title), counted);
+        // (Where the player is now, the team menu's: "Now" in the place of its number.)
+        b.classList.toggle("is-current", o.current === true);
+        b.append(el("span", "side-tile-index k-label", o.current ? "Now" : two(i)), el("span", "side-tile-name", o.title), counted);
         return b;
       });
       this.row.replaceChildren(...this.tiles);
@@ -165,15 +183,16 @@ export class PickPanel {
       setFocusMark(tile, i === focus);
     });
     if (grab && !view.pending) focusQuietly(this.tiles[focus]);
-    this.printHints(device, view.leave !== null);
+    this.printHints(device, view.leave !== null, view.menu === true);
   }
 
-  private printHints(device: NavDevice, leave: boolean): void {
-    const key = `${device}:${leave}`;
+  private printHints(device: NavDevice, leave: boolean, menu: boolean): void {
+    const key = `${device}:${leave}:${menu}`;
     if (key === this.hinted) return;
     this.hinted = key;
     const pad = device === "pad";
-    this.hints.replaceChildren(keyHint(pad ? ["D-pad"] : ["left", "right"], "Select"), keyHint([pad ? "A" : "Enter"], "Play"), ...(leave ? [keyHint([pad ? "B" : "Esc"], "Leave")] : []));
+    // (The team menu's way out is back to the match; the ready step's, out of it.)
+    this.hints.replaceChildren(keyHint(pad ? ["D-pad"] : ["left", "right"], "Select"), keyHint([pad ? "A" : "Enter"], menu ? "Choose" : "Play"), ...(leave ? [keyHint([pad ? "B" : "Esc"], menu ? "Back" : "Leave")] : []));
   }
 
   private at(target: EventTarget | null): number {

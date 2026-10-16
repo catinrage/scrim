@@ -79,7 +79,9 @@ export type Action =
   | "spectateMode"
   | "spectateFast"
   // appended (body armour: the blast vest, sim/armour/vest.ts): held, it arms the vest worn
-  | "detonate";
+  | "detonate"
+  // appended (the team menu: ui/team-menu.ts — CS's M, which is the radar's here): a side, or spectate
+  | "teamMenu";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse
