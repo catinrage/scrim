@@ -25,12 +25,13 @@
   animation: rise 0.6s 0.15s var(--ease-out) both;
 }
 
-/* The pool of shade: grey sand is bright, and the bar reads over it. */
+/* The pool of shade: sand in the sun is bright, and the bar reads over it — its top line and its keys too, so the pool
+   reaches well past them and stays dark most of the way out before it fades. */
 .spec::before {
   content: "";
   position: absolute;
-  inset: -0.9rem -1.6rem;
-  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.66), rgba(14, 8, 3, 0.42) 64%, rgba(14, 8, 3, 0));
+  inset: -1.5rem -3.4rem;
+  background: radial-gradient(closest-side, rgba(14, 8, 3, 0.8), rgba(14, 8, 3, 0.66) 56%, rgba(14, 8, 3, 0.3) 82%, rgba(14, 8, 3, 0));
   z-index: -1;
 }
 
