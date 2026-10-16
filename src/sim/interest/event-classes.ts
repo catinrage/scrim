@@ -98,12 +98,20 @@ const RELOAD = 16;
 const NOISE = { past: 8, least: 22 } as const;
 
 /**
+ * How far past its row a sound is sent (m): the row is where a sound of its kind is made out at its usual loudness,
+ * and one made louder (a step at a sprint) carries a hair farther in the audio — sent and not heard costs nothing,
+ * heard and not sent is a sound lost.
+ */
+const EARSHOT_SPARE = 1;
+
+/**
  * How far a `sound` (sim/sounds.ts) is heard (m): its row of the hearing rule's one table — a shot's, a shot through
- * a suppressor's, a running step's — as far as it is made out; a reload, which has no row, as far as its foley
- * carries. One rule for a real sound and a false one: which is which cannot be told by who gets it.
+ * a suppressor's, a running step's — as far as it is made out, and EARSHOT_SPARE more; a reload, which has no row, as
+ * far as its foley carries. One rule for a real sound and a false one: which is which cannot be told by who gets it.
  */
 export function soundReach(e: Readonly<HeardSound>): number {
-  return soundRow(e)?.audible ?? RELOAD;
+  const row = soundRow(e);
+  return row ? row.audible + EARSHOT_SPARE : RELOAD;
 }
 
 /** A heist's `heist` event by what it says: who may know. */

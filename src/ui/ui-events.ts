@@ -88,6 +88,9 @@ export interface Ping {
   // appended (sound: a decoy's sounds, sim/decoys/decoy.ts)
   /** It is a false sound of the local player's own side (its decoy's): drawn marked as false. Absent: a sound. */
   fake?: boolean;
+  // appended (a sound nobody was put to, then put to its maker: one ring)
+  /** It rang for a sound nobody was put to (a server's word that it came from out of sight). Absent: it had a maker. */
+  anon?: boolean;
 }
 
 export interface Ray {
@@ -498,10 +501,12 @@ export class UiEvents {
     if (!fake && !unseen && (kind === "blast" ? l.canSee(x, y, z) : l.canSeeSoldier(x, y, this.eyeOf(sourceId), sourceId >= 0 ? sourceId : undefined))) return;
     const key = fake ? `${sourceId}:${kind}:fake` : `${sourceId}:${kind}`;
     if (sourceId >= 0 && this.clock - (this.lastPing.get(key) ?? -Infinity) < PING_GAP) return;
-    // A shot or a step nobody is put to: what rings out of one place within a gap is one thing's, and one ring.
-    if (sourceId < 0 && unseen && kind !== "blast" && this.rangNear(kind, x, y)) return;
+    // A shot or a step nobody is put to: what rings out of one place within a gap is one thing's, and one ring — and
+    // so is the same sound a moment later put to its maker (the server names it as the body comes into sight).
+    const anon = sourceId < 0 && unseen;
+    if (kind !== "blast" && (anon || sourceId >= 0) && this.rangNear(kind, x, y, !anon)) return;
     this.lastPing.set(key, this.clock);
-    const ping: Ping = fake ? { x, y, kind, age: 0, life: PING_LIFE[kind], fake: true } : { x, y, kind, age: 0, life: PING_LIFE[kind] };
+    const ping: Ping = fake ? { x, y, kind, age: 0, life: PING_LIFE[kind], fake: true } : { x, y, kind, age: 0, life: PING_LIFE[kind], ...(anon ? { anon: true } : {}) };
     this.pings.push(ping);
     this.newPings.push(ping);
     if (this.pings.length > PING_MAX) this.pings.shift();
@@ -532,10 +537,10 @@ export class UiEvents {
     this.hear(e.by, e.x, e.y, kind, 0, row.audible, fake, e.by < 0);
   }
 
-  /** Did a sound of `kind` nobody was put to ring within PING_NEAR m of (x, y) less than a gap ago? */
-  private rangNear(kind: PingKind, x: number, y: number): boolean {
+  /** Did a sound of `kind` ring within PING_NEAR m of (x, y) less than a gap ago — `anonOnly`: one nobody was put to? */
+  private rangNear(kind: PingKind, x: number, y: number, anonOnly = false): boolean {
     for (const p of this.pings) {
-      if (p.kind !== kind || p.fake || p.age >= PING_GAP) continue;
+      if (p.kind !== kind || p.fake || p.age >= PING_GAP || (anonOnly && !p.anon)) continue;
       const dx = p.x - x;
       const dy = p.y - y;
       if (dx * dx + dy * dy <= PING_NEAR * PING_NEAR) return true;
