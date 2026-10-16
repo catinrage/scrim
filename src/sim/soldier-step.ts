@@ -35,6 +35,7 @@ import { soldierDrift } from "./forces/forces";
 import { actorOf } from "./teams/actors";
 import { carryItems } from "./items/carry";
 import { stepHands } from "./items/hands";
+import { legsOf, settleHandsUp, stepHandsUp } from "./hands-up";
 import { heftAim } from "./melee/heft";
 import { soldierThrough } from "./portals/transit";
 import { releaseSeat, stepSeated } from "./seats/control";
@@ -154,15 +155,19 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   }
   // Held by a status (a taser's stun: sim/damage/status.ts `isHeld`): its command does nothing (stepHeld).
   if (isHeld(s)) {
+    s.handsUp = false;
     stepHeld(ctx, s, cmd);
     return;
   }
   // Seated (an MG nest, a mortar pit): its command drives the seat, not its legs and hands (sim/seats/control.ts);
   // the tick it gets out it stands where it was, on its feet from the next.
   if (s.seat >= 0) {
+    s.handsUp = false;
     stepSeated(ctx, s, cmd);
     return;
   }
+  // Its hands up or down (sim/hands-up.ts): up, its legs walk at most.
+  stepHandsUp(s, cmd);
   // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
   s.aim = heftAim(s, cmd.aimAngle);
   s.aimDist = cmd.aimDist;
@@ -171,7 +176,7 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
   stepStance(ctx, s, cmd);
   // As far as the ground under it grips (sim/areas/ground.ts: an ice pool's fraction; 1 on a dry floor).
-  const moved = moveSoldier(s, cmd, ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
+  const moved = moveSoldier(s, legsOf(s, cmd), ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
   // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
   soldierThrough(ctx, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
   carried(ctx, s);
@@ -196,6 +201,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   // Hands that a status keeps from attacking (a round's freeze: sim/damage/status.ts `isDisarmed`) get the command
   // without its attacks; everything else they do, they do.
   if (hands) stepHands(ctx, s, s.status.length > 0 && isDisarmed(s) ? unarmed(cmd) : cmd);
+  // Something came into its hands: they are down.
+  settleHandsUp(s);
   // A lamp taken off (K), swapped or given away takes its light with it.
   if (s.flashlight && wornLamp(s) === null) switchLight(ctx, s, false);
 }

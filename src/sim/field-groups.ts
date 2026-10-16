@@ -189,6 +189,7 @@ export const SOLDIER_GROUPS = {
   cloak: B, // how near its armour lets an enemy make it out: whoever perceives the body is that near
   ground: B, // the floor under a ghillie: its look takes the colours
   arming: B, // its blast vest arming: the body beeps and blinks
+  handsUp: B, // its hands up (sim/hands-up.ts): whoever perceives the body sees the surrender
 } as const satisfies Groups<Soldier>;
 
 /**

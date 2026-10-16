@@ -116,6 +116,9 @@ export interface RigInput {
   // appended (the quad: its riders astride the saddle, rig/ride.ts)
   /** Astride a saddle (client/rides.ts): no gait — its pelvis on the seat, its boots on the rests. Absent or null: on its feet. */
   ride?: RideInput | null;
+  // appended (hands up: the sim's `Soldier.handsUp`)
+  /** Its hands up (0..1: the sim's `handsUp`; rig/hands-up.ts). Absent: down. */
+  handsUp?: number;
 }
 
 /** A rider astride a saddle, as the rig poses it (rig/ride.ts; body space). */

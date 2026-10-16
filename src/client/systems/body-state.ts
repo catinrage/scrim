@@ -55,11 +55,13 @@ export interface BodyState {
   bound: number;
   /** Someone is binding it now: the facing that puts its back to them (rad); undefined: nobody is. */
   boundFacing: number | undefined;
+  /** Its hands up (the sim's `handsUp`): 1, or 0. */
+  handsUp: number;
   /** The kept work record `work` points at while there is one. */
   readonly at: Work;
 }
 
-export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, boundFacing: undefined, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
+export const bodyState = (): BodyState => ({ bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, boundFacing: undefined, handsUp: 0, at: { style: "pick", x: 0, y: 0, z: 0, u: 0, tool: null } });
 
 /** How heavy a load a body carries (the `burden` looks: laden), 0..1 at the rig. */
 export function burdenOf(s: Pick<KnownSoldier, "status" | "alive">): number {
@@ -179,5 +181,6 @@ export function stepBodyState(sim: SimView, s: Readonly<KnownSoldier>, st: BodyS
   st.burden = burdenOf(s);
   st.bound = Math.max(boundOf(s), s.alive && by ? by.progress : 0);
   st.boundFacing = s.alive && by ? by.facing : undefined;
+  st.handsUp = up && s.handsUp ? 1 : 0;
   return st;
 }
