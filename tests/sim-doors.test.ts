@@ -417,15 +417,17 @@ describe("a locked door", () => {
     expect(whats(holdUse(s, me, 0.3))).toEqual([]);
   });
 
-  test("the pick stops short when E is let go, the thief walks off or loses the pick — and the lock is as it was", () => {
+  test("the pick stops short when E is let go or the thief loses the pick (the move keys hold him still) — and the lock is as it was", () => {
     const s = sim();
     const me = addAt(s, 15.8, 7.5, { aim: Math.PI });
     s.give(me.id, PICK.id);
     holdUse(s, me, 1);
     expect(of(runTicks(s, 2), "busy")[0]).toMatchObject({ state: "cancel", reason: "released" });
     holdUse(s, me, 1);
-    const off = runTicks(s, 40, () => new Map([[me.id, cmd({ moveX: 1, buttons: BUTTON.Use })]]));
-    expect(of(off, "busy").some((e) => e.state === "cancel" && e.reason === "moved")).toBe(true);
+    const off = runTicks(s, 20, () => new Map([[me.id, cmd({ moveX: 1, buttons: BUTTON.Use })]]));
+    expect(of(off, "busy").some((e) => e.state === "cancel")).toBe(false);
+    expect(me.x).toBeCloseTo(15.8, 1);
+    runTicks(s, 2);
     me.x = 15.8;
     me.vx = 0;
     runTicks(s, 2);

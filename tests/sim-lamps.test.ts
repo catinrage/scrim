@@ -317,12 +317,14 @@ describe("the fuse box", () => {
     expect(lit(s)).toEqual([false, false, true, true]);
   });
 
-  test("walking off, or being hurt, stops the channel short", () => {
+  test("letting go, or being hurt, stops the channel short; the move keys hold still", () => {
     const s = sim({ gloom: 1 });
     const me = addAt(s, 4.3, 6.5);
     holdUse(s, me, 0.5);
-    const walked = runTicks(s, 30, () => new Map([[me.id, cmd({ moveX: -1, buttons: BUTTON.Use })]]));
-    expect(of(walked, "busy").some((e) => e.state === "cancel" && e.reason === "moved")).toBe(true);
+    const walked = runTicks(s, 10, () => new Map([[me.id, cmd({ moveX: -1, buttons: BUTTON.Use })]]));
+    expect(of(walked, "busy").some((e) => e.state === "cancel")).toBe(false);
+    expect(me.x).toBeCloseTo(4.3, 1);
+    expect(of(runTicks(s, 2), "busy").some((e) => e.state === "cancel" && e.reason === "released")).toBe(true);
     expect(lit(s)).toEqual([true, true, true, true]);
     // Back at the box, a fresh press starts again from nothing.
     me.x = 4.3;

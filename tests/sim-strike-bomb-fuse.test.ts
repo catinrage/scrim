@@ -95,7 +95,11 @@ describe("defusing", () => {
     expect(d.busy?.left).toBeCloseTo(DEFUSE - 4, 1);
     expect(busyOf(letGo(sim, 0.02))).toEqual([[DEFUSE_BOMB, "cancel", "released"]]);
     holdUse(sim, d, 4);
-    expect(busyOf(holdUse(sim, d, 0.5, { moveX: -1 }))).toEqual([[DEFUSE_BOMB, "cancel", "moved"]]);
+    // A step's keys are not heard while he works (CS's way): he defuses on where he kneels, until he lets go.
+    const x = d.x;
+    expect(busyOf(holdUse(sim, d, 0.5, { moveX: -1 }))).toEqual([]);
+    expect(d.x).toBeCloseTo(x, 2);
+    expect(busyOf(letGo(sim, 0.02))).toEqual([[DEFUSE_BOMB, "cancel", "released"]]);
     stand(sim, d, bomb.x + 0.8, bomb.y);
     letGo(sim, 0.05);
     holdUse(sim, d, 4);

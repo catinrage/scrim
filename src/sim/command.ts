@@ -51,8 +51,8 @@ export const BUTTON = {
   /** Detonate (Y): held, it arms a blast vest worn — its `hold` s all along, and it goes off; let go, nothing. */
   Detonate: 1 << 15,
   // appended (the owner, 2026-10-16: hands up, sim/hands-up.ts)
-  /** Hands up (J): a press raises the empty hands high, or lowers them. Only with nothing in hand. */
-  HandsUp: 1 << 16,
+  /** Hands up (J): a press raises the empty hands high, or lowers them. Only with nothing in hand. (Bit 16 is the vehicles' engine key: track/vehicle-lights.) */
+  HandsUp: 1 << 17,
 } as const;
 
 /** Every button bit there is: what a command's buttons are cut to. */

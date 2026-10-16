@@ -103,14 +103,16 @@ describe("uncuffing", () => {
     expect(freeHint(bare.sim, bare.friend, interactable(bare.sim, bare.friend))).toBe("Uncuffing s needs keys or a lockpick");
   });
 
-  test("the work breaks as every held E does: let go, or walked off", () => {
+  test("the work breaks as every held E does: let go — the move keys hold him still", () => {
     const { sim, thief, friend } = scene("keys");
     holdE(sim, friend, 0.5);
     runTicks(sim, 1, () => new Map([[friend.id, cmd({ aimAngle: 0 })]]));
     expect(friend.busy).toBeNull();
     holdE(sim, friend, 0.5);
-    const walk = holdE(sim, friend, 0.6, { moveY: 1 });
-    expect(of(walk, "busy").map((e) => [e.state, e.reason])).toEqual([["cancel", "moved"]]);
+    const walk = holdE(sim, friend, 0.4, { moveY: 1 });
+    expect(of(walk, "busy")).toEqual([]);
+    expect(friend.y).toBeCloseTo(4.5, 2);
+    expect(of(runTicks(sim, 1), "busy").map((e) => [e.state, e.reason])).toEqual([["cancel", "released"]]);
     expect(statusOf(thief, "cuffed")).toBeDefined();
   });
 });

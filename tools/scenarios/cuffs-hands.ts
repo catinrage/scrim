@@ -19,7 +19,7 @@ type Snap = (n: string) => Promise<void>;
 /** Button bits (sim/command.ts BUTTON). */
 const USE = 1 << 3;
 const HOLSTER = 1 << 14;
-const HANDS_UP = 1 << 16;
+const HANDS_UP = 1 << 17;
 
 function check(ok: boolean, label: string): void {
   console.log(`[cuffs-hands] ${ok ? "ok" : "FAILED"}: ${label}`);

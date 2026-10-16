@@ -85,15 +85,19 @@ describe("the cuffs", () => {
     expect(statusOf(thief, "cuffed")?.amount).toBe(1);
   });
 
-  test("the work is lost when E is let go, when the guard walks off and when he is hit — and the thief gets up", () => {
+  test("the work is lost when E is let go and when the guard is hit — not to his move keys — and the thief gets up", () => {
     const released = setup();
     holdUse(released.sim, released.guard, 1);
     expect(busyOf(runTicks(released.sim, 1, () => new Map([[released.guard.id, cmd({ aimAngle: Math.PI })]])), released.guard)).toEqual([["restrain", "cancel", "released"]]);
 
     const moved = setup();
     holdUse(moved.sim, moved.guard, 1);
+    // The move keys down: he holds still and works on — then lets go.
+    const x = moved.guard.x;
     const walk = runTicks(moved.sim, ticks(0.5), () => new Map([[moved.guard.id, E(moved.guard, { moveX: 1 })]]));
-    expect(busyOf(walk, moved.guard)).toEqual([["restrain", "cancel", "moved"]]);
+    expect(busyOf(walk, moved.guard)).toEqual([]);
+    expect(moved.guard.x).toBeCloseTo(x, 2);
+    expect(busyOf(runTicks(moved.sim, 1, () => new Map([[moved.guard.id, cmd({ aimAngle: Math.PI })]])), moved.guard)).toEqual([["restrain", "cancel", "released"]]);
 
     // A taser on the guard: the current's blow breaks his work (and stuns him).
     const hit = setup();
