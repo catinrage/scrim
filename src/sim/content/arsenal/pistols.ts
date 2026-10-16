@@ -83,7 +83,8 @@ export const USP_S: ItemDef = pistol({
   runSpeed: speed(240),
   drawTime: 0.45,
   ammo: { types: ["45acp"], magazine: 12, reserve: 24, reload: { kind: "mag", time: 2.2 } },
-  // Suppressed (its first mode): the steadiest first round of the nine, and it keeps its damage far out.
+  // Suppressed (its first mode; a fresh one comes bare, the can off: ./suppressor.ts): the steadiest first round of
+  // the nine, and it keeps its damage far out.
   fire: round({
     trigger: { press: "press", rpm: 352 },
     damage: 35,

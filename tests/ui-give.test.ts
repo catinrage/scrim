@@ -118,17 +118,18 @@ describe("giving and refilling (the sandbox actions the picker calls)", () => {
 });
 
 describe("the HUD names a gun's mode", () => {
-  test("the FAMAS on auto or in bursts, the M4A1-S suppressed or bare; nothing for a gun with one mode", () => {
+  test("the FAMAS on auto or in bursts, the M4A1-S bare or suppressed; nothing for a gun with one mode", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);
     sim.give(s.id, "famas");
     expect(hudModel(s, sim.rules).mode).toBe("Auto");
     held(s)!.mode = 1;
     expect(hudModel(s, sim.rules).mode).toBe("Burst");
+    // Given bare (sim/items/modes.ts startMode), the can screwed on after.
     sim.give(s.id, "m4a1s");
-    expect(modeLabel(s)).toBe("Suppressor on");
-    held(s)!.mode = 1;
     expect(modeLabel(s)).toBe("Suppressor off");
+    held(s)!.mode = 0;
+    expect(modeLabel(s)).toBe("Suppressor on");
     sim.give(s.id, "ak47");
     expect(hudModel(s, sim.rules).mode).toBe("");
   });

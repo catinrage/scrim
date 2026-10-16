@@ -25,6 +25,7 @@
 import { CATEGORIES, ITEMS } from "../content";
 import type { Kit } from "../content/kits";
 import { deepFreeze } from "../registry";
+import { startMode } from "./modes";
 import type { SimRules, Soldier } from "../state";
 import type { AmmoId, CategoryDef, CategoryId, ItemDef, ItemId } from "./types";
 
@@ -45,7 +46,7 @@ export interface ItemInstance {
   reserve: number;
   /** What it is loaded with ("": nothing). */
   ammo: AmmoId;
-  /** Its mode (ItemDef.modes; 0 the default). */
+  /** Its mode (ItemDef.modes' index; a fresh one's: sim/items/modes.ts startMode — 0, but a suppressed gun's bare). */
   mode: number;
   /** 0..1: it overheats at the top (ItemDef.heat). */
   heat: number;
@@ -149,7 +150,7 @@ export function newItem(uids: ItemUids, id: ItemId, count = 1): ItemInstance {
     mag: ammo?.magazine ?? def.worn?.passive.battery ?? 0,
     reserve: ammo?.reserve ?? 0,
     ammo: ammo?.types[0] ?? "",
-    mode: 0,
+    mode: startMode(def),
     heat: 0,
     spin: 0,
     // (Worn equipment that is not switched — `WornDef.fixed`: a cloak — works from the moment it is worn.)

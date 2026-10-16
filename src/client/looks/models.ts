@@ -22,7 +22,8 @@ import { EMPLACEMENT_MODELS } from "./emplacements/models";
 import { EQUIPMENT_MODELS } from "./equipment/models";
 import { BLADE_MODELS } from "./melee/models";
 import { SHIELD_MODELS } from "./melee/shield-model";
-import { LASER_MODELS } from "./laser/model";
+import { LASER_COLOUR_MODELS, LASER_MODELS } from "./laser/model";
+import { LASER_COLOUR_MATERIALS } from "./laser/colours";
 import { DRONE_MODELS } from "./drone/models";
 import { VEHICLE_MODELS } from "./vehicles/models";
 import { FIRE_GAS_MODELS } from "./fire-gas/models";
@@ -115,6 +116,9 @@ MODELS.add(...POWER_TORCH_MODELS);
 // appended (the owner's ask: the baton and its black chrome, client/looks/melee/baton.ts)
 MATERIALS.add(...BATON_MATERIALS);
 MODELS.add(...BATON_MODELS);
+// appended (the owner's ask: the laser rifle in its beam's colour, a model a colour — client/looks/laser/colours.ts)
+MATERIALS.add(...LASER_COLOUR_MATERIALS);
+MODELS.add(...LASER_COLOUR_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

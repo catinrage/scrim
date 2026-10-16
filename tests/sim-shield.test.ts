@@ -212,7 +212,8 @@ describe("the pistol behind it", () => {
     const screw = (ITEMS.get("usp-s").alt as { time: number }).time;
     const log2 = tap(usp, u, BUTTON.Alt, Math.ceil(screw * 64) + 4);
     expect(of(log2, "busy")[0]).toMatchObject({ what: "toggle", item: "usp-s", state: "start" });
-    expect(held(u)!.mode).toBe(1);
+    // (It came bare: sim/items/modes.ts startMode; Alt screwed the can on.)
+    expect(held(u)!.mode).toBe(0);
   });
 });
 

@@ -15,7 +15,8 @@ afterEach(endAll);
 
 describe("a match of Strike on Dust Strike, through the server", () => {
   test("the bots play the bomb round after round, the half and a whole match, while two players run about: sound at every tick, every replica its seat's share, no secret in it", async () => {
-    const s = strikeServer({ map: "dust-strike", bots: "5v5", maxPlayers: 10, rules: {}, seed: 21, modeOptions: { freezeTime: 2, roundTime: 50, overTime: 1, buyTime: 10, scoreLimit: 3 } });
+    // (Seed re-chosen when the suppressed guns came bare, 2026-10-16: a whole match must be won in the four minutes.)
+    const s = strikeServer({ map: "dust-strike", bots: "5v5", maxPlayers: 10, rules: {}, seed: 24, modeOptions: { freezeTime: 2, roundTime: 50, overTime: 1, buyTime: 10, scoreLimit: 3 } });
     const sim = s.dedicated.match.sim;
     const ada = await joined(s, "Ada", 0);
     const bo = await joined(s, "Bo", 1);
