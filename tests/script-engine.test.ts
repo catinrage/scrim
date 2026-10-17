@@ -30,7 +30,7 @@ describe("the engine", () => {
     e.native("boom", () => {
       throw new Error("no such thing");
     });
-    e.evalScript(`globalThis.__scrim = { f(a, b, c, d, z) { return [__n.twice(a), __n.hello(b), c === true, d === null, z === undefined].join("|"); }, g() { try { __n.boom(); return "nothing"; } catch (x) { return "caught " + x.message; } }, h() { return { not: "plain" }; } };`, "t.js", 1000);
+    e.evalScript(`globalThis.__guest = { f(a, b, c, d, z) { return [__n.twice(a), __n.hello(b), c === true, d === null, z === undefined].join("|"); }, g() { try { __n.boom(); return "nothing"; } catch (x) { return "caught " + x.message; } }, h() { return { not: "plain" }; } };`, "t.js", 1000);
     expect(e.call("f", [21, "you", true, null, undefined], 1000)).toBe("42|hello you|true|true|true");
     expect(e.call("g", [], 1000)).toBe("caught no such thing");
     expect(stopped(() => e.call("h", [], 1000)).message).toContain("not plain");
@@ -42,7 +42,7 @@ describe("the engine", () => {
     const counts: number[] = [];
     for (let i = 0; i < 2; i++) {
       const e = await make();
-      e.evalScript(`globalThis.__scrim = { spin() { let x = 0; for (;;) x = (x + 1) | 0; }, spinCaught() { try { for (;;) {} } catch (e) { return "caught"; } }, ok() { return 1; } };`, "t.js", 1000);
+      e.evalScript(`globalThis.__guest = { spin() { let x = 0; for (;;) x = (x + 1) | 0; }, spinCaught() { try { for (;;) {} } catch (e) { return "caught"; } }, ok() { return 1; } };`, "t.js", 1000);
       const err = stopped(() => e.call("spin", [], 7));
       expect(err.stop).toBe("budget");
       counts.push(e.used);
@@ -57,7 +57,7 @@ describe("the engine", () => {
 
   test("the memory cap stops a runaway: out of memory, which the guest cannot catch", async () => {
     const e = await make(8 * MB);
-    e.evalScript(`globalThis.__scrim = { hog() { const keep = []; try { for (let i = 0; ; i++) keep.push("x".repeat(1000) + i); } catch (e) { return "caught"; } } };`, "t.js", 1000);
+    e.evalScript(`globalThis.__guest = { hog() { const keep = []; try { for (let i = 0; ; i++) keep.push("x".repeat(1000) + i); } catch (e) { return "caught"; } } };`, "t.js", 1000);
     const err = stopped(() => e.call("hog", [], 1e9));
     expect(err.stop).toBe("memory");
     expect(e.bytes).toBeLessThanOrEqual(24 * MB + 65536);
@@ -66,7 +66,7 @@ describe("the engine", () => {
 
   test("deep recursion is a RangeError (where: file and line)", async () => {
     const e = await make();
-    e.evalScript(`globalThis.__scrim = {\n  deep: function r(n) { return r(n + 1) + 1; },\n};`, "deep.js", 1000);
+    e.evalScript(`globalThis.__guest = {\n  deep: function r(n) { return r(n + 1) + 1; },\n};`, "deep.js", 1000);
     const err = stopped(() => e.call("deep", [0], 1e9));
     expect(err.stop).toBe("throw");
     expect(err.message).toContain("RangeError");
@@ -79,7 +79,7 @@ describe("the engine", () => {
     e.native("log", (level, text) => void said.push(`${String(level)}: ${String(text)}`));
     e.evalScript(PRELUDE, "prelude.js", 1000);
     e.evalScript(
-      `globalThis.__scrim = { probe() {
+      `globalThis.__guest = { probe() {
         const out = [];
         try { Math.random(); out.push("random!"); } catch (x) { out.push("random banned"); }
         out.push(typeof Date, typeof setTimeout, typeof performance, typeof WeakRef, typeof eval, Object.isFrozen(Math));
@@ -95,7 +95,7 @@ describe("the engine", () => {
 
   test("a module imports what its loader gives (\"scrim\"), and a module there is none of is an error that says so", async () => {
     const e = await make();
-    e.evalScript(`globalThis.got = []; globalThis.__scrim = { got() { return globalThis.got.join(","); } };`, "t.js", 1000);
+    e.evalScript(`globalThis.got = []; globalThis.__guest = { got() { return globalThis.got.join(","); } };`, "t.js", 1000);
     e.evalModule(`import { two } from "scrim"; globalThis.got.push(two * 21);`, "mod.js", (name) => (name === "scrim" ? "export const two = 2;" : null), 1000);
     expect(e.call("got", [], 1000)).toBe("42");
     const err = stopped(() => e.evalModule(`import { x } from "./other.js"; x();`, "bad.js", () => null, 1000));

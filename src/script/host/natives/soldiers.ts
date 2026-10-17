@@ -43,7 +43,11 @@ interface Filter {
 }
 
 const filterOf = (text: GuestValue): Filter => (typeof text === "string" && text !== "" ? (JSON.parse(text) as Filter) : {});
-const takes = (f: Filter, s: Readonly<Soldier>): boolean => (f.team === undefined || s.team === f.team) && (f.alive === undefined || s.alive === f.alive) && (f.bots === undefined || s.isBot === f.bots);
+/** Does filter `f` take `s`? (Its team is a number asked for, no side's: compared as one.) */
+function takes(f: Filter, s: Readonly<Soldier>): boolean {
+  const asked = f.team;
+  return (asked === undefined || s.team === asked) && (f.alive === undefined || s.alive === f.alive) && (f.bots === undefined || s.isBot === f.bots);
+}
 const finite = (v: GuestValue): v is number => typeof v === "number" && Number.isFinite(v);
 const clamp = (v: number, [lo, hi]: readonly [number, number]): number => Math.min(hi, Math.max(lo, v));
 

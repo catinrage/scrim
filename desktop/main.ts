@@ -42,6 +42,8 @@ import { fileLog } from "./log";
 import { urlForLog } from "./log-url";
 import { moveProfile, NODE_FS } from "./profile-move";
 import { NODE_REPLAY_FS } from "./replay-fs";
+import { AddonFolder, nodeAddonFs } from "./addons";
+import * as nodeFs from "node:fs";
 import { ReplayFolder, REPLAYS_DIR } from "./replays";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
 import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
@@ -169,6 +171,8 @@ function start(): void {
     host: gameHost,
     // The player's replays: files in the profile, beside its settings (replays.ts).
     replays: new ReplayFolder(join(userData, REPLAYS_DIR), NODE_REPLAY_FS, join),
+    // The scripts the player keeps: the profile's addons/ (addons.ts) — single player hosts them, a hosted game too.
+    addons: new AddonFolder(join(userData, "addons"), nodeAddonFs(nodeFs), join),
     // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
     lane: (deliver) => new LaneRelay({ connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
   });

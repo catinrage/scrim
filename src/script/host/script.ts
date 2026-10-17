@@ -119,7 +119,7 @@ export class HostedScript {
   }
 
   /**
-   * Call `__scrim.<name>(…args)` under its budgets (see the file's comment): its result, or undefined — it is
+   * Call `__guest.<name>(…args)` under its budgets (see the file's comment): its result, or undefined — it is
    * stopped, over its tick's budget, too deep, or it failed (reported and counted).
    */
   call(name: string, args: readonly GuestValue[]): GuestValue {

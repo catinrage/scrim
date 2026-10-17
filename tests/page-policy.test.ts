@@ -20,21 +20,24 @@ const SRC = join(import.meta.dir, "../src");
 describe("the page's content security policy", () => {
   test("the header's text", () => {
     expect(CONTENT_SECURITY_POLICY).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
     );
     expect(PAGE_HEADERS).toEqual({ "content-security-policy": CONTENT_SECURITY_POLICY, "x-content-type-options": "nosniff" });
   });
 
-  test("what it never grants: eval, inline script or style elements, any origin but the page's own — save a game server's socket", () => {
+  test("what it never grants: eval, inline script or style elements, any origin but the page's own — save a game server's socket (and WebAssembly's compiling, for the script engine)", () => {
     const of = (name: string): readonly string[] => PAGE_POLICY.find(([directive]) => directive === name)?.slice(1) ?? [];
     expect(PAGE_POLICY.map(([directive]) => directive)).toEqual([...new Set(PAGE_POLICY.map(([directive]) => directive))]);
     expect(of("default-src")).toEqual(["'self'"]);
-    expect(of("script-src")).toEqual(["'self'"]);
+    // (WebAssembly may be compiled — the script engine single player hosts its scripts in: src/script/engine/wasm.ts —,
+    // the one thing beyond the bundle's own script: JS's eval is still not granted.)
+    expect(of("script-src")).toEqual(["'self'", "'wasm-unsafe-eval'"]);
     expect(of("style-src")).toEqual(["'self'"]);
     for (const [directive, ...sources] of PAGE_POLICY) {
       expect(sources.length).toBeGreaterThan(0);
       for (const source of sources) {
-        expect({ directive, source, ok: !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
+        const wasm = directive === "script-src" && source === "'wasm-unsafe-eval'";
+        expect({ directive, source, ok: wasm || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
         // Inline is granted to one thing: a `style` attribute an element of the HUD is born with.
         if (source === "'unsafe-inline'") expect(directive).toBe("style-src-attr");
         if (source === "ws:" || source === "wss:") expect(directive).toBe("connect-src");

@@ -1,3 +1,4 @@
+/// <reference path="./quickjs-wasm.d.ts" />
 /**
  * The QuickJS-ng wasm, compiled once a process (SC1: 3 ms to instantiate it per script after that). Imported as a file
  * so that `bun build --compile` embeds it (the dedicated server's program) and the page's bundle ships it beside

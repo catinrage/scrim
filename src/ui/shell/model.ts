@@ -101,13 +101,14 @@ export interface JoinMemory {
  * servers; `host`: the page can host a game (the desktop app starts the server for it); `replays`: it keeps the
  * player's replays.
  */
-export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false, replays = false): ShellData {
+export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false, replays = false, scripts: readonly string[] = []): ShellData {
   const games = menuGames();
   const hosts = host ? hostGames(games) : [];
   const data: ShellData = {
     main: mainEntries(desktop, hosts.length > 0, replays),
     games,
-    choices: setupChoices(),
+    // (The scripts there are to play with: the desktop app's addons/ — client/addons.ts; none, no Scripts row.)
+    choices: scripts.length > 0 ? { ...setupChoices(), scripts: [...scripts] } : setupChoices(),
     baseline,
     ...(join ? { recent: join.recent } : {}),
     ...(hosts.length > 0 ? { hosts } : {}),

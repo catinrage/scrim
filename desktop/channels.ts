@@ -28,6 +28,9 @@ export const CHANNEL = {
   laneSend: "scrim:lane-send",
   laneClose: "scrim:lane-close",
   laneData: "scrim:lane-data",
+  /** The profile's addons/ folder (desktop/addons.ts; each an invoke): its scripts' names; one's code. */
+  addons: "scrim:addons",
+  addonRead: "scrim:addon-read",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

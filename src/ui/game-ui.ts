@@ -84,6 +84,7 @@ import { RAY_LIFE, type UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { HandsUpHint } from "./hands-up-hint";
 import { ModeCallout } from "./mode-callout";
+import { ScriptWords } from "./script-words";
 import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 import { ArmourLine, armourHud } from "./armour-hud";
 import { HullView, vehicleHullModel } from "./vehicle-hull";
@@ -145,6 +146,8 @@ export class GameUi {
   private readonly handsUp = new HandsUpHint();
   /** A gun's mode changed: its name under the crosshair (the Arsenal polish). */
   readonly callout: ModeCallout;
+  /** What scripts say to the player (ui/script-words.ts). */
+  private readonly words: ScriptWords;
   readonly statuses: StatusRow;
   readonly worn: WornRow;
   /** The body armour worn, on the vitals' line (ui/armour-hud.ts). */
@@ -210,6 +213,8 @@ export class GameUi {
     this.offReset = ctx.sim.events.on("reset", () => this.seen.clear());
     this.crosshair = new Crosshair(root);
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
+    // What scripts say to this player (ui/script-words.ts): its chat, the callout's words, the feed.
+    this.words = new ScriptWords((type, fn) => ctx.sim.events.on(type, fn), { chat: ctx.chat ?? null, feed: (text) => this.events.say(text), center: (text) => this.callout.say(text) });
     // The mortar's targeting view (ui/targeting.ts): over the world, under the menus.
     this.targeting = new TargetingView(root, ctx.sim, () => ownSoldier(ctx.sim, ctx.localId)?.team ?? null);
     // The drone's feed HUD (ui/drone-feed.ts): over the world, under the menus.
@@ -499,6 +504,7 @@ export class GameUi {
   dispose(): void {
     this.channel.dispose();
     this.callout.dispose();
+    this.words.dispose();
     this.offReset();
     this.offKeys();
     this.watch.dispose();

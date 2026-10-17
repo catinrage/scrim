@@ -178,7 +178,7 @@ export class ScriptEngine {
   }
 
   /**
-   * Call the guest's `__scrim.<name>` with `args`, under `interrupts` (and, with a clock, `wallMs`): its plain result.
+   * Call the guest's `__guest.<name>` with `args`, under `interrupts` (and, with a clock, `wallMs`): its plain result.
    * Throws a `GuestError`. A call made from inside another (a native that reaches back) shares the outer one's budget.
    */
   call(name: string, args: readonly GuestValue[], interrupts: number, wallMs = Infinity): GuestValue {
@@ -193,7 +193,7 @@ export class ScriptEngine {
     });
   }
 
-  /** Is there a `__scrim.<name>` to call? */
+  /** Is there a `__guest.<name>` to call? */
   has(name: string): boolean {
     return this.vm.typeof(this.entry(name)) === "function";
   }
@@ -201,7 +201,7 @@ export class ScriptEngine {
   private entry(name: string): QuickJSHandle {
     let h = this.entries.get(name);
     if (!h) {
-      const ns = this.vm.getProp(this.vm.global, "__scrim");
+      const ns = this.vm.getProp(this.vm.global, "__guest");
       h = this.vm.getProp(ns, name);
       ns.dispose();
       this.entries.set(name, h);

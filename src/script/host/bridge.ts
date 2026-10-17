@@ -3,14 +3,14 @@
  * engine, plain data across.
  *
  * - **Hooks** (`hookOn`, when the script first hooks a point): one sim hook a point, which puts the proposal to the
- *   script as JSON in one call (`__scrim.hook`) and takes its answer back — nothing, a cancel, or the changes
+ *   script as JSON in one call (`__guest.hook`) and takes its answer back — nothing, a cancel, or the changes
  *   (sim/hooks/list.ts filters them to what the point allows). The two oldest points (`damage`, `heal`) are shown as
  *   proposals too. `chat` and `teamChange` are the server's (server/hooks.ts), hooked where the script is attached
  *   to a match's server.
  * - **Events** (`listen`, when the script first listens): the tick's events, those of the types it listens to, in one
- *   call as the tick ends (`__scrim.batch`, sim/scripts/bus.ts `onBatch`).
+ *   call as the tick ends (`__guest.batch`, sim/scripts/bus.ts `onBatch`).
  * - **The host's own turns**: as each tick begins (its stop kept, the item-tuning hooks in place: `ensure`) and as it
- *   ends (its timers due: `__scrim.timers`).
+ *   ends (its timers due: `__guest.timers`).
  * - **Item tunings** (src/script/guest/rules.ts `items.tune`): hooks of the host's own at `fire` (damage, spread) and
  *   `buy` (price), after the scripts' own, once any tuning is kept.
  */

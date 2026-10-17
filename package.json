@@ -30,14 +30,16 @@
     "desktop:host": "bun desktop/host-check.ts",
     "desktop:sound": "bun desktop/sound-check.ts"
   },
+  "dependencies": {
+    "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0"
+  },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
-    "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@types/bun": "1.4.2",
     "electron": "^44.5.1",
     "playwright-core": "^1.63.0",
-    "quickjs-emscripten-core": "0.32.0",
     "typescript": "7.0.2"
   }
 }

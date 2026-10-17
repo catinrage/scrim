@@ -13,8 +13,9 @@
 export const PAGE_POLICY: readonly (readonly [directive: string, ...sources: string[]])[] = [
   // Everything not named below: the page's own origin only.
   ["default-src", "'self'"],
-  // The bundle's own script: no inline script, no eval.
-  ["script-src", "'self'"],
+  // The bundle's own script: no inline script, no eval. WebAssembly may be compiled — the script engine single player
+  // hosts its scripts in (src/script/engine/wasm.ts: QuickJS, the bundle's own .wasm) —, which JS's eval still is not.
+  ["script-src", "'self'", "'wasm-unsafe-eval'"],
   // The bundle's stylesheet; no `<style>` written into the page.
   ["style-src", "'self'"],
   // `style="--team: …"` on the HUD's markup (ui/mode-hud.ts, ui/killfeed.ts, ui/hud-view.ts: a team's colour;

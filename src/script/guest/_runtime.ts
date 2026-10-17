@@ -1,6 +1,6 @@
 /**
  * The guest's side of each crossing (INTERNAL: scrim.d.ts leaves it out): the handlers a script registered, and the
- * entry points the host calls (`globalThis.__scrim`, src/script/host/bridge.ts):
+ * entry points the host calls (`globalThis.__guest`, src/script/host/bridge.ts):
  *
  * - `hook(point, json)`: a proposal (JSON) put to the script's hooks at `point`, in the order they were added; "" —
  *   let it be —, "null" — cancelled —, or the changes (JSON);

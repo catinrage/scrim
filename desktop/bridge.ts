@@ -17,7 +17,8 @@
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanHostSetup, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import type { AddonFolder } from "./addons";
 import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
 import { CHANNEL } from "./channels";
 import type { Log } from "./log";
@@ -79,6 +80,9 @@ export interface BridgeOptions {
   readonly replays?: ReplayKeeper;
   /** The datagram socket of the page's link to a server (desktop/lane.ts). Absent: this app has none. */
   readonly lane?: LaneKeeper;
+  // appended (M10 SC3: scripts)
+  /** The profile's addons/ folder (desktop/addons.ts): its scripts by name. Absent: this app has none. */
+  readonly addons?: Pick<AddonFolder, "list" | "read">;
 }
 
 /** The page's datagram socket, as the bridge asks it (desktop/lane.ts `LaneRelay`): every datagram it is handed has been held to a datagram's shape. */
@@ -224,6 +228,10 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       return fallback;
     }
   };
+  // The profile's addons/ (desktop/addons.ts): only a bare name of an addon's shape is read.
+  const addons = o.addons;
+  ipc.handle(CHANNEL.addons, (sender): readonly string[] => (trusted(sender, CHANNEL.addons) && addons ? quietly("addons", [], () => addons.list()) : []));
+  ipc.handle(CHANNEL.addonRead, (sender, name): string | null => (trusted(sender, CHANNEL.addonRead) && addons && isAddonName(name) ? quietly("addon", null, () => addons.read(name)) : null));
   ipc.handle(CHANNEL.replays, (sender): readonly ReplayFileInfo[] => (trusted(sender, CHANNEL.replays) && replays ? quietly("list", [], () => replays.list()) : []));
   ipc.handle(CHANNEL.replayRead, (sender, name): Uint8Array | null => (trusted(sender, CHANNEL.replayRead) && replays && isTapeName(name) ? quietly("read", null, () => replays.read(name)) : null));
   ipc.handle(CHANNEL.replaySave, (sender, bytes): string | null => {
@@ -282,6 +290,6 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   });
   return () => {
     lane?.close();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead]) ipc.remove(channel);
   };
 }

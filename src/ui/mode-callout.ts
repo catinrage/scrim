@@ -137,6 +137,11 @@ export class ModeCallout {
 
   private fireWasDown = false;
 
+  /** Words of a script's (ui/script-words.ts), flashed as a mode's name is: no icon. */
+  say(label: string): void {
+    this.show({ label, icon: null });
+  }
+
   private show(m: ModeCalloutModel): void {
     this.last = m;
     this.label.textContent = m.label;

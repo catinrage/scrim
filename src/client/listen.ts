@@ -54,6 +54,7 @@ import { LocalDriver, type DriverFactory, type SimDriver } from "./driver";
 import { LagHost, lagLink, type LagOptions } from "./net/lag";
 import { ReplayDriver } from "./replay-driver";
 import { ReplicaDriver } from "./replica-driver";
+import { hostAddons } from "./addons";
 
 /** How a match is opened: what of `GameOptions` decides it. */
 export interface OpenOptions {
@@ -80,6 +81,8 @@ export interface OpenOptions {
   readonly filtered?: boolean;
   /** The link between the game and its server takes time (see the header): the round trip, its jitter, its losses. */
   readonly net?: LagOptions;
+  /** The scripts its server hosts: addons of the desktop app's folder (client/addons.ts); none in a replay played. */
+  readonly scripts?: readonly string[];
 }
 
 /**
@@ -145,6 +148,8 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   const player = server.players[0] ?? -1;
   const seat = server.connect(link.server, { soldier: player, operator: true, name: server.sim.soldier(player)?.name ?? "" });
   seats?.took(server.sim, seat.id, player);
+  // Its scripts (client/addons.ts): their engines made meanwhile, attached as soon as they are — a replay has its own.
+  if (!o.replay && o.scripts && o.scripts.length > 0) hostAddons(server, o.scripts);
   // (The hello is here at once, however long the link takes: a game is made on the match it brings.)
   if (lag) link.flush();
   return { sim: driver.sim, driver, you: driver.you };

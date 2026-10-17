@@ -114,6 +114,8 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     ...(setup.name !== "" ? [`--name=${setup.name}`] : []),
     // The match rules that differ from the game's own (sim/match-rules/): each its flag, its value a number or 1/0.
     ...Object.entries(setup.rules ?? {}).map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),
+    // Its scripts: bare names the server finds in addons/ beside it — the profile's, where it runs (server/scripts.ts).
+    ...(setup.scripts ?? []).map((name) => `--script=${name}`),
     // (Its periodic line on its ticks is a dedicated server's operator's to read: nobody reads this one's.)
     "--log-every=0",
     // Its matches' replays: a folder of the profile's of their own (it runs in the profile's folder), apart from the
