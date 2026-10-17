@@ -14,10 +14,11 @@ import { SANDBOX_COMMANDS } from "./commands/sandbox";
 import { SESSION_COMMANDS } from "./commands/session";
 import { SHARED_RUNS } from "./commands/shared";
 import { TEAM_COMMANDS } from "./commands/team";
+import { TOGGLE_COMMANDS } from "./commands/toggle";
 import { COMMAND_RUNS, registerCommands } from "./defs";
 
 Object.assign(COMMAND_RUNS, SHARED_RUNS);
-registerCommands([...CONSOLE_COMMANDS, ...CONTROL_COMMANDS, ...SESSION_COMMANDS, ...TEAM_COMMANDS, ...CHAT_COMMANDS, ...SANDBOX_COMMANDS, ...DEBUG_COMMANDS, ...NET_COMMANDS]);
+registerCommands([...CONSOLE_COMMANDS, ...CONTROL_COMMANDS, ...SESSION_COMMANDS, ...TEAM_COMMANDS, ...CHAT_COMMANDS, ...SANDBOX_COMMANDS, ...DEBUG_COMMANDS, ...NET_COMMANDS, ...TOGGLE_COMMANDS]);
 
 export * from "./defs";
 export { ConsoleCore, type CoreOptions } from "./core";

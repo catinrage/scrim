@@ -1,7 +1,9 @@
 /**
  * The console without a page (docs/plan/milestones/shell.md SH.5): its
  * scrollback, its history, and what a line does. A line is echoed, kept, cut
- * into words (parse.ts), and its first word says what it is:
+ * into its commands where a `;` outside quotes parts them (split.ts: CS's
+ * `say hi; spectate`), each command into words (parse.ts), and its first
+ * word says what it is:
  *
  * - a **command** (defs.ts `COMMANDS`): refused where the player may not run
  *   it — an operator's by a guest, a tool in a mode without the sandbox's
@@ -28,6 +30,7 @@ import { standing, type ConsoleEnv, type Standing } from "./env";
 import { ConsoleHistory } from "./history";
 import { ConsoleLog } from "./log";
 import { parseLine, type Word } from "./parse";
+import { splitCommands } from "./split";
 import { printVariable, setVariable, variableOffered } from "./variables";
 import { goesToServer, noServer } from "./server-lines";
 import { lookup } from "../../server/admin/defs";
@@ -70,7 +73,6 @@ export class ConsoleCore {
     return completionsFor(line, caret, this.scope(), all);
   }
 
-  /** Run a line as it was typed: echoed, kept in the history, carried out (see the header). */
   /** The rcon password, while the page is on the server it was given for (on another, or none: forgotten). */
   private rconWord(): string | null {
     const session = this.env.session;
@@ -78,21 +80,41 @@ export class ConsoleCore {
     return this.rcon?.password ?? null;
   }
 
-  run(line: string): void {
+  /**
+   * Run a line as it was typed: echoed, kept in the history, carried out (see the header) — each of its commands in
+   * turn where `;` parts them (split.ts). `bound`: a key's line (`bind f "say hi"`), run as it was pressed — neither
+   * echoed nor kept, but answered here as a typed one is, and refused as a typed one is.
+   */
+  run(line: string, bound = false): void {
     const text = line.trim();
     if (text === "") return;
     // (A server left: its rcon password with it.)
     this.rconWord();
+    const parts = splitCommands(text);
+    if (!bound) this.echo(text, parts);
+    for (const part of parts.length > 0 ? parts : [text]) this.one(part);
+  }
+
+  /** The line as typed, in the scrollback and the history — a secret (rcon_password) echoed as dots, and never kept. */
+  private echo(text: string, parts: readonly string[]): void {
+    let secret = false;
+    const shown = parts.map((part) => {
+      const first = parseLine(part).words[0];
+      if (!first || first.quoted || COMMANDS.find(first.text.toLowerCase())?.secret !== true) return part;
+      secret = true;
+      return `${first.text} ${"•".repeat(8)}`;
+    });
+    if (secret) return this.log.add("typed", shown.join("; "));
+    this.log.add("typed", text);
+    this.history.push(text);
+  }
+
+  /** One command of a line: carried out (see the header). */
+  private one(text: string): void {
     const parsed = parseLine(text);
     const [first, ...rest] = parsed.words;
     const name = (first?.text ?? "").toLowerCase();
     const own = first && !first.quoted ? COMMANDS.find(name) : undefined;
-    // (A secret is echoed as dots, and never kept: rcon_password.)
-    if (own?.secret === true) this.log.add("typed", `${first!.text} ${"•".repeat(8)}`);
-    else {
-      this.log.add("typed", text);
-      this.history.push(text);
-    }
     const scope = this.scope();
     const c = this.context(scope.standing);
     if (parsed.open) return c.fail("A quote is opened and never closed.");

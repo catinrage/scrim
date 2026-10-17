@@ -21,7 +21,8 @@ import { conflictsOf, fitsSlot, slotClass, slotsOf, SLOTS, tokenKind, tokenLabel
 import type { ModalView } from "../kit/modal";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
-import { draggedTo, pickable, resetIds, stepped, type SettingsRow } from "./rows";
+import { BINDS_ID, lineOf, readBinds, withoutBind, writeBinds } from "../../client/config/command-binds";
+import { bindCount, draggedTo, pickable, resetIds, stepped, type SettingsRow } from "./rows";
 
 /** The focus on the row of tabs itself. */
 export const TABS = -1;
@@ -187,6 +188,11 @@ function adjust(state: SettingsState, dir: 1 | -1, data: SettingsData): Settings
   const row = rowOf(state, data);
   // (A line of text has nothing to step: left and right are its caret's.)
   if (!row || row.kind === "reset" || row.kind === "text") return same(state);
+  if (row.kind === "binds") {
+    const n = bindCount(data.get(row.def.id));
+    const slot = Math.min(n - 1, Math.max(0, Math.min(n - 1, state.slot) + dir));
+    return n === 0 || slot === state.slot ? same(state, sound("deny")) : { state: { ...state, slot }, effects: [sound("move")] };
+  }
   if (row.kind === "keys") {
     const slot = Math.min(SLOTS.length - 1, Math.max(0, state.slot + dir));
     return slot === state.slot ? same(state, sound("deny")) : { state: { ...state, slot }, effects: [sound("move")] };
@@ -204,6 +210,8 @@ function accept(state: SettingsState, data: SettingsData): SettingsStep {
   if (row.kind === "keys") return { state: { ...state, capture: { row: focusOf(state), slot: state.slot } }, effects: [sound("confirm"), { type: "capture", on: true }] };
   // (Enter on a line of text accepts what is typed: it is set as it is typed, so there is nothing more to do.)
   if (row.kind === "text") return same(state, sound("confirm"));
+  // (A console bind is made in the console: here one is taken away — Del, or its ×.)
+  if (row.kind === "binds") return same(state, sound("deny"));
   const def = row.def;
   const now = data.get(def.id);
   if (def.type === "toggle") return changed(state, def, now !== true);
@@ -225,6 +233,13 @@ function reset(state: SettingsState, data: SettingsData): SettingsStep {
 /** Empty slot `slot` of the action's keys on row `row`. */
 function clear(state: SettingsState, row: number, slot: number, data: SettingsData): SettingsStep {
   const r = data.rows(state.tab)[row];
+  if (r?.kind === "binds") {
+    const binds = readBinds(String(data.get(r.def.id)));
+    const at = Math.min(slot, binds.length - 1);
+    if (at < 0) return same(state, sound("deny"));
+    const value = writeBinds(binds.filter((_, i) => i !== at));
+    return { state: { ...state, slot: Math.max(0, Math.min(at, binds.length - 2)) }, effects: [{ type: "set", id: r.def.id, value }, sound("adjust")] };
+  }
   if (!r || r.kind !== "keys") return same(state);
   const action = r.def.action as BindableAction;
   const bindings = data.bindings();
@@ -237,6 +252,12 @@ function slotFor(token: string, wanted: number, slots: readonly string[]): numbe
   if (fitsSlot(token, wanted)) return wanted;
   if (slotClass(token) === "pad") return 2;
   return slots[0] === "" ? 0 : slots[1] === "" ? 1 : 0;
+}
+
+/** A key given to an action runs its console line no more (CS's way: a key is bound to one thing). */
+function lineDropped(data: SettingsData, token: string): SettingsEffect[] {
+  const binds = String(data.get(BINDS_ID));
+  return lineOf(binds, token) === undefined ? [] : [{ type: "set", id: BINDS_ID, value: withoutBind(binds, token) }];
 }
 
 function captured(state: SettingsState, token: string, data: SettingsData): SettingsStep {
@@ -252,7 +273,7 @@ function captured(state: SettingsState, token: string, data: SettingsData): Sett
   const others = conflictsOf(bindings, action, token);
   if (others.length > 0) return { state: { ...done, modal: { kind: "clash", row: capture.row, slot, token, others, focus: 0 } }, effects: [{ type: "capture", on: false }, sound("deny")] };
   const next = withSlot(bindings, action, slot, token);
-  return { state: done, effects: [{ type: "capture", on: false }, ...(next === bindings ? [] : [{ type: "set", id: row.def.id, value: next[action] } as SettingsEffect]), sound("confirm")] };
+  return { state: done, effects: [{ type: "capture", on: false }, ...(next === bindings ? [] : [{ type: "set", id: row.def.id, value: next[action] } as SettingsEffect]), ...lineDropped(data, token), sound("confirm")] };
 }
 
 /** The question up is answered: `confirm`, or not. */
@@ -268,7 +289,7 @@ function answer(state: SettingsState, confirm: boolean, data: SettingsData): Set
   // The key is taken from whoever held it, then given.
   const after = withSlot(withoutToken(before, action, m.token), action, m.slot, m.token);
   const sets: SettingsEffect[] = [...m.others, action].filter((a) => after[a] !== before[a]).map((a) => ({ type: "set", id: bindId(a), value: after[a] }));
-  return { state: closed, effects: [...sets, sound("confirm")] };
+  return { state: closed, effects: [...sets, ...lineDropped(data, m.token), sound("confirm")] };
 }
 
 function asked(state: SettingsState, action: SettingsAction, data: SettingsData): SettingsStep {

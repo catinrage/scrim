@@ -164,6 +164,100 @@
   text-transform: none;
 }
 
+/* The keys that run console lines (ui/settings/bind-list.ts): the fields' label column, then a list — each key's cap,
+   its line in the console's print, a × that takes it away. As tall as the list is. */
+.settings .settings-binds {
+  grid-template-columns: var(--k-field-label, 12.6em) minmax(0, 1fr);
+  align-items: start;
+  height: auto;
+  min-height: 1.96em;
+  padding: 0.42em 0;
+  cursor: default;
+}
+
+.settings-binds > .k-field-label {
+  padding-top: 0.32em;
+}
+
+/* One grid for the whole list: the caps share a column, so the lines start together. */
+.settings-binds-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.36em 0.9em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-bind {
+  display: contents;
+}
+
+.settings-bind .settings-bind-key {
+  min-width: 4.4em;
+  cursor: default;
+}
+
+.settings-bind-line {
+  overflow: hidden;
+  font-family: var(--k-mono);
+  font-size: 0.74em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--k-bone-soft);
+  transition: color var(--k-fast) ease;
+}
+
+.settings-bind-x {
+  width: 1.7em;
+  height: 1.7em;
+  margin: 0;
+  padding: 0;
+  border: var(--k-hair) solid transparent;
+  background: none;
+  cursor: pointer;
+  font-family: var(--k-text);
+  font-size: 0.9em;
+  line-height: 1;
+  color: var(--k-bone-dim);
+  transition:
+    color var(--k-fast) ease,
+    border-color var(--k-fast) ease;
+}
+
+.settings-bind-x:hover {
+  border-color: var(--k-alarm);
+  color: var(--k-alarm);
+}
+
+/* The bind in focus (the keyboard's, the gamepad's — or under the pointer): its cap lit, its line bright, its × ready. */
+.settings-binds.is-focus .settings-bind.is-focus .settings-bind-key,
+.kit:not([data-nav="keys"], [data-nav="pad"]) .settings-bind:hover .settings-bind-key {
+  border-color: var(--k-gold);
+  color: var(--k-gold);
+  background: var(--k-gold-wash);
+}
+
+.settings-binds.is-focus .settings-bind.is-focus .settings-bind-line,
+.settings-bind:hover .settings-bind-line {
+  color: var(--k-bone);
+}
+
+.settings-binds.is-focus .settings-bind.is-focus .settings-bind-x {
+  color: var(--k-alarm);
+}
+
+.settings-binds-none {
+  grid-column: 1 / -1;
+  padding-top: 0.32em;
+  font-size: 0.86em;
+  font-weight: 300;
+  letter-spacing: 0.012em;
+  color: var(--k-bone-dim);
+}
+
 /* The tab's reset: a line of print under the rows (the kit's text button, its chevron pointing on). */
 .settings-reset {
   margin: 0.9em 0 0.2em;

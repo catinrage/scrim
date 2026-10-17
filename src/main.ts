@@ -31,6 +31,7 @@ import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { GAME_LOG } from "./client/console";
 import { pageEnv } from "./client/console/page-env";
+import { listenBoundKeys } from "./client/console/bound-keys";
 import { canQuit, quitApp } from "./client/desktop-bridge";
 import { showBootOverlay } from "./ui/boot-overlay";
 import { GameConsole } from "./ui/console/console";
@@ -257,13 +258,15 @@ async function boot(): Promise<void> {
   });
   // The console (ui/console): the backquote brings it down over whatever the session shows. Made before the first
   // world, so its keys are heard before any screen's.
-  new GameConsole(document.body, {
+  const pageConsole = new GameConsole(document.body, {
     env: pageEnv({ session, settings: profile, quit: canQuit() ? quitApp : null, replays: replays.store }),
     input,
     audio: () => audio,
     storage: manual ? null : browserStorage(),
     still: manual,
   });
+  // The keys bound to console lines (`bind f "say hi"`: client/console/bound-keys.ts), run through it as they are pressed in play.
+  listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive });
   // The shaders' progress on the loading screen, until the first frame is drawn — and before that, on a page that
   // opened with a server's address, that the server is being asked.
   const track = (): void => {

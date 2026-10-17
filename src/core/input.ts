@@ -134,9 +134,19 @@ export interface InputSource {
   readonly viewHeight: number;
 }
 
+/**
+ * A key, a mouse button or a notch of the wheel pressed for the game (core/bindings.ts tokens: the one it is, then any
+ * it stands in for — Alt+Mouse1, then Mouse1 where Alt with it does nothing). True: it was taken (kept from the browser).
+ */
+export type PressListener = (tokens: readonly string[]) => boolean;
+
 export class Input implements InputSource {
   /** Keys a menu takes before the game does (`claimKeys`). */
   private readonly keyClaims = new Set<(e: KeyboardEvent) => boolean>();
+  /** Who hears a key, a button or a notch pressed for the game, by its tokens (`onPress`: the keys that run console lines). */
+  private readonly pressHeard = new Set<PressListener>();
+  /** The keys down whose press a listener took (their repeats are kept from the browser too). */
+  private readonly listenedKeys = new Set<string>();
   private readonly down = new Set<Action>();
   private readonly pressedSet = new Set<Action>();
   private readonly releasedSet = new Set<Action>();
@@ -320,12 +330,35 @@ export class Input implements InputSource {
     return () => void this.keyClaims.delete(claim);
   }
 
+  /**
+   * Hear every key, mouse button and notch of the wheel pressed for the game — as the game's own actions are, never
+   * while a menu claims the key, an overlay holds the devices or the game's input is off, and once a press (a key's
+   * repeat is none) — by its tokens. Returns the way to stop.
+   */
+  onPress(fn: PressListener): () => void {
+    this.pressHeard.add(fn);
+    return () => void this.pressHeard.delete(fn);
+  }
+
+  /** `tokens` pressed: true when a listener took them. */
+  private heard(tokens: readonly string[]): boolean {
+    let taken = false;
+    for (const fn of [...this.pressHeard]) taken = fn(tokens) || taken;
+    return taken;
+  }
+
   private onKeyDown = (e: KeyboardEvent): void => {
     for (const claim of this.keyClaims) if (claim(e)) return;
     const actions = this.table.keys.get(e.code);
     if (this.holds > 0) return;
     if (PREVENT_DEFAULT.has(e.code) || (actions !== undefined && PREVENT_WHEN_BOUND.has(e.code))) e.preventDefault();
-    if (!this.enabled || e.repeat) return;
+    if (!this.enabled) return;
+    // (A key that runs a line is kept from the browser, its repeats too: Tab never moves the focus, F3 never finds.)
+    if (this.pressHeard.size > 0 && (e.repeat ? this.listenedKeys.has(e.code) : this.heard([e.code]))) {
+      this.listenedKeys.add(e.code);
+      e.preventDefault();
+    }
+    if (e.repeat) return;
     this.keysDown.add(e.code);
     this.anyKeyPressed = true;
     if (actions) for (const action of actions) this.press(action);
@@ -333,6 +366,7 @@ export class Input implements InputSource {
 
   private onKeyUp = (e: KeyboardEvent): void => {
     if (ALT_KEYS.has(e.code)) e.preventDefault();
+    this.listenedKeys.delete(e.code);
     this.keysDown.delete(e.code);
     const actions = this.table.keys.get(e.code);
     // (Another key bound to the same action, or a mouse button, may still hold it.)
@@ -345,6 +379,7 @@ export class Input implements InputSource {
   private letGo(): void {
     for (const action of [...this.down]) this.release(action);
     this.keysDown.clear();
+    this.listenedKeys.clear();
     this.mouseHeld.clear();
     this.mouseBits = 0;
     this.mouseAlt.fill(false);
@@ -384,7 +419,10 @@ export class Input implements InputSource {
     for (let b = 1; b < MOUSE_BITS.length; b++) {
       const bit = MOUSE_BITS[b]!;
       const down = (buttons & bit) !== 0;
-      if (down && (this.mouseBits & bit) === 0) this.mouseAlt[b] = alt && t.mouseAlt[b]!.length > 0;
+      if (down && (this.mouseBits & bit) === 0) {
+        this.mouseAlt[b] = alt && t.mouseAlt[b]!.length > 0;
+        if (this.enabled && this.holds === 0 && this.pressHeard.size > 0) this.heard(alt ? [`Alt+Mouse${b}`, ...(this.mouseAlt[b] ? [] : [`Mouse${b}`])] : [`Mouse${b}`]);
+      }
       if (!down) continue;
       for (const action of this.mouseAlt[b] ? t.mouseAlt[b]! : t.mouse[b]!) want.add(action);
     }
@@ -411,6 +449,7 @@ export class Input implements InputSource {
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     if (!this.enabled || this.holds > 0 || e.deltaY === 0) return;
+    if (this.pressHeard.size > 0) this.heard([e.deltaY > 0 ? "WheelDown" : "WheelUp"]);
     for (const action of e.deltaY > 0 ? this.table.wheelDown : this.table.wheelUp) {
       this.press(action);
       this.release(action);
