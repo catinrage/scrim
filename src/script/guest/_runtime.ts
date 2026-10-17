@@ -124,11 +124,11 @@ export const ENTRIES = {
     return each(jobs);
   },
   timers(json: string): string {
-    // (A named timer's name carries its argument: "name\0json".)
+    // (A named timer's name carries its argument: "name\u001ejson".)
     const due = JSON.parse(json) as [number, string, boolean][];
     return each(
       due.map(([id, named, last]) => () => {
-        const cut = named.indexOf("\u0000");
+        const cut = named.indexOf("\u001e");
         const name = cut < 0 ? named : named.slice(0, cut);
         const fn = name !== "" ? namedTimers.get(name) : timerFns.get(id);
         if (last) timerFns.delete(id);

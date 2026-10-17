@@ -109,9 +109,10 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
         case "place": {
           const spawner = SPAWNERS[def as PlacementKind];
           if (!spawner) return -1;
-          const before = c.state.nextId;
+          // (What a placement makes takes the map's ids or the match's: the thing it made is the newest in the store.)
+          const before = c.state.entities.length;
           spawner(c, { kind: def, x, y, angle, ...(o.params ? { params: o.params } : {}) });
-          return c.state.nextId > before ? 0 : -1;
+          return c.state.entities.length > before ? c.state.entities.at(-1)!.id : -1;
         }
         default:
           return -1;

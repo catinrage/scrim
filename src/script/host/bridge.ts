@@ -142,7 +142,12 @@ export class Bridge {
     const hs = this.hs;
     const api = hs.api;
     const order = HOST_ORDER + hs.index;
-    const tuning = (part: ScriptHostPart, soldier: number, item: string): ItemTuning | undefined => part.kits[String(soldier)]?.[item] ?? part.items[item];
+    // (One player's over everyone's, field by field.)
+    const tuning = (part: ScriptHostPart, soldier: number, item: string): ItemTuning | undefined => {
+      const own = part.kits[String(soldier)]?.[item];
+      const all = part.items[item];
+      return own && all ? { ...all, ...own } : (own ?? all);
+    };
     api.hook(
       "fire",
       (ctx, p: Readonly<FireProposal>) => {

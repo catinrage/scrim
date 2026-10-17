@@ -21,7 +21,7 @@ const ticksOf = (seconds: number): number => Math.max(1, Math.round((Number.isFi
 function set(seconds: number, repeat: boolean, what: ((arg: Json) => void) | string, arg: Json): Timer {
   const ticks = ticksOf(seconds);
   const named = typeof what === "string";
-  const id = N.tAdd(named ? `${what}\u0000${JSON.stringify(arg ?? null)}` : "", ticks, repeat ? ticks : 0);
+  const id = N.tAdd(named ? `${what}\u001e${JSON.stringify(arg ?? null)}` : "", ticks, repeat ? ticks : 0);
   if (!named) addTimer(id, what as (arg: never) => void);
   return Object.freeze({
     id,
