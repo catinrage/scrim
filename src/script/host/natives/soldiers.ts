@@ -30,6 +30,8 @@ const TUNE_NAMES: Readonly<Record<string, keyof SoldierTune>> = { speed: "speed"
 /** A frozen soldier's status (it stands, its hands held), and how long "until unfrozen" is. */
 const FROZEN = "standby";
 const FOREVER = 1e9;
+/** The most rounds a script loads into an item, or keeps in its reserve. */
+const AMMO_MOST = 10_000;
 /** The radii a body may be resized to (m). */
 const RADIUS: readonly [number, number] = [0.2, 2];
 
@@ -190,6 +192,13 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
       case "refill":
         restock(s);
         return true;
+      case "ammo": {
+        const it = typeof a === "string" ? s.items.find((i) => i.def === a) : undefined;
+        if (!it || !finite(b)) return false;
+        it.mag = clamp(Math.round(b), [0, AMMO_MOST]);
+        if (finite(c) && c >= 0) it.reserve = clamp(Math.round(c), [0, AMMO_MOST]);
+        return true;
+      }
       case "freeze":
         return applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: finite(a) && a >= 0 ? a : FOREVER }) !== null;
       case "unfreeze":

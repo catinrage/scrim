@@ -92,7 +92,12 @@ export function defineRule<T extends RuleValue>(name: string, spec: RuleSpec<T>)
     get value(): T {
       return parsed<T>(N.ruleOwn(name), spec.value);
     },
-    set: (value: T) => N.ruleOwnSet(name, JSON.stringify(value)),
+    set: (value: T) => {
+      if (!N.ruleOwnSet(name, JSON.stringify(value))) return false;
+      const now = parsed<T>(N.ruleOwn(name), spec.value);
+      for (const fn of changes) fn(now);
+      return true;
+    },
     onChange: (fn: (value: T) => void) => void changes.push(fn),
   });
 }

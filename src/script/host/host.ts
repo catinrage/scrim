@@ -61,19 +61,80 @@ export class ScriptHost {
   private sim: Sim | null = null;
   private offCommand: (() => void) | null = null;
 
+  private list: ScriptSource[] = [];
+
   constructor(
-    readonly sources: readonly ScriptSource[],
+    sources: readonly ScriptSource[],
     private readonly o: HostOptions = {},
     taken?: (name: string) => boolean,
   ) {
-    for (const s of sources) if (!SCRIPT_ID.test(s.id)) throw new Error(`"${s.id}" is no script's id (lower case letters, digits, . _ -)`);
-    const ids = new Set<string>();
-    for (const s of sources) {
-      if (ids.has(s.id)) throw new Error(`two scripts are called "${s.id}"`);
-      ids.add(s.id);
-    }
+    for (const s of sources) this.check(s);
+    this.list = [...sources];
     this.book = new ScriptBook(taken);
     this.saved = o.saved ?? memoryStores();
+  }
+
+  /** The scripts it hosts, in their order. */
+  get sources(): readonly ScriptSource[] {
+    return this.list;
+  }
+
+  private check(s: ScriptSource): void {
+    if (!SCRIPT_ID.test(s.id)) throw new Error(`"${s.id}" is no script's id (lower case letters, digits, . _ -)`);
+    if (this.list.some((o) => o.id === s.id)) throw new Error(`two scripts are called "${s.id}"`);
+  }
+
+  /** The spare set is no longer what the next match should have (a script added or taken away): it is let go. */
+  private stale(): void {
+    const spare = this.spare;
+    this.spare = null;
+    this.spareSet = null;
+    void spare?.then((set) => {
+      for (const p of set) p.hs.engine.dispose();
+    });
+  }
+
+  /**
+   * Host `source` from now on: in the match that runs (attached by a `script` action — mid-match, so a replay plays it)
+   * and every match after. Answers whether it loaded into the match that runs (false too where none runs yet).
+   */
+  async add(source: ScriptSource): Promise<boolean> {
+    this.check(source);
+    this.list = [...this.list, source];
+    this.stale();
+    const sim = this.sim;
+    if (!sim) return false;
+    let p: Prepared;
+    try {
+      p = await prepare(source, this.o, this.list.length - 1, this.book);
+    } catch (e) {
+      this.say(source.id, "error", `could not be made ready: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    }
+    if (this.sim !== sim) {
+      p.hs.engine.dispose();
+      return false;
+    }
+    const ok = this.attachOne(sim, p, false);
+    this.server?.sync();
+    return ok;
+  }
+
+  /** Host script `id` no more: taken off the match that runs (a `script` action) and left out of the next. False: none such. */
+  remove(id: string): boolean {
+    if (!this.list.some((s) => s.id === id)) return false;
+    this.list = this.list.filter((s) => s.id !== id);
+    this.stale();
+    const live = this.live.find((p) => p.hs.id === id);
+    if (live && this.sim) {
+      this.flush();
+      this.sim.dispatch({ type: "script", op: "detach", id, note: "unloaded" });
+      live.hs.off = "unloaded";
+      live.hs.engine.dispose();
+      this.live = this.live.filter((p) => p !== live);
+      this.server?.sync();
+    }
+    return true;
   }
 
   /** The runtime its scripts run in (a replay holds them to it). */
@@ -84,7 +145,7 @@ export class ScriptHost {
   /** Engines for one match, every source made ready (one that does not load is reported and left out). */
   async prepare(): Promise<Prepared[]> {
     const out: Prepared[] = [];
-    for (const [i, s] of this.sources.entries()) {
+    for (const [i, s] of this.list.entries()) {
       try {
         out.push(await prepare(s, this.o, i, this.book));
       } catch (e) {
@@ -113,25 +174,30 @@ export class ScriptHost {
     this.sim = sim;
     this.book.clear();
     this.live = [];
-    for (const p of set) {
-      const module = p.module(this.inputOf(p.hs.id));
-      if (this.server) p.hs.server = this.server.hooks;
-      try {
-        if (direct) sim.scripts.attach(module);
-        else {
-          const hash = sim.scripts.stage(module);
-          if (sim.dispatch({ type: "script", op: "attach", id: p.hs.id, hash }) !== true) throw new Error(p.hs.off !== "" ? p.hs.off : "it did not load");
-        }
-        this.live.push(p);
-        this.say(p.hs.id, "info", `loaded (${p.hs.code.file})`);
-      } catch (e) {
-        p.hs.engine.dispose();
-        this.say(p.hs.id, "error", `did not load: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
+    for (const p of set) this.attachOne(sim, p, direct);
     sim.events.on("mode", (e) => {
       if (e.what === "end") this.flush();
     });
+  }
+
+  /** Attach one prepared script (see `attachSet`): whether it loaded. */
+  private attachOne(sim: Sim, p: Prepared, direct: boolean): boolean {
+    const module = p.module(this.inputOf(p.hs.id));
+    if (this.server) p.hs.server = this.server.hooks;
+    try {
+      if (direct) sim.scripts.attach(module);
+      else {
+        const hash = sim.scripts.stage(module);
+        if (sim.dispatch({ type: "script", op: "attach", id: p.hs.id, hash }) !== true) throw new Error(p.hs.off !== "" ? p.hs.off : "its setup threw (the log says what)");
+      }
+      this.live.push(p);
+      this.say(p.hs.id, "info", `loaded (${p.hs.code.file})`);
+      return true;
+    } catch (e) {
+      p.hs.engine.dispose();
+      this.say(p.hs.id, "error", `did not load: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    }
   }
 
   /**

@@ -67,7 +67,13 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
     }
     hs.input = input ?? {};
     bridge.begin();
-    hs.load(modules);
+    try {
+      hs.load(modules);
+    } catch (e) {
+      // (Said here: attached by an action, the attach only answers that it failed.)
+      hs.report("error", `its loading failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw e;
+    }
   };
   return {
     hs,

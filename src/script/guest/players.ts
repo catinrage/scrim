@@ -199,6 +199,10 @@ export class Player {
   refill(): void {
     N.sDo(this.id, "refill");
   }
+  /** Set what is in its `item`: `mag` rounds loaded and `reserve` spare (absent: as it is). False: it has no such item. */
+  ammo(item: string, mag: number, reserve?: number): boolean {
+    return N.sDo(this.id, "ammo", item, mag, reserve ?? -1) === true;
+  }
   /** Hold it where it stands, its hands empty of use, for `seconds` (Infinity: until `unfreeze`). */
   freeze(seconds = Infinity): void {
     N.sDo(this.id, "freeze", Number.isFinite(seconds) ? seconds : -1);

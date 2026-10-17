@@ -574,6 +574,8 @@ declare module "scrim" {
       strip(keep?: readonly string[]): void;
       /** Fill its magazines and reserves. */
       refill(): void;
+      /** Set what is in its `item`: `mag` rounds loaded and `reserve` spare (absent: as it is). False: it has no such item. */
+      ammo(item: string, mag: number, reserve?: number): boolean;
       /** Hold it where it stands, its hands empty of use, for `seconds` (Infinity: until `unfreeze`). */
       freeze(seconds?: number): void;
       unfreeze(): void;

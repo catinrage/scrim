@@ -56,6 +56,8 @@ export interface EngineOptions {
 const PAGE = 65536;
 /** The build's INITIAL_MEMORY, in pages (16 MB). */
 const START_PAGES = 256;
+/** The share of its cap a script's memory has grown to once it has run out (see `full`). */
+const FULL = 0.85;
 
 /** "at fn (file:line:col)" → "file:line". */
 function whereOf(stack: unknown): string {
@@ -68,6 +70,8 @@ export class ScriptEngine {
   private readonly vm: QuickJSContext;
   private readonly rt: QuickJSRuntime;
   private readonly memory: WebAssembly.Memory;
+  /** The most bytes its linear memory may grow to. */
+  private readonly most: number;
   private readonly natives: QuickJSHandle;
   private readonly entries = new Map<string, QuickJSHandle>();
   private readonly clock: (() => number) | undefined;
@@ -84,6 +88,7 @@ export class ScriptEngine {
   private constructor(rt: QuickJSRuntime, memory: WebAssembly.Memory, o: EngineOptions) {
     this.rt = rt;
     this.memory = memory;
+    this.most = (START_PAGES + Math.ceil(o.memory / PAGE)) * PAGE;
     this.clock = o.clock;
     rt.setMaxStackSize(o.stack);
     rt.setInterruptHandler(() => this.interrupt());
@@ -107,6 +112,14 @@ export class ScriptEngine {
   /** Bytes of linear memory it holds now (it never shrinks). */
   get bytes(): number {
     return this.memory.buffer.byteLength;
+  }
+
+  /**
+   * Its linear memory is about as large as it may be — it has run out once (malloc's last growth stops short of the
+   * cap by up to a fifth of what it had: FULL of the cap is taken for all of it).
+   */
+  get full(): boolean {
+    return this.memory.buffer.byteLength >= this.most * FULL;
   }
 
   get alive(): boolean {
@@ -217,6 +230,12 @@ export class ScriptEngine {
       const e = this.vm.dump(r.error) as { name?: unknown; message?: unknown; stack?: unknown } | unknown;
       r.error.dispose();
       throw this.errorOf(e);
+    }
+    // (Out of memory is an error the guest may catch: a call that went on past one has still used its memory up — and
+    // linear memory never comes back.)
+    if (outer && this.full) {
+      if (r.value && !isStatic(this.vm, r.value) && r.value.alive) r.value.dispose();
+      throw new GuestError("memory", `ran out of memory (${Math.round(this.bytes / 2 ** 20)} MB)`, "");
     }
     const h = r.value!;
     try {
