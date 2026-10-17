@@ -192,6 +192,7 @@ export const SOLDIER_GROUPS = {
   arming: B, // its blast vest arming: the body beeps and blinks
   handsUp: B, // its hands up (sim/hands-up.ts): whoever perceives the body sees the surrender
   tune: B, // how a script tuned it (sim/scripts/tune.ts): whoever perceives the body knows — its own client predicts by it
+  god: O, // its own god mode (the console's `god`: sim/soldier-tools.ts): its player's to know, nobody else's
 } as const satisfies Groups<Soldier>;
 
 /**

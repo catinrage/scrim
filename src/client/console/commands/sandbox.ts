@@ -14,6 +14,9 @@
  * elsewhere — where several are asked in a row (`bots`), each once the one
  * before it is answered, as the state it reads then shows it.
  *
+ * `god` is CS's: god mode for the player's own soldier alone (sim/soldier-tools.ts) — under a server's cheats a
+ * guest's too, as every tool here is (server/policy.ts).
+ *
  * The rest of the panel is variables already: every rule (`rules.god`,
  * `rules.infinite_ammo` …), the bots' wits (`bots.difficulty`, `bots.think`,
  * `bots.fire`), the wind (`env.wind`, `env.wind_from`).
@@ -81,6 +84,17 @@ export const SANDBOX_COMMANDS: readonly DefinedCommand[] = [
     const id = match ? me(c, match) : -1;
     if (id < 0) return;
     askAndSay(c, { type: "refill", id }, (ok) => ok, "Ammunition refilled.", "Nothing was refilled: you are down.");
+  }),
+  // (CS's `god` under sv_cheats: your own soldier's, and nobody else's — the match's own is rules.god, its operator's.)
+  define({ ...tool, id: "god", args: [], help: "God mode for you alone: nothing hurts you (again: off). rules.god is everyone's." }, (c) => {
+    const match = c.match();
+    const id = match ? me(c, match) : -1;
+    if (id < 0) return;
+    c.ask({ type: "god", id }, (now) => {
+      if (now === undefined) c.say("God mode asked: it is taken with the match's next tick.");
+      else if (now === "refused") c.fail("God mode is for a player's own soldier: you have none here.");
+      else c.say(`God mode ${now}`);
+    });
   }),
   define({ ...tool, id: "spawn", args: [{ name: "vehicle", type: "vehicle" }], help: "A vehicle put down ahead of you." }, (c, [vehicle]) => {
     const match = c.match();

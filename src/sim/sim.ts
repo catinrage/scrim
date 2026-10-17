@@ -83,6 +83,7 @@ import { itemOffered } from "./items/offered";
 import { ScriptSet } from "./scripts/host";
 import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
 import { askJoin, askSpawned } from "./hooks/life";
+import { setGod, teleport } from "./soldier-tools";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -386,15 +387,8 @@ export class Sim implements SimContext {
       case "reset":
         this.restart();
         return true;
-      case "teleport": {
-        const s = this.soldier(a.id);
-        if (!s) return false;
-        s.x = a.x;
-        s.y = a.y;
-        s.vx = 0;
-        s.vy = 0;
-        return true;
-      }
+      case "teleport":
+        return teleport(this.soldier(a.id), a.x, a.y);
       case "debug":
         return runDebugOp(this, a.op, a.args);
       case "away":
@@ -419,6 +413,8 @@ export class Sim implements SimContext {
         return leaveSide(this, a.id);
       case "script": // (M10 SC3: sim/scripts/host.ts)
         return this.scripts.act(a);
+      case "god":
+        return setGod(this.soldier(a.id), a.on);
     }
   }
 

@@ -99,10 +99,14 @@ export class ConsoleCore {
   private echo(text: string, parts: readonly string[]): void {
     let secret = false;
     const shown = parts.map((part) => {
-      const first = parseLine(part).words[0];
-      if (!first || first.quoted || COMMANDS.find(first.text.toLowerCase())?.secret !== true) return part;
+      const words = parseLine(part).words;
+      const first = words[0];
+      const def = first && !first.quoted ? COMMANDS.find(first.text.toLowerCase()) : undefined;
+      // (A secret from an argument on — connect's admin token — where it is given: what is in front of it shows.)
+      const from = def?.secret === true ? 0 : def?.secretFrom;
+      if (from === undefined || (from > 0 && words.length <= from + 1)) return part;
       secret = true;
-      return `${first.text} ${"•".repeat(8)}`;
+      return `${part.slice(0, words[from]!.end)} ${"•".repeat(8)}`;
     });
     if (secret) return this.log.add("typed", shown.join("; "));
     this.log.add("typed", text);

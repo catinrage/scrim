@@ -36,6 +36,7 @@
  *
  * Also here: a round's falloff with distance (`falloffDamage`).
  */
+import { ownGod } from "../soldier-tools";
 import * as smath from "../../core/smath";
 import { DAMAGE_TYPES } from "../content";
 import { KEVLAR_ABSORB } from "../content/profiles";
@@ -139,7 +140,8 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   // ... and what it carries may scale it (a status's `scale`: soaked, a current bites twice as deep).
   // (A helmet counts while the armour it is worn with lasts.)
   const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
-  const spared = ctx.state.rules.godMode && !victim.isBot;
+  // (The match's god mode spares every person; a soldier's own — the console's `god` — spares it: sim/soldier-tools.ts.)
+  const spared = (ctx.state.rules.godMode && !victim.isBot) || ownGod(victim);
   // Body armour worn (sim/armour/damage.ts): its reduction stands in for the kevlar's share, whose points are kept.
   const worn = armourOf(victim);
   const share = worn ? 0 : armourShare(profile, blow.type);

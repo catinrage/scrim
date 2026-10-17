@@ -1,6 +1,7 @@
 /**
  * The way to a server from the console (docs/plan D21: players connect by
- * address): `connect <address>` and `disconnect` hand over to the page's
+ * address): `connect <address> [admin-token]` (with the server's admin token:
+ * as its operator — the token echoed as dots, never in the history) and `disconnect` hand over to the page's
  * session's join flow (client/console/env.ts `ConsoleSession.join`:
  * client/session/session.ts `Session.join`, the same one the menu's Join a
  * server takes) — and say so where there is none (a game on its own). Nothing
@@ -20,13 +21,27 @@ import { sessionTook } from "./shared";
 const UNAVAILABLE = "is not available in this build.";
 
 export const NET_COMMANDS: readonly DefinedCommand[] = [
-  define({ id: "connect", group: "net", may: "anyone", args: [{ name: "address", type: "text", rest: true }], help: "Join a server by its address." }, (c, [address]) => {
-    const session = c.env.session;
-    if (!session?.join) return c.fail(`connect ${UNAVAILABLE}`);
-    if (!sessionTook(c, session, session.join(String(address)))) return;
-    c.say(`Joining ${address} …`);
-    c.close();
-  }),
+  define(
+    {
+      id: "connect",
+      group: "net",
+      may: "anyone",
+      secretFrom: 1,
+      args: [
+        { name: "address", type: "text" },
+        { name: "admin-token", type: "text", optional: true },
+      ],
+      help: "Join a server by its address — with its admin token, as its operator (the token is never kept in the history).",
+    },
+    (c, [address, token]) => {
+      const session = c.env.session;
+      if (!session?.join) return c.fail(`connect ${UNAVAILABLE}`);
+      const request = token === undefined ? String(address) : { address: String(address), token: String(token) };
+      if (!sessionTook(c, session, session.join(request))) return;
+      c.say(`Joining ${address}${token === undefined ? "" : " as its operator"} …`);
+      c.close();
+    },
+  ),
   define({ id: "disconnect", group: "net", may: "anyone", args: [], help: "Leave the server." }, (c) => {
     const session = c.env.session;
     if (!session?.disconnect) return c.fail(`disconnect ${UNAVAILABLE}`);
