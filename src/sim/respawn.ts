@@ -25,6 +25,7 @@ import { loadoutFor, modeHurries, respawnDelayOf, spawnFor } from "./teams/modes
 import { spawnGroupOf } from "./teams/teams";
 import { TICK_DT, type TeamId } from "./types";
 import { restartHistory } from "./history";
+import { applySpawn, askRespawn } from "./hooks/life";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
@@ -135,8 +136,10 @@ export function roomFor(ctx: SimContext, x: number, y: number, selfId: number, s
 
 /** One tick of a dead soldier: count down, and respawn when it is time (or asked); one its mode keeps down waits. */
 export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
-  const delay = respawnDelayOf(ctx, s);
-  if (delay === null || s.respawnTimer < 0) return;
+  const ruled = respawnDelayOf(ctx, s);
+  // (A mode that brings nobody back by itself still counts down a delay its respawn hooks gave: sim/hooks/life.ts.)
+  if ((ruled === null && ctx.hooks.respawnDelay.size === 0) || s.respawnTimer < 0) return;
+  const delay = ruled ?? 0;
   s.respawnTimer = Math.max(0, s.respawnTimer - TICK_DT);
   // (A mode may have the wait served whole: `GameModeDef.hurry`.)
   const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME && modeHurries(ctx.state.mode.id);
@@ -148,12 +151,20 @@ export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
 export function respawn(ctx: SimContext, s: Soldier): void {
   const spot = spawnFor(ctx, s, false);
   if (!spot) return;
+  // The spawn's hooks (sim/hooks/life.ts): one of the dead may be kept down, any spawn put elsewhere, armed otherwise.
+  const kit = ctx.hooks.spawn.size > 0 ? loadoutFor(ctx, s) : null;
+  const asked = kit ? askRespawn(ctx, ctx.hooks.spawn, s, spot.spawn.x, spot.spawn.y, spot.spawn.angle, kit) : undefined;
+  if (asked === null && !s.alive) {
+    s.respawnTimer = NO_RESPAWN;
+    return;
+  }
   s.spawnIndex = spot.index;
   placeAtSpawn(s, spot.spawn, ctx.state.rules.armour);
   // A new life has no past to go back along (sim/history.ts) — one brought back alive by a new match neither.
   if (s.history) restartHistory(s.history);
   guardAtSpawn(ctx, s);
-  resetLoadout(ctx.state, s, loadoutFor(ctx, s));
+  resetLoadout(ctx.state, s, kit ?? loadoutFor(ctx, s));
   if (s.bot) Object.assign(s.bot, createBotBrain());
+  if (asked) applySpawn(ctx, s, asked.base, asked.p);
   ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
 }

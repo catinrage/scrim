@@ -17,6 +17,7 @@ import { untilDawn } from "./night";
 import { announce, isSurvivor, nightCounts } from "./state";
 import { ration, unturn } from "./turning";
 import { NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, type NightfallState } from "./types";
+import { askMatchEnd } from "../hooks/match";
 
 /** The counts as they stand: into the state. */
 export function count(ctx: SimContext, st: NightfallState): void {
@@ -27,6 +28,9 @@ export function count(ctx: SimContext, st: NightfallState): void {
 
 /** The night is decided: `result` (NIGHTFALL_RESULT), its winner, play held. */
 export function endNight(ctx: SimContext, st: NightfallState, result: string): void {
+  // Its hooks may play on (sim/hooks/match.ts; the night's winner is its result's: a hook's winner is not taken).
+  const side = result === NIGHTFALL_RESULT.Dawn ? NIGHTFALL_SIDE.Survivors : NIGHTFALL_SIDE.Hollow;
+  if (askMatchEnd(ctx, ctx.hooks.matchEnd, side, result) === null) return;
   st.phase = NIGHTFALL_PHASE.Over;
   st.result = result;
   st.endedAt = ctx.state.time;

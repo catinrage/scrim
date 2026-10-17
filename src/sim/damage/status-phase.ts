@@ -24,6 +24,7 @@ import { applyDamage } from "./damage";
 import { heal } from "./heal";
 import { applyStatus, type StatusBearer } from "./status";
 import type { StatusInstance } from "./types";
+import { askExpire } from "../hooks/harm";
 
 /** A bearer as the phase sees it: where it is and which way it faces (a status's blow travels back from its front). */
 export interface Placed extends StatusBearer {
@@ -55,8 +56,17 @@ export function tickBearer(ctx: SimContext, bearer: Placed, facing: number): voi
     pulse(ctx, bearer, inst, facing);
     // A pulse that killed it ended what does not outlast death (a new list): the rest waits for next tick.
     if (bearer.status !== list) return;
+    const was = inst.amount;
     fade(inst, TICK_DT);
     if (inst.amount > 0) {
+      i++;
+      continue;
+    }
+    // Faded out: its hooks may hold it on, at what it had (sim/hooks/harm.ts).
+    const more = askExpire(ctx, ctx.hooks.statusExpire, bearer.id, inst.id, TICK_DT);
+    if (more > 0) {
+      inst.amount = was;
+      inst.hold = more;
       i++;
       continue;
     }

@@ -20,6 +20,7 @@ import type { SimContext } from "../context";
 import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
 import type { ModeOptions, ModeState } from "./modes";
+import { askMatchEnd } from "../hooks/match";
 
 /** A match's phases. */
 export const MATCH = { Play: "play", Over: "over" } as const;
@@ -122,9 +123,12 @@ export function tickMatch(ctx: SimContext, st: MatchState, sides: Standings): vo
 
 /** The match ends: the side ahead wins (nobody on a tie), play freezes. Emits `mode` ("end"). */
 export function endMatch(ctx: SimContext, st: MatchState, lead: Standing, by: string): void {
+  // Its hooks may name another winner, or play on (sim/hooks/match.ts: asked again the next tick past the limit).
+  const winner = askMatchEnd(ctx, ctx.hooks.matchEnd, lead.tied ? -1 : lead.leader, by);
+  if (winner === null) return;
   st.phase = MATCH.Over;
   st.endedAt = ctx.state.time;
-  st.winner = lead.tied ? -1 : lead.leader;
+  st.winner = winner;
   st.endedBy = by;
   ctx.emit("mode", { mode: ctx.state.mode.id, what: "end", winner: st.winner, match: st.match });
 }

@@ -39,6 +39,7 @@ import { pay } from "./economy";
 import { buyZoneAt } from "./map";
 import { buyOpen, sideOf, strikeOn } from "./state";
 import type { StrikeState } from "./types";
+import { askBuy } from "../hooks/economy";
 
 /** What a purchase or a refund answers: "" — done —, or why not. */
 export const BUY = {
@@ -129,8 +130,13 @@ export function buy(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, id: 
   const def = BUYS.find(id);
   if (!def) return BUY.None;
   const why = buyRefusal(ctx, st, s, def);
-  if (why !== BUY.Done) return why;
-  const price = st.freeMoney !== 0 ? 0 : priceFor(def, s);
+  // (Short of the money: the shop's hooks may make it cheaper — sim/hooks/economy.ts —, and then the money is asked of their price.)
+  const hooked = ctx.hooks.buy.size > 0;
+  if (why !== BUY.Done && !(hooked && why === BUY.Money)) return why;
+  const priced = hooked ? askBuy(ctx, ctx.hooks.buy, s.id, def.id, st.freeMoney !== 0 ? 0 : priceFor(def, s)) : st.freeMoney !== 0 ? 0 : priceFor(def, s);
+  if (typeof priced === "string") return priced;
+  if (hooked && priced > s.money) return BUY.Money;
+  const price = priced;
   const record: Purchase = { buy: def.id, price, uid: NO_ITEM, armour: s.armour, helmet: s.helmet };
   if (def.item === undefined) {
     s.armour = Math.max(s.armour, def.armour ?? 0);

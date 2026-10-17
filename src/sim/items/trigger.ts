@@ -40,6 +40,7 @@ import type { ButtonState } from "./behaviours";
 import type { ItemInstance } from "./inventory";
 import type { ItemDef, TriggerDef } from "./types";
 import { mountOf, type Hands, type HandState, type Wielder } from "./wielder";
+import { askFire } from "../hooks/items";
 
 /**
  * A press made while the gun cycles survives being let go once the cycle
@@ -210,7 +211,10 @@ function pullCharge<A extends { readonly trigger: TriggerDef }>(ctx: SimContext,
 
 /** A round goes off: what it does (the behaviour's), and the heat it leaves in an item that heats. */
 function fireRound<A>(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, action: A, round: Round<A>): void {
-  round(ctx, w, def, action, item);
+  // Its hooks may change its damage and spread, or keep it from going off — the trigger cycles all the same (sim/hooks/items.ts).
+  const fired = askFire(ctx, ctx.hooks.fire, w.id, def, item.uid, action);
+  if (fired === null) return;
+  round(ctx, w, def, fired, item);
   heatUp(ctx, w, item, def);
 }
 

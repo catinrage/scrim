@@ -58,6 +58,7 @@ import { applyStatus, damageScale, type StatusBearer } from "./status";
 import { armourOf } from "../armour/worn";
 import { dealBack, reducedBlow, reductionOf, struckHarder } from "../armour/damage";
 import type { DamageInfo } from "./types";
+import { askHurt } from "../hooks/harm";
 
 export type { DamageInfo } from "./types";
 
@@ -145,9 +146,12 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const landed = worn ? reducedBlow(worn, blow) : blow;
   // Armour worn as the blow lands, of a kind its type meets: it halves the aim punch (sim/punch.ts).
   const armoured = worn ? reductionOf(worn, blow.type) > 0 : victim.armour > 0 && share > 0;
-  const split = absorbArmour(spared ? 0 : Math.max(0, landed.damage), victim.armour, kevlarShare(share, blow));
-  if (!Number.isFinite(split.hp) || !Number.isFinite(split.armour)) return 0;
-  victim.armour -= split.armour;
+  const absorbed = absorbArmour(spared ? 0 : Math.max(0, landed.damage), victim.armour, kevlarShare(share, blow));
+  if (!Number.isFinite(absorbed.hp) || !Number.isFinite(absorbed.armour)) return 0;
+  // What it takes of health and kevlar, as the hooks after armour leave it (sim/hooks/harm.ts): none, nothing lands.
+  const split = askHurt(ctx, ctx.hooks.hurt, victim.id, blow, absorbed);
+  if (!split) return 0;
+  victim.armour = Math.max(0, victim.armour - split.armour);
   victim.hp = Math.max(0, victim.hp - split.hp);
   // An enemy's part in this life, for the assist when someone else kills it (sim/assists.ts): a summon's is its master's.
   noteDamage(ctx, victim, creditedId(ctx.state, blow.attackerId), split.hp);

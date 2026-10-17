@@ -54,6 +54,7 @@ import { kindOf } from "./world/kinds";
 import { wornLamp } from "./lamp";
 import type { Obb } from "./world/obb";
 import type { KnownSoldier } from "./known";
+import { askFootstep } from "./hooks/sound";
 
 /**
  * How far round a moving soldier the bodies it may bump are looked for (m):
@@ -184,17 +185,23 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   if (moved.step) {
     const speed = smath.hypot(s.vx, s.vy);
     // (Loud running — and crouched, in armour whose steps are; heard further in a heavy suit: sim/armour/steps.ts.)
-    const far = stepFar(s);
-    ctx.emit("step", {
-      soldierId: s.id,
-      x: s.x,
-      y: s.y,
-      foot: s.foot,
-      surface: ctx.map.floorSurface(Math.floor(s.x), Math.floor(s.y)),
-      speed,
-      loud: stepLoud(s, speed),
-      ...(far !== 1 ? { far } : {}),
-    });
+    let far = stepFar(s);
+    let loud = stepLoud(s, speed);
+    // Its hooks may make it louder, quieter or silent (sim/hooks/sound.ts).
+    const asked = ctx.hooks.footstep.size === 0 ? undefined : askFootstep(ctx, ctx.hooks.footstep, s.id, s.x, s.y, loud, far);
+    if (asked) ({ loud, far } = asked);
+    if (asked !== null) {
+      ctx.emit("step", {
+        soldierId: s.id,
+        x: s.x,
+        y: s.y,
+        foot: s.foot,
+        surface: ctx.map.floorSurface(Math.floor(s.x), Math.floor(s.y)),
+        speed,
+        loud,
+        ...(far !== 1 ? { far } : {}),
+      });
+    }
   }
   // F switches the lamp it wears (a flashlight: sim/lamp.ts); with none — or a body that carries no light, ActorDef.
   // flashlight false: the Hollow — there is nothing to switch.

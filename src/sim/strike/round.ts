@@ -39,6 +39,7 @@ import { resetRound, standBy, standUp } from "./reset";
 import { firstSides, swapSides } from "./sides";
 import { announce, headcount, lastOfHalf, noObjective, sideOf, teamOn } from "./state";
 import { STRIKE_END, STRIKE_PHASE, STRIKE_REASON, type StrikeState } from "./types";
+import { askMatchEnd, askRound } from "../hooks/match";
 
 /** A clock's end is met a hair early: the sim's time is a count of ticks, a knob any number. */
 const EPSILON = 1e-9;
@@ -122,7 +123,9 @@ function beginRound(ctx: SimContext, st: StrikeState, fresh: boolean): void {
 }
 
 /** The freeze is over: the round is on, its clock running (none where the round has no time). */
-function goLive(ctx: SimContext, st: StrikeState): void {
+export function goLive(ctx: SimContext, st: StrikeState): void {
+  // Its hooks may hold the freeze (sim/hooks/match.ts).
+  if (!askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Freeze, STRIKE_PHASE.Live)) return;
   const now = ctx.state.time;
   st.phase = STRIKE_PHASE.Live;
   st.phaseAt = now;
@@ -135,8 +138,12 @@ function goLive(ctx: SimContext, st: StrikeState): void {
  * The round is over: team `team` won it, for `reason` (`by`: whoever an objective names). Its round is counted,
  * everyone is paid, and play goes on for the round's end. Nothing unless a round is live.
  */
-export function endRound(ctx: SimContext, st: StrikeState, team: number, reason: string, by = -1): void {
-  if (st.phase !== STRIKE_PHASE.Live || !ctx.state.teams[team]) return;
+export function endRound(ctx: SimContext, st: StrikeState, winner: number, why: string, by = -1): void {
+  if (st.phase !== STRIKE_PHASE.Live || !ctx.state.teams[winner]) return;
+  // Its hooks may give it to the other side, or play it on (sim/hooks/match.ts).
+  const asked = askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Live, STRIKE_PHASE.Over, winner, why);
+  if (!asked) return;
+  const { winner: team, reason } = asked;
   const now = ctx.state.time;
   const side = sideOf(ctx.state, team);
   st.phase = STRIKE_PHASE.Over;
@@ -174,7 +181,10 @@ function judge(ctx: SimContext, st: StrikeState): void {
 }
 
 /** The match is over: team `team` won it (-1: a draw), for `why`. Play is held from now. */
-function endMatch(ctx: SimContext, st: StrikeState, team: number, why: string): void {
+function endMatch(ctx: SimContext, st: StrikeState, leader: number, why: string): boolean {
+  // Its hooks may name another winner, or play on: the next round (sim/hooks/match.ts).
+  const team = askMatchEnd(ctx, ctx.hooks.matchEnd, leader, why);
+  if (team === null) return false;
   st.phase = STRIKE_PHASE.End;
   st.phaseAt = ctx.state.time;
   st.phaseEnds = -1;
@@ -185,10 +195,11 @@ function endMatch(ctx: SimContext, st: StrikeState, team: number, why: string): 
   clearBombs(ctx);
   announce(ctx, st, "match", { team, side: team >= 0 ? sideOf(ctx.state, team) : -1, value: team >= 0 ? ctx.state.teams[team]!.score : 0, note: why });
   ctx.emit("mode", { mode: ctx.state.mode.id, what: "end", winner: team, match: 1 });
+  return true;
 }
 
 /** The round's end has run: the match is over, or the next round begins (the sides swapped first, after the half's last). */
-function afterRound(ctx: SimContext, st: StrikeState): void {
+export function afterRound(ctx: SimContext, st: StrikeState): void {
   // The knobs as the match has them now: what was changed in play is taken here, as the next round comes (STRIKE_RETUNES).
   if (ctx.modeOptions) Object.assign(st, strikeKnobs(ctx.modeOptions));
   const teams = ctx.state.teams;
@@ -200,8 +211,10 @@ function afterRound(ctx: SimContext, st: StrikeState): void {
       tied = false;
     } else if (t.score === teams[leader]!.score) tied = true;
   });
-  if (leader >= 0 && teams[leader]!.score >= st.scoreLimit) return endMatch(ctx, st, leader, STRIKE_END.Score);
-  if (st.round >= st.rounds) return endMatch(ctx, st, tied ? -1 : leader, STRIKE_END.Rounds);
+  if (leader >= 0 && teams[leader]!.score >= st.scoreLimit && endMatch(ctx, st, leader, STRIKE_END.Score)) return;
+  if (st.round >= st.rounds && endMatch(ctx, st, tied ? -1 : leader, STRIKE_END.Rounds)) return;
+  // Its hooks may let the round's end last (sim/hooks/match.ts).
+  if (!askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Over, STRIKE_PHASE.Freeze)) return;
   const swap = lastOfHalf(st, st.round);
   st.round++;
   if (swap) {

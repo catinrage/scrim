@@ -27,6 +27,7 @@ import { resetLoadout, restHands } from "../loadout";
 import { resetForRound } from "../round-reset";
 import { placeAtSpawn } from "../soldiers";
 import { guardAtSpawn } from "../spawn-guard";
+import { askSpawned } from "../hooks/life";
 import { createBotBrain, type Soldier } from "../state";
 import { loadoutFor, spawnFor } from "../teams/modes";
 import { TICK_DT } from "../types";
@@ -89,6 +90,7 @@ export function resetRound(ctx: SimContext, st: Readonly<StrikeState>, fresh: bo
     } else resetLoadout(ctx.state, s, loadoutFor(ctx, s));
     s.bought = [];
     if (s.bot) Object.assign(s.bot, createBotBrain());
+    askSpawned(ctx, ctx.hooks.spawn, s, "round");
     ctx.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     standBy(ctx, st, s);
   });
