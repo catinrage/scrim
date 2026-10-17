@@ -33,7 +33,7 @@
 **Tracks (2026-10-17):**
 | | Track | Branch | Depends on | State |
 | --- | --- | --- | --- | --- |
-| SC1 | Runtime spike: QuickJS-WASM vs native realm — isolation, budgets, call overhead (≥100k calls/s), determinism, startup, size; the decision written here | `track/script-spike` | — | ◐ |
+| SC1 | Runtime spike. **Decided: QuickJS-ng in WebAssembly, one instance per script** (`tools/script-spike/DECISION.md`): runs in the page's V8 too (single player), deterministic across Bun/V8/Windows, 0.6–1.3M calls/s, 64 players × 4 hooks ≈ 0.5–1.1 ms a tick, loops stopped by an interrupt budget, memory capped by the instance's `WebAssembly.Memory` (QuickJS's own limit does not hold), +1 MB. Boundary: sync calls with small data for interventions, events batched once a tick, numeric handles, heavy queries as host natives, state in host storage, replays record the runtime version | `track/script-spike` | — | ☑ |
 | SC2 | The hook layer in the sim: every point of layer 2 as ordered `HookList`s (intervene: change/cancel) and an event bus (observe); a deterministic script environment; script data in the state, snapshots and replays (hash) | `track/script-hooks` | — | ◐ |
 | SC3 | `ScriptHost` and API v1, server: load/isolate/budget, layers 1–3 (queries, actions, entities, timers, storage, rules, commands, per-player data); generated `scrim.d.ts`; an API compatibility suite | `track/script-api` | SC1, SC2 | ☐ |
 | SC4 | The screen: a widget protocol (panels, text, bars, buttons, menus, markers, announcements), sounds and images from a package, camera, custom actions and bindings, scoreboard columns | `track/script-ui` | SC3 | ☐ |
