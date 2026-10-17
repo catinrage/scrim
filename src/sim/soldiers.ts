@@ -20,6 +20,7 @@ import { resetStance, stanceSpeed, strideOf } from "./stance";
 import type { Soldier } from "./state";
 import { actorOf } from "./teams/actors";
 import { shieldSpeed } from "./melee/shield";
+import { hpMax } from "./scripts/tune";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -166,7 +167,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.vy = 0;
   s.aim = spawn.angle;
   s.alive = true;
-  s.hp = actorOf(s).hp;
+  s.hp = hpMax(s);
   s.armour = armour ? 100 : 0;
   s.helmet = false;
   s.stride = 0;

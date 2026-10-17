@@ -10,6 +10,7 @@ import type { ServerConfig } from "../config";
 import type { ServerReplays } from "../replays";
 import type { Sitting } from "../taping";
 import type { Bans } from "./bans";
+import type { ScriptHost } from "../../src/script/host/host";
 
 /** The server's settings as they stand: what its `sv.*` variables read and set (its configuration's, as it started). */
 export interface ServerSettings {
@@ -97,6 +98,11 @@ export interface AdminHost {
   readonly sitting: Sitting;
   /** Who client `seat` is, as the server's replays know their players: its address and its name. */
   playerKey(seat: SeatView): string;
+  // appended (M10 SC3: the server's scripts — server/scripts.ts, server/admin/runs-scripts.ts)
+  /** Its scripts' host (absent: a server that runs none — a test's). */
+  readonly scripts?: ScriptHost;
+  /** Load the script file `name` (a bare name: from addons/ first) into the match that runs and the next: what happened, in a sentence. */
+  loadScript?(name: string): Promise<string>;
 }
 
 /** A line of output. */

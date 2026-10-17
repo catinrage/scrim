@@ -162,6 +162,9 @@ export interface ServerConfig {
   readonly replaysKeep: number;
   /** A guest may fetch any of them, not only those it played in — what `sv.replays_public` starts as. */
   readonly replaysPublic: boolean;
+  // appended (M10 SC3: scripts — server/scripts.ts)
+  /** The scripts it hosts (files: a bare name is looked for in addons/ beside it first), in their order. */
+  readonly scripts: readonly string[];
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -202,6 +205,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   replays: "replays",
   replaysKeep: 20,
   replaysPublic: false,
+  scripts: [],
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -240,6 +244,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--replays": "replays",
   "--replays-keep": "replaysKeep",
   "--replays-public": "replaysPublic",
+  "--script": "script",
 };
 /** Those that are said without a value. */
 const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public"]);
@@ -248,7 +253,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--script=FILE]… [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -293,7 +298,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       errors.push(`${flag} needs a value: ${flag}=…`);
       continue;
     }
-    if (key === "origin") ((values.origin ??= []) as string[]).push(value);
+    if (key === "origin" || key === "script") ((values[key] ??= []) as string[]).push(value);
     else values[key] = value;
   }
   return { values, errors, help };
@@ -347,7 +352,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     }
   }
   // The command line over the file (its `--origin`s join the file's).
-  for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin") from[key] = value;
+  for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin" && key !== "script") from[key] = value;
   const bad = (key: string, what: string): void => void errors.push(`${key}: ${JSON.stringify(from[key])} is not ${what}`);
   const d = DEFAULT_CONFIG;
   const text = (key: "name" | "host" | "adminToken" | "password" | "trustedProxy"): string => {
@@ -531,6 +536,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     reconnectTime: Math.min(MAX_RECONNECT_S, seconds("reconnectTime")),
     ...replaysOf(from, bad),
     replaysPublic: flag("replaysPublic"),
+    scripts: scriptsOf(from.scripts, args.script, bad),
   };
   return { config, errors };
 }
@@ -552,4 +558,15 @@ function replaysOf(from: Record<string, unknown>, bad: (key: string, what: strin
     else replaysKeep = n;
   }
   return { replays, replaysKeep };
+}
+
+/** The scripts named: the file's list (`"scripts"`), then every `--script` (each once, in order). */
+function scriptsOf(file: unknown, flags: string | readonly string[] | undefined, bad: (key: string, what: string) => void): string[] {
+  const out: string[] = [];
+  if (file !== undefined) {
+    if (Array.isArray(file) && file.every((x) => typeof x === "string" && x !== "")) out.push(...(file as string[]));
+    else bad("scripts", "a list of script files");
+  }
+  for (const f of typeof flags === "string" ? [flags] : (flags ?? [])) if (f !== "") out.push(f);
+  return [...new Set(out)];
 }

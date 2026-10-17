@@ -11,6 +11,7 @@ import type { ItemId } from "./items/types";
 import type { TeamId } from "./types";
 import type { Soldier } from "./state";
 import type { ScriptsPart } from "./scripts/types";
+import type { SoldierTune } from "./scripts/tune";
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
@@ -168,3 +169,10 @@ export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive"
  * until what it is for is there, so a state without it hashes and sends as before. APPEND-ONLY, as the rest.
  */
 export interface StateExtras extends ScriptsPart {}
+
+// appended (M10 SC3: a soldier tuned by a script — sim/scripts/tune.ts)
+/** Fields of a soldier kept apart from sim/state.ts (at its size): `Soldier` extends this. Each absent until it is set. APPEND-ONLY. */
+export interface SoldierExtras {
+  /** How a script tuned it (sim/scripts/tune.ts); absent: as its body and kit make it. */
+  tune?: SoldierTune;
+}

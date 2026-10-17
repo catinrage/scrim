@@ -52,6 +52,9 @@ export interface MatchSetup {
   readonly rules?: RuleValues;
   /** Its Rules are open (their rows listed under the header). */
   readonly rulesOpen?: boolean;
+  // appended (M10 SC3: scripts — the desktop app's addons/ folder, client/addons.ts)
+  /** The scripts it is played with: addons, by file name; absent: none. */
+  readonly scripts?: readonly string[];
 }
 
 /** What a page opens with when its address names nothing: where a setup starts, and what its address may leave out. */
@@ -99,6 +102,9 @@ export interface SetupChoices {
   readonly maxBots: number;
   /** Most bots in all, every team's (absent: no more than `maxBots` a team). */
   readonly maxTotal?: number;
+  // appended (M10 SC3)
+  /** The scripts there are to play with (the desktop app's addons/ folder, by file name); absent or none: no Scripts row. */
+  readonly scripts?: readonly string[];
 }
 
 /** The game's own choices: its maps (not a test's), its difficulties, the weather presets. */
@@ -120,7 +126,7 @@ export const mapsOf = (c: Pick<SetupChoices, "maps">, mode: string): readonly Ma
  * A row of the setup: `variant` (the form of a game that has several), `map`, `difficulty`, `hour`, `weather`,
  * `bots:<team index>`, or the Rules — their header (`rules`) and a rule's (`rule:<id>`: ui/shell/rules.ts).
  */
-export type SetupField = "variant" | "map" | "difficulty" | "hour" | "weather" | `bots:${number}` | RuleField;
+export type SetupField = "variant" | "map" | "difficulty" | "hour" | "weather" | `bots:${number}` | RuleField | "scripts";
 
 export interface SetupRow {
   readonly field: SetupField;
@@ -183,8 +189,38 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
     { field: "difficulty", label: "Difficulty", note: "", value: nameOf(c.difficulties, setup.difficulty), less: difficulty > 0, more: difficulty >= 0 && difficulty < c.difficulties.length - 1 },
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
+    ...scriptsRows(setup, c),
     ...ruleRows(setup, game, false, base),
   ];
+}
+
+/** What the Scripts row steps through: none, each addon alone, then all of them (one alone: none, it). */
+export function scriptChoices(c: Pick<SetupChoices, "scripts">): (readonly string[])[] {
+  const all = c.scripts ?? [];
+  return [[], ...all.map((f) => [f]), ...(all.length > 1 ? [all] : [])];
+}
+
+/** The Scripts row (M10 SC3), where there are addons to play with: what is chosen — none, one by its name, "All (n)". */
+export function scriptsRows(setup: Pick<MatchSetup, "scripts">, c: Pick<SetupChoices, "scripts">): SetupRow[] {
+  const all = c.scripts ?? [];
+  if (all.length === 0) return [];
+  const chosen = (setup.scripts ?? []).filter((f) => all.includes(f));
+  const value = chosen.length === 0 ? "None" : chosen.length === 1 ? chosen[0]!.replace(/\.(m?[jt]s)$/i, "") : chosen.length === all.length ? `All (${all.length})` : `${chosen.length} scripts`;
+  return [{ field: "scripts", label: "Scripts", note: "addons", value, less: true, more: true }];
+}
+
+/** `setup` with its Scripts stepped by `dir` (round `scriptChoices`). */
+function stepScripts(setup: MatchSetup, dir: 1 | -1, c: Pick<SetupChoices, "scripts">): MatchSetup {
+  const list = scriptChoices(c);
+  if (list.length < 2) return setup;
+  const now = (setup.scripts ?? []).join("\n");
+  const at = list.findIndex((l) => l.join("\n") === now);
+  const next = list[((at < 0 ? 0 : at) + dir + list.length) % list.length]!;
+  if (next.length === 0) {
+    const { scripts: _gone, ...rest } = setup;
+    return rest;
+  }
+  return { ...setup, scripts: [...next] };
 }
 
 /** The id `dir` steps on from `id` in `list`: round the list (`wrap`), or held at its ends. An unknown id starts at the first. */
@@ -202,6 +238,7 @@ function stepIn<T extends string>(list: readonly Named<T>[], id: string, dir: 1 
  */
 export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants">, base?: SetupBaseline): MatchSetup {
   if (field === RULES_FIELD || field.startsWith("rule:")) return adjustRule(setup, field, dir, game ?? {}, base);
+  if (field === "scripts") return stepScripts(setup, dir, c);
   if (field === "variant") {
     // Round the game's forms.
     const forms = (game?.variants ?? []).map((f) => ({ id: f.id, name: f.name }));
@@ -234,7 +271,7 @@ export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c
 }
 
 /** The options of an address a setup decides, or that belonged to the page left behind: cleared before the setup's are written. */
-export const SETUP_OPTIONS = [MENU_OPTION, "mode", "map", "bots", "teams", "ffa", "limit", "minutes", "difficulty", "time", "weather", "join", "name", "admin", "side", "rules"] as const;
+export const SETUP_OPTIONS = [MENU_OPTION, "mode", "map", "bots", "teams", "ffa", "limit", "minutes", "difficulty", "time", "weather", "join", "name", "admin", "side", "rules", "scripts"] as const;
 
 const sameRoster = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
 
@@ -262,6 +299,8 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   // The match rules that differ from the game's own (client/match-rules.ts: as the server's flags write them).
   const rules = changedOf(setup, game, base);
   if (Object.keys(rules).length > 0) q.set("rules", rulesText(rules));
+  // The scripts it is played with (client/addons.ts).
+  if (setup.scripts && setup.scripts.length > 0) q.set("scripts", setup.scripts.join(","));
   return url.toString();
 }
 
@@ -299,6 +338,7 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
     ...(form?.options ? { modeOptions: { ...form.options } } : {}),
     ...(setup.map !== game.map ? { map: mapById(setup.map) } : {}),
     ...(!sameRoster(setup.bots, game.bots) ? { bots: capRoster(setup.bots) } : {}),
+    ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts] } : {}),
     settings,
   };
 }

@@ -47,6 +47,7 @@ import { menuRequested } from "./ui/shell/gate";
 import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
+import { refreshAddons } from "./client/addons";
 import { SoundNotice } from "./ui/sound-notice";
 import { TipDeck } from "./ui/tips/deck";
 import { TipLine } from "./ui/tips/tip-line";
@@ -178,6 +179,8 @@ async function boot(): Promise<void> {
   // page and to the devices' bindings now, and to every world the session builds.
   // Inside the desktop app its window is there too (client/desktop-bridge.ts): its mode is a setting the app keeps.
   const bridge = desktopBridge();
+  // The scripts the app keeps (its addons/: client/addons.ts), listed for the menu's Scripts row while the page boots.
+  void refreshAddons(bridge);
   const appWindow = bridge ? new DesktopWindow(bridge, (mode, before) => profile.windowChanged(mode, before)) : null;
   const profile: SettingsHost = new SettingsHost(store, { input, root: document.documentElement, window: appWindow });
   profile.start();

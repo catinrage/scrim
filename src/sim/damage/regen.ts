@@ -15,7 +15,7 @@
 import { STATUSES } from "../content";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import { actorOf } from "../teams/actors";
+import { hpMax } from "../scripts/tune";
 import { TICK_DT } from "../types";
 import { heal } from "./heal";
 import { applyStatus, endStatus, statusOf } from "./status";
@@ -39,7 +39,7 @@ export const calmFor = (ctx: Pick<SimContext, "state">, s: Readonly<Pick<Soldier
 const hurting = (s: Readonly<Soldier>): boolean => s.status.some((inst) => STATUSES.get(inst.id).damage !== undefined);
 
 /** The most the rules let it climb to: `regenCap` of its body's hit points, in whole points. */
-export const regenTop = (ctx: Pick<SimContext, "state">, s: Readonly<Soldier>): number => Math.floor(actorOf(s).hp * Math.min(1, Math.max(0, ctx.state.rules.regenCap)) + 1e-9);
+export const regenTop = (ctx: Pick<SimContext, "state">, s: Readonly<Soldier>): number => Math.floor(hpMax(s) * Math.min(1, Math.max(0, ctx.state.rules.regenCap)) + 1e-9);
 
 /** One tick of soldier `s`'s regeneration (see the header): the status phase's, for each; a prediction's, for its own. */
 export function regenOf(ctx: SimContext, s: Soldier): void {

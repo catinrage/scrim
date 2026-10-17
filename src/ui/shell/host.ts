@@ -20,7 +20,7 @@ import { clockText, dayPart } from "../format";
 import { flagOf, ruleById } from "../../sim/match-rules";
 import type { GameEntry } from "./games";
 import { changedOf, ruleRows } from "./rules";
-import { adjustSetup, baselineOf, defaultSetup, mapsOf, setupChoices, totalRoom, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
+import { adjustSetup, baselineOf, defaultSetup, mapsOf, scriptsRows, setupChoices, totalRoom, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
 
 /** A game being set up to host. */
 export interface HostDraft {
@@ -90,6 +90,7 @@ export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoice
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
     { field: "players", label: "Players", note: "at most", value: String(draft.players), less: draft.players > 1, more: draft.players < HOST_LIMITS.players },
+    ...scriptsRows(setup, c),
     ...ruleRows(setup, game, true),
   ];
 }
@@ -146,6 +147,8 @@ export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntr
       name: hostName(player),
       ...limits,
       ...(rules.length > 0 ? { rules: Object.fromEntries(rules) } : {}),
+      // (Its scripts: the server finds them by name in the profile's addons/ — desktop/host.ts `hostArgs`.)
+      ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts].slice(0, HOST_LIMITS.scripts) } : {}),
     },
   };
 }

@@ -161,4 +161,7 @@ export interface GameOptions {
    * mode's knobs they make (`ruleParts`). Those that are the world's settings too come in `settings` instead.
    */
   rules?: RuleValues;
+  // appended (M10 SC3: scripts — client/addons.ts)
+  /** The scripts single player hosts on the page's server: files of the desktop app's addons/ folder (`?scripts=`, the menu's Scripts row). */
+  scripts?: readonly string[];
 }

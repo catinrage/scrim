@@ -39,7 +39,8 @@ describe("the game's build (dist/)", () => {
     // One page, one script, one stylesheet, the number and the notices; whatever else is there is an asset by its hash
     // (the icons today: another image a stylesheet or the page comes to name joins them without a change here).
     const kinds = dist.map((f) => f.replace(/-[a-z0-9]{8}\./, "-<hash>.")).sort();
-    expect(kinds.filter((f) => !/-<hash>\.(?:png|jpg|webp|svg|woff2|mp3)$/.test(f))).toEqual(["THIRD-PARTY-NOTICES.md", "build.json", "chunk-<hash>.css", "chunk-<hash>.js", "index.html"]);
+    // (And the script engine's WebAssembly: src/script/engine/wasm.ts.)
+    expect(kinds.filter((f) => !/-<hash>\.(?:png|jpg|webp|svg|woff2|mp3|wasm)$/.test(f))).toEqual(["THIRD-PARTY-NOTICES.md", "build.json", "chunk-<hash>.css", "chunk-<hash>.js", "index.html"]);
     expect(kinds).toContain("scrim-256-<hash>.png");
     // What the build says it made is what is in the folder.
     expect(build.files.map((f) => f.path).sort()).toEqual(dist);

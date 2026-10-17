@@ -102,7 +102,17 @@ export type SimAction =
    * — nobody's kill, nothing scored (sim/presence.ts `leaveSide`) —, and what it carried is let go of as a death lets
    * go of it. Its body is then its mode's as a leaver's is (`quit`). False for nobody, one down already, or a summon.
    */
-  | { readonly type: "leaveSide"; readonly id: number };
+  | { readonly type: "leaveSide"; readonly id: number }
+  // appended (M10 SC3: a script's turn as an input — sim/scripts/host.ts `ScriptSet.act`; a match's server says it)
+  /**
+   * Script `id` (its content's `hash`): `attach` — staged by its host (a replay stages it from its `scripts`), it is
+   * attached as this tick starts —; `detach` — taken off (`note`: why; its data stays); `call` — its handler `name`
+   * called with `args` (plain JSON: a chat command, a console line, a rule of its own set). Result: whether it was done.
+   */
+  | { readonly type: "script"; readonly op: ScriptOp; readonly id: string; readonly hash?: string; readonly name?: string; readonly args?: readonly JsonValue[]; readonly note?: string };
+
+/** What a `script` action does. */
+export type ScriptOp = "attach" | "detach" | "call";
 
 export type ActionType = SimAction["type"];
 
@@ -132,6 +142,7 @@ export interface ActionResults {
   refund: string;
   setModeOptions: boolean;
   leaveSide: boolean;
+  script: boolean;
 }
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
@@ -193,6 +204,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   refund: "refused",
   setModeOptions: false,
   leaveSide: false,
+  script: false,
 };
 
 /**
@@ -243,6 +255,23 @@ export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSki
  * rules and the match itself stay the operator's.
  */
 export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather"]);
+
+/** The ops of a `script` action, the shape of a script's id and of a handler's name, and the most its arguments hold (characters of JSON). */
+const SCRIPT_OPS: readonly string[] = ["attach", "detach", "call"];
+const SCRIPT_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const SCRIPT_NAME = /^[a-z][\w:.-]{0,79}$/i;
+const SCRIPT_ARGS_MOST = 4096;
+
+/** A `script` action checked (null: not one). */
+function cleanScript(a: Extract<SimAction, { type: "script" }>): SimAction | null {
+  if (!SCRIPT_OPS.includes(a.op) || typeof a.id !== "string" || !SCRIPT_ID.test(a.id)) return null;
+  if (a.hash !== undefined && (typeof a.hash !== "string" || !/^[0-9a-f]{8}$/.test(a.hash))) return null;
+  if (a.op === "attach" && a.hash === undefined) return null;
+  if (a.op === "call" && (typeof a.name !== "string" || !SCRIPT_NAME.test(a.name))) return null;
+  if (a.args !== undefined && (!Array.isArray(a.args) || JSON.stringify(a.args).length > SCRIPT_ARGS_MOST)) return null;
+  const note = typeof a.note === "string" ? a.note.slice(0, 200) : undefined;
+  return { type: "script", op: a.op, id: a.id, ...(a.hash !== undefined ? { hash: a.hash } : {}), ...(a.op === "call" ? { name: a.name!, args: jsonCopy(a.args ?? []) as JsonValue[] } : {}), ...(note !== undefined ? { note } : {}) };
+}
 
 /** A joining soldier's fields, checked (null: not a soldier that can join). */
 function cleanJoin(raw: unknown): JoinInit | null {
@@ -343,6 +372,8 @@ export function cleanAction(raw: SimAction): SimAction | null {
       const options = cleanKnobs(a.options);
       return options ? { type: a.type, options } : null;
     }
+    case "script":
+      return cleanScript(a);
     default:
       return null;
   }

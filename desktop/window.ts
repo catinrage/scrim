@@ -14,6 +14,7 @@ import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
 import type { LaneRelay } from "./lane";
 import type { ReplayFolder } from "./replays";
+import type { AddonFolder } from "./addons";
 import { ORIGIN_ARG } from "./channels";
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import type { Log } from "./log";
@@ -61,6 +62,9 @@ export interface GameWindowOptions {
   readonly host?: { start(setup: HostSetup): Promise<HostAnswer>; stop(): unknown };
   /** The player's replays: the folder in the profile (main.ts; desktop/replays.ts). Absent: this window keeps none. */
   readonly replays?: ReplayFolder;
+  // appended (M10 SC3: scripts)
+  /** The profile's addons/ folder (main.ts; desktop/addons.ts). Absent: this window lists none. */
+  readonly addons?: AddonFolder;
   /**
    * The datagram socket of the page's link to a server (main.ts; desktop/lane.ts): the relay for this window, made
    * with the way to hand the page what it hears. Absent: this window has none, and its page's lanes stay on the
@@ -259,6 +263,7 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
     ...(o.replays ? { replays: replayKeeper(win, o.replays, o) } : {}),
     ...(relay ? { lane: relay } : {}),
+    ...(o.addons ? { addons: o.addons } : {}),
   });
   win.on("close", release);
   if (host) {

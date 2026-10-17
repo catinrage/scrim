@@ -46,8 +46,12 @@ export function stepCloaks(ctx: SimContext): void {
     if (s.ground !== ground) s.ground = ground;
     const c = def?.conceal;
     const on = c !== undefined && hides(s, c);
-    const cloak = on ? c.within : 0;
-    const stealth = on && c.opacity ? 1 - (smath.hypot(s.vx, s.vy) > c.opacity.speed ? c.opacity.moving : c.opacity.still) : 0;
+    // (A script's tuning hides it too — sim/scripts/tune.ts —, the nearer and the more see-through of the two.)
+    const tuned = s.tune;
+    const worn = on ? c.within : 0;
+    const cloak = tuned?.cloak !== undefined && s.alive ? (worn > 0 ? Math.min(worn, Math.max(tuned.cloak, 0.01)) : Math.max(tuned.cloak, 0.01)) : worn;
+    const own = on && c.opacity ? 1 - (smath.hypot(s.vx, s.vy) > c.opacity.speed ? c.opacity.moving : c.opacity.still) : 0;
+    const stealth = tuned?.stealth !== undefined && s.alive ? Math.max(own, tuned.stealth) : own;
     if (s.cloak !== cloak) s.cloak = cloak;
     if (s.stealth !== stealth) s.stealth = stealth;
   }

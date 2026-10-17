@@ -53,6 +53,9 @@ export interface HostSetup {
   // appended (match rules: sim/match-rules/ — each the server's flag `--<name>=<value>`)
   /** The match rules that differ from the game's own, by their flags' names ("friendly-fire": true); absent: none. */
   readonly rules?: Readonly<Record<string, number | boolean>>;
+  // appended (M10 SC3: scripts — the setup's Scripts row; each the server's `--script=<name>`, found in the profile's addons/)
+  /** The scripts it runs: files of the profile's addons/ folder, by name; absent: none. */
+  readonly scripts?: readonly string[];
 }
 
 /** What a setup's values are held to. */
@@ -73,6 +76,8 @@ export const HOST_LIMITS = {
   /** A match rule's flag (the server's: `--friendly-fire`), and how many a setup may name. */
   rule: /^[a-z][a-z0-9-]{0,31}$/,
   rules: 64,
+  /** How many scripts a setup may name. */
+  scripts: 16,
 } as const;
 
 /** The port a hosted game listens on unless the host says another (net/address.ts `DEFAULT_PORT`: what a friend's game knocks at when the address names none). */
@@ -105,6 +110,9 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   const limits = { ...(r.limit !== undefined ? { limit: r.limit } : {}), ...(r.minutes !== undefined ? { minutes: r.minutes as number } : {}) };
   const rules = r.rules === undefined ? {} : cleanHostRules(r.rules);
   if (!rules) return null;
+  // (Each a file's bare name, of a script's kind: nothing that leaves the addons/ folder, nothing read as an option.)
+  const scripts = r.scripts === undefined ? [] : r.scripts;
+  if (!Array.isArray(scripts) || scripts.length > HOST_LIMITS.scripts || !scripts.every(isAddonName)) return null;
   return {
     mode: r.mode,
     map: r.map,
@@ -117,6 +125,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
     name: cleanHostName(r.name),
     ...limits,
     ...(Object.keys(rules).length > 0 ? { rules } : {}),
+    ...(scripts.length > 0 ? { scripts: [...new Set(scripts as string[])] } : {}),
   };
 }
 
@@ -231,6 +240,25 @@ export interface LaneBridge {
   close(): void;
 }
 
+/**
+ * A file of the profile's addons/ folder, as it crosses the bridge (M10 SC3: scripts): a bare name of letters, digits,
+ * `.`, `_`, `-` (no separator, no leading dot) ending in a script's extension — and its text no larger than a script is.
+ */
+export const ADDON_NAME = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts)$/;
+export const ADDON_BYTES_MOST = 4_000_000;
+export const isAddonName = (v: unknown): v is string => typeof v === "string" && ADDON_NAME.test(v) && !v.includes("..");
+
+/**
+ * The profile's addons/ folder (desktop/addons.ts), as the page reaches it: its scripts by name — what single player
+ * hosts in the page (a TypeScript one comes with its types stripped) and the host setup's Scripts row lists.
+ */
+export interface AddonBridge {
+  /** The scripts there, by name. */
+  list(): Promise<readonly string[]>;
+  /** A script's code as JS; null: there is none of that name, or it could not be read. */
+  read(name: string): Promise<string | null>;
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -251,4 +279,7 @@ export interface DesktopBridge {
   // appended (M8b: a lane of its own — an app without the socket has none)
   /** The app's datagram socket for the page's link to a server. */
   readonly lane?: LaneBridge;
+  // appended (M10 SC3: scripts — an app without the folder has none)
+  /** The profile's addons/ folder. */
+  readonly addons?: AddonBridge;
 }

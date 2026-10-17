@@ -41,6 +41,8 @@ export const ADMIN_GROUPS = [
   { id: "players", title: "Players" },
   { id: "match", title: "Match" },
   { id: "bots", title: "Bots" },
+  // appended (M10 SC3: the server's scripts — server/admin/runs-scripts.ts)
+  { id: "scripts", title: "Scripts" },
 ] as const;
 export type AdminGroup = (typeof ADMIN_GROUPS)[number]["id"];
 
@@ -121,6 +123,14 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
   // ---- the replays (docs/plan D23: server/replays.ts)
   cmd({ id: "replays", group: "server", may: ANYONE, args: [], help: "The replays this server keeps, newest first: what was played, how long, how it ended — those you played in, unless sv.replays_public." }),
   cmd({ id: "replay.get", group: "server", may: ANYONE, args: [{ name: "replay", type: "text", optional: true }], help: "Fetch a replay into your Replays: the match being played (none named), or one of the list by its number or its name — one you played in, unless sv.replays_public.", aliases: ["replay_get"] }),
+);
+
+// appended (M10 SC3: the server's scripts — server/scripts.ts, src/script/host/; a script's own commands and rules are
+// its own, found where no built-in one is: server/admin/runs-scripts.ts)
+ADMIN_COMMANDS.add(
+  cmd({ id: "scripts", group: "scripts", may: OPERATOR, args: [], help: "The scripts this server runs: whether each runs (or why it stopped), its failures, its commands and its rules." }),
+  cmd({ id: "script.load", group: "scripts", may: OPERATOR, args: [{ name: "file", type: "text" }], help: "Load a script (a .ts or .js file; a bare name is looked for in addons/ first) into the match that runs, and every match after.", aliases: ["script_load", "sm_load"] }),
+  cmd({ id: "script.unload", group: "scripts", may: OPERATOR, args: [{ name: "script", type: "text" }], help: "Take a script off the match that runs, and out of the matches after.", aliases: ["script_unload", "sm_unload"] }),
 );
 
 const sv = (def: Omit<AdminVarDef, "group">): AdminVarDef => ({ group: "sv", ...def });

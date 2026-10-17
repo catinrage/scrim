@@ -456,6 +456,9 @@ export const EVENT_RULES: Rules = {
   armour: { to: "seen", of: (e) => [e.soldierId], body: (e) => e.soldierId },
   vest: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1.1), sound: VEST_SOUND, hush: { soldierId: NOBODY } },
   thorns: { to: "seen", of: (e) => [e.soldierId, e.targetId], at: (e, o) => put(o, e.x, e.y, 1) },
+  // A script's words (sim/events-scripts.ts): to one player alone, to a side, or to everyone.
+  // (Never seen nor heard: words have no place and make no sound — `at` and `sound` are there for the rule's shape.)
+  scriptSay: { to: (e) => (e.to >= 0 ? "owner" : e.team >= 0 ? "team" : "public"), of: (e) => [e.to], side: (e) => ({ id: NOBODY, team: e.team }), at: (_e, o) => put(o, 0, 0, 0), sound: 0 },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

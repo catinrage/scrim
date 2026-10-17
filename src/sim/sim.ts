@@ -86,7 +86,6 @@ import { askJoin, askSpawned } from "./hooks/life";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
-
 export interface SimOptions {
   seed?: number;
   rules?: Partial<SimRules>;
@@ -418,6 +417,8 @@ export class Sim implements SimContext {
         return this.retune(a.options);
       case "leaveSide":
         return leaveSide(this, a.id);
+      case "script": // (M10 SC3: sim/scripts/host.ts)
+        return this.scripts.act(a);
     }
   }
 

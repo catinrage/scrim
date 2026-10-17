@@ -180,8 +180,8 @@ function judge(ctx: SimContext, st: StrikeState): void {
   else if (due(state.time, st)) endRound(ctx, st, defenders, STRIKE_REASON.Time);
 }
 
-/** The match is over: team `team` won it (-1: a draw), for `why`. Play is held from now. */
-function endMatch(ctx: SimContext, st: StrikeState, leader: number, why: string): boolean {
+/** The match is over: team `team` won it (-1: a draw), for `why`. Play is held from now. (Its hooks may say otherwise: false.) */
+export function endMatch(ctx: SimContext, st: StrikeState, leader: number, why: string): boolean {
   // Its hooks may name another winner, or play on: the next round (sim/hooks/match.ts).
   const team = askMatchEnd(ctx, ctx.hooks.matchEnd, leader, why);
   if (team === null) return false;

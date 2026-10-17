@@ -5,7 +5,7 @@
  * Strike's, or its round is not in the phase it moves on from.
  */
 import type { SimContext } from "../context";
-import { afterRound, endRound, goLive } from "./round";
+import { afterRound, endMatch, endRound, goLive } from "./round";
 import { strikeOf } from "./state";
 import { STRIKE_PHASE, type StrikeState } from "./types";
 
@@ -37,4 +37,12 @@ export function nextRound(ctx: SimContext): boolean {
   if (!st) return false;
   afterRound(ctx, st);
   return st.phase !== STRIKE_PHASE.Over;
+}
+
+// appended (M10 SC3: a script ends the match — src/script/host/natives/match.ts)
+/** The match over now, won by `team` (-1: a draw), for `reason`: its `matchEnd` hooks are asked, as when its rounds end it. */
+export function finishMatch(ctx: SimContext, team: number, reason = "script"): boolean {
+  const st = strikeOf(ctx.state);
+  if (!st || st.phase === STRIKE_PHASE.End) return false;
+  return endMatch(ctx, st, team, reason);
 }

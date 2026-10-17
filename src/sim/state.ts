@@ -26,7 +26,7 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SoldierInit, StateExtras, TeamSetup, TeamState, WatcherRow } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SoldierExtras, SoldierInit, StateExtras, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
@@ -44,7 +44,7 @@ export { createBotBrain, type BotBrain, type BotMode } from "./bot-brain";
  */
 export type ReloadStage = "idle" | "start" | "magOut" | "magIn" | "shell" | "bolt";
 
-export interface Soldier {
+export interface Soldier extends SoldierExtras {
   readonly id: number;
   name: string;
   /** Its team: an index into `SimState.teams` (sim/teams/teams.ts). */

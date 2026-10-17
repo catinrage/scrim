@@ -102,6 +102,9 @@ export interface ShellOptions {
   readonly named?: (name: string) => void;
   /** The page can host a game (inside the desktop app, which starts the server for it: client/desktop-bridge.ts `canHost`): Host a game is offered. */
   readonly hosting?: boolean;
+  // appended (M10 SC3: scripts)
+  /** The scripts there are to play with (the desktop app's addons/: client/addons.ts): the setups' Scripts row; absent or none: no row. */
+  readonly scripts?: readonly string[];
 }
 
 /** The version line: the name and the build's number (core/build-info.ts), the stage of the work, where it runs — and on the dev server, which has no number, the content it holds. One line beside the widest row of key hints: 58 characters at most. */
@@ -157,7 +160,7 @@ export class Shell implements MenuHandle {
     this.stageDef = opts.stage;
     this.sounds = new UiSounds(() => this.audio ?? null);
     this.previews = new Previews(() => this.audio ?? null);
-    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined);
+    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined, opts.scripts ?? []);
     this.feed = new FeedSwitch(opts.stage.backdrop);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");

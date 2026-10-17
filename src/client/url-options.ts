@@ -36,6 +36,8 @@
  *    main menu's setup starts a match with them: ui/shell/setup.ts);
  *  - `?rules=friendly-fire:1,regen:1,regen-delay:4` — the match rules it is played with (sim/match-rules/: each by its
  *    flag, as the server takes it; client/match-rules.ts);
+ *  - `?scripts=gun-game.ts,tally.js` — the scripts single player hosts: files of the desktop app's addons/ folder
+ *    (client/addons.ts; the main menu's Scripts row);
  *  - `?record=1` — the match is recorded as it is played (sim/replay.ts): `__scrim.game.replay()` gives the replay so
  *    far, to save as a file that `?replay=<file>` plays back (src/main.ts, client/replay-driver.ts);
  *  - `?local=1` — the sim is stepped in the page, with no server (client/listen.ts): the fallback of one release;
@@ -60,6 +62,7 @@ import { isNoneWord } from "../sim/match-rules";
 import { capRoster } from "../sim/recipe";
 import type { GameOptions } from "./game";
 import { readRulesText, rulesPlan } from "./match-rules";
+import { isAddonName } from "./desktop-api";
 import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
 
 /**
@@ -67,7 +70,7 @@ import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
  * of them the page opens that match directly; with none it opens on the main menu (ui/shell/gate.ts). An option that
  * only looks at the page (`?boot=1`, `?gldebug=1`) is not one.
  */
-export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay", "ping", "join", "rules"] as const;
+export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay", "ping", "join", "rules", "scripts"] as const;
 
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
@@ -120,6 +123,9 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
     if (Object.keys(plan.settings).length > 0) opts.settings = { ...opts.settings, ...plan.settings };
     if (Object.keys(plan.rules).length > 0) opts.rules = plan.rules;
   }
+  // The scripts it hosts (client/addons.ts): addons' names, each of an addon's shape.
+  const scripts = (params.get("scripts") ?? "").split(",").filter(isAddonName);
+  if (scripts.length > 0) opts.scripts = [...new Set(scripts)];
   if (params.get("record") === "1") opts.record = true;
   if (params.get("local") === "1") opts.local = true;
   if (params.get("filtered") === "1") opts.filtered = true;
