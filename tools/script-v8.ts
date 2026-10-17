@@ -11,7 +11,7 @@ import { ScriptHost } from "../src/script/host/host";
 import { createMatch } from "../src/sim/recipe";
 
 /** A deathmatch of eight bots with `code` hosted as "probe", stepped `ticks` times: what it came to. */
-export async function scriptedRun(code: string, ticks: number): Promise<{ readonly hash: number; readonly data: unknown; readonly errors: number }> {
+export async function scriptedRun(code: string, ticks: number): Promise<{ readonly hash: number; readonly data: unknown; readonly soldiers: unknown; readonly errors: number }> {
   const { sim } = createMatch({ mode: "dm", map: mapById("dust-yard"), bots: [8], seed: 0x8a8 });
   const host = new ScriptHost([{ id: "probe", file: "probe.js", code }]);
   host.attachSet(sim, await host.prepare(), true);
@@ -19,7 +19,7 @@ export async function scriptedRun(code: string, ticks: number): Promise<{ readon
   for (let i = 0; i < ticks; i++) sim.step(none);
   const bag = sim.state.scripts!.bags.probe!;
   host.close();
-  return { hash: sim.stateHash(), data: bag.data, errors: bag.host?.errors ?? 0 };
+  return { hash: sim.stateHash(), data: bag.data, soldiers: bag.soldiers, errors: bag.host?.errors ?? 0 };
 }
 
 // Run from the command line (Node's or Bun's): the script's file, the ticks.

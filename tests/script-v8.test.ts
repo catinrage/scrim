@@ -38,7 +38,7 @@ describe.skipIf(!node)("in V8 as in Bun", () => {
         const v8 = Bun.spawnSync([node!, "script-v8.js", name, String(64 * 20)], { cwd: dir });
         expect(v8.stderr.toString()).toBe("");
         expect(JSON.parse(v8.stdout.toString())).toEqual(bun);
-        expect(Object.keys(bun.data as object).length).toBeGreaterThan(0);
+        expect(Object.keys(bun.data as object).length + Object.keys(bun.soldiers as object).length).toBeGreaterThan(0);
         expect(bun.errors).toBe(0);
       }
     } finally {
