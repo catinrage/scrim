@@ -36,6 +36,7 @@ const TOOLS: Record<string, SimAction> = {
   addSoldier: { type: "addSoldier", init: { name: "X", team: 0, isBot: true } },
   removeSoldier: { type: "removeSoldier", id: 1 },
   takeControl: { type: "takeControl", from: 0, to: 1 },
+  god: { type: "god", id: 0 },
 };
 
 /** A client of `server` that keeps what it is sent, and asks for actions. */

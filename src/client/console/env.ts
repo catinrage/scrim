@@ -44,8 +44,11 @@ export interface ConsoleSession {
   change(to: MatchChange): boolean;
   /** Back to the main menu. */
   leave(): boolean;
-  /** Join a server by its address, and leave it again (client/session `join`, `disconnect`); absent: this build has no way to. */
-  join?(address: string): boolean;
+  /**
+   * Join a server by its address — with its admin token, as its operator (`connect <address> <token>`) —, and leave it
+   * again (client/session `join`, `disconnect`); absent: this build has no way to.
+   */
+  join?(request: string | { readonly address: string; readonly token?: string }): boolean;
   disconnect?(): boolean;
   /** The server the page is on — asked, played on, or failed —, by its address (null: none; absent: not known). */
   readonly server?: string | null;

@@ -79,7 +79,7 @@ export interface AdminAlias {
 export interface AdminVarDef {
   readonly id: string;
   /** Its family: the server's own, its bots', or a match rule's. */
-  readonly group: "sv" | "bot" | "mp";
+  readonly group: "sv" | "bot" | "mp" | "rules";
   readonly help: string;
   /** What it takes, in words ("on or off", "a name"). */
   readonly takes: string;
@@ -90,6 +90,9 @@ export interface AdminVarDef {
   readonly secret?: boolean;
   /** The match rule it is (sim/match-rules/: an `mp.*`). */
   readonly rule?: string;
+  // appended (the sandbox's switches on a server: `rules.god`, `bots.think` … — server/admin/variables.ts)
+  /** The field of the match's rules it switches, one no match rule stands for: one of the sandbox's tools (where the mode has them). */
+  readonly field?: string;
 }
 
 const cmd = (def: AdminCommandDef): AdminCommandDef => def;
@@ -155,7 +158,19 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
   sv({ id: "sv.replays_keep", help: "How many replays of its matches the server keeps in its folder, the newest (0: none are written).", takes: "0 to 1000" }),
   sv({ id: "sv.replays_public", help: "Anyone may fetch any of the server's replays (off: a player, only those it played in).", takes: "on or off" }),
   { id: "bot.quota", group: "bot", help: "How many soldiers the match keeps, people and bots, shared among the sides: bots come and go to make it so.", takes: "0 to 64", aliases: [{ name: "bot_quota" }] },
-  { id: "bot.difficulty", group: "bot", help: "How well the bots fight (CS2's 0 to 3 too).", takes: "easy, normal, hard or expert (0 to 3)", aliases: [{ name: "bot_difficulty" }] },
+  { id: "bot.difficulty", group: "bot", help: "How well the bots fight (CS2's 0 to 3 too).", takes: "easy, normal, hard or expert (0 to 3)", aliases: [{ name: "bot_difficulty" }, { name: "bots.difficulty" }] },
+);
+
+// appended (the sandbox's switches on a server: what the page's console names `rules.god`, `bots.think` … —
+// client/config/defs-sandbox.ts — is the server's too, for its operator and rcon; set as the sandbox panel sets it)
+const sandbox = (id: string, field: string, help: string): AdminVarDef => ({ id, group: "rules", help, takes: "on or off", field });
+ADMIN_VARIABLES.add(
+  sandbox("rules.god", "godMode", "God mode for every person in the match (bots are hurt as ever); `god` is one player's own."),
+  sandbox("rules.no_reloads", "noReloads", "Magazines never run dry."),
+  sandbox("rules.solid_soldiers", "solidSoldiers", "Off: soldiers pass through each other."),
+  sandbox("rules.build_caps", "buildCaps", "Off: build as many of each as you like."),
+  sandbox("bots.think", "botsAi", "Off: the bots stand still."),
+  sandbox("bots.fire", "botsFire", "Off: the bots aim, never shoot."),
 );
 
 /**
@@ -163,12 +178,12 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
  * another unit says so (`factor`).
  */
 export const RULE_ALIASES: Readonly<Record<string, readonly AdminAlias[]>> = {
-  friendlyFire: [{ name: "mp_friendlyfire" }],
+  friendlyFire: [{ name: "mp_friendlyfire" }, { name: "rules.friendly_fire" }],
   friendlyFireScale: [{ name: "ff_damage_reduction_bullets" }],
   offscreenDamage: [{ name: "mp_offscreendamage" }],
-  infiniteAmmo: [{ name: "sv_infinite_ammo" }],
+  infiniteAmmo: [{ name: "sv_infinite_ammo" }, { name: "rules.infinite_ammo" }],
   spawnProtection: [{ name: "mp_respawn_immunitytime" }],
-  armour: [{ name: "mp_free_armor" }],
+  armour: [{ name: "mp_free_armor" }, { name: "rules.armour" }],
   scoreLimit: [{ name: "mp_fraglimit" }],
   timeLimit: [{ name: "mp_timelimit" }],
   roundsToWin: [{ name: "mp_winlimit" }],

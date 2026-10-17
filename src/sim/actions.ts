@@ -109,7 +109,13 @@ export type SimAction =
    * attached as this tick starts —; `detach` — taken off (`note`: why; its data stays); `call` — its handler `name`
    * called with `args` (plain JSON: a chat command, a console line, a rule of its own set). Result: whether it was done.
    */
-  | { readonly type: "script"; readonly op: ScriptOp; readonly id: string; readonly hash?: string; readonly name?: string; readonly args?: readonly JsonValue[]; readonly note?: string };
+  | { readonly type: "script"; readonly op: ScriptOp; readonly id: string; readonly hash?: string; readonly name?: string; readonly args?: readonly JsonValue[]; readonly note?: string }
+  // appended (CS's `god` under sv_cheats — sim/soldier-tools.ts; one of the sandbox's tools: server/policy.ts)
+  /**
+   * Soldier `id`'s own god mode (nothing hurts it; nobody else's changes): `on` sets it, absent flips it. A bot's is
+   * never set. Result: "on" or "off" as it is now — "refused" for nobody, or a bot.
+   */
+  | { readonly type: "god"; readonly id: number; readonly on?: boolean };
 
 /** What a `script` action does. */
 export type ScriptOp = "attach" | "detach" | "call";
@@ -143,7 +149,11 @@ export interface ActionResults {
   setModeOptions: boolean;
   leaveSide: boolean;
   script: boolean;
+  god: GodAnswer;
 }
+
+/** What a `god` action answers: the soldier's god mode as it is now, or "refused" (nobody, or a bot). */
+export type GodAnswer = "on" | "off" | "refused";
 
 /** What action `A` answers. `Sim.dispatch` gives it, or `undefined` for one that waits for the next tick. */
 export type ActionResult<A extends SimAction = SimAction> = ActionResults[A["type"]];
@@ -205,6 +215,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   setModeOptions: false,
   leaveSide: false,
   script: false,
+  god: "refused",
 };
 
 /**
@@ -254,7 +265,7 @@ export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSki
  * play has the tools (server/acting.ts) — of its own soldier, where one is named. Nobody else's body, the roster, the
  * rules and the match itself stay the operator's.
  */
-export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather"]);
+export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather", "god"]);
 
 /** The ops of a `script` action, the shape of a script's id and of a handler's name, and the most its arguments hold (characters of JSON). */
 const SCRIPT_OPS: readonly string[] = ["attach", "detach", "call"];
@@ -374,6 +385,9 @@ export function cleanAction(raw: SimAction): SimAction | null {
     }
     case "script":
       return cleanScript(a);
+    case "god":
+      if (!id(a.id) || (a.on !== undefined && typeof a.on !== "boolean")) return null;
+      return { type: a.type, id: a.id, ...(a.on !== undefined ? { on: a.on } : {}) };
     default:
       return null;
   }

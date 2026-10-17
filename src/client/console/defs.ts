@@ -79,6 +79,9 @@ export interface CommandDef {
   // appended (M9: the server's console)
   /** What follows its name is a secret (a password): echoed as dots, and never kept in the history. */
   readonly secret?: boolean;
+  // appended (connect's admin token)
+  /** The arguments from this one on (0: the first) are a secret where they are given: echoed as dots, and the line never kept in the history. */
+  readonly secretFrom?: number;
 }
 
 export const COMMANDS = new Registry<CommandDef>("command");

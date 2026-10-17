@@ -26,7 +26,7 @@ describe("the first word", () => {
     expect([values(gi), ghostOf(gi), gi.leading, gi.usage, gi.help]).toEqual([["give"], "ve", 1, "give <item>", "A fresh item into your hands."]);
     const g = c.core.complete("g", 1);
     // (The Game tab's first setting is the player's name.)
-    expect(values(g, 3)).toEqual(["give", "game.name", "game.view"]);
+    expect(values(g, 3)).toEqual(["give", "god", "game.name"]);
     expect([ghostOf(g), sharedStart(g)]).toEqual(["ive", "g"]);
     const audio = c.core.complete("audio.", 6);
     expect([values(audio), sharedStart(audio)]).toEqual([["audio.master", "audio.effects", "audio.ambience", "audio.interface"], "audio."]);

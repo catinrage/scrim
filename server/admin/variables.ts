@@ -6,6 +6,9 @@
  *   kept — each live, told to the clients where
  *   they show it; and those set only as it starts (its token, its ports, its pages …), printed and refused.
  * - **`bot.*`**: how many soldiers the match keeps (`bot.quota`: bots come and go) and how well they fight.
+ * - **`rules.*`, `bots.think`, `bots.fire`**: the sandbox's switches no match rule stands for (god mode for everyone,
+ *   no reloads …), as the page's console names them — set as the sandbox panel sets them, where the mode has the
+ *   sandbox's tools.
  * - **`mp.*`**, a match rule each (sim/match-rules/): a field of the rules changes at once (`setRules`); a knob of the
  *   mode's as the mode says (`setModeOptions`: at once where its clock re-reads it, at Strike's next round) — and
  *   each set says when it takes effect.
@@ -17,7 +20,7 @@ import type { AdminAlias, AdminVarDef } from "../../src/server/admin/defs";
 import { numberOf } from "../../src/server/admin/words";
 import { BOT_DIFFICULTIES } from "../../src/sim/content";
 import { formatRule, knobIn, offered, parseRule, ruleById, ruleNow, ruleTakes, ruleText, ruleValue, takesOf, type MatchRuleDef, type RuleValue } from "../../src/sim/match-rules";
-import { modeById } from "../../src/sim/teams/modes";
+import { modeById, toolsOn } from "../../src/sim/teams/modes";
 import { MAX_RECONNECT_S } from "../config";
 import type { AdminContext } from "./console";
 import type { AdminHost } from "./host";
@@ -180,6 +183,7 @@ export function variableValue(host: AdminHost, def: AdminVarDef, alias?: AdminAl
     const v = ruleNow(rule, host.mode, host.match.sim.rules, host.match.sim.modeOptions);
     return alias?.factor ? `${Number(v) / alias.factor}  (${formatRule(rule, v)})` : `${ruleText(rule, v)}  (${formatRule(rule, v)})`;
   }
+  if (def.field !== undefined) return onOff((host.match.sim.rules as unknown as Record<string, unknown>)[def.field] === true);
   return OWN[def.id]?.get(host) ?? "";
 }
 
@@ -199,9 +203,25 @@ export function setVariable(c: AdminContext, def: AdminVarDef, text: string, ali
     if (!rule) return c.fail(`${def.id} names no rule.`);
     return setRule(c, def, rule, text, alias);
   }
+  if (def.field !== undefined) return setSwitch(c, def, def.field, text);
   const own = OWN[def.id];
   if (!own?.set) return c.fail(`${def.id} is set only as the server starts (${def.id === "sv.admin_token" ? "--admin-token, or SCRIM_ADMIN_TOKEN" : flagOf(def.id)}, or its configuration file).`);
   own.set(c, text);
+}
+
+/**
+ * Set the sandbox's switch `def` (the rules' field `field`: `rules.god`, `bots.think` …) to what `text` writes: by
+ * action, as the sandbox panel sets it — where the mode has the sandbox's tools (competitive Strike has none: D22).
+ */
+function setSwitch(c: AdminContext, def: AdminVarDef, field: string, text: string): void {
+  const sim = c.host.match.sim;
+  if (!toolsOn(sim.state)) return c.fail(`${def.id} is one of the sandbox's tools: ${modeById(c.host.mode).name} has none.`);
+  const on = switchOf(text);
+  if (on === undefined) return c.fail(`${def.id} is on or off, not "${text}".`);
+  if (sim.dispatch({ type: "setRules", rules: { [field]: on } }) !== true) return c.fail(`${def.id}: the match did not take it.`);
+  c.host.match.sync();
+  c.row(def.id, `${onOff(on)}  ·  from now on`);
+  c.changed(`${def.id} is ${on ? "on" : "off"}`);
 }
 
 /** When a change takes effect, in words. */

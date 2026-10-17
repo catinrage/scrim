@@ -175,4 +175,7 @@ export interface StateExtras extends ScriptsPart {}
 export interface SoldierExtras {
   /** How a script tuned it (sim/scripts/tune.ts); absent: as its body and kit make it. */
   tune?: SoldierTune;
+  // appended (CS's `god` under sv_cheats: one player's own god mode — sim/soldier-tools.ts)
+  /** Nothing hurts it (its own god mode, the console's `god`); absent: as the match's rules say. A bot's is never set. */
+  god?: true;
 }
