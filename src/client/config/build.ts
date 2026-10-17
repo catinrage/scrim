@@ -76,3 +76,6 @@ export const windowChoice = (row: Row & { readonly value: SettingValue; readonly
 /** Choices from a list of names: each its own label, capitalised. */
 export const named = (values: readonly string[], labels: Readonly<Record<string, string>> = {}): SettingChoice[] =>
   values.map((v) => ({ value: v, label: labels[v] ?? v.charAt(0).toUpperCase() + v.slice(1) }));
+
+/** Keys that run console lines (command-binds.ts): applied as the bindings are — a key given a line is no action's. */
+export const commandBinds = (row: Row): SettingDef => base(row, { type: "binds", apply: "bind", default: "" });

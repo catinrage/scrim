@@ -128,7 +128,8 @@ describe("the keys", () => {
     // The devices take it at once: the table the input reads holds it.
     expect(c.settings.bindings().reload).toBe("KeyR KeyT Pad3");
     expect(c.run("bind escape fire")).toEqual(['error "escape" is no key, button or wheel notch a player may bind.']);
-    expect(c.run("bind f jump")).toEqual(['error "jump" is no action a key can be bound to.']);
+    // A word that is no action is a console line (CS's way: tests/console-binds.test.ts), said to be no command yet.
+    expect(c.run("bind f jump")).toEqual(['row F | "jump"', 'warn "jump" is no command and no variable: pressed, the key says so.']);
   });
 
   test("unbind frees a key; a binding is a variable too, set whole", () => {

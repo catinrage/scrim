@@ -9,6 +9,7 @@
  */
 import { CUSTOM, formatSetting, SETTING_TABS, settingById, settingsOf, settingValue, type PageTab, type SettingDef, type SettingValue } from "../../client/config";
 import { conflictsOf, slotsOf, tokenLabel, type BindableAction, type Bindings } from "../../core/bindings";
+import { readBinds } from "../../client/config/command-binds";
 import type { FieldKind, FieldView } from "../kit/field";
 import type { KeySlotView } from "../kit/keys";
 import { figureOf, type ValueOf } from "./figures";
@@ -18,6 +19,8 @@ export type SettingsRow =
   | { readonly kind: "field"; readonly def: SettingDef }
   | { readonly kind: "text"; readonly def: SettingDef }
   | { readonly kind: "keys"; readonly def: SettingDef }
+  /** The keys that run console lines (client/config/command-binds.ts): a list, each with its way to take it away. */
+  | { readonly kind: "binds"; readonly def: SettingDef }
   | { readonly kind: "reset"; readonly label: string };
 
 /** What the page knows of where it runs. */
@@ -30,7 +33,7 @@ export interface PageEnv {
 export function rowsOf(tab: PageTab, env: PageEnv): SettingsRow[] {
   const rows: SettingsRow[] = settingsOf(tab)
     .filter((d) => env.desktop || d.desktop !== true)
-    .map((def) => ({ kind: def.type === "key" ? "keys" : def.type === "text" ? "text" : "field", def }));
+    .map((def) => ({ kind: def.type === "key" ? "keys" : def.type === "text" ? "text" : def.type === "binds" ? "binds" : "field", def }));
   const title = SETTING_TABS.find((t) => t.id === tab)?.title ?? tab;
   rows.push({ kind: "reset", label: tab === "controls" ? "Reset all controls" : `Reset ${title.toLowerCase()}` });
   return rows;
@@ -99,3 +102,16 @@ export function slotViews(def: SettingDef, bindings: Bindings, slot: number, cap
     name: SLOT_NAMES[i]!,
   }));
 }
+
+/** A key's console line as the page lists it: its cap, its line, and whether it is the one in focus. */
+export interface BindView {
+  readonly key: string;
+  readonly line: string;
+  readonly focus: boolean;
+}
+
+/** The console binds `value` holds, as the page lists them; `slot`: the one in focus (−1: none). */
+export const bindViews = (value: SettingValue, slot: number): BindView[] => readBinds(String(value)).map((b, i) => ({ key: tokenLabel(b.token), line: b.line, focus: i === slot }));
+
+/** How many console binds `value` holds. */
+export const bindCount = (value: SettingValue): number => readBinds(String(value)).length;

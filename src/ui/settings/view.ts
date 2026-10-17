@@ -24,7 +24,8 @@ import { KitModal } from "../kit/modal";
 import { focusQuietly, type NavDevice } from "../kit/nav";
 import { KitTabs } from "../kit/tabs";
 import { focusOf, helpOf, modalView, TABS, type SettingsAction, type SettingsData, type SettingsState } from "./model";
-import { fieldKind, fieldView, slotViews, type SettingsRow } from "./rows";
+import { bindViews, fieldKind, fieldView, slotViews, type SettingsRow } from "./rows";
+import { BindList } from "./bind-list";
 
 export interface SettingsViewHandlers {
   /** The pointer did something to the page. */
@@ -49,6 +50,7 @@ interface Built {
   readonly field?: KitField;
   readonly input?: KitInput;
   readonly keys?: KitKeys;
+  readonly binds?: BindList;
   readonly label?: HTMLElement;
 }
 
@@ -149,6 +151,11 @@ export class SettingsView {
         setFocusMark(b.node, on);
         b.node.classList.toggle("is-changed", data.get(b.row.def.id) !== b.row.def.default);
         b.node.classList.toggle("is-capture", capturing);
+      } else if (b.binds && b.row.kind === "binds") {
+        const value = data.get(b.row.def.id);
+        b.binds.render(bindViews(value, on ? state.slot : -1));
+        setFocusMark(b.node, on);
+        b.node.classList.toggle("is-changed", value !== b.row.def.default);
       } else setFocusMark(b.node, on);
     });
     this.writer.text(this.help, helpOf(state, data));
@@ -268,6 +275,11 @@ export class SettingsView {
       });
       return { row, node, heading, keys };
     }
+    if (row.kind === "binds") {
+      const binds = new BindList(row.def.label, { point: (slot) => act({ type: "point", row: i, slot }), remove: (slot) => act({ type: "clear", row: i, slot }) });
+      binds.root.dataset.setting = row.def.id;
+      return { row, node: binds.root, heading, binds };
+    }
     const node = el("button", "k-text settings-reset", row.label);
     (node as HTMLButtonElement).type = "button";
     node.tabIndex = -1;
@@ -340,9 +352,10 @@ export class SettingsView {
       hints.push(keyHint(pad ? ["D-pad"] : ["up", "down"], "Select"));
       if (what === "field" || what === "tabs") hints.push(keyHint(pad && what === "field" ? ["D-pad"] : ["left", "right"], what === "tabs" ? "Tab" : "Change"));
       if (what === "keys") hints.push(keyHint([pad ? "A" : "Enter"], "Rebind"), keyHint([pad ? "X" : "Del"], "Clear"));
+      if (what === "binds") hints.push(keyHint(pad ? ["D-pad"] : ["left", "right"], "Select"), keyHint([pad ? "X" : "Del"], "Remove"));
       if (what === "reset") hints.push(keyHint([pad ? "A" : "Enter"], "Reset"));
       if (what === "text") hints.push(keyHint([], "Type"));
-      if (what === "field" || what === "keys") hints.push(keyHint([pad ? "Y" : "R"], "Default"));
+      if (what === "field" || what === "keys" || what === "binds") hints.push(keyHint([pad ? "Y" : "R"], what === "binds" ? "Remove all" : "Default"));
       hints.push(keyHint([pad ? "B" : "Esc"], "Back"));
     }
     this.hints.replaceChildren(...hints);

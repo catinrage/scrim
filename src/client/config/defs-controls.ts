@@ -2,10 +2,12 @@
  * The Controls tab's settings (shell.md SH.4): how the keys that hold a
  * stance work, and the keys of every action a player may bind — one
  * definition an action (`bind.<action>`), its default the tokens of
- * core/bindings.ts, in the order and under the headings the page lists them.
+ * core/bindings.ts, in the order and under the headings the page lists them —
+ * and, last, the keys that run a console line (command-binds.ts).
  */
 import { BINDABLE, DEFAULT_BINDINGS, type BindableAction } from "../../core/bindings";
-import { binding, choice, named } from "./build";
+import { binding, choice, commandBinds, named } from "./build";
+import { BINDS_ID } from "./command-binds";
 import type { SettingDef } from "./registry";
 
 /** The id of the setting that binds `action`. */
@@ -74,4 +76,6 @@ export const CONTROL_SETTINGS: readonly SettingDef[] = [
   choice("crouch", { id: "controls.crouch", tab: "controls", group: "Stance", label: "Crouch", help: "Crouch while the key is held, or the key puts you down and up.", choices: HOLD }),
   choice("walk", { id: "controls.walk", tab: "controls", group: "Stance", label: "Walk", help: "Walk while the key is held, or the key switches walking on and off.", choices: HOLD }),
   ...BINDABLE.map((action) => binding(action, DEFAULT_BINDINGS[action], { id: bindId(action), tab: "controls", ...ROWS[action] })),
+  // appended (console binds: CS's `bind f "say hi; spectate"`)
+  commandBinds({ id: BINDS_ID, tab: "controls", group: "Console binds", label: "Console binds", help: 'Keys that run a console line, once a press: bind <key> "<line>" in the console (lines apart by ;). × takes one away.' }),
 ];

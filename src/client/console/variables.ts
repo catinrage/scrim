@@ -78,6 +78,8 @@ export function takes(def: SettingDef): string {
       return "up to two keys and one gamepad button";
     case "text":
       return `text, ${def.maxLength ?? 64} characters at most`;
+    case "binds":
+      return 'keys and console lines (bind <key> "<line>" sets one)';
   }
 }
 
@@ -151,7 +153,8 @@ export function readValue(def: SettingDef, text: string, now: SettingValue): Rea
     }
     case "key":
       return readKeys(def, t);
-    case "text": {
+    case "text":
+    case "binds": {
       const value = settingValue(def, t);
       return value === undefined ? { error: `${def.id} takes ${takes(def)}.` } : { value };
     }
