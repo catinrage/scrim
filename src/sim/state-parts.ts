@@ -10,6 +10,7 @@ import type { Flood } from "./areas/flood";
 import type { ItemId } from "./items/types";
 import type { TeamId } from "./types";
 import type { Soldier } from "./state";
+import type { ScriptsPart } from "./scripts/types";
 
 /** The last damage a body took (death direction, damage arcs, kill feed). */
 export interface HitInfo {
@@ -160,3 +161,10 @@ export interface WatcherRow {
 
 /** A row of the public roster (sim/interest/roster.ts): a soldier's public fields — who it is, its team, its score, whether it lives. */
 export type RosterRow = Pick<Soldier, "id" | "name" | "team" | "isBot" | "alive" | "kills" | "deaths" | "assists" | "skin" | "actor" | "radius" | "away">;
+
+// appended (M10 SC2: scripts — sim/scripts/types.ts)
+/**
+ * Fields of the state that are kept apart from sim/state.ts (at its size): `SimState` extends this. Each is absent
+ * until what it is for is there, so a state without it hashes and sends as before. APPEND-ONLY, as the rest.
+ */
+export interface StateExtras extends ScriptsPart {}

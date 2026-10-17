@@ -29,6 +29,7 @@ import { LAYER } from "./world/entity";
 import { interact } from "./world/interact";
 import type { Known } from "./known";
 import { noteWear } from "./armour/wear";
+import { askPickup } from "./hooks/items";
 
 /** Throw speeds (m/s): a swap just lets go (G tosses: sim/drop-hand.ts; a death flings: sim/death.ts DEATH_FLING). */
 const SWAP = { speed: 1.2, up: 0.8 } as const;
@@ -62,6 +63,7 @@ export function tryPickup(ctx: SimContext, s: Soldier): void {
  * onto its belt, as CS takes a grenade up: neither comes into a hand that holds something.
  */
 export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
+  if (!hooksLet(ctx, s, d, false)) return;
   const from = held(s);
   const it = takeUp(ctx, s, d);
   const category = CATEGORIES.get(ITEMS.get(it.def).category);
@@ -105,6 +107,17 @@ function takeUp(ctx: SimContext, s: Soldier, d: PickupEntity): ItemInstance {
 
 const nearIds: number[] = [];
 
+/** May `s` take `d` up — its hooks' say (sim/hooks/items.ts), and what is in it as they leave it? */
+function hooksLet(ctx: SimContext, s: Soldier, d: PickupEntity, auto: boolean): boolean {
+  if (ctx.hooks.pickup.size === 0) return true;
+  const base = { soldierId: s.id, entityId: d.id, item: d.item.def, mag: d.item.mag, reserve: d.item.reserve, auto };
+  const p = askPickup(ctx, ctx.hooks.pickup, base);
+  if (!p) return false;
+  d.item.mag = Math.round(p.mag);
+  d.item.reserve = Math.round(p.reserve);
+  return true;
+}
+
 /**
  * Walking over a weapon picks it up, as in CS (every tick of a living soldier's hands, sim/items/hands.ts): the
  * nearest loose one within AUTO_PICKUP_RADIUS, down on the floor, nothing solid between, that its category has room
@@ -126,7 +139,7 @@ export function autoPickup(ctx: SimContext, s: Soldier): void {
     best = d;
     bestD = dist;
   }
-  if (!best) return;
+  if (!best || !hooksLet(ctx, s, best, true)) return;
   const from = held(s);
   const raise = s.busy === null && (!from || ITEMS.get(from.def).category === "melee");
   const it = takeUp(ctx, s, best);

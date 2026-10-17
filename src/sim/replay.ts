@@ -26,6 +26,12 @@
  *   after the last step and the actions after it: what a playback is checked
  *   against.
  *
+ * - `scripts` (format 3: a match with scripts attached, sim/scripts/host.ts): each script, in the order it was
+ *   attached — its id, its content's hash, the tick it was attached at, and its content where it carries it. A replay
+ *   attaches the same again before it plays (`replayMatch`, with a resolver that finds each by its ref: a carried
+ *   source, a package, a test's module), held to its hash and its runtime's version (a script's budget is counted
+ *   in that runtime's interrupts). A match without scripts is format 2, as it always was.
+ *
  * Steps count from the first step recorded (1), not the sim's ticks: a
  * `reset` action starts those again.
  *
@@ -45,11 +51,14 @@ import { createMatch, type Match, type MatchRecipe } from "./recipe";
 import { cleanSalt } from "./random";
 import type { CommandSet, Sim } from "./sim";
 import { SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
+import { attachRefs, scriptHash, type ScriptRef, type ScriptResolver } from "./scripts/host";
 
 /** The file format: raised when its shape changes. (2: a replay may begin at a state of its own, `start`.) */
 export const REPLAY_FORMAT = 2;
 /** The formats this build plays (1: those of the first build, which begin at their recipe). */
-export const REPLAY_FORMATS: readonly number[] = [1, 2];
+export const REPLAY_FORMATS: readonly number[] = [1, 2, 3];
+/** The format of a replay of a match with scripts (its `scripts`): a build before them does not play it. */
+export const REPLAY_FORMAT_SCRIPTS = 3;
 /** Steps between two recorded hashes: a second. */
 export const REPLAY_HASH_EVERY = 64;
 /** The longest match a replay file may hold: eight hours of steps (a file that claims more is no replay). */
@@ -81,6 +90,9 @@ export interface Replay {
   // appended (format 2)
   /** The sim as it stood where the replay begins (absent: the match its recipe makes, as it was made). */
   readonly start?: SimSnapshot;
+  // appended (format 3: M10 SC2)
+  /** The scripts attached to the match, in their order (absent: none). */
+  readonly scripts?: readonly ScriptRef[];
 }
 
 const hex = (h: number): string => (h >>> 0).toString(16).padStart(8, "0");
@@ -203,8 +215,9 @@ export class ReplayRecorder {
   /** The replay so far, but for its commands (a copy: recording may go on). Actions taken since the last step are in it, as the next step's. */
   parts(): ReplayParts {
     this.drain(this.steps + 1);
+    const scripts = this.sim.scripts.refs();
     return {
-      format: REPLAY_FORMAT,
+      format: scripts.length > 0 ? REPLAY_FORMAT_SCRIPTS : REPLAY_FORMAT,
       engine: engineFingerprint(),
       content: hex(contentHash()),
       recipe: this.recipe,
@@ -214,6 +227,7 @@ export class ReplayRecorder {
       hashes: this.hashes.slice(),
       final: this.sim.stateHash(),
       ...(this.start ? { start: this.start } : {}),
+      ...(scripts.length > 0 ? { scripts } : {}),
     };
   }
 
@@ -285,17 +299,27 @@ export class ReplayPlayback {
 }
 
 /** Why a replay may not play as it was recorded here (another build's, other content), or cannot be played at all; [] when nothing is in the way. */
-export function replayProblems(replay: Replay): string[] {
+export function replayProblems(replay: Replay, resolve?: ScriptResolver): string[] {
   const out: string[] = [];
+  for (const ref of replay.scripts ?? []) {
+    const module = resolve?.(ref) ?? null;
+    if (!module) out.push(`its script "${ref.id}" (${ref.hash}) is not here`);
+    else if (scriptHash(module.source) !== ref.hash) out.push(`its script "${ref.id}" is ${ref.hash}, the one here ${scriptHash(module.source)}`);
+    else if (module.runtime !== ref.runtime) out.push(`its script "${ref.id}" ran in ${ref.runtime ?? "the host"}, the one here runs in ${module.runtime ?? "the host"}`);
+  }
   if (!REPLAY_FORMATS.includes(replay.format)) out.push(`a replay of format ${replay.format}, not ${REPLAY_FORMAT}`);
   if (replay.engine !== engineFingerprint()) out.push(`recorded by another build of the sim (${replay.engine}, this is ${engineFingerprint()})`);
   if (replay.content !== hex(contentHash())) out.push(`recorded with other content (${replay.content}, this is ${hex(contentHash())})`);
   return out;
 }
 
-/** The match a replay starts from: its recipe, on the map `maps` finds for its id — at its `start`, where it has one. */
-export function replayMatch(replay: Replay, maps: (id: string) => MapDef): Match {
+/**
+ * The match a replay starts from: its recipe, on the map `maps` finds for its id, with its scripts attached (each found
+ * by `resolve`: it throws for one that is not there, or not the one recorded) — at its `start`, where it has one.
+ */
+export function replayMatch(replay: Replay, maps: (id: string) => MapDef, resolve?: ScriptResolver): Match {
   const match = createMatch({ ...replay.recipe, map: maps(replay.recipe.map) });
+  if (replay.scripts) attachRefs(match.sim.scripts, replay.scripts, resolve);
   if (replay.start) match.sim.loadState(replay.start);
   return match;
 }
@@ -312,8 +336,8 @@ export interface ReplayResult {
 }
 
 /** Play a replay headless, from its start to its end, checking every recorded hash. */
-export function playReplay(replay: Replay, maps: (id: string) => MapDef, afterStep?: (sim: Sim, step: number) => void): ReplayResult {
-  const { sim } = replayMatch(replay, maps);
+export function playReplay(replay: Replay, maps: (id: string) => MapDef, afterStep?: (sim: Sim, step: number) => void, resolve?: ScriptResolver): ReplayResult {
+  const { sim } = replayMatch(replay, maps, resolve);
   const playback = new ReplayPlayback(replay);
   let differsAt = -1;
   for (let inputs = playback.next(); inputs; inputs = playback.next()) {
@@ -393,7 +417,27 @@ export function cleanReplay(data: unknown): Replay {
   }
   const start = raw.start === undefined ? undefined : raw.format >= 2 ? startProblem(raw.start, recipe.map) : "a start a replay of format 1 has not";
   if (typeof start === "string") return bad(start);
-  return { format: raw.format, engine: raw.engine, content: raw.content, recipe, steps: raw.steps, commands, actions, hashEvery: raw.hashEvery, hashes: raw.hashes, final: raw.final, ...(start ? { start } : {}) };
+  const scripts = raw.scripts === undefined ? undefined : raw.format >= REPLAY_FORMAT_SCRIPTS ? scriptsProblem(raw.scripts) : "scripts a replay of its format has not";
+  if (typeof scripts === "string") return bad(scripts);
+  return { format: raw.format, engine: raw.engine, content: raw.content, recipe, steps: raw.steps, commands, actions, hashEvery: raw.hashEvery, hashes: raw.hashes, final: raw.final, ...(start ? { start } : {}), ...(scripts ? { scripts } : {}) };
+}
+
+/** The most scripts a replay may name, and the longest content it may carry of one (characters). */
+const SCRIPTS_MOST = 64;
+const SCRIPT_SOURCE_MOST = 4_000_000;
+
+/** A replay's `scripts` held to the shape of a list of refs (sim/scripts/host.ts `ScriptRef`): the list, or why it is none. */
+function scriptsProblem(raw: unknown): ScriptRef[] | string {
+  if (!isList(raw) || raw.length > SCRIPTS_MOST) return "its scripts are not a list of scripts";
+  const out: ScriptRef[] = [];
+  for (const r of raw) {
+    if (!record(r) || typeof r.id !== "string" || r.id === "" || typeof r.hash !== "string" || !/^[0-9a-f]{8}$/.test(r.hash) || !whole(r.tick)) return "a script that is no script's ref";
+    if (r.source !== undefined && (typeof r.source !== "string" || r.source.length > SCRIPT_SOURCE_MOST)) return `script "${r.id}"'s content is no text`;
+    if (r.runtime !== undefined && (typeof r.runtime !== "string" || r.runtime.length > 64)) return `script "${r.id}"'s runtime is no name`;
+    if (out.some((o) => o.id === r.id)) return `script "${r.id}" twice`;
+    out.push({ id: r.id, hash: r.hash, tick: r.tick, ...(r.source !== undefined ? { source: r.source as string } : {}), ...(r.runtime !== undefined ? { runtime: r.runtime as string } : {}) });
+  }
+  return out;
 }
 
 /** The deepest a start's state may nest, and the most values it may hold: a match's state is far shallower and smaller. */

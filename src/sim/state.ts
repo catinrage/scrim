@@ -26,7 +26,7 @@ import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";
 import { CLEAR_VISIBILITY, DEFAULT_WIND } from "./weather";
 import type { EnvState } from "./environment";
-import type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
+import type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SoldierInit, StateExtras, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
@@ -550,7 +550,7 @@ export const DEFAULT_RULES: SimRules = {
   deadTalk: false,
 };
 
-export interface SimState {
+export interface SimState extends StateExtras {
   tick: number;
   /** Seconds since the start (tick × TICK_DT). */
   time: number;

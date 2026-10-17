@@ -36,6 +36,7 @@ import { TICK_DT } from "./types";
 import { gripAt } from "./areas/ground";
 import { pullLoose } from "./forces/forces";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
+import { askDrop } from "./hooks/items";
 
 /** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
 export const PICKUP_RADIUS = 1.2;
@@ -198,8 +199,11 @@ function fillRack(ctx: SimContext, rack: RackEntity, mapId = false): void {
  * `at`, put it down there (a swap: where the one taken lay).
  */
 export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle: number, fling: { speed: number; up: number }, at?: { x: number; y: number; z: number }): void {
-  const vx = smath.cos(angle) * fling.speed;
-  const vy = smath.sin(angle) * fling.speed;
+  // Its hooks may fling it otherwise, or have it gone (sim/hooks/items.ts).
+  const speed = askDrop(ctx, ctx.hooks.drop, s.id, item.def, item.uid, fling.speed);
+  if (speed === null) return;
+  const vx = smath.cos(angle) * speed;
+  const vy = smath.sin(angle) * speed;
   const spin = (cosmeticRandom(ctx.state) * 2 - 1) * MAX_SPIN;
   const d = ctx.world.spawn(PICKUP, { x: at?.x ?? s.x, y: at?.y ?? s.y, z: at?.z ?? HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });

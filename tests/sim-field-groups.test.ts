@@ -190,8 +190,8 @@ describe("a state projected to what a set of groups may know", () => {
     const pub = projectState(state, PUBLIC);
     // (Every public field the state has: a sim's own has no `roster` — its soldiers are it.)
     expect(sorted(Object.keys(pub))).toEqual(of(STATE_GROUPS, "public").filter((k) => k in state));
-    // (And no `watchers` until somebody watches: sim/presence.ts.)
-    expect(of(STATE_GROUPS, "public").filter((k) => !(k in state))).toEqual(["roster", "watchers"]);
+    // (And no `watchers` until somebody watches: sim/presence.ts; no `scripts` until a script is attached: sim/scripts/.)
+    expect(of(STATE_GROUPS, "public").filter((k) => !(k in state))).toEqual(["roster", "scripts", "watchers"]);
     expect(pub.soldiers).toHaveLength(state.soldiers.length);
     // (A soldier's public fields, but for the mark of one whose player is away: there only while it is.)
     for (const s of pub.soldiers!) expect(sorted(Object.keys(s))).toEqual(of(SOLDIER_GROUPS, "public").filter((k) => k !== "away"));

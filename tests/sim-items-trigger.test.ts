@@ -5,6 +5,7 @@
  * round clamps the cooldown at 0). The golden master holds the same rules
  * inside the whole sim; this names them.
  */
+import { createHooks } from "../src/sim/hooks";
 import { describe, expect, test } from "bun:test";
 import { ITEMS } from "../src/sim/content";
 import type { SimContext } from "../src/sim/context";
@@ -25,6 +26,7 @@ function gun(id: string, mag: number, reserve: number) {
   const events: SimEvent[] = [];
   const ctx = {
     state: { rules: { ...DEFAULT_RULES, infiniteAmmo: false } },
+    hooks: createHooks(),
     emit: (type: string, payload: object) => events.push({ type, ...payload } as SimEvent),
   } as unknown as SimContext;
   const h: HandState = {
@@ -158,7 +160,7 @@ describe("the trigger gate", () => {
     const g = gun("carbine", 30, 0);
     const fire = ITEMS.get("carbine").fire as HitscanAction;
     const pull = (trigger: HitscanAction["trigger"]) => () =>
-      pullTrigger({} as SimContext, g.w, g.item, ITEMS.get("carbine"), { ...fire, trigger }, { held: true, pressed: true, cycling: false, bit: 1 }, () => {});
+      pullTrigger({ hooks: createHooks() } as unknown as SimContext, g.w, g.item, ITEMS.get("carbine"), { ...fire, trigger }, { held: true, pressed: true, cycling: false, bit: 1 }, () => {});
     expect(pull({ press: "burst", rpm: 900 })).toThrow(/burst/);
     expect(pull({ press: "charge", rpm: 900 })).toThrow(/charge/);
   });

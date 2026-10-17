@@ -34,6 +34,7 @@ import { creditOf } from "./summons/bond";
 import { noteFall } from "./summons/remains";
 import { modeOf, respawnDelayOf } from "./teams/modes";
 import { disarmAtDeath } from "./armour/wear";
+import { askDeath, askRespawnDelay } from "./hooks/life";
 
 /**
  * Throw speeds (m/s) of the gun a soldier dies with: it flies past where the
@@ -50,7 +51,13 @@ export const DEATH_FLING = { speed: 3.4, up: 1.5, side: [0.4, 0.6] } as const;
  * its player changed sides (sim/presence.ts `leaveSide`: CS's team change) —
  * nobody's kill, no assist, nothing scored, and the feed names nobody.
  */
-export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo, switched = false): void {
+export function killSoldier(ctx: SimContext, victim: Soldier, killing: DamageInfo, switched = false): void {
+  // A player's death (not a summon's, not a change of sides): its hooks may credit another, or let it live at 1 hp.
+  const blow = switched || victim.summon !== null ? killing : askDeath(ctx, ctx.hooks.death, victim, killing);
+  if (!blow) {
+    victim.hp = Math.max(1, victim.hp);
+    return;
+  }
   const mode = modeOf(ctx);
   // Whose kill it is: a summon's is its master's, with the item that raised it (sim/summons/bond.ts).
   const info = creditOf(ctx.state, blow);
@@ -87,7 +94,8 @@ export function killSoldier(ctx: SimContext, victim: Soldier, blow: DamageInfo, 
   clearLedger(victim);
   // What it scores, and for whom (the sandbox: an enemy's kill, for the killer and its team; the assist).
   if (scored) mode.onKill(ctx, victim, info, ctx.state.mode.state, assist);
-  victim.respawnTimer = player ? (respawnDelayOf(ctx, victim) ?? NO_RESPAWN) : NO_RESPAWN;
+  // (How long it stays down: its mode's, unless the hooks say otherwise — sim/hooks/life.ts.)
+  victim.respawnTimer = player ? askRespawnDelay(ctx, ctx.hooks.respawnDelay, victim, respawnDelayOf(ctx, victim) ?? NO_RESPAWN) : NO_RESPAWN;
   ctx.emit("death", {
     victimId: victim.id,
     victimKind: "soldier",

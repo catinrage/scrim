@@ -39,6 +39,7 @@ import { earOf } from "./ear";
 import type { Looking } from "./kinds";
 import { learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
 import { bodyOf, newPass, rosterIn, type Pass } from "./pass";
+import { scriptsFor } from "../scripts/shown";
 
 /** What a server sends a player of the state: the state it may have, everyone's public row in it. */
 export interface ClientState {
@@ -120,9 +121,12 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
   const soldiers: Soldier[] = [];
   const known = new Set<number>();
   const eyes = new Set<number>();
+  // (The groups it knows each by, where scripts keep anything of soldiers: what of it it may know — sim/scripts/shown.ts.)
+  const seen = st.scripts ? new Map<number, number>() : null;
   for (const s of st.soldiers) {
     const groups = lately(k, view, s, st.tick, bodyGroups(ctx, view, ear, s));
     if (groups === 0) continue;
+    seen?.set(s.id, groups);
     soldiers.push(bodyOf(pass, s, groups));
     known.add(s.id);
     if ((groups & UNSEEN) === 0) eyes.add(s.id);
@@ -178,6 +182,10 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
         break;
       case "pings":
         out[key] = spectator ? st.pings : st.pings.filter((p) => pingSeenBy(st, view, p));
+        break;
+      case "scripts":
+        // Key by key, as the scripts showed them (sim/scripts/shown.ts): of a soldier, by the groups it is known by here.
+        out[key] = st.scripts ? scriptsFor(st.scripts, { soldierGroups: (id) => seen?.get(id) ?? 0, knowsEntity: (id) => things.has(id) }) : from[key];
         break;
       default:
         out[key] = groups[key] === "public" ? from[key] : nothing(from[key]);

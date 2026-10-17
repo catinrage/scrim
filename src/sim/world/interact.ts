@@ -24,6 +24,7 @@ import type { Soldier } from "../state";
 import { LAYER, type Entity, type HoldDef, type InteractDef } from "./entity";
 import { entityKinds, kindOf } from "./kinds";
 import type { KnownEntity, KnownSoldier, OwnSoldier } from "../known";
+import { askInteract } from "../hooks/items";
 
 /** A held E stops short when the soldier moves faster than this (m/s: it stands, or shuffles), or is hurt. */
 export const HOLD = { speed: 0.9, hurt: true } as const;
@@ -75,6 +76,8 @@ export function interact(ctx: SimContext, s: Soldier): void {
   const e = interactable(ctx, s);
   if (!e) return;
   const it = kindOf(e).interact!;
+  // Its hooks may keep E from acting on it (sim/hooks/items.ts).
+  if (!askInteract(ctx, ctx.hooks.interact, s.id, e.id, e.kind)) return;
   const hold = it.channel?.(ctx, s, e) ?? null;
   if (hold && hold.time > 0) startHold(ctx, s, e, hold);
   else it.use(ctx, s, e);

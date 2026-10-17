@@ -23,6 +23,7 @@ import { guardRefuses } from "../spawn-guard";
 import { armourOf } from "../armour/worn";
 import type { StatusId, StatusInstance, StatusMods } from "./types";
 import type { KnownSoldier } from "../known";
+import { askStatus } from "../hooks/harm";
 
 /** A flashbang's light: the whiteout (content/statuses.ts). */
 export const BLINDED = "blinded";
@@ -149,7 +150,14 @@ export function applyStatus(ctx: SimContext, bearer: StatusBearer, id: StatusId,
   const scale = doseScale(bearer, id);
   if (scale !== 1) amount *= scale;
   // A dose scaled by what is worn holds as much longer too (night vision: a flash's whiteout 1.6× as deep and as long).
-  const hold = dose.hold !== undefined ? dose.hold * scale : amount * def.hold;
+  let hold = dose.hold !== undefined ? dose.hold * scale : amount * def.hold;
+  // The dose's hooks may make it more or less, or keep it off (sim/hooks/harm.ts).
+  if (ctx.hooks.statusApply.size > 0) {
+    const asked = askStatus(ctx, ctx.hooks.statusApply, { targetId: bearer.id, status: id, amount, hold, source: dose.source, by: dose.by });
+    if (!asked || !(asked.amount > 0)) return null;
+    amount = asked.amount;
+    hold = asked.hold;
+  }
   let inst = statusOf(bearer, id);
   if (!inst) {
     // Its damage (or healing) comes a pulse after it starts.

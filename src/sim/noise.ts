@@ -17,6 +17,7 @@ import * as smath from "../core/smath";
 import type { SimContext } from "./context";
 import { MOVE } from "./soldiers";
 import type { KnownSoldier } from "./known";
+import { askNoise } from "./hooks/sound";
 
 /** A noise to make. */
 export interface Noise {
@@ -52,8 +53,10 @@ export interface Noise {
 }
 
 /** Make `n` heard (`noise`); a reach of nothing makes no sound. */
-export function makeNoise(ctx: SimContext, n: Noise): void {
-  if (!(n.reach > 0)) return;
+export function makeNoise(ctx: SimContext, made: Noise): void {
+  // Its hooks may make it carry further or less, or not be made (sim/hooks/sound.ts).
+  const n = ctx.hooks.noise.size === 0 ? made : hookedNoise(ctx, made);
+  if (!n || !(n.reach > 0)) return;
   ctx.emit("noise", {
     x: n.x,
     y: n.y,
@@ -66,6 +69,13 @@ export function makeNoise(ctx: SimContext, n: Noise): void {
     ...(n.audible !== undefined ? { audible: n.audible } : {}),
     ...(n.ring === false ? { ring: false } : {}),
   });
+}
+
+/** `n` as the noise hooks leave it, or null: not made. */
+function hookedNoise(ctx: SimContext, n: Noise): Noise | null {
+  const p = askNoise(ctx, ctx.hooks.noise, { x: n.x, y: n.y, reach: n.reach, by: n.by, source: n.source, loud: n.loud ?? 0 });
+  if (!p) return null;
+  return { ...n, reach: p.reach, ...(p.loud !== (n.loud ?? 0) ? { loud: p.loud } : {}) };
 }
 
 /** Is `s` moving loudly — running, not walking nor creeping: the rule a footstep is loud by (sim/sim.ts `step`)? */
