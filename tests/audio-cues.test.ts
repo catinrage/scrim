@@ -141,6 +141,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   armour: { soldierId: ME, item: "plate-carrier", on: true, x: 12, y: 5 },
   vest: { soldierId: ME, item: "blast-vest", what: "arming", why: "", time: 0.6, x: 12, y: 5 },
   thorns: { soldierId: ME, targetId: BOT, item: "thorns-vest", damage: 10, damageType: "melee", x: 13, y: 5 },
+  scriptSay: { script: "gun-game", kind: "chat", text: "Level 3", to: ME, team: -1 },
   // What a server's filter makes (sim/interest/): a grenade's pin pulled round a corner, by a soldier this world does not hold.
   heard: { of: "pin", x: 22, y: 6, z: 1, event: { soldierId: -1, kind: "he" } },
   kill: { victimId: BOT, victimKind: "soldier", killerId: ME, source: "carbine", headshot: false },
@@ -300,6 +301,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   armour: ["armour"],
   vest: ["armour"],
   thorns: [],
+  scriptSay: [],
   // A thing heard and not seen is the cues of what made it; a kill is the kill feed's row and makes none.
   heard: ["pin"],
   kill: [],

@@ -38,6 +38,42 @@ export interface ScriptBag {
   entities: Record<string, ScriptValues>;
   /** Who may know each key (of its data, and of what it keeps of soldiers and entities). */
   shown: Record<string, ScriptShown>;
+  // appended (M10 SC3: src/script/host/)
+  /** What its host keeps of it in the match (absent until the host keeps anything: a test's script has none). The server's. */
+  host?: ScriptHostPart;
+}
+
+/** How an item is tuned by a script: × its damage, × its spread, and its price (absolute). Absent: as it is. */
+export interface ItemTuning {
+  damage?: number;
+  spread?: number;
+  price?: number;
+}
+
+/** A timer of a script's (src/script/guest/timers.ts): its number, its name ("": its function's), when it is due (a tick) and how often it repeats (ticks; 0: once). */
+export interface ScriptTimer {
+  id: number;
+  name: string;
+  at: number;
+  every: number;
+}
+
+/**
+ * What a script's host keeps of it in the match — plain data, hashed, snapshotted and replayed like the rest — so that
+ * what it decides is the same in a replay and after a snapshot: the failures it counted and why it stopped the script,
+ * the script's timers, its own rules' values, the saved store as it stands (src/script/host/storage.ts), and its items'
+ * tunings — everyone's (`items`), and one soldier's (`kits`, by soldier id).
+ */
+export interface ScriptHostPart {
+  errors: number;
+  /** Why it was stopped ("": it runs). */
+  off: string;
+  timers: ScriptTimer[];
+  nextTimer: number;
+  rules: Record<string, Json>;
+  saved: Record<string, Json>;
+  items: Record<string, ItemTuning>;
+  kits: Record<string, Record<string, ItemTuning>>;
 }
 
 /** An event told and not yet heard by the scripts: its type, its fields (a copy), its stamp. */

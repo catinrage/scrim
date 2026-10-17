@@ -11,7 +11,7 @@
  * as it comes in, or as a hook leaves it) heals nothing (defect A10).
  */
 import type { SimContext } from "../context";
-import { actorOf } from "../teams/actors";
+import { hpMax } from "../scripts/tune";
 import type { Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 
@@ -31,7 +31,7 @@ export function heal(ctx: SimContext, targetId: number, amount: number, source: 
   }
   const s = ctx.state.soldiers.find((o) => o.id === targetId);
   if (s) {
-    const healed = s.alive ? Math.min(give, actorOf(s).hp - s.hp) : 0;
+    const healed = s.alive ? Math.min(give, hpMax(s) - s.hp) : 0;
     if (healed <= 0) return 0;
     s.hp += healed;
     ctx.emit("heal", { targetId, targetKind: "soldier", amount: healed, hpLeft: s.hp, source });

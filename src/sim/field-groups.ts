@@ -191,6 +191,7 @@ export const SOLDIER_GROUPS = {
   ground: B, // the floor under a ghillie: its look takes the colours
   arming: B, // its blast vest arming: the body beeps and blinks
   handsUp: B, // its hands up (sim/hands-up.ts): whoever perceives the body sees the surrender
+  tune: B, // how a script tuned it (sim/scripts/tune.ts): whoever perceives the body knows — its own client predicts by it
 } as const satisfies Groups<Soldier>;
 
 /**

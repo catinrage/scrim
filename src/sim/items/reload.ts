@@ -103,7 +103,8 @@ export const isReloading = (h: HandState): boolean => h.reloadStage !== "idle";
 export function stepReload(ctx: SimContext, w: Hands, item: ItemInstance | null, def: ItemDef): void {
   const h = w.hands;
   if (!isReloading(h)) return;
-  h.reloadTimer -= TICK_DT;
+  // (Faster in hands a tuning speeds: sim/scripts/tune.ts — exactly a tick's time with none.)
+  h.reloadTimer -= TICK_DT * (w.reloadPace ?? 1);
   // Stages shorter than a tick may end together.
   while (isReloading(h) && h.reloadTimer <= 1e-9) advance(ctx, w, item, def);
 }

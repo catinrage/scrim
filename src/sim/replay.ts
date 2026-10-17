@@ -164,6 +164,9 @@ export class ReplayRecorder {
   private steps = 0;
   /** The sim as it stood when recording began, where that is not the recipe's match as it was made (`here`). */
   private readonly start: SimSnapshot | undefined;
+  /** The scripts attached as recording began, and how many the sim had attached by then (those after are its own). */
+  private readonly startScripts: readonly ScriptRef[];
+  private readonly scriptsFrom: number;
 
   constructor(
     private readonly sim: Sim,
@@ -176,6 +179,17 @@ export class ReplayRecorder {
     // The match's own making (its players and bots joining) is the recipe's: what is logged from here on is recorded.
     this.last = sim.actionLog.at(-1);
     if (here) this.start = sim.snapshot();
+    // (Attached by then, a script is the start's, however it came: an action's own mark is not the recording's.)
+    this.startScripts = sim.scripts.refs().map(({ later: _, ...ref }) => ref);
+    this.scriptsFrom = sim.scripts.log.length;
+  }
+
+  /**
+   * The scripts of the recording: those attached as it began, then those attached since — by a `script` action
+   * (`later`: the replay stages them for it), or directly before its first step, as if at its start.
+   */
+  private scripts(): ScriptRef[] {
+    return [...this.startScripts, ...this.sim.scripts.log.slice(this.scriptsFrom)];
   }
 
   /** The actions logged since the last look: they belong to step `step` (taken as it started). */
@@ -215,7 +229,7 @@ export class ReplayRecorder {
   /** The replay so far, but for its commands (a copy: recording may go on). Actions taken since the last step are in it, as the next step's. */
   parts(): ReplayParts {
     this.drain(this.steps + 1);
-    const scripts = this.sim.scripts.refs();
+    const scripts = this.scripts();
     return {
       format: scripts.length > 0 ? REPLAY_FORMAT_SCRIPTS : REPLAY_FORMAT,
       engine: engineFingerprint(),
@@ -434,8 +448,19 @@ function scriptsProblem(raw: unknown): ScriptRef[] | string {
     if (!record(r) || typeof r.id !== "string" || r.id === "" || typeof r.hash !== "string" || !/^[0-9a-f]{8}$/.test(r.hash) || !whole(r.tick)) return "a script that is no script's ref";
     if (r.source !== undefined && (typeof r.source !== "string" || r.source.length > SCRIPT_SOURCE_MOST)) return `script "${r.id}"'s content is no text`;
     if (r.runtime !== undefined && (typeof r.runtime !== "string" || r.runtime.length > 64)) return `script "${r.id}"'s runtime is no name`;
-    if (out.some((o) => o.id === r.id)) return `script "${r.id}" twice`;
-    out.push({ id: r.id, hash: r.hash, tick: r.tick, ...(r.source !== undefined ? { source: r.source as string } : {}), ...(r.runtime !== undefined ? { runtime: r.runtime as string } : {}) });
+    // (One id twice is a script attached again in the middle of the match — another version of it, or the same after a
+    // detach: `later`.)
+    if (out.some((o) => o.id === r.id && (o.hash === r.hash || r.later !== true))) return `script "${r.id}" twice`;
+    if (r.input !== undefined && JSON.stringify(r.input).length > SCRIPT_SOURCE_MOST) return `script "${r.id}"'s input is too big`;
+    out.push({
+      id: r.id,
+      hash: r.hash,
+      tick: r.tick,
+      ...(r.source !== undefined ? { source: r.source as string } : {}),
+      ...(r.runtime !== undefined ? { runtime: r.runtime as string } : {}),
+      ...(r.later === true ? { later: true as const } : {}),
+      ...(r.input !== undefined ? { input: JSON.parse(JSON.stringify(r.input)) as ScriptRef["input"] } : {}),
+    });
   }
   return out;
 }

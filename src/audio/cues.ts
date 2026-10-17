@@ -689,6 +689,8 @@ const HANDLERS: Handlers = {
     else if (e.what === "cancel" && e.why !== "died") atSoldier(w, e.soldierId, out, "armour", { z: 1.3, weapon: e.item, variant: "cancel" });
   },
   thorns: silent,
+  // A script's words (sim/events-scripts.ts) are the HUD's: no sound of their own.
+  scriptSay: silent,
 };
 
 /**

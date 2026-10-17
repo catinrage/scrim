@@ -80,5 +80,11 @@ export function ruledBlow(ctx: SimContext, targetId: number, x: number, y: numbe
     const a = soldierById(ctx, blow.attackerId);
     if (a && friendly(ctx.state, a, victim)) k *= rules.friendlyFireScale;
   }
+  // A script's tuning (sim/scripts/tune.ts): what its victim takes, what its dealer deals — asked only where scripts are.
+  if (ctx.state.scripts) {
+    if (victim.tune?.taken !== undefined) k *= victim.tune.taken;
+    const dealt = blow.attackerId >= 0 ? soldierById(ctx, blow.attackerId)?.tune?.dealt : undefined;
+    if (dealt !== undefined) k *= dealt;
+  }
   return scaled(blow, k);
 }

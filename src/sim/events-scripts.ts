@@ -1,0 +1,15 @@
+/**
+ * The events of scripts (M10 SC3: src/script/), part of the sim's event map (sim/events.ts: `SimEventMap` extends
+ * this — that file is as long as a module may be).
+ *
+ * APPEND-ONLY, as the map is: add new event types or new optional fields, never rename or remove.
+ */
+export interface ScriptEvents {
+  /**
+   * Words a script says (src/script/guest/chat.ts, `Player.tell`, `centerPrint`): `kind` — a line of chat ("chat"),
+   * words in the middle of the screen ("center"), a line of the feed ("feed") —, to the player of soldier `to` alone
+   * (-1: not one), else to team `team`'s (-1: everyone). An event of the tick, so a replay says it again; the client
+   * shows it (ui/script-words.ts). `script` is the script's id.
+   */
+  scriptSay: { script: string; kind: string; text: string; to: number; team: number };
+}

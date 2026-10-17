@@ -15,6 +15,7 @@
  * status, each scaled by its amount, exactly 1 with none; the damage path
  * asks how they scale a blow (`damageScale`: soaked and a current).
  */
+import type { SoldierTune, Tunable } from "../scripts/tune";
 import { noteDose } from "../assists";
 import { STATUSES } from "../content";
 import { mayWrite, type SimContext } from "../context";
@@ -111,7 +112,10 @@ export function statusMod(bearer: Readonly<StatusBearer>, key: keyof StatusMods)
     if (mod !== undefined) m *= 1 + (mod - 1) * Math.min(1, inst.amount);
   }
   const worn = armourOf(bearer)?.mods?.[key];
-  return worn === undefined ? m : m * worn;
+  const out = worn === undefined ? m : m * worn;
+  // A script's tuning of the bearer (sim/scripts/tune.ts): one product more, none when it has none.
+  const tuned = (bearer as Tunable).tune?.[key as keyof SoldierTune];
+  return tuned === undefined ? out : out * tuned;
 }
 
 /**

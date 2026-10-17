@@ -49,6 +49,9 @@ export interface Hands {
   readonly id: number;
   /** -1: a soldier's own hands; else the mount entity's id (its events carry it: the flash goes on its barrel). */
   readonly mountId: number;
+  // appended (M10 SC3: a script's tuning — sim/scripts/tune.ts)
+  /** How fast its reloads run (a status's or a tuning's `reload`: sim/items/reload.ts). Absent: 1. */
+  readonly reloadPace?: number;
 }
 
 /** Hands in the world: where they are and what they aim at. */
@@ -133,6 +136,7 @@ const scratch: Scratch = {
   soldier: null,
   steady: 1,
   pace: 1,
+  reloadPace: 1,
 };
 
 /** A soldier's own hands as a wielder: the one scratch object, filled from the soldier as it stands now. */
@@ -159,5 +163,6 @@ export function wielderOf(s: Soldier): Wielder {
   w.steady = steadiness(s) * statusMod(s, "accuracy");
   // ... and slow its hands (chilled), exactly 1 with none.
   w.pace = statusMod(s, "fireRate");
+  w.reloadPace = statusMod(s, "reload");
   return w;
 }

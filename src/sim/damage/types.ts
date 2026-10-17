@@ -163,6 +163,9 @@ export interface StatusMods {
   // appended (body armour: a heavy suit's slow hands — sim/items/switching.ts `equip`)
   /** How long raising what it switches to takes: × the item's `drawTime` (1.25: a quarter longer). */
   readonly draw?: number;
+  // appended (M10 SC3: a script's tuning — sim/scripts/tune.ts; no status has it yet)
+  /** How fast a reload runs (2: in half the time): sim/items/reload.ts `stepReload`. */
+  readonly reload?: number;
 }
 
 /** A lasting effect (content: STATUSES), ticked in the status phase. */
