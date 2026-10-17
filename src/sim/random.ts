@@ -14,6 +14,10 @@
  * - **cosmetic** (`state.rngCosmetic`: `cosmeticRandom`): what only looks
  *   different — a dropped gun's spin, the side a dead soldier's gun is flung to.
  *
+ * - **scripts** (`state.scripts.bags[id].rng`: `scriptRandom`): what a script draws (sim/scripts/env.ts) — a
+ *   stream for each script, seeded from the sim's seed and the script's id, so that one script's draws move
+ *   neither the others' nor the game's (appended, M10 SC2).
+ *
  * A new draw goes to the stream of what it decides; a bot module never draws
  * from the gameplay stream (tests/sim-rng-streams.test.ts).
  */
@@ -69,7 +73,7 @@ export function cosmeticRandom(holder: CosmeticDice): number {
 }
 
 /** The streams, by number. */
-export const STREAM = { Gameplay: 0, Bots: 1, Cosmetic: 2 } as const;
+export const STREAM = { Gameplay: 0, Bots: 1, Cosmetic: 2, Scripts: 3 } as const;
 
 /**
  * Where stream `stream` of a sim seeded `seed` starts. The bots' starts at the seed itself — where the one stream
@@ -129,3 +133,26 @@ export function spreadJitter(key: readonly number[] | undefined, jitterId: numbe
   }
   return (mix((l ^ Math.imul(r, 0x9e3779b1)) >>> 0) / 4294967296) * 2 - 1;
 }
+
+// appended (M10 SC2: a script's own dice — sim/scripts/env.ts)
+
+/** Who holds a script's stream (its bag in `state.scripts`). */
+export interface ScriptDice {
+  rng: number;
+}
+
+/** Next uniform number in [0, 1) of a script's stream, advancing `holder.rng`. */
+export function scriptRandom(holder: ScriptDice): number {
+  holder.rng = advance(holder.rng);
+  return drawn;
+}
+
+/** A word of `text` (FNV-1a, 32 bits): what a script's id seeds its stream with, and a script's content is known by. */
+export function textHash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** Where the stream of script `id` in a sim seeded `seed` starts: far from the game's streams and from every other script's. */
+export const scriptSeed = (seed: number, id: string): number => Math.floor(hash2(streamSeed(seed, STREAM.Scripts), textHash(id), 0x5c41) * 4294967296) >>> 0;

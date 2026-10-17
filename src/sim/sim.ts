@@ -80,6 +80,9 @@ import { PHASE, PHASES, type Phase } from "./world/entity";
 import { World } from "./world/world";
 import { cleanSalt } from "./random";
 import { itemOffered } from "./items/offered";
+import { ScriptSet } from "./scripts/host";
+import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
+import { askJoin, askSpawned } from "./hooks/life";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -178,6 +181,8 @@ export class Sim implements SimContext {
   readonly world: World;
   /** The hook lists (sim/hooks.ts): configuration, kept through `reset()`. */
   readonly hooks: SimHooks = createHooks();
+  /** The scripts attached (sim/scripts/host.ts): configuration, as the hooks they register; kept through `reset()`. */
+  readonly scripts: ScriptSet = new ScriptSet(this);
   /** The pings this tick's commands ask for (sim/pings.ts), in roster order (reused). */
   private readonly pingAsks: PingAsk[] = [];
   /**
@@ -231,6 +236,11 @@ export class Sim implements SimContext {
   /** The seed it was made with (a reset starts from it again). */
   get seed(): number {
     return this.seedValue;
+  }
+
+  /** A tick or an action is under way (what a script writes is taken now: sim/scripts/env.ts). */
+  get underWay(): boolean {
+    return this.hold > 0;
   }
 
   /** The mode's knobs it was made with (its `setup` gets them again on a reset). */
@@ -437,9 +447,11 @@ export class Sim implements SimContext {
     hearEvent(this, e);
     // A soldier who fires, throws or uses an item ends its spawn protection (sim/spawn-guard.ts).
     endGuardOn(this, e);
+    const stamp = this.nextStamp();
     this.outTypes.push(type);
     this.outPayloads.push(payload);
-    this.outStamps.push(this.nextStamp());
+    this.outStamps.push(stamp);
+    if (this.scripts.bus.listening) this.scripts.bus.heard(this.state, type, payload, stamp);
     if (this.hold === 0) this.deliver();
   }
 
@@ -483,12 +495,13 @@ export class Sim implements SimContext {
 
   /** A soldier joins (the `addSoldier` action): its id, or -1 for a team not in play. */
   private join(init: JoinInit): number {
-    const team = init.team;
-    if (!isTeam(this.state, team)) return -1;
+    if (!isTeam(this.state, init.team)) return -1;
+    const team = askJoin(this, this.hooks.join, init.name, init.isBot ?? false, init.team);
+    if (team === null) return -1;
     // Its team's members: their skins are dealt round.
     const mates = this.state.soldiers.filter((s) => s.team === team);
     // Made bare in its team's body, then dressed in its mode's loadout and put where its mode says (sim/teams/modes.ts).
-    const s = createSoldier(this.state.nextId++, { ...init, x: init.x ?? 0, y: init.y ?? 0, actor: init.actor ?? teamDef(this.state, team).actor }, this.state, []);
+    const s = createSoldier(this.state.nextId++, { ...init, team, x: init.x ?? 0, y: init.y ?? 0, actor: init.actor ?? teamDef(this.state, team).actor }, this.state, []);
     resetLoadout(this.state, s, loadoutFor(this, s));
     const spot = spawnFor(this, s, true) ?? { index: 0, spawn: this.map.data.spawns[0]! };
     s.x = init.x ?? spot.spawn.x;
@@ -500,6 +513,7 @@ export class Sim implements SimContext {
     // Protected for a while after it spawns (sim/spawn-guard.ts).
     guardAtSpawn(this, s);
     this.state.soldiers.push(s);
+    askSpawned(this, this.hooks.spawn, s, "join");
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     // What its mode gives one who joins (a mode of rounds: its first money, the freeze's hold).
     joinedMode(this, s);
@@ -622,6 +636,7 @@ export class Sim implements SimContext {
     // (Whoever was taken out while its player was away is not of the new match: sim/presence.ts.)
     delete this.state.bench;
     this.state.env = env;
+    restartScripts(this.state);
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
     if (retile) this.map.applyTiles(this.state.tiles);
@@ -684,6 +699,7 @@ export class Sim implements SimContext {
     const world = this.world;
     world.beginStep();
     try {
+      scriptsBegin(this); // (the scripts' turn as it begins, and as it ends: sim/scripts/phase.ts)
       // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down,
       // and nobody is at the controls of a vehicle or a drone.
       const frozen = isFrozen(this);
@@ -718,6 +734,8 @@ export class Sim implements SimContext {
       recordTrails(this);
       // Which guards are noticing each soldier, as the tick left their meters (sim/guards/noticed.ts): the noticed one's own to know.
       stepNoticed(this);
+      // The scripts' turn as it ends: the zones' crossings, the tick's events heard, the postStep hooks.
+      scriptsEnd(this, this.scripts.bus);
     } finally {
       world.endStep();
     }

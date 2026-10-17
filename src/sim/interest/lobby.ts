@@ -17,6 +17,7 @@
  */
 import type { SimWhole } from "../context";
 import { STATE_GROUPS, type FieldGroup } from "../field-groups";
+import { NOBODY_LOOKING, scriptsFor } from "../scripts/shown";
 import type { RosterRow, SimState } from "../state";
 import { modeById } from "../teams/modes";
 import { NO_TEAM } from "../types";
@@ -68,6 +69,10 @@ export function lobbyState(ctx: SimWhole, opened: Readonly<Knowledge>): SimState
         break;
       case "mode":
         out[key] = { id: st.mode.id, state: mode.project ? mode.project(st.mode.state, { team: NO_TEAM, all: false }, st) : st.mode.state };
+        break;
+      case "scripts":
+        // What scripts showed everyone (sim/scripts/shown.ts).
+        out[key] = st.scripts ? scriptsFor(st.scripts, NOBODY_LOOKING) : from[key];
         break;
       default:
         out[key] = groups[key] === "public" ? from[key] : nothing(from[key]);
