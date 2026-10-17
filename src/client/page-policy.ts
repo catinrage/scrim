@@ -26,8 +26,8 @@ export const PAGE_POLICY: readonly (readonly [directive: string, ...sources: str
   ["img-src", "'self'", "data:"],
   // The faces are inlined in the stylesheet as `data:` (the bundler does it: tests/ui-fonts.test.ts).
   ["font-src", "'self'", "data:"],
-  // Its own files (a replay), and a game server at any address: a player joins one by typing it (docs/plan D21).
-  ["connect-src", "'self'", "ws:", "wss:"],
+  // A game server's socket and hash-addressed map data, fetched over HTTP(S) from that same server (join/map-download.ts).
+  ["connect-src", "'self'", "ws:", "wss:", "http:", "https:"],
   // None is started today; one would be the bundle's own file.
   ["worker-src", "'self'"],
   ["object-src", "'none'"],

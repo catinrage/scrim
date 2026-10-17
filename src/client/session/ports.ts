@@ -60,7 +60,7 @@ export interface CurtainPort {
  * the ways on — or, its match shown, which side the player is to play for (the team pick: client/session/pick.ts).
  */
 export type JoinView =
-  | { readonly kind: "connecting"; readonly address: string; cancel(): void }
+  | { readonly kind: "connecting"; readonly address: string; readonly message?: string; cancel(): void }
   /** A game this page hosts is being started (client/join/host.ts). */
   | { readonly kind: "starting"; cancel(): void }
   | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null; /** The game was this page's own to host. */ readonly hosting?: boolean }

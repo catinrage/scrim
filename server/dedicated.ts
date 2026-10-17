@@ -80,7 +80,6 @@ import type { SeatView } from "../src/server/seat";
 import { Seating } from "../src/server/seating";
 import type { Seated } from "../src/server/server-options";
 import { contentHash } from "../src/sim/content";
-import { hashValue } from "../src/sim/hash";
 import { interestFilter } from "../src/sim/interest";
 import type { RuleValue } from "../src/sim/match-rules";
 import type { Sim } from "../src/sim/sim";
@@ -93,6 +92,7 @@ import { Bans, printed, RconGuard, runLine, TERMINAL, type AdminHost, type Calle
 import { RemoteConsole } from "./admin/remote";
 import type { ServerConfig } from "./config";
 import { oneLine } from "./log-line";
+import { MapDownload } from "./map-download";
 import { HOST_BACK_S, MatchClock } from "./match-clock";
 import { recipeOf, seatsFor } from "./match-make";
 import { ServerReplays, type ReplayDisk } from "./replays";
@@ -184,6 +184,7 @@ export class Dedicated implements AdminHost {
   private seating: Seating;
   private readonly content = contentHash();
   private mapHash = 0;
+  private mapFile!: MapDownload;
   /** Each client's link, by its seat. */
   private readonly links = new Map<SeatView, Link>();
   readonly settings: ServerSettings;
@@ -268,7 +269,8 @@ export class Dedicated implements AdminHost {
   /** A match of the mode, map, seats and rules as they stand, with its own seating; it is the match from now on. */
   private makeMatch(seed: number | undefined): MatchServer {
     const recipe = recipeOf(this.config, { mode: this.mode, map: this.map, seats: this.seatCounts, rules: this.rules, difficulty: this.current?.sim.rules.botDifficulty ?? this.config.difficulty, seed });
-    this.mapHash = hashValue(recipe.map);
+    this.mapFile = new MapDownload("def" in recipe.map ? recipe.map.def : recipe.map);
+    this.mapHash = this.mapFile.hash;
     // (The seats and the most players as they stand, whenever the seating asks.)
     const d = this;
     const seating = new Seating({
@@ -515,7 +517,12 @@ export class Dedicated implements AdminHost {
 
   private info(): ServerInfo {
     // (It records every match: a player may fetch the one it plays — `replays`.)
-    return { name: this.settings.name, mapHash: this.mapHash, players: this.seating.count, maxPlayers: this.settings.maxPlayers, ...(this.settings.cheats ? { cheats: true } : {}), replays: true };
+    return { name: this.settings.name, mapHash: this.mapHash, mapDownload: true, players: this.seating.count, maxPlayers: this.settings.maxPlayers, ...(this.settings.cheats ? { cheats: true } : {}), replays: true };
+  }
+
+  /** Map data for clients missing this exact version; served beside the socket, outside the sim tick. */
+  downloadMap(request: Request): Response | undefined {
+    return this.mapFile.answer(request, this.config.origins);
   }
 
   // ------------------------------------------------------------------ time

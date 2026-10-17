@@ -91,7 +91,7 @@ export function testServer(config: Readonly<Record<string, unknown>> = {}, host:
   if (made.errors.length > 0) throw new Error(made.errors.join("; "));
   const log: string[] = [];
   const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line) });
-  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, ...host, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
+  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, fetch: (req) => dedicated.downloadMap(req), ...host, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
   return {
     dedicated,
     host: h.host,

@@ -189,7 +189,7 @@ describe("the door, over a socket", () => {
     await expect(HeadlessClient.join(fake.url, "Ada")).rejects.toMatchObject({ failure: { kind: "version", title: "Different version", message: "The server and your game hold different content." } });
   });
 
-  test("nobody there, a server that goes away, a server that plays a map this game has not: each is said", async () => {
+  test("nobody there and a server that goes away are said; a missing map is downloaded before joining", async () => {
     const gone = testHost();
     gone.host.stop();
     await settle();
@@ -197,13 +197,10 @@ describe("the door, over a socket", () => {
     await expect(HeadlessClient.join("not an address", "Ada")).rejects.toMatchObject({ failure: { kind: "address" } });
     // A map this game does not have (the game's registry is asked: a test's own list has it not).
     const s = testServer();
-    const err = await HeadlessClient.join(s.url, "Ada", { env: { maps: [] } }).then(
-      () => null,
-      (e: unknown) => e as JoinError,
-    );
-    expect(err!.failure).toMatchObject({ kind: "version", title: "Different version" });
-    expect(err!.failure.message).toContain('"dust-yard", a map this game does not have');
-    await until(() => s.dedicated.match.clients === 0, "the refused client to be gone");
+    const downloaded = await HeadlessClient.join(s.url, "Visitor", { env: { maps: [] } });
+    expect(downloaded.match.map).toEqual(s.dedicated.match.sim.map.data.def);
+    downloaded.leave();
+    await until(() => s.dedicated.match.clients === 0, "the client to be gone");
     // The server shuts down under a client that plays: it is told why.
     const a = await joined(s, "Ada");
     s.dedicated.close({ code: CLOSE.Away, reason: "The server is shutting down" });

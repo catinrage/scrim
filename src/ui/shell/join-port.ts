@@ -26,6 +26,7 @@ export function joinPort(screen: Pick<JoinScreen, "show">, recent: Pick<RecentSe
             hear.joined(match);
           },
           failed: hear.failed,
+          progress: hear.progress,
         },
         env,
       ),

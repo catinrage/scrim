@@ -174,9 +174,10 @@ import type { StatePatch } from "./delta";
  * dropped — a state's `pending`. 11: replays fetched from the server — `tape`, and what a server says of itself:
  * `replays`. 12: a seat that outlives its link — a hello's `resume`, `hold` and `resumed`, a client's `resume` — and
  * watchers: a `ready` that watches, `watch`. 13: the team menu — a seated client's `team`, a refusal's `sides` to it
- * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.)
+ * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.
+ * 15: hash-addressed map downloads advertised in the server's hello.)
  */
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -367,6 +368,8 @@ export interface ServerInfo {
   readonly name: string;
   /** Its map's hash (sim/hash.ts `hashValue` of the map's definition): a client whose own copy differs holds another version of it. */
   readonly mapHash: number;
+  /** The exact map definition is served as JSON at /maps/<mapHash in hexadecimal>.json on this server's HTTP(S) origin. */
+  readonly mapDownload?: boolean;
   /** Players in it now, and at most. */
   readonly players: number;
   readonly maxPlayers: number;

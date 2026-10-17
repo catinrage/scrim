@@ -148,6 +148,7 @@ describe("the join screen's words", () => {
     const view: JoinView = { kind: "connecting", address: "my-host:4500", cancel: nothing };
     expect(joinView(view, 0)).toEqual({ note: "Join a server", title: "Connecting", text: "Asking my-host:4500 for its match.", answers: [{ id: "cancel", label: "Cancel" }], focus: 0 });
     expect(joinView(null, 0)).toBeNull();
+    expect(joinView({ ...view, message: "Downloading map: doghouse" }, 0)?.text).toBe("Downloading map: doghouse");
   });
 
   test("failed: what went wrong, why, and the ways on — the menu only where the page has one", () => {
