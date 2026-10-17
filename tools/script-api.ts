@@ -20,7 +20,7 @@ export const LIBRARY_FILE = join(GUEST, "library.gen.ts");
 export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
-const PUBLIC = ["types", "core", "events", "hooks", "players", "world", "match", "rules", "store", "timers", "chat"];
+const PUBLIC = ["types", "version", "core", "events", "hooks", "players", "world", "match", "rules", "store", "timers", "chat"];
 
 /** The guest library as JS text: one script, no imports. */
 export async function bundleLibrary(): Promise<string> {
@@ -37,7 +37,7 @@ export const libraryModule = (js: string): string =>
 function ambient(dts: string): string {
   return dts
     .split("\n")
-    .filter((line) => !/^import\b/.test(line) && line.trim() !== "export {};")
+    .filter((line) => !/^import\b/.test(line) && !/^export (type )?\{[^}]*\} from "\.\//.test(line) && line.trim() !== "export {};")
     .map((line) => line.replace(/^export declare /, "export ").replace(/^declare /, ""))
     .join("\n")
     .trim();

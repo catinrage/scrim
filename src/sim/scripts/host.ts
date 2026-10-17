@@ -40,6 +40,8 @@ export interface ScriptApi {
   writable(): boolean;
   /** A handler of its own, called by a `script` action's `call` (`name`, with the action's `args`): false — not done. */
   handle(name: string, fn: ScriptHandler): () => void;
+  /** Call `fn` when the script is taken off (whatever takes it off): what it registered elsewhere comes off with it. */
+  onDetach(fn: () => void): void;
 }
 
 /** A script's handler of a `script` action's call: its arguments (plain JSON); false: it did nothing. */
@@ -92,6 +94,11 @@ export interface ScriptSim extends SimContext {
   readonly hooks: SimHooks;
   /** A tick or an action is under way. */
   readonly underWay: boolean;
+  // appended (M10 SC3)
+  /** Its scripts (a host takes its own off: src/script/host/script.ts). */
+  readonly scripts: ScriptSet;
+  /** Take an action (a host records what is no part of a replay by itself: a stop by the wall clock). */
+  dispatch(action: SimAction): unknown;
 }
 
 /** A script's content hash as a ref has it. */
@@ -152,6 +159,7 @@ export class ScriptSet {
         own.set(name, fn);
         return keep(offs, () => void (own.get(name) === fn && own.delete(name)));
       },
+      onDetach: (fn) => void offs.push(fn),
     };
     this.attached.push({ ref, offs });
     this.attaching = true;

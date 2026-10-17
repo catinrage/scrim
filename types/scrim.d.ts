@@ -33,8 +33,10 @@ declare module "scrim" {
   /** A rule's value: a number, a switch, or a word. */
   export type RuleValue = number | boolean | string;
 
-  /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
+  /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
   export const API_VERSION = "1.0.0";
+
+  /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
   export const TICK_RATE = 64;
   /** The tick under way (the match's clock: it never goes back, but a restart starts it again). */

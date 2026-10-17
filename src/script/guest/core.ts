@@ -7,7 +7,7 @@ import * as smath from "../../core/smath";
 import { N } from "./_natives";
 
 /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
-export const API_VERSION = "1.0.0";
+export { API_VERSION } from "./version";
 
 /** Ticks a second: the match is stepped at this rate, always. */
 export const TICK_RATE = 64;

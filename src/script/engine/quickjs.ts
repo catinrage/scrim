@@ -26,7 +26,7 @@ export const ENGINE_VERSION = "quickjs-ng-wasm@0.32.0";
 /** A value that crosses the boundary. */
 export type GuestValue = number | string | boolean | null | undefined;
 /** A host function the guest may call (`__n.<name>`). */
-export type NativeFn = (...args: GuestValue[]) => GuestValue;
+export type NativeFn = (...args: GuestValue[]) => GuestValue | void;
 
 /** Why a call stopped: its budget, the wall clock's backstop, the memory cap, or the guest threw. */
 export type Stop = "budget" | "wall" | "memory" | "throw";
@@ -128,14 +128,14 @@ export class ScriptEngine {
   /** `fn` as `__n.<name>`. */
   native(name: string, fn: NativeFn): void {
     const vm = this.vm;
-    const h = vm.newFunction(name, (...args) => this.toHandle(fn(...args.map((a) => this.toValue(a)))));
+    const h = vm.newFunction(name, (...args) => this.toHandle(fn(...args.map((a) => this.toValue(a))) ?? undefined));
     vm.setProp(this.natives, name, h);
     h.dispose();
   }
 
   /** Run `code` as a script (the prelude, the API's library), under `interrupts`. Throws a `GuestError`. */
   evalScript(code: string, file: string, interrupts: number): void {
-    this.run(interrupts, undefined, () => this.vm.evalCode(code, file, { type: "global", strict: true }));
+    this.run(interrupts, undefined, () => this.vm.evalCode(code, file, { type: "global", strict: true }), true);
   }
 
   /**
@@ -148,18 +148,18 @@ export class ScriptEngine {
       const r = this.vm.evalCode(code, file, { type: "module" });
       if (r.error) return r;
       // A module's evaluation is a promise (top-level await): its jobs run now, under the same budget.
-      const state = this.vm.getPromiseState(r.value);
-      if (state.type === "pending") {
-        const jobs = this.rt.executePendingJobs();
-        if (jobs.error) {
-          r.value.dispose();
-          return { error: jobs.error };
-        }
+      const jobs = this.rt.executePendingJobs();
+      if (jobs.error) {
+        r.value.dispose();
+        return { error: jobs.error };
       }
       const done = this.vm.getPromiseState(r.value);
-      r.value.dispose();
-      if (done.type === "rejected") return { error: done.error };
-      if (done.type === "fulfilled") done.value.dispose();
+      if (done.type === "rejected") {
+        r.value.dispose();
+        return { error: done.error };
+      }
+      if (done.type === "fulfilled" && done.value !== r.value && done.value.alive) done.value.dispose();
+      if (r.value.alive) r.value.dispose();
       return { value: this.vm.undefined };
     });
   }
@@ -197,7 +197,7 @@ export class ScriptEngine {
   }
 
   /** Run `what` (the outermost call sets the budget), and turn its result or its error into a value or a GuestError. */
-  private run(interrupts: number, wallMs: number | undefined, what: () => { value?: QuickJSHandle; error?: QuickJSHandle }): GuestValue {
+  private run(interrupts: number, wallMs: number | undefined, what: () => { value?: QuickJSHandle; error?: QuickJSHandle }, discard = false): GuestValue {
     if (this.disposed) throw new GuestError("throw", "the script's engine is gone", "");
     const outer = this.depth === 0;
     if (outer) {
@@ -218,9 +218,12 @@ export class ScriptEngine {
       r.error.dispose();
       throw this.errorOf(e);
     }
-    const value = this.toValue(r.value!);
-    if (!isStatic(this.vm, r.value!)) r.value!.dispose();
-    return value;
+    const h = r.value!;
+    try {
+      return discard ? undefined : this.toValue(h);
+    } finally {
+      if (!isStatic(this.vm, h) && h.alive) h.dispose();
+    }
   }
 
   private errorOf(e: unknown): GuestError {

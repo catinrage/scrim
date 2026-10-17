@@ -1,0 +1,77 @@
+/**
+ * A script made ready to attach (M10 SC3): its engine created (src/script/engine/quickjs.ts), the host's natives put in
+ * it, the prelude (the deterministic environment) and the API's library (src/script/guest/library.gen.ts) run in it
+ * — all before the match is touched, since an engine is made asynchronously (the wasm). Attaching it then is
+ * synchronous: the module its setup runs is the script's code, its `import … from "scrim"` given the library's
+ * exports.
+ *
+ * The runtime a replay holds a script to is the engine's version, the API's, and the hash of the text the engine ran
+ * before the script (prelude and library): another of any of them may count interrupts otherwise.
+ */
+import { textHash } from "../../sim/random";
+import type { ScriptApi, ScriptModule } from "../../sim/scripts/host";
+import type { Json } from "../../sim/scripts/types";
+import { ENGINE_VERSION, ScriptEngine } from "../engine/quickjs";
+import { GUEST_LIBRARY } from "../guest/library.gen";
+import { PRELUDE } from "../guest/prelude";
+import { API_VERSION } from "../guest/version";
+import { Bridge } from "./bridge";
+import { matchNatives } from "./natives/match";
+import { ownNatives, type Registrar } from "./natives/own";
+import { soldierNatives } from "./natives/soldiers";
+import { worldNatives } from "./natives/world";
+import { budgetsOf, DEFAULT_MEMORY, DEFAULT_STACK, type HostOptions } from "./options";
+import { HostedScript, type ScriptCode } from "./script";
+
+/** The runtime every script of this build runs in (see the file's comment). */
+export const SCRIPT_RUNTIME = `${ENGINE_VERSION}+api@${API_VERSION}+${(textHash(PRELUDE + GUEST_LIBRARY) >>> 0).toString(16).padStart(8, "0")}`;
+
+/** What a script is handed as it is attached (its ref carries it: a replay hands it the same). */
+export interface ScriptInput {
+  /** Its saved store as the server keeps it. */
+  readonly saved?: Readonly<Record<string, Json>>;
+  /** Its own rules as the server set them (its console, server.cfg). */
+  readonly rules?: Readonly<Record<string, Json>>;
+}
+
+/** A script ready to attach. */
+export interface Prepared {
+  readonly hs: HostedScript;
+  readonly bridge: Bridge;
+  /** The module to attach, handed `input`. */
+  module(input?: ScriptInput): ScriptModule;
+}
+
+/** The module "scrim": the library's exports, by name. */
+const scrimModule = (names: readonly string[]): string => `const s = globalThis.scrim;\nexport default s;\nexport const { ${names.join(", ")} } = s;\n`;
+
+/** Make `code` ready (see the file's comment); `index` is its place among its host's scripts. Throws for a library that does not load. */
+export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions, index: number, reg: Registrar): Promise<Prepared> {
+  const engine = await ScriptEngine.create({ memory: o.memory ?? DEFAULT_MEMORY, stack: o.stack ?? DEFAULT_STACK, ...(o.clock ? { clock: o.clock } : {}) });
+  const hs = new HostedScript({ ...code, runtime: SCRIPT_RUNTIME }, engine, o, index);
+  const bridge = new Bridge(hs);
+  const natives = { ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
+  for (const [name, fn] of Object.entries(natives)) engine.native(name, fn);
+  const load = budgetsOf(o).load;
+  engine.evalScript(PRELUDE, "prelude.js", load);
+  engine.evalScript(GUEST_LIBRARY, "scrim.js", load);
+  const names = String(engine.call("exports", [], load)).split(",");
+  const scrim = scrimModule(names);
+  const modules = (name: string): string | null => (name === "scrim" ? scrim : (code.modules?.(name) ?? null));
+  const setup = (api: ScriptApi, input: ScriptInput | undefined): void => {
+    const bag = api.sim.state.scripts?.bags[hs.id];
+    // A fresh host part, its saved store as the server kept it (a part there already — a restart's — keeps its own).
+    if (bag && !bag.host) {
+      const part = hs.part();
+      part.saved = JSON.parse(JSON.stringify(input?.saved ?? {})) as Record<string, Json>;
+    }
+    hs.input = input ?? {};
+    bridge.begin();
+    hs.load(modules);
+  };
+  return {
+    hs,
+    bridge,
+    module: (input) => hs.module(input as Json | undefined, (api) => setup(api, input)),
+  };
+}
