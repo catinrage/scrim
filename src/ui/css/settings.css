@@ -179,19 +179,19 @@
   padding-top: 0.32em;
 }
 
+/* One grid for the whole list: the caps share a column, so the lines start together. */
 .settings-binds-list {
   display: grid;
-  gap: 0.36em;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.36em 0.9em;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .settings-bind {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.9em;
+  display: contents;
 }
 
 .settings-bind .settings-bind-key {
@@ -250,6 +250,7 @@
 }
 
 .settings-binds-none {
+  grid-column: 1 / -1;
   padding-top: 0.32em;
   font-size: 0.86em;
   font-weight: 300;

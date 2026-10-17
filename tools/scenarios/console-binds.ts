@@ -7,7 +7,7 @@
  *   SHOT_W=1920 SHOT_H=1080 bun tools/shot.ts console-binds [outDir]
  */
 import type { Page } from "playwright-core";
-import { fail, reopen, run, warmUp, type Scenarios } from "./common";
+import { asDesktop, fail, reopen, run, warmUp, type Scenarios } from "./common";
 import { settle } from "./ui-kit";
 
 const check = (ok: boolean, what: string): void => {
@@ -37,6 +37,8 @@ export const CONSOLE_BINDS_SCENARIOS: Scenarios = {
     check(later.filter((l) => l.includes("game.net_info")).length === shown, "K typed into the open console runs nothing");
 
     // On the main menu: the binds made in the console, the Controls tab lists them.
+    // (As the settings scenario opens it: the desktop app's menu, Settings two down.)
+    await asDesktop(page);
     await reopen(page, "menu=1");
     await run(page, "document.fonts.ready.then(() => true)");
     await run(page, "__scrim.debugStep(4)");
@@ -47,9 +49,17 @@ export const CONSOLE_BINDS_SCENARIOS: Scenarios = {
     await page.keyboard.press("KeyH");
     check((await run(page, "__scrim.ext.console.lines().length")) === lines, "on the main menu a bound key runs nothing");
     // (Play, Join a server, Settings: two down.)
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
+    await run(page, "__scrim.debugStep(9)");
+    await warmUp(page);
+    // (Settings by its place on this page's list: Join, Host and Replays come and go with what the page can do.)
+    for (let i = 0; i < 6 && !(await run(page, "__scrim.ext.shell.state().settings")); i++) {
+      await run(page, `__scrim.ext.shell.act("down")`);
+      if ((await run(page, "document.querySelector('#shell .is-focus')?.textContent ?? ''")) as string) await run(page, "void 0");
+      const at = (await run(page, "[...document.querySelectorAll('#shell .k-entry.is-focus .k-entry-label')].map((n) => n.textContent).join()")) as string;
+      if (at.includes("Settings")) await run(page, `__scrim.ext.shell.act("accept")`);
+    }
+    await run(page, "__scrim.debugStep(1)");
+    check((await run(page, "!!__scrim.ext.settings")) === true, "Settings opens from the menu");
     await run(page, `__scrim.ext.settings.go("controls")`);
     const row = (await run(page, `[...document.querySelectorAll('.settings-rows > [data-setting], .settings-rows > .settings-reset')].findIndex((n) => n.dataset.setting === "controls.binds")`)) as number;
     check(row >= 0, `the Controls tab has the console binds' row (${row})`);

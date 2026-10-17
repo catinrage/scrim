@@ -77,5 +77,5 @@ export const CONTROL_SETTINGS: readonly SettingDef[] = [
   choice("walk", { id: "controls.walk", tab: "controls", group: "Stance", label: "Walk", help: "Walk while the key is held, or the key switches walking on and off.", choices: HOLD }),
   ...BINDABLE.map((action) => binding(action, DEFAULT_BINDINGS[action], { id: bindId(action), tab: "controls", ...ROWS[action] })),
   // appended (console binds: CS's `bind f "say hi; spectate"`)
-  commandBinds({ id: BINDS_ID, tab: "controls", group: "Console binds", label: "Console binds", help: 'Keys that run a console line, once a press: bind <key> "<line>" in the console (lines apart by ;). × takes one away.' }),
+  commandBinds({ id: BINDS_ID, tab: "controls", group: "Console binds", label: "Keys and lines", help: 'Keys that run a console line, once a press: bind <key> "<line>" in the console (lines apart by ;). × takes one away.' }),
 ];
