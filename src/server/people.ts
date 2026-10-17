@@ -30,6 +30,7 @@ import { Holding } from "./holding";
 import type { Latency } from "./latency";
 import { Seat, watcherId } from "./seat";
 import type { Seated, ServerOptions } from "./server-options";
+import { askTeamChange, createServerHooks, type ServerHooks } from "./hooks";
 
 /**
  * A client that says nothing for this long has lost its link, whatever its socket says (ms): its seat is held from
@@ -54,6 +55,8 @@ export class People {
   readonly holding: Holding | null;
   /** Real time since those who watch until they may play were last asked for (s). */
   private asked = 0;
+  /** The server's own hook points (server/hooks.ts): a chat line, a command, a team change. */
+  readonly hooks: ServerHooks = createServerHooks();
 
   constructor(
     private readonly sim: Sim,
@@ -183,9 +186,12 @@ export class People {
       this.tellSides(seat, TOO_MANY);
       return false;
     }
-    const got: Seated = this.o.switched ? this.o.switched(seat, this.sim, side, watch) : { refused: NO_CHANGE };
+    // Its hooks may send it elsewhere, or refuse it (server/hooks.ts).
+    const to = askTeamChange(this.sim, this.hooks, seat.id, seat.soldier, side, watch);
+    if (typeof to === "string") return this.place(seat, { refused: to }, side, true);
+    const got: Seated = this.o.switched ? this.o.switched(seat, this.sim, to.side, to.watch) : { refused: NO_CHANGE };
     // (One that is to play once its mode lets it in is asked for again for the side it watches with: the one it chose.)
-    const later = typeof got !== "number" && "watches" in got && got.later === true ? got.watches : side;
+    const later = typeof got !== "number" && "watches" in got && got.later === true ? got.watches : to.side;
     return this.place(seat, got, later, true);
   }
 
