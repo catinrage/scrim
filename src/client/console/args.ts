@@ -20,6 +20,7 @@ import { teamDef } from "../../sim/teams/teams";
 import { familyOf } from "../../ui/give-picker";
 import { offeredIn } from "../../sim/items/offered";
 import { formatSetting, SETTINGS, settingById, type SettingDef } from "../config";
+import { aliasedSetting } from "../config/defs-rules";
 import { COMMANDS, offered, usageOf, type ArgDef, type ArgValue, type CommandDef } from "./defs";
 import type { ConsoleEnv, Standing } from "./env";
 import { BINDABLE_TOKENS, keyToken } from "./key-names";
@@ -100,6 +101,7 @@ export function valueCandidates(def: SettingDef): Candidate[] {
     case "key":
       return [...BINDABLE_TOKENS.map((t) => ({ value: t, hint: tokenLabel(t), help: "" })), { value: "none", hint: "", help: "No key at all." }, usual];
     case "text":
+    case "binds":
       return [usual];
   }
 }
@@ -166,6 +168,14 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
     read: (text) => (COMMANDS.has(text.toLowerCase()) || settingById(text.toLowerCase()) ? { value: text.toLowerCase() } : { error: `"${text}" is no command and no variable.` }),
     offer: (scope) => [...commandCandidates(scope), ...variableCandidates(scope)],
   },
+  /** A variable (a setting's id, or a rule's CS name: mp_forcecamera), offered where the player stands: its id. */
+  variable: {
+    read(text, scope) {
+      const def = settingById(text.toLowerCase()) ?? aliasedSetting(text.toLowerCase());
+      return def && variableOffered(def, scope.standing) ? { value: def.id } : { error: `"${text}" is no variable.` };
+    },
+    offer: (scope) => variableCandidates(scope),
+  },
   /** A value of the command's own setting (`CommandDef.setting`), as it is written: the setting reads it. */
   value: {
     read: (text) => ({ value: text }),
@@ -228,6 +238,11 @@ export const ARG_KINDS: Readonly<Record<string, ArgKind>> = {
       return hit ? { value: hit } : { error: `"${text}" is no action a key can be bound to.` };
     },
     offer: (scope) => BINDABLE.map((a) => ({ value: a, hint: settingById(bindingOf(a))?.label ?? "", help: formatSetting(SETTINGS.get(bindingOf(a)), scope.env.settings.get(bindingOf(a))) })),
+  },
+  /** What a key is bound to (`bind`): an action, or a console line — read as it is written; offered, the actions and the commands. */
+  bound: {
+    read: (text) => ({ value: text }),
+    offer: (scope, arg) => [...ARG_KINDS.action!.offer!(scope, arg), ...commandCandidates(scope)],
   },
   /** A key, a mouse button, a notch of the wheel or a gamepad's button, by name: its token. */
   key: {

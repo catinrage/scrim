@@ -27,14 +27,15 @@
  */
 import type { PreviewBus } from "../../audio/ui-bus";
 import { cleanBinding, slotsOf, tokenLabel } from "../../core/bindings";
+import { cleanBinds, readBinds } from "./command-binds";
 import { formatRule, ruleById } from "../../sim/match-rules";
 import { Registry, TEST_PREFIX } from "../../sim/registry";
 
-export type SettingType = "toggle" | "choice" | "range" | "key" | "text";
+export type SettingType = "toggle" | "choice" | "range" | "key" | "text" | "binds";
 /** The player's own preference, or a rule of the match (it travels as an action; a server's match has its own). */
 export type SettingScope = "player" | "match";
 export type ApplyKind = "field" | "page" | "bind" | "window" | "rule";
-/** What a setting holds: a toggle's boolean, a range's number, a choice's value, a binding's tokens, a line's text. */
+/** What a setting holds: a toggle's boolean, a range's number, a choice's value, a binding's tokens, a line's text, keys' console lines (command-binds.ts). */
 export type SettingValue = boolean | number | string;
 /** How a range's number is printed. */
 export type FormatKind = "percent" | "tiles" | "metres" | "hour" | "degrees" | "speed" | "number";
@@ -154,6 +155,8 @@ export function settingValue(def: SettingDef, raw: unknown): SettingValue | unde
     case "text":
       // As typed (a space at its end too: the line is being written), without what no line holds, and no longer than it may be.
       return typeof raw === "string" ? raw.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, def.maxLength ?? TEXT_MAX) : undefined;
+    case "binds":
+      return cleanBinds(raw);
   }
 }
 
@@ -169,7 +172,7 @@ export function parseSetting(def: SettingDef, text: string): SettingValue | unde
   if (def.type === "toggle") return YES.has(t.toLowerCase()) ? true : NO.has(t.toLowerCase()) ? false : undefined;
   if (def.type === "range") return t === "" ? undefined : settingValue(def, Number(t));
   if (def.type === "key") return settingValue(def, t);
-  if (def.type === "text") return settingValue(def, t);
+  if (def.type === "text" || def.type === "binds") return settingValue(def, t);
   const lower = t.toLowerCase();
   const hit = def.choices?.find((c) => String(c.value).toLowerCase() === lower) ?? def.choices?.find((c) => c.label.toLowerCase() === lower);
   return hit?.value;
@@ -217,6 +220,10 @@ export function formatSetting(def: SettingDef, value: SettingValue): string {
     }
     case "text":
       return String(value);
+    case "binds": {
+      const binds = readBinds(String(value));
+      return binds.length > 0 ? binds.map((b) => `${tokenLabel(b.token)}: ${b.line}`).join(" · ") : "None";
+    }
   }
 }
 
