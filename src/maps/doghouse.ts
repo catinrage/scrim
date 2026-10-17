@@ -1,6 +1,7 @@
 /** Doghouse: 32 isolated weapon cells above a symmetric, three-lane fighting yard. Rules live in the server script. */
 import { encodeMap, MapBuilder, rect } from "./builder";
-import type { MapDef } from "../sim/map-types";
+import { TILE_FLAG, type MapDef } from "../sim/map-types";
+import { doghouseDetails } from "./doghouse-details";
 
 export function buildDoghouse(): MapDef {
   const b = new MapBuilder(84, 76, 0xd096, "gravel");
@@ -14,8 +15,11 @@ export function buildDoghouse(): MapDef {
       b.ground(rect(x, y, 5, 5), "concrete");
       b.ring(rect(x, y, 5, 5), "tall", { wall: col < 8 ? "plaster" : "metal", trim: true });
       b.paint(rect(x + 1, y + 1, 3, 1), "paving");
+      b.paint(rect(x + 2, y + 2, 1, 1), "paving");
+      b.flag(rect(x + 2, y + 2, 1, 1), TILE_FLAG.Bay);
       b.spawn(col < 8 ? 0 : 1, x + 1, y + 2, 0);
       b.prop("sign", x + 2.5, y + 0.6, { label: String(row * 16 + col + 1).padStart(2, "0"), rot: Math.PI / 2 });
+      b.prop("bulkhead", x + 2.5, y + 1.05, { rot: Math.PI / 2, scale: 0.7 });
     }
   }
 
@@ -41,6 +45,7 @@ export function buildDoghouse(): MapDef {
   b.block(rect(40, 43, 4, 1), "low", { wall: "sandbag" });
   b.block(rect(40, 49, 4, 1), "low", { wall: "sandbag" });
   for (const x of [16, 68]) for (const y of [24, 68]) b.prop("barrel", x, y);
+  doghouseDetails(b);
   for (const x of [10, 74]) for (const y of [34, 46, 58]) b.waypoint(x, y);
   for (const x of [26, 42, 58]) for (const y of [34, 46, 58]) b.waypoint(x, y);
   b.entity("callout", 10, 46, 0, { name: "Doghouse entry 0", team: 0, w: 8, h: 26 });

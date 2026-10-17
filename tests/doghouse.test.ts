@@ -10,11 +10,13 @@ import { createMatch } from "../src/sim/recipe";
 import { playReplay, ReplayRecorder, type ReplayRecipe } from "../src/sim/replay";
 import { ScriptHost } from "../src/script/host/host";
 import { matchOf } from "../src/sim/teams/match";
+import { roomFor } from "../src/sim/respawn";
 import { example, hostOn, hostedMatch, NONE, run, source } from "./script-host-fixtures";
 
 const RECIPE: ReplayRecipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } };
 const CONTROL = source("test-control", `import { command, player, players } from "scrim";
   command("test.kill", (_who, ids) => { for (const id of ids) { const p = player(Number(id)); if (p) p.damage(10000); } });
+  command("test.arm", (_who, [id, gun, mag, reserve]) => { const p = player(Number(id)); if (p) { p.give(gun); p.ammo(gun, Number(mag), Number(reserve)); } });
   command("test.kill_all", () => { for (const p of players.alive()) p.damage(10000); });`);
 
 interface Cell { x: number; y: number; weapon: string; pickup: number }
@@ -44,11 +46,13 @@ describe("Doghouse", () => {
     for (const spawn of map.spawns) expect(flood(spawn.x, spawn.y).size).toBe(9);
     const entries = regionsOf(map, "callout").filter((r) => r.name.startsWith("Doghouse entry"));
     const arena = flood(entries[0]!.x, entries[0]!.y);
+    const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
     expect(arena.has(Math.floor(entries[1]!.y) * map.w + Math.floor(entries[1]!.x))).toBe(true);
     for (const entry of entries) for (let i = 0; i < 32; i++) {
       const x = entry.x + ((i % 4) - 1.5) * 2;
       const y = entry.y + (Math.floor(i / 4) - 3.5) * 3;
       expect(arena.has(Math.floor(y) * map.w + Math.floor(x))).toBe(true);
+      expect(roomFor(sim, x, y, -1)).toBe(true);
     }
   });
 
@@ -138,6 +142,31 @@ describe("Doghouse", () => {
     } finally { h.host.close(); }
   });
 
+  test("survivors keep both guns and their remaining ammo through the next round; the dead return with a knife", async () => {
+    const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
+    try {
+      run(h.sim, 150);
+      const survivor = h.sim.state.soldiers.find((s) => s.team === 0)!;
+      h.host.runCommand("test.arm", [String(survivor.id), "ak47", "7", "19"]);
+      h.host.runCommand("test.arm", [String(survivor.id), "usp-s", "4", "11"]);
+      run(h.sim, 1);
+      const guns = () => survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+      const before = guns();
+      const dead = h.sim.state.soldiers.filter((s) => s.team === 1);
+      h.host.runCommand("test.kill", dead.map((s) => String(s.id)));
+      run(h.sim, 67);
+      expect(dataOf(h.sim).round).toBe(2);
+      expect(peopleOf(h.sim)[String(survivor.id)]!.stage).toBe("cell");
+      expect(guns()).toEqual(before);
+      expect(dead.every((s) => s.items.length === 1 && s.items[0]!.def === "knife")).toBe(true);
+      run(h.sim, 100);
+      expect(dataOf(h.sim).phase).toBe("live");
+      expect(peopleOf(h.sim)[String(survivor.id)]!.stage).toBe("arena");
+      expect(guns()).toEqual(before);
+      expect(errorsOf(h)).toEqual([]);
+    } finally { h.host.close(); }
+  });
+
   test("human cells time out without blocking a round; no Space respawn and simultaneous elimination draws", async () => {
     const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
     for (const s of sim.state.soldiers) s.isBot = false;
@@ -156,5 +185,33 @@ describe("Doghouse", () => {
       expect(s.alive).toBe(false);
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
+  });
+
+  test("an armed human can keep guns by walking onto the pad or waiting, and can still choose a replacement with E", async () => {
+    for (const choice of ["walk", "wait", "swap"]) {
+      const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE, bots: [1, 1] });
+      for (const s of sim.state.soldiers) s.isBot = false;
+      const h = await hostOn(sim, [example("doghouse.ts"), CONTROL]);
+      try {
+        run(sim, 64 * 13);
+        const survivor = sim.state.soldiers.find((s) => s.team === 0)!;
+        h.host.runCommand("test.arm", [String(survivor.id), "ak47", "7", "19"]);
+        h.host.runCommand("test.arm", [String(survivor.id), "usp-s", "4", "11"]);
+        run(sim, 1);
+        const before = survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+        h.host.runCommand("test.kill", sim.state.soldiers.filter((s) => s.team === 1).map((s) => String(s.id)));
+        run(sim, 100);
+        const cell = cellsOf(sim)[peopleOf(sim)[String(survivor.id)]!.cell as number]!;
+        if (choice === "walk") sim.dispatch({ type: "teleport", id: survivor.id, x: cell.x + 1, y: cell.y });
+        else if (choice === "swap") sim.step(new Map([[survivor.id, { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: BUTTON.Use, slot: -1 }]]));
+        run(sim, choice === "wait" ? 64 * 13 : 2);
+        expect(peopleOf(sim)[String(survivor.id)]!.stage).toBe("arena");
+        if (choice === "swap") {
+          expect(survivor.items.some((i) => i.def === cell.weapon)).toBe(true);
+          expect(sim.state.entities.some((e) => e.id === cell.pickup && !e.dead)).toBe(false);
+        } else expect(survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }))).toEqual(before);
+        expect(errorsOf(h)).toEqual([]);
+      } finally { h.host.close(); }
+    }
   });
 });
