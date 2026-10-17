@@ -31,7 +31,7 @@ const changelevel: AdminRun = (c, [map, mode]) => {
   const to = String(map);
   const def = mapById(to);
   const m = mode === undefined ? host.mode : String(mode);
-  if (mode === undefined && !mapSuits(def, m)) return c.fail(`${modeById(m).name} is not played on ${def.name}: name the mode too (changelevel ${to} <mode>).`);
+  if (mode === undefined && !mapSuits(def, m, (host.scripts?.sources.length ?? 0) > 0)) return c.fail(`${modeById(m).name} is not played on ${def.name}: name the mode too (changelevel ${to} <mode>).`);
   const refused = host.changeLevel(to, m);
   if (refused) return c.fail(refused);
   c.say(`Changing to ${def.name}, ${modeById(m).name}: everyone joins it again.`);

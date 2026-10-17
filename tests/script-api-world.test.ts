@@ -25,6 +25,16 @@ describe("the world", () => {
     expect(out).toEqual({ id: "dust-yard", width: m.w, height: m.h, teams: 2, first: { x: m.spawns.find((s) => s.team === 0)!.x, y: m.spawns.find((s) => s.team === 0)!.y } });
   });
 
+  test("authored region geometry is available to a script as data", async () => {
+    const h = await hostedMatch({ ...RECIPE, map: "doghouse" }, [source("regions", `import { world, store } from "scrim"; store.set("entries", world.map().regions.filter((r) => r.name.startsWith("Doghouse entry")));`)]);
+    try {
+      expect(h.sim.state.scripts!.bags.regions!.data.entries).toEqual([
+        { kind: "callout", name: "Doghouse entry 0", team: 0, x: 10, y: 46, angle: 0, w: 8, h: 26, radius: 0 },
+        { kind: "callout", name: "Doghouse entry 1", team: 1, x: 74, y: 46, angle: 0, w: 8, h: 26, radius: 0 },
+      ]);
+    } finally { h.host.close(); }
+  });
+
   test("things: put down, found by kind and by place, moved, taken away; what cannot lie loose is refused", async () => {
     const { out, sim } = await probe(`
       const id = world.spawnItem("ak47", 10.5, 8.5); const e = world.entity(id);

@@ -142,7 +142,11 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
       const spawns: { x: number; y: number }[][] = [];
       for (const s of m.spawns) (spawns[s.team] ??= []).push({ x: s.x, y: s.y });
       const zones = REGION_KINDS.flatMap((kind) => regionsOf(m, kind).map((r) => `${kind}:${r.name !== "" ? r.name : r.index}`));
-      return JSON.stringify({ id: m.def.id, name: m.def.name, width: m.w, height: m.h, spawns: Array.from(spawns, (s) => s ?? []), zones });
+      const regions = REGION_KINDS.flatMap((kind) => {
+        const placements = m.entities.filter((p) => p.kind === kind);
+        return regionsOf(m, kind).map((r, i) => ({ kind, name: r.name, team: r.group, x: r.x, y: r.y, angle: placements[i]!.angle, w: r.halfLength * 2, h: r.halfWidth * 2, radius: r.radius }));
+      });
+      return JSON.stringify({ id: m.def.id, name: m.def.name, width: m.w, height: m.h, spawns: Array.from(spawns, (s) => s ?? []), zones, regions });
     },
   };
 }

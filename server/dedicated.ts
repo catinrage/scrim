@@ -664,7 +664,7 @@ export class Dedicated implements AdminHost {
     if (this.config.hosted && m.link !== true) return `${m.name} cannot be hosted yet: it is not made for more than one player.`;
     const def = MAPS.find((x) => x.id === map);
     if (!def) return `"${map}" is no map.`;
-    if (!mapSuits(def, mode)) return `${m.name} is not played on ${def.name}.`;
+    if (!mapSuits(def, mode, (this.o.scripts?.sources.length ?? 0) > 0)) return `${m.name} is not played on ${def.name}.`;
     const old = this.current;
     // Who was on which side: each player joins again, and is put back there (a while: server/match-clock.ts CARRY_S).
     const sides = new Map(old.joined.filter((s) => s.soldier >= 0 && old.sim.soldier(s.soldier)).map((s) => [`${this.addressOf(s)}\n${s.name ?? ""}`, homeOf(old.sim, old.sim.soldier(s.soldier)!)]));

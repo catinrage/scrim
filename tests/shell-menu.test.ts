@@ -158,7 +158,9 @@ describe("a match's setup", () => {
     const setup = defaultSetup(tdm());
     expect(setup).toEqual({ mode: "tdm", map: "dust-yard", bots: [2, 3], difficulty: "normal", hour: 18, weather: "clear" });
     const c = setupChoices();
-    expect(c.maps.map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
+    expect(c.maps.map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-") && m.modes?.length !== 0).map((m) => m.id));
+    // Sealed-cell maps need their server's script; an ordinary Play setup must not offer them alone.
+    expect(c.maps.some((m) => m.id === "doghouse")).toBe(false);
     expect(c.maps.some((m) => m.id === "test-yard")).toBe(false);
     expect(c.difficulties.map((d) => d.id)).toEqual(BOT_DIFFICULTIES.all.map((d) => d.id));
     expect(c.weathers.map((w) => w.name)).toEqual(["Clear", "Windy", "Mist", "Rain", "Storm", "Snow", "Blizzard"]);

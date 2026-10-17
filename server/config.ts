@@ -380,11 +380,13 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     else bad("mode", `a game mode (${Object.keys(modes()).join(", ")})`);
   }
   const def = modes()[mode]!;
+  const scripts = scriptsOf(from.scripts, args.script, bad);
   let map: MapDef = mapForMode(mode);
   if (from.map !== undefined) {
     const named = typeof from.map === "string" ? MAPS.find((m) => m.id === from.map) : undefined;
     if (!named) bad("map", `a map (${MAPS.map((m) => m.id).join(", ")})`);
-    else if (!mapSuits(named, mode)) errors.push(`map: ${def.name} is not played on "${named.id}"`);
+    // A scripted-only map (modes: []) is selected explicitly by a custom game's server preset.
+    else if (!mapSuits(named, mode, scripts.length > 0)) errors.push(`map: ${def.name} is not played on "${named.id}"`);
     else map = mapById(named.id);
   }
   // Seats a side: one count a team in play (a count for every side, or one for all of them). Nobody saying: the
@@ -536,7 +538,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     reconnectTime: Math.min(MAX_RECONNECT_S, seconds("reconnectTime")),
     ...replaysOf(from, bad),
     replaysPublic: flag("replaysPublic"),
-    scripts: scriptsOf(from.scripts, args.script, bad),
+    scripts,
   };
   return { config, errors };
 }

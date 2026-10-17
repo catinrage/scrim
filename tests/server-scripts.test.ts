@@ -83,6 +83,22 @@ describe("a server's scripts", () => {
     s.dedicated.close({ code: 1000, reason: "done" });
   });
 
+  test("a scripted-only map can restart through changelevel while its server hosts the game script", async () => {
+    const root = folder();
+    copyFileSync(join(EXAMPLES, "doghouse.ts"), join(root, "addons", "doghouse.ts"));
+    const s = await server(root, ["doghouse.ts"], { mode: "tdm", map: "doghouse", bots: "2v2" });
+    try {
+      await s.host.ready();
+      const before = s.sim();
+      s.dedicated.run("dh.ready_time 30");
+      s.dedicated.run("changelevel doghouse");
+      expect(s.sim() !== before).toBe(true);
+      expect(s.sim().map.data.def.id).toBe("doghouse");
+      expect(s.sim().scripts.has("doghouse")).toBe(true);
+      expect(s.host.ruleNow("dh.ready_time")).toBe(30);
+    } finally { s.dedicated.close({ code: 1000, reason: "done" }); }
+  });
+
   test("script.load while the match runs (an action of the match: its replay plays it), script.unload; saved stores are files beside it", async () => {
     const root = folder();
     const s = await server(root, ["tally.js"]);
