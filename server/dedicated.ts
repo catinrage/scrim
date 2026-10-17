@@ -97,6 +97,7 @@ import { HOST_BACK_S, MatchClock } from "./match-clock";
 import { recipeOf, seatsFor } from "./match-make";
 import { ServerReplays, type ReplayDisk } from "./replays";
 import { Sitting } from "./taping";
+import type { ScriptHost, ScriptSource } from "../src/script/host/host";
 
 export interface DedicatedOptions {
   /** A line of the server's log. */
@@ -128,6 +129,11 @@ export interface DedicatedOptions {
   readonly replayDisk?: (dir: string) => ReplayDisk;
   /** The host's clock as a date (a replay's). Absent: the system's. */
   readonly date?: () => Date;
+  // appended (M10 SC3: its scripts — server/scripts.ts)
+  /** Its scripts' host: attached to each match as it is made (absent: it runs none). */
+  readonly scripts?: ScriptHost;
+  /** The script file `name` (a bare name: from addons/ first), read and compiled (`script.load`). Absent: none is loaded so. */
+  readonly readScript?: (name: string) => ScriptSource;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -314,6 +320,8 @@ export class Dedicated implements AdminHost {
       seated: () => match.joined.filter((s) => !s.waiting && s.soldier >= 0).map((s) => this.playerKey(s)),
     });
     this.taping = sitting;
+    // Its scripts, attached as it is made — before its first tick, where they are ready (server/main.ts sees to it).
+    void this.o.scripts?.attachTo(match);
     match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
     this.seating = seating;
     return match;
@@ -713,5 +721,21 @@ export class Dedicated implements AdminHost {
     this.o.log(`closing: ${why.reason || "the match has ended"}`);
     this.taping.close();
     this.current.close(why);
+    // (Their saved stores written back, their engines let go.)
+    this.o.scripts?.close();
+  }
+
+  /** Its scripts' host (the console's `scripts`, a script's own commands and rules). */
+  get scripts(): ScriptHost | undefined {
+    return this.o.scripts;
+  }
+
+  /** `script.load`: the file read and compiled, then hosted from now on — in the match that runs and the next. */
+  async loadScript(name: string): Promise<string> {
+    const host = this.o.scripts;
+    if (!host || !this.o.readScript) return "This server loads no script.";
+    const source = this.o.readScript(name);
+    const loaded = await host.add(source);
+    return loaded ? `${source.id} (${source.file}) is loaded.` : `${source.id} is hosted from the next match on: it did not load into this one (the log says why).`;
   }
 }

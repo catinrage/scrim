@@ -41,6 +41,10 @@
  * (not a hosted game's: that is what the app asked for and nothing else).
  * `quit` stops it as Ctrl-C does.
  *
+ * **Its scripts** (M10: server/scripts.ts, src/script/): `--script=FILE` (again for more; `"scripts"` in server.json),
+ * a bare name looked for in `addons/` beside it first; its console loads more while it runs (`script.load`, a line of
+ * server.cfg too). Their saved stores are kept in `script-data/` beside it.
+ *
  * No DOM and no client code: what it imports of the game is the sim, the
  * maps, the net and the server modules.
  */
@@ -57,6 +61,8 @@ import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
 import { watchTerminal } from "./terminal";
 import { readCommandFile } from "./command-file";
+import { hostScripts, readScript, scriptPath } from "./scripts";
+import { lookup } from "../src/server/admin/defs";
 import { replayDisk } from "./replay-disk";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
@@ -115,6 +121,8 @@ async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
 
 const config = await readConfig(process.argv.slice(2));
 log(`Scrim server ${buildLabel(BUILD, true)}`);
+// Its scripts (server/scripts.ts): read, compiled and made ready before its first match, which has them from its first tick.
+const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null);
 /** A hosted game's clients are told its host ended it; a server's, that it is shutting down. */
 const BYE: Closing = config.hosted ? { code: CLOSE.HostEnded, reason: "The host ended the game" } : { code: CLOSE.Away, reason: "The server is shutting down" };
 const dedicated = new Dedicated(config, {
@@ -135,6 +143,9 @@ const dedicated = new Dedicated(config, {
   readFile: (name) => readCommandFile(process.cwd(), name),
   // Its replays: a folder beside it (`--replays`), of files whose names it makes (server/replay-disk.ts).
   replayDisk,
+  // Its scripts, and the way its console loads another (`script.load`).
+  scripts,
+  readScript: (name) => readScript(scriptPath(process.cwd(), name)),
 });
 const times = new TickTimes();
 const started = performance.now();

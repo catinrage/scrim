@@ -27,6 +27,7 @@ import { modes } from "../../src/sim/teams/modes";
 import { line, type AdminHost, type Caller, type Printer } from "./host";
 import { nearestName } from "./names";
 import { printVariable, setVariable } from "./variables";
+import { scriptNamed } from "./runs-scripts";
 
 /** An argument as its kind read it: a number, or a word (an id, a name, text). */
 export type AdminValue = number | string;
@@ -141,6 +142,8 @@ export function runLine(host: AdminHost, text: string, caller: Caller, print: Pr
   const [first, ...rest] = parsed.words;
   if (!first) return;
   const named = first.quoted ? null : lookup(first.text);
+  // (A script's own command or rule, where nothing built in has the name: server/admin/runs-scripts.ts.)
+  if (!named && !first.quoted && scriptNamed(c, host.scripts, first.text, rest)) return;
   if (!named) {
     const near = nearestName(first.text, caller.operator);
     return c.fail(`"${first.text}" is no command and no variable of the server.${near ? ` The nearest is ${near}.` : " help lists them."}`);

@@ -11,8 +11,8 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { scriptIdOf, type ScriptSource } from "../src/script/host/host";
-import type { SavedStores } from "../src/script/host/options";
+import { ScriptHost, scriptIdOf, type ScriptSource } from "../src/script/host/host";
+import type { SavedStores, ScriptReport } from "../src/script/host/options";
 import type { Json } from "../src/sim/scripts/types";
 
 /** The folder of addons beside the server, and of the scripts' saved stores. */
@@ -81,4 +81,29 @@ export function fileStores(dir: string, log: (line: string) => void = () => {}):
       }
     },
   };
+}
+
+/** The scripts' reports as the server's log has them: "script gun-game: …". */
+export const reportLine = (r: ScriptReport): string => `script ${r.script}: ${r.level === "info" ? "" : `${r.level}: `}${r.text}`;
+
+/**
+ * The host of a server's scripts (server/main.ts): those `config` names, read from `root` (a bare name from its
+ * addons/ first), their saved stores in script-data/ beside it, their reports in its log, the wall clock's backstop
+ * on, a name of the console's own refused (`taken`). A script that cannot be read is said in the log and left out.
+ * Its first match's engines are made before it answers: they are attached as that match is made, at its tick 0.
+ */
+export async function hostScripts(names: readonly string[], log: (line: string) => void, taken: (name: string) => boolean, root = process.cwd()): Promise<ScriptHost> {
+  const sources: ScriptSource[] = [];
+  for (const name of names) {
+    try {
+      const s = readScript(scriptPath(root, name));
+      if (sources.some((o) => o.id === s.id)) log(`script ${name}: another script is called ${s.id} — left out`);
+      else sources.push(s);
+    } catch (e) {
+      log(`script ${name}: ${e instanceof Error ? e.message : String(e)} — left out`);
+    }
+  }
+  const host = new ScriptHost(sources, { report: (r) => log(reportLine(r)), saved: fileStores(join(root, SCRIPT_DATA_DIR), log), clock: () => performance.now() }, taken);
+  await host.ready();
+  return host;
 }

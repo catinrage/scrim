@@ -89,3 +89,22 @@ mp_roundtime 1.92
 bot_quota 10
 bot_difficulty hard
 ```
+
+## Scripts
+
+A server runs scripts (TypeScript or JavaScript, written against `types/scrim.d.ts`: `import { on, hook, players }
+from "scrim"`) on its matches, in an engine of their own each (QuickJS in WebAssembly): server-side only, inside the
+match's tick, deterministic — a match with scripts replays exactly, its replay carrying each script's code.
+
+- **Which**: `--script=FILE` (again for more), `"scripts": ["gun-game.ts"]` in `server.json`, and `script.load FILE`
+  at its console while it runs (a line of `server.cfg` too). A bare name is looked for in `addons/` beside the server
+  first. `examples/scripts/` has two to start from: gun game, one in the chamber.
+- **Its console**: `scripts` lists them (running, or why stopped; their failures, commands and rules),
+  `script.unload <id>` takes one off. A script's own commands (`command("gg.reset", …)`) and rules
+  (`defineRule("gg.levels", …)`) are the console's too: `gg.levels 5`, in `server.cfg` as well — set for the match
+  that runs and kept for the next. Chat commands (`command("!level", …)`) are a player's: `!level` in chat.
+- **Its log**: what a script says (`log`, `console.log`), and every failure with its file and line.
+- **A bad script** — one that throws, or runs past its budget (counted in the engine's interrupts: the same in a
+  replay) — changes nothing that time; after five it is stopped and the match goes on without it. One that runs out of
+  its memory (32 MB) is stopped at once.
+- **Saved stores** (a script's `saved`, kept across matches) are files in `script-data/` beside the server.
