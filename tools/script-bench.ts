@@ -23,7 +23,9 @@ const mode = args[2] ?? "tdm";
 const side = Number(args[3] ?? 32);
 const files = args.slice(4);
 const scripts = files.length > 0 ? files : [`${import.meta.dir}/../examples/scripts/gun-game.ts`];
-const recipe: MatchRecipe = { mode, map: mapById(map), bots: mode === "dm" ? [side * 2] : [side, side], seed: 0x64b0, modeOptions: { scoreLimit: 0, timeLimit: 0 } };
+const bots = mode === "dm" ? [side * 2] : [side, side];
+// (No limit of score or time: the match plays on for as long as it is timed.)
+const recipe: MatchRecipe = { mode, map: mapById(map), bots, seed: 0x64b0, options: { modeOptions: { scoreLimit: 0, timeLimit: 0 } } };
 const WARM = TICK_RATE * 2;
 
 /** Time spent inside the engines' calls (ms): every outermost call, wrapped. */
@@ -54,7 +56,7 @@ function timed(label: string, sim: Sim): void {
   const warm = times.slice(WARM).sort((a, b) => a - b);
   const mean = warm.reduce((a, b) => a + b, 0) / warm.length;
   const pct = (p: number): string => warm[Math.min(warm.length - 1, Math.floor(p * warm.length))]!.toFixed(2);
-  process.stdout.write(`${label}: ${mode} ${map} ${recipe.bots.join("v")}, ${seconds} s — tick mean ${mean.toFixed(2)} ms, p50 ${pct(0.5)}, p95 ${pct(0.95)}, p99 ${pct(0.99)}, max ${pct(1)}; inside scripts ${scripted.toFixed(3)} ms a tick\n`);
+  process.stdout.write(`${label}: ${mode} ${map} ${bots.join("v")}, ${seconds} s — tick mean ${mean.toFixed(2)} ms, p50 ${pct(0.5)}, p95 ${pct(0.95)}, p99 ${pct(0.99)}, max ${pct(1)}; inside scripts ${scripted.toFixed(3)} ms a tick\n`);
 }
 
 timed("no script", createMatch(recipe).sim);
