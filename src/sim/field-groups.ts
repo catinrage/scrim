@@ -64,6 +64,7 @@ import type { DecoyEntity } from "./decoys/types";
 import type { ForceEntity } from "./forces/held";
 import type { EmplacementEntity, MountState } from "./seats/types";
 import { clonePlain } from "./snapshot";
+import { scriptsFor, type ScriptsLooking } from "./scripts/shown";
 import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
@@ -275,6 +276,7 @@ export const STATE_GROUPS = {
   bench: S, // the bodies taken out while their players are away (sim/presence.ts): nobody's to see
   watchers: P, // who watches: on the roster, as watchers
   salt: S, // the spread's key (sim/random.ts spreadJitter): what keeps where a round goes from a client
+  scripts: P, // scripts' part (sim/scripts/types.ts): cut key by key for each player — a key no script showed is the server's (sim/scripts/shown.ts)
 } as const satisfies Groups<SimState>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
@@ -614,6 +616,9 @@ export function entityUnchanged(e: Readonly<Entity>, copy: Readonly<Entity>, gro
   return n === 0;
 }
 
+/** A look at scripts' part by `groups` alone: every soldier and entity known by them (sim/scripts/shown.ts). */
+const groupsLooking = (groups: number): ScriptsLooking => ({ soldierGroups: () => groups, knowsEntity: () => has(groups, "presence") });
+
 /** The state as the `groups` given may know it: a copy, sharing nothing with it, of those fields alone. */
 export function projectState(state: Readonly<SimState>, groups: number): Partial<SimState> {
   const out: Record<string, unknown> = {};
@@ -623,6 +628,7 @@ export function projectState(state: Readonly<SimState>, groups: number): Partial
     const g = Object.hasOwn(table, k) ? table[k]! : "server";
     if (!has(groups, g)) continue;
     if (k === "soldiers") out[k] = state.soldiers.map((s) => projectSoldier(s, groups));
+    else if (k === "scripts" && state.scripts && !has(groups, "server")) out[k] = scriptsFor(state.scripts, groupsLooking(groups));
     else if (k === "entities") out[k] = state.entities.map((e) => projectEntity(e, groups)).filter((e) => e !== null);
     else out[k] = clonePlain(from[k]);
   }

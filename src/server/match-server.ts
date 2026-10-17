@@ -86,6 +86,7 @@ import type { Judging } from "./policy";
 import { isRecord } from "./checks";
 import { consoleLine, queue, watchAs } from "./hearing";
 import { consoleChat, relay } from "./chat";
+import type { ServerHooks } from "./hooks";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
 import { People } from "./people";
@@ -133,6 +134,8 @@ export class MatchServer {
   private readonly clock: FixedStep;
   /** Who is in it: the seats, and what becomes of one as its client comes, drops, comes back, watches or leaves (server/people.ts). */
   private readonly people: People;
+  /** The server's own hook points (server/hooks.ts): chat, commands, team changes. The sim's are `sim.hooks`. */
+  get hooks(): ServerHooks { return this.people.hooks; }
   private readonly seats: Set<Seat>;
   private readonly filter: ShareFilter;
   private readonly left: ServerOptions["left"];
@@ -634,7 +637,7 @@ export class MatchServer {
     }
     // Chat (server/chat.ts): relayed to whoever may hear it — real time, nothing of the match's (not while a replay plays).
     else if (message.t === "chat" && this.playing === null) {
-      const said = relay(seat, message, { seats: this.seats, state: this.sim.state, now: this.clockMs, send: (to, line) => to.end.send({ ...line, n: ++to.sent }) });
+      const said = relay(seat, message, { seats: this.seats, state: this.sim.state, now: this.clockMs, send: (to, line) => to.end.send({ ...line, n: ++to.sent }), sim: this.sim, hooks: this.hooks });
       if (said) this.chatted?.(seat, said);
     }
     return false;

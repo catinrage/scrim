@@ -20,6 +20,8 @@ import type { SimState } from "../sim/state";
 import { teamRelation } from "../sim/teams/teams";
 import { REL } from "../sim/teams/types";
 import type { Seat } from "./seat";
+import type { Sim } from "../sim/sim";
+import { askChat, askCommand, type ServerHooks } from "./hooks";
 
 /** The longest text a client's line may come with (characters): more is no line of chat at all, not one cut short. */
 export const CHAT_RAW_MOST = CHAT_TEXT_MOST * 4;
@@ -88,6 +90,29 @@ export interface Relaying {
   readonly now: number;
   /** Send a client a line (the server numbers it). */
   readonly send: (seat: Seat, line: Omit<ChatMessage, "n">) => void;
+  // appended (M10 SC2: server/hooks.ts)
+  /** The match, and the server's hooks a line is put to (absent: none). */
+  readonly sim?: Sim;
+  readonly hooks?: ServerHooks;
+}
+
+/** A line the server says to one client alone (a flood's notice, a command's reply). */
+const notice = (text: string): Omit<ChatMessage, "n"> => ({ t: "chat", from: "notice", name: "", side: -1, text });
+
+/**
+ * `text` (to the side alone: `team`) as the server's hooks leave it (server/hooks.ts): a command's reply sent to its
+ * speaker, the line itself changed — or null: nobody hears it.
+ */
+function hooked(seat: Seat, text: string, team: boolean, o: Relaying): { readonly text: string; readonly team: boolean } | null {
+  if (!o.sim || !o.hooks) return { text, team };
+  const who = { seatId: seat.id, soldierId: seat.soldier, name: nameOf(seat, o.state) };
+  const command = askCommand(o.sim, o.hooks, who, text);
+  const reply = command ? cleanChat(command.reply) : null;
+  if (reply) o.send(seat, notice(reply));
+  if (command && !command.show) return null;
+  const p = askChat(o.sim, o.hooks, { ...who, text, team });
+  const said = p ? cleanChat(p.text) : null;
+  return p && said !== null ? { text: said, team: p.team } : null;
 }
 
 /**
@@ -98,19 +123,21 @@ export function relay(seat: Seat, message: ChatRequest, o: Relaying): Omit<ChatM
   const text = cleanChat(message.text);
   if (text === null || seat.waiting) return null;
   if (!seat.chat.take(o.now)) {
-    if (!seat.chatDropped) o.send(seat, { t: "chat", from: "notice", name: "", side: -1, text: CHAT_FLOOD });
+    if (!seat.chatDropped) o.send(seat, notice(CHAT_FLOOD));
     seat.chatDropped = true;
     return null;
   }
   seat.chatDropped = false;
-  const team = message.team === true;
+  const said = hooked(seat, text, message.team === true, o);
+  if (!said) return null;
+  const team = said.team;
   const from = standingOf(seat, o.state);
   const line: Omit<ChatMessage, "n"> = {
     t: "chat",
     from: "player",
     name: nameOf(seat, o.state),
     side: from.side,
-    text,
+    text: said.text,
     ...(team ? { team: true as const } : {}),
     ...(from.spec ? { spec: true as const } : !from.living ? { dead: true as const } : {}),
   };

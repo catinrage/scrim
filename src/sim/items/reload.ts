@@ -24,6 +24,7 @@ import { scopeTo } from "./zoom";
 import type { ReloadStage, SimRules, Soldier } from "../state";
 import { wieldedDef, type ItemInstance } from "./inventory";
 import { TICK_DT } from "../types";
+import { askReload } from "../hooks/items";
 
 /** Magazine reload stages and their share of the reload time, in order: every magazine's unless it names its own. */
 export const MAG_STAGES: readonly (readonly [ReloadStage, number])[] = [
@@ -72,6 +73,8 @@ export function canReload(item: ItemInstance | null, ammo: AmmoUse | undefined, 
 
 /** Begin reloading `def` (`item`: what is loaded — a part-spent en-bloc clip in it is thrown out first: ./clip.ts). */
 export function startReload(ctx: SimContext, w: Hands, def: ItemDef, item?: ItemInstance | null): void {
+  // Its hooks may keep it from starting (sim/hooks/items.ts).
+  if (ctx.hooks.reload.size > 0 && !askReload(ctx, ctx.hooks.reload, w.id, def.id, item?.uid ?? -1, item?.mag ?? 0, item?.reserve ?? 0)) return;
   scopeTo(ctx, w, 0);
   w.hands.reloadStage = "start";
   w.hands.reloadTimer = stageDuration(reloadOf(def), "start");
