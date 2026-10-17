@@ -1,5 +1,7 @@
 # Scrim
 
+![Scrim's main menu](docs/media/main-menu.png)
+
 *Formerly Echo Strike.* A top-down tactical shooter in the spirit of CS2D, drawn the way Sonic Sense is drawn: the same
 overhead perspective camera, walls rising in 3D, procedural materials and characters, real-time light and shadow, and
 cinematic post-processing.
