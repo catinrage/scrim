@@ -204,7 +204,7 @@ const ITEM_LOOKS: readonly ItemLook[] = [
     // A beam (its Fire is one, a tick a press): nothing out of its head but the bolt, which its lightning draws.
     fire: "beam",
     elements: { lightning: STORM_LIGHTNING },
-    sound: { draw: "rifle", clatter: 0.9 },
+    sound: { draw: "rifle", clatter: 0.9, handling: "storm-staff" },
     icon: "stormcaller-staff",
     short: "Storm",
   },

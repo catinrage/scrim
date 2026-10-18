@@ -47,6 +47,17 @@ const SPINNER: ItemDef = { ...ITEMS.get("carbine"), id: "test-hud-spin", name: "
 withTestDefs(ITEMS, HEAVY, BANDAGE, HOT, CELL, SPINNER);
 
 describe("HUD view model", () => {
+  test("self-recharging magical weapons show charges and a recharge hint", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5, 4);
+    sim.give(s.id, "stormcaller-staff");
+    const item = s.items.find((it) => it.def === "stormcaller-staff")!;
+    s.hand = item.uid;
+    item.mag = 1;
+    const m = hudModel(s, sim.rules);
+    expect(m).toMatchObject({ regenerating: true, mag: 1, magSize: 3, reserve: 0 });
+    expect(ammoHint(m)).toBe("Recharging automatically");
+  });
   test("a fresh carbine: 30 │ 90, health 100, no armour, carbine selected, nothing to hint", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);

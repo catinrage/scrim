@@ -63,12 +63,12 @@ export function watchPlace(sim: Sim, side: unknown): Seated {
  * watching with that side until the mode lets it in; refused where the pick refuses.
  */
 export function playPlace(seating: Seating, seat: SeatView, sim: Sim, side: unknown): Seated {
-  if (comesLate(sim)) {
+  if (comesLate(sim) && sim.state.rules.joinInProgress !== false) {
     const team = seating.sideOf(sim, side);
     if (team === null) return { refused: NO_ROOM };
     return typeof team === "number" ? { watches: team, later: true } : { refused: team.message };
   }
-  const got = seating.join(sim, seat.id, seat.name ?? "", side);
+  const got = seating.join(sim, seat.id, seat.name ?? "", side, sim.state.rules.joinInProgress === false);
   if (!got) return { refused: NO_ROOM };
   return got.refused !== undefined ? { refused: got.message } : got.soldier;
 }

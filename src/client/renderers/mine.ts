@@ -70,7 +70,7 @@ export function mineRenderer(): EntityRenderer<Known<MineEntity>> {
       if (!me) return true;
       side.id = m.owner;
       side.team = m.team;
-      return friendly(ctx.sim.state, me, side) || knows(m, me.team);
+      return friendly(ctx.sim.state, me, side) || (def.hidden.untilTriggered ? m.fuse >= 0 : knows(m, me.team));
     },
     draw(ctx, frame, m, pose, out, cam) {
       const look = MINE_LOOKS.find(m.def);
@@ -89,13 +89,13 @@ export function mineRenderer(): EntityRenderer<Known<MineEntity>> {
       place.pitch = leap.t > 0 ? Math.sin(leap.t * 9) * 0.5 * leap.t : 0;
       place.roll = leap.t > 0 ? leap.t * 4.2 : 0;
       place.scale = look.scale;
-      ANIM[1] = ledOn(m, trips.has(m.id), armed.get(m.id), time) ? 1 : 0;
+      ANIM[1] = m.fuse >= 0 ? 4 : ledOn(m, trips.has(m.id), armed.get(m.id), time) ? 1 : 0;
       place.baseX = pose.x;
       place.baseY = pose.y;
       place.floor = wall ? m.z : ground;
       place.shadow = wall ? 0 : 0.18 + 0.2 * Math.min(1, leap.lift);
       drawModel(out, cam, modelRow(look.model), place, wall ? ORDER.wall : ORDER.floor);
-      if (!wall && leap.t === 0) drawRing(ctx, m, look, ground, time);
+      if (!wall && (leap.t === 0 || m.fuse >= 0)) drawRing(ctx, m, look, ground, time);
       if (def.trigger.kind === "beam" && m.armIn <= 0 && m.beam > 0) drawBeam(ctx, m, look, time);
     },
     forget(id) {
@@ -144,7 +144,11 @@ function drawRing(ctx: ClientContext, m: Known<MineEntity>, look: MineLook, grou
   ring.y = m.y;
   ring.z = ground + 0.03;
   ring.size = look.ring;
-  if (own) {
+  if (m.fuse >= 0) {
+    RING[0] = 5; RING[1] = 1.2; RING[2] = 0.12;
+    ring.size *= 1.6;
+    ring.alpha = 1;
+  } else if (own) {
     const c = teamRing(ctx.sim.state, m.team) ?? [0.6, 0.6, 0.6];
     RING[0] = c[0] * 0.9 + 0.08;
     RING[1] = c[1] * 0.9 + 0.08;

@@ -313,6 +313,8 @@ export interface ShotVoice {
 
 /** What it sounds like (audio/cues.ts places the cues, the synth-*.ts recipes read this). */
 export interface SoundLook {
+  /** Recorded pickup/drop family; absent: the item's category or content tags choose a shared family. */
+  readonly handling?: "weapon" | "gear" | "armour-light" | "armour-heavy" | "arcane" | "drone" | "storm-staff";
   /** Its shot (guns). */
   readonly shot?: ShotVoice;
   /**

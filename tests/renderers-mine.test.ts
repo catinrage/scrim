@@ -63,10 +63,12 @@ describe("the mine renderer", () => {
     expect(stats().drawn.mine).toBe(1);
   });
 
-  test("an enemy's hidden mine is not drawn until the local player's team knows it; then it is, with a warning ring", () => {
+  test("an enemy's ground mine stays hidden even if spotted, then glows as it triggers", () => {
     const { h, m } = planted("ap-mine", 10.5, 4.5, { enemy: true });
     expect(modelsAt(h.build().entities, m.x, m.y)).toHaveLength(0);
     m.seen |= teamBit(0);
+    expect(modelsAt(h.build().entities, m.x, m.y)).toHaveLength(0);
+    m.fuse = 0.25;
     const view = h.build();
     expect(modelsAt(view.entities, m.x, m.y)).toHaveLength(1);
     expect(glows(view, GLOW_KIND.Ring)).toBe(1);

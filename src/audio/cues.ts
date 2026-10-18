@@ -25,7 +25,7 @@ import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
 import { reloadSounds } from "./reload-sounds";
-import { PROJECTILES } from "../sim/content";
+import { MINES, PROJECTILES } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
@@ -363,8 +363,10 @@ const HANDLERS: Handlers = {
     out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "arm", local: e.owner === w.localId, gain: e.owner === w.localId ? 0.8 : 1 }));
   },
   mineTrip(e, _w, out) {
+    const warning = MINES.find(e.def)?.hidden?.untilTriggered;
+    if (warning) out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "pressure", amount: e.delay }));
     if (e.bound > 0) out.push(cue("minePop", e.x, e.y, { z: e.z, weapon: e.item, echo: true }));
-    else out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "click" }));
+    else if (!warning) out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "click" }));
   },
   mineHit(e, w, out) {
     out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.source, variant: "hit", local: e.attackerId === w.localId }));

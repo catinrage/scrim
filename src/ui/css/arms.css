@@ -2,6 +2,8 @@
 /* Bottom right: the key strip, magazine │ reserve, the weapon, the reload bar, the belts' chips (split from hud.css). */
 
 /* Keys, magazine │ reserve, weapon, belts */
+.ammo[data-kind="charges"] .ammo-rule { display: none; }
+
 .hud-arms {
   right: var(--gutter);
   display: flex;

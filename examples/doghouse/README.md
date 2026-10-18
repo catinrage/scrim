@@ -10,8 +10,9 @@ dropped weapons and exchange gear with E/G. Firing and damage stop until the nex
 of the break, including ammunition, carries into the next round. Dead players return with a knife and a new draw.
 
 Dead players spectate living players: mouse buttons cycle players, Space switches to free camera. No mid-round
-respawns. Joining or changing teams during a fight puts you in the spectator view for your chosen team; you
-enter the next round automatically. A lone side can explore while waiting for an opponent.
+respawns. Joining or changing teams during a fight adds you to that team's roster as dead, without counting a
+death, and opens its dead-player spectator view. You enter the next round automatically. A lone side can explore
+while waiting for an opponent.
 
 If you kept weapons, walk onto the yellow pad to enter with them, or press E nearby to swap for the cell's draw.
 An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena, receiving their
@@ -43,6 +44,11 @@ Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and ru
 `joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
 Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
 
+Bot console commands: `bot_add` chooses the smaller team; `bot_add 1` or `bot_add 2` chooses a side.
+`bot_remove` removes the newest bot, `bot_remove "Name"` removes that bot, and `bot_remove all` clears bots.
+`bot_kick` is another spelling. Locally hosted matches allow their host; dedicated servers require their
+operator (set `SCRIM_ADMIN_TOKEN` on the server, then join with `&admin=TOKEN`).
+
 Round results play a short signal and a bundled spoken announcement for the winning side (or a draw), including
 while spectating. All result announcements use the ElevenLabs voice from the flow recorded by `announcer.json`.
 The clips sound through a tactical radio, with narrow voice filtering, light static and short transmission clicks.
@@ -51,3 +57,11 @@ to a speech service.
 
 Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
 stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.
+
+Pickup/drop foley is bundled from ElevenLabs: shared weapon, gadget, light/heavy armour and magical families,
+with dedicated drone and Stormcaller Staff sounds. The noise maker plays a recorded mechanical rattle;
+sonic items and decoys keep their own positional sounds. See `assets/sounds/items/README.md` for provenance.
+Self-recharging items show charges and an automatic recharge hint instead of a zero spare-ammo count.
+Bouncing throws can be aimed up to 24 metres, with stronger horizontal launches that still bank off tall walls.
+Ground pressure mines are concealed from enemies, even with fog off. Triggering reveals a bright warning and
+plays a short sound for a quarter second before detonation.

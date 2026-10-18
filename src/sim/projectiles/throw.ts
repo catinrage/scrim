@@ -5,8 +5,9 @@
  * sends flying is a projectile definition (content/projectiles.ts) whose
  * bounce numbers and fuse the solve uses.
  *
- * Every throw leaves the soldier's centre at THROW.height with the same low
- * pitch, along the aim; only its speed changes. The speed is solved with the
+ * Every throw leaves the soldier's centre at THROW.height along the aim.
+ * Ordinary throws share a low pitch; stronger throws add horizontal speed
+ * while keeping the same ceiling. The speed is solved with the
  * sim's own physics (`stepGrenadeBody`, the bounce motion) on open flat
  * ground — the map's floor materials, without its walls, crates, roofs and
  * props — so that the grenade ENDS at the aim point (`Command.aimDist`,
@@ -33,13 +34,15 @@ import type { ProjectileDef } from "./types";
 const DEG = Math.PI / 180;
 
 export const THROW = {
-  /** Launch pitch (rad) and release height (m): the one arc every throw flies. */
+  /** Ordinary launch pitch (rad) and release height (m). */
   pitch: 18 * DEG,
   height: 1.2,
   /** The strongest throw (m/s): it peaks at 2.16 m. */
-  maxSpeed: 14,
+  maxSpeed: 20,
+  /** The ordinary arc and solve interval; stronger throws add horizontal speed without clearing tall walls. */
+  normalSpeed: 14,
   /** The farthest point a throw is aimed at (m); a cursor beyond it is pulled in. Every kind reaches it within its fuse. */
-  maxRange: 16,
+  maxRange: 24,
   /** Bisection steps of the speed solve (14: about 1 mm/s). */
   solveSteps: 14,
   /** How long a throw with no fuse is followed (s): an impact or command throwable (it ends where it rests before then). */
@@ -68,10 +71,11 @@ const endsAtContact = (def: ProjectileDef): boolean => def.trigger === "impact";
 /** How far a throw is aimed (m): the aim distance, within [0, THROW.maxRange]. */
 export const throwDistance = (aimDist: number): number => Math.min(THROW.maxRange, Math.max(0, Number.isFinite(aimDist) ? aimDist : 0));
 
-/** The body leaving the hand at (x, y), `z` up (THROW.height), along `aim` at `speed` m/s (THROW's pitch). */
+/** The body leaving the hand at (x, y), `z` up (THROW.height), along `aim` at `speed` m/s, with a capped vertical launch. */
 export function launchAt(x: number, y: number, aim: number, speed: number, z: number = THROW.height): GrenadeBody {
-  const h = speed * smath.cos(THROW.pitch);
-  return { x, y, z, vx: smath.cos(aim) * h, vy: smath.sin(aim) * h, vz: speed * smath.sin(THROW.pitch), resting: false };
+  const vz = Math.min(speed, THROW.normalSpeed) * smath.sin(THROW.pitch);
+  const h = speed <= THROW.normalSpeed ? speed * smath.cos(THROW.pitch) : Math.sqrt(speed * speed - vz * vz);
+  return { x, y, z, vx: smath.cos(aim) * h, vy: smath.sin(aim) * h, vz, resting: false };
 }
 
 /**
@@ -94,7 +98,8 @@ export function throwSpeed(map: PhysicsMap, x: number, y: number, aim: number, d
   const target = throwDistance(dist);
   if (reachOn(flat, body, x, y, aim, THROW.maxSpeed, ticks, z, contact) <= target) return THROW.maxSpeed;
   let lo = 0;
-  let hi: number = THROW.maxSpeed;
+  // Preserve the ordinary arc and its solve precision; only a target beyond its reach needs the stronger interval.
+  let hi: number = reachOn(flat, body, x, y, aim, THROW.normalSpeed, ticks, z, contact) >= target ? THROW.normalSpeed : THROW.maxSpeed;
   for (let i = 0; i < THROW.solveSteps; i++) {
     const mid = (lo + hi) / 2;
     if (reachOn(flat, body, x, y, aim, mid, ticks, z, contact) < target) lo = mid;

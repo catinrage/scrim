@@ -30,7 +30,7 @@ import { cleanRules } from "./rules-check";
 import type { JsonValue } from "./teams/modes";
 
 /** A soldier joining: `Sim.addSoldier`'s (where it stands is its mode's unless given). */
-export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number };
+export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number; waitForRound?: boolean };
 
 export type SimAction =
   /** Change rules: the keys given, each checked and held to its range (sim/rules-check.ts). */
@@ -305,6 +305,7 @@ function cleanJoin(raw: unknown): JoinInit | null {
     ...(r.primary !== undefined ? { primary: r.primary } : {}),
     ...(r.skin !== undefined ? { skin: r.skin } : {}),
     ...(r.actor !== undefined ? { actor: r.actor } : {}),
+    ...(r.waitForRound === true ? { waitForRound: true } : {}),
   };
 }
 

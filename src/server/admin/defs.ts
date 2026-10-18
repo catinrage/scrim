@@ -122,7 +122,7 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
   cmd({ id: "mp.unpause_match", group: "match", may: OPERATOR, args: [], help: "The match goes on (a pause asked for that has not begun is called off).", aliases: ["mp_unpause_match"] }),
   // ---- the bots
   cmd({ id: "bot.add", group: "bots", may: OPERATOR, args: [{ name: "side", type: "side", optional: true }], help: "One more bot, on that side (the smaller one unless said): a seat more.", aliases: ["bot_add"] }),
-  cmd({ id: "bot.kick", group: "bots", may: OPERATOR, args: [{ name: "bot", type: "who", optional: true, rest: true }], help: "Take a bot out by its name, or all of them (the newest unless said): a seat fewer.", aliases: ["bot_kick"] }),
+  cmd({ id: "bot.kick", group: "bots", may: OPERATOR, args: [{ name: "bot", type: "who", optional: true, rest: true }], help: "Take a bot out by its name, or all of them (the newest unless said): a seat fewer.", aliases: ["bot_kick", "bot_remove", "bot.remove"] }),
   // ---- the replays (docs/plan D23: server/replays.ts)
   cmd({ id: "replays", group: "server", may: ANYONE, args: [], help: "The replays this server keeps, newest first: what was played, how long, how it ended — those you played in, unless sv.replays_public." }),
   cmd({ id: "replay.get", group: "server", may: ANYONE, args: [{ name: "replay", type: "text", optional: true }], help: "Fetch a replay into your Replays: the match being played (none named), or one of the list by its number or its name — one you played in, unless sv.replays_public.", aliases: ["replay_get"] }),

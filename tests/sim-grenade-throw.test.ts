@@ -30,15 +30,18 @@ const KINDS: readonly GrenadeKind[] = ["he", "flash", "smoke"];
 const PATCHWORK = parseMap({
   id: "test-patchwork",
   name: "Patchwork",
-  map: Array.from({ length: 40 }, (_, y) =>
-    Array.from({ length: 60 }, (_, x) => {
-      if (x === 0 || y === 0 || x === 59 || y === 39) return "H";
+  map: Array.from({ length: 80 }, (_, y) =>
+    Array.from({ length: 80 }, (_, x) => {
+      if (x === 0 || y === 0 || x === 79 || y === 79) return "H";
       if (x === 2 && y === 2) return "A";
-      if (x === 2 && y === 37) return "B";
+      if (x === 2 && y === 77) return "B";
       return ".:,="[Math.floor((x + y) / 4) % 4]!;
     }).join(""),
   ),
 });
+
+/** Enough open ground in every direction for the longer 24 m throw. */
+const LONG_FIELD = parseMap({ id: "test-long-throw", name: "Long throw yard", map: Array.from({ length: 80 }, (_, y) => Array.from({ length: 80 }, (_, x) => x === 0 || y === 0 || x === 79 || y === 79 ? "H" : x === 2 && y === 2 ? "A" : x === 2 && y === 77 ? "B" : ".").join("")) });
 
 function holding(s: Soldier, kind: GrenadeKind): void {
   raise(s, kind);
@@ -63,10 +66,13 @@ function throwAt(map: typeof FIELD, kind: GrenadeKind, x: number, y: number, aim
 }
 
 describe("the launch", () => {
+  test("a bouncing throwable can be aimed at least 24 metres away", () => {
+    expect(THROW.maxRange).toBeGreaterThanOrEqual(24);
+  });
   test("one low arc: fixed pitch and release height, never over a 2.2 m wall at full strength", () => {
     const b = launchAt(5, 5, 0.3, THROW.maxSpeed);
     expect(Math.hypot(b.vx, b.vy, b.vz)).toBeCloseTo(THROW.maxSpeed, 9);
-    expect(Math.atan2(b.vz, Math.hypot(b.vx, b.vy))).toBeCloseTo(THROW.pitch, 9);
+    expect(b.vz).toBeCloseTo(THROW.normalSpeed * Math.sin(THROW.pitch), 9);
     expect(Math.atan2(b.vy, b.vx)).toBeCloseTo(0.3, 9);
     expect(b).toMatchObject({ x: 5, y: 5, z: THROW.height, resting: false });
     const peak = b.z + b.vz ** 2 / (2 * G);
@@ -109,7 +115,7 @@ describe("thrown at the cursor on open ground", () => {
     for (const kind of KINDS) {
       for (let d = 2; d <= THROW.maxRange; d += 2) {
         const aim = rng.range(-Math.PI, Math.PI);
-        const { off, target } = throwAt(FIELD, kind, 30.5, 20.5, aim, d);
+        const { off, target } = throwAt(LONG_FIELD, kind, 40.5, 40.5, aim, d);
         expect(Math.hypot(off.x - target.x, off.y - target.y)).toBeLessThan(0.5);
       }
     }
@@ -121,7 +127,7 @@ describe("thrown at the cursor on open ground", () => {
       const kind = KINDS[i % 3]!;
       const d = rng.range(2, THROW.maxRange);
       const aim = rng.range(-Math.PI, Math.PI);
-      const { off, target } = throwAt(PATCHWORK, kind, 30.5, 20.5, aim, d, i);
+      const { off, target } = throwAt(PATCHWORK, kind, 40.5, 40.5, aim, d, i);
       expect(Math.hypot(off.x - target.x, off.y - target.y)).toBeLessThan(0.5);
     }
   });

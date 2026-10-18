@@ -54,6 +54,7 @@ import { AudioCore, type Voice, type Volumes } from "./engine";
 import type { Bus, FaultReport } from "./guard";
 import { playCue } from "./recipes";
 import { reloadSounds } from "./reload-sounds";
+import { itemSounds } from "./item-sounds";
 import { distanceDelay, emptyPlacement, place, placeDirect, WALL_MUFFLE, type Muffle } from "./spatial";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
 import { Flybys } from "./flyby";
@@ -637,6 +638,7 @@ export class AudioDirector implements CueWorld {
     this.core.setMuffle(Math.min(1, deaf * MUFFLE_PER_DEAF));
     if (!this.core.ready) return;
     reloadSounds.follow(this.core.ctx, game.settings.slowMotion); // (the reloads' clips: loaded once, slowed with the game)
+    itemSounds.follow(this.core.ctx);
     if (!this.ambience.active) this.ambience.start();
     const map = game.sim.map;
     const sheltered = map.isCovered(Math.floor(this.lx), Math.floor(this.ly));

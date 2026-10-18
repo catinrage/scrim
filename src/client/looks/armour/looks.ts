@@ -24,27 +24,27 @@ export { ARMOUR_ICONS } from "./icons";
 const BODY: Readonly<Record<string, ArmourLook>> = Object.fromEntries([...PROTECTION_LOOKS, JUGGERNAUT_LOOK, STEALTH_LOOK, GHILLIE_LOOK, EOD_LOOK, RIOT_LOOK, THORNS_LOOK, EXO_LOOK, BLAST_LOOK].map((l) => [l.id, l]));
 
 /** The pieces, in the items' order, with the short name a chip prints and the model each lies as. */
-const PIECES: readonly (readonly [id: string, short: string, model: string])[] = [
+const PIECES: readonly (readonly [id: string, short: string, model: string, plates?: boolean])[] = [
   ["vest-light", "Vest", "armour-pickup-vest-light"],
-  ["plate-carrier", "Plates", "armour-pickup-plate-carrier"],
-  ["heavy-armour", "Heavy", "armour-pickup-heavy"],
-  ["juggernaut", "Jugg", "armour-pickup-juggernaut"],
+  ["plate-carrier", "Plates", "armour-pickup-plate-carrier", true],
+  ["heavy-armour", "Heavy", "armour-pickup-heavy", true],
+  ["juggernaut", "Jugg", "armour-pickup-juggernaut", true],
   ["stealth-suit", "Stealth", "armour-pickup-stealth"],
   ["ghillie-suit", "Ghillie", "armour-pickup-ghillie"],
-  ["eod-suit", "EOD", "armour-pickup-eod"],
-  ["riot-gear", "Riot", "armour-pickup-riot"],
-  ["thorns-vest", "Thorns", "armour-pickup-thorns"],
-  ["exo-suit", "Exo", "armour-pickup-exo"],
-  ["blast-vest", "Blast", "armour-pickup-blast"],
+  ["eod-suit", "EOD", "armour-pickup-eod", true],
+  ["riot-gear", "Riot", "armour-pickup-riot", true],
+  ["thorns-vest", "Thorns", "armour-pickup-thorns", true],
+  ["exo-suit", "Exo", "armour-pickup-exo", true],
+  ["blast-vest", "Blast", "armour-pickup-blast", true],
 ];
 
-export const ARMOUR_LOOKS: readonly ItemLook[] = PIECES.map(([id, short, model]) => ({
+export const ARMOUR_LOOKS: readonly ItemLook[] = PIECES.map(([id, short, model, plates]) => ({
   id,
   model,
   hold: "grenade",
   reload: "none",
   fire: "none",
-  sound: { draw: "grenade", clatter: 0.4 },
+  sound: { draw: "grenade", clatter: 0.4, handling: plates ? "armour-heavy" : "armour-light" },
   icon: id,
   short,
   armour: BODY[id]!,
