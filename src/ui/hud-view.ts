@@ -142,10 +142,11 @@ export class HudView {
     this.renderStrip(m);
     p.ammo!.classList.toggle("is-none", !m.hasAmmo);
     w.data(p.ammo!, "state", m.ammo);
+    w.data(p.ammo!, "kind", m.regenerating ? "charges" : "rounds");
     // A gun's magazine; a belt's kind in hand, how many of it; a blade, a dash.
     const stack = m.belts.flatMap((b) => b.chips).find((c) => c.selected);
     w.text(p.mag!, m.hasAmmo ? String(m.mag) : stack ? countText(stack.count) : "—");
-    w.text(p.reserve!, m.hasAmmo ? countText(m.reserve) : "");
+    w.text(p.reserve!, m.hasAmmo ? m.regenerating ? m.mag === 1 ? "charge" : "charges" : countText(m.reserve) : "");
     w.text(p.weapon!, m.weaponName);
     // A gun with modes says which it is in (the FAMAS's "Burst", the M4A1-S's "Bare").
     w.text(p["weapon-mode"]!, m.mode);

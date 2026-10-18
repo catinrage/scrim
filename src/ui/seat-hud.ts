@@ -53,6 +53,7 @@ export function seatedHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel, ru
     weaponName: def.name,
     slot: -1,
     hasAmmo: def.ammo !== undefined,
+    regenerating: def.ammo?.regen !== undefined && def.ammo.reload.kind === "none",
     mag,
     magSize,
     reserve,

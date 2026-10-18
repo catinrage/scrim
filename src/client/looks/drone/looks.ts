@@ -14,7 +14,7 @@ export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [
     hold: "grenade",
     reload: "none",
     fire: "deploy",
-    sound: { draw: "grenade", clatter: 0.6, use: "crate" },
+    sound: { draw: "grenade", clatter: 0.6, use: "crate", handling: "drone" },
     icon: "drone",
     short: "Drone",
     channel: { label: "Launching drone", hands: "set-down" },

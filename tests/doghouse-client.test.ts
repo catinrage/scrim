@@ -42,16 +42,19 @@ test("late team picks spectate until the next round; deaths spectate and the rou
     const frames = (n: number) => { for (let i = 0; i < n; i++) { host.pass(1 / 60); game.advance(1 / 60); renderer.frames.length = 0; } };
     game.enter(1);
     frames(15);
-    expect(game.localId).toBe(-1);
-    expect(game.watcher).toEqual({ side: 1, waits: true });
+    // Choosing a side joins its roster immediately, as a dead player until the next round.
+    expect(game.localId).toBeGreaterThanOrEqual(0);
+    expect(game.sim.soldier(game.localId)).toMatchObject({ name: "Late", alive: false, team: 1 });
+    expect(game.watcher).toBeNull();
     expect(game.deadWatch.now.follow).toBeGreaterThanOrEqual(0);
-    expect(sim.state.soldiers.some((s) => s.name === "Late")).toBe(false);
+    expect(sim.soldier(game.localId)).toMatchObject({ name: "Late", team: 1, alive: false, deaths: 0 });
     game.team!.choose(0, false, (refused) => expect(refused).toBeNull());
     frames(15);
-    expect(game.watcher).toEqual({ side: 0, waits: true });
+    expect(game.watcher).toBeNull();
+    expect(sim.soldier(game.localId)).toMatchObject({ team: 0, alive: false });
     game.team!.choose(1, false);
     frames(15);
-    expect(game.watcher).toEqual({ side: 1, waits: true });
+    expect(sim.soldier(game.localId)).toMatchObject({ team: 1, alive: false });
     h.host.runCommand("killTeam", ["0"]);
     frames(6);
     expect(matchOf(sim.state)?.phase).toBe("over");

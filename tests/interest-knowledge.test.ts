@@ -196,18 +196,24 @@ describe("what lies and stands about", () => {
     expect(got(f, "smokeEnd").map((e) => e.smokeId)).toEqual([cloud.id]);
   });
 
-  test("a hidden mine is nobody's to know but its side's, in plain sight or not — until a side finds it; and each side learns only its own finding", () => {
+  test("a ground mine is private to its side until triggered, even if an old sighting bit is set", () => {
     const { sim, served, me, other } = yard();
     const id = sim.dispatch(debugAction("mines.plant", "ap-mine", other.id, 21.5, 16.5, 0)) as number;
     served.step();
     expect(sim.world.get(id)).toBeDefined();
     expect(has(served.frame(me.id), id)).toBe(false);
     // Found by its side: there, with that side's bit alone.
-    const mine = sim.world.get(id) as unknown as { seen: number };
+    const mine = sim.world.get(id) as unknown as { seen: number; fuse: number };
     mine.seen |= 1 << 0;
+    sim.dispatch({ type: "setRules", rules: { fogOfWar: false } });
     served.step();
-    const known = served.frame(me.id).state.entities.find((e) => e.id === id) as unknown as { seen: number; hp?: number };
-    expect(known.seen).toBe(1 << 0);
+    expect(has(served.frame(me.id), id)).toBe(false);
+    mine.fuse = 0.25;
+    served.step();
+    const known = served.frame(me.id).state.entities.find((e) => e.id === id) as unknown as { seen?: number; hp?: number; fuse: number };
+    expect(known.fuse).toBeGreaterThan(0);
+    expect(known.fuse).toBeLessThanOrEqual(0.25);
+    expect(known.seen).toBeUndefined();
     expect(known.hp).toBeUndefined();
     // Its own side's player has it from the start, whole in its side's fields.
     const theirs = serve(sim, [other.id]);

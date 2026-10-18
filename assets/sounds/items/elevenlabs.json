@@ -1,0 +1,151 @@
+{
+  "provider": "ElevenLabs",
+  "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+  "model": "eleven_text_to_sound_v2",
+  "clips": [
+    {
+      "id": "weapon-pickup",
+      "file": "weapon-pickup.mp3",
+      "prompt": "a steel rifle lifted into ready hands, crisp metal and polymer handling click with a short sling rustle",
+      "duration": 0.64,
+      "generation": "6LonGwAZC8d8SFS3yejJ",
+      "node": "KPXGONVvdqIGYu6NJZgK",
+      "session": "iqDtvRF0Gz1FUd9jzUG0"
+    },
+    {
+      "id": "weapon-drop",
+      "file": "weapon-drop.mp3",
+      "prompt": "a steel rifle set down on concrete, solid metal clack with a short sling and polymer rattle",
+      "duration": 0.64,
+      "generation": "s4qtEDLhGdBW8zSoSuTV",
+      "node": "depnaeNGDMCCsJhR1xzf",
+      "session": "hHPVLIG79bxtalC0J5Mv"
+    },
+    {
+      "id": "gear-pickup",
+      "file": "gear-pickup.mp3",
+      "prompt": "a small tactical gadget picked up, close dry plastic casing click, nylon webbing rustle",
+      "duration": 0.64,
+      "generation": "NGnJwDcTn3TnV1MTGGHh",
+      "node": "WdGLXkoXPMKIOK0AtT2D",
+      "session": "o7XmekqeNc4JpOduJcsn"
+    },
+    {
+      "id": "gear-drop",
+      "file": "gear-drop.mp3",
+      "prompt": "a compact tactical gadget dropped on a floor, short plastic clack and soft nylon rattle",
+      "duration": 0.64,
+      "generation": "2wlPXmdXj63iOPzDdQp5",
+      "node": "3pHSMEsLwcOvngKGFntl",
+      "session": "XRai1yZUgpaM9ehuqEpL"
+    },
+    {
+      "id": "armour-light-pickup",
+      "file": "armour-light-pickup.mp3",
+      "prompt": "a light Kevlar vest picked up and pulled on, dry heavy fabric rustle and one Velcro strap fastened",
+      "duration": 0.64,
+      "generation": "GjYFLqotRKjT3kBXK7hd",
+      "node": "3kiKRX2pbKvTcqI9hRk9",
+      "session": "XauUreApJFaxZDLa25lA"
+    },
+    {
+      "id": "armour-light-drop",
+      "file": "armour-light-drop.mp3",
+      "prompt": "a Kevlar vest put down, short thick fabric thump and loose straps rustling",
+      "duration": 0.64,
+      "generation": "e4JWy7q4Ln2HJtIj4INB",
+      "node": "i2J3FEhSZdXXe0TWUWGc",
+      "session": "NqFPh2YvDMiiKRWWdsJA"
+    },
+    {
+      "id": "armour-heavy-pickup",
+      "file": "armour-heavy-pickup.mp3",
+      "prompt": "a heavy armour plate carrier picked up, weighty steel ceramic plate clink and two buckles clicking",
+      "duration": 0.64,
+      "generation": "O2Qr067EvkWFn9ydsxTo",
+      "node": "ks0k6G6Wr6JzFugBRLIs",
+      "session": "u0MaVpvuWqRGs60cmOAc"
+    },
+    {
+      "id": "armour-heavy-drop",
+      "file": "armour-heavy-drop.mp3",
+      "prompt": "a heavy armour plate carrier dropped on a floor, muffled weighty impact, ceramic plates and buckles clinking",
+      "duration": 0.64,
+      "generation": "a7K9rfEPAqUBsLzs6LjL",
+      "node": "mcP9ImJfe9hCRpdC7Rjj",
+      "session": "i3KZ17FxIfbafZwsVTkE"
+    },
+    {
+      "id": "arcane-pickup",
+      "file": "arcane-pickup.mp3",
+      "prompt": "a magical relic picked up, one soft crystalline shimmer over a little leather and cloth handling",
+      "duration": 0.64,
+      "generation": "GXVAQkOumywolUgNgjjO",
+      "node": "eP1E8WbsFLCqPiCMyi8I",
+      "session": "MIxoneb3uKq3pGoWZEv2"
+    },
+    {
+      "id": "arcane-drop",
+      "file": "arcane-drop.mp3",
+      "prompt": "a magical relic put down, a short dull tap with a fading faint crystalline shimmer",
+      "duration": 0.64,
+      "generation": "wOthdYkHWtkXbMkwz26s",
+      "node": "cUDmzLG92GNwVJI0DZGL",
+      "session": "Ms0WB4aGgRwBIpi2SLoz"
+    },
+    {
+      "id": "drone-pickup",
+      "file": "drone-pickup.mp3",
+      "prompt": "a folded tactical quadcopter kit picked up, precise plastic and metal clicks and one tiny electronic chirp",
+      "duration": 0.64,
+      "generation": "cwlMesJt7wQvC5ENc3Qe",
+      "node": "omKaBPP2CuWkPJq1RtVV",
+      "session": "0wP6B3xnlk9h9XAH71hz"
+    },
+    {
+      "id": "drone-drop",
+      "file": "drone-drop.mp3",
+      "prompt": "a folded tactical quadcopter kit placed on a hard floor, short polymer thud and rattling rotor arms",
+      "duration": 0.64,
+      "generation": "O0nIgSAOOxxWrpECVt35",
+      "node": "LZpFeyH6meYW8lyr4GTv",
+      "session": "zLSRluZOAg89Kw5XNASf"
+    },
+    {
+      "id": "storm-staff-pickup",
+      "file": "storm-staff-pickup.mp3",
+      "prompt": "a wooden lightning staff picked up, wood and brass handling clack with a tiny electric crackle",
+      "duration": 0.64,
+      "generation": "8QtMtNrg1tSdT7YXVPee",
+      "node": "9B0IcTmDfRhWEsw0zO9Q",
+      "session": "Jfh7K6tR7LPrHmaCaO0q"
+    },
+    {
+      "id": "storm-staff-drop",
+      "file": "storm-staff-drop.mp3",
+      "prompt": "a wooden lightning staff put down, a short wood and brass tap with a tiny trailing static discharge",
+      "duration": 0.64,
+      "generation": "82NkF7g6XAorwEJ3Wo18",
+      "node": "Vm87kzGiN2qP1gYIOYdu",
+      "session": "I4CoC88H36b83XJlzK0W"
+    },
+    {
+      "id": "noise-maker-rattle",
+      "file": "noise-maker-rattle.mp3",
+      "prompt": "a loud mechanical wind-up tin noisemaker clattering rapidly, rough metal teeth rattling in a hollow can, sustained dry sharp staccato clacks with a winding-down finish",
+      "duration": 1.76,
+      "generation": "BPVcvyRf0g1amrINQpcr",
+      "node": "Q6xxn2k6S7pR6X0Errut",
+      "session": "E3Lm9t0WGbYAeVMZOVsJ"
+    },
+    {
+      "id": "mine-pressure-warning",
+      "file": "mine-pressure-warning.mp3",
+      "prompt": "a pressure plate land mine triggering: one crisp mechanical click then a short tense high electronic warning beep, no explosion",
+      "duration": 0.24,
+      "generation": "94Zy4o7ZUpxBNtzFjzvo",
+      "node": "Tbl4mzCyM4W0Jw9uVbTx",
+      "session": "rLmHqApOQ9dMYOmcKLLA"
+    }
+  ]
+}

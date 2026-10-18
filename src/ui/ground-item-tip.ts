@@ -14,6 +14,7 @@ export interface GroundItemTip {
 /** The item's own quantities, never its previous owner's hidden inventory. */
 export function groundItemDetail(item: LyingItem): string {
   const def = ITEMS.get(item.def);
+  if (def.ammo?.regen !== undefined && def.ammo.reload.kind === "none") return `${item.mag} / ${def.ammo.magazine} charges · Recharges automatically`;
   if (def.ammo) return `${item.mag} loaded · ${item.reserve} spare`;
   const battery = def.worn?.passive.battery;
   if (battery) return `Battery ${Math.ceil(item.mag)} / ${battery} s`;

@@ -510,6 +510,8 @@ export class Sim implements SimContext {
     // Protected for a while after it spawns (sim/spawn-guard.ts).
     guardAtSpawn(this, s);
     this.state.soldiers.push(s);
+    // A late team member has a roster entry and dead-player camera, without a scored death or dropped spawn kit.
+    if (init.waitForRound) { s.alive = false; s.hp = 0; s.respawnTimer = -1; s.spawnGuard = 0; }
     askSpawned(this, this.hooks.spawn, s, "join");
     this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
     // What its mode gives one who joins (a mode of rounds: its first money, the freeze's hold).

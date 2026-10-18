@@ -76,7 +76,7 @@ export interface MineDef {
    * then its whole team knows where it is (`MineEntity.seen`). Absent: it is
    * seen like anything else (the tripwire's box and beam give it away).
    */
-  readonly hidden?: { readonly near: number };
+  readonly hidden?: { readonly near: number; readonly untilTriggered?: boolean };
   /** s after a blow took its last hp until it goes off where it lies (a chain of them goes off one after another). */
   readonly cookoff: number;
   /** No mine (of any side: one cannot be buried on another) may be planted closer than this to it (m, in plan). */

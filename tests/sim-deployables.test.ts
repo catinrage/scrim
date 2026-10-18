@@ -78,9 +78,9 @@ describe("the AP mine", () => {
     e.x = m.x + 1.2;
     const log = runTicks(sim, ticks(1), () => new Map());
     const trip = of(log, "mineTrip")[0]!;
-    expect(trip).toMatchObject({ entityId: m.id, by: e.id, delay: 0.42, bound: 0.95 });
+    expect(trip).toMatchObject({ entityId: m.id, by: e.id, delay: 0.25, bound: 0.95 });
     const boom = of(log, "explode")[0]!;
-    expect(boom.at - trip.at).toBe(Math.round(0.42 / TICK_DT));
+    expect(boom.at - trip.at).toBe(Math.round(0.25 / TICK_DT));
     expect(boom.z).toBeGreaterThan(0.85);
     expect(boom).toMatchObject({ grenadeId: m.id, ownerId: s.id, item: "ap-mine" });
     expect(of(log, "death")).toEqual([expect.objectContaining({ victimId: e.id, killerId: s.id, source: "ap-mine", damageType: "explosive" })]);
@@ -253,7 +253,7 @@ describe("clearing a mine", () => {
 });
 
 describe("who knows where a mine is", () => {
-  test("an enemy sees a hidden mine only close by, in sight; then its whole team knows it", () => {
+  test("an enemy cannot spot a ground mine even at close range before triggering it", () => {
     const sim = rangeSim();
     const s = sapper(sim, "ap-mine", 5, 4.5);
     const m = plant(sim, s, 0, 1.5);
@@ -261,8 +261,8 @@ describe("who knows where a mine is", () => {
     expect(of(hold(sim, s.id, cmd(), 0.5), "mineSpotted")).toHaveLength(0);
     e.x = m.x + 2;
     const log = hold(sim, s.id, cmd(), 0.5);
-    expect(of(log, "mineSpotted")).toEqual([expect.objectContaining({ entityId: m.id, team: 1, by: e.id })]);
-    expect(knows(m, 1)).toBe(true);
+    expect(of(log, "mineSpotted")).toHaveLength(0);
+    expect(knows(m, 1)).toBe(false);
     // Once.
     expect(of(hold(sim, s.id, cmd(), 0.5), "mineSpotted")).toHaveLength(0);
   });

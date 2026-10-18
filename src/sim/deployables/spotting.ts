@@ -30,6 +30,7 @@ export const knows = (m: Readonly<Pick<Known<MineEntity>, "seen">>, team: number
 
 /** Look for enemies that see `m` now; a team seeing it for the first time learns where it is. */
 export function spotMine(ctx: SimContext, m: MineEntity, def: MineDef): void {
+  if (def.hidden?.untilTriggered) return;
   const st = ctx.state;
   if ((st.tick + m.id) % SPOT_EVERY !== 0) return;
   const reach = Math.min(def.hidden?.near ?? SPOT_FAR, st.rules.visibility);

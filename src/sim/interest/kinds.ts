@@ -62,6 +62,7 @@ import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import type { Entity } from "../world/entity";
+import { friendly } from "../teams/teams";
 import { kindOf } from "../world/kinds";
 import { LIGHT } from "./bodies";
 import { tileSeen } from "./tiles";
@@ -208,7 +209,12 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [SUPPLY.id]: { sees: (at, e) => point(at, e.x, e.y, 0.3) },
   // A hidden mine is known only to a side that has found it; its `seen` is each side's own bit.
   [MINE.id]: kind<MineEntity>({
-    may: (at, e) => at.view.all || !MINES.find(e.def)?.hidden || knows(e, at.view.team),
+    may: (at, e) => {
+      const hidden = MINES.find(e.def)?.hidden;
+      if (!hidden) return true;
+      if (hidden.untilTriggered) return (at.view.id < 0 && at.view.team < 0) || e.fuse >= 0 || friendly(at.ctx.state, { id: at.view.id, team: at.view.team }, { id: e.owner, team: e.team });
+      return at.view.all || knows(e, at.view.team);
+    },
     sees: (at, e) => {
       const top = e.z + (MINES.find(e.def)?.body.z1 ?? 0) + MID;
       if (point(at, e.x, e.y, top)) return true;

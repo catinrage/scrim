@@ -202,8 +202,8 @@ export class Seating {
    * (it has no team, or no side has room); a `NotSeated` when the side asked for was not given.
    */
   join(sim: Sim, client: number, name: string): Seated | null;
-  join(sim: Sim, client: number, name: string, side: unknown): Seated | NotSeated | null;
-  join(sim: Sim, client: number, name: string, side?: unknown): Seated | NotSeated | null {
+  join(sim: Sim, client: number, name: string, side: unknown, waitForRound?: boolean): Seated | NotSeated | null;
+  join(sim: Sim, client: number, name: string, side?: unknown, waitForRound = false): Seated | NotSeated | null {
     const team = this.sideOf(sim, side);
     if (typeof team !== "number") return team;
     const roster = players(sim.state);
@@ -214,7 +214,7 @@ export class Seating {
     if (bot) sim.dispatch({ type: "removeSoldier", id: bot.id });
     const taken = new Set(players(sim.state).map((s) => s.name));
     const joined = freeName(cleanName(name), taken);
-    const soldier = sim.dispatch({ type: "addSoldier", init: { name: joined, team } }) ?? -1;
+    const soldier = sim.dispatch({ type: "addSoldier", init: { name: joined, team, ...(waitForRound ? { waitForRound: true } : {}) } }) ?? -1;
     if (soldier < 0) {
       // (Not taken after all: the bot stays.)
       if (back) sim.dispatch({ type: "addSoldier", init: back });

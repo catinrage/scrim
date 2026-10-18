@@ -454,8 +454,8 @@ export class Dedicated implements AdminHost {
     const key = `${this.addressOf(seat)}\n${seat.name ?? ""}`;
     const had = this.clock.sideOf(key);
     const side = asked === undefined && had !== undefined && had < sim.state.teams.length ? had : asked;
-    if (comesLate(sim)) return this.later(seating, seat, sim, side);
-    const seated = seating.join(sim, seat.id, seat.name ?? "", side);
+    if (comesLate(sim) && sim.state.rules.joinInProgress !== false) return this.later(seating, seat, sim, side);
+    const seated = seating.join(sim, seat.id, seat.name ?? "", side, sim.state.rules.joinInProgress === false);
     if (!seated) {
       // (It waits on, told why: a client that is ready is seated or refused, never left without a body in silence.)
       this.o.log(`ready: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) could not be put in the match`);

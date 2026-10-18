@@ -54,6 +54,7 @@ import { beacon } from "./synth-beacon";
 import { dread, hollow } from "./synth-nightfall";
 import type { Recipe } from "./synth-kit";
 import { reloadSounds } from "./reload-sounds";
+import { itemSounds } from "./item-sounds";
 import {
   bodyHit,
   casing,
@@ -92,8 +93,8 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   reload,
   draw,
   dryfire,
-  pickup,
-  drop,
+  pickup: (c, out, t, cue) => { if (!itemSounds.schedule(c, out, t, cue)) pickup(c, out, t, cue); },
+  drop: (c, out, t, cue) => { if (!itemSounds.schedule(c, out, t, cue)) drop(c, out, t, cue); },
   scope,
   flashlight,
   pin,
@@ -122,7 +123,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   crackle,
   cough,
   heartbeat,
-  mine,
+  mine: (c, out, t, cue) => { if (!itemSounds.schedule(c, out, t, cue)) mine(c, out, t, cue); },
   minePop,
   flare,
   boom,
@@ -147,7 +148,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   // appended (Heist's world pieces: doors, switches, the noise maker)
   door,
   switch: switchSound,
-  rattle,
+  rattle: (c, out, t, cue) => { if (!itemSounds.schedule(c, out, t, cue)) rattle(c, out, t, cue); },
   // appended (Heist's sound and stings)
   lock,
   safe,

@@ -81,6 +81,8 @@ export interface HudModel {
   slot: number;
   /** A gun with a magazine (false: knife, grenade). */
   hasAmmo: boolean;
+  /** A cell that refills itself: charges, with no reserve magazine. */
+  regenerating?: boolean;
   mag: number;
   magSize: number;
   /** Spare rounds; Infinity with infinite ammo. */
@@ -223,6 +225,7 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
     weaponName: gun !== def && gun !== HANDS ? `${def.name} + ${gun.name}` : def.name,
     slot: handCategory(s),
     hasAmmo,
+    regenerating: gun.ammo?.regen !== undefined && gun.ammo.reload.kind === "none",
     mag,
     magSize,
     reserve,
@@ -250,8 +253,8 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, reload: -1 };
 }
 
 /**
@@ -275,6 +278,7 @@ export function ammoHint(m: HudModel): string {
   if (!m.alive) return "";
   if (m.reload >= 0) return "Reloading";
   if (m.overheated) return "Overheated — cooling";
+  if (m.regenerating && m.mag < m.magSize) return "Recharging automatically";
   if (m.throws) return m.nextKey ? `Hold [LMB] to throw at the cursor · [${m.nextKey}] next kind` : "Hold [LMB] to throw at the cursor";
   switch (m.ammo) {
     case "dry":
