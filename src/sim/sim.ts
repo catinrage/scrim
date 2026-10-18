@@ -41,7 +41,7 @@ import { Emitter, type EventStamp } from "../core/events";
 import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
+import { clonePlain, samePlain, keysLead, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepRegen } from "./damage/regen";
 import { stepStatuses } from "./damage/status-phase";
 import { sweepOwners } from "./damage/owned-tiles";
@@ -158,14 +158,6 @@ const NOBODY = "nobody";
 const NO_COMMANDS: ReadonlyMap<number, Command> = new Map();
 /** No actions with a step's commands. */
 const NO_ACTIONS: readonly SimAction[] = [];
-
-/** Are the keys `live` has the first of `whole`'s, in its order (so that assigning `whole` over it keeps `whole`'s order)? */
-function keysLead(live: object, whole: object): boolean {
-  const want = Object.keys(whole);
-  let i = 0;
-  for (const k in live) if (want[i++] !== k) return false;
-  return true;
-}
 
 export class Sim implements SimContext {
   readonly map: GameMap;

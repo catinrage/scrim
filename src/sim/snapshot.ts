@@ -71,3 +71,11 @@ export function samePlain(a: readonly unknown[], b: readonly unknown[]): boolean
   if (a.length !== b.length) return false;
   return a.length === 0 || JSON.stringify(a) === JSON.stringify(b);
 }
+
+/** Are the keys `live` has the first of `whole`'s, in its order (so that assigning `whole` over it keeps `whole`'s order)? */
+export function keysLead(live: object, whole: object): boolean {
+  const want = Object.keys(whole);
+  let i = 0;
+  for (const k in live) if (want[i++] !== k) return false;
+  return true;
+}

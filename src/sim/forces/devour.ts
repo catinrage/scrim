@@ -1,6 +1,6 @@
 /** A consuming pull destroys loose things at its core without running their payload. Living bodies and hulls never enter this path. */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, SimRead } from "../context";
 import { bodyOf } from "../summons/remains";
 import { TICK_DT } from "../types";
 import { forceAt, openFields, type Draw, type Field } from "./forces";
@@ -9,7 +9,7 @@ const draw: Draw = { dx: 0, dy: 0, dz: 0, dist: 0, share: 0 };
 const fields: Field[] = [];
 
 /** The point is inside an open consuming core, reached by the same wall rule as its pull. */
-export function atDevouringCore(ctx: Pick<SimContext, "map">, field: Readonly<Field>, x: number, y: number, z: number, ownId = -1): boolean {
+export function atDevouringCore(ctx: Pick<SimRead, "map">, field: Readonly<Field>, x: number, y: number, z: number, ownId = -1): boolean {
   if (ownId === field.id || field.def.kind !== "pull" || !field.def.consume) return false;
   if (smath.hypot3(x - field.x, y - field.y, z - field.z) > field.def.consume) return false;
   // `forceAt` has no direction exactly at the point: sample a tiny offset for its reach query.

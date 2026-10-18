@@ -55,8 +55,9 @@ describe("the rule's numbers are the cameras'", () => {
     }
   });
 
-  test("every drone's feed: as tall at its cruise height, widening as fast, leaning as far", () => {
+  test("every piloted drone's feed: as tall at its cruise height, widening as fast, leaning as far", () => {
     for (const def of shipped(DRONES.all)) {
+      if (!def.seats.some(seat => seat.remote)) continue; // escorts have no pilot or camera feed
       const feed = DRONE_LOOKS.get(def.id).feed;
       // (The feed's view is given at 10 m: client/systems/drone-view.ts.)
       expect(def.screen).toEqual({ height: feed.view, widen: feed.widen, from: 10, lean: feed.leanMax });

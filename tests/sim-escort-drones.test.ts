@@ -6,6 +6,7 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { statusOf } from "../src/sim/damage/status";
 import { DRONE, launchDrone } from "../src/sim/drone/drone";
 import type { DroneEntity } from "../src/sim/drone/types";
+import { freeForAll } from "../src/sim/teams/teams";
 import type { Soldier } from "../src/sim/state";
 import { droneSim } from "./drone-fixtures";
 import { addAt, arm, cmd, of, runTicks } from "./sim-fixtures";
@@ -86,4 +87,14 @@ test("an escort stops supporting a dead owner, and lands when its battery runs o
  e.battery = 0.001; runTicks(sim, 220); expect(e.mode).toBe("idle");
  const other = up(sim, s, "assault-drone"); sim.dispatch({ type: "suicide", id: s.id }); runTicks(sim, 1);
  expect(["land", "home"]).toContain(other.mode);
+});
+
+test("support belongs to the owner in free-for-all: a same-team stranger remains an enemy", () => {
+ const sim = droneSim({ station: false, rules: { botsAi: false, spawnProtection: 0 }, relations: freeForAll(2) });
+ const s = addAt(sim, 20, 15); const stranger = addAt(sim, 22, 15);
+ const shield = up(sim, s, "shield-drone"); runTicks(sim, 1);
+ applyDamage(sim, s.id, { attackerId: stranger.id, source: "carbine", type: "bullet", damage: 20, angle: 0, x: s.x, y: s.y, z: 1, penetration: 0, byId: stranger.id, fromAbove: false });
+ expect(s.hp).toBe(92); expect(shield.hp).toBe(78);
+ applyDamage(sim, stranger.id, { attackerId: s.id, source: "carbine", type: "bullet", damage: 20, angle: 0, x: stranger.x, y: stranger.y, z: 1, penetration: 0, byId: s.id, fromAbove: false });
+ expect(stranger.hp).toBe(80); expect(shield.hp).toBe(78);
 });

@@ -24,7 +24,8 @@ const clamp = (v: number): number => Math.max(-1, Math.min(1, v));
 export function escortStep(ctx: SimContext, e: DroneEntity, def: DroneDef): void {
   const role = def.escort!;
   const owner = ctx.state.soldiers.find(s => s.id === e.owner);
-  if (!owner?.alive || owner.team !== e.team) { setDown(ctx, e, "lost"); return; }
+  if (!owner?.alive) { setDown(ctx, e, "lost"); return; }
+  e.team = owner.team;
   e.timer += TICK_DT;
   if (e.mode === "launch" && e.timer < def.spinUp) return;
   const side = e.id % 2 === 0 ? 1 : -1;

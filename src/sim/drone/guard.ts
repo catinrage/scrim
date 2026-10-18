@@ -19,7 +19,7 @@ export function guardedBlow(ctx: SimContext, victim: Soldier, info: DamageInfo):
   for (const e of ctx.world.all(DRONE)) {
     const role = DRONES.get(e.def).escort;
     const owner = ctx.world.soldier(e.owner);
-    if (!role?.shield || !owner?.alive || gone(e) || e.hp <= 0 || e.mode !== "fly" || hostile(ctx.state, e, victim)) continue;
+    if (!role?.shield || !owner?.alive || gone(e) || e.hp <= 0 || e.mode !== "fly" || hostile(ctx.state, { id: e.owner, team: e.team }, victim)) continue;
     const d = smath.hypot(e.x - victim.x, e.y - victim.y);
     if (d > role.range || d >= nearest || !clearLine(ctx.map, e.x, e.y, e.z, victim.x, victim.y, victim.lift + 1) || !skyClear(ctx.map, ctx.world.sightBlockers(), e.x, e.y, e.z, victim.x, victim.y, victim.lift + 1)) continue;
     chosen = e; nearest = d;
