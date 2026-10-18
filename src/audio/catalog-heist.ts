@@ -53,6 +53,7 @@ export const HEIST_SOUNDS: readonly SoundSpec[] = [
     seconds: 3,
     distance: 1,
   },
+  one("cuffs-release", { name: "cuffs", variant: "release" }, 1, 0.5),
   one("lamp-off", { name: "lamp", variant: "off" }, 0.9, 3),
   one("lamp-on", { name: "lamp", variant: "on" }, 0.9, 3),
   {

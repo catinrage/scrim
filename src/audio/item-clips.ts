@@ -31,6 +31,10 @@ import clip13 from "../../assets/sounds/items/storm-staff-drop.mp3";
 import clip14 from "../../assets/sounds/items/noise-maker-rattle.mp3";
 // @ts-ignore: the bundler supplies the asset URL
 import clip15 from "../../assets/sounds/items/mine-pressure-warning.mp3";
+// @ts-ignore: the bundler supplies the asset URL
+import cuffsApply from "../../assets/sounds/items/cuffs-apply.mp3";
+// @ts-ignore: the bundler supplies the asset URL
+import cuffsRelease from "../../assets/sounds/items/cuffs-release.mp3";
 import { Registry } from "../sim/registry";
 
 export const ITEM_CLIPS = new Registry<{ readonly id: string; readonly url: string; readonly duration: number }>("item sound clip").add(
@@ -50,4 +54,6 @@ export const ITEM_CLIPS = new Registry<{ readonly id: string; readonly url: stri
   { id: "storm-staff-drop", url: clip13 as string, duration: 0.65 },
   { id: "noise-maker-rattle", url: clip14 as string, duration: 1.8 },
   { id: "mine-pressure-warning", url: clip15 as string, duration: 0.25 },
+  { id: "cuffs-apply", url: cuffsApply as string, duration: 0.65 },
+  { id: "cuffs-release", url: cuffsRelease as string, duration: 0.65 },
 );

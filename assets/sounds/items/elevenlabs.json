@@ -1,133 +1,187 @@
 {
   "provider": "ElevenLabs",
-  "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+  "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA",
   "model": "eleven_text_to_sound_v2",
+  "handlingVersion": 2,
+  "mastering": {
+    "filter": "highpass=f=60,lowpass=f=7500,treble=g=-4:f=3200",
+    "pickupRmsDb": -25,
+    "dropRmsDb": -23,
+    "peakCapDb": -6,
+    "maxSeconds": 0.65,
+    "fadeInSeconds": 0.003,
+    "fadeOutSeconds": 0.035,
+    "format": "mono 44100 Hz MP3 128 kbit/s",
+    "tool": "bun tools/master-item-foley.ts <source-directory>"
+  },
   "clips": [
     {
       "id": "weapon-pickup",
       "file": "weapon-pickup.mp3",
-      "prompt": "a steel rifle lifted into ready hands, crisp metal and polymer handling click with a short sling rustle",
-      "duration": 0.64,
-      "generation": "6LonGwAZC8d8SFS3yejJ",
-      "node": "KPXGONVvdqIGYu6NJZgK",
-      "session": "iqDtvRF0Gz1FUd9jzUG0"
+      "prompt": "A gloved hand scooping up a rifle by its polymer stock, a brief fabric swish and low hollow body knock, close dry foley.",
+      "duration": 0.65,
+      "generation": "NWuC2dvSVdIieMc33tEn",
+      "node": "4UmOemT0Yfou00Y0l3QB",
+      "session": "GE6VkxbVb8pEQRFoqP17",
+      "take": 2,
+      "sourceFile": "weapon-pickup-2.mp3",
+      "trimStart": 0.085
     },
     {
       "id": "weapon-drop",
       "file": "weapon-drop.mp3",
-      "prompt": "a steel rifle set down on concrete, solid metal clack with a short sling and polymer rattle",
-      "duration": 0.64,
-      "generation": "s4qtEDLhGdBW8zSoSuTV",
-      "node": "depnaeNGDMCCsJhR1xzf",
-      "session": "hHPVLIG79bxtalC0J5Mv"
+      "prompt": "One heavy rifle landing flat on a concrete floor, a single low solid clunk and tiny settling scrape, dry close foley.",
+      "duration": 0.65,
+      "generation": "qxFv6AIQZubd9sFodYoe",
+      "node": "uRd4UDe4WoeIM9tNzVsj",
+      "session": "LuUKQRiBaxNovF3VG88y",
+      "take": 2,
+      "sourceFile": "weapon-drop-2.mp3",
+      "trimStart": 0
     },
     {
       "id": "gear-pickup",
       "file": "gear-pickup.mp3",
-      "prompt": "a small tactical gadget picked up, close dry plastic casing click, nylon webbing rustle",
-      "duration": 0.64,
-      "generation": "NGnJwDcTn3TnV1MTGGHh",
-      "node": "WdGLXkoXPMKIOK0AtT2D",
-      "session": "o7XmekqeNc4JpOduJcsn"
+      "prompt": "A gloved hand lifting a nylon equipment pouch, a short soft brushed fabric swish, close dry foley.",
+      "duration": 0.65,
+      "generation": "NpCdp2rGiJPniRP7LoLX",
+      "node": "Zykgin5sPnbGNNLP8ptF",
+      "session": "egarnhCfMoKCR2J3TBm8",
+      "take": 1,
+      "sourceFile": "gear-pickup-1.mp3",
+      "trimStart": 0.145
     },
     {
       "id": "gear-drop",
       "file": "gear-drop.mp3",
-      "prompt": "a compact tactical gadget dropped on a floor, short plastic clack and soft nylon rattle",
-      "duration": 0.64,
-      "generation": "2wlPXmdXj63iOPzDdQp5",
-      "node": "3pHSMEsLwcOvngKGFntl",
-      "session": "XRai1yZUgpaM9ehuqEpL"
+      "prompt": "One small canvas equipment pouch landing on the ground, a soft compact padded thump, dry close foley.",
+      "duration": 0.65,
+      "generation": "tYDE3yCjc1kH9R2KtqcU",
+      "node": "nyjek6bsv7LifPjX1HSq",
+      "session": "cuMFypl7SZr28q0W8OQy",
+      "take": 2,
+      "sourceFile": "gear-drop-2.mp3",
+      "trimStart": 0
     },
     {
       "id": "armour-light-pickup",
       "file": "armour-light-pickup.mp3",
-      "prompt": "a light Kevlar vest picked up and pulled on, dry heavy fabric rustle and one Velcro strap fastened",
-      "duration": 0.64,
-      "generation": "GjYFLqotRKjT3kBXK7hd",
-      "node": "3kiKRX2pbKvTcqI9hRk9",
-      "session": "XauUreApJFaxZDLa25lA"
+      "prompt": "A thick Kevlar vest lifted into the arms, a short broad fabric scuff and soft weighted flap, close dry foley.",
+      "duration": 0.65,
+      "generation": "iTg0WGd3HajwlVkZ3n1i",
+      "node": "7QDiJkKeqTJr7HOkiz86",
+      "session": "ITexJ06lEMeJUCUbtcQ1",
+      "take": 3,
+      "sourceFile": "armour-light-pickup-3.mp3",
+      "trimStart": 0
     },
     {
       "id": "armour-light-drop",
       "file": "armour-light-drop.mp3",
-      "prompt": "a Kevlar vest put down, short thick fabric thump and loose straps rustling",
-      "duration": 0.64,
-      "generation": "e4JWy7q4Ln2HJtIj4INB",
-      "node": "i2J3FEhSZdXXe0TWUWGc",
-      "session": "NqFPh2YvDMiiKRWWdsJA"
+      "prompt": "One folded Kevlar vest landing flat on the ground, a low soft fabric whump, dry close foley.",
+      "duration": 0.65,
+      "generation": "fdrwdz2LEdbPLoKuAAVj",
+      "node": "KY3quGUzoUDevPCXMlmo",
+      "session": "7oQi9PxWsa3CJYr0f3Ug",
+      "take": 1,
+      "sourceFile": "armour-light-drop-1.mp3",
+      "trimStart": 0
     },
     {
       "id": "armour-heavy-pickup",
       "file": "armour-heavy-pickup.mp3",
-      "prompt": "a heavy armour plate carrier picked up, weighty steel ceramic plate clink and two buckles clicking",
-      "duration": 0.64,
-      "generation": "O2Qr067EvkWFn9ydsxTo",
-      "node": "ks0k6G6Wr6JzFugBRLIs",
-      "session": "u0MaVpvuWqRGs60cmOAc"
+      "prompt": "A heavy padded plate carrier lifted by its cloth shoulder strap, a low weighted scrape and dense fabric creak, close dry foley.",
+      "duration": 0.65,
+      "generation": "GPonGlJQ7l1NUSG6j0IP",
+      "node": "Q9U2fr794cjwVFRBwivU",
+      "session": "Ua5fkQfb4ILLUqDL47Yj",
+      "take": 3,
+      "sourceFile": "armour-heavy-pickup-3.mp3",
+      "trimStart": 0
     },
     {
       "id": "armour-heavy-drop",
       "file": "armour-heavy-drop.mp3",
-      "prompt": "a heavy armour plate carrier dropped on a floor, muffled weighty impact, ceramic plates and buckles clinking",
-      "duration": 0.64,
-      "generation": "a7K9rfEPAqUBsLzs6LjL",
-      "node": "mcP9ImJfe9hCRpdC7Rjj",
-      "session": "i3KZ17FxIfbafZwsVTkE"
+      "prompt": "One heavy padded ceramic armour carrier landing flat on the floor, a weighty muffled thud and short gritty settling scrape, close dry foley.",
+      "duration": 0.65,
+      "generation": "fcswKb0EleHUdjLoG6iQ",
+      "node": "hlqxg68AkSt4xjMnp7b2",
+      "session": "F8FP8I7bBOcdlUOBjXlF",
+      "take": 3,
+      "sourceFile": "armour-heavy-drop-3.mp3",
+      "trimStart": 0
     },
     {
       "id": "arcane-pickup",
       "file": "arcane-pickup.mp3",
-      "prompt": "a magical relic picked up, one soft crystalline shimmer over a little leather and cloth handling",
-      "duration": 0.64,
-      "generation": "GXVAQkOumywolUgNgjjO",
-      "node": "eP1E8WbsFLCqPiCMyi8I",
-      "session": "MIxoneb3uKq3pGoWZEv2"
+      "prompt": "A small stone talisman lifted from coarse cloth, a soft stone scrape with a faint airy rising shimmer, close dry foley.",
+      "duration": 0.65,
+      "generation": "JY1etNkLFgfb5hnahbq4",
+      "node": "yNSHvr8hSFs2EEPzPXxr",
+      "session": "78JnUwldP0fjAJpI6pwi",
+      "take": 3,
+      "sourceFile": "arcane-pickup-3.mp3",
+      "trimStart": 0.015
     },
     {
       "id": "arcane-drop",
       "file": "arcane-drop.mp3",
-      "prompt": "a magical relic put down, a short dull tap with a fading faint crystalline shimmer",
-      "duration": 0.64,
-      "generation": "wOthdYkHWtkXbMkwz26s",
-      "node": "cUDmzLG92GNwVJI0DZGL",
-      "session": "Ms0WB4aGgRwBIpi2SLoz"
+      "prompt": "A smooth stone talisman landing on wood, one rounded knock with a faint fading airy resonance, close dry foley.",
+      "duration": 0.65,
+      "generation": "nPJbCri4dnp8Y9JiL1d1",
+      "node": "xbbTHXBsK9FaE06Rei1E",
+      "session": "8ihbomY6E7tRAg0PFSBP",
+      "take": 3,
+      "sourceFile": "arcane-drop-3.mp3",
+      "trimStart": 0
     },
     {
       "id": "drone-pickup",
       "file": "drone-pickup.mp3",
-      "prompt": "a folded tactical quadcopter kit picked up, precise plastic and metal clicks and one tiny electronic chirp",
-      "duration": 0.64,
-      "generation": "cwlMesJt7wQvC5ENc3Qe",
-      "node": "omKaBPP2CuWkPJq1RtVV",
-      "session": "0wP6B3xnlk9h9XAH71hz"
+      "prompt": "A gloved hand lifting a folded polymer quadcopter from canvas, a brief soft fabric swish and hollow plastic body knock, close dry foley.",
+      "duration": 0.65,
+      "generation": "Gi2zmsLDKyZ5166yaggo",
+      "node": "hMgYlo4AEhsPD6kzqzP4",
+      "session": "ckiuvvNU4y67kqGqtHu7",
+      "take": 2,
+      "sourceFile": "drone-pickup-2.mp3",
+      "trimStart": 0
     },
     {
       "id": "drone-drop",
       "file": "drone-drop.mp3",
-      "prompt": "a folded tactical quadcopter kit placed on a hard floor, short polymer thud and rattling rotor arms",
+      "prompt": "A compact hard plastic case dropped once onto concrete, one short rounded hollow thunk, close dry foley.",
       "duration": 0.64,
-      "generation": "O0nIgSAOOxxWrpECVt35",
-      "node": "LZpFeyH6meYW8lyr4GTv",
-      "session": "zLSRluZOAg89Kw5XNASf"
+      "generation": "eTULWfSSxGScMzIvNl0y",
+      "node": "ZEnKD3VfBfOpXbB5FTAW",
+      "session": "aUX23cBaIrSGBjGUVp33",
+      "take": 2,
+      "sourceFile": "drone-drop-alt-2.mp3",
+      "trimStart": 0
     },
     {
       "id": "storm-staff-pickup",
       "file": "storm-staff-pickup.mp3",
-      "prompt": "a wooden lightning staff picked up, wood and brass handling clack with a tiny electric crackle",
-      "duration": 0.64,
-      "generation": "8QtMtNrg1tSdT7YXVPee",
-      "node": "9B0IcTmDfRhWEsw0zO9Q",
-      "session": "Jfh7K6tR7LPrHmaCaO0q"
+      "prompt": "A gloved hand grasping and lifting a weathered wooden staff, a short dry wood scrape with a soft breathy static fizz, close foley.",
+      "duration": 0.65,
+      "generation": "EQ5lgrRNGLjrfKJ0reka",
+      "node": "Lt4G1Ay544KtTLvMTmv1",
+      "session": "q1Pee4sv7SYY5x11BU9y",
+      "take": 2,
+      "sourceFile": "storm-staff-pickup-2.mp3",
+      "trimStart": 0
     },
     {
       "id": "storm-staff-drop",
       "file": "storm-staff-drop.mp3",
-      "prompt": "a wooden lightning staff put down, a short wood and brass tap with a tiny trailing static discharge",
-      "duration": 0.64,
-      "generation": "82NkF7g6XAorwEJ3Wo18",
-      "node": "Vm87kzGiN2qP1gYIOYdu",
-      "session": "I4CoC88H36b83XJlzK0W"
+      "prompt": "A wooden staff falling onto stone, one rounded resonant wooden knock and soft fading electric fizz, close dry foley.",
+      "duration": 0.65,
+      "generation": "cE9vWNBSBQjEmeeEDVlQ",
+      "node": "WhHe9NwCdAtAqBi1PiEs",
+      "session": "yYRbLDNW8RyzT2inEQmq",
+      "take": 1,
+      "sourceFile": "storm-staff-drop-1.mp3",
+      "trimStart": 0
     },
     {
       "id": "noise-maker-rattle",
@@ -136,7 +190,8 @@
       "duration": 1.76,
       "generation": "BPVcvyRf0g1amrINQpcr",
       "node": "Q6xxn2k6S7pR6X0Errut",
-      "session": "E3Lm9t0WGbYAeVMZOVsJ"
+      "session": "E3Lm9t0WGbYAeVMZOVsJ",
+      "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i"
     },
     {
       "id": "mine-pressure-warning",
@@ -145,7 +200,32 @@
       "duration": 0.24,
       "generation": "94Zy4o7ZUpxBNtzFjzvo",
       "node": "Tbl4mzCyM4W0Jw9uVbTx",
-      "session": "rLmHqApOQ9dMYOmcKLLA"
+      "session": "rLmHqApOQ9dMYOmcKLLA",
+      "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i"
+    },
+    {
+      "id": "cuffs-apply",
+      "file": "cuffs-apply.mp3",
+      "prompt": "a steel rifle lifted into ready hands, crisp metal and polymer handling click with a short sling rustle",
+      "duration": 0.64,
+      "generation": "6LonGwAZC8d8SFS3yejJ",
+      "node": "KPXGONVvdqIGYu6NJZgK",
+      "session": "iqDtvRF0Gz1FUd9jzUG0",
+      "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+      "reusedFrom": "weapon-pickup (v1)",
+      "purpose": "Cuffing and locking"
+    },
+    {
+      "id": "cuffs-release",
+      "file": "cuffs-release.mp3",
+      "prompt": "a steel rifle set down on concrete, solid metal clack with a short sling and polymer rattle",
+      "duration": 0.64,
+      "generation": "s4qtEDLhGdBW8zSoSuTV",
+      "node": "depnaeNGDMCCsJhR1xzf",
+      "session": "hHPVLIG79bxtalC0J5Mv",
+      "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+      "reusedFrom": "weapon-drop (v1)",
+      "purpose": "Uncuffing completion"
     }
   ]
 }

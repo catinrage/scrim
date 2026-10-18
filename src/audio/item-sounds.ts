@@ -21,6 +21,7 @@ export function handlingFamily(item: string | null): string {
 
 export function itemClipOf(cue: Pick<Cue, "name" | "weapon" | "variant">): string | null {
   if (cue.name === "pickup" || cue.name === "drop") return `${handlingFamily(cue.weapon)}-${cue.name}`;
+  if (cue.name === "cuffs") return cue.variant === "release" ? "cuffs-release" : "cuffs-apply";
   if (cue.name === "rattle") return "noise-maker-rattle";
   if (cue.name === "mine" && cue.variant === "pressure") return "mine-pressure-warning";
   return null;
@@ -34,7 +35,7 @@ const fetchClip = async (url: string): Promise<ArrayBuffer> => {
 
 export class ItemSounds {
   private readonly buffers = new Map<string, AudioBuffer>();
-  private readonly loading = new Set<string>();
+  private readonly loading = new Map<string, Promise<void>>();
   private readonly failed = new Map<string, number>();
   constructor(private readonly source = fetchClip) {}
 
@@ -42,11 +43,17 @@ export class ItemSounds {
   follow(ctx: BaseAudioContext): void {
     for (const clip of ITEM_CLIPS.all) {
       if (this.buffers.has(clip.id) || this.loading.has(clip.id) || ctx.currentTime - (this.failed.get(clip.id) ?? -Infinity) < 30) continue;
-      this.loading.add(clip.id);
-      void this.source(clip.url).then((bytes) => ctx.decodeAudioData(bytes)).then((buffer) => {
+      const pending = this.source(clip.url).then((bytes) => ctx.decodeAudioData(bytes)).then((buffer) => {
         this.buffers.set(clip.id, buffer);
-      }).catch(() => this.failed.set(clip.id, ctx.currentTime)).finally(() => this.loading.delete(clip.id));
+      }).catch(() => { this.failed.set(clip.id, ctx.currentTime); }).finally(() => this.loading.delete(clip.id));
+      this.loading.set(clip.id, pending);
     }
+  }
+
+  /** Offline previews wait for the same recorded bank the live director uses. */
+  async preload(ctx: BaseAudioContext): Promise<void> {
+    this.follow(ctx);
+    await Promise.all(this.loading.values());
   }
 
   /** False while decoding or unavailable: the existing synthesized effect still sounds. */

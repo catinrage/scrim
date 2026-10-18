@@ -59,6 +59,9 @@ export function heistCues(e: SimEventMap["heist"], w: CueWorld, out: Cue[]): voi
     case "caught":
       out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "lock", local: mine, source: e.by }));
       return;
+    case "freed":
+      out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "release", local: mine, source: e.by }));
+      return;
     case "won":
     case "lost": {
       // The thieves' win is the guards' loss: the notes are the local player's side's.
