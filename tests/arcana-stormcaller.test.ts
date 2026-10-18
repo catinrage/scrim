@@ -91,7 +91,7 @@ describe("the Stormcaller Staff's numbers", () => {
     expect(item).toMatchObject({ name: "Stormcaller Staff", category: "heavy", droppable: true });
     expect(CATEGORIES.get(item.category).key).toBe("5");
     expect(item.tags).toContain(ARCANA_TAG);
-    expect(item.bot).toBeUndefined();
+    expect(item.bot?.role).toBe("fight");
     expect(action()).toMatchObject({ kind: "beam", trigger: { press: "press", rpm: 45 }, range: 28, damage: 60, damageType: "shock", stun: 0.75, report: 45 });
     expect(action().pulse).toBe(TICK_DT);
     expect(chainDef()).toEqual({ jumps: 3, range: 4, wet: 1.75, keep: 0.6, stun: 0.75 });

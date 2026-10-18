@@ -5,7 +5,9 @@
  * player's name — and hears one of two things:
  *
  * - **joined**: the server's own hello came, and it is a match this game can
- *   show (a protocol it speaks, a map it has, the same version of it). What
+ *   show (a protocol it speaks, and its map loaded). A missing or changed map
+ *   downloads from the server's hash-addressed endpoint and is cached in the
+ *   profile; only validated map data is used, scoped to this match. What
  *   it hands over is the way a game opens that match (`GameOptions.open`):
  *   the replica the hello made and its driver (client/replica-driver.ts) —
  *   the same driver single player's match has, on another link. The client's
@@ -13,8 +15,8 @@
  *   (`SimDriver.enter`).
  * - **failed**, with words the player can read (`JoinFailure`): what was
  *   typed is no address; nobody answered; the server refused (it is full, it
- *   is closing, it is another version: its own words); it plays a map this
- *   game does not have. After it has joined, the same hearer is told when the
+ *   is closing, it is another version: its own words); its map cannot be
+ *   downloaded or validated. After joining, the same hearer hears when the
  *   link is lost — the server closed it, or it broke.
  *
  * A join that failed is not tried again: whoever asked decides (the
@@ -55,6 +57,8 @@ import type { MatchOpener } from "../listen";
 import type { LagOptions } from "../net/lag";
 import { ReplicaDriver } from "../replica-driver";
 import { serverLink, Tap, type JoinLink } from "./link";
+import type { MapCache } from "./map-cache";
+import { serverMap, type MapFetch } from "./map-download";
 
 /** What kind of thing went wrong (the failure screen's mark; a test's handle). */
 export type JoinFailureKind =
@@ -79,7 +83,9 @@ export type JoinFailureKind =
   | "changing"
   // appended (M8b: a seat that outlives its link)
   /** The match's link dropped and its seat could not be had again — the time ran out, or the server did not keep it. */
-  | "dropped";
+  | "dropped"
+  /** The server's map could not be downloaded or validated. */
+  | "map";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -123,7 +129,7 @@ export interface JoinedMatch {
   readonly url: string;
   /** What the server said of itself (null: nothing). */
   readonly server: ServerInfo | null;
-  /** The match's map, as this game has it, and its mode. */
+  /** The match's validated map (bundled, cached or downloaded), and its mode. */
   readonly map: MapDef;
   readonly mode: string;
   /** How a game opens it (`GameOptions.open`). */
@@ -135,6 +141,8 @@ export interface JoinHearers {
   joined(match: JoinedMatch): void;
   /** The attempt failed; or, after `joined`, the link was lost. Heard once. */
   failed(why: JoinFailure): void;
+  /** A missing map is loading from the profile's cache or downloading from the server. */
+  progress?(message: string): void;
 }
 
 export type { JoinLink } from "./link";
@@ -165,6 +173,10 @@ export interface JoinEnv {
   // appended (M8b: a link that drops — see the header)
   /** How long after a try to come back that failed the next is made (ms; default RETRY_MS). */
   readonly retryMs?: number;
+  /** Downloaded map storage and HTTP transport; tests can supply an isolated cache and server. */
+  readonly mapCache?: MapCache;
+  readonly fetchMap?: MapFetch;
+  readonly mapWaitMs?: number;
 }
 
 
@@ -178,6 +190,8 @@ export interface Joining {
 
 /** How long a server has to answer a hello (ms): a socket that never opens is given up on, not waited for. */
 export const ANSWER_WAIT_MS = 12_000;
+/** A missing map's download, including cache lookup and validation, is bounded separately from the hello. */
+export const MAP_WAIT_MS = 60_000;
 /**
  * A server that has said nothing for this long has lost its link (ms: client/replica-driver.ts `quiet`): the client
  * comes back on another. Never judged across a stretch the page itself stood still (a program built, a tab hidden):
@@ -277,10 +291,12 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   const later = env.later ?? timeout;
   const now = env.now ?? ((): number => performance.now());
   let over = false;
+  let download: AbortController | null = null;
   /** One word to whoever asked, once; `after`: what to do once it is said. */
   const fail = (why: JoinFailure): void => {
     if (over) return;
     over = true;
+    download?.abort();
     hear.failed(why);
   };
   if (!url) {
@@ -290,6 +306,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   const maps = env.maps ?? MAPS;
   let joined = false;
   let parsed: MapData | null = null;
+  const buffered: { message: import("../../net/protocol").ServerMessage; lane: Lane }[] = [];
   /** The link in use — the one the match came by, or the one being tried after it dropped (null: none, between two tries). */
   let current: JoinLink | null = null;
   /** The link dropped, and the client is coming back (see the header): since when (ms), and how long its seat is held (s). */
@@ -297,12 +314,13 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   const first = serverLink(url, request.net, env, later);
   const tap = new Tap(first, () => {
     over = true;
+    download?.abort();
     // (A try under way to come back is given up with the game.)
     if (current && current !== first) current.close();
   });
   const driver = new ReplicaDriver(tap, {
     map: () => {
-      if (!parsed) throw new Error("The server's hello named no map this game has");
+      if (!parsed) throw new Error("The server's map has not loaded");
       return parsed;
     },
     // A socket takes time: the driver keeps its own (the world a little in the past, the player's soldier predicted).
@@ -331,14 +349,9 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   };
 
   /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
-  const greeted = (end: JoinLink, message: HelloMessage, lane: Lane): void => {
-    const judged = judgeServer(message, maps);
-    if (judged.failed) {
-      fail(judged.failed);
-      end.close();
-      return;
-    }
-    parsed = parseMap(judged.map);
+  const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef): void => {
+    if (over || current !== end) return;
+    parsed = parseMap(map);
     tap.handler?.(message, lane);
     if (!driver.joined) {
       // (The driver would not take the hello: it says why to whoever asks for its sim.)
@@ -353,8 +366,36 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       return;
     }
     joined = true;
-    hear.joined({ url, server: message.server ?? null, map: judged.map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }) });
+    for (const held of buffered.splice(0)) tap.handler?.(held.message, held.lane);
+    hear.joined({ url, server: message.server ?? null, map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }) });
     listen();
+  };
+
+  /** A bundled map is immediate. A missing/different one is resolved before the replica or player is made. */
+  const greeted = (end: JoinLink, message: HelloMessage, lane: Lane): void => {
+    const judged = judgeServer(message, maps);
+    if (!judged.failed) return loaded(end, message, lane, judged.map);
+    if (message.protocol !== PROTOCOL || message.server?.mapDownload !== true) {
+      fail(judged.failed);
+      end.close();
+      return;
+    }
+    const controller = new AbortController();
+    download = controller;
+    const off = later(() => {
+      if (over || current !== end) return;
+      fail({ kind: "map", title: "Map download timed out", message: "The server's map did not arrive in time. Join again to retry." });
+      end.close();
+    }, env.mapWaitMs ?? MAP_WAIT_MS);
+    void serverMap(url, message.snapshot.map, message.server.mapHash, controller.signal, { cache: env.mapCache, fetch: env.fetchMap, progress: (text) => { if (!over) hear.progress?.(text); } }).then((map) => {
+      off();
+      loaded(end, message, lane, map);
+    }).catch((error: unknown) => {
+      off();
+      if (over || current !== end) return;
+      fail({ kind: "map", title: "Map download failed", message: error instanceof Error ? error.message : "The server's map could not be loaded. Join again to retry." });
+      end.close();
+    });
   };
 
   /**
@@ -410,7 +451,11 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     end.receive((message, lane) => {
       if (over || current !== end) return;
       if (live) {
-        if (message.t !== "refused") tap.handler?.(message, lane);
+        if (message.t !== "refused") {
+          if (joined) tap.handler?.(message, lane);
+          else if (buffered.length < 512) buffered.push({ message, lane });
+          else { fail({ kind: "map", title: "Map download failed", message: "The server sent too much while its map was loading." }); end.close(); }
+        }
         return;
       }
       if (message?.t === "refused") {
@@ -465,6 +510,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     cancel: () => {
       if (over && !joined) return;
       over = true;
+      download?.abort();
       // (A game that was opened on it closes its driver, and with it the link; an attempt given up has no game.)
       current?.close();
       if (current !== first) first.close();

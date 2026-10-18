@@ -1,0 +1,10 @@
+{
+  "provider": "ElevenLabs",
+  "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+  "model": "eleven_v4",
+  "voice": { "id": "dnHIANkC4u76O6OE22jT", "name": "Clive - Determined Hero" },
+  "clips": [
+    { "team": "raiders", "text": "Raiders win.", "direction": "confident", "generation": "KNygJY2K05kYM5UTYir4", "duration": 1.2, "file": "raiders-win.mp3" },
+    { "team": "taskforce", "text": "Task Force win.", "direction": "confident", "generation": "dkfFeJ04c5ZXeiu3E5Wy", "duration": 1.6, "file": "taskforce-win.mp3" }
+  ]
+}

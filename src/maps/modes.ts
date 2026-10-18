@@ -21,5 +21,5 @@ export const NIGHT_MODES: readonly string[] = ["nightfall"];
 /** Capture the Flag (sim/teams/mode-ctf.ts): a map that marks out a base for each side (`flag` regions: sim/ctf/map.ts) names it. */
 export const CTF_MODES: readonly string[] = ["ctf"];
 
-/** Does `map` suit game mode `mode`? (One that names no modes suits them all.) */
-export const mapSuits = (map: Pick<MapDef, "modes">, mode: string): boolean => map.modes === undefined || map.modes.includes(mode);
+/** Does `map` suit `mode`? An empty mode list needs a server's script; an absent list suits every mode. */
+export const mapSuits = (map: Pick<MapDef, "modes">, mode: string, scripted = false): boolean => map.modes === undefined || map.modes.includes(mode) || (scripted && map.modes.length === 0);

@@ -20,6 +20,8 @@ describe("the modes a map suits", () => {
     expect(mapSuits({ modes: ["tdm", "dm"] }, "tdm")).toBe(true);
     expect(mapSuits({ modes: ["tdm", "dm"] }, "heist")).toBe(false);
     expect(mapSuits({ modes: [] }, "tdm")).toBe(false);
+    expect(mapSuits({ modes: [] }, "tdm", true)).toBe(true);
+    expect(mapSuits({ modes: ["heist"] }, "tdm", true)).toBe(false);
   });
 
   test("the Depot is a heist's and the night's; the yards are for the sandbox, the deathmatches and the night; a test's map names none", () => {

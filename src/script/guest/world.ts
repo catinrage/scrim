@@ -64,6 +64,21 @@ export interface ZoneShape {
   readonly angle?: number;
 }
 
+/** A map-authored region: a named objective, entry, buy zone or flag base. Sizes are metres; angles are radians. */
+export interface MapRegion {
+  readonly kind: string;
+  readonly name: string;
+  /** Spawn group, or -1 for either side. */
+  readonly team: number;
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly w: number;
+  readonly h: number;
+  /** Positive for a disc; zero for a box. */
+  readonly radius: number;
+}
+
 /** The map as a script may know it. */
 export interface MapInfo {
   readonly id: string;
@@ -74,6 +89,8 @@ export interface MapInfo {
   /** Its spawn points, by team (index), and its regions' zones ("site:A", "buy-zone:0" …). */
   readonly spawns: readonly (readonly Vec[])[];
   readonly zones: readonly string[];
+  /** Authored regions and their geometry, so scripts can use map data for objectives and teleports. */
+  readonly regions: readonly MapRegion[];
 }
 
 const entitiesOf = (json: string): Entity[] => parsed<number[]>(json, []).map((id) => new Entity(id));
@@ -120,6 +137,6 @@ export const world = Object.freeze({
   },
   /** The map (its id, size, spawns and zones). */
   map(): MapInfo {
-    return parsed<MapInfo>(N.map(), { id: "", name: "", width: 0, height: 0, spawns: [], zones: [] });
+    return parsed<MapInfo>(N.map(), { id: "", name: "", width: 0, height: 0, spawns: [], zones: [], regions: [] });
   },
 });

@@ -70,6 +70,8 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     switch (field) {
       case "exists":
         return true;
+      case "isSummon":
+        return s.summon !== null;
       case "name":
       case "isBot":
       case "alive":

@@ -219,8 +219,8 @@ export const ITEM_GROUPS = {
 /** What shows of an item its bearer carries without holding or wearing it: what it is. */
 export const CARRIED_FIELDS: readonly (keyof ItemInstance)[] = ["uid", "def"];
 
-/** A weapon lying on the floor (a pickup's `item`): what shows in hand, and whether it is loaded. */
-export const LYING_ITEM_GROUPS = { ...ITEM_GROUPS, mag: B } as const satisfies Groups<ItemInstance>;
+/** An inspectable ground item: its stack and ammunition are visible; carried ammunition stays private. */
+export const LYING_ITEM_GROUPS = { ...ITEM_GROUPS, mag: B, reserve: B, count: B } as const satisfies Groups<ItemInstance>;
 
 /**
  * A mount's fields (sim/seats/types.ts `MountState`: a gun on a pivot — an emplacement's, a hull's, a drone's, a
@@ -540,7 +540,7 @@ export function projectEntity(e: Readonly<Entity>, groups: number): Partial<Enti
   }
   if (!any) return null;
   if (!has(groups, "server")) {
-    // What lies on the floor shows what it is and whether it is loaded, not what else is in it.
+    // Ground items expose their stack and ammunition for inspection, as LYING_ITEM_GROUPS specifies.
     const item = out.item;
     if (item !== null && typeof item === "object") out.item = pick(item, LYING_ITEM_GROUPS, groups);
     // A gun on a pivot shows what MOUNT_GROUPS says of it.

@@ -92,6 +92,7 @@ import { ControlPicker } from "./take-control";
 import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
 import { ownSoldier } from "../sim/view";
 import { ChatBox } from "./chat/chat-box";
+import { GroundItemTooltip } from "./ground-item-tip";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -102,6 +103,7 @@ const NO_BODIES: DebugFrame["bodies"] = [];
 
 
 export class GameUi {
+  private readonly groundTip: GroundItemTooltip;
   readonly hud: HudView;
   readonly crosshair: Crosshair;
   readonly feed: KillFeed;
@@ -219,6 +221,7 @@ export class GameUi {
     this.targeting = new TargetingView(root, ctx.sim, () => ownSoldier(ctx.sim, ctx.localId)?.team ?? null);
     // The drone's feed HUD (ui/drone-feed.ts): over the world, under the menus.
     this.droneFeed = new DroneFeedView(root);
+    this.groundTip = new GroundItemTooltip(root);
     this.airLock = new AirLockView(root);
     this.scoreboard = new Scoreboard(root, mapName);
     this.panel = new SandboxPanel(root, this.profile, () => ctx.sim, {
@@ -339,6 +342,7 @@ export class GameUi {
     if (marker) this.crosshair.hit(marker, ctx.settings.hitFlash, solid);
     // Timers run here, on the step's real time (the harness's stepped frames draw only once).
     this.radar.tick(frame.realDt);
+    this.groundTip.tick(frame.realDt);
     this.debug.record(frame.realDt);
     this.gpu.update(frame.realDt, ctx.settings.showStats);
     const me = ownSoldier(ctx.sim, ctx.localId);
@@ -373,6 +377,9 @@ export class GameUi {
     const vitals = this.events.vitals;
     // A flashbang's whiteout hides what the HUD pins to the world with the world itself (its panels stay).
     const glare = glareFade(me ? blindness(me) : 0);
+    const tipOn = this.layer === "none" && ctx.controlsLive !== false && !ctx.paused && glare > 0.1 && this.chat?.mode == null
+      && scopeShows(out.post, ctx.input.mouseX / w, ctx.input.mouseY / h, ctx.aspect());
+    this.groundTip.render(ctx, tipOn);
     const st = ctx.sim.state;
     // The mode's bar and banner (the sandbox has none); while its banner is up, the centre is its. What it may show
     // of the world is what the local eye sees and has seen.

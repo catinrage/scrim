@@ -167,6 +167,9 @@ export class Joiner {
   private ask(attempt: Attempt, port: JoinPort): void {
     const { spec, request } = attempt;
     attempt.handle = port.join(request, {
+      progress: (message) => {
+        if (this.attempt === attempt && !attempt.match && !this.host.first()) port.show({ kind: "connecting", address: addressOf(request), message, cancel: () => this.host.leave() });
+      },
       joined: (match) => {
         if (this.attempt !== attempt || attempt.match) return;
         attempt.match = match;

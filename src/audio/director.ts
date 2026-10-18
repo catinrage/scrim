@@ -89,6 +89,8 @@ import { WorkSounds } from "./work-sounds";
 import { BuildSounds } from "./build-sounds";
 import type { Known, KnownSoldier } from "../sim/known";
 import { ownSoldier } from "../sim/view";
+import { RoundAnnouncer } from "./round-announcer";
+import { applyVolumes } from "./volumes";
 
 /** A spinning gun's loops are judged for walls from its height at the hip (m). */
 const SPIN_Z = 1.0;
@@ -138,6 +140,7 @@ export interface AudioStats {
 }
 
 export class AudioDirector implements CueWorld {
+  readonly announcer: RoundAnnouncer;
   readonly core: AudioCore;
   readonly ambience: Ambience;
   readonly ringing: Ringing;
@@ -227,6 +230,7 @@ export class AudioDirector implements CueWorld {
   constructor(core?: AudioCore) {
     this.ownCore = core === undefined;
     this.core = core ?? new AudioCore();
+    this.announcer = new RoundAnnouncer(this.core);
     this.ambience = new Ambience(this.core);
     this.ringing = new Ringing(this.core);
     this.weather = new WeatherSound(this.core);
@@ -261,6 +265,7 @@ export class AudioDirector implements CueWorld {
   }
 
   detach(): void {
+    this.announcer.reset();
     for (const off of this.off) off();
     this.off = [];
     this.game = null;
@@ -387,6 +392,7 @@ export class AudioDirector implements CueWorld {
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K], at?: EventStamp): void {
     this.events++;
     if (type === "reset") return this.reset();
+    if (type === "mode" && this.game && this.announcer.handle(payload as SimEventMap["mode"], this.game)) this.counts.announcer = (this.counts.announcer ?? 0) + 1;
     if (type === "leave") {
       this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
       this.muzzles.delete((payload as SimEventMap["leave"]).soldierId);
@@ -559,6 +565,7 @@ export class AudioDirector implements CueWorld {
   }
 
   private reset(): void {
+    this.announcer.reset();
     this.statusSounds.clear();
     this.breaths.clear();
     this.work.clear();
@@ -621,7 +628,8 @@ export class AudioDirector implements CueWorld {
     // The guard's look at the master chain: a fault healed cut the mix every loop here was made into.
     const healed = this.core.watch();
     if (healed) this.letGo();
-    this.applyVolumes(game);
+    applyVolumes(this.core, this.volumes, game.settings);
+    this.announcer.follow(game.settings.volumeSfx);
     const deaf = me ? deafness(me) : 0;
     // (Still deaf after a restart: the ringing starts again with the beds.)
     if (healed) this.ringing.start(deaf);
@@ -735,17 +743,6 @@ export class AudioDirector implements CueWorld {
   private local(game: ClientContext): KnownSoldier | null {
     for (const s of game.sim.state.soldiers) if (s.id === game.localId) return s;
     return null;
-  }
-
-  private applyVolumes(game: ClientContext): void {
-    const s = game.settings;
-    const v = this.volumes;
-    if (v.master === s.volumeMaster && v.sfx === s.volumeSfx && v.ambience === s.volumeAmbience && v.ui === s.volumeUi) return;
-    v.master = s.volumeMaster;
-    v.sfx = s.volumeSfx;
-    v.ambience = s.volumeAmbience;
-    v.ui = s.volumeUi;
-    this.core.setVolumes(v);
   }
 
   // --------------------------------------------------------------------- debug

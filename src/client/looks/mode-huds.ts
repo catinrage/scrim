@@ -36,7 +36,7 @@ import type { KnownState } from "../../sim/known";
  * is in the match, by name and score, is its roster (sim/interest/roster.ts `rosterOf`: a state a server sent holds
  * only the bodies its player may know).
  */
-export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">>;
+export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">> & { readonly rules?: Readonly<Pick<KnownState["rules"], "playAfterEnd">> };
 
 /** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
 export interface ModeScore {
@@ -83,9 +83,12 @@ export interface ModeBanner {
   /**
    * How it is set: `kit` — the UI kit's print (ui/kit: its display face, its gold, hairline rules) at the centre;
    * `caption` — the same print as a caption under the scene, which is left to be seen (a thief in cuffs). Absent:
-   * the HUD's own, as the deathmatches have it.
+   * `announcement` — a compact winner above a playable arena, leaving the rest of the HUD visible. Absent: the
+   * HUD's own.
    */
-  readonly look?: "kit" | "caption";
+  readonly look?: "kit" | "caption" | "announcement";
+  /** An optional bundled announcer clip, selected by the result's look. */
+  readonly sound?: string;
 }
 
 /** One line of a result: what was counted, and what it came to (as it is printed). */

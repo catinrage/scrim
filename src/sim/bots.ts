@@ -95,6 +95,7 @@ import { wornLamp } from "./lamp";
 import type { BotBrain, SimRules, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";
 import { vestPress } from "./bot-vest";
+import { scavengeStep } from "./bot-scavenge";
 
 type Span = readonly [number, number];
 
@@ -260,7 +261,8 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   // Or a vehicle's gun, or its wheel for a friend at the gun (sim/bot-vehicles.ts: none on a map without them).
   const man = urgent || planted || target || ordered || errand?.firm ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
-  const planned = urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? manned ?? roam(ctx, s, b, d, errand)));
+  const loot = urgent || planted || target || ordered || errand?.firm ? null : scavengeStep(ctx, s, b, target);
+  const planned = urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? loot ?? manned ?? roam(ctx, s, b, d, errand)));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);

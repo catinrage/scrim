@@ -45,7 +45,7 @@ export {
   type ZoneCrossing,
 } from "./hooks";
 export { Player, player, players, type CarriedItem, type PlayerData, type PlayerFilter, type PlayerTune } from "./players";
-export { Entity, world, type MapInfo, type ZoneShape } from "./world";
+export { Entity, world, type MapInfo, type MapRegion, type ZoneShape } from "./world";
 export { match, type TeamInfo } from "./match";
 export { defineRule, items, rules, type ItemTune, type RuleSpec, type ScriptRule } from "./rules";
 export { saved, show, store, type Store } from "./store";

@@ -59,11 +59,13 @@ export interface TeamLook {
    * nothing, so a side dressed in black takes a stronger one.
    */
   readonly rim?: number;
+  /** The announcer clip for this side's victory (audio/announcer-clips.ts). */
+  readonly victory?: string;
 }
 
 const LOOKS: readonly TeamLook[] = [
-  { id: "raiders", css: "#ff7556", color: RAIDERS_COLOR, ring: [0.8, 0.03, 0.07], sleeve: 0.9, skins: RAIDERS, pick: "skinRaiders", safe: { css: "#ffb000", ring: [0.9, 0.42, 0] } },
-  { id: "taskforce", css: "#7eaaff", color: TASK_FORCE_COLOR, ring: [0.04, 0.2, 0.95], sleeve: 1.1, skins: TASK_FORCE, pick: "skinTaskForce", safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] } },
+  { id: "raiders", css: "#ff7556", color: RAIDERS_COLOR, ring: [0.8, 0.03, 0.07], sleeve: 0.9, skins: RAIDERS, pick: "skinRaiders", safe: { css: "#ffb000", ring: [0.9, 0.42, 0] }, victory: "raiders-win" },
+  { id: "taskforce", css: "#7eaaff", color: TASK_FORCE_COLOR, ring: [0.04, 0.2, 0.95], sleeve: 1.1, skins: TASK_FORCE, pick: "skinTaskForce", safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] }, victory: "taskforce-win" },
 ];
 
 /** The N-team proofs' third team (sim/content/teams.ts TEST_TEAM_DEFS): the raiders' kits in emerald. */

@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.0.0";
+  export const API_VERSION = "1.2.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -518,6 +518,8 @@ declare module "scrim" {
       /** Its team: an index into `match.teams()`. */
       get team(): number;
       get isBot(): boolean;
+      /** A temporary actor raised by another player, with no player seat. */
+      get isSummon(): boolean;
       get alive(): boolean;
       get hp(): number;
       set hp(v: number);
@@ -660,6 +662,20 @@ declare module "scrim" {
       readonly h?: number;
       readonly angle?: number;
   }
+  /** A map-authored region: a named objective, entry, buy zone or flag base. Sizes are metres; angles are radians. */
+  export interface MapRegion {
+      readonly kind: string;
+      readonly name: string;
+      /** Spawn group, or -1 for either side. */
+      readonly team: number;
+      readonly x: number;
+      readonly y: number;
+      readonly angle: number;
+      readonly w: number;
+      readonly h: number;
+      /** Positive for a disc; zero for a box. */
+      readonly radius: number;
+  }
   /** The map as a script may know it. */
   export interface MapInfo {
       readonly id: string;
@@ -670,6 +686,8 @@ declare module "scrim" {
       /** Its spawn points, by team (index), and its regions' zones ("site:A", "buy-zone:0" …). */
       readonly spawns: readonly (readonly Vec[])[];
       readonly zones: readonly string[];
+      /** Authored regions and their geometry, so scripts can use map data for objectives and teleports. */
+      readonly regions: readonly MapRegion[];
   }
   export const world: Readonly<{
       /** The thing of number `id`, or null. */

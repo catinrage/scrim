@@ -31,7 +31,7 @@ import { STREAM, streamSeed } from "./random";
 import type { History } from "./history";
 import type { Trail } from "./rewind";
 import type { Fallen, Summon } from "./summons/types";
-
+import { DEFAULT_MATCH_FLOW, type MatchFlowRules } from "./match-rules/flow";
 // Parts of the state that stand on their own (sim/state-parts.ts), under their names here.
 export type { HitInfo, Noticing, Purchase, RosterRow, Sighting, SmokeCarve, SmokeCloud, SoldierInit, TeamSetup, TeamState, WatcherRow } from "./state-parts";
 
@@ -350,7 +350,7 @@ export interface Soldier extends SoldierExtras {
 export const SINCE_SHOT_CAP = 10;
 
 /** Rules the sandbox panel can change. Read by the sim every tick. */
-export interface SimRules {
+export interface SimRules extends MatchFlowRules {
   /** Human soldiers take no damage. */
   godMode: boolean;
   infiniteAmmo: boolean;
@@ -495,7 +495,6 @@ export interface SimRules {
   /** (Appended: CS's sv_deadtalk, server/chat.ts.) The dead's and spectators' chat reaches the living too; off: only the dead and spectators. Not read by the sim. */
   deadTalk: boolean;
 }
-
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
 const VIEW_HALF_HEIGHT = 7.5;
 const VIEW_ASPECT = 16 / 9;
@@ -548,6 +547,7 @@ export const DEFAULT_RULES: SimRules = {
   freeCamera: false,
   allowSpectators: true,
   deadTalk: false,
+  ...DEFAULT_MATCH_FLOW,
 };
 
 export interface SimState extends StateExtras {

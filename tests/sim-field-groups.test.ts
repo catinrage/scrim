@@ -160,7 +160,7 @@ describe("every field has a group", () => {
     // What changes in the world is known where it is seen (and remembered): the tiles, the lamps, the things.
     expect([STATE_GROUPS.tiles, STATE_GROUPS.lamps, STATE_GROUPS.entities]).toEqual(["presence", "presence", "presence"]);
     // A mine's `seen` is each team's own bit; a dropped gun shows whether it is loaded.
-    expect([KIND_GROUPS.mine!.seen, LYING_ITEM_GROUPS.mag, LYING_ITEM_GROUPS.reserve]).toEqual(["team", "presence", "owner"]);
+    expect([KIND_GROUPS.mine!.seen, LYING_ITEM_GROUPS.mag, LYING_ITEM_GROUPS.reserve]).toEqual(["team", "presence", "presence"]);
   });
 });
 

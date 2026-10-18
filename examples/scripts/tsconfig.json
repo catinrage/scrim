@@ -8,5 +8,5 @@
     "lib": ["ES2022"],
     "types": []
   },
-  "files": ["../../types/scrim.d.ts", "gun-game.ts", "one-in-the-chamber.ts"]
+  "files": ["../../types/scrim.d.ts", "gun-game.ts", "one-in-the-chamber.ts", "doghouse.ts"]
 }

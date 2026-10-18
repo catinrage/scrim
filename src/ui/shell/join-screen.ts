@@ -39,7 +39,7 @@ export type JoinAnswer = "cancel" | "retry" | "leave";
 /** What the modal prints for `view` (null: nothing), with the answer `focus` in focus. */
 export function joinView(view: JoinView | null, focus: number): ModalView | null {
   if (!view) return null;
-  if (view.kind === "connecting") return { note: "Join a server", title: "Connecting", text: `Asking ${view.address} for its match.`, answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
+  if (view.kind === "connecting") return { note: "Join a server", title: "Connecting", text: view.message ?? `Asking ${view.address} for its match.`, answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
   if (view.kind === "starting") return { note: "Host a game", title: "Starting", text: "Starting the server for your game.", answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
   // (The pick has tiles of its own: this is what it says, for whoever reads the screen and not the page.)
   if (view.kind === "pick") return pickModal(view, focus);

@@ -20,7 +20,7 @@ const SRC = join(import.meta.dir, "../src");
 describe("the page's content security policy", () => {
   test("the header's text", () => {
     expect(CONTENT_SECURITY_POLICY).toBe(
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
     );
     expect(PAGE_HEADERS).toEqual({ "content-security-policy": CONTENT_SECURITY_POLICY, "x-content-type-options": "nosniff" });
   });
@@ -37,7 +37,8 @@ describe("the page's content security policy", () => {
       expect(sources.length).toBeGreaterThan(0);
       for (const source of sources) {
         const wasm = directive === "script-src" && source === "'wasm-unsafe-eval'";
-        expect({ directive, source, ok: wasm || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
+        const mapData = directive === "connect-src" && (source === "http:" || source === "https:");
+        expect({ directive, source, ok: wasm || mapData || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
         // Inline is granted to one thing: a `style` attribute an element of the HUD is born with.
         if (source === "'unsafe-inline'") expect(directive).toBe("style-src-attr");
         if (source === "ws:" || source === "wss:") expect(directive).toBe("connect-src");

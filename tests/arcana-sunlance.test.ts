@@ -44,7 +44,7 @@ describe("the Sunlance's numbers", () => {
     const item = ITEMS.get(LANCE);
     expect(item).toMatchObject({ name: "Sunlance", category: "heavy", aim: "floor", fire: { kind: "sustain", area: BEAM, trigger: { press: "hold", rpm: 3840 } } });
     expect(item.tags).toContain(ARCANA_TAG);
-    expect(item.bot).toBeUndefined();
+    expect(item.bot?.role).toBe("fight");
     expect(AMMO.get(SUN_CELL.id)).toBeDefined();
     // A tick of column a tick of Fire: 448 ticks to a cell (7 s), 384 on end to overheat (6 s).
     expect(60 / 3840).toBeCloseTo(TICK_DT, 12);

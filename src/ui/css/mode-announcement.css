@@ -1,0 +1,36 @@
+/* A result over a playable arena: no curtain, podium or input surface. */
+.mode-banner[data-look="announcement"] {
+  display: block;
+  top: calc(var(--gutter) + 8rem);
+  translate: -50% 0;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.mode-banner[data-look="announcement"]::before {
+  width: min(38em, 95vw);
+  height: 11em;
+  background: radial-gradient(closest-side, rgba(12, 14, 19, 0.68), transparent);
+}
+
+.mode-banner[data-look="announcement"] .mode-banner-body {
+  animation: rise 0.25s ease-out both;
+}
+
+.mode-banner[data-look="announcement"] .mode-eyebrow {
+  margin-bottom: 0.6em;
+  font-size: 0.62em;
+}
+
+.mode-banner[data-look="announcement"][data-outcome] .mode-title {
+  color: var(--team, var(--k-bone));
+  font-size: clamp(1.6rem, 3.2vw, 2.8rem);
+  line-height: 1;
+  text-shadow: var(--k-legible);
+}
+
+.mode-banner[data-look="announcement"] .mode-detail {
+  margin-top: 0.8em;
+  font-size: 0.7em;
+  letter-spacing: 0.12em;
+}

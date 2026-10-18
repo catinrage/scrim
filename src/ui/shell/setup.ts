@@ -109,7 +109,8 @@ export interface SetupChoices {
 
 /** The game's own choices: its maps (not a test's), its difficulties, the weather presets. */
 export const setupChoices = (): SetupChoices => ({
-  maps: MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX)).map((m) => ({ id: m.id, name: m.name, ...(m.modes ? { modes: m.modes } : {}) })),
+  // An empty mode list is a scripted-only map: its server preset supplies the game, not the ordinary Play menu.
+  maps: MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX) && m.modes?.length !== 0).map((m) => ({ id: m.id, name: m.name, ...(m.modes ? { modes: m.modes } : {}) })),
   difficulties: BOT_DIFFICULTIES.all.filter((d) => !d.id.startsWith(TEST_PREFIX)).map((d) => ({ id: d.id, name: d.name })),
   weathers: WEATHER_KINDS.map((k) => ({ id: k, name: WEATHER_NAME[k] })),
   maxBots: MAX_BOTS_PER_TEAM,

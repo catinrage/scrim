@@ -1,0 +1,52 @@
+# Doghouse
+
+Two teams. New players start with a knife in one of 96 isolated cells, each holding a different random item. Take
+it with E or walk over the yellow pad to teleport into the arena. Equipment-only draws also grant a combat weapon.
+Fighting starts once everyone is armed. The last team alive wins. Fog of war is off.
+
+The four-second round break stays in the game, with the winning team's name over the arena and a countdown,
+without a results card or MVP screen. Survivors can move, collect
+dropped weapons and exchange gear with E/G. Firing and damage stop until the next fight. Your loadout at the end
+of the break, including ammunition, carries into the next round. Dead players return with a knife and a new draw.
+
+Dead players spectate living players: mouse buttons cycle players, Space switches to free camera. No mid-round
+respawns. Joining or changing teams during a fight puts you in the spectator view for your chosen team; you
+enter the next round automatically. A lone side can explore while waiting for an opponent.
+
+If you kept weapons, walk onto the yellow pad to enter with them, or press E nearby to swap for the cell's draw.
+An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena, receiving their
+draw if they have no weapon. A fight lasting two minutes is a draw.
+
+The draw covers 96 of the 108 loose items available to this mode: every grenade, armour, equipment, deployable,
+consumable, heavy weapon, sidearm and melee weapon, plus 19 primary weapons rotated each round. That includes
+the drone, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools and objective items that
+cannot lie loose are excluded. Each round's 96 draws are unique. Bots seek better dropped
+weapons within eight metres when safe, requiring at least a quarter magazine or its equivalent in reserve,
+a clear route, and a real improvement in that inventory slot. Enemies and recent sightings, sounds or damage
+interrupt the search. They also use this behaviour to choose cell draws and loot during the round break.
+
+The compact fighting yard keeps its size, with covered workshops, market stalls, storage containers, planted
+courts, drum stores and staggered barricades breaking up the open lanes. The map is 63 × 73 to fit eight rows of
+cells above it; both teams' arrival pads remain clear. The preset plays 8v8, with 48 cells on each side.
+
+```sh
+bun run server --config=examples/doghouse/server.json
+```
+
+Join `ws://127.0.0.1:4478` in the desktop app, or run `bun run dev` and open
+`?join=ws://127.0.0.1:4478&name=Ada`. Use the host's LAN address from another computer. Clients download missing or
+changed maps and keep them in their profile cache. The script runs on the server. Engine changes require a
+current client build. The preset has eight bots per team; humans take their places, up to eight players on each side.
+Use `--bots=0v0` for humans only.
+
+Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and rules. Generic match rules
+`joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
+Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
+
+Round results play a short signal and a bundled spoken announcement for the winning side (or a draw), including
+while spectating. These offline fallback recordings respect effects and master volume. The original ElevenLabs
+takes remain in the flow recorded by `announcer.json`; their download host refused this machine's location (HTTP
+403). The bundled files can be replaced with those takes without changing gameplay.
+
+Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
+stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.

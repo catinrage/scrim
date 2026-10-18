@@ -166,6 +166,8 @@ function listen(): WsHost {
       // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
       onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
       fetch: (req) => {
+        const map = dedicated.downloadMap(req);
+        if (map) return map;
         const path = new URL(req.url).pathname;
         if (path !== "/status") return undefined;
         // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts.)

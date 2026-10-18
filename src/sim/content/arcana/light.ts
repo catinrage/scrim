@@ -168,6 +168,7 @@ export const SUNLANCE: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "floor",
+  bot: { range: 16, fireRange: 30, burst: [32, 64], role: "fight", cool: { from: 0.7, to: 0.3 } },
   ammo: { types: [SUN_CELL.id], magazine: 448, reserve: 896, reload: { kind: "mag", time: 2.8 } },
   heat: { perShot: 1 / 384, coolPerSecond: 0.3, lockAt: 1, unlockAt: 0.25 },
   fire: SUNLANCE_CALL,

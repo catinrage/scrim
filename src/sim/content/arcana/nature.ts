@@ -158,6 +158,7 @@ export const BLOODTHIRST_BLADE: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "chest",
+  bot: { range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.55, charge: 6 },
   // A slash: 50 (25 back to the hand that swung it), a wide arc, one every 0.55 s.
   fire: { kind: "melee", trigger: { press: "hold", rpm: 110 }, damage: 50, ...BLOODTHIRST_EDGE, arc: 0.8, heavy: false },
   // A thrust: 80 (40 back), straight ahead, one every 1.1 s.
