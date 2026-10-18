@@ -18,6 +18,7 @@
  *   laptop open on it, a spare battery, the antenna mast. Its frame: the floor under the station's centre, x along
  *   its facing (its operator stands behind it, at −x), y right.
  */
+import { escortModels } from "./escorts";
 import type { WeaponGeometry } from "../../rig/holds";
 import { ball, box, disc, P, ring, tube } from "../model-parts";
 import type { ModelDef, PartDef } from "../model-types";
@@ -237,4 +238,4 @@ export const DRONE_TABLE_MODEL: ModelDef = {
   ],
 };
 
-export const DRONE_MODELS: readonly ModelDef[] = [QUAD_MODEL, QUAD_STILL_MODEL, DRONE_GRENADE_MODEL, DRONE_KIT_MODEL, DRONE_CONTROLLER_MODEL, DRONE_TABLE_MODEL];
+export const DRONE_MODELS: readonly ModelDef[] = [QUAD_MODEL, QUAD_STILL_MODEL, DRONE_GRENADE_MODEL, DRONE_KIT_MODEL, DRONE_CONTROLLER_MODEL, DRONE_TABLE_MODEL, ...escortModels(QUAD_MODEL, QUAD_STILL_MODEL, DRONE_KIT_MODEL)];

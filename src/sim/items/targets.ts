@@ -94,6 +94,11 @@ export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: nu
   const { x, y } = shooter;
   const ids = spread >= Math.PI / 2 ? ctx.world.near(x, y, range, LAYER.Body, found) : ctx.world.along(x, y, x + smath.cos(center) * range, y + smath.sin(center) * range, range * smath.sin(spread), LAYER.Body, found);
   const out = targetsFor(ctx, shooter, ids, true);
+  // A mounted gun must not strike its own airframe, as a box mount already ignores its own hull.
+  if (shooter.mountId !== undefined) {
+    const own = out.findIndex(target => target.id === shooter.mountId);
+    if (own >= 0) out.splice(own, 1);
+  }
   hullsAmong(ctx, shooter, ids, out);
   return out;
 }

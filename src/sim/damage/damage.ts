@@ -59,6 +59,7 @@ import { applyStatus, damageScale, type StatusBearer } from "./status";
 import { armourOf } from "../armour/worn";
 import { dealBack, reducedBlow, reductionOf, struckHarder } from "../armour/damage";
 import type { DamageInfo } from "./types";
+import { guardedBlow } from "../drone/guard";
 import { askHurt } from "../hooks/harm";
 
 export type { DamageInfo } from "./types";
@@ -139,9 +140,10 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   const profile = profileOf(actorOf(victim).profile);
   // ... and what it carries may scale it (a status's `scale`: soaked, a current bites twice as deep).
   // (A helmet counts while the armour it is worn with lasts.)
-  const blow = scaledByStatus(victim, resist(profile, past, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
-  // (The match's god mode spares every person; a soldier's own — the console's `god` — spares it: sim/soldier-tools.ts.)
   const spared = (ctx.state.rules.godMode && !victim.isBot) || ownGod(victim);
+  const protectedInfo = spared ? past : guardedBlow(ctx, victim, past);
+  const blow = scaledByStatus(victim, resist(profile, protectedInfo, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
+  // (The match's god mode spares every person; a soldier's own — the console's `god` — spares it: sim/soldier-tools.ts.)
   // Body armour worn (sim/armour/damage.ts): its reduction stands in for the kevlar's share, whose points are kept.
   const worn = armourOf(victim);
   const share = worn ? 0 : armourShare(profile, blow.type);

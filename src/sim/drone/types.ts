@@ -72,6 +72,8 @@ export interface DroneDef extends CrewDef {
   /** At a station: s to charge a flat battery full; s before a lost drone is replaced. */
   readonly recharge: number;
   readonly restock: number;
+  /** An autonomous follower, operated by its owner while they remain on foot or in a vehicle. */
+  readonly escort?: { readonly kit: string; readonly range: number; readonly offset: number; readonly heal?: number; readonly scout?: boolean; readonly shield?: number };
 }
 
 /** A drone in the world. `z` is the height of its airframe (its arms' plane) above the floor; `angle` where it faces. */

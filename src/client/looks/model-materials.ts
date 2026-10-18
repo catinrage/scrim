@@ -168,4 +168,5 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("husk", rgb(0.085, 0.05, 0.028), { spec: 0.12, gloss: 10, finish: "wood", wear: 0.35, wearTo: rgb(0.2, 0.13, 0.07), grain: 90 }),
   mat("thorn", rgb(0.5, 0.42, 0.26), { spec: 0.5, gloss: 40, finish: "plain", wear: 0.2, wearTo: rgb(0.7, 0.62, 0.42) }),
   mat("sprout", rgb(0.1, 0.3, 0.05), { spec: 0.35, gloss: 28, finish: "polymer", glow: rgb(0.02, 0.09, 0.01) }),
+  mat("paint-blue", rgb(0.07, 0.22, 0.44), { spec: 0.35, gloss: 28, finish: "paint", wear: 0.3, wearTo: rgb(0.4, 0.48, 0.6) }),
 ];

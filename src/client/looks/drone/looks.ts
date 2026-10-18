@@ -4,10 +4,11 @@
  * in the kill feed's 64 × 20 frame), and DRONE_LOOKS — how each drone definition (DRONES) is drawn, flies to the eye
  * and sounds: its models, the scale it is drawn at, its rotors' strobe, its lights, its feed and its loop's voice.
  */
+import { ESCORT_ROLES } from "../../../sim/content/escort-drones";
 import type { ModelId } from "../model-types";
 import type { IconDef, ItemLook } from "../types";
 
-export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [
+const CORE_ITEM_LOOKS: readonly ItemLook[] = [
   {
     id: "drone",
     model: "drone-kit",
@@ -75,7 +76,7 @@ export interface DroneLook {
   readonly whine: { readonly hz: number; readonly rise: number; readonly gain: number };
 }
 
-export const DRONE_LOOK_DEFS: readonly DroneLook[] = [
+const CORE_DRONE_LOOK_DEFS: readonly DroneLook[] = [
   {
     id: "quad",
     model: "quad",
@@ -92,3 +93,6 @@ export const DRONE_LOOK_DEFS: readonly DroneLook[] = [
     whine: { hz: 196, rise: 0.22, gain: 0.5 },
   },
 ];
+
+export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [...CORE_ITEM_LOOKS, ...ESCORT_ROLES.map(role => ({ ...CORE_ITEM_LOOKS[0]!, id: role.id, model: `${role.id}-kit`, short: role.name.replace(" Drone", ""), channel: { label: `Launching ${role.name.toLowerCase()}`, hands: "set-down" as const } }))];
+export const DRONE_LOOK_DEFS: readonly DroneLook[] = [...CORE_DRONE_LOOK_DEFS, ...ESCORT_ROLES.map(role => ({ ...CORE_DRONE_LOOK_DEFS[0]!, id: role.id, model: role.id, still: `${role.id}-still`, scale: role.role === "heavy" ? 1.65 : 1.4, whine: { hz: role.role === "heavy" ? 165 : 218, rise: 0.2, gain: 0.42 } }))];

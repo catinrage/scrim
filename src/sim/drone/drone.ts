@@ -18,6 +18,7 @@ import { DRONES, ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { newItem, stow, type Carrying, type CountedItem } from "../items/inventory";
+import { newMount } from "../seats/mount";
 import { leaveSeat } from "../seats/seats";
 import type { CrewDef } from "../seats/types";
 import type { Soldier } from "../state";
@@ -71,7 +72,7 @@ export const DRONE: EntityKindDef<DroneEntity> = {
     reach: PICK_REACH,
     hold: 0,
     prompt: "pick-up",
-    can: (ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && s.seat < 0 && roomForKit(s, ctx.state.rules.infiniteAmmo),
+    can: (ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && s.seat < 0 && roomForKit(s, ctx.state.rules.infiniteAmmo, kitFor(e)),
     use: pickUpDrone,
   },
   deploy: (ctx, by, def, at) => launchDrone(ctx, DRONES.get(def), by, at, -1),
@@ -101,7 +102,7 @@ export function launchDrone(ctx: SimContext, def: DroneDef, by: Soldier, at: Dep
     owner: by.id,
     team: by.team,
     seats: def.seats.map(() => -1),
-    mounts: [],
+    mounts: def.mounts.map(mount => newMount(ctx.state, mount, at.angle)),
     def: def.id,
     mode: "launch",
     alt: def.cruise,
@@ -203,16 +204,18 @@ export function lostToStation(ctx: SimContext, e: DroneEntity): void {
  * Soldier `s` has room for the kit: it carries one used up (or none), or ammo is infinite — a kit is never used up
  * then, and the drone packs into the one it still carries.
  */
-function roomForKit(s: Carrying<CountedItem>, infinite: boolean): boolean {
-  const kit = s.items.find((it) => it.def === KIT);
-  return !kit || infinite || kit.count < ITEMS.get(KIT).stack;
+const kitFor = (e: Readonly<Pick<DroneEntity, "def">>): string => DRONES.get(e.def).escort?.kit ?? KIT;
+function roomForKit(s: Carrying<CountedItem>, infinite: boolean, id: string): boolean {
+  const kit = s.items.find((it) => it.def === id);
+  return !kit || infinite || kit.count < ITEMS.get(id).stack;
 }
 
 /** E on a kit's drone lying switched off: the kit is carried again, the drone gone. */
 function pickUpDrone(ctx: SimContext, s: Soldier, e: DroneEntity): void {
-  const kit = s.items.find((it) => it.def === KIT);
-  if (kit) kit.count = Math.min(ITEMS.get(KIT).stack, kit.count + 1);
-  else stow(s, newItem(ctx.state, KIT));
+  const id = kitFor(e);
+  const kit = s.items.find((it) => it.def === id);
+  if (kit) kit.count = Math.min(ITEMS.get(id).stack, kit.count + 1);
+  else stow(s, newItem(ctx.state, id));
   droneEvent(ctx, e, "pickup", s.id);
   ctx.world.remove(e, "picked-up");
 }
