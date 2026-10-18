@@ -11,7 +11,7 @@ import { rosterOf, rosterRow } from "../../sim/interest/roster";
 import { MATCH, matchOf, nextMatchIn, timeLeft, type MatchState } from "../../sim/teams/match";
 import { teamDef } from "../../sim/teams/teams";
 import type { ModeBanner, ModeHudModel, ModeScore, ModeView } from "./mode-huds";
-import { teamCss } from "./team-looks";
+import { teamCss, teamLook } from "./team-looks";
 
 /** The clock turns urgent in its last seconds. */
 export const CLOCK_URGENT = 30;
@@ -101,7 +101,7 @@ export function tdmHud(v: ModeView, localId: number): ModeHudModel | null {
     const won = st.winner >= 0 && st.winner < v.teams.length;
     const outcome = !won ? "draw" : me?.team === st.winner ? "win" : "loss";
     const title = won ? `${teamDef(v, st.winner).name} win` : "Draw";
-    top = banner(v, st, title, won ? teamCss(v, st.winner) : null, outcome, `${values.join(" – ")} · ${endedBy(st)}`, localId);
+    top = { ...banner(v, st, title, won ? teamCss(v, st.winner) : null, outcome, `${values.join(" – ")} · ${endedBy(st)}`, localId), sound: won ? teamLook(v, st.winner)?.victory : undefined };
   }
   return { title: "Team Deathmatch", goal: goalText(st), clock: clockOf(v, st), scores, board: [], banner: top };
 }

@@ -1,0 +1,19 @@
+/* The kit's small tooltip, with a name and one line of actual remaining quantities. */
+.ground-item-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: min(22rem, calc(100vw - 16px));
+  font-size: 0.76rem;
+  animation: none;
+}
+
+.ground-item-tip-name {
+  font-weight: 600;
+  color: var(--k-bone);
+}
+
+.ground-item-tip-detail {
+  color: var(--k-bone-soft);
+  font-variant-numeric: tabular-nums;
+}

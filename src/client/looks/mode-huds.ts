@@ -87,6 +87,8 @@ export interface ModeBanner {
    * HUD's own.
    */
   readonly look?: "kit" | "caption" | "announcement";
+  /** An optional bundled announcer clip, selected by the result's look. */
+  readonly sound?: string;
 }
 
 /** One line of a result: what was counted, and what it came to (as it is printed). */

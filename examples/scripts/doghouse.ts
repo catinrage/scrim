@@ -25,7 +25,7 @@ function lootDraw(count: number): string[] {
     const fire = def?.fire;
     return id !== "knife" && def?.droppable && !def.lies && def.category !== "bomb"
       && !(Array.isArray(def.notIn) && def.notIn.includes(match.mode))
-      && !(fire && typeof fire === "object" && !Array.isArray(fire) && fire.kind === "build");
+      && !(fire && typeof fire === "object" && "kind" in fire && fire.kind === "build");
   });
   const gear = eligible.filter((id) => items.def(id)?.category !== "primary");
   const rifles = eligible.filter((id) => items.def(id)?.category === "primary");

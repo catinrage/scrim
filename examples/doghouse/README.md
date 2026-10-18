@@ -43,6 +43,10 @@ Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and ru
 `joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
 Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
 
-Victory voices were generated with the connected ElevenLabs plugin; `announcer.json` records the flow and the two
-generations. They are not bundled or played yet: the download host refused this machine's location (HTTP 403).
-Download the existing generations from that flow; there is no need to generate or pay for them again.
+Round results play a short signal and a bundled spoken announcement for the winning side (or a draw), including
+while spectating. These offline fallback recordings respect effects and master volume. The original ElevenLabs
+takes remain in the flow recorded by `announcer.json`; their download host refused this machine's location (HTTP
+403). The bundled files can be replaced with those takes without changing gameplay.
+
+Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
+stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.

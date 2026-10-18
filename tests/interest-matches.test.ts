@@ -420,8 +420,8 @@ function scrambled(sim: Sim, player: number): Sim {
       else if (typeof v === "string") rec[key] = `${v}x`;
     }
     const item = rec.item as ItemInstance | undefined;
-    // (What is in a gun on the floor is whoever let go of it's to know.)
-    if (!ownIt && item && typeof item === "object") item.reserve += 9;
+    // Its visible stack and ammunition are inspectable; its partial regeneration remains private.
+    if (!ownIt && item && typeof item === "object") item.regen += 0.5;
   }
   // The other sides' knowledge.
   for (const r of st.sightings) if (me && r.team !== me.team) r.x += 4;

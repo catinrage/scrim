@@ -155,10 +155,9 @@ export function typeChecks(view: SimView, ctx: ClientContext, sim: Sim): void {
   const hp: number = hull.hp;
   const seen: number | undefined = mine.seen;
   void [charge, hp, seen];
-  // What lies on the floor shows whether it is loaded, and no more of what is in it.
+  // Ground items are inspectable; the previous bearer's carried inventory remains private.
   const lying = view.world.all(PICKUP)[0]!;
   const loaded: number = lying.item.mag;
-  // @ts-expect-error
   const spare: number = lying.item.reserve;
   void [loaded, spare];
 
