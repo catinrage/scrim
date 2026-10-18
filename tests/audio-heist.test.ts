@@ -101,6 +101,7 @@ describe("heist heard: its events as cues", () => {
   test("the cuffs: the first bracelet as the guard starts, the second and the lock as he is caught", () => {
     expect(cues(heist("cuffing", { by: GUARD, target: ME, note: "cuffs" }))[0]).toMatchObject({ name: "cuffs", variant: "ratchet", x: 12, y: 6, local: true });
     expect(cues(heist("caught", { by: GUARD, target: 9, note: "cuffs" }))[0]).toMatchObject({ name: "cuffs", variant: "lock", local: false });
+    expect(cues(heist("freed", { by: 9, target: ME, note: "cuffs" }))[0]).toMatchObject({ name: "cuffs", variant: "release", x: 12, y: 6, local: true });
   });
 
   test("the end is heard from the local player's side: a thief's win is a guard's loss", () => {

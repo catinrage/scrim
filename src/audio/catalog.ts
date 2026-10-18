@@ -22,6 +22,7 @@ import { SONIC_SOUNDS } from "./catalog-sonic";
 import { STRIKE_SOUNDS } from "./catalog-strike";
 import { BEACON_SOUNDS } from "./catalog-beacon";
 import { CTF_SOUNDS } from "./catalog-ctf";
+import { ITEM_HANDLING_SOUNDS } from "./catalog-item-handling";
 import { probeRoom, type EchoMap, type RoomEcho } from "./echoes";
 
 export type CueFields = Partial<Cue> & { readonly name: CueName };
@@ -109,9 +110,9 @@ export const SOUNDS: readonly SoundSpec[] = [
   SHELL_RELOAD,
   ...(["carbine", "sidearm", "knife", "he"] as const).map((w) => one(`draw-${w}`, { name: "draw", weapon: w }, 0.6, { distance: 0.5 })),
   one("dryfire", { name: "dryfire", weapon: "carbine" }, 0.2, { distance: 0.5 }),
-  one("pickup", { name: "pickup", weapon: "carbine" }, 0.5, { distance: 0.5 }),
-  one("drop-stone", { name: "drop", weapon: "carbine", surface: "stone" }, 0.6, { distance: 2 }),
-  one("drop-sand", { name: "drop", weapon: "carbine", surface: "sand" }, 0.4, { distance: 2 }),
+  one("pickup", { name: "pickup", weapon: "carbine" }, 0.9, { distance: 0.5 }),
+  one("drop-stone", { name: "drop", weapon: "carbine", surface: "stone" }, 0.9, { distance: 2 }),
+  one("drop-sand", { name: "drop", weapon: "carbine", surface: "sand" }, 0.9, { distance: 2 }),
   one("scope", { name: "scope", positional: false, amount: 1 }, 0.3),
   one("flashlight", { name: "flashlight", variant: "on" }, 0.2, { distance: 0.5 }),
   one("rustle-down", { name: "rustle", variant: "down" }, 0.4, { distance: 0.5 }),
@@ -175,6 +176,7 @@ export const SOUNDS: readonly SoundSpec[] = [
   // Beacon: the lantern catching and dying, the light's stings and its last ticks (catalog-beacon.ts).
   ...BEACON_SOUNDS,
   ...CTF_SOUNDS,
+  ...ITEM_HANDLING_SOUNDS,
 ];
 
 export const soundByName = (name: string): SoundSpec | undefined => SOUNDS.find((s) => s.name === name);

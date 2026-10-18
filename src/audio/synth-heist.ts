@@ -128,6 +128,12 @@ function ratchet(c: AudioCore, out: AudioNode, t: number, n: number, g: number):
 
 export const cuffs: Recipe = (c, out, t, cue) => {
   const g = cue.gain;
+  if (cue.variant === "release") {
+    // The pawl released and the open bracelet falling against its chain.
+    c.click(out, t, 1800, 0.28 * g, 0.012, 3);
+    c.ring(out, t + 0.025, 1400 * wobble(0.05), [1, 1.9, 3.1], 0.15, 0.08 * g);
+    return;
+  }
   if (cue.variant === "lock") {
     // The second bracelet, shorter, then the double lock pressed home and the chain falling slack.
     const end = ratchet(c, out, t, 6, g);

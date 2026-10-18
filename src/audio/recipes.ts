@@ -153,7 +153,7 @@ export const RECIPES: Readonly<Record<OneShot, Recipe>> = {
   lock,
   safe,
   loot,
-  cuffs,
+  cuffs: (c, out, t, cue) => { if (!itemSounds.schedule(c, out, t, cue)) cuffs(c, out, t, cue); },
   lamp,
   power,
   radio,

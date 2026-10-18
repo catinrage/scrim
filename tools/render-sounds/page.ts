@@ -13,6 +13,7 @@
 import { SOUNDS } from "../../src/audio/catalog";
 import { CUE_INFO } from "../../src/audio/cues";
 import { AudioCore } from "../../src/audio/engine";
+import { itemSounds } from "../../src/audio/item-sounds";
 import { encodeWav, levels, type Levels } from "../../src/audio/wav";
 import { JOBS, specJob, type Job } from "./jobs";
 import { drawTile } from "./sheet";
@@ -81,6 +82,7 @@ async function render(job: Job, dry = false, setup: Setup = {}): Promise<{ chann
   const ctx = new OfflineAudioContext(setup.channels ?? 2, total, SR);
   const core = setup.core?.() ?? new AudioCore();
   core.useContext(ctx);
+  await itemSounds.preload(ctx);
   setup.wire?.(core, ctx);
   core.setVolumes({ master: 1, sfx: 1, ambience: 1 });
   if (dry) core.reverbIn.gain.value = 0;
