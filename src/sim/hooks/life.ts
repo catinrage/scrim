@@ -148,3 +148,10 @@ export function askRespawnDelay(ctx: SimContext, list: HookList<RespawnHook>, s:
   const p = propose(ctx, list, { soldierId: s.id, delay }, RESPAWN_CHANGES);
   return p === null ? delay : p.delay < 0 ? -1 : p.delay;
 }
+
+/** A player asks to die. Cancel or set `refusal` to leave the player entirely unchanged. */
+export interface SuicideProposal {
+  readonly soldierId: number;
+  readonly refusal: string;
+}
+export type SuicideHook = Intervene<SuicideProposal>;

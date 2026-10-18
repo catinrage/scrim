@@ -29,7 +29,7 @@
 import type { DamageHook, HealHook, HurtHook, StatusApplyHook, StatusExpireHook } from "./harm";
 import type { BuyHook } from "./economy";
 import type { DropHook, FireHook, InteractHook, PickupHook, ReloadHook } from "./items";
-import type { DeathHook, JoinHook, RespawnHook, SpawnHook } from "./life";
+import type { DeathHook, JoinHook, RespawnHook, SpawnHook, SuicideHook } from "./life";
 import { HookList } from "./list";
 import type { MatchEndHook, RoundPhaseHook } from "./match";
 import type { FootstepHook, NoiseHook } from "./sound";
@@ -62,6 +62,7 @@ export interface SimHooks {
   readonly matchEnd: HookList<MatchEndHook>;
   readonly zoneEnter: HookList<ZoneHook>;
   readonly zoneLeave: HookList<ZoneHook>;
+  readonly suicide: HookList<SuicideHook>;
 }
 
 /** A hook point's name. */
@@ -95,6 +96,7 @@ export const HOOK_POINTS: readonly HookPoint[] = [
   "matchEnd",
   "zoneEnter",
   "zoneLeave",
+  "suicide",
 ];
 
 export function createHooks(): SimHooks {

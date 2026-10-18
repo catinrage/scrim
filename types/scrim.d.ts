@@ -456,6 +456,7 @@ declare module "scrim" {
       zoneLeave: ZoneCrossing;
       chat: ChatProposal;
       teamChange: TeamChangeProposal;
+      suicide: SuicideProposal;
   }
   /** A hook point's name. */
   export type HookPoint = keyof ScrimHooks;
@@ -465,6 +466,11 @@ declare module "scrim" {
   } | null | undefined | void;
   /** Put what is about to happen at `point` to `fn` (see the file's comment). */
   export function hook<K extends HookPoint>(point: K, fn: (p: ScrimHooks[K]) => HookAnswer<ScrimHooks[K]>): Off;
+  /** A player requests suicide. Cancel (`null`) or set `refusal` to keep their life and inventory unchanged. */
+  export interface SuicideProposal {
+      readonly soldierId: number;
+      readonly refusal: string;
+  }
 
   /**
    * Per-player tuning: each a multiplier (1: as the game has it), but `hpMax` (hit points) and `hide`/`stealth`.

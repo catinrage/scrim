@@ -61,6 +61,7 @@ import { placeAtSpawn } from "./soldiers";
 import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { leaveSeat } from "./seats/seats";
 import { players } from "./summons/bond";
+import { suicide } from "./suicide";
 import { botTakes, comeBack, goAway, leaveSide, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
 import { VEHICLES } from "./content";
@@ -415,6 +416,8 @@ export class Sim implements SimContext {
         return this.scripts.act(a);
       case "god":
         return setGod(this.soldier(a.id), a.on);
+      case "suicide":
+        return suicide(this, a.id);
     }
   }
 

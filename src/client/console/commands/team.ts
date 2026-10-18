@@ -24,6 +24,11 @@ function ask(c: ConsoleContext, side: number | null, watch: boolean): void {
 }
 
 export const TEAM_COMMANDS: readonly DefinedCommand[] = [
+  ...["kill", "suicide"].map((id) => define({ id, group: "session", may: "anyone", match: true, args: [], help: "End your own life, if this game allows it." }, (c) => {
+    const match = c.match();
+    if (!match) return;
+    c.ask({ type: "suicide", id: match.localId }, (refusal) => { if (refusal) c.fail(refusal); });
+  })),
   define({ id: "spectate", group: "session", may: "anyone", match: true, args: [], help: "Watch the whole match instead of playing, where it allows spectators (CS's spectate)." }, (c) => ask(c, null, true)),
   define(
     { id: "jointeam", group: "session", may: "anyone", match: true, args: [{ name: "side", type: "joinTeam" }], help: "Play for a side — by its name or its place (1, 2 …) — or auto (0): from watching, or from the other side (CS's jointeam)." },

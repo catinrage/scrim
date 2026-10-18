@@ -115,7 +115,9 @@ export type SimAction =
    * Soldier `id`'s own god mode (nothing hurts it; nobody else's changes): `on` sets it, absent flips it. A bot's is
    * never set. Result: "on" or "off" as it is now — "refused" for nobody, or a bot.
    */
-  | { readonly type: "god"; readonly id: number; readonly on?: boolean };
+  | { readonly type: "god"; readonly id: number; readonly on?: boolean }
+  // appended (player-requested death, cancellable by a custom game)
+  | { readonly type: "suicide"; readonly id: number };
 
 /** What a `script` action does. */
 export type ScriptOp = "attach" | "detach" | "call";
@@ -150,6 +152,7 @@ export interface ActionResults {
   leaveSide: boolean;
   script: boolean;
   god: GodAnswer;
+  suicide: string;
 }
 
 /** What a `god` action answers: the soldier's god mode as it is now, or "refused" (nobody, or a bot). */
@@ -216,6 +219,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   leaveSide: false,
   script: false,
   god: "refused",
+  suicide: "Suicide was refused.",
 };
 
 /**
@@ -258,7 +262,7 @@ function cleanKnobs(raw: unknown): Record<string, number> | null {
  * The actions a player may ask of its own soldier (their `id`) where it does not run the match (a guest of a server:
  * server/acting.ts): what is its own and harms nobody — the kit it wears, what it buys with its own money.
  */
-export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund"]);
+export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund", "suicide"]);
 
 /**
  * The sandbox's tools, as actions (appended, M9): what a server's `sv.cheats` lets a guest ask too, where the mode in
@@ -367,6 +371,7 @@ export function cleanAction(raw: SimAction): SimAction | null {
     case "away":
     case "back":
     case "leaveSide":
+    case "suicide":
       return id(a.id) ? { type: a.type, id: a.id } : null;
     case "quit":
       if (!id(a.id) || (a.as !== undefined && typeof a.as !== "string")) return null;
