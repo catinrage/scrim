@@ -1,11 +1,11 @@
 # Round announcements
 
-These three original lines are bundled, so they work offline without a speech service:
-`Raiders win.`, `Task Force win.`, `Round draw.`
+These lines are bundled, so they work offline without a speech service.
 
-Recorded with Windows SAPI's Microsoft David Desktop voice (rate -1); mono MP3, 44.1 kHz, 96 kbps,
-high-pass 140 Hz, low-pass 7 kHz, normalised to -18 LUFS / -2 dBTP with FFmpeg.
+`Raiders win.` and `Task Force win.` are the ElevenLabs recordings: Clive - Determined Hero, model `eleven_v4`,
+with confident delivery. The flow, generation IDs and original durations are recorded in
+`examples/doghouse/announcer.json`. Downloaded on 2026-10-18; mono MP3, 44.1 kHz, 128 kbps, normalised to
+-18 LUFS / -2 dBTP with FFmpeg.
 
-They are the spoken fallback, not the ElevenLabs recordings. The original ElevenLabs takes and their flow are
-recorded in `examples/doghouse/announcer.json`; their download host blocked this machine with HTTP 403. Replacing
-the corresponding MP3s with those takes needs no gameplay or networking change.
+`Round draw.` is the offline fallback recorded with Windows SAPI's Microsoft David Desktop voice (rate -1):
+mono MP3, 44.1 kHz, 96 kbps, high-pass 140 Hz, low-pass 7 kHz, normalised to -18 LUFS / -2 dBTP with FFmpeg.

@@ -1,4 +1,4 @@
-/** Bundled spoken results: original offline fallback recordings, replaceable by the ElevenLabs takes. */
+/** Bundled spoken results: ElevenLabs team victories and an offline draw announcement. */
 // @ts-ignore: the bundler supplies an asset URL
 import raiders from "../../assets/sounds/announcer/raiders-win.mp3";
 // @ts-ignore: the bundler supplies an asset URL
