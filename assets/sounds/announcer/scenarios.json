@@ -8,6 +8,14 @@
   },
   "clips": [
     {
+      "id": "round-draw",
+      "text": "Round draw.",
+      "direction": "confident",
+      "generation": "2veZYAnqPM3p66hLtRUp",
+      "duration": 1.12,
+      "file": "round-draw.mp3"
+    },
+    {
       "id": "survivors-win",
       "text": "Survivors win.",
       "direction": "confident",
