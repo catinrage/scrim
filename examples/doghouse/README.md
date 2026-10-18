@@ -44,9 +44,9 @@ Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and ru
 Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
 
 Round results play a short signal and a bundled spoken announcement for the winning side (or a draw), including
-while spectating. These offline fallback recordings respect effects and master volume. The original ElevenLabs
-takes remain in the flow recorded by `announcer.json`; their download host refused this machine's location (HTTP
-403). The bundled files can be replaced with those takes without changing gameplay.
+while spectating. Team victories use the ElevenLabs recordings from the flow recorded by `announcer.json`;
+draws use an offline spoken fallback. All clips respect effects and master volume and play without a network request
+to a speech service.
 
 Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
 stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.
