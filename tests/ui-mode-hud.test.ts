@@ -32,6 +32,30 @@ afterEach(() => games.end());
 const kill = (sim: Sim, victim: Soldier, by: Soldier) => applyDamage(sim, victim.id, blow({ damage: 500, attackerId: by.id }));
 
 describe("the mode HUDs' model", () => {
+  test("playable round ends announce the team for the four-second break without hiding the HUD", () => {
+    const dom = installFakeDom();
+    try {
+      const root = dom.document.getElementById("ui") as unknown as HTMLElement;
+      const view = new ModeHudView(root);
+      const sim = new Sim(RANGE, { mode: "tdm", rules: { playAfterEnd: true }, modeOptions: { scoreLimit: 1, intermission: 4 } });
+      const me = addAt(sim, 5.5, 3.5);
+      const foe = addAt(sim, 20.5, 3.5, { team: 1 });
+      kill(sim, foe, me);
+      runTicks(sim, 1);
+      const model = tdmHud(sim.state, me.id)!;
+      expect(model.banner).toMatchObject({ title: "Raiders win", look: "announcement", podium: [], next: null, detail: "Next round in 4 s · Swap weapons now" });
+      view.render(model);
+      expect(view.banner.hidden).toBe(false);
+      expect(view.bannerShown).toBe(false);
+      expect(view.bar.hasAttribute("data-look")).toBe(false);
+      expect(root.classList.contains("has-mode-banner")).toBe(false);
+      runTicks(sim, 65);
+      expect(tdmHud(sim.state, me.id)!.banner!.detail).toBe("Next round in 3 s · Swap weapons now");
+      runTicks(sim, 64 * 3);
+      expect(tdmHud(sim.state, me.id)!.banner).toBeNull();
+    } finally { dom.restore(); }
+  });
+
   test("the sandbox shows nothing; every mode the sim knows has a HUD and a name for the picker", () => {
     const sim = new Sim(RANGE);
     const me = addAt(sim, 5.5, 3.5);

@@ -15,6 +15,7 @@ import { isFrozen, respawnDelayOf } from "../src/sim/teams/modes";
 import { resolveWatch, newWatching, NO_ASK } from "../src/sim/perception/watch";
 import { raise } from "../src/sim/summons/summon";
 import { BONECALLER_RAISES } from "../src/sim/content/arcana/nature";
+import { ITEMS } from "../src/sim/content";
 import { example, hostOn, hostedMatch, NONE, run, source } from "./script-host-fixtures";
 
 const RECIPE: ReplayRecipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } };
@@ -30,6 +31,27 @@ const peopleOf = (sim: import("../src/sim/sim").Sim) => sim.state.scripts!.bags.
 const errorsOf = (h: Awaited<ReturnType<typeof hostedMatch>>) => h.reports.filter((r) => r.level === "error");
 
 describe("Doghouse", () => {
+  test("gear cells grant their equipment and a fighting weapon when walked onto", async () => {
+    for (const id of ["drone", "juggernaut", "he"]) {
+      const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
+      for (const p of sim.state.soldiers) p.isBot = false;
+      const h = await hostOn(sim, [example("doghouse.ts")]);
+      try {
+        const s = sim.state.soldiers[0]!;
+        const index = cellsOf(sim).findIndex((c) => c.weapon === id);
+        expect(index).toBeGreaterThanOrEqual(0);
+        const cell = cellsOf(sim)[index]!;
+        peopleOf(sim)[String(s.id)]!.cell = index;
+        sim.dispatch({ type: "teleport", id: s.id, x: cell.x + 1, y: cell.y });
+        run(sim, 1);
+        expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
+        expect(s.items.some((i) => i.def === id)).toBe(true);
+        expect(s.items.some((i) => i.def !== "knife" && ["primary", "secondary", "heavy", "melee"].includes(ITEMS.get(i.def).category))).toBe(true);
+        expect(errorsOf(h)).toEqual([]);
+      } finally { h.host.close(); }
+    }
+  });
+
   test("dead players follow living players without a zero-second respawn prompt", async () => {
     const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
     try {
@@ -72,9 +94,9 @@ describe("Doghouse", () => {
     try {
       run(h.sim, 150);
       const master = h.sim.state.soldiers.find((s) => s.team === 1)!;
-      const skeleton = raise(h.sim, master, "bonecaller", BONECALLER_RAISES, 31.5, 37, 0)!;
+      const skeleton = raise(h.sim, master, "bonecaller", BONECALLER_RAISES, 31.5, 53, 0)!;
       run(h.sim, 2);
-      expect([skeleton.x, skeleton.y]).toEqual([31.5, 37]);
+      expect([skeleton.x, skeleton.y]).toEqual([31.5, 53]);
       expect(peopleOf(h.sim)[String(skeleton.id)]?.stage).toBeUndefined();
       h.host.runCommand("test.kill", h.sim.state.soldiers.filter((s) => s.team === 1 && !s.summon).map((s) => String(s.id)));
       run(h.sim, 2);
@@ -84,12 +106,12 @@ describe("Doghouse", () => {
     } finally { h.host.close(); }
   });
 
-  test("its map has 32 sealed cells, a connected arena, and clear arrival pads", () => {
+  test("its map has 96 sealed cells, a connected arena, and clear arrival pads", () => {
     expect(buildDoghouse()).toEqual(DOGHOUSE);
     const map = parseMap(DOGHOUSE);
     expect(regionProblems(map)).toEqual([]);
-    expect(map.spawns.filter((s) => s.team === 0)).toHaveLength(16);
-    expect(map.spawns.filter((s) => s.team === 1)).toHaveLength(16);
+    expect(map.spawns.filter((s) => s.team === 0)).toHaveLength(48);
+    expect(map.spawns.filter((s) => s.team === 1)).toHaveLength(48);
     const flood = (x: number, y: number): Set<number> => {
       const seen = new Set<number>();
       const todo = [Math.floor(y) * map.w + Math.floor(x)];
@@ -101,7 +123,7 @@ describe("Doghouse", () => {
       }
       return seen;
     };
-    expect([map.w, map.h]).toEqual([63, 57]);
+    expect([map.w, map.h]).toEqual([63, 73]);
     for (const spawn of map.spawns) expect(flood(spawn.x, spawn.y).size).toBe(4);
     const entries = regionsOf(map, "callout").filter((r) => r.name.startsWith("Doghouse entry"));
     const arena = flood(entries[0]!.x, entries[0]!.y);
@@ -115,15 +137,20 @@ describe("Doghouse", () => {
     }
   });
 
-  test("the server preset loads, and all 32 players get different cells, a knife and a random gun on the floor", async () => {
+  test("the preset has a four-second break; all 32 players get distinct cells among 96 item draws", async () => {
     const preset = await Bun.file(`${import.meta.dir}/../examples/doghouse/server.json`).json();
     expect(configOf(preset).errors).toEqual([]);
+    expect(preset.modeOptions.intermission).toBe(4);
     expect(configOf({ ...preset, scripts: [] }).errors).toContain('map: Team Deathmatch is not played on "doghouse"');
     const h = await hostedMatch({ ...RECIPE, bots: [16, 16] }, [example("doghouse.ts")]);
     try {
       const cells = cellsOf(h.sim);
-      expect(cells).toHaveLength(32);
-      expect(new Set(cells.map((c) => c.weapon)).size).toBeGreaterThan(6);
+      expect(cells).toHaveLength(96);
+      expect(new Set(cells.map((c) => c.weapon)).size).toBe(96);
+      expect(cells.map((c) => c.weapon)).toContain("drone");
+      expect(cells.map((c) => c.weapon)).toContain("juggernaut");
+      expect(cells.map((c) => c.weapon)).toContain("vest-light");
+      expect(cells.every((c) => h.sim.state.entities.some((e) => e.id === c.pickup && !e.dead))).toBe(true);
       expect(new Set(Object.values(peopleOf(h.sim)).map((p) => p.cell)).size).toBe(32);
       for (const s of h.sim.state.soldiers) {
         expect(s.items.map((i) => i.def)).toEqual(["knife"]);

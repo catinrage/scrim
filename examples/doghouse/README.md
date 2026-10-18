@@ -1,10 +1,11 @@
 # Doghouse
 
-Two teams. New players start with a knife in one of 32 isolated cells, each holding a random weapon. Take it with
-E or walk over it to teleport into the arena. Press E for melee draws: the knife already fills that slot.
+Two teams. New players start with a knife in one of 96 isolated cells, each holding a different random item. Take
+it with E or walk over the yellow pad to teleport into the arena. Equipment-only draws also grant a combat weapon.
 Fighting starts once everyone is armed. The last team alive wins. Fog of war is off.
 
-The eight-second round break stays in the game, without a results card or MVP screen. Survivors can move, collect
+The four-second round break stays in the game, with the winning team's name over the arena and a countdown,
+without a results card or MVP screen. Survivors can move, collect
 dropped weapons and exchange gear with E/G. Firing and damage stop until the next fight. Your loadout at the end
 of the break, including ammunition, carries into the next round. Dead players return with a knife and a new draw.
 
@@ -16,14 +17,17 @@ If you kept weapons, walk onto the yellow pad to enter with them, or press E nea
 An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena, receiving their
 draw if they have no weapon. A fight lasting two minutes is a draw.
 
-The pool has 26 weapons: classic guns plus the RPG, grenade launcher, minigun, laser rifle, flamethrower,
-chainsaw, Bloodthirst Blade, Rift Dagger, Stormcaller Staff, Sunlance and Bonecaller. Bots seek better dropped
+The draw covers 96 of the 108 loose items available to this mode: every grenade, armour, equipment, deployable,
+consumable, heavy weapon, sidearm and melee weapon, plus 19 primary weapons rotated each round. That includes
+the drone, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools and objective items that
+cannot lie loose are excluded. Each round's 96 draws are unique. Bots seek better dropped
 weapons within eight metres when safe, requiring at least a quarter magazine or its equivalent in reserve,
 a clear route, and a real improvement in that inventory slot. Enemies and recent sightings, sounds or damage
 interrupt the search. They also use this behaviour to choose cell draws and loot during the round break.
 
-The detailed yard keeps its loading bays, crossing, well and palm courts in a 63 × 57 map: each dimension is 25%
-smaller than the original. All 32 cells and both teams' arrival pads remain accessible.
+The compact fighting yard keeps its size, with covered workshops, market stalls, storage containers, planted
+courts, drum stores and staggered barricades breaking up the open lanes. The map is 63 × 73 to fit eight rows of
+cells above it; both teams' arrival pads remain clear. The preset supports 32 players, with 48 cells on each side.
 
 ```sh
 bun run server --config=examples/doghouse/server.json
@@ -37,3 +41,7 @@ current client build. The preset has four bots per team; humans take their place
 Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and rules. Generic match rules
 `joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
 Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
+
+Victory voices were generated with the connected ElevenLabs plugin; `announcer.json` records the flow and the two
+generations. They are not bundled or played yet: the download host refused this machine's location (HTTP 403).
+Download the existing generations from that flow; there is no need to generate or pay for them again.

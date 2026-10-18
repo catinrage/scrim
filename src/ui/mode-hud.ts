@@ -180,13 +180,13 @@ export class ModeHudView {
     show(this.banner, !!b);
     this.focusNow();
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
-    this.root.classList.toggle("has-mode-banner", !!b);
+    this.root.classList.toggle("has-mode-banner", !!b && b.look !== "announcement");
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
     // A caption leaves the scene to be seen: the rest of the HUD steps back (css/mode-kit.css).
     this.root.classList.toggle("has-mode-caption", b?.look === "caption");
     // Over a result set in the kit's print the bar is the final score, and wears the same print (css/mode-kit.css);
     // while the match is played it keeps the HUD's own.
-    this.look(this.bar, b?.look);
+    this.look(this.bar, b?.look === "announcement" ? undefined : b?.look);
     if (!m) return;
     if (bar) this.w.html(this.bar, barHtml(m));
     if (b) {
@@ -210,7 +210,7 @@ export class ModeHudView {
 
   /** The banner is up (the centre is the mode's: the respawn prompt waits). */
   get bannerShown(): boolean {
-    return !this.banner.hidden;
+    return !this.banner.hidden && this.banner.dataset.look !== "announcement";
   }
 
   /** The banner up is a caption under the scene, which is left to be seen (not a card at the centre). */

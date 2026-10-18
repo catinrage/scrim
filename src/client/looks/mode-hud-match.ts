@@ -70,6 +70,11 @@ function players(v: ModeView, localId: number): ModeScore[] {
 }
 
 function banner(v: ModeView, st: MatchState, title: string, color: string | null, outcome: ModeBanner["outcome"], detail: string, localId: number): ModeBanner {
+  if (v.rules?.playAfterEnd) return {
+    eyebrow: "Round complete", title, color, outcome,
+    detail: st.intermission > 0 ? `Next round in ${Math.ceil(nextMatchIn(v.time, st))} s · Swap weapons now` : "Swap weapons now",
+    next: null, podium: [], look: "announcement",
+  };
   return {
     eyebrow: st.match > 1 ? `Match ${st.match} over` : "Match over",
     title,
@@ -92,7 +97,7 @@ export function tdmHud(v: ModeView, localId: number): ModeHudModel | null {
   const places = ranks(values);
   const scores = v.teams.map((t, i) => ({ label: teamDef(v, i).name, value: t.score, color: teamCss(v, i), mine: me?.team === i, lead: alone(t.score, values), rank: places[i]! }));
   let top: ModeBanner | null = null;
-  if (st.phase === MATCH.Over && !v.rules?.playAfterEnd) {
+  if (st.phase === MATCH.Over) {
     const won = st.winner >= 0 && st.winner < v.teams.length;
     const outcome = !won ? "draw" : me?.team === st.winner ? "win" : "loss";
     const title = won ? `${teamDef(v, st.winner).name} win` : "Draw";
@@ -113,7 +118,7 @@ export function dmHud(v: ModeView, localId: number): ModeHudModel | null {
   const board = all.slice(0, PODIUM);
   if (mine && mine.rank > PODIUM) board.push(mine);
   let top: ModeBanner | null = null;
-  if (st.phase === MATCH.Over && !v.rules?.playAfterEnd) {
+  if (st.phase === MATCH.Over) {
     const winner = rosterRow(v, st.winner);
     const outcome = !winner ? "draw" : winner.id === localId ? "win" : "loss";
     const title = !winner ? "Draw" : winner.id === localId ? "You win" : `${winner.name} wins`;

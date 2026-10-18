@@ -56,7 +56,7 @@ test("late team picks spectate until the next round; deaths spectate and the rou
     frames(6);
     expect(matchOf(sim.state)?.phase).toBe("over");
     expect(game.matchOver).toBe(false);
-    expect(tdmHud(game.sim.state, game.localId)!.banner).toBeNull();
+    expect(tdmHud(game.sim.state, game.localId)!.banner).toMatchObject({ title: "Task Force win", look: "announcement", podium: [], next: null });
     frames(75);
     expect(game.localId).toBeGreaterThanOrEqual(0);
     expect(game.watcher).toBeNull();

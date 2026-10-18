@@ -44,7 +44,7 @@ export const PICKUP_RADIUS = 1.2;
 export const RACK_RESPAWN = 10;
 /** Seconds a loose weapon stays on the floor. */
 export const DROP_LIFETIME = 90;
-/** Loose weapons at once (racks not counted). */
+/** Player-dropped weapons at once (authored loot and racks are not counted). */
 export const MAX_DROPS = 32;
 
 const GRAVITY = 9.8;
@@ -207,7 +207,8 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle
   const spin = (cosmeticRandom(ctx.state) * 2 - 1) * MAX_SPIN;
   const d = ctx.world.spawn(PICKUP, { x: at?.x ?? s.x, y: at?.y ?? s.y, z: at?.z ?? HAND_HEIGHT, vx, vy, vz: fling.up, angle: s.aim, owner: s.id, team: -1, item: { ...item }, spin, age: 0, rack: -1 });
   ctx.emit("drop", { soldierId: s.id, dropId: d.id, weapon: item.def, x: d.x, y: d.y, vx, vy });
-  const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0);
+  // Map/script loot belongs to its author; only player drops compete for the loose-drop budget.
+  const loose = ctx.world.all(PICKUP).filter((x) => x.rack < 0 && x.owner >= 0);
   if (loose.length > MAX_DROPS) ctx.world.remove(loose[0]!, "evicted");
 }
 

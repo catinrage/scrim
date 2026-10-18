@@ -1,5 +1,5 @@
 /**
- * Doghouse: a knife, a private cell, a random gun, then a teleport into a team elimination arena.
+ * Doghouse: a knife, a private item cell, then a teleport into a team elimination arena.
  * Survivors keep their weapons and remaining ammo for the next round.
  * Run from the repository: bun run server --config=examples/doghouse/server.json
  * The map is bundled with the game; all game-specific behaviour is this server-side script.
@@ -12,13 +12,32 @@ if (match.mode !== "tdm" || entries.some((r) => !r) || map.spawns.length !== 2) 
 
 const readyTime = defineRule("dh.ready_time", { value: 12, min: 3, max: 60, help: "Seconds in a weapon cell before automatic deployment." });
 const roundTime = defineRule("dh.round_time", { value: 120, min: 15, max: 600, help: "Seconds of fighting before a drawn round." });
-const GUNS = ["glock-18", "usp-s", "p250", "deagle", "mp9", "mp7", "p90", "nova", "xm1014", "galil", "ak47", "m4a1s", "ssg08", "awp", "m249",
-  "rpg7", "m32", "m134", "laser-rifle", "flamethrower", "chainsaw", "bloodthirst-blade", "rift-dagger", "stormcaller-staff", "sunlance", "bonecaller"];
+const GUNS = ["glock-18", "usp-s", "p250", "deagle", "mp9", "mp7", "p90", "nova", "xm1014", "galil", "ak47", "m4a1s", "ssg08", "awp", "m249"];
+
+function combatItem(id: string): boolean {
+  const category = items.def(id)?.category;
+  return id !== "knife" && ["primary", "secondary", "heavy", "melee"].includes(String(category));
+}
+
+function lootDraw(count: number): string[] {
+  const eligible = items.list().filter((id) => {
+    const def = items.def(id);
+    const fire = def?.fire;
+    return id !== "knife" && def?.droppable && !def.lies && def.category !== "bomb"
+      && !(Array.isArray(def.notIn) && def.notIn.includes(match.mode))
+      && !(fire && typeof fire === "object" && !Array.isArray(fire) && fire.kind === "build");
+  });
+  const gear = eligible.filter((id) => items.def(id)?.category !== "primary");
+  const rifles = eligible.filter((id) => items.def(id)?.category === "primary");
+  const deck = dice.shuffle([...dice.shuffle(gear), ...dice.shuffle(rifles)].slice(0, count));
+  return Array.from({ length: count }, (_, i) => deck[i % deck.length]!);
+}
 
 interface Cell {
   x: number;
   y: number;
   weapon: string;
+  fallback: string;
   pickup: number;
 }
 
@@ -28,7 +47,7 @@ const stage = (p: Player): string => (p.data.get("stage") as string | undefined)
 const round = (): number => (store.get("round") as number | undefined) ?? 0;
 const roster = (): Player[] => players.all().filter((p) => !p.isSummon);
 const active = (): Player[] => roster().filter((p) => p.data.get("round") === round() && stage(p) !== "waiting");
-const armed = (p: Player): boolean => p.items().some((i) => i.item !== "knife" && i.count > 0);
+const armed = (p: Player): boolean => p.items().some((i) => combatItem(i.item) && i.count > 0);
 
 rules.set("infiniteAmmo", false);
 rules.set("noReloads", false);
@@ -62,7 +81,8 @@ function lodge(p: Player, waiting = false): void {
   p.data.set("round", round());
   p.data.set("stage", waiting ? "waiting" : "cell");
   p.data.set("lodged", tick());
-  p.centerPrint(waiting ? "Doghouse · You play next round" : armed(p) ? "Doghouse · Walk onto the pad to keep your guns, or E to swap" : "Doghouse · Take your gun with E, or walk over it");
+  const name = items.def(cell.weapon)?.name ?? cell.weapon;
+  p.centerPrint(waiting ? "Doghouse · You play next round" : armed(p) ? `Cell ${index + 1} · ${name} · Walk to keep gear, E to take` : `Cell ${index + 1} · ${name} · Take it to enter`);
 }
 
 /** TDM rebuilds spawn kits between matches; restore the survivor's actual guns and ammo, once, from replayed data. */
@@ -94,15 +114,23 @@ function begin(): void {
   store.set("round", round() + 1);
   store.set("phase", "arming");
   store.set("readyAt", tick() + Math.round(readyTime.value * 64));
-  const draws = map.spawns.flat().map((s) => {
-    const weapon = dice.pick(GUNS)!;
-    return { x: s.x, y: s.y, weapon, pickup: world.spawnItem(weapon, s.x + 1, s.y) };
+  const deck = lootDraw(map.spawns.flat().length);
+  const draws = map.spawns.flat().map((s, i) => {
+    const weapon = deck[i]!;
+    return { x: s.x, y: s.y, weapon, fallback: dice.pick(GUNS)!, pickup: world.spawnItem(weapon, s.x + 1, s.y) };
   });
   store.set("cells", draws as unknown as Json);
   // Old assignments must all leave before the first player chooses a cell in this round.
   for (const p of roster()) p.data.set("round", 0);
   for (const p of roster().filter((p) => p.alive)) { restoreGear(p); lodge(p); }
-  say(`Doghouse · Round ${round()}: keep your gear or take a random gun, then fight for your team.`);
+  say(`Doghouse · Round ${round()}: 96 cells of weapons and equipment. Gear-only draws include a combat weapon.`);
+}
+
+/** Accept a gear draw too; a fresh player always leaves with something to fight with. */
+function takeDraw(p: Player, c: Cell): void {
+  world.entity(c.pickup)?.remove();
+  if (!p.has(c.weapon)) p.give(c.weapon);
+  if (!armed(p)) p.give(c.fallback);
 }
 
 function finish(winner: number): void {
@@ -112,8 +140,7 @@ function finish(winner: number): void {
     store.set(key, ((store.get(key) as number | undefined) ?? 0) + 1);
   }
   const name = match.teams().find((t) => t.index === winner)?.name;
-  const text = winner < 0 ? "Doghouse · Draw" : `Doghouse · ${name} wins`;
-  centerPrint(`${text} · Swap weapons before the next round`);
+  const text = winner < 0 ? "Doghouse · Draw" : `Doghouse · ${name} win`;
   say(`${text} · ${store.get("wins:0") ?? 0}:${store.get("wins:1") ?? 0}`);
   match.end(winner);
 }
@@ -143,7 +170,11 @@ hook("pickup", (p) => {
 on("pickup", (e) => {
   const p = player(e.soldierId);
   if (!p?.alive || stage(p) !== "cell") return;
-  if (cells()[p.data.get("cell") as number]?.pickup === e.dropId) deploy(p);
+  const c = cells()[p.data.get("cell") as number];
+  if (c?.pickup === e.dropId) {
+    if (!armed(p)) p.give(c.fallback);
+    deploy(p);
+  }
 });
 on("spawn", (e) => {
   const p = player(e.soldierId);
@@ -161,18 +192,21 @@ hook("postStep", () => {
     if (!c) continue;
     // Melee draws fill the existing knife slot: a fresh bot must accept the swap explicitly.
     if (p.isBot && tick() >= (p.data.get("lodged") as number) + 64) {
-      if (!armed(p)) { world.entity(c.pickup)?.remove(); p.give(c.weapon); }
+      if (!armed(p)) takeDraw(p, c);
       deploy(p);
       continue;
     }
     // A full weapon slot never auto-swaps. Walking onto the pad keeps that loadout; E from nearby swaps as usual.
     const dx = p.x - (c.x + 1);
     const dy = p.y - c.y;
-    if (armed(p) && dx * dx + dy * dy <= 0.25) { deploy(p); continue; }
+    if (dx * dx + dy * dy <= 0.25) {
+      if (!armed(p)) takeDraw(p, c);
+      deploy(p);
+      continue;
+    }
     if (tick() >= (store.get("readyAt") as number)) {
       if (!armed(p)) {
-        world.entity(c.pickup)?.remove();
-        p.give(c.weapon);
+        takeDraw(p, c);
       }
       deploy(p);
     }

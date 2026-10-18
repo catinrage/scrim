@@ -83,9 +83,10 @@ export interface ModeBanner {
   /**
    * How it is set: `kit` — the UI kit's print (ui/kit: its display face, its gold, hairline rules) at the centre;
    * `caption` — the same print as a caption under the scene, which is left to be seen (a thief in cuffs). Absent:
-   * the HUD's own, as the deathmatches have it.
+   * `announcement` — a compact winner above a playable arena, leaving the rest of the HUD visible. Absent: the
+   * HUD's own.
    */
-  readonly look?: "kit" | "caption";
+  readonly look?: "kit" | "caption" | "announcement";
 }
 
 /** One line of a result: what was counted, and what it came to (as it is printed). */
