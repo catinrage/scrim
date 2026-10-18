@@ -4,7 +4,7 @@
  * Run from the repository: bun run server --config=examples/doghouse/server.json
  * The map is bundled with the game; all game-specific behaviour is this server-side script.
  */
-import { centerPrint, defineRule, dice, hook, match, on, player, players, rules, say, store, tick, world, type CarriedItem, type Json, type Player } from "scrim";
+import { centerPrint, defineRule, dice, hook, items, match, on, player, players, rules, say, store, tick, world, type CarriedItem, type Json, type Player } from "scrim";
 
 const map = world.map();
 const entries = [0, 1].map((team) => map.regions.find((r) => r.name === `Doghouse entry ${team}`));
@@ -12,7 +12,8 @@ if (match.mode !== "tdm" || entries.some((r) => !r) || map.spawns.length !== 2) 
 
 const readyTime = defineRule("dh.ready_time", { value: 12, min: 3, max: 60, help: "Seconds in a weapon cell before automatic deployment." });
 const roundTime = defineRule("dh.round_time", { value: 120, min: 15, max: 600, help: "Seconds of fighting before a drawn round." });
-const GUNS = ["glock-18", "usp-s", "p250", "deagle", "mp9", "mp7", "p90", "nova", "xm1014", "galil", "ak47", "m4a1s", "ssg08", "awp", "m249"];
+const GUNS = ["glock-18", "usp-s", "p250", "deagle", "mp9", "mp7", "p90", "nova", "xm1014", "galil", "ak47", "m4a1s", "ssg08", "awp", "m249",
+  "rpg7", "m32", "m134", "laser-rifle", "flamethrower", "chainsaw", "bloodthirst-blade", "rift-dagger", "stormcaller-staff", "sunlance", "bonecaller"];
 
 interface Cell {
   x: number;
@@ -25,7 +26,8 @@ const cells = (): Cell[] => (store.get("cells") as unknown as Cell[] | undefined
 const phase = (): string => (store.get("phase") as string | undefined) ?? "arming";
 const stage = (p: Player): string => (p.data.get("stage") as string | undefined) ?? "waiting";
 const round = (): number => (store.get("round") as number | undefined) ?? 0;
-const active = (): Player[] => players.all().filter((p) => p.data.get("round") === round() && stage(p) !== "waiting");
+const roster = (): Player[] => players.all().filter((p) => !p.isSummon);
+const active = (): Player[] => roster().filter((p) => p.data.get("round") === round() && stage(p) !== "waiting");
 const armed = (p: Player): boolean => p.items().some((i) => i.item !== "knife" && i.count > 0);
 
 rules.set("infiniteAmmo", false);
@@ -33,6 +35,11 @@ rules.set("noReloads", false);
 rules.set("friendlyFire", false);
 rules.set("building", false);
 rules.set("armour", false);
+rules.set("fogOfWar", false);
+rules.set("spectate", 0);
+rules.set("freeCamera", true);
+rules.set("playAfterEnd", true);
+rules.set("botsScavenge", true);
 
 /** Use a free cell, preferring this side's bank. A lopsided team can use the other bank too. */
 function lodge(p: Player, waiting = false): void {
@@ -46,7 +53,7 @@ function lodge(p: Player, waiting = false): void {
   const cell = all[index]!;
   // Discard the base mode's starter kit on first entry only, before any Doghouse weapons have been earned.
   if (p.data.get("lodged") === undefined) p.strip();
-  if (!p.has("knife")) p.give("knife");
+  if (!p.items().some((i) => items.def(i.item)?.category === "melee")) p.give("knife");
   p.armour = 0;
   p.protection = 0;
   p.teleport(cell.x, cell.y);
@@ -72,7 +79,7 @@ function restoreGear(p: Player): void {
 /** Entry pads stay clear of props; spread arrivals over their map-authored region. */
 function deploy(p: Player): void {
   const entry = entries[p.team]!;
-  const pads = dice.shuffle(Array.from({ length: 32 }, (_, i) => ({ x: entry.x + ((i % 4) - 1.5) * 2, y: entry.y + (Math.floor(i / 4) - 3.5) * 3 })));
+  const pads = dice.shuffle(Array.from({ length: 32 }, (_, i) => ({ x: entry.x + ((i % 4) - 1.5) * entry.w / 4, y: entry.y + (Math.floor(i / 4) - 3.5) * entry.h / 8 })));
   const at = pads.find((at) => players.near(at.x, at.y, 1, { alive: true }).every((q) => q.is(p))) ?? pads[0]!;
   p.teleport(at.x, at.y);
   p.protection = 0.75;
@@ -82,6 +89,7 @@ function deploy(p: Player): void {
 
 /** New cell guns and clean assignments; native cleanup removes arena debris, survivors recover their loadouts. */
 function begin(): void {
+  rules.set("joinInProgress", true);
   for (const c of cells()) world.entity(c.pickup)?.remove();
   store.set("round", round() + 1);
   store.set("phase", "arming");
@@ -92,13 +100,12 @@ function begin(): void {
   });
   store.set("cells", draws as unknown as Json);
   // Old assignments must all leave before the first player chooses a cell in this round.
-  for (const p of players.all()) p.data.set("round", 0);
-  for (const p of players.alive()) { restoreGear(p); lodge(p); }
+  for (const p of roster()) p.data.set("round", 0);
+  for (const p of roster().filter((p) => p.alive)) { restoreGear(p); lodge(p); }
   say(`Doghouse · Round ${round()}: keep your gear or take a random gun, then fight for your team.`);
 }
 
 function finish(winner: number): void {
-  for (const p of players.all()) p.data.set("carry", p.alive ? p.items() as unknown as Json : undefined);
   store.set("phase", "over");
   if (winner >= 0) {
     const key = `wins:${winner}`;
@@ -106,27 +113,32 @@ function finish(winner: number): void {
   }
   const name = match.teams().find((t) => t.index === winner)?.name;
   const text = winner < 0 ? "Doghouse · Draw" : `Doghouse · ${name} wins`;
-  centerPrint(text);
+  centerPrint(`${text} · Swap weapons before the next round`);
   say(`${text} · ${store.get("wins:0") ?? 0}:${store.get("wins:1") ?? 0}`);
   match.end(winner);
 }
 
-hook("spawn", () => ({ kit: ["knife"], protection: 0 }));
+hook("spawn", (event) => {
+  const p = player(event.soldierId);
+  if (p?.isSummon) return;
+  // Capture before native kits replace inventory, including swaps on the final intermission tick.
+  if (p && phase() === "over") p.data.set("carry", p.alive ? p.items() as unknown as Json : undefined);
+  return { kit: ["knife"], protection: 0 };
+});
 hook("respawnDelay", () => ({ delay: -1 }));
 // Native TDM clocks and kill limits cannot cut an elimination round short.
 hook("matchEnd", (p) => (p.reason === "script" ? undefined : null));
-hook("join", () => (players.count() >= map.spawns.flat().length ? null : undefined));
-hook("fire", (p) => (phase() !== "live" || stage(player(p.soldierId)!) !== "arena" ? null : undefined));
+hook("join", () => (roster().length >= map.spawns.flat().length ? null : undefined));
+hook("fire", (p) => (phase() !== "live" || (!player(p.soldierId)?.isSummon && stage(player(p.soldierId)!) !== "arena") ? null : undefined));
 hook("damage", (p) => {
   const target = player(p.targetId);
-  return phase() !== "live" || (target && stage(target) !== "arena") ? null : undefined;
+  return phase() !== "live" || (target && !target.isSummon && stage(target) !== "arena") ? null : undefined;
 });
 hook("pickup", (p) => {
   const who = player(p.soldierId);
   if (!who || stage(who) === "waiting") return null;
   if (stage(who) === "cell" && cells()[who.data.get("cell") as number]?.pickup !== p.entityId) return null;
 });
-hook("teamChange", (p) => (!p.watch && phase() === "live" ? { refusal: "Choose your team between Doghouse rounds." } : undefined));
 
 on("pickup", (e) => {
   const p = player(e.soldierId);
@@ -135,20 +147,24 @@ on("pickup", (e) => {
 });
 on("spawn", (e) => {
   const p = player(e.soldierId);
-  if (p && phase() !== "over" && p.data.get("round") !== round()) lodge(p, phase() === "live");
+  if (p && !p.isSummon && phase() !== "over" && p.data.get("round") !== round()) lodge(p, phase() === "live");
 });
 on("mode", (e) => {
   if (e.what === "start") begin();
 });
 
 hook("postStep", () => {
-  if (match.over || phase() === "over") return;
-  for (const p of players.alive()) {
+  if (phase() === "over") return;
+  for (const p of roster().filter((p) => p.alive)) {
     if (stage(p) !== "cell") continue;
     const c = cells()[p.data.get("cell") as number];
     if (!c) continue;
-    // Bots step onto their gun too: the normal pickup event performs their teleport.
-    if (p.isBot && tick() >= (p.data.get("lodged") as number) + 64) p.teleport(c.x + 1, c.y);
+    // Melee draws fill the existing knife slot: a fresh bot must accept the swap explicitly.
+    if (p.isBot && tick() >= (p.data.get("lodged") as number) + 64) {
+      if (!armed(p)) { world.entity(c.pickup)?.remove(); p.give(c.weapon); }
+      deploy(p);
+      continue;
+    }
     // A full weapon slot never auto-swaps. Walking onto the pad keeps that loadout; E from nearby swaps as usual.
     const dx = p.x - (c.x + 1);
     const dy = p.y - c.y;
@@ -161,16 +177,17 @@ hook("postStep", () => {
       deploy(p);
     }
   }
-  const roster = active();
+  const entrants = active();
   if (phase() === "arming") {
-    const teams = new Set(roster.filter((p) => p.alive).map((p) => p.team));
-    if (teams.size < 2 || roster.some((p) => p.alive && stage(p) !== "arena")) return;
+    const teams = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
+    if (teams.size < 2 || entrants.some((p) => p.alive && stage(p) !== "arena")) return;
     store.set("phase", "live");
+    rules.set("joinInProgress", false);
     store.set("liveAt", tick());
     centerPrint("Doghouse · Fight! Last team standing wins");
     return;
   }
-  const alive = new Set(roster.filter((p) => p.alive).map((p) => p.team));
+  const alive = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
   if (alive.size < 2) finish(alive.size === 1 ? [...alive][0]! : -1);
   else if (tick() - (store.get("liveAt") as number) >= Math.round(roundTime.value * 64)) finish(-1);
 });

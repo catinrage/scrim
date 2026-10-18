@@ -11,6 +11,10 @@ import { playReplay, ReplayRecorder, type ReplayRecipe } from "../src/sim/replay
 import { ScriptHost } from "../src/script/host/host";
 import { matchOf } from "../src/sim/teams/match";
 import { roomFor } from "../src/sim/respawn";
+import { isFrozen, respawnDelayOf } from "../src/sim/teams/modes";
+import { resolveWatch, newWatching, NO_ASK } from "../src/sim/perception/watch";
+import { raise } from "../src/sim/summons/summon";
+import { BONECALLER_RAISES } from "../src/sim/content/arcana/nature";
 import { example, hostOn, hostedMatch, NONE, run, source } from "./script-host-fixtures";
 
 const RECIPE: ReplayRecipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } };
@@ -26,6 +30,60 @@ const peopleOf = (sim: import("../src/sim/sim").Sim) => sim.state.scripts!.bags.
 const errorsOf = (h: Awaited<ReturnType<typeof hostedMatch>>) => h.reports.filter((r) => r.level === "error");
 
 describe("Doghouse", () => {
+  test("dead players follow living players without a zero-second respawn prompt", async () => {
+    const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
+    try {
+      run(h.sim, 150);
+      const dead = h.sim.state.soldiers[0]!;
+      h.host.runCommand("test.kill", [String(dead.id)]);
+      run(h.sim, 2);
+      expect(dead.alive).toBe(false);
+      expect(respawnDelayOf(h.sim, dead)).toBeNull();
+      const watch = newWatching();
+      resolveWatch(h.sim.state, dead, NO_ASK, watch);
+      expect(watch.follow).toBeGreaterThanOrEqual(0);
+      expect(h.sim.soldier(watch.follow)!.alive).toBe(true);
+    } finally { h.host.close(); }
+  });
+
+  test("the round break allows movement and loadout changes, carrying the final loadout into the next round", async () => {
+    const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
+    try {
+      run(h.sim, 150);
+      const survivor = h.sim.state.soldiers.find((s) => s.team === 0)!;
+      h.host.runCommand("test.kill", h.sim.state.soldiers.filter((s) => s.team === 1).map((s) => String(s.id)));
+      run(h.sim, 2);
+      expect(isFrozen(h.sim)).toBe(false);
+      const x = survivor.x;
+      for (let i = 0; i < 8; i++) h.sim.step(new Map([[survivor.id, { moveX: 1, moveY: 0, aimAngle: 0, aimDist: 0, buttons: 0, slot: -1 }]]));
+      expect(survivor.x).toBeGreaterThan(x);
+      h.host.runCommand("test.arm", [String(survivor.id), "m4a1s", "9", "21"]);
+      run(h.sim, 1);
+      const final = survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+      run(h.sim, 56);
+      expect(dataOf(h.sim).round).toBe(2);
+      expect(survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }))).toEqual(final);
+      expect(errorsOf(h)).toEqual([]);
+    } finally { h.host.close(); }
+  });
+
+  test("Bonecaller summons stay in the arena and never count as surviving players", async () => {
+    const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
+    try {
+      run(h.sim, 150);
+      const master = h.sim.state.soldiers.find((s) => s.team === 1)!;
+      const skeleton = raise(h.sim, master, "bonecaller", BONECALLER_RAISES, 31.5, 37, 0)!;
+      run(h.sim, 2);
+      expect([skeleton.x, skeleton.y]).toEqual([31.5, 37]);
+      expect(peopleOf(h.sim)[String(skeleton.id)]?.stage).toBeUndefined();
+      h.host.runCommand("test.kill", h.sim.state.soldiers.filter((s) => s.team === 1 && !s.summon).map((s) => String(s.id)));
+      run(h.sim, 2);
+      expect(skeleton.alive).toBe(true);
+      expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
+      expect(errorsOf(h)).toEqual([]);
+    } finally { h.host.close(); }
+  });
+
   test("its map has 32 sealed cells, a connected arena, and clear arrival pads", () => {
     expect(buildDoghouse()).toEqual(DOGHOUSE);
     const map = parseMap(DOGHOUSE);
@@ -43,14 +101,15 @@ describe("Doghouse", () => {
       }
       return seen;
     };
-    for (const spawn of map.spawns) expect(flood(spawn.x, spawn.y).size).toBe(9);
+    expect([map.w, map.h]).toEqual([63, 57]);
+    for (const spawn of map.spawns) expect(flood(spawn.x, spawn.y).size).toBe(4);
     const entries = regionsOf(map, "callout").filter((r) => r.name.startsWith("Doghouse entry"));
     const arena = flood(entries[0]!.x, entries[0]!.y);
     const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
     expect(arena.has(Math.floor(entries[1]!.y) * map.w + Math.floor(entries[1]!.x))).toBe(true);
     for (const entry of entries) for (let i = 0; i < 32; i++) {
-      const x = entry.x + ((i % 4) - 1.5) * 2;
-      const y = entry.y + (Math.floor(i / 4) - 3.5) * 3;
+      const x = entry.x + ((i % 4) - 1.5) * entry.halfLength / 2;
+      const y = entry.y + (Math.floor(i / 4) - 3.5) * entry.halfWidth / 4;
       expect(arena.has(Math.floor(y) * map.w + Math.floor(x))).toBe(true);
       expect(roomFor(sim, x, y, -1)).toBe(true);
     }
@@ -90,8 +149,8 @@ describe("Doghouse", () => {
       sim.world.touch(s);
       run(sim, 1);
       expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
-      expect(s.y).toBeGreaterThan(30);
-      expect(s.items.map((i) => i.def).sort()).toEqual(["knife", c.weapon].sort());
+      expect(s.y).toBeGreaterThan(20);
+      expect(s.items.some((i) => i.def === c.weapon)).toBe(true);
       expect(sim.state.soldiers[1]!.items.map((i) => i.def)).toEqual(["knife"]);
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
@@ -176,7 +235,7 @@ describe("Doghouse", () => {
       // The rule sets future rounds; the first round already has its 12 s deadline.
       run(sim, 64 * 13);
       expect(dataOf(sim).phase).toBe("live");
-      expect(sim.state.soldiers.every((s) => s.items.length === 2)).toBe(true);
+      expect(sim.state.soldiers.every((s) => s.items.some((i) => i.def !== "knife"))).toBe(true);
       h.host.runCommand("test.kill_all", []);
       run(sim, 1);
       expect(matchOf(sim.state)).toMatchObject({ phase: "over", winner: -1 });

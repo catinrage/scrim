@@ -36,7 +36,7 @@ import type { KnownState } from "../../sim/known";
  * is in the match, by name and score, is its roster (sim/interest/roster.ts `rosterOf`: a state a server sent holds
  * only the bodies its player may know).
  */
-export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">>;
+export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">> & { readonly rules?: Readonly<Pick<KnownState["rules"], "playAfterEnd">> };
 
 /** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
 export interface ModeScore {

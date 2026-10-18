@@ -8,6 +8,6 @@
   "difficulty": "normal",
   "time": 15,
   "weather": "clear",
-  "modeOptions": { "scoreLimit": 0, "timeLimit": 0, "intermission": 5 },
+  "modeOptions": { "scoreLimit": 0, "timeLimit": 0, "intermission": 8 },
   "scripts": ["examples/scripts/doghouse.ts"]
 }

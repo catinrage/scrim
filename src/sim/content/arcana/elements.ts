@@ -216,6 +216,7 @@ export const STORMCALLER_STAFF: ItemDef = {
   stack: 1,
   droppable: true,
   aim: "chest",
+  bot: { range: 16, fireRange: 27, burst: [1, 1], role: "fight" },
   ammo: { types: [STORM_CHARGE.id], magazine: 3, reserve: 0, reload: { kind: "none" }, regen: 0.4 },
   fire: {
     kind: "beam",

@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.1.0";
+  export const API_VERSION = "1.2.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -518,6 +518,8 @@ declare module "scrim" {
       /** Its team: an index into `match.teams()`. */
       get team(): number;
       get isBot(): boolean;
+      /** A temporary actor raised by another player, with no player seat. */
+      get isSummon(): boolean;
       get alive(): boolean;
       get hp(): number;
       set hp(v: number);

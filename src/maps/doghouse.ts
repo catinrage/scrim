@@ -1,58 +1,45 @@
-/** Doghouse: 32 isolated weapon cells above a symmetric, three-lane fighting yard. Rules live in the server script. */
+/** Doghouse: 32 sealed weapon cells and a compact symmetric arena. Rules live in the server script. */
 import { encodeMap, MapBuilder, rect } from "./builder";
 import { TILE_FLAG, type MapDef } from "../sim/map-types";
 import { doghouseDetails } from "./doghouse-details";
 
 export function buildDoghouse(): MapDef {
-  const b = new MapBuilder(84, 76, 0xd096, "gravel");
-  b.ring(rect(0, 0, 84, 76), "tall", { wall: "concrete", trim: true });
-
-  // Each cell has its own walls: no walking, knifing or shooting into a neighbour's draw.
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 16; col++) {
-      const x = 2 + col * 5;
-      const y = 2 + row * 6;
-      b.ground(rect(x, y, 5, 5), "concrete");
-      b.ring(rect(x, y, 5, 5), "tall", { wall: col < 8 ? "plaster" : "metal", trim: true });
-      b.paint(rect(x + 1, y + 1, 3, 1), "paving");
-      b.paint(rect(x + 2, y + 2, 1, 1), "paving");
-      b.flag(rect(x + 2, y + 2, 1, 1), TILE_FLAG.Bay);
-      b.spawn(col < 8 ? 0 : 1, x + 1, y + 2, 0);
-      b.prop("sign", x + 2.5, y + 0.6, { label: String(row * 16 + col + 1).padStart(2, "0"), rot: Math.PI / 2 });
-      b.prop("bulkhead", x + 2.5, y + 1.05, { rot: Math.PI / 2, scale: 0.7 });
-    }
+  // Each world dimension is 75% of the original 84 × 76.
+  const b = new MapBuilder(63, 57, 0xd096, "gravel");
+  b.ring(rect(0, 0, 63, 57), "tall", { wall: "concrete", trim: true });
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 8; col++) {
+    const x = 15 + col * 4, y = 1 + row * 4, team = col < 4 ? 0 : 1;
+    b.ground(rect(x, y, 4, 4), "concrete");
+    b.ring(rect(x, y, 4, 4), "tall", { wall: team === 0 ? "plaster" : "metal", trim: true });
+    b.paint(rect(x + 1, y + 1, 2, 2), "paving");
+    b.flag(rect(x + 2, y + 1, 1, 1), TILE_FLAG.Bay);
+    b.spawn(team, x + 1, y + 1, 0);
+    b.prop("sign", x + 2, y + 0.55, { label: String(row * 8 + col + 1).padStart(2, "0"), rot: Math.PI / 2, scale: 0.8 });
+    b.prop("bulkhead", x + 2, y + 1.05, { rot: Math.PI / 2, scale: 0.6 });
   }
-
-  // The arena is disconnected from the cells; entry regions are data the script reads, never engine id cases.
-  b.ground(rect(3, 20, 78, 52), "sand");
-  b.ring(rect(3, 20, 78, 52), "tall", { wall: "plaster", trim: true });
-  b.ground(rect(4, 40, 76, 12), "concrete", { cracks: true });
-  b.ground(rect(36, 32, 12, 28), "paving", { cracks: true });
-  for (const x of [20, 59]) {
-    for (const y of [27, 60]) {
-      b.block(rect(x, y, 5, 4), "wall", { wall: "crate", roof: "planks" });
-      b.block(rect(x + 1, y + 6, 3, 1), "low", { wall: "sandbag" });
-    }
+  b.ground(rect(2, 17, 59, 39), "sand");
+  b.ring(rect(2, 17, 59, 39), "tall", { wall: "plaster", trim: true });
+  b.ground(rect(3, 32, 57, 9), "concrete", { cracks: true });
+  b.ground(rect(27, 26, 9, 21), "paving", { cracks: true });
+  for (const x of [15, 44]) for (const y of [22, 47]) {
+    b.block(rect(x, y, 4, 3), "wall", { wall: "crate", roof: "planks" });
+    b.block(rect(x + 1, y + 5, 2, 1), "low", { wall: "sandbag" });
   }
-  for (const x of [29, 52]) {
-    b.block(rect(x, 39, 3, 5), "wall", { wall: "concrete", trim: true });
-    b.block(rect(x, 49, 3, 5), "wall", { wall: "concrete", trim: true });
+  for (const x of [22, 39]) {
+    b.block(rect(x, 31, 2, 4), "wall", { wall: "concrete", trim: true });
+    b.block(rect(x, 39, 2, 4), "wall", { wall: "concrete", trim: true });
   }
-  b.block(rect(39, 25, 6, 5), "tall", { wall: "metal", trim: true });
-  b.block(rect(39, 62, 6, 5), "tall", { wall: "metal", trim: true });
-  b.prop("vent", 42, 27.5);
-  b.prop("vent", 42, 64.5);
-  b.block(rect(40, 43, 4, 1), "low", { wall: "sandbag" });
-  b.block(rect(40, 49, 4, 1), "low", { wall: "sandbag" });
-  for (const x of [16, 68]) for (const y of [24, 68]) b.prop("barrel", x, y);
+  for (const y of [21, 48]) {
+    b.block(rect(29, y, 5, 4), "tall", { wall: "metal", trim: true });
+    b.prop("vent", 31.5, y + 2);
+  }
+  for (const y of [34, 40]) b.block(rect(30, y, 3, 1), "low", { wall: "sandbag" });
+  for (const x of [12, 51]) for (const y of [20, 53]) b.prop("barrel", x, y);
   doghouseDetails(b);
-  for (const x of [10, 74]) for (const y of [34, 46, 58]) b.waypoint(x, y);
-  for (const x of [26, 42, 58]) for (const y of [34, 46, 58]) b.waypoint(x, y);
-  b.entity("callout", 10, 46, 0, { name: "Doghouse entry 0", team: 0, w: 8, h: 26 });
-  b.entity("callout", 74, 46, 0, { name: "Doghouse entry 1", team: 1, w: 8, h: 26 });
-  b.entity("callout", 42, 46, 0, { name: "Doghouse arena", w: 76, h: 50 });
-  // No ordinary mode can use these sealed cells without the game script: offer the map through its server preset.
-  return encodeMap(b, { id: "doghouse", name: "Doghouse", radarRange: 44, modes: [] });
+  for (const x of [7, 20, 31, 43, 56]) for (const y of [27, 36, 45]) b.waypoint(x, y);
+  b.entity("callout", 7, 36, 0, { name: "Doghouse entry 0", team: 0, w: 6, h: 20 });
+  b.entity("callout", 56, 36, 0, { name: "Doghouse entry 1", team: 1, w: 6, h: 20 });
+  b.entity("callout", 31.5, 36.5, 0, { name: "Doghouse arena", w: 57, h: 37 });
+  return encodeMap(b, { id: "doghouse", name: "Doghouse", radarRange: 33, modes: [] });
 }
-
 export const DOGHOUSE = buildDoghouse();

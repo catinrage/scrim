@@ -268,4 +268,7 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     alias: "sv_deadtalk",
     host: true,
   },
+  { id: "joinInProgress", name: "Join in progress", help: "Off: new players spectate their chosen side until joining opens again.", group: "Match", type: "toggle", rule: "joinInProgress", host: true },
+  { id: "playAfterEnd", name: "Play during intermission", help: "Keep moving and exchanging equipment after a match ends, without opening the results screen.", group: "Match", type: "toggle", rule: "playAfterEnd", except: COMPETITIVE, host: true },
+  { id: "botsScavenge", name: "Bots upgrade weapons", help: "When safe, bots seek stronger dropped weapons with enough ammunition.", group: "Combat", type: "toggle", rule: "botsScavenge", host: true },
 ];

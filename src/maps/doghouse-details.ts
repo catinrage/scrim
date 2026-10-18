@@ -1,65 +1,52 @@
-/** The Doghouse yard's dressing: worn loading docks, a marked crossing, shaded walls and courtyard landmarks. */
+/** Loading docks, a crossing and courtyard landmarks, fitted to Doghouse's compact arena. */
 import { TILE_FLAG } from "../sim/map-types";
 import { parkingBay, rect, type MapBuilder } from "./builder";
 
 export function doghouseDetails(b: MapBuilder): void {
-  // Asphalt through the concrete apron, with dashed lane paint and loading-bay outlines behind the cover.
-  b.paint(rect(4, 44, 76, 4), "asphalt");
-  b.flag(rect(5, 45, 74, 2), TILE_FLAG.Lane);
-  for (const x of [6, 70]) {
-    b.paint(rect(x, 33, 8, 26), "paving");
-    b.flag(rect(x, 33, 8, 26), TILE_FLAG.Bay);
+  b.paint(rect(3, 35, 57, 3), "asphalt");
+  b.flag(rect(4, 36, 55, 1), TILE_FLAG.Lane);
+  for (const x of [4, 53]) {
+    b.paint(rect(x, 26, 6, 20), "paving");
+    b.flag(rect(x, 26, 6, 20), TILE_FLAG.Bay);
   }
-  for (const x of [18, 58]) for (const y of [25, 58]) {
-    b.paint(rect(x, y, 8, 10), "concrete");
-    parkingBay(b, rect(x, y, 8, 10));
+  for (const x of [13, 43]) for (const y of [20, 45]) {
+    b.paint(rect(x, y, 7, 9), "concrete");
+    parkingBay(b, rect(x, y, 7, 9));
   }
-
-  // Small pallets and paired drums sit beside the existing crate stacks, away from the arrival pads and lanes.
-  for (const x of [18, 64]) for (const y of [28, 61]) {
-    b.block(rect(x, y, 2, 2), "low", { wall: "crate", roof: "planks", trim: true });
+  for (const x of [13, 48]) for (const y of [23, 48]) b.block(rect(x, y, 2, 2), "low", { wall: "crate", roof: "planks", trim: true });
+  for (const y of [24, 49]) for (const x of [20.2, 42.8]) {
+    b.prop("barrel", x, y, { scale: 0.8 });
+    b.prop("barrel", x + (x < 31.5 ? 0.8 : -0.8), y + 0.6, { scale: 0.7 });
   }
-  for (const y of [29, 62]) for (const x of [26.2, 57.8]) {
-    const inward = x < 42 ? 1 : -1;
-    b.prop("barrel", x, y, { scale: 0.9 });
-    b.prop("barrel", x + inward * 0.9, y + 0.7, { scale: 0.8 });
+  for (const y of [21, 48]) {
+    b.flag(rect(29, y, 5, 4), TILE_FLAG.Trim);
+    b.prop("vent", 30, y + 1, { scale: 0.55 });
+    b.prop("vent", 32.7, y + 2.7, { scale: 0.45, rot: Math.PI / 2 });
   }
-
-  // The two steel sheds have sheltered loading thresholds, vents and lights instead of bare flat roofs.
-  for (const y of [25, 62]) {
-    b.flag(rect(39, y, 6, 5), TILE_FLAG.Trim);
-    b.prop("vent", 40.2, y + 1.2, { scale: 0.65 });
-    b.prop("vent", 43.5, y + 3.5, { scale: 0.55, rot: Math.PI / 2 });
-  }
-  b.cover(rect(39, 30, 6, 2));
-  b.cover(rect(39, 60, 6, 2));
-  b.prop("awning", 42, 30.3, { rot: 0, scale: 1.2 });
-  b.prop("awning", 42, 61.7, { rot: Math.PI, scale: 1.2 });
-  b.prop("bulkhead", 42, 30.05, { rot: Math.PI / 2 });
-  b.prop("bulkhead", 42, 61.95, { rot: -Math.PI / 2 });
-
-  // Four planters soften the empty corners. Their trunks and all other props stay outside the entry grids.
-  for (const x of [9, 75]) for (const y of [25, 67]) {
+  b.cover(rect(29, 25, 5, 1));
+  b.cover(rect(29, 47, 5, 1));
+  b.prop("awning", 31.5, 25.3, { scale: 0.9 });
+  b.prop("awning", 31.5, 47.7, { rot: Math.PI, scale: 0.9 });
+  b.prop("bulkhead", 31.5, 25.05, { rot: Math.PI / 2 });
+  b.prop("bulkhead", 31.5, 47.95, { rot: -Math.PI / 2 });
+  for (const x of [7, 56]) for (const y of [21, 52]) {
     b.paint(rect(x - 2, y - 2, 4, 4), "stone");
     b.paint(rect(x - 1, y - 1, 2, 2), "earth");
-    b.prop("palm", x, y, { scale: 0.85 });
+    b.prop("palm", x, y, { scale: 0.7 });
   }
-  b.paint(rect(39, 34, 6, 6), "stone");
-  b.prop("well", 42, 36.5, { scale: 0.85 });
-  b.paint(rect(40, 54, 4, 4), "earth");
-  b.prop("palm", 42, 55.5, { scale: 0.9 });
-  b.entity("callout", 42, 36.5, 0, { name: "Well court", w: 12, h: 10 });
-  b.entity("callout", 42, 55.5, 0, { name: "Palm court", w: 12, h: 10 });
-  b.entity("callout", 42, 46, 0, { name: "Crossing", w: 24, h: 12 });
-  for (const [x, name] of [[10, "West yard"], [74, "East yard"]] as const) b.entity("callout", x, 46, 0, { name, w: 6, h: 24 });
-
-  // Corrugated panels and warm wall fixtures break up the long enclosure. Posts face into the yard.
-  for (const x of [12, 30, 54, 72]) {
-    b.block(rect(x - 1, 20, 2, 1), "tall", { wall: "metal", trim: true });
-    b.block(rect(x - 1, 71, 2, 1), "tall", { wall: "metal", trim: true });
-    b.prop("bulkhead", x, 21.1, { rot: Math.PI / 2 });
-    b.prop("bulkhead", x, 70.9, { rot: -Math.PI / 2 });
+  b.paint(rect(29, 28, 5, 4), "stone");
+  b.prop("well", 31.5, 30, { scale: 0.7 });
+  b.paint(rect(30, 43, 3, 3), "earth");
+  b.prop("palm", 31.5, 44.5, { scale: 0.75 });
+  b.entity("callout", 31.5, 30, 0, { name: "Well court", w: 9, h: 8 });
+  b.entity("callout", 31.5, 44.5, 0, { name: "Palm court", w: 9, h: 8 });
+  b.entity("callout", 31.5, 36.5, 0, { name: "Crossing", w: 18, h: 9 });
+  for (const [x, name] of [[7, "West yard"], [56, "East yard"]] as const) b.entity("callout", x, 36, 0, { name, w: 6, h: 20 });
+  for (const x of [9, 23, 40, 54]) {
+    for (const y of [17, 55]) b.block(rect(x - 1, y, 2, 1), "tall", { wall: "metal", trim: true });
+    b.prop("bulkhead", x, 18.1, { rot: Math.PI / 2 });
+    b.prop("bulkhead", x, 54.9, { rot: -Math.PI / 2 });
   }
-  for (const x of [5.2, 78.8]) for (const y of [39, 53]) b.prop("streetlight", x, y, { rot: x < 42 ? 0 : Math.PI });
-  for (const [x, y, w, h] of [[15, 23, 3, 2], [66, 23, 3, 2], [15, 67, 3, 2], [66, 67, 3, 2], [32, 32, 3, 3], [49, 57, 3, 3]] as const) b.flag(rect(x, y, w, h), TILE_FLAG.Rubble | TILE_FLAG.Cracks);
+  for (const x of [3.7, 59.3]) for (const y of [31, 42]) b.prop("streetlight", x, y, { rot: x < 31.5 ? 0 : Math.PI });
+  for (const [x, y] of [[11, 19], [50, 19], [11, 52], [50, 52], [24, 26], [37, 45]] as const) b.flag(rect(x, y, 2, 2), TILE_FLAG.Rubble | TILE_FLAG.Cracks);
 }

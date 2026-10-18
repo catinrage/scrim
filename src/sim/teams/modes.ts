@@ -50,6 +50,7 @@ import { BEACON } from "./mode-beacon";
 import { NIGHTFALL } from "./mode-nightfall";
 import { CTF } from "./mode-ctf";
 import type { KnownSoldier } from "../known";
+import { matchOf } from "./match";
 
 /** Plain JSON: what a mode keeps in the state. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -309,10 +310,13 @@ export const loadoutFor = (ctx: SimContext, s: Soldier): readonly LoadoutEntry[]
 export const spawnFor = (ctx: SimContext, s: Soldier, joining: boolean): SpawnSpot | null => modeOf(ctx).spawnAt(ctx, s, ctx.state.mode.state, joining);
 
 /** How long soldier `s`, down, waits under the mode in play (null: until the mode brings it back). The HUD's prompt asks it too. */
-export const respawnDelayOf = (ctx: SimRead, s: Readonly<KnownSoldier>): number | null => modeOf(ctx).respawnDelay(ctx, s, ctx.state.mode.state);
+export const respawnDelayOf = (ctx: SimRead, s: Readonly<KnownSoldier>): number | null => !s.alive && s.respawnTimer !== undefined && s.respawnTimer < 0 ? null : modeOf(ctx).respawnDelay(ctx, s, ctx.state.mode.state);
 
 /** Play is held this tick (sim/sim.ts: soldiers stand, bots wait, the dead stay down). */
-export const isFrozen = (ctx: SimContext): boolean => modeOf(ctx).frozen?.(ctx, ctx.state.mode.state) ?? false;
+export const isFrozen = (ctx: SimContext): boolean => {
+  if (ctx.state.rules.playAfterEnd && matchOf(ctx.state)?.phase === "over") return false;
+  return modeOf(ctx).frozen?.(ctx, ctx.state.mode.state) ?? false;
+};
 
 /** Does bot `s` think under the mode in play (sim/bots.ts: a mode may leave a side without its AI)? */
 export const botThinks = (ctx: SimContext, s: Soldier): boolean => modeOf(ctx).thinks?.(ctx, s, ctx.state.mode.state) ?? true;
@@ -343,7 +347,7 @@ export const seatOf = (ctx: SimRead, asked: number): number | null => modeOf(ctx
 /** Does one who comes into the match now watch until the mode in play lets it in (`late` "watches", and not `joinable` now)? False: it plays at once. */
 export function comesLate(ctx: SimRead): boolean {
   const m = modeOf(ctx);
-  return m.late === "watches" && !(m.joinable?.(ctx, ctx.state.mode.state) ?? false);
+  return ctx.state.rules.joinInProgress === false || (m.late === "watches" && !(m.joinable?.(ctx, ctx.state.mode.state) ?? false));
 }
 
 /** What one who only watches may know under the mode in play (`watchers`): everything, or what the side it watches with knows. */

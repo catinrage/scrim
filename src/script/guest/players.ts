@@ -70,6 +70,10 @@ export class Player {
   get isBot(): boolean {
     return N.sGet(this.id, "isBot") === true;
   }
+  /** A temporary actor raised by another player, with no player seat. */
+  get isSummon(): boolean {
+    return N.sGet(this.id, "isSummon") === true;
+  }
   get alive(): boolean {
     return N.sGet(this.id, "alive") === true;
   }
