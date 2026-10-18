@@ -29,8 +29,8 @@ describe("the world", () => {
     const h = await hostedMatch({ ...RECIPE, map: "doghouse" }, [source("regions", `import { world, store } from "scrim"; store.set("entries", world.map().regions.filter((r) => r.name.startsWith("Doghouse entry")));`)]);
     try {
       expect(h.sim.state.scripts!.bags.regions!.data.entries).toEqual([
-        { kind: "callout", name: "Doghouse entry 0", team: 0, x: 7, y: 52, angle: 0, w: 6, h: 20, radius: 0 },
-        { kind: "callout", name: "Doghouse entry 1", team: 1, x: 56, y: 52, angle: 0, w: 6, h: 20, radius: 0 },
+        { kind: "callout", name: "Doghouse entry 0", team: 0, x: 7, y: 36, angle: 0, w: 6, h: 20, radius: 0 },
+        { kind: "callout", name: "Doghouse entry 1", team: 1, x: 56, y: 36, angle: 0, w: 6, h: 20, radius: 0 },
       ]);
     } finally { h.host.close(); }
   });
