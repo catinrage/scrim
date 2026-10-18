@@ -59,7 +59,7 @@ to a speech service.
 Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
 stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.
 
-Pickup/drop foley is bundled from ElevenLabs: short material swishes for lifting and weighted thuds for dropping,
+Pickup/drop foley is bundled from ElevenLabs: soft material swishes for lifting and short clatters for dropping,
 with shared weapon, gadget, light/heavy armour and magical families plus dedicated drone and Stormcaller sounds.
 The original metallic handling clips now play for cuffing and uncuffing. The noise maker plays a recorded mechanical rattle;
 sonic items and decoys keep their own positional sounds. See `assets/sounds/items/README.md` for provenance.
