@@ -45,6 +45,7 @@ Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `
 
 Round results play a short signal and a bundled spoken announcement for the winning side (or a draw), including
 while spectating. All result announcements use the ElevenLabs voice from the flow recorded by `announcer.json`.
+The clips sound through a tactical radio, with narrow voice filtering, light static and short transmission clicks.
 All clips respect effects and master volume and play without a network request
 to a speech service.
 

@@ -1,0 +1,20 @@
+{
+  "sourceRef": "eb96476ff209a0eb0b60731d0b1e68a3f0eb8aec",
+  "voiceFilter": "highpass=f=300,lowpass=f=3200,equalizer=f=1800:t=q:w=0.9:g=2.5,acompressor=threshold=0.018:ratio=4:attack=0.5:release=65:makeup=3.5,volume=1.8,asoftclip=type=tanh:threshold=0.28:oversample=4,lowpass=f=3400",
+  "background": {
+    "target": "everyone-infected.mp3",
+    "file": "source/zombie-scream.mp3",
+    "provider": "ElevenLabs",
+    "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+    "model": "eleven_text_to_sound_v2",
+    "generation": "Dg7NCKlq975nVIgmIi0S",
+    "duration": 3,
+    "prompt": "One terrifying feral zombie lets out a short ragged scream that descends into a guttural growl, from several metres away in a ruined street. A distant second infected answers faintly. Nonverbal creature vocalization only, no words, no speech, no music, no gunfire, no impacts. A dark horror game background accent with a clean start and quick natural decay, not a jump-scare blast."
+  },
+  "master": {
+    "integratedLoudness": -18,
+    "truePeak": -2,
+    "sampleRate": 44100,
+    "bitrate": "128k"
+  }
+}
