@@ -119,8 +119,8 @@ describe("a grenade and a hull's side", () => {
   });
 });
 
-describe("what lies on a hull's roof lies there while the hull is under it", () => {
-  test("a satchel at rest on the roof falls to the ground when the pickup drives off, and comes to rest there", () => {
+describe("what adheres to a hull's roof travels with it", () => {
+  test("a satchel stuck to the roof stays attached when the pickup drives off", () => {
     const { sim, e } = yard(false);
     const p = launch(sim, "satchel", { x: PICKUP_AT.x, y: PICKUP_AT.y, z: ROOF + 0.3 });
     runTicks(sim, 64 * 2);
@@ -135,7 +135,7 @@ describe("what lies on a hull's roof lies there while the hull is under it", () 
     holdFor(sim, driver.id, drive(1), 4);
     expect(e.x - HL).toBeGreaterThan(at.x + 1);
     expect(sim.world.all(PROJECTILE)).toContain(p);
-    expect([p.resting, p.z]).toEqual([true, 0]);
-    expect(Math.hypot(p.x - at.x, p.y - at.y)).toBeLessThan(1.5);
+    expect([p.resting, p.z]).toEqual([true, ROOF]);
+    expect(Math.hypot(p.x - e.x, p.y - e.y)).toBeLessThan(0.1);
   });
 });

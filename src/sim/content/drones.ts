@@ -15,6 +15,7 @@
  * its battery flat or its link lost, where it is — and lies there for E to pick up: the kit is carried again, ready
  * to launch (sim/drone/set-down.ts).
  */
+import { escortDefs, ESCORT_ITEMS } from "./escort-drones";
 import type { DroneDef } from "../drone/types";
 import type { ResistanceProfile } from "../damage/types";
 import type { ItemDef } from "../items/types";
@@ -62,7 +63,7 @@ export const QUAD: DroneDef = {
   screen: { height: 30, widen: 1.4, from: 10, lean: 6 },
 };
 
-export const DRONE_DEFS: readonly DroneDef[] = [QUAD];
+export const DRONE_DEFS: readonly DroneDef[] = [QUAD, ...escortDefs(QUAD)];
 
 /** The kit: a quadcopter folded in its case and its controller. Fire held sets it down and flies it. */
 export const DRONE_KIT: ItemDef = {
@@ -79,7 +80,7 @@ export const DRONE_KIT: ItemDef = {
   fire: { kind: "deploy", entity: "drone", def: "quad", place: "ahead", reach: 0.9, time: 0.9, maxOwned: 1, pilot: true, breaks: { hurt: true }, sky: true },
 };
 
-export const DRONE_ITEMS: readonly ItemDef[] = [DRONE_KIT];
+export const DRONE_ITEMS: readonly ItemDef[] = [DRONE_KIT, ...ESCORT_ITEMS];
 
 /**
  * The grenade the drone lets go of: the HE's body and blast, fuzed to go off where it first strikes (the floor, a

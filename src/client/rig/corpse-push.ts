@@ -58,6 +58,8 @@ export interface CorpseMotion {
   roll: number;
   rollRate: number;
   moving: boolean;
+  /** A consuming field has swallowed this cosmetic corpse. Reset with the next life. */
+  consumed?: boolean;
 }
 
 export const corpseMotion = (): CorpseMotion => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, spin: 0, roll: 0, rollRate: 0, moving: false });
@@ -65,6 +67,7 @@ export const corpseMotion = (): CorpseMotion => ({ x: 0, y: 0, z: 0, vx: 0, vy: 
 /** Back where it fell, still (a respawn). */
 export function resetMotion(m: CorpseMotion): void {
   Object.assign(m, corpseMotion());
+  m.consumed = false;
 }
 
 /** A blast shoves the body by (vx, vy, vz) m/s; `seed` (0..1) picks which way it turns and rocks; `spin` how much it turns. */

@@ -19,9 +19,9 @@ If you kept weapons, walk onto the yellow pad to enter with them, or press E nea
 An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena, receiving their
 draw if they have no weapon. A fight lasting two minutes is a draw.
 
-The draw covers 96 of the 108 loose items available to this mode: every grenade, armour, equipment, deployable,
-consumable, heavy weapon, sidearm and melee weapon, plus 19 primary weapons rotated each round. That includes
-the drone, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools and objective items that
+The draw covers 96 of the 113 loose items available to this mode: every grenade, armour, equipment, deployable,
+consumable, heavy weapon, sidearm and melee weapon, plus 14 primary weapons rotated each round. That includes
+the piloted drone, five escort drone kits, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools and objective items that
 cannot lie loose are excluded. Each round's 96 draws are unique. Bots seek better dropped
 weapons within eight metres when safe, requiring at least a quarter magazine or its equivalent in reserve,
 a clear route, and a real improvement in that inventory slot. Enemies and recent sightings, sounds or damage
@@ -67,3 +67,14 @@ Self-recharging items show charges and an automatic recharge hint instead of a z
 Bouncing throws can be aimed up to 24 metres, with stronger horizontal launches that still bank off tall walls.
 Ground pressure mines are concealed from enemies, even with fog off. Triggering reveals a bright warning and
 plays a short sound for a quarter second before detonation.
+
+Escort kits launch with Fire while you keep moving and fighting: Assault and Heavy shoot enemies with finite
+ammunition; Medic heals nearby allies; Scout marks enemies it can see; Shield spends its own health to absorb
+60% of nearby allies’ incoming weapon damage. Each player has one drone out at a time. Escorts follow for up
+to 90 seconds, then land for E to collect. They stop supporting a dead owner. Console examples: `give medic-drone`
+or `give shield-drone` on a server where you have access to the sandbox tools.
+
+`kill` (or `suicide`) requests an ordinary death. Custom games can cancel it with `hook("suicide", () => null)`;
+see `docs/custom-game-controls.md`. Satchels adhere to walls, floors, vehicles and bodies, including corpses.
+The Void Pearl consumes loose items, thrown explosives and corpses at its core, without consuming players,
+vehicles or flying drones. Swallowed explosives disappear without detonating.

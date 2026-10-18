@@ -171,6 +171,7 @@ export const SATCHEL_PROJECTILE: ProjectileDef = {
   gravity: 9.8,
   drag: 0,
   bounce: SATCHEL_BOUNCE,
+  sticky: true,
   hitsBodies: false,
   tumble: 6,
   fuse: -1,

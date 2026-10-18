@@ -19,6 +19,10 @@ export interface VehicleEngineVoice {
   /** Firing pulses a second at idle and at the redline (Hz: cylinders × rpm / 120). */
   readonly idle: number;
   readonly redline: number;
+  /** Four-stroke cylinders; fixed exhaust resonances and intake band (Hz). */
+  readonly cylinders: number;
+  readonly exhaust: readonly [number, number];
+  readonly intake: number;
   /** The speeds (m/s) it shifts up at: each gear takes the revs from the bottom again. */
   readonly shifts: readonly number[];
   /** How dark its note is (a diesel's low grumble 0.35 .. a petrol's buzz 1), and its level at full revs. */
@@ -157,7 +161,7 @@ export const PICKUP_LOOK: VehicleLook = {
     { a: P(0.4, 0, 1.35), b: P(-0.6, 0, 1.35), r: 0.5 },
   ],
   // A four-cylinder petrol: a buzzing note, four gears.
-  engine: { idle: 28, redline: 190, shifts: [5, 9.5, 14], tone: 0.8, gain: 0.55 },
+  engine: { cylinders: 4, exhaust: [115, 430], intake: 820, idle: 28, redline: 190, shifts: [5, 9.5, 14], tone: 0.8, gain: 0.55 },
   // (Heard as its engine is switched on: audio/cues.ts `vehicleSwitch`.)
   starter: { whine: 400, crank: 0.8, gain: 0.55 },
   horn: { notes: [415, 520], gain: 0.5 },
@@ -191,7 +195,7 @@ export const HUMVEE_LOOK: VehicleLook = {
     { a: P(0.5, 0, 1.45), b: P(-1.3, 0, 1.45), r: 0.72 },
   ],
   // A V8 turbo-diesel: a low grumble, four gears.
-  engine: { idle: 22, redline: 140, shifts: [4.5, 8.5, 12.5], tone: 0.4, gain: 0.65 },
+  engine: { cylinders: 8, exhaust: [85, 290], intake: 520, idle: 650 * 8 / 120, redline: 3000 * 8 / 120, shifts: [4.5, 8.5, 12.5], tone: 0.4, gain: 0.65 },
   // A diesel's heavy starter, slower to catch.
   starter: { whine: 300, crank: 0.9, gain: 0.6 },
   horn: { notes: [330, 392], gain: 0.55 },
@@ -234,7 +238,7 @@ export const QUAD_LOOK: VehicleLook = {
     { a: P(0.35, 0, 0.85), b: P(-0.75, 0, 0.85), r: 0.2 },
   ],
   // A single cylinder through a short pipe: a high buzz with a rasp; no gears (its belt drive winds up with the speed).
-  engine: { idle: 34, redline: 255, shifts: [], tone: 1, gain: 0.42, rasp: 0.55 },
+  engine: { cylinders: 1, exhaust: [165, 680], intake: 1250, idle: 1400 / 120, redline: 7800 / 120, shifts: [], tone: 1, gain: 0.42, rasp: 0.55 },
   horn: { notes: [470, 498], gain: 0.4 },
   view: { height: 20, lead: 0.5, leadMax: 8 },
   enter: "Ride the quad",

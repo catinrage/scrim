@@ -34,6 +34,7 @@ import { justDropped, pickUp, PICKUP_MAX_Z, stackRoom } from "./pickup";
 import { mayCarry } from "./teams/actors";
 import { TICK_DT } from "./types";
 import { gripAt } from "./areas/ground";
+import { devoured } from "./forces/devour";
 import { pullLoose } from "./forces/forces";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 import { askDrop } from "./hooks/items";
@@ -215,6 +216,7 @@ export function spawnDrop(ctx: SimContext, s: Soldier, item: ItemInstance, angle
 /** A loose weapon tumbles and settles, and goes after DROP_LIFETIME (a racked one waits). */
 function stepPickup(ctx: SimContext, d: PickupEntity): void {
   if (d.rack >= 0) return;
+  if (devoured(ctx, d)) { ctx.world.remove(d, "devoured"); return; }
   d.age += TICK_DT;
   if (d.age >= DROP_LIFETIME) {
     ctx.world.remove(d, "expired");
@@ -224,6 +226,7 @@ function stepPickup(ctx: SimContext, d: PickupEntity): void {
   const grounded = d.z <= 0 && d.vz === 0;
   pullLoose(ctx, d, grounded, grounded && d.vx === 0 && d.vy === 0);
   moveDrop(ctx.map, d, TICK_DT, d.z > 0 ? 1 : gripAt(ctx, d.x, d.y));
+  if (devoured(ctx, d)) ctx.world.remove(d, "devoured");
 }
 
 /** An empty rack refills after RACK_RESPAWN. */

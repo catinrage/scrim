@@ -25,6 +25,8 @@ export interface PullForce {
   readonly wake: number;
   /** m: its point above what holds it (a pearl lying on the floor draws to a point a little over it). */
   readonly rise: number;
+  /** Loose items, projectiles and fallen bodies vanish inside this radius (m); never living players or vehicles. */
+  readonly consume?: number;
 }
 
 /**

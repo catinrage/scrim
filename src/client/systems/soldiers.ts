@@ -111,7 +111,7 @@ const SEEN_RATE = 14;
 const REMAINS_FADE = 1.2;
 
 /** Something has raised the body soldier `s` left at its last death (sim/summons/remains.ts): that body is gone. */
-const raised = (s: KnownSoldier): boolean => s.fell !== null && s.fell.raised && s.fell.life === s.deaths;
+const raised = (s: KnownSoldier): boolean => s.fell !== null && (s.fell.raised || s.fell.consumed === true) && s.fell.life === s.deaths;
 /** Soldier `s` is down and its body has been raised since: there is no body of it to draw. */
 const taken = (s: KnownSoldier): boolean => !s.alive && raised(s);
 
@@ -718,6 +718,7 @@ export function soldierSystem(): ClientSystem {
     shownTorches.length = 0;
     for (const c of corpses) {
       const body = c.body;
+      if (body.motion.consumed) continue;
       if (c.down) {
         // Its soldier lies dead still, out of the state: the body it is, drawn as that soldier's.
         if (body.seen < 0.02) continue;
@@ -750,7 +751,7 @@ export function soldierSystem(): ClientSystem {
     }
     for (const s of state.soldiers) {
       // Inside a hull (a vehicle's driver or passenger): not seen. Down, its body raised (sim/summons/): none to see.
-      if ((s.hidden && s.alive) || taken(s)) continue;
+      if ((s.hidden && s.alive) || taken(s) || (!s.alive && bodies.get(s.id)?.motion.consumed)) continue;
       const b = bodyOf(s);
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);

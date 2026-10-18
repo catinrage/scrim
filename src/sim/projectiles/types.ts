@@ -144,6 +144,8 @@ export interface ProjectileDef {
   // appended (a rocket's smoke: sim/projectiles/trail.ts)
   /** The smoke it leaves along its path in flight — smoke in the sim, as a smoke grenade's; none when absent. */
   readonly trail?: SmokeTrailDef;
+  /** Adheres on first contact; an entity carries the charge until that body is gone. */
+  readonly sticky?: boolean;
 }
 
 /**

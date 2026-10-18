@@ -41,7 +41,7 @@ import { Emitter, type EventStamp } from "../core/events";
 import type { SimEvent, SimEventMap, SimEventType } from "./events";
 import { GameMap } from "./game-map";
 import { hashValue } from "./hash";
-import { clonePlain, samePlain, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
+import { clonePlain, samePlain, keysLead, SNAPSHOT_VERSION, type SimSnapshot } from "./snapshot";
 import { stepRegen } from "./damage/regen";
 import { stepStatuses } from "./damage/status-phase";
 import { sweepOwners } from "./damage/owned-tiles";
@@ -61,6 +61,7 @@ import { placeAtSpawn } from "./soldiers";
 import { bodiesNear, missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { leaveSeat } from "./seats/seats";
 import { players } from "./summons/bond";
+import { suicide } from "./suicide";
 import { botTakes, comeBack, goAway, leaveSide, playerTakes, quit, unwatch, watch } from "./presence";
 import { stepSummons, strike } from "./summons/summon";
 import { VEHICLES } from "./content";
@@ -157,14 +158,6 @@ const NOBODY = "nobody";
 const NO_COMMANDS: ReadonlyMap<number, Command> = new Map();
 /** No actions with a step's commands. */
 const NO_ACTIONS: readonly SimAction[] = [];
-
-/** Are the keys `live` has the first of `whole`'s, in its order (so that assigning `whole` over it keeps `whole`'s order)? */
-function keysLead(live: object, whole: object): boolean {
-  const want = Object.keys(whole);
-  let i = 0;
-  for (const k in live) if (want[i++] !== k) return false;
-  return true;
-}
 
 export class Sim implements SimContext {
   readonly map: GameMap;
@@ -415,6 +408,8 @@ export class Sim implements SimContext {
         return this.scripts.act(a);
       case "god":
         return setGod(this.soldier(a.id), a.on);
+      case "suicide":
+        return suicide(this, a.id);
     }
   }
 

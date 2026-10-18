@@ -29,7 +29,7 @@ export function noteFall(ctx: Pick<SimContext, "state">, victim: Soldier, angle:
 /** The body `s` left, while it still lies there: not raised, not too long ago. */
 export function bodyOf(ctx: { readonly state: { readonly time: number } }, s: Readonly<Pick<KnownSoldier, "fell">>): Fallen | null {
   const f = s.fell;
-  return f && !f.raised && ctx.state.time - f.at <= REMAINS_TIME ? f : null;
+  return f && !f.raised && !f.consumed && ctx.state.time - f.at <= REMAINS_TIME ? f : null;
 }
 
 /** Why a body cannot be raised (a refusal's reason), or that it can. */

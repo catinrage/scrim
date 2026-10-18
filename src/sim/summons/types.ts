@@ -20,6 +20,8 @@ export interface Fallen {
   at: number;
   /** It has been raised: there is no body there any more. */
   raised: boolean;
+  /** A consuming force destroyed these remains; the player is unaffected. */
+  consumed?: boolean;
 }
 
 /**

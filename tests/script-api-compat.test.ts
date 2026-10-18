@@ -77,6 +77,7 @@ const V1_HOOKS: Readonly<Record<string, readonly string[]>> = {
   zoneLeave: ["soldierId", "zone"],
   chat: ["seatId", "soldierId", "name", "text", "team"],
   teamChange: ["seatId", "soldierId", "side", "watch", "refusal"],
+  suicide: ["soldierId", "refusal"],
 };
 
 /** The typed events' fields every one carries (those v1 marks optional aside). */
@@ -170,6 +171,9 @@ describe("the script API, v1", () => {
       }
     });
     run(sim, 64 * 26);
+    const alive = sim.state.soldiers.find(s => s.alive)!;
+    sim.dispatch({ type: "suicide", id: alive.id });
+    run(sim, 1);
     const bag = () => sim.state.scripts!.bags.all!.data;
     // A Strike match for what a mode of rounds and a shop say.
     const strike = await hostedMatch({ mode: "strike", map: "dust-strike", bots: [3, 3], seed: 0xc1 }, [source("all", code)]);
@@ -185,7 +189,7 @@ describe("the script API, v1", () => {
     // (Points no bot match reaches by itself — E on a door, a decoy's noise — and the server's, whose hooks write nothing
     // to the state, are held to their fields where they were reached.)
     for (const [point, fields] of Object.entries(V1_HOOKS)) if (seen[point]) expect({ point, fields: [...seen[point]!].sort() }).toEqual({ point, fields: [...fields].sort() });
-    expect(has(Object.keys(seen), ["damage", "hurt", "heal", "statusApply", "statusExpire", "preStep", "postStep", "join", "spawn", "death", "respawnDelay", "fire", "reload", "pickup", "drop", "buy", "footstep", "roundPhase", "matchEnd", "zoneEnter", "zoneLeave"])).toEqual([]);
+    expect(has(Object.keys(seen), ["damage", "hurt", "heal", "statusApply", "statusExpire", "preStep", "postStep", "join", "spawn", "death", "respawnDelay", "fire", "reload", "pickup", "drop", "buy", "footstep", "roundPhase", "matchEnd", "zoneEnter", "zoneLeave", "suicide"])).toEqual([]);
     for (const [type, fields] of Object.entries(V1_EVENTS)) if (heard[type]) expect({ type, missing: has(heard[type]!, fields) }).toEqual({ type, missing: [] });
     expect(has(Object.keys(heard), ["spawn", "death", "hit", "shot", "reload", "drop", "switch", "heal", "status", "statusEnd", "mode", "money", "strike", "roundReset"])).toEqual([]);
     host.close();

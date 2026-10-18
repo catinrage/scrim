@@ -343,7 +343,7 @@ export function mountNow(e: Crewed, index: number, out: MountFrame): MountFrame 
   pivotOf(e, def, pivot);
   out.x = pivot.x;
   out.y = pivot.y;
-  out.z = def.at.z;
+  out.z = e.z + def.at.z;
   out.yaw = m.yaw;
   out.aimDist = m.aimDist;
   return lookOn(e, index, out);

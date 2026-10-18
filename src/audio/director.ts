@@ -709,6 +709,7 @@ export class AudioDirector implements CueWorld {
       s.horn = e.horn;
       s.running = e.engine; // (as switched: sim/vehicles/switches.ts — off, it is silent)
       s.top = VEHICLES.get(e.def).drive.top;
+      s.surface = this.floorSurface(e.x, e.y);
       sounds.push(s);
       this.vehicleDefs.set(e.id, e.def);
     }

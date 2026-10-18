@@ -29,7 +29,7 @@ import type { Wielder } from "../items/wielder";
 import { pileBrass, pivotOf } from "../seats/mount";
 import type { MountDef, MountState } from "../seats/types";
 import { TICK_DT } from "../types";
-import type { BuildingEntity } from "./types";
+import type { CrewedEntity } from "../seats/types";
 
 type Scratch = { -readonly [K in keyof Wielder]: Wielder[K] };
 type Button = { -readonly [K in keyof ButtonState]: ButtonState[K] };
@@ -44,7 +44,7 @@ const button: Button = { held: false, pressed: false, cycling: false, bit: 0 };
  * Mount `index` of building `e` as a wielder: see the file's comment. `aimZ`: the height of its aim point (null:
  * chest to chest). Valid until the next call: never keep it.
  */
-export function gunWielder(e: BuildingEntity, mount: MountDef, index: number, aimZ: number | null): Wielder {
+export function gunWielder(e: CrewedEntity, mount: MountDef, index: number, aimZ: number | null): Wielder {
   const m = e.mounts[index]!;
   const w = scratch;
   pivotOf(e, mount, at);
@@ -58,7 +58,7 @@ export function gunWielder(e: BuildingEntity, mount: MountDef, index: number, ai
   w.aim = m.yaw;
   w.aimDist = m.aimDist;
   w.aimZ = aimZ;
-  w.muzzleZ = mount.at.z;
+  w.muzzleZ = e.z + mount.at.z;
   w.reach = mount.reach;
   return w;
 }
@@ -78,7 +78,7 @@ export function firesDirect(def: ItemDef, m: Readonly<MountState>): boolean {
  * One tick of mount `index` of building `e`, its trigger pulled (`pull`) or not, aimed through `aimZ` m up at its
  * aim's distance (null: chest to chest). True when it fired this tick.
  */
-export function stepGun(ctx: SimContext, e: BuildingEntity, mount: MountDef, index: number, pull: boolean, aimZ: number | null): boolean {
+export function stepGun(ctx: SimContext, e: CrewedEntity, mount: MountDef, index: number, pull: boolean, aimZ: number | null): boolean {
   const m = e.mounts[index]!;
   const def = ITEMS.get(m.item.def);
   const ammo = def.ammo;
@@ -114,7 +114,7 @@ export function stepGun(ctx: SimContext, e: BuildingEntity, mount: MountDef, ind
 }
 
 /** Mount `index` of `e` is let go for good (its building going, or its power): a burst under way ends, a charge is lost. */
-export function releaseGun(ctx: SimContext, e: BuildingEntity, index: number): void {
+export function releaseGun(ctx: SimContext, e: CrewedEntity, index: number): void {
   const m = e.mounts[index];
   if (!m) return;
   releaseTrigger(ctx, { hands: m, id: e.owner, mountId: e.id }, ITEMS.get(m.item.def));

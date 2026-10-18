@@ -26,6 +26,7 @@ import { groundUnder } from "../roofs";
 import { TICK_DT } from "../types";
 import { droneEvent, flying, LEG, pilotOf } from "./drone";
 import { dropStep } from "./drop";
+import { escortStep } from "./escort";
 import { setFeedMode } from "./feed";
 import { linkOf, linkView, radioReach } from "./link";
 import { setDown } from "./set-down";
@@ -59,6 +60,7 @@ export function stepDrone(ctx: SimContext, e: DroneEntity): void {
       if (!flying(e.mode)) return;
     }
   }
+  if (def.escort && (e.mode === "launch" || e.mode === "fly")) return escortStep(ctx, e, def);
   switch (e.mode) {
     case "launch":
       return launch(ctx, e, def);

@@ -140,6 +140,8 @@ export interface Contact {
   nz: number;
   speed: number;
   surface: Surface;
+  targetId?: number;
+  corpse?: boolean;
 }
 
 /** What the physics needs from the map (GameMap has it all). */
@@ -284,6 +286,8 @@ const groundSurface = (map: PhysicsMap, tx: number, ty: number): Surface =>
 interface Ground {
   h: number;
   surface: Surface;
+  targetId?: number;
+  corpse?: boolean;
 }
 
 /**
@@ -310,7 +314,7 @@ function groundOf(sc: Scene, b: Readonly<GrenadeBody>, cx: number, cy: number): 
   const h = groundUnder(sc.map, cx, cy, b.z);
   const prop = topUnder(sc.props, b, sc.body.radius, h);
   const over = topUnder(sc.bodies, b, sc.body.radius, prop ? prop.top : h) ?? prop;
-  return over ? { h: over.top, surface: over.surface } : { h, surface: h !== top ? ROOF_SURFACE : groundSurface(sc.map, cx, cy) };
+  return over ? { h: over.top, surface: over.surface, targetId: over.targetId, corpse: over.corpse } : { h, surface: h !== top ? ROOF_SURFACE : groundSurface(sc.map, cx, cy) };
 }
 
 /**
@@ -437,7 +441,7 @@ function timeToRise(h: number, vz: number, g: number): number {
 function bounceFloor(b: GrenadeBody, bounce: BounceDef, ground: Ground, grip: number, out?: Contact[]): void {
   const vin = Math.max(0, -b.vz);
   b.z = ground.h;
-  out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface });
+  out?.push({ kind: "floor", x: b.x, y: b.y, z: ground.h, nx: 0, ny: 0, nz: 1, speed: vin, surface: ground.surface, ...(ground.targetId === undefined ? {} : { targetId: ground.targetId }), ...(ground.corpse ? { corpse: true } : {}) });
   const slide = smath.hypot(b.vx, b.vy);
   if (slide > 0) {
     const k = Math.max(0, slide - bounce.floorFriction * grip * (1 + bounce.floorRestitution) * vin) / slide;
@@ -524,7 +528,7 @@ function firstRim(sc: Scene, posts: readonly Post[], b: GrenadeBody, reach: numb
 function atPost(sc: Scene, b: GrenadeBody, bounce: BounceDef, p: Post, out?: Contact[]): void {
   if (!sideInWay(sc.map, p, b.z)) return;
   const [nx, ny] = sideNormal(p, b.x, b.y);
-  if (!bounceWall(b, bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out)) return;
+  if (!bounceWall(b, bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out, p.targetId, p.corpse)) return;
   b.x += nx * PULL_BACK;
   b.y += ny * PULL_BACK;
 }
@@ -541,10 +545,10 @@ function crossHit(b: GrenadeBody, bounce: BounceDef, nx: number, ny: number, sur
  * restitution on the normal speed, friction on the sliding speed. False if
  * the body was already moving away.
  */
-function bounceWall(b: GrenadeBody, bounce: BounceDef, nx: number, ny: number, px: number, py: number, surface: Surface, out?: Contact[]): boolean {
+function bounceWall(b: GrenadeBody, bounce: BounceDef, nx: number, ny: number, px: number, py: number, surface: Surface, out?: Contact[], targetId?: number, corpse?: boolean): boolean {
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return false;
-  out?.push({ kind: "wall", x: px, y: py, z: b.z, nx, ny, nz: 0, speed: -vn, surface });
+  out?.push({ kind: "wall", x: px, y: py, z: b.z, nx, ny, nz: 0, speed: -vn, surface, ...(targetId === undefined ? {} : { targetId }), ...(corpse ? { corpse: true } : {}) });
   const tx = b.vx - vn * nx;
   const ty = b.vy - vn * ny;
   const keep = 1 - bounce.wallFriction;
@@ -619,7 +623,7 @@ function touchPosts(sc: Scene, posts: readonly Post[], b: GrenadeBody, out?: Con
     const [nx, ny] = sideNormal(p, b.x, b.y);
     b.x = p.x + nx * (rim + PULL_BACK);
     b.y = p.y + ny * (rim + PULL_BACK);
-    bounceWall(b, sc.body.bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out);
+    bounceWall(b, sc.body.bounce, nx, ny, p.x + nx * p.r, p.y + ny * p.r, p.surface, out, p.targetId, p.corpse);
     moved = true;
   }
   return moved;
