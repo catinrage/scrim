@@ -160,7 +160,7 @@ export const BACKSTEP_HOURGLASS: ItemDef = {
  * 28 m/s² (taken up off the floor where that beats 8.5: within about 4.2 m) —, easing to nothing within 0.7 m of a
  * point 15 cm over the pearl, where what arrives is slowed and lies.
  */
-export const VOID_PULL = { kind: "pull", radius: 6, drift: 4.2, accel: 28, core: 0.7, hold: 5, wake: 8.5, rise: 0.15 } as const satisfies PullForce;
+export const VOID_PULL = { kind: "pull", radius: 6, drift: 4.2, accel: 28, core: 0.7, hold: 5, wake: 8.5, rise: 0.15, consume: 0.4 } as const satisfies PullForce;
 
 /** s after the throw it opens, and s it holds then. */
 export const VOID_OPENS = 1.2;

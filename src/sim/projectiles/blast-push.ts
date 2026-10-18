@@ -103,6 +103,7 @@ export function pushLoose(ctx: SimContext, g: PayloadSource): void {
     ctx.emit("push", { grenadeId: g.id, targetKind: "drop", targetId: d.id, x: d.x, y: d.y, z: d.z, ...vel });
   }
   for (const o of ctx.world.all(PROJECTILE)) {
+    if (o.attachment) continue;
     if (o.id === g.id || !pushable(o) || !blastPush(ctx.map, g.x, g.y, g.z, o.x, o.y, o.z, o.id, push)) continue;
     pushVelocity(push, PUSH.grenade, vel);
     o.vx += vel.vx;

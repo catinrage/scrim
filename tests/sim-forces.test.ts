@@ -155,7 +155,7 @@ describe("the Void Pearl", () => {
     expect([stone.x, stone.y, stone.resting]).toEqual([15.5, 4.2, true]);
   });
 
-  test("a grenade lying within its grip is taken up, rolls in and lies by it; one too far off stays where it is", () => {
+  test("a grenade lying within its grip rolls in and is consumed; one too far off stays where it is", () => {
     const sim = yard();
     const s = addAt(sim, 3.5, 8.5);
     const taken = lay(sim, STONE, s, 9.5, 2.5);
@@ -164,7 +164,7 @@ describe("the Void Pearl", () => {
     const pearl = openPearl(sim, s, 6.5, 2.5);
     const log = runTicks(sim, ticks(2.6));
     expect(dist(taken, pearl)).toBeLessThan(VOID_PULL.core);
-    expect(taken.resting).toBe(true);
+    expect(taken.dead).toBe(true);
     // 5.5 m off, the pull is under the floor's grip: it never stirs.
     expect([left.x, left.y, left.resting, left.vx]).toEqual([12, 2.5, true, 0]);
     // Taken up once, come to rest once: no rattling in the core.
@@ -228,7 +228,7 @@ describe("the Void Pearl", () => {
     expect(b.x).toBeLessThan(19.4);
   });
 
-  test("the pop: what it gathered is thrown back out, whoever stands by it is hurt a little, and nothing is drawn any more", () => {
+  test("the pop: consumed things stay gone, whoever stands by it is hurt a little, and the field closes", () => {
     const sim = yard({ friendlyFire: true });
     const s = addAt(sim, 3.5, 8.5);
     const victim = addAt(sim, 8.4, 2.5, { team: 1 });
@@ -240,19 +240,21 @@ describe("the Void Pearl", () => {
     const [pop] = of(log, "explode");
     expect(pop).toMatchObject({ grenadeId: pearl.id, radius: VOID_POP.radius });
     expect(of(log, "fieldEnd")).toHaveLength(1);
-    // The things it drew in are shoved away by its blast.
+    // What reached the core is gone: the pop cannot throw it back out.
     expect(
       of(log, "push")
         .map((e) => e.targetKind)
         .sort(),
-    ).toEqual(["drop", "grenade"]);
+    ).toEqual([]);
+    expect(stone.dead).toBe(true);
+    expect(gun.dead).toBe(true);
     expect(victim.hp).toBeLessThan(100);
     expect(victim.hp).toBeGreaterThanOrEqual(100 - VOID_POP.damage);
     expect(openFields(sim, [])).toEqual([]);
     const at = { x: victim.x, y: victim.y };
     runTicks(sim, ticks(0.5));
     expect({ x: victim.x, y: victim.y }).toEqual(at);
-    expect(dist(gun, pearl)).toBeGreaterThan(0.5);
+    expect(gun.dead).toBe(true);
   });
 
   test("deterministic: the same throw and the same crowd, the same state", () => {

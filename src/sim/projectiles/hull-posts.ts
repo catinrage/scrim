@@ -27,7 +27,7 @@ export function hullPosts(e: Entity): Post[] | null {
   for (let i = 0; i < n; i++) {
     const u = n === 1 ? 0 : -run + (2 * run * i) / (n - 1);
     // (Each as tall as the hull is there: a car's low bonnet and bed, sim/world/steps.ts.)
-    out.push({ x: e.x + c * u, y: e.y + s * u, r, top: topAlong(shape, u), surface: "metal" });
+    out.push({ x: e.x + c * u, y: e.y + s * u, r, top: topAlong(shape, u), surface: "metal", targetId: e.id });
   }
   return out;
 }

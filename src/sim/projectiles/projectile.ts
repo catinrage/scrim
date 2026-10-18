@@ -35,6 +35,8 @@ import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 import { kindOf } from "../world/kinds";
+import { devoured, drawRemains } from "../forces/devour";
+import { followAttachment } from "./sticky";
 import { openFields, pullLoose, type Bat, type Field } from "../forces/forces";
 import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
@@ -76,6 +78,8 @@ export interface ProjectileEntity extends Entity {
   // appended (plates that reflect: sim/melee/reflect.ts)
   /** Times a plate that reflects has thrown it back (each such plate has its limit: `PlateReflect.bounces`). */
   mirrored: number;
+  /** Adhesive contact, in the target body’s local coordinates (-1: fixed world surface). */
+  attachment?: { target: number; x: number; y: number; z: number; angle: number; life?: number; corpse?: boolean };
 }
 
 /** s a dud stays once it rests, after it went dud (a spent round lying there), before it is gone. */
@@ -96,6 +100,7 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
     // The forces that hold as the phase starts (sim/forces/forces.ts): every projectile is drawn by these, whatever
     // order they step in. Derived, never in the state; none in most ticks.
     openFields(ctx, forces);
+    drawRemains(ctx, forces);
     for (const kind in MOTIONS) MOTIONS[kind as keyof typeof MOTIONS].begin?.(ctx, all);
   },
   step: stepProjectile,
@@ -202,6 +207,11 @@ function batted(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef, by: nu
 /** One tick of a projectile: it ages, its fuse burns, it flies, it may announce itself, and it goes off when its trigger says. */
 function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   const def = PROJECTILES.get(p.def);
+  if (devoured(ctx, p, forces)) {
+    closeField(ctx, p, def);
+    ctx.world.remove(p, "devoured");
+    return;
+  }
   p.age += TICK_DT;
   // Past its life it is gone, spent (what waited for a detonator waits no longer).
   if (def.life !== undefined && p.age > def.life) {
@@ -212,7 +222,8 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   if (p.fuse > 0) p.fuse = Math.max(0, p.fuse - TICK_DT);
   // The forces that hold now draw it (sim/forces/forces.ts): one at rest is taken up, one in flight bends.
   // (On the floor — lying, or rolling as a bounce body does — it is drawn along the floor; anything else flies.)
-  if (forces.length > 0 && pullLoose(ctx, p, p.resting || (p.vz === 0 && motionOf(p, def).id === "bounce"), p.resting, forces, bat)) {
+  followAttachment(ctx, p);
+  if (!p.attachment && forces.length > 0 && pullLoose(ctx, p, p.resting || (p.vz === 0 && motionOf(p, def).id === "bounce"), p.resting, forces, bat)) {
     p.resting = false;
     if (bat.by >= 0) batted(ctx, p, def, bat.by);
   }
@@ -220,6 +231,11 @@ function stepProjectile(ctx: SimContext, p: ProjectileEntity): void {
   // Where it was as it set off this tick: a trail of smoke (its definition's) is laid along the stretch it flies.
   if (def.trail && p.dudAt < 0) trailFrom(p, from);
   if (!p.resting) motionOf(p, def).fly(ctx, p, def, strike);
+  if (devoured(ctx, p, forces)) {
+    closeField(ctx, p, def);
+    ctx.world.remove(p, "devoured");
+    return;
+  }
   if (def.trail && p.dudAt < 0) layTrail(ctx, p, def.trail, from);
   // One whose light sears (a spirit's orb: sim/areas/swallow.ts) burns its way through a darkness as it flies.
   if (def.sears && p.dudAt < 0) sear(ctx, { x: p.x, y: p.y, radius: def.sears.radius, power: def.sears.power, carve: searsNow(ctx, p.id, def.sears.every), item: p.item, owner: p.owner });

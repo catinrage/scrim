@@ -5,6 +5,7 @@
  * is the corpse's own (rig/corpse-push.ts): it skids, turns a little and rocks as it is dragged, and stops at walls.
  */
 import type { GameMap } from "../../sim/game-map";
+import { atDevouringCore } from "../../sim/forces/devour";
 import { forceAt, type Draw, type Field } from "../../sim/forces/forces";
 import type { RigPose } from "./body";
 import { shoveCorpse, type CorpseMotion } from "./corpse-push";
@@ -24,6 +25,7 @@ export function pullCorpse(map: GameMap, fields: readonly Field[], pose: RigPose
   const x = pose.pelvis.x * DRAW_SCALE.xy + m.x;
   const y = pose.pelvis.y * DRAW_SCALE.xy + m.y;
   for (const f of fields) {
+    if (atDevouringCore({ map }, f, x, y, map.groundAt(x, y) + LYING_Z)) { m.consumed = true; return; }
     // Along the floor: a body lies, it is not lifted.
     if (!forceAt(map, f, x, y, f.z, map.groundAt(x, y) + LYING_Z, draw)) continue;
     const v = f.def.accel * draw.share * CORPSE_PULL * dt;

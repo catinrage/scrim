@@ -34,6 +34,9 @@ export interface Post {
    * ground. Absent: a prop, a hull.
    */
   readonly yields?: boolean;
+  /** Dynamic body represented by this post, for adhesive projectiles. */
+  readonly targetId?: number;
+  readonly corpse?: boolean;
 }
 
 /**

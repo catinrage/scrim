@@ -23,6 +23,7 @@ import * as smath from "../../core/smath";
 import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import { DUMMY } from "../dummies";
+import { bodyOf } from "../summons/remains";
 import { bodyTop } from "../stance";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
@@ -31,6 +32,7 @@ import { bounceOf, isAudible, predictArc, stepGrenadeBody, strikePoint, supporte
 import { integrateRocket } from "./motion-rocket";
 import { gateFor } from "../portals/transit";
 import { groundGrip } from "../areas/ground";
+import { stick } from "./sticky";
 import { sweptMotion } from "./motion-swept";
 import { bodyPost, type Post } from "./posts";
 import { hullPosts } from "./hull-posts";
@@ -81,10 +83,10 @@ const nearIds: number[] = [];
 function gatherBodies(ctx: SimContext): void {
   // Each as tall as it stands (its stance's top over its feet; a dummy's body's): above that a grenade meets nothing.
   // One riding inside a hull is no body of its own (`hidden`: nobody bumps into it): the hull is what a grenade meets.
-  for (const s of ctx.state.soldiers) if (s.alive && !s.hidden) bodyPosts.set(s.id, bodyPost(s.x, s.y, s.radius, s.lift + bodyTop(s), "flesh"));
+  for (const s of ctx.state.soldiers) if (s.alive && !s.hidden) bodyPosts.set(s.id, { ...bodyPost(s.x, s.y, s.radius, s.lift + bodyTop(s), "flesh"), targetId: s.id });
   for (const d of ctx.world.all(DUMMY)) {
     const shape = DUMMY.body?.(d);
-    if (shape) bodyPosts.set(d.id, bodyPost(d.x, d.y, d.radius, shape.z1, "cloth"));
+    if (shape) bodyPosts.set(d.id, { ...bodyPost(d.x, d.y, d.radius, shape.z1, "cloth"), targetId: d.id });
   }
 }
 
@@ -119,6 +121,11 @@ function bodiesNear(ctx: SimContext, p: ProjectileEntity, body: BounceBody): rea
     if (post && !ctx.world.soldier(id)) nearBodies.push(post);
     else if (!post) for (const h of hullPostsOf(ctx, id) ?? NO_POSTS) nearBodies.push(h);
   }
+  if (PROJECTILES.get(p.def).sticky) for (const s of ctx.state.soldiers) {
+    const remains = bodyOf(ctx, s);
+    if (!remains || smath.hypot(remains.x - p.x, remains.y - p.y) > flight + body.radius + 0.8) continue;
+    nearBodies.push({ x: remains.x, y: remains.y, r: 0.65, top: 0.25, surface: "flesh", targetId: s.id, corpse: true });
+  }
   return nearBodies;
 }
 
@@ -139,7 +146,7 @@ const bounce: Motion = {
     bodyPosts.clear();
     // One at rest above the floor lies on something — a crate, a prop, a roof, or a hull's roof, and a hull may have
     // driven off: with nothing under it any more (the hulls near it: no bodies are gathered yet) it falls again.
-    for (const p of projectiles) if (p.resting && p.z > 0 && hangs(ctx, p)) p.resting = false;
+    for (const p of projectiles) if (p.resting && !p.attachment && p.z > 0 && hangs(ctx, p)) p.resting = false;
     if (projectiles.some((p) => !p.resting && motionOf(p, PROJECTILES.get(p.def)) === bounce)) gatherBodies(ctx);
   },
   fly(ctx, p, def, strike) {
@@ -155,6 +162,15 @@ const bounce: Motion = {
     // Through a portal its displacement is a jump: the tick's flight is its speed's.
     p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : smath.hypot3(p.x - x, p.y - y, p.z - z);
     const first = contacts[0];
+    if (first && def.sticky && p.dudAt < 0) {
+      if (isAudible(first, body.bounce)) {
+        p.bounces++;
+        ctx.emit("bounce", { grenadeId: p.id, kind: p.item, x: first.x, y: first.y, z: first.z, nx: first.nx, ny: first.ny, nz: first.nz, surface: first.surface, speed: first.speed });
+      }
+      stick(ctx, p, def, first);
+      ctx.emit("rest", { grenadeId: p.id, kind: p.item, x: p.x, y: p.y, z: p.z });
+      return;
+    }
     if (first && def.trigger === "impact" && p.dudAt < 0 && armedBy(def, p.travelled, p.age)) {
       // It goes off at its first contact (a bottle breaking), a hair off the surface.
       strikePoint(first, p);
