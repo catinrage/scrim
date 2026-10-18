@@ -16,6 +16,7 @@ import { resolveWatch, newWatching, NO_ASK } from "../src/sim/perception/watch";
 import { raise } from "../src/sim/summons/summon";
 import { BONECALLER_RAISES } from "../src/sim/content/arcana/nature";
 import { ITEMS } from "../src/sim/content";
+import { TILE_FLAG } from "../src/sim/map-types";
 import { example, hostOn, hostedMatch, NONE, run, source } from "./script-host-fixtures";
 
 const RECIPE: ReplayRecipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } };
@@ -42,7 +43,7 @@ describe("Doghouse", () => {
         expect(index).toBeGreaterThanOrEqual(0);
         const cell = cellsOf(sim)[index]!;
         peopleOf(sim)[String(s.id)]!.cell = index;
-        sim.dispatch({ type: "teleport", id: s.id, x: cell.x + 1, y: cell.y });
+        sim.dispatch({ type: "teleport", id: s.id, x: cell.x + 2, y: cell.y });
         run(sim, 1);
         expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
         expect(s.items.some((i) => i.def === id)).toBe(true);
@@ -123,8 +124,15 @@ describe("Doghouse", () => {
       }
       return seen;
     };
-    expect([map.w, map.h]).toEqual([63, 73]);
-    for (const spawn of map.spawns) expect(flood(spawn.x, spawn.y).size).toBe(4);
+    expect([map.w, map.h]).toEqual([63, 57]);
+    for (const spawn of map.spawns) {
+      expect(flood(spawn.x, spawn.y).size).toBe(3);
+      const start = Math.floor(spawn.y) * map.w + Math.floor(spawn.x);
+      expect([map.solid[start], map.solid[start + 1], map.solid[start + 2]]).toEqual([0, 0, 0]);
+      expect(map.flags[start]! & TILE_FLAG.Bay).toBe(0);
+      expect(map.flags[start + 1]! & TILE_FLAG.Bay).toBe(0);
+      expect(map.flags[start + 2]! & TILE_FLAG.Bay).toBe(TILE_FLAG.Bay);
+    }
     const entries = regionsOf(map, "callout").filter((r) => r.name.startsWith("Doghouse entry"));
     const arena = flood(entries[0]!.x, entries[0]!.y);
     const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
@@ -162,7 +170,7 @@ describe("Doghouse", () => {
     } finally { h.host.close(); }
   });
 
-  test("a human walks onto their drawn weapon and only then teleports, carrying that gun and the knife", async () => {
+  test("a human takes the middle tile's item, then walks onto the third tile to teleport", async () => {
     const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
     for (const s of sim.state.soldiers) s.isBot = false;
     const h = await hostOn(sim, [example("doghouse.ts")]);
@@ -174,6 +182,12 @@ describe("Doghouse", () => {
       s.x = c.x + 1;
       s.y = c.y;
       sim.world.touch(s);
+      sim.step(new Map([[s.id, { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: BUTTON.Use, slot: -1 }]]));
+      run(sim, 1);
+      expect(peopleOf(sim)[String(s.id)]!.stage).toBe("cell");
+      expect([s.x, s.y]).toEqual([c.x + 1, c.y]);
+      expect(s.items.some((i) => i.def === c.weapon)).toBe(true);
+      sim.dispatch({ type: "teleport", id: s.id, x: c.x + 2, y: c.y });
       run(sim, 1);
       expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
       expect(s.y).toBeGreaterThan(20);
@@ -288,8 +302,13 @@ describe("Doghouse", () => {
         h.host.runCommand("test.kill", sim.state.soldiers.filter((s) => s.team === 1).map((s) => String(s.id)));
         run(sim, 100);
         const cell = cellsOf(sim)[peopleOf(sim)[String(survivor.id)]!.cell as number]!;
-        if (choice === "walk") sim.dispatch({ type: "teleport", id: survivor.id, x: cell.x + 1, y: cell.y });
-        else if (choice === "swap") sim.step(new Map([[survivor.id, { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: BUTTON.Use, slot: -1 }]]));
+        if (choice === "walk") sim.dispatch({ type: "teleport", id: survivor.id, x: cell.x + 2, y: cell.y });
+        else if (choice === "swap") {
+          sim.step(new Map([[survivor.id, { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: BUTTON.Use, slot: -1 }]]));
+          run(sim, 1);
+          expect(peopleOf(sim)[String(survivor.id)]!.stage).toBe("cell");
+          sim.dispatch({ type: "teleport", id: survivor.id, x: cell.x + 2, y: cell.y });
+        }
         run(sim, choice === "wait" ? 64 * 13 : 2);
         expect(peopleOf(sim)[String(survivor.id)]!.stage).toBe("arena");
         if (choice === "swap") {
