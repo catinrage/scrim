@@ -1,18 +1,20 @@
 {
   "provider": "ElevenLabs",
-  "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA",
+  "flow": "https://elevenlabs.io/app/flows/9L5UQ7XV6Id2sY3nl9zv",
   "model": "eleven_text_to_sound_v2",
-  "handlingVersion": 2,
+  "handlingVersion": 3,
   "mastering": {
     "filter": "highpass=f=60,lowpass=f=7500,treble=g=-4:f=3200",
     "pickupRmsDb": -25,
-    "dropRmsDb": -23,
+    "dropRmsDb": -22,
     "peakCapDb": -6,
     "maxSeconds": 0.65,
     "fadeInSeconds": 0.003,
     "fadeOutSeconds": 0.035,
     "format": "mono 44100 Hz MP3 128 kbit/s",
-    "tool": "bun tools/master-item-foley.ts <source-directory>"
+    "tool": "bun tools/master-item-foley.ts <sources> --only=drop",
+    "dropFilter": "highpass=f=70,lowpass=f=11000",
+    "dropMaxSeconds": 0.42
   },
   "clips": [
     {
@@ -25,19 +27,21 @@
       "session": "GE6VkxbVb8pEQRFoqP17",
       "take": 2,
       "sourceFile": "weapon-pickup-2.mp3",
-      "trimStart": 0.085
+      "trimStart": 0.085,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "weapon-drop",
       "file": "weapon-drop.mp3",
-      "prompt": "One heavy rifle landing flat on a concrete floor, a single low solid clunk and tiny settling scrape, dry close foley.",
-      "duration": 0.65,
-      "generation": "qxFv6AIQZubd9sFodYoe",
-      "node": "uRd4UDe4WoeIM9tNzVsj",
-      "session": "LuUKQRiBaxNovF3VG88y",
-      "take": 2,
-      "sourceFile": "weapon-drop-2.mp3",
-      "trimStart": 0
+      "prompt": "A single assault rifle dropped onto a wooden floor, short solid gun-body clack and brief loose metal clatter, isolated close recording.",
+      "duration": 0.42,
+      "generation": "bba3GQUJxYqkpzSZLNA4",
+      "node": "OtGKRW30w8IwrlwVrwnJ",
+      "session": "JH3rvuPEiVBXPt0982tM",
+      "take": 1,
+      "sourceFile": "weapon-drop-natural-1.mp3",
+      "trimStart": 0,
+      "version": 3
     },
     {
       "id": "gear-pickup",
@@ -49,19 +53,21 @@
       "session": "egarnhCfMoKCR2J3TBm8",
       "take": 1,
       "sourceFile": "gear-pickup-1.mp3",
-      "trimStart": 0.145
+      "trimStart": 0.145,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "gear-drop",
       "file": "gear-drop.mp3",
-      "prompt": "One small canvas equipment pouch landing on the ground, a soft compact padded thump, dry close foley.",
-      "duration": 0.65,
-      "generation": "tYDE3yCjc1kH9R2KtqcU",
-      "node": "nyjek6bsv7LifPjX1HSq",
-      "session": "cuMFypl7SZr28q0W8OQy",
-      "take": 2,
-      "sourceFile": "gear-drop-2.mp3",
-      "trimStart": 0
+      "prompt": "A small hard plastic gadget landing on concrete, a clear sharp clack then one light settling tap, close dry foley.",
+      "duration": 0.42,
+      "generation": "t4RRDZWevNqbWI7z5Pbb",
+      "node": "qqS5FYufTW5lzvgiYOmc",
+      "session": "1Bq25zgD3yMB94Cgg9ih",
+      "take": 1,
+      "sourceFile": "gear-drop-1.mp3",
+      "trimStart": 0.095,
+      "version": 3
     },
     {
       "id": "armour-light-pickup",
@@ -73,19 +79,21 @@
       "session": "ITexJ06lEMeJUCUbtcQ1",
       "take": 3,
       "sourceFile": "armour-light-pickup-3.mp3",
-      "trimStart": 0
+      "trimStart": 0,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "armour-light-drop",
       "file": "armour-light-drop.mp3",
-      "prompt": "One folded Kevlar vest landing flat on the ground, a low soft fabric whump, dry close foley.",
-      "duration": 0.65,
-      "generation": "fdrwdz2LEdbPLoKuAAVj",
-      "node": "KY3quGUzoUDevPCXMlmo",
-      "session": "7oQi9PxWsa3CJYr0f3Ug",
-      "take": 1,
-      "sourceFile": "armour-light-drop-1.mp3",
-      "trimStart": 0
+      "prompt": "A Kevlar vest tossed onto a hard floor, a quick fabric slap and short buckle rattle, close dry foley.",
+      "duration": 0.42,
+      "generation": "kKbohMbwU8eL433TBtx9",
+      "node": "Ar5ufkvUqhzozgszuQET",
+      "session": "JB3YJ8yEKn1RfJOzZniK",
+      "take": 4,
+      "sourceFile": "armour-light-drop-4.mp3",
+      "trimStart": 0.065,
+      "version": 3
     },
     {
       "id": "armour-heavy-pickup",
@@ -97,19 +105,21 @@
       "session": "Ua5fkQfb4ILLUqDL47Yj",
       "take": 3,
       "sourceFile": "armour-heavy-pickup-3.mp3",
-      "trimStart": 0
+      "trimStart": 0,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "armour-heavy-drop",
       "file": "armour-heavy-drop.mp3",
-      "prompt": "One heavy padded ceramic armour carrier landing flat on the floor, a weighty muffled thud and short gritty settling scrape, close dry foley.",
-      "duration": 0.65,
-      "generation": "fcswKb0EleHUdjLoG6iQ",
-      "node": "hlqxg68AkSt4xjMnp7b2",
-      "session": "F8FP8I7bBOcdlUOBjXlF",
-      "take": 3,
-      "sourceFile": "armour-heavy-drop-3.mp3",
-      "trimStart": 0
+      "prompt": "A plate carrier landing on concrete, a compact solid plate clonk and brief loose strap jingle, close dry foley.",
+      "duration": 0.42,
+      "generation": "RALRo5HPhLvXfDKeuXAl",
+      "node": "XxKg00ejesq8hOM1wnCX",
+      "session": "wwkpcNOdMlLGXXrhWvti",
+      "take": 1,
+      "sourceFile": "armour-heavy-drop-1.mp3",
+      "trimStart": 0,
+      "version": 3
     },
     {
       "id": "arcane-pickup",
@@ -121,19 +131,21 @@
       "session": "78JnUwldP0fjAJpI6pwi",
       "take": 3,
       "sourceFile": "arcane-pickup-3.mp3",
-      "trimStart": 0.015
+      "trimStart": 0.015,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "arcane-drop",
       "file": "arcane-drop.mp3",
-      "prompt": "A smooth stone talisman landing on wood, one rounded knock with a faint fading airy resonance, close dry foley.",
-      "duration": 0.65,
-      "generation": "nPJbCri4dnp8Y9JiL1d1",
-      "node": "xbbTHXBsK9FaE06Rei1E",
-      "session": "8ihbomY6E7tRAg0PFSBP",
-      "take": 3,
-      "sourceFile": "arcane-drop-3.mp3",
-      "trimStart": 0
+      "prompt": "A small crystal relic landing on stone, a crisp resonant clink with a very short shimmering tail, close dry foley.",
+      "duration": 0.42,
+      "generation": "j5ZUpC1WoR63LE3r9gBb",
+      "node": "YrDEug5owZFnSm21iiTC",
+      "session": "LTQ5Dn2DSkowK0jU9CjF",
+      "take": 2,
+      "sourceFile": "arcane-drop-2.mp3",
+      "trimStart": 0,
+      "version": 3
     },
     {
       "id": "drone-pickup",
@@ -145,19 +157,21 @@
       "session": "ckiuvvNU4y67kqGqtHu7",
       "take": 2,
       "sourceFile": "drone-pickup-2.mp3",
-      "trimStart": 0
+      "trimStart": 0,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "drone-drop",
       "file": "drone-drop.mp3",
-      "prompt": "A compact hard plastic case dropped once onto concrete, one short rounded hollow thunk, close dry foley.",
-      "duration": 0.64,
-      "generation": "eTULWfSSxGScMzIvNl0y",
-      "node": "ZEnKD3VfBfOpXbB5FTAW",
-      "session": "aUX23cBaIrSGBjGUVp33",
-      "take": 2,
-      "sourceFile": "drone-drop-alt-2.mp3",
-      "trimStart": 0
+      "prompt": "A small hard plastic case dropped once onto a wooden floor, short hollow clack and one settling tap, isolated close recording.",
+      "duration": 0.42,
+      "generation": "AqmuHstkCRCLY0ntdaAT",
+      "node": "EiyoMZYYGxvfnP7wWEYJ",
+      "session": "ra26Nk0CmbYFmoyyqOUr",
+      "take": 3,
+      "sourceFile": "drone-drop-natural-3.mp3",
+      "trimStart": 0.005,
+      "version": 3
     },
     {
       "id": "storm-staff-pickup",
@@ -169,19 +183,21 @@
       "session": "q1Pee4sv7SYY5x11BU9y",
       "take": 2,
       "sourceFile": "storm-staff-pickup-2.mp3",
-      "trimStart": 0
+      "trimStart": 0,
+      "flow": "https://elevenlabs.io/app/flows/dl7igALFvorkvUGfuNYA"
     },
     {
       "id": "storm-staff-drop",
       "file": "storm-staff-drop.mp3",
-      "prompt": "A wooden staff falling onto stone, one rounded resonant wooden knock and soft fading electric fizz, close dry foley.",
-      "duration": 0.65,
-      "generation": "cE9vWNBSBQjEmeeEDVlQ",
-      "node": "WhHe9NwCdAtAqBi1PiEs",
-      "session": "yYRbLDNW8RyzT2inEQmq",
+      "prompt": "A wooden staff landing on stone, a clean woody clack followed by one quiet tap and a faint electric crackle, close dry foley.",
+      "duration": 0.42,
+      "generation": "QfBKZeTepZN9vL5DbHWa",
+      "node": "cnxZI2asP0U3puzloqtn",
+      "session": "qHSniJgIfTb7JmRz5UHr",
       "take": 1,
       "sourceFile": "storm-staff-drop-1.mp3",
-      "trimStart": 0
+      "trimStart": 0,
+      "version": 3
     },
     {
       "id": "noise-maker-rattle",

@@ -1,7 +1,8 @@
 # Doghouse
 
-Two teams. New players start with a knife in one of 96 isolated cells, each holding a different random item. Take
-it with E or walk over the yellow pad to teleport into the arena. Equipment-only draws also grant a combat weapon.
+Two teams. New players start with a knife in one of 96 isolated three-tile lanes: spawn → item → yellow teleport
+pad. Take the middle tile's item with E or by walking over it, then step onto the last tile to enter the arena.
+Picking up the item alone leaves you in the lane. Equipment-only draws also grant a combat weapon.
 Fighting starts once everyone is armed. The last team alive wins. Fog of war is off.
 
 The four-second round break stays in the game, with the winning team's name over the arena and a countdown,
@@ -27,8 +28,8 @@ a clear route, and a real improvement in that inventory slot. Enemies and recent
 interrupt the search. They also use this behaviour to choose cell draws and loot during the round break.
 
 The compact fighting yard keeps its size, with covered workshops, market stalls, storage containers, planted
-courts, drum stores and staggered barricades breaking up the open lanes. The map is 63 × 73 to fit eight rows of
-cells above it; both teams' arrival pads remain clear. The preset plays 8v8, with 48 cells on each side.
+courts, drum stores and staggered barricades breaking up the open lanes. Shared cell walls fit eight rows of
+three-tile lanes into a 63 × 57 map; both teams' arrival pads remain clear. The preset plays 8v8, with 48 lanes on each side.
 
 ```sh
 bun run server --config=examples/doghouse/server.json
@@ -58,7 +59,7 @@ to a speech service.
 Hover the pointer briefly over a visible ground item to inspect its name and remaining loaded/spare ammunition,
 stack count or equipment battery. The small tooltip leaves the game controls live and hides when a menu opens.
 
-Pickup/drop foley is bundled from ElevenLabs: short material swishes for lifting and weighted thuds for dropping,
+Pickup/drop foley is bundled from ElevenLabs: soft material swishes for lifting and short clatters for dropping,
 with shared weapon, gadget, light/heavy armour and magical families plus dedicated drone and Stormcaller sounds.
 The original metallic handling clips now play for cuffing and uncuffing. The noise maker plays a recorded mechanical rattle;
 sonic items and decoys keep their own positional sounds. See `assets/sounds/items/README.md` for provenance.

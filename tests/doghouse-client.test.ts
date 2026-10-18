@@ -68,7 +68,7 @@ test("late team picks spectate until the next round; deaths spectate and the rou
     const data = sim.state.scripts!.bags.doghouse!.soldiers[String(human.id)]!;
     const cells = sim.state.scripts!.bags.doghouse!.data.cells as unknown as { x: number; y: number }[];
     const cell = cells[data.cell as number]!;
-    sim.dispatch({ type: "teleport", id: human.id, x: cell.x + 1, y: cell.y });
+    sim.dispatch({ type: "teleport", id: human.id, x: cell.x + 2, y: cell.y });
     frames(90);
     if (sim.state.scripts!.bags.doghouse!.data.phase !== "live") frames(64 * 13);
     expect(sim.state.scripts!.bags.doghouse!.data.phase).toBe("live");

@@ -82,7 +82,7 @@ function lodge(p: Player, waiting = false): void {
   p.data.set("stage", waiting ? "waiting" : "cell");
   p.data.set("lodged", tick());
   const name = items.def(cell.weapon)?.name ?? cell.weapon;
-  p.centerPrint(waiting ? "Doghouse · You play next round" : armed(p) ? `Cell ${index + 1} · ${name} · Walk to keep gear, E to take` : `Cell ${index + 1} · ${name} · Take it to enter`);
+  p.centerPrint(waiting ? "Doghouse · You play next round" : armed(p) ? `Cell ${index + 1} · ${name} · E to swap, yellow pad to enter` : `Cell ${index + 1} · ${name} · Take it, then walk to the yellow pad`);
 }
 
 /** TDM rebuilds spawn kits between matches; restore the survivor's actual guns and ammo, once, from replayed data. */
@@ -173,7 +173,7 @@ on("pickup", (e) => {
   const c = cells()[p.data.get("cell") as number];
   if (c?.pickup === e.dropId) {
     if (!armed(p)) p.give(c.fallback);
-    deploy(p);
+    p.centerPrint("Item ready · Walk onto the yellow pad to enter");
   }
 });
 on("spawn", (e) => {
@@ -197,7 +197,7 @@ hook("postStep", () => {
       continue;
     }
     // A full weapon slot never auto-swaps. Walking onto the pad keeps that loadout; E from nearby swaps as usual.
-    const dx = p.x - (c.x + 1);
+    const dx = p.x - (c.x + 2);
     const dy = p.y - c.y;
     if (dx * dx + dy * dy <= 0.25) {
       if (!armed(p)) takeDraw(p, c);
