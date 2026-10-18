@@ -1,0 +1,91 @@
+{
+  "provider": "ElevenLabs",
+  "flow": "https://elevenlabs.io/app/flows/FJbBatuCtCrpSFNGqt6i",
+  "model": "eleven_v4",
+  "voice": {
+    "id": "dnHIANkC4u76O6OE22jT",
+    "name": "Clive - Determined Hero"
+  },
+  "clips": [
+    {
+      "id": "survivors-win",
+      "text": "Survivors win.",
+      "direction": "confident",
+      "generation": "Lto3RXuG6xBIDpmmsHuY",
+      "duration": 1.68,
+      "file": "survivors-win.mp3"
+    },
+    {
+      "id": "everyone-infected",
+      "text": "Everyone is infected.",
+      "direction": "serious",
+      "generation": "LZikLFt1VKVJc4OXwwXT",
+      "duration": 2.24,
+      "file": "everyone-infected.mp3"
+    },
+    {
+      "id": "red-team-win",
+      "text": "Red team wins.",
+      "direction": "confident",
+      "generation": "0oEKuEdfNOfeIO5kweeD",
+      "duration": 1.6,
+      "file": "red-team-win.mp3"
+    },
+    {
+      "id": "blue-team-win",
+      "text": "Blue team wins.",
+      "direction": "confident",
+      "generation": "QgEUuOQSwSND61p0WyPN",
+      "duration": 1.6,
+      "file": "blue-team-win.mp3"
+    },
+    {
+      "id": "green-team-win",
+      "text": "Green team wins.",
+      "direction": "confident",
+      "generation": "cF7ltkfYdBGOIj6GSXeh",
+      "duration": 1.68,
+      "file": "green-team-win.mp3"
+    },
+    {
+      "id": "yellow-team-win",
+      "text": "Yellow team wins.",
+      "direction": "confident",
+      "generation": "SAFJbIGqUdBfDkHG089W",
+      "duration": 1.68,
+      "file": "yellow-team-win.mp3"
+    },
+    {
+      "id": "orange-team-win",
+      "text": "Orange team wins.",
+      "direction": "confident",
+      "generation": "iIaZDeZUX1D3ETlAgXQw",
+      "duration": 1.52,
+      "file": "orange-team-win.mp3"
+    },
+    {
+      "id": "purple-team-win",
+      "text": "Purple team wins.",
+      "direction": "confident",
+      "generation": "9rzsLBij4ZlFi3Gplge7",
+      "duration": 1.76,
+      "file": "purple-team-win.mp3"
+    },
+    {
+      "id": "cyan-team-win",
+      "text": "Cyan team wins.",
+      "direction": "confident",
+      "generation": "4gacFIVz2lvcCtYi5dag",
+      "duration": 1.76,
+      "file": "cyan-team-win.mp3"
+    },
+    {
+      "id": "pink-team-win",
+      "text": "Pink team wins.",
+      "direction": "confident",
+      "generation": "ntZTu98bv5zTOJh8VSjK",
+      "duration": 1.68,
+      "file": "pink-team-win.mp3"
+    }
+  ]
+}

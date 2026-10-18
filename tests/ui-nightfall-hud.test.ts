@@ -8,7 +8,7 @@ import { nightfallHud } from "../src/client/looks/mode-hud-nightfall";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
 import { callOf, wokeText } from "../src/client/systems/nightfall/calls";
 import type { SimEventMap } from "../src/sim/events";
-import { NIGHTFALL_MODE, NIGHTFALL_SIDE, TURN_HOW } from "../src/sim/nightfall/types";
+import { NIGHTFALL_MODE, NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, TURN_HOW } from "../src/sim/nightfall/types";
 import { callHtml, hourText, riseHtml, skyHtml } from "../src/ui/nightfall-hud";
 import { night, nightSim, place, runTo, STREET } from "./nightfall-fixtures";
 
@@ -23,6 +23,19 @@ function aNight() {
 const news = (what: string, f: Partial<SimEventMap["nightfall"]> = {}): SimEventMap["nightfall"] => ({ what, soldierId: -1, by: -1, value: 0, note: "", ...f });
 
 describe("the bar", () => {
+  test("the result announces the same winning side to survivors, Hollow and spectators", () => {
+    const { sim, me, others } = aNight();
+    others[0]!.team = NIGHTFALL_SIDE.Hollow;
+    const st = night(sim);
+    st.phase = NIGHTFALL_PHASE.Over;
+    for (const [result, sound] of [[NIGHTFALL_RESULT.Dawn, "survivors-win"], [NIGHTFALL_RESULT.Fallen, "everyone-infected"]] as const) {
+      st.result = result;
+      const banners = [me.id, others[0]!.id, -1].map((id) => nightfallHud(sim.state, id)!.banner!);
+      expect(banners.map((b) => b.sound)).toEqual([sound, sound, sound]);
+      expect(banners.map((b) => b.outcome)).toEqual(result === NIGHTFALL_RESULT.Dawn ? ["win", "loss", "draw"] : ["loss", "win", "draw"]);
+    }
+  });
+
   test("the survivors and the Hollow counted, the time until dawn, urgent at its end; the goal by side", () => {
     const { sim, me } = aNight();
     runTo(sim, 1);

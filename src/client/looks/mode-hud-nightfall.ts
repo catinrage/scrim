@@ -65,6 +65,7 @@ function bannerOf(v: ModeView, st: Readonly<NightfallState>, side: number, local
     title: dawn ? "Dawn" : "No dawn",
     color: teamCss(v, dawn ? NIGHTFALL_SIDE.Survivors : NIGHTFALL_SIDE.Hollow),
     outcome: won,
+    sound: dawn ? "survivors-win" : "everyone-infected",
     detail,
     next: st.intermission > 0 ? Math.max(0, st.intermission - (v.time - st.endedAt)) : null,
     podium: [],
