@@ -7,14 +7,12 @@ with confident delivery. The flow, generation IDs and original durations are rec
 `examples/doghouse/announcer.json`. Downloaded on 2026-10-18; mono MP3, 44.1 kHz, 128 kbps, normalised to
 -18 LUFS / -2 dBTP with FFmpeg.
 
-`Round draw.` is the offline fallback recorded with Windows SAPI's Microsoft David Desktop voice (rate -1):
-mono MP3, 44.1 kHz, 96 kbps, high-pass 140 Hz, low-pass 7 kHz, normalised to -18 LUFS / -2 dBTP with FFmpeg.
-
-The ten additional ElevenLabs clips in `scenarios.json` use the same Clive voice and model, downloaded on
+The eleven additional ElevenLabs clips in `scenarios.json` use the same Clive voice and model, downloaded on
 2026-10-18 and normalised to the same format and loudness as the team victories:
 
 | Clip ID | Spoken line |
 | --- | --- |
+| `round-draw` | Round draw. |
 | `survivors-win` | Survivors win. |
 | `everyone-infected` | Everyone is infected. |
 | `red-team-win` | Red team wins. |

@@ -1,4 +1,4 @@
-/** Bundled spoken results: ElevenLabs team victories and an offline draw announcement. */
+/** Bundled ElevenLabs spoken round results. */
 // @ts-ignore: the bundler supplies an asset URL
 import raiders from "../../assets/sounds/announcer/raiders-win.mp3";
 // @ts-ignore: the bundler supplies an asset URL
