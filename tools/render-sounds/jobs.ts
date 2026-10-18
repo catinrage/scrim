@@ -6,6 +6,7 @@
  * sound at the same distance, the local player's own shots, and a shot 34 m
  * away (the distance delay).
  */
+import { VEHICLE_JOBS } from "./vehicles";
 import { Ambience } from "../../src/audio/ambience";
 import { ambienceMix, emptyMix } from "../../src/audio/ambience-mix";
 import { SOUNDS, syntheticRoom, type SoundSpec } from "../../src/audio/catalog";
@@ -415,4 +416,5 @@ export const JOBS: readonly Job[] = [
   ...CHAINSAW,
   ...LASER,
   ...HEIST,
+  ...VEHICLE_JOBS,
 ];

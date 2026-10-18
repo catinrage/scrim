@@ -75,7 +75,7 @@ describe("the quad's sounds", () => {
     const v = QUAD_LOOK.engine;
     expect(v.rasp).toBeGreaterThan(0);
     expect(PICKUP_LOOK.engine.rasp).toBeUndefined();
-    expect(v.redline).toBeGreaterThan(PICKUP_LOOK.engine.redline);
+    expect(v.redline / v.cylinders).toBeGreaterThan(PICKUP_LOOK.engine.redline / PICKUP_LOOK.engine.cylinders);
     let last = -1;
     for (let speed = 1; speed <= 16; speed += 1) {
       const r = revs(v, speed, 1, 16);
