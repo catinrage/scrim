@@ -27,7 +27,7 @@ interrupt the search. They also use this behaviour to choose cell draws and loot
 
 The compact fighting yard keeps its size, with covered workshops, market stalls, storage containers, planted
 courts, drum stores and staggered barricades breaking up the open lanes. The map is 63 × 73 to fit eight rows of
-cells above it; both teams' arrival pads remain clear. The preset supports 32 players, with 48 cells on each side.
+cells above it; both teams' arrival pads remain clear. The preset plays 8v8, with 48 cells on each side.
 
 ```sh
 bun run server --config=examples/doghouse/server.json
@@ -36,7 +36,8 @@ bun run server --config=examples/doghouse/server.json
 Join `ws://127.0.0.1:4478` in the desktop app, or run `bun run dev` and open
 `?join=ws://127.0.0.1:4478&name=Ada`. Use the host's LAN address from another computer. Clients download missing or
 changed maps and keep them in their profile cache. The script runs on the server. Engine changes require a
-current client build. The preset has four bots per team; humans take their places. Use `--bots=0v0` for humans only.
+current client build. The preset has eight bots per team; humans take their places, up to eight players on each side.
+Use `--bots=0v0` for humans only.
 
 Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and rules. Generic match rules
 `joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
