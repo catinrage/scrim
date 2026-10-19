@@ -57,7 +57,7 @@ describe("a program's features (render/shader-features.ts)", () => {
     // Materials: `mat == FLOOR_X` / `wm == WALL_X`, then the part's and the feature's condition on the next line.
     const floors = [...MATERIALS.matchAll(/mat == (FLOOR_[A-Z]+)\) \{\n#if HAS_PART\(PART_[A-Z]+\) && !defined\(NO_(FLOOR_[A-Z]+)\)/g)];
     expect(floors.every((m) => m[1] === m[2])).toBe(true);
-    expect(floors.map((m) => m[1]!).sort()).toEqual(["FLOOR_ASPHALT", "FLOOR_CONCRETE", "FLOOR_EARTH", "FLOOR_GRAVEL", "FLOOR_PLANKS"]);
+    expect(floors.map((m) => m[1]!).sort()).toEqual(Object.keys(FLOOR).filter((k) => !["sand", "paving", "stone"].includes(k)).map((k) => featureId("FLOOR", k)).sort());
     const walls = [...MATERIALS.matchAll(/wm == (WALL_[A-Z]+)\) \{\n#if HAS_PART\(PART_WORKS\) && !defined\(NO_(WALL_[A-Z]+)\)/g)];
     expect(walls.every((m) => m[1] === m[2])).toBe(true);
     expect(walls.map((m) => m[1]!).sort()).toEqual(["WALL_CONCRETE", "WALL_CRATE", "WALL_HEDGE", "WALL_METAL", "WALL_ROCK", "WALL_SANDBAG"]);
@@ -65,8 +65,8 @@ describe("a program's features (render/shader-features.ts)", () => {
 
   test("a program's features are the switches that decide something in it: its own part's, its own pass's", () => {
     const [ground, paved, masonry, works] = SCENE_PART_FS.map(featuresRead);
-    expect(ground).toEqual(["FLOOR_EARTH", "FLOOR_PLANKS", "FLOOR_CONCRETE", "FLOOR_GRAVEL", "TILE_PAINT", "STAMPS"]);
-    expect(paved).toEqual(["FLOOR_PAVING", "FLOOR_STONE", "FLOOR_ASPHALT", "TILE_PAINT", "STAMPS"]);
+    expect(ground).toEqual(["FLOOR_EARTH", "FLOOR_PLANKS", "FLOOR_CONCRETE", "FLOOR_GRAVEL", "FLOOR_GRASS", "FLOOR_MUD", "TILE_PAINT", "STAMPS"]);
+    expect(paved).toEqual(["FLOOR_PAVING", "FLOOR_STONE", "FLOOR_ASPHALT", "FLOOR_METAL", "FLOOR_BRICK", "TILE_PAINT", "STAMPS"]);
     expect(masonry).toEqual(["WALL_PLASTER", "STAMPS"]);
     expect(works).toEqual(["WALL_CRATE", "WALL_SANDBAG", "WALL_METAL", "WALL_ROCK", "WALL_CONCRETE", "WALL_HEDGE", "LOW_RUBBLE", "STAMPS"]);
     // (What an area leaves on the ground lies in the weather's layers: the weather-free copies have none of it.)

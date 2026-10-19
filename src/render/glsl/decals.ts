@@ -87,11 +87,11 @@ float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); 
 /** 1 inside a shape whose signed distance is d (m), softened by a texel. */
 float fill(float d) { return 1.0 - smoothstep(-TEXEL * 0.5, TEXEL * 0.7, d); }
 
-/** 1 where the ground at w is stone, paving, concrete, gravel, asphalt or a mineral top (it fuses to glass); 0 sand, earth, wood. */
+/** 1 on hard mineral / metal ground or tops; 0 on sand, earth, turf, mud and wood. */
 float mineralAt(vec2 w) {
   Tile t = tileAt(ivec2(floor(w)));
   if (t.height > 0.0) return t.wallMat == ${WALL.crate} || t.wallMat == ${WALL.sandbag} || t.wallMat == ${WALL.hedge} ? 0.0 : 1.0;
-  return t.floorMat == ${FLOOR.sand} || t.floorMat == ${FLOOR.earth} || t.floorMat == ${FLOOR.planks} ? 0.0 : 1.0;
+  return t.floorMat == ${FLOOR.sand} || t.floorMat == ${FLOOR.earth} || t.floorMat == ${FLOOR.planks} || t.floorMat == ${FLOOR.grass} || t.floorMat == ${FLOOR.mud} ? 0.0 : 1.0;
 }
 
 void main() {

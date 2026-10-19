@@ -37,8 +37,9 @@ export const HEIGHT_UNITS_PER_METRE = 80;
  * Floor materials (open tiles, and the ground under markers). Append-only
  * (four bits in the tile texture: at most 16). Appended for Dust Valley:
  * asphalt (roads, with painted lines), concrete (aprons, pads), gravel.
+ * Appended for terrain variety: grass, damp mud, steel tread plate and reclaimed brick.
  */
-export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4, asphalt: 5, concrete: 6, gravel: 7 } as const;
+export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4, asphalt: 5, concrete: 6, gravel: 7, grass: 8, mud: 9, metal: 10, brick: 11 } as const;
 export type FloorName = keyof typeof FLOOR;
 export type FloorMaterial = (typeof FLOOR)[FloorName];
 
@@ -85,6 +86,10 @@ export const FLOOR_SURFACE: Readonly<Record<FloorName, Surface>> = {
   asphalt: "stone",
   concrete: "stone",
   gravel: "earth",
+  grass: "earth",
+  mud: "earth",
+  metal: "metal",
+  brick: "stone",
 };
 
 export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {

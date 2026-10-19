@@ -1238,6 +1238,15 @@ width and kind (highway, road, street, track) — for vehicle bots, plan on the 
 hold it connected, every edge at least the tank's width + 2 m and clear of walls and props along its whole length, and
 room to turn the tank on the spot (a 3.9 m disc) at every junction and bend.
 
+**Living and industrial ground** (`glsl/materials-terrain.ts`): floor names `grass` (layered blades, dry tufts),
+`mud` (churned clods, damp pockets), `metal` (two-metre steel plates, raised tread, rust and recessed fasteners),
+and `brick` (staggered fired bricks, chipped bevels and mossy mortar) work anywhere a `FloorName` does — for example,
+`b.paint(rect(10, 20, 6, 4), "grass")`. Turf and mud blend through bare soil at their borders; sand still drifts over
+neighbouring edges. Each material has its own rain darkening, film and drainage. Metal uses the metal impact /
+footstep surface, brick stone, and turf / mud earth. The floor changes no collision or movement rules. Doghouse
+uses them in its gardens, courts, workshops and loading aprons. `bun tools/shot.ts terrain /tmp/terrain-shots` checks
+six views at play scale, close up and in rain (`TERRAIN_ONLY` filters comma-separated view names).
+
 **Made ground and rock** (appended materials): asphalt (bleached, patched, cracked; an edge line wherever it meets
 other ground; a dashed centre line along tiles flagged `TILE_FLAG.Lane`), concrete, gravel; walls of natural `rock`
 (bedded faces, wind-scoured rounded tops — the ridges and outcrops) and cast `concrete` (barriers, T-walls). Flags
