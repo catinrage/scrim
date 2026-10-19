@@ -20,6 +20,7 @@ import { seenByEye } from "../renderers/fog";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import type { DrawLists } from "../frame-builder";
 import type { KnownEntity } from "../../sim/known";
+import { devourTarget } from "./arcana/devour-target";
 
 export interface EntityStats {
   /** Drawn last frame, by kind. */
@@ -79,7 +80,9 @@ export function entitiesSystem(): ClientSystem {
           stats.hidden++;
           continue;
         }
+        const first = out.entities.items.length;
         r.draw(ctx, frame, e, pose, out, cam);
+        if (r.devourable?.(e)) devourTarget(out, `entity:${e.id}`, pose, e.owner, e.team, first);
         drawn[r.kind]!++;
       }
       for (const r of renderers) r.drawAfter?.(ctx, frame, out, cam);

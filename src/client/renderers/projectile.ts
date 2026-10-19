@@ -94,6 +94,7 @@ export function projectileRenderer(): EntityRenderer<Known<ProjectileEntity>> {
 
   return {
     kind: "projectile",
+    devourable: () => true,
     attach(ctx: ClientContext) {
       const ev = ctx.sim.events;
       offs.push(

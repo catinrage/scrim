@@ -52,6 +52,7 @@ export function pickupRenderer(): EntityRenderer<Known<PickupEntity>> {
 
   return {
     kind: PICKUP.id,
+    devourable: e => e.rack < 0,
     attach(ctx) {
       const ev = ctx.sim.events;
       const on = <K extends keyof SimEventMap>(type: K, fn: (e: SimEventMap[K]) => void) => offs.push(ev.on(type, fn));

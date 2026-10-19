@@ -151,6 +151,7 @@ export function drawPrePasses(gl: GL, scratch: BodyScratch, e: EntityDraw, passe
     const p = passes[k]!.program!;
     p.use();
     p.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
+    p.f2("uVisual", (e.visualScale ?? 1) - 1, (e.opacity ?? 1) - 1);
     if (e.extra) p.f4v("uExtra[0]", e.extra);
     if (k > 0) p.f2("uScratchOrigin", 0, 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

@@ -58,7 +58,6 @@ import type { GameMap } from "../../sim/game-map";
 import { ITEMS } from "../../sim/content";
 import { openFields, type Field } from "../../sim/forces/forces";
 import { HANDS, held, wielded } from "../../sim/items/inventory";
-import type { ItemId } from "../../sim/items/types";
 import { eyeHeight } from "../../sim/stance";
 import { friendly as friendlyTo, type TeamsView } from "../../sim/teams/teams";
 import { registerDebug } from "../debug-ext";
@@ -66,10 +65,12 @@ import { lookOf } from "../looks";
 import { bodyRow, teamLook, teamRing } from "../looks/team-looks";
 import { wieldedRow } from "../looks/model-items";
 import type { Pose } from "../interpolate";
-import type { LivePose, RigPose } from "../rig/body";
+import type { RigPose } from "../rig/body";
 import { liftPose } from "../rig/lift";
 import { clearPoses, publishPose } from "../rig/anchors";
 import { pullCorpse } from "../rig/corpse-pull";
+import { devourTarget } from "./arcana/devour-target";
+import type { DrawLists } from "../frame-builder";
 import { CORPSE, corpseMotion, movedPose, resetMotion, shoveCorpse, stepCorpse, type CorpseMotion } from "../rig/corpse-push";
 import { layFall } from "../rig/fall-room";
 import { BLAST_FALL } from "../rig/death";
@@ -78,7 +79,7 @@ import { rosterRow } from "../../sim/interest/roster";
 import { ageCorpses, corpseFade, keepCorpse, takeCorpse, type Corpse } from "./soldier-corpses";
 import { Presence } from "./soldier-presence";
 import { Ghosts, ghostSpots } from "../rig/ghosts";
-import { bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type BodyBuffers, type SoldierLook } from "../rig/draw";
+import { bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type SoldierLook } from "../rig/draw";
 import { addLampLight, lampGlare } from "../rig/lamp-light";
 import { SoldierRig } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
@@ -94,8 +95,9 @@ import { Barrels, publishBarrels, retractBarrels } from "../barrels";
 import { KitWorn, packKit } from "../kit-worn";
 import { convulsionOf, swayOf } from "./status-fx";
 import { stillOf } from "./status-ice";
-import { meleeRig, stepMeleeRig, type MeleeRig } from "./melee-rig";
-import { bodyState, restraints, stepBodyState, type BodyState, type Restraint } from "./body-state";
+import { meleeRig, stepMeleeRig } from "./melee-rig";
+import { bodyState, restraints, stepBodyState, type Restraint } from "./body-state";
+import type { Body } from "./soldier-body";
 import { clearCues, cueBody } from "../rig/cues";
 import type { KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
@@ -120,38 +122,6 @@ const thinOf = (s: Pick<KnownSoldier, "actor">): number => (actorLookOf(s.actor)
 /** Rim light: every soldier's, and the local player's (a faint sheen by day; at night no stronger, and as faint as the moon is: the shader's). */
 const RIM = 0.2;
 const RIM_LOCAL = 0.26;
-
-interface Body {
-  rig: SoldierRig;
-  buf: BodyBuffers;
-  /** How much of it shows through the fog of war (0 hidden .. 1 seen), eased. */
-  seen: number;
-  /** Judged for the fog of war since it was made or last respawned: until then `seen` is taken at once, with no fade. */
-  judged: boolean;
-  /** A fallen body's shove by blasts (feedback round), and the pose drawn (the rig's, moved by it). */
-  motion: CorpseMotion;
-  shown: RigPose;
-  /** What it held last while alive, and in which mode: still in hand until its fall shows. */
-  hand: ItemId | null;
-  mode: number;
-  /** Fallen: where it lies as the fog of war judges it (world, rig/fallen.ts lyingPoint). */
-  lie: { x: number; y: number };
-  /** Its riot shield, its chainsaw's shake and chain (Phase 4: systems/melee-rig.ts). */
-  melee: MeleeRig;
-  /** Standing up in a hull's ring (a gunner's `lift`): its pose raised, kept (rig/lift.ts). */
-  lifted: LivePose | null;
-  /** Killed by a blast this frame: where it stood and the way the blow went — flung once the frame's blasts are in. */
-  blown: { x: number; y: number; angle: number } | null;
-  // appended (the freeze grenade)
-  /** Frozen solid (an ice look's `still`): the frame time its rig's clock stopped at (null: running). */
-  stillAt: number | null;
-  // appended (the armours)
-  /** The armour it wears, as shown (client/armour-wear.ts): a fallen body keeps what it wore. */
-  armour: ArmourWear;
-  // appended (Heist: the thief and the guard as characters)
-  /** Its bearing, the work its hands are at, its load and its bonds (systems/body-state.ts). */
-  state: BodyState;
-}
 
 export interface SoldierStats {
   drawn: number;
@@ -709,6 +679,11 @@ export function soldierSystem(): ClientSystem {
     endFallen();
   }
 
+  function markCorpse(out: DrawLists, key: string, b: Body, owner: number, team: number, first: number, consumed = false): void {
+    const p = b.shown.pelvis;
+    devourTarget(out, `body:${key}`, { x: p.x * DRAW_SCALE.xy, y: p.y * DRAW_SCALE.xy, z: p.z * DRAW_SCALE.z }, owner, team, first, consumed);
+  }
+
   function draw(ctx: ClientContext, frame: FrameInfo, out: Parameters<NonNullable<ClientSystem["draw"]>>[2]): void {
     const cam = ctx.camera.view();
     const state = ctx.sim.state;
@@ -718,11 +693,16 @@ export function soldierSystem(): ClientSystem {
     shownTorches.length = 0;
     for (const c of corpses) {
       const body = c.body;
-      if (body.motion.consumed) continue;
+      if (body.motion.consumed) {
+        markCorpse(out, c.key, body, c.side.id, c.side.team, out.entities.items.length, true);
+        continue;
+      }
+      const first = out.entities.items.length;
       if (c.down) {
         // Its soldier lies dead still, out of the state: the body it is, drawn as that soldier's.
         if (body.seen < 0.02) continue;
         drawSoldier(out, cam, body.shown, lookFor(ctx, c.down, body), body.buf, frame.time, ORDER.corpse);
+        markCorpse(out, c.key, body, c.side.id, c.side.team, first);
         stats.drawn++;
         continue;
       }
@@ -746,12 +726,16 @@ export function soldierSystem(): ClientSystem {
       look.kit = null;
       look.armour = body.armour.shown;
       drawSoldier(out, cam, body.shown, look, body.buf, frame.time, ORDER.corpse);
+      markCorpse(out, c.key, body, c.side.id, c.side.team, first);
       stats.corpses++;
       shownCorpses.push(c.side.id);
     }
     for (const s of state.soldiers) {
       // Inside a hull (a vehicle's driver or passenger): not seen. Down, its body raised (sim/summons/): none to see.
-      if ((s.hidden && s.alive) || taken(s) || (!s.alive && bodies.get(s.id)?.motion.consumed)) continue;
+      const body = bodies.get(s.id);
+      const consumed = !s.alive && (body?.motion.consumed || s.fell?.consumed);
+      if (consumed && body) markCorpse(out, fallenKey(s.id, s.deaths), body, s.id, s.team, out.entities.items.length, true);
+      if ((s.hidden && s.alive) || taken(s) || consumed) continue;
       const b = bodyOf(s);
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);
@@ -766,7 +750,9 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const local = s.id === ctx.localId;
+      const first = out.entities.items.length;
       drawSoldier(out, cam, b.shown, lookFor(ctx, s, b), b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
+      if (!s.alive && b.rig.dead) markCorpse(out, fallenKey(s.id, s.deaths), b, s.id, s.team, first);
       stats.drawn++;
     }
     // Gone from the state, still fading: where each stood, as it was (its light went with it).

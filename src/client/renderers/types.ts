@@ -19,6 +19,8 @@ import type { KnownEntity } from "../../sim/known";
 export interface EntityRenderer<E extends KnownEntity = KnownEntity> {
   /** The entity kind it draws (an ENTITY_KINDS id: "dummy", "pickup", "projectile" …). */
   readonly kind: EntityKindId;
+  /** Loose things that a consuming field may retain briefly for their visual finish. */
+  devourable?(e: E): boolean;
   /** Once, when the game starts: its own events (a dummy's wobble; later a mine's click, a hull going up). */
   attach?(ctx: ClientContext): void;
   /** Once a frame, before anything is drawn, seen or not: what it animates between ticks (a dummy's rig, a clock). */

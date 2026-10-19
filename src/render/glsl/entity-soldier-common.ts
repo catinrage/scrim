@@ -61,6 +61,8 @@ float gEdgePx = 1.0;
 float gPxWorld = 1.0;
 /** The scale of the space the parts are drawn in (1: the world). */
 vec2 gScale = vec2(1.0);
+/** Instance scale and opacity deltas: unset (0, 0) preserves ordinary draws and shader probes. */
+uniform vec2 uVisual;
 /** The least of the body smoke may hide (smoke-veil.ts): 0, or VEIL_LOCAL for the local player. */
 float gVeilFloor = 0.0;
 // A cloak as its wearer sees it (CLOAK_OWN).
@@ -96,7 +98,7 @@ void setupRay() {
 
 /** Move the ray into body space (a world height t is body height t / scale.y, still with rD.z = 1). */
 void setupBody() {
-  gScale = DRAW_SCALE;
+  gScale = DRAW_SCALE * (1.0 + uVisual.x);
   rO.xy /= gScale.x;
   rD.xy *= gScale.y / gScale.x;
   gEdgePx = gPxWorld / gScale.x;

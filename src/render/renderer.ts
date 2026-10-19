@@ -745,6 +745,7 @@ export class Renderer {
       if (detail) this.timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
       prog.use();
       prog.f4("uEnt", e.x, e.y, e.z, e.rot).f2("uHalf", e.hw, e.hh).f4v("uP[0]", e.params);
+      prog.f2("uVisual", (e.visualScale ?? 1) - 1, (e.opacity ?? 1) - 1);
       if (e.extra) prog.f4v("uExtra[0]", e.extra);
       if (passes) prog.f2("uScratchOrigin", this.bodyBox.x, this.bodyBox.y);
       // (Only the aloft group mixes the two blendings: a light's halo is added there too.)

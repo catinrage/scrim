@@ -35,6 +35,7 @@ import { hash2 } from "../core/rng";
 import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
+import type { DevourTarget } from "./systems/arcana/devour-target";
 
 /** Pooled entity draw calls. */
 export class EntityList {
@@ -58,10 +59,10 @@ export class EntityList {
     hw: number,
     hh: number,
     order: number,
-    p0: readonly number[],
-    p1?: readonly number[],
-    p2?: readonly number[],
-    p3?: readonly number[],
+    p0: ArrayLike<number>,
+    p1?: ArrayLike<number>,
+    p2?: ArrayLike<number>,
+    p3?: ArrayLike<number>,
     extra?: Float32Array,
     additive = false,
   ): EntityDraw {
@@ -83,6 +84,7 @@ export class EntityList {
     d.overhead = false;
     d.aloft = false;
     d.entityId = undefined;
+    d.visualScale = d.opacity = undefined;
     d.params.fill(0);
     d.params.set(p0, 0);
     if (p1) d.params.set(p1, 4);
@@ -134,6 +136,8 @@ export class LightList {
 }
 
 export interface DrawLists {
+  /** Visible loose objects and fallen bodies that a consuming field may animate after their removal. */
+  devour: DevourTarget[];
   entities: EntityList;
   lights: LightList;
   shocks: ShockView[];
@@ -220,6 +224,7 @@ export class FrameBuilder {
 
   constructor(post: PostParams) {
     this.lists = {
+      devour: [],
       entities: new EntityList(),
       lights: new LightList(),
       shocks: [],
@@ -251,6 +256,7 @@ export class FrameBuilder {
   build(ctx: ClientContext, frame: FrameInfo, systems: readonly ClientSystem[]): FrameView {
     const L = this.lists;
     L.entities.clear();
+    L.devour.length = 0;
     L.lights.clear();
     L.shocks.length = 0;
     L.decals.length = 0;
