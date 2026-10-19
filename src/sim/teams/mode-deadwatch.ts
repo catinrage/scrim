@@ -8,7 +8,7 @@ import type { GameModeDef } from "./modes";
 export const DEADWATCH: GameModeDef = {
   id: "deadwatch", name: "Deadwatch", map: "quarantine", teams: NIGHTFALL_TEAMS,
   bots: [0, 0], scriptedRoster: true, tools: false, link: true, away: "stands", gone: "out", hurry: false,
-  rules: { infiniteAmmo: false, noReloads: false, armour: false, fogOfWar: false, regen: false, building: false, vehicles: false, tools: false, spawnProtection: 0 },
+  rules: { friendlyFire: false, infiniteAmmo: false, noReloads: false, armour: false, fogOfWar: false, regen: false, building: false, vehicles: false, tools: false, spawnProtection: 0 },
   env: { hour: 23, moonlight: 0.08 },
   setup: () => ({}),
   loadout: (_ctx, s) => s.isBot ? DEADWATCH_INFECTED_KIT : DEADWATCH_SPAWN_KIT,

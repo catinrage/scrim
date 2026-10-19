@@ -25,6 +25,7 @@ async function match() {
 }
 const bag = (h: Hosted) => h.sim.state.scripts!.bags.deadwatch!;
 const state = (h: Hosted) => bag(h).data.run as any;
+const build=(h:Hosted)=>state(h).survivors[String(state(h).owner)]!;
 function act(h: Hosted, ...words: string[]) { h.sim.dispatch({type:"script",op:"call",id:"deadwatch",name:"cmd:deadwatch",args:[state(h).owner,...words]}); }
 function kill(h: Hosted, s: Soldier) { s.hp=0; killSoldier(h.sim,s,{attackerId:state(h).owner,source:'p2000',damage:1000000,type:'bullet',x:s.x,y:s.y,z:1.2,angle:0,penetration:1,byId:-1,fromAbove:false}); }
 function advance(h: Hosted, ticks = 16) { run(h.sim,ticks); expect(h.reports.filter(r=>r.level==='error')).toEqual([]); }
@@ -41,16 +42,16 @@ describe("Deadwatch's shipped custom game", () => {
  });
  test("a solo run grants a working starter kit, ten loot caches and private widgets", async () => {
   const h=await match(), r=state(h), p=h.sim.soldier(r.owner)!;
-  expect(r.phase).toBe('prepare');expect(r.balance).toBe(300);expect(r.loot.length).toBe(10);expect(p.items.some(i=>['mac10','mp9','nova'].includes(i.def))).toBe(true);
+  expect(r.phase).toBe('prepare');expect(build(h).balance).toBe(300);expect(r.loot.length).toBe(10);expect(p.items.some(i=>['mac10','mp9','nova'].includes(i.def))).toBe(true);
   expect(screenFor(h.sim.state,p.id)?.shop?.offers.length).toBe(OFFERS.length);expect(bag(h).shown.$screen).toBe('owner');
   expect(h.sim.rules.fogOfWar).toBe(false);
  });
  test("spending is atomic, price and unlocks are authoritative, repeated requests cannot overspend", async () => {
-  const h=await match(); act(h,'buy','medkit');expect(state(h).balance).toBe(190);
-  act(h,'buy','he');expect(state(h).balance).toBe(190);advance(h);act(h,'buy','he');expect(state(h).balance).toBe(60);
-  advance(h);act(h,'buy','ak47');expect(state(h).balance).toBe(60);
-  act(h,'buy','not-an-item');expect(state(h).balance).toBe(60);
-  act(h,'ready');advance(h);act(h,'buy','heal');expect(state(h).balance).toBe(60);
+  const h=await match(); act(h,'buy','medkit');expect(build(h).balance).toBe(190);
+  act(h,'buy','he');expect(build(h).balance).toBe(190);advance(h);act(h,'buy','he');expect(build(h).balance).toBe(60);
+  advance(h);act(h,'buy','ak47');expect(build(h).balance).toBe(60);
+  act(h,'buy','not-an-item');expect(build(h).balance).toBe(60);
+  act(h,'ready');advance(h);act(h,'buy','heal');expect(build(h).balance).toBe(60);
  });
  test("firing and reloading consume finite ammunition in a shipped solo run", async () => {
   const h=await match(), p=h.sim.soldier(state(h).owner)!;
@@ -76,17 +77,17 @@ describe("Deadwatch's shipped custom game", () => {
     kill(h,s);
    }
   }
-  expect(state(h).phase).toBe('prepare');expect(state(h).cleared).toBe(1);expect(state(h).kills).toBe(9);expect(state(h).balance).toBe(300+9*25+185);
-  const balance=state(h).balance;advance(h,64);expect(state(h).balance).toBe(balance);
+  expect(state(h).phase).toBe('prepare');expect(state(h).cleared).toBe(1);expect(build(h).kills).toBe(9);expect(build(h).balance).toBe(300+9*25+185);
+  const balance=build(h).balance;advance(h,64);expect(build(h).balance).toBe(balance);
  });
  test("a dead survivor stays dead, receives a summary and can start a clean run", async () => {
   const h=await match();act(h,'ready');advance(h,32);const p=h.sim.soldier(state(h).owner)!;
   kill(h,p);advance(h,64);
   expect(state(h).phase).toBe('over');expect(p.alive).toBe(false);expect(screenFor(h.sim.state,p.id)?.summary?.length).toBe(5);
-  act(h,'retry');advance(h);expect(p.alive).toBe(true);expect(state(h).wave).toBe(0);expect(state(h).balance).toBe(300);expect(h.sim.state.soldiers.filter(s=>s.isBot)).toHaveLength(0);
+  act(h,'retry');advance(h);expect(p.alive).toBe(true);expect(state(h).wave).toBe(0);expect(build(h).balance).toBe(300);expect(h.sim.state.soldiers.filter(s=>s.isBot)).toHaveLength(0);
  });
- test("the mode and script reject another human and voluntary suicide", async () => {
-  const h=await match();expect(h.sim.dispatch({type:'addSoldier',init:{team:0,name:'Intruder',isBot:false}})).toBe(-1);
+ test("the script accepts teammates and rejects voluntary suicide", async () => {
+  const h=await match();expect(h.sim.dispatch({type:'addSoldier',init:{team:0,name:'Friend',isBot:false}})).toBeGreaterThanOrEqual(0);
   const p=h.sim.soldier(state(h).owner)!;h.sim.dispatch({type:'suicide',id:p.id});expect(p.alive).toBe(true);
  });
  test("hunters actually reach and kill a stationary survivor", async () => {

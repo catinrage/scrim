@@ -1,12 +1,16 @@
 # Deadwatch
 
-Solo endless survival for Scrim. Choose **Play → Deadwatch → Start**, or launch `?mode=deadwatch&map=quarantine&bots=0v0`. The SDK script is bundled with both the client and dedicated server.
+Endless survival for one to four players in Scrim. Choose **Play → Deadwatch → Start**, or launch `?mode=deadwatch&map=quarantine&bots=0v0`. The SDK script is bundled with both the client and dedicated server.
 
 ```sh
 bun run server --config=examples/deadwatch/server.json
 ```
 
-The local solo server is `127.0.0.1:4479`. Its preset allows one human. Doghouse remains a separate map, script and server.
+The preset accepts up to four survivors at `127.0.0.1:4479` on this machine. To play with a friend, use **Host a game → Deadwatch**, select Quarantine and start; your friend uses **Join a server** with the address shown by the host. For a dedicated LAN server, run `bun run server --config=examples/deadwatch/server.json --host=0.0.0.0`; your friend joins `ws://<your-LAN-IP>:4479`. Remote internet players need TCP 4479 forwarded to the server (UDP 4479 adds the datagram lane). Doghouse remains a separate map, script and server.
+
+Waves and the preparation clock are shared. Every survivor owns their equipment, salvage, insight, talents and upgrade ranks. A kill pays its killer; every wave clear awards each survivor their own salvage and insight, including fallen teammates. Your build never spends a teammate's points. Loot caches are shared physical items: whoever picks one up carries it. Friendly fire is off by default.
+
+In co-op, **Ready** marks only you ready; the wave starts when everyone is ready or the timer ends. Click again to cancel readiness. If you fall, watch your squad until the next planning phase, when you return with a starter kit and your existing build and wallet. Mid-wave arrivals wait for that same phase. The run ends only when all participating survivors fall; any teammate can then choose **Start a new run**, resetting the whole squad.
 
 ## The district
 
@@ -31,7 +35,7 @@ The **Talents** page contains **66 nodes** across six branching paths. Most node
 
 The separate **Upgrades** page is a **24-module graph** with five ranks per module, funded by salvage. Arms, Control, Vitals and Systems have their own module prerequisites. Many modules also require a talent; the inspector links back to it. Prices increase with rank, and discounts apply equally to the armory and upgrade graph. Insight and salvage cannot substitute for each other. All requests are checked by the server.
 
-Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. The first countdown lasts 60 seconds, later ones 45; **Start next wave** skips it, and **+30s planning** extends it up to three minutes ahead.
+Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. The first countdown lasts 60 seconds, later ones 45; **Start next wave** skips it when solo (the co-op **Ready** button waits for everyone), and **+30s planning** extends it up to three minutes ahead.
 
 ## Evolving threats
 
@@ -59,7 +63,7 @@ First appearances are guaranteed at the start of their introduction wave; mixed 
 
 You receive a random MP9, MAC-10 or Nova, a sidearm, knife, flashlight, bandage, 300 salvage and three insight. Kills earn salvage, with a headshot bonus. A wave clear grants bonus salvage, 15 health, a bandage, insight and refreshed caches. Grenades, mines, drones, armour and arcana use their ordinary controls. Ammo is finite; fabrication and recovery perks follow their stated rates and never create reserves for magical items that have none.
 
-There is no automatic respawn or suicide escape. On death, **Start a new run** resets money, insight, talents, modules, equipment, traps and drones. Your highest cleared wave persists locally or in the dedicated server's script store. Live runs are not checkpointed across a server process shutdown.
+There is no mid-wave respawn or suicide escape. After a solo death or squad wipe, **Start a new run** resets money, insight, talents, modules, equipment, traps and drones. Your highest cleared wave persists locally or in the dedicated server's script store. Live runs are not checkpointed across a server process shutdown.
 
 ## Authoring
 

@@ -1,11 +1,11 @@
 {
-  "name": "Deadwatch · Solo Survival",
+  "name": "Deadwatch · Co-op Survival",
   "host": "127.0.0.1",
   "port": 4479,
   "mode": "deadwatch",
   "map": "quarantine",
   "bots": "0v0",
-  "maxPlayers": 1,
+  "maxPlayers": 4,
   "difficulty": "normal",
   "time": 23,
   "weather": "clear",

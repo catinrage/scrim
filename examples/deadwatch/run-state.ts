@@ -4,21 +4,28 @@ import {bonuses,type Bonuses,type Stat} from "./talents";
 import {UPGRADE_EFFECTS} from "./upgrades";
 import {MAX_SALVAGE} from "./balance";
 export interface Mob {id:number;kind:string;at:number;x:number;y:number;moved:number;fuse:number;ability:number}
-export interface Run {
- owner:number;phase:"prepare"|"active"|"over";wave:number;cleared:number;balance:number;earned:number;kills:number;
- started:number;ended:number;deadline:number;total:number;spawned:number;nextSpawn:number;mobs:Mob[];loot:number[];
+export interface Survivor {
+ owner:number;balance:number;earned:number;kills:number;ready:boolean;waiting:boolean;
  levels:Record<string,number>;talents:Record<string,number>;points:number;effects:Bonuses;revivesUsed:number;revivePending:boolean;
  serial:number;notice:NonNullable<GameScreen["notice"]>;cue:NonNullable<GameScreen["cue"]>;
- lastBuy:number;lastHud:number;lastCountdown:number;lastPassive:number;lastFabrication:number;
+ lastBuy:number;lastHud:number;lastPassive:number;lastFabrication:number;
  healCarry:number;siphonCarry:number;armourCarry:number;
 }
+/** Encounter state is shared; builds and economies are keyed by the authenticated soldier. */
+export interface Run {
+ owner:number;phase:"prepare"|"active"|"over";wave:number;cleared:number;
+ started:number;ended:number;deadline:number;total:number;spawned:number;nextSpawn:number;mobs:Mob[];loot:number[];
+ lastCountdown:number;survivors:Record<string,Survivor>;
+}
+export const member=(r:Run,id:number):Survivor|undefined=>r.survivors[String(id)];
+export const living=(r:Run):Player[]=>Object.values(r.survivors).filter(s=>!s.waiting).flatMap(s=>{const p=player(s.owner);return p?.alive?[p]:[];});
 export const get=():Run|undefined=>store.get("run") as unknown as Run|undefined;
 export const put=(r:Run):void=>store.set("run",r as unknown as Json);
-export function notify(r:Run,text:string,tone:"good"|"danger"|"neutral",cue=""):void{
+export function notify(r:Survivor,text:string,tone:"good"|"danger"|"neutral",cue=""):void{
  r.notice={serial:++r.serial,text,tone};if(cue)r.cue={serial:r.serial,id:cue};
 }
-export function credit(r:Run,amount:number):void{const actual=Math.round(amount*(1+(r.effects.salvage??0)));r.balance=Math.min(MAX_SALVAGE,r.balance+actual);r.earned+=actual;}
-export function applyBuild(r:Run,p:Player):void{
+export function credit(r:Survivor,amount:number):void{const actual=Math.round(amount*(1+(r.effects.salvage??0)));r.balance=Math.min(MAX_SALVAGE,r.balance+actual);r.earned+=actual;}
+export function applyBuild(r:Survivor,p:Player):void{
  const b=bonuses(r.talents);
  for(const [id,effects] of Object.entries(UPGRADE_EFFECTS))for(const [key,n] of Object.entries(effects))b[key as Stat]=(b[key as Stat]??0)+n*(r.levels[id]??0);
  const oldMax=p.hpMax;r.effects=b;
@@ -26,7 +33,7 @@ export function applyBuild(r:Run,p:Player):void{
   reload:1+(b.reload??0),draw:1/(1+(b.reload??0)*.5),dealt:1+(b.damage??0),taken:Math.max(.25,1-(b.taken??0))});
  if(p.hpMax>oldMax)p.heal(p.hpMax-oldMax);
 }
-export function passive(r:Run,p:Player):void{
+export function passive(r:Survivor,p:Player):void{
  if(r.revivePending){r.revivePending=false;p.heal(60);p.protection=2;notify(r,"Second wind · fatal blow survived","good","survival-ready");}
  if(tick()-r.lastPassive<64)return;
  r.lastPassive=tick();const b=r.effects;
