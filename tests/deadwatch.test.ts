@@ -13,6 +13,9 @@ import { mapById } from "../src/maps";
 import { playReplay, ReplayRecorder } from "../src/sim/replay";
 import { killSoldier } from "../src/sim/death";
 import type { Soldier } from "../src/sim/state";
+import { BUTTON } from "../src/sim/command";
+import { arm, cmd, hold } from "./sim-fixtures";
+import { startingSettings } from "../src/client/match-settings";
 
 const open: Hosted[] = [];
 afterEach(() => { for (const h of open.splice(0)) h.host.close(); });
@@ -48,6 +51,22 @@ describe("Deadwatch's shipped custom game", () => {
   advance(h);act(h,'buy','ak47');expect(state(h).balance).toBe(60);
   act(h,'buy','not-an-item');expect(state(h).balance).toBe(60);
   act(h,'ready');advance(h);act(h,'buy','heal');expect(state(h).balance).toBe(60);
+ });
+ test("firing and reloading consume finite ammunition in a shipped solo run", async () => {
+  const h=await match(), p=h.sim.soldier(state(h).owner)!;
+  const pistol=arm(h.sim,p,'p2000'); pistol.mag=1; pistol.reserve=2;
+  hold(h.sim,p.id,cmd({buttons:BUTTON.Fire}),.5);
+  expect(pistol.mag).toBe(0);
+  hold(h.sim,p.id,cmd({buttons:BUTTON.Reload}),3);
+  expect(pistol).toMatchObject({mag:2,reserve:0});
+  hold(h.sim,p.id,cmd({buttons:BUTTON.Fire}),.5);
+  hold(h.sim,p.id,cmd(),.1);
+  hold(h.sim,p.id,cmd({buttons:BUTTON.Fire}),.5);
+  hold(h.sim,p.id,cmd({buttons:BUTTON.Reload}),3);
+  expect(pistol).toMatchObject({mag:0,reserve:0});
+ });
+ test("solo setup replaces saved sandbox ammo cheats with Deadwatch's finite-ammo rules", () => {
+  expect(startingSettings('deadwatch',{infiniteAmmo:true,noReloads:true})).toMatchObject({infiniteAmmo:false,noReloads:false});
  });
  test("a wave spawns hostile claw-wielding hunters, clears once and awards a bonus", async () => {
   const h=await match();h.sim.soldier(state(h).owner)!.god=true;act(h,'ready');
