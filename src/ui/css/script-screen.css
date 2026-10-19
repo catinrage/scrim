@@ -1,5 +1,6 @@
 /* Script widgets inherit Scrim's field-manual typography, ink, bone and gold. */
 .script-screen { position: absolute; inset: 0; pointer-events: none; z-index: 12; font-size: calc(var(--k-u) * .92); }
+.script-screen.sg-open, .script-screen[data-phase="over"] { pointer-events: auto; cursor: default; }
 .script-screen [hidden] { display: none !important; }
 .script-screen button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; border: 0; border-radius: 0; }
 .script-screen button:focus-visible { outline: 2px solid var(--k-gold); outline-offset: 3px; }

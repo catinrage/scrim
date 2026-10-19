@@ -18,6 +18,7 @@ const open:Hosted[]=[];
 afterEach(()=>{for(const h of open.splice(0))h.host.close();});
 async function make(){const h=await hostedMatch({map:"quarantine",mode:"deadwatch",seed:42,bots:[0,0],options:{players:[{name:"Ada",team:0}]}},customGameScripts("deadwatch"));open.push(h);run(h.sim,16);return h;}
 const state=(h:Hosted)=>h.sim.state.scripts!.bags.deadwatch!.data.run as unknown as Run;
+const build=(h:Hosted)=>state(h).survivors[String(state(h).owner)]!;
 const act=(h:Hosted,...words:string[])=>h.sim.dispatch({type:"script",op:"call",id:"deadwatch",name:"cmd:deadwatch",args:[state(h).owner,...words]});
 const survivor=(h:Hosted)=>h.sim.soldier(state(h).owner)!;
 const hit=(h:Hosted,s:Soldier,by:number,damage=10)=>applyDamage(h.sim,s.id,{attackerId:by,source:"p2000",damage,type:"bullet",x:s.x,y:s.y,z:1,angle:0,penetration:1,byId:-1,fromAbove:false});
@@ -43,42 +44,42 @@ describe("Deadwatch's expanded district and build strategies",()=>{
   for(const o of OFFERS)if(o.talent)expect(TALENTS.some(t=>t.id===o.talent),o.id).toBe(true);
  });
  test("a forged equipment purchase cannot bypass a talent, but training its path unlocks it",async()=>{
-  const h=await make();state(h).balance=10000;state(h).cleared=20;act(h,"buy","assault-drone");expect(survivor(h).items.some(i=>i.def==="assault-drone")).toBe(false);expect(state(h).balance).toBe(10000);
+  const h=await make();build(h).balance=10000;state(h).cleared=20;act(h,"buy","assault-drone");expect(survivor(h).items.some(i=>i.def==="assault-drone")).toBe(false);expect(build(h).balance).toBe(10000);
   act(h,"talent","salvager");run(h.sim,1);act(h,"talent","salvager");run(h.sim,1);act(h,"talent","robotics");
-  expect(state(h).points).toBe(0);expect(state(h).talents.robotics).toBe(1);act(h,"buy","assault-drone");expect(survivor(h).items.some(i=>i.def==="assault-drone")).toBe(true);expect(state(h).balance).toBe(7800);clean(h);
+  expect(build(h).points).toBe(0);expect(build(h).talents.robotics).toBe(1);act(h,"buy","assault-drone");expect(survivor(h).items.some(i=>i.def==="assault-drone")).toBe(true);expect(build(h).balance).toBe(7800);clean(h);
  });
  test("prerequisites, branch investment, maximum ranks and insight are enforced on the server",async()=>{
-  const h=await make();act(h,"talent","deadshot");expect(state(h).talents.deadshot).toBeUndefined();expect(state(h).points).toBe(3);
-  for(let i=0;i<3;i++){act(h,"talent","steady");run(h.sim,1);}expect(state(h).talents.steady).toBe(3);expect(state(h).points).toBe(0);
-  act(h,"talent","steady");act(h,"talent","critical");expect(state(h).talents.critical).toBeUndefined();expect(state(h).talents.steady).toBe(3);
+  const h=await make();act(h,"talent","deadshot");expect(build(h).talents.deadshot).toBeUndefined();expect(build(h).points).toBe(3);
+  for(let i=0;i<3;i++){act(h,"talent","steady");run(h.sim,1);}expect(build(h).talents.steady).toBe(3);expect(build(h).points).toBe(0);
+  act(h,"talent","steady");act(h,"talent","critical");expect(build(h).talents.critical).toBeUndefined();expect(build(h).talents.steady).toBe(3);
   expect(talentLock(TALENTS.find(t=>t.id==="stormshot")!,{lethal:1},20)).toContain("Concussion");clean(h);
  });
  test("Constitution changes actual maximum health and the build resets on a new run",async()=>{
   const h=await make();act(h,"talent","constitution");expect(survivor(h).tune?.hp).toBe(115);
-  die(h,survivor(h));run(h.sim,16);act(h,"retry");expect(state(h).points).toBe(3);expect(state(h).talents).toEqual({});expect(survivor(h).tune?.hp).toBeUndefined();clean(h);
+  die(h,survivor(h));run(h.sim,16);act(h,"retry");expect(build(h).points).toBe(3);expect(build(h).talents).toEqual({});expect(survivor(h).tune?.hp).toBeUndefined();clean(h);
  });
  test("the separate salvage upgrade graph enforces modules, talent gates and rising rank prices",async()=>{
-  const h=await make();state(h).balance=20000;state(h).cleared=20;state(h).talents.critical=1;
-  act(h,"buy","critical");expect(state(h).levels.critical).toBeUndefined();expect(state(h).balance).toBe(20000);
-  act(h,"buy","damage");expect(state(h).levels.damage).toBe(1);run(h.sim,16);
-  for(let rank=1;rank<=5;rank++){act(h,"buy","critical");expect(state(h).levels.critical).toBe(rank);run(h.sim,16);}
-  const balance=state(h).balance;act(h,"buy","critical");expect(state(h).balance).toBe(balance);expect(state(h).levels.critical).toBe(5);expect(state(h).points).toBe(3);
-  const view=screenFor(h.sim.state,survivor(h).id)!;expect(view.upgrades!.nodes).toHaveLength(24);expect(view.upgrades!.currency).toBe("salvage");expect(state(h).effects.crit).toBeCloseTo(.15,6);clean(h);
+  const h=await make();build(h).balance=20000;state(h).cleared=20;build(h).talents.critical=1;
+  act(h,"buy","critical");expect(build(h).levels.critical).toBeUndefined();expect(build(h).balance).toBe(20000);
+  act(h,"buy","damage");expect(build(h).levels.damage).toBe(1);run(h.sim,16);
+  for(let rank=1;rank<=5;rank++){act(h,"buy","critical");expect(build(h).levels.critical).toBe(rank);run(h.sim,16);}
+  const balance=build(h).balance;act(h,"buy","critical");expect(build(h).balance).toBe(balance);expect(build(h).levels.critical).toBe(5);expect(build(h).points).toBe(3);
+  const view=screenFor(h.sim.state,survivor(h).id)!;expect(view.upgrades!.nodes).toHaveLength(24);expect(view.upgrades!.currency).toBe("salvage");expect(build(h).effects.crit).toBeCloseTo(.15,6);clean(h);
  });
  test("critical hits vary real damage; life steal heals and stun actually takes",async()=>{
   const h=await threat(1),p=survivor(h),mob=h.sim.soldier(state(h).mobs[0]!.id)!;
   run(h.sim,128);const effects=bonuses(Object.fromEntries(TALENTS.map(t=>[t.id,t.max])));
-  state(h).effects={crit:0,critPower:effects.critPower,stun:effects.stun,stunHold:effects.stunHold,leech:effects.leech};
+  build(h).effects={crit:0,critPower:effects.critPower,stun:effects.stun,stunHold:effects.stunHold,leech:effects.leech};
   mob.hp=5000;mob.tune={...mob.tune,hp:5000,speed:0};mob.x=p.x+8;mob.y=p.y;p.hp=20;
   const weapon=arm(h.sim,p,"mp9");weapon.mag=200;weapon.reserve=0;
   const damage=(seconds:number)=>hold(h.sim,p.id,cmd({buttons:BUTTON.Fire,aimAngle:0,aimDist:8}),seconds).filter(e=>e.type==="hit"&&e.targetId===mob.id).map(e=>(e as any).damage as number);
-  const plain=damage(1);state(h).effects.crit=.75;const critical=damage(1.5);clean(h);
+  const plain=damage(1);build(h).effects.crit=.75;const critical=damage(1.5);clean(h);
   expect(plain.length).toBeGreaterThan(3);expect(critical.length).toBeGreaterThan(3);expect(Math.max(...critical)).toBeGreaterThan(Math.max(...plain)*1.2);
   expect(p.hp).toBeGreaterThan(20);expect(mob.status.some(s=>s.id==="stunned"||s.id==="numb")).toBe(true);
  });
  test("a fatal-hit recovery works once and cannot make the survivor immortal",async()=>{
-  const h=await threat(1),p=survivor(h),mob=h.sim.soldier(state(h).mobs[0]!.id)!;state(h).effects={revive:1};p.hp=1;mob.x=p.x+1;mob.y=p.y;
-  for(let i=0;i<64*5&&state(h).revivesUsed===0;i++)run(h.sim,1);run(h.sim,16);clean(h);expect(p.alive).toBe(true);expect(p.hp).toBeGreaterThan(1);expect(state(h).revivesUsed).toBe(1);
+  const h=await threat(1),p=survivor(h),mob=h.sim.soldier(state(h).mobs[0]!.id)!;build(h).effects={revive:1};p.hp=1;mob.x=p.x+1;mob.y=p.y;
+  for(let i=0;i<64*5&&build(h).revivesUsed===0;i++)run(h.sim,1);run(h.sim,16);clean(h);expect(p.alive).toBe(true);expect(p.hp).toBeGreaterThan(1);expect(build(h).revivesUsed).toBe(1);
   p.spawnGuard=0;p.hp=1;run(h.sim,64*3);expect(p.alive).toBe(false);expect(state(h).phase).toBe("over");clean(h);
  });
  test("new threats arrive at their authored waves; later waves retain a mixed roster",()=>{

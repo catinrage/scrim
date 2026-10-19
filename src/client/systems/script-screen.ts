@@ -14,17 +14,20 @@ export function scriptScreenSystem(): ClientSystem {
   let current: ScreenModel | null = null;
   let last = "";
   let holding = false;
+  let ownsControls = false;
   let context: ClientContext;
   const send = (command: string): void => { if (scriptCommand(command)) context.chat?.say(command, false); };
+  const syncControls = (taken = false): void => {
+    const next = !taken && (holding || current?.phase === "over");
+    if(next === ownsControls)return;
+    ownsControls=next;
+    if(!taken)context.setControlsEnabled(!next);
+    document.body.classList.toggle("ui-cursor",next || taken);
+  };
   const toggle = (open: boolean, own = true): void => {
     view?.setOpen(open);
-    const next = view?.open ?? false;
-    if (next === holding) return;
-    holding = next;
-    if (own || next) {
-      context.setControlsEnabled(!next);
-      document.body.classList.toggle("ui-cursor", next);
-    }
+    holding=view?.open??false;
+    syncControls(!own);
   };
   return {
     name: "script-screen",
@@ -32,7 +35,7 @@ export function scriptScreenSystem(): ClientSystem {
       context = ctx;
       const mount = matchLayer();
       if (!mount || ctx.backdrop) return;
-      const offClaim = ctx.input.claimKeys?.(() => holding) ?? (() => {});
+      const offClaim = ctx.input.claimKeys?.((e) => holding || (ownsControls && e.code !== "Escape")) ?? (() => {});
       const key = (e: KeyboardEvent): void => {
         if (!holding || e.repeat) return;
         if(e.target instanceof HTMLInputElement&&e.code!=="Escape")return;
@@ -43,7 +46,7 @@ export function scriptScreenSystem(): ClientSystem {
       };
       window.addEventListener("keydown", key);
       const offDebug = registerDebug("scriptScreen", { open: (open = true) => toggle(open), state: () => ({ open: holding, model: current, audio: audio?.stats() ?? null }), command: send });
-      return () => { offClaim(); offDebug(); window.removeEventListener("keydown", key); if (holding) toggle(false); view?.dispose(); markers?.dispose(); audio?.reset(); };
+      return () => { offClaim(); offDebug(); window.removeEventListener("keydown", key); current=null; toggle(false); view?.dispose(); markers?.dispose(); audio?.reset(); };
     },
     update(ctx, frame) {
       current = screenFor(ctx.sim.state, ctx.homeId ?? ctx.localId);
@@ -60,6 +63,7 @@ export function scriptScreenSystem(): ClientSystem {
       const taken = ctx.paused || ctx.input.pressed("pause") || mount.classList.contains("has-screen") || mount.classList.contains("has-panel");
       if (holding && (taken || current.phase !== "prepare")) toggle(false, !taken);
       else if (!holding && current.phase === "prepare" && ctx.controlsLive !== false && ctx.input.pressed("buy")) toggle(true);
+      syncControls(taken);
       view.clock(ctx.sim.state.tick);
     },
     draw(_ctx, frame, out) { if(current) markers?.draw(frame, out, current.markers ?? []); },

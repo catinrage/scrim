@@ -1,13 +1,13 @@
 /** Talent combat rules use the same damage/status hooks as every other custom game. */
 import {dice,hook,on,player,players,tick,items,type Player} from "scrim";
-import {get,put} from "./run-state";
+import {get,put,member} from "./run-state";
 import {infectedById} from "../../src/sim/content/deadwatch-roster";
 const direct=(source:string,type="")=>!source.startsWith("script:")&&["bullet","pellet","melee","blade","electric","fire","energy"].includes(type)&&
  (type!=="fire"||((items.def(source)?.fire as unknown as {kind?:string}|undefined)?.kind!=="throw"&&!!items.def(source)));
 const arcane=(source:string):boolean=>{const d=items.def(source);return !!d&&JSON.stringify(d.tags??[]).includes("arcana");};
 export function combatRules():void{
  hook("damage",e=>{
-  const r=get();if(!r||r.phase==="over"||e.attackerId!==r.owner||e.targetId===r.owner)return;
+  const run=get(),r=run&&member(run,e.attackerId);if(!run||!r||run.phase==="over"||member(run,e.targetId))return;
   const b=r.effects;let scale=1;
   if(e.damageType==="explosive")scale+=b.blast??0;
   if(e.damageType==="fire")scale+=b.fire??0;
@@ -22,30 +22,32 @@ export function combatRules():void{
   if(scale!==1)return {damage:e.damage*scale};
  });
  hook("hurt",e=>{
-  const r=get();if(!r||r.phase==="over")return;
-  if(e.targetId===r.owner){
+  const run=get();if(!run||run.phase==="over")return;
+  const victim=member(run,e.targetId),attacker=member(run,e.attackerId);
+  if(victim){const r=victim;
    if(direct(e.source,e.damageType)&&(r.effects.dodge??0)>0&&dice.chance(Math.min(.5,r.effects.dodge??0)))return null;
    if(e.damageType==="explosive")return {hp:e.hp*Math.max(.1,1-(r.effects.blastResist??0))};
-  }else if(e.attackerId===r.owner&&["bullet","pellet"].includes(e.damageType))return {hp:e.hp*(1+(r.effects.pierce??0))};
+  }else if(attacker&&["bullet","pellet"].includes(e.damageType))return {hp:e.hp*(1+(attacker.effects.pierce??0))};
  });
  hook("statusApply",e=>{
-  const r=get();if(!r||e.targetId!==r.owner||!["burning","bleeding","gassed","stunned","chilled","frozen","blinded"].includes(e.status))return;
+  const run=get(),r=run&&member(run,e.targetId);if(!r||!["burning","bleeding","gassed","stunned","chilled","frozen","blinded"].includes(e.status))return;
   return {hold:e.hold*Math.max(.3,1-(r.effects.resistance??0))};
  });
  hook("death",e=>{
-  const r=get();if(!r||e.victimId!==r.owner||r.revivesUsed>=(r.effects.revive??0))return;
-  r.revivesUsed++;r.revivePending=true;put(r);return null;
+  const run=get(),r=run&&member(run,e.victimId);if(!run||!r||r.waiting||r.revivesUsed>=(r.effects.revive??0))return;
+  r.revivesUsed++;r.revivePending=true;put(run);return null;
  });
  on("hit",e=>{
-  const r=get();if(!r||r.phase==="over"||e.targetKind!=="soldier")return;
+  const run=get();if(!run||run.phase==="over"||e.targetKind!=="soldier")return;
+  const victim=member(run,e.targetId),r=member(run,e.attackerId);
   const attacker=player(e.attackerId),target=player(e.targetId);if(!attacker||!target)return;
-  if(e.targetId===r.owner){
-   const d=infectedById(r.mobs.find(m=>m.id===attacker.id)?.kind??"");if(d?.leech&&attacker.alive)attacker.heal(e.damage*d.leech);
-   if(attacker.alive&&direct(e.source,e.damageType)&&(r.effects.thorns??0)>0)attacker.damage(e.damage*(r.effects.thorns??0),r.owner,"melee");
+  if(victim){
+   const d=infectedById(run.mobs.find(m=>m.id===attacker.id)?.kind??"");if(d?.leech&&attacker.alive)attacker.heal(e.damage*d.leech);
+   if(attacker.alive&&direct(e.source,e.damageType)&&(victim.effects.thorns??0)>0)attacker.damage(e.damage*(victim.effects.thorns??0),victim.owner,"melee");
    return;
   }
-  if(e.attackerId!==r.owner||!target.isBot||!direct(e.source,e.damageType))return;
-  const b=r.effects,p=player(r.owner);if(p?.alive&&(b.leech??0)>0){r.siphonCarry+=e.damage*Math.min(.3,b.leech??0);if(r.siphonCarry>=1){const heal=Math.floor(r.siphonCarry);p.heal(heal);r.siphonCarry-=heal;}put(r);}
+  if(!r||!target.isBot||!direct(e.source,e.damageType))return;
+  const b=r.effects,p=player(r.owner);if(p?.alive&&(b.leech??0)>0){r.siphonCarry+=e.damage*Math.min(.3,b.leech??0);if(r.siphonCarry>=1){const heal=Math.floor(r.siphonCarry);p.heal(heal);r.siphonCarry-=heal;}put(run);}
   if(!target.alive)return;
   const near=()=>players.near(target.x,target.y,3,{bots:true,alive:true}).filter(n=>n.id!==target.id&&n.team!==p?.team);
   if((b.stun??0)>0&&dice.chance(Math.min(.6,b.stun??0))){
@@ -58,10 +60,10 @@ export function combatRules():void{
   if((b.ricochet??0)>0)near()[0]?.damage(e.damage*Math.min(.6,b.ricochet??0),r.owner,"bullet");
  });
  on("hit",e=>{
-  const r=get();if(r&&r.phase!=="over"&&e.attackerId===r.owner&&e.damageType==="explosive"&&(r.effects.bleed??0)>0&&dice.chance(Math.min(.75,r.effects.bleed??0)))player(e.targetId)?.status("bleeding",1,4);
+  const run=get(),r=run&&member(run,e.attackerId);if(r&&run?.phase!=="over"&&e.damageType==="explosive"&&(r.effects.bleed??0)>0&&dice.chance(Math.min(.75,r.effects.bleed??0)))player(e.targetId)?.status("bleeding",1,4);
  });
  on("shot",e=>{
-  const r=get();if(!r||e.soldierId!==r.owner||!(r.effects.ammoSave??0)||!dice.chance(Math.min(.65,r.effects.ammoSave??0)))return;
+  const run=get(),r=run&&member(run,e.soldierId);if(!r||!(r.effects.ammoSave??0)||!dice.chance(Math.min(.65,r.effects.ammoSave??0)))return;
   const p=player(r.owner),it=p?.items().find(i=>i.item===e.weapon);const ammo=items.def(e.weapon)?.ammo as unknown as {reserve?:number}|undefined;
   if(p&&it&&ammo?.reserve&&it.reserve<ammo.reserve)p.ammo(e.weapon,it.mag,it.reserve+1);
  });
