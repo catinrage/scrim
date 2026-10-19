@@ -30,7 +30,9 @@ import type { SimWhole } from "../context";
 import type { TileChange } from "../damage/types";
 import { entityUnchanged, GROUPS, projectEntity, sameValue } from "../field-groups";
 import { mapLamps } from "../lamps/lamps";
-import { nobodys, viewReaches, type PlayerView } from "../perception/player";
+import { nobodys, viewReaches, viewSeesBody, type PlayerView } from "../perception/player";
+import { eyeHeight } from "../stance";
+import { veilReach } from "../veil";
 import { clonePlain } from "../snapshot";
 import { friendly } from "../teams/teams";
 import type { Entity } from "../world/entity";
@@ -192,9 +194,19 @@ function groupsOf(at: Looking, e: Readonly<Entity>, friend: boolean): number {
  */
 function copyOf(at: Looking, pass: Pass, b: Brief, friend: boolean): Entity | null {
   const groups = groupsOf(at, b.e, friend);
-  if (friend || !b.rule.shape) return thingCopy(pass, b, groups);
+  const refs = b.rule.bodyRefs;
+  const hidden = refs?.filter(key => {
+    const id = (b.e as unknown as Record<string, unknown>)[key];
+    if (typeof id !== "number" || id === at.view.id || id === at.view.follows) return false;
+    const body = at.ctx.state.soldiers.find(s => s.id === id);
+    return !body || !viewSeesBody(at.ctx, at.view, body.x, body.y, eyeHeight(body), body.lit, veilReach(body));
+  });
+  if ((friend || !b.rule.shape) && !hidden?.length) return thingCopy(pass, b, groups);
   const rec = projectEntity(b.e, groups) as Record<string, unknown> | null;
-  if (rec) b.rule.shape(at.view, b.e, rec);
+  if (rec) {
+    if (!friend) b.rule.shape?.(at.view, b.e, rec);
+    for (const key of hidden ?? []) delete rec[key];
+  }
   return rec as Entity | null;
 }
 
@@ -205,7 +217,7 @@ function copyOf(at: Looking, pass: Pass, b: Brief, friend: boolean): Entity | nu
  */
 function same(at: Looking, pass: Pass, b: Brief, had: Entity): Entity | null {
   // (A kind that shapes its copy for another side is made afresh and compared whole.)
-  if (b.rule.shape) return sameValue(copyOf(at, pass, b, false), had) ? had : null;
+  if (b.rule.shape || b.rule.bodyRefs) return sameValue(copyOf(at, pass, b, false), had) ? had : null;
   const groups = groupsOf(at, b.e, false);
   const rec = thingCopy(pass, b, groups);
   if (rec === had) return had;

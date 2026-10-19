@@ -80,6 +80,8 @@ export interface Looking {
 }
 
 export interface KindInterest<E extends Entity = Entity> {
+  /** Soldier references visible only while that body is in this player's sight. */
+  readonly bodyRefs?: readonly (keyof E & string)[];
   /** The player sees it now. Absent: its own point, MID above where it lies. */
   readonly sees?: (at: Looking, e: E) => boolean;
   /** It may be known at all, seen or not (a hidden mine: only by a side that has found it). Absent: yes. */
@@ -225,7 +227,7 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
       if (!view.all) out.seen = e.seen & teamBit(view.team);
     },
   }),
-  [DRONE.id]: kind<DroneEntity>({ sees: (at, e) => point(at, e.x, e.y, e.z), hum: (_ctx, e) => (flying(e.mode) ? HUM.drone : 0) }),
+  [DRONE.id]: kind<DroneEntity>({ bodyRefs: ["healTarget"], sees: (at, e) => point(at, e.x, e.y, e.z), hum: (_ctx, e) => (flying(e.mode) ? HUM.drone : 0) }),
   [DRONE_STATION.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.8) },
   // A hull by its corners; parked, it stands where it was last seen; manned, its engine is heard.
   [VEHICLE.id]: kind<VehicleEntity>({

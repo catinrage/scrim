@@ -4,12 +4,11 @@ import { gunWielder, stepGun } from "../build/sentry-gun";
 import { ITEMS } from "../content";
 import { canReload, startReload } from "../items/reload";
 import type { SimContext } from "../context";
-import { heal } from "../damage/heal";
+import { healEscort } from "./heal";
 import { applyStatus } from "../damage/status";
 import { viewerFoes, viewerSeesPoint, type Viewer } from "../perception/viewer";
 import { chestHeight } from "../stance";
 import type { Soldier } from "../state";
-import { hpMax } from "../scripts/tune";
 import { hostile } from "../teams/teams";
 import { isFrozen } from "../teams/modes";
 import { TICK_DT } from "../types";
@@ -60,16 +59,9 @@ export function escortStep(ctx: SimContext, e: DroneEntity, def: DroneDef): void
     if (mount.item.mag <= 0 && mount.reloadStage === "idle" && canReload(mount.item, gun.ammo, ctx.state.rules)) startReload(ctx, gunWielder(e, def.mounts[0]!, 0, null), gun, mount.item);
     stepGun(ctx, e, def.mounts[0]!, 0, target !== null, target ? target.lift + chestHeight(target) : null);
   }
+  if (role.heal) { healEscort(ctx, e, def, owner, eye); return; }
   e.spotIn -= TICK_DT;
   if (e.spotIn > 0) return;
   e.spotIn = 0.5;
   if (role.scout) for (const s of seen) applyStatus(ctx, s, "spotted", 1, { source: role.kit, by: owner.id, hold: 1.2, fromX: e.x, fromY: e.y });
-  if (!role.heal) return;
-  let patient: Soldier | null = null;
-  let missing = 0;
-  for (const s of ctx.state.soldiers) {
-    if (!s.alive || s.hidden || hostile(ctx.state, owner, s) || s.hp >= hpMax(s) || !viewerSeesPoint(ctx, eye, s.x, s.y, s.lift + chestHeight(s)) || !clear(s)) continue;
-    if (hpMax(s) - s.hp > missing) { patient = s; missing = hpMax(s) - s.hp; }
-  }
-  if (patient) heal(ctx, patient.id, role.heal, role.kit);
 }
