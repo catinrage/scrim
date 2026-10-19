@@ -26,7 +26,7 @@ const DEG = Math.PI / 180;
 
 export const QUAD: DroneDef = {
   id: "quad",
-  name: "Quadcopter",
+  name: "Remote-Controlled Drone",
   seats: [{ name: "pilot", at: { x: 0, y: 0, z: 0 }, control: "fly", mounts: [], stance: "kneel", remote: true }],
   mounts: [],
   cruise: 10,
@@ -68,7 +68,7 @@ export const DRONE_DEFS: readonly DroneDef[] = [QUAD, ...escortDefs(QUAD)];
 /** The kit: a quadcopter folded in its case and its controller. Fire held sets it down and flies it. */
 export const DRONE_KIT: ItemDef = {
   id: "drone",
-  name: "Drone",
+  name: "Remote-Controlled Drone",
   category: "deployable",
   tags: ["gadget"],
   weight: 1.6,

@@ -176,6 +176,7 @@ function damageDrone(ctx: SimContext, e: DroneEntity, info: DamageInfo): number 
  * it has one, starts on a new one.
  */
 export function bringDown(ctx: SimContext, e: DroneEntity, why: "down" | "flat" | "lost", by = -1): void {
+  delete e.healTarget;
   if (e.mode === "fall" || e.mode === "wreck") return;
   droneEvent(ctx, e, why, by);
   const pilot = pilotOf(ctx, e);

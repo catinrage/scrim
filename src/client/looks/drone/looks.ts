@@ -19,8 +19,8 @@ const CORE_ITEM_LOOKS: readonly ItemLook[] = [
     fire: "deploy",
     sound: { draw: "grenade", clatter: 0.6, use: "crate", handling: "drone" },
     icon: "drone",
-    short: "Drone",
-    channel: { label: "Launching drone", hands: "set-down" },
+    short: "RC Drone",
+    channel: { label: "Launching RC drone", hands: "set-down" },
   },
 ];
 
@@ -99,5 +99,5 @@ const CORE_DRONE_LOOK_DEFS: readonly DroneLook[] = [
   },
 ];
 
-export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [...CORE_ITEM_LOOKS, ...ESCORT_ROLES.map(role => ({ ...CORE_ITEM_LOOKS[0]!, id: role.id, model: `${role.id}-kit`, icon: role.id, short: role.name.replace(" Drone", ""), channel: { label: `Launching ${role.name.toLowerCase()}`, hands: "set-down" as const } }))];
+export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [...CORE_ITEM_LOOKS, ...ESCORT_ROLES.map(role => ({ ...CORE_ITEM_LOOKS[0]!, id: role.id, model: `${role.id}-kit`, icon: role.id, short: role.name, channel: { label: `Launching ${role.name.toLowerCase()}`, hands: "set-down" as const } }))];
 export const DRONE_LOOK_DEFS: readonly DroneLook[] = [...CORE_DRONE_LOOK_DEFS, ...ESCORT_ROLES.map(role => ({ ...CORE_DRONE_LOOK_DEFS[0]!, id: role.id, model: role.id, still: `${role.id}-still`, scale: ESCORT_SCALES[role.role], airframe: ESCORT_AIRFRAMES[role.role], lean: 0.018, leanMax: 0.2, whine: { hz: role.role === "heavy" ? 165 : 218, rise: 0.2, gain: 0.42 } }))];

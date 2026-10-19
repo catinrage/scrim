@@ -48,6 +48,7 @@ const EDGE = 1;
 const link = linkView();
 
 export function stepDrone(ctx: SimContext, e: DroneEntity): void {
+  delete e.healTarget;
   const def = DRONES.get(e.def);
   // Its feed's night vision (or thermal) goes off once nobody flies it (back to the soldier, or its link gone).
   if ((e.nv || e.thermal) && !pilotOf(ctx, e)) setFeedMode(e, "off");

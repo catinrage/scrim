@@ -344,6 +344,7 @@ const DRONE = {
   nv: O,
   thermal: O,
   dropIn: O, // the clamp's cooldown: its pilot's feed says when the next one may go
+  healTarget: B, // visible treatment channel: rendered only when both endpoints are visible
   spotIn: S,
   downedBy: S,
 } as const satisfies Own<DroneEntity>;

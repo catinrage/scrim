@@ -37,6 +37,20 @@ The separate **Upgrades** page is a **24-module graph** with five ranks per modu
 
 Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. The first countdown lasts 60 seconds, later ones 45; **Start next wave** skips it when solo (the co-op **Ready** button waits for everyone), and **+30s planning** extends it up to three minutes ahead.
 
+## Drone support
+
+The Medic Drone treats one eligible survivor within 6 m, prioritising its owner before the ally with the lowest
+current HP (ties use soldier ID). Every damaging hit, including fire, gas and bleeding, restarts that survivor's
+1.5-second recovery delay. The drone can treat another eligible ally during that delay. Treatment is 6 HP every
+half second, requires a clear sight line, and follows a curved green link to the patient.
+
+The Shield Drone absorbs up to 60% of supported direct damage within 6 m, spending its own 90 HP. It needs a clear
+line to the ally. Only one shield contributes to each hit; once depleted it falls. It covers bullets, pellets,
+explosions, lasers, melee, blades and shock; fire, gas, bleeding and crushing bypass it. Its battery lasts 90 seconds.
+
+The separate **Remote-Controlled Drone** (**RC Drone**) is piloted through its camera; the five automatic drones
+follow their owner while the owner keeps moving and fighting.
+
 ## Evolving threats
 
 | First wave | New infected | Response |

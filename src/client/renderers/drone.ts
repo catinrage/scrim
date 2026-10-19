@@ -22,6 +22,7 @@
  * enemy's drone overhead is seen from nearly anywhere in play), a friend's always; an enemy pilot's controller only
  * with its pilot seen.
  */
+import { drawMedicLink } from "./drone-heal";
 import { DRONES } from "../../sim/content";
 import { DRONE, flying, LEG } from "../../sim/drone/drone";
 import { CLEAR_HEIGHT } from "../../sim/drone/flight";
@@ -131,6 +132,7 @@ export function droneRenderer(): EntityRenderer<Known<DroneEntity>> {
         drawShadow(ctx, out, cam, e, pose, look);
         drawAirframe(out, cam, e, pose, d, look, aloft);
         drawGrenades(out, cam, e, pose, d, look, aloft);
+        drawMedicLink(ctx, f, e, pose, out);
         if (d.power > 0.05 || flying(e.mode)) drawLights(ctx, out, e, pose, d, look, aloft);
       }
       drawController(ctx, f, out, cam, e, look);
