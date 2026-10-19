@@ -45,7 +45,7 @@ void setupScale(vec2 sc) {
 void modelSpace() {
   float scale = uP[1].w;
   if (scale < 0.0) setupBody();
-  else if (scale > 0.0 && scale != 1.0) setupScale(vec2(scale));
+  else if (scale != 1.0 || uVisual.x != 0.0) setupScale(vec2((scale > 0.0 ? scale : 1.0) * (1.0 + uVisual.x)));
 }
 
 /** Does atlas row \`row\` lie as a legacy weapon (its header's flag)? */
@@ -65,6 +65,7 @@ BodyLight modelLight(bool legacy) {
   l.rimCol = vec3(0.5, 0.6, 0.8);
   // A hull seen through (a plan held up, uExtra[1].w): its fraction is how much of it is there.
   l.alpha = (flags & 2) != 0 && uExtra[1].w > 0.0 ? fract(uExtra[1].w) : 1.0;
+  l.alpha *= 1.0 + uVisual.y;
   // Aloft (a drone in the air): its rotors' blur and outline at its height, so no wall or roof under it cuts them.
   if (uP[3].w < 0.0) gFringeZ = uP[3].z;
   return l;

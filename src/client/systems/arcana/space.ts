@@ -14,5 +14,6 @@ import { boltSystem } from "./bolt-fx";
 import { rewindSystem } from "./rewind-fx";
 import { fieldSystem } from "./void-fx";
 import { warpSystem } from "./warp-fx";
+import { devourSystem } from "./devour-fx";
 
-export const SPACE_SYSTEMS: readonly SystemFactory[] = [warpSystem, boltSystem, rewindSystem, fieldSystem];
+export const SPACE_SYSTEMS: readonly SystemFactory[] = [warpSystem, boltSystem, rewindSystem, fieldSystem, devourSystem];

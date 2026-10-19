@@ -179,6 +179,7 @@ const VOID: FieldLook = {
   flashReach: 8,
   flashTime: 0.3,
   sparks: 34,
+  consume: { time: 0.55, turns: 0.65, range: 2.4 },
 };
 
 const VOID_PEARL_THROWN: GrenadeLook = {

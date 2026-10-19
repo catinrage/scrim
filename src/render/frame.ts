@@ -400,6 +400,9 @@ export interface EntityDraw {
   aloft?: boolean;
   /** The sim entity it draws, where a view may leave it out (FrameView.hide: a portal's window, the portal it looks out of). */
   entityId?: number;
+  /** Cosmetic instance scale and opacity (1 by default), including the body's surface passes. */
+  visualScale?: number;
+  opacity?: number;
 }
 
 /** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */

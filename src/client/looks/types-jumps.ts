@@ -113,4 +113,6 @@ export interface FieldLook {
   readonly flashReach: number;
   readonly flashTime: number;
   readonly sparks: number;
+  /** A swallowed loose object finishes as a shrinking spiral into the visible heart (seconds, turns, capture radius in m). */
+  readonly consume?: { readonly time: number; readonly turns: number; readonly range: number };
 }
