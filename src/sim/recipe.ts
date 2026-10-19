@@ -175,6 +175,6 @@ export function createMatch(recipe: MatchRecipe): Match {
     ...(recipe.salt !== undefined ? { salt: recipe.salt } : {}),
   });
   const players = (o.players ?? []).map((p) => sim.addSoldier(p).id);
-  addBots(sim, recipe.bots ?? mode.bots ?? []);
+  addBots(sim, mode.scriptedRoster ? [] : recipe.bots ?? mode.bots ?? []);
   return { sim, players };
 }

@@ -270,6 +270,11 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     },
     model: ctfHud,
   },
+  deadwatch: {
+    id: "deadwatch", bots: [0, 0], map: "quarantine", model: () => null,
+    menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"] },
+  },
+
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */

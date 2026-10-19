@@ -92,8 +92,8 @@ export const reportLine = (r: ScriptReport): string => `script ${r.script}: ${r.
  * on, a name of the console's own refused (`taken`). A script that cannot be read is said in the log and left out.
  * Its first match's engines are made before it answers: they are attached as that match is made, at its tick 0.
  */
-export async function hostScripts(names: readonly string[], log: (line: string) => void, taken: (name: string) => boolean, root = process.cwd()): Promise<ScriptHost> {
-  const sources: ScriptSource[] = [];
+export async function hostScripts(names: readonly string[], log: (line: string) => void, taken: (name: string) => boolean, root = process.cwd(), builtins: readonly ScriptSource[] = []): Promise<ScriptHost> {
+  const sources: ScriptSource[] = [...builtins];
   for (const name of names) {
     try {
       const s = readScript(scriptPath(root, name));

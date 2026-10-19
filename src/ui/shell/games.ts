@@ -45,6 +45,7 @@ export interface GameEntry {
   // appended (Strike: a game played in more than one form — ui/shell/setup.ts, the "Match" row)
   /** The forms its setup offers, the first its own; absent: it has one. */
   readonly variants?: readonly ModeVariant[];
+  readonly scriptedRoster?: boolean;
 }
 
 /** What the list is read from. */
@@ -106,6 +107,7 @@ export function menuGames(src: GameSources = gameSources()): GameEntry[] {
       bots,
       ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
       link: mode.link === true,
+      ...(mode.scriptedRoster ? { scriptedRoster: true } : {}),
       // (A form that names a mode the sim does not know is not offered.)
       ...(hud.menu.variants ? { variants: hud.menu.variants.filter((f) => f.mode === undefined || src.modes[f.mode] !== undefined) } : {}),
     });

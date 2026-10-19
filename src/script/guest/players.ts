@@ -215,6 +215,8 @@ export class Player {
     N.sDo(this.id, "unfreeze");
   }
   /** Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s. */
+  /** End one active status, such as bleeding after a field treatment. */
+  clearStatus(status: string): boolean { return N.sDo(this.id, "clearStatus", status) === true; }
   status(status: string, amount = 1, hold = -1): boolean {
     return N.sDo(this.id, "status", status, amount, hold) === true;
   }
@@ -281,6 +283,15 @@ const listOf = (json: string): Player[] => parsed<number[]>(json, []).map((id) =
 
 /** The match's players. */
 export const players = Object.freeze({
+  /** Spawn a script-owned bot in an actor's body (64 per script). Null for an invalid or blocked position. */
+  spawn(team: number, actor: string, name: string, x: number, y: number): Player | null {
+    const id = N.sSpawn(team, actor, name, x, y);
+    return id >= 0 ? new Player(id) : null;
+  },
+  /** Remove a bot this script spawned. Human players and another script's actors cannot be removed. */
+  remove(who: Player | number): boolean {
+    return N.sRemove(typeof who === "number" ? who : who.id);
+  },
   /** Everyone in the match, in the roster's order (or those `filter` takes). */
   all(filter: PlayerFilter = {}): Player[] {
     return listOf(N.sIds(JSON.stringify(filter)));

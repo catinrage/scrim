@@ -72,6 +72,7 @@ import type { BeaconDef } from "../beacon/types";
 import { NIGHTFALL_CONTENT } from "./nightfall";
 import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
 import type { FlagDef } from "../ctf/types";
+import { DEADWATCH_ACTORS, DEADWATCH_PROFILES } from "./deadwatch";
 import { ARMOUR_ITEMS } from "./armour";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -255,6 +256,9 @@ ITEMS.add(...ARMOUR_ITEMS);
 ITEMS.add(POWER_TORCH);
 // appended (the owner's ask: a police baton, content/melee.ts): fast blunt blows, a heavy one that dazes
 ITEMS.add(BATON);
+
+ACTORS.add(...DEADWATCH_ACTORS);
+PROFILES.add(...DEADWATCH_PROFILES);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

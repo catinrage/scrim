@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.2.0";
+  export const API_VERSION = "1.3.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -588,6 +588,8 @@ declare module "scrim" {
       freeze(seconds?: number): void;
       unfreeze(): void;
       /** Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s. */
+      /** End one active status, such as bleeding after a field treatment. */
+      clearStatus(status: string): boolean;
       status(status: string, amount?: number, hold?: number): boolean;
       /** Hide it from its enemies beyond `within` m (and make it `stealth` see-through); `hide(null)` shows it again. */
       hide(within?: number | null, stealth?: number): void;
@@ -620,6 +622,10 @@ declare module "scrim" {
   export function player(id: number): Player | null;
   /** The match's players. */
   export const players: Readonly<{
+      /** Spawn a script-owned bot in an actor's body (64 per script). Null for an invalid or blocked position. */
+      spawn(team: number, actor: string, name: string, x: number, y: number): Player | null;
+      /** Remove a bot this script spawned. Human players and another script's actors cannot be removed. */
+      remove(who: Player | number): boolean;
       /** Everyone in the match, in the roster's order (or those `filter` takes). */
       all(filter?: PlayerFilter): Player[];
       /** The living (of `team`, given one). */
@@ -733,6 +739,8 @@ declare module "scrim" {
       readonly score: number;
   }
   export const match: Readonly<{
+      /** Reset round-scoped world pieces and presentation, preserving players and script data. For a fresh run. */
+      cleanArena(): boolean;
       /** The mode in play ("tdm", "dm", "strike", "sandbox" …). */
       readonly mode: string;
       /** The teams in play. */
@@ -869,6 +877,67 @@ declare module "scrim" {
   export function centerPrint(text: string, team?: number): void;
   /** A line of the HUD's feed, for everyone. */
   export function announce(text: string): void;
+
+  export interface ScreenOffer {
+      readonly id: string;
+      readonly name: string;
+      readonly detail: string;
+      readonly group: string;
+      readonly price: number;
+      /** A bundled item id, for its existing icon. */
+      readonly item?: string;
+      /** Why the purchase is unavailable. Empty or absent: available. */
+      readonly locked?: string;
+  }
+  export interface ScreenAction {
+      readonly label: string;
+      /** A registered chat command, beginning ! or /. Scripts must validate its caller and phase. */
+      readonly command: string;
+  }
+  export interface ScreenMarker {
+      readonly x: number;
+      readonly y: number;
+      readonly label: string;
+      readonly kind: "supply" | "breach" | "uplink";
+  }
+  export interface GameScreen {
+      /** World-space guidance and beacons. Never HTML or shader code. */
+      readonly markers?: readonly ScreenMarker[];
+      readonly title: string;
+      readonly phase: "prepare" | "active" | "over";
+      readonly stage: number;
+      readonly stageLabel: string;
+      readonly remaining: number;
+      readonly total: number;
+      readonly deadline: number;
+      readonly balance: number;
+      readonly currency: string;
+      readonly objective: string;
+      readonly notice?: {
+          readonly serial: number;
+          readonly text: string;
+          readonly tone: "good" | "danger" | "neutral";
+      };
+      /** Known bundled cues only; unknown names are silent. Serial changes play once, including repeated cue types. */
+      readonly cue?: {
+          readonly serial: number;
+          readonly id: string;
+      };
+      readonly shop?: {
+          readonly title: string;
+          readonly command: string;
+          readonly offers: readonly ScreenOffer[];
+      };
+      readonly actions?: readonly ScreenAction[];
+      readonly summary?: readonly {
+          readonly label: string;
+          readonly value: string;
+      }[];
+  }
+  export const screen: Readonly<{
+      /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */
+      set(who: Player, view: GameScreen | null): void;
+  }>;
 }
 
 /** The API as a global, for a script that does not import it. */

@@ -1,0 +1,78 @@
+{
+  "provider": "ElevenLabs",
+  "flow": "https://elevenlabs.io/app/flows/nDe0TVIkHRbej8kF5Ude",
+  "voice": {
+    "id": "dnHIANkC4u76O6OE22jT",
+    "name": "Clive - Determined Hero"
+  },
+  "voiceFilter": "highpass=f=300,lowpass=f=3200,equalizer=f=1800:t=q:w=0.9:g=2.5,acompressor=threshold=0.018:ratio=4:attack=0.5:release=65:makeup=3.5,volume=1.8,asoftclip=type=tanh:threshold=0.28:oversample=4,lowpass=f=3400",
+  "clips": [
+    {
+      "id": "survival-ready",
+      "text": "[confident] Quarantine uplink online. Gear up, survivor.",
+      "speech": true,
+      "generation": "SsxhkqHyjaSZrSzinBG8",
+      "node": "Nf1obG31KbsFg9D6UfAy"
+    },
+    {
+      "id": "survival-wave",
+      "text": "[urgent] Breach detected. Infected incoming.",
+      "speech": true,
+      "generation": "gb80dDfE5tMPBSTsd21J",
+      "node": "aVaj6fuqerD6hUXMLMIg"
+    },
+    {
+      "id": "survival-clear",
+      "text": "[confident] Sector clear. Resupply before the next wave.",
+      "speech": true,
+      "generation": "uOiLjPd0ILO6cyjSOvul",
+      "node": "vBRgFmuCAMM0668nXcW1"
+    },
+    {
+      "id": "survival-boss",
+      "text": "[urgent] Heavy infected detected. Reaper on approach.",
+      "speech": true,
+      "generation": "r45tyEO8Yl8zJ4imWnRw",
+      "node": "pTDYZMLd25VqPlIHd2Gh"
+    },
+    {
+      "id": "survival-over",
+      "text": "[somber] Survivor down. Quarantine lost.",
+      "speech": true,
+      "generation": "HfmuMb3p0q5g4C0cZOHq",
+      "node": "3zNQp2mapZIkzHo99qUR"
+    },
+    {
+      "id": "survival-purchase",
+      "text": "One short clean futuristic tactical supply terminal confirmation, a low mechanical relay followed by two soft rising electronic tones. Tight crisp 0.6 second UI sound, dry, no voice, no handcuffs, no music.",
+      "duration": 0.6,
+      "generation": "wLoCB2R1PlSAZAnWTI4X",
+      "node": "sRlSoe3baW1v0NlHaHwG"
+    },
+    {
+      "id": "survival-tick",
+      "text": "Single short urgent tactical radio countdown beep. One dry controlled midrange electronic pulse with tiny static tail, 0.5 seconds, no voice, no music.",
+      "duration": 0.5,
+      "generation": "SCMQSHKegXqvpz8X6C2T",
+      "node": "rLNwPeTd2GkQ14yddAqp"
+    },
+    {
+      "id": "survival-denied",
+      "text": "One subtle low descending two-tone tactical terminal rejection blip, restrained, 0.5 seconds, dry studio, no voice, no music.",
+      "duration": 0.5,
+      "generation": "27HXawoAJuy1qP1GcjCC",
+      "node": "SDc4F7VWMf75WLU1TDQ6"
+    },
+    {
+      "id": "survival-roar",
+      "text": "One terrifying huge infected mutant roar, wet deep layered throat growl rising into a feral scream, gritty organic monster vocal, 2 seconds, close and powerful, no human words, no music.",
+      "duration": 2,
+      "generation": "7HFUlSHVHyzPpldHmSnd",
+      "node": "3zqdPV9VwTXKyzPSUf9U"
+    }
+  ],
+  "models": {
+    "speech": "eleven_v4",
+    "effects": "eleven_text_to_sound_v2"
+  }
+}

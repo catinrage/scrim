@@ -1,14 +1,14 @@
 /**
  * The player's scripts in the page (M10 SC3): the desktop app's addons/ folder (client/desktop-api.ts `AddonBridge`)
  * — what the menu's Scripts row lists (`addonNames`, read as the page boots: `refreshAddons`) and what single player
- * hosts on the page's own server (`hostAddons`: client/listen.ts). A browser's page has no such folder: it lists none
- * and hosts none.
+ * hosts on the page's own server (`hostAddons`: client/listen.ts). A browser lists no folder addons; bundled custom games are available in both clients.
  *
  * The scripts run in the page's V8 as they run on a server — QuickJS in WebAssembly (src/script/), loaded only when a
  * match has scripts —, attached before the match's first tick where their engines are made by then (the curtain is
  * down meanwhile), else by a `script` action, which its tape records. Their saved stores are the page's storage's.
  * What a script says and what goes wrong with one go to the page's console (its log); the match goes on.
  */
+import { customGameScripts } from "../custom-games/catalog";
 import type { MatchServer } from "../server/match-server";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
@@ -69,7 +69,19 @@ function pageStores(): SavedStores {
 }
 
 /** The page's host, and the scripts it hosts (one at a time: a new match takes it over, the last one's engines let go). */
-let page: { readonly names: string; readonly host: ScriptHost } | null = null;
+let page: { readonly names: string; readonly host: ScriptHost; readonly server: MatchServer } | null = null;
+let pending: { readonly server: MatchServer; readonly turn: number } | null = null;
+let nextTurn = 0;
+let stores: SavedStores | null = null;
+
+/** The owning replica is closing: flush saves and release every engine and server reference. */
+export function closeAddons(server: object): void {
+  if (pending?.server === server) pending = null;
+  if (page?.server !== server) return;
+  const host = page.host;
+  page = null;
+  host.close();
+}
 
 /** The sources of `names`, read from the folder (one that cannot be read is said, and left out). */
 async function sourcesOf(bridge: DesktopBridge, names: readonly string[], idOf: (file: string) => string): Promise<ScriptSource[]> {
@@ -82,22 +94,27 @@ async function sourcesOf(bridge: DesktopBridge, names: readonly string[], idOf: 
   return out;
 }
 
-/** Host addons `names` on `server` (the page's own: single player). Nothing without the folder, or with no names. */
+/** Host the mode's bundled game and selected folder addons on the page's own authoritative server. */
 export function hostAddons(server: MatchServer, names: readonly string[], bridge: DesktopBridge | null = desktopBridge()): void {
-  if (!bridge?.addons || names.length === 0) return;
-  const key = names.join("\n");
+  const builtins = customGameScripts(server.sim.state.mode.id);
+  if (builtins.length === 0 && (!bridge?.addons || names.length === 0)) return;
+  const key = [server.sim.state.mode.id, ...names].join("\n");
+  const turn = ++nextTurn;
+  pending = { server, turn };
+  const current = (): boolean => pending?.turn === turn && !server.ended;
   void (async () => {
-    // (The engine and the API's library are fetched now: a page whose matches have no scripts never loads them.)
     const { ScriptHost, scriptIdOf } = await import("../script/host/host");
-    if (page?.names !== key) {
-      page?.host.close();
-      const host = new ScriptHost(await sourcesOf(bridge, names, scriptIdOf), {
-        // (What a script says, and what goes wrong with one, is the page's console's: as a server's log has it.)
-        report: (r) => (r.level === "info" ? GAME_LOG.note("Script", `${r.script}: ${r.text}`) : GAME_LOG[r.level](`script ${r.script}: ${r.text}`, "Script")),
-        saved: pageStores(),
-      });
-      page = { names: key, host };
-    }
-    await page.host.attachTo(server);
-  })().catch((err: unknown) => GAME_LOG.error(`the match's scripts could not be hosted: ${err instanceof Error ? err.message : String(err)}`, "Script"));
+    if (!current()) return;
+    const extra = bridge?.addons ? await sourcesOf(bridge, names, scriptIdOf) : [];
+    if (!current()) return;
+    page?.host.close();
+    const host = new ScriptHost([...builtins, ...extra.filter((s) => !builtins.some((b) => b.id === s.id))], {
+      report: (r) => (r.level === "info" ? GAME_LOG.note("Script", `${r.script}: ${r.text}`) : GAME_LOG[r.level](`script ${r.script}: ${r.text}`, "Script")),
+      saved: stores ??= pageStores(),
+    });
+    page = { names: key, host, server };
+    await host.attachTo(server);
+  })().catch((err: unknown) => {
+    if (!server.ended) GAME_LOG.error(`the match's scripts could not be hosted: ${err instanceof Error ? err.message : String(err)}`, "Script");
+  }).finally(() => { if (pending?.turn === turn) pending = null; });
 }

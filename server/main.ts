@@ -1,3 +1,4 @@
+import { customGameScripts } from "../src/custom-games/catalog";
 /**
  * The dedicated server (docs/plan principle 1, D1, D21; M8a, M9): a headless
  * process that hosts one match and lets players in by address. `bun run
@@ -122,7 +123,7 @@ async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
 const config = await readConfig(process.argv.slice(2));
 log(`Scrim server ${buildLabel(BUILD, true)}`);
 // Its scripts (server/scripts.ts): read, compiled and made ready before its first match, which has them from its first tick.
-const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null);
+const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null, process.cwd(), customGameScripts(config.mode));
 /** A hosted game's clients are told its host ended it; a server's, that it is shutting down. */
 const BYE: Closing = config.hosted ? { code: CLOSE.HostEnded, reason: "The host ended the game" } : { code: CLOSE.Away, reason: "The server is shutting down" };
 const dedicated = new Dedicated(config, {

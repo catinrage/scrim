@@ -1,3 +1,4 @@
+import { joinSoldier } from "./join";
 /**
  * The simulation: a fixed 64 Hz tick driven only by commands. No DOM, no
  * WebGL, no wall-clock time, no Math.random — the same seed and the same
@@ -487,31 +488,7 @@ export class Sim implements SimContext {
 
   /** A soldier joins (the `addSoldier` action): its id, or -1 for a team not in play. */
   private join(init: JoinInit): number {
-    if (!isTeam(this.state, init.team)) return -1;
-    const team = askJoin(this, this.hooks.join, init.name, init.isBot ?? false, init.team);
-    if (team === null) return -1;
-    // Its team's members: their skins are dealt round.
-    const mates = this.state.soldiers.filter((s) => s.team === team);
-    // Made bare in its team's body, then dressed in its mode's loadout and put where its mode says (sim/teams/modes.ts).
-    const s = createSoldier(this.state.nextId++, { ...init, team, x: init.x ?? 0, y: init.y ?? 0, actor: init.actor ?? teamDef(this.state, team).actor }, this.state, []);
-    resetLoadout(this.state, s, loadoutFor(this, s));
-    const spot = spawnFor(this, s, true) ?? { index: 0, spawn: this.map.data.spawns[0]! };
-    s.x = init.x ?? spot.spawn.x;
-    s.y = init.y ?? spot.spawn.y;
-    const skins = skinsOf(this.state, team);
-    s.skin = init.isBot && init.skin === undefined ? botSkin(this.seed, s.id, mates.map((m) => m.skin), skins) : validSkin(init.skin, skins);
-    if (init.x === undefined) placeAtSpawn(s, spot.spawn, this.rules.armour);
-    s.spawnIndex = spot.index;
-    // Protected for a while after it spawns (sim/spawn-guard.ts).
-    guardAtSpawn(this, s);
-    this.state.soldiers.push(s);
-    // A late team member has a roster entry and dead-player camera, without a scored death or dropped spawn kit.
-    if (init.waitForRound) { s.alive = false; s.hp = 0; s.respawnTimer = -1; s.spawnGuard = 0; }
-    askSpawned(this, this.hooks.spawn, s, "join");
-    this.emit("spawn", { soldierId: s.id, team: s.team, x: s.x, y: s.y, angle: s.aim });
-    // What its mode gives one who joins (a mode of rounds: its first money, the freeze's hold).
-    joinedMode(this, s);
-    return s.id;
+    return joinSoldier(this, init);
   }
 
   soldier(id: number): Soldier | undefined {
