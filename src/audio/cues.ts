@@ -632,6 +632,7 @@ const HANDLERS: Handlers = {
   arc: arcCues,
   // appended (the elements, sim/items/gust.ts) A fan's beat and the air it drives off.
   gust: gustCues,
+  shieldAbsorb: () => {}, // visual response; the redirected hit already supplies the airframe impact sound
   // appended (Buildings: sim/build/) — a site laid, a building standing, switched, struck, wrecked; a plan refused.
   // What each sounds like is its look's (what it is made of): audio/cues-build.ts. A builder's blows are the
   // director's to follow (audio/build-sounds.ts).

@@ -101,6 +101,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   vehicleHit: { entityId: 60, def: "humvee", attackerId: ME, source: "carbine", damage: 7, hpLeft: 993, x: 15, y: 5, z: 1.2, angle: 0, damageType: "bullet" },
   vehicleState: { entityId: 60, def: "humvee", state: 2, x: 15, y: 5 },
   vehicleSwitch: { soldierId: BOT, entityId: 60, def: "humvee", what: "engine", on: true, x: 15, y: 5 },
+  shieldAbsorb: { droneId: 60, soldierId: ME, damage: 12, angle: 0, x: 15, y: 5, z: 1 },
   vehicleCrash: { entityId: 60, def: "humvee", x: 15, y: 5, speed: 9, what: "wall", with: -1 },
   vehicleWrecked: { entityId: 60, def: "humvee", x: 15, y: 5, angle: 0, by: ME, source: "rpg7" },
   stream: { soldierId: BOT, item: "flamethrower", x: 15.5, y: 5, z: 1.2, angle: 0, land: 8, reach: 8, end: "ground", ex: 23.5, ey: 5, ez: 0, nx: 0, ny: 0, nz: 1, fuel: 120, patch: false },
@@ -243,6 +244,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   vehicleHit: ["clang", "hitMarker"],
   vehicleState: ["ignite"],
   vehicleSwitch: ["starter"],
+  shieldAbsorb: [],
   vehicleCrash: ["crash"],
   vehicleWrecked: ["wreck"],
   // A flamethrower's pulse: its roar is a loop (audio/stream-loops.ts), its shot silent.

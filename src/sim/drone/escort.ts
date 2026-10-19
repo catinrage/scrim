@@ -1,5 +1,6 @@
 /** Autonomous flight and support. Every target goes through device perception and the sky's roof test. */
 import * as smath from "../../core/smath";
+import { angleDiff, wrapAngle } from "../../core/math";
 import { gunWielder, stepGun } from "../build/sentry-gun";
 import { ITEMS } from "../content";
 import { canReload, startReload } from "../items/reload";
@@ -50,14 +51,23 @@ export function escortStep(ctx: SimContext, e: DroneEntity, def: DroneDef): void
   }
   if (def.mounts.length > 0) {
     const mount = e.mounts[0]!;
+    let ready = false;
     if (target) {
-      mount.yaw = smath.atan2(target.y - e.y, target.x - e.x);
+      if (e.aimTarget !== target.id) { e.aimTarget = target.id; e.aimFor = 0; }
+      else e.aimFor = (e.aimFor ?? 0) + TICK_DT;
+      const want = smath.atan2(target.y - e.y, target.x - e.x);
+      const delta = angleDiff(mount.yaw, want), turn = def.mounts[0]!.turn * TICK_DT;
+      mount.yaw = wrapAngle(mount.yaw + Math.max(-turn, Math.min(turn, delta)));
       mount.aimDist = nearest;
       e.face = mount.yaw;
-    } else e.face = owner.aim;
+      ready = e.aimFor! >= (role.aimDelay ?? 0) && Math.abs(angleDiff(mount.yaw, want)) <= 0.06;
+    } else {
+      delete e.aimTarget; delete e.aimFor;
+      e.face = owner.aim;
+    }
     const gun = ITEMS.get(mount.item.def);
     if (mount.item.mag <= 0 && mount.reloadStage === "idle" && canReload(mount.item, gun.ammo, ctx.state.rules)) startReload(ctx, gunWielder(e, def.mounts[0]!, 0, null), gun, mount.item);
-    stepGun(ctx, e, def.mounts[0]!, 0, target !== null, target ? target.lift + chestHeight(target) : null);
+    stepGun(ctx, e, def.mounts[0]!, 0, ready, target ? target.lift + chestHeight(target) : null, true);
   }
   if (role.heal) { healEscort(ctx, e, def, owner, eye); return; }
   e.spotIn -= TICK_DT;

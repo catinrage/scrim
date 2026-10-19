@@ -282,6 +282,7 @@ export const EVENT_RULES: Rules = {
     hush: { soldierId: NOBODY, targetId: NOBODY, pulse: false, burning: false, mountId: undefined },
   },
   drone: { to: "heard", of: (e) => [e.pilotId, e.by], at: (e, o) => put(o, e.x, e.y, e.z), sound: 36, hush: { droneId: NOBODY, pilotId: NOBODY, by: NOBODY, projectileId: undefined } },
+  shieldAbsorb: { to: "seen", of: (e) => [e.soldierId], body: (e) => e.soldierId },
   control: PUBLIC,
   // Who is away, back or gone: the roster's news, everyone's.
   presence: PUBLIC,

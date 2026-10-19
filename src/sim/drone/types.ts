@@ -73,7 +73,7 @@ export interface DroneDef extends CrewDef {
   readonly recharge: number;
   readonly restock: number;
   /** An autonomous follower, operated by its owner while they remain on foot or in a vehicle. */
-  readonly escort?: { readonly kit: string; readonly range: number; readonly offset: number; readonly heal?: number; readonly healDelay?: number; readonly scout?: boolean; readonly shield?: number };
+  readonly escort?: { readonly kit: string; readonly range: number; readonly offset: number; readonly heal?: number; readonly healDelay?: number; readonly scout?: boolean; readonly shield?: number; readonly aimDelay?: number };
 }
 
 /** A drone in the world. `z` is the height of its airframe (its arms' plane) above the floor; `angle` where it faces. */
@@ -123,6 +123,9 @@ export interface DroneEntity extends CrewedEntity {
   thermal?: boolean;
   // appended (medic treatment: clients draw this single authoritative link)
   healTarget?: number;
+  /** Server-only acquisition: losing or changing a target starts its aiming delay again. */
+  aimTarget?: number;
+  aimFor?: number;
 }
 
 /** A drone station (the map's `drone-station`): a table with a drone charging on it, flown from there. */

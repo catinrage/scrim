@@ -1,4 +1,5 @@
 import { MEDIC_DRONE_SCENARIOS } from "./medic-drone";
+import { DRONE_COMBAT_SCENARIOS } from "./drone-combat";
 import { DEADWATCH_SCENARIOS } from "./deadwatch";
 /**
  * Every shot-harness scenario. Each track owns tools/scenarios/<track>.ts;
@@ -105,7 +106,7 @@ const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, 
 ALL.push(HEIST_LOOKS_SCENARIOS);
 // Ground materials at play scale, close up and in rain (tools/scenarios/terrain.ts).
 ALL.push(TERRAIN_SCENARIOS);
-ALL.push(ESCORT_DRONE_SCENARIOS, DEADWATCH_SCENARIOS, MEDIC_DRONE_SCENARIOS);
+ALL.push(ESCORT_DRONE_SCENARIOS, DEADWATCH_SCENARIOS, MEDIC_DRONE_SCENARIOS, DRONE_COMBAT_SCENARIOS);
 // appended (the shader diet's pixel checks, tools/scenarios/diet.ts)
 ALL.push(DIET_SCENARIOS);
 
@@ -213,7 +214,7 @@ export function pageMapFor(name: string): string {
  */
 export function pageOptionsFor(name: string): string {
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
-  if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS) return "mode=sandbox&bots=0v0";
+  if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";
   return name in HEIST_LOOKS_SCENARIOS ? "mode=heist" : "";
 }

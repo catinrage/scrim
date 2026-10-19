@@ -772,6 +772,8 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
    * "engine" — `on` or off, where the vehicle stood. (An engine switched on runs at once; its starter is a sound.)
    */
   vehicleSwitch: { soldierId: number; entityId: number; def: string; what: string; on: boolean; x: number; y: number };
+  // appended (a shield escort spent real health protecting this body; no hidden drone coordinates travel with it)
+  shieldAbsorb: { droneId: number; soldierId: number; damage: number; angle: number; x: number; y: number; z: number };
 }
 
 export type SimEventType = keyof SimEventMap;
