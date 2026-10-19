@@ -6,7 +6,7 @@
  * (AREAS). APPEND-ONLY, as every content list.
  *
  * - **AP mine** (key 6): planted at the feet, half a metre ahead, over 1.5 s
- *   kneeling (never within 2 m of another mine: `spacing`); armed 2.5 s
+ *   kneeling (never within 4/3 m of another mine: `spacing`); armed 2.5 s
  *   later (a click, a blink). An enemy within a metre sets it off: its
  *   bounding charge pops out of the ground, leaps to waist height in 0.4 s and
  *   bursts there — deadly to ~2.5 m, wounding to 6 m. Hard to see: an enemy
@@ -29,7 +29,7 @@
  *   night the thrower's enemies in it spotted for the team).
  *
  * No cap on how many a soldier has out (the user's playtest): it plants and
- * throws as many as it carries — mines only never within 2 m of another.
+ * throws as many as it carries — mines only never within 4/3 m of another.
  */
 import type { ResistanceProfile } from "../damage/types";
 import type { MineDef } from "../deployables/types";
@@ -96,6 +96,9 @@ export const SATCHEL_BLAST = {
   bang: bang(5, 30),
 } as const satisfies BlastPayload;
 
+/** Two-thirds of the original 2 m minimum separation, shared by all mine types. */
+const MINE_SPACING = 4 / 3;
+
 export const AP_MINE: MineDef = {
   id: "ap-mine",
   mount: "floor",
@@ -107,7 +110,7 @@ export const AP_MINE: MineDef = {
   payload: AP_BLAST,
   hidden: { near: 0, untilTriggered: true },
   cookoff: 0.12,
-  spacing: 2,
+  spacing: MINE_SPACING,
 };
 
 export const AT_MINE: MineDef = {
@@ -120,7 +123,7 @@ export const AT_MINE: MineDef = {
   payload: AT_BLAST,
   hidden: { near: 0, untilTriggered: true },
   cookoff: 0.15,
-  spacing: 2,
+  spacing: MINE_SPACING,
 };
 
 /** The tripwire's box sits low on the wall (the deploy spot's height, sim/items/deploy.ts WALL_Z); its lens is on the beam. */
@@ -133,7 +136,7 @@ export const TRIPWIRE: MineDef = {
   delay: 0.1,
   payload: CLAYMORE_BLAST,
   cookoff: 0.1,
-  spacing: 2,
+  spacing: MINE_SPACING,
 };
 
 export const MINE_DEFS: readonly MineDef[] = [AP_MINE, AT_MINE, TRIPWIRE];
