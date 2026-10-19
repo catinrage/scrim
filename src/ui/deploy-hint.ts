@@ -1,6 +1,6 @@
 /**
  * The HUD's hint while a deployable is up in hand (ROADMAP Phase 5; the
- * user's playtests: a mine can't go within 2 m of another; the drone refused
+ * user's playtests: a mine must keep its minimum spacing; the drone refused
  * under a roof must say so): exactly why it cannot be put down where the
  * soldier stands (sim/items/deploy.ts `deployBlocked`: under a roof, no room,
  * no wall in reach, too close to another mine) — a drone's launch in its own

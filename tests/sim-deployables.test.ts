@@ -282,12 +282,12 @@ describe("how many a soldier keeps out", () => {
     expect(held(s)!.def).toBe("ap-mine");
   });
 
-  test("no cap on tripwires or AT mines either; the mines' 2 m spacing still holds", () => {
+  test("no cap on tripwires or AT mines either; every mine uses two-thirds of the original 2 m spacing", () => {
     for (const d of ["ap-mine", "at-mine", "tripwire", "satchel"]) {
       const f = ITEMS.get(d).fire;
       expect(f && "maxOwned" in f ? f.maxOwned : undefined).toBeUndefined();
     }
-    for (const d of MINES.all) expect(d.spacing).toBe(2);
+    for (const d of MINES.all) expect(d.spacing).toBe(4 / 3);
   });
 
   test("every mine definition resolves: its payload, its trigger, a kind that places it", () => {
@@ -317,7 +317,7 @@ describe("determinism", () => {
   });
 });
 
-describe("where a mine goes (the playtest: at the feet, a little forward; never within 2 m of another)", () => {
+describe("where a mine goes (the playtest: at the feet, a little forward; never within 4/3 m of another)", () => {
   test("at the soldier's feet, half a metre ahead along its facing, wherever the cursor is", () => {
     for (const [aim, dist] of [
       [0, 6],
@@ -343,7 +343,7 @@ describe("where a mine goes (the playtest: at the feet, a little forward; never 
     expect(m!.y).toBeLessThan(1.35);
   });
 
-  test("never within 2 m of another mine, anyone's: refused before the channel starts, and said why", () => {
+  test("1.3 m from another mine is refused before the channel starts, while 1.5 m is allowed", () => {
     const sim = rangeSim();
     const other = addAt(sim, 14, 6.5, { team: 1, primary: null });
     MINE.deploy!(sim, other, "at-mine", { x: 11.8, y: 4.5, z: 0, angle: 0 });
@@ -353,11 +353,12 @@ describe("where a mine goes (the playtest: at the feet, a little forward; never 
     expect(of(log, "deployRefused")).toEqual([expect.objectContaining({ soldierId: s.id, item: "ap-mine", reason: "too-close" })]);
     expect(of(log, "busy")).toHaveLength(0);
     expect(mines(sim)).toHaveLength(1);
-    // Facing away, 2.3 m off it: it goes down.
+    // Facing away from x = 10.8, 1.5 m off it: it goes down (previously refused at less than 2 m).
     hold(sim, s.id, cmd(), 0.3);
+    s.x = 10.8;
     hold(sim, s.id, cmd({ aimAngle: Math.PI, aimDist: 1, buttons: BUTTON.Fire }), 1.6);
     expect(mines(sim)).toHaveLength(2);
-    expect(MINES.get("ap-mine").spacing).toBe(2);
+    expect(MINES.get("ap-mine").spacing).toBe(4 / 3);
   });
 
   test("a satchel is no mine: it may lie right by one, and a mine may go down right by it", () => {
