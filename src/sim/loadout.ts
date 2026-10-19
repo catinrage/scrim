@@ -6,7 +6,8 @@
  * its queries are sim/items/inventory.ts.
  */
 import type { SimContext } from "./context";
-import { categoryAt, categoryIndex, fillLoadout, inCategory, newItem, onBelt, pickOf, stow, unstow, wielded, type Holding, type ItemInstance, type ItemLike, type ItemUids, type LoadoutEntry } from "./items/inventory";
+import { categoryIndex, fillLoadout, newItem, onBelt, stow, unstow, wielded, type Holding, type ItemInstance, type ItemLike, type ItemUids, type LoadoutEntry } from "./items/inventory";
+import { letGoFor } from "./items/space";
 import type { ItemId } from "./items/types";
 import { ownHands } from "./items/wielder";
 import { scopeTo } from "./items/zoom";
@@ -64,9 +65,7 @@ export function putIn(uids: ItemUids, s: Soldier, id: ItemId): ItemInstance {
   if (carried) return carried;
   const index = categoryIndex(id);
   const it = newItem(uids, id);
-  const there = inCategory(s, index);
-  const full = there.length >= (categoryAt(index)?.capacity ?? 1);
-  const out = there.find((x) => x.def === id) ?? (full ? (pickOf(s, index, { infiniteAmmo: true }) ?? there[0] ?? null) : null);
+  const out = letGoFor(s, id);
   if (out) {
     unstow(s, out.uid);
     if (s.hand === out.uid) s.hand = it.uid;

@@ -13,9 +13,10 @@
  * own counter, `state.nextItemUid` (`newItem`), so items never shift the ids
  * soldiers and entities are dealt.
  *
- * A category that cycles is a belt (the grenades): its items are stacks of
- * kinds, each usable while one is left — or always, with infinite ammo
- * (`carried`). A stack used up stays on the belt until the next spawn.
+ * A cycling category stacks its kinds by default (the grenades), each usable
+ * while one is left — or always, with infinite ammo (`carried`). A stack used
+ * up stays on the belt until the next spawn. With `stacked: false`, its key
+ * instead cycles independent weapons, such as the knife and another blade.
  *
  * This module is the data and the queries. Switching is
  * sim/items/switching.ts; what comes from and goes to the world (E, G, a
@@ -171,8 +172,11 @@ export const categoryIndex = (id: ItemId): number => categoryOf(id).index;
 /** The category at `index` (a category's index is its place in CATEGORIES), or null. */
 export const categoryAt = (index: number): CategoryDef | null => CATEGORIES.all[index] ?? null;
 
-/** A belt's item: its category cycles through kinds, each a stack (the grenades). */
-export const onBelt = (id: ItemId): boolean => categoryOf(id).cycles;
+/** A stack carried on a belt. Cycling independent weapons (knife + another melee weapon) do not stack. */
+export const onBelt = (id: ItemId): boolean => {
+  const c = categoryOf(id);
+  return c.stacked ?? c.cycles;
+};
 
 // --------------------------------------------------------------- queries
 

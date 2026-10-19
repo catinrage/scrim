@@ -17,7 +17,9 @@ import * as smath from "../core/smath";
 import { CATEGORIES, ITEMS } from "./content";
 import { isPrediction, type SimContext } from "./context";
 import { PICKUP, RACK_RESPAWN, spawnDrop, type PickupEntity, type RackEntity } from "./drops";
-import { held, inCategory, mayDrop, newItem, pickOf, stow, unstow, type Carrying, type CountedItem, type ItemInstance } from "./items/inventory";
+import { held, mayDrop, newItem, onBelt, stow, unstow, type ItemInstance } from "./items/inventory";
+import { letGoFor, stackRoom } from "./items/space";
+export { letGoFor, stackRoom } from "./items/space";
 import { tilesClear } from "./los";
 import { cancelReload } from "./items/reload";
 import { restrainOnUse } from "./items/restrain";
@@ -67,20 +69,9 @@ export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
   const from = held(s);
   const it = takeUp(ctx, s, d);
   const category = CATEGORIES.get(ITEMS.get(it.def).category);
-  if (category.worn || (category.cycles && from !== null)) return;
+  if (category.worn || (onBelt(it.def) && from !== null)) return;
   cancelReload(ctx, s);
   equip(ctx, s, it, from);
-}
-
-/**
- * How many more of `it`'s kind `s` has room for on its stack: a belt's kind already carried up to its definition's
- * `stack` (Infinity: anything else — a category with room, or one E swaps from).
- */
-export function stackRoom(s: Carrying<CountedItem>, it: Pick<ItemInstance, "def">): number {
-  const def = ITEMS.get(it.def);
-  if (!CATEGORIES.get(def.category).cycles) return Infinity;
-  const same = s.items.find((x) => x.def === it.def);
-  return same ? Math.max(0, def.stack - same.count) : Infinity;
 }
 
 /** Take `d` off the floor or its rack (`pickup`) into its category: what that let go of lies where a loose `d` lay. */
@@ -121,7 +112,7 @@ function hooksLet(ctx: SimContext, s: Soldier, d: PickupEntity, auto: boolean): 
 /**
  * Walking over a weapon picks it up, as in CS (every tick of a living soldier's hands, sim/items/hands.ts): the
  * nearest loose one within AUTO_PICKUP_RADIUS, down on the floor, nothing solid between, that its category has room
- * for — a gun's or a blade's (a belt's kinds and worn equipment keep E's rule), and not one the soldier let go of in
+ * for, including belt stacks and empty worn slots, and not one the soldier let go of in
  * the last OWN_DROP_WAIT s. A rack's gun waits for E. It goes into its slot; the hands take it up only when they hold
  * nothing or a blade, and are not busy. With the category full, E swaps them (the HUD: "Replace …", `letGoFor`).
  */
@@ -141,34 +132,17 @@ export function autoPickup(ctx: SimContext, s: Soldier): void {
   }
   if (!best || !hooksLet(ctx, s, best, true)) return;
   const from = held(s);
-  const raise = s.busy === null && (!from || ITEMS.get(from.def).category === "melee");
+  const category = CATEGORIES.get(ITEMS.get(best.item.def).category);
+  const raise = !category.worn && s.busy === null && (!from || (!onBelt(best.item.def) && ITEMS.get(from.def).category === "melee"));
   const it = takeUp(ctx, s, best);
   if (!raise) return;
   cancelReload(ctx, s);
   equip(ctx, s, it, from);
 }
 
-/** Has `s` room for `id` in its category — a gun's or a blade's, not a belt's nor worn — without letting go of anything? */
+/** Can it fit without replacing anything, including space on a partly full stack? */
 function roomFor(s: Soldier, id: ItemId): boolean {
-  const category = CATEGORIES.get(ITEMS.get(id).category);
-  return !category.cycles && !category.worn && inCategory(s, category.index).length < category.capacity;
-}
-
-/**
- * What taking `id` would make `s` let go of (null: nothing — its category has room, or it stacks onto a belt's kind
- * carried): what worn equipment in its slot, else the one last held in a full category. The swap's, and the HUD's
- * "Replace … with …".
- */
-export function letGoFor<I extends CountedItem>(s: Carrying<I> & { readonly picks: readonly number[] }, id: ItemId): I | null {
-  const def = ITEMS.get(id);
-  const category = CATEGORIES.get(def.category);
-  if (category.cycles && s.items.some((x) => x.def === id)) return null;
-  const there = inCategory(s, category.index);
-  // Worn equipment takes the place of what is worn in its slot (one gas mask on a face).
-  const slot = def.worn?.slot;
-  const sameSlot = slot === undefined ? undefined : there.find((x) => ITEMS.get(x.def).worn?.slot === slot);
-  if (sameSlot) return sameSlot;
-  return there.length >= category.capacity ? (pickOf(s, category.index, { infiniteAmmo: true }) ?? there[0]!) : null;
+  return letGoFor(s, id) === null && stackRoom(s, { def: id }) > 0;
 }
 
 /**
@@ -211,7 +185,7 @@ export function takeItem(ctx: SimContext, s: Soldier, it: ItemInstance, raise: b
 /** One more of `id` onto a belt's stack of it, when it is a belt's kind already carried (null: it is not). */
 function topUp(s: Soldier, id: ItemId, count = 1): ItemInstance | null {
   const def = ITEMS.get(id);
-  if (!CATEGORIES.get(def.category).cycles) return null;
+  if (!onBelt(id)) return null;
   const same = s.items.find((x) => x.def === id);
   if (!same) return null;
   same.count = Math.min(def.stack, same.count + count);

@@ -149,7 +149,7 @@ export const KNIFE: ItemDef = {
   id: "knife",
   name: "Knife",
   category: "melee",
-  tags: ["blade"],
+  tags: ["blade", "backup-melee"],
   weight: 0.3,
   runSpeed: 5.0,
   drawTime: 0.3,

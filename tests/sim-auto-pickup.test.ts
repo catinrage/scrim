@@ -20,6 +20,16 @@ const ticks = (s: number): number => Math.round(s / TICK_DT);
 const carries = (s: { items: readonly { def: string }[] }, id: string): boolean => s.items.some((it) => it.def === id);
 
 describe("walking over a weapon", () => {
+  test("walking over thermal goggles takes them when the eyes slot is empty, without E", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 5.5, 4.5);
+    const goggles = addPickup(sim, "thermal", 5.7, 4.5, { age: 5 });
+    expect(carries(s, "thermal")).toBe(false);
+    runTicks(sim, 2);
+    expect(carries(s, "thermal")).toBe(true);
+    expect(sim.world.all(PICKUP).some(d => d.id === goggles.id)).toBe(false);
+    expect(held(s)?.def).toBe("carbine");
+  });
   test("its slot empty, it is taken into it; the hands keep the gun they hold; a bot does the same", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5.5, 4.5);

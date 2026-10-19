@@ -1136,6 +1136,13 @@ splashes, snow) → afterimage capture → shock → six-level bloom → composi
   of its pick (a gun tossed aside), `give` the same. The spawn kit is data (`content/kits.ts`). A load over 8 kg
   slows its soldier (`load`, `items/weight.ts`: 2.5 % of the run speed a kilogram, to 0.6; today's loadouts weigh
   5.7–6.9 kg). `Command.item` raises a given item as its key would.
+  Inventory space is shared by pickups, grants and the HUD (`items/space.ts`): slots 1, 2 and 5 hold one weapon;
+  slot 3 holds the knife (the category's `reserveTag` pocket) plus one other melee weapon, cycling on 3 again.
+  Other keyed categories accept every distinct kind (`CategoryDef.capacity: 0`), with each item's own stack limit.
+  Cycling and stacking are separate: `stacked: false` keeps independent melee weapons' magazines and fuel intact.
+  Worn gear still shares its physical slot (eyes, face, arm, shoulder), with one body armour item. Walking over loose
+  items collects anything that fits without replacement, including stack refills and empty worn slots; E replaces
+  occupied slots. Racks, pickup hooks and the recent-own-drop cooldown keep their rules.
 - **Item mechanics** (foundation P3c, `src/sim/items/`; every one proven by test-only items, none used by today's
   eight): the trigger's `burst` (count rounds per press at its own rate) and `charge` (hold to charge; fires full or
   on release); `spin` (spins up while its button is held; `needsSpin` fires only at full spin) and `heat` (rounds heat

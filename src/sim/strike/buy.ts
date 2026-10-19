@@ -26,11 +26,11 @@
  * Money that does not run out (practice: the mode's `freeMoney`) pays nothing
  * and gets nothing back.
  */
-import { BUYS, CATEGORIES, ITEMS } from "../content";
+import { BUYS, ITEMS } from "../content";
 import { STRIKE_ECONOMY } from "../content/strike";
 import { BOTH_SIDES, type BuyDef } from "../content/strike-catalogue";
 import type { SimContext, SimRead } from "../context";
-import { bestItem, itemOf, newItem, NO_ITEM, unstow, type ItemInstance } from "../items/inventory";
+import { bestItem, itemOf, newItem, NO_ITEM, onBelt, unstow, type ItemInstance } from "../items/inventory";
 import { equip } from "../items/switching";
 import type { OwnSoldier } from "../known";
 import { takeItem } from "../pickup";
@@ -64,9 +64,6 @@ export const BUY = {
 export function priceFor(def: BuyDef, s: Readonly<Pick<OwnSoldier, "armour">>): number {
   return def.helmetOnly !== undefined && def.armour !== undefined && s.armour >= def.armour ? def.helmetOnly : def.price;
 }
-
-/** Is the item a belt's kind (a grenade: carried as a stack)? */
-const onBelt = (item: string): boolean => CATEGORIES.get(ITEMS.get(item).category).cycles;
 
 /** How many grenades `s` carries, all kinds told. */
 function grenades(s: Readonly<Pick<OwnSoldier, "items">>): number {

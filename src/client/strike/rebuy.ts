@@ -12,7 +12,8 @@
  * What was bought is the client's to remember (`RebuyMemory`): the server keeps a soldier's purchases only until the
  * next round begins (`Soldier.bought`).
  */
-import { BUYS, CATEGORIES, ITEMS } from "../../sim/content";
+import { BUYS, ITEMS } from "../../sim/content";
+import { onBelt } from "../../sim/items/inventory";
 import { STRIKE_KITS } from "../../sim/content/strike";
 import { BOTH_SIDES } from "../../sim/content/strike-catalogue";
 import type { OwnSoldier } from "../../sim/known";
@@ -34,7 +35,7 @@ export function rebuyAsks(last: readonly string[], me: Readonly<Pick<OwnSoldier,
     }
     if (!ITEMS.has(def.item)) continue;
     const category = ITEMS.get(def.item).category;
-    if (CATEGORIES.get(category).cycles) {
+    if (onBelt(def.item)) {
       const have = held.get(def.item) ?? 0;
       if (have > 0) held.set(def.item, have - 1);
       else out.push(id);

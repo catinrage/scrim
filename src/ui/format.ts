@@ -184,6 +184,7 @@ function stripOf(s: OwnSoldier, rules: SimRules): StripKey[] {
 /** The key of the belt in hand (null: nothing from a belt in hand, or it has no key). */
 function beltKey(s: OwnSoldier): string | null {
   const c = categoryAt(handCategory(s));
+  if (c?.stacked === false && inCategory(s, c.index).length < 2) return null;
   return c?.cycles && c.key ? c.key : null;
 }
 
@@ -192,11 +193,13 @@ function beltsOf(s: OwnSoldier, rules: SimRules): Belt[] {
   const out: Belt[] = [];
   for (const c of CATEGORIES.all) {
     if (!c.cycles) continue;
-    const chips = inCategory(s, c.index).map((it) => ({
+    const items = inCategory(s, c.index);
+    if (c.stacked === false && items.length < 2) continue;
+    const chips = items.map((it) => ({
       kind: it.def,
       label: shortName(it.def),
       glyph: lookOf(it.def)?.icon ?? null,
-      count: rules.infiniteAmmo ? Infinity : it.count,
+      count: rules.infiniteAmmo && c.stacked !== false ? Infinity : it.count,
       selected: it.uid === s.hand,
     }));
     if (chips.length > 0) out.push({ index: c.index, chips });
