@@ -1,3 +1,4 @@
+import { resetForRound } from "../../../sim/round-reset";
 /**
  * The match's natives (src/script/guest/match.ts and rules.ts are their face): its mode, teams and scores, its rounds
  * (Strike's round machine at a script's word: sim/strike/round-control.ts) and its end, its rules (written as the
@@ -85,6 +86,9 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
         case "setScore":
           if (team === null || team < 0 || !finite(b)) return false;
           st.teams[team]!.score = Math.round(b);
+          return true;
+        case "cleanArena":
+          resetForRound(c, () => {});
           return true;
         case "startRound":
           return startRound(c);

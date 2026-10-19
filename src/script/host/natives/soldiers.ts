@@ -209,6 +209,8 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: finite(a) && a >= 0 ? a : FOREVER }) !== null;
       case "unfreeze":
         return endStatus(ctx(), s, FROZEN, "script");
+      case "clearStatus":
+        return typeof a === "string" && STATUSES.find(a) !== undefined && endStatus(ctx(), s, a, "script");
       case "status": {
         if (typeof a !== "string" || !STATUSES.find(a)) return false;
         const amount = finite(b) && b > 0 ? b : 1;

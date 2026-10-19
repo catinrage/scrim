@@ -1,3 +1,4 @@
+import { closeAddons } from "./addons";
 /**
  * The game's sim as a replica of a server's (docs/plan principle 1, D1, D2):
  * the `SimDriver` (client/driver.ts) of a game whose match is stepped by a
@@ -549,6 +550,7 @@ export class ReplicaDriver implements SimDriver {
     }
     this.inbox.length = 0;
     this.asks.clear();
+    if (this.o.server) closeAddons(this.o.server);
     this.link.close();
     this.o.server?.close();
   }

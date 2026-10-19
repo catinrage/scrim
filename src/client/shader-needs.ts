@@ -1,3 +1,4 @@
+import { modeById } from "../sim/teams/modes";
 /**
  * What a match can show, for the shaders (render/shader-features.ts): the features its programs must hold. Where FXC
  * compiles, a page opened on a match builds its programs without the rest (`Renderer.setFeatures`), so this is said
@@ -141,7 +142,7 @@ const carried = (s: SimView["state"]["soldiers"][number]): unknown[] => [s.actor
  * for each of them: more than the match needs, never less.
  */
 export function matchContent(sim: SimView, tools: boolean): Def[] {
-  if (tools) return [...definitions().values()].flat();
+  if (tools || modeById(sim.state.mode.id).scriptedRoster) return [...definitions().values()].flat();
   const st = sim.state;
   return reach([st.teams.map((t) => t.def), st.soldiers.map(carried), st.entities, st.mode.state, sim.map.data.entities]);
 }

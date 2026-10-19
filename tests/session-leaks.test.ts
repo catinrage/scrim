@@ -534,7 +534,7 @@ describe("no leaks", () => {
         }
         // Different maps and modes, and every way out, were exercised.
         expect(new Set(worlds).size).toBeGreaterThanOrEqual(8);
-        expect([...new Set(worlds.map((w) => w.split("@")[1]))].sort()).toEqual(["depot", "dust-valley", "dust-yard", "test-annex", "test-yard"]);
+        expect([...new Set(worlds.map((w) => w.split("@")[1]))].sort()).toEqual(["depot", "dust-valley", "dust-yard", "quarantine", "test-annex", "test-yard"]);
         // (Four modes at the least: which the menu's keys land on moves with the length of its list of games.)
         expect(new Set(worlds.map((w) => w.split("@")[0])).size).toBeGreaterThanOrEqual(4);
         // Twenty matches and their backdrops, and those made by a restart or a change of mode or map on the way.

@@ -1,0 +1,14 @@
+{
+  "name": "Deadwatch · Solo Survival",
+  "host": "127.0.0.1",
+  "port": 4479,
+  "mode": "deadwatch",
+  "map": "quarantine",
+  "bots": "0v0",
+  "maxPlayers": 1,
+  "difficulty": "normal",
+  "time": 20.2,
+  "weather": "clear",
+  "idle": "pause",
+  "restartAfter": 0
+}

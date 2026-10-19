@@ -19,9 +19,10 @@ import { DUST_YARD } from "./dust-yard";
 import { HEIST_TEST } from "./heist-test";
 import { TEST_ANNEX } from "./test-annex";
 import { TEST_YARD } from "./test-yard";
+import { QUARANTINE } from "./quarantine";
 import { DOGHOUSE } from "./doghouse";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 

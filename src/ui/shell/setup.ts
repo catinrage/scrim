@@ -181,7 +181,7 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
   return [
     ...form,
     { field: "map", label: "Map", note: "", value: nameOf(c.maps, setup.map), less: maps.length > 1, more: maps.length > 1 },
-    ...teams.map((team, t): SetupRow => {
+    ...(game.scriptedRoster ? [] : teams).map((team, t): SetupRow => {
       const n = setup.bots[t] ?? 0;
       // One team (a free-for-all): simply the bots; several: each side's, the player's first.
       const single = teams.length === 1;

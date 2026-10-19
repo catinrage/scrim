@@ -19,6 +19,8 @@ import { Bridge } from "./bridge";
 import { matchNatives } from "./natives/match";
 import { ownNatives, type Registrar } from "./natives/own";
 import { soldierNatives } from "./natives/soldiers";
+import { strike } from "../../sim/summons/summon";
+import { actorNatives } from "./natives/actors";
 import { worldNatives } from "./natives/world";
 import { budgetsOf, DEFAULT_MEMORY, DEFAULT_STACK, type HostOptions } from "./options";
 import { HostedScript, type ScriptCode } from "./script";
@@ -50,7 +52,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const engine = await ScriptEngine.create({ memory: o.memory ?? DEFAULT_MEMORY, stack: o.stack ?? DEFAULT_STACK, ...(o.clock ? { clock: o.clock } : {}) });
   const hs = new HostedScript({ ...code, runtime: SCRIPT_RUNTIME }, engine, o, index);
   const bridge = new Bridge(hs);
-  const natives = { ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
+  const natives = { ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
   for (const [name, fn] of Object.entries(natives)) engine.native(name, fn);
   const load = budgetsOf(o).load;
   engine.evalScript(PRELUDE, "prelude.js", load);
@@ -67,6 +69,13 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
     }
     hs.input = input ?? {};
     bridge.begin();
+    api.onDetach(() => {
+      if (!api.writable()) return;
+      const ids = api.env.get("$actors") as number[] | undefined;
+      for (const id of ids ?? []) if (api.sim.state.soldiers.find((s) => s.id === id)?.isBot) strike(api.sim, id);
+      api.env.set("$actors", undefined);
+      for (const s of api.sim.state.soldiers) api.env.soldierSet(s.id, "$screen", undefined);
+    });
     try {
       hs.load(modules);
     } catch (e) {

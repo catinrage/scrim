@@ -265,8 +265,8 @@ describe("what a match can show (client/shader-needs.ts)", () => {
 
     const heist = games.make({ map: mapById("test-heist"), mode: "heist" });
     const h = heist.renderer.features!;
-    for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET", "HEAD_SKULL"]) expect({ id, has: h.has(id) }).toEqual({ id, has: true });
-    for (const id of ["HEAD_SHEMAGH", "HEAD_HELMET", "TORSO_CARRIER", "WALL_ROCK"]) expect({ id, has: h.has(id) }).toEqual({ id, has: false });
+    for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET", "HEAD_SKULL", "HEAD_HELMET"]) expect({ id, has: h.has(id) }).toEqual({ id, has: true });
+    for (const id of ["HEAD_SHEMAGH", "TORSO_CARRIER", "WALL_ROCK"]) expect({ id, has: h.has(id) }).toEqual({ id, has: false });
     // The menu's backdrop: whole programs, whatever it shows.
     expect(games.make({ map: mapById("test-yard"), backdrop: true, bots: [] }).renderer.features).toBeNull();
   });

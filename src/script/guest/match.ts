@@ -16,6 +16,8 @@ export interface TeamInfo {
 }
 
 export const match = Object.freeze({
+  /** Reset round-scoped world pieces and presentation, preserving players and script data. For a fresh run. */
+  cleanArena(): boolean { return N.mDo("cleanArena") === true; },
   /** The mode in play ("tdm", "dm", "strike", "sandbox" …). */
   get mode(): string {
     return (N.mGet("mode") as string | undefined) ?? "";

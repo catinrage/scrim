@@ -44,6 +44,8 @@ export interface Natives {
   sSet(id: number, field: string, value: Plain): boolean;
   sDo(id: number, op: string, a?: Plain, b?: Plain, c?: Plain): Plain;
   sTune(id: number, json: string): boolean;
+  sSpawn(team: number, actor: string, name: string, x: number, y: number): number;
+  sRemove(id: number): boolean;
   sees(a: number, b: number): boolean;
   // ---- the world
   los(ax: number, ay: number, bx: number, by: number): boolean;

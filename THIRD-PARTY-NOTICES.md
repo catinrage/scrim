@@ -317,3 +317,5 @@ picohttpparser, zstd, simdutf, tinycc, uSockets, a fork of uWebSockets, zlib-ng,
 Windows), libdeflate, libjpeg-turbo, libspng, libwebp, highway and uucode, each under its own licence, and embeds a
 set of MIT-licensed packages that stand in for Node's modules. The whole list, with every library's licence, is Bun's
 `LICENSE.md`: <https://github.com/oven-sh/bun/blob/bun-v1.4.2/LICENSE.md>. The web build carries none of it.
+
+Deadwatch's nine announcement and interface/creature clips were generated on the owner's connected ElevenLabs account (Clive — Determined Hero, ElevenLabs v4; Sound Effects v2). Generation provenance, prompts and the tactical radio filter are recorded in `assets/sounds/deadwatch/manifest.json`; clean source clips are retained beside it. They are bundled locally and require no ElevenLabs service at play time.
