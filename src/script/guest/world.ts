@@ -96,6 +96,10 @@ export interface MapInfo {
 const entitiesOf = (json: string): Entity[] => parsed<number[]>(json, []).map((id) => new Entity(id));
 
 export const world = Object.freeze({
+  /** A real radial blast: shared wall occlusion, armour, damage, noise and visual effects. Radius ≤12 m; damage ≤5000. */
+  blast(x:number,y:number,radius:number,damage:number,owner=-1):boolean {
+    return N.blast(x,y,radius,damage,owner)===true;
+  },
   /** The thing of number `id`, or null. */
   entity(id: number): Entity | null {
     return Number.isInteger(id) && N.eGet(id, "exists") === true ? new Entity(id) : null;

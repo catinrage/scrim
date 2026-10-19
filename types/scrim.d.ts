@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.3.0";
+  export const API_VERSION = "1.4.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -702,6 +702,8 @@ declare module "scrim" {
       readonly regions: readonly MapRegion[];
   }
   export const world: Readonly<{
+      /** A real radial blast: shared wall occlusion, armour, damage, noise and visual effects. Radius ≤12 m; damage ≤5000. */
+      blast(x: number, y: number, radius: number, damage: number, owner?: number): boolean;
       /** The thing of number `id`, or null. */
       entity(id: number): Entity | null;
       /** Every thing (of `kind`). */
@@ -888,6 +890,39 @@ declare module "scrim" {
       readonly item?: string;
       /** Why the purchase is unavailable. Empty or absent: available. */
       readonly locked?: string;
+      /** Talent node required by this offer; shown as a link into the tree. */
+      readonly talent?: string;
+  }
+  export interface ScreenTalent {
+      readonly id: string;
+      readonly name: string;
+      readonly detail: string;
+      readonly branch: string;
+      readonly tier: number;
+      readonly lane: number;
+      readonly rank: number;
+      readonly max: number;
+      readonly price: number;
+      readonly requires: readonly string[];
+      readonly any?: boolean;
+      readonly locked: string;
+      readonly talent?: string;
+  }
+  export interface ScreenTree {
+      readonly points: number;
+      readonly command: string;
+      readonly nodes: readonly ScreenTalent[];
+      readonly currency?: string;
+      readonly branches: readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly color: string;
+          readonly detail: string;
+      }[];
+      readonly stats: readonly {
+          readonly label: string;
+          readonly value: string;
+      }[];
   }
   export interface ScreenAction {
       readonly label: string;
@@ -928,6 +963,8 @@ declare module "scrim" {
           readonly command: string;
           readonly offers: readonly ScreenOffer[];
       };
+      readonly tree?: ScreenTree;
+      readonly upgrades?: ScreenTree;
       readonly actions?: readonly ScreenAction[];
       readonly summary?: readonly {
           readonly label: string;

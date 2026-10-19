@@ -2,17 +2,17 @@
 import type { ActorDef } from "../teams/types";
 import type { ResistanceProfile } from "../damage/types";
 import { HOLLOW_ACTOR, HOLLOW_FLESH } from "./nightfall";
+import { INFECTED } from "./deadwatch-roster";
 
 export const DEADWATCH_PROFILES: readonly ResistanceProfile[] = [
   { ...HOLLOW_FLESH, id: "infected-plated", scale: { ...HOLLOW_FLESH.scale, bullet: 0.58, pellet: 0.65, explosive: 1.3 } },
 ];
-export const DEADWATCH_ACTORS: readonly ActorDef[] = [
-  { ...HOLLOW_ACTOR, id: "infected-shambler", name: "Shambler", hp: 80, speed: 0.48, brain: "hunter" },
-  { ...HOLLOW_ACTOR, id: "infected-runner", name: "Runner", hp: 55, speed: 0.95, brain: "hunter", crowdRadius: 0.32 },
-  { ...HOLLOW_ACTOR, id: "infected-brute", name: "Brute", hp: 320, speed: 0.38, brain: "hunter", radius: 0.46, crowdRadius: 0.6 },
-  { ...HOLLOW_ACTOR, id: "infected-plated", name: "Plated", hp: 180, speed: 0.52, brain: "hunter", profile: "infected-plated" },
-  { ...HOLLOW_ACTOR, id: "infected-reaper", name: "Reaper", hp: 1100, speed: 0.6, brain: "hunter", radius: 0.56, crowdRadius: 0.72 },
-];
+export const DEADWATCH_ACTORS: readonly ActorDef[] = INFECTED.map(d=>({
+ ...HOLLOW_ACTOR,id:d.id,name:d.name,hp:d.hp,speed:d.speed,brain:d.brain??"hunter",profile:d.profile??HOLLOW_FLESH.id,
+ radius:d.radius??HOLLOW_ACTOR.radius,crowdRadius:(d.radius??HOLLOW_ACTOR.radius)+.1,
+ carries:d.kit?["primary","secondary","heavy","melee","equipment"]:HOLLOW_ACTOR.carries,
+ ...(d.height?{stance:{...HOLLOW_ACTOR.stance,eye:d.height*.875,chest:d.height*.625,top:d.height}}:{}),
+}));
 
 /** Minimal spawn kits; the custom script deals the real starter and progression. */
 export const DEADWATCH_SPAWN_KIT = [{ item: "knife" }, { item: "p2000" }, { item: "flashlight" }] as const;

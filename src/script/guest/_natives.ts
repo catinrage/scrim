@@ -56,6 +56,7 @@ export interface Natives {
   spawn(what: string, def: string, x: number, y: number, json: string): number;
   zone(op: string, json: string): boolean;
   map(): string;
+  blast(x:number,y:number,radius:number,damage:number,owner:number):boolean;
   // ---- the match
   mGet(field: string): Plain;
   mDo(op: string, a?: Plain, b?: Plain): Plain;

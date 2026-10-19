@@ -1,10 +1,11 @@
+import {EXTRA_UPGRADES} from "./upgrades";
 /** The quartermaster's authored catalogue. Prices are salvage, unrelated to Strike's economy. */
 export interface Offer {
   readonly id: string; readonly name: string; readonly detail: string; readonly group: string;
   readonly price: number; readonly wave: number; readonly item?: string;
-  readonly upgrade?: "vitality" | "handling" | "damage"; readonly service?: "heal" | "ammo";
+  readonly talent?: string; readonly upgrade?: string; readonly service?: "heal" | "ammo";
 }
-export const OFFERS: readonly Offer[] = [
+const BASE: readonly Offer[] = [
   { id: "ammo", name: "Ammunition resupply", detail: "Refill all carried magazines and reserves.", group: "Supplies", price: 140, wave: 0, service: "ammo" },
   { id: "heal", name: "Field treatment", detail: "Restore health and stop bleeding.", group: "Supplies", price: 100, wave: 0, service: "heal" },
   { id: "medkit", name: "Medkit", detail: "Carry emergency healing into the next breach.", group: "Supplies", price: 110, wave: 0, item: "medkit" },
@@ -14,15 +15,102 @@ export const OFFERS: readonly Offer[] = [
   { id: "mp7", name: "MP7", detail: "Light automatic. Keep moving while thinning the horde.", group: "Weapons", price: 650, wave: 1, item: "mp7" },
   { id: "ak47", name: "AK-47", detail: "Hard-hitting rifle. Control your bursts.", group: "Weapons", price: 1100, wave: 3, item: "ak47" },
   { id: "xm1014", name: "XM1014", detail: "Automatic shotgun for sustained crowd control.", group: "Weapons", price: 1550, wave: 4, item: "xm1014" },
-  { id: "m249", name: "M249", detail: "A deep magazine for the longest waves.", group: "Weapons", price: 2300, wave: 6, item: "m249" },
-  { id: "flamethrower", name: "Flamethrower", detail: "Sweep a wall of fire across the breach.", group: "Weapons", price: 2800, wave: 7, item: "flamethrower" },
-  { id: "riot-gear", name: "Riot gear", detail: "Strong protection from claws. Replaces worn armour.", group: "Equipment", price: 550, wave: 1, item: "riot-gear" },
-  { id: "ap-mine", name: "Proximity mine", detail: "Prepare a trap before the next wave.", group: "Equipment", price: 180, wave: 2, item: "ap-mine" },
-  { id: "medic-drone", name: "Medic drone", detail: "A companion that follows and heals you.", group: "Equipment", price: 1800, wave: 5, item: "medic-drone" },
-  { id: "assault-drone", name: "Assault drone", detail: "Mobile covering fire against approaching targets.", group: "Equipment", price: 2200, wave: 6, item: "assault-drone" },
-  { id: "shield-drone", name: "Shield drone", detail: "Defensive support for a crowded lane.", group: "Equipment", price: 2400, wave: 7, item: "shield-drone" },
+  { id: "m249", name: "M249", detail: "A deep magazine for the longest waves.", group: "Weapons", price: 2300, wave: 6, item: "m249", talent: "heavy-feed" },
+  { id: "flamethrower", name: "Flamethrower", detail: "Sweep a wall of fire across the breach.", group: "Weapons", price: 2800, wave: 7, item: "flamethrower", talent: "incendiary" },
+  { id: "riot-gear", name: "Riot gear", detail: "Strong protection from claws. Replaces worn armour.", group: "Protection", price: 550, wave: 1, item: "riot-gear" },
+  { id: "ap-mine", name: "Proximity mine", detail: "Prepare a trap before the next wave.", group: "Protection", price: 180, wave: 2, item: "ap-mine", talent: "ordnance" },
+  { id: "medic-drone", name: "Medic drone", detail: "A companion that follows and heals you.", group: "Protection", price: 1800, wave: 5, item: "medic-drone", talent: "field-medic" },
+  { id: "assault-drone", name: "Assault drone", detail: "Mobile covering fire against approaching targets.", group: "Protection", price: 2200, wave: 6, item: "assault-drone", talent: "robotics" },
+  { id: "shield-drone", name: "Shield drone", detail: "Defensive support for a crowded lane.", group: "Protection", price: 2400, wave: 7, item: "shield-drone", talent: "aegis" },
   { id: "vitality", name: "Vitality", detail: "+25 maximum health per level. Also heals 25. Five levels.", group: "Upgrades", price: 450, wave: 0, upgrade: "vitality" },
   { id: "handling", name: "Quick hands", detail: "Faster reloads and weapon draws. Five levels.", group: "Upgrades", price: 400, wave: 1, upgrade: "handling" },
   { id: "damage", name: "Stopping power", detail: "+12% damage per level. Five levels.", group: "Upgrades", price: 650, wave: 2, upgrade: "damage" },
 ];
 export function offerPrice(offer: Offer, level: number): number { return offer.price * (offer.upgrade ? level + 1 : 1); }
+
+/** Additional equipment uses existing authored item mechanics, silhouettes and sound. */
+const gear=(group:string,rows:readonly (readonly [string,string,number,number,string,string?])[]):Offer[]=>rows.map(([id,name,price,wave,detail,talent])=>({id,name,group,price,wave,detail,item:id,...(talent?{talent}:{})}));
+export const OFFERS:readonly Offer[]=[...BASE,...EXTRA_UPGRADES,
+ ...gear("Weapons",[
+  ["mp5sd","MP5-SD",850,2,"Suppressed SMG. A quiet, accurate running weapon."],
+  ["ump45","UMP-45",700,1,"Heavy pistol rounds with a manageable rate of fire."],
+  ["p90","P90",1300,3,"A large magazine for mobile builds."],
+  ["bizon","PP-Bizon",1050,2,"Sustained fire from a deep helical magazine."],
+  ["galil","Galil AR",950,2,"An affordable rifle for early mixed hordes."],
+  ["m4a1s","M4A1-S",1450,4,"Accurate suppressed rifle for critical builds."],
+  ["aug","AUG",1700,4,"Scoped automatic rifle.","deadeye"],
+  ["ssg08","SSG 08",1500,3,"Mobile precision rifle. Headshots conserve ammunition.","deadeye"],
+  ["awp","AWP",3600,8,"Extreme single-shot damage for elite targets.","eagle"],
+  ["scar20","SCAR-20",3400,8,"Semi-automatic precision fire.","deadeye"],
+  ["mag7","MAG-7",900,2,"Compact, hard-hitting pump shotgun."],
+  ["negev","Negev",2850,7,"A belt-fed answer to long breach waves.","heavy-feed"],
+  ["garand","M1 Garand",1200,3,"Eight deliberate shots and its distinctive en-bloc reload."],
+  ["deagle","Desert Eagle",650,1,"A heavy sidearm for critical-hit strategies."],
+  ["five-seven","Five-SeveN",450,1,"High-capacity sidearm against close threats."],
+  ["tec-9","Tec-9",500,1,"A fast backup for running builds."],
+  ["machete","Machete",300,0,"A heavier blade. Keeps the knife as your fallback."],
+  ["chainsaw","Chainsaw",1100,3,"Brutal close combat; fuel is finite."],
+ ]),
+ ...gear("Heavy",[
+  ["m134","M134 Minigun",4800,10,"Spin up a stream of fire. Very heavy.","heavy-feed"],
+  ["rpg7","RPG-7",3300,7,"A rocket for tightly packed hordes.","rocketry"],
+  ["m32","M32 launcher",3900,9,"Six explosive launches before a reload.","rocketry"],
+  ["laser-rifle","Laser rifle",3200,7,"Energy fire with heat management.","robotics"],
+  ["banshee-horn","Banshee horn",3400,8,"A cone of supernatural sound.","attunement"],
+  ["sunlance","Sunlance",4200,10,"A focused beam of scorching light.","storm-rite"],
+ ]),
+ ...gear("Protection",[
+  ["vest-light","Light vest",250,0,"A light first layer against incoming fire."],
+  ["plate-carrier","Plate carrier",650,2,"Ballistic plates for encounters with ranged infected."],
+  ["heavy-armour","Heavy armour",1400,4,"Strong protection at a movement cost.","ironhide"],
+  ["juggernaut","Juggernaut armour",3000,8,"Exceptional protection for holding a lane.","ironhide"],
+  ["stealth-suit","Stealth suit",1600,4,"Cloak from distant enemies; attacks briefly reveal you.","fleet"],
+  ["eod-suit","Bomb suit",1300,4,"Protection against explosive carriers and your own ordnance.","flak"],
+  ["thorns-vest","Thorns vest",1600,5,"Punish attackers who strike you.","thornskin"],
+  ["exo-suit","Exo-suit",3200,9,"Powered protection for an advanced build.","masterwork"],
+  ["thermal","Thermal optics",700,3,"Find cloaked stalkers and wraiths."],
+  ["night-vision","Night vision",500,1,"Read dark lanes without relying on lanterns."],
+  ["gas-mask","Gas mask",350,2,"A response to toxic broodmothers and gas clouds."],
+  ["riot-shield","Riot shield",900,3,"Face attacks with directional protection."],
+  ["power-torch","High-power torch",450,1,"A stronger flashlight for the unlit district."],
+ ]),
+ ...gear("Ordnance",[
+  ["flash","Flashbang",100,0,"Blind ranged infected before crossing an exposed lane."],
+  ["smoke","Smoke grenade",110,0,"Break rifle carriers' sightlines."],
+  ["flare","Flare",80,0,"A disposable pool of light for dark fights."],
+  ["freeze-grenade","Freeze grenade",280,2,"Freeze a cluster to make room for an escape.","stagger"],
+  ["gas-grenade","Gas grenade",250,3,"Deny a lane with toxic gas.","ordnance"],
+  ["satchel","Satchel charge",260,2,"Attach an explosive and detonate it remotely.","trapper"],
+  ["tripwire","Tripwire mine",240,3,"Prepare a directional trap across a lane.","trapper"],
+  ["at-mine","Heavy mine",340,4,"A large ground charge with a substantial blast.","ordnance"],
+  ["noise-maker","Noise maker",120,1,"A thrown sound source for distraction."],
+ ]),
+ ...gear("Drones",[
+  ["scout-drone","Scout drone",1400,4,"A following spotter that marks enemy targets.","robotics"],
+  ["heavy-drone","Heavy drone",3300,8,"Slow heavy covering fire.","war-machine"],
+ ]),
+ ...gear("Arcana",[
+  ["rift-dagger","Rift dagger",1200,3,"Throw the blade to relocate.","attunement"],
+  ["bloodthirst-blade","Bloodthirst blade",1500,4,"A supernatural melee weapon for sustain builds.","siphon"],
+  ["gale-fan","Gale fan",1400,3,"Push threats back with wind.","attunement"],
+  ["rime-flask","Rime flask",400,3,"A cold magical throwable.","attunement"],
+  ["tide-orb","Tide orb",450,3,"Launch a wave of water.","attunement"],
+  ["stormcaller-staff","Stormcaller staff",3000,6,"A staff with three regenerating charges.","storm-rite"],
+  ["void-pearl","Void Pearl",800,5,"Draw loose objects into a consuming singularity.","void-rite"],
+  ["starfall-scroll","Starfall scroll",1200,7,"Call a meteor strike onto a threatened lane.","void-rite"],
+  ["mirror-ward","Mirror Ward",1700,5,"Return incoming projectiles.","attunement"],
+  ["bonecaller","Bonecaller",1900,5,"Summon temporary skeletal allies.","attunement"],
+  ["thornseed","Thornseed",500,4,"Grow a thorn obstacle in a lane.","hex"],
+  ["backstep-hourglass","Backstep hourglass",2200,6,"Return to where you were a moment ago.","attunement"],
+  ["nightveil","Nightveil",1800,5,"Wear a cloak of magical darkness.","attunement"],
+ ]),
+ ...([
+  ["critical","Critical calibration","+2% critical chance per level.","critical",550],
+  ["impact","Concussion coils","+2% stun chance per level.","stagger",500],
+  ["mobility","Lightweight rig","+2% movement speed per level.","fleet",400],
+  ["fortify","Reactive lining","Take 2% less damage per level.","guard",550],
+  ["siphoning","Siphon amplifier","+1% life steal per level.","siphon",650],
+  ["recovery","Regenerative graft","Regenerate 0.25 health per second per level.","recovery",500],
+  ["ordnance","Blast calibration","+8% explosive damage per level.","ordnance",600],
+ ] as const).map(([id,name,detail,talent,price])=>({id,name,detail:`${detail} Five levels.`,talent,price,wave:2,group:"Upgrades",upgrade:id})),
+];

@@ -1,33 +1,68 @@
 # Deadwatch
 
-A solo endless survival game for Scrim. Choose **Play → Deadwatch → Start**, or open `?mode=deadwatch&map=quarantine&bots=0v0`. Its sandboxed SDK script is bundled with the client and dedicated server; no addon installation is required.
-
-For a dedicated solo server:
+Solo endless survival for Scrim. Choose **Play → Deadwatch → Start**, or launch `?mode=deadwatch&map=quarantine&bots=0v0`. The SDK script is bundled with both the client and dedicated server.
 
 ```sh
 bun run server --config=examples/deadwatch/server.json
 ```
 
-Join `127.0.0.1:4479`. The preset listens locally; set `host` to your desired interface when hosting elsewhere. It allows one human; the script owns the infected roster. Doghouse uses its separate map, script and server.
+The local solo server is `127.0.0.1:4479`. Its preset allows one human. Doghouse remains a separate map, script and server.
 
-## The run
+## The district
 
-You receive a random starter primary, a pistol, knife, flashlight, bandage and 300 salvage. The first breach starts after 20 seconds. **B** opens the quartermaster during preparation; its timer keeps running while you shop. The on-screen **Start next wave** button skips the remaining preparation time. Kills earn salvage, with an extra 10 for headshots. Wave completion awards a bonus, restores 15 health and refreshes supply caches. Subsequent preparation periods last 24 seconds.
+Quarantine · Sector 09 is an 82×70 m district, about 2.4 times the original area. Four buildings have accessible interiors and multiple exits. Freight sidings, a hospital triage courtyard, a memorial garden, utility works, service roads and the central supply depot form several connected circuits. Eight entrances feed the horde. Eight district caches and the depot's guaranteed ammo and medkit refresh between waves.
 
-Medical, Munitions, Workshop and Checkpoint caches have different loot pools. Every break also guarantees an ammo box and medkit at the depot. Weapons, grenades, protective equipment and follower drones are available, plus five levels each of Vitality, Quick hands and Stopping power. Purchases show their unlock wave, inventory and affordability restrictions. New primary weapons replace the previous primary, which drops onto the ground. Drones deploy with their normal item controls.
+The match starts at 23:00 under 8% moonlight. Lanterns identify supply locations and entrances; much of the district stays dark. Use **F**, night vision or thermal optics. Fog of war remains disabled for this game; stealth armour still makes optical silhouettes difficult to see, while thermal heat stamps reveal them.
 
-Infected grow stronger and more numerous. Runners join from wave 2, brutes from 3, plated infected from 4, and a Reaper leads every tenth wave. Waves continue indefinitely, with at most 28 active infected, 160 spawns per wave and bounded stat growth. Corpses and loose loot are pruned; distant stranded enemies can return at a breach after 20 seconds without progress. Approaching enemies never teleport. There is no automatic respawn or suicide escape. After death the summary offers **Start a new run**, resetting salvage, upgrades, equipment, traps and drones. Your highest cleared wave is saved locally (or in the dedicated server's script store).
+## Build planning
+
+**B** opens the quartermaster during preparation. The armory contains **101 offers**, including firearms, melee weapons, specialist explosives, armour, optics, five follower drone kits, arcane equipment and upgrades. Search by name or description and filter by category. Locked equipment names its required talent; click that requirement to jump directly to the corresponding node.
+
+The **Talents** page contains **66 nodes** across six branching paths. Most nodes have multiple ranks. Three insight are granted at the start; each cleared wave grants two more, or four on a boss wave. Parent nodes and branch investment must be satisfied before deeper talents can be trained. Capstones accept either of their two preceding paths; six hybrid nodes require investment across two different branches. Talents reset with each run, so an attempt can choose a different strategy.
+
+| Path | Main decisions | Equipment unlocked |
+| --- | --- | --- |
+| Precision | Critical chance versus headshots, post-armour damage, ricochets and finishing wounded targets | Scoped rifles, AWP |
+| Suppression | Faster cycling versus stuns, longer stuns, chill and propagated crowd control | Machine guns, freeze grenades |
+| Survival | Mobility versus resistance, regeneration, evasion and limited fatal-hit recovery | Heavy armour, mobile stealth equipment |
+| Demolition | Mines versus fire, corpse blasts, chain reactions and blast protection | Mines, satchels, launchers, flamethrower |
+| Engineering | Salvage efficiency versus drone support, ammo recovery and fabrication | Assault, scout, medic, heavy and shield drones |
+| Occult | Life steal versus curses, reflected damage and arcane power | Stormcaller, Void Pearl, Starfall and ritual weapons |
+
+The separate **Upgrades** page is a **24-module graph** with five ranks per module, funded by salvage. Arms, Control, Vitals and Systems have their own module prerequisites. Many modules also require a talent; the inspector links back to it. Prices increase with rank, and discounts apply equally to the armory and upgrade graph. Insight and salvage cannot substitute for each other. All requests are checked by the server.
+
+Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. The first countdown lasts 60 seconds, later ones 45; **Start next wave** skips it, and **+30s planning** extends it up to three minutes ahead.
+
+## Evolving threats
+
+| First wave | New infected | Response |
+| --- | --- | --- |
+| 1 / 2 / 3 | Shambler / Runner / Brute | Learn escape routes, manage pursuit, focus tough targets |
+| 4 | Plated, Crawler | Use blast against plates; watch low silhouettes |
+| 5 | Bloater | Its death is a real explosion; kill it at a distance |
+| 6 | Stalker | Cloaked in actual stealth armour; optics help |
+| 7 | Gunner | Carries and fires a pistol; break sightlines |
+| 8 | Bomb carrier | A visible warning precedes its proximity detonation |
+| 10 | Reaper | Boss with a large health pool and relentless pursuit |
+| 11 | Scorched | Short-range flamethrower carrier; avoid its cone |
+| 12 | Herald | Heals and hastens nearby infected; prioritize it |
+| 13 | Leech | Heals from damage dealt; stun it before contact |
+| 14 | Deadeye husk | A rifle carrier that makes cover and flanking matter |
+| 15 | Wraith | A faster, more concealed ambusher |
+| 16 | Juggernaut | Heavy plated machine gunner; exploit its slow movement |
+| 18 | Broodmother | Toxic close-range aura; leaves three crawlers on death |
+| 20 | Storm revenant | Regenerating boss with a warned electrical pulse |
+
+First appearances are guaranteed at the start of their introduction wave; mixed hordes retain older enemies thereafter. Every tenth wave has a boss, alternating Reaper and Storm revenant once both are available. Waves continue indefinitely, with at most 28 active scripted infected and 160 enemies per wave. Stat growth is bounded. Corpses and loose loot are pruned. Distant stranded hunters can return at a breach after 20 seconds without progress; nearby attackers never teleport.
+
+## A run
+
+You receive a random MP9, MAC-10 or Nova, a sidearm, knife, flashlight, bandage, 300 salvage and three insight. Kills earn salvage, with a headshot bonus. A wave clear grants bonus salvage, 15 health, a bandage, insight and refreshed caches. Grenades, mines, drones, armour and arcana use their ordinary controls. Ammo is finite; fabrication and recovery perks follow their stated rates and never create reserves for magical items that have none.
+
+There is no automatic respawn or suicide escape. On death, **Start a new run** resets money, insight, talents, modules, equipment, traps and drones. Your highest cleared wave persists locally or in the dedicated server's script store. Live runs are not checkpointed across a server process shutdown.
 
 ## Authoring
 
-- `game.ts`: the run director, economy, hooks, loot, purchase validation and HUD. All persistent run state lives in the SDK store. No client decides awards or prices.
-- `balance.ts` and `catalogue.ts`: tunable plain data and pure balance functions.
-- `../../src/maps/quarantine*.ts`: arena geometry, regions, materials and fixtures. Six team-1 spawn markers are breach gates; team 0 is the survivor depot. `Loot:<pool>` callout regions place caches.
-- `../../src/script/guest/screen.ts`: reusable owner-scoped HUD/shop/marker protocol. Buttons use registered chat commands with the real server-supplied caller. Scripts must validate permissions, phase, price and inventory; a UI lock is only a convenience.
-- `players.spawn/remove`: bounded, script-owned NPCs using the shared join/leave lifecycle. Another script's bots and human players cannot be removed.
-- `match.cleanArena`: shared round cleanup, preserving players and script data, for a fresh run.
-- `../../assets/sounds/deadwatch/manifest.json`: ElevenLabs clip provenance and radio mastering recipe. All playback uses bundled local files and follows master/effects volume.
+`game.ts` is the director. `balance.ts` and `catalogue.ts` tune waves and equipment; `talents.ts` and `upgrades.ts` author both graphs. `progression.ts`, `combat.ts`, `infected.ts`, `presentation.ts` and `run-state.ts` keep mechanics, UI data and state separate. The shared plain-data bestiary is `../../src/sim/content/deadwatch-roster.ts`; core actor registries and the script use it together. Geometry is in `../../src/maps/quarantine*.ts`.
 
-After editing the game script, run `bun tools/custom-games.ts`. After editing the SDK, run `bun tools/script-api.ts` as well. `tests/deadwatch.test.ts` checks generated source, progression, spending, deaths, retries, actor cleanup, deterministic snapshot continuation and embedded-script replay.
-
-Salvage is run-local, separate from Strike money. This version saves the best wave rather than checkpointing a live run across a server process shutdown. A player's connection loss follows Scrim's reconnect policy. A dead survivor must choose retry; the infected are held still around the summary.
+Run `bun tools/custom-games.ts` after script edits, and `bun tools/script-api.ts` after SDK changes. `bun run typecheck` also checks this game's sources. The tests cover spending, prerequisites, rank caps, actual firing and procs, fatal-hit recovery, specialised infected, accessible routes, deterministic snapshots and embedded-script replay. Existing ElevenLabs audio and radio mastering provenance remain in `../../assets/sounds/deadwatch/manifest.json`.

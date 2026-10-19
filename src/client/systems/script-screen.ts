@@ -35,6 +35,7 @@ export function scriptScreenSystem(): ClientSystem {
       const offClaim = ctx.input.claimKeys?.(() => holding) ?? (() => {});
       const key = (e: KeyboardEvent): void => {
         if (!holding || e.repeat) return;
+        if(e.target instanceof HTMLInputElement&&e.code!=="Escape")return;
         if (e.code === "KeyB" || e.code === "Escape") { toggle(false); e.preventDefault(); }
         else if (e.code === "ArrowDown" || e.code === "KeyS") { view?.move(1); e.preventDefault(); }
         else if (e.code === "ArrowUp" || e.code === "KeyW") { view?.move(-1); e.preventDefault(); }
