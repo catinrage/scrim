@@ -31,17 +31,17 @@ function advance(h: Hosted, ticks = 16) { run(h.sim,ticks); expect(h.reports.fil
 
 describe("Deadwatch's shipped custom game", () => {
  test("the bundled source matches its public SDK source", async () => { expect(await Bun.file(`${import.meta.dir}/../src/custom-games/scripts.gen.ts`).text()).toBe(await makeCustomGames()); });
- test("all six breach markers survive map authoring and connect to the depot", () => {
-  const m=parseMap(QUARANTINE);expect(m.spawns.filter(s=>s.team===1)).toHaveLength(6);expect(m.spawns.filter(s=>s.team===0)).toHaveLength(1);
+ test("all eight breach markers survive map authoring and connect to the depot", () => {
+  const m=parseMap(QUARANTINE);expect(m.spawns.filter(s=>s.team===1)).toHaveLength(8);expect(m.spawns.filter(s=>s.team===0)).toHaveLength(1);
  });
  test("every shop and supply definition exists and waves stay bounded indefinitely", () => {
   for(const o of OFFERS) if(o.item) expect(ITEMS.find(o.item),o.item).toBeDefined();
   for(const w of [1,2,5,10,100,1000000]) { const p=wavePlan(w); expect(p.active).toBeLessThanOrEqual(28);expect(p.total).toBeLessThanOrEqual(160);expect(p.interval).toBeGreaterThanOrEqual(.45);expect(p.health).toBeLessThanOrEqual(5); }
-  expect(infectedKind(10,0,.5)).toBe('infected-reaper');expect(infectedKind(2,1,.4)).toBe('infected-runner');
+  expect(infectedKind(10,0,.5)).toBe('infected-reaper');expect(infectedKind(2,0,.4)).toBe('infected-runner');
  });
- test("a solo run grants a working starter kit, six loot caches and private widgets", async () => {
+ test("a solo run grants a working starter kit, ten loot caches and private widgets", async () => {
   const h=await match(), r=state(h), p=h.sim.soldier(r.owner)!;
-  expect(r.phase).toBe('prepare');expect(r.balance).toBe(300);expect(r.loot.length).toBe(6);expect(p.items.some(i=>['mac10','mp9','nova'].includes(i.def))).toBe(true);
+  expect(r.phase).toBe('prepare');expect(r.balance).toBe(300);expect(r.loot.length).toBe(10);expect(p.items.some(i=>['mac10','mp9','nova'].includes(i.def))).toBe(true);
   expect(screenFor(h.sim.state,p.id)?.shop?.offers.length).toBe(OFFERS.length);expect(bag(h).shown.$screen).toBe('owner');
   expect(h.sim.rules.fogOfWar).toBe(false);
  });
@@ -102,7 +102,7 @@ describe("Deadwatch's shipped custom game", () => {
   const recipe={map:'quarantine',mode:'deadwatch',seed:42,bots:[0,0],options:{players:[{name:'Ada',team:0}]}};
   const h=await hostedMatch(recipe,customGameScripts('deadwatch'));open.push(h);
   const recorder=new ReplayRecorder(h.sim,recipe);
-  for(let i=0;i<64*23;i++){h.sim.step(new Map());recorder.record(new Map());}
+  for(let i=0;i<64*65;i++){h.sim.step(new Map());recorder.record(new Map());}
   const replay=recorder.replay(), resolver=await ScriptHost.resolver(replay.scripts!);
   expect(playReplay(replay,mapById,undefined,resolver)).toMatchObject({ok:true,differsAt:-1});
  });

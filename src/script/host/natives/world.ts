@@ -20,6 +20,8 @@ import { WRECK } from "../../../sim/vehicles/wreck";
 import type { Entity } from "../../../sim/world/entity";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
+import {blast} from "../../../sim/projectiles/blast";
+import {HE_BLAST} from "../../../sim/content/projectiles";
 
 const finite = (v: GuestValue): v is number => typeof v === "number" && Number.isFinite(v);
 /** A loose weapon is put down at hand's height, and settles. */
@@ -40,6 +42,15 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
   const live = (): Entity[] => ctx().state.entities.filter((e) => !e.dead);
   const find = (id: GuestValue): Entity | undefined => (typeof id === "number" ? ctx().world.get(id) : undefined);
   return {
+    blast:(x,y,radius,damage,owner)=>{
+      hs.must("Creating a blast");
+      const c=ctx();
+      if(!finite(x)||!finite(y)||!finite(radius)||!finite(damage)||!finite(owner)||radius<.5||radius>12||damage<0||damage>5000||x<0||y<0||x>=c.map.w||y>=c.map.h)return false;
+      const by=c.state.soldiers.find(s=>s.id===owner);
+      if(owner!==-1&&!by)return false;
+      blast(c,{id:-1,owner,team:by?.team??-1,item:"he",x,y,z:.4},{...HE_BLAST,radius,damage,tiles:0});
+      return true;
+    },
     los: (ax, ay, bx, by) => finite(ax) && finite(ay) && finite(bx) && finite(by) && lineOfSight(ctx().map, ctx().world.sightBlockers(), ax, ay, bx, by, EYE_HEIGHT, EYE_HEIGHT),
     eIds: (kind) => JSON.stringify(live().filter((e) => kind === "" || e.kind === kind).map((e) => e.id)),
     eNear: (x, y, r, kind) => {

@@ -13,6 +13,20 @@ export interface ScreenOffer {
   readonly item?: string;
   /** Why the purchase is unavailable. Empty or absent: available. */
   readonly locked?: string;
+  /** Talent node required by this offer; shown as a link into the tree. */
+  readonly talent?: string;
+}
+export interface ScreenTalent {
+ readonly id:string;readonly name:string;readonly detail:string;readonly branch:string;
+ readonly tier:number;readonly lane:number;readonly rank:number;readonly max:number;readonly price:number;
+ readonly requires:readonly string[];readonly any?:boolean;readonly locked:string;
+ readonly talent?:string;
+}
+export interface ScreenTree {
+ readonly points:number;readonly command:string;readonly nodes:readonly ScreenTalent[];
+ readonly currency?:string;
+ readonly branches:readonly {readonly id:string;readonly name:string;readonly color:string;readonly detail:string}[];
+ readonly stats:readonly {readonly label:string;readonly value:string}[];
 }
 export interface ScreenAction {
   readonly label: string;
@@ -40,6 +54,8 @@ export interface GameScreen {
   /** Known bundled cues only; unknown names are silent. Serial changes play once, including repeated cue types. */
   readonly cue?: { readonly serial: number; readonly id: string };
   readonly shop?: { readonly title: string; readonly command: string; readonly offers: readonly ScreenOffer[] };
+  readonly tree?:ScreenTree;
+  readonly upgrades?:ScreenTree;
   readonly actions?: readonly ScreenAction[];
   readonly summary?: readonly { readonly label: string; readonly value: string }[];
 }

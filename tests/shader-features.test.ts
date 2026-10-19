@@ -250,9 +250,9 @@ describe("what a match can show (client/shader-needs.ts)", () => {
   test("its teams' kits, its map's materials, and — with the sandbox's tools — everything its content can raise or leave", () => {
     const yard = games.make({ map: mapById("test-yard") });
     const f = yard.renderer.features!;
-    // The raiders and the task force: the eight classic kits, and a skeleton something may raise — not the heist's.
-    for (const id of ["HEAD_SHEMAGH", "HEAD_HELMET", "HEAD_BOONIE", "HEAD_SKULL", "TORSO_RIBS", "TORSO_CARRIER", "PACK_RUCK"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
-    for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET"]) expect({ id, has: f.has(id) }).toEqual({ id, has: false });
+    // The raiders and the task force: the eight classic kits, and the actors a trusted script may raise — not the heist-only uniforms.
+    for (const id of ["HEAD_SHEMAGH", "HEAD_HELMET", "HEAD_BOONIE", "HEAD_SKULL", "TORSO_RIBS", "TORSO_CARRIER", "PACK_RUCK", "HEAD_BALACLAVA", "TORSO_SNEAK"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
+    for (const id of ["HEAD_PEAK", "TORSO_JACKET"]) expect({ id, has: f.has(id) }).toEqual({ id, has: false });
     // The test yard is sand, earth and paving between sandstone, crates and sandbags; a hedge may be grown there, a
     // wall built, ice and water poured.
     for (const id of ["FLOOR_EARTH", "FLOOR_PAVING", "WALL_CRATE", "WALL_HEDGE", "WALL_CONCRETE", "WALL_METAL", "STAMPS"]) expect({ id, has: f.has(id) }).toEqual({ id, has: true });
@@ -265,8 +265,8 @@ describe("what a match can show (client/shader-needs.ts)", () => {
 
     const heist = games.make({ map: mapById("test-heist"), mode: "heist" });
     const h = heist.renderer.features!;
-    for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET", "HEAD_SKULL", "HEAD_HELMET"]) expect({ id, has: h.has(id) }).toEqual({ id, has: true });
-    for (const id of ["HEAD_SHEMAGH", "TORSO_CARRIER", "WALL_ROCK"]) expect({ id, has: h.has(id) }).toEqual({ id, has: false });
+    for (const id of ["HEAD_BALACLAVA", "HEAD_PEAK", "TORSO_SNEAK", "TORSO_JACKET", "HEAD_SKULL", "HEAD_HELMET", "TORSO_CARRIER"]) expect({ id, has: h.has(id) }).toEqual({ id, has: true });
+    for (const id of ["HEAD_SHEMAGH", "WALL_ROCK"]) expect({ id, has: h.has(id) }).toEqual({ id, has: false });
     // The menu's backdrop: whole programs, whatever it shows.
     expect(games.make({ map: mapById("test-yard"), backdrop: true, bots: [] }).renderer.features).toBeNull();
   });

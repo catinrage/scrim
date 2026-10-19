@@ -1,36 +1,22 @@
-/** Environmental storytelling without blocking the survival loop. */
-import { rect, type MapBuilder } from "./builder";
-
-export function quarantineDetails(b: MapBuilder): void {
-  // Neglected verges, drainage channels, and rusted loading aprons.
-  for (const [x, y, w, h] of [[2, 11, 2, 23], [48, 11, 2, 23], [11, 2, 30, 2], [11, 42, 30, 2]]) {
-    b.ground(rect(x!, y!, w!, h!), "grass");
-    for (let i = 0; i < 4; i++) b.prop("palm", x! + 0.6 + (w! > 5 ? i * 7 : 0.5), y! + 0.6 + (h! > 5 ? i * 6 : 0.5), { scale: 0.65 });
+/** Material transitions, ward furniture and warm navigation lights in a dark district. */
+import {rect,type MapBuilder} from "./builder";
+export function quarantineDetails(b:MapBuilder):void{
+  for(const [x,y,w,h] of [[10,12,2,45],[69,12,2,45],[31,13,3,16],[46,43,3,14]]){
+    b.ground(rect(x!,y!,w!,h!),"grass");for(let i=0;i<3;i++)b.prop("palm",x!+.7,y!+2+i*5,{scale:.55});
   }
-  for (const [x, y] of [[9, 18], [39, 27], [9, 35], [41, 10]]) b.ground(rect(x!, y!, 3, 2), "mud");
-  for (const x of [10, 41]) for (const y of [19, 28]) {
-    b.block(rect(x, y, 1, 2), "low", { wall: "sandbag" });
-    b.prop("barrel", x + (x < 26 ? 1.8 : -0.8), y + 0.4, { scale: 0.85 });
+  for(const [x,y]of[[10,29],[69,41],[32,57],[46,12],[30,43],[50,28]])b.ground(rect(x!,y!,3,3),"mud");
+  for(let y=14;y<58;y+=8)for(const x of [10,70])b.ground(rect(x,y,1,4),"metal");
+  for(const [x,y]of[[17,18],[23,18],[17,24],[55,18],[61,24],[17,47],[25,51],[55,47],[63,51]]){
+    b.prop("rack",x!,y!,{scale:.65,rot:Math.PI/2});b.prop("barrel",x!+1,y!+.3,{scale:.55});
   }
-  for (const [x, y] of [[13, 18], [39, 18], [13, 28], [39, 28], [22, 9], [30, 36]]) {
-    b.block(rect(x!, y!, 1, 1), "low", { wall: "crate", roof: "planks" });
-    b.prop("barrel", x! + 0.9, y! + 0.2, { scale: 0.6 });
-    b.prop("rack", x! + 0.4, y! + 1.3, { scale: 0.7 });
+  for(const [label,x,y]of[["SECTOR 09",40,28],["ST LUCIA / TRIAGE",21,14],["FREIGHT / EAST",59,14],["UTILITY WORKS",21,43],["TRANSMISSION",59,43],["MEMORIAL GARDEN",60,28],["EVACUATION CANCELLED",40,60]] as const)b.prop("sign",x,y,{label,scale:1});
+  for(const [x,y]of[[35,33],[46,33],[21,22],[59,22],[21,50],[59,50],[21,37],[60,37],[40,16],[40,54]])b.prop("lantern",x!,y!,{scale:.6});
+  for(const [x,y]of[[7,9],[40,6],[75,9],[7,61],[40,63],[75,61],[6,35],[76,35]]){
+    b.prop("sign",x!,y!-2,{label:"CONTAINMENT LOST",scale:.65});b.prop("lantern",x!,y!,{scale:.8});b.prop("barrel",x!-1.5,y!,{scale:.75});b.prop("barrel",x!+1.5,y!,{scale:.65});
   }
-  for (const [label, x, y] of [["SECTOR 09", 25.8, 18], ["MEDICAL", 16, 21.5], ["MUNITIONS", 37, 21.5], ["KEEP CLEAR", 26, 36], ["QUARANTINE", 26, 3.5]] as const) {
-    b.prop("sign", x, y, { label, rot: 0, scale: 1.1 });
+  for(const [x,y]of[[15,30],[29,39],[51,30],[68,39],[34,19],[46,51]]){
+    b.block(rect(x!,y!,2,1),"low",{wall:"crate",roof:"planks"});b.prop("barrel",x!+.8,y!+1.4,{scale:.6});
   }
-  // Lamps have real pools of light. Small beacons mark each incoming breach.
-  for (const [x, y] of [[22, 21], [30, 21], [16, 26], [37, 26], [26, 31], [26, 15]]) b.prop("lantern", x!, y!, { scale: 0.7 });
-  for (const [x, y] of [[6, 7], [26, 6], [46, 7], [6, 39], [26, 39], [46, 39]]) {
-    b.prop("barrel", x! - 1.2, y!, { scale: 0.8 });
-    b.prop("barrel", x! + 1.2, y!, { scale: 0.8 });
-    b.prop("sign", x!, y! - 2, { label: "BREACH", scale: 0.7 });
-    b.prop("lantern", x!, y!, { scale: 1.2 });
-  }
-  for (const x of [14, 38]) b.prop("streetlight", x, 27, { scale: 0.65, rot: x < 26 ? Math.PI : 0 });
-  for (const x of [11, 34]) {
-    b.prop("rack", x, 36, { rot: Math.PI / 2, scale: 0.8 });
-    b.prop("vent", x + 2.5, 32, { scale: 0.8 });
-  }
+  for(const [x,y]of[[32,24],[48,46]])b.prop("lantern",x!,y!,{scale:.55});
+  for(const [x,y]of[[19,38],[23,38],[56,40],[64,40]])b.prop("rack",x!,y!,{rot:0,scale:.65});
 }
