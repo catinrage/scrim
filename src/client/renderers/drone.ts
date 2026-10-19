@@ -43,6 +43,7 @@ import type { EntityRenderer } from "./types";
 import type { Known, KnownSoldier } from "../../sim/known";
 import { ownSoldier } from "../../sim/view";
 import { seenByLocal } from "../seen";
+import { airframeLights, airframeShadow, droneGlow as glow } from "./drone-airframe";
 
 /** Draw orders: its shadow on the ground (with the soldiers' shadows), the airframe and its grenades over the soldiers. */
 export const DRONE_ORDER = { shadow: 4.2, body: 6.4, grenade: 6.39, controller: 6.1, glow: 6.5 } as const;
@@ -180,7 +181,7 @@ function drawAirframe(out: DrawLists, cam: CameraView, e: Known<DroneEntity>, po
   place.roll = d.roll;
   place.scale = look.scale;
   anim[0] = 0;
-  anim[1] = flying(e.mode) && d.t % look.lights.every < look.lights.lit ? 1 : 0;
+  anim[1] = look.airframe ? d.power * (0.88 + 0.12 * Math.sin(d.t * 3.2)) : flying(e.mode) && d.t % look.lights.every < look.lights.lit ? 1 : 0;
   anim[2] = spinning ? d.spin : 0;
   anim[3] = 0;
   place.anim2 = NO_ANIM2;
@@ -227,6 +228,7 @@ function drawGrenades(out: DrawLists, cam: CameraView, e: Known<DroneEntity>, po
 /** Its nav lights (red left, green right) and the strobe's blink: halos, strongest at night. */
 function drawLights(ctx: ClientContext, out: DrawLists, e: Known<DroneEntity>, pose: Pose, d: DroneDraw, look: DroneLook, aloft: boolean): void {
   const night = darkness(ctx.settings.timeOfDay);
+  if (look.airframe) { airframeLights(out, pose, look, d.power, d.t, d.pitch, d.roll, night, aloft); return; }
   // By day a small LED barely shows against the sun; at night it is what shows of it.
   const strength = (0.06 + 0.94 * night * night) * Math.min(1, d.power * 1.5 + (flying(e.mode) ? 0.3 : 0));
   const c = Math.cos(pose.angle);
@@ -244,23 +246,6 @@ function drawLights(ctx: ClientContext, out: DrawLists, e: Known<DroneEntity>, p
   }
 }
 
-/** A light's halo (the drone shader's glow mode), additive (aloft: drawn last, with the airframe). */
-function glow(out: DrawLists, x: number, y: number, z: number, col: readonly [number, number, number], r: number, strength: number, core: number, aloft: boolean): void {
-  P0[0] = x;
-  P0[1] = y;
-  P0[2] = z;
-  P0[3] = 0;
-  P1[0] = 1;
-  P1[1] = 0;
-  P1[2] = 0;
-  P1[3] = strength;
-  P2[0] = col[0];
-  P2[1] = col[1];
-  P2[2] = col[2];
-  P2[3] = core;
-  out.entities.add("drone", x, y, z, 0, r, r, DRONE_ORDER.glow, P0, P1, P2, undefined, undefined, true).aloft = aloft;
-}
-
 /** Its shadow cast by the sun on the ground under it (none at night, none when it lies there: its skids'). */
 function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: Known<DroneEntity>, pose: Pose, look: DroneLook): void {
   const sun = out.sky.sunDir;
@@ -271,7 +256,7 @@ function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: Know
   // Where the shadow lies: down the sun's direction from the drone to the ground.
   const sx = pose.x - (sun[0] / sun[2]) * h;
   const sy = pose.y - (sun[1] / sun[2]) * h;
-  const r = 0.36 * look.scale * SHADOW_SCALE + h * 0.03 + 0.1;
+  const r = (look.airframe?.radius ?? 0.36) * look.scale * SHADOW_SCALE + h * 0.03 + 0.1;
   P0[0] = pose.x;
   P0[1] = pose.y;
   P0[2] = pose.z;
@@ -281,7 +266,9 @@ function drawShadow(ctx: ClientContext, out: DrawLists, cam: CameraView, e: Know
   P1[1] = look.scale * SHADOW_SCALE;
   P1[2] = ground;
   P1[3] = 0.85;
-  out.entities.add("drone", sx, sy, ground + 0.005, 0, r, r, DRONE_ORDER.shadow, P0, P1);
+  P2[0] = P2[1] = P2[2] = 0;
+  P2[3] = look.airframe?.shadow.length ?? 0;
+  out.entities.add("drone", sx, sy, ground + 0.005, 0, r, r, DRONE_ORDER.shadow, P0, P1, P2, undefined, look.airframe ? airframeShadow(look.airframe) : undefined);
   void cam;
 }
 

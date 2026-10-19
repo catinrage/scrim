@@ -4,6 +4,7 @@
  */
 import type { Scenarios } from "./common";
 import { TERRAIN_SCENARIOS } from "./terrain";
+import { ESCORT_DRONE_SCENARIOS } from "./escort-drones";
 import { AREAS_SCENARIOS } from "./areas";
 import { PISTOLS_SCENARIOS } from "./arsenal-pistols";
 import { LAUNCHERS_SCENARIOS } from "./arsenal-launchers";
@@ -102,6 +103,7 @@ const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, 
 ALL.push(HEIST_LOOKS_SCENARIOS);
 // Ground materials at play scale, close up and in rain (tools/scenarios/terrain.ts).
 ALL.push(TERRAIN_SCENARIOS);
+ALL.push(ESCORT_DRONE_SCENARIOS);
 // appended (the shader diet's pixel checks, tools/scenarios/diet.ts)
 ALL.push(DIET_SCENARIOS);
 
@@ -207,6 +209,7 @@ export function pageMapFor(name: string): string {
  * mode of a scenario staged in one — so its page is built once, not opened and reopened.
  */
 export function pageOptionsFor(name: string): string {
+  if (name in ESCORT_DRONE_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";
   return name in HEIST_LOOKS_SCENARIOS ? "mode=heist" : "";
 }

@@ -7,6 +7,8 @@
 import { ESCORT_ROLES } from "../../../sim/content/escort-drones";
 import type { ModelId } from "../model-types";
 import type { IconDef, ItemLook } from "../types";
+import { ESCORT_AIRFRAMES, ESCORT_SCALES, type DroneAirframe } from "./airframes";
+import { ESCORT_ICONS } from "./escort-icons";
 
 const CORE_ITEM_LOOKS: readonly ItemLook[] = [
   {
@@ -41,6 +43,7 @@ export const DRONE_ICONS: readonly IconDef[] = [
       "M28.2 14.6Q32 13.8 35.8 14.6L36.2 17.2Q32 19.4 27.8 17.2Z",
     ].join(""),
   },
+  ...ESCORT_ICONS,
 ];
 
 /** How a drone definition looks, flies to the eye and sounds (by its DRONES id). */
@@ -74,6 +77,8 @@ export interface DroneLook {
   };
   /** Its rotors' whine (audio/drone-loops.ts): the hover's pitch (Hz) and how much it rises flat out. */
   readonly whine: { readonly hz: number; readonly rise: number; readonly gain: number };
+  /** A manufactured airframe's own lamp layout, silhouette and powered field. Absent: the piloted quad's. */
+  readonly airframe?: DroneAirframe;
 }
 
 const CORE_DRONE_LOOK_DEFS: readonly DroneLook[] = [
@@ -94,5 +99,5 @@ const CORE_DRONE_LOOK_DEFS: readonly DroneLook[] = [
   },
 ];
 
-export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [...CORE_ITEM_LOOKS, ...ESCORT_ROLES.map(role => ({ ...CORE_ITEM_LOOKS[0]!, id: role.id, model: `${role.id}-kit`, short: role.name.replace(" Drone", ""), channel: { label: `Launching ${role.name.toLowerCase()}`, hands: "set-down" as const } }))];
-export const DRONE_LOOK_DEFS: readonly DroneLook[] = [...CORE_DRONE_LOOK_DEFS, ...ESCORT_ROLES.map(role => ({ ...CORE_DRONE_LOOK_DEFS[0]!, id: role.id, model: role.id, still: `${role.id}-still`, scale: role.role === "heavy" ? 1.65 : 1.4, whine: { hz: role.role === "heavy" ? 165 : 218, rise: 0.2, gain: 0.42 } }))];
+export const DRONE_ITEM_LOOKS: readonly ItemLook[] = [...CORE_ITEM_LOOKS, ...ESCORT_ROLES.map(role => ({ ...CORE_ITEM_LOOKS[0]!, id: role.id, model: `${role.id}-kit`, icon: role.id, short: role.name.replace(" Drone", ""), channel: { label: `Launching ${role.name.toLowerCase()}`, hands: "set-down" as const } }))];
+export const DRONE_LOOK_DEFS: readonly DroneLook[] = [...CORE_DRONE_LOOK_DEFS, ...ESCORT_ROLES.map(role => ({ ...CORE_DRONE_LOOK_DEFS[0]!, id: role.id, model: role.id, still: `${role.id}-still`, scale: ESCORT_SCALES[role.role], airframe: ESCORT_AIRFRAMES[role.role], lean: 0.018, leanMax: 0.2, whine: { hz: role.role === "heavy" ? 165 : 218, rise: 0.2, gain: 0.42 } }))];
