@@ -39,8 +39,9 @@ describe("the flashlight is an item", () => {
     // The shoulder is a worn slot of its own, appended: the face, the eyes and the arm keep their indices.
     expect(WORN_SLOTS).toEqual(["face", "eyes", "arm", "shoulder"]);
     expect([SHOULDER_SLOT, DROP_GEAR_ANY]).toEqual([3, 4]);
-    // One of each worn slot fits the equipment category.
-    expect(CATEGORIES.get("equipment").capacity).toBeGreaterThanOrEqual(WORN_SLOTS.length);
+    // One of each worn slot fits, including a category with no overall kind limit (0).
+    const capacity = CATEGORIES.get("equipment").capacity;
+    expect(capacity === 0 || capacity >= WORN_SLOTS.length).toBe(true);
   });
 
   test("in every kit that had a light: the sandbox's and the match modes', Strike's, Heist's both sides, Nightfall's survivors — not the Hollow's", () => {

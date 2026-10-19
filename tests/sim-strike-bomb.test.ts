@@ -29,7 +29,7 @@ describe("the bomb is data", () => {
     expect(BOMB_ITEM.fire).toMatchObject({ kind: "deploy", entity: "bomb", def: C4.id, time: PLANT });
     expect([C4.fuse, C4.defuse.time, C4.defuse.kit]).toEqual([FUSE, DEFUSE, KIT]);
     expect(ITEMS.get(C4.item)).toBe(BOMB_ITEM);
-    expect(CATEGORIES.get(BOMB_ITEM.category)).toMatchObject({ id: "bomb", key: "8", capacity: 1, worn: false });
+    expect(CATEGORIES.get(BOMB_ITEM.category)).toMatchObject({ id: "bomb", key: "8", capacity: 0, cycles: true, stacked: false, worn: false });
     expect(BOMB_SLOT).toBe(8);
     // It lies as the bomb entity, never as a pickup; its beeps are heard and drawn as nothing.
     expect([BOMB_ITEM.lies, liesAlone(BOMB_ITEM.id), liesAlone("ak47")]).toEqual(["bomb", true, false]);

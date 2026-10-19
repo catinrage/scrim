@@ -95,7 +95,8 @@ describe("the content registries", () => {
     expect(keys).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
     // (The worn ones have none: the equipment, and — appended — the body armour's slot.)
     expect(CATEGORIES.all.filter((c) => c.worn).map((c) => [c.id, c.key])).toEqual([["equipment", ""], ["armour", ""]]);
-    for (const c of CATEGORIES.all) expect({ id: c.id, capacity: c.capacity >= 1 }).toEqual({ id: c.id, capacity: true });
+    // Zero leaves distinct kinds unlimited; positive integral capacities bound the category.
+    for (const c of CATEGORIES.all) expect({ id: c.id, capacity: Number.isInteger(c.capacity) && c.capacity >= 0 }).toEqual({ id: c.id, capacity: true });
   });
 
   test("today's items sit in today's slots", () => {
