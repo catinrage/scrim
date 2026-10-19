@@ -8,9 +8,11 @@
  *   sun's share of the light there: none at night.
  * - mode 1, **a light's glow**: a soft halo with a hot core (additive), for its nav lights and its strobe — the model's
  *   emissive parts are a pixel or two at play zoom; the halo is what reads, and blooms, at night.
+ * - mode 2, **a powered field**: a thin segmented ring rotating around an emitter, additive at its own height.
  *
  * uP[0]: the drone's x, y, height (its airframe), yaw (mode 0); uP[1]: mode, the drawn scale (mode 0), the ground's
- * height (mode 0), strength; uP[2]: the glow's colour (mode 1), its core's share.
+ * height (mode 0), strength; uP[2]: the glow's colour, core share (mode 1) or segment count (mode 2).
+ * In shadow mode uP[2].w > 0 selects that many uExtra ellipses (x/y centre, half extents); zero keeps the quad.
  */
 import { ENTITY_PRELUDE } from "./entity-common";
 import { ARM, ROTOR_R } from "../../client/looks/drone/models";
@@ -47,8 +49,20 @@ void main() {
     vec2 q = vec2(c * Q.x + s * Q.y, -s * Q.x + c * Q.y) / sc;
     // The sun's penumbra at its height, a little tighter than a true sun's (so a small drone's shadow keeps its shape).
     float blur = (0.012 + h / L.z * max(uSunCol.w, 0.004) * 0.5) / sc;
-    vec2 d = quadShape(q);
-    float cov = max(1.0 - smoothstep(-blur, blur, d.x), (1.0 - smoothstep(-blur, blur, d.y)) * 0.38);
+    float cov;
+    if (uP[2].w > 0.5) {
+      float d = 10.0;
+      for (int i = 0; i < 8 + LOOP_ZERO; i++) {
+        if (i >= int(uP[2].w)) break;
+        vec4 part = uExtra[i];
+        vec2 radii = max(part.zw, vec2(0.001));
+        d = min(d, (length((q - part.xy) / radii) - 1.0) * min(radii.x, radii.y));
+      }
+      cov = 1.0 - smoothstep(-blur, blur, d);
+    } else {
+      vec2 d = quadShape(q);
+      cov = max(1.0 - smoothstep(-blur, blur, d.x), (1.0 - smoothstep(-blur, blur, d.y)) * 0.38);
+    }
     if (cov < 0.004) discard;
     if (abs(groundAt(vWorld) - g) > 0.2) discard;
     vec3 fp = vec3(vWorld, g);
@@ -64,6 +78,15 @@ void main() {
   // A light's glow: a wide soft halo and a hot core.
   float r = length(vLocal) / max(uHalf.x, 1e-4);
   if (r > 1.0) discard;
+  if (uP[1].x > 1.5) {
+    float band = (r - 0.78) * 75.0;
+    float angle = atan(vLocal.y, vLocal.x) / TAU;
+    float phase = fract(angle * uP[2].w - TIME * 0.28);
+    float segments = smoothstep(0.04, 0.12, phase) * (1.0 - smoothstep(0.78, 0.94, phase));
+    float ring = exp(-band * band) * segments;
+    outColor = vec4(uP[2].rgb * ring * uP[1].w, 0.0);
+    return;
+  }
   float halo = exp(-r * r * 6.0) * (1.0 - r);
   float core = exp(-r * r * 90.0);
   vec3 col = uP[2].rgb * (halo + core * uP[2].w) * uP[1].w;

@@ -25,6 +25,7 @@ import { SHIELD_MODELS } from "./melee/shield-model";
 import { LASER_COLOUR_MODELS, LASER_MODELS } from "./laser/model";
 import { LASER_COLOUR_MATERIALS } from "./laser/colours";
 import { DRONE_MODELS } from "./drone/models";
+import { ESCORT_MATERIALS } from "./drone/escort-materials";
 import { VEHICLE_MODELS } from "./vehicles/models";
 import { FIRE_GAS_MODELS } from "./fire-gas/models";
 import { TASER_MODELS } from "./taser/model";
@@ -119,6 +120,8 @@ MODELS.add(...BATON_MODELS);
 // appended (the owner's ask: the laser rifle in its beam's colour, a model a colour — client/looks/laser/colours.ts)
 MATERIALS.add(...LASER_COLOUR_MATERIALS);
 MODELS.add(...LASER_COLOUR_MODELS);
+// Autonomous drone airframes (the models keep their existing rows in the drone family).
+MATERIALS.add(...ESCORT_MATERIALS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;
