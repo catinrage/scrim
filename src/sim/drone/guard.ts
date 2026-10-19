@@ -28,5 +28,8 @@ export function guardedBlow(ctx: SimContext, victim: Soldier, info: DamageInfo):
   const amount = Math.min(chosen.hp, Math.floor(info.damage * DRONES.get(chosen.def).escort!.shield!));
   if (amount <= 0) return info;
   const spent = applyDamage(ctx, chosen.id, { ...info, damage: amount, type: "shock", x: chosen.x, y: chosen.y, z: chosen.z });
-  return spent > 0 ? { ...info, damage: Math.max(0, info.damage - Math.min(amount, spent)) } : info;
+  const absorbed = Math.min(amount, spent);
+  if (absorbed <= 0) return info;
+  ctx.emit("shieldAbsorb", { droneId: chosen.id, soldierId: victim.id, damage: absorbed, angle: info.angle, x: victim.x, y: victim.y, z: victim.lift + 1 });
+  return { ...info, damage: Math.max(0, info.damage - absorbed) };
 }

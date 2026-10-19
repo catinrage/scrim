@@ -76,14 +76,15 @@ export function firesDirect(def: ItemDef, m: Readonly<MountState>): boolean {
 
 /**
  * One tick of mount `index` of building `e`, its trigger pulled (`pull`) or not, aimed through `aimZ` m up at its
- * aim's distance (null: chest to chest). True when it fired this tick.
+ * aim's distance (null: chest to chest). `reloads`: this brain reloads magazines itself, even with infinite reserves.
+ * True when it fired this tick.
  */
-export function stepGun(ctx: SimContext, e: CrewedEntity, mount: MountDef, index: number, pull: boolean, aimZ: number | null): boolean {
+export function stepGun(ctx: SimContext, e: CrewedEntity, mount: MountDef, index: number, pull: boolean, aimZ: number | null, reloads = false): boolean {
   const m = e.mounts[index]!;
   const def = ITEMS.get(m.item.def);
   const ammo = def.ammo;
   // Under infinite ammo its belt never ends (nobody's hands reload it; one that refills by itself does so anyway).
-  if (ammo && !ammo.regen && ctx.state.rules.infiniteAmmo && m.item.mag < ammo.magazine) m.item.mag = ammo.magazine;
+  if (!reloads && ammo && !ammo.regen && ctx.state.rules.infiniteAmmo && m.item.mag < ammo.magazine) m.item.mag = ammo.magazine;
   const cycling = m.fireCooldown > 0;
   m.fireCooldown -= TICK_DT;
   m.drawTimer = Math.max(0, m.drawTimer - TICK_DT);

@@ -7,5 +7,6 @@
 import type { SystemFactory } from "../system";
 import { droneViewSystem } from "./drone-view";
 import { droneEffectsSystem } from "./effects-drone";
+import { droneShieldFeedback } from "./drone-shield-feedback";
 
-export const DRONE_SYSTEMS: readonly SystemFactory[] = [droneViewSystem, droneEffectsSystem];
+export const DRONE_SYSTEMS: readonly SystemFactory[] = [droneViewSystem, droneEffectsSystem, droneShieldFeedback];
