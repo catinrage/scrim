@@ -1,13 +1,13 @@
 /** A mint treatment filament, two winding wisps and travelling motes join the real server-selected endpoints. */
-import {DRONES} from '../../sim/content';
-import type {DroneEntity} from '../../sim/drone/types';
-import type {Known} from '../../sim/known';
-import {chestHeight} from '../../sim/stance';
-import type {DrawLists} from '../frame-builder';
-import type {Pose} from '../interpolate';
-import {seenByLocal} from '../seen';
-import type {ClientContext,FrameInfo} from '../system';
-import {droneGlow} from './drone-airframe';
+import {DRONES} from "../../sim/content";
+import type {DroneEntity} from "../../sim/drone/types";
+import type {Known} from "../../sim/known";
+import {chestHeight} from "../../sim/stance";
+import type {DrawLists} from "../frame-builder";
+import type {Pose} from "../interpolate";
+import {seenByLocal} from "../seen";
+import type {ClientContext,FrameInfo} from "../system";
+import {droneGlow} from "./drone-airframe";
 
 export const MEDIC_LINK_ORDER=6.42;
 const MINT=[.13,2.4,.62]as const;
@@ -32,7 +32,7 @@ function sample(t:number,time:number,lane:number,out:Point):Point{
 }
 
 export function drawMedicLink(ctx:ClientContext,frame:FrameInfo,e:Known<DroneEntity>,pose:Pose,out:DrawLists):void{
- if(e.mode!=='fly'||e.healTarget===undefined||!DRONES.get(e.def).escort?.heal)return;
+ if(e.mode!=="fly"||e.healTarget===undefined||!DRONES.get(e.def).escort?.heal)return;
  const patient=ctx.sim.soldier(e.healTarget);
  if(!patient?.alive||patient.hidden||!seenByLocal(ctx,patient))return;
  frame.interp.pose(patient.id,patient.x,patient.y,patient.crouch,patient.aim,frame.alpha,patientPose);
