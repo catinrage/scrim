@@ -31,7 +31,6 @@ import {
   lastFallback,
   nextOnBelt,
   NO_ITEM,
-  onBelt,
   owns,
   pickOf,
   type ItemInstance,
@@ -140,7 +139,7 @@ export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void
   // 0: the hands put away what they hold (before a key of the same tick, which takes something up again).
   if (pressedNow(cmd.buttons, s.buttons, BUTTON.Holster)) holster(ctx, s);
   const inHand = held(s);
-  if (inHand && cmd.slot === categoryIndex(inHand.def) && onBelt(inHand.def) && owns(s, cmd.slot, rules)) {
+  if (inHand && cmd.slot === categoryIndex(inHand.def) && categoryOf(inHand.def).cycles && owns(s, cmd.slot, rules)) {
     const next = nextOnBelt(s, inHand, rules);
     if (next) equip(ctx, s, next, inHand);
   } else if (cmd.slot >= 0) {

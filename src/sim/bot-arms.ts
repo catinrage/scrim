@@ -5,7 +5,8 @@
  * data — and the weapon choice over everything a bot carries: the best gun it
  * can use at the distance, with today's hysteresis, raised through
  * `Command.item` (sim/bots.ts). With today's kit (a primary, a sidearm, a
- * knife) it is exactly the old primary / sidearm / knife rule.
+ * knife) it is exactly the old primary / sidearm / knife rule. An extra melee
+ * weapon takes priority over the category's tagged backup knife.
  */
 import { CATEGORIES, ITEMS } from "./content";
 import { BEST, carried, inCategory, pairOf, type ItemInstance } from "./items/inventory";
@@ -31,13 +32,14 @@ export function strikeReach(def: ItemDef, hints: BotHints): number {
 /**
  * A bot's weapons: what it carries whose hints say "fight" — its guns it can
  * use (rounds to fire, or infinite ammo), best first (the primary, a heavy
- * weapon, the sidearm: the inventory's BEST order), and its first blade (one
+ * weapon, the sidearm: the inventory's BEST order), and its blade (an extra
+ * melee weapon before the backup knife; one
  * that runs on fuel — a chainsaw — only with fuel in its tank or to refill it).
  */
 export interface Armoury {
   readonly guns: readonly ItemInstance[];
   readonly blade: ItemInstance | null;
-  /** A blade it charges with (its hints' `charge`: a chainsaw), if its first blade is one — and its tank is not dry (B4). */
+  /** A blade it charges with (its hints' `charge`: a chainsaw), when the preferred blade supports it and its tank is not dry (B4). */
   readonly charger: ItemInstance | null;
   /** When a gun of its own is in hand (usable or not), how many of `guns` rank above it; else -1. */
   readonly inHand: number;
@@ -58,7 +60,10 @@ export function armoury(s: Soldier, rules: SimRules): Armoury {
       if (def.bot?.role !== "fight" || (def.shield && !pairOf(s, def))) continue;
       if (def.fire?.kind === "melee") {
         // (A blade that runs on fuel, dry with none to refill it, is no weapon.)
-        if (usable(it, def, rules)) blade ??= it;
+        const old = blade ? ITEMS.get(blade.def) : null;
+        const backupTag = old ? CATEGORIES.get(old.category).reserveTag : undefined;
+        const replacesBackup = old !== null && backupTag !== undefined && old.tags.includes(backupTag) && !def.tags.includes(backupTag);
+        if (usable(it, def, rules) && (!blade || replacesBackup)) blade = it;
         continue;
       }
       // A stunning item (a taser) is taken up for its stun alone (sim/bot-stun.ts), never as a gun.

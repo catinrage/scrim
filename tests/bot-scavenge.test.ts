@@ -53,6 +53,17 @@ describe("bots upgrade loose weapons", () => {
     runTicks(sim, 128);
     expect(bot.items.some((i) => i.def === "ak47")).toBe(true);
   });
+  test("melee upgrades compare against the extra weapon and keep the backup knife", () => {
+    const { sim, bot, drop } = scene();
+    arm(sim, bot, "chainsaw");
+    drop.item = newItem(sim.state, "machete");
+    expect(upgrades(bot, drop)).toBe(false);
+    bot.items = bot.items.filter(i => i.def !== "chainsaw");
+    expect(upgrades(bot, drop)).toBe(true);
+    runTicks(sim, 64 * 3);
+    expect(bot.items.some(i => i.def === "knife")).toBe(true);
+    expect(bot.items.some(i => i.def === "machete")).toBe(true);
+  });
   test("bots fight with the lightning staff and Sunlance from the expanded pool", () => {
     for (const weapon of ["stormcaller-staff", "sunlance"]) {
       const sim = rangeSim({ rules: { botsAi: true, botsFire: true, fogOfWar: false } });

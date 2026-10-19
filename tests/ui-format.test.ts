@@ -181,6 +181,23 @@ describe("HUD view model", () => {
     expect([m.throws, m.nextKey, m.slot]).toEqual([true, "4", 3]);
   });
 
+  test("the melee row appears for a second weapon, keeps fuel ammo, and disappears with just the knife", () => {
+    const sim = rangeSim({ rules: { infiniteAmmo: true } });
+    const s = addAt(sim, 5, 4);
+    holdSlot(s, 2);
+    expect(hudModel(s, sim.rules).nextKey).toBeNull();
+    const saw = armWith(sim.state, s, "chainsaw");
+    saw.mag = 17;
+    const m = hudModel(s, sim.rules);
+    expect(m).toMatchObject({ nextKey: "3", hasAmmo: true, mag: 17 });
+    expect(m.belts.find(b => b.index === 2)?.chips.map(c => [c.kind, c.count, c.selected]))
+      .toEqual([["knife", 1, false], ["chainsaw", 1, true]]);
+    s.items = s.items.filter(it => it.uid !== saw.uid);
+    holdSlot(s, 2);
+    expect(hudModel(s, sim.rules).belts.some(b => b.index === 2)).toBe(false);
+    expect(hudModel(s, sim.rules).nextKey).toBeNull();
+  });
+
   test("the heat bar: only for what overheats, its heat as it is, and the overheat (with its hint); a cell's magazine shows", () => {
     const sim = rangeSim();
     const s = addAt(sim, 5, 4);

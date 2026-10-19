@@ -52,12 +52,16 @@ export interface CategoryDef {
   readonly index: number;
   /** The key that selects it: "1".."7", "" when worn. */
   readonly key: string;
-  /** Distinct item kinds carried in it (a full category swaps: the old one drops, as a pickup does today). */
+  /** Distinct item kinds carried in it; 0 has no category limit. A full category swaps the selected item. */
   readonly capacity: number;
   /** Its key again moves to the next kind in it (today's HE → flash → smoke). */
   readonly cycles: boolean;
   /** Worn, not held (equipment). */
   readonly worn: boolean;
+  /** A cycling category stacks its item counts by default. False lets several independent weapons cycle. */
+  readonly stacked?: boolean;
+  /** One additional pocket for an item bearing this tag, independent of the ordinary capacity. */
+  readonly reserveTag?: string;
 }
 
 // -------------------------------------------------------- the definition
