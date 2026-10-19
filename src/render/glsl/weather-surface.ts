@@ -114,6 +114,10 @@ vec3 wetness(bool top, int floorMat, int wallMat, bool solid) {
     if (floorMat == ${FLOOR.planks}) return vec3(0.42, 0.6, 0.55);
     // Gravel drains like earth: darker, little film, few puddles.
     if (floorMat == ${FLOOR.gravel}) return vec3(0.48, 0.45, 0.4);
+    if (floorMat == ${FLOOR.grass}) return vec3(0.28, 0.35, 0.22);
+    if (floorMat == ${FLOOR.mud}) return vec3(0.38, 0.9, 1.4);
+    if (floorMat == ${FLOOR.metal}) return vec3(0.1, 1.0, 0.6);
+    if (floorMat == ${FLOOR.brick}) return vec3(0.42, 0.75, 0.65);
     return vec3(0.33, 0.95, 1.0);
   }
   if (wallMat == ${WALL.metal}) return vec3(0.1, 1.0, 0.35);

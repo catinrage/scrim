@@ -3,6 +3,7 @@
  * this file only merges them (scenario names must be unique).
  */
 import type { Scenarios } from "./common";
+import { TERRAIN_SCENARIOS } from "./terrain";
 import { AREAS_SCENARIOS } from "./areas";
 import { PISTOLS_SCENARIOS } from "./arsenal-pistols";
 import { LAUNCHERS_SCENARIOS } from "./arsenal-launchers";
@@ -99,6 +100,8 @@ const ALL = [CORE_SCENARIOS, WORLD_SCENARIOS, SIM_SCENARIOS, SOLDIER_SCENARIOS, 
 
 // appended (Heist: the thief and the guard, tools/scenarios/heist-looks.ts)
 ALL.push(HEIST_LOOKS_SCENARIOS);
+// Ground materials at play scale, close up and in rain (tools/scenarios/terrain.ts).
+ALL.push(TERRAIN_SCENARIOS);
 // appended (the shader diet's pixel checks, tools/scenarios/diet.ts)
 ALL.push(DIET_SCENARIOS);
 
@@ -182,6 +185,7 @@ export const SCENARIOS: Scenarios = merge();
  * for its own. A scenario may still `reopen` on another map.
  */
 export function pageMapFor(name: string): string {
+  if (name in TERRAIN_SCENARIOS) return "doghouse";
   // Heist's world pieces stand on the test annex (src/maps/test-annex.ts).
   if (name in HEIST_WORLD_SCENARIOS) return "test-annex";
   // Heist's characters stand on its test map (src/maps/heist-test.ts).
@@ -203,5 +207,6 @@ export function pageMapFor(name: string): string {
  * mode of a scenario staged in one — so its page is built once, not opened and reopened.
  */
 export function pageOptionsFor(name: string): string {
+  if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";
   return name in HEIST_LOOKS_SCENARIOS ? "mode=heist" : "";
 }

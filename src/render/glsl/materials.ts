@@ -25,6 +25,7 @@ import { FLOOR, SOLID, SOLID_HEIGHT, TILE_FLAG, WALL } from "../../sim/map-types
 import { SCENE_PART } from "./scene-parts";
 import { FLOOR_MATERIALS } from "./materials-floor";
 import { GROUND_MATERIALS } from "./materials-ground";
+import { TERRAIN_MATERIALS } from "./materials-terrain";
 import { ROCK_MATERIALS } from "./materials-rock";
 import { TOP_MATERIALS } from "./materials-top";
 import { WALL_MATERIALS } from "./materials-wall";
@@ -49,6 +50,10 @@ export const MATERIAL_IDS = /* glsl */ `
 #define WALL_HEDGE ${WALL.hedge}
 #define FLOOR_CONCRETE ${FLOOR.concrete}
 #define FLOOR_GRAVEL ${FLOOR.gravel}
+#define FLOOR_GRASS ${FLOOR.grass}
+#define FLOOR_MUD ${FLOOR.mud}
+#define FLOOR_METAL ${FLOOR.metal}
+#define FLOOR_BRICK ${FLOOR.brick}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
 #define FLAG_CRACKS ${TILE_FLAG.Cracks}
 #define FLAG_TRIM ${TILE_FLAG.Trim}
@@ -111,23 +116,27 @@ vec3 vnoiseD(vec2 p) {
 
 ${FLOOR_MATERIALS}
 ${GROUND_MATERIALS}
+${TERRAIN_MATERIALS}
 ${WALL_MATERIALS}
 ${TOP_MATERIALS}
 ${ROCK_MATERIALS}
 
 // ----------------------------------------------------------------- floors ---
 
-/** Distance from p to the nearest neighbouring open tile of floor material \`mat\` (capped at 1). */
-float distToFloor(vec2 p, ivec2 t, int mat) {
+/** Nearest neighbouring sand and different open floor (metres, capped at 1), in one set of tile reads. */
+vec2 floorBorders(vec2 p, ivec2 t, int mat) {
   vec2 f = p - vec2(t);
-  float d = 1.0;
+  vec2 d = vec2(1.0);
   for (int dy = -1; dy <= 1 + LOOP_ZERO; dy++) {
     for (int dx = -1; dx <= 1 + LOOP_ZERO; dx++) {
       if (dx == 0 && dy == 0) continue;
-      if (openFloorAt(t + ivec2(dx, dy)) != mat) continue;
+      int other = openFloorAt(t + ivec2(dx, dy));
+      if (other < 0 || (other != FLOOR_SAND && other == mat)) continue;
       vec2 lo = vec2(float(dx), float(dy));
       vec2 q = max(lo - f, f - lo - 1.0);
-      d = min(d, length(max(q, 0.0)));
+      float gap = length(max(q, 0.0));
+      if (other == FLOOR_SAND) d.x = min(d.x, gap);
+      if (other != mat) d.y = min(d.y, gap);
     }
   }
   return d;
@@ -161,6 +170,22 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
 #if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_GRAVEL)
       m = gravelMat(p);
 #endif
+    } else if (mat == FLOOR_GRASS) {
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_GRASS)
+      m = grassMat(p);
+#endif
+    } else if (mat == FLOOR_MUD) {
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_MUD)
+      m = mudMat(p);
+#endif
+    } else if (mat == FLOOR_METAL) {
+#if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_METAL)
+      m = metalFloorMat(p);
+#endif
+    } else if (mat == FLOOR_BRICK) {
+#if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_BRICK)
+      m = brickMat(p);
+#endif
     } else {
 #if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_PAVING) || !defined(NO_FLOOR_STONE))
       bool setts = mat == FLOOR_STONE;
@@ -172,7 +197,14 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
 #endif
     // Sand drifts over the edges from sandy neighbours, and gathers at wall bases.
     float jag = (vnoise(p * 3.5) - 0.5) * 0.4 + (vnoise(p * 14.0) - 0.5) * 0.12;
-    sand = 1.0 - smoothstep(0.0, 0.42, distToFloor(p, t, FLOOR_SAND) + jag);
+    vec2 border = floorBorders(p, t, mat);
+    // Turf and mud meet in a narrow, irregular strip of bare soil; hard floors keep their cut edges.
+    if (mat == FLOOR_GRASS || mat == FLOOR_MUD) {
+      float soil = 1.0 - smoothstep(0.0, 0.2, border.y + jag * 0.5);
+      m.albedo = mix(m.albedo, vec3(0.24, 0.17, 0.085), soil * 0.8);
+      m.n = normalize(mix(m.n, UP, soil * 0.7));
+    }
+    sand = 1.0 - smoothstep(0.0, 0.42, border.x + jag);
     sand = max(sand, (1.0 - smoothstep(0.0, 0.28, wallD + jag * 0.6)) * 0.75);
   }
   if (sand > 0.01) {

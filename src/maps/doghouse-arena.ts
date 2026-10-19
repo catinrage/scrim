@@ -2,6 +2,7 @@
 import { rect, type MapBuilder } from "./builder";
 import { doghouseDetails } from "./doghouse-details";
 import { doghouseClutter } from "./doghouse-clutter";
+import { doghouseTerrain } from "./doghouse-terrain";
 
 export function doghouseArena(b: MapBuilder, shift: number): void {
   const box = (x: number, y: number, w: number, h: number) => rect(x, y + shift, w, h);
@@ -31,4 +32,5 @@ export function doghouseArena(b: MapBuilder, shift: number): void {
   zone("callout", 56, 36, 0, { name: "Doghouse entry 1", team: 1, w: 6, h: 20 });
   zone("callout", 31.5, 36.5, 0, { name: "Doghouse arena", w: 57, h: 37 });
   doghouseClutter(b, shift);
+  doghouseTerrain(b, shift);
 }

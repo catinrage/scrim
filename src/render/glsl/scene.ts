@@ -112,7 +112,7 @@ int scenePart(Hit h) {
     return works ? PART_WORKS : PART_MASONRY;
   }
   int f = h.ti.floorMat;
-  bool ground = f == FLOOR_SAND || f == FLOOR_EARTH || f == FLOOR_PLANKS || f == FLOOR_CONCRETE || f == FLOOR_GRAVEL;
+  bool ground = f == FLOOR_SAND || f == FLOOR_EARTH || f == FLOOR_PLANKS || f == FLOOR_CONCRETE || f == FLOOR_GRAVEL || f == FLOOR_GRASS || f == FLOOR_MUD;
   return ground ? PART_GROUND : PART_PAVED;
 }
 

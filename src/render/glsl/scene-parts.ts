@@ -6,9 +6,9 @@
  * a ray cast per part (a few per cent of the pass).
  */
 export const SCENE_PART = {
-  /** Open floors of sand, earth, planks, concrete and gravel. */
+  /** Open floors of sand, earth, planks, concrete, gravel, grass and mud. */
   ground: 0,
-  /** Open floors of asphalt and paving (slabs, setts): every other floor. */
+  /** Open floors of asphalt, paving (slabs, setts), metal and brick: every other floor. */
   paved: 1,
   /** Stone buildings: sandstone and plaster faces, roofs and wall tops. */
   masonry: 2,
