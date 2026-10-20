@@ -75,7 +75,7 @@ test("a shield absorbs part of a blow using its own finite health, and shields n
  runTicks(sim, 1);
  const hit = (damage: number) => applyDamage(sim, s.id, { attackerId: enemy.id, source: "carbine", type: "bullet", damage, angle: 0, x: s.x, y: s.y, z: 1, penetration: 0, byId: enemy.id, fromAbove: false });
  hit(20);
- expect(s.hp).toBe(92); expect(shield.hp).toBe(78);
+ expect(s.hp).toBe(92); expect(shield.hp).toBe(shield.maxHp - 12);
  shield.hp = 2;
  hit(20);
  expect(s.hp).toBe(74); expect(shield.hp).toBe(0);
@@ -94,7 +94,7 @@ test("support belongs to the owner in free-for-all: a same-team stranger remains
  const s = addAt(sim, 20, 15); const stranger = addAt(sim, 22, 15);
  const shield = up(sim, s, "shield-drone"); runTicks(sim, 1);
  applyDamage(sim, s.id, { attackerId: stranger.id, source: "carbine", type: "bullet", damage: 20, angle: 0, x: s.x, y: s.y, z: 1, penetration: 0, byId: stranger.id, fromAbove: false });
- expect(s.hp).toBe(92); expect(shield.hp).toBe(78);
+ expect(s.hp).toBe(92); expect(shield.hp).toBe(shield.maxHp - 12);
  applyDamage(sim, stranger.id, { attackerId: s.id, source: "carbine", type: "bullet", damage: 20, angle: 0, x: stranger.x, y: stranger.y, z: 1, penetration: 0, byId: s.id, fromAbove: false });
- expect(stranger.hp).toBe(80); expect(shield.hp).toBe(78);
+ expect(stranger.hp).toBe(80); expect(shield.hp).toBe(shield.maxHp - 12);
 });

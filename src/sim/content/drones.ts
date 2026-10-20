@@ -7,8 +7,7 @@
  * little lag (it leans into each push); 75 s of battery; its radio reaches 60 m from its pilot in the open, a fifth
  * less for each wall between them, and half a second beyond it the link is lost and it falls. It carries four HE
  * grenades on an impact fuze (the HE's blast; the sandbox's No reloads: never spent); its camera spots every enemy within 55° of straight down (up to 24 m
- * out) that no roof or canopy hides, for its pilot's team, twice a second. 40 hit points in a disc of 0.36 m: a
- * rifle round or two brings it down.
+ * out) that no roof or canopy hides, for its pilot's team, twice a second. 80 hit points in a disc of 0.36 m.
  *
  * The kit: a deployable (key 6) — Fire held 0.9 s sets the quad down in front of the soldier (under open sky), who
  * kneels over its controller and flies it at once; the drone flies home when let go (E) and lands where it rose from —
@@ -42,7 +41,7 @@ export const QUAD: DroneDef = {
   range: 60,
   wallLoss: 0.2,
   lostAfter: 0.5,
-  hp: 40,
+  hp: 80,
   radius: 0.36,
   band: 0.14,
   profile: "drone",

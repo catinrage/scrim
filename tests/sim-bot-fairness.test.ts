@@ -313,7 +313,7 @@ describe("B5: a drone is shot at only when seen", () => {
   }
   const QUAD = DRONES.get("quad");
 
-  /** Run `secs`; how many rounds the bot fired at ticks it thought without the drone in its sight, and with. */
+  /** Run up to `secs` while the drone lives; rounds fired without it in sight, and with. */
   function watch(t: ReturnType<typeof under>, secs: number) {
     const { sim, pilot, e, b } = t;
     let unseen = 0;
@@ -321,6 +321,8 @@ describe("B5: a drone is shot at only when seen", () => {
     let sawIt = false;
     let sawLast = false;
     for (let i = 0; i < ticks(secs); i++) {
+      // Once it is destroyed, the bot may fairly engage its pilot: those shots are not aimed at this drone.
+      if (e.hp <= 0) break;
       // What the bot sees as it thinks: the state before the step.
       const sees = canSeePoint(sim, b, e.x, e.y, e.z);
       sawIt ||= sees;

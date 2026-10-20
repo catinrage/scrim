@@ -24,7 +24,7 @@ test("real absorbed damage flashes a cyan cage around the player and pulses the 
   const { h, sim, me, fx, draw, e } = scene(); expect(draw()).toHaveLength(0);
   applyDamage(sim, me.id, { attackerId: -1, byId: -1, source: "world", type: "bullet", damage: 20, penetration: 0, angle: 0, x: 30, y: 20, z: 1, fromAbove: false });
   h.step();
-  expect(me.hp).toBe(92); expect(e.hp).toBe(78);
+  expect(me.hp).toBe(92); expect(e.hp).toBe(e.maxHp - 12);
   const impact = draw(); expect(impact.length).toBeGreaterThan(90);
   expect(impact.every(e => e.additive && e.params[10]! > e.params[8]!)).toBe(true);
   expect(impact.some(e => e.z > 4 && e.x < 28)).toBe(true);

@@ -4,11 +4,11 @@ import type { ItemDef } from "../items/types";
 import type { MountDef } from "../seats/types";
 
 export const ESCORT_ROLES = [
-  { id: "assault-drone", name: "Assault Drone", role: "assault", speed: 10, hp: 55, range: 22, weapon: "carbine", aimDelay: 0.25, turn: 4.5 },
-  { id: "heavy-drone", name: "Heavy Drone", role: "heavy", speed: 7, hp: 90, range: 26, weapon: "m249", aimDelay: 0.4, turn: 2.8 },
-  { id: "medic-drone", name: "Medic Drone", role: "medic", speed: 10, hp: 50, range: 6, heal: 6, healDelay: 1.5 },
-  { id: "scout-drone", name: "Scout Drone", role: "scout", speed: 13, hp: 35, range: 30, scout: true },
-  { id: "shield-drone", name: "Shield Drone", role: "shield", speed: 9, hp: 90, range: 6, shield: 0.6 },
+  { id: "assault-drone", name: "Assault Drone", role: "assault", speed: 10, hp: 110, range: 22, weapon: "carbine", aimDelay: 0.25, turn: 4.5 },
+  { id: "heavy-drone", name: "Heavy Drone", role: "heavy", speed: 7, hp: 180, range: 26, weapon: "m249", aimDelay: 0.4, turn: 2.8 },
+  { id: "medic-drone", name: "Medic Drone", role: "medic", speed: 10, hp: 100, range: 6, heal: 6, healDelay: 1.5 },
+  { id: "scout-drone", name: "Scout Drone", role: "scout", speed: 13, hp: 70, range: 30, scout: true },
+  { id: "shield-drone", name: "Shield Drone", role: "shield", speed: 9, hp: 360, range: 6, shield: 0.6 },
 ] as const;
 
 export function escortDefs(base: DroneDef): DroneDef[] {
