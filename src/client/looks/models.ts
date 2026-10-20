@@ -43,6 +43,7 @@ import { CTF_MATERIALS, CTF_MODELS } from "./ctf/models";
 import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS, POWER_TORCH_MODELS } from "./equipment/flashlight";
 import { BATON_MATERIALS, BATON_MODELS } from "./melee/baton";
+import { HAMMER_MODEL } from "./melee/hammer";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
@@ -122,6 +123,7 @@ MATERIALS.add(...LASER_COLOUR_MATERIALS);
 MODELS.add(...LASER_COLOUR_MODELS);
 // Autonomous drone airframes (the models keep their existing rows in the drone family).
 MATERIALS.add(...ESCORT_MATERIALS);
+MODELS.add(HAMMER_MODEL);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

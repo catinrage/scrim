@@ -38,6 +38,7 @@ import { ARSENAL_AMMO, ARSENAL_ITEMS, LAUNCHER_PROJECTILES } from "./arsenal";
 import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { BATON, MELEE_AMMO, MELEE_ITEMS } from "./melee";
+import { CONCUSSED, HAMMER } from "./hammer";
 import { LASER_AMMO, LASER_ITEMS } from "./laser";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
@@ -259,6 +260,9 @@ ITEMS.add(BATON);
 
 ACTORS.add(...DEADWATCH_ACTORS);
 PROFILES.add(...DEADWATCH_PROFILES);
+// appended (the owner's hammer: physical damage or a one-second contact stun)
+ITEMS.add(HAMMER);
+STATUSES.add(CONCUSSED);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

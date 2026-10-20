@@ -284,6 +284,8 @@ export interface MeleeAction {
   // appended (a blade that drinks: sim/melee/leech.ts)
   /** The share (0..1) of the health its blow takes from a body that its wielder gets back, through the heal path. */
   readonly leech?: number;
+  /** A status carried by the contact itself, even when it deals no damage. A facing shield stops it. */
+  readonly status?: { readonly id: StatusId; readonly hold: number };
 }
 
 /** Pin, hold to aim, let go to throw (sim/items/throw.ts). */

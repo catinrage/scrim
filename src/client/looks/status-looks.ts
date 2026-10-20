@@ -256,6 +256,7 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
   // Cuffed: caught — the cuffs are drawn on the body (client/renderers/cuffs.ts), down on its knees with its wrists
   // behind its back (the rig's bound pose).
   { id: "cuffed", icon: "status-cuffed", label: "Cuffed", color: "#ffb648", hud: true, body: { kind: "bound", amount: 1 } },
+  { id: "concussed", icon: "status-dazed", label: "Stunned", color: "#e0c96c", hud: true, body: { kind: "wobble", amount: 0.13 } },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
