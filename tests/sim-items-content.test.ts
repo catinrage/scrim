@@ -83,6 +83,7 @@ describe("the content registries", () => {
       // The owner's asks: the high-power torch, the baton.
       "power-torch",
       "baton",
+      "hammer",
     ]);
   });
 

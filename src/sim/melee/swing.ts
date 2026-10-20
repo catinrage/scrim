@@ -140,7 +140,7 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     fromAbove: false,
   });
   if (action.leech !== undefined) drink(ctx, w, def, action.leech, t, Math.min(dealt, had), x, y, z);
-  if (t.kind !== "soldier" || (action.daze === undefined && action.push === undefined)) return;
+  if (t.kind !== "soldier" || (action.daze === undefined && action.push === undefined && action.status === undefined)) return;
   const s = ctx.world.soldier(t.id);
   if (!s || !s.alive) return;
   // A shove moves a shield and its bearer all the same; a daze does not get through the plate.
@@ -151,6 +151,9 @@ function strike(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, 
     s.vy += smath.sin(angle) * push;
   }
   if (action.daze !== undefined && !shieldCovers(s, angle, z)) applyStatus(ctx, s, "dazed", action.daze, { source: def.id, by: w.id });
+  if (action.status !== undefined && !shieldCovers(s, angle, z)) {
+    applyStatus(ctx, s, action.status.id, 1, { source: def.id, by: w.id, hold: action.status.hold });
+  }
 }
 
 /** Where a blade held at `height` standing strikes this body (m): as high as it would be held at the body's stance. */

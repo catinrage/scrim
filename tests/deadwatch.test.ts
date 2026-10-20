@@ -31,6 +31,12 @@ function kill(h: Hosted, s: Soldier) { s.hp=0; killSoldier(h.sim,s,{attackerId:s
 function advance(h: Hosted, ticks = 16) { run(h.sim,ticks); expect(h.reports.filter(r=>r.level==='error')).toEqual([]); }
 
 describe("Deadwatch's shipped custom game", () => {
+ test("the starting shop sells the Hammer using the buyer's own salvage", async () => {
+  const h=await match(), p=h.sim.soldier(state(h).owner)!;
+  act(h,'buy','hammer'); advance(h);
+  expect(p.items.some(item=>item.def==='hammer')).toBe(true);
+  expect(build(h).balance).toBe(0);
+ });
  test("the bundled source matches its public SDK source", async () => { expect(await Bun.file(`${import.meta.dir}/../src/custom-games/scripts.gen.ts`).text()).toBe(await makeCustomGames()); });
  test("all eight breach markers survive map authoring and connect to the depot", () => {
   const m=parseMap(QUARANTINE);expect(m.spawns.filter(s=>s.team===1)).toHaveLength(8);expect(m.spawns.filter(s=>s.team===0)).toHaveLength(1);
