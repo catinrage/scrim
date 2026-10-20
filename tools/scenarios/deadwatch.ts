@@ -1,6 +1,10 @@
 /** Results must own the pointer across the panel, then release it when the squad retries. */
 import {run,type Scenarios} from './common';
 export const DEADWATCH_SCENARIOS:Scenarios={
+ async 'deadwatch-night'(page,snap){
+  await run(page,`__scrim.debugStep(.5);__scrim.ext.scriptScreen.open(false);document.getElementById("ui").style.visibility="hidden";(()=>{const g=__scrim.game;if(g.authority.state.env.hour!==23||g.authority.state.env.moonlight!==.3)throw Error("Wrong Deadwatch night");})()`);
+  await snap("brighter-night");
+ },
  async 'deadwatch-results'(page,snap){
   await run(page,`__scrim.debugStep(.5);(()=>{const g=__scrim.game,r=g.authority.state.scripts.bags.deadwatch.data.run,p=g.authority.soldier(r.owner);p.hp=0;p.alive=false;p.respawnTimer=-1;for(let i=0;i<32;i++)g.authority.step(new Map());g.sync();})()`);
   await run(page,'__scrim.debugStep(.5)');

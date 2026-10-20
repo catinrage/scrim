@@ -16,7 +16,7 @@ In co-op, **Ready** marks only you ready; the wave starts when everyone is ready
 
 Quarantine · Sector 09 is an 82×70 m district, about 2.4 times the original area. Four buildings have accessible interiors and multiple exits. Freight sidings, a hospital triage courtyard, a memorial garden, utility works, service roads and the central supply depot form several connected circuits. Eight entrances feed the horde. Eight district caches and the depot's guaranteed ammo and medkit refresh between waves.
 
-The match starts at 23:00 under 8% moonlight. Lanterns identify supply locations and entrances; much of the district stays dark. Use **F**, night vision or thermal optics. Fog of war remains disabled for this game; stealth armour still makes optical silhouettes difficult to see, while thermal heat stamps reveal them.
+The match starts at 23:00 under 30% moonlight. Lanterns identify supply locations and entrances; much of the district stays dark. Use **F**, night vision or thermal optics. Fog of war remains disabled for this game; stealth armour still makes optical silhouettes difficult to see, while thermal heat stamps reveal them.
 
 ## Build planning
 

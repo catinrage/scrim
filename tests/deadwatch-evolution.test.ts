@@ -33,8 +33,8 @@ describe("Deadwatch's expanded district and build strategies",()=>{
   for(const s of m.spawns)expect(seen.has(Math.floor(s.y)*m.w+Math.floor(s.x))).toBe(true);
   for(const e of m.entities.filter(e=>e.kind==="callout"&&String(e.params?.name).startsWith("Loot:")))expect(seen.has(Math.floor(e.y)*m.w+Math.floor(e.x))).toBe(true);
  });
- test("night uses little moonlight and the whole planning model validates",async()=>{
-  const h=await make();expect(h.sim.state.env!.moonlight).toBeLessThanOrEqual(.1);
+ test("night remains late with brighter moonlight and the whole planning model validates",async()=>{
+  const h=await make();expect(h.sim.state.env!.hour).toBe(23);expect(h.sim.state.env!.moonlight).toBe(.3);
   const view=screenFor(h.sim.state,survivor(h).id);expect(view).not.toBeNull();expect(view!.tree!.nodes).toHaveLength(66);expect(view!.shop!.offers.length).toBeGreaterThanOrEqual(80);clean(h);
  });
  test("every graph node has effects and all prerequisite paths are acyclic",()=>{
