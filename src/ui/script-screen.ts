@@ -17,7 +17,7 @@ export class ScriptScreen{
  private readonly shopWallet=el("strong","sg-shop-wallet");private readonly points=el("strong","sg-insight");private readonly tabs=el("nav","sg-tabs");
  private readonly search=el("input","sg-search");private readonly filters=el("div","sg-filters");private readonly pages=el("nav","sg-pages");
  private readonly rows=el("div","sg-offers");private readonly picture=el("div","sg-picture");private readonly name=el("h3");private readonly detail=el("p","sg-detail");
- private readonly requirements=el("div","sg-requirements");private readonly purchase=el("button","sg-purchase");private readonly feedback=el("div","sg-feedback");
+ private readonly requirements=el("div","sg-requirements");private readonly purchase=el("button","sg-purchase");private readonly feedback=el("div","sg-feedback");private readonly keyhelp=el("span","sg-keyhelp");
  private readonly shopFoot=el("footer","sg-shop-foot");private readonly actions=el("div","sg-actions");private readonly summary=el("div","sg-summary");private readonly summaryFacts=el("dl","sg-summary-facts");
  private readonly openButton=el("button","sg-uplink","B · Quartermaster");private readonly browser=el("div","sg-browser");private readonly inspector=el("aside","sg-inspect");private readonly bestiary=new ScriptBestiary();private readonly tree:ScriptTalents;private readonly upgradeTree:ScriptTalents;
  private model:ScreenModel|null=null;private group="";private selected="";private signature="";private notice=-1;private left=-1;
@@ -31,7 +31,7 @@ export class ScriptScreen{
   this.search.type="search";this.search.placeholder="Find equipment…";this.search.setAttribute("aria-label","Search the armory");this.search.oninput=()=>this.renderRows();
   this.filters.append(this.tabs,this.search);const inspect=this.inspector;inspect.setAttribute("aria-label","Selection details");inspect.append(this.picture,this.name,this.detail,this.requirements,this.purchase);
   this.browser.append(this.rows,this.tree.root,this.upgradeTree.root,this.bestiary.root);const body=el("div","sg-shop-body");body.append(this.browser,inspect);
-  this.shopFoot.append(this.feedback,el("span","sg-keyhelp","↑ ↓ Select · Enter Acquire · Scroll the tree · B Close"));
+  this.shopFoot.append(this.feedback,this.keyhelp);
   this.shop.append(header,this.pages,this.filters,body,this.shopFoot);this.shop.setAttribute("aria-label","Quartermaster and talent planner");
   this.summary.append(el("h2","","Run ended"),this.summaryFacts);this.cue.setAttribute("role","status");this.feedback.setAttribute("aria-live","polite");this.actions.setAttribute("aria-label","Run actions");
   this.root.append(hud,purse,this.cue,this.shop,this.summary,this.actions);mount.append(this.root);this.setOpen(false);
@@ -62,6 +62,7 @@ export class ScriptScreen{
  private switchPage(page:Page):void{
   this.page=page==="talents"&&!this.model?.tree||page==="upgrades"&&!this.model?.upgrades||page==="infected"&&!this.model?.bestiary?"armory":page;this.shop.dataset.page=this.page;
   this.rows.hidden=this.page!=="armory";this.tree.root.hidden=this.page!=="talents";this.upgradeTree.root.hidden=this.page!=="upgrades";this.filters.hidden=this.page!=="armory";this.inspector.hidden=this.page==="infected";this.bestiary.show(this.open&&this.page==="infected");
+  text(this.keyhelp,this.page==="infected"?"↑ ↓ Roster · Drag model to rotate · Scroll notes · B Close":"↑ ↓ Select · Enter Acquire · Scroll the tree · B Close");
   for(const button of this.pages.querySelectorAll("button")){const current=button.dataset.page===this.page;button.classList.toggle("sg-current",current);button.setAttribute("aria-pressed",String(current));}
   if(this.page==="armory")this.select(this.selected);else if(this.page!=="infected"){const node=(this.page==="upgrades"?this.upgradeTree:this.tree).current;if(node)this.inspectTalent(node,this.page);}
  }
