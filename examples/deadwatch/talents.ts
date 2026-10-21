@@ -77,7 +77,7 @@ export const TALENTS:readonly Talent[]=[
   ["armorer","Armorer","Regenerate 1 kevlar per second per rank, up to 50.",3,{armourRegen:1}],
   ["war-machine","War machine","+35% companion attack damage. Unlocks the heavy drone.",1,{drone:.35}],
   ["aegis","Aegis program","Take 10% less damage. Unlocks the shield drone.",1,{taken:.1}],
-  ["masterwork","Masterwork","Another 15% price reduction and 20% bonus salvage.",1,{discount:.15,salvage:.2}],
+  ["masterwork","Masterwork","Another 15% price reduction and 20% bonus salvage. Unlocks the builder's kit.",1,{discount:.15,salvage:.2}],
  ]),
  ...nodes("occult",[
   ["attunement","Arcane attunement","+10% arcane-item damage per rank. Unlocks ritual equipment.",3,{arcane:.1}],
