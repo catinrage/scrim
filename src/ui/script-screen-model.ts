@@ -3,6 +3,7 @@ import type { GameScreen } from "../script/guest/screen";
 import type { KnownState } from "../sim/known";
 import {validTree} from "./script-tree-model";
 import {validBestiary} from "./script-bestiary-model";
+import {validSquad} from "./script-squad-model";
 export type ScreenModel = GameScreen & { readonly version: 1 };
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const number = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1e12;
@@ -18,6 +19,7 @@ export function parseScreen(raw: unknown): ScreenModel | null {
   if(raw.tree!==undefined&&!validTree(raw.tree))return null;
   if(raw.upgrades!==undefined&&!validTree(raw.upgrades))return null;
   if(raw.bestiary!==undefined&&!validBestiary(raw.bestiary))return null;
+  if(raw.squad!==undefined&&!validSquad(raw.squad))return null;
   if (raw.actions !== undefined && (!Array.isArray(raw.actions) || raw.actions.length > 4 || raw.actions.some((a) => !record(a) || typeof a.label !== "string" || !scriptCommand(a.command)))) return null;
   if (raw.summary !== undefined && (!Array.isArray(raw.summary) || raw.summary.length > 8 || raw.summary.some((a) => !record(a) || typeof a.label !== "string" || typeof a.value !== "string"))) return null;
   if (raw.notice !== undefined && (!record(raw.notice) || !number(raw.notice.serial) || typeof raw.notice.text !== "string" || !["good", "danger", "neutral"].includes(String(raw.notice.tone)))) return null;

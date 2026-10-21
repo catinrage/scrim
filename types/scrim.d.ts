@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.5.0";
+  export const API_VERSION = "1.6.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -499,6 +499,8 @@ declare module "scrim" {
   }
   /** An item a player carries. */
   export interface CarriedItem {
+      /** The exact carried instance, usable for a lossless handover. */
+      readonly uid: number;
       readonly item: string;
       /** Rounds in it, and in reserve (0 for what has none); how many of it (a stack). */
       readonly mag: number;
@@ -507,6 +509,17 @@ declare module "scrim" {
       /** It is the one in hand. */
       readonly held: boolean;
   }
+  export type BotDirective = ({
+      readonly kind: "follow";
+      readonly target: number;
+  } | {
+      readonly kind: "defend" | "hold";
+      readonly x: number;
+      readonly y: number;
+  }) & {
+      readonly radius?: number;
+      readonly offset?: number;
+  };
   /** What a player's data holds: its own per-player values, under the script's keys (see `show` for who may know them). */
   export interface PlayerData {
       get(key: string): Json | undefined;
@@ -576,6 +589,10 @@ declare module "scrim" {
       teleport(x: number, y: number): boolean;
       /** Give it a fresh `item` (raised): false for no such item, or a dead player. */
       give(item: string): boolean;
+      /** Move one exact item (one from a stack) to a nearby friendly player with free inventory space. */
+      transferTo(other: Player, uid: number): boolean;
+      /** Direct a bot this script spawned. It keeps ordinary perception, combat and pathfinding. */
+      order(order: BotDirective | null): boolean;
       /** Take `item` from it (one of a stack): false if it has none. */
       take(item: string): boolean;
       /** Take everything it carries (`keep`: but these). */
@@ -954,6 +971,43 @@ declare module "scrim" {
       }[];
       readonly kit: readonly string[];
   };
+  export interface ScreenSquadItem {
+      readonly uid: number;
+      readonly item: string;
+      readonly name: string;
+      readonly mag: number;
+      readonly reserve: number;
+      readonly count: number;
+      readonly held: boolean;
+  }
+  export interface ScreenSquad {
+      readonly title: string;
+      readonly command: string;
+      readonly cost: number;
+      readonly limit: number;
+      readonly used: number;
+      readonly losses: number;
+      readonly hireLocked: string;
+      readonly commandLocked: string;
+      readonly owner: number;
+      readonly x: number;
+      readonly y: number;
+      readonly inventory: readonly ScreenSquadItem[];
+      readonly units: readonly {
+          readonly id: number;
+          readonly name: string;
+          readonly commander: string;
+          readonly owned: boolean;
+          readonly hp: number;
+          readonly hpMax: number;
+          readonly x: number;
+          readonly y: number;
+          readonly order: string;
+          readonly targetX: number;
+          readonly targetY: number;
+          readonly items: readonly ScreenSquadItem[];
+      }[];
+  }
   export interface GameScreen {
       /** A discovered creature's actual actor and authored counterplay; undiscovered entries carry only an opaque id. */
       readonly bestiary?: {
@@ -994,6 +1048,8 @@ declare module "scrim" {
           readonly label: string;
           readonly value: string;
       }[];
+      /** Owner-scoped NPC roster, equipment and validated command controls, available during active play too. */
+      readonly squad?: ScreenSquad;
   }
   export const screen: Readonly<{
       /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */

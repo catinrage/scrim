@@ -55,14 +55,14 @@ export function scriptScreenSystem(): ClientSystem {
       if (!mount || ctx.backdrop) return;
       if (!audio && ctx.audio) audio = new ScriptAudio(ctx.audio);
       audio?.follow(ctx.settings.volumeSfx); audio?.handle(current.cue);
-      view ??= new ScriptScreen(mount, send, toggle);
+      view ??= new ScriptScreen(mount, send, toggle,ctx.sim.map);
       markers ??= new ScriptMarkers(mount);
       markers.update(ctx, frame, current.markers ?? []);
       const changed = JSON.stringify(current);
       if (changed !== last) { last = changed; view.render(current, ctx.sim.state.tick); }
       const taken = ctx.paused || ctx.input.pressed("pause") || mount.classList.contains("has-screen") || mount.classList.contains("has-panel");
-      if (holding && (taken || current.phase !== "prepare")) toggle(false, !taken);
-      else if (!holding && current.phase === "prepare" && ctx.controlsLive !== false && ctx.input.pressed("buy")) toggle(true);
+      if (holding && (taken || current.phase !== "prepare"&&!(current.phase==="active"&&view.liveControls))) toggle(false, !taken);
+      else if (!holding && (current.phase === "prepare"||current.phase==="active"&&current.squad) && ctx.controlsLive !== false && ctx.input.pressed("buy")) toggle(true);
       syncControls(taken);
       view.clock(ctx.sim.state.tick);
     },

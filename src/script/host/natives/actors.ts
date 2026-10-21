@@ -6,6 +6,7 @@ import type { NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
 
 const OWNED = "$actors";
+export const ownsActor=(hs:HostedScript,id:number):boolean=>((hs.api.env.get(OWNED) as number[]|undefined)??[]).includes(id);
 export function actorNatives(hs: HostedScript): Record<string, NativeFn> {
   const owned = (): number[] => (hs.api.env.get(OWNED) as number[] | undefined) ?? [];
   return {

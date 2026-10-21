@@ -24,6 +24,8 @@ import type { Soldier } from "../../../sim/state";
 import { isTeam, skinsOf } from "../../../sim/teams/teams";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
+import {scriptOrder} from "./soldier-orders";
+import {transferItem} from "../../../sim/items/transfer";
 
 /** The API's names of a tune's fields, where they are not the sim's (src/script/guest/players.ts `PlayerTune`). */
 const TUNE_NAMES: Readonly<Record<string, keyof SoldierTune>> = { speed: "speed", accuracy: "accuracy", fireRate: "fireRate", reload: "reload", draw: "draw", dealt: "dealt", taken: "taken", hpMax: "hp", hide: "cloak", stealth: "stealth" };
@@ -53,7 +55,7 @@ const clamp = (v: number, [lo, hi]: readonly [number, number]): number => Math.m
 
 /** What one carries, as the API lists it. */
 function carried(s: Readonly<Soldier>): object[] {
-  return s.items.map((it) => ({ item: it.def, mag: it.mag, reserve: it.reserve, count: it.count, held: it.uid === s.hand }));
+  return s.items.map((it) => ({ uid:it.uid,item: it.def, mag: it.mag, reserve: it.reserve, count: it.count, held: it.uid === s.hand }));
 }
 
 export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
@@ -166,6 +168,8 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     }
     hs.must("Acting on a player");
     switch (op) {
+      case "order":return scriptOrder(hs,s,a);
+      case "transfer":{const to=find(a);return !!to&&finite(b)&&transferItem(ctx(),s,to,b);}
       case "heal":
         return finite(a) && a > 0 ? heal(ctx(), s.id, a, `script:${hs.id}`) : 0;
       case "damage":

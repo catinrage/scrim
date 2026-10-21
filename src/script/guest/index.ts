@@ -44,7 +44,7 @@ export {
   type TeamChangeProposal,
   type ZoneCrossing,
 } from "./hooks";
-export { Player, player, players, type CarriedItem, type PlayerData, type PlayerFilter, type PlayerTune } from "./players";
+export { Player, player, players, type CarriedItem, type PlayerData, type PlayerFilter, type PlayerTune, type BotDirective } from "./players";
 export { Entity, world, type MapInfo, type MapRegion, type ZoneShape } from "./world";
 export { match, type TeamInfo } from "./match";
 export { defineRule, items, rules, type ItemTune, type RuleSpec, type ScriptRule } from "./rules";
@@ -53,4 +53,4 @@ export { after, every, timer, type Timer } from "./timers";
 export { announce, centerPrint, command, say, sayTeam, type CommandFn } from "./chat";
 export type { Json, Off, RuleValue, Stamp, Vec, Visibility } from "./types";
 
-export { screen, type GameScreen, type ScreenOffer, type ScreenAction, type ScreenMarker, type ScreenCreature } from "./screen";
+export { screen, type GameScreen, type ScreenOffer, type ScreenAction, type ScreenMarker, type ScreenCreature, type ScreenSquad, type ScreenSquadItem } from "./screen";

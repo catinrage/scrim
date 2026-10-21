@@ -35,6 +35,8 @@ export interface PlayerTune {
 
 /** An item a player carries. */
 export interface CarriedItem {
+  /** The exact carried instance, usable for a lossless handover. */
+  readonly uid:number;
   readonly item: string;
   /** Rounds in it, and in reserve (0 for what has none); how many of it (a stack). */
   readonly mag: number;
@@ -43,6 +45,8 @@ export interface CarriedItem {
   /** It is the one in hand. */
   readonly held: boolean;
 }
+
+export type BotDirective=({readonly kind:"follow";readonly target:number}|{readonly kind:"defend"|"hold";readonly x:number;readonly y:number})&{readonly radius?:number;readonly offset?:number};
 
 /** What a player's data holds: its own per-player values, under the script's keys (see `show` for who may know them). */
 export interface PlayerData {
@@ -191,6 +195,10 @@ export class Player {
   give(item: string): boolean {
     return N.sDo(this.id, "give", item) === true;
   }
+  /** Move one exact item (one from a stack) to a nearby friendly player with free inventory space. */
+  transferTo(other:Player,uid:number):boolean{return N.sDo(this.id,"transfer",other.id,uid)===true;}
+  /** Direct a bot this script spawned. It keeps ordinary perception, combat and pathfinding. */
+  order(order:BotDirective|null):boolean{return N.sDo(this.id,"order",order===null?null:JSON.stringify(order))===true;}
   /** Take `item` from it (one of a stack): false if it has none. */
   take(item: string): boolean {
     return N.sDo(this.id, "take", item) === true;

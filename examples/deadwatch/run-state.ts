@@ -4,6 +4,7 @@ import {bonuses,type Bonuses,type Stat} from "./talents";
 import {UPGRADE_EFFECTS} from "./upgrades";
 import {MAX_SALVAGE} from "./balance";
 export interface Mob {id:number;kind:string;at:number;x:number;y:number;moved:number;fuse:number;ability:number;parent?:number}
+export interface Operative{id:number;owner:number;name:string;order:"follow"|"regroup"|"hold"|"defend";x:number;y:number;healing:number;armourCarry:number;lastPassive:number;lastSupply:number}
 export interface Survivor {
  owner:number;balance:number;earned:number;kills:number;ready:boolean;waiting:boolean;
  levels:Record<string,number>;talents:Record<string,number>;points:number;effects:Bonuses;revivesUsed:number;revivePending:boolean;
@@ -16,6 +17,7 @@ export interface Run {
  owner:number;phase:"prepare"|"active"|"over";wave:number;cleared:number;
  started:number;ended:number;deadline:number;total:number;spawned:number;nextSpawn:number;mobs:Mob[];loot:number[];
  lastCountdown:number;survivors:Record<string,Survivor>;
+ operatives?:Operative[];operativeSerial?:number;operativeLosses?:number;
 }
 export const member=(r:Run,id:number):Survivor|undefined=>r.survivors[String(id)];
 export const living=(r:Run):Player[]=>Object.values(r.survivors).filter(s=>!s.waiting).flatMap(s=>{const p=player(s.owner);return p?.alive?[p]:[];});

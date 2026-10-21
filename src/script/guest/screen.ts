@@ -42,6 +42,13 @@ export type ScreenCreature = {readonly id:string;readonly unlocked:false} | {
   readonly firstWave:number;readonly traits:readonly string[];readonly strengths:readonly string[];readonly weaknesses:readonly string[];
   readonly stats:readonly {readonly label:string;readonly value:string}[];readonly kit:readonly string[];
 };
+export interface ScreenSquadItem{readonly uid:number;readonly item:string;readonly name:string;readonly mag:number;readonly reserve:number;readonly count:number;readonly held:boolean}
+export interface ScreenSquad{
+ readonly title:string;readonly command:string;readonly cost:number;readonly limit:number;readonly used:number;readonly losses:number;
+ readonly hireLocked:string;readonly commandLocked:string;readonly owner:number;readonly x:number;readonly y:number;
+ readonly inventory:readonly ScreenSquadItem[];
+ readonly units:readonly {readonly id:number;readonly name:string;readonly commander:string;readonly owned:boolean;readonly hp:number;readonly hpMax:number;readonly x:number;readonly y:number;readonly order:string;readonly targetX:number;readonly targetY:number;readonly items:readonly ScreenSquadItem[]}[];
+}
 export interface GameScreen {
   /** A discovered creature's actual actor and authored counterplay; undiscovered entries carry only an opaque id. */
   readonly bestiary?:{readonly cleared:number;readonly entries:readonly ScreenCreature[]};
@@ -65,6 +72,8 @@ export interface GameScreen {
   readonly upgrades?:ScreenTree;
   readonly actions?: readonly ScreenAction[];
   readonly summary?: readonly { readonly label: string; readonly value: string }[];
+  /** Owner-scoped NPC roster, equipment and validated command controls, available during active play too. */
+  readonly squad?:ScreenSquad;
 }
 export const screen = Object.freeze({
   /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */

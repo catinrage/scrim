@@ -35,10 +35,10 @@ describe("Deadwatch's expanded district and build strategies",()=>{
  });
  test("night remains late with brighter moonlight and the whole planning model validates",async()=>{
   const h=await make();expect(h.sim.state.env!.hour).toBe(23);expect(h.sim.state.env!.moonlight).toBe(.3);
-  const view=screenFor(h.sim.state,survivor(h).id);expect(view).not.toBeNull();expect(view!.tree!.nodes).toHaveLength(66);expect(view!.shop!.offers.length).toBeGreaterThanOrEqual(80);clean(h);
+  const view=screenFor(h.sim.state,survivor(h).id);expect(view).not.toBeNull();expect(view!.tree!.nodes).toHaveLength(76);expect(view!.shop!.offers.length).toBeGreaterThanOrEqual(80);clean(h);
  });
  test("every graph node has effects and all prerequisite paths are acyclic",()=>{
-  expect(BRANCHES).toHaveLength(6);expect(TALENTS.filter(t=>t.requires.some(id=>TALENTS.find(n=>n.id===id)?.branch!==t.branch))).toHaveLength(6);
+  expect(BRANCHES).toHaveLength(7);expect(TALENTS.filter(t=>t.requires.some(id=>TALENTS.find(n=>n.id===id)?.branch!==t.branch))).toHaveLength(6);
   const walk=(id:string,path:string[])=>{expect(path).not.toContain(id);const t=TALENTS.find(n=>n.id===id)!;expect(t).toBeDefined();for(const req of t.requires)walk(req,[...path,id]);};
   for(const t of TALENTS){expect(Object.keys(t.effects).length).toBeGreaterThan(0);walk(t.id,[]);}
   for(const o of OFFERS)if(o.talent)expect(TALENTS.some(t=>t.id===o.talent),o.id).toBe(true);
