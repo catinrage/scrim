@@ -69,6 +69,7 @@ import { manIntent } from "./bot-man";
 import { operate } from "./bot-operator";
 import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
+import { siegeTarget } from "./bot-siege";
 import { FIGHT, ride, rideIntent } from "./bot-vehicles";
 import { orderIntent } from "./bot-orders";
 import type { BotPlan, Errand } from "./bot-plan";
@@ -219,6 +220,11 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms, d);
   if (b.mode === "blind") recover(ctx, b);
   const target = visibleEnemy(ctx, s);
+  const siege = !saddled ? siegeTarget(ctx,s,target) : null;
+  if(siege){
+    const aimed=structureIntent(ctx,s,b,siege.entity,d,arms);
+    const out=command(ctx,s,b,aimed,null,arms,d);out.aimZ=aimed.aimZ;return out;
+  }
   if (target) {
     acquire(ctx, b, target, d);
     // What it sees goes into its memory (sim/bot-memory.ts): the only thing it ever fires at, now or a moment after.

@@ -5,6 +5,7 @@ export interface InfectedDef {
  stealth?:number; hide?:number; armour?:number; dealt?:number;
  deathBlast?:number; proximity?:number; blastRadius?:number; regen?:number;
  healAura?:number; hasteAura?:number; gasAura?:number; split?:number; leech?:number; shockAura?:number;
+ summons?:{kind:string;every:number;count:number;limit:number};
 }
 export const INFECTED:readonly InfectedDef[]=[
  {id:"infected-shambler",name:"Shambler",wave:1,hp:80,speed:.48,bounty:25,description:"Slow flesh. Keep a clear escape route."},
@@ -25,5 +26,6 @@ export const INFECTED:readonly InfectedDef[]=[
  {id:"infected-juggernaut",name:"Juggernaut",wave:16,hp:720,speed:.3,bounty:280,radius:.55,profile:"infected-plated",armour:100,kit:["m249","riot-gear"],brain:"soldier",dealt:.25,description:"Armoured heavy gunner. Use flanks, critical hits and blast builds."},
  {id:"infected-broodmother",name:"Broodmother",wave:18,hp:650,speed:.35,bounty:300,radius:.57,split:3,gasAura:5,description:"A toxic matriarch. Leaves three crawlers on death; do not fight beside it."},
  {id:"infected-revenant",name:"Storm revenant",wave:20,hp:1850,speed:.66,bounty:850,radius:.59,boss:true,regen:8,shockAura:1,description:"Boss: regenerates and warns before releasing a close electrical pulse."},
+ {id:"infected-mother",name:"Crimson mother",wave:22,hp:900,speed:.32,bounty:420,radius:.6,summons:{kind:"infected-runner",every:8,count:2,limit:6},description:"Spawns two fast red runners every eight seconds while alive. Kill the mother to stop the brood."},
 ];
 export const infectedById=(id:string):InfectedDef|undefined=>INFECTED.find(d=>d.id===id);

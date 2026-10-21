@@ -11,7 +11,7 @@ export function raise(r:Run,kind:string,x:number,y:number):Player|null{
  mob.tune({hpMax:hp,dealt:plan.damage*(d.dealt??1),...(d.hide?{hide:d.hide,stealth:d.stealth??.8}:{})});mob.hp=hp;mob.protection=0;
  mob.strip();for(const item of d.kit??["hollow-claws"])mob.give(item);
  mob.armour=d.armour??0;mob.status("rising",1,.65);
- r.mobs.push({id:mob.id,kind,at:tick(),x,y,moved:tick(),fuse:0,ability:tick()+64*3});return mob;
+ r.mobs.push({id:mob.id,kind,at:tick(),x,y,moved:tick(),fuse:0,ability:tick()+64*(d.summons?.every??3)});return mob;
 }
 export function specialists(r:Run,crew:Player[]):void{
  const alive=r.mobs.map(m=>({m,p:player(m.id),d:infectedById(m.kind)})).filter(v=>v.p?.alive&&v.d);
@@ -27,6 +27,15 @@ export function specialists(r:Run,crew:Player[]):void{
    else{m.fuse=0;m.ability=tick()+6*64;for(const target of crew)if((mob.x-target.x)*(mob.x-target.x)+(mob.y-target.y)*(mob.y-target.y)<36&&world.lineOfSight(mob.x,mob.y,target.x,target.y)){target.damage(18,mob.id,"electric");target.status("stunned",1,.45);}}
   }
   if(tick()%64!==0)continue;
+  if(d.summons&&tick()>=m.ability){
+   m.ability=tick()+d.summons.every*64;
+   let children=r.mobs.filter(n=>n.parent===m.id&&player(n.id)?.alive).length;
+   let population=r.mobs.filter(n=>player(n.id)?.alive).length;
+   for(let i=0;i<d.summons.count&&children<d.summons.limit&&population<28&&r.total<160;i++){
+    const child=raise(r,d.summons.kind,mob.x,mob.y);
+    if(child){r.mobs[r.mobs.length-1]!.parent=m.id;r.total++;r.spawned++;children++;population++;}
+   }
+  }
   if(d.regen)mob.heal(d.regen);
   const herald=heralds.find(h=>h.p&&((h.p.x-mob.x)*(h.p.x-mob.x)+(h.p.y-mob.y)*(h.p.y-mob.y)<64));
   mob.tune({speed:herald?1+(herald.d!.hasteAura??0):1});

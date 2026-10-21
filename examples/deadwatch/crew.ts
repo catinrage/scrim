@@ -25,7 +25,7 @@ export function rally(r:Run):void{
  for(const s of Object.values(r.survivors)){
   const p=player(s.owner);if(!p)continue;
   if(!p.alive||s.waiting)equip(s,p);
-  else {p.heal(15);p.give('bandage');}
+  else {p.heal(p.hpMax);p.clearStatus('bleeding');p.clearStatus('burning');p.clearStatus('gassed');p.give('bandage');}
   s.ready=false;
  }
 }

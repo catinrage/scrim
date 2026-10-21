@@ -82,6 +82,12 @@ function banded(e: Entity, out: Target[]): void {
 }
 
 const found: number[] = [];
+/** Blades meet physical bodies, including canvas a bullet passes through. Box reach is judged at its nearest surface. */
+export function meleeTargets(ctx:SimContext,shooter:Shooter,near:readonly number[]):Target[]{
+ const out=targetsFor(ctx,shooter,near,true);
+ hullsAmong(ctx,shooter,near,out,true);
+ return out;
+}
 
 /**
  * The bodies a shot from (x, y) along `center` can meet within `range`, its
@@ -108,7 +114,7 @@ export function shotTargets(ctx: SimContext, shooter: Shooter & { readonly x: nu
  * round meets their box from the floor to their height. Never the one the shooter rides (a gunner's own Humvee), nor
  * the one the gun is mounted on (`mountId`: a sentry's own building — its rounds leave from inside its box).
  */
-function hullsAmong(ctx: SimContext, shooter: Shooter & { readonly muzzleZ?: number; readonly mountId?: number }, ids: readonly number[], out: Target[]): void {
+function hullsAmong(ctx: SimContext, shooter: Shooter & { readonly muzzleZ?: number; readonly mountId?: number }, ids: readonly number[], out: Target[], physical=false): void {
   const by = ctx.world.soldier(shooter.id);
   const rides = by?.seat ?? -1;
   const mount = shooter.mountId ?? -1;
@@ -120,11 +126,11 @@ function hullsAmong(ctx: SimContext, shooter: Shooter & { readonly muzzleZ?: num
     const e = ctx.world.get(id);
     const shape = e ? kindOf(e).body?.(e) : null;
     // (A box rounds pass through — canvas on poles: `roundsPass` — is no target of theirs.)
-    if (!e || !shape || shape.shape !== "box" || shape.roundsPass) continue;
+    if (!e || !shape || shape.shape !== "box" || (shape.roundsPass&&!physical)) continue;
     if (id === stands && (shooter.muzzleZ === undefined || shooter.muzzleZ >= shape.z1)) continue;
     // (A box whose top steps along it — a car's low bonnet and bed — says so: sim/world/steps.ts.)
     if (shape.steps) out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1, steps: shape.steps });
-    else out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1 });
+    else out.push({ kind: e.kind, id: e.id, x: e.x, y: e.y, r: shape.r, box: { angle: e.angle, hw: shape.hw }, top: shape.z1,...(physical?{band:{z0:shape.z0,z1:shape.z1}}:{}) });
   }
 }
 

@@ -1,7 +1,7 @@
 /** Pure balance data. Endless wave numbers, bounded populations and stat growth. */
 import {INFECTED} from "../../src/sim/content/deadwatch-roster";
 export const PREP_SECONDS = 45;
-export const START_SECONDS = 60;
+export const START_SECONDS = PREP_SECONDS;
 export const MAX_SALVAGE = 999_999;
 export const START_SALVAGE = 300;
 export interface WavePlan { total: number; active: number; health: number; damage: number; interval: number; boss: boolean }
@@ -22,6 +22,14 @@ export function infectedKind(wave: number, index: number, roll: number): string 
 export const BOUNTY: Readonly<Record<string, number>> = Object.fromEntries(INFECTED.map(d=>[d.id,d.bounty]));
 export const HEALTH: Readonly<Record<string, number>> = Object.fromEntries(INFECTED.map(d=>[d.id,d.hp]));
 export const STARTER_GUNS = ["mp9", "mac10", "nova"] as const;
+/** Deliberate low/mid-tier death drops. Advanced weapons, arcana, heavy suits and drone kits never enter this pool. */
+export const DEATH_DROP_CHANCE = .05;
+export const DEATH_DROPS = [
+ "bandage","medkit","ammo-box","he","molotov","flare","smoke","flash","freeze-grenade",
+ "p2000","glock-18","p250","five-seven","deagle","tec-9","cz75-auto",
+ "mp9","mac10","mp7","mp5sd","ump45","bizon","nova","mag7","galil","ak47","garand",
+ "vest-light","riot-gear","flashlight","night-vision","gas-mask",
+] as const;
 export const LOOT_POOLS = {
   Medical: ["medkit", "bandage", "bandage", "vest-light"],
   Munitions: ["ammo-box", "he", "molotov", "flare"],

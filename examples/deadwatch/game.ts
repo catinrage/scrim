@@ -1,7 +1,7 @@
 /// <reference path="../../types/scrim.d.ts" />
 /** Shared waves, private survivor builds; all input is authenticated by the script command hook. */
 import {command,dice,every,hook,match,on,player,players,saved,store,tick,timer,world,type Player} from 'scrim';
-import {BOUNTY,infectedKind,LOOT_POOLS,PREP_SECONDS,START_SECONDS,wavePlan} from './balance';
+import {BOUNTY,DEATH_DROP_CHANCE,DEATH_DROPS,infectedKind,LOOT_POOLS,PREP_SECONDS,START_SECONDS,wavePlan} from './balance';
 import {get,put,credit,notify,passive,member,living,type Run} from './run-state';
 import {announce,fresh,rally,syncCrew,MAX_SURVIVORS} from './crew';
 import {publish} from './presentation';
@@ -73,14 +73,15 @@ command('!deadwatch',(p,args)=>{
  else if(args[0]==='ready'&&r.phase==='prepare'){
   s.ready=!s.ready;
   if(living(r).every(p=>member(r,p.id)?.ready))startWave(r);else publish(r);
- }else if(args[0]==='extend'&&r.phase==='prepare'){r.deadline=Math.min(tick()+180*64,r.deadline+30*64);announce(r,'Planning extended by 30 seconds','neutral');publish(r);}
-},'Deadwatch: buy <item>, talent <id>, ready, extend, retry');
+ }
+},'Deadwatch: buy <item>, talent <id>, ready, retry');
 on('death',e=>{
  const r=get();if(!r||r.phase==='over')return;
  if(member(r,e.victimId)){if(!living(r).length)over(r);else publish(r);return;}
  const mob=r.mobs.find(m=>m.id===e.victimId);if(!mob)return;mob.at=tick();
  const killer=member(r,e.killerId);if(killer){killer.kills++;credit(killer,(BOUNTY[mob.kind]??25)+(e.headshot?10:0));}
- if(r.loot.length<22&&dice.chance(.18)){const dead=player(mob.id);if(dead){const id=world.spawnItem(dice.pick(['bandage','he','ammo-box'])!,dead.x,dead.y);if(id>=0)r.loot.push(id);}}
+ r.loot=r.loot.filter(id=>world.entity(id));
+ if(dice.chance(DEATH_DROP_CHANCE)&&r.loot.length<96){const dead=player(mob.id);if(dead){const id=world.spawnItem(dice.pick(DEATH_DROPS)!,dead.x,dead.y);if(id>=0)r.loot.push(id);}}
  put(r);fallen(r,mob,killer);publish(r);
 });
 on('reset',()=>store.set('run',undefined));

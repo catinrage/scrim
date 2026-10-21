@@ -27,4 +27,5 @@ export const DEADWATCH_ACTOR_LOOKS: readonly ActorLook[] = [
   body("infected-juggernaut","Juggernaut",[.17,.22,.24],[.29,.32,.39],HEAD.Visor,TORSO.Heavy),
   body("infected-broodmother","Broodmother",[.35,.39,.12],[.32,.34,.42],HEAD.Hood,TORSO.Parka),
   body("infected-revenant","Storm revenant",[.14,.28,.4],[.26,.31,.39]),
+  body("infected-mother","Crimson mother",[.48,.065,.1],[.34,.35,.44],HEAD.Hood,TORSO.Parka),
 ];

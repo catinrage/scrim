@@ -30,12 +30,13 @@ import { tase } from "../damage/stun";
 import { traceLine, type Target } from "../hitscan";
 import { heldDrop, heldDropAt } from "../stance";
 import type { ItemDef, MeleeAction } from "../items/types";
-import { targetsFor } from "../items/targets";
+import { meleeTargets } from "../items/targets";
 import { mountOf, type Wielder } from "../items/wielder";
 import { LAYER } from "../world/entity";
 import { drink, healthOf } from "./leech";
 import { shieldCovers } from "./shield-plate";
 import { pushShare } from "../armour/worn";
+import {obb,obbNearest} from "../world/obb";
 
 /** How a swing goes (the `melee` event's `pulse`: a continuous blade's cut, one of many). */
 export interface SwingOpts {
@@ -46,6 +47,7 @@ export interface SwingOpts {
 const near: number[] = [];
 const struck: Target[] = [];
 const dists: number[] = [];
+const box=obb(),point={x:0,y:0};
 
 /** One swing of `action` by `w` with item `def` (its id names the blow's source and the `melee` event's item). */
 export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, opts: SwingOpts = NO_OPTS): void {
@@ -86,7 +88,12 @@ function inReach(ctx: SimContext, w: Wielder, action: MeleeAction, blade: number
   struck.length = 0;
   dists.length = 0;
   let bestD = Infinity;
-  for (const t of targetsFor(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {
+  for (let t of meleeTargets(ctx, w, ctx.world.near(w.x, w.y, action.reach, LAYER.Body, near))) {
+    if(t.band&&(blade<t.band.z0||blade>t.band.z1))continue;
+    if(t.box){
+      box.x=t.x;box.y=t.y;box.angle=t.box.angle;box.hl=t.r;box.hw=t.box.hw;
+      obbNearest(box,w.x,w.y,point);t={...t,x:point.x,y:point.y,r:0};
+    }
     const dx = t.x - w.x;
     const dy = t.y - w.y;
     const d = smath.hypot(dx, dy);

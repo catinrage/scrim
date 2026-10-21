@@ -105,6 +105,8 @@ export interface ActorDef {
   readonly carries: readonly string[];
   /** How its bots think (BRAINS later: "soldier" is sim/bots.ts; data until a second brain comes). */
   readonly brain: string;
+  /** Hunt hostile structures that obstruct a pursuit or threaten it nearby, as well as living soldiers. */
+  readonly attacksBuildings?: boolean;
   // appended (Nightfall: the Hollow — sim/nightfall/, content/nightfall.ts)
   /**
    * m: how far its own eyes make out a body the dark hides (sim/dark-sight.ts `darkReachOf`), where that is farther than

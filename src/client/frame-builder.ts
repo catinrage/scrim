@@ -208,22 +208,8 @@ export function clearWeatherView(): WeatherView {
   };
 }
 
-export class FrameBuilder {
-  /** Lights drawn at most (the graphics quality's budget; MAX_LIGHTS at most). */
-  lightBudget = MAX_LIGHTS;
-  /** Debug (perf proof): false leaves every light unmarked, so none crosses smoke (the rendering before the smoke-lights round). */
-  smokeLights = true;
-  private readonly lists: DrawLists;
-  private readonly lightViews: LightView[] = [];
-  private readonly visibleLights: LightInput[] = [];
-  private readonly smokeViews: (SmokeView & { carves: CarveView[] })[] = [];
-  /** The portals' windows this frame and each one's lights (the portal gun: reused). */
-  private readonly windowViews: WindowView[] = [];
-  private readonly windowLights: LightView[][] = [];
-  private clearDecalsNext = false;
-
-  constructor(post: PostParams) {
-    this.lists = {
+export function createDrawLists(post: PostParams): DrawLists {
+    return {
       devour: [],
       entities: new EntityList(),
       lights: new LightList(),
@@ -252,6 +238,23 @@ export class FrameBuilder {
       columns: [],
     };
   }
+
+
+export class FrameBuilder {
+  /** Lights drawn at most (the graphics quality's budget; MAX_LIGHTS at most). */
+  lightBudget = MAX_LIGHTS;
+  /** Debug (perf proof): false leaves every light unmarked, so none crosses smoke (the rendering before the smoke-lights round). */
+  smokeLights = true;
+  private readonly lists: DrawLists;
+  private readonly lightViews: LightView[] = [];
+  private readonly visibleLights: LightInput[] = [];
+  private readonly smokeViews: (SmokeView & { carves: CarveView[] })[] = [];
+  /** The portals' windows this frame and each one's lights (the portal gun: reused). */
+  private readonly windowViews: WindowView[] = [];
+  private readonly windowLights: LightView[][] = [];
+  private clearDecalsNext = false;
+
+  constructor(post: PostParams) { this.lists = createDrawLists(post); }
 
   build(ctx: ClientContext, frame: FrameInfo, systems: readonly ClientSystem[]): FrameView {
     const L = this.lists;
