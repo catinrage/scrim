@@ -1,0 +1,40 @@
+/* Live orders inherit the quartermaster's typography, materials and controls. */
+.sg-shop[data-page="squad"] { grid-template-rows: auto auto minmax(0,1fr) auto; }
+.sg-shop[data-page="squad"] .sg-shop-body { grid-template-columns: minmax(0,1fr); }
+.sg-squad { display: grid; grid-template-columns: 17em minmax(16em,1fr) 27em; width: 100%; min-height: 0; min-width: 0; }
+.sg-squad[hidden] { display: none; }
+.sg-squad-index { display: grid; grid-template-rows: auto auto auto minmax(0,1fr); min-height: 0; border-right: 1px solid var(--k-rule); }
+.sg-squad-stats { margin: 0; padding: 1em 1.2em .6em; font-variant-numeric: tabular-nums; color: var(--k-bone); }
+.sg-squad-hire { margin: .2em 1.2em; padding: .8em; background: var(--k-gold); color: var(--k-ink) !important; }
+.sg-squad-refusal { font-size: .82em; color: var(--k-bone-soft); margin: .7em 1.4em 1em; line-height: 1.4; }
+.sg-squad-roster { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--k-bone-dim) var(--k-ink); }
+.sg-squad-row { display: grid; width: 100%; gap: .35em; padding: .9em 1.2em; text-align: left; background: transparent; color: var(--k-bone-soft); border-top: 1px solid var(--k-rule) !important; }
+.sg-squad-row strong { font-weight: 500; color: var(--k-bone); }
+.sg-squad-row span { font-size: .85em; font-variant-numeric: tabular-nums; }
+.sg-squad-row small { font-size: .75em; }
+.sg-squad-row.sg-selected, .sg-squad-row:hover { background: #232623; color: var(--k-gold); }
+.sg-squad-row:focus-visible, .sg-squad-map:focus-visible { outline: 2px solid var(--k-gold); outline-offset: -3px; }
+.sg-squad-map-stage { display: grid; grid-template-rows: minmax(0,1fr) auto; min-width: 0; min-height: 0; background: #101619; border-right: 1px solid var(--k-rule); }
+.sg-squad-map { width: 100%; height: 100%; min-height: 0; object-fit: contain; cursor: crosshair; }
+.sg-squad-map-hint { margin: 0; padding: .8em 1em; line-height: 1.45; font-size: .8em; color: var(--k-bone-soft); }
+.sg-squad-details { min-height: 0; overflow-y: auto; padding: 1.1em 1.3em; scrollbar-width: thin; scrollbar-color: var(--k-bone-dim) var(--k-ink); }
+.sg-squad-details h3 { font-family: var(--k-display); font-size: 1.6em; margin: 0 0 .8em; }
+.sg-squad-orders { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; }
+.sg-squad-orders button { padding: .75em .7em; background: #252a29; color: var(--k-bone); border: 1px solid var(--k-rule) !important; }
+.sg-squad-orders button:hover:not(:disabled) { color: var(--k-gold); border-color: var(--k-gold) !important; }
+.sg-squad-equipment { margin-top: 1.3em; }
+.sg-squad-equipment p { line-height: 1.5; color: var(--k-bone-soft); font-size: .86em; }
+.sg-squad-equipment h4 { color: var(--k-gold); font-size: .95em; font-weight: 500; margin: 1.5em 0 .7em; }
+.sg-squad-item { display: flex; gap: .7em; align-items: baseline; justify-content: space-between; width: 100%; padding: .65em 0; text-align: left; border-top: 1px solid var(--k-rule) !important; background: transparent; color: var(--k-bone); font-size: .87em !important; }
+.sg-squad-item small { white-space: nowrap; color: var(--k-bone-soft); font-variant-numeric: tabular-nums; }
+.sg-squad-item:hover:not(:disabled) { color: var(--k-gold); }
+.sg-pages { overflow-x: auto; scrollbar-width: thin; }
+.sg-pages button { white-space: nowrap; }
+@media(max-width:900px) {
+ .sg-squad { grid-template-columns: 14em minmax(12em,1fr) 23em; }
+ .sg-squad-details { padding: .8em 1em; }
+ .sg-squad-row { padding: .7em .9em; }
+ .sg-squad-hire { margin-inline: .9em; }
+ .sg-squad-stats { padding-inline: .9em; }
+ .sg-squad-map-hint { font-size: .75em; }
+}

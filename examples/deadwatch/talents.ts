@@ -1,6 +1,7 @@
 /** Authored, ranked build graph. All effects are consumed by progression/combat; no decorative unlocks. */
 export type Stat = "damage"|"accuracy"|"crit"|"critPower"|"headshot"|"execute"|"ricochet"|"pierce"|"reload"|"fireRate"|"stun"|"stunHold"|"chill"|"ignite"|"shockwave"|"hp"|"taken"|"speed"|"regen"|"leech"|"killHeal"|"dodge"|"resistance"|"revive"|"blast"|"blastResist"|"bleed"|"mine"|"fire"|"chain"|"salvage"|"discount"|"resupply"|"armourRegen"|"ammoSave"|"drone"|"healAura"|"arcane"|"hex"|"thorns"|"fortune";
-export type Bonuses = Partial<Record<Stat,number>>;
+export type CommandStat="squadHp"|"squadDamage"|"squadTaken"|"squadReload"|"squadRegen"|"squadAccuracy"|"squadArmour"|"squadSpeed"|"squadResupply";
+export type Bonuses = Partial<Record<Stat|CommandStat,number>>;
 export const BRANCHES = [
  {id:"precision",name:"Precision",color:"#e3ba68",detail:"Critical hits, headshots and precision weapons."},
  {id:"suppression",name:"Suppression",color:"#78c3d6",detail:"Rate of fire, stun and crowd control."},
@@ -8,6 +9,7 @@ export const BRANCHES = [
  {id:"demolition",name:"Demolition",color:"#e9916c",detail:"Blast chains, traps and burning lanes."},
  {id:"engineering",name:"Engineering",color:"#b5c0d5",detail:"Drones, ammunition and salvage efficiency."},
  {id:"occult",name:"Occult",color:"#bc9cdd",detail:"Curses, life stealing and forbidden equipment."},
+ {id:"command",name:"Command",color:"#80c7bc",detail:"Train your Operatives: weapons, survival, mobility and field supply."},
 ] as const;
 export type Branch = typeof BRANCHES[number]["id"];
 export interface Talent {
@@ -91,6 +93,18 @@ export const TALENTS:readonly Talent[]=[
   ["entropy","Entropy","+20% chance to slow and +10% to ignite direct-hit targets.",1,{hex:.2,ignite:.1}],
   ["lich","Lich pact","+30% arcane damage and +6% life steal; take 15% more damage.",1,{arcane:.3,leech:.06,taken:-.15}],
  ]),
+ ...nodes("command",[
+  ["cadre","Cadre training","Operatives gain +20 maximum health per rank.",3,{squadHp:20}],
+  ["drills","Fire-team drills","Operatives deal +10% damage per rank.",3,{squadDamage:.1}],
+  ["conditioning","Combat conditioning","Operatives take 5% less damage per rank.",3,{squadTaken:.05}],
+  ["magazine-drill","Magazine drills","Operatives reload 15% faster per rank.",3,{squadReload:.15}],
+  ["combat-aid","Combat first aid","Operatives regenerate 0.4 health per second per rank.",3,{squadRegen:.4}],
+  ["range-school","Range school","Operatives' weapon spread falls by 10% per rank.",3,{squadAccuracy:.1}],
+  ["lining","Ballistic lining","Operatives regenerate 1 kevlar per second per rank, up to 75.",3,{squadArmour:1}],
+  ["mobile-doctrine","Mobile doctrine","Operatives move 8% faster and deal 15% more damage.",1,{squadSpeed:.08,squadDamage:.15}],
+  ["supply-runners","Supply runners","Operatives recover one reserve round every eight seconds.",1,{squadResupply:1}],
+  ["veteran-cadre","Veteran cadre","Operatives gain 40 health, deal 20% more damage and take 10% less.",1,{squadHp:40,squadDamage:.2,squadTaken:.1}],
+ ]),
  ...([
   ["precision","stormshot","Stormshot",["lethal","stagger"],"Precision × Suppression: +8% critical and stun chance.",{crit:.08,stun:.08}],
   ["suppression","cold-blood","Cold blood",["frostbite","siphon"],"Suppression × Occult: +15% chill chance and +4% life steal.",{chill:.15,leech:.04}],
@@ -103,7 +117,7 @@ export const TALENTS:readonly Talent[]=[
 export const talentById=(id:string):Talent|undefined=>TALENTS.find(t=>t.id===id);
 export function bonuses(ranks:Readonly<Record<string,number>>):Bonuses{
  const out:Bonuses={};
- for(const t of TALENTS)for(const [key,n]of Object.entries(t.effects))out[key as Stat]=(out[key as Stat]??0)+n*(ranks[t.id]??0);
+ for(const t of TALENTS)for(const [key,n]of Object.entries(t.effects))out[key as Stat|CommandStat]=(out[key as Stat|CommandStat]??0)+n*(ranks[t.id]??0);
  return out;
 }
 export function talentLock(t:Talent,ranks:Readonly<Record<string,number>>,points:number):string{

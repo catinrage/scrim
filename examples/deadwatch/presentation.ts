@@ -5,6 +5,7 @@ import {levelOf,locked,priceOf} from "./progression";
 import {put,type Run,type Survivor,living} from "./run-state";
 import {UPGRADE_BRANCHES,UPGRADE_NODES} from "./upgrades";
 import {fieldGuide} from "./field-guide";
+import {squadView} from "./operatives";
 function publishMember(run:Run,r:Survivor):void{
  const p=player(r.owner);if(!p)return;
  const alive=run.mobs.filter(m=>player(m.id)?.alive).length;
@@ -19,6 +20,7 @@ function publishMember(run:Run,r:Survivor):void{
   notice:r.notice,cue:r.cue,markers,
   shop:{title:"Quartermaster",command:"!deadwatch buy",offers},
   bestiary:{cleared:run.cleared,entries:fieldGuide(run.cleared)},
+  squad:squadView(run,r,p),
   upgrades:{points:r.balance,currency:"salvage",command:"!deadwatch buy",branches:UPGRADE_BRANCHES,nodes:UPGRADE_NODES.map(n=>{const o=OFFERS.find(o=>o.id===n.id)!;return {...n,name:o.name,detail:o.detail,rank:r.levels[n.id]??0,max:5,price:priceOf(r,o),locked:locked(run,r,p,o),...(o.talent?{talent:o.talent}:{})};}),stats:[{label:"Health capacity",value:String(p.hpMax)},{label:"Damage",value:`+${Math.round((b.damage??0)*100)}%`},{label:"Reload",value:`+${Math.round((b.reload??0)*100)}%`}]},
   tree:{points:r.points,command:"!deadwatch talent",branches:BRANCHES,nodes:TALENTS.map(t=>({id:t.id,name:t.name,detail:t.detail,branch:t.branch,tier:t.tier,lane:t.lane,rank:r.talents[t.id]??0,max:t.max,price:t.cost,requires:t.requires,...(t.any?{any:true}:{}),locked:talentLock(t,r.talents,r.points)})),
    stats:[{label:"Critical",value:`${Math.round(Math.min(.75,b.crit??0)*100)}%`},{label:"Stun",value:`${Math.round(Math.min(.6,b.stun??0)*100)}%`},{label:"Life steal",value:`${Math.round(Math.min(.3,b.leech??0)*100)}%`},{label:"Damage",value:`+${(r.levels.damage??0)*12}%`},{label:"Move speed",value:`+${Math.round((b.speed??0)*100)}%`}]},

@@ -1,7 +1,7 @@
 /** Each infected silhouette has its own palette and body shape, independent of its team. */
 import type { ActorLook } from "./actor-looks";
 import { HOLLOW_SKINS } from "./nightfall/sides";
-import { HEAD, TORSO } from "../rig/skins";
+import { HEAD, TORSO, TASK_FORCE } from "../rig/skins";
 
 const husk = HOLLOW_SKINS[0]!;
 const hood = HOLLOW_SKINS[1]!;
@@ -28,4 +28,5 @@ export const DEADWATCH_ACTOR_LOOKS: readonly ActorLook[] = [
   body("infected-broodmother","Broodmother",[.35,.39,.12],[.32,.34,.42],HEAD.Hood,TORSO.Parka),
   body("infected-revenant","Storm revenant",[.14,.28,.4],[.26,.31,.39]),
   body("infected-mother","Crimson mother",[.48,.065,.1],[.34,.35,.44],HEAD.Hood,TORSO.Parka),
+ {id:"deadwatch-operative",color:[.32,.48,.52],sleeve:.8,skin:{...TASK_FORCE[0]!,id:"deadwatch-operative",name:"Operative",cloth:[.08,.16,.18],vest:[.13,.15,.17],strap:[.26,.21,.12]}},
 ];

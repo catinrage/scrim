@@ -36,6 +36,9 @@ export interface BotOrder {
   stay: number;
   /** It got there. */
   there: boolean;
+  /** Script-issued formation: follow this friendly body, with a bounded combat leash. Server brain data. */
+  follow?: number;
+  leash?: number;
 }
 
 export const ORDER = {
@@ -83,6 +86,7 @@ export function orderBots(ctx: SimContext, p: Readonly<TeamPing>, def: PingOrder
 export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | null {
   const o = b.order;
   if (!o) return null;
+  const anchor=orderAnchor(ctx,s,o);o.x=anchor.x;o.y=anchor.y;
   o.left -= TICK_DT;
   const riding = ridingPing(ctx.state, o.ping);
   if (riding) {
@@ -92,6 +96,7 @@ export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | 
   if (o.left <= 0 || o.stay <= 0) return finish(b);
   const gx = o.x + o.ox;
   const gy = o.y + o.oy;
+  if(o.follow!==undefined&&smath.hypot(gx-s.x,gy-s.y)<=ORDER.slack)return stand(ctx,s,o);
   if (o.there && smath.hypot(gx - s.x, gy - s.y) <= ORDER.slack) return stand(ctx, s, o);
   const nav = navigate(ctx, s, b, gx, gy);
   if (nav.failed) return finish(b);
@@ -104,6 +109,21 @@ export function orderIntent(ctx: SimContext, s: Soldier, b: BotBrain): Intent | 
   const dy = o.y - s.y;
   const look = o.what === "check" && smath.hypot(dx, dy) <= ORDER.preAim ? smath.atan2(dy, dx) : smath.atan2(nav.my, nav.mx);
   return intent(look, nav.mx, nav.my);
+}
+
+/** A script's persistent formation uses the same navigation and fighting as ordinary orders. */
+export function orderAnchor(ctx:SimContext,s:Soldier,o:BotOrder):{x:number;y:number}{
+ const leader=o.follow===undefined?undefined:ctx.state.soldiers.find(p=>p.id===o.follow&&p.alive&&friendly(ctx.state,s,p));
+ return leader??o;
+}
+
+/** Fight with normal perception and aiming, while keeping the assigned area or formation. */
+export function orderFeet(ctx:SimContext,s:Soldier,b:BotBrain,planned:Intent):Intent{
+ const o=b.order;if(!o?.leash)return planned;
+ const at=orderAnchor(ctx,s,o),dx=s.x-at.x-o.ox,dy=s.y-at.y-o.oy,d=smath.hypot(dx,dy);
+ if(d>o.leash){const nav=navigate(ctx,s,b,at.x+o.ox,at.y+o.oy);return {...planned,move:{x:nav.mx,y:nav.my}};}
+ if(d>o.leash-.5&&planned.move.x*dx+planned.move.y*dy>0)return {...planned,move:{x:0,y:0}};
+ return planned;
 }
 
 /** There: it stands, its time running, looking as its order says. */

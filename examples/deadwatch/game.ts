@@ -8,7 +8,8 @@ import {publish} from './presentation';
 import {purchase,invest} from './progression';
 import {combatRules} from './combat';
 import {raise,specialists,fallen,INFECTED} from './infected';
-function clearActors(r:Run):void{for(const m of r.mobs)players.remove(m.id);r.mobs=[];}
+import {clearOperatives,operativeDied,operativePlayers,rallyOperatives,squadCommand,updateOperatives} from './operatives';
+function clearActors(r:Run):void{clearOperatives(r);for(const m of r.mobs)players.remove(m.id);r.mobs=[];}
 function loot(r:Run):void{
  for(const id of r.loot)world.entity(id)?.remove();r.loot=[];
  for(const region of world.map().regions.filter(z=>z.name.startsWith('Loot:'))){
@@ -36,10 +37,11 @@ function complete(r:Run):void{
  const bonus=150+Math.min(1000,r.wave*35),insight=r.wave%10===0?4:2;
  for(const s of Object.values(r.survivors)){credit(s,bonus);s.points+=insight;}
  if(r.cleared>Number(saved.get('best')??0))saved.set('best',r.cleared);
- rally(r);loot(r);announce(r,`Wave ${r.wave} cleared · +${bonus} salvage each · +${insight} insight each · Caches refreshed`,'good','survival-clear');publish(r);
+ rally(r);rallyOperatives(r);loot(r);announce(r,`Wave ${r.wave} cleared · +${bonus} salvage each · +${insight} insight each · Caches refreshed`,'good','survival-clear');publish(r);
 }
 function over(r:Run):void{
  r.phase='over';r.ended=tick();r.deadline=0;for(const m of r.mobs)player(m.id)?.freeze();
+ for(const p of operativePlayers(r))p.freeze();
  announce(r,`Run ended · ${r.cleared} waves cleared`,'danger','survival-over');publish(r);
 }
 function spawn(r:Run,crew:Player[]):void{
@@ -69,6 +71,7 @@ command('!deadwatch',(p,args)=>{
  if(args[0]==='retry'&&r.phase==='over'){begin();return;}
  if(!p.alive||s.waiting)return 'Your squad is still fighting. Return at the next planning phase.';
  if(args[0]==='buy'){purchase(r,s,p,args[1]??'');publish(r);}
+ else if(args[0]==='squad'){squadCommand(r,s,p,args.slice(1));publish(r);}
  else if(args[0]==='talent'){invest(r,s,p,args[1]??'');publish(r);}
  else if(args[0]==='ready'&&r.phase==='prepare'){
   s.ready=!s.ready;
@@ -78,8 +81,9 @@ command('!deadwatch',(p,args)=>{
 on('death',e=>{
  const r=get();if(!r||r.phase==='over')return;
  if(member(r,e.victimId)){if(!living(r).length)over(r);else publish(r);return;}
+ if(operativeDied(r,e.victimId)){publish(r);return;}
  const mob=r.mobs.find(m=>m.id===e.victimId);if(!mob)return;mob.at=tick();
- const killer=member(r,e.killerId);if(killer){killer.kills++;credit(killer,(BOUNTY[mob.kind]??25)+(e.headshot?10:0));}
+ const killer=member(r,e.killerId)??member(r,r.operatives?.find(o=>o.id===e.killerId)?.owner??-1);if(killer){killer.kills++;credit(killer,(BOUNTY[mob.kind]??25)+(e.headshot?10:0));}
  r.loot=r.loot.filter(id=>world.entity(id));
  if(dice.chance(DEATH_DROP_CHANCE)&&r.loot.length<96){const dead=player(mob.id);if(dead){const id=world.spawnItem(dice.pick(DEATH_DROPS)!,dead.x,dead.y);if(id>=0)r.loot.push(id);}}
  put(r);fallen(r,mob,killer);publish(r);
@@ -89,12 +93,12 @@ timer('director',()=>{
  const r=get();if(!players.all({bots:false}).length){if(r){clearActors(r);store.set('run',undefined);}return;}
  if(!r){begin();return;}syncCrew(r);if(r.phase==='over'){publish(r);return;}
  const crew=living(r);if(!crew.length){over(r);return;}
- for(const p of crew)passive(member(r,p.id)!,p);tidy(r,crew);
+ for(const p of crew)passive(member(r,p.id)!,p);updateOperatives(r);tidy(r,crew);
  if(r.phase==='prepare'){
   if(tick()>=r.deadline||crew.every(p=>member(r,p.id)?.ready)){startWave(r);return;}
   const left=Math.ceil((r.deadline-tick())/64);if(left<=5&&left!==r.lastCountdown){r.lastCountdown=left;for(const s of Object.values(r.survivors))s.cue={serial:++s.serial,id:'survival-tick'};}
  }else{
-  spawn(r,crew);specialists(r,crew);
+  const allies=[...crew,...operativePlayers(r)];spawn(r,allies);specialists(r,allies);
   if(r.spawned>=r.total&&!r.mobs.some(m=>player(m.id)?.alive)){complete(r);return;}
  }
  if(Object.values(r.survivors).some(s=>tick()-s.lastHud>=16))publish(r);else put(r);

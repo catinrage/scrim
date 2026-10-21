@@ -22,7 +22,7 @@ The match starts at 23:00 under 30% moonlight. Lanterns identify supply location
 
 **B** opens the quartermaster during preparation. The armory contains **103 offers**, including firearms, melee weapons, specialist explosives, armour, optics, five follower drone kits, arcane equipment and upgrades. Search by name or description and filter by category. Locked equipment names its required talent; click that requirement to jump directly to the corresponding node.
 
-The **Talents** page contains **66 nodes** across six branching paths. Most nodes have multiple ranks. Three insight are granted at the start; each cleared wave grants two more, or four on a boss wave. Parent nodes and branch investment must be satisfied before deeper talents can be trained. Capstones accept either of their two preceding paths; six hybrid nodes require investment across two different branches. Talents reset with each run, so an attempt can choose a different strategy.
+The **Talents** page contains **76 nodes** across seven branching paths. Most nodes have multiple ranks. Three insight are granted at the start; each cleared wave grants two more, or four on a boss wave. Parent nodes and branch investment must be satisfied before deeper talents can be trained. Capstones accept either of their two preceding paths; six hybrid nodes require investment across two different branches. Talents reset with each run, so an attempt can choose a different strategy.
 
 | Path | Main decisions | Equipment unlocked |
 | --- | --- | --- |
@@ -32,10 +32,23 @@ The **Talents** page contains **66 nodes** across six branching paths. Most node
 | Demolition | Mines versus fire, corpse blasts, chain reactions and blast protection | Mines, satchels, launchers, flamethrower |
 | Engineering | Salvage efficiency versus drone support, ammo recovery and fabrication | Assault, scout, medic, heavy and shield drones |
 | Occult | Life steal versus curses, reflected damage and arcane power | Stormcaller, Void Pearl, Starfall and ritual weapons |
+| Command | Train paid Operatives in damage, health, resistance, reload, accuracy, regeneration, armour, movement and supply | Ten dedicated squad talents, ending in Veteran cadre |
 
 The separate **Upgrades** page is a **24-module graph** with five ranks per module, funded by salvage. Arms, Control, Vitals and Systems have their own module prerequisites. Many modules also require a talent; the inspector links back to it. Prices increase with rank, and discounts apply equally to the armory and upgrade graph. Insight and salvage cannot substitute for each other. All requests are checked by the server.
 
 Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. Every planning break lasts a fixed 45 seconds. **Start next wave** skips it when solo; in co-op, **Ready** starts immediately once everyone is ready. The countdown cannot be extended.
+
+## Operatives
+
+Open **Operatives** from the HUD or its quartermaster tab. During an active wave **B** opens squad command directly. The match keeps running while orders are open. Hiring is available between waves for a fixed **10,000 salvage** each; discounts do not reduce it. Up to **five living Operatives are shared across the entire co-op squad**. Each belongs to the player who paid for it. They start with a pistol, knife and flashlight, fight through the ordinary soldier AI, and have finite ammunition.
+
+Select one of your Operatives, or **All my Operatives**, then choose **Follow me**, **Call close**, **Hold position** or **Defend area**. For defence, click open ground on the tactical map; arrow keys move its marker and Enter confirms. Units keep fighting while respecting their assigned formation or area. Another commander can inspect your unit but cannot control it or exchange its gear.
+
+Within **3 metres**, with a clear line, use **Give** or **Take** to exchange inventory items. Magazines, reserve ammunition and batteries remain with the actual item. An occupied weapon or armour slot swaps its previous item back when it fits; one unit of a consumable stack is transferred at a time. A refused transfer changes neither inventory.
+
+An Operative's death is permanent for that run, including its equipment. It never returns at the next wave; hiring a replacement costs another 10,000. Surviving units heal fully on wave clear. Operative kills pay their commander. If every human survivor falls, the run ends even if Operatives remain. A new run clears the old crew; a departing commander's hires leave too.
+
+The **Command** talent branch upgrades all your existing and future Operatives. Cadre training, drills and conditioning lead toward faster reloads, regeneration, accuracy, kevlar recovery, mobility, reserve ammunition and Veteran cadre. These spend your own insight and reset with the run.
 
 ## Drone support
 

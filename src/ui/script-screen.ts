@@ -7,7 +7,9 @@ import {screenSeconds,type ScreenModel} from "./script-screen-model";
 import type {ScreenOffer,ScreenTalent} from "../script/guest/screen";
 import {ScriptBestiary} from "./script-bestiary";
 import {ScriptTalents} from "./script-talents";
-type Page="armory"|"talents"|"upgrades"|"infected";
+import {ScriptSquad} from "./script-squad";
+import type {GameMap} from "../sim/game-map";
+type Page="armory"|"talents"|"upgrades"|"infected"|"squad";
 const text=(node:HTMLElement,value:string):void=>{if(node.textContent!==value)node.textContent=value;};
 const money=(n:number):string=>Math.floor(n).toLocaleString("en-US");
 export class ScriptScreen{
@@ -22,49 +24,57 @@ export class ScriptScreen{
  private readonly openButton=el("button","sg-uplink","B · Quartermaster");private readonly browser=el("div","sg-browser");private readonly inspector=el("aside","sg-inspect");private readonly bestiary=new ScriptBestiary();private readonly tree:ScriptTalents;private readonly upgradeTree:ScriptTalents;
  private model:ScreenModel|null=null;private group="";private selected="";private signature="";private notice=-1;private left=-1;
  private rowButtons:HTMLButtonElement[]=[];private offers:readonly ScreenOffer[]=[];private page:Page="armory";
+ private readonly squad:ScriptSquad;private readonly squadButton=el("button","sg-uplink","Operatives");
  open=false;
- constructor(mount:HTMLElement,private readonly send:(command:string)=>void,private readonly toggle:(open:boolean)=>void){
+ get liveControls():boolean{return this.page==="squad"&&!!this.model?.squad;}
+ constructor(mount:HTMLElement,private readonly send:(command:string)=>void,private readonly toggle:(open:boolean)=>void,map?:GameMap){
+  this.squad=new ScriptSquad(send,map);
   this.tree=new ScriptTalents(node=>this.inspectTalent(node),()=>this.buy());this.upgradeTree=new ScriptTalents(node=>this.inspectTalent(node,"upgrades"),()=>this.buy());this.tree.root.dataset.graph="talents";this.upgradeTree.root.dataset.graph="upgrades";
   const hud=el("div","sg-hud"),mark=el("div","sg-mark"),status=el("div","sg-status"),progress=el("div","sg-progress");mark.append(this.brand,this.wave);status.append(this.phase,this.count);progress.append(this.progress);hud.append(mark,status,progress);
-  const purse=el("div","sg-purse");purse.append(this.wallet,this.openButton);this.openButton.onclick=()=>this.toggle(!this.open);this.purchase.onclick=()=>this.buy();
+  const purse=el("div","sg-purse");purse.append(this.wallet,this.openButton,this.squadButton);this.openButton.onclick=()=>this.toggle(!this.open);this.squadButton.onclick=()=>{this.switchPage("squad");this.toggle(true);};this.purchase.onclick=()=>this.buy();
   const header=el("header","sg-shop-head"),close=el("button","sg-close","Close · B"),funds=el("div","sg-funds");funds.append(this.shopWallet,this.points);close.onclick=()=>this.toggle(false);header.append(this.shopTitle,this.shopClock,funds,close);
   this.search.type="search";this.search.placeholder="Find equipment…";this.search.setAttribute("aria-label","Search the armory");this.search.oninput=()=>this.renderRows();
   this.filters.append(this.tabs,this.search);const inspect=this.inspector;inspect.setAttribute("aria-label","Selection details");inspect.append(this.picture,this.name,this.detail,this.requirements,this.purchase);
-  this.browser.append(this.rows,this.tree.root,this.upgradeTree.root,this.bestiary.root);const body=el("div","sg-shop-body");body.append(this.browser,inspect);
+  this.browser.append(this.rows,this.tree.root,this.upgradeTree.root,this.bestiary.root,this.squad.root);const body=el("div","sg-shop-body");body.append(this.browser,inspect);
   this.shopFoot.append(this.feedback,this.keyhelp);
   this.shop.append(header,this.pages,this.filters,body,this.shopFoot);this.shop.setAttribute("aria-label","Quartermaster and talent planner");
   this.summary.append(el("h2","","Run ended"),this.summaryFacts);this.cue.setAttribute("role","status");this.feedback.setAttribute("aria-live","polite");this.actions.setAttribute("aria-label","Run actions");
   this.root.append(hud,purse,this.cue,this.shop,this.summary,this.actions);mount.append(this.root);this.setOpen(false);
  }
  setOpen(open:boolean):void{
-  this.open=open&&this.model?.phase==="prepare";this.shop.hidden=!this.open;this.root.classList.toggle("sg-open",this.open);this.placeActions();this.bestiary.show(this.open&&this.page==="infected");
+  if(open&&this.model?.phase==="active"&&this.model.squad)this.switchPage("squad");
+  this.open=open&&(this.model?.phase==="prepare"||this.model?.phase==="active"&&this.liveControls);this.shop.hidden=!this.open;this.root.classList.toggle("sg-open",this.open);this.placeActions();this.bestiary.show(this.open&&this.page==="infected");this.squad.show(this.open&&this.page==="squad");
   if(this.open&&this.page==="armory")this.rowButtons.find(b=>b.dataset.id===this.selected)?.focus({preventScroll:true});
  }
  render(view:ScreenModel,tick:number):void{
   this.model=view;this.root.dataset.phase=view.phase;text(this.brand,view.title);text(this.wave,`${view.stageLabel} ${String(view.stage).padStart(2,"0")}`);
   text(this.wallet,`${money(view.balance)} ${view.currency}`);text(this.shopWallet,`${money(view.balance)} ${view.currency}`);text(this.points,`${view.tree?.points??0} insight`);this.points.hidden=!view.tree;
   text(this.phase,view.phase==="prepare"?"Next breach":view.phase==="over"?"Signal lost":"Breach active");text(this.count,view.phase==="active"?`${view.remaining} infected`:view.phase==="over"?"Run ended":`${screenSeconds(view,tick)}s`);
-  this.progress.style.width=`${view.phase==="active"?Math.max(0,1-view.remaining/Math.max(1,view.total))*100:100}%`;this.openButton.disabled=view.phase!=="prepare";text(this.openButton,view.phase==="prepare"?"B · Quartermaster":"Uplink offline");
-  this.summary.hidden=view.phase!=="over";if(this.open&&view.phase!=="prepare")this.setOpen(false);this.placeActions();
+  this.progress.style.width=`${view.phase==="active"?Math.max(0,1-view.remaining/Math.max(1,view.total))*100:100}%`;this.openButton.disabled=view.phase!=="prepare"&&!(view.phase==="active"&&view.squad);text(this.openButton,view.phase==="prepare"?"B · Quartermaster":view.squad&&view.phase==="active"?"B · Operatives":"Uplink offline");
+  this.squadButton.hidden=!view.squad;this.squadButton.disabled=view.phase==="over";text(this.squadButton,`Operatives · ${view.squad?.used??0}/${view.squad?.limit??0}`);if(view.squad)this.squad.render(view.squad);
+  this.summary.hidden=view.phase!=="over";if(this.open&&view.phase!=="prepare"&&!(view.phase==="active"&&this.liveControls))this.setOpen(false);this.placeActions();
   if(view.notice&&view.notice.serial!==this.notice){this.notice=view.notice.serial;text(this.cue,view.notice.text);this.cue.dataset.tone=view.notice.tone;this.cue.classList.remove("sg-announce");void this.cue.offsetWidth;this.cue.classList.add("sg-announce");text(this.feedback,view.notice.text);}
-  const signature=JSON.stringify([view.shop,view.tree,view.upgrades,view.actions,view.summary,view.bestiary]);
+  const signature=JSON.stringify([view.phase,view.shop,view.tree,view.upgrades,view.actions,view.summary,view.bestiary,!!view.squad]);
   if(signature!==this.signature){
    this.signature=signature;this.offers=view.shop?.offers??[];text(this.shopTitle,view.shop?.title??"Supplies");
    if(view.tree)this.tree.render(view.tree);if(view.upgrades)this.upgradeTree.render(view.upgrades);if(view.bestiary)this.bestiary.render(view.bestiary);this.renderPages();this.renderGroups();this.renderRows();this.renderActions();this.switchPage(this.page);
    this.summaryFacts.replaceChildren(...(view.summary??[]).flatMap(f=>[el("dt","",f.label),el("dd","",f.value)]));
   }this.clock(tick);
  }
- clock(tick:number):void{if(!this.model||this.model.phase!=="prepare")return;const left=screenSeconds(this.model,tick);if(left===this.left)return;this.left=left;text(this.count,`${left}s`);text(this.shopClock,`Breach in ${left}s`);this.shopClock.classList.toggle("sg-urgent",left<=5);}
+ clock(tick:number):void{if(!this.model)return;if(this.model.phase!=="prepare"){text(this.shopClock,this.model.phase==="active"?`Wave ${this.model.stage} · Live orders`:"Run ended");return;}const left=screenSeconds(this.model,tick);if(left===this.left)return;this.left=left;text(this.count,`${left}s`);text(this.shopClock,`Breach in ${left}s`);this.shopClock.classList.toggle("sg-urgent",left<=5);}
  private renderPages():void{
   const pages:Page[]=["armory"];if(this.model?.tree)pages.push("talents");if(this.model?.upgrades)pages.push("upgrades");if(this.model?.bestiary)pages.push("infected");
-  this.pages.replaceChildren(...pages.map(page=>{const label=page==="infected"?"Infected · Field guide":page==="armory"?`Armory · ${this.offers.length} offers`:page==="talents"?`Talents · ${this.model?.tree?.nodes.length??0} nodes`:`Upgrades · ${this.model?.upgrades?.nodes.length??0} modules`;const button=el("button","",label);button.dataset.page=page;button.onclick=()=>this.switchPage(page);return button;}));
+  if(this.model?.squad)pages.push("squad");
+  this.pages.replaceChildren(...pages.map(page=>{const label=page==="squad"?"Operatives":page==="infected"?"Infected · Field guide":page==="armory"?`Armory · ${this.offers.length} offers`:page==="talents"?`Talents · ${this.model?.tree?.nodes.length??0} nodes`:`Upgrades · ${this.model?.upgrades?.nodes.length??0} modules`;const button=el("button","",label);button.dataset.page=page;button.disabled=this.model?.phase!=="prepare"&&page!=="squad";button.onclick=()=>this.switchPage(page);return button;}));
  }
  private switchPage(page:Page):void{
+  if(this.model?.phase==="active"&&page!=="squad")return;
   this.page=page==="talents"&&!this.model?.tree||page==="upgrades"&&!this.model?.upgrades||page==="infected"&&!this.model?.bestiary?"armory":page;this.shop.dataset.page=this.page;
-  this.rows.hidden=this.page!=="armory";this.tree.root.hidden=this.page!=="talents";this.upgradeTree.root.hidden=this.page!=="upgrades";this.filters.hidden=this.page!=="armory";this.inspector.hidden=this.page==="infected";this.bestiary.show(this.open&&this.page==="infected");
-  text(this.keyhelp,this.page==="infected"?"↑ ↓ Roster · Drag model to rotate · Scroll notes · B Close":"↑ ↓ Select · Enter Acquire · Scroll the tree · B Close");
+  this.rows.hidden=this.page!=="armory";this.tree.root.hidden=this.page!=="talents";this.upgradeTree.root.hidden=this.page!=="upgrades";this.filters.hidden=this.page!=="armory";this.inspector.hidden=this.page==="infected"||this.page==="squad";this.bestiary.show(this.open&&this.page==="infected");this.squad.show(this.open&&this.page==="squad");
+  text(this.shopTitle,this.page==="squad"?"Squad command":this.model?.shop?.title??"Supplies");
+  text(this.keyhelp,this.page==="squad"?"↑ ↓ Roster · Orders apply live · B Close":this.page==="infected"?"↑ ↓ Roster · Drag model to rotate · Scroll notes · B Close":"↑ ↓ Select · Enter Acquire · Scroll the tree · B Close");
   for(const button of this.pages.querySelectorAll("button")){const current=button.dataset.page===this.page;button.classList.toggle("sg-current",current);button.setAttribute("aria-pressed",String(current));}
-  if(this.page==="armory")this.select(this.selected);else if(this.page!=="infected"){const node=(this.page==="upgrades"?this.upgradeTree:this.tree).current;if(node)this.inspectTalent(node,this.page);}
+  if(this.page==="armory")this.select(this.selected);else if(this.page==="talents"||this.page==="upgrades"){const node=(this.page==="upgrades"?this.upgradeTree:this.tree).current;if(node)this.inspectTalent(node,this.page);}
  }
  private renderGroups():void{
   const groups=["All",...new Set(this.offers.map(o=>o.group))];if(!groups.includes(this.group))this.group="All";
@@ -98,9 +108,9 @@ export class ScriptScreen{
  }
  private renderActions():void{this.actions.replaceChildren(...(this.model?.actions??[]).map(a=>{const b=el("button","sg-action",a.label);b.onclick=()=>{if(!a.command.endsWith("extend"))this.toggle(false);this.send(a.command);};return b;}));}
  private placeActions():void{const target=this.open?this.shopFoot:this.model?.phase==="over"?this.summary:this.root;if(this.actions.parentElement!==target)target.append(this.actions);}
- move(step:number):void{if(this.page==="infected"){this.bestiary.move(step);return;}if(this.page!=="armory"){(this.page==="upgrades"?this.upgradeTree:this.tree).move(step);return;}const i=this.rowButtons.findIndex(b=>b.dataset.id===this.selected),b=this.rowButtons[(i+step+this.rowButtons.length)%this.rowButtons.length];if(b){this.select(b.dataset.id!);b.focus({preventScroll:true});b.scrollIntoView({block:"nearest"});}}
+ move(step:number):void{if(this.page==="squad"){this.squad.move(step);return;}if(this.page==="infected"){this.bestiary.move(step);return;}if(this.page!=="armory"){(this.page==="upgrades"?this.upgradeTree:this.tree).move(step);return;}const i=this.rowButtons.findIndex(b=>b.dataset.id===this.selected),b=this.rowButtons[(i+step+this.rowButtons.length)%this.rowButtons.length];if(b){this.select(b.dataset.id!);b.focus({preventScroll:true});b.scrollIntoView({block:"nearest"});}}
  buy():void{
-  if(this.model?.phase!=="prepare"||this.page==="infected")return;
+  if(this.model?.phase!=="prepare"||this.page==="infected"||this.page==="squad")return;
   if(this.page!=="armory"){const graph=this.page==="upgrades"?this.model.upgrades:this.model.tree,node=(this.page==="upgrades"?this.upgradeTree:this.tree).current;if(!node||node.locked||!graph)return;text(this.feedback,`Training ${node.name}…`);this.send(`${graph.command} ${node.id}`);return;}
   const offer=this.offers.find(o=>o.id===this.selected);if(!offer||offer.locked||!this.model.shop)return;text(this.feedback,`Requesting ${offer.name}…`);this.send(`${this.model.shop.command} ${offer.id}`);
  }

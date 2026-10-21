@@ -71,7 +71,7 @@ import { droneBuzz, droneIntent, droneThreat } from "./bot-drone";
 import { structureIntent, structureThreat } from "./bot-buildings";
 import { siegeTarget } from "./bot-siege";
 import { FIGHT, ride, rideIntent } from "./bot-vehicles";
-import { orderIntent } from "./bot-orders";
+import { orderIntent, orderFeet } from "./bot-orders";
 import type { BotPlan, Errand } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -268,7 +268,7 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   const man = urgent || planted || target || ordered || errand?.firm ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
   const loot = urgent || planted || target || ordered || errand?.firm ? null : scavengeStep(ctx, s, b, target);
-  const planned = urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? loot ?? manned ?? roam(ctx, s, b, d, errand)));
+  const planned = orderFeet(ctx,s,b,urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? loot ?? manned ?? roam(ctx, s, b, d, errand))));
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
