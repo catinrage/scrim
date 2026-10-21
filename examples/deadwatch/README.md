@@ -53,7 +53,7 @@ follow their owner while the owner keeps moving and fighting.
 
 ## Construction and field guide
 
-The **Builder’s kit** costs **20,000 salvage** before normal shop discounts. Hold it and right-click to choose a plan; hold Fire to build or repair, and hold E to dismantle friendly structures. Deadwatch offers lights, supply depots, medical tents and sentries. Walls, gates, sandbags, wire and towers are omitted, and the authority rejects those plans too. Infected attack nearby threatening or obstructing installations; ranged types return fire, and claw hunters tear structures down through ordinary melee damage.
+The **Builder’s kit** requires **Masterwork**, the Engineering capstone: reach War machine or Aegis program, invest at least 10 insight in Engineering, then spend 3 insight on Masterwork. Its base price is **20,000 salvage** before normal shop discounts, including Masterwork's discount. The shop names and links to this prerequisite. Hold the kit and right-click to choose a plan; hold Fire to build or repair, and hold E to dismantle friendly structures. Deadwatch offers lights, supply depots, medical tents and sentries. Walls, gates, sandbags, wire and towers are omitted, and the authority rejects those plans too. Infected attack nearby threatening or obstructing installations; ranged types return fire, and claw hunters tear structures down through ordinary melee damage.
 
 The quartermaster’s **Infected** tab documents the types whose introduction waves have been cleared in this run. Each known entry has a rotatable rendering of the actual game actor, traits, strengths, weaknesses and counters. Drag the model, use its arrow keys or click Rotate model. Unknown entries show question marks and disclose no model or tactical details.
 

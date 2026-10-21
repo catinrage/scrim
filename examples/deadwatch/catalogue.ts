@@ -6,7 +6,7 @@ export interface Offer {
   readonly talent?: string; readonly upgrade?: string; readonly service?: "heal" | "ammo";
 }
 const BASE: readonly Offer[] = [
-  { id: "builder-kit", name: "Builder's kit", detail: "Construct lights, supplies, medical support and sentries. Walls and blocking plans are unavailable in Deadwatch. Hold the kit and right-click to choose a plan.", group: "Engineering", price: 20000, wave: 0, item: "builder-kit" },
+  { id: "builder-kit", name: "Builder's kit", detail: "Construct lights, supplies, medical support and sentries. Walls and blocking plans are unavailable in Deadwatch. Hold the kit and right-click to choose a plan.", group: "Engineering", price: 20000, wave: 0, item: "builder-kit", talent: "masterwork" },
   { id: "ammo", name: "Ammunition resupply", detail: "Refill all carried magazines and reserves.", group: "Supplies", price: 140, wave: 0, service: "ammo" },
   { id: "heal", name: "Field treatment", detail: "Restore health and stop bleeding.", group: "Supplies", price: 100, wave: 0, service: "heal" },
   { id: "medkit", name: "Medkit", detail: "Carry emergency healing into the next breach.", group: "Supplies", price: 110, wave: 0, item: "medkit" },

@@ -16,6 +16,7 @@ import {siegeTarget} from "../src/sim/bot-siege";
 import {RadarContacts,radarLineClear} from "../src/ui/radar-contacts";
 import {sightingOf} from "../src/sim/team-sight";
 import {friendly} from "../src/sim/teams/teams";
+import {OFFERS} from "../examples/deadwatch/catalogue";
 const open:Hosted[]=[];
 afterEach(()=>{for(const h of open.splice(0))h.host.close();});
 const state=(h:Hosted)=>h.sim.state.scripts!.bags.deadwatch!.data.run as unknown as Run;
@@ -39,10 +40,21 @@ test("planning is always 45 seconds, cannot be extended, and can start early",as
  const deadline=r.deadline;act(h,"extend");run(h.sim,16);expect(state(h).deadline).toBe(deadline);
  act(h,"ready");expect(state(h).phase).toBe("active");expect(h.sim.state.tick).toBeLessThan(deadline);clean(h);
 });
-test("the builder kit costs 20000 and the same restricted palette is enforced in the menu and authority",async()=>{
+test("the builder kit requires the deep Masterwork talent, keeps its 20000 base price and enforces its palette",async()=>{
  const h=await make(),r=state(h),s=r.survivors[String(r.owner)]!,p=h.sim.soldier(r.owner)!;
- s.balance=19999;act(h,"buy","builder-kit");expect(p.items.some(i=>i.def==="builder-kit")).toBe(false);
- state(h).survivors[String(r.owner)]!.balance=20000;act(h,"buy","builder-kit");expect(p.items.some(i=>i.def==="builder-kit")).toBe(true);expect(state(h).survivors[String(r.owner)]!.balance).toBe(0);
+ s.balance=20000;s.points=14;
+ expect(OFFERS.find(o=>o.id==="builder-kit")!.price).toBe(20000);
+ act(h,"buy","builder-kit");expect(p.items.some(i=>i.def==="builder-kit")).toBe(false);expect(state(h).survivors[String(r.owner)]!.balance).toBe(20000);
+ run(h.sim,16);let offer=screenFor(h.sim.state,r.owner)!.shop!.offers.find(o=>o.id==="builder-kit")!;
+ expect(offer.talent).toBe("masterwork");expect(offer.locked).toBe("Requires Masterwork");
+ // Enough insight alone cannot skip the Engineering prerequisites.
+ act(h,"talent","masterwork");expect(state(h).survivors[String(r.owner)]!.talents.masterwork).toBeUndefined();
+ for(const id of ["salvager","salvager","salvager","barter","reclaimer","fabricator","war-machine","masterwork"])act(h,"talent",id);
+ expect(state(h).survivors[String(r.owner)]!.talents.masterwork).toBe(1);expect(state(h).survivors[String(r.owner)]!.points).toBe(0);
+ run(h.sim,16);offer=screenFor(h.sim.state,r.owner)!.shop!.offers.find(o=>o.id==="builder-kit")!;
+ expect(offer.locked).toBe("");expect(offer.price).toBe(16200); // Existing Barter + Masterwork discounts.
+ state(h).survivors[String(r.owner)]!.balance=offer.price-1;act(h,"buy","builder-kit");expect(p.items.some(i=>i.def==="builder-kit")).toBe(false);
+ state(h).survivors[String(r.owner)]!.balance=offer.price;act(h,"buy","builder-kit");expect(p.items.some(i=>i.def==="builder-kit")).toBe(true);expect(state(h).survivors[String(r.owner)]!.balance).toBe(0);
  const rows=buildRows(h.sim,p.id);expect(rows.map(r=>r.id)).toContain("sentry-turret");expect(rows.map(r=>r.id)).toContain("med-tent");expect(rows).toHaveLength(8);
  for(const row of rows)expect(BUILDINGS.get(row.id).geometry.kind).toBe("object");
  expect(rows.some(r=>["sandbags","blast-wall","team-gate","barbed-wire","watchtower"].includes(r.id))).toBe(false);
