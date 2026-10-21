@@ -47,7 +47,7 @@ export function updateOperatives(r:Run):void{
   train(s,p);
   const commander=player(o.owner),leader=commander?.alive?commander:living(r)[0];
   if(o.order==='follow'||o.order==='regroup'){
-   if(leader){o.x=leader.x;o.y=leader.y;p.order({kind:'follow',target:leader.id,radius:o.order==='regroup'?3:6,offset:(o.id%3-1)*1.3});}
+   if(leader){o.x=leader.x;o.y=leader.y;p.order({kind:'follow',target:leader.id,radius:o.order==='regroup'?3:6,offset:o.order==='regroup'?0:(o.id%3-1)*1.3});}
   }else p.order({kind:o.order,x:o.x,y:o.y,radius:o.order==='hold'?1.5:8});
   if(tick()-o.lastPassive>=64){
    o.lastPassive=tick();o.healing+=s.effects.squadRegen??0;if(o.healing>=1){const n=Math.floor(o.healing);p.heal(n);o.healing-=n;}
