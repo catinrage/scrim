@@ -83,6 +83,8 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   relations?(a: number, b: number): Relation;
   /** The rules it plays with, over the defaults (`SimOptions.rules` go over these). */
   readonly rules?: Partial<SimRules>;
+  /** The construction palette this mode allows. Absent: every registered building; an empty list allows none. */
+  readonly buildings?: readonly string[];
   /** Its knobs and their defaults (`SimOptions.modeOptions` go over these; `setup` gets both). */
   readonly options?: ModeOptions;
   /**

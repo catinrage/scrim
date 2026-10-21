@@ -37,7 +37,14 @@ export interface ScreenMarker {
   readonly x: number; readonly y: number; readonly label: string;
   readonly kind: "supply" | "breach" | "uplink";
 }
+export type ScreenCreature = {readonly id:string;readonly unlocked:false} | {
+  readonly id:string;readonly unlocked:true;readonly name:string;readonly actor:string;readonly description:string;
+  readonly firstWave:number;readonly traits:readonly string[];readonly strengths:readonly string[];readonly weaknesses:readonly string[];
+  readonly stats:readonly {readonly label:string;readonly value:string}[];readonly kit:readonly string[];
+};
 export interface GameScreen {
+  /** A discovered creature's actual actor and authored counterplay; undiscovered entries carry only an opaque id. */
+  readonly bestiary?:{readonly cleared:number;readonly entries:readonly ScreenCreature[]};
   /** World-space guidance and beacons. Never HTML or shader code. */
   readonly markers?: readonly ScreenMarker[];
   readonly title: string;

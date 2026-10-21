@@ -346,6 +346,7 @@ export class Radar {
     g.beginPath();
     g.arc(b.x, b.y, r, 0, Math.PI * 2);
     g.fill();
+    if(enemy){g.strokeStyle="#ffe1c4";g.lineWidth=1/scale;g.stroke();}
     g.strokeStyle = color;
     g.lineWidth = 1.2 / scale;
     g.beginPath();

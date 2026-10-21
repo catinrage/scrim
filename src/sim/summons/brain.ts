@@ -33,6 +33,7 @@ import { hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { rising } from "./bond";
 import type { KnownSoldier, OwnSoldier } from "../known";
+import { siegeTarget } from "../bot-siege";
 
 export const HUNTER_BRAIN_ID = "hunter";
 
@@ -83,7 +84,9 @@ function trigger(s: Readonly<OwnSoldier>): number {
 /** Summon `s`'s command for this tick (its mind: `b`). */
 export function hunterThink(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   if (rising(s)) return idleCommand(s.aim);
-  const t = quarry(ctx, s);
+  const living = quarry(ctx, s);
+  const structure = siegeTarget(ctx,s,living);
+  const t = structure ? {id:structure.entity.id,x:structure.x,y:structure.y} : living;
   if (!t) {
     b.targetId = -1;
     b.mode = "idle";
@@ -117,6 +120,6 @@ export function hunterThink(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   const aim = turn(s.aim, near || !walking ? at : smath.atan2(move.y, move.x), HUNTER.turn * TICK_DT);
   let buttons = doorPress(ctx, s, b, move.x, move.y);
   const facing = Math.abs(angleDiff(aim, at)) <= HUNTER.facing;
-  if (ctx.state.rules.botsFire && dist <= reach && facing && s.drawTimer <= 0 && !guarded(t)) buttons |= trigger(s);
-  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: dist, buttons, slot: -1 };
+  if (ctx.state.rules.botsFire && dist <= reach && facing && s.drawTimer <= 0 && (structure || living && !guarded(living))) buttons |= trigger(s);
+  return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: dist, buttons, slot: -1,...(structure?{aimZ:structure.z}:{}) };
 }

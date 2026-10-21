@@ -3,7 +3,7 @@ import {player,store,items,tick,type Player,type Json,type GameScreen} from "scr
 import {bonuses,type Bonuses,type Stat} from "./talents";
 import {UPGRADE_EFFECTS} from "./upgrades";
 import {MAX_SALVAGE} from "./balance";
-export interface Mob {id:number;kind:string;at:number;x:number;y:number;moved:number;fuse:number;ability:number}
+export interface Mob {id:number;kind:string;at:number;x:number;y:number;moved:number;fuse:number;ability:number;parent?:number}
 export interface Survivor {
  owner:number;balance:number;earned:number;kills:number;ready:boolean;waiting:boolean;
  levels:Record<string,number>;talents:Record<string,number>;points:number;effects:Bonuses;revivesUsed:number;revivePending:boolean;

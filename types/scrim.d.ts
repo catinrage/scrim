@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.4.0";
+  export const API_VERSION = "1.5.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -935,7 +935,31 @@ declare module "scrim" {
       readonly label: string;
       readonly kind: "supply" | "breach" | "uplink";
   }
+  export type ScreenCreature = {
+      readonly id: string;
+      readonly unlocked: false;
+  } | {
+      readonly id: string;
+      readonly unlocked: true;
+      readonly name: string;
+      readonly actor: string;
+      readonly description: string;
+      readonly firstWave: number;
+      readonly traits: readonly string[];
+      readonly strengths: readonly string[];
+      readonly weaknesses: readonly string[];
+      readonly stats: readonly {
+          readonly label: string;
+          readonly value: string;
+      }[];
+      readonly kit: readonly string[];
+  };
   export interface GameScreen {
+      /** A discovered creature's actual actor and authored counterplay; undiscovered entries carry only an opaque id. */
+      readonly bestiary?: {
+          readonly cleared: number;
+          readonly entries: readonly ScreenCreature[];
+      };
       /** World-space guidance and beacons. Never HTML or shader code. */
       readonly markers?: readonly ScreenMarker[];
       readonly title: string;

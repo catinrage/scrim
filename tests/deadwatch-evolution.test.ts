@@ -83,7 +83,7 @@ describe("Deadwatch's expanded district and build strategies",()=>{
   p.spawnGuard=0;p.hp=1;run(h.sim,64*3);expect(p.alive).toBe(false);expect(state(h).phase).toBe("over");clean(h);
  });
  test("new threats arrive at their authored waves; later waves retain a mixed roster",()=>{
-  expect(INFECTED).toHaveLength(18);
+  expect(INFECTED).toHaveLength(19);
   for(const wave of [1,2,4,6,8,10,14,20,40]){
    const roster=new Set<string>();for(let i=0;i<100;i++){const id=infectedKind(wave,i,i/100);roster.add(id);expect(INFECTED.find(d=>d.id===id)!.wave).toBeLessThanOrEqual(wave);}
    if(wave>=6)expect(roster.size).toBeGreaterThanOrEqual(5);

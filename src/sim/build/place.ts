@@ -30,6 +30,7 @@ import { RUIN } from "./ruin";
 import { say } from "./say";
 import { SITE, type BuildingDef, type BuildingEntity, type BuildRefusal, type BuildSpot, type LinePiece } from "./types";
 import type { KnownSoldier } from "../known";
+import { allowedBuilding } from "./palette";
 
 /** How far clear of its builder's body a plan's near edge is held at least (m). */
 const CLEAR = 0.12;
@@ -80,7 +81,7 @@ export const planSpot = (s: Readonly<Pick<KnownSoldier, "x" | "y" | "radius" | "
 /** Why soldier `s` cannot put a building of `def` up at `spot`, or null: it can. See the file's comment. */
 export function planRefusal(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "id">>, def: BuildingDef, spot: BuildSpot): BuildRefusal | null {
   const rules = ctx.state.rules;
-  if (!rules.building) return "off";
+  if (!rules.building || !allowedBuilding(ctx,def.id)) return "off";
   if (rules.buildCaps && def.cap > 0 && ownedOf(ctx, s.id, def.id) >= def.cap) return "cap";
   boxAt(def, spot.x, spot.y, spot.angle, box);
   const ground = groundUnder(ctx, def);

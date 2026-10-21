@@ -20,7 +20,7 @@ The match starts at 23:00 under 30% moonlight. Lanterns identify supply location
 
 ## Build planning
 
-**B** opens the quartermaster during preparation. The armory contains **101 offers**, including firearms, melee weapons, specialist explosives, armour, optics, five follower drone kits, arcane equipment and upgrades. Search by name or description and filter by category. Locked equipment names its required talent; click that requirement to jump directly to the corresponding node.
+**B** opens the quartermaster during preparation. The armory contains **103 offers**, including firearms, melee weapons, specialist explosives, armour, optics, five follower drone kits, arcane equipment and upgrades. Search by name or description and filter by category. Locked equipment names its required talent; click that requirement to jump directly to the corresponding node.
 
 The **Talents** page contains **66 nodes** across six branching paths. Most nodes have multiple ranks. Three insight are granted at the start; each cleared wave grants two more, or four on a boss wave. Parent nodes and branch investment must be satisfied before deeper talents can be trained. Capstones accept either of their two preceding paths; six hybrid nodes require investment across two different branches. Talents reset with each run, so an attempt can choose a different strategy.
 
@@ -35,7 +35,7 @@ The **Talents** page contains **66 nodes** across six branching paths. Most node
 
 The separate **Upgrades** page is a **24-module graph** with five ranks per module, funded by salvage. Arms, Control, Vitals and Systems have their own module prerequisites. Many modules also require a talent; the inspector links back to it. Prices increase with rank, and discounts apply equally to the armory and upgrade graph. Insight and salvage cannot substitute for each other. All requests are checked by the server.
 
-Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. The first countdown lasts 60 seconds, later ones 45; **Start next wave** skips it when solo (the co-op **Ready** button waits for everyone), and **+30s planning** extends it up to three minutes ahead.
+Drag empty graph space, use the scrollbars, or jump with the branch buttons. Click a node to inspect it. Arrow keys move between nodes; Enter trains or purchases the selected node. B/Escape closes planning. Every planning break lasts a fixed 45 seconds. **Start next wave** skips it when solo; in co-op, **Ready** starts immediately once everyone is ready. The countdown cannot be extended.
 
 ## Drone support
 
@@ -50,6 +50,14 @@ explosions, lasers, melee, blades and shock; fire, gas, bleeding and crushing by
 
 The separate **Remote-Controlled Drone** (**RC Drone**) is piloted through its camera; the five automatic drones
 follow their owner while the owner keeps moving and fighting.
+
+## Construction and field guide
+
+The **Builder’s kit** costs **20,000 salvage** before normal shop discounts. Hold it and right-click to choose a plan; hold Fire to build or repair, and hold E to dismantle friendly structures. Deadwatch offers lights, supply depots, medical tents and sentries. Walls, gates, sandbags, wire and towers are omitted, and the authority rejects those plans too. Infected attack nearby threatening or obstructing installations; ranged types return fire, and claw hunters tear structures down through ordinary melee damage.
+
+The quartermaster’s **Infected** tab documents the types whose introduction waves have been cleared in this run. Each known entry has a rotatable rendering of the actual game actor, traits, strengths, weaknesses and counters. Drag the model, use its arrow keys or click Rotate model. Unknown entries show question marks and disclose no model or tactical details.
+
+Every scripted infected death has a **5% chance** to drop an item from an explicit low/mid-tier pool: supplies, standard guns, grenades, basic protection or optics. Elite weapons, lasers, heavy suits, arcana and drone kits are excluded. Loose drops stay bounded and caches refresh at wave clear.
 
 ## Evolving threats
 
@@ -70,12 +78,13 @@ follow their owner while the owner keeps moving and fighting.
 | 16 | Juggernaut | Heavy plated machine gunner; exploit its slow movement |
 | 18 | Broodmother | Toxic close-range aura; leaves three crawlers on death |
 | 20 | Storm revenant | Regenerating boss with a warned electrical pulse |
+| 22 | Crimson mother | Spawns two fast red runners every eight seconds while alive; kill it to stop the brood |
 
 First appearances are guaranteed at the start of their introduction wave; mixed hordes retain older enemies thereafter. Every tenth wave has a boss, alternating Reaper and Storm revenant once both are available. Waves continue indefinitely, with at most 28 active scripted infected and 160 enemies per wave. Stat growth is bounded. Corpses and loose loot are pruned. Distant stranded hunters can return at a breach after 20 seconds without progress; nearby attackers never teleport.
 
 ## A run
 
-You receive a random MP9, MAC-10 or Nova, a sidearm, knife, flashlight, bandage, 300 salvage and three insight. Kills earn salvage, with a headshot bonus. A wave clear grants bonus salvage, 15 health, a bandage, insight and refreshed caches. Grenades, mines, drones, armour and arcana use their ordinary controls. Ammo is finite; fabrication and recovery perks follow their stated rates and never create reserves for magical items that have none.
+You receive a random MP9, MAC-10 or Nova, a sidearm, knife, flashlight, bandage, 300 salvage and three insight. Kills earn salvage, with a headshot bonus. A wave clear grants bonus salvage, full health up to each survivor’s upgraded capacity, a bandage, insight and refreshed caches. Grenades, mines, drones, armour and arcana use their ordinary controls. Ammo is finite; fabrication and recovery perks follow their stated rates and never create reserves for magical items that have none.
 
 There is no mid-wave respawn or suicide escape. After a solo death or squad wipe, **Start a new run** resets money, insight, talents, modules, equipment, traps and drones. Your highest cleared wave persists locally or in the dedicated server's script store. Live runs are not checkpointed across a server process shutdown.
 

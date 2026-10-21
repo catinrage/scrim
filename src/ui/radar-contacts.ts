@@ -32,6 +32,13 @@ import type { RosterRow, Sighting } from "../sim/state";
 import type { TeamId } from "../sim/types";
 import type { KnownSoldier } from "../sim/known";
 import { offRadar } from "../sim/armour/conceal";
+import {lineOfSight} from "../sim/los";
+import {eyeHeight} from "../sim/stance";
+import type {GameMap} from "../sim/game-map";
+import type {SmokeCloud} from "../sim/state";
+/** Fog disabled changes the world's shading; a radar contact still requires a clear physical line of sight. */
+export const radarLineClear=(map:GameMap,smokes:readonly SmokeCloud[],viewer:KnownSoldier,target:KnownSoldier):boolean=>
+ lineOfSight(map,smokes,viewer.x,viewer.y,target.x,target.y,eyeHeight(viewer),eyeHeight(target));
 
 /** Seconds a last-seen mark takes to fade out. */
 export const LAST_SEEN_FADE = 3;

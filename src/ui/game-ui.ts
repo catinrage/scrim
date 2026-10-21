@@ -76,7 +76,7 @@ import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { MatchScreens } from "./match-screens";
 import { keyLabels, relabelKeys } from "./key-labels";
 import { Radar } from "./radar";
-import { absentRows, RadarContacts } from "./radar-contacts";
+import { absentRows, RadarContacts, radarLineClear } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
 import { ViewerBar } from "./viewer/bar";
 import { Scoreboard } from "./scoreboard";
@@ -630,6 +630,7 @@ export class GameUi {
     const p = ctx.camera.worldToScreen(s.x, s.y, aspect, AIM_HEIGHT);
     const half = 0.5 * scale;
     if (Math.abs(p.x - 0.5) > half || Math.abs(p.y - 0.5) > half || !scopeShows(out.post, p.x, p.y, aspect)) return false;
+    if(!ctx.visibility.enabled&&!radarLineClear(ctx.sim.map,ctx.visibility.heat?[]:ctx.sim.world.sightBlockers(),me,s))return false;
     return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
   }
 
