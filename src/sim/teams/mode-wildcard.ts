@@ -15,6 +15,8 @@ export const WILDCARD_OPTIONS = { scoreLimit: 0, rounds: 0, freezeTime: 4, round
 export const WILDCARD_MODE: RoundsMode = elimination({
   id: "wildcard", name: "Wildcard", map: "wildcard", bots: [7, 8], bombs: false,
   options: WILDCARD_OPTIONS, tools: false,
+  // Its script sets the hour and the moon of every game it deals: the moon is the game's, never the sandbox's (no chip).
+  env: { moves: true },
   rules: { infiniteAmmo: true, noReloads: false, friendlyFire: false, armour: false, fogOfWar: false,
     freeCamera: true, spectate: 0, building: false, vehicles: false, tools: false, regen: false },
 });
