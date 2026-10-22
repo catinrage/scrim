@@ -31,6 +31,7 @@ import { ENTITY_GROUP, entityGroup as entityGroupOf, visibleEntities, type Entit
 import { ElementSize } from "../core/element-size";
 import { PortalViews } from "./portal-views";
 import { MeltMap } from "./melt";
+import { GrassPass } from "./grass";
 import { GasPass } from "./gas";
 import { DarkPass } from "./dark";
 import { ColumnPass } from "./column";
@@ -106,6 +107,8 @@ export class Renderer {
   private readonly portals: PortalViews;
   /** Where heat melted the snow (the fix round: render/melt.ts). */
   private readonly melt: MeltMap;
+  /** Grass that grows on the grass tiles (render/grass.ts). */
+  private readonly grass: GrassPass;
   /** Toxic clouds as thin lit volumes (the gas round: render/gas.ts). */
   private readonly gas: GasPass;
   /** Darkness as volumes of black over the clouds that swallow light (light and shadow: render/dark.ts). */
@@ -223,6 +226,7 @@ export class Renderer {
     this.weather = new WeatherPass(gl, registry);
     this.portals = new PortalViews(gl, registry);
     this.melt = new MeltMap(gl, registry);
+    this.grass = new GrassPass(gl, registry);
     this.gas = new GasPass(gl, registry);
     this.dark = new DarkPass(gl, registry);
     this.column = new ColumnPass(gl, registry);
@@ -490,6 +494,12 @@ export class Renderer {
       this.occlusion.update(view, level);
       this.bindWorldTextures(level, decals);
     }
+    // The grass's field and the light at its foot (render/grass.ts), before the world pass binds its target.
+    if (view.grass) {
+      this.pass("grass");
+      this.grass.prepare(view, this.width, this.height);
+      gl.bindVertexArray(this.emptyVao);
+    }
     this.drawWorld(view, this.hdr, windows.length > 0 ? () => this.portals.composite(windows, this.quadVao) : null, true);
 
     if (view.post.captureAfterimage) {
@@ -621,6 +631,11 @@ export class Renderer {
       afterScene();
     }
     const aspect = target.width / Math.max(1, target.height);
+    // Grass on the grass tiles, under the bodies standing in it (the frame's own view only).
+    if (main && view.grass) {
+      pass("grass");
+      this.grass.draw(view, this.height);
+    }
     pass("entities");
     // Frost on the ground under the bodies standing on it (the freeze grenade).
     this.frost.draw(view.frosts);

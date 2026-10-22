@@ -19,6 +19,7 @@ import type {
   WeatherView,
   WindowView,
   MeltView,
+  GrassView,
   GasView,
   FrostView,
   HeatStamp,
@@ -169,6 +170,9 @@ export interface DrawLists {
   // appended (light and shadow)
   /** Columns of light drawn as volumes this frame (client/systems/arcana/column-fx.ts fills it; render/column.ts draws it). */
   columns: ColumnView[];
+  // appended (grass that grows)
+  /** The grass in view this frame (client/systems/grass.ts sets it; render/grass.ts draws it); null: none. */
+  grass: GrassView | null;
 }
 
 /**
@@ -237,6 +241,7 @@ export function createDrawLists(post: PostParams): DrawLists {
       heat: [],
       frosts: [],
       columns: [],
+      grass: null,
     };
   }
 
@@ -273,6 +278,7 @@ export class FrameBuilder {
     L.heat.length = 0;
     L.frosts.length = 0;
     L.columns.length = 0;
+    L.grass = null;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -280,6 +286,8 @@ export class FrameBuilder {
     this.clearDecalsNext = false;
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight, frame.realDt);
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
+    // (Set by a system's draw, above: the type cannot tell.)
+    const grass = L.grass as GrassView | null;
     // Through the thermal view the smoke is thin: its veil all but gone, the eye's row not stopped by it.
     const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0), ctx.sim.map);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
@@ -306,6 +314,7 @@ export class FrameBuilder {
       heat: L.heat,
       frosts: L.frosts,
       columns: L.columns,
+      ...(grass && grass.count > 0 ? { grass } : {}),
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;
