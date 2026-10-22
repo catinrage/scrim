@@ -104,7 +104,7 @@ function stepFlag(ctx: SimContext, e: FlagEntity): void {
 /** May `s` touch flag `e` at all: a living player on foot — an enemy carrying no flag, or (where it lies) a friend? */
 function mayTouch(ctx: SimContext, e: FlagEntity, s: Soldier): boolean {
   if (!s.alive || s.summon !== null || s.seat >= 0) return false;
-  if (hostile(ctx.state, s, e)) return flagCarriedBy(ctx, s.id) === undefined;
+  if (hostile(ctx.state, s, e)) return !s.handsUp && flagCarriedBy(ctx, s.id) === undefined;
   return e.state === FLAG_STATE.Dropped && friendly(ctx.state, s, e);
 }
 

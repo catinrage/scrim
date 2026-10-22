@@ -105,7 +105,7 @@ export const PICKUP: EntityKindDef<PickupEntity> = {
     // let go of (a swap's would be swapped straight back by the next press: sim/pickup.ts OWN_DROP_WAIT).
     // (Nor by a body that carries nothing of its kind: the Hollow take nothing up — sim/teams/actors.ts `mayCarry`.)
     // (Nor a stack's kind carried as many as it may be: sim/pickup.ts `stackRoom`.)
-    can: (_ctx, s, d) => mayCarry(s, d.item.def) && stackRoom(s, d.item) > 0 && (d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id))),
+    can: (_ctx, s, d) => !s.handsUp && mayCarry(s, d.item.def) && stackRoom(s, d.item) > 0 && (d.rack >= 0 || (d.z <= PICKUP_MAX_Z && !justDropped(d, s.id))),
     use: (ctx, s, d) => pickUp(ctx, s, d),
   },
   // A round takes what lies loose; a rack's gun is the rack's, and stays.

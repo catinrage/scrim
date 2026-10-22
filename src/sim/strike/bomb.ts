@@ -70,7 +70,7 @@ export const BOMB: EntityKindDef<BombEntity> = {
 /** E acts on the bomb by its state: an attacker takes up one that lies; a defender defuses one planted. */
 function canUse(ctx: SimRead, s: Readonly<OwnSoldier>, e: Known<BombEntity>): boolean {
   if (!s.alive) return false;
-  if (e.state === BOMB_STATE.Dropped) return attacks(ctx, s);
+  if (e.state === BOMB_STATE.Dropped) return !s.handsUp && attacks(ctx, s);
   return defusable(ctx, s, e);
 }
 
@@ -121,7 +121,7 @@ function stepDropped(ctx: SimContext, e: BombEntity): void {
   let bestD = BOMB_PICKUP;
   for (const id of ctx.world.near(e.x, e.y, BOMB_PICKUP, LAYER.Body, near)) {
     const s = ctx.world.soldier(id);
-    if (!s || !s.alive || s.summon !== null || !attacks(ctx, s) || bombCarried(s)) continue;
+    if (!s || !s.alive || s.handsUp || s.summon !== null || !attacks(ctx, s) || bombCarried(s)) continue;
     // (Whoever let go of it does not take it back up at his feet at once: G would be undone. E does, at once.)
     if (s.id === e.owner && ctx.state.time - e.droppedAt < OWN_DROP_WAIT) continue;
     const d = smath.hypot(s.x - e.x, s.y - e.y);
@@ -136,7 +136,7 @@ const near: number[] = [];
 
 /** Attacker `s` takes the dropped bomb up (`how`: "walked", "used"): the item is his again, in its slot (not raised); the thing on the floor is gone. */
 export function takeBomb(ctx: SimContext, s: Soldier, e: BombEntity, how: string): void {
-  if (e.state !== BOMB_STATE.Dropped || isPrediction(ctx)) return;
+  if (e.state !== BOMB_STATE.Dropped || isPrediction(ctx) || s.handsUp) return;
   const def = bombDef(e);
   takeItem(ctx, s, newItem(ctx.state, def.item), false);
   bombEvent(ctx, "taken", e, s.id, how);
