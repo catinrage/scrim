@@ -1,7 +1,8 @@
 /** Shipped custom games use the same isolated SDK as external scripts. Source is embedded in replays. */
 import type { ScriptSource } from "../script/host/host";
-import { DEADWATCH_SCRIPT } from "./scripts.gen";
+import { DEADWATCH_SCRIPT, WILDCARD_SCRIPT } from "./scripts.gen";
 export const CUSTOM_GAMES: Readonly<Record<string, readonly ScriptSource[]>> = {
   deadwatch: [{ id: "deadwatch", file: "deadwatch.js", code: DEADWATCH_SCRIPT }],
+  wildcard: [{ id: "wildcard", file: "wildcard.js", code: WILDCARD_SCRIPT }],
 };
 export const customGameScripts = (mode: string): readonly ScriptSource[] => CUSTOM_GAMES[mode] ?? [];

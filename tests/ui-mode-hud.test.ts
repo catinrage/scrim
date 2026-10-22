@@ -72,6 +72,7 @@ describe("the mode HUDs' model", () => {
       { id: "nightfall", name: "Nightfall" },
       { id: "ctf", name: "Capture the Flag" },
       { id: "deadwatch", name: "Deadwatch" },
+      { id: "wildcard", name: "Wildcard" },
     ]);
     expect(MODE_HUDS.tdm!.bots).toEqual([2, 3]);
     expect(MODE_HUDS.dm!.bots).toEqual([5]);

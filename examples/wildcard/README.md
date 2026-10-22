@@ -1,0 +1,79 @@
+# Wildcard
+
+An ongoing 8v8 elimination circuit in Scrim. Each round deals a new game, fresh equipment and a matching arena.
+Choose **Play → Wildcard → Start**, or open `?mode=wildcard&map=wildcard`. Solo defaults to you and seven bots
+against eight bots. The built-in mode automatically loads its bundled SDK script in the client and dedicated server.
+
+Read the gold-titled panel during the four-second preparation countdown. Your kit has unlimited reserves, but guns
+still need reloading. There are no respawns during a fight: fallen players spectate, and players joining mid-round
+wait for the next deal. Friendly fire, armour, building and fog of war are disabled; equipment cannot be dropped
+or picked up. Type `!wildcard` in chat to read the current game's rules again.
+
+The last team standing wins a point in the running series. After four seconds, both teams return with the next
+kit. Automatic selection uses a shuffled bag of all twelve games, with no repeats until the bag is exhausted and
+no immediate repeat across bags. At the round's time limit, overtime draws a shrinking boundary around the arena
+center and damages anyone outside it. After at most 30 more seconds, the team with more survivors wins; equal
+numbers draw. Simultaneous elimination can also draw.
+
+## The twelve games
+
+Each game has its own isolated stage in **The Circuit**. Times below are the normal fight duration before overtime.
+
+| Game / operator ID | Arena | Kit and rule | Time |
+| --- | --- | --- | --- |
+| Frag Factory · `frag-factory` | Demolition Works | Unlimited HE grenades; pull the pin, aim and release. | 85 s |
+| Blade Garden · `blade-garden` | Overgrown Courtyard | Machetes, faster movement, no backup gun. | 70 s |
+| Flashpoint · `flashpoint` | Refinery | Unlimited Molotovs to close routes. | 85 s |
+| Golden Shot · `golden-shot` | Old Mint | Desert Eagles; any direct hit kills, seven shots before reloading. | 75 s |
+| Rocket Rumble · `rocket-rumble` | Launch Complex | RPGs with unlimited reserves and faster reloads. | 85 s |
+| Boomtown · `boomtown` | Freight Terminal | Pump shotguns and close corners. | 75 s |
+| Longshot · `longshot` | Switchyard | AWPs and long sightlines. | 85 s |
+| Grindhouse · `grindhouse` | Timber Mill | Chainsaws, endless fuel, faster movement and 150 HP. | 70 s |
+| Afterburn · `afterburn` | Boiler House | Flamethrowers and 125 HP. | 75 s |
+| Stormfront · `stormfront` | Induction Lab | Stormcaller staffs and 125 HP; chain lightning punishes groups. | 75 s |
+| Laserworks · `laserworks` | Photon Array | Laser rifles in a night arena lit by practical lights. | 75 s |
+| Shield Clash · `shield-clash` | Checkpoint | Riot shields and USP-S pistols; cover the front and flank. | 85 s |
+
+## Host or join
+
+Use **Host a game → Wildcard** and share the address shown with friends. For a dedicated server:
+
+```sh
+bun run server --config=examples/wildcard/server.json
+```
+
+The preset listens at `127.0.0.1:4480`, allows 16 players, starts with 8v8 bots, and pauses while no humans are
+connected. Join through **Join a server** or `?join=ws://127.0.0.1:4480&name=Ada`. For a LAN server, run
+`bun run server --config=examples/wildcard/server.json --host=0.0.0.0`; friends join `ws://<your-LAN-IP>:4480`.
+The preset's empty `scripts` list is intentional: selecting `wildcard` attaches the built-in game automatically.
+
+## Operator controls
+
+Use these in the server terminal, or prefix them with `rcon` in an authenticated game console:
+
+| Command | Effect |
+| --- | --- |
+| `wc.next laserworks` | Queue that game for the next round; use any ID above. Overrides the automatic deal. |
+| `wc.skip` | Draw the current round and advance after the intermission. |
+| `wc.ready_time 6` | Set future preparation countdowns; default 4 s, range 2–15 s. |
+| `wc.time_scale 0.75` | Scale future fight durations; default 1, range 0.25–3. Overtime still caps at 30 s. |
+
+For example, `rcon wc.next golden-shot` followed by `rcon wc.skip` moves to Golden Shot after the break.
+Players cannot use `wc.next` or `wc.skip` without operator access.
+
+## Change the game
+
+`game.ts` owns the round director, equipment, HUD and operator commands; `bots.ts` steers throw-only games and
+overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
+Geometry lives in `../../src/maps/wildcard.ts` and `wildcard-stages.ts`; card IDs must match their map regions.
+The non-interactive panel uses SDK 1.13's top anchor and the existing Scrim UI kit. See [visuals.md](visuals.md)
+for the visual contract and review evidence.
+
+After script or card edits, rebuild the embedded script and check the example:
+
+```sh
+bun tools/custom-games.ts
+bunx tsc --noEmit -p examples/wildcard
+```
+
+`bun run typecheck` also checks these sources. Keep the script and map together when changing the deck.

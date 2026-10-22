@@ -3,6 +3,8 @@ export interface WidgetButton { readonly label: string; readonly command: string
 export interface WidgetBar { readonly label: string; readonly value: number; readonly max: number; }
 export interface PanelSpec {
   readonly title: string;
+  /** Top: a compact, non-interactive match HUD (no buttons); right: the ordinary widget rail. */
+  readonly anchor?: "right" | "top";
   readonly text?: readonly string[];
   readonly bars?: readonly WidgetBar[];
   readonly buttons?: readonly WidgetButton[];

@@ -1,0 +1,50 @@
+/** A real network client joins mid-round, receives its private HUD and returns at the next deal. */
+import { afterEach, expect, test } from "bun:test";
+import { configOf } from "../server/config";
+import { Dedicated } from "../server/dedicated";
+import { joinServer, type JoinedMatch } from "../src/client/join/join";
+import { LagHost, lagLink } from "../src/client/net/lag";
+import { customGameScripts } from "../src/custom-games/catalog";
+import { loopback } from "../src/net/loopback";
+import type { ClientMessage, JoinMessage, RefusedMessage, ServerMessage } from "../src/net/protocol";
+import type { DoorEnd } from "../src/server/door";
+import { respawnDelayOf } from "../src/sim/teams/modes";
+import { gamesToEnd } from "./game-fixtures";
+import { hostOn, source } from "./script-host-fixtures";
+import { widgetsFor } from "../src/ui/script-widgets";
+import { wildcardHud } from "../src/client/looks/mode-hud-wildcard";
+
+const games = gamesToEnd();
+afterEach(() => games.end());
+test("Wildcard late joins have a team, spectate and receive the next kit with a compact HUD", async () => {
+  const link = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>({ ...lagLink({ ping: 0, jitter: 0, seed: 12 }), copy: "wire" });
+  const made = configOf({ mode: "wildcard", map: "wildcard", bots: "2v2", maxPlayers: 16, idle: "run", rules: { botsAi: false }, modeOptions: { intermission: 1 } });
+  expect(made.errors).toEqual([]);
+  const server = new Dedicated(made.config, { log: () => {}, now: () => link.now });
+  const h = await hostOn(server.match.sim, [...customGameScripts("wildcard"), source("test-control", `import{command,players}from'scrim';command('kill0',()=>{for(const p of players.ofTeam(0))p.kill()});`)]);
+  let leave: (() => void) | undefined;
+  try {
+    const host = new LagHost({ link, server });
+    for (let i = 0; i < 300; i++) host.pass(1 / 60);
+    expect(h.sim.state.scripts!.bags.wildcard!.data.phase).toBe("live");
+    let joined: JoinedMatch | null = null;
+    const joining = joinServer({ address: "wildcard:4480", name: "Late" }, { joined: m => void (joined = m), failed: why => { throw new Error(why.message); } }, {
+      link: () => { server.open(link.server as DoorEnd, "test"); return link.client; }, later: () => () => {}, now: host.now,
+    });
+    leave = () => joining.cancel();
+    host.pass(.2); const opened = joined as JoinedMatch | null; if (!opened) throw new Error("No joined match");
+    const { game, renderer } = games.make({ map: opened.map, mode: opened.mode, open: opened.open });
+    const frames = (n: number) => { for (let i = 0; i < n; i++) { host.pass(1 / 60); game.advance(1 / 60); renderer.frames.length = 0; } };
+    game.enter(1); frames(20);
+    expect(game.sim.soldier(game.localId)).toMatchObject({ name: "Late", team: 1, alive: false });
+    expect(respawnDelayOf(game.sim, game.sim.soldier(game.localId)!)).toBeNull();
+    expect(game.deadWatch.now.follow).toBeGreaterThanOrEqual(0);
+    h.host.runCommand("kill0", []); frames(6);
+    expect(game.matchOver).toBe(false);
+    expect(wildcardHud(game.sim.state, game.localId)?.banner).toMatchObject({ title: "Task Force win", look: "announcement", podium: [] });
+    frames(75);
+    expect(game.sim.soldier(game.localId)).toMatchObject({ alive: true, team: 1 });
+    expect(widgetsFor(game.sim.state, game.localId)).toMatchObject([{ widget: { anchor: "top" } }]);
+    expect(h.reports.filter(r => r.level === "error")).toEqual([]);
+  } finally { leave?.(); games.end(); h.host.close(); server.close({ code: 1000, reason: "Test complete" }); }
+});

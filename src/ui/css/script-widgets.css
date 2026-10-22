@@ -23,4 +23,13 @@
 .sw-modal-open .sw-panel[inert] { pointer-events:none; opacity:.5; }
 .sw-status { max-width:28em; background:var(--k-ink); padding:.8em; pointer-events:auto; }
 .sw-controls-held,.script-widgets button { cursor:default; }
+/* Match information stays above the fight and never takes the mouse or blocks aiming. */
+.sw-panel[data-anchor="top"] { position:absolute; top:7.2em; left:50%; transform:translateX(-50%); width:30em; max-width:calc(100% - 21em); padding:.65em 1em .7em; pointer-events:none; background:rgba(var(--k-ink-rgb),.94); border-color:var(--k-gold-wash); text-align:center; }
+.sw-panel[data-anchor="top"] .sw-head { justify-content:center; margin-bottom:.25em; }
+.sw-panel[data-anchor="top"] .sw-title { color:var(--k-gold); font-size:1.15em; }
+.sw-panel[data-anchor="top"] .sw-text { font-size:clamp(11px,.8em,28px); margin:.2em 0; line-height:1.35; }
+.sw-panel[data-anchor="top"] .sw-text:first-child { font-variant-numeric:tabular-nums; font-weight:500; color:var(--k-bone); }
+.sw-panel[data-anchor="top"] .sw-buttons:empty { display:none; }
+#ui.has-screen .script-widgets { visibility:hidden; }
 @media(max-width:800px) { .script-widgets { padding:3em .75em 5em; } .sw-panel { width:20em; } .sw-dialog { width:calc(100% - 3em); } }
+@media(max-width:900px) { .sw-panel[data-anchor="top"] { width:30em; max-width:calc(100% - 17em); } }

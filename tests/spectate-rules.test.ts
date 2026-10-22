@@ -23,16 +23,17 @@ import { QUICK, sides, strikeSim } from "./strike-fixtures";
 const spectate = ruleById("spectate")!;
 const freeCamera = ruleById("freeCamera")!;
 const MODES = Object.keys(modes()).filter((m) => !m.startsWith("test-"));
-/** What each mode's dead did before the rules (its `dead`: "team" in Strike's two forms, "fell" — nobody — in every other). */
-const BEFORE: Readonly<Record<string, SpectateRule>> = { strike: SPECTATE.Team, "strike-practice": SPECTATE.Team };
+/** Strike watches its side; Wildcard's elimination circuit watches everyone; the other games keep fallen eyes. */
+const BEFORE: Readonly<Record<string, SpectateRule>> = { strike: SPECTATE.Team, "strike-practice": SPECTATE.Team, wildcard: SPECTATE.Everyone };
 
 describe("every default is today's", () => {
-  test("in every mode: Strike's dead watch their side, everyone else's see from where they fell; nobody has a free camera", () => {
+  test("each mode's spectator defaults: Strike follows its side, Wildcard allows free watching, others keep fallen eyes", () => {
     for (const mode of MODES) {
       const sim = createMatch({ mode, map: mapForMode(mode), bots: [], seed: 4 }).sim;
       const was = BEFORE[mode] ?? SPECTATE.None;
-      expect({ mode, spectate: sim.rules.spectate, free: sim.rules.freeCamera, rule: spectateOf(sim.state), freeCamera: freeCameraOf(sim.state) }).toEqual({ mode, spectate: was, free: false, rule: was, freeCamera: false });
-      if (offered(spectate, mode)) expect({ mode, d: ruleDefault(spectate, mode), f: ruleDefault(freeCamera, mode) }).toEqual({ mode, d: was, f: false });
+      const free = mode === "wildcard";
+      expect({ mode, spectate: sim.rules.spectate, free: sim.rules.freeCamera, rule: spectateOf(sim.state), freeCamera: freeCameraOf(sim.state) }).toEqual({ mode, spectate: was, free, rule: was, freeCamera: free });
+      if (offered(spectate, mode)) expect({ mode, d: ruleDefault(spectate, mode), f: ruleDefault(freeCamera, mode) }).toEqual({ mode, d: was, f: free });
     }
     // A bare sim, as the tests and tools make one: nobody watched.
     expect([DEFAULT_RULES.spectate, DEFAULT_RULES.freeCamera]).toEqual([SPECTATE.None, false]);

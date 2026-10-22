@@ -40,7 +40,7 @@ export class ScriptWidgets {
     this.root.addEventListener("focusout",()=>queueMicrotask(()=>this.syncFocus()));
   }
   private syncFocus():void{
-    this.focus(this.modalKey!==null||this.root.contains(document.activeElement)||!!this.root.querySelector('.sw-panel:hover'));
+    this.focus(this.modalKey!==null||this.root.contains(document.activeElement)||!!this.root.querySelector('.sw-panel:not([data-anchor="top"]):hover'));
   }
   private close(key:string,serial:number):void{
     this.dismissed.set(key,serial);this.render(this.views,this.actions,this.bindings);
@@ -87,6 +87,7 @@ export class ScriptWidgets {
       if(!entry){entry=this.create(view);this.entries.set(view.key,entry);this.root.append(entry.node);}
       entry.node.hidden=w.kind==="dialog"&&view!==modal;entry.node.inert=!!modal&&view!==modal;
       entry.node.setAttribute("aria-label",w.title);entry.title.textContent=w.title;
+      entry.node.dataset.anchor=w.anchor??"right";
       const shape=JSON.stringify([(w.text??[]).length,(w.bars??[]).map(b=>b.label),(w.buttons??[]).map(b=>b.command)]);
       if(shape!==entry.shape){
         entry.shape=shape;entry.text.replaceChildren(...(w.text??[]).map(()=>el("p","sw-text")));
