@@ -45,6 +45,7 @@ export function memoryStores(): SavedStores {
 }
 
 export interface HostOptions {
+  readonly http?: import("./fetch-policy").HttpClient;
   readonly database?: import("./database").SqlExecutor;
   /** Internal: resolver always forces this and removes the live executor. */
   readonly playback?: boolean;

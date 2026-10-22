@@ -8,6 +8,8 @@ export type Plain = number | string | boolean | null | undefined;
 
 export interface Natives {
   sql(request: string): string;
+  http(request: string): number;
+  httpCancel(id: number): boolean;
   // ---- the script itself, time and dice
   id(): string;
   log(level: string, text: string): void;

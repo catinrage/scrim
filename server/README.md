@@ -112,3 +112,7 @@ match's tick, deterministic — a match with scripts replays exactly, its replay
 Custom scripts can import `database` from `"scrim"` for built-in, per-script persistent SQLite on dedicated and
 desktop-hosted servers. See [SQLite API, limits and replay semantics](../docs/scripting-sqlite.md) and
 [the persistent player example](../examples/scripts/sqlite-player-data.ts).
+
+Custom games can also send asynchronous HTTP requests to backends with `fetch` / `onFetch` from `"scrim"`.
+The operator grants origins per script in `script-http.json`. See [server HTTP, replay and limits](../docs/scripting-http.md)
+and [the GET/POST example](../examples/scripts/fetch-profile.ts).

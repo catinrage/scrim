@@ -64,6 +64,7 @@ import type { DecoyEntity } from "./decoys/types";
 import type { ForceEntity } from "./forces/held";
 import type { EmplacementEntity, MountState } from "./seats/types";
 import { clonePlain } from "./snapshot";
+import type { ScriptHostPart } from "./scripts/types";
 import { scriptsFor, type ScriptsLooking } from "./scripts/shown";
 import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
@@ -280,6 +281,11 @@ export const STATE_GROUPS = {
   salt: S, // the spread's key (sim/random.ts spreadJitter): what keeps where a round goes from a client
   scripts: P, // scripts' part (sim/scripts/types.ts): cut key by key for each player — a key no script showed is the server's (sim/scripts/shown.ts)
 } as const satisfies Groups<SimState>;
+
+/** Host state is omitted by scriptsFor for every client; keep new host fields classified here too. */
+export const SCRIPT_HOST_GROUPS = {
+  errors: S, off: S, timers: S, nextTimer: S, rules: S, saved: S, items: S, kits: S, http: S,
+} as const satisfies Groups<ScriptHostPart>;
 
 /** The header every entity has (sim/world/entity.ts `Entity`): known with the thing itself. */
 export const ENTITY_GROUPS = {

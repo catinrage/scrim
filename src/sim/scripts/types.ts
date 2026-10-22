@@ -74,6 +74,14 @@ export interface ScriptHostPart {
   saved: Record<string, Json>;
   items: Record<string, ItemTuning>;
   kits: Record<string, Record<string, ItemTuning>>;
+  /** Server-only asynchronous HTTP state; callbacks resolve through recorded script actions. */
+  http?: ScriptHttpPart;
+}
+
+/** HTTP callbacks that must survive a snapshot. No sockets, promises or guest functions enter state. */
+export interface ScriptHttpPart {
+  cursor: number;
+  pending: Record<string, { callback: string; data: Json }>;
 }
 
 /** An event told and not yet heard by the scripts: its type, its fields (a copy), its stamp. */

@@ -51,8 +51,10 @@ export class HostedScript {
   readonly index: number;
   /** What the host does once it is stopped (its commands and rules leave the console). */
   onStop: ((reason: string) => void) | null = null;
+  /** Release external work before the engine goes. */
+  onDispose: (() => void) | null = null;
   /** What it was handed as it was attached (src/script/host/load.ts `ScriptInput`). */
-  input: { readonly saved?: Readonly<Record<string, Json>>; readonly rules?: Readonly<Record<string, Json>>; readonly database?: import("./database").SqlJournal } = {};
+  input: { readonly saved?: Readonly<Record<string, Json>>; readonly rules?: Readonly<Record<string, Json>>; readonly database?: import("./database").SqlJournal; readonly http?: import("./fetch").HttpJournal } = {};
 
   constructor(
     readonly code: ScriptCode,
@@ -145,10 +147,13 @@ export class HostedScript {
     } finally {
       if (outer) {
         this.left -= this.engine.used;
-        if (this.off !== "") this.engine.dispose();
+        if (this.off !== "") this.dispose();
       }
     }
   }
+
+  /** Release the script's external work and its engine (idempotent). */
+  dispose(): void { this.onDispose?.(); this.onDispose = null; this.engine.dispose(); }
 
   /** Errors the guest's own catching handed back (a listener's, a timer's: JSON of their words), each a failure. */
   failures(json: GuestValue): void {
@@ -184,7 +189,7 @@ export class HostedScript {
     if (api.writable()) this.part().off = reason;
     api.sim.scripts.detach(this.id);
     if (record) api.sim.dispatch({ type: "script", op: "detach", id: this.id, note: reason });
-    if (this.engine.busy === 0) this.engine.dispose();
+    if (this.engine.busy === 0) this.dispose();
     this.report("error", `stopped: ${reason}; the match goes on without it`);
     this.onStop?.(reason);
   }
