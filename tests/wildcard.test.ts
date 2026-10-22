@@ -27,11 +27,14 @@ afterEach(() => { for (const h of hosts.splice(0)) h.host.close(); });
 const bag = (h: Hosted) => h.sim.state.scripts!.bags.wildcard!;
 const data = (h: Hosted) => bag(h).data;
 const errors = (h: Hosted) => h.reports.filter(r => r.level === "error");
+/** The card's kit, and the knife everyone always carries. */
 function expectKit(p: Soldier, c: Card) {
+  expect(p.items.filter(i => i.def === "knife")).toHaveLength(1);
+  const rest = p.items.filter(i => i.def !== "knife");
   if (c.prefers) {
-    expect(p.items).toHaveLength(1);
-    expect(ITEMS.get(p.items[0]!.def).fire).toMatchObject({ kind: c.prefers.fire, damageType: c.prefers.damageType });
-  } else expect(p.items.map(i => i.def).sort()).toEqual([...c.kit].sort());
+    expect(rest).toHaveLength(1);
+    expect(ITEMS.get(rest[0]!.def).fire).toMatchObject({ kind: c.prefers.fire, damageType: c.prefers.damageType });
+  } else expect(rest.map(i => i.def).sort()).toEqual([...c.kit].sort());
 }
 const control = source("test-control", `import {command,players,player} from 'scrim';command('test.kill',(_,[team])=>{for(const p of players.ofTeam(Number(team)))p.kill()});command('test.hurt',(_,[id])=>player(Number(id))?.damage(50));`);
 async function make(recipe = RECIPE) {
@@ -124,8 +127,8 @@ describe("Wildcard", () => {
   test("Stormfront finds an installed chain-lightning weapon through its capabilities", async () => {
     const h = await make(); next(h, "stormfront");
     for (const p of h.sim.state.soldiers) {
-      expect(p.items).toHaveLength(1);
-      expect(ITEMS.get(p.items[0]!.def).fire).toMatchObject({ kind: "beam", damageType: "shock", chain: { jumps: 3 } });
+      expectKit(p, CARDS.find(c => c.id === "stormfront")!);
+      expect(ITEMS.get(p.items.find(i => i.uid === p.hand)!.def).fire).toMatchObject({ kind: "beam", damageType: "shock", chain: { jumps: 3 } });
     }
     expect(errors(h)).toEqual([]);
   });

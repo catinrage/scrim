@@ -68,7 +68,8 @@ function lobOf(ctx: SimContext, s: Soldier, unarmed: boolean): { readonly item: 
 /**
  * The bot's lob this tick: the intent of a lob under way (or begun now), or null — none, or a search grenade's throw
  * under way (sim/bot-grenades.ts). `target`: the enemy it fights, in sight (null: none); `unarmed`: it has nothing
- * else to fight with (sim/bot-arms.ts: no gun it can use, no blade), so a grenade that hurts is its weapon.
+ * to fight with at range (sim/bot-arms.ts `noRanged`: no gun it can use — a blade at most), so a grenade that hurts is its
+ * weapon there (6–18 m off: a blade fights closer).
  */
 export function lobStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, target: Soldier | null, unarmed: boolean): Intent | null {
   if (b.throwStage !== THROW_STAGE.None && !b.lobbing) return null;
