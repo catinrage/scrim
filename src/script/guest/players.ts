@@ -5,6 +5,7 @@
  * nothing (0, "", false) and its actions do nothing.
  */
 import { N, parsed } from "./_natives";
+import { math } from "./core";
 import type { Json, Vec } from "./types";
 
 /**
@@ -124,6 +125,15 @@ export class Player {
   set aim(v: number) {
     N.sSet(this.id, "aim", v);
   }
+  /** How far off the point it aims at is (m: a player's cursor, a bot's target). */
+  get aimDist(): number {
+    return (N.sGet(this.id, "aimDist") as number | undefined) ?? 0;
+  }
+  /** The point it aims at (its aim, `aimDist` out). */
+  get aimPoint(): Vec {
+    const a = this.aim, d = this.aimDist;
+    return { x: this.x + math.cos(a) * d, y: this.y + math.sin(a) * d };
+  }
   get kills(): number {
     return (N.sGet(this.id, "kills") as number | undefined) ?? 0;
   }
@@ -232,11 +242,14 @@ export class Player {
   unfreeze(): void {
     N.sDo(this.id, "unfreeze");
   }
-  /** Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s. */
   /** End one active status, such as bleeding after a field treatment. */
   clearStatus(status: string): boolean { return N.sDo(this.id, "clearStatus", status) === true; }
-  status(status: string, amount = 1, hold = -1): boolean {
-    return N.sDo(this.id, "status", status, amount, hold) === true;
+  /**
+   * Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s, dosed `by` a
+   * player (its id; -1: the world) — a "spotted" status shows it to `by`'s team, a blow it deals is `by`'s.
+   */
+  status(status: string, amount = 1, hold = -1, by = -1): boolean {
+    return N.sDo(this.id, "status", status, amount, hold, by) === true;
   }
   /** Hide it from its enemies beyond `within` m (and make it `stealth` see-through); `hide(null)` shows it again. */
   hide(within: number | null = 0, stealth = 1): void {
@@ -245,6 +258,23 @@ export class Player {
   /** Its body's radius (m: 0.2 .. 2). */
   resize(radius: number): boolean {
     return N.sDo(this.id, "resize", radius) === true;
+  }
+  /** The body it fights in (an actor's id: "soldier", or one of `actors.define`). */
+  get actor(): string {
+    return String(N.sGet(this.id, "actor") ?? "");
+  }
+  /** Fight in actor `actor`'s body from now on (its look, radius, health and speed; its tuning stays): false for no such actor. */
+  become(actor: string): boolean {
+    return N.sDo(this.id, "become", actor) === true;
+  }
+  /**
+   * Throw projectile `def` ("he", "smoke", "rime-flask" …) from its hand as a grenade is thrown: on the arc that lands
+   * at its aim point, or `range` m out along its aim; it is `item`'s (default: `def`) and its own. Its id, or null
+   * (dead, no such projectile or item, or too many in flight).
+   */
+  throwProjectile(def: string, item = "", range = -1): number | null {
+    const id = N.sDo(this.id, "throw", def, item, range);
+    return typeof id === "number" ? id : null;
   }
   /** Move it to `team` (a team in play): it keeps its life and what it carries. */
   setTeam(team: number): boolean {

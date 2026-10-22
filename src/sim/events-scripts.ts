@@ -13,5 +13,7 @@ export interface ScriptEvents {
    */
   scriptSay: { script: string; kind: string; text: string; to: number; team: number };
   /** Bounded cosmetic presentation, with explicit script-selected recipients. */
-  scriptMedia: { script:string;kind:string;id:string;x:number;y:number;z:number;volume:number;scale:number;to:number;team:number };
+  scriptMedia: { script:string;kind:string;id:string;x:number;y:number;z:number;volume:number;scale:number;to:number;team:number;
+    // appended (hero games): an effect's colour (0xrrggbb, sRGB; absent: its recipe's own) and the far end of a line (a trail, a beam)
+    color?:number;tx?:number;ty?:number };
 }

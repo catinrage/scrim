@@ -60,7 +60,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.13.0";
+  export const API_VERSION = "1.14.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1045,6 +1045,10 @@ declare module "scrim" {
       /** Where it aims (radians, 0 east, π/2 south). */
       get aim(): number;
       set aim(v: number);
+      /** How far off the point it aims at is (m: a player's cursor, a bot's target). */
+      get aimDist(): number;
+      /** The point it aims at (its aim, `aimDist` out). */
+      get aimPoint(): Vec;
       get kills(): number;
       set kills(v: number);
       get deaths(): number;
@@ -1096,14 +1100,27 @@ declare module "scrim" {
       /** Hold it where it stands, its hands empty of use, for `seconds` (Infinity: until `unfreeze`). */
       freeze(seconds?: number): void;
       unfreeze(): void;
-      /** Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s. */
       /** End one active status, such as bleeding after a field treatment. */
       clearStatus(status: string): boolean;
-      status(status: string, amount?: number, hold?: number): boolean;
+      /**
+       * Dose it with status `status` ("burning", "blinded", "stunned" …): `amount` (1: full), held `hold` s, dosed `by` a
+       * player (its id; -1: the world) — a "spotted" status shows it to `by`'s team, a blow it deals is `by`'s.
+       */
+      status(status: string, amount?: number, hold?: number, by?: number): boolean;
       /** Hide it from its enemies beyond `within` m (and make it `stealth` see-through); `hide(null)` shows it again. */
       hide(within?: number | null, stealth?: number): void;
       /** Its body's radius (m: 0.2 .. 2). */
       resize(radius: number): boolean;
+      /** The body it fights in (an actor's id: "soldier", or one of `actors.define`). */
+      get actor(): string;
+      /** Fight in actor `actor`'s body from now on (its look, radius, health and speed; its tuning stays): false for no such actor. */
+      become(actor: string): boolean;
+      /**
+       * Throw projectile `def` ("he", "smoke", "rime-flask" …) from its hand as a grenade is thrown: on the arc that lands
+       * at its aim point, or `range` m out along its aim; it is `item`'s (default: `def`) and its own. Its id, or null
+       * (dead, no such projectile or item, or too many in flight).
+       */
+      throwProjectile(def: string, item?: string, range?: number): number | null;
       /** Move it to `team` (a team in play): it keeps its life and what it carries. */
       setTeam(team: number): boolean;
       /** Tune it (see `PlayerTune`): the fields given change. */
@@ -1238,13 +1255,24 @@ declare module "scrim" {
       readonly defaultKey?: string;
       /** Server-enforced cooldown in simulation seconds (default .25). */
       readonly cooldown?: number;
+      /**
+       * Take `defaultKey` over from the game's own controls (an ability on Q in a game of one gun, where Q's weapon swap has
+       * nothing to do): its press is the action's alone. A player's own binding of the action, or of the key, still wins.
+       */
+      readonly claim?: boolean;
   }
   export const input: Readonly<{
       registerAction(name: string, spec: ActionSpec, fn: (who: Player) => void): void;
   }>;
 
-  export type SoundId = "pickup" | "dryfire" | "bounce" | "explode" | "scope" | "toggle";
-  export type EffectId = "sparks" | "smokePuff" | "ring";
+  export type SoundId = "pickup" | "dryfire" | "bounce" | "explode" | "scope" | "toggle" | "warp" | "charge" | "gust" | "thunder" | "frost" | "ignite" | "flare" | "bell" | "scream" | "hedge" | "sun" | "dark" | "veil" | "leech" | "armour" | "raise" | "meteor" | "call" | "field" | "taser" | "water" | "shatter" | "sting" | "boom";
+  /**
+   * The bundled effect recipes. Ability recipes (a hero's): "burst" (a flash and sparks), "blink" (a rift opening),
+   * "nova" (a shockwave on the ground), "motes" (rising light: healing), "aura" (a ring that swells: a buff), "shield"
+   * (a ward's shimmer), "embers" (sparks of fire), "trail" and "beam" (along a line to `tx`, `ty`), "telegraph" (a
+   * warning ring on the ground, of radius `scale` m: emit it again to keep it), "sigil" (a mark on the ground).
+   */
+  export type EffectId = "sparks" | "smokePuff" | "ring" | "burst" | "blink" | "nova" | "motes" | "aura" | "shield" | "embers" | "trail" | "beam" | "telegraph" | "sigil";
   export interface MediaOptions {
       readonly x: number;
       readonly y: number;
@@ -1254,6 +1282,11 @@ declare module "scrim" {
       readonly team?: number;
       readonly volume?: number;
       readonly scale?: number;
+      /** An effect's colour, "#rrggbb" (absent: its recipe's own). */
+      readonly color?: string;
+      /** The far end of a line effect ("trail", "beam"), in metres; both or neither. */
+      readonly tx?: number;
+      readonly ty?: number;
   }
   export const audio: Readonly<{
       play(id: SoundId, options: MediaOptions): boolean;

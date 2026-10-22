@@ -22,8 +22,9 @@ import { TEST_YARD } from "./test-yard";
 import { QUARANTINE } from "./quarantine";
 import { DOGHOUSE } from "./doghouse";
 import { WILDCARD } from "./wildcard";
+import { MERIDIAN_MAP } from "./meridian";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 

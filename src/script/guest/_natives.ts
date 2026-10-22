@@ -53,7 +53,7 @@ export interface Natives {
   sNear(x: number, y: number, r: number, filter: string): string;
   sGet(id: number, field: string): Plain;
   sSet(id: number, field: string, value: Plain): boolean;
-  sDo(id: number, op: string, a?: Plain, b?: Plain, c?: Plain): Plain;
+  sDo(id: number, op: string, a?: Plain, b?: Plain, c?: Plain, d?: Plain): Plain;
   sTune(id: number, json: string): boolean;
   sSpawn(team: number, actor: string, name: string, x: number, y: number): number;
   sRemove(id: number): boolean;
