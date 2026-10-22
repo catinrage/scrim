@@ -1,0 +1,645 @@
+/*
+ * Shardfall (ui/shardfall/*): the ability bar at the bottom centre, the shard under the mode bar, the hero pick and
+ * the shop. The UI kit's family (ui/kit/tokens.css: ink, bone, gold, Tektur for display) dressed as a hero shooter's:
+ * dark glass, corners cut on the diagonal, each hero's colour (--hero) as its accent, a cooldown swept round its tile.
+ * What moves, moves by transform, opacity and a custom property; nothing loops but the shard's warning.
+ */
+.sf-hud {
+  position: absolute;
+  inset: 0;
+  font-size: 1rem;
+  pointer-events: none;
+}
+#ui.has-mode-banner .sf-shard,
+#ui.has-screen .sf-hud,
+#ui.has-screen .sf-select,
+#ui.has-screen .sf-shop {
+  visibility: hidden;
+}
+
+.sf-glyph {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sf-glyph .f {
+  fill: currentColor;
+  stroke: none;
+}
+.sf-glyph .cut {
+  stroke: rgba(var(--k-ink-rgb), 0.9);
+}
+
+.sf-eyebrow {
+  margin: 0;
+  font: 600 0.62rem/1 var(--k-text);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+
+kbd {
+  font-family: var(--k-display);
+}
+
+/* ------------------------------------------------------------- the ability bar */
+
+.sf-bar {
+  --hero: var(--k-bone);
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 0.6rem);
+  translate: -50% 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.9rem;
+  text-shadow: var(--k-legible);
+  transition: opacity 0.2s ease;
+}
+.sf-bar[data-live="0"] .sf-tiles {
+  opacity: 0.55;
+}
+
+.sf-crest {
+  display: grid;
+  justify-items: end;
+  gap: 0.18rem;
+  min-width: 6.5rem;
+  padding-bottom: 0.4rem;
+}
+.sf-crest-name {
+  font: 700 1.25rem/1 var(--k-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hero);
+}
+.sf-crest-role {
+  font: 600 0.58rem/1 var(--k-text);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+.sf-crest-shield:not(:empty) {
+  padding: 0.12rem 0.45rem;
+  font: 700 0.72rem/1 var(--k-display);
+  color: #bfe6ff;
+  background: rgba(110, 180, 255, 0.16);
+  border: 1px solid rgba(150, 205, 255, 0.55);
+  clip-path: polygon(0.3rem 0, 100% 0, 100% 100%, 0 100%, 0 0.3rem);
+}
+.sf-crest-shield:not(:empty)::before {
+  content: "⬡ ";
+}
+
+.sf-tiles {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.42rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 0.2s ease;
+}
+
+.sf-tile {
+  --sweep: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.22rem;
+}
+.sf-tile-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  color: var(--k-bone);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 45%),
+    rgba(var(--k-ink-rgb), 0.72);
+  border: 1px solid rgba(235, 228, 211, 0.18);
+  clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem);
+  transition: color 0.18s ease, border-color 0.18s ease, scale 0.18s ease;
+}
+/* The cooldown: a dark wedge sweeping off clockwise as the ability returns. */
+.sf-tile-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg, transparent calc(var(--sweep) * 360deg), rgba(var(--k-ink-rgb), 0.6) 0);
+  pointer-events: none;
+}
+/* Ready: lit in the hero's colour, a rim of it underneath. */
+.sf-tile[data-ready="1"] .sf-tile-face {
+  color: var(--hero);
+  border-color: color-mix(in srgb, var(--hero) 55%, transparent);
+  box-shadow: inset 0 -0.2rem 0 color-mix(in srgb, var(--hero) 70%, transparent);
+}
+.sf-tile[data-ready="1"] .sf-glyph {
+  filter: drop-shadow(0 0 0.35rem color-mix(in srgb, var(--hero) 60%, transparent));
+}
+.sf-tile[data-ready="0"] .sf-tile-face {
+  color: var(--k-bone-dim);
+}
+.sf-tile-left {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 1.3rem/1 var(--k-display);
+  color: var(--k-bone);
+}
+.sf-tile kbd {
+  min-width: 1.25rem;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.66rem;
+  text-align: center;
+  color: var(--k-bone-soft);
+  background: rgba(var(--k-ink-rgb), 0.7);
+  border: 1px solid var(--k-bone-faint);
+}
+.sf-pips {
+  display: flex;
+  gap: 0.18rem;
+  min-height: 0.32rem;
+}
+.sf-pips i {
+  width: 0.62rem;
+  height: 0.28rem;
+  background: rgba(235, 228, 211, 0.18);
+  transform: skewX(-24deg);
+}
+.sf-pips i[data-on="1"] {
+  background: var(--hero);
+  box-shadow: 0 0 0.35rem color-mix(in srgb, var(--hero) 70%, transparent);
+}
+
+/* The ultimate: larger, a diamond, its points in pips to fill. */
+.sf-ult .sf-tile-face {
+  width: 4.1rem;
+  height: 4.1rem;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--hero) 22%, transparent), transparent 70%),
+    rgba(var(--k-ink-rgb), 0.78);
+}
+.sf-ult[data-ready="1"] .sf-tile-face {
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--hero) 55%, transparent), transparent 75%),
+    rgba(var(--k-ink-rgb), 0.6);
+  scale: 1.06;
+  box-shadow: none;
+}
+.sf-ult .sf-pips i {
+  width: 0.36rem;
+}
+
+.sf-gold {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 4.5rem;
+  padding-bottom: 0.55rem;
+  font: 700 1.05rem/1 var(--k-display);
+  color: #ffd36a;
+}
+.sf-gold span {
+  font-size: 0.75rem;
+}
+
+/* ------------------------------------------------------------- the shard */
+
+.sf-shard {
+  position: absolute;
+  top: calc(var(--gutter) + 4.6em);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: 9rem auto 9rem;
+  align-items: center;
+  gap: 0.5rem;
+  text-shadow: var(--k-legible);
+}
+.sf-shard-side {
+  height: 0.42rem;
+  background: rgba(var(--k-ink-rgb), 0.6);
+  border: 1px solid var(--k-bone-faint);
+  transform: skewX(-24deg);
+  overflow: hidden;
+}
+.sf-shard-side i {
+  --fill: 0;
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--fill));
+  transition: transform 0.25s linear;
+}
+.sf-shard-ours i {
+  background: linear-gradient(90deg, #4f86ff, #9ec2ff);
+  transform-origin: right;
+}
+.sf-shard-theirs i {
+  background: linear-gradient(90deg, #ff9a7c, #ff5a3c);
+  transform-origin: left;
+}
+.sf-shard-gem {
+  color: #c9b6ff;
+  filter: drop-shadow(0 0 0.45rem rgba(170, 140, 255, 0.8));
+}
+.sf-shard-text {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  font: 600 0.68rem/1 var(--k-text);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+.sf-shard[data-tone="warn"] .sf-shard-gem {
+  color: #ffd36a;
+  animation: sf-warn 0.6s ease-in-out infinite alternate;
+}
+.sf-shard[data-tone="warn"] .sf-shard-text { color: #ffd36a; }
+.sf-shard[data-tone="ours"] .sf-shard-text { color: #9ec2ff; }
+.sf-shard[data-tone="theirs"] .sf-shard-text { color: #ff8d70; }
+.sf-shard[data-tone="contested"] .sf-shard-text { color: #ffffff; }
+@keyframes sf-warn {
+  to { scale: 1.25; }
+}
+
+/* ------------------------------------------------------------- panels: the pick and the shop */
+
+.sf-select,
+.sf-shop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: clamp(1.2rem, 4vh, 2.6rem) clamp(1.2rem, 4vw, 3.4rem);
+  font-size: 1rem;
+  color: var(--k-bone);
+  font-family: var(--k-text);
+  background:
+    radial-gradient(80rem 40rem at 50% 120%, rgba(120, 90, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.9), rgba(var(--k-ink-rgb), 0.78) 50%, rgba(var(--k-ink-rgb), 0.92));
+  backdrop-filter: blur(6px) saturate(0.8);
+  pointer-events: auto;
+  overflow: auto;
+}
+.sf-select[hidden],
+.sf-shop[hidden],
+.sf-shard[hidden],
+.sf-bar[hidden] {
+  display: none;
+}
+.sf-select h2,
+.sf-shop h2 {
+  margin: 0.3rem 0 0;
+  font: 700 clamp(1.6rem, 3.2vw, 2.4rem)/1 var(--k-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sf-select-head,
+.sf-shop-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.4rem;
+}
+.sf-select-head { flex-wrap: wrap; }
+.sf-select-head .sf-eyebrow { flex-basis: 100%; }
+.sf-select-clock {
+  margin: 0 0 0 auto;
+  font: 700 2.2rem/1 var(--k-display);
+  color: #ffd36a;
+}
+
+.sf-select-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr);
+  gap: 1.6rem;
+  min-height: 0;
+  flex: 1;
+}
+.sf-roles {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+.sf-role-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.45rem;
+  font: 700 0.8rem/1 var(--k-display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+.sf-role-name span {
+  font: 400 0.72rem/1.2 var(--k-text);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--k-bone-dim);
+}
+.sf-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.sf-card {
+  --hero: var(--k-bone);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 0.65rem;
+  width: 11.5rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--k-bone);
+  text-align: left;
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--hero) 26%, transparent), transparent 62%),
+    rgba(255, 255, 255, 0.04);
+  border: 1px solid color-mix(in srgb, var(--hero) 35%, transparent);
+  border-left: 0.22rem solid var(--hero);
+  clip-path: polygon(0 0, calc(100% - 0.7rem) 0, 100% 0.7rem, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: translate 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+.sf-card:hover {
+  translate: 0 -0.15rem;
+  background-color: rgba(255, 255, 255, 0.1);
+}
+.sf-card-glyph {
+  grid-row: 1 / 3;
+  color: var(--hero);
+  filter: drop-shadow(0 0 0.4rem color-mix(in srgb, var(--hero) 55%, transparent));
+}
+.sf-card-name {
+  font: 700 1rem/1 var(--k-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sf-card-by {
+  min-height: 0.8rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+.sf-card[data-state="mine"] {
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--hero) 55%, transparent), color-mix(in srgb, var(--hero) 12%, transparent)),
+    rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px var(--hero);
+}
+.sf-card[data-state="mine"] .sf-card-by { color: var(--k-bone); }
+.sf-card[data-state="taken"] {
+  opacity: 0.38;
+  cursor: not-allowed;
+  filter: grayscale(0.7);
+}
+
+.sf-detail {
+  --hero: var(--k-bone);
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 1.2rem 1.4rem;
+  background:
+    radial-gradient(30rem 16rem at 100% 0%, color-mix(in srgb, var(--hero) 30%, transparent), transparent 70%),
+    rgba(255, 255, 255, 0.035);
+  border-top: 0.22rem solid var(--hero);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.2rem), calc(100% - 1.2rem) 100%, 0 100%);
+}
+.sf-detail h3 {
+  margin: 0;
+  font: 800 clamp(2rem, 4vw, 3.2rem)/0.95 var(--k-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hero);
+  text-shadow: 0 0 1.4rem color-mix(in srgb, var(--hero) 45%, transparent);
+}
+.sf-detail-title {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--k-bone-soft);
+}
+.sf-detail-title span { color: var(--k-bone-dim); }
+.sf-abilities {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-abilities li,
+.sf-innate {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+.sf-innate {
+  display: block;
+  padding: 0.5rem 0.7rem;
+  background: color-mix(in srgb, var(--hero) 10%, transparent);
+  border-left: 2px solid var(--hero);
+}
+.sf-ab-glyph {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  color: var(--hero);
+  background: rgba(var(--k-ink-rgb), 0.6);
+  border: 1px solid color-mix(in srgb, var(--hero) 40%, transparent);
+  clip-path: polygon(0.4rem 0, 100% 0, 100% calc(100% - 0.4rem), calc(100% - 0.4rem) 100%, 0 100%, 0 0.4rem);
+}
+.sf-ab-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0;
+  font: 700 0.86rem/1.1 var(--k-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sf-ab-name kbd {
+  padding: 0.05rem 0.3rem;
+  font-size: 0.66rem;
+  color: var(--hero);
+  border: 1px solid color-mix(in srgb, var(--hero) 50%, transparent);
+}
+.sf-ab-name em {
+  margin-left: auto;
+  font: 400 0.68rem/1 var(--k-text);
+  font-style: normal;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--k-bone-dim);
+}
+.sf-ab-detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--k-bone-soft);
+}
+.sf-counter {
+  margin: 0.3rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--k-bone-dim);
+}
+.sf-counter b { color: var(--k-bone-soft); }
+
+.sf-team {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-team li {
+  --hero: #6b6157;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  align-items: center;
+  min-width: 9rem;
+  padding: 0.45rem 0.7rem;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--hero) 30%, transparent), transparent);
+  border-bottom: 0.18rem solid var(--hero);
+}
+.sf-team li[data-me="1"] { box-shadow: inset 0 0 0 1px var(--k-bone-faint); }
+.sf-team span { grid-row: 1 / 3; color: var(--hero); }
+.sf-team b { font: 700 0.82rem/1 var(--k-display); text-transform: uppercase; letter-spacing: 0.06em; }
+.sf-team em { font-size: 0.66rem; font-style: normal; color: var(--k-bone-dim); }
+
+/* The shop. */
+.sf-shop-gold {
+  margin: 0 0 0 auto;
+  font: 700 2rem/1 var(--k-display);
+  color: #ffd36a;
+}
+.sf-shop-gold span { margin-left: 0.25rem; font-size: 1.1rem; }
+.sf-shop-clock {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--k-bone-dim);
+}
+.sf-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+  flex: 1;
+  min-height: 0;
+}
+.sf-column {
+  --tint: var(--k-bone);
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.7rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 40%);
+  border-top: 0.2rem solid var(--tint);
+}
+.sf-column-head {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0 0 0.3rem;
+}
+.sf-column-head b {
+  font: 700 1rem/1 var(--k-display);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--tint);
+}
+.sf-column-head span { font-size: 0.72rem; color: var(--k-bone-dim); }
+.sf-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.6rem;
+  color: var(--k-bone);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(235, 228, 211, 0.1);
+  clip-path: polygon(0 0, calc(100% - 0.5rem) 0, 100% 0.5rem, 100% 100%, 0 100%);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.sf-item:hover { background-color: color-mix(in srgb, var(--tint) 18%, transparent); }
+.sf-item-glyph { color: var(--tint); }
+.sf-item-text { display: grid; gap: 0.15rem; min-width: 0; }
+.sf-item-text b { font: 700 0.84rem/1 var(--k-display); letter-spacing: 0.05em; text-transform: uppercase; }
+.sf-item-text em { font-size: 0.7rem; font-style: normal; line-height: 1.25; color: var(--k-bone-soft); }
+.sf-item-price {
+  display: grid;
+  justify-items: end;
+  gap: 0.15rem;
+  font: 700 0.84rem/1 var(--k-display);
+  color: #ffd36a;
+  white-space: nowrap;
+}
+.sf-item-price i { font-size: 0.6rem; font-style: normal; letter-spacing: 0.1em; color: var(--k-bone-dim); }
+.sf-item[data-can="0"] { cursor: default; }
+.sf-item[data-can="0"][data-owned="0"] { opacity: 0.42; }
+.sf-item[data-owned="1"] {
+  background: color-mix(in srgb, var(--tint) 22%, transparent);
+  border-color: var(--tint);
+}
+.sf-item[data-owned="1"] .sf-item-price { color: var(--tint); }
+
+.sf-shop-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+}
+.sf-slots {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-slots li {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 6.4rem;
+  padding: 0.5rem;
+  font-size: 0.66rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed var(--k-bone-faint);
+  cursor: pointer;
+}
+.sf-slots li[data-empty="1"] { color: var(--k-bone-dim); cursor: default; }
+.sf-slots li[data-color="weapon"] { color: #ff9a3c; border: 1px solid #ff9a3c; }
+.sf-slots li[data-color="vitality"] { color: #63d471; border: 1px solid #63d471; }
+.sf-slots li[data-color="spirit"] { color: #b57bff; border: 1px solid #b57bff; }
+.sf-slots li b { font-family: var(--k-display); color: var(--k-bone); }
+.sf-shop-hint { margin: 0 0 0 auto; font-size: 0.74rem; color: var(--k-bone-dim); }
+.sf-shop-hint kbd { padding: 0 0.3rem; border: 1px solid var(--k-bone-faint); }
+
+@media (max-width: 860px) {
+  .sf-select-body { grid-template-columns: 1fr; }
+  .sf-columns { grid-template-columns: 1fr; }
+  .sf-card { width: 9.5rem; }
+}

@@ -5,12 +5,12 @@ export type SoundId = "pickup" | "dryfire" | "bounce" | "explode" | "scope" | "t
   | "veil" | "leech" | "armour" | "raise" | "meteor" | "call" | "field" | "taser" | "water" | "shatter" | "sting" | "boom";
 /**
  * The bundled effect recipes. Ability recipes (a hero's): "burst" (a flash and sparks), "blink" (a rift opening),
- * "nova" (a shockwave on the ground), "motes" (rising light: healing), "aura" (a ring that swells: a buff), "shield"
+ * "shockwave" (a ring along the ground), "motes" (rising light: healing), "aura" (a ring that swells: a buff), "shield"
  * (a ward's shimmer), "embers" (sparks of fire), "trail" and "beam" (along a line to `tx`, `ty`), "telegraph" (a
  * warning ring on the ground, of radius `scale` m: emit it again to keep it), "sigil" (a mark on the ground).
  */
 export type EffectId = "sparks" | "smokePuff" | "ring"
-  | "burst" | "blink" | "nova" | "motes" | "aura" | "shield" | "embers" | "trail" | "beam" | "telegraph" | "sigil";
+  | "burst" | "blink" | "shockwave" | "motes" | "aura" | "shield" | "embers" | "trail" | "beam" | "telegraph" | "sigil";
 export interface MediaOptions {
   readonly x: number; readonly y: number; readonly z?: number;
   /** Soldier id, or -1 for everyone. Mutually exclusive with team. */

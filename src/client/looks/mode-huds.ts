@@ -23,7 +23,7 @@ import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import { wildcardHud } from "./mode-hud-wildcard";
-import { eliminationHud } from "./mode-hud-rounds";
+import { eliminationHud, roundsHud } from "./mode-hud-rounds";
 import { ELIMINATION_SHORT } from "../../sim/content/elimination";
 import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
@@ -327,6 +327,12 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   wildcard: {
     id: "wildcard", bots: [7, 8], map: "wildcard", model: wildcardHud,
     menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"] },
+  },
+  // appended (Shardfall, sim/teams/mode-shardfall.ts, played by examples/shardfall): ten heroes, a shop, rounds over a
+  // falling shard on Meridian. The round bar is Elimination's; the heroes' own instruments are client/systems/shardfall.
+  shardfall: {
+    id: "shardfall", bots: [4, 5], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall"),
+    menu: { title: "Shardfall", blurb: "Ten heroes, each a kit of their own. Buy between rounds, fight over the shard when it falls.", backdrop: "yard-square", facts: ["5 v 5 heroes", "Abilities · items", "First to 7"] },
   },
 
 };

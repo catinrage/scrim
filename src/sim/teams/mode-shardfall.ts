@@ -13,7 +13,7 @@ export const SHARDFALL_OPTIONS = { scoreLimit: 7, rounds: 13, freezeTime: 12, ro
 
 export const SHARDFALL_MODE: RoundsMode = elimination({
   id: "shardfall", name: "Shardfall", map: "meridian", bots: [4, 5], bombs: false,
-  options: SHARDFALL_OPTIONS, tools: false,
-  rules: { infiniteAmmo: false, friendlyFire: false, armour: true, fogOfWar: true, building: false, vehicles: false,
+  options: SHARDFALL_OPTIONS, tools: false, scriptedContent: true,
+  rules: { infiniteAmmo: false, friendlyFire: false, armour: false, fogOfWar: true, building: false, vehicles: false,
     tools: false, regen: false, spectate: 1 },
 });

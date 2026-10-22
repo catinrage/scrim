@@ -86,10 +86,13 @@ export function memOf(p: Player | number): Mem {
 // ------------------------------------------------------------------ space
 
 export const dist = (a: Vec, b: Vec): number => math.hypot(a.x - b.x, a.y - b.y);
-export const enemies = (p: Player, of: Player): boolean => p.team !== of.team && match.enemies(p.team, of.team);
+/** Foes by the match's relations (a team mode: two sides). */
+export const enemies = (p: Player, of: Player): boolean => !p.is(of) && match.enemies(p.team, of.team);
+/** On one side: neither foe nor the same player. */
+export const mates = (p: Player, of: Player): boolean => !p.is(of) && !match.enemies(p.team, of.team);
 /** The living enemies of `p` within `r` m of (x, y), nearest first. */
 export const foesNear = (p: Player, x: number, y: number, r: number): Player[] => players.near(x, y, r, { alive: true }).filter((q) => !q.isSummon && enemies(p, q));
-export const friendsNear = (p: Player, x: number, y: number, r: number): Player[] => players.near(x, y, r, { alive: true }).filter((q) => !q.isSummon && q.team === p.team);
+export const friendsNear = (p: Player, x: number, y: number, r: number): Player[] => players.near(x, y, r, { alive: true }).filter((q) => !q.isSummon && (q.is(p) || mates(p, q)));
 export const sight = (a: Vec, b: Vec): boolean => world.lineOfSight(a.x, a.y, b.x, b.y);
 /** Is `q` within `range` m of `p` and `half` radians of its aim? */
 export function inCone(p: Player, q: Vec, range: number, half: number): boolean {

@@ -4,20 +4,20 @@
  * shard that falls each round. The design: DESIGN.md. This file wires the parts: the heroes' guns and bodies, the
  * pick, the hooks a fight runs through, the events that pay and charge, and the quarter-second step.
  */
-import { command, every, hook, items, match, math, on, player, rules, show, timer, world, type Player } from "scrim";
+import { command, every, hook, items, match, math, on, player, rules, show, store, timer, world, type Player } from "scrim";
 import "./heroes-duelists";
 import "./heroes-initiators";
 import "./heroes-controllers";
 import "./heroes-sentinels";
 import { heroActor, heroById, HEROES } from "./catalogue";
-import { addUlt, BINDS, expire, innateOf, rearm, recharge, registerKeys, retune, ultCost } from "./kit";
+import { addUlt, BINDS, cast, expire, innateOf, rearm, recharge, registerKeys, retune, ultCost } from "./kit";
 import { gunDealt, gunHit, regenerate, registerShop, roundShield, unbroken } from "./items";
-import { botCasts, botRoutes, botStep } from "./bots";
+import { botCasts, botRoutes, botStep, casting } from "./bots";
 import { trackClouds } from "./heroes-controllers";
 import { springSnares } from "./heroes-sentinels";
 import { unveil } from "./heroes-duelists";
 import { begin, onKill, over, publish, setZone, shardDown, step } from "./rounds";
-import { flush, forget, fx, kitOf, live, memOf, now, phase, roster, sfx, touch } from "./state";
+import { enemies, flush, forget, fx, kitOf, live, mates, memOf, now, phase, roster, sfx, touch } from "./state";
 import { SHARD_RADIUS } from "./catalogue";
 
 const map = world.map();
@@ -34,12 +34,12 @@ const gunOf = (p: Player): string => GUNS.get(kitOf(p).hero) ?? "";
 const kitItems = (p: Player): string[] => (kitOf(p).hero ? ["knife", gunOf(p)] : ["knife"]);
 
 /** `p` takes hero `id`: its body, its gun, its kit. Before the first round; or any time it has none (a late joiner). */
-function pick(p: Player, id: string): string | void {
+function pick(p: Player, id: string, force = false): string | void {
   const hero = heroById(id), k = kitOf(p);
   if (!hero) return `Heroes: ${HEROES.map((h) => h.id).join(", ")}`;
   if (k.hero === id) return;
-  if (k.hero && phase() !== "select") return "Heroes are picked before the first round.";
-  if (roster().some((q) => !q.is(p) && q.team === p.team && kitOf(q).hero === id)) return `${hero.name} is taken on your team.`;
+  if (k.hero && phase() !== "select" && !force) return "Heroes are picked before the first round.";
+  if (!force && roster().some((q) => mates(p, q) && kitOf(q).hero === id)) return `${hero.name} is taken on your team.`;
   k.hero = id;
   k.cost = ultCost(k);
   p.become(heroActor(id));
@@ -68,6 +68,19 @@ show("kit", "owner");
 registerKeys();
 registerShop();
 command("!hero", (who, [id]) => (who ? pick(who, String(id ?? "")) : "For players."), "Pick your Shardfall hero by its id.");
+// The operator's (rcon: tests, the screenshot harness): a cast for a player, the pick or prepare cut short.
+command("sf.cast", (who, [id, slot]) => {
+  const p = player(Number(id));
+  if (who) return "This command is for the server operator (rcon).";
+  if (p) cast(p, Number(slot), true);
+}, "Cast ability slot 0..3 (Q E F X) for player id, free (operator only).");
+command("sf.go", (who) => { if (who) return "This command is for the server operator (rcon)."; store.set("ends", now()); }, "End the hero pick or the prepare now (operator only).");
+command("sf.hero", (who, [id, hero]) => {
+  const p = player(Number(id));
+  if (who) return "This command is for the server operator (rcon).";
+  return p ? pick(p, String(hero ?? ""), true) : "No such player.";
+}, "Give player id a hero (operator only).");
+command("sf.abilities", (who, [on]) => { if (who) return "This command is for the server operator (rcon)."; casting.set(on !== "0"); }, "Bots cast abilities: 1 or 0 (operator only).");
 command("!shardfall", (who) => who?.tell("Shardfall · 5v5. Q, E, F: abilities. X: ultimate. B: shop. Charge the shard, or wipe the other team."), "How to play.");
 
 // ------------------------------------------------------------------ the hooks a fight runs through
@@ -85,7 +98,7 @@ hook("beforeDamage", (e) => {
   let x = 1;
   const inn = t && innateOf(t);
   if (t && inn?.taken) x *= inn.taken(t, e.damageType);
-  if (a && t && a.team !== t.team && e.source === gunOf(a)) x *= gunDealt(a, t, e.headshot);
+  if (a && t && enemies(a, t) && e.source === gunOf(a)) x *= gunDealt(a, t, e.headshot);
   if (x === 0) return null;
   return x === 1 ? undefined : { damage: e.damage * x };
 });
@@ -113,7 +126,7 @@ hook("beforeBotAction", (e) => botStep(e));
 on("hit", (e) => {
   const a = player(e.attackerId), t = player(e.targetId);
   if (t) { memOf(t).combat = now(); unveil(t); }
-  if (!a || !t || a.is(t) || a.team === t.team) return;
+  if (!a || !t || !enemies(a, t)) return;
   memOf(a).combat = now();
   if (e.source === gunOf(a)) gunHit(a, t, e.damage);
   innateOf(a)?.hit?.(a, t, e.damage, e.source);
@@ -126,7 +139,7 @@ on("death", (e) => {
   memOf(v).fell = { x: e.x, y: e.y, at: now() };
   memOf(v).lent = undefined;
   if (live()) addUlt(v, 1);
-  if (k && !k.is(v) && k.team !== v.team) { addUlt(k, 1); innateOf(k)?.kill?.(k, v); }
+  if (k && enemies(k, v)) { addUlt(k, 1); innateOf(k)?.kill?.(k, v); }
   onKill(k, v, assist);
 });
 on("spawn", (e) => {

@@ -246,7 +246,13 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * script's round controls move on (sim/rounds/control.ts). Absent: it plays no rounds.
    */
   readonly rounds?: RoundSpec<S & RoundsState>;
-
+  // appended (Shardfall: a scripted game whose heroes' bodies and abilities its match cannot name beforehand)
+  /**
+   * Its script brings into play content no team, loadout or map of it names (a hero's body, what an ability throws):
+   * a client builds the programs of every definition up front (client/shader-needs.ts), as for a match with the
+   * sandbox's tools, so nothing is compiled in the middle of play. Absent: what the match names.
+   */
+  readonly scriptedContent?: true;
 }
 
 /** When a change of knob `knob` takes effect in a match of mode `m` (`GameModeDef.retunes`): "now", "round", or "match" — the next one. */

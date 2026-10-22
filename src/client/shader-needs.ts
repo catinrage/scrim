@@ -142,7 +142,8 @@ const carried = (s: SimView["state"]["soldiers"][number]): unknown[] => [s.actor
  * for each of them: more than the match needs, never less.
  */
 export function matchContent(sim: SimView, tools: boolean): Def[] {
-  if (tools || modeById(sim.state.mode.id).scriptedRoster) return [...definitions().values()].flat();
+  const mode = modeById(sim.state.mode.id);
+  if (tools || mode.scriptedRoster || mode.scriptedContent) return [...definitions().values()].flat();
   const st = sim.state;
   return reach([st.teams.map((t) => t.def), st.soldiers.map(carried), st.entities, st.mode.state, sim.map.data.entities]);
 }

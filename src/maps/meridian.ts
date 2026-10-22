@@ -39,7 +39,9 @@ export function buildMeridian(): MapDef {
     b.paint(box(3, 18, 5, 12), "paving");
     b.flag(box(3, 18, 5, 12), TILE_FLAG.Bay);
     b.cover(box(1, 15, 2, 18));
-    b.block(box(10, 15, 1, 18), "wall", { wall: "plaster", trim: true });
+    // Its front wall steel either side of the gate (the colour of Forge's walls: the arena's own steel).
+    b.block(box(10, 15, 1, 7), "wall", { wall: "metal", trim: true });
+    b.block(box(10, 26, 1, 7), "wall", { wall: "metal", trim: true });
     b.block(box(1, 14, 10, 1), "wall", { wall: "plaster", trim: true });
     b.block(box(1, 33, 10, 1), "wall", { wall: "plaster", trim: true });
     b.ground(box(10, 22, 1, 4), "paving");

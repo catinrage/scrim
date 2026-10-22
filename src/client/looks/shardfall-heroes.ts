@@ -1,7 +1,8 @@
 /**
  * Shardfall's heroes' bodies (sim/content/shardfall.ts HERO_ACTORS): each a silhouette of its own — headgear, what it
  * wears over the torso, its build — in its own colours, its hero's colour on the shoulders. Its side shows in the
- * ring round its feet (client/looks/actor-looks.ts). A duelist is slim, a tank broad.
+ * ring round its feet (client/looks/actor-looks.ts). A duelist is slim, a tank broad. Each wears only parts the soldier
+ * shader already holds for the sandbox's sides and the other actors (client/shader-needs.ts): a hero adds no program.
  */
 import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../rig/skins";
 import { heroActor } from "../../sim/content/shardfall";
@@ -30,9 +31,9 @@ export const SHARDFALL_ACTOR_LOOKS: readonly ActorLook[] = [
     cloth: [0.022, 0.012, 0.04], pants: [0.018, 0.01, 0.03], vest: [0.08, 0.02, 0.16], strap: [0.2, 0.04, 0.38],
     camoA: [0.06, 0.02, 0.11], camoB: [0.012, 0.006, 0.02], face: [0.02, 0.01, 0.03], gear: [0.5, 0.1, 0.9],
   })),
-  // Ignis: a fire-eater with his head wrapped, sleeves rolled, scorched leather.
-  look("ignis", [1, 0.2, 0.02], 0.6, kit("ignis", "Ignis", "Headwrap, scorched leather, sleeves rolled", {
-    head: HEAD.Headwrap, torso: TORSO.Jacket, rolled: true, pack: PACK.Satchel, face: DARK_SKIN,
+  // Ignis: a fire-eater with his head wrapped, sleeves rolled, a scorched hoodie.
+  look("ignis", [1, 0.2, 0.02], 0.6, kit("ignis", "Ignis", "Headwrap, scorched hoodie, sleeves rolled", {
+    head: HEAD.Headwrap, torso: TORSO.Hoodie, rolled: true, pack: PACK.Satchel, face: DARK_SKIN,
     cloth: [0.06, 0.025, 0.012], pants: [0.025, 0.02, 0.018], vest: [0.3, 0.07, 0.01], strap: [0.12, 0.05, 0.02],
     packColor: [0.1, 0.04, 0.015], gear: [0.55, 0.12, 0.02], glove: [0.05, 0.03, 0.02],
   })),
@@ -78,9 +79,9 @@ export const SHARDFALL_ACTOR_LOOKS: readonly ActorLook[] = [
     cloth: [0.05, 0.08, 0.08], pants: [0.04, 0.05, 0.05], vest: [0.2, 0.22, 0.22], strap: [0.02, 0.35, 0.25],
     packColor: [0.12, 0.13, 0.13], gear: [0.03, 0.5, 0.36], glove: [0.06, 0.06, 0.06],
   })),
-  // Lumen: white and gold, a peaked cap, a light jacket.
-  look("lumen", [1, 0.7, 0.18], 0.7, kit("lumen", "Lumen", "Peaked cap, white jacket, gold trim", {
-    head: HEAD.Peak, torso: TORSO.Jacket, torsoSize: [0.16, 0.25, 0.28],
+  // Lumen: white and gold, a cap, a light rig over white.
+  look("lumen", [1, 0.7, 0.18], 0.7, kit("lumen", "Lumen", "Cap, white cloth, a gold light rig", {
+    head: HEAD.Cap, torso: TORSO.LightRig, torsoSize: [0.16, 0.25, 0.28],
     cloth: [0.62, 0.6, 0.55], pants: [0.3, 0.29, 0.27], vest: [0.6, 0.42, 0.1], strap: [0.5, 0.33, 0.06],
     gear: [0.7, 0.5, 0.1], boot: [0.25, 0.2, 0.12], face: PALE_SKIN,
   })),

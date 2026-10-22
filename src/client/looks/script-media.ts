@@ -79,7 +79,7 @@ export const SCRIPT_EFFECT_LOOKS = new Registry<EffectLook>("script effect look"
     light: { radius: 5, strength: 2.4, life: 0.3 },
   },
   {
-    id: "nova", color: [1.2, 0.6, 0.25],
+    id: "shockwave", color: [1.2, 0.6, 0.25],
     layers: [
       G(GLOW_KIND.Front, { count: 1, life: 0.6, size: 0.3, sizeEnd: 5, tint: 1.4, z: 0.15, stretch: 0.09 }),
       G(GLOW_KIND.Ring, { count: 1, life: 0.4, size: 0.4, sizeEnd: 3.2, tint: 0.9, z: 0.08 }),
