@@ -14,6 +14,7 @@ import { roundLive, sideOf, strikeOf } from "./state";
 import { TICK_DT } from "../types";
 import { modeOf } from "../teams/modes";
 import { matchOf, playing } from "../teams/match";
+import { roundOn as roundsLive, roundsOf } from "../rounds/state";
 import { BOMB_STATE, type BombDef, type BombEntity } from "./bomb-types";
 
 /** A bomb's definition. */
@@ -29,8 +30,12 @@ export const defends = (ctx: SimRead, s: Readonly<Pick<OwnSoldier, "team">>): bo
 export function roundOn(ctx: SimRead): boolean {
   const st = strikeOf(ctx.state);
   if (st !== null) return roundLive(st);
+  if (modeOf(ctx).bombs !== true || ctx.state.teams.length !== 2) return false;
+  // A game of rounds (Elimination: its live round), or a match (Team Deathmatch: while it is played).
+  const rounds = roundsOf(ctx.state);
+  if (rounds !== null) return roundsLive(rounds);
   const match = matchOf(ctx.state);
-  return modeOf(ctx).bombs === true && ctx.state.teams.length === 2 && match !== null && playing(match);
+  return match !== null && playing(match);
 }
 
 /** The bomb an item is carried as (its definition: `BombDef.item`), or undefined: the item is no bomb. */

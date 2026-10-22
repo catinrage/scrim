@@ -7,18 +7,18 @@ import { LagHost, lagLink } from "../src/client/net/lag";
 import { loopback } from "../src/net/loopback";
 import type { ClientMessage, JoinMessage, RefusedMessage, ServerMessage } from "../src/net/protocol";
 import type { DoorEnd } from "../src/server/door";
-import { matchOf } from "../src/sim/teams/match";
+import { roundsOf } from "../src/sim/rounds/state";
 import { respawnDelayOf } from "../src/sim/teams/modes";
-import { tdmHud } from "../src/client/looks/mode-hud-match";
+import { eliminationHud } from "../src/client/looks/mode-hud-rounds";
 import { gamesToEnd } from "./game-fixtures";
 import { example, hostOn, source } from "./script-host-fixtures";
 
 const games = gamesToEnd();
 afterEach(() => games.end());
 
-test("late team picks spectate until the next round; deaths spectate and the round break stays playable", async () => {
+test("a late joiner watches its side until the next round; deaths spectate and the round break stays playable", async () => {
   const link = loopback<ClientMessage | JoinMessage, ServerMessage | RefusedMessage>({ ...lagLink({ ping: 0, jitter: 0, seed: 11 }), copy: "wire" });
-  const made = configOf({ mode: "tdm", map: "doghouse", scripts: ["examples/scripts/doghouse.ts"], bots: "2v2", maxPlayers: 8, idle: "run", rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } });
+  const made = configOf({ mode: "elimination", map: "doghouse", scripts: ["examples/scripts/doghouse.ts"], bots: "2v2", maxPlayers: 8, idle: "run", rules: { botsAi: false }, modeOptions: { scoreLimit: 0, rounds: 0, freezeTime: 0.5, roundTime: 0, overTime: 1 } });
   expect(made.errors).toEqual([]);
   const server = new Dedicated(made.config, { log: () => {}, now: () => link.now });
   const sim = server.match.sim;
@@ -42,27 +42,18 @@ test("late team picks spectate until the next round; deaths spectate and the rou
     const frames = (n: number) => { for (let i = 0; i < n; i++) { host.pass(1 / 60); game.advance(1 / 60); renderer.frames.length = 0; } };
     game.enter(1);
     frames(15);
-    // Choosing a side joins its roster immediately, as a dead player until the next round.
-    expect(game.localId).toBeGreaterThanOrEqual(0);
-    expect(game.sim.soldier(game.localId)).toMatchObject({ name: "Late", alive: false, team: 1 });
-    expect(game.watcher).toBeNull();
-    expect(game.deadWatch.now.follow).toBeGreaterThanOrEqual(0);
-    expect(sim.soldier(game.localId)).toMatchObject({ name: "Late", team: 1, alive: false, deaths: 0 });
-    game.team!.choose(0, false, (refused) => expect(refused).toBeNull());
-    frames(15);
-    expect(game.watcher).toBeNull();
-    expect(sim.soldier(game.localId)).toMatchObject({ team: 0, alive: false });
-    game.team!.choose(1, false);
-    frames(15);
-    expect(sim.soldier(game.localId)).toMatchObject({ team: 1, alive: false });
+    // A game of rounds: one who comes in while a round is played watches with its team, with no body, until the next round.
+    for (let f = 0; f < 120 && game.watcher === null; f++) frames(1);
+    expect([game.localId, game.watcher]).toEqual([-1, { side: 1, waits: true }]);
     h.host.runCommand("killTeam", ["0"]);
     frames(6);
-    expect(matchOf(sim.state)?.phase).toBe("over");
+    expect(roundsOf(sim.state)?.phase).toBe("over");
     expect(game.matchOver).toBe(false);
-    expect(tdmHud(game.sim.state, game.localId)!.banner).toMatchObject({ title: "Task Force win", look: "announcement", podium: [], next: null });
+    expect(eliminationHud(game.sim.state, game.localId)!.banner).toMatchObject({ title: "Task Force win", look: "announcement", podium: [], next: null });
     frames(75);
     expect(game.localId).toBeGreaterThanOrEqual(0);
     expect(game.watcher).toBeNull();
+    expect(game.sim.soldier(game.localId)).toMatchObject({ name: "Late", alive: true, team: 1 });
     const human = sim.soldier(game.localId)!;
     expect(human.team).toBe(1);
     const data = sim.state.scripts!.bags.doghouse!.soldiers[String(human.id)]!;

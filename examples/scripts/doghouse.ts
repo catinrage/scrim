@@ -1,6 +1,9 @@
 /**
  * Doghouse: a knife and sidearm, a private item cell, then a teleport into a team arena.
  * Survivors keep their weapons and remaining ammo for the next round.
+ * The mode is Elimination, the base game of rounds: it keeps the dead down until the next round, judges a team wiped
+ * out, and resets the world for each round. This script holds a planted bomb's round open, runs the fight's clock and
+ * ends rounds the bomb or the clock decides.
  * Run from the repository: bun run server --config=examples/doghouse/server.json
  * The map is bundled with the game; all game-specific behaviour is this server-side script.
  */
@@ -8,7 +11,7 @@ import { centerPrint, defineRule, dice, hook, items, match, on, player, players,
 
 const map = world.map();
 const entries = [0, 1].map((team) => map.regions.find((r) => r.name === `Doghouse entry ${team}`));
-if (match.mode !== "tdm" || entries.some((r) => !r) || map.spawns.length !== 2) throw new Error("Doghouse needs Team Deathmatch on a map with two cell groups and Doghouse entry regions.");
+if (match.mode !== "elimination" || entries.some((r) => !r) || map.spawns.length !== 2) throw new Error("Doghouse needs Elimination on a map with two cell groups and Doghouse entry regions.");
 
 const readyTime = defineRule("dh.ready_time", { value: 12, min: 3, max: 60, help: "Seconds in a weapon cell before automatic deployment." });
 const roundTime = defineRule("dh.round_time", { value: 120, min: 15, max: 600, help: "Seconds of fighting before a drawn round." });
@@ -38,7 +41,7 @@ interface Cell {
 const cells = (): Cell[] => (store.get("cells") as unknown as Cell[] | undefined) ?? [];
 const phase = (): string => (store.get("phase") as string | undefined) ?? "arming";
 const stage = (p: Player): string => (p.data.get("stage") as string | undefined) ?? "waiting";
-const round = (): number => (store.get("round") as number | undefined) ?? 0;
+const round = (): number => match.round;
 const roster = (): Player[] => players.all().filter((p) => !p.isSummon);
 const active = (): Player[] => roster().filter((p) => p.data.get("round") === round() && stage(p) !== "waiting");
 
@@ -50,7 +53,6 @@ rules.set("armour", false);
 rules.set("fogOfWar", false);
 rules.set("spectate", 0);
 rules.set("freeCamera", true);
-rules.set("playAfterEnd", true);
 rules.set("botsScavenge", true);
 
 /** Use a free cell, preferring this side's bank. A lopsided team can use the other bank too. */
@@ -81,7 +83,7 @@ function lodge(p: Player, waiting = false): void {
   p.centerPrint(waiting ? "Doghouse · You play next round" : `Cell ${index + 1} · ${name} · E to take/swap, yellow pad to enter`);
 }
 
-/** TDM rebuilds spawn kits between matches; restore the survivor's actual guns and ammo, once, from replayed data. */
+/** Each round respawns everyone with a fresh kit; restore the survivor's actual guns and ammo, once, from replayed data. */
 function restoreGear(p: Player): void {
   const carry = p.data.get("carry") as unknown as CarriedItem[] | undefined;
   p.data.set("keptGear", carry !== undefined && carry.length > 0);
@@ -110,10 +112,9 @@ function deploy(p: Player): void {
 
 /** New cell guns and clean assignments; native cleanup removes arena debris, survivors recover their loadouts. */
 function begin(): void {
-  rules.set("joinInProgress", true);
   for (const c of cells()) world.entity(c.pickup)?.remove();
-  store.set("round", round() + 1);
   store.set("phase", "arming");
+  store.set("freezeAt", tick());
   store.set("readyAt", tick() + Math.round(readyTime.value * 64));
   store.set("bombResult", undefined);
   const hour = dice.int(0, 95) / 4;
@@ -138,16 +139,17 @@ function takeDraw(p: Player, c: Cell): void {
   if (!p.has(c.weapon)) p.give(c.weapon);
 }
 
-function finish(winner: number): void {
+/** End the live round (the mode counts it): `winner` takes it, -1 draws it. */
+function finish(winner: number, why: string): void {
+  match.endRound(winner, why);
+}
+
+/** The mode ended the round (a team wiped out, the bomb, the clock): the break begins. */
+function over(winner: number): void {
   store.set("phase", "over");
-  if (winner >= 0) {
-    const key = `wins:${winner}`;
-    store.set(key, ((store.get(key) as number | undefined) ?? 0) + 1);
-  }
   const name = match.teams().find((t) => t.index === winner)?.name;
   const text = winner < 0 ? "Doghouse · Draw" : `Doghouse · ${name} win`;
-  say(`${text} · ${store.get("wins:0") ?? 0}:${store.get("wins:1") ?? 0}`);
-  match.end(winner);
+  say(`${text} · ${match.score(0)}:${match.score(1)}`);
 }
 
 hook("beforeSpawnFinalize", (event) => {
@@ -157,9 +159,14 @@ hook("beforeSpawnFinalize", (event) => {
   if (p && phase() === "over") p.data.set("carry", p.alive ? p.items() as unknown as Json : undefined);
   return { kit: ["knife", sidearm(p?.team ?? 0)], protection: 0 };
 });
-hook("beforeRespawnDelay", () => ({ delay: -1 }));
-// Native TDM clocks and kill limits cannot cut an elimination round short.
-hook("beforeMatchEnd", (p) => (p.reason === "script" ? undefined : null));
+// The fight's clock is this script's (`dh.round_time`). A planted bomb keeps the round open after the last Raider falls,
+// and its result decides the round even when the blast kills both teams.
+hook("beforeRoundPhase", (p) => {
+  if (p.from !== "live" || p.to !== "over" || (p.reason !== "eliminated" && p.reason !== "time")) return;
+  const result = store.get("bombResult");
+  if (typeof result === "number") return { winner: result, reason: result === 0 ? "exploded" : "defused" };
+  if (p.reason === "time" || world.entities("bomb").some((e) => e.state === "planted")) return null;
+});
 hook("beforeJoin", () => (roster().length >= map.spawns.flat().length ? null : undefined));
 hook("beforeFire", (p) => (phase() !== "live" || (!player(p.soldierId)?.isSummon && stage(player(p.soldierId)!) !== "arena") ? null : undefined));
 hook("beforeDamage", (p) => {
@@ -194,12 +201,15 @@ on("spawn", (e) => {
   const p = player(e.soldierId);
   if (p && !p.isSummon && phase() !== "over" && p.data.get("round") !== round()) lodge(p, phase() === "live");
 });
-on("mode", (e) => {
-  if (e.what === "start") begin();
+on("round", (e) => {
+  if (e.what === "freeze") begin();
+  else if (e.what === "won") over(e.team);
 });
 
 hook("afterStep", () => {
   if (phase() === "over") return;
+  // Half a second of the mode's freeze, whatever the match was set to: then the cells open.
+  if (match.phase === "freeze" && tick() - ((store.get("freezeAt") as number | undefined) ?? 0) >= 32) match.startRound();
   for (const p of roster().filter((p) => p.alive)) {
     if (stage(p) !== "cell") continue;
     const c = cells()[p.data.get("cell") as number];
@@ -226,17 +236,17 @@ hook("afterStep", () => {
     const teams = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
     if (teams.size < 2 || entrants.some((p) => p.alive && stage(p) !== "arena")) return;
     store.set("phase", "live");
-    rules.set("joinInProgress", false);
     store.set("liveAt", tick());
     centerPrint("Doghouse · Fight! Last team standing wins");
     return;
   }
   const result = store.get("bombResult");
-  if (typeof result === "number") { finish(result); return; }
-  const alive = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
+  if (typeof result === "number") { finish(result, result === 0 ? "exploded" : "defused"); return; }
   const planted = world.entities("bomb").some((e) => e.state === "planted");
-  if (alive.size < 2 && !(planted && !alive.has(0))) finish(alive.size === 1 ? [...alive][0]! : -1);
-  else if (!planted && tick() - (store.get("liveAt") as number) >= Math.round(roundTime.value * 64)) finish(-1);
+  // A team is down when none of its entrants stands: one waiting in its cell for the next round keeps no team in play.
+  const alive = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
+  if (alive.size < 2 && !(planted && !alive.has(0))) finish(alive.size === 1 ? [...alive][0]! : -1, "eliminated");
+  else if (!planted && tick() - (store.get("liveAt") as number) >= Math.round(roundTime.value * 64)) finish(-1, "time");
 });
 
 begin();

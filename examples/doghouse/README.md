@@ -1,6 +1,7 @@
 # Doghouse
 
-Two teams. New players start with a knife and a sidearm (Raiders: Glock-18; Task Force: USP-S) in one of 96 isolated three-tile lanes: spawn → item → yellow teleport
+Two teams, on the Elimination base mode (rounds, last team standing, no respawn inside a round) with a half-second
+freeze before the cells open. New players start with a knife and a sidearm (Raiders: Glock-18; Task Force: USP-S) in one of 96 isolated three-tile lanes: spawn → item → yellow teleport
 pad. Take the middle tile's item with E or by walking over it, then step onto the last tile to enter the arena.
 Picking up the item alone leaves you in the lane. Equipment draws grant only that equipment; there are no hidden weapon grants.
 Fighting starts once everyone has deployed. The last team alive wins, or Raiders can win by detonating the bomb.
@@ -18,8 +19,7 @@ dropped weapons and exchange gear with E/G. Firing and damage stop until the nex
 of the break, including ammunition, carries into the next round. Dead players return with a knife, sidearm and a new draw.
 
 Dead players spectate living players: mouse buttons cycle players, Space switches to free camera, which has its own four-arrow navigation cursor. No mid-round
-respawns. Joining or changing teams during a fight adds you to that team's roster as dead, without counting a
-death, and opens its dead-player spectator view. You enter the next round automatically. A lone side can explore
+respawns. Joining while a round is played lets you watch your side, with no body, until the next round brings you in. A lone side can explore
 while waiting for an opponent.
 
 If you kept weapons, walk onto the yellow pad to enter with them, or press E nearby to swap for the cell's draw.
@@ -49,7 +49,7 @@ current client build. The preset has eight bots per team; humans take their plac
 Use `--bots=0v0` for humans only.
 
 Console: `dh.ready_time 20`, `dh.round_time 180`; `scripts` lists scripts and rules. Generic match rules
-`joinInProgress`, `playAfterEnd`, `botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
+`botsScavenge`, `spectate`, `freeCamera` and `fogOfWar` provide engine support.
 Map: `src/maps/doghouse.ts`. Gameplay: `examples/scripts/doghouse.ts`. Preset: `examples/doghouse/server.json`.
 
 Bot console commands: `bot_add` chooses the smaller team; `bot_add 1` or `bot_add 2` chooses a side.

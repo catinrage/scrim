@@ -2,13 +2,13 @@
 import { expect, test } from "bun:test";
 import { BOMB } from "../src/sim/strike/bomb";
 import { bombCarried } from "../src/sim/strike/bomb-read";
-import { matchOf } from "../src/sim/teams/match";
+import { roundsOf } from "../src/sim/rounds/state";
 import { regionsOf } from "../src/sim/map-regions";
 import { idleCommand } from "../src/sim/command";
 import { example, hostedMatch, run, source } from "./script-host-fixtures";
 import { holdUse, plant, stand } from "./strike-bomb-fixtures";
 
-const recipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } } as const;
+const recipe = { mode: "elimination", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, rounds: 0, freezeTime: 0.5, roundTime: 0, overTime: 1 } } } as const;
 const control = source("test-control", `import { command, players } from "scrim";
  command("test.killRaiders", () => { for (const p of players.alive()) if (p.team === 0) p.damage(10000); });`);
 
@@ -49,8 +49,8 @@ test("detonation awards Raiders before blast casualties can turn it into a draw"
   try {
     for (const s of h.sim.state.soldiers) stand(h.sim, s, h.bomb.x, h.bomb.y);
     run(h.sim, 40 * 64);
-    expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
-    expect(h.sim.state.scripts!.bags.doghouse!.data["wins:0"]).toBe(1);
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
+    expect(h.sim.state.teams[0]!.score).toBe(1);
     expect(h.reports.filter(r => r.level === "error")).toEqual([]);
   } finally { h.host.close(); }
 }, 60_000);
@@ -62,10 +62,10 @@ test("a planted bomb keeps fighting for dead Raiders and outlasts the round time
     h.host.runCommand("test.killRaiders", []);
     run(h.sim, 20 * 64);
     expect(h.sim.state.soldiers.filter(s => s.team === 0).every(s => !s.alive)).toBe(true);
-    expect(matchOf(h.sim.state)?.phase).toBe("play");
+    expect(roundsOf(h.sim.state)?.phase).toBe("live");
     expect(h.bomb.state).toBe("planted");
     run(h.sim, 20 * 64);
-    expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
   } finally { h.host.close(); }
 }, 60_000);
 
@@ -76,9 +76,9 @@ test("Task Force can defuse; a new round clears the bomb and chooses a different
     stand(h.sim, defender, h.bomb.x, h.bomb.y);
     holdUse(h.sim, defender, 10.2);
     expect(h.bomb.state).toBe("defused");
-    expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 1 });
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 1 });
     run(h.sim, 65);
-    expect(h.sim.state.scripts!.bags.doghouse!.data.round).toBe(2);
+    expect(roundsOf(h.sim.state)?.round).toBe(2);
     expect(h.sim.world.get(h.bomb.id)).toBeUndefined();
     expect(h.sim.state.env!.hour).not.toBe(h.initialHour);
     expect(h.reports.filter(r => r.level === "error")).toEqual([]);
@@ -95,7 +95,7 @@ test("ordinary Doghouse bots plant and defuse through their normal commands", as
     stand(h.sim, carrier, 48.5, 36.5);
     h.sim.dispatch({ type: "setRules", rules: { botsAi: true } });
     const onlyBot = (id: number, count: number) => {
-      for (let i = 0; i < count && matchOf(h.sim.state)?.phase === "play"; i++) h.sim.step(new Map(h.sim.state.soldiers.filter(s => s.id !== id).map(s => [s.id, idleCommand(s.aim)])));
+      for (let i = 0; i < count && roundsOf(h.sim.state)?.phase === "live"; i++) h.sim.step(new Map(h.sim.state.soldiers.filter(s => s.id !== id).map(s => [s.id, idleCommand(s.aim)])));
     };
     onlyBot(carrier.id, 7 * 64);
     const bomb = h.sim.world.all(BOMB).find(e => e.state === "planted")!;
@@ -105,7 +105,7 @@ test("ordinary Doghouse bots plant and defuse through their normal commands", as
     stand(h.sim, defender, bomb.x, bomb.y);
     onlyBot(defender.id, 12 * 64);
     expect(bomb.state).toBe("defused");
-    expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 1 });
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 1 });
     expect(h.reports.filter(r => r.level === "error")).toEqual([]);
   } finally { h.host.close(); }
 }, 60_000);
