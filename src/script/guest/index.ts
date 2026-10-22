@@ -42,6 +42,7 @@ export {
   type StatusExpireProposal,
   type StepInfo,
   type TeamChangeProposal,
+  type TimedHooks,
   type ZoneCrossing,
 } from "./hooks";
 export { Player, player, players, type CarriedItem, type PlayerData, type PlayerFilter, type PlayerTune, type BotDirective } from "./players";

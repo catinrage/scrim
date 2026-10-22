@@ -32,7 +32,7 @@ test("public control proposal types match the host boundary", () => {
 test("weaponSwitch is before effects, cancellable, redirectable, and covers holster", async () => {
   const sim = rangeSim(); const s = addAt(sim, 5, 4); const gun = arm(sim, s, "carbine");
   const knife = s.items.find(i => i.def === "knife")!;
-  const h = await hostOn(sim, [source("switch-test", `import {hook} from 'scrim'; hook('weaponSwitch', () => null);`)]);
+  const h = await hostOn(sim, [source("switch-test", `import {hook} from 'scrim'; hook('beforeWeaponSwitch', () => null);`)]);
   try {
     sim.log.length = 0; s.fireCooldown = 0.4;
     switchTo(sim, s, 2); holster(sim, s);
@@ -49,7 +49,7 @@ test("weaponSwitch is before effects, cancellable, redirectable, and covers hols
 test("movement/stance/secondary hooks intercept actual commands and tileChanged runs afterward", async () => {
   const sim = rangeSim(); const s = addAt(sim, 5.5, 4.5); arm(sim, s, "longshot");
   const h = await hostOn(sim, [source("control", `import {hook} from 'scrim';
-    hook('move', () => null); hook('stanceChange', () => null); hook('secondaryAction', () => null);`)]);
+    hook('beforeMove', () => null); hook('beforeStanceChange', () => null); hook('beforeSecondaryAction', () => null);`)]);
   try {
     runTicks(sim, 30, () => new Map([[s.id, cmd({ moveX: 1, buttons: BUTTON.Crouch | BUTTON.Alt })]]));
     expect([s.x, s.crouch, s.scope]).toEqual([5.5, 0, 0]);
@@ -71,7 +71,7 @@ test("weapon modes preserve state when cancelled and validate replacement indice
 
 test("ammoChange cancels a real firing debit and can replace SDK counts", async () => {
   const sim = rangeSim(); const s = addAt(sim, 5, 4); const it = arm(sim, s, "carbine");
-  const h = await hostOn(sim, [source("ammo", `import {hook} from 'scrim'; hook('ammoChange', p => p.reason === 'fire' ? null : {mag:7});`)]);
+  const h = await hostOn(sim, [source("ammo", `import {hook} from 'scrim'; hook('beforeAmmoChange', p => p.reason === 'fire' ? null : {mag:7});`)]);
   try {
     const old = it.mag; sim.log.length = 0;
     runTicks(sim, 20, () => new Map([[s.id, cmd({ buttons: BUTTON.Fire })]]));

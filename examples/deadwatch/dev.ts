@@ -19,8 +19,8 @@ export function developmentTools():void{
   publish(r);
  });
  const invincible=(id:number)=>dev.value&&get()?.survivors[String(id)]?.devGod===true;
- hook('damage',e=>invincible(e.targetId)?null:undefined);
- hook('death',e=>invincible(e.victimId)?null:undefined);
+ hook('beforeDamage',e=>invincible(e.targetId)?null:undefined);
+ hook('beforeDeath',e=>invincible(e.victimId)?null:undefined);
  command('!dwdev',(p,args)=>{
   if(!dev.value)return 'Deadwatch dev mode is off. Server operator: deadwatch.dev on.';
   const r=get(),s=p&&r&&member(r,p.id);

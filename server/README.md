@@ -117,5 +117,5 @@ Custom games can also send asynchronous HTTP requests to backends with `fetch` /
 The operator grants origins per script in `script-http.json`. See [server HTTP, replay and limits](../docs/scripting-http.md)
 and [the GET/POST example](../examples/scripts/fetch-profile.ts).
 
-SDK 1.9 adds [38 control hooks and their timing/cancellation rules](../docs/scripting-hooks.md), with a
+SDK 1.10 names all [64 hooks with explicit before/after timing and cancellation rules](../docs/scripting-hooks.md), with a
 [working hooks example](../examples/scripts/control-hooks.ts). Existing named timers cover periodic second/minute work.

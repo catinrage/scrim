@@ -7,9 +7,9 @@ Custom games can prevent it before any health, inventory or score changes:
 
 ```ts
 import { hook } from "scrim";
-hook("suicide", () => null);
+hook("beforeSuicide", () => null);
 // Or explain the refusal; the proposal includes soldierId.
-hook("suicide", p => ({ refusal: "Finish the round first." }));
+hook("beforeSuicide", p => ({ refusal: "Finish the round first." }));
 ```
 
 Leave the hook unanswered to allow the request. The existing `death` hook still applies after suicide is allowed.

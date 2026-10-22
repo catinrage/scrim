@@ -1,15 +1,15 @@
 /** Hook control demo: prevent holstering, reduce bot damage, count tile crossings and show a timed reminder. */
 import { command, every, hook, player, say, store, timer } from "scrim";
 
-hook("weaponSwitch", ({ toUid }) => {
+hook("beforeWeaponSwitch", ({ toUid }) => {
   if (toUid === -1) return null; // Refuse before the hand, reload or scope changes.
 });
 
-hook("hitResolve", (hit) => {
+hook("beforeHitApply", (hit) => {
   if (player(hit.attackerId)?.isBot) return { damage: hit.damage * 0.75 };
 });
 
-hook("tileChanged", () => {
+hook("afterTileChange", () => {
   store.set("crossings", Number(store.get("crossings") ?? 0) + 1);
 });
 
