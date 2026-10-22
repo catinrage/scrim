@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * Manning and leaving (docs/design/foundation.md §3.8; docs/tracks/emplacements.md): a soldier takes a seat of an
  * entity whose kind has a crew (`EntityKindDef.crew`: an emplacement's definition, later a vehicle's) — E near it
@@ -110,9 +111,10 @@ export function stowHand(s: Soldier): void {
  * stands at the seat, facing where the seat's gun points. A trigger it still holds down (a pin it was holding out)
  * fires nothing from the seat's mounts until it lets go (`MountState.latched`).
  */
-export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number): boolean {
+export function takeSeat(ctx: SimContext, s: Soldier, e: CrewedEntity, index: number, approved = false): boolean {
   const crew = crewOf(e);
   if (!crew || !canSit(s) || e.seats[index] !== -1) return false;
+  if (!approved && ctx.hooks.seatChange.size && !control(ctx, "seatChange", { soldierId: s.id, entityId: e.id, from: -1, to: index })) return false;
   // (At a "hands" seat — a quad's pillion — what it holds stays up: sim/seats/hands-seat.ts.)
   if (crew.seats[index]?.control === "hands") readyHands(ctx, s);
   else putAwayHands(ctx, s);
@@ -170,6 +172,7 @@ function exitClear(ctx: SimContext, e: CrewedEntity, p: SeatDef["exit"] & object
 export function leaveSeat(ctx: SimContext, s: Soldier, reason: "left" | "moved" | "died" | "gone" | "lost"): boolean {
   if (s.seat < 0) return false;
   const seated = seatedIn(ctx, s);
+  if (reason === "left" && ctx.hooks.seatChange.size && !control(ctx, "seatChange", { soldierId: s.id, entityId: s.seat, from: s.seatIndex, to: -1 })) return false;
   const entityId = s.seat;
   const index = s.seatIndex;
   if (seated && reason !== "moved" && seated.crew.seats[index]?.exit) {
@@ -214,9 +217,10 @@ export function moveSeat(ctx: SimContext, s: Soldier, index: number): void {
   const seated = seatedIn(ctx, s);
   if (!seated || index === s.seatIndex || seated.e.seats[index] !== -1) return;
   const e = seated.e;
+  if (ctx.hooks.seatChange.size && !control(ctx, "seatChange", { soldierId: s.id, entityId: e.id, from: s.seatIndex, to: index })) return;
   const stowed = s.putAway !== NO_ITEM;
   leaveSeat(ctx, s, "moved");
-  if (!takeSeat(ctx, s, e, index) || !stowed || seated.crew.seats[index]?.control !== "hands") return;
+  if (!takeSeat(ctx, s, e, index, true) || !stowed || seated.crew.seats[index]?.control !== "hands") return;
   // From a seat that put its hands away to one where they are its own: what it held comes up, drawn afresh.
   const up = held(s);
   if (up) equip(ctx, s, up, up);

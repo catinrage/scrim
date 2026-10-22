@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * What refills or runs down by itself, a tick at a time (sim/items/carry.ts
  * calls these for everything carried):
@@ -27,7 +28,7 @@ export function canSwitchOn(it: Readonly<Pick<ItemInstance, "mag">>, def: ItemDe
 }
 
 /** One tick (`dt` s) of a magazine that refills by itself, not being fired. */
-export function regenerate(it: ItemInstance, ammo: AmmoUse, dt: number): void {
+export function regenerate(it: ItemInstance, ammo: AmmoUse, dt: number, ctx?: SimContext, soldierId = -1): void {
   const rate = ammo.regen ?? 0;
   if (rate <= 0) return;
   if (it.mag >= ammo.magazine) {
@@ -36,7 +37,7 @@ export function regenerate(it: ItemInstance, ammo: AmmoUse, dt: number): void {
   }
   it.regen += rate * dt;
   while (it.regen >= 1 && it.mag < ammo.magazine) {
-    it.mag++;
+    if (ctx) { if (!ammoChange(ctx, soldierId, it, { mag: it.mag + 1 }, "regenerate")) { it.regen = 0; return; } } else it.mag++;
     it.regen -= 1;
   }
   if (it.mag >= ammo.magazine) it.regen = 0;
@@ -48,12 +49,12 @@ export function runBattery(ctx: SimContext, soldierId: number, it: ItemInstance,
   const capacity = passive?.battery;
   if (!passive || capacity === undefined) return;
   if (it.on) {
-    it.mag = Math.max(0, it.mag - dt);
+    if (!ammoChange(ctx, soldierId, it, { mag: Math.max(0, it.mag - dt) }, "battery")) return;
     if (it.mag > 0) return;
     it.on = false;
     ctx.emit("toggle", { soldierId, item: def.id, what: "worn", mode: it.mode, on: false });
     return;
   }
   const recharge = passive.recharge ?? 0;
-  if (recharge > 0 && it.mag < capacity) it.mag = Math.min(capacity, it.mag + recharge * dt);
+  if (recharge > 0 && it.mag < capacity) ammoChange(ctx, soldierId, it, { mag: Math.min(capacity, it.mag + recharge * dt) }, "battery");
 }

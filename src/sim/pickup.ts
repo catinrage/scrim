@@ -1,3 +1,4 @@
+import { inventoryChange } from "./hooks/control-values";
 /**
  * What goes into a soldier's inventory from the world, and back (PLAN §4;
  * docs/design/foundation.md §3.5 "Rules"). G tosses the item in hand forward
@@ -153,7 +154,8 @@ function roomFor(s: Soldier, id: ItemId): boolean {
  * into its category — a full one lets go of what it held — and is raised.
  * Emits `give`. Returns what is now carried of it.
  */
-export function give(ctx: SimContext, s: Soldier, id: ItemId): ItemInstance {
+export function give(ctx: SimContext, s: Soldier, id: ItemId): ItemInstance | null {
+  if (!inventoryChange(ctx, s, id, -1, "give")) return null;
   ctx.emit("give", { soldierId: s.id, item: id });
   const stack = topUp(s, id);
   if (stack) return stack;

@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The `flag` entity kind (Capture the Flag; definition: FLAGS, content/ctf.ts): a team's flag, one for the whole match,
  * spawned on its stand as the match is set up (sim/teams/mode-ctf.ts) and put back there by every new match (it is a
@@ -124,6 +125,7 @@ function toucher(ctx: SimContext, e: FlagEntity, def: FlagDef): Soldier | null {
 
 /** Enemy `s` takes flag `e` — off its stand, or where it lay — and wears its burden. */
 function take(ctx: SimContext, e: FlagEntity, def: FlagDef, s: Soldier): void {
+  if (ctx.hooks.objectiveStart.size && !control(ctx, "objectiveStart", { soldierId: s.id, entityId: e.id, objective: "flag", duration: 0 })) return;
   const from = e.state === FLAG_STATE.Home ? "stand" : "field";
   e.state = FLAG_STATE.Carried;
   e.carrier = s.id;
@@ -257,8 +259,9 @@ function home(ctx: SimContext, e: FlagEntity, by: number): void {
 function capture(ctx: SimContext, e: FlagEntity, def: FlagDef, s: Soldier): void {
   const st = ctfOf(ctx.state);
   if (!st) return;
-  score(ctx.state, s.team);
-  if (st.captures[s.team] !== undefined) st.captures[s.team]!++;
+  if (ctx.hooks.objectiveComplete.size && !control(ctx, "objectiveComplete", { soldierId: s.id, entityId: e.id, objective: "capture", team: s.team })) return;
+  score(ctx.state, s.team, 1, ctx);
+  if (st.captures[s.team] !== undefined) st.captures[s.team] = ctx.state.teams[s.team]?.score ?? st.captures[s.team]!;
   credit(ctx, s.id, "captures");
   endStatus(ctx, s, def.burden, "captured");
   flagNews(ctx, FLAG_NEWS.Captured, e, { by: s.id, side: s.team, value: st.captures[s.team] ?? 0 });

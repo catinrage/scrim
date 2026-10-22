@@ -1,3 +1,4 @@
+import { control } from "../sim/hooks/control";
 /**
  * Who is in a match, as its server keeps them (server/match-server.ts): the seats, and what becomes of one as its
  * client comes in, drops, comes back, watches or leaves (docs/plan M8.8; CS the yardstick).
@@ -171,8 +172,11 @@ export class People {
    * that watches goes on watching as it did. True when there is something to send.
    */
   admit(seat: Seat, side: unknown, watch: boolean): boolean {
+    const wasWaiting = seat.waiting;
     const got: Seated = this.o.seated ? this.o.seated(seat, this.sim, side, watch) : watch ? { watches: typeof side === "number" ? side : -1 } : seat.soldier;
-    return this.place(seat, got, side, seat.waiting);
+    const changed = this.place(seat, got, side, seat.waiting);
+    if (wasWaiting && !seat.waiting && this.sim.hooks.clientReady.size) control(this.sim, "clientReady", { seatId: seat.id, soldierId: seat.soldier, watching: seat.watcher });
+    return changed;
   }
 
   /**

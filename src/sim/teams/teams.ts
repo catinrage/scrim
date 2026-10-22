@@ -1,3 +1,5 @@
+import type { SimContext } from "../context";
+import { scoreValue } from "../hooks/control-values";
 /**
  * Teams (foundation F6, P6a; docs/design/foundation.md §3.9). A soldier's
  * `team` is an index into `state.teams`, the teams in play: each names its
@@ -105,7 +107,7 @@ export function teamOfGroup(t: TeamsView, group: number): TeamId {
 }
 
 /** Team `team` scores `points` (a team not in play scores nothing). */
-export function score(t: { readonly teams: TeamState[] }, team: TeamId, points = 1): void {
+export function score(t: { readonly teams: TeamState[] }, team: TeamId, points = 1, ctx?: SimContext): void {
   const s = t.teams[team];
-  if (s) s.score += points;
+  if (s) s.score = ctx ? scoreValue(ctx, team, -1, "score", s.score, s.score + points) : s.score + points;
 }

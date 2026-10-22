@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * SENSES (sim/build/sentry-types.ts `SenseDef`): what a sentry looks with, by the `kind` its definition names — as
  * WORKS has a mechanic a kind. A sense answers one question a tick, for the brain (sim/build/sentry-brain.ts): what
@@ -64,7 +65,7 @@ export interface Watch {
   thermal: boolean;
 }
 
-type Find<S extends SenseDef> = (ctx: SimContext, w: Readonly<Watch>, sense: S, on: number, out: Quarry) => boolean;
+type Find<S extends SenseDef> = (ctx: SimContext, w: Readonly<Watch>, sense: S, on: number, out: Quarry, only?: number) => boolean;
 
 // ------------------------------------------------------------------ eye
 
@@ -99,12 +100,13 @@ export function eyeOf(ctx: Pick<SimContext, "state" | "map">, w: Readonly<Watch>
   return eye;
 }
 
-const findByEye: Find<EyeSense> = (ctx, w, sense, on, out) => {
+const findByEye: Find<EyeSense> = (ctx, w, sense, on, out, only) => {
   const v = eyeOf(ctx, w, sense);
   const dry = eyeRange(ctx, w, sense);
   let best: Soldier | null = null;
   let bestD = Infinity;
   for (const s of viewerFoes(ctx, v, foes)) {
+    if (only !== undefined && s.id !== only) continue;
     const d = smath.hypot(s.x - w.x, s.y - w.y);
     if (sense.wet !== undefined && d - s.radius > arcReach(ctx, { range: dry, wet: sense.wet }, w.x, w.y, s.x, s.y).reach) continue;
     // The one it is on, while it still sees it; else the nearest.
@@ -132,7 +134,7 @@ const findByEye: Find<EyeSense> = (ctx, w, sense, on, out) => {
 const side = { id: -1, team: -1 };
 const tube = newTube();
 
-const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out) => {
+const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out, only) => {
   const m = w.e.mounts[w.index];
   if (!m) return false;
   side.id = w.e.owner;
@@ -141,6 +143,7 @@ const findByRadar: Find<RadarSense> = (ctx, w, sense, on, out) => {
   let best: Readonly<Sighting> | null = null;
   let bestD = Infinity;
   for (const o of ctx.state.soldiers) {
+    if (only !== undefined && o.id !== only) continue;
     const seen = shellSpot(ctx, side, tube, o, sense.memory);
     if (!seen) continue;
     // The one it is on, while the radar still has it; else the nearest.
@@ -201,13 +204,14 @@ function weigh(ctx: SimContext, w: Readonly<Watch>, sense: SkySense, on: number,
   pick.mine = mine;
 }
 
-const findInSky: Find<SkySense> = (ctx, w, sense, on, out) => {
+const findInSky: Find<SkySense> = (ctx, w, sense, on, out, only) => {
   const st = ctx.state;
   side.id = w.e.owner;
   side.team = w.e.team;
   pick.id = -1;
   // What was launched and flies: an enemy's, of a kind a round can shoot out of the air.
   for (const p of ctx.world.all(PROJECTILE)) {
+    if (only !== undefined && p.id !== only) continue;
     const def = PROJECTILES.get(p.def);
     if (!def.intercept || !aloft(ctx, p)) continue;
     flyer.id = p.owner;
@@ -216,6 +220,7 @@ const findInSky: Find<SkySense> = (ctx, w, sense, on, out) => {
   }
   // Bodies in the air that take blows (a drone flying): an enemy's.
   for (const id of ctx.world.near(w.x, w.y, sense.watch, LAYER.Body, nearby)) {
+    if (only !== undefined && id !== only) continue;
     const e = ctx.world.get(id);
     if (!e || e.id === w.e.id) continue;
     const kind = kindOf(e);
@@ -249,7 +254,11 @@ const SENSES: { readonly [K in SenseKind]: Find<Extract<SenseDef, { kind: K }>> 
  */
 export function sense(ctx: SimContext, w: Readonly<Watch>, on: number, out: Quarry): boolean {
   const def = w.work.sense;
-  return (SENSES[def.kind] as Find<SenseDef>)(ctx, w, def, on, out);
+  const find = SENSES[def.kind] as Find<SenseDef>;
+  if (!find(ctx, w, def, on, out)) return false;
+  if (!ctx.hooks.targetSelect.size) return true;
+  const p = control(ctx, "targetSelect", { entityId: w.e.id, targetId: out.id });
+  return !!p && p.targetId >= 0 && (p.targetId === out.id || find(ctx, w, def, on, out, p.targetId));
 }
 
 /** Whether a kind of sense has its `find` (the content tests check every sentry's). */

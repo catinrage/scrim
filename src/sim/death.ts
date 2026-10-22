@@ -1,3 +1,5 @@
+import { hostile } from "./teams/teams";
+import { control } from "./hooks/control";
 /**
  * A soldier's death (PLAN §4), apart from the damage that caused it
  * (sim/damage/damage.ts): the reload and scope stop, the body stops where it
@@ -90,7 +92,12 @@ export function killSoldier(ctx: SimContext, victim: Soldier, killing: DamageInf
   // Its body lies where it fell, for a while (sim/summons/remains.ts: what may be raised).
   noteFall(ctx, victim, info.angle);
   // Who helped (sim/assists.ts: 41+ damage, or the flash it dies blinded by); its part in this life is over.
-  const assist = scored ? assistOf(ctx, victim, info.attackerId) : null;
+  let assist = scored ? assistOf(ctx, victim, info.attackerId) : null;
+  if (assist && ctx.hooks.assistCredit.size) {
+    const p = control(ctx, "assistCredit", { victimId: victim.id, killerId: info.attackerId, soldierId: assist.id, flash: assist.flash });
+    const by = p ? ctx.world.soldier(p.soldierId) : undefined;
+    assist = p && by && by.id !== info.attackerId && by.id !== victim.id && hostile(ctx.state, by, victim) ? { id: by.id, flash: p.flash } : null;
+  }
   clearLedger(victim);
   // What it scores, and for whom (the sandbox: an enemy's kill, for the killer and its team; the assist).
   if (scored) mode.onKill(ctx, victim, info, ctx.state.mode.state, assist);

@@ -5,8 +5,18 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "types": []
   },
-  "files": ["../../types/scrim.d.ts", "gun-game.ts", "one-in-the-chamber.ts", "doghouse.ts", "sqlite-player-data.ts", "fetch-profile.ts"]
+  "files": [
+    "../../types/scrim.d.ts",
+    "gun-game.ts",
+    "one-in-the-chamber.ts",
+    "doghouse.ts",
+    "sqlite-player-data.ts",
+    "fetch-profile.ts",
+    "control-hooks.ts"
+  ]
 }

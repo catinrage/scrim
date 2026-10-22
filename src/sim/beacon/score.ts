@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The ring (sim/beacon/types.ts): who is in the beacon's pool, who holds it, and what that scores.
  *
@@ -59,10 +60,11 @@ export const pointsFor = (n: number): number => (n >= BEACON_SCORE.crowd ? BEACO
 
 /** Team `team` scores `points`, never past the score limit (none: no cap). */
 function award(ctx: SimContext, st: BeaconState, team: number, points: number): void {
+  if (ctx.hooks.objectiveComplete.size && !control(ctx, "objectiveComplete", { soldierId: -1, entityId: -1, objective: "beacon", team })) return;
   const t = ctx.state.teams[team];
   if (!t) return;
   const room = st.scoreLimit > 0 ? Math.max(0, st.scoreLimit - t.score) : points;
-  if (room > 0) score(ctx.state, team, Math.min(points, room));
+  if (room > 0) score(ctx.state, team, Math.min(points, room), ctx);
 }
 
 /** One tick of the ring (see the header): who is in it, who holds it, a point that falls due, a change of hands said. */

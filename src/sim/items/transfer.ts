@@ -1,3 +1,4 @@
+import { inventoryChange } from "../hooks/control-values";
 /** A nearby handover conserves the actual item, ammo and battery; failure changes neither inventory. */
 import * as smath from "../../core/smath";
 import {ITEMS} from "../content";
@@ -20,6 +21,7 @@ export function transferItem(ctx:SimContext,from:Soldier,to:Soldier,uid:number):
  const swap=letGoFor(to,item.def);
  const after={...from,items:from.items.flatMap(i=>i.uid!==uid?[i]:i.count>1?[{...i,count:i.count-1}]:[])};
  if(swap&&(!mayDrop(ITEMS.get(swap.def))||!mayCarry(from,swap.def)||letGoFor(after,swap.def)||stackRoom(after,swap)<swap.count))return false;
+ if(!inventoryChange(ctx,from,item.def,item.uid,"transfer",to.id)||!inventoryChange(ctx,to,item.def,item.uid,"receive",from.id))return false;
  const inHand=from.hand===item.uid;
  const moved=item.count>1?{...item,uid:ctx.state.nextItemUid++,count:1}:item;
  cancelReload(ctx,from);

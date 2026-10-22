@@ -105,6 +105,7 @@ export const ENTRIES = {
     let changes: Record<string, unknown> | null = null;
     for (const fn of fns) {
       const out = fn(Object.freeze({ ...p }) as never);
+      if (["tileChanged", "mapTrigger", "clientReady", "serverStopping"].includes(point)) continue;
       if (out === null) return "null";
       if (out !== undefined && typeof out === "object") {
         changes = { ...(changes ?? {}), ...(out as Record<string, unknown>) };

@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The projectile kind (foundation §3.3, §3.6, F4): everything in flight —
  * grenades once they have left the hand (sim/items/throw.ts: pin, hold,
@@ -139,6 +140,17 @@ export interface ProjectileLaunch {
 }
 
 /** Put a projectile into the world (its one factory: the record's fields in a fixed order). */
+export function trySpawnProjectile(ctx: SimContext, l: ProjectileLaunch): ProjectileEntity | null {
+  const def = PROJECTILES.get(l.def);
+  if (ctx.hooks.projectileLaunch.size) {
+    const p = control(ctx, "projectileLaunch", { ownerId: l.owner, team: l.team, def: l.def, item: l.item, x: l.x, y: l.y, z: l.z, vx: l.vx, vy: l.vy, vz: l.vz, fuse: l.fuse ?? def.fuse });
+    if (!p) return null;
+    l = { ...l, vx: p.vx, vy: p.vy, vz: p.vz, fuse: p.fuse };
+  }
+  return spawnProjectile(ctx, l);
+}
+
+/** Raw factory for prepared launches; gameplay uses trySpawnProjectile. */
 export function spawnProjectile(ctx: SimContext, l: ProjectileLaunch): ProjectileEntity {
   const def = PROJECTILES.get(l.def);
   const p = ctx.world.spawn(PROJECTILE, {

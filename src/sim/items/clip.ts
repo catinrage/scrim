@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * An en-bloc clip (`ReloadDef.clip`: an M1 Garand's eight rounds, held together in a spring-steel clip that goes
  * into the rifle with them). The rifle is loaded with a whole clip and never topped up:
@@ -29,6 +30,6 @@ export function afterRound(ctx: SimContext, w: Hands, item: ItemInstance, def: I
 export function throwPartClip(ctx: SimContext, w: Hands, item: ItemInstance, def: ItemDef): void {
   if (item.mag <= 0 || !isClip(def)) return;
   const rounds = item.mag;
-  item.mag = 0;
+  if (!ammoChange(ctx, w.id, item, { mag: 0 }, "clip")) return;
   ctx.emit("clip", { soldierId: w.id, weapon: def.id, rounds, ...mountOf(w) });
 }

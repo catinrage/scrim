@@ -1,3 +1,4 @@
+import { visible } from "../hooks/control-visibility";
 /**
  * A player's view (docs/plan principle 6 "the server only sends a client what its player may know"; M7): what the
  * fog of war shows the player who is a given soldier, as one rule. A server's interest filter (sim/interest/) and the
@@ -437,6 +438,11 @@ export function viewSeesFallen(ctx: SimRead, v: Readonly<PlayerView>, x: number,
  * rides inside a hull.
  */
 export function viewSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<KnownSoldier>): boolean {
+  // The local body and followed camera must stay present. Other bodies are controlled per viewer.
+  if (s.id === v.id || s.id === v.follows) return true;
+  return visible(ctx, v.id, s.id, baseSeesSoldier(ctx, v, s));
+}
+function baseSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<KnownSoldier>): boolean {
   if (v.all || s.id === v.id || s.id === v.follows) return true;
   // (Its own side's, whoever looks — its soldier, or one who watches with the side.)
   if (!nobodys(v) && friendly(ctx.state, v, s)) return true;

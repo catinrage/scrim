@@ -150,7 +150,7 @@ export const DEBUG_OPS = {
   // ------------------------------------------------------------------ projectiles, vehicles
   /** A projectile launched as a launcher launches one (`launchProjectile`: announced). Its id. */
   "projectiles.launch"(ctx: SimContext, l: Launch): number {
-    return launchProjectile(ctx, l).id;
+    return launchProjectile(ctx, l)?.id ?? -1;
   },
   /** Vehicle `id` takes `damage` (a crushing blow from nobody). What it took (0: no such vehicle). */
   "vehicles.hurt"(ctx: SimContext, id: number, damage: number): number {

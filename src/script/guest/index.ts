@@ -56,3 +56,5 @@ export { announce, centerPrint, command, say, sayTeam, type CommandFn } from "./
 export type { Json, Off, RuleValue, Stamp, Vec, Visibility } from "./types";
 
 export { screen, type GameScreen, type ScreenOffer, type ScreenAction, type ScreenMarker, type ScreenCreature, type ScreenSquad, type ScreenSquadItem } from "./screen";
+
+export type { ControlProposals } from "./control-hooks";

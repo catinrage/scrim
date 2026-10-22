@@ -23,7 +23,7 @@ import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { predictFlight, type FlightBody, type FlightPrediction, type Integrate } from "./flight";
 import { MOTIONS } from "./motions";
-import { spawnProjectile, type ProjectileEntity, type ProjectileLaunch } from "./projectile";
+import { trySpawnProjectile as spawnProjectile, type ProjectileEntity, type ProjectileLaunch } from "./projectile";
 import type { SweepMap } from "./sweep";
 import type { ProjectileDef } from "./types";
 
@@ -48,9 +48,10 @@ export interface Launch extends ProjectileLaunch {
 }
 
 /** Put a launched projectile into the world and announce it (`launch`). */
-export function launchProjectile(ctx: SimContext, l: Launch): ProjectileEntity {
+export function launchProjectile(ctx: SimContext, l: Launch): ProjectileEntity | null {
   const { soldierId, mountId, ...fields } = l;
   const p = spawnProjectile(ctx, fields);
+  if (!p) return null;
   const mount = mountId !== undefined && mountId >= 0 ? { mountId } : {};
   ctx.emit("launch", { soldierId, projectileId: p.id, def: p.def, item: p.item, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, ...mount });
   return p;

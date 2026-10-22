@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * Scopes: the level a pair of hands sees through (0 unscoped). Alt on a
  * zoom action steps it through the levels and off (the Longshot: 1, 2, off);
@@ -12,8 +13,14 @@ import { mountOf, type Hands } from "./wielder";
 export const zoomBehaviour: ActionBehaviour<ZoomAction> = {
   kind: "zoom",
   onPress: true,
-  use(ctx, w, _item, _def, action) {
-    scopeTo(ctx, w, (w.hands.scope + 1) % (action.levels + 1));
+  use(ctx, w, item, def, action) {
+    let to = (w.hands.scope + 1) % (action.levels + 1);
+    if (ctx.hooks.weaponModeChange.size) {
+      const p = control(ctx, "weaponModeChange", { soldierId: w.id, item: def.id, uid: item?.uid ?? -1, from: w.hands.scope, to });
+      if (!p || p.to < 0 || p.to > action.levels) return false;
+      to = p.to;
+    }
+    scopeTo(ctx, w, to);
     return false;
   },
   botPress: () => "tap",

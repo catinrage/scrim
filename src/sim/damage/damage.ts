@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The one damage path (docs/design/foundation.md §3.4, F2): every blow — a
  * bullet, a pellet, a blade, a blast — is a `DamageInfo` handed to
@@ -118,8 +119,15 @@ export function applyDamage(ctx: SimContext, targetId: number, info: DamageInfo)
   const bearer = e as unknown as Partial<StatusBearer>;
   const resisted = resist(profileOf(body.profile), blow, e.angle, false, ctx.state.rules.centreHitScale);
   // What it carries may scale the blow (a status's `scale`), as a soldier's does.
-  const landed = bearer.status ? scaledByStatus(bearer as StatusBearer, resisted) : resisted;
+  let landed = bearer.status ? scaledByStatus(bearer as StatusBearer, resisted) : resisted;
   if (!Number.isFinite(landed.damage)) return 0;
+  if (ctx.hooks.entityDamage.size) {
+    const p = control(ctx, "entityDamage", { entityId: e.id, kind: e.kind, attackerId: landed.attackerId, source: landed.source, damage: landed.damage });
+    if (!p) return 0;
+    landed = { ...landed, damage: p.damage };
+  }
+  const hp = (e as unknown as { hp?: number }).hp;
+  if (hp !== undefined && landed.damage >= hp && ctx.hooks.entityDestroy.size && !control(ctx, "entityDestroy", { entityId: e.id, kind: e.kind, attackerId: landed.attackerId, source: landed.source })) landed = { ...landed, damage: Math.max(0, hp - 1) };
   const dealt = kind.damage(ctx, e, landed);
   if (bearer.status && !e.dead && kind.body?.(e)) carryStatus(ctx, bearer as StatusBearer, landed, dealt);
   return dealt;
@@ -142,9 +150,14 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
   // (A helmet counts while the armour it is worn with lasts.)
   const spared = (ctx.state.rules.godMode && !victim.isBot) || ownGod(victim);
   const protectedInfo = spared ? past : guardedBlow(ctx, victim, past);
-  const blow = scaledByStatus(victim, resist(profile, protectedInfo, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
+  let blow = scaledByStatus(victim, resist(profile, protectedInfo, victim.aim, victim.helmet && victim.armour > 0, ctx.state.rules.centreHitScale));
   // (The match's god mode spares every person; a soldier's own — the console's `god` — spares it: sim/soldier-tools.ts.)
   // Body armour worn (sim/armour/damage.ts): its reduction stands in for the kevlar's share, whose points are kept.
+  if (ctx.hooks.hitResolve.size) {
+    const p = control(ctx, "hitResolve", { targetId: victim.id, attackerId: blow.attackerId, source: blow.source, damage: blow.damage, headshot: blow.headshot ?? false });
+    if (!p) return 0;
+    blow = { ...blow, damage: p.damage, headshot: p.headshot };
+  }
   const worn = armourOf(victim);
   const share = worn ? 0 : armourShare(profile, blow.type);
   const landed = worn ? reducedBlow(worn, blow) : blow;

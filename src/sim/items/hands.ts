@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * A soldier's hands, once per tick for each living soldier after movement
  * (docs/design/foundation.md §3.5 "One tick of a soldier's hands"):
@@ -104,6 +105,7 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command, riding = fa
   if (item && def.spin) spinStep(item, def, !busy && s.drawTimer <= 0 && s.reloadStage === "idle" && spinHeld(def.spin, spinButtons) && spinFed(item, def));
   let fired = false;
   if (!busy && shield) {
+    if (hasButton(cmd.buttons, BUTTON.Alt) && ctx.hooks.secondaryAction.size && !control(ctx, "secondaryAction", { soldierId: s.id, item: shield.def, uid: shield.uid })) cmd = { ...cmd, buttons: cmd.buttons & ~BUTTON.Alt };
     // V bashes, Alt swings the plate round; else the other hand's item on what the plate lets through.
     fired = useShield(ctx, w, s, shield, handDef, pair, cmd, prev);
     if (!fired && s.busy === null && pair) fired = useHeld(ctx, w, pair, def, pairCommand(s, shield, cmd), prev & ~BUTTON.Alt, cycling);
@@ -142,6 +144,9 @@ export function useHeld(
   prev: number,
   cycling: boolean,
 ): boolean {
+  if (hasButton(cmd.buttons, BUTTON.Alt) && ctx.hooks.secondaryAction.size > 0 && def.alt) {
+    if (!control(ctx, "secondaryAction", { soldierId: w.id, item: def.id, uid: item?.uid ?? -1 })) cmd = { ...cmd, buttons: cmd.buttons & ~BUTTON.Alt };
+  }
   const h = w.hands;
   const fire = button(fireButton, cmd, prev, BUTTON.Fire, cycling);
   const alt = button(altButton, cmd, prev, BUTTON.Alt, cycling);

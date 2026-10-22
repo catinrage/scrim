@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * The ammo box's crate restocking a crewed thing (docs/tracks/emplacements.md; Phase 6's hook: sim/supply/supply.ts
  * RESTOCKS "mounts"). A crate within reach of an emplacement tops up its mounts — an M2's belts, a mortar's shells —
@@ -34,8 +35,7 @@ export function restockMounts(ctx: SimContext, e: Entity, need: number): boolean
   for (const m of crewed.mounts) {
     const ammo = ITEMS.get(m.item.def).ammo;
     if (!ammo || ammo.regen) continue;
-    m.item.mag = Math.max(m.item.mag, ammo.magazine);
-    m.item.reserve = Math.max(m.item.reserve, ammo.reserve);
+    ammoChange(ctx, e.owner, m.item, { mag: Math.max(m.item.mag, ammo.magazine), reserve: Math.max(m.item.reserve, ammo.reserve) }, "refill");
   }
   return true;
 }

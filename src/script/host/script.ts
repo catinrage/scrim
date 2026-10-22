@@ -37,6 +37,7 @@ export class HostedScript {
   private bound: ScriptApi | null = null;
   /** Why it was stopped ("": it runs). */
   off = "";
+  queryDepth = 0;
   /** The tick the budget counts for, and what is left of it. */
   private tickAt = Number.NaN;
   private left = 0;
@@ -107,6 +108,7 @@ export class HostedScript {
 
   /** Throw unless the match may be written now (a tick, an action, its loading): what a native that changes it asks first. */
   must(what: string): void {
+    if (this.queryDepth > 0) throw new Error(`${what} is not allowed inside visibilityCheck`);
     if (!this.api.writable()) throw new Error(`${what} only inside the match's tick (a hook, an event, a timer, a command) — not in a chat or team hook`);
   }
 
@@ -128,7 +130,8 @@ export class HostedScript {
     if (this.off !== "" || !this.engine.alive) return undefined;
     const api = this.api;
     const outer = this.engine.busy === 0;
-    if (outer) {
+    const query = this.queryDepth > 0;
+    if (outer && !query) {
       const tick = api.sim.state.tick;
       if (tick !== this.tickAt) {
         this.tickAt = tick;
@@ -140,13 +143,13 @@ export class HostedScript {
       return undefined;
     }
     try {
-      return this.engine.call(name, args, Math.min(this.budgets.call, this.left), this.o.clock ? this.wallMs : Infinity);
+      return this.engine.call(name, args, query ? this.budgets.call : Math.min(this.budgets.call, this.left), this.o.clock ? this.wallMs : Infinity);
     } catch (e) {
       this.fail(e);
       return undefined;
     } finally {
       if (outer) {
-        this.left -= this.engine.used;
+        if (!query) this.left -= this.engine.used;
         if (this.off !== "") this.dispose();
       }
     }
@@ -166,7 +169,7 @@ export class HostedScript {
     if (this.off !== "") return;
     const err = e instanceof GuestError ? e : new GuestError("throw", e instanceof Error ? e.message : String(e), "");
     const api = this.api;
-    const inside = api.writable();
+    const inside = api.writable() && this.queryDepth === 0;
     let errors: number;
     if (inside) {
       const part = this.part();

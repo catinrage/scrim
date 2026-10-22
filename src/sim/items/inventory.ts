@@ -1,3 +1,5 @@
+import type { SimContext } from "../context";
+import { ammoChange } from "../hooks/control-values";
 /**
  * What a soldier carries (docs/design/foundation.md §3.5 "What a soldier
  * carries"): `Soldier.items`, an ordered list of item instances — by
@@ -361,10 +363,10 @@ export function unstow(s: Carrier, uid: number): ItemInstance | null {
  * (`AmmoUse.reserve`, never lowering one that has more): what an ammo box and
  * a consumable that refills do. Magazines and stacks are left as they are.
  */
-export function refillReserves(s: Pick<Soldier, "items">): void {
+export function refillReserves(s: Pick<Soldier, "items"> & { readonly id?: number }, ctx?: SimContext): void {
   for (const it of s.items) {
     const ammo = ITEMS.get(it.def).ammo;
-    if (ammo && it.reserve < ammo.reserve) it.reserve = ammo.reserve;
+    if (ammo && it.reserve < ammo.reserve) { if (ctx) ammoChange(ctx, s.id ?? -1, it, { reserve: ammo.reserve }, "refill"); else it.reserve = ammo.reserve; }
   }
 }
 
@@ -374,10 +376,14 @@ export function refillReserves(s: Pick<Soldier, "items">): void {
  * one that has more), every stack a belt used up back to one. A battery's
  * charge (worn equipment's `mag`) is left as it is.
  */
-export function restock(s: Pick<Soldier, "items">): void {
+export function restock(s: Pick<Soldier, "items"> & { readonly id?: number }, ctx?: SimContext): void {
   for (const it of s.items) {
     const def = ITEMS.get(it.def);
     const ammo = def.ammo;
+    if (ctx) {
+      ammoChange(ctx, s.id ?? -1, it, { mag: ammo ? Math.max(it.mag, ammo.magazine) : it.mag, reserve: ammo ? Math.max(it.reserve, ammo.reserve) : it.reserve, count: Math.max(1, it.count) }, "refill");
+      continue;
+    }
     if (ammo) {
       it.mag = Math.max(it.mag, ammo.magazine);
       it.reserve = Math.max(it.reserve, ammo.reserve);

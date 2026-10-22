@@ -59,7 +59,12 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const http = new ScriptFetch(hs, o.http, o.playback === true);
   hs.onDispose = () => http.dispose();
   const natives = { http: (value: import("../engine/quickjs").GuestValue) => http.request(value), httpCancel: (value: import("../engine/quickjs").GuestValue) => http.cancel(value), sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
-  for (const [name, fn] of Object.entries(natives)) engine.native(name, fn);
+  const reads = new Set(["id", "log", "tick", "time", "dGet", "dKeys", "sIds", "sNear", "sGet", "sees", "los", "eIds", "eNear", "eGet", "map", "mGet", "rGet", "rAll", "ruleOwn", "iDef", "iList", "iTuned"]);
+  for (const [name, fn] of Object.entries(natives)) engine.native(name, (...args) => {
+    const queryOperation = name === "mDo" ? ["score", "enemies", "option"].includes(String(args[0])) : name === "sDo" && ["items", "has", "tuning"].includes(String(args[1]));
+    if (hs.queryDepth > 0 && !reads.has(name) && !queryOperation) throw new Error(`${name} is not allowed inside visibilityCheck`);
+    return (fn as import("../engine/quickjs").NativeFn)(...args);
+  });
   const load = budgetsOf(o).load;
   engine.evalScript(PRELUDE, "prelude.js", load);
   engine.evalScript(GUEST_LIBRARY, "scrim.js", load);

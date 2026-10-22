@@ -55,7 +55,9 @@ export class Bridge {
 
   /** Put the proposal `p` at `point` to the script: its answer. */
   private ask(point: string, p: object): Record<string, unknown> | null | undefined {
-    return answerOf(this.hs.call("hook", [point, JSON.stringify(p)]));
+    if (point === "visibilityCheck") this.hs.queryDepth++;
+    try { return answerOf(this.hs.call("hook", [point, JSON.stringify(p)])); }
+    finally { if (point === "visibilityCheck") this.hs.queryDepth--; }
   }
 
   /** The script hooks `point` (once a point). */

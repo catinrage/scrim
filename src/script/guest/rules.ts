@@ -12,7 +12,7 @@ export const rules = Object.freeze({
   get(name: string): RuleValue | undefined {
     return parsed<RuleValue | undefined>(N.rGet(name), undefined);
   },
-  /** Set a rule of the match (held to its range): false — no such rule, or not that kind of value. */
+  /** Set a rule of the match (held to its range): false — no such rule, invalid value, or refused by ruleChange. */
   set(name: string, value: RuleValue): boolean {
     return N.rSet(name, JSON.stringify(value));
   },

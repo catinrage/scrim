@@ -1,3 +1,4 @@
+import { movementInput } from "./hooks/control-input";
 /**
  * A soldier's own step: what one command does to one living soldier in one
  * tick — `stepSoldier` — apart from the sim that calls it for each soldier in
@@ -178,7 +179,7 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
   // Down or up first: the stance sets how fast it may move and the height its hands work at (sim/stance.ts).
   stepStance(ctx, s, cmd);
   // (A channel under way holds it still, CS's way: sim/items/channel.ts.) As far as the ground under it grips (sim/areas/ground.ts: an ice pool's fraction; 1 on a dry floor).
-  const moved = moveSoldier(s, legsOf(s, channelLegs(s, cmd)), ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
+  const moved = moveSoldier(s, legsOf(s, channelLegs(s, movementInput(ctx, s, cmd))), ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
   // Against a linked portal and going into it: out of the other end (sim/portals/transit.ts).
   soldierThrough(ctx, s, moved.vx, moved.vy, cmd.moveX, cmd.moveY);
   carried(ctx, s);

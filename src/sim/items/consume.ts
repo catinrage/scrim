@@ -52,6 +52,6 @@ function consume(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, 
   if (action.heal > 0 && action.healOver > 0) applyStatus(ctx, s, MENDING, action.heal / action.healOver, { source: def.id, by: s.id, hold: action.healOver });
   else if (action.heal > 0) heal(ctx, s.id, action.heal, def.id);
   for (const tag of action.cleanse) cleanse(ctx, s, tag);
-  if (action.refill) refillReserves(s);
+  if (action.refill) refillReserves(s, ctx);
   useUp(ctx, s, item, ITEMS.get(item.def).drawTime);
 }

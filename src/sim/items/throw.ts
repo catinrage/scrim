@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * A grenade in hand (PLAN §4 "Grenades"): a throw action. Fire pulls the pin
  * (`pin`, the action's `pin` seconds to arm); keep holding to aim — the
@@ -27,7 +28,7 @@
 import * as smath from "../../core/smath";
 import { ITEMS, PROJECTILES } from "../content";
 import type { SimContext, SimRead } from "../context";
-import { PROJECTILE, spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
+import { PROJECTILE, trySpawnProjectile as spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
@@ -100,7 +101,7 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance 
  * toward its aim point (sim/projectiles/throw.ts): the projectile its action
  * names, tumbling at up to its definition's `tumble` (a gentle throw slower).
  */
-export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: ItemInstance, action: ThrowAction): ProjectileEntity {
+export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: ItemInstance, action: ThrowAction): ProjectileEntity | null {
   // The grenade on the belt that is in hand, and what flies.
   const kind = item.def;
   const flies = PROJECTILES.get(action.projectile);
@@ -108,6 +109,7 @@ export function throwGrenade(ctx: SimContext, w: Wielder, s: Soldier, item: Item
   const b = throwLaunch(ctx.map, { x: w.x, y: w.y, aim: w.aim, aimDist: w.aimDist, z: throwHeight(s, THROW.height) }, flies);
   const spinRate = flies.tumble * (0.35 + (0.65 * smath.hypot3(b.vx, b.vy, b.vz)) / THROW.maxSpeed);
   const g = spawnProjectile(ctx, { def: flies.id, item: kind, owner: w.id, team: w.team, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, spinRate });
+  if (!g) { w.hands.grenadeHold = 0; return null; }
   ctx.emit("throw", { soldierId: w.id, grenadeId: g.id, kind, lob: false, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, ...mountOf(w) });
   // At most `maxOwned` of what it throws out at once (satchels waiting for a detonator): the oldest gives way.
   if (action.maxOwned !== undefined) replaceOldest(ctx, w.id, flies.id, action.maxOwned);
@@ -137,8 +139,9 @@ export function letGoOnDeath(ctx: SimContext, s: Soldier): ProjectileEntity | nu
   if (!item || !action || !carried(item, ctx.state.rules)) return null;
   const flies = PROJECTILES.get(action.projectile);
   const g = spawnProjectile(ctx, { def: flies.id, item: item.def, owner: s.id, team: s.team, x: s.x, y: s.y, z: throwHeight(s, THROW.height), vx: 0, vy: 0, vz: 0 });
+  if (!g) return null;
   if (action.maxOwned !== undefined) replaceOldest(ctx, s.id, flies.id, action.maxOwned);
-  if (!action.bound && !ctx.state.rules.infiniteAmmo) item.count = Math.max(0, item.count - 1);
+  if (!action.bound && !ctx.state.rules.infiniteAmmo) ammoChange(ctx, s.id, item, { count: Math.max(0, item.count - 1) }, "use");
   return g;
 }
 

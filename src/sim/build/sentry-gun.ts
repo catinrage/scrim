@@ -110,7 +110,7 @@ export function stepGun(ctx: SimContext, e: CrewedEntity, mount: MountDef, index
   // What is not firing — none this tick, its cycle over — cools, and a magazine that refills by itself refills.
   if (fired || m.fireCooldown > 0) return fired;
   if (def.heat) coolDown(ctx, e.owner, m.item, def, TICK_DT);
-  if (ammo?.regen) regenerate(m.item, ammo, TICK_DT);
+  if (ammo?.regen) regenerate(m.item, ammo, TICK_DT, ctx, e.owner);
   return fired;
 }
 

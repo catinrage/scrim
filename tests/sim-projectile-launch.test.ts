@@ -143,7 +143,7 @@ describe("determinism", () => {
     addAt(sim, 40.5, 18.5, { team: 1 });
     arm(sim, g, GL.id);
     const at = (x: number, y: number, z: number, vx: number, vy: number, vz: number, def: string): ProjectileEntity =>
-      launchProjectile(sim, { def, item: "test-gl", owner: g.id, team: 0, x, y, z, vx, vy, vz, soldierId: g.id });
+      launchProjectile(sim, { def, item: "test-gl", owner: g.id, team: 0, x, y, z, vx, vy, vz, soldierId: g.id })!;
     at(5.5, 25.5, 1.2, 40, 2, 30, SHELL.id);
     at(5.5, 15.5, 1.2, 25, 1, 0, ROCKET.id);
     at(5.5, 30.5, 1, 60 * Math.cos(8 * DEG), 0, -60 * Math.sin(8 * DEG), SKIPPER.id);

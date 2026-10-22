@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * Toggles (docs/design/foundation.md §3.5, the `toggle` behaviour): on a
  * press, after the action's `time` (a channel: sim/items/channel.ts; 0: at
@@ -55,7 +56,15 @@ function changes(item: ItemInstance, def: ItemDef, what: ToggleAction["what"]): 
 
 /** Toggle `item` now: its next mode, or on / off. Emits `toggle` (`soldierId`: who toggled it). */
 export function toggleNow(ctx: SimContext, soldierId: number, item: ItemInstance, def: ItemDef, what: ToggleAction["what"]): void {
-  if (what === "mode") item.mode = (item.mode + 1) % Math.max(1, def.modes?.length ?? 1);
+  if (what === "mode") {
+    let next = (item.mode + 1) % Math.max(1, def.modes?.length ?? 1);
+    if (ctx.hooks.weaponModeChange.size > 0) {
+      const p = control(ctx, "weaponModeChange", { soldierId, item: def.id, uid: item.uid, from: item.mode, to: next });
+      if (!p || !def.modes?.[p.to]) return;
+      next = p.to;
+    }
+    item.mode = next;
+  }
   else item.on = !item.on;
   ctx.emit("toggle", { soldierId, item: def.id, what, mode: item.mode, on: item.on });
 }

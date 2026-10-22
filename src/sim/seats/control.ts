@@ -27,7 +27,7 @@ import { useHeld } from "../items/hands";
 import { stepReload } from "../items/reload";
 import { recoverAccuracy } from "../items/spread";
 import { settlePunch } from "../punch";
-import { CROUCH } from "../stance";
+import { proposedStance, CROUCH } from "../stance";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { flyControl, releaseFly } from "../drone/fly";
@@ -108,7 +108,7 @@ function seatStance(ctx: SimContext, s: Soldier, seat: SeatDef, cmd: Command, pr
   const want = kneel || (!sit && hasButton(cmd.buttons, BUTTON.Crouch));
   if (!kneel && !sit && want !== hasButton(prev, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / CROUCH.time;
-  s.crouch = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  s.crouch = proposedStance(ctx, s, want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate));
 }
 
 const aimAt = { x: 0, y: 0 };

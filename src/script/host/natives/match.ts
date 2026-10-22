@@ -1,3 +1,5 @@
+import { ruleChanges } from "../../../sim/hooks/control-rules";
+import { scoreValue } from "../../../sim/hooks/control-values";
 import { resetForRound } from "../../../sim/round-reset";
 /**
  * The match's natives (src/script/guest/match.ts and rules.ts are their face): its mode, teams and scores, its rounds
@@ -85,7 +87,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
       switch (op) {
         case "setScore":
           if (team === null || team < 0 || !finite(b)) return false;
-          st.teams[team]!.score = Math.round(b);
+          st.teams[team]!.score = scoreValue(c, team, -1, "score", st.teams[team]!.score, Math.round(b));
           return true;
         case "cleanArena":
           resetForRound(c, () => {});
@@ -118,8 +120,9 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
       if (!Object.hasOwn(clean, name)) return false;
       const st = ctx().state;
       // (As the `setRules` action writes them: with an environment, the rules that follow from it are its own.)
-      Object.assign(st.rules, st.env ? withoutEnvRules(clean) : clean);
-      return true;
+      const applied = ruleChanges(ctx(), st.env ? withoutEnvRules(clean) : clean);
+      Object.assign(st.rules, applied);
+      return Object.hasOwn(applied, name);
     },
     rAll: () => JSON.stringify(ctx().state.rules),
     iDef: (id) => {

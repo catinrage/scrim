@@ -34,7 +34,7 @@ export const pulseBehaviour: ActionBehaviour<PulseAction> = {
 
 /** One ring of `action` by `w` with `item` (the caller checked the trigger, the timers and the magazine). */
 export function ring(ctx: SimContext, w: Wielder, def: ItemDef, action: PulseAction, item: ItemInstance): void {
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   // (No shot: it lights nobody in the dark — sim/dark-sight.ts reads `sinceShot` — and seeds no round's jitter.)
   w.hands.actionTimer = RING_TIME;
   startPulse(ctx, { x: w.x, y: w.y, z: w.muzzleZ, owner: w.id, team: w.team, item: def.id, wave: action.wave, mountId: w.mountId });

@@ -70,7 +70,7 @@ export function bolt(sim: Sim, owner: number, end: number, x: number, y: number,
   const speed = 75;
   const h = speed * Math.cos(pitch);
   const f = fuse !== undefined ? { fuse } : {};
-  return launchProjectile(sim, { def: def.id, item: "portal-gun", owner, team: 0, x, y, z, vx: Math.cos(yaw) * h, vy: Math.sin(yaw) * h, vz: speed * Math.sin(pitch), angle: yaw, soldierId: owner, ...f });
+  return launchProjectile(sim, { def: def.id, item: "portal-gun", owner, team: 0, x, y, z, vx: Math.cos(yaw) * h, vy: Math.sin(yaw) * h, vz: speed * Math.sin(pitch), angle: yaw, soldierId: owner, ...f })!;
 }
 
 export const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);

@@ -83,7 +83,7 @@ function cutOn(ctx: SimContext, w: Wielder, item: ItemInstance, def: ItemDef, ac
 
 /** One pulse of a continuous blade: a unit of fuel, and a cut. */
 function cut(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAction, item: ItemInstance): void {
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   swing(ctx, w, def, action, PULSE);
 }
 

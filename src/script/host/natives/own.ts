@@ -53,7 +53,7 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
     log: (level, text) => hs.report(level === "warn" || level === "error" ? level : "info", String(text).slice(0, 2000)),
     tick: () => hs.api.sim.state.tick,
     time: () => hs.api.sim.state.time,
-    rand: () => env().random(),
+    rand: () => { hs.must("Drawing dice"); return env().random(); },
     listen: (type) => bridge.listen(str(type, "an event's type")),
     hookOn: (point) => bridge.hookOn(str(point, "a hook point")),
     dGet: (scope, rid, key) => {
@@ -72,6 +72,7 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
       }
     },
     dSet: (scope, rid, key, text) => {
+      hs.must("Keeping a value");
       const k = str(key, "a key");
       const value: unknown = text === undefined || text === null ? undefined : JSON.parse(str(text, "a value"));
       switch (scopeOf(scope)) {

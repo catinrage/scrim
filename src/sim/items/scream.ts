@@ -53,7 +53,7 @@ const near: number[] = [];
 
 /** One scream of `action` by `w` through `item` (the caller checked the trigger, the timers and the magazine). */
 export function scream(ctx: SimContext, w: Wielder, def: ItemDef, action: ScreamAction, item: ItemInstance): void {
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   w.hands.actionTimer = BLOW_TIME;
   const f = action.force;
   const z = w.muzzleZ;

@@ -20,6 +20,7 @@ import { API_VERSION } from "../src/script/guest/version";
 import { SCRIPT_RUNTIME } from "../src/script/host/load";
 import { MatchServer } from "../src/server/match-server";
 import { askChat, askTeamChange } from "../src/server/hooks";
+import { CONTROL_POINTS } from "../src/sim/hooks/control";
 import { HOOK_POINTS } from "../src/sim/hooks";
 import type { ReplayRecipe } from "../src/sim/replay";
 import { DTS_FILE, LIBRARY_FILE, madeFiles } from "../tools/script-api";
@@ -137,9 +138,9 @@ describe("the script API, v1", () => {
   });
 
   test("every hook point v1 names is the sim's or the server's", () => {
-    expect([...HOOK_POINTS, "chat", "teamChange"].sort()).toEqual(Object.keys(V1_HOOKS).sort());
+    expect([...HOOK_POINTS, "chat", "teamChange"].sort()).toEqual([...Object.keys(V1_HOOKS), ...CONTROL_POINTS].sort());
     const dts = readFileSync(DTS_FILE, "utf8");
-    const declared = /export interface ScrimHooks \{([^}]*)\}/.exec(dts)![1]!;
+    const declared = /export interface ScrimHooks extends ControlProposals \{([^}]*)\}/.exec(dts)![1]!;
     expect([...declared.matchAll(/(\w+):/g)].map((m) => m[1]!).sort()).toEqual(Object.keys(V1_HOOKS).sort());
   });
 
