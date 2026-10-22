@@ -12,4 +12,6 @@ export interface ScriptEvents {
    * shows it (ui/script-words.ts). `script` is the script's id.
    */
   scriptSay: { script: string; kind: string; text: string; to: number; team: number };
+  /** Bounded cosmetic presentation, with explicit script-selected recipients. */
+  scriptMedia: { script:string;kind:string;id:string;x:number;y:number;z:number;volume:number;scale:number;to:number;team:number };
 }

@@ -33,6 +33,12 @@ export interface ScriptCode {
 const freshPart = (): ScriptHostPart => ({ errors: 0, off: "", timers: [], nextTimer: 1, rules: {}, saved: {}, items: {}, kits: {} });
 
 export class HostedScript {
+  private nativeWork = 0;
+  /** Bounded native work shares the outer guest call, including reentrant hooks; query calls get their own budget. */
+  spendNativeWork(cost:number):void {
+    this.nativeWork += cost;
+    if(this.nativeWork>8192)throw new Error("Script native work budget exceeded (8192 per callback)");
+  }
   readonly id: string;
   private bound: ScriptApi | null = null;
   /** Why it was stopped ("": it runs). */
@@ -119,6 +125,7 @@ export class HostedScript {
 
   /** Run the script's module (its top-level code) under the load budget. Throws a `GuestError` (attaching then fails). */
   load(modules: (name: string) => string | null): void {
+    this.nativeWork = 0;
     this.engine.evalModule(this.code.code, this.code.file, modules, this.budgets.load);
   }
 
@@ -130,6 +137,7 @@ export class HostedScript {
     if (this.off !== "" || !this.engine.alive) return undefined;
     const api = this.api;
     const outer = this.engine.busy === 0;
+    if(outer)this.nativeWork = 0;
     const query = this.queryDepth > 0;
     if (outer && !query) {
       const tick = api.sim.state.tick;

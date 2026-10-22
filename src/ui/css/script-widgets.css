@@ -1,0 +1,26 @@
+/* General widgets extend the field-manual kit; gameplay remains visible behind the compact right rail. */
+.script-widgets { position:absolute; inset:0; z-index:18; pointer-events:none; color:var(--k-bone); font-family:var(--k-text); font-size:var(--k-u); display:flex; flex-direction:column; align-items:flex-end; gap:.6em; padding:4em 1.5em 5em; overflow:auto; scrollbar-color:var(--k-gold) var(--k-ink); }
+.sw-panel { pointer-events:auto; width:22em; max-width:100%; flex:none; padding:1em 1.2em; background:var(--k-ink); border:1px solid var(--k-rule); }
+.sw-head,.sw-binding { display:flex; align-items:center; justify-content:space-between; gap:1em; }
+.sw-title { margin:0 0 .6em; font:600 1.12em var(--k-display); }
+.sw-head .sw-title { margin:0; }
+.sw-head { margin-bottom:.7em; }
+.sw-text { margin:.5em 0; line-height:1.4; overflow-wrap:anywhere; }
+.sw-buttons { display:flex; flex-direction:column; gap:.4em; margin-top:.9em; }
+.script-widgets button { cursor:pointer; font:inherit; border:1px solid var(--k-rule); background:var(--k-ink); color:var(--k-bone); padding:.45em .7em; text-align:left; }
+.script-widgets button:hover { border-color:var(--k-gold); background:var(--k-gold-wash); }
+.script-widgets button:focus-visible { outline:2px solid var(--k-gold); outline-offset:2px; }
+.script-widgets button:disabled { cursor:default; color:var(--k-bone-soft); }
+.script-widgets button:disabled:hover { border-color:var(--k-rule); background:var(--k-ink); }
+.sw-binding+.sw-binding { margin-top:.5em; }
+.sw-bar { display:block; margin-top:.6em; font-variant-numeric:tabular-nums; }
+.sw-bar progress { display:block; width:100%; height:.4em; margin-top:.35em; appearance:none; background:var(--k-rule); border:0; }
+.sw-bar progress::-webkit-progress-bar { background:var(--k-rule); }
+.sw-bar progress::-webkit-progress-value { background:var(--k-gold); }
+.sw-bar progress::-moz-progress-bar { background:var(--k-gold); }
+.sw-dialog { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); width:28em; z-index:1; box-shadow:0 1em 3em rgba(0,0,0,.6); }
+.sw-modal-open { background:rgba(8,9,11,.5); pointer-events:auto; }
+.sw-modal-open .sw-panel[inert] { pointer-events:none; opacity:.5; }
+.sw-status { max-width:28em; background:var(--k-ink); padding:.8em; pointer-events:auto; }
+.sw-controls-held,.script-widgets button { cursor:default; }
+@media(max-width:800px) { .script-widgets { padding:3em .75em 5em; } .sw-panel { width:20em; } .sw-dialog { width:calc(100% - 3em); } }

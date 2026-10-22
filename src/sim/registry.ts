@@ -74,6 +74,8 @@ export function deepFreeze<T>(value: T, seen: Set<object> = new Set()): T {
 
 /** An ordered, append-only set of definitions by id (a test's own aside: `remove`). Order = registration order (content/index.ts fixes it). */
 export class Registry<T extends Def> {
+  /** Content-addressed script variants. They never change base enumeration, indices, or the built-in content hash. */
+  private readonly derived = new Map<string, T>();
   private readonly byId = new Map<string, T>();
   private readonly order = new Map<string, number>();
   private readonly list: T[] = [];
@@ -121,17 +123,27 @@ export class Registry<T extends Def> {
 
   /** The definition of `id`; throws, listing what is known, when there is none. */
   get(id: string): T {
-    const d = this.byId.get(id);
+    const d = this.find(id);
     if (!d) throw new Error(`Unknown ${this.what} "${id}" (known: ${this.list.map((x) => x.id).join(", ") || "none"})`);
     return d;
   }
 
   find(id: string): T | undefined {
-    return this.byId.get(id);
+    return this.byId.get(id) ?? this.derived.get(id);
   }
 
   has(id: string): boolean {
-    return this.byId.has(id);
+    return this.byId.has(id) || this.derived.has(id);
+  }
+
+  /** Install immutable, validated script data under a content-derived id. Base definitions cannot be replaced. */
+  installDerived(def: T): void {
+    if (!/^mod-[a-z0-9._-]+-[0-9a-f]{8}$/.test(def.id) || this.byId.has(def.id)) throw new Error("Invalid derived definition id");
+    const bad = notPlainData(def); if (bad) throw new Error(bad);
+    const old = this.derived.get(def.id);
+    if (old) { if (JSON.stringify(old)!==JSON.stringify(def)) throw new Error("Derived definition hash collision"); return; }
+    if (this.derived.size >= 4096) throw new Error("Script definition cache is full (4096 per registry)");
+    this.derived.set(def.id, deepFreeze(def));
   }
 
   /** Every definition, in registration order. */
@@ -146,7 +158,9 @@ export class Registry<T extends Def> {
   /** Index in registration order: what a shader or a network packet may carry instead of the string. */
   index(id: string): number {
     this.get(id);
-    return this.order.get(id)!;
+    const index = this.order.get(id);
+    if (index === undefined) throw new Error(`Script ${this.what} "${id}" has no built-in index`);
+    return index;
   }
 }
 

@@ -84,6 +84,8 @@ export interface StanceDef {
  * one whose actor is `hostage`.
  */
 export interface ActorDef {
+  /** Shipped actor look inherited by a data-only script variant. */
+  readonly look?: string;
   readonly id: ActorId;
   readonly name: string;
   /** The body's radius (m): what walks into walls, props and dummies, what rounds and blades meet. */

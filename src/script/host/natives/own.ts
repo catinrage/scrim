@@ -74,6 +74,7 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
     dSet: (scope, rid, key, text) => {
       hs.must("Keeping a value");
       const k = str(key, "a key");
+      if (["$content","$actions","$mediaQuota","$widgets","$widgetSequence"].includes(k) || k.startsWith("$action.")) throw new Error("This key is owned by the script API");
       const value: unknown = text === undefined || text === null ? undefined : JSON.parse(str(text, "a value"));
       switch (scopeOf(scope)) {
         case "match":
@@ -107,6 +108,7 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
       }
     },
     show: (key, who) => {
+      if (["$content","$actions","$mediaQuota","$widgets","$widgetSequence"].includes(String(key)) || String(key).startsWith("$action.")) throw new Error("This key is owned by the script API");
       if (typeof who !== "string" || !SHOWN.includes(who)) throw new Error(`no one is "${String(who)}" (public, team, owner, presence, server)`);
       env().show(str(key, "a key"), who as "public");
     },

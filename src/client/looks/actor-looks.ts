@@ -10,6 +10,7 @@
  * APPEND ONLY (the palette's rows follow this order).
  */
 import { Registry } from "../../sim/registry";
+import { ACTORS } from "../../sim/content";
 import type { Rgb, SkinLook } from "../rig/skins";
 import { DEADWATCH_ACTOR_LOOKS } from "./deadwatch-actors";
 import { ARCANA_ACTOR_LOOKS } from "./arcana";
@@ -32,4 +33,4 @@ export interface ActorLook {
 export const ACTOR_LOOKS = new Registry<ActorLook>("actor look").add(...ARCANA_ACTOR_LOOKS).add(...DEADWATCH_ACTOR_LOOKS);
 
 /** The look of actor `actor`, if it has one of its own (a soldier: none — its team dresses it). */
-export const actorLookOf = (actor: string): ActorLook | undefined => ACTOR_LOOKS.find(actor);
+export const actorLookOf = (actor: string): ActorLook | undefined => ACTOR_LOOKS.find(ACTORS.find(actor)?.look ?? actor);

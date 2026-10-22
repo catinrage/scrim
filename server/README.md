@@ -119,3 +119,6 @@ and [the GET/POST example](../examples/scripts/fetch-profile.ts).
 
 SDK 1.10 names all [64 hooks with explicit before/after timing and cancellation rules](../docs/scripting-hooks.md), with a
 [working hooks example](../examples/scripts/control-hooks.ts). Existing named timers cover periodic second/minute work.
+
+SDK 1.11 adds [custom actions, widgets, world/player tools, media and content variants](../docs/scripting-power-api.md),
+demonstrated by [power-api.ts](../examples/scripts/power-api.ts). These work through the same authoritative server path in browser single-player too.

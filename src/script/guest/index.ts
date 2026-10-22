@@ -59,3 +59,11 @@ export type { Json, Off, RuleValue, Stamp, Vec, Visibility } from "./types";
 export { screen, type GameScreen, type ScreenOffer, type ScreenAction, type ScreenMarker, type ScreenCreature, type ScreenSquad, type ScreenSquadItem } from "./screen";
 
 export type { ControlProposals } from "./control-hooks";
+
+export type { RayPoint, RayHit, TileInfo, TileEdit, ProjectileOptions, BuildingOptions } from "./world-tools";
+
+export { input, type ActionSpec } from "./input";
+export { audio, effects, type SoundId, type EffectId, type MediaOptions } from "./media";
+export type { PanelSpec, MenuSpec, DialogSpec, WidgetBar, WidgetButton } from "./widgets";
+
+export { actors, type ActorSpec, type ItemSpec } from "./content";

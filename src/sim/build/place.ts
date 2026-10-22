@@ -108,7 +108,7 @@ function groundUnder(ctx: SimRead, def: BuildingDef): BuildRefusal | null {
       if (!map.inBounds(tx, ty) || map.isSolid(tx, ty)) return "no-room";
       if (!rule) continue;
       if (rule.sky && map.isCovered(tx, ty)) bad = "ground";
-      else if (rule.floors && !rule.floors.includes(FLOOR_NAMES[map.data.floor[map.index(tx, ty)]!] ?? "sand")) bad = "ground";
+      else if (rule.floors && !rule.floors.includes(FLOOR_NAMES[map.tiles.floor[map.index(tx, ty)]!] ?? "sand")) bad = "ground";
     }
   }
   return bad;

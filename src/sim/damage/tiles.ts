@@ -123,6 +123,8 @@ export function changeTile(ctx: SimContext, tx: number, ty: number, tile: Omit<T
   const i = map.index(tx, ty);
   const list = ctx.state.tiles;
   const change: TileChange = { i, hp: tile.hp, solid: tile.solid, height: tile.height, wall: tile.wall, flags: tile.flags };
+  const floor = tile.floor ?? list.find(t => t.i === i)?.floor;
+  if (floor !== undefined) change.floor = floor;
   let at = list.length;
   while (at > 0 && list[at - 1]!.i > i) at--;
   if (at > 0 && list[at - 1]!.i === i) list[at - 1] = change;

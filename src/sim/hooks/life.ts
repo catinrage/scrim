@@ -1,3 +1,4 @@
+import { contentAllowed } from "../script-content";
 /**
  * A soldier's life (M10 SC2): who joins and on which side, where and how it spawns, whether a death is one, and how
  * long it stays down. Each point puts a plain proposal to its hooks (sim/hooks/list.ts `propose`).
@@ -84,10 +85,10 @@ export function askJoin(ctx: SimContext, list: HookList<JoinHook>, name: string,
 const kitOf = (entries: readonly LoadoutEntry[]): string[] => entries.flatMap((e) => Array<string>(Math.max(1, e.count ?? 1)).fill(e.item));
 
 /** A list of item ids as a loadout: known items only, a repeated one stacked. */
-function loadoutOf(kit: readonly string[]): LoadoutEntry[] {
+function loadoutOf(ctx:SimContext,kit: readonly string[]): LoadoutEntry[] {
   const out: { item: string; count: number }[] = [];
   for (const id of kit) {
-    if (!ITEMS.find(id)) continue;
+    if (!ITEMS.find(id) || !contentAllowed(ctx.state,id,"item")) continue;
     const had = out.find((e) => e.item === id);
     if (had) had.count++;
     else out.push({ item: id, count: 1 });
@@ -130,7 +131,7 @@ export function applySpawn(ctx: SimContext, s: Soldier, base: Readonly<SpawnProp
   }
   if (p.angle !== base.angle) s.aim = p.angle;
   if (p.protection !== base.protection) s.spawnGuard = p.protection;
-  if (p.kit !== base.kit) resetLoadout(ctx.state, s, loadoutOf(p.kit));
+  if (p.kit !== base.kit) resetLoadout(ctx.state, s, loadoutOf(ctx,p.kit));
 }
 
 /** A player's death about to happen by `blow`: the blow it dies of as the hooks leave it, or null — it survives (see the file's comment). */

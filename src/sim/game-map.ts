@@ -3,7 +3,7 @@
  * hitscan, grenades and sound. Outside the map counts as a tall wall.
  *
  * Its tile layers are this sim's own (foundation §3.4 "Breakable tiles"):
- * copies of the parsed map's solid, height, wall and flag layers, with the
+ * copies of the parsed map's solid, height, floor, wall and flag layers, with the
  * tile changes in the state (`state.tiles`, sim/damage/tiles.ts) applied
  * over them. Every change bumps `version`, which a cache built from the tiles
  * checks (the audio's echo rooms); `tiles` is what the level textures build
@@ -54,7 +54,7 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly posts: readonly Post[];
   /** The thin posts every line meets (palm trunks, floodlight poles: PROP_INFO.stem; sim/hitscan.ts traceLine). */
   readonly stems: readonly LinePost[];
-  /** The tiles now: the parsed layers with this sim's tile changes applied (the floor and variant never change). */
+  /** The tiles now: the parsed layers with this sim's tile changes applied (the authored variant layer is shared). */
   readonly tiles: TileLayers;
   /** Bumped by every change of a tile's layers (`setTile`, `applyTiles`; not of its hit points alone): a cache built from the tiles rebuilds when it moves. */
   version = 0;
@@ -70,7 +70,7 @@ export class GameMap implements BlockQuery, WalkGrid {
     this.height = data.height.slice();
     this.wall = data.wall.slice();
     this.flags = data.flags.slice();
-    this.tiles = { w: data.w, h: data.h, solid: this.solid, height: this.height, floor: data.floor, wall: this.wall, flags: this.flags, variant: data.variant };
+    this.tiles = { w: data.w, h: data.h, solid: this.solid, height: this.height, floor: data.floor.slice(), wall: this.wall, flags: this.flags, variant: data.variant };
     this.obstacles = data.props
       .filter((p) => PROP_INFO[p.kind].block > 0)
       .map((p) => ({ x: p.x, y: p.y, r: PROP_INFO[p.kind].block * p.scale }));
@@ -93,6 +93,7 @@ export class GameMap implements BlockQuery, WalkGrid {
 
   /** Put the parsed tiles back, then apply `changes` over them (a reset, a snapshot load). */
   applyTiles(changes: readonly TileChange[]): void {
+    this.tiles.floor.set(this.data.floor);
     this.solid.set(this.data.solid);
     this.height.set(this.data.height);
     this.wall.set(this.data.wall);
@@ -106,7 +107,7 @@ export class GameMap implements BlockQuery, WalkGrid {
    * moved: a change of its hit points alone leaves the map, and its `version`, as they were (defect E8).
    */
   setTile(c: TileChange): boolean {
-    if (this.solid[c.i] === c.solid && this.height[c.i] === Math.fround(c.height) && this.wall[c.i] === c.wall && this.flags[c.i] === c.flags) return false;
+    if (this.solid[c.i] === c.solid && this.height[c.i] === Math.fround(c.height) && this.wall[c.i] === c.wall && this.flags[c.i] === c.flags && (c.floor === undefined || this.tiles.floor[c.i] === c.floor)) return false;
     this.write(c);
     this.version++;
     return true;
@@ -115,10 +116,11 @@ export class GameMap implements BlockQuery, WalkGrid {
   /** Tile `i` as the map was parsed again (a change taken back: sim/damage/tiles.ts `resetTile`). True when its layers moved. */
   resetTile(i: number): boolean {
     const d = this.data;
-    return this.setTile({ i, hp: 0, solid: d.solid[i]!, height: d.height[i]!, wall: d.wall[i]!, flags: d.flags[i]! });
+    return this.setTile({ i, hp: 0, solid: d.solid[i]!, height: d.height[i]!, wall: d.wall[i]!, flags: d.flags[i]!, floor:d.floor[i]! });
   }
 
   private write(c: TileChange): void {
+    if (c.floor !== undefined) this.tiles.floor[c.i] = c.floor;
     this.solid[c.i] = c.solid;
     this.height[c.i] = c.height;
     this.wall[c.i] = c.wall;
@@ -160,13 +162,13 @@ export class GameMap implements BlockQuery, WalkGrid {
 
   /** The floor material of a tile (map-types FLOOR's index; outside: -1). */
   floorAt(tx: number, ty: number): number {
-    return this.inBounds(tx, ty) ? this.data.floor[ty * this.w + tx]! : -1;
+    return this.inBounds(tx, ty) ? this.tiles.floor[ty * this.w + tx]! : -1;
   }
 
   /** Surface of the floor (or roof) of a tile. */
   floorSurface(tx: number, ty: number): Surface {
     if (!this.inBounds(tx, ty)) return "stone";
-    return FLOOR_SURFACE[FLOOR_NAMES[this.data.floor[ty * this.w + tx]!] ?? "sand"];
+    return FLOOR_SURFACE[FLOOR_NAMES[this.tiles.floor[ty * this.w + tx]!] ?? "sand"];
   }
 
   /** Surface of a solid tile's faces. */

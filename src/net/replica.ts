@@ -1,3 +1,4 @@
+import { installScriptContent } from "../sim/script-content";
 /**
  * A client's replica (docs/plan D1; the network spike's recommendation 1): a
  * `Sim` that is never stepped. Its state is its server's, loaded as it
@@ -62,6 +63,7 @@ export function applyState(replica: Sim, patch: StatePatch | null, tick: number)
   applyPatch(state, patch, stepsPlan(), gone);
   if (patch === null) return;
   const o = (patch as Partial<ObjectPatch>).o;
+  if(!o || o.scripts !== undefined)installScriptContent(state);
   if (!o || o.tiles !== undefined) replica.map.applyTiles(state.tiles);
   if (!o || rosterChanged(o.entities) || rosterChanged(o.soldiers)) replica.world.rebuild();
 }

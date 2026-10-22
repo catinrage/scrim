@@ -314,6 +314,8 @@ export interface TileChange {
   height: number;
   wall: number;
   flags: number;
+  /** Optional floor override; absent preserves the existing floor. */
+  floor?: number;
 }
 
 /**

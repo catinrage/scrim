@@ -1,3 +1,4 @@
+import { SCRIPT_SOUNDS } from "../sim/content/script-media";
 /**
  * Sim events → sound cues (PLAN §3 "What you hear"). A cue names a recipe and
  * says where, when (after the event) and how loud; the director places it
@@ -693,6 +694,7 @@ const HANDLERS: Handlers = {
   },
   thorns: silent,
   // A script's words (sim/events-scripts.ts) are the HUD's: no sound of their own.
+  scriptMedia: (e,_w,out) => { if(e.kind==="sound"&&SCRIPT_SOUNDS.has(e.id))out.push(cue(e.id as import("./cue-table").CueName,e.x,e.y,{gain:e.volume})); },
   scriptSay: silent,
 };
 

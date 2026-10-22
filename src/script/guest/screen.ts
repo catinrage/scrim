@@ -1,6 +1,7 @@
 /** Safe custom-game HUD and shop. Plain text/data only; button commands are authenticated by the server's chat path. */
 import type { Json } from "./types";
 import type { Player } from "./players";
+import { widgets } from "./_widgets";
 import { show } from "./store";
 
 export interface ScreenOffer {
@@ -76,6 +77,7 @@ export interface GameScreen {
   readonly squad?:ScreenSquad;
 }
 export const screen = Object.freeze({
+  ...widgets,
   /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */
   set(who: Player, view: GameScreen | null): void {
     show("$screen", "owner");

@@ -17,6 +17,7 @@
     "doghouse.ts",
     "sqlite-player-data.ts",
     "fetch-profile.ts",
-    "control-hooks.ts"
+    "control-hooks.ts",
+    "power-api.ts"
   ]
 }
