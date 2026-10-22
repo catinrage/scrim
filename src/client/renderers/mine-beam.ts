@@ -2,8 +2,9 @@
  * A tripwire's laser (ROADMAP Phase 5: "the beam is visible: faint by day;
  * bright at night; glowing in smoke, dust and mist"): a thin red line from
  * the box's lens across the corridor to where it strikes the far wall (the
- * sim's beam: its length along the wall's normal), and the dot it paints
- * there.
+ * sim's beam: its length along the wall's normal) — or the first body that
+ * stands in it (sim/deployables/triggers.ts `beamCut`, the bodies where the
+ * picture has them) —, and the dot it paints there.
  *
  * - Its core is an emissive streak drawn over the scene (the lit tracer
  *   core), barely there in daylight and glowing at night; a soft glow line
@@ -11,19 +12,21 @@
  * - Where it passes through smoke (the sim's clouds: their extent and flood),
  *   mist or blowing dust, the haze catches it: soft red glows along it, as
  *   thick as the haze.
- * - The dot on the far wall flickers a little (speckle); at night it lights
+ * - The dot on the far wall (or on whoever is in the way) flickers a little (speckle); at night it lights
  *   the wall round it.
  * An enemy's beam the eye cannot see at either end is not drawn.
  */
 import { areaExtent } from "../../sim/areas/area";
 import { floodsPoint } from "../../sim/areas/flood";
 import type { MineEntity } from "../../sim/deployables/mine";
+import { beamCut, type BeamCut, type BodyPlace } from "../../sim/deployables/triggers";
 import { friendly } from "../../sim/teams/teams";
 import type { MineLook } from "../looks";
 import { GLOW_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
-import type { ClientContext } from "../system";
-import type { Known } from "../../sim/known";
+import type { ClientContext, FrameInfo } from "../system";
+import type { Known, KnownEntity, KnownSoldier } from "../../sim/known";
+import type { Pose } from "../interpolate";
 import { ownSoldier } from "../../sim/view";
 
 /** The lens's height and reach out of the box over its mount point (m, life size: the model's laser housing). */
@@ -44,21 +47,30 @@ const streak: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alp
 const dot: FrameParticle = { x: 0, y: 0, z: 0, size: 0, color: [0, 0, 0], alpha: 1, kind: GLOW_KIND.Glow };
 const side = { id: -1, team: -1 };
 const cloud = { radius: 0, density: 0 };
+const cut: BeamCut = { id: -1, t: 0 };
+const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 
-/** Draw mine `m`'s beam (armed, with a beam) as its look says; `time` flickers its dot. */
-export function drawBeam(ctx: ClientContext, m: Known<MineEntity>, look: MineLook, time: number): void {
+/** Draw mine `m`'s beam (armed, with a beam) as its look says, cut by the first body in it as this frame has them; `frame.time` flickers its dot. */
+export function drawBeam(ctx: ClientContext, frame: FrameInfo, m: Known<MineEntity>, look: MineLook): void {
   const beam = look.beam;
   if (!beam) return;
   const s = look.scale;
   const x0 = m.x + m.nx * LENS.out * s;
   const y0 = m.y + m.ny * LENS.out * s;
   const z = m.z + LENS.z * s;
-  const len = Math.max(0, m.beam - LENS.out * s);
+  const placed = (body: KnownSoldier | KnownEntity, at: BodyPlace): void => {
+    const z = "kind" in body ? body.z : body.crouch;
+    frame.interp.pose(body.id, at.x, at.y, z, at.angle, frame.alpha, pose);
+    at.x = pose.x;
+    at.y = pose.y;
+    at.angle = pose.angle;
+  };
+  const len = Math.max(0, beamCut(ctx.sim.world, m, cut, placed).t - LENS.out * s);
   if (len <= 0.05) return;
   const x1 = x0 + m.nx * len;
   const y1 = y0 + m.ny * len;
   if (!seen(ctx, m, x0, y0, x1, y1, z)) return;
-  laserBeam(ctx, x0, y0, m.nx, m.ny, len, z, beam, time, m.id);
+  laserBeam(ctx, x0, y0, m.nx, m.ny, len, z, beam, frame.time, m.id);
 }
 
 /** A laser's line as it is seen: its colour (HDR), its half width (m), how bright by day and by night, how much haze catches it. */

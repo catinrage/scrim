@@ -87,6 +87,18 @@ describe("the mine renderer", () => {
     expect(glows(armed, GLOW_KIND.Streak)).toBeGreaterThanOrEqual(2 * 12);
   });
 
+  test("a tripwire's beam stops at whoever stands in it", () => {
+    const { h, m } = planted("tripwire", 12.5, 7.98, { angle: -Math.PI / 2 });
+    const whole = glows(h.build(), GLOW_KIND.Streak);
+    // The player steps into it 2 m out from the wall: the beam is drawn to them, no further.
+    const me = h.ctx.sim.soldier(h.ctx.localId)!;
+    me.x = m.x;
+    me.y = m.y - 2;
+    const cut = glows(h.build(), GLOW_KIND.Streak);
+    expect(cut).toBeGreaterThan(0);
+    expect(cut).toBeLessThan(whole / 2);
+  });
+
   test("what it keeps for a mine goes with the mine", () => {
     const { h, m } = planted("ap-mine", 10.5, 4.5, { armed: false });
     const sim = h.ctx.sim;
