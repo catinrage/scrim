@@ -7,7 +7,8 @@
  *   walls and dense smoke; or all of that through a linked pair of portals) — so a bot never sees, and never
  *   shoots, anyone who could not see it back. What is the bot's own is whom it looks at: an enemy in its field of
  *   view (or very close, or the target it is already fighting), not one under spawn protection, the one it already
- *   fights if still in sight, else the nearest.
+ *   fights if still in sight, else the nearest. With fog off, it notices the whole screen in every direction,
+ *   including enemies behind cover, just as a player does; a whiteout still blinds it.
  * - **Hearing** (`hearEvent`, fed every event from Sim.emit, so what is
  *   heard lands in the brain — the state — at once): enemy gunfire (a shot
  *   through a suppressor — its gun "silenced" in the mode it is in — only
@@ -41,7 +42,7 @@ import { heardFrom } from "./items/melee";
 import { beamHeard, beamReport, HEARD_EVERY } from "./items/beam";
 import { hears, SOUNDS, type Sound, type SoundDef } from "./perception/hearing";
 import { eyeOf, type Eye } from "./perception/look";
-import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
+import { makesOut, seesThrough, sightClear } from "./perception/sight";
 import { BLIND_LIMIT, VIEW } from "./perception/view";
 import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
@@ -101,10 +102,10 @@ export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
     if (d > SENSES.sightRange) continue;
     const score = o.id === current ? d - 5 : d;
     if (score >= bestScore) continue;
-    if (o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    // Eye to eye, each at its stance's height (crouched against a low wall, it is out of sight: crouch cover); smoke hides
-    // nothing from eyes that see heat. The costly part, asked last — and once a pair a look.
-    if (!eyeToEye(ctx, eye, s, o)) continue;
+    if (st.rules.fogOfWar && o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    // With fog on, cover and smoke obscure the target; with it off, the picture is unobscured. Physical firing
+    // lines are judged separately (bot-stance.ts). The costly part comes last — once a pair a look.
+    if (!sightClear(ctx, eye, s, o)) continue;
     best = o;
     bestScore = score;
   }
@@ -135,7 +136,7 @@ function throughPortals(ctx: SimContext, s: Soldier, eye: Eye, current: number):
     if (!l) continue;
     const dx = spotX(l.from) - s.x;
     const dy = spotY(l.from) - s.y;
-    if (o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
+    if (st.rules.fogOfWar && o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
     const d = smath.hypot(seen.x - s.x, seen.y - s.y);
     if (d >= bestD) continue;

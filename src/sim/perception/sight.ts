@@ -17,6 +17,10 @@ import { visible } from "../hooks/control-visibility";
  *   (sim/thermal-sight.ts);
  * - or all of that through a linked pair of **portals** (sim/portals/sight.ts: the entry's window on its screen).
  *
+ * With **fog of war off**, the screen and whiteout still bound a soldier's perception, but weather, darkness,
+ * veils, walls and smoke hide nothing, as in the player's unobscured view (player.ts `all`). Physical lines
+ * (`eyeToEye`, shot-line.ts) keep their ordinary collision rules.
+ *
  * It sees **a point** (`canSeePoint`) by the same screen, weather and smoke, from its eye to the point at its own
  * height — the floor just behind a low wall is in its shadow. A point up in the sky (at or over the roofs' height: a
  * drone) is seen by the sky's rule (sim/drone/sky.ts): what sees down sees up — no **roof** over the viewer, no palm's
@@ -48,10 +52,12 @@ import type { KnownSoldier } from "../known";
 
 /**
  * `target` is in the view of `eye` (`viewer`'s): on its screen as its whiteout leaves it, within the weather's
- * visibility, made out in the dark. Everything but the line, which costs the most and is asked last.
+ * visibility, made out in the dark (fog off: on its screen alone). Everything but the line, which costs the most
+ * and is asked last.
  */
 export function makesOut(rules: Readonly<SimRules>, eye: Readonly<Eye>, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   if (eye.scale <= 0 || !onScreen(eye, target.x, target.y)) return false;
+  if (!rules.fogOfWar) return true;
   const dx = target.x - viewer.x;
   const dy = target.y - viewer.y;
   return withinVisibility(rules, dx, dy) && seenInDark(rules, viewer, target, dx, dy) && !veiledFrom(target, dx, dy);
@@ -62,9 +68,14 @@ export function eyeToEye(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldie
   return eyeLine(ctx, viewer, target, !heatOf(ctx, eye, viewer));
 }
 
+/** Nothing obscures an on-screen target with fog off; otherwise the physical eye-to-eye line decides. */
+export function sightClear(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
+  return !ctx.state.rules.fogOfWar || eyeToEye(ctx, eye, viewer, target);
+}
+
 /** `viewer` (its eyes: `eye`) sees `target` straight: in its view, eye to eye. */
 export function seesDirect(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
-  return makesOut(ctx.state.rules, eye, viewer, target) && eyeToEye(ctx, eye, viewer, target);
+  return makesOut(ctx.state.rules, eye, viewer, target) && sightClear(ctx, eye, viewer, target);
 }
 
 /** The smoke `viewer`'s own lines cross: the world's sight blockers — none for eyes that see heat. */
@@ -103,6 +114,7 @@ export function canSeePoint(ctx: SimContext, viewer: Readonly<KnownSoldier>, x: 
   const eye = eyeOf(ctx, viewer);
   if (eye.scale <= 0) return false;
   const rules = ctx.state.rules;
+  if (!rules.fogOfWar) return onScreen(eye, x, y);
   const dx = x - viewer.x;
   const dy = y - viewer.y;
   const smokes = smokesFor(ctx, eye, viewer);

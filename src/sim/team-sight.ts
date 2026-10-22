@@ -37,7 +37,7 @@ import { stepLight } from "./dark-sight";
 import { stepVeils } from "./veil";
 import { offRadar, stepCloaks } from "./armour/conceal";
 import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
-import { eyeToEye, makesOut, seesThrough } from "./perception/sight";
+import { makesOut, seesThrough, sightClear } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
 import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
 import type { KnownSoldier } from "./known";
@@ -110,10 +110,10 @@ function look(ctx: SimContext): void {
       // Each side looks for its enemies, if its team shares what it sees (a free-for-all's members see for themselves).
       const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && makesOut(rules, (eyes[i] ??= eyeOf(ctx, a)), a, b);
       const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && makesOut(rules, (eyes[j] ??= eyeOf(ctx, b)), b, a);
-      // Eye to eye is mutual: one line serves both ways (the look keeps it) — but dense smoke hides nothing from the
-      // side whose eyes see heat (thermal goggles: sim/thermal-sight.ts), walls still stop them.
-      if (aLooks && eyeToEye(ctx, eyes[i]!, a, b)) mark(st, a.team, b, a.id, now);
-      if (bLooks && eyeToEye(ctx, eyes[j]!, b, a)) mark(st, b.team, a, b.id, now);
+      // Fog off gives each eye the unobscured picture. Otherwise the look keeps one physical line for the pair,
+      // with smoke judged separately for eyes that see heat (thermal goggles: sim/thermal-sight.ts).
+      if (aLooks && sightClear(ctx, eyes[i]!, a, b)) mark(st, a.team, b, a.id, now);
+      if (bLooks && sightClear(ctx, eyes[j]!, b, a)) mark(st, b.team, a, b.id, now);
     }
   }
   seenThroughPortals(ctx, now);
