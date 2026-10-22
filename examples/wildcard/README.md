@@ -64,7 +64,7 @@ Players cannot use `wc.next` or `wc.skip` without operator access.
 ## Change the game
 
 `game.ts` owns the round director, equipment, HUD and operator commands; `bots.ts` steers throw-only games and
-overtime. `catalogue.ts` re-exports the shared cards in `../../src/custom-games/wildcard-cards.ts`.
+overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
 Geometry lives in `../../src/maps/wildcard.ts` and `wildcard-stages.ts`; card IDs must match their map regions.
 The non-interactive panel uses SDK 1.13's top anchor and the existing Scrim UI kit. See [visuals.md](visuals.md)
 for the visual contract and review evidence.

@@ -1,7 +1,7 @@
 /** Wildcard: twelve isolated, authored stages in one physical map. */
 import { encodeMap, MapBuilder, rect } from "./builder";
 import type { MapDef } from "../sim/map-types";
-import { CARDS } from "../custom-games/wildcard-cards";
+import { CARDS } from "../sim/content/wildcard";
 import { buildStage } from "./wildcard-stages";
 
 export function buildWildcard(): MapDef {

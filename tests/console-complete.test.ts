@@ -74,7 +74,7 @@ describe("an argument", () => {
     expect(values(c.core.complete("spawn ", 6))).toEqual(["pickup", "humvee", "quad"]);
     // The grounds the match's mode is played on; the modes a page can play; no test's own.
     expect(values(c.core.complete("map ", 4))).toEqual(["dust-yard", "dust-valley"]);
-    expect(values(c.core.complete("mode ", 5))).toEqual(["sandbox", "tdm", "dm", "heist", "strike", "strike-practice", "beacon", "nightfall", "ctf", "deadwatch"]);
+    expect(values(c.core.complete("mode ", 5))).toEqual(["sandbox", "tdm", "dm", "heist", "strike", "strike-practice", "beacon", "nightfall", "ctf", "deadwatch", "wildcard"]);
     expect(values(c.core.complete("weather ", 8))).toEqual(["clear", "windy", "mist", "rain", "storm", "snow", "blizzard"]);
     expect(values(c.core.complete("weather r", 9))).toEqual(["rain"]);
     // The second argument is its own (an amount: nothing to offer), and past the last there is nothing.
