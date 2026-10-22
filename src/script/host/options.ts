@@ -45,6 +45,9 @@ export function memoryStores(): SavedStores {
 }
 
 export interface HostOptions {
+  readonly database?: import("./database").SqlExecutor;
+  /** Internal: resolver always forces this and removes the live executor. */
+  readonly playback?: boolean;
   readonly budgets?: Partial<Budgets>;
   /** Bytes of memory a script may take over its engine's own 16 MB. Default: 32 MB. */
   readonly memory?: number;

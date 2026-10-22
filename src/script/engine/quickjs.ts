@@ -193,6 +193,15 @@ export class ScriptEngine {
     });
   }
 
+  /** SQL has its own process deadline; time waiting on it is not guest CPU time. */
+  external<T>(run: () => T): T {
+    const before = this.clock?.();
+    try { return run(); }
+    finally {
+      if (before !== undefined) this.deadline += Math.max(0, this.clock!() - before);
+    }
+  }
+
   /** Is there a `__guest.<name>` to call? */
   has(name: string): boolean {
     return this.vm.typeof(this.entry(name)) === "function";

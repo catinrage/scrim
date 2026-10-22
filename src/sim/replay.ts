@@ -241,7 +241,7 @@ export class ReplayRecorder {
       hashes: this.hashes.slice(),
       final: this.sim.stateHash(),
       ...(this.start ? { start: this.start } : {}),
-      ...(scripts.length > 0 ? { scripts } : {}),
+      ...(scripts.length > 0 ? { scripts: JSON.parse(JSON.stringify(scripts)) as ScriptRef[] } : {}),
     };
   }
 

@@ -108,3 +108,7 @@ match's tick, deterministic — a match with scripts replays exactly, its replay
   replay) — changes nothing that time; after five it is stopped and the match goes on without it. One that runs out of
   its memory (32 MB) is stopped at once.
 - **Saved stores** (a script's `saved`, kept across matches) are files in `script-data/` beside the server.
+
+Custom scripts can import `database` from `"scrim"` for built-in, per-script persistent SQLite on dedicated and
+desktop-hosted servers. See [SQLite API, limits and replay semantics](../docs/scripting-sqlite.md) and
+[the persistent player example](../examples/scripts/sqlite-player-data.ts).
