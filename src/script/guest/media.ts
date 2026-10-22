@@ -15,7 +15,9 @@ export interface MediaOptions {
   readonly x: number; readonly y: number; readonly z?: number;
   /** Soldier id, or -1 for everyone. Mutually exclusive with team. */
   readonly to?: number; readonly team?: number;
-  readonly volume?: number; readonly scale?: number;
+  readonly volume?: number;
+  /** Its size, × (0.1 .. 12; an effect's every size, reach and speed). */
+  readonly scale?: number;
   /** An effect's colour, "#rrggbb" (absent: its recipe's own). */
   readonly color?: string;
   /** The far end of a line effect ("trail", "beam"), in metres; both or neither. */

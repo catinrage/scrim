@@ -38,7 +38,7 @@ export function onScriptEffect(fx: FxEnv, e: Media): void {
   const look = SCRIPT_EFFECT_LOOKS.find(e.id);
   if (!look) return;
   const ctx = fx.ctx;
-  const k = Math.max(0.1, Math.min(4, e.scale));
+  const k = Math.max(0.1, Math.min(12, e.scale));
   const base = colourOf(look, e);
   const ground = ctx.sim.map.groundAt(e.x, e.y);
   const z0 = Math.max(ground, e.z);
