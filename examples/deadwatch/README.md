@@ -110,7 +110,12 @@ say !dwdev salvage 100000
 say !dwdev insight 100
 say !dwdev god on
 say !dwdev god off
+say !dwdev talents
+say !dwdev upgrades
+say !dwdev build
 ```
+
+`talents` grants the entire talent tree at each node's maximum rank, including Command and hybrid nodes. `upgrades` grants all upgrade modules at rank five. `build` grants both trees in one command. These affect only your own build, cost no salvage or insight, and apply the normal gameplay effects immediately; Operative training follows on the next director tick. Repeating them does not stack extra bonuses. They bypass tree prerequisites and wave gates for the granted ranks; ordinary shop restrictions remain. Like the other cheats, they require server dev mode and reset on a new run.
 
 Grants add to your own wallet/insight, keep normal talent prerequisites and prices, and are capped at 999,999 salvage / 1,000,000 insight. They do not count as earned salvage or affect anyone else's build. Invincibility also restores health when enabled; `!dwdev god` toggles it. A new run resets all grants and invincibility. `deadwatch.dev off` immediately removes cheat invincibility; enabling the mode again does not restore it. Ordinary players cannot enable dev mode or target another survivor with a cheat. No ammunition rules change.
 
