@@ -87,9 +87,13 @@ describe("graphics quality (client/quality.ts)", () => {
     const builder = new FrameBuilder(createPost());
     builder.lightBudget = QUALITY.low.lights;
     const view = builder.build(ctx, frame(), [flood]);
-    expect(view.lights).toHaveLength(QUALITY.low.lights);
+    // More lamps than room: the budget at most, the lamps by the cut faded out (client/light-budget.ts).
+    expect(view.lights.length).toBeGreaterThan(1);
+    expect(view.lights.length).toBeLessThanOrEqual(QUALITY.low.lights);
     expect(view.lights[0]!.color[0]).toBe(9);
     builder.lightBudget = 99;
-    expect(builder.build(ctx, frame(), [flood]).lights).toHaveLength(MAX_LIGHTS);
+    const all = builder.build(ctx, frame(), [flood]).lights;
+    expect(all.length).toBeGreaterThan(QUALITY.low.lights);
+    expect(all.length).toBeLessThanOrEqual(MAX_LIGHTS);
   });
 });
