@@ -240,7 +240,7 @@ describe("the Changeling Bolt's look", () => {
   test("as it leaves: sparks of both strands out of the muzzle, a flash of its light, a kick for whoever fired", () => {
     const { h, build, me } = setup();
     const L = lookOf(BOLT_GUN)!.bolt!;
-    launchProjectile(h.ctx.sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, owner: me.id, team: me.team, x: 3, y: 2.5, z: 1.2, vx: CHANGELING_SPEED, vy: 0, vz: 0, angle: 0, soldierId: me.id });
+    launchProjectile(h.ctx.sim, { def: CHANGELING_BOLT_PROJECTILE.id, item: BOLT_GUN, owner: me.id, team: me.team, x: 3, y: 2.5, z: 1.2, vx: CHANGELING_SPEED, vy: 0, vz: 0, angle: 0, soldierId: me.id })!;
     expect(kinds(h.ctx.glow).get(GLOW_KIND.Spark)).toBe(L.sparks);
     expect(h.ctx.camera.kicks).toHaveLength(1);
     expect(h.ctx.camera.kicks[0]!.dx).toBeLessThan(0);

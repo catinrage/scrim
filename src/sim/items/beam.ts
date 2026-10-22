@@ -114,7 +114,7 @@ export function fireBeam(ctx: SimContext, w: Wielder, def: ItemDef, action: Beam
   // The hands fired this tick (the bots' burst clock, the rig).
   h.sinceShot = 0;
   // A unit of its cell, as a round leaves a magazine (none under the sandbox's "No reloads": sim/items/reload.ts).
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   const c = contactOf(ctx, item);
   const angle = w.aim + wanderOf(ctx, w, def, action);
   const z = w.muzzleZ;

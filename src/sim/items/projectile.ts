@@ -55,7 +55,7 @@ export function fireProjectile(ctx: SimContext, w: Wielder, def: ItemDef, action
     aim = smath.atan2(ty - w.y, tx - w.x);
     dist = smath.hypot(tx - w.x, ty - w.y);
   }
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   const flies = PROJECTILES.get(AMMO.find(item.ammo)?.projectile ?? action.projectile);
   const cx = smath.cos(aim);
   const cy = smath.sin(aim);

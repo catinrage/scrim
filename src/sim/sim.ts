@@ -1,3 +1,5 @@
+import { ruleChanges } from "./hooks/control-rules";
+import { botInput, tileSample, tellTiles } from "./hooks/control-input";
 import { joinSoldier } from "./join";
 /**
  * The simulation: a fixed 64 Hz tick driven only by commands. No DOM, no
@@ -333,7 +335,7 @@ export class Sim implements SimContext {
     switch (a.type) {
       case "setRules":
         // With an environment, the rules that follow from it are not a rule change's to make (sim/environment.ts).
-        Object.assign(this.state.rules, this.state.env ? withoutEnvRules(a.rules) : a.rules);
+        Object.assign(this.state.rules, ruleChanges(this, this.state.env ? withoutEnvRules(a.rules) : a.rules));
         return true;
       case "setTimeOfDay":
         setTimeOfDay(this.state, a.hour, a.moonlight, a.ease);
@@ -366,7 +368,7 @@ export class Sim implements SimContext {
       case "refill": {
         const s = this.soldier(a.id);
         if (!s || !s.alive) return false;
-        restock(s);
+        restock(s, this);
         return true;
       }
       case "spawnVehicle": {
@@ -670,6 +672,7 @@ export class Sim implements SimContext {
     const world = this.world;
     world.beginStep();
     try {
+      const tilesBefore = tileSample(this);
       scriptsBegin(this); // (the scripts' turn as it begins, and as it ends: sim/scripts/phase.ts)
       // Play held by the mode (a match's end: sim/teams/modes.ts): soldiers stand, bots do not think, the dead stay down,
       // and nobody is at the controls of a vehicle or a drone.
@@ -706,6 +709,7 @@ export class Sim implements SimContext {
       // Which guards are noticing each soldier, as the tick left their meters (sim/guards/noticed.ts): the noticed one's own to know.
       stepNoticed(this);
       // The scripts' turn as it ends: the zones' crossings, the tick's events heard, the postStep hooks.
+      tellTiles(this, tilesBefore);
       scriptsEnd(this, this.scripts.bus);
     } finally {
       world.endStep();
@@ -719,7 +723,7 @@ export class Sim implements SimContext {
   private soldierStep(s: Soldier, given: Command | undefined, frozen: boolean, wasAlive: boolean, asks: PingAsk[]): void {
     const st = this.state;
     const hold = st.rules.commandHold;
-    const cmd = sanitizeCommand(given ?? missingCommand(s, hold));
+    const cmd = botInput(this, s, sanitizeCommand(given ?? missingCommand(s, hold)));
     // A human's command is remembered while the rules hold missing ones (`CommandSet`).
     if (given && hold > 0 && !s.isBot) {
       s.lastCommand = cmd;

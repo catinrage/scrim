@@ -1,3 +1,4 @@
+import { impact } from "../hooks/control-projectiles";
 /**
  * MOTIONS (docs/design/foundation.md §3.6, F4): the code registry of how
  * projectiles move, by the `motion` a definition names. A motion flies a
@@ -157,7 +158,15 @@ const bounce: Motion = {
     contacts.length = 0;
     // Through a linked portal it flies on out of the other end (sim/portals/transit.ts): `transit`.
     const gate = gateFor(ctx, p.id, "projectile");
-    stepGrenadeBody(ctx.map, p, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate, groundGrip(ctx));
+    const next = ctx.hooks.projectileImpact.size ? { ...p } : p;
+    stepGrenadeBody(ctx.map, next, body, TICK_DT, contacts, bodiesNear(ctx, p, body), gate, groundGrip(ctx));
+    const contact = contacts[0];
+    if (contact && !impact(ctx, p, contact.targetId ?? -1, contact.x, contact.y, contact.z, next)) {
+      p.x += p.vx * TICK_DT; p.y += p.vy * TICK_DT; p.z += p.vz * TICK_DT;
+      p.travelled += speedOf(p) * TICK_DT;
+      return;
+    }
+    if (next !== p) Object.assign(p, next);
     gate?.announce(ctx);
     // Through a portal its displacement is a jump: the tick's flight is its speed's.
     p.travelled += gate && gate.passed > 0 ? speedOf(p) * TICK_DT : smath.hypot3(p.x - x, p.y - y, p.z - z);

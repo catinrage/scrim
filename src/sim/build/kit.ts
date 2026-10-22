@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The builder's kit (the `build` behaviour; docs/plan/milestones/buildings.md "Placement", "Construction"): Fire
  * pressed with one in hand, in a match that allows building (`rules.building`):
@@ -116,6 +117,7 @@ function press(ctx: SimContext, s: Soldier, action: BuildAction, item: ItemInsta
     s.planFrom = { x: spot.x, y: spot.y, tick: ctx.state.tick };
     return;
   }
+  if (ctx.hooks.buildAttempt.size && !control(ctx, "buildAttempt", { soldierId: s.id, def: plan.id, ...spot })) return;
   const why = planRefusal(ctx, s, plan, spot);
   if (why !== null) {
     ctx.emit("buildRefused", { soldierId: s.id, def: plan.id, reason: why, x: spot.x, y: spot.y });
@@ -162,6 +164,7 @@ function drag(ctx: SimContext, s: Soldier, held: boolean): void {
   let laid = 0;
   for (const p of pieces) {
     // (Asked again piece by piece: the ones laid before it are in the world now.)
+    if (ctx.hooks.buildAttempt.size && !control(ctx, "buildAttempt", { soldierId: s.id, def: plan.id, ...p.spot })) continue;
     if (p.why !== null || planRefusal(ctx, s, plan, p.spot) !== null) continue;
     placeSite(ctx, s, plan, p.spot, true);
     laid++;

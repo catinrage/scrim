@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * The stream behaviour (ROADMAP Phase 4: the flamethrower; foundation P5's recipe): Fire held pours burning fuel.
  * Through the trigger gate (sim/items/trigger.ts) at its pulse's rate — a `hold` trigger, 60 / pulse rpm — each
@@ -67,7 +68,7 @@ export function pour(ctx: SimContext, w: Wielder, def: ItemDef, action: StreamAc
   // A pulse more of the burst under way (a pause of two pulses starts a new one): the look's first whoosh.
   h.burst = h.sinceShot > action.pulse * 2 ? 0 : h.burst + 1;
   h.sinceShot = 0;
-  item.mag = Math.max(0, item.mag - fuelPerPulse(action));
+  if (!ammoChange(ctx, w.id, item, { mag: Math.max(0, item.mag - fuelPerPulse(action)) }, "fire")) return;
   const aim = w.aim;
   const cx = smath.cos(aim);
   const cy = smath.sin(aim);

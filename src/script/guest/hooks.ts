@@ -11,6 +11,7 @@
  * A hook runs inside the tick, synchronously, under the script's budget: keep it short — a hook that throws or runs
  * over leaves the proposal as it was.
  */
+import type { ControlProposals } from "./control-hooks";
 import { addHook } from "./_runtime";
 import type { Off } from "./types";
 
@@ -189,7 +190,7 @@ export interface TeamChangeProposal {
 }
 
 /** Every hook point and its proposal. */
-export interface ScrimHooks {
+export interface ScrimHooks extends ControlProposals {
   damage: DamageProposal;
   hurt: HurtProposal;
   heal: HealProposal;

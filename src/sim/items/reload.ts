@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * Reloads (PLAN §4) of an item's ammunition (`AmmoUse.reload`,
  * sim/items/types.ts) in a pair of hands. Two kinds:
@@ -61,8 +62,12 @@ export function stageDuration(reload: ReloadDef, stage: ReloadStage): number {
  * firing spends one. Under `rules.noReloads` (the sandbox's "No reloads") it spends nothing: the magazine never runs
  * dry, a launcher stays loaded; the heat, the spin and the charge are the trigger's and still apply.
  */
-export function spendRound(rules: Readonly<Pick<SimRules, "noReloads">>, item: ItemInstance): void {
-  if (!rules.noReloads) item.mag--;
+export function spendRound(rules: Readonly<Pick<SimRules, "noReloads">>, item: ItemInstance, ctx?: SimContext, soldierId = -1): boolean {
+  if (!rules.noReloads) {
+    if (ctx) return ammoChange(ctx, soldierId, item, { mag: item.mag - 1 }, "fire");
+    item.mag--;
+  }
+  return true;
 }
 
 /** A reload would do something: a reloadable item, not full, rounds to load. */
@@ -138,8 +143,7 @@ function advance(ctx: SimContext, w: Hands, item: ItemInstance | null, def: Item
       return;
     }
     const take = infinite ? ammo.magazine - item.mag : Math.min(ammo.magazine - item.mag, item.reserve);
-    item.mag += take;
-    if (!infinite) item.reserve -= take;
+    ammoChange(ctx, w.id, item, { mag: item.mag + take, reserve: infinite ? item.reserve : item.reserve - take }, "reload");
     finish(ctx, w, def);
     return;
   }
@@ -150,8 +154,7 @@ function advance(ctx: SimContext, w: Hands, item: ItemInstance | null, def: Item
       h.reloadTimer += reload.perShell;
       return;
     case "shell": {
-      item.mag++;
-      if (!infinite) item.reserve--;
+      if (!ammoChange(ctx, w.id, item, { mag: item.mag + 1, reserve: infinite ? item.reserve : item.reserve - 1 }, "reload")) { stopReload(ctx, w, def); return; }
       ctx.emit("reload", { soldierId: w.id, weapon: def.id, stage: "shell", ...mountOf(w) });
       if (item.mag < ammo.magazine && (infinite || item.reserve > 0)) h.reloadTimer += reload.perShell;
       else enter(ctx, w, def, "bolt");

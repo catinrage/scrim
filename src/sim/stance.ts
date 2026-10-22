@@ -1,3 +1,4 @@
+import { control } from "./hooks/control";
 /**
  * Stance (the crouch round): standing or crouched, and the heights, speed,
  * stride and steadiness that follow from it.
@@ -95,10 +96,12 @@ export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s)
  */
 export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = false): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
-  if (want !== hasButton(s.buttons, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / stanceOf(s).crouch.time;
   // Planting something (a deploy's channel: a mine in the dirt, a box on a wall's foot) is done kneeling (Phase 5).
-  s.crouch = want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  const desired = want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  const next = proposedStance(ctx, s, desired);
+  if (want !== hasButton(s.buttons, BUTTON.Crouch) && (next !== s.crouch || desired === s.crouch)) ctx.emit("stance", { soldierId: s.id, crouch: ctx.hooks.stanceChange.size && next !== s.crouch ? next > s.crouch : want, x: s.x, y: s.y });
+  s.crouch = next;
 }
 
 /** The channels done kneeling: a deployable planted (sim/items/deploy.ts), a building built, mended or taken down (sim/build/labour.ts). */
@@ -136,4 +139,11 @@ export const throwHeight = (s: Stanced, standing: number): number => standing - 
 /** Back on its feet (a respawn). */
 export function resetStance(s: Soldier): void {
   s.crouch = 0;
+}
+
+/** Shared by on-foot and seated crouching. Forced rigid status holds do not call it. */
+export function proposedStance(ctx: SimContext, s: Soldier, next: number): number {
+  if (next === s.crouch || ctx.hooks.stanceChange.size === 0) return next;
+  const p = control(ctx, "stanceChange", { soldierId: s.id, from: s.crouch, to: next });
+  return p ? Math.min(1, p.to) : s.crouch;
 }

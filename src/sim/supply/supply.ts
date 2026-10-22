@@ -1,3 +1,4 @@
+import { ammoChange } from "../hooks/control-values";
 /**
  * The `supply` entity kind (Phase 6: the ammo box, foundation §4 "Phase 6"):
  * a crate an ammo box's deploy action puts down on the floor (its `deploy`
@@ -65,8 +66,7 @@ function restockRounds(ctx: SimContext, s: Soldier, _box: Entity, def: RestockRu
   for (const it of s.items) {
     const ammo = ITEMS.get(it.def).ammo;
     if (!ammo || ammo.regen) continue;
-    it.mag = Math.max(it.mag, ammo.magazine);
-    it.reserve = Math.max(it.reserve, ammo.reserve);
+    ammoChange(ctx, s.id, it, { mag: Math.max(it.mag, ammo.magazine), reserve: Math.max(it.reserve, ammo.reserve) }, "refill");
   }
   return true;
 }
@@ -80,8 +80,7 @@ function restockThrown(ctx: SimContext, s: Soldier): boolean {
   let any = false;
   for (const it of s.items) {
     if (it.count >= 1 || ITEMS.get(it.def).fire?.kind !== "throw") continue;
-    it.count = 1;
-    any = true;
+    if (ammoChange(ctx, s.id, it, { count: 1 }, "refill")) any = true;
   }
   return any;
 }

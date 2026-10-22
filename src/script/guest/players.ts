@@ -58,6 +58,8 @@ export interface PlayerData {
 
 /** A soldier of the match (see the file's comment). */
 export class Player {
+  /** Rename this player; nameChange can modify or refuse it. */
+  rename(name: string): boolean { return N.sDo(this.id, "rename", name) === true; }
   constructor(readonly id: number) {}
 
   /** It is in the match. */

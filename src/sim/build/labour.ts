@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * A soldier's hands on a building (docs/plan/milestones/buildings.md "Construction", "Health and repair"): three
  * works, each a channel on the building (sim/items/channel.ts: the progress dial; `Soldier.busy`, its `entity` the
@@ -94,6 +95,7 @@ export function workLeft(e: Readonly<Known<BuildingEntity>>, def: BuildingDef, w
  */
 export function startWork(ctx: SimContext, s: Soldier, e: BuildingEntity, what: WorkName, tool: ItemInstance | null, button: number): void {
   const def = BUILDINGS.get(e.def);
+  if (what === WORK.fit && ctx.hooks.buildingUpgrade.size && !control(ctx, "buildingUpgrade", { entityId: e.id, def: e.def, soldierId: s.id })) return;
   startChannel(ctx, s, what, tool, Math.max(KEEP, workTime(e, def, what)), button, HOLD);
   if (s.busy) s.busy.entity = e.id;
 }
@@ -146,11 +148,15 @@ function raise(ctx: SimContext, e: BuildingEntity, def: BuildingDef, crew: reado
     keep(crew, WORK.build, (1 - before) * total, total);
     return;
   }
+  if (next >= 1 && ctx.hooks.constructionComplete.size && !control(ctx, "constructionComplete", { entityId: e.id, def: e.def, soldierId: crew.find(s => s.busy?.what === WORK.build)?.id ?? -1 })) {
+    keep(crew, WORK.build, KEEP, total);
+    return;
+  }
   e.progress = next;
   e.hp = Math.min(def.hp, e.hp + (e.progress - before) * def.hp);
   if (e.progress >= 1) {
     const by = crew.find((s) => s.busy!.what === WORK.build)!.id;
-    complete(ctx, e, def, by);
+    complete(ctx, e, def, by, true);
     // A piece of a line: its builders go on to the next in reach, their buttons still down (the tool and the button of each).
     const on = def.line ? crew.filter((s) => s.busy!.what === WORK.build).map((s) => ({ s, tool: s.busy!.ref, button: s.busy!.hold })) : NOBODY;
     finish(ctx, crew, WORK.build);
@@ -186,7 +192,8 @@ function goOn(ctx: SimContext, s: Soldier, done: Readonly<Known<BuildingEntity>>
 }
 
 /** The site is whole: it stands, and what it does starts. */
-export function complete(ctx: SimContext, e: BuildingEntity, def: BuildingDef, by: number): void {
+export function complete(ctx: SimContext, e: BuildingEntity, def: BuildingDef, by: number, approved = false): void {
+  if (!approved && ctx.hooks.constructionComplete.size && !control(ctx, "constructionComplete", { entityId: e.id, def: e.def, soldierId: by })) return;
   e.progress = 1;
   syncTiles(ctx, e, def);
   say(ctx, e, "built", by);
@@ -250,6 +257,7 @@ export function dismantle(ctx: SimContext, e: BuildingEntity, by: number): void 
 /** A wrench has fitted building `e` with what its works took next (`by`: whose work it was): `fitted`. Nothing left to fit: nothing. */
 export function fit(ctx: SimContext, e: BuildingEntity, by: number): void {
   if (e.dead || e.progress < 1) return;
+  if (ctx.hooks.buildingUpgrade.size && !control(ctx, "buildingUpgrade", { entityId: e.id, def: e.def, soldierId: by })) return;
   const def = BUILDINGS.get(e.def);
   for (let i = 0; i < def.works.length; i++) {
     const work = def.works[i]!;

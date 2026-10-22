@@ -1,3 +1,5 @@
+import { control } from "../hooks/control";
+import { TICK_DT } from "../types";
 /**
  * A planted bomb's life (docs/plan M6.4; the bomb is bomb.ts): its beeps, quickening as the fuse runs down — each a
  * `noise` (sim/noise.ts), so a bot goes to look and an ear hears it through what stands between —, who is working at
@@ -41,6 +43,7 @@ function beep(ctx: SimContext, e: BombEntity): void {
  * planter and nobody's friend (no team: it hurts everyone near it, the planter too).
  */
 function explode(ctx: SimContext, e: BombEntity): void {
+  if (ctx.hooks.objectiveComplete.size && !control(ctx, "objectiveComplete", { soldierId: e.by, entityId: e.id, objective: "explode", team: e.team })) return;
   const def = bombDef(e);
   const { by, x, y, z } = e;
   objectiveOff(ctx);
@@ -54,6 +57,13 @@ function explode(ctx: SimContext, e: BombEntity): void {
 export function stepPlanted(ctx: SimContext, e: BombEntity): void {
   if (!roundOn(ctx)) return;
   const now = ctx.state.time;
+  if (ctx.hooks.objectiveProgress.size) {
+    const elapsed = Math.max(0, now - e.plantedAt - TICK_DT);
+    const p = control(ctx, "objectiveProgress", { soldierId: e.by, entityId: e.id, objective: "fuse", from: elapsed, to: elapsed + TICK_DT });
+    const delta = p ? p.to - elapsed : 0;
+    e.until += TICK_DT - delta;
+    e.plantedAt += TICK_DT - delta;
+  }
   e.defuser = defuserOf(ctx, e);
   if (now >= e.until - EPSILON) return explode(ctx, e);
   if (now >= e.beepAt - EPSILON) beep(ctx, e);

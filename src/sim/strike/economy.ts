@@ -1,3 +1,4 @@
+import { moneyValue } from "../hooks/control-values";
 /**
  * Strike's economy (docs/plan M6.2): each player's own money, and what pays
  * it — by the table in content/strike.ts (STRIKE_ECONOMY), never by a number
@@ -35,7 +36,7 @@ import { STRIKE_REASON, type StrikeState } from "./types";
 /** `s`'s money changes by `amount` (held between nothing and the cap): said to it as `why` (and `item`). What it changed by. */
 export function pay(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, amount: number, why: string, item = ""): number {
   const before = s.money;
-  s.money = Math.min(st.maxMoney, Math.max(0, before + Math.round(amount)));
+  s.money = moneyValue(ctx, s, Math.min(st.maxMoney, Math.max(0, before + Math.round(amount))), why, st.maxMoney);
   const got = s.money - before;
   if (got !== 0) ctx.emit("money", { soldierId: s.id, amount: got, money: s.money, why, item });
   return got;

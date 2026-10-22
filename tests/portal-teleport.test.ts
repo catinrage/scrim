@@ -47,7 +47,7 @@ describe("a rocket through a pair (the sim)", () => {
     const sim = new Sim(PORTAL_YARD, { seed: 3, rules: { botsAi: false } });
     yardPair(sim, 9);
     // 3.5 m short of blue (W1's south face, the line y 5), northward: the test rocket arms at 5 m and burns 0.8 s.
-    const p = launchProjectile(sim, { def: ROCKET.id, item: RPG.id, owner: 9, team: 0, x: 8, y: 8.5, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: 9 });
+    const p = launchProjectile(sim, { def: ROCKET.id, item: RPG.id, owner: 9, team: 0, x: 8, y: 8.5, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: 9 })!;
     let pass: SimEventMap["transit"] | undefined;
     for (let i = 0; i < ticks(0.5) && !pass; i++) pass = of(runTicks(sim, 1), "transit")[0];
     expect(pass).toMatchObject({ id: p.id, what: "projectile" });
@@ -86,7 +86,7 @@ describe("a rocket's smoke through a pair (the client)", () => {
     game.teleport(2.5, 17.5);
     game.cameraOverride = { x: 15, y: 10, viewHeight: 24 };
     game.advance(1 / 60);
-    const p = launchProjectile(game.authority, { def: ROCKET.id, item: RPG.id, owner: me.id, team: me.team, x: 8, y: 12, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: me.id });
+    const p = launchProjectile(game.authority, { def: ROCKET.id, item: RPG.id, owner: me.id, team: me.team, x: 8, y: 12, z: 1.2, vx: 0, vy: -40, vz: 0, angle: N, soldierId: me.id })!;
     let pass: SimEventMap["transit"] | undefined;
     const off = game.sim.events.on("transit", (e) => (pass = e));
     for (let i = 0; i < 40 && !pass; i++) game.advance(1 / 60);

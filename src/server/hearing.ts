@@ -1,3 +1,5 @@
+import { control } from "../sim/hooks/control";
+import type { Sim } from "../sim/sim";
 /**
  * What a client says, as its match's server hears it (server/match-server.ts `take`): its commands — kept under the
  * tick each is for, with what it says it holds of its states —, how it asks to watch, and a line for the server's
@@ -52,10 +54,16 @@ export function queue(seat: Seat, message: CommandsMessage, o: Queueing): void {
  * when that changed, so that a held match shows it. A guest's changes are budgeted with its actions (server/seat.ts
  * `asks`); `now`: the server's time, ms.
  */
-export function watchAs(seat: Seat, message: WatchMessage, now: number): boolean {
-  const ask = cleanAsk(message);
+export function watchAs(seat: Seat, message: WatchMessage, now: number, sim?: Sim): boolean {
+  let ask = cleanAsk(message);
   if (!ask || (ask.follow === seat.watch.follow && ask.free === seat.watch.free)) return false;
   if (!seat.operator && !seat.asks.take(now)) return false;
+  if (sim?.hooks.spectatorTargetChange.size) {
+    const p = control(sim, "spectatorTargetChange", { seatId: seat.id, soldierId: seat.soldier, follow: ask.follow, free: ask.free });
+    if (!p) return false;
+    ask = cleanAsk({ follow: p.follow, free: p.free });
+    if (!ask) return false;
+  }
   seat.watch = ask;
   return true;
 }

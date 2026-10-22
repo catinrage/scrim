@@ -34,7 +34,7 @@ const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
 /** Launch `def` from (x, y, z) at `speed` along `yaw`, pitched `pitch` (a sandbox action: the next id). */
 function fire(sim: Sim, def: ProjectileDef, x: number, y: number, z: number, speed: number, yaw: number, pitch: number, owner = -1): ProjectileEntity {
   const h = speed * Math.cos(pitch);
-  return launchProjectile(sim, { def: def.id, item: "test-gl", owner, team: 0, x, y, z, vx: Math.cos(yaw) * h, vy: Math.sin(yaw) * h, vz: speed * Math.sin(pitch), angle: yaw, soldierId: owner });
+  return launchProjectile(sim, { def: def.id, item: "test-gl", owner, team: 0, x, y, z, vx: Math.cos(yaw) * h, vy: Math.sin(yaw) * h, vz: speed * Math.sin(pitch), angle: yaw, soldierId: owner })!;
 }
 
 /** Step until `p` leaves the world (or `seconds` pass), with `commands` each tick: the log, and where it was each tick. */
@@ -246,7 +246,7 @@ describe("triggers", () => {
 
   test("a bottle (the bounce motion, impact) breaks at its first contact: no bounce, no rest", () => {
     const sim = new Sim(FIELD, { seed: 1 });
-    const p = launchProjectile(sim, { def: BOTTLE.id, item: "test-gl", owner: -1, team: 0, x: 5.5, y: 20.5, z: 1.2, vx: 8, vy: 0, vz: 2, soldierId: -1 });
+    const p = launchProjectile(sim, { def: BOTTLE.id, item: "test-gl", owner: -1, team: 0, x: 5.5, y: 20.5, z: 1.2, vx: 8, vy: 0, vz: 2, soldierId: -1 })!;
     const { log, path } = follow(sim, p, 3);
     expect(of(log, "entityEnd")).toEqual([expect.objectContaining({ entityId: p.id, reason: "went-off" })]);
     expect(of(log, "bounce").length + of(log, "rest").length).toBe(0);

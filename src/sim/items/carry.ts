@@ -25,7 +25,7 @@ export function carryItems(ctx: SimContext, s: Soldier, inHand: ItemInstance | n
     const def = ITEMS.get(it.def);
     const fired = it === inHand && firing;
     if (def.heat && !fired) coolDown(ctx, s.id, it, def, TICK_DT);
-    if (def.ammo?.regen && !fired) regenerate(it, def.ammo, TICK_DT);
+    if (def.ammo?.regen && !fired) regenerate(it, def.ammo, TICK_DT, ctx, s.id);
     if (def.spin && it !== inHand) spinStep(it, def, false);
     if (def.worn?.passive.battery !== undefined) runBattery(ctx, s.id, it, def, TICK_DT);
   }

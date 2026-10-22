@@ -1,3 +1,4 @@
+import { scoreValue } from "../hooks/control-values";
 /**
  * The Sandbox (foundation P6b; docs/design/foundation.md §3.9): the first
  * game mode, today's rules moved behind the interface, number for number —
@@ -45,10 +46,10 @@ export function scoreEnemyKill(ctx: SimContext, victim: Soldier, info: DamageInf
   const st = ctx.state;
   const killer = st.soldiers.find((o) => o.id === info.attackerId);
   if (!killer || !hostile(st, killer, victim)) return;
-  killer.kills++;
-  if (team) score(st, killer.team);
+  killer.kills = scoreValue(ctx, -1, killer.id, "kills", killer.kills, killer.kills + 1);
+  if (team) score(st, killer.team, 1, ctx);
   const helper = assist ? st.soldiers.find((o) => o.id === assist.id) : undefined;
-  if (helper) helper.assists++;
+  if (helper) helper.assists = scoreValue(ctx, -1, helper.id, "assists", helper.assists, helper.assists + 1);
 }
 
 /** The respawn delay the rules give (s): a bot's, or a player's. */

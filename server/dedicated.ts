@@ -1,3 +1,4 @@
+import { control } from "../src/sim/hooks/control";
 /**
  * A dedicated server's match (docs/plan principle 1, D1, D21; M8a, M9): what a
  * headless process hosts (server/main.ts gives it sockets and a clock; a test
@@ -351,6 +352,7 @@ export class Dedicated implements AdminHost {
         end.onClose((why) => void (link.why = why));
         if (who.resume !== undefined) return this.back(who.resume, end, link);
         const seat = this.current.connect(end as LinkEnd<ServerMessage, ClientMessage>, { soldier: -1, operator: who.operator, waiting: true, name: who.name, from: address });
+        if (seat.id < 0) return;
         this.links.set(seat, link);
         if (who.operator) this.clock.hostCame();
         this.o.log(`join: ${JSON.stringify(who.name)} from ${oneLine(from)} (client ${seat.id})${who.operator ? ", the match's operator" : ""}; loading`);
@@ -673,6 +675,7 @@ export class Dedicated implements AdminHost {
     if (!def) return `"${map}" is no map.`;
     if (!mapSuits(def, mode, (this.o.scripts?.sources.length ?? 0) > 0)) return `${m.name} is not played on ${def.name}.`;
     const old = this.current;
+    if (old.sim.hooks.mapChange.size && !control(old.sim, "mapChange", { from: this.map, to: map, mode })) return "Map change refused by game script.";
     // Who was on which side: each player joins again, and is put back there (a while: server/match-clock.ts CARRY_S).
     const sides = new Map(old.joined.filter((s) => s.soldier >= 0 && old.sim.soldier(s.soldier)).map((s) => [`${this.addressOf(s)}\n${s.name ?? ""}`, homeOf(old.sim, old.sim.soldier(s.soldier)!)]));
     const sameSides = modeById(this.mode).teams.length === m.teams.length;

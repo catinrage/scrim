@@ -1,3 +1,5 @@
+import { ammoChange } from "../hooks/control-values";
+import { control } from "../hooks/control";
 /**
  * Switching (PLAN §4 controls; docs/design/foundation.md §3.5 "Rules"). A
  * category's key — `Command.slot` is its index: 1–4 the primary, the
@@ -46,7 +48,15 @@ import { statusMod } from "../damage/status";
  * belt's next kind). `from` is what was in hand before: a raise from another
  * category is a switch Q remembers.
  */
-export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null): void {
+export function equip(ctx: SimContext, s: Soldier, it: ItemInstance, from: ItemInstance | null, approved = false): void {
+  if (!approved && ctx.hooks.weaponSwitch.size > 0) {
+    const p = control(ctx, "weaponSwitch", { soldierId: s.id, fromUid: s.hand, toUid: it.uid });
+    if (!p) return;
+    if (p.toUid === NO_ITEM) { holster(ctx, s, true); return; }
+    const next = itemOf(s, p.toUid);
+    if (!next || categoryOf(next.def).worn || !carried(next, ctx.state.rules)) return;
+    it = next;
+  }
   letGo(ctx, s, from ?? it);
   const index = categoryIndex(it.def);
   if (!from || index !== categoryIndex(from.def)) {
@@ -92,9 +102,18 @@ export const HOLSTER_TIME = 0.3;
  * hands have no blow: HANDS). Q goes back to what was put away, and a slot's key or the wheel takes anything up.
  * The `switch` event says so: `to` HANDS' id, `slot` NO_ITEM.
  */
-export function holster(ctx: SimContext, s: Soldier): void {
+export function holster(ctx: SimContext, s: Soldier, approved = false): void {
   const from = held(s);
   if (!from) return;
+  if (!approved && ctx.hooks.weaponSwitch.size > 0) {
+    const p = control(ctx, "weaponSwitch", { soldierId: s.id, fromUid: s.hand, toUid: NO_ITEM });
+    if (!p) return;
+    if (p.toUid !== NO_ITEM) {
+      const next = itemOf(s, p.toUid);
+      if (next && !categoryOf(next.def).worn && carried(next, ctx.state.rules)) equip(ctx, s, next, from, true);
+      return;
+    }
+  }
   letGo(ctx, s, from);
   s.lastHand = s.hand;
   s.hand = NO_ITEM;
@@ -168,7 +187,7 @@ export function handleSwitching(ctx: SimContext, s: Soldier, cmd: Command): void
  */
 export function useUp(ctx: SimContext, s: Soldier, it: ItemInstance, redraw: number): void {
   const rules = ctx.state.rules;
-  if (!rules.infiniteAmmo) it.count = Math.max(0, it.count - 1);
+  if (!rules.infiniteAmmo) ammoChange(ctx, s.id, it, { count: Math.max(0, it.count - 1) }, "use");
   // (One gone from the inventory as it was used — the bomb, planted whole — is never raised again, whatever the rules.)
   if (carried(it, rules) && s.items.includes(it)) {
     s.drawTimer = redraw;

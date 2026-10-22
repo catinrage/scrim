@@ -1,3 +1,4 @@
+import { control } from "../../sim/hooks/control";
 /**
  * The commands and rules scripts define (M10 SC3), as the server's console and its chat know them:
  *
@@ -69,6 +70,8 @@ export class ScriptBook implements Registrar {
     if (had && had.script !== hs) throw new Error(`script "${had.script.id}" has the command "${name}" already`);
     this.commands.set(key, { script: hs, word, chat, help });
     hs.api.handle(`cmd:${word}`, (args) => {
+      const ctx = hs.api.sim;
+      if (ctx.hooks.playerAction.size && !control(ctx, "playerAction", { soldierId: typeof args[0] === "number" ? args[0] : -1, action: word })) return false;
       hs.failures(hs.call("call", [`cmd:${word}`, JSON.stringify(args)]));
     });
     hs.api.onDetach(() => {
@@ -104,6 +107,12 @@ export class ScriptBook implements Registrar {
   setRule(hs: HostedScript, name: string, value: unknown): Json | undefined {
     const def = this.rules.get(name);
     if (!def || def.script !== hs) return undefined;
+    const ctx = hs.api.sim;
+    if (ctx.hooks.ruleChange.size) {
+      const p = control(ctx, "ruleChange", { name, value: JSON.stringify(value) ?? "null" });
+      if (!p) return undefined;
+      try { value = JSON.parse(p.value); } catch { return undefined; }
+    }
     const v = ruleValue(def.spec, value);
     if (v === undefined) return undefined;
     hs.part().rules[name] = v;

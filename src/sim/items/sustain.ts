@@ -49,7 +49,7 @@ function sustain(ctx: SimContext, w: Wielder, def: ItemDef, action: SustainActio
   h.shotCount++;
   // The hands worked it this tick (the bots' burst clock, the rig, what a shot breaks).
   h.sinceShot = 0;
-  spendRound(ctx.state.rules, item);
+  if (!spendRound(ctx.state.rules, item, ctx, w.id)) return;
   // A prediction neither starts nor feeds an area: it is the world's.
   if (isPrediction(ctx)) return;
   const area = AREAS.get(action.area);

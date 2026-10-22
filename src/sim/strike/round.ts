@@ -151,7 +151,7 @@ export function endRound(ctx: SimContext, st: StrikeState, winner: number, why: 
   st.phaseEnds = now + st.overTime;
   st.winner = team;
   st.reason = reason;
-  score(ctx.state, team);
+  score(ctx.state, team, 1, ctx);
   st.history.push({ team, side, reason });
   payRound(ctx, st, team, reason);
   announce(ctx, st, "won", { team, side, by, value: ctx.state.teams[team]!.score, note: reason });

@@ -1,3 +1,4 @@
+import { visible } from "../hooks/control-visibility";
 /**
  * Who sees what: the one rule (docs/plan M2.1; principle 3 "one rule, one implementation"), built from the pieces
  * that were asked for separately by the bots, the teams' sight, the gunners and the pings.
@@ -90,7 +91,7 @@ export function seesThrough(ctx: SimContext, eye: Eye, viewer: Readonly<KnownSol
 export function canSee(ctx: SimContext, viewer: Readonly<KnownSoldier>, target: Readonly<KnownSoldier>): boolean {
   if (!viewer.alive || !target.alive) return false;
   const eye = eyeOf(ctx, viewer);
-  return seesDirect(ctx, eye, viewer, target) || seesThrough(ctx, eye, viewer, target) !== null;
+  return visible(ctx, viewer.id, target.id, seesDirect(ctx, eye, viewer, target) || seesThrough(ctx, eye, viewer, target) !== null);
 }
 
 /**

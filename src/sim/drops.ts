@@ -1,3 +1,4 @@
+import { control } from "./hooks/control";
 /**
  * Weapons on the floor (PLAN §4). Every gun let go of — flung along a
  * killing blow (sim/death.ts), tossed by G or swapped out by E
@@ -219,6 +220,7 @@ function stepPickup(ctx: SimContext, d: PickupEntity): void {
   if (devoured(ctx, d)) { ctx.world.remove(d, "devoured"); return; }
   d.age += TICK_DT;
   if (d.age >= DROP_LIFETIME) {
+    if (ctx.hooks.itemExpire.size && !control(ctx, "itemExpire", { entityId: d.id, item: d.item.def, reason: "expired" })) return;
     ctx.world.remove(d, "expired");
     return;
   }

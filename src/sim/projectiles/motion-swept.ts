@@ -1,3 +1,4 @@
+import { impact } from "../hooks/control-projectiles";
 /**
  * The swept motions (foundation §3.6, MOTIONS): `ballistic` — 40 mm rounds,
  * mortar and tank shells: gravity and drag, no bounce but a skip — and
@@ -61,7 +62,7 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
       // it strikes that body where it is.
       if (def.homing) {
         const body = homeIn(ctx, p, def.homing);
-        if (body >= 0) {
+        if (body >= 0 && impact(ctx, p, body, p.x, p.y, p.z)) {
           gate?.announce(ctx);
           strike.struck = true;
           strike.nx = 0;
@@ -91,6 +92,10 @@ export function sweptMotion(id: "ballistic" | "rocket", integrate: Integrate): M
       if (p.vx !== 0 || p.vy !== 0) p.angle = smath.atan2(p.vy, p.vx);
       if (!struck) {
         if (def.tether !== undefined && dt < TICK_DT) wireOut(p, def);
+        return;
+      }
+      if (!impact(ctx, p, stop.body, p.x, p.y, p.z)) {
+        p.x += p.vx * TICK_DT; p.y += p.vy * TICK_DT; p.z += p.vz * TICK_DT;
         return;
       }
       if (goesOffOn(def, stop.what) && armedBy(def, p.travelled, p.age)) {

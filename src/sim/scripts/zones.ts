@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * Who stands in which zone, tick by tick (sim/hooks/zones.ts): the crossings told to the `zoneEnter` and `zoneLeave`
  * hooks as the tick ends. Run only while one of them is registered; what it found is kept in `state.scripts.inside`.
@@ -45,7 +46,7 @@ const NOWHERE: readonly string[] = [];
 export function stepZones(ctx: SimContext): void {
   const enter = ctx.hooks.zoneEnter;
   const leave = ctx.hooks.zoneLeave;
-  if (enter.size === 0 && leave.size === 0) return;
+  if (enter.size === 0 && leave.size === 0 && ctx.hooks.mapTrigger.size === 0) return;
   const inside = scriptsOf(ctx.state).inside;
   for (const s of ctx.state.soldiers) {
     const key = String(s.id);
@@ -53,8 +54,8 @@ export function stepZones(ctx: SimContext): void {
     const now = s.alive ? zonesAt(ctx, s.x, s.y) : [];
     if (now.length === 0) delete inside[key];
     else inside[key] = now;
-    for (const zone of had) if (!now.includes(zone)) notify(ctx, leave, { soldierId: s.id, zone });
-    for (const zone of now) if (!had.includes(zone)) notify(ctx, enter, { soldierId: s.id, zone });
+    for (const zone of had) if (!now.includes(zone)) { notify(ctx, leave, { soldierId: s.id, zone }); if (ctx.hooks.mapTrigger.size) control(ctx, "mapTrigger", { soldierId: s.id, trigger: zone, phase: "leave" }); }
+    for (const zone of now) if (!had.includes(zone)) { notify(ctx, enter, { soldierId: s.id, zone }); if (ctx.hooks.mapTrigger.size) control(ctx, "mapTrigger", { soldierId: s.id, trigger: zone, phase: "enter" }); }
   }
   // Those who left the match standing in a zone: off it.
   for (const key of Object.keys(inside)) {
@@ -62,6 +63,6 @@ export function stepZones(ctx: SimContext): void {
     if (ctx.state.soldiers.some((s) => s.id === id)) continue;
     const had = inside[key]!;
     delete inside[key];
-    for (const zone of had) notify(ctx, leave, { soldierId: id, zone });
+    for (const zone of had) { notify(ctx, leave, { soldierId: id, zone }); if (ctx.hooks.mapTrigger.size) control(ctx, "mapTrigger", { soldierId: id, trigger: zone, phase: "leave" }); }
   }
 }

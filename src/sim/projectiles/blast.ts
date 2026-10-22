@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The `blast` payload (foundation §3.6; PLAN §4 "Grenades": today's HE, later
  * every explosive's — rockets, 40 mm rounds, shells, mines, satchels, barrels
@@ -58,6 +59,11 @@ export function blastDamageAt(def: BlastPayload, reach: number, radius = def.rad
 
 /** A blast goes off at `at`. */
 export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): void {
+  if (ctx.hooks.explode.size) {
+    const p = control(ctx, "explode", { sourceId: at.id, ownerId: at.owner, item: at.item, x: at.x, y: at.y, z: at.z, radius: def.radius, damage: def.damage });
+    if (!p) return;
+    def = { ...def, radius: p.radius, damage: p.damage };
+  }
   const facing = blastFacing(def, at);
   // A directional blast (a claymore) says which way it faces and how far its fan reaches.
   const dir = facing && def.cone ? { dirX: facing.x, dirY: facing.y, reach: def.cone.reach, spread: def.cone.half } : NO_DIR;

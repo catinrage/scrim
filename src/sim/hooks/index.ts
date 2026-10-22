@@ -26,6 +26,7 @@
  * The server's own (chat is relayed by the server, not stepped by the sim): server/hooks.ts — chat, command,
  * teamChange.
  */
+import { CONTROL_POINTS, type ControlHooks } from "./control";
 import type { DamageHook, HealHook, HurtHook, StatusApplyHook, StatusExpireHook } from "./harm";
 import type { BuyHook } from "./economy";
 import type { DropHook, FireHook, InteractHook, PickupHook, ReloadHook } from "./items";
@@ -37,7 +38,7 @@ import type { StepHook } from "./step";
 import type { ZoneHook } from "./zones";
 
 /** Every hook point of a Sim. */
-export interface SimHooks {
+export interface SimHooks extends ControlHooks {
   readonly damage: HookList<DamageHook>;
   readonly heal: HookList<HealHook>;
   // appended (M10 SC2)
@@ -97,6 +98,7 @@ export const HOOK_POINTS: readonly HookPoint[] = [
   "zoneEnter",
   "zoneLeave",
   "suicide",
+  ...CONTROL_POINTS,
 ];
 
 export function createHooks(): SimHooks {

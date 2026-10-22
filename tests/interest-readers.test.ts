@@ -93,7 +93,7 @@ describe("how often it has bounced (presence)", () => {
     const served = serve(sim, [me.id]);
     // Fired low across the yard, in front of the watcher: it skips once off the floor and flies on to the wall.
     const speed = 30;
-    const round = launchProjectile(sim, { def: SKIPPER.id, item: "test-gl", owner: -1, team: 0, x: 4.5, y: WEST.y + 2, z: 1, vx: speed * Math.cos(8 * DEG), vy: 0, vz: -speed * Math.sin(8 * DEG), angle: 0, soldierId: -1 });
+    const round = launchProjectile(sim, { def: SKIPPER.id, item: "test-gl", owner: -1, team: 0, x: 4.5, y: WEST.y + 2, z: 1, vx: speed * Math.cos(8 * DEG), vy: 0, vz: -speed * Math.sin(8 * DEG), angle: 0, soldierId: -1 })!;
     let skipped = false;
     for (let i = 0; i < ticks(2) && sim.world.get(round.id) && !skipped; i++) {
       served.step();

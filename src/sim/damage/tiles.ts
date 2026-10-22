@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * Breakable tiles (docs/design/foundation.md §3.4, F2): damage to a wall
  * tile, and changes to the map's tiles kept in the state.
@@ -90,8 +91,14 @@ export function damageTile(ctx: SimContext, tx: number, ty: number, info: Damage
  * either way (sim/damage/owned-tiles.ts `TileOwner`).
  */
 function damageOwned(ctx: SimContext, own: OwnedTile, tx: number, ty: number, hp: number, info: DamageInfo): number {
-  const blow = own.profile ? resist(profileOf(own.profile), info) : info;
+  let blow = own.profile ? resist(profileOf(own.profile), info) : info;
   const owner = ownerHooks(ctx, own);
+  if (owner && ctx.hooks.entityDamage.size) {
+    const p = control(ctx, "entityDamage", { entityId: owner.e.id, kind: owner.e.kind, attackerId: blow.attackerId, source: blow.source, damage: blow.damage });
+    if (!p) return 0;
+    blow = { ...blow, damage: p.damage };
+  }
+  if (owner && blow.damage >= hp && ctx.hooks.entityDestroy.size && !control(ctx, "entityDestroy", { entityId: owner.e.id, kind: owner.e.kind, attackerId: blow.attackerId, source: blow.source })) blow = { ...blow, damage: Math.max(0, hp - 1) };
   const counts = !owner?.hooks.counts || owner.hooks.counts(ctx, owner.e, blow);
   const dealt = counts ? Math.min(hp, Math.max(0, blow.damage)) : 0;
   const left = hp - dealt;

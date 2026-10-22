@@ -1,3 +1,5 @@
+import { control } from "../../../sim/hooks/control";
+import { ammoChange, inventoryChange, moneyValue, scoreValue } from "../../../sim/hooks/control-values";
 /**
  * The soldiers' natives (src/script/guest/players.ts is their face): reading a soldier, setting what may be set, and
  * acting on one — each act through the sim's own functions (a blow is `applyDamage`'s, a death `killSoldier`'s and
@@ -114,11 +116,11 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         s.armour = clamp(Math.round(v), [0, 1000]);
         return true;
       case "money":
-        s.money = Math.max(0, Math.round(v));
+        s.money = moneyValue(ctx(), s, v, "script");
         return true;
       case "kills":
       case "deaths":
-        s[field] = Math.round(v);
+        s[field] = field === "kills" ? scoreValue(ctx(), -1, s.id, field, s[field], Math.round(v)) : Math.round(v);
         return true;
       case "aim":
         s.aim = v;
@@ -142,10 +144,9 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
   /** Take one `item` from `s` (the last of it: out of its hands too, the best thing it has raised). */
   const take = (s: Soldier, item: string): boolean => {
     const it = s.items.find((i) => i.def === item);
-    if (!it) return false;
+    if (!it || !inventoryChange(ctx(), s, item, it.uid, "take")) return false;
     if (it.count > 1) {
-      it.count--;
-      return true;
+      return ammoChange(ctx(), s.id, it, { count: it.count - 1 }, "take");
     }
     const inHand = s.hand === it.uid;
     unstow(s, it.uid);
@@ -188,26 +189,33 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         s.vy = 0;
         ctx().world.touch(s);
         return true;
+      case "rename": {
+        if (typeof a !== "string") return false;
+        const p = ctx().hooks.nameChange.size ? control(ctx(), "nameChange", { soldierId: s.id, from: s.name, to: a }) : { to: a };
+        if (!p) return false;
+        const name = p.to.replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, 32);
+        if (!name) return false;
+        s.name = name;
+        return true;
+      }
       case "give":
         if (!s.alive || typeof a !== "string" || !ITEMS.find(a) || !itemOffered(a, ctx().state.mode.id)) return false;
-        give(ctx(), s, a);
-        return true;
+        return give(ctx(), s, a) !== null;
       case "take":
         return typeof a === "string" && take(s, a);
       case "strip": {
         const keep = typeof a === "string" ? (JSON.parse(a) as unknown[]).filter((x): x is string => typeof x === "string" && ITEMS.find(x) !== undefined) : [];
+        if (!inventoryChange(ctx(), s, "", -1, "strip")) return false;
         resetLoadout(ctx().state, s, keep.map((item) => ({ item, count: 1 })));
         return true;
       }
       case "refill":
-        restock(s);
+        restock(s, ctx());
         return true;
       case "ammo": {
         const it = typeof a === "string" ? s.items.find((i) => i.def === a) : undefined;
         if (!it || !finite(b)) return false;
-        it.mag = clamp(Math.round(b), [0, AMMO_MOST]);
-        if (finite(c) && c >= 0) it.reserve = clamp(Math.round(c), [0, AMMO_MOST]);
-        return true;
+        return ammoChange(ctx(), s.id, it, { mag: clamp(Math.round(b), [0, AMMO_MOST]), reserve: finite(c) && c >= 0 ? clamp(Math.round(c), [0, AMMO_MOST]) : it.reserve }, "script");
       }
       case "freeze":
         return applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: finite(a) && a >= 0 ? a : FOREVER }) !== null;

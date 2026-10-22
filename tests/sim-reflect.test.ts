@@ -325,7 +325,7 @@ describe("a reflected round and the world", () => {
 describe("what flies and a plate that reflects", () => {
   /** A rocket of `owner`'s launched from (x, 4.5) due east at 60 m/s. */
   const rocket = (sim: Sim, owner: Soldier, x: number) =>
-    launchProjectile(sim, { def: RPG_ROCKET.id, item: "rpg7", owner: owner.id, team: owner.team, x, y: 4.5, z: AIM_HEIGHT, vx: 60, vy: 0, vz: 0, angle: 0, soldierId: owner.id });
+    launchProjectile(sim, { def: RPG_ROCKET.id, item: "rpg7", owner: owner.id, team: owner.team, x, y: 4.5, z: AIM_HEIGHT, vx: 60, vy: 0, vz: 0, angle: 0, soldierId: owner.id })!;
 
   test("a rocket that meets the ward is thrown back, mirrored, and goes off on what it meets next — its launcher's still", () => {
     const sim = sim0();

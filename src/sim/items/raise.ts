@@ -78,7 +78,7 @@ function raise(ctx: SimContext, s: Soldier, item: ItemInstance, def: ItemDef, ac
     return;
   }
   ctx.emit("use", { soldierId: s.id, item: def.id });
-  if (def.ammo) spendRound(ctx.state.rules, item);
+  if (def.ammo && !spendRound(ctx.state.rules, item, ctx, s.id)) return;
   s.sinceShot = 0;
   if (isPrediction(ctx)) return;
   // It gets up facing back along the way it fell: toward whoever felled it.

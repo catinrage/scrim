@@ -1,3 +1,4 @@
+import { control } from "../hooks/control";
 /**
  * The `door` entity kind (docs/plan M14): a door fills a one-tile doorway in a wall, where the map placed one
  * (`SPAWNERS` "door", sim/placements.ts), configured by its definition (DOORS, content/doors.ts).
@@ -95,6 +96,7 @@ function pickFor(_ctx: SimContext, s: Soldier, e: DoorEntity): HoldDef | null {
 /** The lock gave to the pick: unlocked, and it opens. */
 function picked(ctx: SimContext, s: Soldier, e: DoorEntity): void {
   if (e.locked) unlock(ctx, s, e);
+  if (e.locked) return;
   if (!e.open) openDoor(ctx, s, e);
 }
 
@@ -107,6 +109,7 @@ function useDoor(ctx: SimContext, s: Soldier, e: DoorEntity): void {
       return;
     }
     unlock(ctx, s, e);
+    if (e.locked) return;
   }
   if (e.open) shutDoor(ctx, s, e);
   else openDoor(ctx, s, e);
@@ -118,6 +121,7 @@ function say(ctx: SimContext, e: DoorEntity, by: number, what: string, loud: boo
 
 /** Its lock gives (keys, or a pick that has done its work): it stays unlocked. */
 function unlock(ctx: SimContext, s: Soldier, e: DoorEntity): void {
+  if (ctx.hooks.doorStateChange.size && !control(ctx, "doorStateChange", { entityId: e.id, soldierId: s.id, open: e.open, locked: false, reason: "unlock" })) return;
   e.locked = false;
   say(ctx, e, s.id, "unlock", false);
   makeNoise(ctx, { x: e.x, y: e.y, z: 1, reach: DOORS.get(e.def).noise.lock, by: s.id, source: e.def, sourceId: e.id });
@@ -125,6 +129,7 @@ function unlock(ctx: SimContext, s: Soldier, e: DoorEntity): void {
 
 /** `s` opens it: the doorway is clear from now, its leaf swinging; heard as far as `s` was loud. */
 export function openDoor(ctx: SimContext, s: Soldier, e: DoorEntity): void {
+  if (ctx.hooks.doorStateChange.size && !control(ctx, "doorStateChange", { entityId: e.id, soldierId: s.id, open: true, locked: e.locked, reason: "open" })) return;
   const def = DOORS.get(e.def);
   const shut = e.swing <= 0;
   e.open = true;
@@ -141,6 +146,7 @@ export function shutDoor(ctx: SimContext, s: Soldier, e: DoorEntity): void {
     say(ctx, e, s.id, "blocked", false);
     return;
   }
+  if (ctx.hooks.doorStateChange.size && !control(ctx, "doorStateChange", { entityId: e.id, soldierId: s.id, open: false, locked: e.locked, reason: "close" })) return;
   e.open = false;
   e.by = s.id;
   e.loud = movesLoudly(s);

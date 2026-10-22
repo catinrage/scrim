@@ -1,3 +1,5 @@
+import { control } from "../hooks/control";
+import { ITEMS } from "../content";
 /**
  * Channelled uses (docs/design/foundation.md §3.5 `busy`): what takes a
  * soldier's hands for a while before it happens — a bandage wrapped
@@ -54,6 +56,11 @@ export type ChannelBreak = "released" | "moved" | "hurt" | "slipped";
  * let go.
  */
 export function startChannel(ctx: SimContext, s: Soldier, what: string, it: ItemInstance | null, time: number, hold: number, breaks?: ChannelBreaks): void {
+  if (objectiveChannel(what, it?.def ?? "") && ctx.hooks.objectiveStart.size) {
+    const p = control(ctx, "objectiveStart", { soldierId: s.id, entityId: -1, objective: what === "deploy" ? "plant" : "defuse", duration: time });
+    if (!p) return;
+    time = Math.max(TICK_DT, p.duration);
+  }
   cancelReload(ctx, s);
   setScope(ctx, s, 0);
   // A burst under way ends, a charge is lost (a worn toggle while a gun is in hand).
@@ -84,7 +91,14 @@ export function stepChannel(ctx: SimContext, s: Soldier, cmd: Command): ChannelS
     cancelChannel(ctx, s, why);
     return null;
   }
-  b.left -= TICK_DT;
+  if ((ctx.hooks.objectiveProgress.size || ctx.hooks.objectiveComplete.size) && objectiveChannel(b.what, b.item)) {
+    const objective = b.what === "deploy" ? "plant" : "defuse";
+    const p = ctx.hooks.objectiveProgress.size ? control(ctx, "objectiveProgress", { soldierId: s.id, entityId: b.entity ?? -1, objective, from: b.total - b.left, to: Math.min(b.total, b.total - b.left + TICK_DT) }) : { to: b.total - b.left + TICK_DT };
+    if (!p) return RUNNING;
+    const next = ctx.hooks.objectiveProgress.size ? Math.max(0, b.total - Math.min(b.total, p.to)) : b.left - TICK_DT;
+    if (next <= 1e-9 && ctx.hooks.objectiveComplete.size && !control(ctx, "objectiveComplete", { soldierId: s.id, entityId: b.entity ?? -1, objective, team: s.team })) return RUNNING;
+    b.left = next;
+  } else b.left -= TICK_DT;
   if (b.left > 1e-9) return RUNNING;
   s.busy = null;
   ctx.emit("busy", { soldierId: s.id, what: b.what, item: b.item, state: "done", time: b.total });
@@ -121,4 +135,12 @@ export function completeChannel(ctx: SimContext, s: Soldier): void {
 /** A blow landed on `s` (sim/damage/damage.ts; not a status's own pulse): a channel that a blow breaks stops short. */
 export function hurtChannel(ctx: SimContext, s: Soldier): void {
   if (s.busy?.hurt) cancelChannel(ctx, s, "hurt");
+}
+
+/** Identify objective channels through the item registry rather than an item id. */
+function objectiveChannel(what: string, item: string): boolean {
+  if (what === "defuse-bomb") return true;
+  if (what !== "deploy") return false;
+  const def = ITEMS.find(item);
+  return [def?.fire, def?.alt].some(a => a?.kind === "deploy" && a.entity === "bomb");
 }

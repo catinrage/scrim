@@ -1,3 +1,5 @@
+import { refuseConnection } from "./script-connections";
+import { control } from "../sim/hooks/control";
 /**
  * A match's server (docs/plan principle 1, D1, D2): it owns the authoritative
  * sim — built by the match recipe (sim/recipe.ts) — and is the only thing
@@ -235,10 +237,12 @@ export class MatchServer {
     if (this.busy) throw new Error("MatchServer.connect while a tick is made or a state is sent: a client joins between two");
     // What happened before it joined is the others' to hear, not its.
     this.sync();
+    if (!this.playing && refuseConnection(this.sim, end, init)) return new Seat(-1, end, init);
     const seat = new Seat(this.nextSeat++, end, init);
     this.seats.add(seat);
     if (seat.watcher) this.sim.dispatch({ type: "watch", id: watcherId(seat.id), name: seat.name, team: seat.side });
     this.greet(seat, false);
+    if (!seat.waiting && !this.playing && this.sim.hooks.clientReady.size) control(this.sim, "clientReady", { seatId: seat.id, soldierId: seat.soldier, watching: seat.watcher });
     return seat;
   }
 
@@ -628,7 +632,7 @@ export class MatchServer {
       return acted.done;
     } else if (message.t === "clock") this.setClock(seat, message);
     else if (message.t === "echoed") this.latency?.answered(seat, message.key);
-    else if (message.t === "watch") return watchAs(seat, message, this.clockMs);
+    else if (message.t === "watch") return watchAs(seat, message, this.clockMs, this.playing ? undefined : this.sim);
     // Its team menu (server/team-change.ts): to watch, or to play for a side — not while a replay plays.
     else if (message.t === "team") return this.playing === null && this.people.change(seat, message.side, message.watch === true, this.clockMs);
     else if (message.t === "console") {
@@ -695,8 +699,6 @@ export class MatchServer {
   private own(seat: SeatView): Seat | null {
     return this.seats.has(seat as Seat) ? (seat as Seat) : null;
   }
-
-
 
   /**
    * The match again, from its first tick (the sim's `reset`: the same roster, rules and seed), on the host's own word
@@ -776,6 +778,7 @@ export class MatchServer {
   /** The match is over: every link is closed (`why`: what its clients are told), every listener on the sim let go (whoever subscribed). */
   close(why: Closing = GOODBYE): void {
     if (this.closed) return;
+    if (!this.playing && this.sim.hooks.serverStopping.size) control(this.sim, "serverStopping", { reason: why.reason });
     this.closed = true;
     this.off();
     this.sim.events.clear();

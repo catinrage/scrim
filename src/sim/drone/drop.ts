@@ -10,7 +10,7 @@ import { PROJECTILES } from "../content";
 import type { SimContext } from "../context";
 import type { GameMap } from "../game-map";
 import { bounceOf, predictArc, type ArcPrediction } from "../projectiles/motion-bounce";
-import { spawnProjectile } from "../projectiles/projectile";
+import { trySpawnProjectile as spawnProjectile } from "../projectiles/projectile";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { droneEvent } from "./drone";
@@ -47,7 +47,7 @@ export function dropStep(ctx: SimContext, e: DroneEntity, def: DroneDef, pilot: 
     spinRate: 3,
     angle: e.angle,
   });
-  droneEvent(ctx, e, "drop", pilot.id, p.id);
+  if (p) droneEvent(ctx, e, "drop", pilot.id, p.id);
 }
 
 /**
