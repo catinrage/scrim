@@ -14,17 +14,20 @@
  *   it, so only what the vehicles bring (and the tests' heavy body) sets one
  *   off;
  * - **beam** (the tripwire): a body crossing its laser — its circle over the
- *   beam's line, its band of heights round the beam's.
+ *   beam's line, its band of heights round the beam's. The laser stops at the
+ *   first body across it, of any side (`beamCut`): a friend standing in it
+ *   shields whoever is behind, and the client draws it to there.
  */
 import * as smath from "../../core/smath";
-import type { SimContext } from "../context";
+import type { SimContext, WorldRead } from "../context";
 import { carriedWeight } from "../items/weight";
 import { bodyTop } from "../stance";
+import type { KnownEntity, KnownSoldier } from "../known";
 import type { Soldier } from "../state";
 import { hostile, type Side } from "../teams/teams";
 import { LAYER, type BodyShape, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
-import { obb, obbNearest, rayObb, type Obb } from "../world/obb";
+import { obb, obbNearest, rayObb } from "../world/obb";
 import type { BeamTrigger, MineEntity, MineTrigger, MineTriggerKind, ProximityTrigger, WeightTrigger } from "./types";
 
 /** A soldier's own mass (kg), before what it carries. */
@@ -52,10 +55,9 @@ const nearest = { x: 0, y: 0 };
 
 /**
  * The first body of the mine's enemies, soldiers first, for which `meets` says yes (its shape: a soldier's is its
- * circle and stance). A box (appended, Phase 8: a vehicle's hull) is met as its point nearest the mine, of radius 0 —
- * and `box` is handed on for a test along a line (a tripwire's beam).
+ * circle and stance). A box (appended, Phase 8: a vehicle's hull) is met as its point nearest the mine, of radius 0.
  */
-function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], meets: (x: number, y: number, r: number, z0: number, z1: number, body: Soldier | Entity, box?: Obb) => boolean): number {
+function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], meets: (x: number, y: number, r: number, z0: number, z1: number, body: Soldier | Entity) => boolean): number {
   const st = ctx.state;
   const side = sideOf(m);
   for (const id of found) {
@@ -75,7 +77,7 @@ function firstHostile(ctx: SimContext, m: MineEntity, found: readonly number[], 
       hull.hl = shape.r;
       hull.hw = shape.hw;
       obbNearest(hull, m.x, m.y, nearest);
-      if (meets(nearest.x, nearest.y, 0, shape.z0, shape.z1, e, hull)) return e.id;
+      if (meets(nearest.x, nearest.y, 0, shape.z0, shape.z1, e)) return e.id;
     } else if (meets(e.x, e.y, shape.r, shape.z0, shape.z1, e)) return e.id;
   }
   return -1;
@@ -93,22 +95,94 @@ const weight: Trigger<WeightTrigger> = (ctx, m, t) => {
   return firstHostile(ctx, m, found, (x, y, r, z0, _z1, body) => z0 <= m.z + ON_GROUND && smath.hypot(x - m.x, y - m.y) <= r && massOf(body) >= t.mass);
 };
 
-/** A body across the beam: its circle over the line from the lens to the beam's end, its band round the beam's height. */
+/** The first body across the beam (any side's: one in front shields what is behind) — set it off if it is an enemy. */
 const beam: Trigger<BeamTrigger> = (ctx, m) => {
-  if (m.beam <= 0) return -1;
-  const x1 = m.x + m.nx * m.beam;
-  const y1 = m.y + m.ny * m.beam;
-  const found = ctx.world.along(m.x, m.y, x1, y1, BODY_PAD, LAYER.Body, ids);
-  return firstHostile(ctx, m, found, (x, y, r, z0, z1, _body, box) => m.z >= z0 && m.z <= z1 && (box ? acrossBox(box, m.x, m.y, x1, y1) : crosses(m.x, m.y, x1, y1, x, y, r)));
+  const id = beamCut(ctx.world, m, cut).id;
+  if (id < 0) return -1;
+  const s = ctx.world.soldier(id);
+  const e = s ? undefined : ctx.world.get(id);
+  return hostile(ctx.state, sideOf(m), s ?? { id: e!.owner, team: e!.team }) ? id : -1;
 };
 
-const span = { enter: 0, exit: 0 };
+/** Where a tripwire's beam is cut: the body across it nearest its lens (id -1: none), and how far out (m; the whole beam when none). */
+export interface BeamCut {
+  id: number;
+  t: number;
+}
 
-/** Does the segment (ax, ay)–(bx, by) cross box `b` (a hull across a tripwire's beam)? */
-function acrossBox(b: Obb, ax: number, ay: number, bx: number, by: number): boolean {
-  const len = smath.hypot(bx - ax, by - ay);
-  if (len < 1e-9) return false;
-  return rayObb(b, ax, ay, (bx - ax) / len, (by - ay) / len, span) && span.enter <= len;
+/** What `beamCut` needs of a mine: where its lens is, which way its beam runs (a unit vector) and how far. */
+type BeamOf = Pick<MineEntity, "id" | "x" | "y" | "z" | "nx" | "ny" | "beam">;
+
+/** Where a body is met: (x, y) and facing as the store has it; the client moves them to where its picture has the body. */
+export type BodyPlace = { x: number; y: number; angle: number };
+
+const cut: BeamCut = { id: -1, t: 0 };
+const span = { enter: 0, exit: 0 };
+const place: BodyPlace = { x: 0, y: 0, angle: 0 };
+
+/**
+ * Where `m`'s beam stops short of its wall: at the first body across it — a living soldier (its circle) or an entity
+ * that is a body (its circle or box) — in its band of heights round the beam's, nearest the lens; on a tie a soldier
+ * first, in roster order, then entities in id order. `at` (a client's) moves each body to where it is drawn.
+ */
+export function beamCut(world: Pick<WorldRead, "along" | "get" | "soldier">, m: BeamOf, out: BeamCut, at?: (body: KnownSoldier | KnownEntity, place: BodyPlace) => void): BeamCut {
+  out.id = -1;
+  out.t = Math.max(0, m.beam);
+  if (m.beam <= 0) return out;
+  const found = world.along(m.x, m.y, m.x + m.nx * m.beam, m.y + m.ny * m.beam, BODY_PAD, LAYER.Body, ids);
+  let best = Infinity;
+  for (const id of found) {
+    const s = world.soldier(id);
+    if (!s || !s.alive || m.z < s.lift || m.z > s.lift + bodyTop(s)) continue;
+    placeAt(s, s.x, s.y, 0, at);
+    const t = circleEntry(m, place.x, place.y, s.radius);
+    if (t < best) {
+      best = t;
+      out.id = s.id;
+    }
+  }
+  for (const id of found) {
+    if (id === m.id || world.soldier(id)) continue;
+    const e = world.get(id);
+    if (!e) continue;
+    const shape: BodyShape | null | undefined = kindOf(e).body?.(e);
+    if (!shape || m.z < shape.z0 || m.z > shape.z1) continue;
+    placeAt(e, e.x, e.y, e.angle, at);
+    let t = Infinity;
+    if (shape.shape === "box") {
+      hull.x = place.x;
+      hull.y = place.y;
+      hull.angle = place.angle;
+      hull.hl = shape.r;
+      hull.hw = shape.hw;
+      if (rayObb(hull, m.x, m.y, m.nx, m.ny, span)) t = span.enter;
+    } else t = circleEntry(m, place.x, place.y, shape.r);
+    if (t < best) {
+      best = t;
+      out.id = e.id;
+    }
+  }
+  if (best > m.beam) out.id = -1;
+  else out.t = best;
+  return out;
+}
+
+function placeAt(body: KnownSoldier | KnownEntity, x: number, y: number, angle: number, at: ((body: KnownSoldier | KnownEntity, place: BodyPlace) => void) | undefined): void {
+  place.x = x;
+  place.y = y;
+  place.angle = angle;
+  at?.(body, place);
+}
+
+/** How far out along `m`'s beam (from its lens, never behind it) it enters the circle of radius `r` at (x, y); Infinity: it misses it. */
+function circleEntry(m: BeamOf, x: number, y: number, r: number): number {
+  const px = x - m.x;
+  const py = y - m.y;
+  const along = px * m.nx + py * m.ny;
+  const off2 = px * px + py * py - along * along;
+  if (off2 > r * r) return Infinity;
+  const half = Math.sqrt(r * r - off2);
+  return along + half < 0 ? Infinity : Math.max(0, along - half);
 }
 
 /** Does the segment (ax, ay)–(bx, by) pass within `r` of (x, y)? */

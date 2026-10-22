@@ -96,7 +96,7 @@ export function mineRenderer(): EntityRenderer<Known<MineEntity>> {
       place.shadow = wall ? 0 : 0.18 + 0.2 * Math.min(1, leap.lift);
       drawModel(out, cam, modelRow(look.model), place, wall ? ORDER.wall : ORDER.floor);
       if (!wall && (leap.t === 0 || m.fuse >= 0)) drawRing(ctx, m, look, ground, time);
-      if (def.trigger.kind === "beam" && m.armIn <= 0 && m.beam > 0) drawBeam(ctx, m, look, time);
+      if (def.trigger.kind === "beam" && m.armIn <= 0 && m.beam > 0) drawBeam(ctx, frame, m, look);
     },
     forget(id) {
       trips.delete(id);

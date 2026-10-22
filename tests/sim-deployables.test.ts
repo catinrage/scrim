@@ -13,7 +13,7 @@ import { ITEMS, MINES } from "../src/sim/content";
 import { MINE, mines, type MineEntity } from "../src/sim/deployables/mine";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { knows } from "../src/sim/deployables/spotting";
-import { massOf, SOLDIER_MASS } from "../src/sim/deployables/triggers";
+import { beamCut, massOf, SOLDIER_MASS } from "../src/sim/deployables/triggers";
 import { held } from "../src/sim/items/inventory";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
@@ -194,6 +194,28 @@ describe("the tripwire", () => {
     s.y = 5;
     addAt(sim, 9.9, 3, { team: 0, primary: null });
     expect(of(hold(sim, s.id, cmd(), 0.5), "mineTrip")).toHaveLength(0);
+  });
+
+  test("the beam stops at the first body in it: cut there, and a friend in front shields an enemy behind", () => {
+    const { sim, s, m } = rigged();
+    s.x = 30;
+    const friend = addAt(sim, 10, 6, { team: 0, primary: null });
+    expect(beamCut(sim.world, m, { id: -1, t: 0 })).toEqual({ id: friend.id, t: expect.closeTo(m.y - 6 - friend.radius, 9) });
+    const walker = enemy(sim, 10.1, 3);
+    expect(of(hold(sim, s.id, cmd(), 0.5), "mineTrip")).toHaveLength(0);
+    // The friend steps out: the beam runs on to the enemy, who sets it off.
+    friend.x = 13;
+    const cut = beamCut(sim.world, m, { id: -1, t: 0 });
+    expect(cut.id).toBe(walker.id);
+    // Where the beam (0.1 m beside its middle) enters its circle.
+    expect(cut.t).toBeCloseTo(m.y - 3 - Math.sqrt(walker.radius ** 2 - 0.01), 4);
+    expect(of(hold(sim, s.id, cmd(), 0.3), "mineTrip")[0]).toMatchObject({ entityId: m.id, by: walker.id });
+  });
+
+  test("nobody in it: the beam runs whole to the wall", () => {
+    const { sim, s, m } = rigged();
+    s.x = 30;
+    expect(beamCut(sim.world, m, { id: -1, t: 0 })).toEqual({ id: -1, t: m.beam });
   });
 });
 
