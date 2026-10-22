@@ -16,7 +16,7 @@ STORY: read the new game and kit, wait for the countdown, fight alongside seven 
 then receive the next card. Result announcements leave the arena visible.
 
 FIRST VIEWPORT: a card table at top center. The team tiles carry the series score and a diamond pip for each
-player standing; the clock is a small card on its end between them; under them lies the round's game as a bone
+player standing; the clock is a small card laid flat between them; under them lies the round's game as a bone
 playing card (corner index, name, arena), with the status and, before the fight, the rule on a pool of shade —
 no panel. Radar and weapon UI retain their normal corners.
 
