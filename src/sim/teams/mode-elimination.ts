@@ -49,6 +49,8 @@ export function elimination(over: Partial<RoundsMode> = {}): RoundsMode {
     id: "elimination",
     name: "Elimination",
     teams: SANDBOX_TEAMS,
+    // A map's bomb may be played in its live rounds (a script's game: Doghouse), as in Team Deathmatch.
+    bombs: true,
     // The dead watch their team.
     rules: { spectate: SPECTATE.Team },
     options,

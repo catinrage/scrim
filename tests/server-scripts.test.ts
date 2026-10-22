@@ -86,7 +86,7 @@ describe("a server's scripts", () => {
   test("a scripted-only map can restart through changelevel while its server hosts the game script", async () => {
     const root = folder();
     copyFileSync(join(EXAMPLES, "doghouse.ts"), join(root, "addons", "doghouse.ts"));
-    const s = await server(root, ["doghouse.ts"], { mode: "tdm", map: "doghouse", bots: "2v2" });
+    const s = await server(root, ["doghouse.ts"], { mode: "elimination", map: "doghouse", bots: "2v2" });
     try {
       await s.host.ready();
       const before = s.sim();

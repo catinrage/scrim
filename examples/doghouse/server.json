@@ -1,13 +1,13 @@
 {
   "name": "Scrim · Doghouse",
   "port": 4478,
-  "mode": "tdm",
+  "mode": "elimination",
   "map": "doghouse",
   "bots": "8v8",
   "maxPlayers": 16,
   "difficulty": "normal",
   "time": 15,
   "weather": "clear",
-  "modeOptions": { "scoreLimit": 0, "timeLimit": 0, "intermission": 4 },
+  "modeOptions": { "scoreLimit": 0, "rounds": 0, "freezeTime": 0.5, "roundTime": 0, "overTime": 4 },
   "scripts": ["examples/scripts/doghouse.ts"]
 }

@@ -1,8 +1,8 @@
 /**
  * The HUD of a game of rounds (Elimination, sim/teams/mode-elimination.ts; the base Wildcard's is built on): what the
  * generic mode bar says of it (client/looks/mode-huds.ts `ModeHudModel`) — the round and its phase in the caption, a
- * tile a team with the rounds it has won and how many of it are alive, the phase's clock between them — and the
- * banner at the match's end.
+ * tile a team with the rounds it has won and how many of it are alive, the phase's clock between them — a round's
+ * result announced over the arena, and the banner at the match's end.
  *
  * Reads the sim's match (sim/rounds/state.ts `roundsOf`) and the roster (everyone's public row: who lives is
  * everyone's to know), never a body.
@@ -82,7 +82,21 @@ export function roundsHud(v: ModeView, localId: number, title = "Elimination"): 
   const me = v.soldiers.find((s) => s.id === localId);
   const scores = roundScores(v, localId);
   let banner: ModeBanner | null = null;
-  if (st.phase === ROUND_PHASE.End) {
+  if (st.phase === ROUND_PHASE.Over) {
+    // The round's end: who took it, over the arena, and the next round's countdown — no results card.
+    const won = st.winner >= 0 && st.winner < v.teams.length;
+    banner = {
+      eyebrow: `Round ${st.round}`,
+      title: won ? `${teamDef(v, st.winner).name} win` : "Round drawn",
+      color: won ? teamCss(v, st.winner) : null,
+      outcome: !won ? "draw" : me?.team === st.winner ? "win" : "loss",
+      detail: `Next round in ${Math.ceil(roundLeft(v.time, st))} s`,
+      next: null,
+      podium: [],
+      sound: won ? teamLook(v, st.winner)?.victory : undefined,
+      look: "announcement",
+    };
+  } else if (st.phase === ROUND_PHASE.End) {
     const won = st.champion >= 0 && st.champion < v.teams.length;
     banner = {
       eyebrow: "Match over",

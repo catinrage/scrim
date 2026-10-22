@@ -9,7 +9,7 @@ import { BUTTON } from "../src/sim/command";
 import { createMatch } from "../src/sim/recipe";
 import { playReplay, ReplayRecorder, type ReplayRecipe } from "../src/sim/replay";
 import { ScriptHost } from "../src/script/host/host";
-import { matchOf } from "../src/sim/teams/match";
+import { roundsOf } from "../src/sim/rounds/state";
 import { roomFor } from "../src/sim/respawn";
 import { isFrozen, respawnDelayOf } from "../src/sim/teams/modes";
 import { resolveWatch, newWatching, NO_ASK } from "../src/sim/perception/watch";
@@ -19,7 +19,7 @@ import { ITEMS } from "../src/sim/content";
 import { TILE_FLAG } from "../src/sim/map-types";
 import { example, hostOn, hostedMatch, NONE, run, source } from "./script-host-fixtures";
 
-const RECIPE: ReplayRecipe = { mode: "tdm", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0, intermission: 1 } } };
+const RECIPE: ReplayRecipe = { mode: "elimination", map: "doghouse", bots: [2, 2], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, rounds: 0, freezeTime: 0.5, roundTime: 0, overTime: 1 } } };
 const CONTROL = source("test-control", `import { command, player, players } from "scrim";
   command("test.kill", (_who, ids) => { for (const id of ids) { const p = player(Number(id)); if (p) p.damage(10000); } });
   command("test.arm", (_who, [id, gun, mag, reserve]) => { const p = player(Number(id)); if (p) { p.give(gun); p.ammo(gun, Number(mag), Number(reserve)); } });
@@ -89,7 +89,7 @@ describe("Doghouse", () => {
       run(h.sim, 1);
       const final = carriedWeapons(survivor);
       run(h.sim, 56);
-      expect(dataOf(h.sim).round).toBe(2);
+      expect(roundsOf(h.sim.state)?.round).toBe(2);
       expect(carriedWeapons(survivor)).toEqual(final);
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
@@ -107,7 +107,7 @@ describe("Doghouse", () => {
       h.host.runCommand("test.kill", h.sim.state.soldiers.filter((s) => s.team === 1 && !s.summon).map((s) => String(s.id)));
       run(h.sim, 2);
       expect(skeleton.alive).toBe(true);
-      expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
+      expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
   });
@@ -153,8 +153,8 @@ describe("Doghouse", () => {
   test("the preset has a four-second break; all 32 players get distinct cells among 96 item draws", async () => {
     const preset = await Bun.file(`${import.meta.dir}/../examples/doghouse/server.json`).json();
     expect(configOf(preset).errors).toEqual([]);
-    expect(preset.modeOptions.intermission).toBe(4);
-    expect(configOf({ ...preset, scripts: [] }).errors).toContain('map: Team Deathmatch is not played on "doghouse"');
+    expect(preset.modeOptions).toMatchObject({ freezeTime: 0.5, overTime: 4 });
+    expect(configOf({ ...preset, scripts: [] }).errors).toContain('map: Elimination is not played on "doghouse"');
     const h = await hostedMatch({ ...RECIPE, bots: [16, 16] }, [example("doghouse.ts")]);
     try {
       const cells = cellsOf(h.sim);
@@ -214,11 +214,11 @@ describe("Doghouse", () => {
       const victims = h.sim.state.soldiers.filter((s) => s.team === 1);
       expect(h.host.runCommand("test.kill", victims.map((s) => String(s.id)))).toBe(true);
       step(2);
-      expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0, endedBy: "script" });
+      expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0, reason: "eliminated" });
       expect(victims.every((s) => !s.alive && s.respawnTimer < 0)).toBe(true);
-      expect(dataOf(h.sim)["wins:0"]).toBe(1);
+      expect(h.sim.state.teams[0]!.score).toBe(1);
       step(65);
-      expect(dataOf(h.sim).round).toBe(2);
+      expect(roundsOf(h.sim.state)?.round).toBe(2);
       expect(h.sim.state.soldiers.every((s) => s.alive)).toBe(true);
       expect(cellsOf(h.sim).map((c) => c.weapon)).not.toEqual(oldGuns);
       step(100);
@@ -240,7 +240,7 @@ describe("Doghouse", () => {
       expect(h.sim.soldier(id)!.alive).toBe(true);
       h.host.runCommand("test.kill", h.sim.state.soldiers.filter((s) => s.team === 1 && s.id !== id).map((s) => String(s.id)));
       run(h.sim, 2);
-      expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
+      expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
       run(h.sim, 65);
       expect(peopleOf(h.sim)[String(id)]!.stage).toBe("cell");
       expect(h.sim.soldier(id)!.items.map((i) => i.def)).toEqual(baseKit(1));
@@ -261,7 +261,7 @@ describe("Doghouse", () => {
       const dead = h.sim.state.soldiers.filter((s) => s.team === 1);
       h.host.runCommand("test.kill", dead.map((s) => String(s.id)));
       run(h.sim, 67);
-      expect(dataOf(h.sim).round).toBe(2);
+      expect(roundsOf(h.sim.state)?.round).toBe(2);
       expect(peopleOf(h.sim)[String(survivor.id)]!.stage).toBe("cell");
       expect(guns()).toEqual(before);
       for (const s of dead) expect(s.items.map(i => i.def)).toEqual(baseKit(s.team));
@@ -285,7 +285,7 @@ describe("Doghouse", () => {
       expect(sim.state.soldiers.every((s) => s.items.some((i) => i.def !== "knife"))).toBe(true);
       h.host.runCommand("test.kill_all", []);
       run(sim, 1);
-      expect(matchOf(sim.state)).toMatchObject({ phase: "over", winner: -1 });
+      expect(roundsOf(sim.state)).toMatchObject({ phase: "over", winner: -1 });
       const s = sim.state.soldiers[0]!;
       sim.step(new Map([[s.id, { moveX: 0, moveY: 0, aimAngle: 0, aimDist: 0, buttons: BUTTON.Respawn, slot: -1 }]]));
       expect(s.alive).toBe(false);

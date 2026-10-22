@@ -6,7 +6,7 @@ import { createMatch } from "../src/sim/recipe";
 import { example, hostOn, run } from "./script-host-fixtures";
 
 async function scene() {
-  const { sim } = createMatch({ mode: "tdm", map: DOGHOUSE, bots: [1, 1], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, timeLimit: 0 } } });
+  const { sim } = createMatch({ mode: "elimination", map: DOGHOUSE, bots: [1, 1], seed: 0xd096, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 0, rounds: 0, freezeTime: 0.5, roundTime: 0 } } });
   for (const s of sim.state.soldiers) s.isBot = false;
   const h = await hostOn(sim, [example("doghouse.ts")]);
   const bag = sim.state.scripts!.bags.doghouse!;
