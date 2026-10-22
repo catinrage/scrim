@@ -6,6 +6,7 @@
 import { audio, centerPrint, command, defineRule, dice, effects, every, hook, items, match, math, on, player, players, rules, say, show, store, tick, timer, world, type Player } from "scrim";
 import { CARDS, type Card } from "./catalogue";
 import { botDirector, botControl } from "./bots";
+import { GAME_KEYS, GAMES, PLAYER_KEYS, sendHome, type Game, type Table } from "./games";
 
 const map = world.map();
 if (match.mode !== "wildcard" || CARDS.some(c => !map.regions.some(r => r.name === `Wildcard:${c.id}`))) throw new Error("Wildcard needs its mode and The Circuit (wildcard) map.");
@@ -22,12 +23,18 @@ const kits = new Map(CARDS.map(c => {
   });
   return [c.id, preferred ? [preferred] : c.kit] as const;
 }));
-/** Every game's kit, and a knife with it: everyone always carries one (given first, so the game's own weapon is raised). */
-const kit = (c: Card) => { const k = kits.get(c.id) ?? c.kit; return k.includes("knife") ? k : ["knife", ...k]; };
+/** Every game's kit (a game of its own rules may choose it: Roulette's wheel), and a knife with it: everyone always
+ * carries one (given first, so the game's own weapon is raised). */
+const kit = (c: Card) => {
+  const k = (c === card() ? game().kit?.() : undefined) ?? kits.get(c.id) ?? c.kit;
+  return k.includes("knife") ? k : ["knife", ...k];
+};
 export const roster = () => players.all().filter(p => !p.isSummon);
 const phase = () => String(store.get("phase") ?? "prepare");
 const round = () => match.round;
 const card = (): Card => CARDS.find(c => c.id === store.get("card")) ?? CARDS[0]!;
+/** The rules of the game in play beyond its kit (games.ts; none for most). */
+const game = (): Game => GAMES[card().id] ?? {};
 const entered = (p: Player) => p.data.get("round") === round() && p.data.get("waiting") !== true;
 const living = () => roster().filter(p => p.alive && entered(p));
 const fighting = () => phase() === "live" || phase() === "overtime";
@@ -47,19 +54,49 @@ function select(): Card {
   return CARDS.find(c => c.id === id)!;
 }
 
+/** The map's regions by name, looked up once (a game asks for its arena many times a second). */
+const regions = new Map(map.regions.map(r => [r.name, r] as const));
+const arenaOf = (c: Card) => regions.get(`Wildcard:${c.id}`)!;
+/** Where pad `pad` of `team`'s bay is in the game in play. */
+function padAt(team: number, pad: number) {
+  const region = regions.get(`Wildcard:${card().id}:${team}`)!;
+  return { x: region.x + (pad % 2 === 0 ? -.8 : .8), y: region.y + (Math.floor(pad / 2) - 1.5) * 3 };
+}
+
 function seat(p: Player): void {
-  const c = card(), region = map.regions.find(r => r.name === `Wildcard:${c.id}:${p.team}`)!;
+  const c = card();
   const used = new Set(players.ofTeam(p.team).filter(q => !q.is(p) && entered(q)).map(q => q.data.get("pad")));
   const pad = Array.from({ length: 8 }, (_, i) => i).find(i => !used.has(i));
   if (pad === undefined) { p.data.set("waiting", true); p.freeze(); return; }
   p.data.set("round", round()); p.data.set("waiting", false); p.data.set("pad", pad);
+  const radius = p.data.get("radius");
+  if (typeof radius === "number") { p.resize(radius); p.data.set("radius", undefined); }
   p.strip(); p.tune({ hpMax: c.hp, speed: c.speed, reload: c.reload ?? 1, draw: .65, dealt: 1, taken: 1, hide: null, stealth: null });
   p.hp = c.hp; p.armour = 0; p.protection = 0;
   for (const item of kit(c)) if (!p.give(item)) throw new Error(`Cannot equip ${item} for ${p.name}.`);
-  p.teleport(region.x + (pad % 2 === 0 ? -.8 : .8), region.y + (Math.floor(pad / 2) - 1.5) * 3);
+  const at = padAt(p.team, pad); p.teleport(at.x, at.y);
   p.aim = p.team === 0 ? 0 : Math.PI;
   p.freeze();
   effects.emit("ring", { x: p.x, y: p.y, scale: .7 });
+  game().seated?.(table, p);
+}
+
+/** What the game in play may ask of the round (games.ts `Table`). */
+const table: Table = {
+  get card() { return card(); },
+  get arena() { const r = arenaOf(card()); return { x: r.x, y: r.y }; },
+  living: () => living(),
+  entered: p => entered(p),
+  finish: (winner, why) => finish(winner, why),
+  teamName: team => teamName(team),
+  padOf: p => padAt(p.team, Number(p.data.get("pad") ?? 0)),
+};
+
+/** The match rules every game plays by, and a game's own over them (card `rules`). */
+const BASE_RULES = { infiniteAmmo: true, noReloads: false, friendlyFire: false, building: false, armour: false,
+  fogOfWar: false, spectate: 0, freeCamera: true, botsScavenge: false, vehicles: false, tools: false, regen: false };
+function applyRules(c: Card): void {
+  for (const [key, value] of Object.entries({ ...BASE_RULES, ...c.rules })) if (rules.get(key) !== value) rules.set(key, value);
 }
 
 /**
@@ -71,18 +108,24 @@ show("deal", "public");
 show("waiting", "owner");
 function publish(): void {
   const c = card(), at = phase() === "overtime" ? Number(store.get("overtime")) + 30 * 64 : Number(store.get("deadline"));
-  store.set("deal", { index: CARDS.indexOf(c), name: c.name, arena: c.arena, rule: c.detail, phase: phase(), ends: at / 64, result: String(store.get("result") ?? "") });
+  const note = fighting() ? game().note?.(table) ?? "" : "";
+  store.set("deal", { index: CARDS.indexOf(c), name: c.name, arena: c.arena, rule: c.detail, phase: phase(), ends: at / 64, result: String(store.get("result") ?? ""), note });
 }
 
 /** A round's freeze began (the mode reset the world and brought everyone back): deal its game and seat everyone. */
 function begin(): void {
+  // The last game's keeping goes, and everyone a game turned goes back to its own side, before the next is dealt.
+  for (const key of GAME_KEYS) store.set(key, undefined);
+  sendHome();
+  for (const p of roster()) for (const key of PLAYER_KEYS) if (key !== "radius") p.data.set(key, undefined);
   const c = select();
-  store.set("card", c.id); store.set("phase", "prepare");
+  store.set("card", c.id); store.set("phase", "prepare"); applyRules(c);
   store.set("deadline", tick() + Math.round(ready.value * 64)); store.set("countdown", -1);
   match.setTimeOfDay(c.hour, .4);
   for (const p of roster()) { p.data.set("round", 0); p.data.set("steer", undefined); }
   for (const p of roster().filter(p => p.alive)) seat(p);
   say(`Round ${round()}: ${c.name} at ${c.arena}. ${c.detail}`);
+  game().deal?.(table);
   publish();
 }
 
@@ -91,7 +134,8 @@ function start(): void {
   store.set("phase", "live"); store.set("deadline", tick() + Math.round(card().seconds * duration.value * 64));
   match.startRound();
   for (const p of living()) { p.unfreeze(); p.protection = 0; audio.play("toggle", { x: p.x, y: p.y, to: p.id, volume: .45 }); }
-  centerPrint(`${card().name} · FIGHT`); publish();
+  centerPrint(`${card().name} · FIGHT`);
+  game().start?.(table); publish();
 }
 
 /** End the live round (the mode counts it): `winner` takes it, -1 draws it. A round in its freeze goes live first. */
@@ -110,8 +154,7 @@ function over(winner: number): void {
   publish();
 }
 
-for (const [key, value] of Object.entries({ infiniteAmmo: true, noReloads: false, friendlyFire: false, building: false, armour: false,
-  fogOfWar: false, spectate: 0, freeCamera: true, botsScavenge: false, vehicles: false, tools: false, regen: false })) rules.set(key, value);
+for (const [key, value] of Object.entries(BASE_RULES)) rules.set(key, value);
 // The freeze lasts until the countdown says go (`start`); the dead stay down until the next round by the mode's own rule.
 hook("beforeRoundPhase", p => p.from === "freeze" && phase() !== "live" ? null : undefined);
 hook("beforeSpawnFinalize", () => ({ kit: kit(card()), protection: 0 }));
@@ -119,7 +162,8 @@ hook("beforeFire", p => !fighting() || !player(p.soldierId) || !entered(player(p
 hook("beforeDamage", e => {
   const p = player(e.targetId);
   if (!fighting() || p && !entered(p)) return null;
-  if (card().oneShot && e.source === "deagle") return { damage: 1000 };
+  if (game().damage?.(table, e) === null) return null;
+  if (card().oneShot && kit(card()).includes(e.source) && e.source !== "knife") return { damage: 1000 };
 });
 hook("beforePickup", () => null);
 hook("beforeDrop", () => null);
@@ -137,6 +181,10 @@ on("spawn", e => {
   if (fighting()) { p.data.set("waiting", true); p.freeze(); p.centerPrint("Wildcard · You play next round"); }
   else if (phase() !== "over") { seat(p); publish(); }
 });
+// A game's own rules hear the fight's blows, deaths and shots (games.ts).
+on("hit", e => { if (fighting()) game().hit?.(table, e); });
+on("death", e => { if (fighting()) game().death?.(table, e); });
+on("shot", e => { if (fighting()) game().shot?.(table, e); });
 on("round", e => { if (e.what === "freeze") begin(); else if (e.what === "won") over(e.team); });
 
 timer("director", () => {
@@ -153,9 +201,12 @@ timer("director", () => {
       for (const p of roster().filter(p => !p.isBot)) audio.play("scope", { x: p.x, y: p.y, to: p.id, volume: .3 });
     }
   } else {
-    const arena = map.regions.find(r => r.name === `Wildcard:${card().id}`)!;
+    const arena = arenaOf(card());
     const safeRadius = phase() === "overtime" ? Math.max(2.5, 19 - (tick() - Number(store.get("overtime"))) / 64 * .65) : undefined;
-    botDirector(card(), alive, arena.x, arena.y, safeRadius);
+    game().tick?.(table);
+    if (match.phase !== "live") { publish(); return; }
+    const plan = game().intent;
+    botDirector(card(), living(), arena.x, arena.y, safeRadius, plan && ((p, enemies) => plan(table, p, enemies)));
     if (tick() >= Number(store.get("deadline"))) {
       if (phase() === "live") {
         store.set("phase", "overtime"); store.set("overtime", tick());

@@ -1,14 +1,15 @@
 /** Symmetric gameplay geometry with a different material language and silhouette for each stage. */
 import { rect, type MapBuilder } from "./builder";
 import { TILE_FLAG, type FloorName, type WallName } from "../sim/map-types";
+import { buildMoreStage, MORE_LABELS, MORE_PALETTES } from "./wildcard-stages-more";
 
 const PALETTES: readonly [FloorName, WallName, FloorName][] = [
   ["concrete", "metal", "asphalt"], ["stone", "plaster", "grass"], ["metal", "concrete", "brick"],
   ["paving", "sandstone", "stone"], ["asphalt", "metal", "concrete"], ["concrete", "crate", "metal"],
   ["gravel", "concrete", "metal"], ["planks", "crate", "mud"], ["brick", "metal", "metal"],
-  ["metal", "concrete", "paving"], ["stone", "metal", "metal"], ["asphalt", "sandbag", "concrete"],
+  ["metal", "concrete", "paving"], ["stone", "metal", "metal"], ["asphalt", "sandbag", "concrete"], ...MORE_PALETTES,
 ];
-const LABELS = ["DEMOLITION", "COURTYARD", "REFINERY", "OLD MINT", "LAUNCH", "FREIGHT", "SWITCHYARD", "TIMBER", "BOILERS", "INDUCTION", "PHOTON", "CHECKPOINT"];
+const LABELS = ["DEMOLITION", "COURTYARD", "REFINERY", "OLD MINT", "LAUNCH", "FREIGHT", "SWITCHYARD", "TIMBER", "BOILERS", "INDUCTION", "PHOTON", "CHECKPOINT", ...MORE_LABELS];
 
 export function buildStage(b: MapBuilder, index: number, x: number, y: number): void {
   const [floor, wall, accent] = PALETTES[index]!;
@@ -82,12 +83,12 @@ export function buildStage(b: MapBuilder, index: number, x: number, y: number): 
     // Opposed practical lights reveal the crossing and the edges of cover without washing out the night.
     prop("floodlight", 8, 14.5, { rot: 0, scale: .75 });
     prop("floodlight", 27, 14.5, { rot: Math.PI, scale: .75 });
-  } else { // A checkpoint: barriers must be flanked; the middle is a marked road.
+  } else if (index === 11) { // A checkpoint: barriers must be flanked; the middle is a marked road.
     b.paint(box(6, 11, 23, 7), "concrete"); b.flag(box(7, 14, 21, 1), TILE_FLAG.Lane);
     for (const dx of [11, 21]) for (const dy of [7, 18]) block(dx, dy, 3, 4, true);
     for (const dx of [16, 18]) block(dx, 5, 1, 4);
     for (const dx of [16, 18]) block(dx, 20, 1, 4);
-  }
+  } else buildMoreStage(b, index, x, y);
   // Authored edge detail never crowds the routes or the team deployment pads.
   for (const dx of [7, 27]) for (const dy of [2.5, 26.5]) {
     prop("bulkhead", dx, dy, { rot: dy < 10 ? Math.PI / 2 : -Math.PI / 2, scale: .8 });

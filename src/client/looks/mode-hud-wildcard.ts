@@ -24,6 +24,8 @@ export interface WildcardDeal {
   readonly phase: string;
   /** When the phase's clock runs out (match seconds). */
   readonly ends: number;
+  /** What the game in play keeps count of while it is fought (a hill's hold, the Kingpins, the wheel's next spin), or "". */
+  readonly note?: string;
 }
 
 const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
@@ -61,7 +63,7 @@ export function dealCard(v: ModeView, localId: number, deal: WildcardDeal): Mode
         ? ["Waiting for both teams", "calm"]
         : deal.phase === "prepare"
           ? ["Get ready", "calm"]
-          : ["", "calm"];
+          : [typeof deal.note === "string" ? deal.note : "", "calm"];
   return { rank: RANKS[i % RANKS.length]!, suit, red: suit === "♥" || suit === "♦", name: deal.name, place: deal.arena, rule: reading ? deal.rule : "", status, tone };
 }
 
