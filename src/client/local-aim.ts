@@ -32,6 +32,8 @@ export interface AimHost {
   readonly input: InputSource;
   readonly interp: Interpolator;
   readonly localId: number;
+  /** Menus and panels hold gameplay aim; absent: controls are live. */
+  readonly controlsLive?: boolean;
   /** Debug: aim at this world point instead of the cursor. */
   readonly aimOverride: Point | null;
   aspect(): number;
@@ -70,12 +72,13 @@ export class LocalAim {
     const { input, camera } = host;
     const soldier = ownSoldier(host.sim, host.localId);
     const forced = host.aimOverride;
+    const live = host.controlsLive !== false;
     let fromCursor = false;
     this.air = null;
     if (forced) {
       this.point.x = forced.x;
       this.point.y = forced.y;
-    } else if (input.mouseInside) {
+    } else if (live && input.mouseInside) {
       // A gun aims at chest height under the cursor, a grenade at the floor (it lands there): client/aim.ts.
       // What it aims with: the gun it mans (a mortar aims at the floor), else what it holds (client/mounts.ts).
       const height = cursorAimHeight(soldier ? aimedItem(host.sim, soldier) : null);
@@ -87,7 +90,7 @@ export class LocalAim {
       this.point.y = air ? air.y : p.y;
       fromCursor = true;
     } else {
-      const stick = input.aimStick();
+      const stick = live ? input.aimStick() : null;
       if (stick) {
         this.offset.x = stick.x * STICK_AIM_RANGE;
         this.offset.y = stick.y * STICK_AIM_RANGE;

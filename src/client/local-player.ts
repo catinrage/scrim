@@ -135,7 +135,7 @@ export class LocalPlayer {
       const dy = this.aiming.point.y - me.y;
       // A gun with the cursor on a mine the player can see: aimed down at it (client/aim-deployed.ts).
       const input = game.input;
-      const onScreen = input.mouseInside && !game.aimOverride;
+      const onScreen = game.controlsLive !== false && input.mouseInside && !game.aimOverride;
       const mine = onScreen ? aimAtMine(game, game.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, game.aspect()) : null;
       // … or on a lamp's head, or a site lower than a chest: up or down at it (client/build/aim.ts).
       const low = mine ?? (onScreen ? aimAtBuilding(game, game.camera, me, input.mouseX / input.viewWidth, input.mouseY / input.viewHeight, game.aspect()) : null);
