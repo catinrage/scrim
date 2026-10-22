@@ -6,6 +6,7 @@ import {MAX_SALVAGE} from "./balance";
 export interface Mob {id:number;kind:string;at:number;x:number;y:number;moved:number;fuse:number;ability:number;parent?:number}
 export interface Operative{id:number;owner:number;name:string;order:"follow"|"regroup"|"hold"|"defend";x:number;y:number;healing:number;armourCarry:number;lastPassive:number;lastSupply:number}
 export interface Survivor {
+ devGod?:boolean;
  owner:number;balance:number;earned:number;kills:number;ready:boolean;waiting:boolean;
  levels:Record<string,number>;talents:Record<string,number>;points:number;effects:Bonuses;revivesUsed:number;revivePending:boolean;
  serial:number;notice:NonNullable<GameScreen["notice"]>;cue:NonNullable<GameScreen["cue"]>;

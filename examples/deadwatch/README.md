@@ -103,6 +103,17 @@ There is no mid-wave respawn or suicide escape. After a solo death or squad wipe
 
 ## Authoring
 
+For testing, the server operator can opt into **Deadwatch dev mode** with `deadwatch.dev on` in the server console, or `rcon deadwatch.dev on` after authenticating in the game console. It defaults to off; joining with the development client alone cannot enable another server's cheats. Players can then use these lines in the game console (or omit `say` in chat):
+
+```text
+say !dwdev salvage 100000
+say !dwdev insight 100
+say !dwdev god on
+say !dwdev god off
+```
+
+Grants add to your own wallet/insight, keep normal talent prerequisites and prices, and are capped at 999,999 salvage / 1,000,000 insight. They do not count as earned salvage or affect anyone else's build. Invincibility also restores health when enabled; `!dwdev god` toggles it. A new run resets all grants and invincibility. `deadwatch.dev off` immediately removes cheat invincibility; enabling the mode again does not restore it. Ordinary players cannot enable dev mode or target another survivor with a cheat. No ammunition rules change.
+
 `game.ts` is the director. `balance.ts` and `catalogue.ts` tune waves and equipment; `talents.ts` and `upgrades.ts` author both graphs. `progression.ts`, `combat.ts`, `infected.ts`, `presentation.ts` and `run-state.ts` keep mechanics, UI data and state separate. The shared plain-data bestiary is `../../src/sim/content/deadwatch-roster.ts`; core actor registries and the script use it together. Geometry is in `../../src/maps/quarantine*.ts`.
 
 Run `bun tools/custom-games.ts` after script edits, and `bun tools/script-api.ts` after SDK changes. `bun run typecheck` also checks this game's sources. The tests cover spending, prerequisites, rank caps, actual firing and procs, fatal-hit recovery, specialised infected, accessible routes, deterministic snapshots and embedded-script replay. Existing ElevenLabs audio and radio mastering provenance remain in `../../assets/sounds/deadwatch/manifest.json`.
