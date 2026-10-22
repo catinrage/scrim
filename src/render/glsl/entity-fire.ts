@@ -15,9 +15,11 @@
  *  - smoke: a soft dark crown of soot over the tips, lit by the sky and the sun and, close over the flames, by them;
  *  - what stops the ray: a wall or a block (the tile height field), the body or the hull that burns.
  *
- * Steps are taken at fixed heights (no dither, no grain): where a step enters or leaves a tongue, the share of it
- * inside is found from the tongue's field at both ends (it is linear between them), so a tongue's surface is smooth
- * whatever the step; soot takes the mean of both ends.
+ * Flame is a glowing gas (emission and a little absorption: thin tongues show the ground through them and add up
+ * where they overlap, a thick heart reads solid), shaped by buoyant turbulence — two octaves of rising 3-D noise, the
+ * second warped by the first, and a fine one tearing the edges. Under a pool's flames its fuel burns (a rippling
+ * glow); on a burning hull, embers glow where the ray meets it. Each pixel starts its steps at its own offset
+ * (a hash, new each frame), so the fixed steps never cut the flames into terraces.
  *
  * The CPU side (client/fire-volume.ts) places the quad over the volume's projection and fills:
  *   uP[0] = base x, y; its ground (m); seed
@@ -44,7 +46,7 @@ import { WALL_CUT } from "./wall-cut";
 export const FIRE_MODES = { pool: 0, body: 1, box: 2, ball: 3 } as const;
 
 /** Steps down the ray through the volume at most (a fire's own count is in its uExtra[7].z). */
-export const FIRE_STEPS = 24;
+export const FIRE_STEPS = 32;
 
 export const FIRE_FS = /* glsl */ `${ENTITY_PRELUDE}
 ${WALL_CUT}
@@ -57,11 +59,15 @@ ${FIRE_RAMP}
 #define F_FLOOD_FROM ${FLOOD_EDGE.from.toFixed(4)}
 #define F_FLOOD_TO ${FLOOD_EDGE.to.toFixed(4)}
 #define F_WALLDIST ${WALLDIST_MAX.toFixed(1)}
-// Opacity of flame and of soot per metre at full density: a tongue is solid, soot a veil.
-#define FLAME_SIGMA 12.0
-// How far into a tongue (in its field) its edge softens to solid.
-#define FLAME_EDGE 0.11
-#define SOOT_SIGMA 1.5
+// Flame is a glowing gas: what it absorbs per metre at full density (a thin tongue shows the ground through it, a
+// thick heart reads solid), and what it gives off (a little over what it absorbs: a deep flame is as bright as its
+// colour, and the overlapping thin ones add up). A fireball's is thick.
+#define FLAME_ABSORB 7.0
+#define FLAME_EMIT 7.6
+#define BALL_SIGMA 11.0
+// How far into a tongue (in its field) its edge softens to its body.
+#define FLAME_EDGE 0.15
+#define SOOT_SIGMA 1.8
 
 /** 3-D value noise: 2-D value noise in layers along z, blended (each layer shifted its own way). */
 float fnoise3(vec3 p) {
@@ -113,12 +119,6 @@ vec2 gToWall = vec2(0.0);
 float gWallNear = 0.0;
 /** The flames' slow sway here (m per m of height): a tongue bends one way, then another. */
 vec2 gSway = vec2(0.0);
-
-/** ∫₀^F of a tongue's density over its field (smoothstep(0, FLAME_EDGE, f)), F ≥ 0. */
-float flameInt(float F) {
-  float x = F / FLAME_EDGE;
-  return F >= FLAME_EDGE ? F - 0.5 * FLAME_EDGE : FLAME_EDGE * x * x * x * (1.0 - 0.5 * x);
-}
 
 /**
  * The fire at p (x, y in the world; z over its ground): its tongues' field f (positive inside a tongue, its value
@@ -183,7 +183,7 @@ float fireAt(vec3 p, int mode, float t, out float f, out float T, out float soot
     vec2 o = b - c;
     float rho = length(o);
     float tip = top + H;
-    float env = mix(0.4, 0.12, smoothstep(top - 0.4, tip, p.z));
+    float env = mix(0.46, 0.16, smoothstep(top - 0.4, tip, p.z));
     if (rho > env || p.z < z0) return 0.0;
     float back = rho > 1e-3 ? dot(o / rho, uExtra[5].yz) : 0.0;
     float shoulders = 1.0 - smoothstep(0.0, 0.45, abs(p.z - (top - 0.32)));
@@ -192,7 +192,7 @@ float fireAt(vec3 p, int mode, float t, out float f, out float T, out float soot
     if (h > 1.6 || foot <= 0.002) return 0.0;
     // Tongues round it: where round the body (its angle) the clothes burn hardest this moment.
     float ang = atan(o.y, o.x);
-    root = vnoise(vec2(ang * 1.9 + t * 0.6, p.z * 1.1 - t * 0.9 + uP[0].w * 9.0)) * 0.75 + 0.15 * back + 0.25 * shoulders;
+    root = vnoise(vec2(ang * 1.9 + t * 0.6, p.z * 1.1 - t * 0.9 + uP[0].w * 9.0)) * 0.7 + 0.22 + 0.15 * back + 0.25 * shoulders;
     tall = 1.0;
   } else if (mode == F_BOX) {
     // A hull burning: big tongues rolling up out of its openings and along its edges (from lower down there: they
@@ -240,27 +240,40 @@ float fireAt(vec3 p, int mode, float t, out float f, out float T, out float soot
     sfl = fireFlood(b - lean * p.z * 1.5);
   }
   if (foot <= 0.002 || h > 1.6) return 0.0;
-  // Turbulence climbing through the flames (slightly warped), its features rising faster than they swirl, a finer
-  // octave tearing their edges: where it is strong a tongue reaches high; it must be stronger the higher it is, so a
-  // tongue narrows and its tip tears off.
-  // (Stretched upward: tall structures, changing slowly from one step to the next, so no step shows.)
-  vec3 q = vec3(b * grain + gWarp, (p.z - z0) * grain * 0.6 - t * grain * 0.8);
-  float fine = vnoise(q.xy * 2.9 + vec2(q.z * 0.6, 5.3));
-  float N = fnoise3(q) * 0.62 + fine * 0.38;
-  N = clamp((N - 0.5) * 1.75 + 0.5, 0.0, 1.0);
-  // Each root raises a tongue as tall as it burns hard (none where it does not: a gap); the turbulence tears its
-  // edges, more so the higher it is, and lifts flamelets off its tip.
-  float hr = smoothstep(0.3, 0.72, root) * tall;
-  f = hr - h + (N - 0.5) * (0.22 + 0.5 * h) - (1.0 - foot) * 0.9;
-  // Sharp: a tongue is a ragged, solid shape, the air beside it clear.
-  float dens = smoothstep(0.0, FLAME_EDGE, f);
-  // Graded along each tongue (seen from above, a leaning tongue shows its whole length): a yellow-white heart at its
-  // root, a saturated orange body, a deep red tip; streaked by the turbulence.
-  T = uP[2].y * (0.5 + 0.5 * smoothstep(0.0, 0.4, f)) * (1.0 - 0.45 * clamp(h, 0.0, 1.0)) + (N - 0.5) * 0.06;
-  // The soot off its tips: a soft dark shell over and round the upper flames, warm close over them.
-  soot = uP[2].z * foot * sfl * smoothstep(0.35, 0.75, h) * smoothstep(-0.45, -0.1, f) * (1.0 - smoothstep(-0.1, 0.04, f));
+  // Buoyant turbulence climbing through the flames: its features rise faster than they swirl (stretched upward:
+  // tongues, not lumps), a second octave warped by the first (the eddies a rising flame rolls up), a fine one
+  // tearing their edges into flamelets.
+  float zr = p.z - z0;
+  vec3 q = vec3(b * grain + gWarp, zr * grain * 0.55 - t * grain * 0.95);
+  float n1 = fnoise3(q);
+  vec3 q2 = q * vec3(2.07, 2.07, 1.6) + vec3(n1 * 1.4, -n1 * 1.1, -t * 1.7);
+  float n2 = fnoise3(q2);
+  float n3 = vnoise(q2.xy * 3.3 + vec2(q2.z * 0.45, 7.1));
+  float N = n1 * 0.52 + n2 * 0.3 + n3 * 0.18;
+  N = clamp((N - 0.5) * 1.9 + 0.5, 0.0, 1.0);
+  // Each root raises a tongue as tall as it burns hard; over all of its fuel a low sheet of flame (a pool's surface
+  // burns everywhere); the turbulence tears the tongue's edges, more so the higher it is, and lifts flamelets off.
+  float hr = smoothstep(0.22, 0.78, root) * tall;
+  float sheet = (1.0 - smoothstep(0.0, 0.16, h)) * 0.22;
+  f = max(hr - h, sheet - h * 0.6) + (N - 0.5) * (0.26 + 0.7 * h) - (1.0 - foot) * 0.9;
+  // Soft: a flame is a glowing gas, its edge a thinning glow; its thick heart is what reads solid.
+  float dens = smoothstep(-0.02, FLAME_EDGE, f) * (0.3 + 0.7 * smoothstep(0.0, 0.3, f)) * (0.3 + 1.3 * n3 * n3);
+  // Hottest deep in a tongue and low: a yellow-white heart, a saturated orange body, a deep red at the tips and in
+  // the torn flamelets; streaked by the turbulence.
+  float core = smoothstep(0.0, 0.42, f);
+  T = uP[2].y * (0.3 + 0.72 * core) * (1.0 - 0.55 * clamp(h, 0.0, 1.0)) + (n1 - 0.5) * 0.16 + (n2 - 0.5) * 0.2 + (n3 - 0.5) * 0.12;
+  // The soot off its tips: a billowing dark shell over and round the upper flames, warm close over them.
+  soot = uP[2].z * foot * sfl * smoothstep(0.3, 0.8, h) * smoothstep(-0.6, -0.12, f) * (1.0 - smoothstep(-0.12, 0.05, f)) * (0.35 + 1.3 * n2);
+  // And soot torn into the cooler upper flames: dark wisps through their tips (a fuel fire burns dirty).
+  soot += uP[2].z * dens * smoothstep(0.3, 0.7, h) * (1.0 - smoothstep(0.3, 0.5, T)) * 1.4;
   warm = 1.0 - smoothstep(0.6, 1.6, h);
   return dens;
+}
+
+/** A pool's fuel at ground point xy (0..1): where its surface burns, under the flames. */
+float fireBed(vec2 xy) {
+  float rim = length(xy - uP[0].xy) / uP[1].z + (gRim - 0.5) * 0.6;
+  return (1.0 - smoothstep(0.5, 0.95, rim)) * fireFlood(xy);
 }
 
 void main() {
@@ -311,66 +324,83 @@ void main() {
   }
   gSway = (vec2(vnoise(mid * 0.6 + vec2(t * 0.7, 1.3)), vnoise(mid * 0.6 + vec2(4.7, -t * 0.6))) - 0.5) * 0.3;
   int steps = int(uExtra[7].z + 0.5);
-  float dz = (zTop - zBot) / float(steps);
+  // The steps crowd toward the bottom of the march, where the flames are (its top is mostly their crown of soot); a
+  // ball's are even.
+  float span = zTop - zBot;
+  float crowd = mode == F_BALL ? 1.0 : 1.6;
+  // Each pixel's steps start at its own offset in the first stretch (a hash, new each frame): the steps' fixed heights
+  // would cut a flame into terraces; offset, they leave only a fine grain that the eye (and the film grain over it)
+  // averages away.
+  int frame = int(TIME * 60.0) & 1023;
+  float jit = 0.5 + 0.5 * (hash1(ivec2(gl_FragCoord.xy) + ivec2(frame * 131, frame * 71)) - 0.5);
   // Soot is lit by the sky and the sun, and close over the flames by them (a fire's smoke glows over it at night).
   vec3 amb = vec3(uExtra[6].z) * (uSky.rgb + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.55);
   vec3 glowOn = fireRamp(0.55) * I * 0.3;
+  float absorb = mode == F_BALL ? BALL_SIGMA : FLAME_ABSORB;
+  float emit = mode == F_BALL ? BALL_SIGMA : FLAME_EMIT;
   vec3 col = vec3(0.0);
   float tr = 1.0;
   float zLast = zTop;
-  // The stretch between two steps: the share of it inside a tongue is found from the field at both ends (linear
-  // along it), so a tongue's surface is smooth whatever the step; its soot takes the mean of both ends.
-  float fUp = -1.0;
-  float tUp = 0.0;
-  float sUp = 0.0;
-  float dUp = 0.0;
-  for (int i = 0; i <= FIRE_STEPS + LOOP_ZERO; i++) {
-    if (i > steps) break;
-    float z = zTop - float(i) * dz;
+  bool ended = false;
+  bool onHull = false;
+  for (int i = 0; i < FIRE_STEPS + LOOP_ZERO; i++) {
+    if (i >= steps) break;
+    float u = 1.0 - (float(i) + jit) / float(steps);
+    float z = zBot + span * pow(max(u, 0.0), crowd);
+    float dz = span * crowd * pow(max(u, 1e-3), crowd - 1.0) / float(steps);
     vec2 xy = uCam.xy + rel * (CAM_H - z);
     zLast = z;
     // A wall's face or top, a block: the ray ends there.
-    if (walls && heightAt(ivec2(floor(xy))) > z + 0.01) break;
+    if (walls && heightAt(ivec2(floor(xy))) > z + 0.01) {
+      ended = true;
+      break;
+    }
     float f;
     float T;
     float soot;
     float warm;
     bool stop;
     float dens = fireAt(vec3(xy, z - ground), mode, t, f, T, soot, warm, stop);
-    if (stop) break;
-    // The stretch's flame: its density integrated exactly along it (the field is linear between the steps), and its
-    // colour taken where its inside part lies — both change smoothly as a tongue's surface moves through a step: no
-    // terraces, no bands.
-    float din;
-    float tin;
-    if (mode == F_BALL) {
-      din = 0.5 * (dens + dUp);
-      tin = (dens * T + dUp * tUp) / max(dens + dUp, 1e-4);
-    } else {
-      float df = f - fUp;
-      din = abs(df) > 1e-4 ? (flameInt(max(f, 0.0)) - flameInt(max(fUp, 0.0))) / df : dens;
-      float u = f > 0.0 && fUp <= 0.0 ? 0.5 * (1.0 + fUp / (fUp - f)) : (f <= 0.0 && fUp > 0.0 ? 0.5 * fUp / (fUp - f) : 0.5);
-      tin = mix(tUp, T, u);
+    if (stop) {
+      ended = true;
+      onHull = mode == F_BOX;
+      break;
     }
-    float sm = 0.5 * (soot + sUp);
-    fUp = f;
-    tUp = T;
-    sUp = soot;
-    dUp = dens;
-    float sf = din * shows * FLAME_SIGMA;
-    float ss = sm * shows * SOOT_SIGMA;
-    float s = sf + ss;
+    // Emission and absorption through the stretch: flame gives off its blackbody colour and absorbs a little, soot
+    // absorbs and is lit by what lights it.
+    float sa = dens * shows * absorb;
+    float ss = soot * shows * SOOT_SIGMA;
+    float s = sa + ss;
     if (s < 1e-4) continue;
     float a = 1.0 - exp(-s * dz);
-    vec3 S = (fireRamp(tin) * I * sf + vec3(0.07, 0.064, 0.058) * (amb + glowOn * warm) * ss) / s;
-    col += tr * a * S;
+    vec3 E = fireRamp(T) * I * dens * shows * emit + vec3(0.07, 0.064, 0.058) * (amb + glowOn * warm) * ss;
+    col += tr * a * E / s;
     tr *= 1.0 - a;
     if (tr < 0.01) break;
   }
+  // What the ray ends on, under the flames: a pool's burning fuel (a molten, rippling glow, brightest where its
+  // flames root), a burning hull's glowing embers and blistering paint.
+  if (tr > 0.01 && (onHull || (!ended && mode == F_POOL))) {
+    vec2 xy = uCam.xy + rel * (CAM_H - (onHull ? zLast : ground));
+    float bed;
+    float hot;
+    if (onHull) {
+      float n = vnoise(xy * 3.1 + uP[0].w * 13.0) * 0.6 + vnoise(xy * 7.3 - vec2(t * 0.3, 0.0)) * 0.4;
+      bed = smoothstep(0.55, 0.85, n) * 0.8;
+      hot = 0.45 + 0.25 * vnoise(xy * 5.0 + vec2(0.0, t * 1.7));
+    } else {
+      float n = vnoise(xy * 4.3 + vec2(t * 0.6, -t * 0.45)) * 0.55 + vnoise(xy * 9.7 - vec2(t * 1.3, t * 0.9)) * 0.45;
+      bed = fireBed(xy) * (0.55 + 0.45 * n);
+      hot = uP[2].y * (0.55 + 0.35 * n);
+    }
+    float a = clamp(bed * shows, 0.0, 1.0) * 0.85;
+    col += tr * a * fireRamp(hot) * I * 0.75;
+    tr *= 1.0 - a;
+  }
   float alpha = 1.0 - tr;
-  if (alpha < 0.004) discard;
+  if (alpha < 0.004 && dot(col, vec3(1.0)) < 0.004) discard;
   // The weather's mist over it, as over the lit fire.
-  vec3 c = applyMist(col / alpha, vec3(uCam.xy + rel * (CAM_H - zLast), zLast));
-  outColor = vec4(c * alpha, alpha);
+  vec3 c = applyMist(col / max(alpha, 0.004), vec3(uCam.xy + rel * (CAM_H - zLast), zLast));
+  outColor = vec4(c * max(alpha, 0.004), alpha);
 }
 `;

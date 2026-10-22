@@ -87,7 +87,7 @@ const FIRE_PRIORITY = 3.5;
  */
 /** Burning bodies whose flames are drawn at most a frame. */
 const MAX_BODY_FIRES = 12;
-const BODY_FIRE = { over: 0.62, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.3, heat: 0.8, soot: 0.3, grain: 4.6 } as const;
+const BODY_FIRE = { over: 0.8, trail: 0.2, wind: 0.08, maxLean: 0.9, bright: 2.3, heat: 0.82, soot: 0.2, grain: 4.6 } as const;
 
 const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 const kit = [0, 0, 0, 0, 0];
@@ -168,7 +168,7 @@ export function statusFxSystem(): ClientSystem {
     while (b.smoke >= 1) {
       b.smoke--;
       const p = onBody(x, y, 0.6);
-      lit.spawn({ x: p.x, y: p.y, z: top + rng.range(0.1, 0.45), vx: rng.range(-0.15, 0.15) + wind.x * 0.3, vy: rng.range(-0.15, 0.15) + wind.y * 0.3, vz: rng.range(0.6, 1.2), life: rng.range(1.4, 2.4), size: rng.range(0.18, 0.26), sizeEnd: rng.range(0.75, 1.1), color: SOOT, alpha: rng.range(0.45, 0.65), drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.15, fadeOut: 1.2 });
+      lit.spawn({ x: p.x, y: p.y, z: top + rng.range(0.1, 0.45), vx: rng.range(-0.15, 0.15) + wind.x * 0.3, vy: rng.range(-0.15, 0.15) + wind.y * 0.3, vz: rng.range(0.6, 1.2), life: rng.range(1.4, 2.4), size: rng.range(0.18, 0.26), sizeEnd: rng.range(0.75, 1.1), color: SOOT, alpha: rng.range(0.25, 0.4), drag: 1.2, kind: LIT_KIND.Smoke, fadeIn: 0.15, fadeOut: 1.2 });
     }
   }
 
@@ -201,8 +201,8 @@ export function statusFxSystem(): ClientSystem {
     body.m2 = -Math.sin(s.aim);
     body.top = top + H + 0.35;
     body.bottom = 0.25;
-    body.reach = 0.5 + 0.1 * body.top;
-    body.steps = 14;
+    body.reach = 0.56 + 0.1 * body.top;
+    body.steps = 18;
     body.walls = solidsNear(ctx.sim.map, x, y, 0.6 + Math.hypot(lx, ly) * body.top, body.ground);
     if (!fires.draw(out.entities, cam, body)) return;
     // A shimmer of heat over it.

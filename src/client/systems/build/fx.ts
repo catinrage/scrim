@@ -385,7 +385,7 @@ export function buildFxSystem(): ClientSystem {
         vol.top = vol.m1 + vol.height * 1.65;
         vol.bottom = 0;
         vol.reach = Math.hypot(vol.a, vol.b) + 0.5 + 0.15 * vol.top;
-        vol.steps = 16;
+        vol.steps = 20;
         vol.walls = solidsNear(ctx.sim.map, vol.x, vol.y, vol.reach + Math.hypot(vol.leanX, vol.leanY) * vol.top, vol.ground);
         fires.draw(out.entities, cam, vol);
       }
