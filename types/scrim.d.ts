@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.7.0";
+  export const API_VERSION = "1.8.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -885,6 +885,36 @@ declare module "scrim" {
       execute(sql: string, params?: SqlParams): SqlResult;
       transaction(statements: readonly SqlStatement[]): SqlResult[];
   }>;
+
+  export interface FetchOptions {
+      readonly method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
+      readonly headers?: Readonly<Record<string, string>>;
+      readonly body?: string;
+      readonly timeoutMs?: number;
+  }
+  export interface FetchResult {
+      readonly ok: boolean;
+      readonly status: number;
+      readonly statusText: string;
+      readonly url: string;
+      readonly headers: Readonly<Record<string, string>>;
+      readonly body: string;
+      /** null for HTTP responses (including 4xx/5xx); a message for network/policy/size/timeout errors. */
+      readonly error: string | null;
+  }
+  export interface FetchResponse extends FetchResult {
+      /** Parse the buffered text body. Throws if it is not JSON. */
+      json<T = Json>(): T;
+  }
+  /** Register at module top level, as with timer(). The callback runs inside a recorded script action. */
+  export function onFetch(name: string, fn: (response: FetchResponse, data: Json) => void): void;
+  /** Send HTTP(S) from the server without blocking the match. The operator grants allowed origins per game.
+   * Returns a request id. Response callback names must be registered with onFetch(). Options/data are copied.
+   * This is a named-callback API, not the browser's Promise/Request/Response API.
+   */
+  export function fetch(url: string, callback: string, options?: FetchOptions, data?: Json): number;
+  /** Cancel a pending callback and abort its request. A remote service may already have processed it. */
+  export function cancelFetch(id: number): boolean;
 
   /** A timer set. */
   export interface Timer {

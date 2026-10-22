@@ -11,6 +11,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { fileHttp } from "./script-http";
 import { sqliteDatabases } from "./sqlite";
 import { ScriptHost, scriptIdOf, type ScriptSource } from "../src/script/host/host";
 import type { SavedStores, ScriptReport } from "../src/script/host/options";
@@ -104,7 +105,7 @@ export async function hostScripts(names: readonly string[], log: (line: string) 
       log(`script ${name}: ${e instanceof Error ? e.message : String(e)} — left out`);
     }
   }
-  const host = new ScriptHost(sources, { report: (r) => log(reportLine(r)), saved: fileStores(join(root, SCRIPT_DATA_DIR), log), database: sqliteDatabases(join(root, SCRIPT_DATA_DIR, "sqlite")), clock: () => performance.now() }, taken);
+  const host = new ScriptHost(sources, { report: (r) => log(reportLine(r)), saved: fileStores(join(root, SCRIPT_DATA_DIR), log), database: sqliteDatabases(join(root, SCRIPT_DATA_DIR, "sqlite")), http: await fileHttp(root, log), clock: () => performance.now() }, taken);
   await host.ready();
   return host;
 }

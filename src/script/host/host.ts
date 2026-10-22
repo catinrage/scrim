@@ -90,7 +90,7 @@ export class ScriptHost {
     this.spare = null;
     this.spareSet = null;
     void spare?.then((set) => {
-      for (const p of set) p.hs.engine.dispose();
+      for (const p of set) p.hs.dispose();
     });
   }
 
@@ -112,7 +112,7 @@ export class ScriptHost {
       return false;
     }
     if (this.sim !== sim) {
-      p.hs.engine.dispose();
+      p.hs.dispose();
       return false;
     }
     const ok = this.attachOne(sim, p, false);
@@ -130,7 +130,7 @@ export class ScriptHost {
       this.flush();
       this.sim.dispatch({ type: "script", op: "detach", id, note: "unloaded" });
       live.hs.off = "unloaded";
-      live.hs.engine.dispose();
+      live.hs.dispose();
       this.live = this.live.filter((p) => p !== live);
       this.server?.sync();
     }
@@ -194,7 +194,7 @@ export class ScriptHost {
       this.say(p.hs.id, "info", `loaded (${p.hs.code.file})`);
       return true;
     } catch (e) {
-      p.hs.engine.dispose();
+      p.hs.dispose();
       this.say(p.hs.id, "error", `did not load: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
@@ -218,7 +218,7 @@ export class ScriptHost {
       this.spare = null;
       this.spareSet = null;
       if (this.server !== server || server.ended) {
-        for (const p of set) p.hs.engine.dispose();
+        for (const p of set) p.hs.dispose();
         return;
       }
       const direct = fresh();
@@ -295,7 +295,7 @@ export class ScriptHost {
 
   /** Let the match that ran go: its engines (their memory) with it. */
   private release(): void {
-    for (const p of this.live) p.hs.engine.dispose();
+    for (const p of this.live) p.hs.dispose();
     this.live = [];
   }
 
@@ -308,7 +308,7 @@ export class ScriptHost {
     this.server = null;
     this.sim = null;
     void this.spare?.then((set) => {
-      for (const p of set) p.hs.engine.dispose();
+      for (const p of set) p.hs.dispose();
     });
     this.spare = null;
     this.spareSet = null;
@@ -328,7 +328,7 @@ export class ScriptHost {
     const made = new Map<string, ScriptModule>();
     for (const [i, ref] of refs.entries()) {
       if (ref.runtime !== SCRIPT_RUNTIME || ref.source === undefined) continue;
-      const p = await prepare({ id: ref.id, file: `${ref.id}.js`, code: ref.source }, { ...o, database: undefined, playback: true }, i, book);
+      const p = await prepare({ id: ref.id, file: `${ref.id}.js`, code: ref.source }, { ...o, database: undefined, http: undefined, playback: true }, i, book);
       made.set(`${ref.id}@${ref.hash}`, p.module(ref.input as ScriptInput | undefined));
     }
     return (ref) => made.get(`${ref.id}@${ref.hash}`) ?? null;

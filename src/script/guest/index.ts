@@ -48,6 +48,7 @@ export { Player, player, players, type CarriedItem, type PlayerData, type Player
 export { Entity, world, type MapInfo, type MapRegion, type ZoneShape } from "./world";
 export { match, type TeamInfo } from "./match";
 export { defineRule, items, rules, type ItemTune, type RuleSpec, type ScriptRule } from "./rules";
+export { fetch, onFetch, cancelFetch, type FetchOptions, type FetchResult, type FetchResponse } from "./fetch";
 export { database, type SqlValue, type SqlParams, type SqlStatement, type SqlResult } from "./database";
 export { saved, show, store, type Store } from "./store";
 export { after, every, timer, type Timer } from "./timers";
