@@ -1,0 +1,14 @@
+{
+  "name": "Shardfall · 5v5 heroes",
+  "host": "127.0.0.1",
+  "port": 4481,
+  "mode": "shardfall",
+  "map": "meridian",
+  "bots": "4v5",
+  "maxPlayers": 10,
+  "difficulty": "normal",
+  "time": 16.5,
+  "weather": "clear",
+  "idle": "pause",
+  "restartAfter": 0
+}

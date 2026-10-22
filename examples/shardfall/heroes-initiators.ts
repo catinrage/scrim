@@ -54,7 +54,7 @@ defineKit("sable", [
       fx("sigil", q.position, SABLE, { team: p.team });
     }
     if (found[0]) reveal(p, found[0], 1.5);
-    fx("nova", p.position, SABLE, { scale: 2.6 });
+    fx("shockwave", p.position, SABLE, { scale: 2.6 });
     pulse(3, 0.15, (i) => fx("ring", p.position, SABLE, { scale: 3 + i * 3 }));
     sfx("bell", p.position);
     return true;
@@ -98,7 +98,7 @@ defineKit("rook", [
         batter(q);
       }
       fx("burst", at, ROOK, { scale: 1.4 });
-      fx("nova", at, ROOK);
+      fx("shockwave", at, ROOK);
       sfx("boom", at);
     });
     return true;
@@ -124,7 +124,7 @@ defineKit("rook", [
       q.damage(20 * c.power, p.id, "shock");
       batter(q);
     });
-    fx("nova", p.position, ROOK, { scale: 2.2 });
+    fx("shockwave", p.position, ROOK, { scale: 2.2 });
     fx("burst", p.position, ROOK, { scale: 1.6 });
     sfx("scream", p.position);
     return true;

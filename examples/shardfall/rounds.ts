@@ -12,7 +12,7 @@ import { roundShield } from "./items";
 import { botHero, botShop } from "./bots";
 import { dawnBreaks, forgetClouds } from "./heroes-controllers";
 import { forgetSnares } from "./heroes-sentinels";
-import { fx, kitOf, memOf, now, phase, roster, sfx, touch, type Phase } from "./state";
+import { enemies, fx, kitOf, memOf, now, phase, roster, sfx, touch, type Phase } from "./state";
 
 /** Team colours of the shard's light (the sandbox's sides: Raiders, Task Force). */
 const TEAM_COLOR = ["#ff7556", "#7eaaff"], GOLD = "#ffd36a";
@@ -58,8 +58,8 @@ function payRound(winner: number): void {
   }
 }
 export function onKill(killer: Player | null, victim: Player, assister: Player | null): void {
-  if (killer && !killer.is(victim) && killer.team !== victim.team) pay(killer, ECONOMY.kill, `${victim.name} killed`);
-  if (assister && assister.team !== victim.team) pay(assister, ECONOMY.assist, "assist");
+  if (killer && enemies(killer, victim)) pay(killer, ECONOMY.kill, `${victim.name} killed`);
+  if (assister && enemies(assister, victim)) pay(assister, ECONOMY.assist, "assist");
 }
 
 // ------------------------------------------------------------------ the rounds
@@ -162,7 +162,7 @@ function runShard(): void {
     if (now() >= s.at) {
       s.s = "down";
       world.blast(at.x, at.y, SHARD_RADIUS, 40);
-      fx("nova", at, GOLD, { scale: 2.4 });
+      fx("shockwave", at, GOLD, { scale: 2.4 });
       fx("burst", at, GOLD, { scale: 3 });
       sfx("boom", at);
       centerPrint("The shard has fallen · charge it");
@@ -185,7 +185,7 @@ function runShard(): void {
         s.s = "taken";
         store.set("shard", s as unknown as Json);
         for (const p of roster().filter((p) => p.team === team)) { pay(p, ECONOMY.shard, "the shard"); addUlt(p, 1); }
-        fx("nova", at, color, { scale: 3 });
+        fx("shockwave", at, color, { scale: 3 });
         fx("burst", at, color, { scale: 3 });
         sfx("bell", at);
         finish(team, "the shard charged");

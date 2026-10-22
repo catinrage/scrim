@@ -174,7 +174,7 @@ defineKit("volta", [
   (p, c) => {
     if (!lend(p, "stormcaller-staff", 8 * c.duration)) return false;
     fx("burst", p.position, VOLTA, { scale: 1.6 });
-    fx("nova", p.position, VOLTA, { scale: 1.2 });
+    fx("shockwave", p.position, VOLTA, { scale: 1.2 });
     sfx("thunder", p.position);
     return true;
   },

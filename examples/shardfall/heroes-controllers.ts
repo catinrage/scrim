@@ -70,7 +70,7 @@ defineKit("nyx", [
     if (!night) night = { hour: match.hour ?? 12, until: 0 };
     night.until = now() + hold;
     match.setTimeOfDay(23.5, 0.02);
-    fx("nova", p.position, NYX, { scale: 3 });
+    fx("shockwave", p.position, NYX, { scale: 3 });
     fx("burst", p.position, "#2a1a6a", { scale: 2 });
     sfx("dark", p.position);
     pulse(Math.ceil(hold * 2), 0.5, () => {
@@ -125,7 +125,7 @@ defineKit("mara", [
         q.status("frozen", 1, 1.5, p.id);
         q.damage(25 * c.power, p.id, "cold");
       }
-      fx("nova", at, "#cfeaff", { scale: 1.6 });
+      fx("shockwave", at, "#cfeaff", { scale: 1.6 });
       fx("burst", at, MARA, { scale: 2 });
       sfx("shatter", at);
     });

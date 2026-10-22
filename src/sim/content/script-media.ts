@@ -10,6 +10,6 @@ export const SCRIPT_SOUNDS = new Registry<{readonly id:string}>("script sound").
 export const SCRIPT_EFFECTS = new Registry<{readonly id:string}>("script effect").add(
   {id:"sparks"},{id:"smokePuff"},{id:"ring"},
   // appended (hero games: ability recipes in a colour of the script's choosing; client/looks/script-media.ts)
-  {id:"burst"},{id:"blink"},{id:"nova"},{id:"motes"},{id:"aura"},{id:"shield"},{id:"embers"},{id:"trail"},
+  {id:"burst"},{id:"blink"},{id:"shockwave"},{id:"motes"},{id:"aura"},{id:"shield"},{id:"embers"},{id:"trail"},
   {id:"beam"},{id:"telegraph"},{id:"sigil"},
 );

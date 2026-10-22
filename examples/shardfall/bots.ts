@@ -3,11 +3,11 @@
  * role of, buys along its role's build, casts each ability on a plain rule (an enemy seen in reach, an ally hurt, the
  * shard down, a fallen friend), and makes for the shard once it has fallen.
  */
-import { dice, math, player, players, rules, tick, world, type Json, type Player, type Vec } from "scrim";
+import { defineRule, dice, math, player, players, rules, tick, world, type Json, type Player, type Vec } from "scrim";
 import { HEROES, shopItemById, type HeroDef } from "./catalogue";
 import { cast } from "./kit";
 import { buy } from "./items";
-import { dist, enemies, friendsNear, heroOf, kitOf, live, memOf, now, roster } from "./state";
+import { dist, enemies, friendsNear, mates, heroOf, kitOf, live, memOf, now, roster } from "./state";
 
 /** When a bot casts each of a hero's abilities (Q, E, F, X). */
 type When = "seen" | "close" | "hurt" | "scout" | "shard" | "fallen" | "never";
@@ -33,7 +33,7 @@ const BUILDS: Readonly<Record<HeroDef["role"], readonly string[]>> = {
 
 /** A hero for bot `p`: of a role its team has least of, not taken. */
 export function botHero(p: Player): HeroDef | undefined {
-  const team = roster().filter((q) => q.team === p.team && !q.is(p)).map((q) => kitOf(q).hero);
+  const team = roster().filter((q) => mates(p, q)).map((q) => kitOf(q).hero);
   const free = HEROES.filter((h) => !team.includes(h.id));
   const roles = (r: HeroDef["role"]) => team.filter((id) => HEROES.find((h) => h.id === id)?.role === r).length;
   const least = Math.min(...free.map((h) => roles(h.role)));
@@ -55,9 +55,12 @@ export function botShop(p: Player): void {
 /** Seen enemies of `p`, nearest first. */
 const seen = (p: Player): Player[] => players.alive().filter((q) => !q.isSummon && enemies(p, q) && p.sees(q)).sort((a, b) => dist(p.position, a.position) - dist(p.position, b.position));
 
+/** Do bots cast their abilities (the operator may stop them: a test of the guns alone). */
+export const casting = defineRule<boolean>("sf.bot_abilities", { value: true, help: "Bots cast their heroes' abilities." });
+
 /** Each bot's casts, every half second in turn. */
 export function botCasts(shard: Vec | null): void {
-  if (!live() || rules.get("botsAi") !== true) return;
+  if (!live() || rules.get("botsAi") !== true || !casting.value) return;
   for (const p of roster()) {
     if (!p.isBot || !p.alive || (tick() + p.id * 8) % 32 >= 16) continue;
     const hero = heroOf(p), when = hero && WHEN[hero.id], k = kitOf(p);

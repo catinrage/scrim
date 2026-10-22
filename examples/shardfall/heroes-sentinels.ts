@@ -73,7 +73,7 @@ defineKit("thorne", [
       if (world.isWalkable(x, y)) world.spawnProjectile("thornseed", x, y, { owner: p.id, item: "thornseed", z: 0.4, vz: -3 });
     }
     for (const q of foesNear(p, at.x, at.y, 4.5)) { q.status("snared", 1, 1.5 * c.duration, p.id); fx("sigil", q.position, THORNE); }
-    fx("nova", at, THORNE, { scale: 1.6 });
+    fx("shockwave", at, THORNE, { scale: 1.6 });
     fx("burst", at, THORNE, { scale: 1.8 });
     sfx("hedge", at);
     return true;
@@ -120,14 +120,14 @@ defineKit("forge", [
       buff(a, "overclock", 6 * c.duration, { fireRate: 1.2, reload: 1.3 });
       fx("aura", a.position, FORGE);
     }
-    fx("nova", p.position, FORGE, { scale: 1.2 });
+    fx("shockwave", p.position, FORGE, { scale: 1.2 });
     sfx("charge", p.position);
     return true;
   },
   // F · Fortify: allies near gain a 40-point shield.
   (p, c) => {
     for (const a of friendsNear(p, p.x, p.y, 6)) { shield(a, 40 * c.power); fx("shield", a.position, FORGE); }
-    fx("nova", p.position, FORGE);
+    fx("shockwave", p.position, FORGE);
     sfx("armour", p.position);
     return true;
   },
@@ -135,7 +135,7 @@ defineKit("forge", [
   (p, c) => {
     const at = target(p, 12);
     if (!wall(p, at, 7, 900, 15 * c.duration, "tall")) return false;
-    fx("nova", at, FORGE, { scale: 1.5 });
+    fx("shockwave", at, FORGE, { scale: 1.5 });
     fx("burst", at, FORGE, { scale: 1.4 });
     sfx("armour", at);
     sfx("boom", at, 0.5);
@@ -202,7 +202,7 @@ defineKit("lumen", [
     fallen.hp = Math.ceil(fallen.hpMax / 2);
     memOf(fallen).fell = undefined;
     fx("beam", { x: at.x, y: Math.max(0.5, at.y - 6) }, LUMEN, { to: at });
-    fx("nova", at, LUMEN, { scale: 1.4 });
+    fx("shockwave", at, LUMEN, { scale: 1.4 });
     fx("burst", at, LUMEN, { scale: 2 });
     fx("motes", at, LUMEN, { scale: 2 });
     sfx("raise", at);

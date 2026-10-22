@@ -23,8 +23,8 @@ import { QUICK, sides, strikeSim } from "./strike-fixtures";
 const spectate = ruleById("spectate")!;
 const freeCamera = ruleById("freeCamera")!;
 const MODES = Object.keys(modes()).filter((m) => !m.startsWith("test-"));
-/** Strike and Elimination watch their side; Wildcard's elimination circuit watches everyone; the other games keep fallen eyes. */
-const BEFORE: Readonly<Record<string, SpectateRule>> = { elimination: SPECTATE.Team, strike: SPECTATE.Team, "strike-practice": SPECTATE.Team, wildcard: SPECTATE.Everyone };
+/** Strike, Elimination and Shardfall watch their side; Wildcard's elimination circuit watches everyone; the other games keep fallen eyes. */
+const BEFORE: Readonly<Record<string, SpectateRule>> = { elimination: SPECTATE.Team, strike: SPECTATE.Team, "strike-practice": SPECTATE.Team, wildcard: SPECTATE.Everyone, shardfall: SPECTATE.Team };
 
 describe("every default is today's", () => {
   test("each mode's spectator defaults: Strike follows its side, Wildcard allows free watching, others keep fallen eyes", () => {

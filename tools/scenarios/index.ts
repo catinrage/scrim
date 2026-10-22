@@ -10,6 +10,7 @@ import type { Scenarios } from "./common";
 import { TERRAIN_SCENARIOS } from "./terrain";
 import { DOGHOUSE_SCENARIOS } from "./doghouse";
 import { WILDCARD_SCENARIOS } from "./wildcard";
+import { SHARDFALL_SCENARIOS } from "./shardfall";
 import { ESCORT_DRONE_SCENARIOS } from "./escort-drones";
 import { AREAS_SCENARIOS } from "./areas";
 import { PISTOLS_SCENARIOS } from "./arsenal-pistols";
@@ -111,6 +112,7 @@ ALL.push(HEIST_LOOKS_SCENARIOS);
 ALL.push(TERRAIN_SCENARIOS);
 ALL.push(DOGHOUSE_SCENARIOS);
 ALL.push(WILDCARD_SCENARIOS);
+ALL.push(SHARDFALL_SCENARIOS);
 ALL.push(ESCORT_DRONE_SCENARIOS, DEADWATCH_SCENARIOS, MEDIC_DRONE_SCENARIOS, DRONE_COMBAT_SCENARIOS);
 ALL.push(HAMMER_SCENARIOS);
 // appended (the shader diet's pixel checks, tools/scenarios/diet.ts)
@@ -197,6 +199,7 @@ export const SCENARIOS: Scenarios = merge();
  */
 export function pageMapFor(name: string): string {
   if (name in WILDCARD_SCENARIOS) return "wildcard";
+  if (name in SHARDFALL_SCENARIOS) return "meridian";
   if (name in DEADWATCH_SCENARIOS) return "quarantine";
   if (name in TERRAIN_SCENARIOS) return "doghouse";
   if (name in DOGHOUSE_SCENARIOS) return "doghouse";
@@ -222,6 +225,7 @@ export function pageMapFor(name: string): string {
  */
 export function pageOptionsFor(name: string): string {
   if (name in WILDCARD_SCENARIOS) return "mode=wildcard&bots=7v8&ai=0";
+  if (name in SHARDFALL_SCENARIOS) return "mode=shardfall&bots=4v5&ai=1";
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";

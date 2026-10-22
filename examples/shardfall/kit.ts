@@ -69,10 +69,14 @@ export const ultCost = (k: Kit): number => {
   return Math.max(4, (hero?.abilities[3].cooldown ?? 8) - (hasEffect(k, "overflow") ? 1 : 0));
 };
 
-/** Cast slot `slot` (0 Q, 1 E, 2 F, 3 X) of `p`'s hero, if it may: a live round, alive, a charge (or the points) in hand. */
-export function cast(p: Player, slot: number): void {
+/**
+ * Cast slot `slot` (0 Q, 1 E, 2 F, 3 X) of `p`'s hero, if it may: a live round, alive, a charge (or the points) in hand
+ * (`free`: the operator's — none spent).
+ */
+export function cast(p: Player, slot: number, free = false): void {
   const k = kitOf(p), fns = casts.get(k.hero), c = castOf(p);
   if (!live() || !p.alive || !fns || !c) return;
+  if (free) { fns[slot]?.(p, c); return; }
   if (slot < 3 ? k.charges[slot]! <= 0 : k.ult < k.cost) {
     audio.play("dryfire", { x: p.x, y: p.y, to: p.id, volume: 0.5 });
     return;
