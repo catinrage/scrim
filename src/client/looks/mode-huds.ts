@@ -39,7 +39,10 @@ import type { KnownState } from "../../sim/known";
  * is in the match, by name and score, is its roster (sim/interest/roster.ts `rosterOf`: a state a server sent holds
  * only the bodies its player may know).
  */
-export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">> & { readonly rules?: Readonly<Pick<KnownState["rules"], "playAfterEnd">> };
+export type ModeView = Readonly<Pick<KnownState, "mode" | "teams" | "relations" | "soldiers" | "time" | "entities" | "roster">> & { readonly rules?: Readonly<Pick<KnownState["rules"], "playAfterEnd">> } & {
+  // appended (Wildcard: a scripted game's HUD reads what its script shows everyone — sim/scripts/shown.ts)
+  readonly scripts?: Readonly<Pick<NonNullable<KnownState["scripts"]>, "bags">>;
+};
 
 /** A score on the bar, the leaderboard or the podium: a team's or a soldier's. */
 export interface ModeScore {
@@ -56,6 +59,9 @@ export interface ModeScore {
   readonly rank: number;
   /** A small word beside its label, in the plain face: a deathmatch player's place ("5th"). */
   readonly note?: string;
+  // appended (Wildcard: who of a side still stands, at a glance)
+  /** A pip for each of its players, `lit` of them alive (lit first). Absent: none. */
+  readonly pips?: { readonly lit: number; readonly of: number };
 }
 
 /** The banner at a match's end. */
@@ -126,6 +132,29 @@ export interface ModeHudModel {
   readonly carry?: ModeCarry;
   /** The guards' attention: a mark for each the local eye sees that has one. */
   readonly watch?: readonly ModeWatcher[];
+  // appended (Wildcard: a new game dealt every round, ui/mode-hud.ts `dealHtml`)
+  /** The game in play, as a card dealt under the bar. Absent: none. */
+  readonly deal?: ModeDeal;
+  /** The bar's own dress, by name (css `.mode-bar[data-dress]`). Absent: the HUD's own. */
+  readonly dress?: string;
+}
+
+/** A game dealt for a round (Wildcard's): a card under the bar, and a line under it while it matters. */
+export interface ModeDeal {
+  /** Its corner index, rank then suit: "Q", "♠". */
+  readonly rank: string;
+  readonly suit: string;
+  /** Its suit is red (hearts, diamonds). */
+  readonly red: boolean;
+  /** "Shield Clash", and where: "Checkpoint". */
+  readonly name: string;
+  readonly place: string;
+  /** What to read under it ("Riot shields and USP-S pistols …"); empty: nothing (once the fight is on). */
+  readonly rule: string;
+  /** A short word on what happens now ("Get ready", "Overtime · get to the centre"); empty: none. */
+  readonly status: string;
+  /** How the status reads: calm, urgent (red), or the local player's own ("You play next round"). */
+  readonly tone: "calm" | "urgent" | "own";
 }
 
 /** How the main menu lists a game (ui/shell/games.ts): the shell reads it, never a list of its own. */

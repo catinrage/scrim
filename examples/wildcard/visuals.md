@@ -15,10 +15,13 @@ brick and limestone; industry uses grates, containers and pipe islands; the nigh
 STORY: read the new game and kit, wait for the countdown, fight alongside seven teammates, spectate after death,
 then receive the next card. Result announcements leave the arena visible.
 
-FIRST VIEWPORT: ordinary team counters at top center; a compact gold-titled game panel directly below them,
-with the arena, round, series score and countdown. Radar and weapon UI retain their normal corners.
+FIRST VIEWPORT: a card table at top center. The team tiles carry the series score and a diamond pip for each
+player standing; the clock is a small card on its end between them; under them lies the round's game as a bone
+playing card (corner index, name, arena), with the status and, before the fight, the rule on a pool of shade —
+no panel. Radar and weapon UI retain their normal corners.
 
-FORM: extend the existing game HUD with a non-interactive top-anchored script panel. No new visual world or
+FORM: the mode bar's `wildcard` dress (`src/ui/css/mode-wildcard.css`), fed by the script's public `deal`. (It
+replaced, on 2026-10-22, a top-anchored script panel the owner found too big.) No new visual world or
 concept roll applies to this extension. The Circuit is code-authored geometry, with no raster assets or comps.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md,

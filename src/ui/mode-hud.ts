@@ -20,7 +20,7 @@
  * focus) — the kit's plates, the one in focus in gold. They stand outside the
  * banner's body, which is rewritten as its countdown runs.
  */
-import type { ModeBanner, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
+import type { ModeBanner, ModeDeal, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
 import { setFocusMark } from "./kit/button";
 
@@ -37,7 +37,37 @@ const team = (color: string | null): string => (color ? ` style="--team:${escape
 function tile(s: ModeScore): string {
   const cls = `mode-tile${s.mine ? " is-mine" : ""}${s.lead ? " is-lead" : ""}`;
   const note = s.note ? `<span class="mode-tile-note">${escapeHtml(s.note)}</span>` : "";
-  return `<span class="${cls}"${team(s.color)}><span class="mode-tile-name">${escapeHtml(s.label)}${note}</span><span class="mode-tile-score">${s.value}</span></span>`;
+  const name = `<span class="mode-tile-name">${escapeHtml(s.label)}${note}</span>`;
+  const label = s.pips ? `<span class="mode-tile-side">${name}${pipsHtml(s.pips)}</span>` : name;
+  return `<span class="${cls}"${team(s.color)}>${label}<span class="mode-tile-score">${s.value}</span></span>`;
+}
+
+/** The most pips a tile draws; a bigger side is said in figures. */
+const PIPS = 12;
+
+/** A side's pips: one a player, the standing lit (said in words for a reader). */
+export function pipsHtml(p: NonNullable<ModeScore["pips"]>): string {
+  const of = Math.max(0, Math.floor(p.of)), lit = Math.min(of, Math.max(0, Math.floor(p.lit)));
+  const label = `${lit} of ${of} standing`;
+  if (of > PIPS) return `<span class="mode-pips mode-pips--count" aria-label="${label}">${lit}/${of}</span>`;
+  return `<span class="mode-pips" role="img" aria-label="${label}">${Array.from({ length: of }, (_, i) => `<i class="mode-pip${i < lit ? " is-lit" : ""}"></i>`).join("")}</span>`;
+}
+
+/** The card dealt, under the bar: its corner indices (the second turned, as a card's), its name and where. */
+export function dealHtml(d: ModeDeal): string {
+  const index = `<span class="mode-deal-rank">${escapeHtml(d.rank)}</span><span class="mode-deal-suit">${escapeHtml(d.suit)}</span>`;
+  return (
+    `<div class="mode-deal-card${d.red ? " is-red" : ""}"><span class="mode-deal-index">${index}</span>` +
+    `<span class="mode-deal-face"><span class="mode-deal-name">${escapeHtml(d.name)}</span><span class="mode-deal-place">${escapeHtml(d.place)}</span></span>` +
+    `<span class="mode-deal-index is-turned">${index}</span></div>`
+  );
+}
+
+/** Under the card: what happens now, and the rule while there is time to read it. */
+export function dealNotesHtml(d: ModeDeal): string {
+  const status = d.status ? `<p class="mode-deal-status" data-tone="${d.tone}">${escapeHtml(d.status)}</p>` : "";
+  const rule = d.rule ? `<p class="mode-deal-rule">${escapeHtml(d.rule)}</p>` : "";
+  return status + rule;
 }
 
 /** A row of a leaderboard or the podium: place, name, score. */
@@ -120,7 +150,9 @@ export class ModeHudView {
 
   constructor(mount: HTMLElement) {
     this.root = mount;
-    this.bar = fromHtml(`<section class="mode-bar" data-ui="mode-bar" data-hud-band aria-label="Match" hidden></section>`);
+    this.bar = fromHtml(
+      `<section class="mode-bar" data-ui="mode-bar" data-hud-band aria-label="Match" hidden><div class="mode-bar-body" data-ui="mode-bar-body"></div><div class="mode-deal" data-ui="mode-deal" hidden><div data-ui="mode-deal-card"></div><div class="mode-deal-notes" data-ui="mode-deal-notes"></div></div></section>`,
+    );
     this.banner = fromHtml(
       `<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div><nav class="mode-actions" data-ui="mode-actions" aria-label="What next" hidden></nav></section>`,
     );
@@ -182,13 +214,25 @@ export class ModeHudView {
     // The banner has the centre and the top: the sandbox's rule chips step aside while it is up (and under a board).
     this.root.classList.toggle("has-mode-banner", !!b && b.look !== "announcement");
     this.root.classList.toggle("has-mode-board", !!m && m.board.length > 0);
+    this.root.classList.toggle("has-mode-deal", bar && !!m?.deal);
     // A caption leaves the scene to be seen: the rest of the HUD steps back (css/mode-kit.css).
     this.root.classList.toggle("has-mode-caption", b?.look === "caption");
     // Over a result set in the kit's print the bar is the final score, and wears the same print (css/mode-kit.css);
     // while the match is played it keeps the HUD's own.
     this.look(this.bar, b?.look === "announcement" ? undefined : b?.look);
     if (!m) return;
-    if (bar) this.w.html(this.bar, barHtml(m));
+    if (bar) {
+      this.w.html(part(this.bar, "mode-bar-body"), barHtml(m));
+      if (m.dress) this.w.data(this.bar, "dress", m.dress);
+      else if (this.bar.dataset.dress !== undefined) delete this.bar.dataset.dress;
+      // The card is written only when a new one is dealt, so it is dealt once (css/mode-wildcard.css), not every second.
+      const deal = part(this.bar, "mode-deal");
+      show(deal, !!m.deal);
+      if (m.deal) {
+        this.w.html(part(deal, "mode-deal-card"), dealHtml(m.deal));
+        this.w.html(part(deal, "mode-deal-notes"), dealNotesHtml(m.deal));
+      }
+    }
     if (b) {
       this.w.data(this.banner, "outcome", b.outcome);
       // The kit's print, at the centre or as a caption.

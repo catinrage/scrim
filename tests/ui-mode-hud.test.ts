@@ -17,7 +17,7 @@ import { applyDamage } from "../src/sim/damage/damage";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
-import { actionsHtml, barHtml, bannerHtml, clockText, ModeHudView } from "../src/ui/mode-hud";
+import { actionsHtml, barHtml, bannerHtml, clockText, dealHtml, dealNotesHtml, ModeHudView, pipsHtml } from "../src/ui/mode-hud";
 import { mapChoices, mapUrl, modeUrl } from "../src/ui/mode-picker";
 import { SANDBOX_FOOT } from "../src/ui/scoreboard";
 import { blow } from "./damage-fixtures";
@@ -347,5 +347,27 @@ describe("the map a mode opens on", () => {
     expect(modeHudOf("dm").map).toBe("dust-yard");
     expect(modeHudOf("sandbox").map).toBeUndefined();
     for (const hud of Object.values(MODE_HUDS)) if (hud.map) expect(mapById(hud.map).id).toBe(hud.map);
+  });
+});
+
+describe("Wildcard's card table", () => {
+  test("a pip a player, the standing lit; a big side in figures", () => {
+    const html = pipsHtml({ lit: 2, of: 4 });
+    expect(html.match(/mode-pip"/g)?.length).toBe(2);
+    expect(html.match(/mode-pip is-lit/g)?.length).toBe(2);
+    expect(html).toContain('aria-label="2 of 4 standing"');
+    expect(pipsHtml({ lit: 9, of: 20 })).toContain(">9/20<");
+  });
+
+  test("the card: its corner indices, name and arena, escaped; the notes only while they say something", () => {
+    const deal = { rank: "Q", suit: "♥", red: true, name: "Shield <Clash>", place: "Checkpoint", rule: "", status: "", tone: "calm" as const };
+    const card = dealHtml(deal);
+    expect(card).toContain("mode-deal-card is-red");
+    expect(card).toContain("Shield &lt;Clash&gt;");
+    expect(card.match(/mode-deal-rank">Q</g)?.length).toBe(2);
+    expect(dealNotesHtml(deal)).toBe("");
+    const notes = dealNotesHtml({ ...deal, rule: "Hold the front.", status: "Overtime", tone: "urgent" });
+    expect(notes).toContain('data-tone="urgent"');
+    expect(notes).toContain("Hold the front.");
   });
 });

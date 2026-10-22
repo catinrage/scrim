@@ -4,7 +4,7 @@ An ongoing 8v8 elimination circuit in Scrim. Each round deals a new game, fresh 
 Choose **Play → Wildcard → Start**, or open `?mode=wildcard&map=wildcard`. Solo defaults to you and seven bots
 against eight bots. The built-in mode automatically loads its bundled SDK script in the client and dedicated server.
 
-Read the gold-titled panel during the four-second preparation countdown. Everyone also carries a knife. Your kit has unlimited reserves, but guns
+Read the card dealt under the score bar during the four-second preparation countdown. Everyone also carries a knife. Your kit has unlimited reserves, but guns
 still need reloading. There are no respawns during a fight: fallen players spectate, and players joining mid-round
 wait for the next deal. Friendly fire, armour, building and fog of war are disabled; equipment cannot be dropped
 or picked up. Type `!wildcard` in chat to read the current game's rules again.
@@ -70,7 +70,8 @@ Players cannot use `wc.next` or `wc.skip` without operator access.
 equipment, HUD and operator commands; `bots.ts` steers throw-only games and
 overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
 Geometry lives in `../../src/maps/wildcard.ts` and `wildcard-stages.ts`; card IDs must match their map regions.
-The non-interactive panel uses SDK 1.13's top anchor and the existing Scrim UI kit. See [visuals.md](visuals.md)
+The script shows the card in play to every client (`deal`, public); Wildcard's own HUD draws it
+(`src/client/looks/mode-hud-wildcard.ts`, `src/ui/css/mode-wildcard.css`). See [visuals.md](visuals.md)
 for the visual contract and review evidence.
 
 After script or card edits, rebuild the embedded script and check the example:
