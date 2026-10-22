@@ -22,7 +22,8 @@ const kits = new Map(CARDS.map(c => {
   });
   return [c.id, preferred ? [preferred] : c.kit] as const;
 }));
-const kit = (c: Card) => kits.get(c.id) ?? c.kit;
+/** Every game's kit, and a knife with it: everyone always carries one (given first, so the game's own weapon is raised). */
+const kit = (c: Card) => { const k = kits.get(c.id) ?? c.kit; return k.includes("knife") ? k : ["knife", ...k]; };
 export const roster = () => players.all().filter(p => !p.isSummon);
 const phase = () => String(store.get("phase") ?? "prepare");
 const round = () => match.round;

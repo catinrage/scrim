@@ -4,7 +4,7 @@ An ongoing 8v8 elimination circuit in Scrim. Each round deals a new game, fresh 
 Choose **Play → Wildcard → Start**, or open `?mode=wildcard&map=wildcard`. Solo defaults to you and seven bots
 against eight bots. The built-in mode automatically loads its bundled SDK script in the client and dedicated server.
 
-Read the gold-titled panel during the four-second preparation countdown. Your kit has unlimited reserves, but guns
+Read the gold-titled panel during the four-second preparation countdown. Everyone also carries a knife. Your kit has unlimited reserves, but guns
 still need reloading. There are no respawns during a fight: fallen players spectate, and players joining mid-round
 wait for the next deal. Friendly fire, armour, building and fog of war are disabled; equipment cannot be dropped
 or picked up. Type `!wildcard` in chat to read the current game's rules again.
