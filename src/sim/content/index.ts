@@ -74,7 +74,7 @@ import { NIGHTFALL_CONTENT } from "./nightfall";
 import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
 import type { FlagDef } from "../ctf/types";
 import { DEADWATCH_ACTORS, DEADWATCH_PROFILES } from "./deadwatch";
-import { HERO_ACTORS } from "./shardfall";
+import { HERO_ACTORS } from "./shardfall-actors";
 import { ARMOUR_ITEMS } from "./armour";
 
 /** Inventory categories: `Command.slot` is a category's index. */

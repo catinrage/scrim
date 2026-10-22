@@ -51,7 +51,7 @@ export function presentationNatives(hs:HostedScript):Record<string,NativeFn>{
       if(typeof id!=="string"||!(kind==="sound"?SCRIPT_SOUNDS.has(id):kind==="effect"&&SCRIPT_EFFECTS.has(id)))return false;
       const p=JSON.parse(String(json)),c=hs.api.sim;
       if(p&&["z","volume","scale","to","team"].some(k=>Object.hasOwn(p,k)&&!finite(p[k])))return false;
-      if(!p||![p.x,p.y,p.z??0,p.volume??1,p.scale??1].every(finite)||p.x<0||p.y<0||p.x>=c.map.w||p.y>=c.map.h||(p.z??0)<0||(p.z??0)>8||(p.volume??1)<0||(p.volume??1)>1||(p.scale??1)<.1||(p.scale??1)>4)return false;
+      if(!p||![p.x,p.y,p.z??0,p.volume??1,p.scale??1].every(finite)||p.x<0||p.y<0||p.x>=c.map.w||p.y>=c.map.h||(p.z??0)<0||(p.z??0)>8||(p.volume??1)<0||(p.volume??1)>1||(p.scale??1)<.1||(p.scale??1)>12)return false;
       const to=p.to??-1,team=p.team??-1;
       if(!Number.isInteger(to)||!Number.isInteger(team)||to< -1||team< -1||to>=0&&team>=0||to>=0&&!c.state.soldiers.some(s=>s.id===to)||team>=c.state.teams.length)return false;
       if(p.color!==undefined&&(typeof p.color!=="string"||!/^#[0-9a-fA-F]{6}$/.test(p.color)))return false;

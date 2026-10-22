@@ -3,14 +3,11 @@
  * eighteen items, one shard that falls each round. Plain data, shared by the game's script (what the heroes and items
  * do) and the client (hero select, the ability bar, the shop): the script holds the behaviour, keyed by these ids.
  *
- * Each hero also fights in a body of its own (`HERO_ACTORS`, drawn by client/looks/shardfall-heroes.ts): its health,
+ * Each hero also fights in a body of its own (`HERO_ACTORS`, shardfall-actors.ts; drawn by client/looks/shardfall-heroes.ts): its health,
  * speed and size are its body's.
  *
  * APPEND-ONLY: a new hero or item at the end of its list (the hero select and the shop keep this order).
  */
-import type { ActorDef } from "../teams/types";
-import { ACTOR_DEFS } from "./actors";
-
 export type HeroRole = "duelist" | "initiator" | "controller" | "sentinel";
 /** The four ability keys: three abilities (E the signature) and the ultimate. */
 export type AbilitySlot = "q" | "e" | "f" | "x";
@@ -131,7 +128,7 @@ export const HEROES: readonly HeroDef[] = [
   {
     id: "nyx", name: "Nyx", role: "controller", title: "The night follows her", color: "#6c5cff", hp: 125, speed: 1, radius: 0.29,
     gun: { extends: "mp5sd", name: "Hush", damage: 27 },
-    innate: { name: "Umbral", detail: "Crouched in darkness she cannot be seen beyond 2 m." },
+    innate: { name: "Umbral", detail: "Crouched and still, she cannot be seen beyond 3 m." },
     abilities: [
       A("q", "Dusk Lantern", "lantern", 22, "A sphere of darkness that blocks sight and swallows light.", 2),
       A("e", "Whisper Stone", "whisper", 15, "A stone that fakes footsteps and gunfire for 12 s."),
@@ -181,9 +178,9 @@ export const HEROES: readonly HeroDef[] = [
     gun: { extends: "m4a1s", name: "Sunline", damage: 30 },
     innate: { name: "Radiance", detail: "Allies within 5 m of her regenerate 3 health a second." },
     abilities: [
-      A("q", "Solar Flare", "sun", 18, "A flash that blinds enemies and heals allies who see it for 25."),
+      A("q", "Solar Flare", "sun", 18, "A flash that blinds whoever sees it; allies near where it bursts heal 25."),
       A("e", "Mend", "heart", 12, "Heal the ally under your aim, or yourself, for 60 over 3 s."),
-      A("f", "Sunlance", "lance", 24, "A column of sunlight on your aim that follows it and burns, for 4 s."),
+      A("f", "Sunlance", "lance", 24, "For 5 s wield the Sunlance: a column of sunlight that follows your aim and burns."),
       A("x", "Dawn", "dawn", 8, "Bring a fallen ally back where they fell, at half health."),
     ],
     counter: "Focus her first. Her healing is slow. The lance walks: step out of it.",
@@ -193,9 +190,6 @@ export const HEROES: readonly HeroDef[] = [
 export const heroById = (id: string): HeroDef | undefined => HEROES.find((h) => h.id === id);
 /** A hero's body (its actor's id). */
 export const heroActor = (id: string): string => `hero-${id}`;
-
-/** Each hero's body: a soldier's, with the hero's health, speed and size. */
-export const HERO_ACTORS: readonly ActorDef[] = HEROES.map((h) => ({ ...ACTOR_DEFS[0]!, id: heroActor(h.id), name: h.name, hp: h.hp, speed: h.speed, radius: h.radius, crowdRadius: h.radius + 0.1 }));
 
 // ------------------------------------------------------------------ the shop
 
@@ -281,7 +275,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
   I("ultimate-font", "Ultimate Font", "spirit", 2, "font", "+1 ultimate point every round.", { ultimate: 1 }),
   I("lingering-spell", "Lingering Spell", "spirit", 2, "linger", "Abilities last 30% longer.", { duration: 0.3 }),
   I("archmage", "Archmage", "spirit", 3, "archmage", "25% shorter cooldowns and 25% more ability power.", { haste: 0.25, power: 0.25 }),
-  I("overflow", "Overflow", "spirit", 3, "overflow", "Abilities start every round ready, and your ultimate costs a point less.", { overflow: true }),
+  I("overflow", "Overflow", "spirit", 3, "overflow", "Abilities start every round with all their charges, and your ultimate costs a point less.", { overflow: true }),
 ];
 
 export const shopItemById = (id: string): ShopItem | undefined => SHOP_ITEMS.find((i) => i.id === id);
