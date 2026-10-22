@@ -1,7 +1,7 @@
 /** Authenticated action input and declarative UI. The replica is read only. */
 import { BINDS_ID, readBinds, withBind } from "../config/command-binds";
 import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenKind, tokensOf } from "../../core/bindings";
-import { GLOW_KIND, LIT_KIND } from "../particles";
+import { SCRIPT_EFFECT_LOOKS } from "../looks/script-media";
 import { ScriptWidgets, widgetsFor, actionsFor, type ScriptActionView } from "../../ui/script-widgets";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
@@ -44,9 +44,12 @@ export function scriptToolsSystem():ClientSystem{
       const offMedia=ctx.sim.events.on("scriptMedia",e=>{
         if(e.kind!=="effect"||!ctx.visibility.canSee(e.x,e.y))return;
         const scale=Math.max(.1,Math.min(4,e.scale));
-        if(e.id==="ring")ctx.glow.spawn({x:e.x,y:e.y,z:e.z,life:.6,size:.15*scale,sizeEnd:2*scale,color:[1,.72,.2],kind:GLOW_KIND.Ring});
-        else if(e.id==="smoke")ctx.lit.spawn({x:e.x,y:e.y,z:e.z,vz:.4,life:1.4,size:.2*scale,sizeEnd:.9*scale,color:[.5,.48,.43],alpha:.4,kind:LIT_KIND.Smoke});
-        else if(e.id==="sparks")for(let i=0;i<12;i++){const a=i*Math.PI*2/12;ctx.glow.spawn({x:e.x,y:e.y,z:e.z,vx:smath.cos(a)*2*scale,vy:smath.sin(a)*2*scale,vz:1,life:.45,size:.025*scale,color:[1,.65,.15],kind:GLOW_KIND.Spark,gravity:5});}
+        const look=SCRIPT_EFFECT_LOOKS.find(e.id);if(!look)return;
+        for(let i=0;i<look.count;i++){
+          const angle=i*Math.PI*2/look.count;
+          const particle={x:e.x,y:e.y,z:e.z,vx:smath.cos(angle)*look.speed*scale,vy:smath.sin(angle)*look.speed*scale,vz:look.vz,life:look.life,size:look.size*scale,sizeEnd:look.sizeEnd*scale,color:look.color,kind:look.kind,gravity:look.gravity,alpha:look.alpha};
+          if(look.layer==="glow")ctx.glow.spawn(particle);else ctx.lit.spawn(particle);
+        }
       });
       return()=>{offPress();offClaim();offMedia();if(typeof window!=="undefined")window.removeEventListener("keydown",key,true);view?.dispose();view=null;focus(false);};
     },

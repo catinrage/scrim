@@ -84,7 +84,7 @@ It does not bypass construction or make the building operational immediately; no
 ## Sound and effects
 
 `audio.play(id, { x, y, z?, to?, team?, volume? })` plays a bundled positional sound recipe. Initial ids are
-`pickup`, `dryfire`, `bounce`, `explode`, `scope`, `toggle`. `effects.emit(id, options)` supports `sparks`, `smoke`,
+`pickup`, `dryfire`, `bounce`, `explode`, `scope`, `toggle`. `effects.emit(id, options)` supports `sparks`, `smokePuff`,
 `ring`, with optional scale (0.1..4). Both return a boolean. Volume is 0..1; z 0..8 m.
 
 Omit recipients for everyone, or select one soldier with `to` or one side with `team`; the two are mutually

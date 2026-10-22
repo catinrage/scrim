@@ -2,6 +2,32 @@
 // Scrim's script API v1: put this file beside your scripts (or name it in your tsconfig's "types").
 
 declare module "scrim" {
+  /** Data-only content variant contracts, shared by the simulation and the generated scripting SDK. */
+  export interface ItemSpec {
+      readonly extends: string;
+      readonly name: string;
+      /** A shipped item whose model, icon and sound recipes are inherited (default: extends). */
+      readonly look?: string;
+      readonly damage?: number;
+      readonly rpm?: number;
+      readonly magazine?: number;
+      readonly reserve?: number;
+      readonly reloadTime?: number;
+      readonly drawTime?: number;
+      readonly weight?: number;
+      readonly runSpeed?: number;
+  }
+  export interface ActorSpec {
+      readonly extends: string;
+      readonly name: string;
+      readonly look?: string;
+      readonly hp?: number;
+      readonly speed?: number;
+      readonly radius?: number;
+      readonly crowdRadius?: number;
+      readonly darkSight?: number;
+  }
+
   /**
    * The values the API speaks in. Everything a script keeps or is told is plain data: what JSON holds.
    */
@@ -34,7 +60,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.10.0";
+  export const API_VERSION = "1.11.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -977,6 +1003,14 @@ declare module "scrim" {
   /** A soldier of the match (see the file's comment). */
   export class Player {
       readonly id: number;
+      /** Raise an exact carried instance (-1: holster), through beforeWeaponSwitch. */
+      equip(uid: number): boolean;
+      /** Drop one of an exact carried instance, preserving its ammunition and ordinary drop behavior. */
+      drop(uid: number): boolean;
+      /** Begin an ordinary reload of the item in hand; returns false if unavailable or refused. */
+      reload(): boolean;
+      /** Add horizontal velocity (m/s, each component -30..30); normal collision/friction applies. */
+      applyImpulse(x: number, y: number): boolean;
       /** Rename this player; nameChange can modify or refuse it. */
       rename(name: string): boolean;
       constructor(id: number);
@@ -1106,6 +1140,117 @@ declare module "scrim" {
       count(filter?: PlayerFilter): number;
   }>;
 
+  /** World coordinates are metres; tile coordinates are integer grid cells. Queries never mutate the world. */
+  export interface RayPoint extends Vec {
+      readonly z?: number;
+  }
+  export interface RayHit extends RayPoint {
+      readonly z: number;
+      readonly distance: number;
+      readonly tileX: number;
+      readonly tileY: number;
+      readonly normal: {
+          readonly x: number;
+          readonly y: number;
+          readonly z: number;
+      };
+  }
+  export interface TileInfo {
+      readonly x: number;
+      readonly y: number;
+      readonly solid: "floor" | "low" | "wall" | "tall";
+      readonly height: number;
+      readonly floor: string;
+      readonly wall: string;
+      readonly flags: number;
+      readonly hp: number;
+      readonly walkable: boolean;
+  }
+  export interface TileEdit {
+      readonly solid?: TileInfo["solid"];
+      readonly height?: number;
+      readonly floor?: string;
+      readonly wall?: string;
+      readonly flags?: number;
+      readonly hp?: number;
+  }
+  export interface ProjectileOptions {
+      readonly owner?: number;
+      readonly item?: string;
+      readonly z?: number;
+      readonly vx?: number;
+      readonly vy?: number;
+      readonly vz?: number;
+      readonly fuse?: number;
+  }
+  export interface BuildingOptions {
+      readonly owner: number;
+      readonly turn?: number;
+  }
+
+  /** Declarative, player-private widgets. Commands use the same authenticated path as chat commands. */
+  export interface WidgetButton {
+      readonly label: string;
+      readonly command: string;
+      readonly disabled?: boolean;
+  }
+  export interface WidgetBar {
+      readonly label: string;
+      readonly value: number;
+      readonly max: number;
+  }
+  export interface PanelSpec {
+      readonly title: string;
+      readonly text?: readonly string[];
+      readonly bars?: readonly WidgetBar[];
+      readonly buttons?: readonly WidgetButton[];
+  }
+  export interface MenuSpec {
+      readonly title: string;
+      readonly text?: readonly string[];
+      readonly options: readonly WidgetButton[];
+  }
+  export interface DialogSpec {
+      readonly title: string;
+      readonly message: string;
+      readonly choices: readonly WidgetButton[];
+  }
+
+  export const actors: Readonly<{
+      define(name: string, spec: ActorSpec): string;
+      list(): string[];
+  }>;
+
+  export interface ActionSpec {
+      readonly label: string;
+      /** Suggested key token, e.g. KeyL. Existing player bindings always take priority. */
+      readonly defaultKey?: string;
+      /** Server-enforced cooldown in simulation seconds (default .25). */
+      readonly cooldown?: number;
+  }
+  export const input: Readonly<{
+      registerAction(name: string, spec: ActionSpec, fn: (who: Player) => void): void;
+  }>;
+
+  export type SoundId = "pickup" | "dryfire" | "bounce" | "explode" | "scope" | "toggle";
+  export type EffectId = "sparks" | "smokePuff" | "ring";
+  export interface MediaOptions {
+      readonly x: number;
+      readonly y: number;
+      readonly z?: number;
+      /** Soldier id, or -1 for everyone. Mutually exclusive with team. */
+      readonly to?: number;
+      readonly team?: number;
+      readonly volume?: number;
+      readonly scale?: number;
+  }
+  export const audio: Readonly<{
+      play(id: SoundId, options: MediaOptions): boolean;
+  }>;
+  export const effects: Readonly<{
+      emit(id: EffectId, options: MediaOptions): boolean;
+  }>;
+
   /** A thing of the world (see the file's comment). */
   export class Entity {
       readonly id: number;
@@ -1168,6 +1313,13 @@ declare module "scrim" {
       readonly regions: readonly MapRegion[];
   }
   export const world: Readonly<{
+      raycast(from: RayPoint, to: RayPoint): RayHit | null;
+      findPath(from: Vec, to: Vec, maxNodes?: number): Vec[] | null;
+      isWalkable(x: number, y: number): boolean;
+      tile(x: number, y: number): TileInfo | null;
+      setTile(x: number, y: number, edit: TileEdit): boolean;
+      spawnProjectile(def: string, x: number, y: number, options?: ProjectileOptions): number | null;
+      spawnBuilding(def: string, x: number, y: number, options: BuildingOptions): number | null;
       /** A real radial blast: shared wall occlusion, armour, damage, noise and visual effects. Radius ≤12 m; damage ≤5000. */
       blast(x: number, y: number, radius: number, damage: number, owner?: number): boolean;
       /** The thing of number `id`, or null. */
@@ -1255,6 +1407,8 @@ declare module "scrim" {
       readonly price?: number | null;
   }
   export const items: Readonly<{
+      /** Define a data-only variant of a shipped item and return its content-addressed id. */
+      define(name: string, spec: ItemSpec): string;
       /** Every item's id. */
       list(): string[];
       /** Item `id`'s definition, whole (plain data: its every number — damage, rate, spread, recoil, magazine, reload, price …), or null. */
@@ -1553,6 +1707,9 @@ declare module "scrim" {
       readonly squad?: ScreenSquad;
   }
   export const screen: Readonly<{
+      panel(who: Player, id: string, spec: PanelSpec | null): void;
+      menu(who: Player, id: string, spec: MenuSpec | null): void;
+      dialog(who: Player, id: string, spec: DialogSpec | null): void;
       /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */
       set(who: Player, view: GameScreen | null): void;
   }>;

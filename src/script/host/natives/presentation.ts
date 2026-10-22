@@ -4,8 +4,7 @@ import { textHash } from "../../../sim/random";
 import type { NativeFn } from "../../engine/quickjs";
 import { readWidgets, widgetId, widgetOf } from "../../widget-protocol";
 import type { HostedScript } from "../script";
-const sounds=["pickup","dryfire","bounce","explode","scope","toggle"];
-const effects=["sparks","smoke","ring"];
+import { SCRIPT_SOUNDS, SCRIPT_EFFECTS } from "../../../sim/content/script-media";
 const finite=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n);
 export function presentationNatives(hs:HostedScript):Record<string,NativeFn>{
   const env=()=>hs.api.env;
@@ -49,7 +48,7 @@ export function presentationNatives(hs:HostedScript):Record<string,NativeFn>{
     },
     media:(kind,id,json)=>{
       hs.must("Playing scripted media");
-      if(typeof id!=="string"||!(kind==="sound"?sounds:kind==="effect"?effects:[]).includes(id))return false;
+      if(typeof id!=="string"||!(kind==="sound"?SCRIPT_SOUNDS.has(id):kind==="effect"&&SCRIPT_EFFECTS.has(id)))return false;
       const p=JSON.parse(String(json)),c=hs.api.sim;
       if(p&&["z","volume","scale","to","team"].some(k=>Object.hasOwn(p,k)&&!finite(p[k])))return false;
       if(!p||![p.x,p.y,p.z??0,p.volume??1,p.scale??1].every(finite)||p.x<0||p.y<0||p.x>=c.map.w||p.y>=c.map.h||(p.z??0)<0||(p.z??0)>8||(p.volume??1)<0||(p.volume??1)>1||(p.scale??1)<.1||(p.scale??1)>4)return false;
