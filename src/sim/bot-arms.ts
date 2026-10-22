@@ -48,6 +48,9 @@ export interface Armoury {
   readonly stunner: ItemInstance | null;
 }
 
+/** Nothing to fight with: no gun it can use, no blade, no stunner (a grenade that hurts is its weapon then: sim/bot-lobs.ts). */
+export const unarmed = (arms: Armoury): boolean => arms.guns.length === 0 && arms.blade === null && arms.stunner === null;
+
 export function armoury(s: Soldier, rules: SimRules): Armoury {
   const guns: ItemInstance[] = [];
   let blade: ItemInstance | null = null;

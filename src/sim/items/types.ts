@@ -726,9 +726,10 @@ export interface BotHints {
    * What a bot takes it for: "fight" — the weapons it chooses among by range (sim/bots.ts); "mine" — it lays it at a
    * choke point it holds (sim/bot-mines.ts); "light" — it throws it toward an enemy it lost, at night
    * (sim/bot-grenades.ts); "lob" — it throws it at foes it knows of, by its `lob` (sim/bot-lobs.ts: a freeze
-   * grenade); the rest later.
+   * grenade); "grenade" — a grenade that hurts (an HE, a Molotov): with nothing else to fight with, it throws it at the
+   * foe it fights, between `minRange` and `fireRange` m off (sim/bot-lobs.ts: a throw-only game); the rest later.
    */
-  readonly role: "fight" | "anti-tank" | "heal" | "none" | "mine" | "light" | "lob";
+  readonly role: "fight" | "anti-tank" | "heal" | "none" | "mine" | "light" | "lob" | "grenade";
   // appended (P3c)
   /** A blade's: it strikes only this close (m, centre to centre; absent: its swing's reach to a body's edge). */
   readonly reach?: number;

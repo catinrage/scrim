@@ -19,7 +19,7 @@
  */
 import type { AmmoDef, ItemDef } from "../items/types";
 import type { ProjectileDef } from "../projectiles/types";
-import { PIN_TIME, REDRAW_TIME, THROW_TIME } from "./items-legacy";
+import { GRENADE_HINTS, PIN_TIME, REDRAW_TIME, THROW_TIME } from "./items-legacy";
 import { GRENADE_BOUNCE } from "./projectiles";
 
 /** The flamethrower's fuel: thickened petrol, pumped out by pressure (a unit a pulse). */
@@ -77,6 +77,8 @@ function throwable(id: string, name: string, projectile: string, tags: readonly 
     droppable: "hand",
     aim: "floor",
     fire: { kind: "throw", projectile, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
+    // It hurts: a bot with nothing else to fight with throws it at its foe (sim/bot-lobs.ts).
+    bot: GRENADE_HINTS,
   };
 }
 
