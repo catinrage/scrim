@@ -68,6 +68,9 @@ import { replayDisk } from "./replay-disk";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { listenWs, type WsHost } from "./ws-host";
 
+import { sqliteWorker } from "./sqlite-worker";
+if (process.argv.includes("--script-sqlite-worker")) await sqliteWorker();
+
 const stamp = (): string => new Date().toISOString().slice(11, 19);
 /** The most a line of the log holds (characters). */
 const LINE_MOST = 600;

@@ -15,6 +15,7 @@ import { ENGINE_VERSION, ScriptEngine } from "../engine/quickjs";
 import { GUEST_LIBRARY } from "../guest/library.gen";
 import { PRELUDE } from "../guest/prelude";
 import { API_VERSION } from "../guest/version";
+import { sqlNative } from "./database";
 import { Bridge } from "./bridge";
 import { matchNatives } from "./natives/match";
 import { ownNatives, type Registrar } from "./natives/own";
@@ -30,6 +31,7 @@ export const SCRIPT_RUNTIME = `${ENGINE_VERSION}+api@${API_VERSION}+${(textHash(
 
 /** What a script is handed as it is attached (its ref carries it: a replay hands it the same). */
 export interface ScriptInput {
+  readonly database?: import("./database").SqlJournal;
   /** Its saved store as the server keeps it. */
   readonly saved?: Readonly<Record<string, Json>>;
   /** Its own rules as the server set them (its console, server.cfg). */
@@ -52,7 +54,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const engine = await ScriptEngine.create({ memory: o.memory ?? DEFAULT_MEMORY, stack: o.stack ?? DEFAULT_STACK, ...(o.clock ? { clock: o.clock } : {}) });
   const hs = new HostedScript({ ...code, runtime: SCRIPT_RUNTIME }, engine, o, index);
   const bridge = new Bridge(hs);
-  const natives = { ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
+  const natives = { sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...matchNatives(hs, bridge) };
   for (const [name, fn] of Object.entries(natives)) engine.native(name, fn);
   const load = budgetsOf(o).load;
   engine.evalScript(PRELUDE, "prelude.js", load);

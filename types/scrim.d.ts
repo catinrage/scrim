@@ -34,7 +34,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.6.0";
+  export const API_VERSION = "1.7.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -863,6 +863,28 @@ declare module "scrim" {
    * nobody). A client is sent what it may know: what a HUD of SC4's shows, it reads from there.
    */
   export function show(key: string, who: Visibility): void;
+
+  export type SqlValue = string | number | null;
+  export type SqlParams = readonly SqlValue[] | Readonly<Record<string, SqlValue>>;
+  export interface SqlStatement {
+      readonly sql: string;
+      readonly params?: SqlParams;
+  }
+  export interface SqlResult {
+      readonly rows: Readonly<Record<string, SqlValue>>[];
+      readonly changes: number;
+      readonly lastInsertRowid: number;
+  }
+  /** Parameters bind values, never identifiers. Integers must fit JS safe integers; blobs are unsupported.
+   * transaction executes the whole list on one connection and rolls it all back on any SQL/result-limit error.
+   * Queries, DML, ordinary schema changes, CTEs, joins and indexes are supported; file/extension/PRAGMA/virtual-table
+   * operations and explicit transaction SQL are forbidden. Calls are synchronous and should be infrequent.
+   */
+  export const database: Readonly<{
+      query(sql: string, params?: SqlParams): SqlResult["rows"];
+      execute(sql: string, params?: SqlParams): SqlResult;
+      transaction(statements: readonly SqlStatement[]): SqlResult[];
+  }>;
 
   /** A timer set. */
   export interface Timer {

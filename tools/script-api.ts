@@ -20,7 +20,7 @@ export const LIBRARY_FILE = join(GUEST, "library.gen.ts");
 export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
-const PUBLIC = ["types", "version", "core", "events", "hooks", "players", "world", "match", "rules", "store", "timers", "chat", "screen"];
+const PUBLIC = ["types", "version", "core", "events", "hooks", "players", "world", "match", "rules", "store", "database", "timers", "chat", "screen"];
 
 /** The guest library as JS text: one script, no imports. */
 export async function bundleLibrary(): Promise<string> {

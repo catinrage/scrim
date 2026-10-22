@@ -52,7 +52,7 @@ export class HostedScript {
   /** What the host does once it is stopped (its commands and rules leave the console). */
   onStop: ((reason: string) => void) | null = null;
   /** What it was handed as it was attached (src/script/host/load.ts `ScriptInput`). */
-  input: { readonly saved?: Readonly<Record<string, Json>>; readonly rules?: Readonly<Record<string, Json>> } = {};
+  input: { readonly saved?: Readonly<Record<string, Json>>; readonly rules?: Readonly<Record<string, Json>>; readonly database?: import("./database").SqlJournal } = {};
 
   constructor(
     readonly code: ScriptCode,

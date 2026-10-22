@@ -7,6 +7,7 @@
 export type Plain = number | string | boolean | null | undefined;
 
 export interface Natives {
+  sql(request: string): string;
   // ---- the script itself, time and dice
   id(): string;
   log(level: string, text: string): void;

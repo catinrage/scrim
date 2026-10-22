@@ -328,7 +328,7 @@ export class ScriptHost {
     const made = new Map<string, ScriptModule>();
     for (const [i, ref] of refs.entries()) {
       if (ref.runtime !== SCRIPT_RUNTIME || ref.source === undefined) continue;
-      const p = await prepare({ id: ref.id, file: `${ref.id}.js`, code: ref.source }, o, i, book);
+      const p = await prepare({ id: ref.id, file: `${ref.id}.js`, code: ref.source }, { ...o, database: undefined, playback: true }, i, book);
       made.set(`${ref.id}@${ref.hash}`, p.module(ref.input as ScriptInput | undefined));
     }
     return (ref) => made.get(`${ref.id}@${ref.hash}`) ?? null;
