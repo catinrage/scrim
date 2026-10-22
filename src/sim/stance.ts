@@ -96,10 +96,12 @@ export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s)
  */
 export function stepStance(ctx: SimContext, s: Soldier, cmd: Command, down = false): void {
   const want = hasButton(cmd.buttons, BUTTON.Crouch);
-  if (want !== hasButton(s.buttons, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / stanceOf(s).crouch.time;
   // Planting something (a deploy's channel: a mine in the dirt, a box on a wall's foot) is done kneeling (Phase 5).
-  s.crouch = proposedStance(ctx, s, want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate));
+  const desired = want || down || kneels(s) ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  const next = proposedStance(ctx, s, desired);
+  if (want !== hasButton(s.buttons, BUTTON.Crouch) && (next !== s.crouch || desired === s.crouch)) ctx.emit("stance", { soldierId: s.id, crouch: ctx.hooks.stanceChange.size && next !== s.crouch ? next > s.crouch : want, x: s.x, y: s.y });
+  s.crouch = next;
 }
 
 /** The channels done kneeling: a deployable planted (sim/items/deploy.ts), a building built, mended or taken down (sim/build/labour.ts). */

@@ -155,3 +155,11 @@ test("notification cancellation does not suppress subsequent listeners", () => {
   sim.hooks.tileChanged.add(()=>{seen.push(2);});
   control(sim,"tileChanged",{soldierId:0,fromX:0,fromY:0,toX:1,toY:0}); expect(seen).toEqual([1,2]);
 });
+
+test("a cancelled stance change emits no completed stance event", async () => {
+  const { stepStance }=await import("../src/sim/stance");
+  const sim=rangeSim(); const s=addAt(sim,5,4);
+  sim.hooks.stanceChange.add(()=>null);sim.log.length=0;
+  stepStance(sim,s,cmd({buttons:BUTTON.Crouch}));
+  expect(s.crouch).toBe(0);expect(sim.log.some(e=>e.type==="stance")).toBe(false);
+});

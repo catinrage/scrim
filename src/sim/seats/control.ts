@@ -106,9 +106,11 @@ function seatStance(ctx: SimContext, s: Soldier, seat: SeatDef, cmd: Command, pr
   const kneel = seat.stance === "kneel";
   const sit = seat.stance === "sit";
   const want = kneel || (!sit && hasButton(cmd.buttons, BUTTON.Crouch));
-  if (!kneel && !sit && want !== hasButton(prev, BUTTON.Crouch)) ctx.emit("stance", { soldierId: s.id, crouch: want, x: s.x, y: s.y });
   const rate = TICK_DT / CROUCH.time;
-  s.crouch = proposedStance(ctx, s, want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate));
+  const desired = want ? Math.min(1, s.crouch + rate) : Math.max(0, s.crouch - rate);
+  const next = proposedStance(ctx, s, desired);
+  if (!kneel && !sit && want !== hasButton(prev, BUTTON.Crouch) && (next !== s.crouch || desired === s.crouch)) ctx.emit("stance", { soldierId: s.id, crouch: ctx.hooks.stanceChange.size && next !== s.crouch ? next > s.crouch : want, x: s.x, y: s.y });
+  s.crouch = next;
 }
 
 const aimAt = { x: 0, y: 0 };
