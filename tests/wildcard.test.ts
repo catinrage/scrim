@@ -48,7 +48,7 @@ function next(h: Hosted, id?: string) {
 function live(h: Hosted) { run(h.sim, 64 * 4 + 16); expect(data(h).phase).toBe("live"); expect(errors(h)).toEqual([]); }
 
 describe("Wildcard", () => {
-  test("twelve connected stages are isolated from each other, with sixteen clear arrival pads each", () => {
+  test("every game's connected stage is isolated from each other, with sixteen clear arrival pads each", () => {
     expect(buildWildcard()).toEqual(WILDCARD);
     const map = parseMap(WILDCARD), regions = regionsOf(map, "callout");
     expect(regionProblems(map)).toEqual([]); expect(map.spawns).toHaveLength(16);
@@ -81,7 +81,7 @@ describe("Wildcard", () => {
     const positions = h.sim.state.soldiers.map(p => `${p.x},${p.y}`); expect(new Set(positions).size).toBe(16);
     for (const p of h.sim.state.soldiers) expectKit(p, c);
     const who = h.sim.state.soldiers[0]!; h.host.runCommand("test.hurt", [String(who.id)]); expect(who.hp).toBe(c.hp);
-    live(h); expect(h.sim.rules).toMatchObject({ fogOfWar: false, infiniteAmmo: true, noReloads: false });
+    live(h); expect(h.sim.rules).toMatchObject({ fogOfWar: c.rules?.fogOfWar ?? false, infiniteAmmo: c.rules?.infiniteAmmo ?? true, noReloads: false });
     expect(roundsOf(h.sim.state)).toMatchObject({ phase: "live", round: 1 });
   });
 

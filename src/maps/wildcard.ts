@@ -1,11 +1,11 @@
-/** Wildcard: twelve isolated, authored stages in one physical map. */
+/** Wildcard: twenty-two isolated, authored stages in one physical map, four abreast. */
 import { encodeMap, MapBuilder, rect } from "./builder";
 import type { MapDef } from "../sim/map-types";
 import { CARDS } from "../sim/content/wildcard";
 import { buildStage } from "./wildcard-stages";
 
 export function buildWildcard(): MapDef {
-  const b = new MapBuilder(150, 102, 0x71dc, "gravel");
+  const b = new MapBuilder(150, 3 + Math.ceil(CARDS.length / 4) * 33, 0x71dc, "gravel");
   // Solid service space prevents walking or projectiles between the individual stages.
   b.block(rect(0, 0, b.w, b.h), "tall", { wall: "concrete", roof: "metal", trim: true });
   for (const [i, card] of CARDS.entries()) {

@@ -6,7 +6,7 @@ soldiers, weapons, fonts and announcer remain the visual authority.
 
 ## Direction contract
 
-THESIS: a combat circuit where every round changes both the weapon and the place. Twelve physical arenas have
+THESIS: a combat circuit where every round changes both the weapon and the place. Twenty-two physical arenas have
 different routes and material silhouettes; the player never enters an empty square with a renamed weapon.
 
 OWN-WORLD: preserve Scrim's ink, bone, gold, Tektur/Jost typography and procedural materials. Courts use grass,

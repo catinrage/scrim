@@ -12,12 +12,12 @@ or picked up. Type `!wildcard` in chat to read the current game's rules again.
 The mode is a game of rounds built on **Elimination**, the base round mode: the mode itself keeps the dead down
 until the next round and brings everyone back for it, so a round stays one life each even without this script.
 The last team standing wins a point in the running series. After four seconds, both teams return with the next
-kit. Automatic selection uses a shuffled bag of all twelve games, with no repeats until the bag is exhausted and
+kit. Automatic selection uses a shuffled bag of all twenty-two games, with no repeats until the bag is exhausted and
 no immediate repeat across bags. At the round's time limit, overtime draws a shrinking boundary around the arena
 center and damages anyone outside it. After at most 30 more seconds, the team with more survivors wins; equal
 numbers draw. Simultaneous elimination can also draw.
 
-## The twelve games
+## The twenty-two games
 
 Each game has its own isolated stage in **The Circuit**. Times below are the normal fight duration before overtime.
 
@@ -35,6 +35,16 @@ Each game has its own isolated stage in **The Circuit**. Times below are the nor
 | Stormfront · `stormfront` | Induction Lab | Stormcaller staffs and 125 HP; chain lightning punishes groups. | 75 s |
 | Laserworks · `laserworks` | Photon Array | Laser rifles in a night arena lit by practical lights. | 75 s |
 | Shield Clash · `shield-clash` | Checkpoint | Riot shields and USP-S pistols; cover the front and flank. | 85 s |
+| Arms Race · `arms-race` | Proving Ground | Glocks; every kill trades your gun up a rung: MP9, Nova, AK-47, Scout, Negev. | 80 s |
+| King of the Hill · `king-of-the-hill` | Summit Plaza | FAMAS rifles and 125 HP; hold the ring with no enemy on it (each of you on it fills it faster, up to four) to take the round. | 90 s |
+| Kingpin · `kingpin` | Penthouse | MP5-SDs; one player a side is the Kingpin (350 HP, a Negev, a bigger body). Drop theirs to win the round. | 85 s |
+| Bloodlust · `bloodlust` | Crypt | MAC-10s and 125 HP; everyone bleeds 4 HP a second (never below 1), and every hit heals its shooter by what it dealt. | 75 s |
+| Phantoms · `phantoms` | Hedge Maze | Silenced USP-S pistols at night with fog of war; nobody is seen beyond 5 m, and each shot reveals its shooter for 1.5 s. | 85 s |
+| Roulette · `roulette` | Casino Floor | Everyone holds the same random weapon, rerolled for everyone every 8 s. | 80 s |
+| Jailbreak · `jailbreak` | Cell Block | Silenced M4s; every kill brings back the killer's longest-fallen teammate on their pad. | 90 s |
+| One in the Chamber · `one-chamber` | Saloon Street | Desert Eagles with one round and none spare; any hit kills, and each kill loads one more. | 80 s |
+| Hot Potato · `hot-potato` | Fireworks Yard | Knives that hurt nobody; each side starts with a lit bomb (8 s fuse). Stab an enemy to hand it over; the carrier runs faster. | 80 s |
+| Turncoat · `turncoat` | Embassy | AK-47s; whoever you kill gets back up where they fell, on your side, until the next game. | 80 s |
 
 ## Host or join
 
@@ -67,9 +77,10 @@ Players cannot use `wc.next` or `wc.skip` without operator access.
 
 `game.ts` deals each round's game (on the mode's `round` "freeze" event), holds the freeze for its countdown
 (`beforeRoundPhase`), and ends rounds its own clock and overtime run out on (`match.endRound`); it also owns the
-equipment, HUD and operator commands; `bots.ts` steers throw-only games and
-overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
-Geometry lives in `../../src/maps/wildcard.ts` and `wildcard-stages.ts`; card IDs must match their map regions.
+equipment, HUD and operator commands; `games.ts` (and `potato.ts`) hold the rules of the games that play by more
+than their kit, under each card's id, with what a bot should do in them; `bots.ts` steers throw-only games, those
+games' bots and overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
+Geometry lives in `../../src/maps/wildcard.ts`, `wildcard-stages.ts` and `wildcard-stages-more.ts`; card IDs must match their map regions.
 The script shows the card in play to every client (`deal`, public); Wildcard's own HUD draws it
 (`src/client/looks/mode-hud-wildcard.ts`, `src/ui/css/mode-wildcard.css`). See [visuals.md](visuals.md)
 for the visual contract and review evidence.

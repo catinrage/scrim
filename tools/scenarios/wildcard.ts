@@ -28,6 +28,17 @@ export const WILDCARD_SCENARIOS: Scenarios = {
     await page.setViewportSize({ width: 1280, height: 720 });
     await run(page, deal("laserworks", 94.5, 83.5)); await capture("compact-night");
   },
+  // The second deal's stages (cards 13–22, three rows under the first twelve) and their games' live HUD notes.
+  "wildcard-more": async (page, snap) => {
+    await run(page, `__scrim.game.authority.dispatch({type:"setRules",rules:{botsAi:false}});__scrim.debugStep(.5)`);
+    await run(page, `document.getElementById("ui").style.visibility="hidden";__scrim.camera({x:75,y:151.5,viewHeight:106});__scrim.timeOfDay(15);__scrim.debugStep(.05)`);
+    await snap("new-stages");
+    await run(page, `document.getElementById("ui").style.visibility=""`);
+    await run(page, deal("king-of-the-hill", 57.5, 116.5)); await run(page, `__scrim.debugStep(5.5)`); await snap("hill-live");
+    await run(page, deal("phantoms", 20.5, 149.5)); await snap("phantoms-maze");
+    await run(page, deal("roulette", 57.5, 149.5)); await snap("casino-night");
+    await run(page, deal("hot-potato", 20.5, 182.5)); await run(page, `__scrim.debugStep(5.25)`); await snap("hot-potato-live");
+  },
   "wildcard-hud": async (page, snap) => {
     await run(page, `__scrim.game.authority.dispatch({type:"setRules",rules:{botsAi:false}});__scrim.debugStep(.5)`);
     await run(page, deal("shield-clash", 20.5, 17.5));
