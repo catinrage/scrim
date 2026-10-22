@@ -1,0 +1,96 @@
+{
+  "scope": "Computed styles and DOM only; no additional screenshot. Last state manually disables one order to probe CSS; ownership authority is covered by tests.",
+  "viewport": {
+    "width": 800,
+    "height": 450
+  },
+  "states": [
+    {
+      "hire": {
+        "name": "Hire Operative · 10,000",
+        "disabled": false,
+        "color": "rgb(8, 9, 11)",
+        "background": "rgb(252, 193, 55)",
+        "border": "none",
+        "contrast": 12.16
+      },
+      "order": {
+        "name": "Follow me",
+        "disabled": false,
+        "color": "rgb(235, 228, 211)",
+        "background": "rgb(37, 42, 41)",
+        "border": "solid",
+        "contrast": 11.49
+      },
+      "item": {
+        "name": "Take P200013 / 52",
+        "disabled": false,
+        "color": "rgb(235, 228, 211)",
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "solid none none",
+        "contrast": 16.57
+      },
+      "range": "Within handover range · weapons swap when a slot is occupied.",
+      "refusal": "Death is permanent for this run.",
+      "overflow": false
+    },
+    {
+      "hire": {
+        "name": "Hire Operative · 10,000",
+        "disabled": true,
+        "color": "rgba(235, 228, 211, 0.68)",
+        "background": "rgb(24, 29, 30)",
+        "border": "dashed",
+        "contrast": 6.85
+      },
+      "order": {
+        "name": "Follow me",
+        "disabled": false,
+        "color": "rgb(235, 228, 211)",
+        "background": "rgb(37, 42, 41)",
+        "border": "solid",
+        "contrast": 11.49
+      },
+      "item": {
+        "name": "Take P200013 / 52",
+        "disabled": true,
+        "color": "rgba(235, 228, 211, 0.68)",
+        "background": "rgb(24, 29, 30)",
+        "border": "dashed",
+        "contrast": 6.85
+      },
+      "range": "7.5 m away · Call close to exchange gear.",
+      "refusal": "Recruit between waves",
+      "overflow": false
+    },
+    {
+      "hire": {
+        "name": "Hire Operative · 10,000",
+        "disabled": true,
+        "color": "rgba(235, 228, 211, 0.68)",
+        "background": "rgb(24, 29, 30)",
+        "border": "dashed",
+        "contrast": 6.85
+      },
+      "order": {
+        "name": "Follow me",
+        "disabled": true,
+        "color": "rgba(235, 228, 211, 0.68)",
+        "background": "rgb(24, 29, 30)",
+        "border": "dashed",
+        "contrast": 6.85
+      },
+      "item": {
+        "name": "Take P200013 / 52",
+        "disabled": true,
+        "color": "rgba(235, 228, 211, 0.68)",
+        "background": "rgb(24, 29, 30)",
+        "border": "dashed",
+        "contrast": 6.85
+      },
+      "range": "7.5 m away · Call close to exchange gear.",
+      "refusal": "Recruit between waves",
+      "overflow": false
+    }
+  ]
+}
