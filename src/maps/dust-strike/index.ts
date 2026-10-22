@@ -42,7 +42,7 @@ export const STRIKE_RADAR_RANGE = 28;
  * (places.ts) — and the deathmatches: a two-site town is a ground for them too. Not the sandbox, which has its yards:
  * an address still opens it in any mode (`?map=dust-strike`).
  */
-const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm", ...BEACON_MODES, ...CTF_MODES];
+const SUITS: readonly string[] = [...STRIKE_MODES, "tdm", "dm", "elimination", ...BEACON_MODES, ...CTF_MODES];
 
 export function buildDustStrike(): MapDef {
   const b = new MapBuilder(STRIKE_SIZE.w, STRIKE_SIZE.h, STRIKE_SIZE.seed, "sand");

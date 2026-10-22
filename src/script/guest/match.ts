@@ -1,7 +1,7 @@
 /**
- * The match: its mode, its teams and their scores, its rounds (a mode that plays in rounds: Strike) and its end. A
- * round moved on or a match ended here is what the mode does itself when its time comes: the `roundPhase` and
- * `matchEnd` hooks hear it as ever.
+ * The match: its mode, its teams and their scores, its rounds (a mode that plays in rounds: Elimination, Strike,
+ * Wildcard) and its end. A round moved on or a match ended here is what the mode does itself when its time comes: the
+ * `roundPhase` and `matchEnd` hooks hear it as ever.
  */
 import { N, parsed } from "./_natives";
 
@@ -58,7 +58,7 @@ export const match = Object.freeze({
   startRound(): boolean {
     return N.mDo("startRound") === true;
   },
-  /** The live round over now, won by `team` (for `reason`). False: no live round. */
+  /** The live round over now, won by `team` (for `reason`; -1: drawn, where the game has draws — not Strike). False: no live round. */
   endRound(team: number, reason = "script"): boolean {
     return N.mDo("endRound", team, reason) === true;
   },

@@ -9,6 +9,8 @@ still need reloading. There are no respawns during a fight: fallen players spect
 wait for the next deal. Friendly fire, armour, building and fog of war are disabled; equipment cannot be dropped
 or picked up. Type `!wildcard` in chat to read the current game's rules again.
 
+The mode is a game of rounds built on **Elimination**, the base round mode: the mode itself keeps the dead down
+until the next round and brings everyone back for it, so a round stays one life each even without this script.
 The last team standing wins a point in the running series. After four seconds, both teams return with the next
 kit. Automatic selection uses a shuffled bag of all twelve games, with no repeats until the bag is exhausted and
 no immediate repeat across bags. At the round's time limit, overtime draws a shrinking boundary around the arena
@@ -54,7 +56,7 @@ Use these in the server terminal, or prefix them with `rcon` in an authenticated
 | Command | Effect |
 | --- | --- |
 | `wc.next laserworks` | Queue that game for the next round; use any ID above. Overrides the automatic deal. |
-| `wc.skip` | Draw the current round and advance after the intermission. |
+| `wc.skip` | Draw the current round and advance after the round's end. |
 | `wc.ready_time 6` | Set future preparation countdowns; default 4 s, range 2–15 s. |
 | `wc.time_scale 0.75` | Scale future fight durations; default 1, range 0.25–3. Overtime still caps at 30 s. |
 
@@ -63,7 +65,9 @@ Players cannot use `wc.next` or `wc.skip` without operator access.
 
 ## Change the game
 
-`game.ts` owns the round director, equipment, HUD and operator commands; `bots.ts` steers throw-only games and
+`game.ts` deals each round's game (on the mode's `round` "freeze" event), holds the freeze for its countdown
+(`beforeRoundPhase`), and ends rounds its own clock and overtime run out on (`match.endRound`); it also owns the
+equipment, HUD and operator commands; `bots.ts` steers throw-only games and
 overtime. `catalogue.ts` re-exports the shared cards in `../../src/sim/content/wildcard.ts`.
 Geometry lives in `../../src/maps/wildcard.ts` and `wildcard-stages.ts`; card IDs must match their map regions.
 The non-interactive panel uses SDK 1.13's top anchor and the existing Scrim UI kit. See [visuals.md](visuals.md)

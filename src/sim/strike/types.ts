@@ -14,6 +14,8 @@
  * (sim/state.ts: `money`, `bought`, `helmet`), where the field groups keep it
  * its own.
  */
+import { ROUND_PHASE, ROUND_REASON, ROUNDS_END } from "../rounds/types";
+
 export { otherSide, STRIKE_SIDE, STRIKE_SIDE_SIZE, type StrikeSide } from "./map";
 
 /** The mode's ids (MODES, sim/teams/modes.ts): the competitive game, and the same with the sandbox's tools (docs/plan D22). */
@@ -21,18 +23,18 @@ export const STRIKE_MODE = "strike";
 export const STRIKE_PRACTICE_MODE = "strike-practice";
 
 /**
- * A round's phases: `freeze` (everyone stands where it was put, and may buy), `live` (the round is played), `over` (it
+ * A round's phases (the round machine's: sim/rounds/types.ts — Strike is a game of rounds): `freeze` (everyone stands where it was put, and may buy), `live` (the round is played), `over` (it
  * is won: the winner shown, play goes on, nothing scores) — then the next round's freeze; and `end`: the match is
  * over, play held.
  */
-export const STRIKE_PHASE = { Freeze: "freeze", Live: "live", Over: "over", End: "end" } as const;
+export const STRIKE_PHASE = ROUND_PHASE;
 export type StrikePhase = (typeof STRIKE_PHASE)[keyof typeof STRIKE_PHASE];
 
 /** Why a round ended, as the round machine itself says it; an objective says its own word ("exploded", "defused" …). */
-export const STRIKE_REASON = { Eliminated: "eliminated", Time: "time" } as const;
+export const STRIKE_REASON = ROUND_REASON;
 
 /** Why a match ended: a side won the rounds that win it, or every round was played. */
-export const STRIKE_END = { Score: "score", Rounds: "rounds" } as const;
+export const STRIKE_END = ROUNDS_END;
 
 /** A round as it went (`StrikeState.history`): who won it, playing which side, and why. */
 export type RoundResult = {

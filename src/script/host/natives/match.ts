@@ -4,7 +4,7 @@ import { scoreValue } from "../../../sim/hooks/control-values";
 import { resetForRound } from "../../../sim/round-reset";
 /**
  * The match's natives (src/script/guest/match.ts and rules.ts are their face): its mode, teams and scores, its rounds
- * (Strike's round machine at a script's word: sim/strike/round-control.ts) and its end, its rules (written as the
+ * (the round machine of any game of rounds at a script's word: sim/rounds/control.ts) and its end, its rules (written as the
  * `setRules` action writes them, held to their ranges: sim/rules-check.ts), the items' definitions and their tunings
  * (kept in the script's host part; src/script/host/bridge.ts applies them), and words to players (the `scriptSay`
  * event: sim/events-scripts.ts).
@@ -14,9 +14,9 @@ import { setTimeOfDay, withoutEnvRules } from "../../../sim/environment";
 import { cleanRules } from "../../../sim/rules-check";
 import type { ItemTuning } from "../../../sim/scripts/types";
 import { DEFAULT_RULES, type SimRules } from "../../../sim/state";
-import { finishMatch, finishRound, nextRound, startRound } from "../../../sim/strike/round-control";
-import { strikeOf } from "../../../sim/strike/state";
-import { STRIKE_PHASE } from "../../../sim/strike/types";
+import { finishMatch, finishRound, nextRound, startRound } from "../../../sim/rounds/control";
+import { roundsOf } from "../../../sim/rounds/state";
+import { ROUND_PHASE } from "../../../sim/rounds/types";
 import { endMatch, matchOf, matchOver } from "../../../sim/teams/match";
 import { teamDef, teamRelation, REL } from "../../../sim/teams/teams";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
@@ -61,12 +61,12 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
         case "teams":
           return JSON.stringify(st.teams.map((t, index) => ({ index, id: t.def, name: teamDef(st, index).name, score: t.score })));
         case "round":
-          return strikeOf(st)?.round ?? 0;
+          return roundsOf(st)?.round ?? 0;
         case "phase":
-          return strikeOf(st)?.phase ?? "";
+          return roundsOf(st)?.phase ?? "";
         case "over": {
           const m = matchOf(st);
-          return m ? matchOver(m) : strikeOf(st)?.phase === STRIKE_PHASE.End;
+          return m ? matchOver(m) : roundsOf(st)?.phase === ROUND_PHASE.End;
         }
         default:
           throw new Error(`the match has no "${String(field)}"`);
@@ -103,7 +103,8 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
         case "startRound":
           return startRound(c);
         case "endRound":
-          return team !== null && team >= 0 && finishRound(c, team, typeof b === "string" && b !== "" ? b.slice(0, 40) : "script");
+          // (-1: the round drawn, where its game has draws.)
+          return team !== null && finishRound(c, team, typeof b === "string" && b !== "" ? b.slice(0, 40) : "script");
         case "nextRound":
           return nextRound(c);
         case "end": {

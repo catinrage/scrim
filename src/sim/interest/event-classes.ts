@@ -444,6 +444,7 @@ export const EVENT_RULES: Rules = {
   bomb: { to: bombClass, of: (e) => [e.by], side: (e) => ({ id: e.by, team: e.team }), at: (e, o) => put(o, e.x, e.y, BOMB_Z), sound: 0 },
   // A round's world reset is everyone's: every client forgets the round before's marks with it.
   roundReset: PUBLIC,
+  round: PUBLIC,
   // Beacon: where the light burns, where it goes next and who holds its ring are everyone's (objective information).
   beacon: PUBLIC,
   // Nightfall: its news is everyone's — who turned, the wake, dawn — and says nothing of where; a body standing up

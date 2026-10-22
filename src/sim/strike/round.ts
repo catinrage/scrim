@@ -1,6 +1,8 @@
 /**
- * Strike's round machine (docs/plan M6.1): the match as it begins, a round's
- * phases on the sim's clock, how a round and the match end.
+ * Strike's rounds (docs/plan M6.1): Strike is a game of rounds, a child of
+ * the base game (sim/rounds/: the round machine, its phases on the sim's
+ * clock, how a round and the match end). What it adds is its spec here
+ * (`STRIKE_ROUNDS`): its sides, its economy, its bomb.
  *
  *     freeze ──▶ live ──▶ over ──▶ freeze (the next round) … ──▶ end
  *
@@ -28,24 +30,18 @@
 import { STRIKE_ECONOMY, STRIKE_OPTIONS, STRIKE_TEAMS } from "../content/strike";
 import type { SimContext } from "../context";
 import { removeRacks } from "../drops";
+import { afterRound as turnRound, endRound as finishRound, endRounds, firstRound, goLive as startLive, phaseDue, tickRounds } from "../rounds/machine";
+import type { RoundCall, RoundSpec } from "../rounds/types";
 import type { Soldier } from "../state";
 import type { ModeOptions } from "../teams/modes";
-import { score } from "../teams/teams";
 import { clearBombs, issueBomb } from "./bomb-issue";
 import { botsBuy } from "./bots";
 import { countFunds, halfMoney, payRound, startMoney } from "./economy";
 import { otherSide, STRIKE_SIDE } from "./map";
-import { resetRound, standBy, standUp } from "./reset";
+import { resetRound, standBy } from "./reset";
 import { firstSides, swapSides } from "./sides";
 import { announce, headcount, lastOfHalf, noObjective, sideOf, teamOn } from "./state";
-import { STRIKE_END, STRIKE_PHASE, STRIKE_REASON, type StrikeState } from "./types";
-import { askMatchEnd, askRound } from "../hooks/match";
-
-/** A clock's end is met a hair early: the sim's time is a count of ticks, a knob any number. */
-const EPSILON = 1e-9;
-
-/** Has the phase's clock run out (false for a phase no clock ends)? */
-const due = (now: number, st: Readonly<StrikeState>): boolean => st.phaseEnds >= 0 && now >= st.phaseEnds - EPSILON;
+import { STRIKE_PHASE, STRIKE_REASON, type StrikeState } from "./types";
 
 /** The knobs of Strike's state, as the mode's options `o` make them (content/strike.ts STRIKE_OPTIONS under them). */
 type StrikeKnobs = Pick<StrikeState, "scoreLimit" | "rounds" | "freezeTime" | "roundTime" | "overTime" | "buyTime" | "startMoney" | "maxMoney" | "freeMoney" | "buyAnywhere">;
@@ -77,11 +73,12 @@ export function startStrike(ctx: SimContext, o: ModeOptions): StrikeState {
   // What is carried is bought: the map's racks and item spawns hand out nothing.
   removeRacks(ctx);
   const teams = ctx.state.teams;
+  const { phase, round, phaseAt, phaseEnds } = firstRound(now, freezeTime);
   return {
-    phase: STRIKE_PHASE.Freeze,
-    round: 1,
-    phaseAt: now,
-    phaseEnds: now + freezeTime,
+    phase,
+    round,
+    phaseAt,
+    phaseEnds,
     buyUntil: buyTime > 0 ? now + freezeTime + buyTime : -1,
     half: 1,
     ...knobs,
@@ -105,64 +102,12 @@ export function joinStrike(ctx: SimContext, s: Soldier, st: Readonly<StrikeState
   standBy(ctx, st, s);
 }
 
-/** The round's freeze begins: its clocks, a clean slate for the objective, and everyone back at its spawns (`fresh`: with nothing kept). */
-function beginRound(ctx: SimContext, st: StrikeState, fresh: boolean): void {
-  const now = ctx.state.time;
-  st.phase = STRIKE_PHASE.Freeze;
-  st.phaseAt = now;
-  st.phaseEnds = now + st.freezeTime;
-  st.buyUntil = st.buyTime > 0 ? st.phaseEnds + st.buyTime : -1;
-  st.winner = -1;
-  st.reason = "";
-  st.objective = noObjective();
-  st.botsBought = 0;
-  resetRound(ctx, st, fresh);
-  // The bomb a survivor carries through the round is his still (nobody keeps anything when the sides swap); else it is handed out.
-  issueBomb(ctx, true);
-  announce(ctx, st, "freeze", { value: st.freezeTime });
-}
-
-/** The freeze is over: the round is on, its clock running (none where the round has no time). */
-export function goLive(ctx: SimContext, st: StrikeState): void {
-  // Its hooks may hold the freeze (sim/hooks/match.ts).
-  if (!askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Freeze, STRIKE_PHASE.Live)) return;
-  const now = ctx.state.time;
-  st.phase = STRIKE_PHASE.Live;
-  st.phaseAt = now;
-  st.phaseEnds = st.roundTime > 0 ? now + st.roundTime : -1;
-  standUp(ctx);
-  announce(ctx, st, "live", { value: st.roundTime });
-}
-
-/**
- * The round is over: team `team` won it, for `reason` (`by`: whoever an objective names). Its round is counted,
- * everyone is paid, and play goes on for the round's end. Nothing unless a round is live.
- */
-export function endRound(ctx: SimContext, st: StrikeState, winner: number, why: string, by = -1): void {
-  if (st.phase !== STRIKE_PHASE.Live || !ctx.state.teams[winner]) return;
-  // Its hooks may give it to the other side, or play it on (sim/hooks/match.ts).
-  const asked = askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Live, STRIKE_PHASE.Over, winner, why);
-  if (!asked) return;
-  const { winner: team, reason } = asked;
-  const now = ctx.state.time;
-  const side = sideOf(ctx.state, team);
-  st.phase = STRIKE_PHASE.Over;
-  st.phaseAt = now;
-  st.phaseEnds = now + st.overTime;
-  st.winner = team;
-  st.reason = reason;
-  score(ctx.state, team, 1, ctx);
-  st.history.push({ team, side, reason });
-  payRound(ctx, st, team, reason);
-  announce(ctx, st, "won", { team, side, by, value: ctx.state.teams[team]!.score, note: reason });
-}
-
 /** A live round as the tick left it: who is dead, what the clock says (see the header). */
-function judge(ctx: SimContext, st: StrikeState): void {
+function judge(ctx: SimContext, st: StrikeState): RoundCall | null {
   const state = ctx.state;
   const attackers = teamOn(state, STRIKE_SIDE.Attackers);
   const defenders = teamOn(state, STRIKE_SIDE.Defenders);
-  if (attackers < 0 || defenders < 0) return;
+  if (attackers < 0 || defenders < 0) return null;
   // A side is dead when it has players and none of them lives (a side nobody plays is never beaten that way).
   const dead = (team: number): boolean => {
     const n = headcount(state.soldiers, team);
@@ -172,69 +117,70 @@ function judge(ctx: SimContext, st: StrikeState): void {
   if (live >= 0) {
     // An objective is live for a side: only the other side's death ends the round here; the rest is the objective's to say.
     const other = teamOn(state, otherSide(live));
-    if (other >= 0 && dead(other)) endRound(ctx, st, teamOn(state, live), STRIKE_REASON.Eliminated);
-    return;
+    return other >= 0 && dead(other) ? { team: teamOn(state, live), reason: STRIKE_REASON.Eliminated } : null;
   }
-  if (dead(attackers)) endRound(ctx, st, defenders, STRIKE_REASON.Eliminated);
-  else if (dead(defenders)) endRound(ctx, st, attackers, STRIKE_REASON.Eliminated);
-  else if (due(state.time, st)) endRound(ctx, st, defenders, STRIKE_REASON.Time);
+  if (dead(attackers)) return { team: defenders, reason: STRIKE_REASON.Eliminated };
+  if (dead(defenders)) return { team: attackers, reason: STRIKE_REASON.Eliminated };
+  if (phaseDue(state.time, st)) return { team: defenders, reason: STRIKE_REASON.Time };
+  return null;
 }
 
-/** The match is over: team `team` won it (-1: a draw), for `why`. Play is held from now. (Its hooks may say otherwise: false.) */
-export function endMatch(ctx: SimContext, st: StrikeState, leader: number, why: string): boolean {
-  // Its hooks may name another winner, or play on: the next round (sim/hooks/match.ts).
-  const team = askMatchEnd(ctx, ctx.hooks.matchEnd, leader, why);
-  if (team === null) return false;
-  st.phase = STRIKE_PHASE.End;
-  st.phaseAt = ctx.state.time;
-  st.phaseEnds = -1;
-  st.champion = team;
-  st.endedBy = why;
-  // The bomb goes with its last round, and so does what it said: nothing is live in a match that is over.
-  st.objective = noObjective();
-  clearBombs(ctx);
-  announce(ctx, st, "match", { team, side: team >= 0 ? sideOf(ctx.state, team) : -1, value: team >= 0 ? ctx.state.teams[team]!.score : 0, note: why });
-  ctx.emit("mode", { mode: ctx.state.mode.id, what: "end", winner: team, match: 1 });
-  return true;
-}
-
-/** The round's end has run: the match is over, or the next round begins (the sides swapped first, after the half's last). */
-export function afterRound(ctx: SimContext, st: StrikeState): void {
-  // The knobs as the match has them now: what was changed in play is taken here, as the next round comes (STRIKE_RETUNES).
-  if (ctx.modeOptions) Object.assign(st, strikeKnobs(ctx.modeOptions));
-  const teams = ctx.state.teams;
-  let leader = -1;
-  let tied = false;
-  teams.forEach((t, i) => {
-    if (leader < 0 || t.score > teams[leader]!.score) {
-      leader = i;
-      tied = false;
-    } else if (t.score === teams[leader]!.score) tied = true;
-  });
-  if (leader >= 0 && teams[leader]!.score >= st.scoreLimit && endMatch(ctx, st, leader, STRIKE_END.Score)) return;
-  if (st.round >= st.rounds && endMatch(ctx, st, tied ? -1 : leader, STRIKE_END.Rounds)) return;
-  // Its hooks may let the round's end last (sim/hooks/match.ts).
-  if (!askRound(ctx, ctx.hooks.roundPhase, st.round, STRIKE_PHASE.Over, STRIKE_PHASE.Freeze)) return;
-  const swap = lastOfHalf(st, st.round);
-  st.round++;
-  if (swap) {
+/** What Strike adds to the round machine (sim/rounds/types.ts `RoundSpec`): its sides, its money, its bomb. */
+export const STRIKE_ROUNDS: RoundSpec<StrikeState> = {
+  knobs: strikeKnobs,
+  // (Its events are its own, `strike`: the side a team plays is said with it.)
+  announce: (ctx, st, what, n = {}) => {
+    const team = n.team ?? -1;
+    const sided = what === "won" || what === "match";
+    announce(ctx, st, what, { ...n, ...(sided ? { side: team >= 0 ? sideOf(ctx.state, team) : -1 } : {}) });
+  },
+  // A round is always somebody's: both sides dead at once is the defenders'.
+  draws: false,
+  // The round's freeze begins: buying, a clean slate for the objective, everyone back at its spawns, the bomb handed out.
+  begin: (ctx, st, fresh) => {
+    st.buyUntil = st.buyTime > 0 ? st.phaseEnds + st.buyTime : -1;
+    st.objective = noObjective();
+    st.botsBought = 0;
+    resetRound(ctx, st, fresh);
+    // The bomb a survivor carries through the round is his still (nobody keeps anything when the sides swap); else it is handed out.
+    issueBomb(ctx, true);
+  },
+  // The match's first round, or one whose attackers were not there yet: the bomb is handed out as soon as one is.
+  freezing: (ctx) => issueBomb(ctx),
+  judge,
+  result: (ctx, _st, team, reason) => ({ team, side: sideOf(ctx.state, team), reason }),
+  won: (ctx, st, team, reason) => payRound(ctx, st, team, reason),
+  // After the last round of the first half the sides swap, and money and the loss ladder start again.
+  between: (ctx, st, last) => {
+    if (!lastOfHalf(st, last)) return false;
     swapSides(ctx.state);
     st.half++;
     halfMoney(ctx, st);
     announce(ctx, st, "swap", { value: st.half });
-  }
-  beginRound(ctx, st, swap);
-}
+    return true;
+  },
+  // The bomb goes with its last round, and so does what it said: nothing is live in a match that is over.
+  ended: (ctx, st) => {
+    st.objective = noObjective();
+    clearBombs(ctx);
+  },
+};
+
+/** The freeze is over: the round is on. */
+export const goLive = (ctx: SimContext, st: StrikeState): void => startLive(ctx, st, STRIKE_ROUNDS);
+
+/** The round is over: team `team` won it, for `reason` (`by`: whoever an objective names). Nothing unless a round is live. */
+export const endRound = (ctx: SimContext, st: StrikeState, winner: number, why: string, by = -1): void => finishRound(ctx, st, STRIKE_ROUNDS, winner, why, by);
+
+/** The match is over: team `team` won it (-1: a draw), for `why`. Play is held from now. (Its hooks may say otherwise: false.) */
+export const endMatch = (ctx: SimContext, st: StrikeState, leader: number, why: string): boolean => endRounds(ctx, st, STRIKE_ROUNDS, leader, why);
+
+/** The round's end has run: the match is over, or the next round begins (the sides swapped first, after the half's last). */
+export const afterRound = (ctx: SimContext, st: StrikeState): void => turnRound(ctx, st, STRIKE_ROUNDS);
 
 /** One tick of the match (the mode's `tick`, once the world has moved). */
 export function tickStrike(ctx: SimContext, st: StrikeState): void {
-  const now = ctx.state.time;
-  if (st.phase === STRIKE_PHASE.Freeze) {
-    // The match's first round, or one whose attackers were not there yet: the bomb is handed out as soon as one is.
-    issueBomb(ctx);
-    if (due(now, st)) goLive(ctx, st);
-  } else if (st.phase === STRIKE_PHASE.Live) judge(ctx, st);
-  else if (st.phase === STRIKE_PHASE.Over && due(now, st)) afterRound(ctx, st);
+  tickRounds(ctx, st, STRIKE_ROUNDS);
   if (st.phase !== STRIKE_PHASE.End) botsBuy(ctx, st);
   countFunds(ctx, st);
 }

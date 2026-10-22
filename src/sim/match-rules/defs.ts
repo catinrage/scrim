@@ -15,6 +15,8 @@ import type { MatchRuleDef } from "./types";
 const RESPAWNS = ["sandbox", "tdm", "dm"] as const;
 /** Strike's two forms: the knobs of a round (content/strike.ts STRIKE_OPTIONS). */
 const STRIKE = ["strike", "strike-practice"] as const;
+/** The games of rounds whose rounds are a setup's to shape: Elimination (content/elimination.ts) and Strike. */
+const ROUNDS = ["elimination", ...STRIKE] as const;
 /** The competitive game (docs/plan D22): no rule that would make it another game — the tools', ammunition, armour, sight. */
 const COMPETITIVE = ["strike"] as const;
 
@@ -140,7 +142,7 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     stops: [0, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1000],
     option: "scoreLimit",
     zero: "None",
-    except: STRIKE,
+    except: ROUNDS,
     host: true,
   },
   {
@@ -161,9 +163,9 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     except: ["nightfall"],
     host: true,
   },
-  // ---- Round (Strike's knobs: content/strike.ts)
-  { id: "roundsToWin", name: "Rounds to win", help: "Rounds a side must win to take the match.", group: "Round", type: "number", format: "count", min: 1, max: 30, step: 1, stops: [1, 2, 3, 5, 7, 8, 9, 10, 13, 16], option: "scoreLimit", only: STRIKE, host: true },
-  { id: "freezeTime", name: "Freeze time", help: "Seconds everyone stands by, and may buy, before a round.", group: "Round", type: "number", format: "seconds", min: 0, max: 60, step: 1, stops: [0, 3, 5, 7, 10, 15, 20, 30], option: "freezeTime", only: STRIKE, host: true },
+  // ---- Round (a game of rounds' knobs: content/elimination.ts, content/strike.ts)
+  { id: "roundsToWin", name: "Rounds to win", help: "Rounds a side must win to take the match.", group: "Round", type: "number", format: "count", min: 1, max: 30, step: 1, stops: [1, 2, 3, 5, 7, 8, 9, 10, 13, 16], option: "scoreLimit", only: ROUNDS, host: true },
+  { id: "freezeTime", name: "Freeze time", help: "Seconds everyone stands by (in Strike, and may buy) before a round.", group: "Round", type: "number", format: "seconds", min: 0, max: 60, step: 1, stops: [0, 3, 5, 7, 10, 15, 20, 30], option: "freezeTime", only: ROUNDS, host: true },
   {
     id: "roundTime",
     name: "Round time",
@@ -177,7 +179,7 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     stops: [0, 30, 60, 90, 105, 115, 120, 150, 180, 240, 300],
     option: "roundTime",
     zero: "No clock",
-    only: STRIKE,
+    only: ROUNDS,
     host: true,
   },
   { id: "buyTime", name: "Buy time", help: "Seconds buying lasts into a round (0: all round).", group: "Round", type: "number", format: "seconds", min: 0, max: 120, step: 1, stops: [0, 10, 15, 20, 30, 45, 60, 90], option: "buyTime", zero: "All round", only: STRIKE, host: true },

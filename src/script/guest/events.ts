@@ -74,6 +74,8 @@ export interface ScrimEvents {
   strike: { readonly what: string; readonly round: number; readonly team: number; readonly side: number; readonly by: number; readonly value: number; readonly note: string };
   /** The world was reset for a new round (or the next match). */
   roundReset: { readonly mode: string; readonly cleared: number; readonly restored: number };
+  /** A game of rounds (Elimination, Wildcard) moved on: "freeze", "live", "won" (by `team`; -1: drawn), "match". */
+  round: { readonly what: string; readonly round: number; readonly team: number; readonly by: number; readonly value: number; readonly note: string };
   /** The match began again from its first tick (a restart). */
   reset: { readonly seed: number };
 }

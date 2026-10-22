@@ -5,7 +5,6 @@
  * the `strike` event).
  */
 import type { SimContext } from "../context";
-import type { KnownSoldier } from "../known";
 import type { ModeState } from "../teams/modes";
 import { spawnGroupOf, teamOfGroup, type TeamsView } from "../teams/teams";
 import { STRIKE_PHASE, type ObjectiveWord, type StrikeState } from "./types";
@@ -49,20 +48,7 @@ export const halfRounds = (st: Readonly<Pick<StrikeState, "rounds">>): number =>
 /** Is `round` the last of the first half (the sides swap after it)? */
 export const lastOfHalf = (st: Readonly<Pick<StrikeState, "rounds">>, round: number): boolean => round === halfRounds(st);
 
-/** A soldier that counts in a round: a player (something summoned is nobody's team mate — sim/summons/). */
-const counts = (s: Readonly<Pick<KnownSoldier, "summon">>): boolean => s.summon === null;
-
-/** How many of team `team` are in the match, and how many of them live. */
-export function headcount(soldiers: readonly Readonly<KnownSoldier>[], team: number): { all: number; alive: number } {
-  let all = 0;
-  let alive = 0;
-  for (const s of soldiers) {
-    if (s.team !== team || !counts(s)) continue;
-    all++;
-    if (s.alive) alive++;
-  }
-  return { all, alive };
-}
+export { headcount } from "../rounds/state";
 
 /** No objective has said anything (as a round begins). */
 export const noObjective = (): ObjectiveWord => ({ side: -1, what: "", by: -1, since: -1, until: -1 });

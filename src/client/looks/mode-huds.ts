@@ -23,6 +23,8 @@ import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import { wildcardHud } from "./mode-hud-wildcard";
+import { eliminationHud } from "./mode-hud-rounds";
+import { ELIMINATION_SHORT } from "../../sim/content/elimination";
 import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
 import { NIGHTFALL_HUD } from "./nightfall/hud";
@@ -207,6 +209,24 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     map: "dust-yard",
     menu: { title: "Deathmatch", blurb: "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.", backdrop: "yard-arcade" },
     model: dmHud,
+  },
+  // Elimination (sim/teams/mode-elimination.ts): the base game of rounds — three a side with the player, on
+  // the yard; one life a round. Its setup offers the match and a short one (content/elimination.ts).
+  elimination: {
+    id: "elimination",
+    bots: [2, 3],
+    map: "dust-yard",
+    menu: {
+      title: "Elimination",
+      blurb: "Rounds, one life each. Wipe out the other team to take the round; the fallen are back for the next.",
+      backdrop: "yard-east",
+      facts: ["Rounds", "No respawn", "First to 8"],
+      variants: [
+        { id: "match", name: "Standard · first to 8" },
+        { id: "short", name: "Short · first to 4", options: ELIMINATION_SHORT },
+      ],
+    },
+    model: eliminationHud,
   },
   // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards on their rounds, on its
   // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'; the

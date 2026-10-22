@@ -265,6 +265,15 @@ declare module "scrim" {
           readonly cleared: number;
           readonly restored: number;
       };
+      /** A game of rounds (Elimination, Wildcard) moved on: "freeze", "live", "won" (by `team`; -1: drawn), "match". */
+      round: {
+          readonly what: string;
+          readonly round: number;
+          readonly team: number;
+          readonly by: number;
+          readonly value: number;
+          readonly note: string;
+      };
       /** The match began again from its first tick (a restart). */
       reset: {
           readonly seed: number;
@@ -1387,7 +1396,7 @@ declare module "scrim" {
       readonly phase: string;
       /** The freeze over now: the round live. False: not in a freeze. */
       startRound(): boolean;
-      /** The live round over now, won by `team` (for `reason`). False: no live round. */
+      /** The live round over now, won by `team` (for `reason`; -1: drawn, where the game has draws — not Strike). False: no live round. */
       endRound(team: number, reason?: string): boolean;
       /** The round's end over now: the next round's freeze (or the match's end, after the last). */
       nextRound(): boolean;
