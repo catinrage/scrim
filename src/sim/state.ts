@@ -494,6 +494,12 @@ export interface SimRules extends MatchFlowRules {
   allowSpectators: boolean;
   /** (Appended: CS's sv_deadtalk, server/chat.ts.) The dead's and spectators' chat reaches the living too; off: only the dead and spectators. Not read by the sim. */
   deadTalk: boolean;
+  /**
+   * (Appended: CS's mp_autoteambalance, server/team-balance.ts.) Where one side has two players or more than another,
+   * its newest player who can be moved without losing anything — dead in a respawning mode, anyone in a round's freeze
+   * — is moved to the side with fewest. Bots are not counted. Not read by the sim.
+   */
+  autoTeamBalance: boolean;
 }
 /** A player's view on the floor at the default camera: 15 m tall, 16:9 (client/camera.ts BASE_VIEW_HEIGHT). */
 const VIEW_HALF_HEIGHT = 7.5;
@@ -547,6 +553,7 @@ export const DEFAULT_RULES: SimRules = {
   freeCamera: false,
   allowSpectators: true,
   deadTalk: false,
+  autoTeamBalance: false,
   ...DEFAULT_MATCH_FLOW,
 };
 
