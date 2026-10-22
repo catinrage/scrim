@@ -3,7 +3,7 @@
  * mode owns the rounds (no respawn inside one; everyone back for the next; the last team standing wins); this script
  * deals each round's game, holds the freeze for its countdown and ends rounds its own clock and overtime run out on.
  */
-import { audio, centerPrint, command, defineRule, dice, effects, every, hook, items, match, math, on, player, players, rules, say, screen, store, tick, timer, world, type Player } from "scrim";
+import { audio, centerPrint, command, defineRule, dice, effects, every, hook, items, match, math, on, player, players, rules, say, show, store, tick, timer, world, type Player } from "scrim";
 import { CARDS, type Card } from "./catalogue";
 import { botDirector, botControl } from "./bots";
 
@@ -62,16 +62,16 @@ function seat(p: Player): void {
   effects.emit("ring", { x: p.x, y: p.y, scale: .7 });
 }
 
+/**
+ * What every client's HUD shows of the game in play (client/looks/mode-hud-wildcard.ts reads it): the card dealt — its
+ * place in the deck, name, arena and rule — the script's phase and when its clock runs out (match seconds), and the
+ * last result. A player's own `waiting` (joined mid-fight: plays next round) is its own to know.
+ */
+show("deal", "public");
+show("waiting", "owner");
 function publish(): void {
-  const c = card(), alive = living(), left = Math.max(0, Math.ceil((Number(store.get("deadline")) - tick()) / 64));
-  const score = `${teamName(0)} ${wins(0)} : ${wins(1)} ${teamName(1)}`;
-  const status = phase() === "prepare" ? `Starts in ${left}s` : phase() === "waiting" ? "Waiting for both teams" : phase() === "over" ? String(store.get("result")) : phase() === "overtime" ? "OVERTIME · Return to the center" : `${left}s · Last team standing`;
-  for (const p of roster().filter(p => !p.isBot)) screen.panel(p, "round", {
-    anchor: "top", title: c.name,
-    text: [`WILDCARD · Round ${round()} · ${c.arena}`, `${score} · ${alive.filter(p => p.team === 0).length} vs ${alive.filter(p => p.team === 1).length} alive`,
-      p.data.get("waiting") === true || !p.alive && phase() !== "over" ? "Spectating · You play next round" : status,
-      ...(phase() === "prepare" || phase() === "waiting" ? [c.detail] : [])],
-  });
+  const c = card(), at = phase() === "overtime" ? Number(store.get("overtime")) + 30 * 64 : Number(store.get("deadline"));
+  store.set("deal", { index: CARDS.indexOf(c), name: c.name, arena: c.arena, rule: c.detail, phase: phase(), ends: at / 64, result: String(store.get("result") ?? "") });
 }
 
 /** A round's freeze began (the mode reset the world and brought everyone back): deal its game and seat everyone. */

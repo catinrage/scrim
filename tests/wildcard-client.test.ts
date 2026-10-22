@@ -39,13 +39,18 @@ test("Wildcard late joins have a team, spectate and receive the next kit with a 
     // A game of rounds: one who comes in while a round is played watches with its team, with no body, until the next deal.
     for (let f = 0; f < 120 && game.watcher === null; f++) frames(1);
     expect([game.localId, game.watcher]).toEqual([-1, { side: 1, waits: true }]);
+    // The card in play reaches the client: a watcher reads that it plays next round.
+    expect(wildcardHud(game.sim.state, game.localId)).toMatchObject({ dress: "wildcard", deal: { status: "You play next round", tone: "own", rule: "" } });
     h.host.runCommand("kill0", []); frames(6);
     expect(game.matchOver).toBe(false);
     expect(wildcardHud(game.sim.state, game.localId)?.banner).toMatchObject({ title: "Task Force win", look: "announcement", podium: [] });
     frames(75);
     expect(game.sim.soldier(game.localId)).toMatchObject({ name: "Late", alive: true, team: 1 });
     expect(respawnDelayOf(game.sim, game.sim.soldier(game.localId)!)).toBeNull();
-    frames(5); expect(widgetsFor(game.sim.state, game.localId)).toMatchObject([{ widget: { anchor: "top" } }]);
+    // The next deal, on the bar's card (no panel of the script's): its rule to read before the fight.
+    frames(5); expect(widgetsFor(game.sim.state, game.localId)).toEqual([]);
+    expect(wildcardHud(game.sim.state, game.localId)?.deal).toMatchObject({ status: "Get ready", tone: "calm", rule: expect.stringMatching(/\w/) });
+    expect(wildcardHud(game.sim.state, game.localId)?.clock?.seconds).toBeGreaterThan(0);
     expect(h.reports.filter(r => r.level === "error")).toEqual([]);
   } finally { leave?.(); games.end(); h.host.close(); server.close({ code: 1000, reason: "Test complete" }); }
 });
