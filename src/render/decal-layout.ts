@@ -54,6 +54,14 @@ export const DECAL_KIND = {
   // its soot is the shader's. A charred heart with cracks in it, the dark of the bowl's wall, a ragged rim of thrown
   // earth, rays of earth and soot out past it. Cut at walls, as a scorch is.
   Crater: 16,
+  // appended (marks wet mud keeps: client/systems/mud-marks.ts)
+  // MudPrint (floor map, permanent): a boot pressed into mud, toe along x — a dark wet hollow and the pale lip of mud
+  // it squeezed out round its edge. Unlike a Footprint it never fades: it is a mark that stays, until the round ends.
+  // MudRut (floor map, permanent): one straight segment of a wheel's rut in mud, along x — `p` = its half length, how
+  // far along the wheel's path its middle is (the lugs run on from one segment to the next). Its ends are cut square
+  // so the segments of one path abut; the trough dark and wet, lugs across its floor, pale ridges heaped either side.
+  MudPrint: 17,
+  MudRut: 18,
 } as const;
 
 /** The burn line's half widths (m) at full strength — kerf, charred band, soot haze — on the floor map and on a face. */

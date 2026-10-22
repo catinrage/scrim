@@ -19,6 +19,7 @@ import { TIER, type FxEnv } from "./effects-core";
 import { wallSplash } from "./effects-wall-blood";
 import { holeStamps } from "./effects-wall-marks";
 import { holeMark } from "../face-marks";
+import { mudPrint, onMud } from "./mud-marks";
 import {
   BLOOD,
   BLOOD_DECAL,
@@ -310,8 +311,11 @@ export function onStep(fx: FxEnv, e: SimEventMap["step"]): void {
   const inSnow = snow > 0.25 && !ctx.sim.map.isCovered(Math.floor(px), Math.floor(py));
   const strength = inSnow ? Math.max(PRINT_STRENGTH[e.surface], SNOW_PRINT_STRENGTH * Math.min(1, (snow - 0.25) / 0.35)) : PRINT_STRENGTH[e.surface];
   const life = inSnow ? SNOW_PRINT_LIFE * (1 - 0.5 * ctx.weather.mix.snow) : 1;
-  if (strength > 0 && ctx.sim.map.groundAt(px, py) === 0) fx.decals.addPrint(px, py, heading, strength, inSnow ? SNOW_PRINT_COLOR : PRINT_COLOR, rng.next(), life);
-  if (!e.loud || (e.surface !== "sand" && e.surface !== "earth")) return;
+  // Wet mud keeps a boot's print for good (mud-marks.ts): a mark that stays, not one that fades.
+  const mud = !inSnow && onMud(ctx.sim.map, px, py);
+  if (mud) fx.decals.add(mudPrint(px, py, heading, rng.next()));
+  else if (strength > 0 && ctx.sim.map.groundAt(px, py) === 0) fx.decals.addPrint(px, py, heading, strength, inSnow ? SNOW_PRINT_COLOR : PRINT_COLOR, rng.next(), life);
+  if (!e.loud || mud || (e.surface !== "sand" && e.surface !== "earth")) return;
   const n = fx.budget(ctx.lit, e.surface === "sand" ? 3 : 2, TIER.Cosmetic);
   for (let i = 0; i < n; i++) {
     const a = heading + Math.PI + rng.range(-1.2, 1.2);
