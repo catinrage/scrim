@@ -22,6 +22,7 @@ import type { NightEye } from "../night-eye";
 import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
+import { wildcardHud } from "./mode-hud-wildcard";
 import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
 import { NIGHTFALL_HUD } from "./nightfall/hud";
@@ -273,6 +274,10 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   deadwatch: {
     id: "deadwatch", bots: [0, 0], map: "quarantine", model: () => null,
     menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"] },
+  },
+  wildcard: {
+    id: "wildcard", bots: [7, 8], map: "wildcard", model: wildcardHud,
+    menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"] },
   },
 
 };

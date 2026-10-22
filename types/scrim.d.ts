@@ -60,7 +60,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.12.0";
+  export const API_VERSION = "1.13.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1201,6 +1201,8 @@ declare module "scrim" {
   }
   export interface PanelSpec {
       readonly title: string;
+      /** Top: a compact, non-interactive match HUD (no buttons); right: the ordinary widget rail. */
+      readonly anchor?: "right" | "top";
       readonly text?: readonly string[];
       readonly bars?: readonly WidgetBar[];
       readonly buttons?: readonly WidgetButton[];

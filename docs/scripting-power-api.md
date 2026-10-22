@@ -42,6 +42,10 @@ The client renders text as text, never HTML. Button commands must be registered 
 check phase, resources and permissions inside those callbacks. Closing a widget locally makes no gameplay decision. Showing the same menu/dialog again opens a new occurrence;
 ordinary panel updates preserve keyboard focus. Dialogs isolate background controls and trap Tab until dismissed.
 
+SDK 1.13 adds `anchor: "top"` to `screen.panel` for a compact match HUD below the normal team counters.
+Top panels accept text/bars, reject buttons, and never capture aiming or movement input. The default
+`anchor: "right"` keeps the existing widget rail. Keep one top panel per player; update it in place as the round changes.
+
 ## Queries and terrain
 
 | Method | Contract |
