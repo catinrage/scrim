@@ -1,5 +1,5 @@
 /** Wildcard: a shuffle-bag of team elimination games, wholly server scripted. */
-import { audio, centerPrint, command, defineRule, dice, effects, every, hook, match, math, on, player, players, rules, say, screen, store, tick, timer, world, type Player } from "scrim";
+import { audio, centerPrint, command, defineRule, dice, effects, every, hook, items, match, math, on, player, players, rules, say, screen, store, tick, timer, world, type Player } from "scrim";
 import { CARDS, type Card } from "./catalogue";
 import { botDirector, botControl } from "./bots";
 
@@ -7,6 +7,18 @@ const map = world.map();
 if (match.mode !== "wildcard" || CARDS.some(c => !map.regions.some(r => r.name === `Wildcard:${c.id}`))) throw new Error("Wildcard needs its mode and The Circuit (wildcard) map.");
 const ready = defineRule("wc.ready_time", { value: 4, min: 2, max: 15, help: "Seconds to read the new game before the fight starts." });
 const duration = defineRule("wc.time_scale", { value: 1, min: .25, max: 3, help: "Multiplier for Wildcard round durations." });
+// Optional content is selected by its advertised mechanics, without depending on a package or its item ids.
+const kits = new Map(CARDS.map(c => {
+  const profile = c.prefers;
+  const preferred = profile && items.list().find(id => {
+    const fire = items.def(id)?.fire;
+    if (!fire || typeof fire !== "object" || Array.isArray(fire)) return false;
+    const action = fire as { readonly kind?: unknown; readonly damageType?: unknown; readonly chain?: unknown };
+    return action.kind === profile.fire && action.damageType === profile.damageType && Boolean(action.chain) === profile.chain;
+  });
+  return [c.id, preferred ? [preferred] : c.kit] as const;
+}));
+const kit = (c: Card) => kits.get(c.id) ?? c.kit;
 export const roster = () => players.all().filter(p => !p.isSummon);
 const phase = () => String(store.get("phase") ?? "prepare");
 const round = () => Number(store.get("round") ?? 0);
@@ -32,13 +44,13 @@ function select(): Card {
 
 function seat(p: Player): void {
   const c = card(), region = map.regions.find(r => r.name === `Wildcard:${c.id}:${p.team}`)!;
-  const used = new Set(roster().filter(q => !q.is(p) && entered(q) && q.team === p.team).map(q => q.data.get("pad")));
+  const used = new Set(players.ofTeam(p.team).filter(q => !q.is(p) && entered(q)).map(q => q.data.get("pad")));
   const pad = Array.from({ length: 8 }, (_, i) => i).find(i => !used.has(i));
   if (pad === undefined) { p.data.set("waiting", true); p.freeze(); return; }
   p.data.set("round", round()); p.data.set("waiting", false); p.data.set("pad", pad);
   p.strip(); p.tune({ hpMax: c.hp, speed: c.speed, reload: c.reload ?? 1, draw: .65, dealt: 1, taken: 1, hide: null, stealth: null });
   p.hp = c.hp; p.armour = 0; p.protection = 0;
-  for (const item of c.kit) if (!p.give(item)) throw new Error(`Cannot equip ${item} for ${p.name}.`);
+  for (const item of kit(c)) if (!p.give(item)) throw new Error(`Cannot equip ${item} for ${p.name}.`);
   p.teleport(region.x + (pad % 2 === 0 ? -.8 : .8), region.y + (Math.floor(pad / 2) - 1.5) * 3);
   p.aim = p.team === 0 ? 0 : Math.PI;
   p.freeze();
@@ -87,10 +99,10 @@ function finish(winner: number): void {
 }
 
 for (const [key, value] of Object.entries({ infiniteAmmo: true, noReloads: false, friendlyFire: false, building: false, armour: false,
-  fogOfWar: false, spectate: 0, freeCamera: true, playAfterEnd: true, botsScavenge: false })) rules.set(key, value);
+  fogOfWar: false, spectate: 0, freeCamera: true, playAfterEnd: true, botsScavenge: false, vehicles: false, tools: false, regen: false })) rules.set(key, value);
 hook("beforeMatchEnd", p => p.reason === "script" ? undefined : null);
 hook("beforeRespawnDelay", () => ({ delay: -1 }));
-hook("beforeSpawnFinalize", () => ({ kit: card().kit, protection: 0 }));
+hook("beforeSpawnFinalize", () => ({ kit: kit(card()), protection: 0 }));
 hook("beforeFire", p => !fighting() || !player(p.soldierId) || !entered(player(p.soldierId)!) ? null : undefined);
 hook("beforeDamage", e => {
   const p = player(e.targetId);

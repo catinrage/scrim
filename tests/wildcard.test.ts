@@ -8,6 +8,8 @@ import { buildWildcard, WILDCARD } from "../src/maps/wildcard";
 import { ScriptHost } from "../src/script/host/host";
 import { widgetOf, readWidgets } from "../src/script/widget-protocol";
 import { BUTTON } from "../src/sim/command";
+import type { Soldier } from "../src/sim/state";
+import type { Card } from "../examples/wildcard/catalogue";
 import { ITEMS } from "../src/sim/content";
 import { regionsOf, regionProblems } from "../src/sim/map-regions";
 import { parseMap } from "../src/sim/map-parser";
@@ -24,6 +26,12 @@ afterEach(() => { for (const h of hosts.splice(0)) h.host.close(); });
 const bag = (h: Hosted) => h.sim.state.scripts!.bags.wildcard!;
 const data = (h: Hosted) => bag(h).data;
 const errors = (h: Hosted) => h.reports.filter(r => r.level === "error");
+function expectKit(p: Soldier, c: Card) {
+  if (c.prefers) {
+    expect(p.items).toHaveLength(1);
+    expect(ITEMS.get(p.items[0]!.def).fire).toMatchObject({ kind: c.prefers.fire, damageType: c.prefers.damageType });
+  } else expect(p.items.map(i => i.def).sort()).toEqual([...c.kit].sort());
+}
 const control = source("test-control", `import {command,players,player} from 'scrim';command('test.kill',(_,[team])=>{for(const p of players.ofTeam(Number(team)))p.kill()});command('test.hurt',(_,[id])=>player(Number(id))?.damage(50));`);
 async function make(recipe = RECIPE) {
   const h = await hostedMatch(recipe, [...customGameScripts("wildcard"), control]); hosts.push(h); expect(errors(h)).toEqual([]); return h;
@@ -67,7 +75,7 @@ describe("Wildcard", () => {
     const h = await make(), c = CARDS.find(c => c.id === data(h).card)!;
     expect(data(h).phase).toBe("prepare"); expect(h.sim.state.soldiers).toHaveLength(16);
     const positions = h.sim.state.soldiers.map(p => `${p.x},${p.y}`); expect(new Set(positions).size).toBe(16);
-    for (const p of h.sim.state.soldiers) expect(p.items.map(i => i.def).sort()).toEqual([...c.kit].sort());
+    for (const p of h.sim.state.soldiers) expectKit(p, c);
     const who = h.sim.state.soldiers[0]!; h.host.runCommand("test.hurt", [String(who.id)]); expect(who.hp).toBe(c.hp);
     live(h); expect(h.sim.rules).toMatchObject({ fogOfWar: false, infiniteAmmo: true, noReloads: false, joinInProgress: false });
   });
@@ -86,7 +94,7 @@ describe("Wildcard", () => {
     expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 }); expect(data(h)["wins:0"]).toBe(1); expect(isFrozen(h.sim)).toBe(false);
     const dead = h.sim.state.soldiers.find(p => p.team === 1)!; expect(dead.alive).toBe(false); expect(respawnDelayOf(h.sim, dead)).toBeNull();
     run(h.sim, 20); expect(data(h).round).toBe(2); expect(h.sim.state.soldiers.every(p => p.alive)).toBe(true);
-    const c = CARDS.find(c => c.id === data(h).card)!; expect(old.items.map(i => i.def).sort()).toEqual([...c.kit].sort()); expect(old.hp).toBe(c.hp); expect(errors(h)).toEqual([]);
+    const c = CARDS.find(c => c.id === data(h).card)!; expectKit(old, c); expect(old.hp).toBe(c.hp); expect(errors(h)).toEqual([]);
   });
 
   test("Golden Shot kills with a real non-headshot Deagle bullet", async () => {
@@ -98,6 +106,15 @@ describe("Wildcard", () => {
     h.sim.dispatch({ type: "teleport", id: b.id, x: region.x + 3, y: region.y });
     h.sim.step(new Map([[a.id, cmd({ aimAngle: 0, aimDist: 6, buttons: BUTTON.Fire })]]));
     expect(b.alive).toBe(false); expect(errors(h)).toEqual([]);
+  });
+
+  test("Stormfront finds an installed chain-lightning weapon through its capabilities", async () => {
+    const h = await make(); next(h, "stormfront");
+    for (const p of h.sim.state.soldiers) {
+      expect(p.items).toHaveLength(1);
+      expect(ITEMS.get(p.items[0]!.def).fire).toMatchObject({ kind: "beam", damageType: "shock", chain: { jumps: 3 } });
+    }
+    expect(errors(h)).toEqual([]);
   });
 
   test.each(["frag-factory", "flashpoint"])("%s bots actually throw repeatedly and keep their unlimited grenades", async id => {

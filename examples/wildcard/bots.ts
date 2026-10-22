@@ -1,5 +1,5 @@
 /** Keep ordinary combat AI. Supply local routes between isolated stages and a real pin/release rhythm for throw-only games. */
-import { math, player, rules, tick, world, type Json, type Player } from "scrim";
+import { match, math, player, rules, tick, world, type Json, type Player } from "scrim";
 import type { Card } from "./catalogue";
 interface Steer { x: number; y: number; aim: number; dist: number; throws: boolean; }
 const FIRE = 1;
@@ -7,7 +7,7 @@ const FIRE = 1;
 export function botDirector(card: Card, alive: Player[], cx: number, cy: number, safeRadius?: number): void {
   if (rules.get("botsAi") !== true) return;
   for (const p of alive.filter(p => p.isBot)) {
-    const enemies = alive.filter(q => q.team !== p.team).sort((a, b) => distance(p, a) - distance(p, b));
+    const enemies = alive.filter(q => match.enemies(q.team, p.team)).sort((a, b) => distance(p, a) - distance(p, b));
     const seen = enemies.find(q => p.sees(q));
     const retreat = safeRadius !== undefined && math.hypot(p.x - cx, p.y - cy) > Math.max(1, safeRadius - 1.5);
     if (seen && !card.throwOnly && !retreat) { p.data.set("steer", undefined); continue; }
