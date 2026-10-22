@@ -31,6 +31,7 @@ import { onBullet, onReload, onShot, onWhizz } from "./effects-guns";
 import { onClip } from "./effects-clip";
 import { landDroplets, onDeath, onHit, onImpact, onStep } from "./effects-impacts";
 import { onBackblast, onLaunch } from "./effects-launchers";
+import { onScriptEffect } from "./effects-script";
 import { Pools } from "./effects-pools";
 import { PostFx } from "./effects-post";
 import type { OwnSoldier } from "../../sim/known";
@@ -88,6 +89,7 @@ export function effectsSystem(): ClientSystem {
         ev.on("blind", (e) => onBlind(env, e)),
         ev.on("smoke", () => onSmoke(env)),
         ev.on("smokeCarve", (e) => onSmokeCarve(env, e)),
+        ev.on("scriptMedia", (e) => onScriptEffect(env, e)),
         ev.on("leave", (e) => {
           env.muzzles.delete(e.soldierId);
           env.nearMiss.delete(e.soldierId);

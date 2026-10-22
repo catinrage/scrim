@@ -14,6 +14,7 @@ import { ACTORS } from "../../sim/content";
 import type { Rgb, SkinLook } from "../rig/skins";
 import { DEADWATCH_ACTOR_LOOKS } from "./deadwatch-actors";
 import { ARCANA_ACTOR_LOOKS } from "./arcana";
+import { SHARDFALL_ACTOR_LOOKS } from "./shardfall-heroes";
 
 export interface ActorLook {
   /** The actor it dresses (ACTORS). */
@@ -30,7 +31,7 @@ export interface ActorLook {
   readonly chips?: Rgb;
 }
 
-export const ACTOR_LOOKS = new Registry<ActorLook>("actor look").add(...ARCANA_ACTOR_LOOKS).add(...DEADWATCH_ACTOR_LOOKS);
+export const ACTOR_LOOKS = new Registry<ActorLook>("actor look").add(...ARCANA_ACTOR_LOOKS).add(...DEADWATCH_ACTOR_LOOKS).add(...SHARDFALL_ACTOR_LOOKS);
 
 /** The look of actor `actor`, if it has one of its own (a soldier: none — its team dresses it). */
 export const actorLookOf = (actor: string): ActorLook | undefined => ACTOR_LOOKS.find(ACTORS.find(actor)?.look ?? actor);

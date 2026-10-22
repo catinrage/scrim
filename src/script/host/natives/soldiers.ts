@@ -7,7 +7,9 @@ import { ammoChange, inventoryChange, moneyValue, scoreValue } from "../../../si
  * its hooks', a gift `give`'s), inside the tick. Queries — who is where, who sees whom — are answered here, in the
  * host's speed, never searched by the script.
  */
-import { ITEMS, STATUSES } from "../../../sim/content";
+import { ACTORS, ITEMS, PROJECTILES, STATUSES } from "../../../sim/content";
+import { trySpawnProjectile } from "../../../sim/projectiles/projectile";
+import { THROW, throwLaunch } from "../../../sim/projectiles/throw";
 import { applyDamage } from "../../../sim/damage/damage";
 import { heal } from "../../../sim/damage/heal";
 import { applyStatus, endStatus } from "../../../sim/damage/status";
@@ -25,7 +27,7 @@ import { give } from "../../../sim/pickup";
 import { respawn } from "../../../sim/respawn";
 import { hpMax, TUNE_RANGES, type SoldierTune } from "../../../sim/scripts/tune";
 import { validSkin } from "../../../sim/skins";
-import { eyeHeight } from "../../../sim/stance";
+import { eyeHeight, throwHeight } from "../../../sim/stance";
 import type { Soldier } from "../../../sim/state";
 import { isTeam, skinsOf } from "../../../sim/teams/teams";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
@@ -88,6 +90,7 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
       case "x":
       case "y":
       case "aim":
+      case "aimDist":
       case "kills":
       case "deaths":
       case "assists":
@@ -97,6 +100,8 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
       case "crouch":
       case "team":
         return s[field];
+      case "actor":
+        return s.actor;
       case "hpMax":
         return hpMax(s);
       case "held":
@@ -162,7 +167,7 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     return true;
   };
 
-  const act = (s: Soldier, op: string, a: GuestValue, b: GuestValue, c: GuestValue): GuestValue => {
+  const act = (s: Soldier, op: string, a: GuestValue, b: GuestValue, c: GuestValue, d?: GuestValue): GuestValue => {
     switch (op) {
       case "items":
         return JSON.stringify(carried(s));
@@ -245,12 +250,34 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
       case "status": {
         if (typeof a !== "string" || !STATUSES.find(a)) return false;
         const amount = finite(b) && b > 0 ? b : 1;
-        return applyStatus(ctx(), s, a, amount, { source: `script:${hs.id}`, by: -1, ...(finite(c) && c >= 0 ? { hold: c } : {}) }) !== null;
+        // Whose dose it is (a player's id): a `spotted` status shows its wearer to that player's team.
+        const by = finite(d) && Number.isInteger(d) && ctx().state.soldiers.some((o) => o.id === d) ? d : -1;
+        return applyStatus(ctx(), s, a, amount, { source: `script:${hs.id}`, by, ...(finite(c) && c >= 0 ? { hold: c } : {}) }) !== null;
       }
       case "resize":
         if (!finite(a)) return false;
         s.radius = clamp(a, RADIUS);
         return true;
+      case "become": {
+        // A body of the match's content (a shipped actor or the script's own), for the life it has and the ones after.
+        if (typeof a !== "string" || !ACTORS.find(a) || !contentAllowed(ctx().state, a, "actor")) return false;
+        const body = ACTORS.get(a);
+        s.actor = body.id;
+        s.radius = clamp(body.radius, RADIUS);
+        if (s.alive && s.hp > hpMax(s)) s.hp = hpMax(s);
+        return true;
+      }
+      case "throw": {
+        // A projectile thrown as a grenade is: from the hand, on the arc that lands it at the aim point (or `c` m out).
+        if (!s.alive || typeof a !== "string" || !PROJECTILES.has(a)) return null;
+        const item = typeof b === "string" && b !== "" ? b : a;
+        if (!ITEMS.has(item) || !contentAllowed(ctx().state, item, "item")) return null;
+        if (ctx().state.entities.filter((e) => !e.dead && e.kind === "projectile").length >= 256) return null;
+        const reach = finite(c) && c > 0 ? Math.min(c, THROW.maxRange) : s.aimDist;
+        const z = throwHeight(s, THROW.height);
+        const v = throwLaunch(ctx().map, { x: s.x, y: s.y, aim: s.aim, aimDist: reach, z }, PROJECTILES.get(a));
+        return trySpawnProjectile(ctx(), { def: a, item, owner: s.id, team: s.team, x: v.x, y: v.y, z: v.z, vx: v.vx, vy: v.vy, vz: v.vz })?.id ?? null;
+      }
       case "team": {
         if (!finite(a) || !isTeam(ctx().state, a)) return false;
         s.team = a;
@@ -307,10 +334,10 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
       const s = find(id);
       return s ? write(s, String(field), v) : false;
     },
-    sDo: (id, op, a, b, c) => {
+    sDo: (id, op, a, b, c, d) => {
       const s = find(id);
       if (!s) return op === "items" || op === "tuning" ? (op === "items" ? "[]" : "{}") : false;
-      return act(s, String(op), a, b, c);
+      return act(s, String(op), a, b, c, d);
     },
     sTune: (id, text) => {
       hs.must("Tuning a player");

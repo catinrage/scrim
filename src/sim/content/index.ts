@@ -74,6 +74,7 @@ import { NIGHTFALL_CONTENT } from "./nightfall";
 import { CTF_STATUSES, FLAG_DEFS } from "./ctf";
 import type { FlagDef } from "../ctf/types";
 import { DEADWATCH_ACTORS, DEADWATCH_PROFILES } from "./deadwatch";
+import { HERO_ACTORS } from "./shardfall";
 import { ARMOUR_ITEMS } from "./armour";
 
 /** Inventory categories: `Command.slot` is a category's index. */
@@ -263,6 +264,8 @@ PROFILES.add(...DEADWATCH_PROFILES);
 // appended (the owner's hammer: physical damage or a one-second contact stun)
 ITEMS.add(HAMMER);
 STATUSES.add(CONCUSSED);
+// appended (Shardfall, examples/shardfall/: the heroes' bodies)
+ACTORS.add(...HERO_ACTORS);
 
 /** Every content registry, in the order they are filled and hashed. */
 export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;

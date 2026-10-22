@@ -3,7 +3,8 @@ import { el } from "./dom";
 import { readWidgets, widgetCommand, type Widget } from "../script/widget-protocol";
 import type { KnownState } from "../sim/known";
 import { tokenLabel } from "../core/bindings";
-export interface ScriptActionView { readonly label:string;readonly key:string;readonly command:string; }
+/** A script's action: its label, key and command; `claim`: its key is taken from the game's own controls. */
+export interface ScriptActionView { readonly label:string;readonly key:string;readonly command:string;readonly claim?:boolean; }
 export interface WidgetView { readonly key:string;readonly script:string;readonly widget:Widget; }
 export function widgetsFor(state:Pick<KnownState,"scripts">,who:number):WidgetView[]{
   return Object.entries(state.scripts?.bags??{}).flatMap(([script,bag])=>readWidgets(bag.soldiers[String(who)]?.$widgets).map(widget=>({key:`${script}:${widget.id}`,script,widget})));
@@ -14,7 +15,7 @@ export function actionsFor(state:Pick<KnownState,"scripts">):ScriptActionView[]{
     const raw=bag.data.$actions;
     if(!Array.isArray(raw)||raw.length>16)continue;
     for(const a of raw){if(!a||typeof a!=="object"||Array.isArray(a))continue;
-      if(typeof a.label==="string"&&a.label.length<=80&&typeof a.key==="string"&&a.key.length<32&&widgetCommand(a.command))out.push({label:a.label,key:a.key,command:a.command});
+      if(typeof a.label==="string"&&a.label.length<=80&&typeof a.key==="string"&&a.key.length<32&&widgetCommand(a.command))out.push({label:a.label,key:a.key,command:a.command,...(a.claim===true?{claim:true}:{})});
     }
   }
   return out.slice(0,64);
