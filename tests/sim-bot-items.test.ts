@@ -72,8 +72,10 @@ describe("the hints are on the items", () => {
     expect(hints("scattergun")).toEqual({ range: 4, fireRange: 13, burst: [1, 1], role: "fight" });
     expect(hints("longshot")).toEqual({ range: 45, fireRange: 90, burst: [1, 1], role: "fight" });
     expect(hints("knife")).toEqual({ range: 0, fireRange: 60, burst: [1, 1], role: "fight", reach: 1.25 });
-    for (const g of ["he", "flash", "smoke"]) expect(hints(g)).toBeUndefined();
-    expect(hintsOf(ITEMS.get("he")).role).toBe("none");
+    // A grenade that hurts is thrown at a foe by a bot with nothing else (sim/bot-lobs.ts); the rest fight with none.
+    expect(hints("he")).toEqual({ range: 11, fireRange: 18, burst: [1, 1], role: "grenade", minRange: 6 });
+    for (const g of ["flash", "smoke"]) expect(hints(g)).toBeUndefined();
+    expect(hintsOf(ITEMS.get("flash")).role).toBe("none");
   });
 });
 

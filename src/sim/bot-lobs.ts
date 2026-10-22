@@ -15,6 +15,10 @@
  * grenade's code leaves it be —; once it has left the hand the bot fights on (its fuse runs on its own). A throw not
  * under way within BOT_GRENADE.timeout is given up. Its cooldown is the bot's grenade cooldown: at least
  * BOT_LOB.cooldown. Deterministic and random-free; nothing is read or written for a bot that carries no lob.
+ *
+ * A grenade that hurts (hints' role "grenade": an HE, a Molotov) is thrown the same way, but only by a bot with nothing
+ * else to fight with (a throw-only game: Wildcard's Frag Factory) — at the foe it fights, where it will be a moment on,
+ * once every BOT_LOB.volley s at the most.
  */
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
@@ -38,33 +42,46 @@ export const BOT_LOB = {
   cooldown: 9,
   /** With friendly fire on, no friend this close to the spot (m): the burst's and a little more. */
   friendClear: 3.5,
+  /** Seconds between two throws of a grenade that hurts by a bot with nothing else (role "grenade"). */
+  volley: 1.25,
+  /** It throws where the foe will be this many seconds on (its velocity: a grenade is slow to get there). */
+  lead: 0.4,
 } as const;
 
 const STILL = { x: 0, y: 0 } as const;
 
-/** What the bot lobs (its first carried item whose hints say "lob") and its hints, or null. */
-function lobOf(ctx: SimContext, s: Soldier): { readonly item: ItemInstance; readonly hints: BotHints & { readonly lob: NonNullable<BotHints["lob"]> } } | null {
+/**
+ * What the bot lobs (its first carried item whose hints say "lob"; with nothing else to fight with — `unarmed` — else
+ * its first grenade that hurts) and its hints, or null.
+ */
+function lobOf(ctx: SimContext, s: Soldier, unarmed: boolean): { readonly item: ItemInstance; readonly hints: BotHints } | null {
+  let hurts: { readonly item: ItemInstance; readonly hints: BotHints } | null = null;
   for (const it of s.items) {
     const hints = ITEMS.get(it.def).bot;
-    if (hints?.role === "lob" && hints.lob && carried(it, ctx.state.rules)) return { item: it, hints: hints as BotHints & { readonly lob: NonNullable<BotHints["lob"]> } };
+    if (!hints || !carried(it, ctx.state.rules)) continue;
+    if (hints.role === "lob" && hints.lob) return { item: it, hints };
+    if (hints.role === "grenade" && unarmed) hurts ??= { item: it, hints };
   }
-  return null;
+  return hurts;
 }
 
 /**
  * The bot's lob this tick: the intent of a lob under way (or begun now), or null — none, or a search grenade's throw
- * under way (sim/bot-grenades.ts). `target`: the enemy it fights, in sight (null: none).
+ * under way (sim/bot-grenades.ts). `target`: the enemy it fights, in sight (null: none); `unarmed`: it has nothing
+ * else to fight with (sim/bot-arms.ts: no gun it can use, no blade), so a grenade that hurts is its weapon.
  */
-export function lobStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, target: Soldier | null): Intent | null {
+export function lobStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef, target: Soldier | null, unarmed: boolean): Intent | null {
   if (b.throwStage !== THROW_STAGE.None && !b.lobbing) return null;
-  const lob = lobOf(ctx, s);
+  const lob = lobOf(ctx, s, unarmed);
   if (!lob) {
     if (b.lobbing) finish(b, 0);
     return null;
   }
-  watch(b, target, lob.hints.lob.spot);
+  const L = lob.hints.lob;
+  if (L) watch(b, target, L.spot);
   if (b.throwStage === THROW_STAGE.None) {
-    if (b.grenadeTimer > 0 || s.grenadeHold !== 0 || !pickSpot(ctx, s, b, target, lob.hints)) return null;
+    if (b.grenadeTimer > 0 || s.grenadeHold !== 0) return null;
+    if (L ? !pickSpot(ctx, s, b, target, lob.hints, L) : !target || !tryAt(ctx, s, b, target.x + target.vx * BOT_LOB.lead, target.y + target.vy * BOT_LOB.lead, lob.hints)) return null;
     b.throwStage = THROW_STAGE.Raise;
     b.throwTimer = BOT_GRENADE.timeout;
     b.lobbing = true;
@@ -72,11 +89,11 @@ export function lobStep(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficul
   const nade = lob.item;
   if (b.throwStage === THROW_STAGE.Released) {
     // It left the hand (the pin back to 0): fight on, the cooldown running.
-    if (s.grenadeHold === 0 || held(s)?.uid !== nade.uid) return finish(b, Math.max(BOT_LOB.cooldown, d.grenadeCooldown));
+    if (s.grenadeHold === 0 || held(s)?.uid !== nade.uid) return finish(b, L ? Math.max(BOT_LOB.cooldown, d.grenadeCooldown) : BOT_LOB.volley);
     return aimAt(s, b, nade.uid, 0);
   }
   b.throwTimer -= TICK_DT;
-  if (b.throwTimer <= 0) return finish(b, BOT_LOB.cooldown / 2);
+  if (b.throwTimer <= 0) return finish(b, L ? BOT_LOB.cooldown / 2 : BOT_LOB.volley);
   if (s.grenadeHold !== 0) {
     b.throwStage = THROW_STAGE.Released;
     return aimAt(s, b, nade.uid, 0);
@@ -126,8 +143,7 @@ function watch(b: BotBrain, target: Soldier | null, spot: number): void {
  * Where to lob, if anywhere (written to the brain's `throwX`, `throwY`): the middle of a group round the foe it fights or one its team
  * sees, or the foe it fights holding its spot — in range, the way clear, no friend there with friendly fire on.
  */
-function pickSpot(ctx: SimContext, s: Soldier, b: BotBrain, target: Soldier | null, hints: BotHints & { readonly lob: NonNullable<BotHints["lob"]> }): boolean {
-  const L = hints.lob;
+function pickSpot(ctx: SimContext, s: Soldier, b: BotBrain, target: Soldier | null, hints: BotHints, L: NonNullable<BotHints["lob"]>): boolean {
   const known = knownFoes(ctx, s, target);
   const anchors = target ? [target] : known;
   for (const a of anchors) {
@@ -168,7 +184,9 @@ function tryAt(ctx: SimContext, s: Soldier, b: BotBrain, x: number, y: number, h
   if (!walkClear(ctx.map, s.x, s.y, s.x + dx * room, s.y + dy * room)) return false;
   if (!clearLine(ctx.map, s.x, s.y, BOT_GRENADE.lob, x, y, BOT_GRENADE.lob)) return false;
   const st = ctx.state;
-  if (st.rules.friendlyFire && st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - x, o.y - y) < BOT_LOB.friendClear)) return false;
+  // (A grenade that hurts keeps its friends out of its blast: the search grenade's margin.)
+  const clear = hints.role === "grenade" ? BOT_GRENADE.friendClear : BOT_LOB.friendClear;
+  if (st.rules.friendlyFire && st.soldiers.some((o) => o !== s && o.alive && friendly(st, s, o) && smath.hypot(o.x - x, o.y - y) < clear)) return false;
   b.throwX = x;
   b.throwY = y;
   return true;

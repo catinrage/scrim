@@ -55,7 +55,7 @@ import { doorPress } from "./bot-doors";
 import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
 import { investigate, visibleEnemy } from "./bot-senses";
 import { brainOf, type BrainDef } from "./brains";
-import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, weaponChoice, type Armoury } from "./bot-arms";
+import { armoury, backup, charging, hintsOf, refuelChoice, strikeReach, unarmed, weaponChoice, type Armoury } from "./bot-arms";
 import { launchClear, splashChoice } from "./bot-launchers";
 import { stunChoice } from "./bot-stun";
 import { difficultyOf, type BotDifficultyDef } from "./bot-difficulty";
@@ -254,9 +254,10 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   const urgent = plan?.first(ctx, s, b, target, d) ?? null;
   // Out of a fight: a bandage, a medkit, an ammo box for its friends (sim/bot-kit.ts: nothing without them).
   const kit = urgent ? null : kitStep(ctx, s, b, target);
-  // A freeze grenade lobbed at a group or a foe holding its spot (sim/bot-lobs.ts: nothing without one); else a grenade
+  // A freeze grenade lobbed at a group or a foe holding its spot, or — nothing else to fight with — a grenade that hurts at
+  // its foe (sim/bot-lobs.ts: nothing without one); else a grenade
   // where it lost an enemy, if its difficulty throws them (sim/bot-grenades.ts: nothing at Normal).
-  const thrown = urgent ? null : (kit ?? lobStep(ctx, s, b, d, target) ?? throwStep(ctx, s, b, d, target));
+  const thrown = urgent ? null : (kit ?? lobStep(ctx, s, b, d, target, unarmed(arms)) ?? throwStep(ctx, s, b, d, target));
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one) — never off a saddle.
   const planted = urgent ? null : (thrown ?? (saddled ? null : plantStep(ctx, s, b, target)));
   // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).

@@ -6,7 +6,7 @@
  * field by field with a frozen copy of the table they replaced. Their looks
  * are client/looks/item-looks-legacy.ts.
  */
-import type { ItemDef, ItemId, ProjectileId } from "../items/types";
+import type { BotHints, ItemDef, ItemId, ProjectileId } from "../items/types";
 
 /**
  * A grenade in hand (s): pulling the pin before it can leave the hand, the
@@ -178,7 +178,13 @@ const grenade = (id: ItemId, name: string, projectile: ProjectileId): ItemDef =>
   fire: { kind: "throw", projectile, pin: PIN_TIME, swing: THROW_TIME, redraw: REDRAW_TIME },
 });
 
-export const HE_GRENADE = grenade("he", "HE grenade", "he");
+/**
+ * What bots make of a grenade that hurts (role "grenade": sim/bot-lobs.ts): thrown at the foe it fights when it has
+ * nothing else to fight with — clear of its own blast (4.5 m), within a lob's reach. It likes 11 m.
+ */
+export const GRENADE_HINTS: BotHints = { range: 11, fireRange: 18, burst: [1, 1], role: "grenade", minRange: 6 };
+
+export const HE_GRENADE: ItemDef = { ...grenade("he", "HE grenade", "he"), bot: GRENADE_HINTS };
 export const FLASHBANG = grenade("flash", "Flashbang", "flash");
 export const SMOKE_GRENADE = grenade("smoke", "Smoke", "smoke");
 

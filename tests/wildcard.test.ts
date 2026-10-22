@@ -128,6 +128,16 @@ describe("Wildcard", () => {
     expect(errors(h)).toEqual([]);
   });
 
+  test("a full 8v8 throw-only round keeps the script within its work budget, and the bots throw and score", async () => {
+    // (16 bots each searching a path in one director call overran the 8192 native work and stopped the whole script.)
+    const h = await make({ ...RECIPE, options: { ...RECIPE.options, rules: { botsAi: true } } });
+    next(h, "frag-factory"); live(h);
+    let thrown = 0, deaths = 0; const off = h.sim.events.on("throw", () => thrown++), dead = h.sim.events.on("death", () => deaths++);
+    run(h.sim, 64 * 15); off(); dead();
+    expect(errors(h)).toEqual([]);
+    expect(thrown).toBeGreaterThan(8); expect(deaths).toBeGreaterThan(0);
+  });
+
   test("all-dead ticks draw and the complete rotation replays deterministically", async () => {
     const h = await make({ ...RECIPE, bots: [1, 1] }), recorder = new ReplayRecorder(h.sim, { ...RECIPE, bots: [1, 1] });
     const step = (n: number) => { for (let i = 0; i < n; i++) { h.sim.step(NONE); recorder.record(NONE); } };
