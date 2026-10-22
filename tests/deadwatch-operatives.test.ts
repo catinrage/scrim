@@ -43,6 +43,13 @@ test('donating a loaded weapon preserves its exact rounds and the recipient can 
  command(h,'squad','give',String(o.id),String(uid));expect(human.items.some(i=>i.uid===uid)).toBe(false);expect(bot.items.find(i=>i.uid===uid)?.mag).toBe(3);expect(bot.items.find(i=>i.uid===uid)?.reserve).toBe(7);
  command(h,'squad','take',String(o.id),String(uid));expect(human.items.find(i=>i.uid===uid)?.mag).toBe(3);expect(bot.items.some(i=>i.uid===uid)).toBe(false);clean(h);
 });
+test('Call close brings an outer formation unit into the three metre handover range',async()=>{
+ const h=await make();member(h).balance=50000;let o=recruit(h);
+ for(let i=0;i<2&&o.id%3!==2;i++)o=recruit(h);expect(o.id%3).toBe(2);
+ const human=h.sim.soldier(state(h).owner)!,bot=h.sim.soldier(o.id)!;bot.x=human.x+4.5;bot.y=human.y;
+ command(h,'squad','regroup',String(o.id));run(h.sim,64*5);
+ const arrived=h.sim.soldier(o.id)!;expect(Math.hypot(arrived.x-human.x,arrived.y-human.y)).toBeLessThanOrEqual(3);clean(h);
+});
 test('operative deaths free a slot but never respawn next wave; new hires cost again',async()=>{
  const h=await make();member(h).balance=20000;const o=recruit(h);kill(h,o.id);run(h.sim,16);
  expect(state(h).operatives).toHaveLength(0);expect(state(h).operativeLosses).toBe(1);expect(h.sim.soldier(o.id)).toBeUndefined();
