@@ -41,6 +41,7 @@ import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { teamCss } from "../client/looks/team-looks";
 import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
+import { SpectatorCursor } from "./spectator-cursor";
 import { bodiesOf, DebugOverlay, type DebugFlags, type DebugFrame } from "./debug-overlay";
 import { Floaters, glareFade, tagOver, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
@@ -106,6 +107,7 @@ export class GameUi {
   private readonly groundTip: GroundItemTooltip;
   readonly hud: HudView;
   readonly crosshair: Crosshair;
+  private readonly spectatorCursor: SpectatorCursor;
   readonly feed: KillFeed;
   readonly floaters: Floaters;
   readonly radar: Radar;
@@ -214,6 +216,7 @@ export class GameUi {
     this.mode = new ModeHudView(root);
     this.offReset = ctx.sim.events.on("reset", () => this.seen.clear());
     this.crosshair = new Crosshair(root);
+    this.spectatorCursor = new SpectatorCursor(root);
     this.callout = new ModeCallout(this.crosshair.root, (type, fn) => ctx.sim.events.on(type, fn), () => ctx.localId);
     // What scripts say to this player (ui/script-words.ts): its chat, the callout's words, the feed.
     this.words = new ScriptWords((type, fn) => ctx.sim.events.on(type, fn), { chat: ctx.chat ?? null, feed: (text) => this.events.say(text), center: (text) => this.callout.say(text) });
@@ -367,6 +370,8 @@ export class GameUi {
   draw(ctx: ClientContext, frame: FrameInfo, out: DrawLists): void {
     const me = ownSoldier(ctx.sim, ctx.localId);
     if (this.viewer && this.free !== !me) this.root.classList.toggle("is-free", (this.free = !me));
+    const freeCamera = ctx.watch ? ctx.localId < 0 : ctx.deadWatch?.now.free === true && !me?.alive;
+    this.spectatorCursor.place(ctx.input.mouseX, ctx.input.mouseY, freeCamera && ctx.input.mouseInside && !ctx.paused && !this.menuOpen && ctx.controlsLive !== false);
     const hold = this.screens.hold;
     if (hold > 0) out.post.hold = Math.max(out.post.hold ?? 0, hold);
     // Measure the view before this frame's writes: a size read after them forces a style recalc.

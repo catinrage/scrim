@@ -30,9 +30,11 @@ const cellsOf = (sim: import("../src/sim/sim").Sim): Cell[] => sim.state.scripts
 const dataOf = (sim: import("../src/sim/sim").Sim) => sim.state.scripts!.bags.doghouse!.data;
 const peopleOf = (sim: import("../src/sim/sim").Sim) => sim.state.scripts!.bags.doghouse!.soldiers;
 const errorsOf = (h: Awaited<ReturnType<typeof hostedMatch>>) => h.reports.filter((r) => r.level === "error");
+const baseKit = (team: number) => [team === 0 ? "glock-18" : "usp-s", "knife"];
+const carriedWeapons = (s: import("../src/sim/state").Soldier) => s.items.filter(i => ITEMS.get(i.def).category !== "bomb").map(i => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
 
 describe("Doghouse", () => {
-  test("gear cells grant their equipment and a fighting weapon when walked onto", async () => {
+  test("gear cells offer their equipment while players keep the standard sidearm", async () => {
     for (const id of ["drone", "juggernaut", "he"]) {
       const { sim } = createMatch({ ...RECIPE, map: DOGHOUSE });
       for (const p of sim.state.soldiers) p.isBot = false;
@@ -43,6 +45,9 @@ describe("Doghouse", () => {
         expect(index).toBeGreaterThanOrEqual(0);
         const cell = cellsOf(sim)[index]!;
         peopleOf(sim)[String(s.id)]!.cell = index;
+        sim.dispatch({ type: "teleport", id: s.id, x: cell.x + 1, y: cell.y });
+        run(sim, 64);
+        expect(s.items.some((i) => i.def === id)).toBe(true);
         sim.dispatch({ type: "teleport", id: s.id, x: cell.x + 2, y: cell.y });
         run(sim, 1);
         expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
@@ -82,10 +87,10 @@ describe("Doghouse", () => {
       expect(survivor.x).toBeGreaterThan(x);
       h.host.runCommand("test.arm", [String(survivor.id), "m4a1s", "9", "21"]);
       run(h.sim, 1);
-      const final = survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+      const final = carriedWeapons(survivor);
       run(h.sim, 56);
       expect(dataOf(h.sim).round).toBe(2);
-      expect(survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }))).toEqual(final);
+      expect(carriedWeapons(survivor)).toEqual(final);
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
   });
@@ -158,13 +163,14 @@ describe("Doghouse", () => {
       expect(cells.map((c) => c.weapon)).toContain("drone");
       expect(cells.map((c) => c.weapon)).toContain("juggernaut");
       expect(cells.map((c) => c.weapon)).toContain("vest-light");
+      expect(cells[0]!.weapon).toBe("c4");
       expect(cells.every((c) => h.sim.state.entities.some((e) => e.id === c.pickup && !e.dead))).toBe(true);
       expect(new Set(Object.values(peopleOf(h.sim)).map((p) => p.cell)).size).toBe(32);
       for (const s of h.sim.state.soldiers) {
-        expect(s.items.map((i) => i.def)).toEqual(["knife"]);
+        expect(s.items.map((i) => i.def)).toEqual(baseKit(s.team));
         const c = cells[peopleOf(h.sim)[String(s.id)]!.cell as number]!;
         expect([s.x, s.y]).toEqual([c.x, c.y]);
-        expect(h.sim.state.entities.find((e) => e.id === c.pickup)?.kind).toBe("pickup");
+        expect(h.sim.state.entities.find((e) => e.id === c.pickup)?.kind).toBe(c.weapon === "c4" ? "bomb" : "pickup");
       }
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
@@ -192,7 +198,7 @@ describe("Doghouse", () => {
       expect(peopleOf(sim)[String(s.id)]!.stage).toBe("arena");
       expect(s.y).toBeGreaterThan(20);
       expect(s.items.some((i) => i.def === c.weapon)).toBe(true);
-      expect(sim.state.soldiers[1]!.items.map((i) => i.def)).toEqual(["knife"]);
+      expect(sim.state.soldiers[1]!.items.map((i) => i.def)).toEqual(baseKit(sim.state.soldiers[1]!.team));
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
   });
@@ -237,12 +243,12 @@ describe("Doghouse", () => {
       expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 });
       run(h.sim, 65);
       expect(peopleOf(h.sim)[String(id)]!.stage).toBe("cell");
-      expect(h.sim.soldier(id)!.items.map((i) => i.def)).toEqual(["knife"]);
+      expect(h.sim.soldier(id)!.items.map((i) => i.def)).toEqual(baseKit(1));
       expect(errorsOf(h)).toEqual([]);
     } finally { h.host.close(); }
   });
 
-  test("survivors keep both guns and their remaining ammo through the next round; the dead return with a knife", async () => {
+  test("survivors keep both guns and their remaining ammo; the dead return with a knife and sidearm", async () => {
     const h = await hostedMatch(RECIPE, [example("doghouse.ts"), CONTROL]);
     try {
       run(h.sim, 150);
@@ -250,7 +256,7 @@ describe("Doghouse", () => {
       h.host.runCommand("test.arm", [String(survivor.id), "ak47", "7", "19"]);
       h.host.runCommand("test.arm", [String(survivor.id), "usp-s", "4", "11"]);
       run(h.sim, 1);
-      const guns = () => survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+      const guns = () => carriedWeapons(survivor);
       const before = guns();
       const dead = h.sim.state.soldiers.filter((s) => s.team === 1);
       h.host.runCommand("test.kill", dead.map((s) => String(s.id)));
@@ -258,7 +264,7 @@ describe("Doghouse", () => {
       expect(dataOf(h.sim).round).toBe(2);
       expect(peopleOf(h.sim)[String(survivor.id)]!.stage).toBe("cell");
       expect(guns()).toEqual(before);
-      expect(dead.every((s) => s.items.length === 1 && s.items[0]!.def === "knife")).toBe(true);
+      for (const s of dead) expect(s.items.map(i => i.def)).toEqual(baseKit(s.team));
       run(h.sim, 100);
       expect(dataOf(h.sim).phase).toBe("live");
       expect(peopleOf(h.sim)[String(survivor.id)]!.stage).toBe("arena");
@@ -298,7 +304,7 @@ describe("Doghouse", () => {
         h.host.runCommand("test.arm", [String(survivor.id), "ak47", "7", "19"]);
         h.host.runCommand("test.arm", [String(survivor.id), "usp-s", "4", "11"]);
         run(sim, 1);
-        const before = survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }));
+        const before = carriedWeapons(survivor);
         h.host.runCommand("test.kill", sim.state.soldiers.filter((s) => s.team === 1).map((s) => String(s.id)));
         run(sim, 100);
         const cell = cellsOf(sim)[peopleOf(sim)[String(survivor.id)]!.cell as number]!;
@@ -314,7 +320,7 @@ describe("Doghouse", () => {
         if (choice === "swap") {
           expect(survivor.items.some((i) => i.def === cell.weapon)).toBe(true);
           expect(sim.state.entities.some((e) => e.id === cell.pickup && !e.dead)).toBe(false);
-        } else expect(survivor.items.map((i) => ({ def: i.def, mag: i.mag, reserve: i.reserve }))).toEqual(before);
+        } else expect(carriedWeapons(survivor)).toEqual(before);
         expect(errorsOf(h)).toEqual([]);
       } finally { h.host.close(); }
     }

@@ -1,5 +1,5 @@
 /**
- * Doghouse: a knife, a private item cell, then a teleport into a team elimination arena.
+ * Doghouse: a knife and sidearm, a private item cell, then a teleport into a team arena.
  * Survivors keep their weapons and remaining ammo for the next round.
  * Run from the repository: bun run server --config=examples/doghouse/server.json
  * The map is bundled with the game; all game-specific behaviour is this server-side script.
@@ -12,12 +12,7 @@ if (match.mode !== "tdm" || entries.some((r) => !r) || map.spawns.length !== 2) 
 
 const readyTime = defineRule("dh.ready_time", { value: 12, min: 3, max: 60, help: "Seconds in a weapon cell before automatic deployment." });
 const roundTime = defineRule("dh.round_time", { value: 120, min: 15, max: 600, help: "Seconds of fighting before a drawn round." });
-const GUNS = ["glock-18", "usp-s", "p250", "deagle", "mp9", "mp7", "p90", "nova", "xm1014", "galil", "ak47", "m4a1s", "ssg08", "awp", "m249"];
-
-function combatItem(id: string): boolean {
-  const category = items.def(id)?.category;
-  return id !== "knife" && ["primary", "secondary", "heavy", "melee"].includes(String(category));
-}
+const sidearm = (team: number): string => team === 0 ? "glock-18" : "usp-s";
 
 function lootDraw(count: number): string[] {
   const eligible = items.list().filter((id) => {
@@ -37,7 +32,6 @@ interface Cell {
   x: number;
   y: number;
   weapon: string;
-  fallback: string;
   pickup: number;
 }
 
@@ -47,7 +41,6 @@ const stage = (p: Player): string => (p.data.get("stage") as string | undefined)
 const round = (): number => (store.get("round") as number | undefined) ?? 0;
 const roster = (): Player[] => players.all().filter((p) => !p.isSummon);
 const active = (): Player[] => roster().filter((p) => p.data.get("round") === round() && stage(p) !== "waiting");
-const armed = (p: Player): boolean => p.items().some((i) => combatItem(i.item) && i.count > 0);
 
 rules.set("infiniteAmmo", false);
 rules.set("noReloads", false);
@@ -67,12 +60,15 @@ function lodge(p: Player, waiting = false): void {
   const first = map.spawns[0]!.length;
   const available = all.map((_, i) => i).filter((i) => !used.has(i));
   const own = available.filter((i) => (i < first ? 0 : 1) === p.team);
-  const index = dice.pick(own.length > 0 ? own : available);
+  // One Raider is guaranteed the marked bomb cell, including when the server starts with an empty roster.
+  const bomb = all.findIndex((c) => c.weapon === "c4");
+  const index = p.team === 0 && available.includes(bomb) ? bomb : dice.pick(own.length > 0 ? own : available);
   if (index === undefined) throw new Error("Doghouse has no free weapon cell.");
   const cell = all[index]!;
   // Discard the base mode's starter kit on first entry only, before any Doghouse weapons have been earned.
   if (p.data.get("lodged") === undefined) p.strip();
-  if (!p.items().some((i) => items.def(i.item)?.category === "melee")) p.give("knife");
+  if (!p.has("knife")) p.give("knife");
+  if (!p.items().some((i) => items.def(i.item)?.category === "secondary")) p.give(sidearm(p.team));
   p.armour = 0;
   p.protection = 0;
   p.teleport(cell.x, cell.y);
@@ -82,13 +78,18 @@ function lodge(p: Player, waiting = false): void {
   p.data.set("stage", waiting ? "waiting" : "cell");
   p.data.set("lodged", tick());
   const name = items.def(cell.weapon)?.name ?? cell.weapon;
-  p.centerPrint(waiting ? "Doghouse · You play next round" : armed(p) ? `Cell ${index + 1} · ${name} · E to swap, yellow pad to enter` : `Cell ${index + 1} · ${name} · Take it, then walk to the yellow pad`);
+  p.centerPrint(waiting ? "Doghouse · You play next round" : `Cell ${index + 1} · ${name} · E to take/swap, yellow pad to enter`);
 }
 
 /** TDM rebuilds spawn kits between matches; restore the survivor's actual guns and ammo, once, from replayed data. */
 function restoreGear(p: Player): void {
-  const carry = (p.data.get("carry") as unknown as CarriedItem[] | undefined) ?? [];
+  const carry = p.data.get("carry") as unknown as CarriedItem[] | undefined;
+  p.data.set("keptGear", carry !== undefined && carry.length > 0);
+  if (!carry) return;
+  // Replace the native starter kit, rather than mixing it into the survivor's inventory.
+  p.strip();
   for (const item of carry) {
+    if (items.def(item.item)?.category === "bomb") continue;
     const have = p.items().find((i) => i.item === item.item)?.count ?? 0;
     for (let n = have; n < item.count; n++) p.give(item.item);
     p.ammo(item.item, item.mag, item.reserve);
@@ -114,23 +115,27 @@ function begin(): void {
   store.set("round", round() + 1);
   store.set("phase", "arming");
   store.set("readyAt", tick() + Math.round(readyTime.value * 64));
-  const deck = lootDraw(map.spawns.flat().length);
+  store.set("bombResult", undefined);
+  const hour = dice.int(0, 95) / 4;
+  match.setTimeOfDay(match.hour !== undefined && Math.abs(hour - match.hour) < 2 ? (hour + 6) % 24 : hour);
+  const deck = lootDraw(map.spawns.flat().length - 1);
   const draws = map.spawns.flat().map((s, i) => {
-    const weapon = deck[i]!;
-    return { x: s.x, y: s.y, weapon, fallback: dice.pick(GUNS)!, pickup: world.spawnItem(weapon, s.x + 1, s.y) };
+    const weapon = i === 0 ? "c4" : deck[i - 1]!;
+    return { x: s.x, y: s.y, weapon, pickup: world.spawnItem(weapon, s.x + 1, s.y) };
   });
   store.set("cells", draws as unknown as Json);
   // Old assignments must all leave before the first player chooses a cell in this round.
   for (const p of roster()) p.data.set("round", 0);
   for (const p of roster().filter((p) => p.alive)) { restoreGear(p); lodge(p); }
-  say(`Doghouse · Round ${round()}: 96 cells of weapons and equipment. Gear-only draws include a combat weapon.`);
+  say(`Doghouse · Round ${round()}: choose your cell's item, then enter with what you carry.`);
 }
 
-/** Accept a gear draw too; a fresh player always leaves with something to fight with. */
+/** A fresh bot accepts only the item that is actually still in its assigned cell. */
 function takeDraw(p: Player, c: Cell): void {
-  world.entity(c.pickup)?.remove();
+  const drop = world.entity(c.pickup);
+  if (!drop?.exists) return;
+  drop.remove();
   if (!p.has(c.weapon)) p.give(c.weapon);
-  if (!armed(p)) p.give(c.fallback);
 }
 
 function finish(winner: number): void {
@@ -150,7 +155,7 @@ hook("beforeSpawnFinalize", (event) => {
   if (p?.isSummon) return;
   // Capture before native kits replace inventory, including swaps on the final intermission tick.
   if (p && phase() === "over") p.data.set("carry", p.alive ? p.items() as unknown as Json : undefined);
-  return { kit: ["knife"], protection: 0 };
+  return { kit: ["knife", sidearm(p?.team ?? 0)], protection: 0 };
 });
 hook("beforeRespawnDelay", () => ({ delay: -1 }));
 // Native TDM clocks and kill limits cannot cut an elimination round short.
@@ -166,15 +171,24 @@ hook("beforePickup", (p) => {
   if (!who || stage(who) === "waiting") return null;
   if (stage(who) === "cell" && cells()[who.data.get("cell") as number]?.pickup !== p.entityId) return null;
 });
+// Capture the objective's result before the blast can kill both teams; its native outcome still runs.
+hook("beforeObjectiveComplete", (event) => {
+  if (phase() !== "live") return null;
+  if (event.objective === "explode") store.set("bombResult", 0);
+  if (event.objective === "defuse") store.set("bombResult", 1);
+});
 
 on("pickup", (e) => {
   const p = player(e.soldierId);
   if (!p?.alive || stage(p) !== "cell") return;
   const c = cells()[p.data.get("cell") as number];
   if (c?.pickup === e.dropId) {
-    if (!armed(p)) p.give(c.fallback);
     p.centerPrint("Item ready · Walk onto the yellow pad to enter");
   }
+});
+on("bomb", (e) => {
+  if (e.what === "planted") centerPrint("Bomb planted · Defenders: hold E to defuse");
+  if (e.what === "taken" && typeof e.by === "number") player(e.by)?.centerPrint("Bomb ready · Plant at site A with Fire held");
 });
 on("spawn", (e) => {
   const p = player(e.soldierId);
@@ -192,7 +206,7 @@ hook("afterStep", () => {
     if (!c) continue;
     // Melee draws fill the existing knife slot: a fresh bot must accept the swap explicitly.
     if (p.isBot && tick() >= (p.data.get("lodged") as number) + 64) {
-      if (!armed(p)) takeDraw(p, c);
+      if (p.data.get("keptGear") !== true) takeDraw(p, c);
       deploy(p);
       continue;
     }
@@ -200,14 +214,10 @@ hook("afterStep", () => {
     const dx = p.x - (c.x + 2);
     const dy = p.y - c.y;
     if (dx * dx + dy * dy <= 0.25) {
-      if (!armed(p)) takeDraw(p, c);
       deploy(p);
       continue;
     }
     if (tick() >= (store.get("readyAt") as number)) {
-      if (!armed(p)) {
-        takeDraw(p, c);
-      }
       deploy(p);
     }
   }
@@ -221,9 +231,12 @@ hook("afterStep", () => {
     centerPrint("Doghouse · Fight! Last team standing wins");
     return;
   }
+  const result = store.get("bombResult");
+  if (typeof result === "number") { finish(result); return; }
   const alive = new Set(entrants.filter((p) => p.alive).map((p) => p.team));
-  if (alive.size < 2) finish(alive.size === 1 ? [...alive][0]! : -1);
-  else if (tick() - (store.get("liveAt") as number) >= Math.round(roundTime.value * 64)) finish(-1);
+  const planted = world.entities("bomb").some((e) => e.state === "planted");
+  if (alive.size < 2 && !(planted && !alive.has(0))) finish(alive.size === 1 ? [...alive][0]! : -1);
+  else if (!planted && tick() - (store.get("liveAt") as number) >= Math.round(roundTime.value * 64)) finish(-1);
 });
 
 begin();

@@ -23,6 +23,8 @@ import type { GuestValue, NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
 import {blast} from "../../../sim/projectiles/blast";
 import {HE_BLAST, HE_PROJECTILE} from "../../../sim/content/projectiles";
+import { bombOfItem } from "../../../sim/strike/bomb-read";
+import { spawnDroppedBomb } from "../../../sim/strike/bomb";
 
 const finite = (v: GuestValue): v is number => typeof v === "number" && Number.isFinite(v);
 /** A loose weapon is put down at hand's height, and settles. */
@@ -77,6 +79,8 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
           return e[field];
         case "def":
           return defOf(e);
+        case "state":
+          return typeof (e as Entity & { state?: unknown }).state === "string" ? (e as Entity & { state: string }).state : "";
         default:
           throw new Error(`a thing has no "${String(field)}"`);
       }
@@ -108,7 +112,11 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
       switch (what) {
         case "item": {
           const item = ITEMS.find(def);
-          if (!contentAllowed(c.state,def,"item") || !item?.droppable || item.lies !== undefined) return -1;
+          if (!contentAllowed(c.state,def,"item") || !item?.droppable) return -1;
+          if (item.lies !== undefined) {
+            const bomb = bombOfItem(item.id);
+            return bomb ? spawnDroppedBomb(c, bomb.id, { x, y, angle }).id : -1;
+          }
           const d = c.world.spawn(PICKUP, { x, y, z: HAND_HEIGHT, vx: 0, vy: 0, vz: 0, angle, owner: -1, team: -1, item: newItem(c.state, item.id), spin: 0, age: 0, rack: -1 });
           c.emit("drop", { soldierId: -1, dropId: d.id, weapon: item.id, x, y, vx: 0, vy: 0 });
           return d.id;

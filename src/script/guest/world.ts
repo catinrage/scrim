@@ -17,6 +17,8 @@ export class Entity {
   get kind(): string {
     return (N.eGet(this.id, "kind") as string | undefined) ?? "";
   }
+  /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused"), or "" for other things. */
+  get state(): string { return (N.eGet(this.id, "state") as string | undefined) ?? ""; }
   get x(): number {
     return (N.eGet(this.id, "x") as number | undefined) ?? 0;
   }
@@ -118,7 +120,7 @@ export const world = Object.freeze({
   lineOfSight(ax: number, ay: number, bx: number, by: number): boolean {
     return N.los(ax, ay, bx, by);
   },
-  /** Put a weapon (an item that lies loose) down at (x, y): its number, or -1. */
+  /** Put a loose item or a bomb objective down at (x, y): its number, or -1. */
   spawnItem(item: string, x: number, y: number): number {
     return N.spawn("item", item, x, y, "{}");
   },

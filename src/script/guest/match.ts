@@ -16,6 +16,10 @@ export interface TeamInfo {
 }
 
 export const match = Object.freeze({
+  /** The map's current hour (0..24), or undefined when it has no environment. */
+  get hour(): number | undefined { return N.mGet("hour") as number | undefined; },
+  /** Set the hour immediately, wrapping into 0..24; optionally set moonlight (0..1). Replayed with the script. */
+  setTimeOfDay(hour: number, moonlight?: number): boolean { return N.mDo("timeOfDay", hour, moonlight) === true; },
   /** Reset round-scoped world pieces and presentation, preserving players and script data. For a fresh run. */
   cleanArena(): boolean { return N.mDo("cleanArena") === true; },
   /** The mode in play ("tdm", "dm", "strike", "sandbox" …). */

@@ -33,6 +33,7 @@ import { fuseOut, stepPlanted } from "./bomb-fuse";
 import { attacks, bombCarried, bombDef, bombOfItem, defusable, defuseTime, plantRefusal, roundOn } from "./bomb-read";
 import { BOMB_KIND, BOMB_STATE, DEFUSE_BOMB, type BombEntity } from "./bomb-types";
 import { siteAt, STRIKE_SIDE } from "./map";
+import { modeOf } from "../teams/modes";
 
 /** How near a soldier's centre must be to the bomb's (m) for E to act on it: an arm's reach, as for a safe. */
 export const BOMB_REACH = 1.3;
@@ -147,9 +148,14 @@ export function takeBomb(ctx: SimContext, s: Soldier, e: BombEntity, how: string
 function dropBomb(ctx: SimContext, s: Soldier, item: ItemInstance, why: string): BombEntity {
   const def = bombOfItem(item.def);
   if (!def) throw new Error(`Item "${item.def}" is no bomb's (BombDef.item)`);
-  const e = spawnBomb(ctx, def.id, BOMB_STATE.Dropped, { x: s.x, y: s.y, angle: s.aim }, s.id, s.team);
+  return spawnDroppedBomb(ctx, def.id, { x: s.x, y: s.y, angle: s.aim }, s.id, s.team, why);
+}
+
+/** A map/script's objective item, or a player's dropped bomb, through the same factory and event path. */
+export function spawnDroppedBomb(ctx: SimContext, def: string, at: { x: number; y: number; angle: number }, owner = -1, team = -1, why = "placed"): BombEntity {
+  const e = spawnBomb(ctx, def, BOMB_STATE.Dropped, at, owner, team);
   e.droppedAt = ctx.state.time;
-  bombEvent(ctx, "dropped", e, s.id, why);
+  bombEvent(ctx, "dropped", e, owner, why);
   return e;
 }
 
@@ -165,7 +171,7 @@ function plantBomb(ctx: SimContext, by: Soldier, defId: string, at: DeploySpot):
   const carried = bombCarried(by);
   if (carried) unstow(by, carried.uid);
   // (Answers false outside a live round — `refuse` keeps a plant out of one —: then it only lies there.)
-  if (!objectiveLive(ctx, STRIKE_SIDE.Attackers, "planted", by.id, def.fuse)) return dropBomb(ctx, by, newItem(ctx.state, def.item), "dropped");
+  if (!objectiveLive(ctx, STRIKE_SIDE.Attackers, "planted", by.id, def.fuse) && !(modeOf(ctx).bombs && roundOn(ctx))) return dropBomb(ctx, by, newItem(ctx.state, def.item), "dropped");
   const now = ctx.state.time;
   const site = siteAt(ctx.map.data, at.x, at.y);
   const e = spawnBomb(ctx, def.id, BOMB_STATE.Planted, at, by.id, by.team);
@@ -186,7 +192,7 @@ function defuseBomb(ctx: SimContext, s: Soldier, e: BombEntity): void {
   e.defuser = -1;
   e.until = -1;
   objectiveOff(ctx);
-  if (!objectiveEnds(ctx, STRIKE_SIDE.Defenders, "defused", s.id)) return;
+  if (!objectiveEnds(ctx, STRIKE_SIDE.Defenders, "defused", s.id) && !modeOf(ctx).bombs) return;
   bombEvent(ctx, "defused", e, s.id);
   objectiveBonus(ctx, s.id, "defused");
 }
