@@ -370,4 +370,30 @@ void applyDecals(inout Mat m, vec2 p) {
   vec4 d = textureLod(uDecals, p / MAP_SIZE, 0.0);
   m.albedo = m.albedo * (1.0 - d.a) + d.rgb;
 }
+
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_MUD)
+/**
+ * How far the marks at p are pressed into mud (−) or heaped up out of it (+), from the decal map alone: a print's or a
+ * rut's dark hollow is down, the pale lip squeezed out of it up. Blood (red) is a stain, neither.
+ */
+float mudRelief(vec2 p) {
+  vec4 d = textureLod(uDecals, p / MAP_SIZE, 0.0);
+  float stain = clamp((d.r - d.g) * 8.0 / max(d.a, 0.02) - 0.4, 0.0, 1.0);
+  return (dot(d.rgb, vec3(0.3, 0.55, 0.15)) - 0.17 * d.a) * (1.0 - stain);
+}
+
+/**
+ * Marks in mud are shaped, not only stained (client/systems/mud-marks.ts): the walls of a hollow and the lip round it
+ * catch the light as the mud's own relief does, and water stands shining in the bottom of a deep one.
+ */
+void pressMud(inout Mat m, vec2 p) {
+  const float e = 0.045;
+  float c = mudRelief(p);
+  vec2 g = vec2(mudRelief(p + vec2(e, 0.0)) - mudRelief(p - vec2(e, 0.0)), mudRelief(p + vec2(0.0, e)) - mudRelief(p - vec2(0.0, e))) / (2.0 * e);
+  m.n = normalize(m.n - vec3(g * 0.55, 0.0));
+  float pool = smoothstep(-0.05, -0.1, c);
+  m.spec = mix(m.spec, 0.8, pool);
+  m.gloss = mix(m.gloss, 180.0, pool);
+}
+#endif
 `;

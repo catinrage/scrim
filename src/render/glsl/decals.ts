@@ -66,6 +66,8 @@ ${WORLD}
 #define K_BURN ${DECAL_KIND.BurnLine}
 #define K_FUEL ${DECAL_KIND.FuelSplash}
 #define K_CRATER ${DECAL_KIND.Crater}
+#define K_MPRINT ${DECAL_KIND.MudPrint}
+#define K_RUT ${DECAL_KIND.MudRut}
 #define TEXEL ${(1 / DECAL_RES).toFixed(5)}
 ${WALL_CUT}
 ${BURN_LINE}
@@ -86,6 +88,13 @@ float h1(float n) { return fract(sin(n * 91.345 + vSeed * 311.7) * 43758.5453); 
 
 /** 1 inside a shape whose signed distance is d (m), softened by a texel. */
 float fill(float d) { return 1.0 - smoothstep(-TEXEL * 0.5, TEXEL * 0.7, d); }
+
+/** Mud pushed up out of a print or a rut: a shade paler than the mud it came from, broken up (world space: seamless). */
+const vec3 MUD_LIP = vec3(0.33, 0.24, 0.145);
+float mudLip(float d, float reach) {
+  float broken = smoothstep(0.28, 0.62, vnoise(vW * 21.0 + 3.7) * 0.7 + vnoise(vW * 7.0) * 0.3);
+  return (1.0 - smoothstep(0.0, reach, d)) * step(0.0, d) * broken;
+}
 
 /** 1 on hard mineral / metal ground or tops; 0 on sand, earth, turf, mud and wood. */
 float mineralAt(vec2 w) {
@@ -205,6 +214,32 @@ void main() {
     float lug = 0.5 + 0.5 * sin((q.x + abs(q.y) * 0.8) * 62.0);
     float edge = smoothstep(w * 0.55, w, abs(q.y));
     a = fill(abs(q.y) - w) * fill(abs(q.x) - R) * (0.55 + 0.3 * lug + 0.25 * edge) * (0.85 + 0.3 * vnoise(q * 14.0 + vSeed * 40.0));
+  } else if (vKind == K_MPRINT) {
+    // A boot pressed into wet mud (toe along +x): a dark wet hollow, deepest under the ball and the heel, and the mud
+    // squeezed out round its edge in a pale, broken lip. vCol is the hollow's colour.
+    float sole = length(max(abs(q - vec2(0.05, 0.0)) - vec2(0.085, 0.036), 0.0)) - 0.04;
+    float heel = length(max(abs(q - vec2(-0.13, 0.0)) - vec2(0.024, 0.028), 0.0)) - 0.036;
+    float d = min(sole, heel);
+    float hollow = fill(d);
+    float deep = smoothstep(0.0, -0.035, d);
+    float lip = mudLip(d, 0.07);
+    a = max(hollow * mix(0.72, 0.95, deep), lip * 0.6);
+    col = mix(MUD_LIP, col * mix(1.2, 0.72, deep), hollow);
+  } else if (vKind == K_RUT) {
+    // One segment of a wheel's rut in wet mud, along x: vP.x its half length (the ends cut square, half open, so the
+    // segments of one path abut without a seam), vP.y how far along the path its middle is (the lugs run on). A tyre
+    // wide (the seed); the trough dark and wet, darkest down its middle, the lugs pressed across its floor; the mud it
+    // pushed aside heaped in pale broken ridges either side. Everything but the lugs is in world space: seamless.
+    float L = vP.x;
+    float along = q.x >= -L && q.x < L ? 1.0 : 0.0;
+    float y = abs(q.y);
+    float w = (0.11 + 0.1 * vSeed) * (0.9 + 0.2 * vnoise(vW * 5.0 + 11.0));
+    float trough = fill(y - w);
+    float lug = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin((q.x + vP.y + y * 0.9) * 37.0));
+    float floorTone = mix(1.25, 0.62, lug * (1.0 - smoothstep(w * 0.55, w, y))) * mix(0.85, 1.05, smoothstep(0.0, w, y));
+    float lip = mudLip(y - w, 0.12);
+    a = max(trough * mix(0.74, 0.92, smoothstep(w * 0.5, w, y)), lip * 0.7) * along;
+    col = mix(MUD_LIP, col * floorTone * (0.88 + 0.24 * vnoise(vW * 13.0)), trough);
   } else if (vKind == K_PRINT) {
     // A boot print, toe along +x: a sole and a heel.
     float sole = length(max(abs(q - vec2(0.045, 0.0)) - vec2(0.075, 0.02), 0.0)) - 0.028;

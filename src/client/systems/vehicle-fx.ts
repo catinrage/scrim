@@ -42,6 +42,7 @@ import { darkness } from "../sky";
 import { spawnEmber } from "./fire-embers";
 import { Fireballs } from "./fireballs";
 import type { Known } from "../../sim/known";
+import { extendRut, newRut, onMud, type Rut } from "./mud-marks";
 import { ownSoldier } from "../../sim/view";
 
 /** A smoke column's lean: this share of the wind's speed, and never slower than `least` (m/s). */
@@ -61,6 +62,11 @@ const MARK_STEP = 0.32;
 const MARK_HALF = 0.26;
 const TRACK_COLOR = [0.07, 0.055, 0.04] as const;
 const RUBBER_COLOR = [0.025, 0.024, 0.024] as const;
+/** Mud clods flung off a wheel a second at speed, and their colour. */
+const CLOD_RATE = 26;
+const MUD_CLOD: readonly [number, number, number] = [0.15, 0.1, 0.06];
+/** A tyre's width as its tracks' seed (0..1 of the decal shapes' range): a bigger wheel, a wider tyre. */
+const rutWidth = (look: VehicleLook): number => 0.5 + 0.3 * Math.min(1, look.wheelRadius / 0.46);
 /** A skid (sideways, m/s) that burns rubber and smokes. */
 const SKID = 1.6;
 const EXHAUST: readonly [number, number, number] = [0.32, 0.31, 0.3];
@@ -92,6 +98,8 @@ const WRECK_FIREBALL = { size: 2.3, reach: 6.5 } as const;
 interface Track {
   readonly last: { x: number; y: number }[];
   readonly run: number[];
+  /** Each wheel's rut in mud (mud-marks.ts): mud keeps it whole, segment to segment. */
+  readonly ruts: Rut[];
   exhaust: number;
   dust: number;
   smoke: number;
@@ -126,7 +134,7 @@ export function vehicleFxSystem(): ClientSystem {
   const trackOf = (e: Known<VehicleEntity>, look: VehicleLook): Track => {
     let t = tracks.get(e.id);
     if (!t) {
-      t = { last: look.contacts.map(() => ({ x: NaN, y: NaN })), run: look.contacts.map(() => 0), exhaust: 0, dust: 0, smoke: 0, seen: true };
+      t = { last: look.contacts.map(() => ({ x: NaN, y: NaN })), run: look.contacts.map(() => 0), ruts: look.contacts.map(newRut), exhaust: 0, dust: 0, smoke: 0, seen: true };
       tracks.set(e.id, t);
     }
     return t;
@@ -151,6 +159,36 @@ export function vehicleFxSystem(): ClientSystem {
   };
   const pt = { x: 0, y: 0 };
 
+  /** Clods of mud flung back and up off a rear wheel in mud, more the faster (they land and lie a moment). */
+  function fling(lit: ClientContext["lit"], t: Track, e: Known<VehicleEntity>, look: VehicleLook, dt: number, speed: number): void {
+    const kick = look.dust ?? 1;
+    t.dust += dt * Math.max(0, Math.min(1, (speed - 1.5) / 9)) * CLOD_RATE * kick;
+    const n = budgeted(lit, Math.floor(t.dust), TIER.Cosmetic);
+    t.dust -= Math.floor(t.dust);
+    for (let k = 0; k < n; k++) {
+      lit.spawn({
+        x: pt.x + range(-0.12, 0.12),
+        y: pt.y + range(-0.12, 0.12),
+        z: range(0.05, 0.25),
+        vx: -e.vx * range(0.25, 0.6) + range(-0.9, 0.9),
+        vy: -e.vy * range(0.25, 0.6) + range(-0.9, 0.9),
+        vz: range(1, 3) * Math.min(1, speed / 8),
+        life: range(1, 1.8),
+        size: range(0.022, 0.045) * kick,
+        color: scale(MUD_CLOD, range(0.75, 1.15)),
+        gravity: 9.8,
+        drag: 0.3,
+        kind: LIT_KIND.Chunk,
+        bounce: true,
+        restitution: 0.05,
+        friction: 0.9,
+        walls: true,
+        fadeIn: 1e-4,
+        fadeOut: 0.5,
+      });
+    }
+  }
+
   function moving(ctx: ClientContext, e: Known<VehicleEntity>, look: VehicleLook, dt: number): void {
     const t = trackOf(e, look);
     t.seen = seen(ctx, e);
@@ -174,13 +212,19 @@ export function vehicleFxSystem(): ClientSystem {
       t.run[i]! += moved;
       const skid = e.slip > SKID;
       const depth = TRACKS[surf] + (skid ? 0.35 : 0);
-      if (t.run[i]! >= MARK_STEP) {
+      // Mud keeps a wheel's whole rut, its ridges and its lugs (mud-marks.ts); elsewhere a track is stamped as before.
+      const mud = onMud(map, pt.x, pt.y);
+      extendRut(t.ruts[i]!, pt.x, pt.y, mud && t.seen, rutWidth(look), skid, stamps);
+      if (mud) t.run[i] = 0;
+      else if (t.run[i]! >= MARK_STEP) {
         t.run[i] = 0;
-        if (t.seen && onFloor && depth > 0) stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: 0.5 + 0.3 * Math.min(1, look.wheelRadius / 0.46) });
+        if (t.seen && onFloor && depth > 0) stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: rutWidth(look) });
       }
       if (!t.seen || c.x > 0) continue;
       // Dust off the rear wheels (the front ones' is in it), thicker the faster.
-      const dusty = DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
+      // (Wet mud throws no dust: clods of it, flung back off the tread.)
+      const dusty = mud ? 0 : DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
+      if (mud && onFloor) fling(lit, t, e, look, dt, speed);
       if (dusty > 0 && onFloor) {
         // (A small vehicle's narrow tyres throw smaller billows, fewer: its look's `dust`.)
         const kick = look.dust ?? 1;
@@ -284,7 +328,7 @@ export function vehicleFxSystem(): ClientSystem {
     const fire = Math.max(0, 1 - w.age / def.wreck.burn);
     const smoulder = fire <= 0 ? Math.max(0, 1 - (w.age - def.wreck.burn) / def.wreck.smoulder) : 0;
     const dark = darkness(ctx.settings.timeOfDay);
-    const t = tracks.get(w.id) ?? { last: [], run: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
+    const t = tracks.get(w.id) ?? { last: [], run: [], ruts: [], exhaust: 0, dust: 0, smoke: 0, seen: true };
     tracks.set(w.id, t);
     const rate = fire > 0 ? 6 + 10 * fire : smoulder * 3;
     t.smoke += dt * rate;

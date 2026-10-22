@@ -200,6 +200,9 @@ void main() {
     m = floorMat(h.pos.xy, h.tile, h.ti);
     ${call("applySnow(m, h.pos, h.n, true);")}
     applyDecals(m, h.pos.xy);
+#if HAS_PART(PART_GROUND) && !defined(NO_FLOOR_MUD)
+    if (h.ti.floorMat == FLOOR_MUD) pressMud(m, h.pos.xy);
+#endif
     ${call("applyBlowing(m, h.pos, true, h.ti, false);")}
     ${call("applyWeatherSurface(m, h.pos, h.n, true, h.ti, false);")}
     ao = m.ao * wallAO(h.pos);
