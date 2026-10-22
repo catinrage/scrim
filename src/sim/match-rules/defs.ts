@@ -273,4 +273,15 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
   { id: "joinInProgress", name: "Join in progress", help: "Off: new players spectate their chosen side until joining opens again.", group: "Match", type: "toggle", rule: "joinInProgress", host: true },
   { id: "playAfterEnd", name: "Play during intermission", help: "Keep moving and exchanging equipment after a match ends, without opening the results screen.", group: "Match", type: "toggle", rule: "playAfterEnd", except: COMPETITIVE, host: true },
   { id: "botsScavenge", name: "Bots upgrade weapons", help: "When safe, bots seek stronger dropped weapons with enough ammunition.", group: "Combat", type: "toggle", rule: "botsScavenge", host: true },
+  // ---- appended (team balance: server/team-balance.ts)
+  {
+    id: "autoTeamBalance",
+    name: "Auto team balance",
+    help: "A side with two players more than another gives its newest to the smaller one: once dead, or in a round's freeze. Bots are not counted (CS's mp_autoteambalance).",
+    group: "Match",
+    type: "toggle",
+    rule: "autoTeamBalance",
+    alias: "mp_autoteambalance",
+    host: true,
+  },
 ];

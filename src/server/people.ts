@@ -18,6 +18,8 @@ import { control } from "../sim/hooks/control";
  *   leaves its body to a bot, or takes it out — server/seating.ts).
  * - **A restart** (`letGo`): every seat held is let go first, while its body is still its own — the restart deals
  *   the soldiers' ids again; after it the watchers are on the roster again (`rewatch`).
+ * - **Balance** (`tend`, by the `autoTeamBalance` rule — server/team-balance.ts): where a side has two players more
+ *   than another, one of them who loses nothing by it is moved as the team menu moves it, and everyone is told.
  * - **Silence** (`tend`): a client that says nothing — no command, no answer to an echo — for `SILENT_MS` has lost its
  *   link whatever its socket says (a cable pulled sends no goodbye): its seat is held from then, and its link let go
  *   as stale.
@@ -32,6 +34,8 @@ import type { Latency } from "./latency";
 import { Seat, watcherId } from "./seat";
 import type { Seated, ServerOptions } from "./server-options";
 import { askTeamChange, createServerHooks, type ServerHooks } from "./hooks";
+import { balanceMove } from "./team-balance";
+import { teamDef } from "../sim/teams/teams";
 
 /**
  * A client that says nothing for this long has lost its link, whatever its socket says (ms): its seat is held from
@@ -162,7 +166,26 @@ export class People {
         end.close({ code: CLOSE.Stale, reason: "No word from the client" });
       } else if (ask && seat.waitsToPlay) changed = this.admit(seat, seat.waitsToPlay.side, false) || changed;
     }
+    if (ask) changed = this.balance() || changed;
     return changed;
+  }
+
+  /**
+   * Auto team balance (server/team-balance.ts): one player moved, where the rule is on and the sides are uneven — by
+   * the team menu's path, its hooks asked —, and everyone told who went where. True when there is something to send.
+   */
+  balance(): boolean {
+    const move = balanceMove(this.sim, this.seats, this.o.sides?.(this.sim));
+    if (!move || !this.o.switched) return false;
+    const { seat, team } = move;
+    const to = askTeamChange(this.sim, this.hooks, seat.id, seat.soldier, team, false);
+    if (typeof to === "string" || to.watch || to.side !== team) return false;
+    const got = this.o.switched(seat, this.sim, team, false);
+    if (typeof got !== "number" && "refused" in got) return false;
+    this.place(seat, got, team, false);
+    const text = `${seat.name} was moved to ${teamDef(this.sim.state, team).name} to balance the teams.`;
+    for (const s of this.seats) if (!s.waiting) s.end.send({ t: "say", n: ++s.sent, text });
+    return true;
   }
 
   /**
