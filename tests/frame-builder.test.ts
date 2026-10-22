@@ -99,7 +99,9 @@ describe("FrameBuilder with the registered systems", () => {
     };
     ctx.camera.snap(10, 10);
     const view = new FrameBuilder(createPost()).build(ctx, frame(), [flood]);
-    expect(view.lights).toHaveLength(MAX_LIGHTS);
+    // Thirty lamps for fifteen slots: the nearest kept, the ones by the cut faded out (client/light-budget.ts).
+    expect(view.lights.length).toBeGreaterThan(1);
+    expect(view.lights.length).toBeLessThanOrEqual(MAX_LIGHTS);
     expect(view.lights[0]!.color[0]).toBe(9);
     expect(view.lights[0]!.shadowRow).toBe(1);
     expect(view.lights.every((l) => l.x < 100)).toBe(true);

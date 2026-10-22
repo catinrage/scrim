@@ -28,6 +28,7 @@ import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
+import { LightBudget } from "./light-budget";
 import { limitCarves, smokeDisc } from "./sight-carve";
 import { markSmokeLights, type SmokeGround } from "./smoke-light";
 import { areaLookOf } from "./looks/area-looks";
@@ -247,7 +248,9 @@ export class FrameBuilder {
   smokeLights = true;
   private readonly lists: DrawLists;
   private readonly lightViews: LightView[] = [];
-  private readonly visibleLights: LightInput[] = [];
+  /** The frame's light budget, and each portal window's (client/light-budget.ts: they hold room over frames). */
+  private readonly budget = new LightBudget();
+  private readonly windowBudgets: LightBudget[] = [];
   private readonly smokeViews: (SmokeView & { carves: CarveView[] })[] = [];
   /** The portals' windows this frame and each one's lights (the portal gun: reused). */
   private readonly windowViews: WindowView[] = [];
@@ -275,7 +278,7 @@ export class FrameBuilder {
     const camera = ctx.camera.view();
     const clearDecals = this.clearDecalsNext;
     this.clearDecalsNext = false;
-    const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight);
+    const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight, frame.realDt);
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
     // Through the thermal view the smoke is thin: its veil all but gone, the eye's row not stopped by it.
     const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0), ctx.sim.map);
@@ -306,7 +309,7 @@ export class FrameBuilder {
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;
-    if (asked && asked.length > 0) view.windows = this.windowsFor(ctx, view, asked);
+    if (asked && asked.length > 0) view.windows = this.windowsFor(ctx, view, asked, frame.realDt);
     return view;
   }
 
@@ -315,7 +318,7 @@ export class FrameBuilder {
    * sky, weather) seen by its camera over the other end's window, its fog of war's eye where that end looks out (no
    * focus cone), and its own lights — the requests budgeted to its view, as the frame's are to the camera's.
    */
-  private windowsFor(ctx: ClientContext, main: FrameView, asked: readonly WindowRequest[]): WindowView[] {
+  private windowsFor(ctx: ClientContext, main: FrameView, asked: readonly WindowRequest[], realDt: number): WindowView[] {
     const out = this.windowViews;
     out.length = 0;
     let live = 0;
@@ -325,7 +328,7 @@ export class FrameBuilder {
         out.push({ ...shape, shows: 0 });
         continue;
       }
-      const lights = this.budgetLights(w.camX, w.camY, w.viewHeight, w.viewHeight, (this.windowLights[live++] ??= []));
+      const lights = this.budgetLights(w.camX, w.camY, w.viewHeight, w.viewHeight, realDt, (this.windowBudgets[live] ??= new LightBudget()), (this.windowLights[live++] ??= []));
       if (this.smokeLights) markSmokeLights(lights, main.smokes, ctx.sim.map);
       const fog = { ...main.fog, eyeX: w.eyeX, eyeY: w.eyeY, eyeZ: w.eyeZ, aim: w.aim, focusDim: 0 };
       const camera = { x: w.camX, y: w.camY, viewHeight: w.viewHeight, height: main.camera.height };
@@ -366,40 +369,9 @@ export class FrameBuilder {
     return out;
   }
 
-  /** Drop lights that cannot touch the view, then keep the lightBudget (≤ MAX_LIGHTS) most important (into `out`). */
-  private budgetLights(cx: number, cy: number, viewW: number, viewH: number, out: LightView[] = this.lightViews): LightView[] {
-    const hw = viewW / 2 + 1;
-    const hh = viewH / 2 + 1;
-    const visible = this.visibleLights;
-    visible.length = 0;
-    for (const l of this.lists.lights.requests) {
-      const r = reachOf(l);
-      if (Math.abs(l.x - cx) < hw + r && Math.abs(l.y - cy) < hh + r) visible.push(l);
-    }
-    const budget = Math.max(0, Math.min(MAX_LIGHTS, Math.floor(this.lightBudget)));
-    if (visible.length > budget) {
-      const score = (l: LightInput) => (l.priority ?? 0) * 1000 - Math.hypot(l.x - cx, l.y - cy);
-      visible.sort((a, b) => score(b) - score(a));
-      visible.length = budget;
-    }
-    out.length = 0;
-    visible.forEach((l, i) => {
-      out.push({
-        x: l.x,
-        y: l.y,
-        z: l.z,
-        color: l.color,
-        radius: reachOf(l),
-        coneX: l.cone?.x ?? 1,
-        coneY: l.cone?.y ?? 0,
-        coneInner: l.cone?.inner ?? -2,
-        coneOuter: l.cone?.outer ?? -2,
-        shadowRow: l.shadows ? 1 + i : -1,
-        falloff: l.falloff,
-        ...(l.line ? { line: [l.line.x, l.line.y, l.line.z] as const } : {}),
-      });
-    });
-    return out;
+  /** The lights that touch the view, the lightBudget (≤ MAX_LIGHTS) most important (client/light-budget.ts; into `out`). */
+  private budgetLights(cx: number, cy: number, viewW: number, viewH: number, dt: number, budget: LightBudget = this.budget, out: LightView[] = this.lightViews): LightView[] {
+    return budget.pick(this.lists.lights.requests, cx, cy, viewW, viewH, this.lightBudget, dt, out);
   }
 }
 
@@ -422,5 +394,3 @@ function darkViewOf(c: Readonly<SmokeCloud>, map?: SmokeGround): DarkView | null
   };
 }
 
-/** How far a light reaches from its position (a line light: its radius round the line, plus its half length). */
-const reachOf = (l: LightInput): number => (l.line ? l.radius + Math.hypot(l.line.x, l.line.y, l.line.z) : l.radius);
