@@ -4,7 +4,8 @@
  *   pool:   a Molotov's pool burning against the lane's wall at night (its flames licking up the wall);
  *   stream: the flamethrower poured onto a soldier at golden hour (the stream, the soldier burning in it);
  *   wreck:  a pickup blown up on the highway, its wreck burning at noon (its flames, its column of smoke);
- *   blast:  an HE's fireball a moment after it went off, at golden hour.
+ *   blast:  an HE's fireball a moment after it went off, at golden hour;
+ *   body:   a soldier who stood in a Molotov's pool, burning, at night, close (not in the default set).
  *
  * FIRE_LOOK_PARTS picks the parts (default "pool,stream,wreck,blast"). "perf" measures the GPU at 1920 × 1080 with a
  * Molotov's pool and a burning wreck in view against the same view cleared (`__scrim.ext.perf.bench`, alternating
@@ -49,6 +50,26 @@ async function stream(page: Page, snap: Snap, me: number): Promise<void> {
   if (!burning) fail("the soldier in the stream did not burn");
   await hold(page, 0.1);
   await run(page, `(() => { __scrim.game.sim.removeSoldier(${victim}); __scrim.ext.areas.clear(); })()`);
+}
+
+/** A soldier who stood in a Molotov's pool, at night, the pool gone: the flames he wears, close. */
+async function body(page: Page, snap: Snap): Promise<void> {
+  await run(page, `(() => { __scrim.timeOfDay("night"); __scrim.ext.areas.clear(); })()`);
+  const x = LANE.x + 5;
+  const y = LANE.y + 0.3;
+  const victim = (await run(page, `__scrim.game.sim.addSoldier({ name: "Viper", team: 1, isBot: true, x: ${x}, y: ${y} }).id`)) as number;
+  await put(page, victim, x, y, Math.PI * 0.8);
+  // (Not spawn-protected, and tough enough to live through it: he must be left burning.)
+  await run(page, `(() => { const s = (__scrim.game.authority ?? __scrim.game.sim).soldier(${victim}); s.spawnGuard = 0; s.hp = 5000; })()`);
+  await run(page, `__scrim.ext.areas.start("fire", ${x}, ${y})`);
+  await hold(page, 1.2);
+  await run(page, `__scrim.ext.areas.clear()`);
+  // (Out of the fire, it burns on a moment: its status's hold.)
+  await hold(page, 0.12);
+  const st = (await run(page, `JSON.stringify(__scrim.game.sim.soldier(${victim}).status.map((i) => i.id))`)) as string;
+  if (!st.includes("burning")) fail(`the soldier who stood in the fire is not burning (${st})`);
+  await frameAt(page, snap, "body-night", [x, y, 4.5]);
+  await run(page, `__scrim.game.sim.removeSoldier(${victim})`);
 }
 
 /** A pickup blown up on the highway, its wreck burning: its id. */
@@ -126,6 +147,7 @@ export const FIRE_LOOK_SCENARIOS: Scenarios = {
     await warmUp(page);
     if (want.has("pool")) await pool(page, snap);
     if (want.has("stream")) await stream(page, snap, me!);
+    if (want.has("body")) await body(page, snap);
     if (want.has("wreck")) await wreck(page, snap);
     if (want.has("blast")) await blast(page, snap);
     if (want.has("perf")) await perf(page, snap);

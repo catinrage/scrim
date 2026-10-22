@@ -99,7 +99,8 @@ export function drawFire(env: AreaEnv, a: Known<AreaEntity>, L: FireLook, out: D
     x: a.x + 0.12 * Math.sin(time * 5.1 + a.id),
     y: a.y + 0.12 * Math.cos(time * 4.3 + a.id * 1.3),
     z: ground + L.lightZ * (0.7 + 0.3 * s),
-    color: [L.light[0] * k, L.light[1] * k, L.light[2] * k],
+    // (Warmer as it gutters, whiter as it flares: a flame's colour follows its heat.)
+    color: [L.light[0] * k, L.light[1] * k * (0.82 + 0.18 * fl), L.light[2] * k * (0.6 + 0.4 * fl)],
     radius: L.lightRadius * (0.55 + 0.45 * Math.sqrt(s)),
     shadows: true,
     priority: 3,

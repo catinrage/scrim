@@ -383,7 +383,7 @@ export function vehicleFxSystem(): ClientSystem {
     vol.top = vol.m1 + H * 1.65;
     vol.bottom = Math.max(0, vol.m1 - 0.5);
     vol.reach = Math.hypot(vol.a, vol.b) + 0.5 + 0.15 * vol.top;
-    vol.steps = wreckFire > 0 ? 20 : 14;
+    vol.steps = wreckFire > 0 ? 28 : 18;
     // Heat haze shimmering over it.
     let haze = hazes.get(e.id);
     if (!haze) hazes.set(e.id, (haze = { x: 0, y: 0, radius: 0, width: 0, strength: 0, kind: 1 }));
