@@ -1,7 +1,7 @@
 /*
  * Wildcard's dress of the match bar (ui/mode-hud.ts; client/looks/mode-hud-wildcard.ts): a card table. The sides
- * keep their tiles, set in Tektur with a pip for each player still standing; the clock is a small card stood on its
- * end between them; and under the bar lies the game dealt for the round — a bone playing card with its corner
+ * keep their tiles, set in Tektur with a pip for each player still standing; the clock is a small card laid flat
+ * between them; and under the bar lies the game dealt for the round — a bone playing card with its corner
  * indices, its name and its arena — with what happens now and, while there is time to read it, the rule. No panel:
  * everything sits on the scene with the HUD's legible shadow, and the card alone carries a face.
  */
@@ -104,12 +104,12 @@
   color: var(--text-soft);
 }
 
-/* -------------------------------------------- the clock: a card on its end */
+/* ------------------------------------------ the clock: a card laid flat */
 
 .mode-bar[data-dress="wildcard"] .mode-clock {
   min-width: 0;
-  width: 2.55rem;
-  height: 3.15rem;
+  width: 4.4rem;
+  height: 2.25rem;
   padding: 0;
   border: 1px solid rgba(252, 193, 55, 0.55);
   border-radius: 4px;
@@ -121,8 +121,8 @@
     inset 0 0 0 3px rgba(252, 193, 55, 0.2),
     0 8px 18px -10px rgba(0, 0, 0, 0.9);
   font-family: "Tektur", var(--font-ui);
-  font-size: 0.86rem;
-  letter-spacing: 0.02em;
+  font-size: 1.08rem;
+  letter-spacing: 0.06em;
   color: var(--wc-gold);
   text-shadow: 0 0 10px rgba(252, 193, 55, 0.45);
 }
