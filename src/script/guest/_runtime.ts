@@ -13,6 +13,7 @@
  * nothing), and the host counts it. A hook that throws throws: its proposal stays as it was.
  */
 import { N } from "./_natives";
+import { hookPoint } from "./_hook-names";
 
 /** Where an event was told: its tick, and its number in it. */
 export interface StampLike {
@@ -39,6 +40,7 @@ export type Off = () => void;
 const without = <F>(list: readonly F[], fn: F): F[] => list.filter((f) => f !== fn);
 
 export function addHook(point: string, fn: HookFn): Off {
+  point = hookPoint(point);
   const had = hooks.get(point);
   hooks.set(point, [...(had ?? []), fn]);
   if (!had) N.hookOn(point);
@@ -105,7 +107,7 @@ export const ENTRIES = {
     let changes: Record<string, unknown> | null = null;
     for (const fn of fns) {
       const out = fn(Object.freeze({ ...p }) as never);
-      if (["tileChanged", "mapTrigger", "clientReady", "serverStopping"].includes(point)) continue;
+      if (["preStep", "postStep", "zoneEnter", "zoneLeave", "tileChanged", "mapTrigger", "clientReady", "serverStopping"].includes(point)) continue;
       if (out === null) return "null";
       if (out !== undefined && typeof out === "object") {
         changes = { ...(changes ?? {}), ...(out as Record<string, unknown>) };

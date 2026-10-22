@@ -6,7 +6,7 @@ const direct=(source:string,type="")=>!source.startsWith("script:")&&["bullet","
  (type!=="fire"||((items.def(source)?.fire as unknown as {kind?:string}|undefined)?.kind!=="throw"&&!!items.def(source)));
 const arcane=(source:string):boolean=>{const d=items.def(source);return !!d&&JSON.stringify(d.tags??[]).includes("arcana");};
 export function combatRules():void{
- hook("damage",e=>{
+ hook("beforeDamage",e=>{
   const run=get(),r=run&&member(run,e.attackerId);if(!run||!r||run.phase==="over"||member(run,e.targetId))return;
   const b=r.effects;let scale=1;
   if(e.damageType==="explosive")scale+=b.blast??0;
@@ -21,7 +21,7 @@ export function combatRules():void{
   }
   if(scale!==1)return {damage:e.damage*scale};
  });
- hook("hurt",e=>{
+ hook("beforeHurt",e=>{
   const run=get();if(!run||run.phase==="over")return;
   const victim=member(run,e.targetId),attacker=member(run,e.attackerId);
   if(victim){const r=victim;
@@ -29,11 +29,11 @@ export function combatRules():void{
    if(e.damageType==="explosive")return {hp:e.hp*Math.max(.1,1-(r.effects.blastResist??0))};
   }else if(attacker&&["bullet","pellet"].includes(e.damageType))return {hp:e.hp*(1+(attacker.effects.pierce??0))};
  });
- hook("statusApply",e=>{
+ hook("beforeStatusApply",e=>{
   const run=get(),r=run&&member(run,e.targetId);if(!r||!["burning","bleeding","gassed","stunned","chilled","frozen","blinded"].includes(e.status))return;
   return {hold:e.hold*Math.max(.3,1-(r.effects.resistance??0))};
  });
- hook("death",e=>{
+ hook("beforeDeath",e=>{
   const run=get(),r=run&&member(run,e.victimId);if(!run||!r||r.waiting||r.revivesUsed>=(r.effects.revive??0))return;
   r.revivesUsed++;r.revivePending=true;put(run);return null;
  });

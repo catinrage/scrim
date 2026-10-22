@@ -145,23 +145,23 @@ function finish(winner: number): void {
   match.end(winner);
 }
 
-hook("spawn", (event) => {
+hook("beforeSpawnFinalize", (event) => {
   const p = player(event.soldierId);
   if (p?.isSummon) return;
   // Capture before native kits replace inventory, including swaps on the final intermission tick.
   if (p && phase() === "over") p.data.set("carry", p.alive ? p.items() as unknown as Json : undefined);
   return { kit: ["knife"], protection: 0 };
 });
-hook("respawnDelay", () => ({ delay: -1 }));
+hook("beforeRespawnDelay", () => ({ delay: -1 }));
 // Native TDM clocks and kill limits cannot cut an elimination round short.
-hook("matchEnd", (p) => (p.reason === "script" ? undefined : null));
-hook("join", () => (roster().length >= map.spawns.flat().length ? null : undefined));
-hook("fire", (p) => (phase() !== "live" || (!player(p.soldierId)?.isSummon && stage(player(p.soldierId)!) !== "arena") ? null : undefined));
-hook("damage", (p) => {
+hook("beforeMatchEnd", (p) => (p.reason === "script" ? undefined : null));
+hook("beforeJoin", () => (roster().length >= map.spawns.flat().length ? null : undefined));
+hook("beforeFire", (p) => (phase() !== "live" || (!player(p.soldierId)?.isSummon && stage(player(p.soldierId)!) !== "arena") ? null : undefined));
+hook("beforeDamage", (p) => {
   const target = player(p.targetId);
   return phase() !== "live" || (target && !target.isSummon && stage(target) !== "arena") ? null : undefined;
 });
-hook("pickup", (p) => {
+hook("beforePickup", (p) => {
   const who = player(p.soldierId);
   if (!who || stage(who) === "waiting") return null;
   if (stage(who) === "cell" && cells()[who.data.get("cell") as number]?.pickup !== p.entityId) return null;
@@ -184,7 +184,7 @@ on("mode", (e) => {
   if (e.what === "start") begin();
 });
 
-hook("postStep", () => {
+hook("afterStep", () => {
   if (phase() === "over") return;
   for (const p of roster().filter((p) => p.alive)) {
     if (stage(p) !== "cell") continue;

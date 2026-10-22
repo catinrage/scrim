@@ -140,7 +140,7 @@ describe("the script API, v1", () => {
   test("every hook point v1 names is the sim's or the server's", () => {
     expect([...HOOK_POINTS, "chat", "teamChange"].sort()).toEqual([...Object.keys(V1_HOOKS), ...CONTROL_POINTS].sort());
     const dts = readFileSync(DTS_FILE, "utf8");
-    const declared = /export interface ScrimHooks extends ControlProposals \{([^}]*)\}/.exec(dts)![1]!;
+    const declared = /export interface ScrimHooks extends ControlProposals, TimedHooks \{([^}]*)\}/.exec(dts)![1]!;
     expect([...declared.matchAll(/(\w+):/g)].map((m) => m[1]!).sort()).toEqual(Object.keys(V1_HOOKS).sort());
   });
 

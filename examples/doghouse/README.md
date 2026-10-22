@@ -74,7 +74,7 @@ ammunition; Medic heals nearby allies; Scout marks enemies it can see; Shield sp
 to 90 seconds, then land for E to collect. They stop supporting a dead owner. Console examples: `give medic-drone`
 or `give shield-drone` on a server where you have access to the sandbox tools.
 
-`kill` (or `suicide`) requests an ordinary death. Custom games can cancel it with `hook("suicide", () => null)`;
+`kill` (or `suicide`) requests an ordinary death. Custom games can cancel it with `hook("beforeSuicide", () => null)`;
 see `docs/custom-game-controls.md`. Satchels adhere to walls, floors, vehicles and bodies, including corpses.
 The Void Pearl consumes loose items, thrown explosives and corpses at its core, without consuming players,
 vehicles or flying drones. Swallowed explosives disappear without detonating.

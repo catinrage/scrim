@@ -17,11 +17,11 @@ test("registered commands pass playerAction; names, inventories, money and rules
   const sim = rangeSim(); const s = addAt(sim, 5, 4); arm(sim, s, "carbine");
   const h = await hostOn(sim, [source("author", `import {command,hook,players,rules,store,defineRule} from 'scrim';
     const rate=defineRule('demo.rate',{value:1,min:0,max:10});
-    hook('playerAction',p=>p.action==='blocked'?null:undefined);
-    hook('nameChange',()=>({to:'Renamed'}));
-    hook('inventoryChange',()=>null);
-    hook('moneyChange',()=>({to:42}));
-    hook('ruleChange',p=>({value:JSON.stringify(p.name==='demo.rate'?3:8)}));
+    hook('beforePlayerAction',p=>p.action==='blocked'?null:undefined);
+    hook('beforeNameChange',()=>({to:'Renamed'}));
+    hook('beforeInventoryChange',()=>null);
+    hook('beforeMoneyChange',()=>({to:42}));
+    hook('beforeRuleChange',p=>({value:JSON.stringify(p.name==='demo.rate'?3:8)}));
     command('exercise',()=>{ const p=players.all()[0]; p.rename('requested'); p.money=99;
       store.set('given',p.give('ak47')); p.strip(); rules.set('botRespawnDelay',4); rate.set(2); });
     command('blocked',()=>store.set('blocked',true));`)]);
@@ -40,7 +40,7 @@ test("query hooks hide bodies for the server filter and cannot mutate state, dra
   const sim = rangeSim(); const a = addAt(sim, 5, 4); const b = addAt(sim, 7, 4,{team:1});
   const h = await hostOn(sim, [source("visibility", `import {hook,store,dice,players,database,fetch,onFetch} from 'scrim';
     onFetch('x',()=>{});
-    hook('visibilityCheck',()=>{for(const f of [()=>store.set('bad',true),()=>dice.random(),()=>players.all()[0].hp=1,()=>database.query('select 1'),()=>fetch('https://example.com','x')]) {
+    hook('beforeVisibilityCheck',()=>{for(const f of [()=>store.set('bad',true),()=>dice.random(),()=>players.all()[0].hp=1,()=>database.query('select 1'),()=>fetch('https://example.com','x')]) {
       try{f();throw Error('write allowed');}catch(e){if(!String(e).includes('not allowed inside visibilityCheck'))throw e;}
     } return null; });`)]);
   try {
@@ -56,7 +56,7 @@ test("mapTrigger fires for authored/script zone crossings and ignores cancellati
   const sim = rangeSim(); const s = addAt(sim,5,4);
   const h = await hostOn(sim, [source("zones", `import {hook,world,store} from 'scrim';
     world.zone('pad',{x:5,y:4,r:1});
-    hook('mapTrigger',p=>{store.set(p.phase,p.trigger);return null;});`)]);
+    hook('afterMapTrigger',p=>{store.set(p.phase,p.trigger);return null;});`)]);
   try {
     sim.step(NONE); expect(sim.state.scripts!.bags.zones!.data.enter).toBe("script:pad");
     s.x=8; sim.world.touch(s); sim.step(NONE);
@@ -75,7 +75,7 @@ test("door changes are refused before tile/open changes", () => {
 
 test("new hook failures preserve the proposal and use the usual script failure budget", async () => {
   const sim=rangeSim(); const s=addAt(sim,5,4);
-  const h=await hostOn(sim,[source("bad-control",`import {hook} from 'scrim'; hook('move',()=>{throw Error('broken move');});`)],{maxErrors:2});
+  const h=await hostOn(sim,[source("bad-control",`import {hook} from 'scrim'; hook('beforeMove',()=>{throw Error('broken move');});`)],{maxErrors:2});
   try {
     run(sim,3); expect(sim.state.scripts!.bags["bad-control"]!.host!.off).toBe("2 failures");
     expect(h.lines().filter(l=>l.includes("broken move"))).toHaveLength(2); expect(s.alive).toBe(true);
@@ -86,10 +86,10 @@ test("server hooks run at admission, ready, spectator request, and graceful clos
   const server=new MatchServer({mode:"tdm",map:mapById("dust-yard"),bots:[1,1],seed:7});
   const reports:string[]=[];
   const host=new ScriptHost([source("lifecycle",`import {hook,log} from 'scrim';
-    hook('connectAttempt',p=>{log('attempt:'+p.name);return p.name==='blocked'?null:undefined;});
-    hook('clientReady',p=>log('ready:'+p.seatId));
-    hook('spectatorTargetChange',()=>null);
-    hook('serverStopping',p=>log('stopping:'+p.reason));`)],{report:r=>reports.push(r.text)});
+    hook('beforeConnectAttempt',p=>{log('attempt:'+p.name);return p.name==='blocked'?null:undefined;});
+    hook('afterClientReady',p=>log('ready:'+p.seatId));
+    hook('beforeSpectatorTargetChange',()=>null);
+    hook('beforeServerStop',p=>log('stopping:'+p.reason));`)],{report:r=>reports.push(r.text)});
   await host.attachTo(server);
   try {
     const denied=loopback<ClientMessage,ServerMessage>();
@@ -106,14 +106,14 @@ test("server hooks run at admission, ready, spectator request, and graceful clos
 });
 
 const code=`import {hook,players,store,timer,every} from 'scrim';
- hook('botAction',p=>({moveX:p.moveX*0.8}));
- hook('move',p=>({moveY:p.moveY*0.9}));
- hook('hitResolve',p=>({damage:p.damage*0.8}));
- hook('ammoChange',p=>p.reason==='fire'?{mag:p.mag+1}:undefined);
- hook('scoreChange',p=>({to:p.to+1}));
- hook('tileChanged',()=>store.set('tiles',(store.get('tiles')??0)+1));
+ hook('beforeBotAction',p=>({moveX:p.moveX*0.8}));
+ hook('beforeMove',p=>({moveY:p.moveY*0.9}));
+ hook('beforeHitApply',p=>({damage:p.damage*0.8}));
+ hook('beforeAmmoChange',p=>p.reason==='fire'?{mag:p.mag+1}:undefined);
+ hook('beforeScoreChange',p=>({to:p.to+1}));
+ hook('afterTileChange',()=>store.set('tiles',(store.get('tiles')??0)+1));
  timer('name',()=>{const p=players.all()[0];if(p)p.rename('Persistent');}); every(1,'name');
- hook('nameChange',p=>({to:p.to}));`;
+ hook('beforeNameChange',p=>({to:p.to}));`;
 
 test("new control hooks replay exactly and resume identically from a snapshot", async () => {
   const a=await hostedMatch(recipe,[source("new-hooks",code)]);
@@ -132,8 +132,8 @@ test("new control hooks replay exactly and resume identically from a snapshot", 
 
 test("client visibility queries cannot spend the simulation hooks' tick budget", async () => {
   const src=source("query-budget",`import {hook,store} from 'scrim';
-    hook('visibilityCheck',p=>{let n=0;for(let i=0;i<300;i++)n+=i;return {visible:p.visible&&n>0};});
-    hook('postStep',()=>store.set('ticks',(store.get('ticks')??0)+1));`);
+    hook('beforeVisibilityCheck',p=>{let n=0;for(let i=0;i<300;i++)n+=i;return {visible:p.visible&&n>0};});
+    hook('afterStep',()=>store.set('ticks',(store.get('ticks')??0)+1));`);
   const a=await hostedMatch(recipe,[src]),b=await hostedMatch(recipe,[src]);
   try {
     for(let t=0;t<5;t++){

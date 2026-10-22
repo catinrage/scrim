@@ -66,8 +66,8 @@ function tidy(r:Run,crew:Player[]):void{
 }
 if(match.mode!=='deadwatch')throw new Error('Deadwatch requires its deadwatch mode and survivor/infected spawns.');
 developmentTools();
-hook('join',p=>p.isBot?(store.get('spawning')===true?undefined:null):players.all({bots:false}).length>=MAX_SURVIVORS?null:{team:0});
-hook('teamChange',()=>null);hook('respawnDelay',()=>({delay:-1}));hook('suicide',()=>null);combatRules();
+hook('beforeJoin',p=>p.isBot?(store.get('spawning')===true?undefined:null):players.all({bots:false}).length>=MAX_SURVIVORS?null:{team:0});
+hook('beforeTeamChange',()=>null);hook('beforeRespawnDelay',()=>({delay:-1}));hook('beforeSuicide',()=>null);combatRules();
 command('!deadwatch',(p,args)=>{
  if(!p)return;const r=get(),s=r&&member(r,p.id);if(!r||!s)return 'Waiting for the squad uplink.';
  if(args[0]==='retry'&&r.phase==='over'){begin();return;}

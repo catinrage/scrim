@@ -43,14 +43,14 @@ for (const p of players.all()) {
 }
 
 // A spawn is dressed for its level; nothing lies about to be taken, nothing is let go.
-hook("spawn", (s) => {
+hook("beforeSpawnFinalize", (s) => {
   const p = player(s.soldierId);
   return p ? { kit: kitOf(levelOf(p)) } : undefined;
 });
-hook("pickup", () => null);
-hook("drop", () => null);
+hook("beforePickup", () => null);
+hook("beforeDrop", () => null);
 // The mode's own end (its score or its clock) waits for the ladder's.
-hook("matchEnd", () => (store.get("winner") === undefined ? null : undefined));
+hook("beforeMatchEnd", () => (store.get("winner") === undefined ? null : undefined));
 
 on("death", (e) => {
   const victim = player(e.victimId);

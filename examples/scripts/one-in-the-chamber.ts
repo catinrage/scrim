@@ -31,19 +31,19 @@ for (const p of players.all()) {
   load(p, 1);
 }
 
-hook("spawn", () => ({ kit: [GUN, "knife"] }));
-hook("pickup", () => null);
-hook("drop", () => null);
+hook("beforeSpawnFinalize", () => ({ kit: [GUN, "knife"] }));
+hook("beforePickup", () => null);
+hook("beforeDrop", () => null);
 // Any round of the gun kills.
-hook("damage", (b) => (b.source === GUN ? { damage: 1000 } : undefined));
+hook("beforeDamage", (b) => (b.source === GUN ? { damage: 1000 } : undefined));
 // One whose last life this was stays down. (Asked as it dies — inside the tick —, before its death is told: the life
 // it loses is not counted off yet.)
-hook("respawnDelay", (r) => {
+hook("beforeRespawnDelay", (r) => {
   const p = player(r.soldierId);
   return p && livesOf(p) - 1 <= 0 ? { delay: -1 } : undefined;
 });
 // The mode's own end waits for the last one standing.
-hook("matchEnd", () => (store.get("winner") === undefined ? null : undefined));
+hook("beforeMatchEnd", () => (store.get("winner") === undefined ? null : undefined));
 
 // A spawn gets its one round (the gun comes full: it is emptied to one as the tick it spawned in ends).
 on("spawn", (e) => {
