@@ -1,0 +1,2 @@
+# Runtime saves and SQLite databases belong to the server, not a container image.
+/script-data/
