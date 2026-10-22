@@ -693,6 +693,7 @@ const HANDLERS: Handlers = {
   },
   thorns: silent,
   // A script's words (sim/events-scripts.ts) are the HUD's: no sound of their own.
+  scriptMedia: (e,_w,out) => { if(e.kind==="sound"&&["pickup","dryfire","bounce","explode","scope","toggle"].includes(e.id))out.push(cue(e.id as import("./cue-table").CueName,e.x,e.y,{gain:e.volume})); },
   scriptSay: silent,
 };
 

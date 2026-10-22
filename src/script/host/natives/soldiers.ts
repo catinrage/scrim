@@ -1,3 +1,4 @@
+import { contentAllowed } from "../../../sim/script-content";
 import { control } from "../../../sim/hooks/control";
 import { ammoChange, inventoryChange, moneyValue, scoreValue } from "../../../sim/hooks/control-values";
 /**
@@ -12,9 +13,12 @@ import { heal } from "../../../sim/damage/heal";
 import { applyStatus, endStatus } from "../../../sim/damage/status";
 import type { DamageInfo } from "../../../sim/damage/types";
 import { killSoldier } from "../../../sim/death";
-import { bestItem, held, NO_ITEM, restock, unstow } from "../../../sim/items/inventory";
+import { bestItem, held, NO_ITEM, restock, unstow, heldDef } from "../../../sim/items/inventory";
 import { itemOffered } from "../../../sim/items/offered";
-import { equip } from "../../../sim/items/switching";
+import { equip, holdItem, holster } from "../../../sim/items/switching";
+import { canReload, startReload, isReloading } from "../../../sim/items/reload";
+import { ownHands } from "../../../sim/items/wielder";
+import { dropItem } from "../../../sim/drop-hand";
 import { resetLoadout } from "../../../sim/loadout";
 import { soldiersSee } from "../../../sim/los";
 import { give } from "../../../sim/pickup";
@@ -169,6 +173,21 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     }
     hs.must("Acting on a player");
     switch (op) {
+      case "equip":
+        if (!s.alive || !finite(a) || !Number.isInteger(a)) return false;
+        if (a === -1) holster(ctx(),s); else holdItem(ctx(),s,a);
+        return s.hand === a;
+      case "drop": return finite(a) && Number.isInteger(a) && dropItem(ctx(),s,a);
+      case "reload": {
+        const it=held(s), def=heldDef(s);
+        if (!s.alive || s.seat!==-1 || isReloading(s) || !canReload(it,def.ammo,ctx().state.rules)) return false;
+        startReload(ctx(),ownHands(s),def,it);
+        return isReloading(s);
+      }
+      case "impulse":
+        if (!s.alive || s.seat!==-1 || !finite(a) || !finite(b) || Math.abs(a)>30 || Math.abs(b)>30) return false;
+        s.vx=Math.max(-60,Math.min(60,s.vx+a)); s.vy=Math.max(-60,Math.min(60,s.vy+b));
+        return true;
       case "order":return scriptOrder(hs,s,a);
       case "transfer":{const to=find(a);return !!to&&finite(b)&&transferItem(ctx(),s,to,b);}
       case "heal":
@@ -199,12 +218,12 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return true;
       }
       case "give":
-        if (!s.alive || typeof a !== "string" || !ITEMS.find(a) || !itemOffered(a, ctx().state.mode.id)) return false;
+        if (!s.alive || typeof a !== "string" || !ITEMS.find(a) || !contentAllowed(ctx().state,a,"item") || !itemOffered(a, ctx().state.mode.id)) return false;
         return give(ctx(), s, a) !== null;
       case "take":
         return typeof a === "string" && take(s, a);
       case "strip": {
-        const keep = typeof a === "string" ? (JSON.parse(a) as unknown[]).filter((x): x is string => typeof x === "string" && ITEMS.find(x) !== undefined) : [];
+        const keep = typeof a === "string" ? (JSON.parse(a) as unknown[]).filter((x): x is string => typeof x === "string" && ITEMS.find(x) !== undefined && contentAllowed(ctx().state,x,"item")) : [];
         if (!inventoryChange(ctx(), s, "", -1, "strip")) return false;
         resetLoadout(ctx().state, s, keep.map((item) => ({ item, count: 1 })));
         return true;

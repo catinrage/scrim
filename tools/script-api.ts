@@ -20,7 +20,9 @@ export const LIBRARY_FILE = join(GUEST, "library.gen.ts");
 export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
-const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen"];
+const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "world-tools", "widgets", "content", "input", "media", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen"];
+
+const SHARED = ["sim/script-content-spec"];
 
 /** The guest library as JS text: one script, no imports. */
 export async function bundleLibrary(): Promise<string> {
@@ -35,9 +37,10 @@ export const libraryModule = (js: string): string =>
 
 /** One emitted declaration file as part of the ambient module: no imports (the module is one scope), no `declare` (it is ambient already). */
 function ambient(dts: string): string {
+  for (const file of PUBLIC) dts = dts.split(`import("./${file}").`).join("");
   return dts
     .split("\n")
-    .filter((line) => !/^import\b/.test(line) && !/^export (type )?\{[^}]*\} from "\.\//.test(line) && line.trim() !== "export {};")
+    .filter((line) => !/^import\b/.test(line) && !/^export (type )?\{[^}]*\} from "\./.test(line) && line.trim() !== "export {};")
     .map((line) => line.replace(/^export declare /, "export ").replace(/^declare /, ""))
     .join("\n")
     .trim();
@@ -47,10 +50,11 @@ function ambient(dts: string): string {
 export async function makeDts(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "scrim-dts-"));
   try {
-    const files = PUBLIC.map((f) => join(GUEST, `${f}.ts`));
+    const files = [...PUBLIC.map((f) => join(GUEST, `${f}.ts`)), ...SHARED.map(f => join(ROOT,"src",`${f}.ts`))];
     const tsc = Bun.spawnSync([join(ROOT, "node_modules/.bin/tsc"), ...files, "--declaration", "--emitDeclarationOnly", "--outDir", dir, "--rootDir", join(ROOT, "src"), "--target", "esnext", "--module", "preserve", "--moduleResolution", "bundler", "--strict", "--skipLibCheck", "--lib", "esnext", "--types", "", "--ignoreConfig"], { cwd: ROOT });
     if (tsc.exitCode !== 0) throw new Error(`tsc could not declare the API:\n${tsc.stdout.toString()}${tsc.stderr.toString()}`);
     const parts: string[] = [];
+    for (const f of SHARED) parts.push(ambient(await readFile(join(dir,`${f}.d.ts`),"utf8")));
     for (const f of PUBLIC) parts.push(ambient(await readFile(join(dir, "script/guest", `${f}.d.ts`), "utf8")));
     const body = parts
       .join("\n\n")

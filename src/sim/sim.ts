@@ -86,6 +86,7 @@ import { cleanSalt } from "./random";
 import { itemOffered } from "./items/offered";
 import { ScriptSet } from "./scripts/host";
 import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
+import { installScriptContent, contentAllowed } from "./script-content";
 import { askJoin, askSpawned } from "./hooks/life";
 import { setGod, teleport } from "./soldier-tools";
 
@@ -286,6 +287,7 @@ export class Sim implements SimContext {
     if (!keysLead(live, state)) for (const k in live) delete live[k];
     Object.assign(live, state);
     if (retile) this.map.applyTiles(this.state.tiles);
+    installScriptContent(this.state);
     this.world.rebuild();
     this.seedValue = snapshot.seed >>> 0;
     this.knobs = { ...snapshot.modeOptions };
@@ -361,7 +363,7 @@ export class Sim implements SimContext {
       case "give": {
         const s = this.soldier(a.id);
         // (Not one the match's mode leaves out: body armour in Strike — sim/items/offered.ts.)
-        if (!s || !s.alive || !itemOffered(a.item, this.state.mode.id)) return false;
+        if (!s || !s.alive || !contentAllowed(this.state,a.item,"item") || !itemOffered(a.item, this.state.mode.id)) return false;
         give(this, s, a.item);
         return true;
       }

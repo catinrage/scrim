@@ -18,6 +18,7 @@
  * its kits are four of the soldier shader's palette rows.
  */
 import { Registry } from "../../sim/registry";
+import { ACTORS } from "../../sim/content";
 import type { TeamsView } from "../../sim/teams/teams";
 import { ACTOR_LOOKS } from "./actor-looks";
 import { FREE_COLOR, FREE_FOR_ALL, GUARDS, GUARDS_COLOR, MILITIA, MILITIA_COLOR, RAIDERS, RAIDERS_COLOR, TASK_FORCE, TASK_FORCE_COLOR, THIEVES, THIEVES_COLOR, type Rgb, type SkinLook } from "../rig/skins";
@@ -233,7 +234,7 @@ export const paletteRows = (): readonly PaletteRow[] => paletteOf();
 /** The palette row of actor `actor`'s own look, or -1: it has none (its team dresses it). */
 export function actorRow(actor: string): number {
   paletteOf();
-  return actorRows.get(actor) ?? -1;
+  return actorRows.get(ACTORS.find(actor)?.look ?? actor) ?? -1;
 }
 
 /** The palette row a body is drawn with: its actor's own look's, else its team look's first row + its skin (`paletteRow`). */

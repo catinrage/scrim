@@ -1,3 +1,4 @@
+import { contentAllowed } from "../../../sim/script-content";
 /** Script-owned NPCs share the ordinary join/leave path. Ownership stays in the script's private bag. */
 import { ACTORS } from "../../../sim/content";
 import { joinSoldier } from "../../../sim/join";
@@ -12,7 +13,7 @@ export function actorNatives(hs: HostedScript): Record<string, NativeFn> {
   return {
     sSpawn: (team, actor, name, x, y) => {
       hs.must("Spawning an actor");
-      if (typeof team !== "number" || !Number.isInteger(team) || typeof actor !== "string" || !ACTORS.find(actor) || typeof name !== "string") return -1;
+      if (typeof team !== "number" || !Number.isInteger(team) || typeof actor !== "string" || !ACTORS.find(actor) || !contentAllowed(hs.api.sim.state,actor,"actor") || typeof name !== "string") return -1;
       if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return -1;
       const ctx = hs.api.sim;
       const ids = owned().filter((id) => ctx.state.soldiers.some((s) => s.id === id));

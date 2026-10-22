@@ -1,3 +1,4 @@
+import { contentAllowed } from "../../../sim/script-content";
 /**
  * The world's natives (src/script/guest/world.ts is their face): its things by number, lines of sight, what is put
  * down — a weapon loose on the floor, a vehicle, anything a map may place (sim/placements.ts `SPAWNERS`: the same
@@ -107,7 +108,7 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
       switch (what) {
         case "item": {
           const item = ITEMS.find(def);
-          if (!item?.droppable || item.lies !== undefined) return -1;
+          if (!contentAllowed(c.state,def,"item") || !item?.droppable || item.lies !== undefined) return -1;
           const d = c.world.spawn(PICKUP, { x, y, z: HAND_HEIGHT, vx: 0, vy: 0, vz: 0, angle, owner: -1, team: -1, item: newItem(c.state, item.id), spin: 0, age: 0, rack: -1 });
           c.emit("drop", { soldierId: -1, dropId: d.id, weapon: item.id, x, y, vx: 0, vy: 0 });
           return d.id;

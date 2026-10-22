@@ -1,3 +1,4 @@
+import { contentAllowed } from "./script-content";
 /** Joining through the shared lifecycle, including script-created actors. Called only in an authoritative turn. */
 import type { JoinInit } from "./actions";
 import type { SimContext } from "./context";
@@ -11,6 +12,7 @@ import { joinedMode, loadoutFor, spawnFor } from "./teams/modes";
 import { isTeam, skinsOf, teamDef } from "./teams/teams";
 
 export function joinSoldier(ctx: SimContext & { readonly seed: number }, init: JoinInit): number {
+  if (init.actor && !contentAllowed(ctx.state,init.actor,"actor")) return -1;
   if (!isTeam(ctx.state, init.team)) return -1;
   const team = askJoin(ctx, ctx.hooks.join, init.name, init.isBot ?? false, init.team);
   if (team === null) return -1;

@@ -125,3 +125,26 @@ function firstGear(s: Soldier): ItemInstance | null {
   for (const it of s.items) if (CATEGORIES.get(ITEMS.get(it.def).category).worn) return it;
   return null;
 }
+
+/** Script-directed exact-instance drop; held and worn items retain the ordinary lifecycle. */
+export function dropItem(ctx: SimContext, s: Soldier, uid: number): boolean {
+  const it = itemOf(s, uid);
+  if (!s.alive || !it || !loose(ctx,s,it,ITEMS.get(it.def))) return false;
+  if (s.hand === uid) {
+    const count = it.count;
+    dropHeld(ctx,s);
+    return !s.items.includes(it) || it.count < count;
+  }
+  const worn = CATEGORIES.get(ITEMS.get(it.def).category).worn;
+  if (s.busy?.ref === it.uid) cancelChannel(ctx,s);
+  if (it.count > 1) {
+    spawnDrop(ctx,s,oneOf(ctx,it),s.aim,TOSS); it.count--;
+    return true;
+  }
+  if (liesAlone(it.def)) { letGoOf(ctx,s,it,"dropped"); return true; }
+  unstow(s,it.uid);
+  if (s.lastHand === it.uid) s.lastHand = NO_ITEM;
+  if (worn) { it.on = ITEMS.get(it.def).worn?.fixed === true; noteWear(ctx,s,it,false); }
+  spawnDrop(ctx,s,it,s.aim,worn ? TOSS_WORN : TOSS);
+  return true;
+}

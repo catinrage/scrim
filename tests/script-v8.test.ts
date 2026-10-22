@@ -32,7 +32,7 @@ describe.skipIf(!node)("in V8 as in Bun", () => {
     try {
       const built = await Bun.build({ entrypoints: [`${import.meta.dir}/../tools/script-v8.ts`], target: "node", format: "esm", outdir: dir });
       expect(built.success).toBe(true);
-      for (const [name, code] of [["work.js", WORK], ["gun-game.js", example("gun-game.ts").code]] as const) {
+      for (const [name, code] of [["work.js", WORK], ["gun-game.js", example("gun-game.ts").code], ["power-api.js", example("power-api.ts").code]] as const) {
         writeFileSync(join(dir, name), code);
         const bun = await scriptedRun(code, 64 * 20);
         const v8 = Bun.spawnSync([node!, "script-v8.js", name, String(64 * 20)], { cwd: dir });

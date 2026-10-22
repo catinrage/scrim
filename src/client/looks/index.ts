@@ -146,7 +146,7 @@ const IN_MODE = new Map<string, ItemLook>();
  * item instance says) its look with what that mode changes (`ItemLook.modes`), made once.
  */
 export function lookOf(item: string | null | undefined, mode?: number): ItemLook | undefined {
-  const look = item ? ITEM_LOOKS.find(item) : undefined;
+  const look = item ? ITEM_LOOKS.find(ITEMS.find(item)?.look ?? item) : undefined;
   if (!look?.modes || mode === undefined) return look;
   const key = `${look.id}#${mode}`;
   let made = IN_MODE.get(key);

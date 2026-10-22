@@ -5,6 +5,7 @@
  */
 import { N, parsed } from "./_natives";
 import { addHandler } from "./_runtime";
+import type { ItemSpec } from "./content";
 import type { Json, RuleValue } from "./types";
 
 export const rules = Object.freeze({
@@ -33,6 +34,8 @@ export interface ItemTune {
 }
 
 export const items = Object.freeze({
+  /** Define a data-only variant of a shipped item and return its content-addressed id. */
+  define(name:string,spec:ItemSpec):string{return N.contentDefine("item",name,JSON.stringify(spec));},
   /** Every item's id. */
   list(): string[] {
     return parsed<string[]>(N.iList(), []);

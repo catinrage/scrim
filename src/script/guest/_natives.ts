@@ -7,6 +7,14 @@
 export type Plain = number | string | boolean | null | undefined;
 
 export interface Natives {
+  contentDefine(kind:string,name:string,json:string):string;
+  contentQuery(op:string,id:string):string;
+  widget(who:number,id:string,kind:string,json:string):void;
+  actionDef(name:string,json:string):string;
+  actionUse(name:string,who:number):boolean;
+  media(kind:string,id:string,json:string):boolean;
+  wQuery(op: string, json: string): string;
+  wDo(op: string, json: string): string;
   sql(request: string): string;
   http(request: string): number;
   httpCancel(id: number): boolean;

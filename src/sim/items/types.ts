@@ -74,6 +74,8 @@ export interface CategoryDef {
 export type Droppable = boolean | "hand";
 
 export interface ItemDef {
+  /** Shipped look inherited by a data-only script variant. */
+  readonly look?: string;
   readonly id: ItemId;
   /** "AK-47": the only place a real model name lives. */
   readonly name: string;

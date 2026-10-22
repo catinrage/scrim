@@ -5,6 +5,7 @@
  */
 import { N, parsed } from "./_natives";
 import type { Json, Vec } from "./types";
+import { worldTools } from "./_world-tools";
 
 /** A thing of the world (see the file's comment). */
 export class Entity {
@@ -96,6 +97,7 @@ export interface MapInfo {
 const entitiesOf = (json: string): Entity[] => parsed<number[]>(json, []).map((id) => new Entity(id));
 
 export const world = Object.freeze({
+  ...worldTools,
   /** A real radial blast: shared wall occlusion, armour, damage, noise and visual effects. Radius ≤12 m; damage ≤5000. */
   blast(x:number,y:number,radius:number,damage:number,owner=-1):boolean {
     return N.blast(x,y,radius,damage,owner)===true;

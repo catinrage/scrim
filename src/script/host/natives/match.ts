@@ -1,3 +1,4 @@
+import { contentAllowed, contentEntries } from "../../../sim/script-content";
 import { ruleChanges } from "../../../sim/hooks/control-rules";
 import { scoreValue } from "../../../sim/hooks/control-values";
 import { resetForRound } from "../../../sim/round-reset";
@@ -126,13 +127,13 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
     },
     rAll: () => JSON.stringify(ctx().state.rules),
     iDef: (id) => {
-      const def = typeof id === "string" ? ITEMS.find(id) : undefined;
+      const def = typeof id === "string" && contentAllowed(ctx().state,id,"item") ? ITEMS.find(id) : undefined;
       return def ? JSON.stringify(def) : undefined;
     },
-    iList: () => JSON.stringify(ITEMS.all.map((d) => d.id)),
+    iList: () => JSON.stringify([...ITEMS.all.map((d) => d.id),...contentEntries(ctx().state).filter(e=>e.kind==="item").map(e=>e.id)]),
     iTune: (soldier, item, text) => {
       hs.must("Tuning an item");
-      if (typeof item !== "string" || !ITEMS.find(item)) throw new Error(`there is no item "${String(item)}"`);
+      if (typeof item !== "string" || !ITEMS.find(item) || !contentAllowed(ctx().state,item,"item")) throw new Error(`there is no item "${String(item)}"`);
       const part = hs.part();
       const raw = JSON.parse(String(text)) as Record<string, unknown>;
       if (finite(soldier) && soldier >= 0) {

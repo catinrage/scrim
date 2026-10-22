@@ -58,6 +58,14 @@ export interface PlayerData {
 
 /** A soldier of the match (see the file's comment). */
 export class Player {
+  /** Raise an exact carried instance (-1: holster), through beforeWeaponSwitch. */
+  equip(uid: number): boolean { return N.sDo(this.id, "equip", uid) === true; }
+  /** Drop one of an exact carried instance, preserving its ammunition and ordinary drop behavior. */
+  drop(uid: number): boolean { return N.sDo(this.id, "drop", uid) === true; }
+  /** Begin an ordinary reload of the item in hand; returns false if unavailable or refused. */
+  reload(): boolean { return N.sDo(this.id, "reload") === true; }
+  /** Add horizontal velocity (m/s, each component -30..30); normal collision/friction applies. */
+  applyImpulse(x: number, y: number): boolean { return N.sDo(this.id, "impulse", x, y) === true; }
   /** Rename this player; nameChange can modify or refuse it. */
   rename(name: string): boolean { return N.sDo(this.id, "rename", name) === true; }
   constructor(readonly id: number) {}
