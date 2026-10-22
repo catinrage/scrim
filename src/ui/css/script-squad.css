@@ -28,6 +28,7 @@
 .sg-squad-item { display: flex; gap: .7em; align-items: baseline; justify-content: space-between; width: 100%; padding: .65em 0; text-align: left; border-top: 1px solid var(--k-rule) !important; background: transparent; color: var(--k-bone); font-size: .87em !important; }
 .sg-squad-item small { white-space: nowrap; color: var(--k-bone-soft); font-variant-numeric: tabular-nums; }
 .sg-squad-item:hover:not(:disabled) { color: var(--k-gold); }
+.sg-squad-hire:disabled, .sg-squad-orders button:disabled, .sg-squad-item:disabled { background: #181d1e; color: var(--k-bone-soft) !important; border: 1px dashed #626662 !important; }
 .sg-pages { overflow-x: auto; scrollbar-width: thin; }
 .sg-pages button { white-space: nowrap; }
 @media(max-width:900px) {
