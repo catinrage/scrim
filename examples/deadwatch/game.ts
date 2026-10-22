@@ -9,6 +9,7 @@ import {purchase,invest} from './progression';
 import {combatRules} from './combat';
 import {raise,specialists,fallen,INFECTED} from './infected';
 import {clearOperatives,operativeDied,operativePlayers,rallyOperatives,squadCommand,updateOperatives} from './operatives';
+import {developmentTools} from './dev';
 function clearActors(r:Run):void{clearOperatives(r);for(const m of r.mobs)players.remove(m.id);r.mobs=[];}
 function loot(r:Run):void{
  for(const id of r.loot)world.entity(id)?.remove();r.loot=[];
@@ -64,6 +65,7 @@ function tidy(r:Run,crew:Player[]):void{
  });
 }
 if(match.mode!=='deadwatch')throw new Error('Deadwatch requires its deadwatch mode and survivor/infected spawns.');
+developmentTools();
 hook('join',p=>p.isBot?(store.get('spawning')===true?undefined:null):players.all({bots:false}).length>=MAX_SURVIVORS?null:{team:0});
 hook('teamChange',()=>null);hook('respawnDelay',()=>({delay:-1}));hook('suicide',()=>null);combatRules();
 command('!deadwatch',(p,args)=>{
