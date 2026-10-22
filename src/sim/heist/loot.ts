@@ -113,13 +113,14 @@ export function carriedBy(ctx: Pick<SimRead, "world">, id: number): Known<LootEn
 
 /** May `s` take bag `e` up now: it lies there, he is alive, on the side it belongs to (or it is nobody's), with his hands free of another? */
 function canTake(ctx: SimRead, s: Readonly<KnownSoldier>, e: Known<LootEntity>): boolean {
-  if (e.carrier >= 0 || !s.alive) return false;
+  if (e.carrier >= 0 || !s.alive || s.handsUp) return false;
   const theirs = e.owner < 0 && e.team < 0;
   return (theirs || friendly(ctx.state, { id: e.owner, team: e.team }, s)) && carriedBy(ctx, s.id) === null;
 }
 
 /** E on a bag: `s` takes it up — out of its safe's mouth, or off the floor — and is burdened with it. Emits `heist` "loot". */
 export function takeLoot(ctx: SimContext, s: Soldier, e: LootEntity): void {
+  if (s.handsUp) return;
   const def = lootDef(e);
   e.carrier = s.id;
   e.owner = s.id;

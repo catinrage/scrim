@@ -56,8 +56,8 @@ export function ownHandsFree(ctx: SimRead, s: Readonly<Pick<KnownSoldier, "seat"
 /** The first empty seat of `e` (-1: all taken). */
 export const freeSeat = (e: Readonly<Known<CrewedEntity>>): number => e.seats.indexOf(-1);
 
-/** `s` may take a seat now: alive and sitting in nothing (whatever its hands hold is put away as it sits). */
-export const canSit = (s: Readonly<KnownSoldier>): boolean => s.alive && s.seat < 0;
+/** `s` may take a seat now: alive, hands lowered, sitting in nothing (whatever it holds is put away as it sits). */
+export const canSit = (s: Readonly<KnownSoldier>): boolean => s.alive && !s.handsUp && s.seat < 0;
 
 const spot = { x: 0, y: 0 };
 

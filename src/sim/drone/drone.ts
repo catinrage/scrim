@@ -72,7 +72,7 @@ export const DRONE: EntityKindDef<DroneEntity> = {
     reach: PICK_REACH,
     hold: 0,
     prompt: "pick-up",
-    can: (ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && s.seat < 0 && roomForKit(s, ctx.state.rules.infiniteAmmo, kitFor(e)),
+    can: (ctx, s, e) => e.mode === "idle" && e.station < 0 && s.alive && !s.handsUp && s.seat < 0 && roomForKit(s, ctx.state.rules.infiniteAmmo, kitFor(e)),
     use: pickUpDrone,
   },
   deploy: (ctx, by, def, at) => launchDrone(ctx, DRONES.get(def), by, at, -1),
@@ -213,6 +213,7 @@ function roomForKit(s: Carrying<CountedItem>, infinite: boolean, id: string): bo
 
 /** E on a kit's drone lying switched off: the kit is carried again, the drone gone. */
 function pickUpDrone(ctx: SimContext, s: Soldier, e: DroneEntity): void {
+  if (s.handsUp) return;
   const id = kitFor(e);
   const kit = s.items.find((it) => it.def === id);
   if (kit) kit.count = Math.min(ITEMS.get(id).stack, kit.count + 1);

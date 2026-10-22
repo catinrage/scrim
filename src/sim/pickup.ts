@@ -65,6 +65,7 @@ export function tryPickup(ctx: SimContext, s: Soldier): void {
  * onto its belt, as CS takes a grenade up: neither comes into a hand that holds something.
  */
 export function pickUp(ctx: SimContext, s: Soldier, d: PickupEntity): void {
+  if (s.handsUp) return;
   if (!hooksLet(ctx, s, d, false)) return;
   const from = held(s);
   const it = takeUp(ctx, s, d);
@@ -117,7 +118,7 @@ function hooksLet(ctx: SimContext, s: Soldier, d: PickupEntity, auto: boolean): 
  * nothing or a blade, and are not busy. With the category full, E swaps them (the HUD: "Replace …", `letGoFor`).
  */
 export function autoPickup(ctx: SimContext, s: Soldier): void {
-  if (isPrediction(ctx)) return;
+  if (isPrediction(ctx) || s.handsUp) return;
   let best: PickupEntity | null = null;
   let bestD = AUTO_PICKUP_RADIUS;
   for (const id of ctx.world.near(s.x, s.y, AUTO_PICKUP_RADIUS, LAYER.Interact, nearIds)) {
