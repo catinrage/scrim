@@ -4,9 +4,12 @@ import {ScriptHost} from '../src/script/host/host';
 import {applyDamage} from '../src/sim/damage/damage';
 import type {DamageInfo,DamageTypeId} from '../src/sim/damage/types';
 import {killSoldier} from '../src/sim/death';
+import {hpMax} from '../src/sim/scripts/tune';
 import {playReplay,ReplayRecorder} from '../src/sim/replay';
 import {mapById} from '../src/maps';
 import {screenFor} from '../src/ui/script-screen-model';
+import {TALENTS} from '../examples/deadwatch/talents';
+import {UPGRADE_NODES} from '../examples/deadwatch/upgrades';
 import {consoleServer} from './server-console-fixtures';
 import {hostedMatch,run,type Hosted} from './script-host-fixtures';
 
@@ -28,9 +31,37 @@ describe('Deadwatch server development mode',()=>{
  test('normal runs reject cheats and chat cannot enable development mode',async()=>{
   const h=await match(),id=state(h).owner;
   expect(h.host.ruleNow('deadwatch.dev')).toBe(false);
-  for(const args of [['salvage','100000'],['insight','100'],['god','on'],['on']])cheat(h,args);
+  for(const args of [['salvage','100000'],['insight','100'],['god','on'],['talents'],['upgrades'],['build'],['on']])cheat(h,args);
   expect(survivor(h)).toMatchObject({balance:300,points:3,earned:0});expect(survivor(h).devGod).toBeUndefined();
+  expect(survivor(h).talents).toEqual({});expect(survivor(h).levels).toEqual({});
   expect(h.host.ruleNow('deadwatch.dev')).toBe(false);hurt(h,id);expect(h.sim.soldier(id)!.hp).toBeLessThan(100);
+ });
+ test('the full talent grant unlocks every rank and trains actual Operatives without charging or stacking',async()=>{
+  const h=await match(),id=state(h).owner,p=h.sim.soldier(id)!;h.host.setRule('deadwatch.dev',true);
+  cheat(h,['salvage','10000']);act(h,'squad','hire');run(h.sim,16);
+  const unit=h.sim.soldier(state(h).operatives[0].id)!;expect(hpMax(unit)).toBe(100);
+  cheat(h,['talents',String(id)]);expect(survivor(h).talents).toEqual({});
+  cheat(h,['talents']);
+  expect(survivor(h).talents).toEqual(Object.fromEntries(TALENTS.map(t=>[t.id,t.max])));
+  expect(survivor(h)).toMatchObject({balance:300,points:3,levels:{},earned:0});
+  expect(hpMax(p)).toBeGreaterThan(100);expect(p.hp).toBe(hpMax(p));
+  const view=screenFor(h.sim.state,id)!;expect(view.tree!.nodes.every(n=>n.rank===n.max)).toBe(true);
+  expect(view.shop!.offers.find(o=>o.id==='builder-kit')!.locked).not.toContain('Requires');
+  const max=hpMax(p),effects={...survivor(h).effects};p.hp=50;cheat(h,['talents']);
+  expect(hpMax(p)).toBe(max);expect(p.hp).toBe(50);expect(survivor(h).effects).toEqual(effects);
+  run(h.sim,16);expect(hpMax(unit)).toBe(200);expect(unit.hp).toBe(200);expect(unit.tune!.dealt).toBeCloseTo(1.65);
+ });
+ test('the full upgrade grant applies all modules at rank five without spending or changing ammunition',async()=>{
+  const h=await match(),id=state(h).owner,p=h.sim.soldier(id)!;h.host.setRule('deadwatch.dev',true);
+  const ammo=p.items.map(i=>[i.uid,i.mag,i.reserve]);cheat(h,['upgrades','all']);expect(survivor(h).levels).toEqual({});
+  cheat(h,['upgrades']);
+  expect(survivor(h).levels).toEqual(Object.fromEntries(UPGRADE_NODES.map(n=>[n.id,5])));
+  expect(survivor(h)).toMatchObject({balance:300,points:3,talents:{},earned:0});
+  expect(hpMax(p)).toBe(225);expect(p.hp).toBe(225);expect(p.tune!.dealt).toBeCloseTo(1.6);
+  expect(p.items.map(i=>[i.uid,i.mag,i.reserve])).toEqual(ammo);
+  expect(screenFor(h.sim.state,id)!.upgrades!.nodes.every(n=>n.rank===5)).toBe(true);
+  const effects={...survivor(h).effects};p.hp=150;cheat(h,['upgrades']);
+  expect(hpMax(p)).toBe(225);expect(p.hp).toBe(150);expect(survivor(h).effects).toEqual(effects);
  });
  test('grants stay private, preserve prerequisites, and reject malformed or targeted amounts',async()=>{
   const h=await match(),id=state(h).owner,other=h.sim.dispatch({type:'addSoldier',init:{name:'Cy',team:0,isBot:false}}) as number;
@@ -67,9 +98,12 @@ describe('Deadwatch server development mode',()=>{
   const h=await match(),id=state(h).owner,p=h.sim.soldier(id)!;h.host.setRule('deadwatch.dev',true);
   cheat(h,['salvage','100000']);cheat(h,['insight','100']);cheat(h,['god','on']);
   survivor(h).waiting=true;cheat(h,['salvage','100']);expect(survivor(h).balance).toBe(100300);survivor(h).waiting=false;
+  cheat(h,['build']);survivor(h).revivesUsed=survivor(h).effects.revive??0;
   cheat(h,['god','off']);p.hp=0;killSoldier(h.sim,p,info(h,id));run(h.sim,16);expect(state(h).phase).toBe('over');
   const before=survivor(h).points;cheat(h,['insight','1']);cheat(h,['god','on']);expect(survivor(h).points).toBe(before);expect(p.alive).toBe(false);
   act(h,'retry');run(h.sim,16);expect(survivor(h)).toMatchObject({balance:300,points:3});expect(survivor(h).devGod).toBeUndefined();
+  expect(survivor(h).talents).toEqual({});expect(survivor(h).levels).toEqual({});expect(hpMax(p)).toBe(100);
+  survivor(h).waiting=true;cheat(h,['build']);expect(survivor(h).talents).toEqual({});expect(survivor(h).levels).toEqual({});survivor(h).waiting=false;
   hurt(h,id);expect(p.hp).toBeLessThan(100);
  });
  test('the actual server rejects guest activation and authenticates each private chat cheat',async()=>{
@@ -86,12 +120,18 @@ describe('Deadwatch server development mode',()=>{
   const r=w.dedicated.match.sim.state.scripts!.bags.deadwatch!.data.run as any;
   const ada=w.dedicated.match.sim.state.soldiers.find(s=>s.name==='Ada')!,cy=w.dedicated.match.sim.state.soldiers.find(s=>s.name==='Cy')!;
   expect(r.survivors[String(ada.id)].balance).toBe(300);expect(r.survivors[String(cy.id)].balance).toBe(12645);
+  b.send({t:'chat',text:'!dwdev build'});w.pass(.25);
+  const maxed=w.dedicated.match.sim.state.scripts!.bags.deadwatch!.data.run as any;
+  expect(maxed.survivors[String(ada.id)]).toMatchObject({talents:{},levels:{}});
+  expect(maxed.survivors[String(cy.id)].talents).toEqual(Object.fromEntries(TALENTS.map(t=>[t.id,t.max])));
+  expect(maxed.survivors[String(cy.id)].levels).toEqual(Object.fromEntries(UPGRADE_NODES.map(n=>[n.id,5])));
+  expect(maxed.survivors[String(cy.id)]).toMatchObject({balance:12645,points:3});
   expect(a.closed()).toBeNull();expect(b.closed()).toBeNull();
  });
  test('cheat activation, grants and invincibility replay from recorded script actions',async()=>{
   const h=await hostedMatch(recipe,customGameScripts('deadwatch'));hosts.push(h.host);const recorder=new ReplayRecorder(h.sim,recipe);
   for(let i=0;i<192;i++){
-   if(i===16){h.host.setRule('deadwatch.dev',true);cheat(h,['salvage','100000']);cheat(h,['insight','100']);cheat(h,['god','on']);act(h,'ready');}
+   if(i===16){h.host.setRule('deadwatch.dev',true);cheat(h,['salvage','100000']);cheat(h,['insight','100']);cheat(h,['build']);cheat(h,['god','on']);act(h,'ready');}
    if(i===128)h.host.setRule('deadwatch.dev',false);
    h.sim.step(new Map());recorder.record(new Map());
   }
