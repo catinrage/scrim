@@ -105,7 +105,7 @@ export async function hostScripts(names: readonly string[], log: (line: string) 
       log(`script ${name}: ${e instanceof Error ? e.message : String(e)} — left out`);
     }
   }
-  const host = new ScriptHost(sources, { report: (r) => log(reportLine(r)), saved: fileStores(join(root, SCRIPT_DATA_DIR), log), database: sqliteDatabases(join(root, SCRIPT_DATA_DIR, "sqlite")), http: fileHttp(root, log), clock: () => performance.now() }, taken);
+  const host = new ScriptHost(sources, { report: (r) => log(reportLine(r)), saved: fileStores(join(root, SCRIPT_DATA_DIR), log), database: sqliteDatabases(join(root, SCRIPT_DATA_DIR, "sqlite")), http: await fileHttp(root, log), clock: () => performance.now() }, taken);
   await host.ready();
   return host;
 }

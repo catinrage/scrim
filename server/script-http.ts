@@ -1,7 +1,6 @@
 /** Server-only HTTP transport. An exact-origin allowlist is owned by the operator, scoped to each script id.
  * Redirects are returned, never followed. No ambient cookies or script-controlled Host header.
  */
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HttpClient } from "../src/script/host/fetch-policy";
 import { HTTP_RESULT_LIMIT, httpError, httpRequest } from "../src/script/host/fetch-policy";
@@ -60,11 +59,11 @@ export function scriptHttp(origins: Readonly<Record<string, readonly string[]>>)
   };
 }
 /** Missing permissions disable egress; malformed permissions fail closed and are reported to the operator. */
-export function fileHttp(root: string, log: (line: string) => void): HttpClient {
-  const file = join(root, "script-http.json");
+export async function fileHttp(root: string, log: (line: string) => void): Promise<HttpClient> {
+  const file = Bun.file(join(root, "script-http.json"));
   try {
-    if (!existsSync(file)) return scriptHttp({});
-    const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (!(await file.exists())) return scriptHttp({});
+    const raw: unknown = JSON.parse(await file.text());
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("expected an object mapping script ids to origins");
     return scriptHttp(raw as Record<string, string[]>);
   } catch (e) {
