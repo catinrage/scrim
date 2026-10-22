@@ -551,6 +551,26 @@ export interface FrameView {
   // appended (light and shadow — client/systems/arcana/column-fx.ts, render/column.ts)
   /** Columns of light drawn as volumes; absent or empty: none. */
   columns?: readonly ColumnView[];
+  // appended (grass that grows: client/systems/grass.ts, render/grass.ts)
+  /** The blades on the grass tiles in view and what bends them; absent or no tiles: none drawn. */
+  grass?: GrassView;
+}
+
+/**
+ * Grass as the renderer draws it (render/grass.ts, glsl/grass.ts; client/systems/grass.ts fills it): blades on each
+ * grass tile in view, bent by the wind and by the field (client/grass-field.ts) of what pressed through them.
+ */
+export interface GrassView {
+  /** The grass tiles in view: x, y, which neighbours are grass (bits 1 -x, 2 +x, 4 -y, 8 +y), 0 — `count` of them. */
+  tiles: Float32Array;
+  count: number;
+  /** The bend field: `w` × `h` cells, `res` a metre from the map's corner, RGBA8 each (client/grass-field.ts). */
+  field: Uint8Array;
+  w: number;
+  h: number;
+  res: number;
+  /** Bumped when the field was made again or wiped: it is uploaded whole. */
+  version: number;
 }
 
 /**

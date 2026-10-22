@@ -124,6 +124,8 @@ describe("which programs the game cannot go on without (E2)", () => {
     "portal-window",
     "melt",
     "melt-shift",
+    "grass-light", // grass that grows: without it the ground's own turf shows
+    "grass",
     "frost",
     "heat",
   ];

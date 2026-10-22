@@ -5,11 +5,12 @@
  * also fill the sun-shadow casters), the roofs' faint layer (the overhead
  * round) and the idle ambience (dust, moths); the map's lookouts lean the
  * camera far (the range's platform). After the weather: the heat melting its
- * snow (the fix round).
+ * snow (the fix round), and what bends the grass (grass that grows).
  */
 import type { SystemFactory } from "../system";
 import { ambienceSystem } from "./ambience";
 import { fogSystem } from "./fog";
+import { grassSystem } from "./grass";
 import { lookoutSystem } from "./lookout";
 import { mapLightsSystem } from "./map-lights";
 import { propsSystem } from "./props";
@@ -18,4 +19,4 @@ import { skySystem } from "./sky";
 import { snowMeltSystem } from "./snow-melt";
 import { weatherSystem } from "./weather";
 
-export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, weatherSystem, snowMeltSystem, fogSystem, mapLightsSystem, propsSystem, roofsSystem, ambienceSystem, lookoutSystem];
+export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, weatherSystem, snowMeltSystem, grassSystem, fogSystem, mapLightsSystem, propsSystem, roofsSystem, ambienceSystem, lookoutSystem];

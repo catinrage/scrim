@@ -20,7 +20,7 @@
 import { TAU } from "../../core/math";
 import { VEHICLES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
-import type { Surface } from "../../sim/map-types";
+import { FLOOR, type Surface } from "../../sim/map-types";
 import { forwardSpeed } from "../../sim/vehicles/drive";
 import { VEHICLE_STATE, type VehicleEntity, type WreckEntity } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
@@ -54,6 +54,8 @@ const paler = (c: readonly [number, number, number], k: number): [number, number
 
 /** How much dust a surface throws up behind a wheel (0: none), and how deep its tracks are (decal alpha; 0 none). */
 const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.08, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+/** The share of an earth floor's dust a grass one throws up (grass that grows: the turf holds the soil). */
+const GRASS_DUST = 0.12;
 const TRACKS: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.32, stone: 0, wood: 0, metal: 0, cloth: 0, flesh: 0 };
 /** Dust billows a second off each rear wheel at full dustiness (fast, on sand). */
 const DUST_RATE = 42;
@@ -221,9 +223,10 @@ export function vehicleFxSystem(): ClientSystem {
         if (t.seen && onFloor && depth > 0) stamps.push({ x: pt.x, y: pt.y, z: 0, radius: MARK_HALF, rot: Math.atan2(e.vy, e.vx) || e.angle, kind: DECAL_KIND.TyreMark, color: skid && TRACKS[surf] === 0 ? RUBBER_COLOR : TRACK_COLOR, alpha: Math.min(0.75, depth), seed: rutWidth(look) });
       }
       if (!t.seen || c.x > 0) continue;
-      // Dust off the rear wheels (the front ones' is in it), thicker the faster.
+      // Dust off the rear wheels (the front ones' is in it), thicker the faster; a wisp off a lawn (its roots hold it).
       // (Wet mud throws no dust: clods of it, flung back off the tread.)
-      const dusty = mud ? 0 : DUSTY[surf] * Math.max(0, Math.min(1, (speed - 1.5) / 10));
+      const turf = map.floorAt(Math.floor(pt.x), Math.floor(pt.y)) === FLOOR.grass ? GRASS_DUST : 1;
+      const dusty = mud ? 0 : DUSTY[surf] * turf * Math.max(0, Math.min(1, (speed - 1.5) / 10));
       if (mud && onFloor) fling(lit, t, e, look, dt, speed);
       if (dusty > 0 && onFloor) {
         // (A small vehicle's narrow tyres throw smaller billows, fewer: its look's `dust`.)

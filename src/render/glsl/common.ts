@@ -36,6 +36,12 @@ export const TEX_UNIT = {
    * the scene is drawn before any body, and a body binds its scratch before it reads it.
    */
   sceneTrace: 15,
+  /**
+   * Grass that grows (render/grass.ts): its bend field and the light at its foot, on the bloom's and the shock's units
+   * — free in the world pass, the composite binding its own before it reads them.
+   */
+  grassBend: 5,
+  grassLight: 6,
 } as const;
 
 export const HEADER = /* glsl */ `#version 300 es
