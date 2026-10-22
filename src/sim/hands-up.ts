@@ -5,7 +5,8 @@
  * a slot's key, Q, the wheel, an item taken up — puts them down: there is nothing to fire with them up, so firing and
  * switching end it too. Held by a status (a stun, the cuffs) or seated, they come down.
  *
- * Up, it may walk and no more (as the walk key does: slower, silent); it is no stance of its own. Everyone who
+ * Up, it may walk and no more (as the walk key does: slower, silent); it takes no ground items and cannot board a
+ * seat until it lowers its hands (sim/pickup.ts, drops.ts, seats/seats.ts). It is no stance of its own. Everyone who
  * perceives the body sees it (`Soldier.handsUp`, presence: the rig raises the arms — client/rig/hands-up.ts). It is
  * the body's step, so a client predicts its own (client/net/prediction-record.ts BODY), and the server's word settles it.
  */
