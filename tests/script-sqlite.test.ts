@@ -131,6 +131,16 @@ describe("built-in SQLite", () => {
    const broken = JSON.parse(encodeReplay(tape)); broken.scripts[0].input.database.entries=[];
    expect(playReplay(broken,mapById,undefined,await ScriptHost.resolver(broken.scripts))).toMatchObject({ok:false});
  });
+ test("a snapshot between commands preserves the same-tick SQL budget", async () => {
+   const h = await hostedMatch(recipe,[source("budget",`import {database,command,store} from "scrim";
+     database.query("SELECT 1"); command("dbprobe",()=>{try {database.query("SELECT 1");} catch(e) {store.set("error",e.message);}});`)],{database:sqliteDatabases(directory())}); hosts.push(h.host);
+   for(let i=0;i<3;i++) h.host.runCommand("dbprobe",[]);
+   const recorder = new ReplayRecorder(h.sim,recipe,undefined,true);
+   h.host.runCommand("dbprobe",[]); h.sim.step(NONE); recorder.record(NONE);
+   expect(h.sim.state.scripts!.bags.budget!.data.error).toContain("limit reached");
+   const tape=parseReplay(encodeReplay(recorder.replay()));
+   expect(playReplay(tape,mapById,undefined,await ScriptHost.resolver(tape.scripts!))).toMatchObject({ok:true});
+ });
  test("browser single-player reports unavailable and replays that same error", async () => {
    const h = await hostedMatch(recipe, [source("browser", `import {database,store} from "scrim"; try {database.query("SELECT 1");} catch(e) {store.set("error",e.message);}`)]); hosts.push(h.host);
    expect(h.sim.state.scripts!.bags.browser!.data.error).toContain("unavailable");

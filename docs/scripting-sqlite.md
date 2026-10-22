@@ -56,7 +56,7 @@ deadline including startup (excluded from the guest CPU wall-clock backstop). Th
 separate process so expensive SQL is killable. Calls can delay a tick; prefer infrequent profile/migration/round writes,
 small indexed queries and pagination. Limits return errors; they do not silently truncate results.
 
-Every accepted call's exact request and success/error response is external input in `ScriptRef.input.database`, beside
+Every accepted call's tick, exact request and success/error response is external input in `ScriptRef.input.database`, beside
 the existing saved-store/rule inputs. It is bounded, carried through replay JSON/tapes and copied when a recording is
 exported. A server-only script-data cursor (`$sqlCursor`, reserved for the host) is snapshotted and hashed; replay/seek
 uses the recorded operation at that cursor and verifies the request matches. The replay resolver always discards live
