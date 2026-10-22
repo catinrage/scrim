@@ -60,7 +60,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.11.0";
+  export const API_VERSION = "1.12.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1258,6 +1258,8 @@ declare module "scrim" {
       get exists(): boolean;
       /** Its kind ("pickup", "grenade", "smoke", "vehicle", "door" …). */
       get kind(): string;
+      /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused"), or "" for other things. */
+      get state(): string;
       get x(): number;
       get y(): number;
       get position(): Vec;
@@ -1330,7 +1332,7 @@ declare module "scrim" {
       near(x: number, y: number, r: number, kind?: string): Entity[];
       /** Does a line from (ax, ay) to (bx, by), at eye height, pass walls and smoke? */
       lineOfSight(ax: number, ay: number, bx: number, by: number): boolean;
-      /** Put a weapon (an item that lies loose) down at (x, y): its number, or -1. */
+      /** Put a loose item or a bomb objective down at (x, y): its number, or -1. */
       spawnItem(item: string, x: number, y: number): number;
       /** Put a vehicle of definition `def` ("pickup", "humvee", "quad") at (x, y) facing `angle`: its number, or -1. */
       spawnVehicle(def: string, x: number, y: number, angle?: number): number;
@@ -1359,6 +1361,10 @@ declare module "scrim" {
       readonly score: number;
   }
   export const match: Readonly<{
+      /** The map's current hour (0..24), or undefined when it has no environment. */
+      readonly hour: number | undefined;
+      /** Set the hour immediately, wrapping into 0..24; optionally set moonlight (0..1). Replayed with the script. */
+      setTimeOfDay(hour: number, moonlight?: number): boolean;
       /** Reset round-scoped world pieces and presentation, preserving players and script data. For a fresh run. */
       cleanArena(): boolean;
       /** The mode in play ("tdm", "dm", "strike", "sandbox" …). */

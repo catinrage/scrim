@@ -14,7 +14,7 @@ export function buildDoghouse(): MapDef {
     b.paint(rect(x + 1, y + 1, 3, 1), "paving");
     b.flag(rect(x + 3, y + 1, 1, 1), TILE_FLAG.Bay);
     b.spawn(team, x + 1, y + 1, 0);
-    b.prop("sign", x + 1.5, y + 0.55, { label: String(team * 48 + row * 6 + col % 6 + 1).padStart(2, "0"), rot: Math.PI / 2, scale: 0.8 });
+    b.prop("sign", x + 1.5, y + 0.55, { label: row === 0 && col === 0 ? "C4" : String(team * 48 + row * 6 + col % 6 + 1).padStart(2, "0"), rot: Math.PI / 2, scale: 0.8 });
     b.prop("bulkhead", x + 3.5, y + 0.55, { rot: Math.PI / 2, scale: 0.6 });
   }
   doghouseArena(b, 0);

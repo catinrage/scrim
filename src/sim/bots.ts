@@ -86,7 +86,8 @@ import { closeLook, openLook } from "./perception/look";
 import { traceLine } from "./hitscan";
 import { aimedOf, recoilAt } from "./items/spread";
 import { botRandom, botRange } from "./random";
-import { botLampsOn, botThinks } from "./teams/modes";
+import { botLampsOn, botThinks, modeOf } from "./teams/modes";
+import { BOMB_PLAN } from "./bot-bomb";
 import { actorOf } from "./teams/actors";
 import { canReload, isReloading } from "./items/reload";
 import { isClip } from "./items/clip";
@@ -188,7 +189,7 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
  */
 export const SOLDIER_BRAIN: BrainDef = {
   id: "soldier",
-  think: (ctx, s, b) => soldierThink(ctx, s, b, null),
+  think: (ctx, s, b) => soldierThink(ctx, s, b, modeOf(ctx).bombs ? BOMB_PLAN : null),
   heard(_ctx, _s, b) {
     if (b.mode !== "engage") investigate(b);
   },

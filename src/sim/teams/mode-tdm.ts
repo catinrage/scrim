@@ -43,6 +43,7 @@ export const TDM: GameModeDef<MatchState> = {
   id: "tdm",
   name: "Team Deathmatch",
   teams: SANDBOX_TEAMS,
+  bombs: true,
   // Three a side with the player, on the yard: an arena.
   bots: [2, 3],
   map: "dust-yard",

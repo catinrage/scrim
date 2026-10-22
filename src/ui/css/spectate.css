@@ -1,3 +1,19 @@
+.spectator-cursor {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  z-index: 6;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000b);
+}
+.spectator-cursor[hidden] { display: none; }
+.spectator-cursor svg { display: block; width: 100%; height: 100%; }
+.spec-cursor-outline { stroke: #15100b; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+.spec-cursor-arrows { stroke: var(--accent, #fcc137); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spec-cursor-center { stroke: #fff4e2; stroke-width: 1.2; fill: #15100bdd; }
+
 /*
  * The spectator's bar (ui/spectate-bar.ts): low in the middle while the player is down and watches — whom, the rule,
  * the one watched's health ✚, armour ◈ and weapon as the HUD's own corners print them, the keys — on a pool of the

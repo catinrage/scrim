@@ -85,6 +85,8 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   readonly rules?: Partial<SimRules>;
   /** The construction palette this mode allows. Absent: every registered building; an empty list allows none. */
   readonly buildings?: readonly string[];
+  /** Allow planted-bomb objectives during this mode's live match (spawn groups 0 attack, 1 defend). */
+  readonly bombs?: boolean;
   /** Its knobs and their defaults (`SimOptions.modeOptions` go over these; `setup` gets both). */
   readonly options?: ModeOptions;
   /**

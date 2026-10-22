@@ -3,6 +3,7 @@ import { rect, type MapBuilder } from "./builder";
 import { doghouseDetails } from "./doghouse-details";
 import { doghouseClutter } from "./doghouse-clutter";
 import { doghouseTerrain } from "./doghouse-terrain";
+import { TILE_FLAG } from "../sim/map-types";
 
 export function doghouseArena(b: MapBuilder, shift: number): void {
   const box = (x: number, y: number, w: number, h: number) => rect(x, y + shift, w, h);
@@ -33,4 +34,13 @@ export function doghouseArena(b: MapBuilder, shift: number): void {
   zone("callout", 31.5, 36.5, 0, { name: "Doghouse arena", w: 57, h: 37 });
   doghouseClutter(b, shift);
   doghouseTerrain(b, shift);
+  // A clear loading apron on the defenders' half: the objective has three open approaches.
+  b.paint(box(45, 33, 7, 7), "concrete");
+  b.flag(box(45, 33, 7, 7), TILE_FLAG.Bay);
+  // Weathered apron paint forms a large A, readable from the overhead camera.
+  for (const [row, pattern] of ["010", "101", "111", "101", "101"].entries()) {
+    for (let col = 0; col < 3; col++) if (pattern[col] === "1") b.flag(box(47 + col, 34 + row, 1, 1), TILE_FLAG.Paint);
+  }
+  prop("sign", 51.7, 32.7, { label: "A", rot: Math.PI / 2, scale: 1.1 });
+  zone("site", 48.5, 36.5, 0, { name: "A", w: 7, h: 7 });
 }

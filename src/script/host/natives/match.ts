@@ -10,7 +10,7 @@ import { resetForRound } from "../../../sim/round-reset";
  * event: sim/events-scripts.ts).
  */
 import { ITEMS } from "../../../sim/content";
-import { withoutEnvRules } from "../../../sim/environment";
+import { setTimeOfDay, withoutEnvRules } from "../../../sim/environment";
 import { cleanRules } from "../../../sim/rules-check";
 import type { ItemTuning } from "../../../sim/scripts/types";
 import { DEFAULT_RULES, type SimRules } from "../../../sim/state";
@@ -56,6 +56,8 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
       switch (field) {
         case "mode":
           return st.mode.id;
+        case "hour":
+          return st.env?.hour;
         case "teams":
           return JSON.stringify(st.teams.map((t, index) => ({ index, id: t.def, name: teamDef(st, index).name, score: t.score })));
         case "round":
@@ -75,6 +77,11 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
       const st = c.state;
       const team = finite(a) && Number.isInteger(a) && a >= -1 && a < st.teams.length ? a : null;
       switch (op) {
+        case "timeOfDay":
+          hs.must("Changing the time of day");
+          if (!finite(a) || (b !== undefined && !finite(b))) return false;
+          setTimeOfDay(st, a, typeof b === "number" ? b : undefined);
+          return true;
         case "score":
           return team !== null && team >= 0 ? st.teams[team]!.score : 0;
         case "enemies":

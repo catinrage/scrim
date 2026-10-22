@@ -1,28 +1,35 @@
 # Doghouse
 
-Two teams. New players start with a knife in one of 96 isolated three-tile lanes: spawn → item → yellow teleport
+Two teams. New players start with a knife and a sidearm (Raiders: Glock-18; Task Force: USP-S) in one of 96 isolated three-tile lanes: spawn → item → yellow teleport
 pad. Take the middle tile's item with E or by walking over it, then step onto the last tile to enter the arena.
-Picking up the item alone leaves you in the lane. Equipment-only draws also grant a combat weapon.
-Fighting starts once everyone is armed. The last team alive wins. Fog of war is off.
+Picking up the item alone leaves you in the lane. Equipment draws grant only that equipment; there are no hidden weapon grants.
+Fighting starts once everyone has deployed. The last team alive wins, or Raiders can win by detonating the bomb.
+Each round chooses a new time of day, from daylight through dusk and night. Fog of war is off.
+
+The marked C4 cell belongs to Raiders; one Raider receives it every round. Take the bomb, enter the arena, select
+slot 8 and hold Fire for 3.2 seconds inside the yellow site A apron on the defenders' half. The fuse runs for 40
+seconds. Task Force can win by holding E at the bomb for 10 seconds (5 with a defuse kit). A planted bomb keeps
+running after the last Raider dies and overrides the normal round timeout. Detonation always awards Raiders the
+round, including when the blast kills both teams. Bots use the same plant and defuse actions. Bombs reset each round.
 
 The four-second round break stays in the game, with the winning team's name over the arena and a countdown,
 without a results card or MVP screen. Survivors can move, collect
 dropped weapons and exchange gear with E/G. Firing and damage stop until the next fight. Your loadout at the end
-of the break, including ammunition, carries into the next round. Dead players return with a knife and a new draw.
+of the break, including ammunition, carries into the next round. Dead players return with a knife, sidearm and a new draw.
 
-Dead players spectate living players: mouse buttons cycle players, Space switches to free camera. No mid-round
+Dead players spectate living players: mouse buttons cycle players, Space switches to free camera, which has its own four-arrow navigation cursor. No mid-round
 respawns. Joining or changing teams during a fight adds you to that team's roster as dead, without counting a
 death, and opens its dead-player spectator view. You enter the next round automatically. A lone side can explore
 while waiting for an opponent.
 
 If you kept weapons, walk onto the yellow pad to enter with them, or press E nearby to swap for the cell's draw.
-An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena, receiving their
-draw if they have no weapon. A fight lasting two minutes is a draw.
+An idle survivor keeps their loadout. After 12 seconds, anyone still choosing enters the arena with exactly what
+they carry. Teleporting never grants an uncollected item or a random gun. A fight lasting two minutes is a draw
+unless a planted bomb is still running.
 
-The draw covers 96 of the 113 loose items available to this mode: every grenade, armour, equipment, deployable,
-consumable, heavy weapon, sidearm and melee weapon, plus 14 primary weapons rotated each round. That includes
-the piloted drone, five escort drone kits, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools and objective items that
-cannot lie loose are excluded. Each round's 96 draws are unique. Bots seek better dropped
+There are 95 weapon/equipment draws plus the C4 cell: grenades, armour, equipment, deployables,
+consumables, heavy weapons, sidearms, melee weapons and primary weapons rotated each round. That includes
+the piloted drone, five escort drone kits, eleven armour types, the RPG, laser rifle and Arcana gear. Construction tools are excluded. Each round's 96 draws are unique. Bots seek better dropped
 weapons within eight metres when safe, requiring at least a quarter magazine or its equivalent in reserve,
 a clear route, and a real improvement in that inventory slot. Enemies and recent sightings, sounds or damage
 interrupt the search. They also use this behaviour to choose cell draws and loot during the round break.
