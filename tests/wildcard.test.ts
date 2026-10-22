@@ -14,13 +14,14 @@ import { ITEMS } from "../src/sim/content";
 import { regionsOf, regionProblems } from "../src/sim/map-regions";
 import { parseMap } from "../src/sim/map-parser";
 import { playReplay, ReplayRecorder, type ReplayRecipe } from "../src/sim/replay";
-import { matchOf } from "../src/sim/teams/match";
+import { roundsOf } from "../src/sim/rounds/state";
 import { respawnDelayOf } from "../src/sim/teams/modes";
 import { isFrozen } from "../src/sim/teams/modes";
 import { cmd } from "./sim-fixtures";
+import { kill } from "./strike-fixtures";
 import { hostedMatch, run, source, NONE, type Hosted } from "./script-host-fixtures";
 
-const RECIPE: ReplayRecipe = { mode: "wildcard", map: "wildcard", seed: 241, bots: [8, 8], options: { rules: { botsAi: false }, modeOptions: { intermission: .25 } } };
+const RECIPE: ReplayRecipe = { mode: "wildcard", map: "wildcard", seed: 241, bots: [8, 8], options: { rules: { botsAi: false }, modeOptions: { overTime: .25 } } };
 const hosts: Hosted[] = [];
 afterEach(() => { for (const h of hosts.splice(0)) h.host.close(); });
 const bag = (h: Hosted) => h.sim.state.scripts!.bags.wildcard!;
@@ -77,7 +78,8 @@ describe("Wildcard", () => {
     const positions = h.sim.state.soldiers.map(p => `${p.x},${p.y}`); expect(new Set(positions).size).toBe(16);
     for (const p of h.sim.state.soldiers) expectKit(p, c);
     const who = h.sim.state.soldiers[0]!; h.host.runCommand("test.hurt", [String(who.id)]); expect(who.hp).toBe(c.hp);
-    live(h); expect(h.sim.rules).toMatchObject({ fogOfWar: false, infiniteAmmo: true, noReloads: false, joinInProgress: false });
+    live(h); expect(h.sim.rules).toMatchObject({ fogOfWar: false, infiniteAmmo: true, noReloads: false });
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "live", round: 1 });
   });
 
   test("the shuffle bag plays every game before repeating, including across bag boundaries", async () => {
@@ -87,13 +89,24 @@ describe("Wildcard", () => {
     const last = data(h).card; next(h); expect(data(h).card).not.toBe(last);
   });
 
+  test("the mode is a game of rounds built on Elimination: its countdown holds the freeze, and nobody respawns without the script either", async () => {
+    const h = await make();
+    run(h.sim, 64 * 3); expect(roundsOf(h.sim.state)?.phase).toBe("freeze"); expect(data(h).phase).toBe("prepare");
+    live(h); expect(roundsOf(h.sim.state)?.phase).toBe("live");
+    h.host.close();
+    const dead = h.sim.state.soldiers.find(p => p.team === 1)!;
+    kill(h.sim, dead);
+    run(h.sim, 64 * 10); expect(dead.alive).toBe(false); expect(respawnDelayOf(h.sim, dead)).toBeNull();
+  });
+
   test("team elimination scores once, dead players spectate and the next round replaces all old gear", async () => {
     const h = await make(); live(h);
     const old = h.sim.state.soldiers[0]!;
     h.host.runCommand("test.kill", ["1"]); run(h.sim, 1);
-    expect(matchOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0 }); expect(data(h)["wins:0"]).toBe(1); expect(isFrozen(h.sim)).toBe(false);
+    expect(roundsOf(h.sim.state)).toMatchObject({ phase: "over", winner: 0, reason: "eliminated" }); expect(h.sim.state.teams[0]!.score).toBe(1); expect(isFrozen(h.sim)).toBe(false);
+    expect(data(h).phase).toBe("over");
     const dead = h.sim.state.soldiers.find(p => p.team === 1)!; expect(dead.alive).toBe(false); expect(respawnDelayOf(h.sim, dead)).toBeNull();
-    run(h.sim, 20); expect(data(h).round).toBe(2); expect(h.sim.state.soldiers.every(p => p.alive)).toBe(true);
+    run(h.sim, 20); expect(roundsOf(h.sim.state)?.round).toBe(2); expect(h.sim.state.soldiers.every(p => p.alive)).toBe(true);
     const c = CARDS.find(c => c.id === data(h).card)!; expectKit(old, c); expect(old.hp).toBe(c.hp); expect(errors(h)).toEqual([]);
   });
 
@@ -142,7 +155,7 @@ describe("Wildcard", () => {
     const h = await make({ ...RECIPE, bots: [1, 1] }), recorder = new ReplayRecorder(h.sim, { ...RECIPE, bots: [1, 1] });
     const step = (n: number) => { for (let i = 0; i < n; i++) { h.sim.step(NONE); recorder.record(NONE); } };
     step(272); h.host.runCommand("test.kill", ["0"]); h.host.runCommand("test.kill", ["1"]); step(1);
-    expect(matchOf(h.sim.state)?.winner).toBe(-1); step(300);
+    expect(roundsOf(h.sim.state)?.winner).toBe(-1); step(300);
     const replay = recorder.replay();
     expect(playReplay(replay, mapById, undefined, await ScriptHost.resolver(replay.scripts!))).toMatchObject({ ok: true, final: replay.final }); expect(errors(h)).toEqual([]);
   });
@@ -155,7 +168,7 @@ describe("Wildcard", () => {
     expect(h.sim.dispatch({ type: "teleport", id: survivor.id, x: center.x, y: center.y })).toBe(true);
     const rings: number[] = [], off = h.sim.events.on("scriptMedia", e => { if (e.kind === "effect" && e.id === "ring") rings.push(e.scale); });
     for (let n = 0; n < 64 * 30 && data(h).phase === "overtime"; n++) h.sim.step(NONE);
-    off(); expect(data(h).phase).toBe("over"); expect(matchOf(h.sim.state)?.winner).toBe(survivor.team);
+    off(); expect(data(h).phase).toBe("over"); expect(roundsOf(h.sim.state)?.winner).toBe(survivor.team);
     expect(rings.length).toBeGreaterThan(0); expect(rings.every(r => r <= 4)).toBe(true); expect(errors(h)).toEqual([]);
   });
 

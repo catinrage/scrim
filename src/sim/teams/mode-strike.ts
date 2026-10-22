@@ -1,5 +1,6 @@
 /**
- * Strike (docs/plan M6): a bomb-defusal game's spine — five attackers (the
+ * Strike (docs/plan M6): a bomb-defusal game's spine, a child of the base game
+ * of rounds (sim/rounds/: Elimination's round machine) — five attackers (the
  * Raiders) against five defenders (the Task Force) in rounds with no respawn,
  * the sides swapping at the half, money earned by kills and rounds and spent
  * in a buy zone. Its rules are sim/strike/ (the round machine, the reset,
@@ -34,7 +35,7 @@ import { STRIKE_KITS, STRIKE_OPTIONS, STRIKE_PRACTICE_OPTIONS, STRIKE_TEAMS } fr
 import { spawnInTurn, spawnSpot } from "../respawn";
 import { buy, refund } from "../strike/buy";
 import { payKill } from "../strike/economy";
-import { joinStrike, startStrike, tickStrike } from "../strike/round";
+import { joinStrike, startStrike, STRIKE_ROUNDS, tickStrike } from "../strike/round";
 import { STRIKE_RETUNES } from "./retunes";
 import { strikeFor } from "../strike/secrets";
 import { STRIKE_BRAIN_ID } from "../strike/bot-types";
@@ -77,6 +78,10 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     onDeath: (ctx, victim, info) => flingGun(ctx, victim, info),
     frozen: (_ctx, st) => st.phase === STRIKE_PHASE.End,
     tick: (ctx, st) => tickStrike(ctx, st),
+    // A game of rounds (sim/rounds/): its machine turns by what Strike adds to it. (Read when asked, as the closures are.)
+    get rounds() {
+      return STRIKE_ROUNDS;
+    },
     // In the freeze the bots stand: there is nowhere to go and nothing to shoot.
     thinks: (_ctx, _s, st) => st.phase !== STRIKE_PHASE.Freeze,
     // They play the bomb (sim/strike/bot-brain.ts); something summoned keeps its own mind.

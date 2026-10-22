@@ -1,14 +1,14 @@
 /**
  * The hook points of the match's course, the shop, what is heard and where soldiers stand (M10 SC2; sim/hooks/
  * match.ts, economy.ts, sound.ts, zones.ts, step.ts), and a script ending and starting Strike's rounds
- * (sim/strike/round-control.ts).
+ * (sim/rounds/control.ts).
  */
 import { describe, expect, test } from "bun:test";
 import { BUY_REFUSED } from "../src/sim/hooks/economy";
 import { makeNoise } from "../src/sim/noise";
 import { Sim } from "../src/sim/sim";
 import { buy } from "../src/sim/strike/buy";
-import { finishRound, nextRound, startRound } from "../src/sim/strike/round-control";
+import { finishRound, nextRound, startRound } from "../src/sim/rounds/control";
 import { STRIKE_PHASE } from "../src/sim/strike/types";
 import { matchOf } from "../src/sim/teams/match";
 import { applyDamage } from "../src/sim/damage/damage";

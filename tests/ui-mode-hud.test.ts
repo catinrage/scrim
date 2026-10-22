@@ -65,6 +65,7 @@ describe("the mode HUDs' model", () => {
       { id: "sandbox", name: "Sandbox" },
       { id: "tdm", name: "Team Deathmatch" },
       { id: "dm", name: "Deathmatch" },
+      { id: "elimination", name: "Elimination" },
       { id: "heist", name: "Heist" },
       { id: "strike", name: "Strike" },
       { id: "strike-practice", name: "Strike: Practice" },

@@ -343,6 +343,8 @@ const HANDLERS: Handlers = {
   bomb: silent,
   // A round's world reset is no sound of its own (the freeze's sting is the mode's: `strike`).
   roundReset: silent,
+  // A game of rounds moved on (Elimination: sim/rounds/): its HUD says it.
+  round: silent,
   // Beacon's light moved on, or its ring changed hands (sim/beacon/): the lantern catching and dying, the light's stings (audio/cues-beacon.ts).
   beacon: beaconCues,
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.

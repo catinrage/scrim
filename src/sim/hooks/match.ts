@@ -1,11 +1,11 @@
 /**
  * The match's course (M10 SC2).
  *
- * - **roundPhase** — a round's phase about to change (Strike's round machine, sim/strike/round.ts: freeze → live,
+ * - **roundPhase** — a round's phase about to change (the round machine of any game of rounds, sim/rounds/machine.ts: freeze → live,
  *   live → over, over → the next freeze or the end). Into "over", change who won it (`winner`, a team in play) and
  *   why (`reason`); cancel and the phase stays as it is — the freeze holds, the round plays on, the end of the round
  *   lasts — and the hooks are asked again the next tick it would change (a script that holds a phase says when to let
- *   it go). A script ends or starts a round itself through sim/strike/round-control.ts, which these hooks hear too.
+ *   it go). A script ends or starts a round itself through sim/rounds/control.ts, which these hooks hear too.
  * - **matchEnd** — the match about to end (a mode of a score or a time: sim/teams/match.ts; Strike's; Nightfall's):
  *   change the `winner` (a team in play, -1: a draw); cancel and **play goes on** — asked again whenever the mode
  *   would end it (each tick past a limit, each round past the last): a script that keeps playing says when to stop.

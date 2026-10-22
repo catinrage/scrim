@@ -51,7 +51,9 @@ import { WILDCARD_MODE } from "./mode-wildcard";
 import { BEACON } from "./mode-beacon";
 import { NIGHTFALL } from "./mode-nightfall";
 import { CTF } from "./mode-ctf";
+import { ELIMINATION } from "./mode-elimination";
 import type { KnownSoldier } from "../known";
+import type { RoundSpec, RoundsState } from "../rounds/types";
 import { matchOf } from "./match";
 
 /** Plain JSON: what a mode keeps in the state. */
@@ -237,6 +239,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
   readonly fixedWatch?: true;
   /** A script controls the entire NPC roster; ignore menu/recipe bot counts. */
   readonly scriptedRoster?: boolean;
+  // appended (a game of rounds: sim/rounds/ — Elimination, and its children Strike and Wildcard)
+  /**
+   * It is a game of rounds (its state a `RoundsState`): how its round machine turns (sim/rounds/machine.ts) — what a
+   * script's round controls move on (sim/rounds/control.ts). Absent: it plays no rounds.
+   */
+  readonly rounds?: RoundSpec<S & RoundsState>;
 
 }
 
@@ -259,7 +267,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [ELIMINATION.id]: ELIMINATION, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE });
   return registry;
 }
 

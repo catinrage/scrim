@@ -23,3 +23,6 @@ export const STRIKE_RETUNES = {
   freeMoney: "round",
   buyAnywhere: "round",
 } as const;
+
+/** A game of rounds' (sim/rounds/machine.ts: Elimination, Wildcard): every knob is taken as the next round begins. */
+export const ROUNDS_RETUNES = { scoreLimit: "round", rounds: "round", freezeTime: "round", roundTime: "round", overTime: "round" } as const;

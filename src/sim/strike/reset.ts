@@ -20,7 +20,6 @@
  */
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { applyStatus, endStatus } from "../damage/status";
 import { restartHistory } from "../history";
 import { bestItem, itemOf, NO_ITEM, onBelt } from "../items/inventory";
 import { resetLoadout, restHands } from "../loadout";
@@ -30,27 +29,10 @@ import { guardAtSpawn } from "../spawn-guard";
 import { askSpawned } from "../hooks/life";
 import { createBotBrain, type Soldier } from "../state";
 import { loadoutFor, spawnFor } from "../teams/modes";
-import { TICK_DT } from "../types";
-import { STRIKE_PHASE, type StrikeState } from "./types";
+import { standBy } from "../rounds/standby";
+import type { StrikeState } from "./types";
 
-/** The status everyone bears through a round's freeze (content/statuses.ts). */
-export const STANDBY = "standby";
-
-/**
- * Soldier `s` stands by until the freeze ends (nothing outside one, or with no time left of it). The status runs out
- * by itself on the tick the round goes live — one tick after its hold does (sim/damage/status-phase.ts) —, so a
- * client that predicts its own soldier lets it go on the very tick the server does.
- */
-export function standBy(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier): void {
-  if (st.phase !== STRIKE_PHASE.Freeze || !s.alive) return;
-  const hold = st.phaseEnds - ctx.state.time - TICK_DT;
-  if (hold > 0) applyStatus(ctx, s, STANDBY, 1, { source: "world", by: -1, hold });
-}
-
-/** The freeze is over: whoever still stands by is let go. */
-export function standUp(ctx: SimContext): void {
-  for (const s of ctx.state.soldiers) endStatus(ctx, s, STANDBY, "faded");
-}
+export { STANDBY, standBy, standUp } from "../rounds/standby";
 
 /** What a survivor carries into the next round: every gun full again, what was used up gone, nothing hot or spinning. */
 function rearm(ctx: SimContext, s: Soldier): void {

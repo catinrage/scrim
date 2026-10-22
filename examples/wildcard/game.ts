@@ -1,4 +1,8 @@
-/** Wildcard: a shuffle-bag of team elimination games, wholly server scripted. */
+/**
+ * Wildcard: a shuffle-bag of team elimination games on the Wildcard mode, a game of rounds built on Elimination. The
+ * mode owns the rounds (no respawn inside one; everyone back for the next; the last team standing wins); this script
+ * deals each round's game, holds the freeze for its countdown and ends rounds its own clock and overtime run out on.
+ */
 import { audio, centerPrint, command, defineRule, dice, effects, every, hook, items, match, math, on, player, players, rules, say, screen, store, tick, timer, world, type Player } from "scrim";
 import { CARDS, type Card } from "./catalogue";
 import { botDirector, botControl } from "./bots";
@@ -21,12 +25,12 @@ const kits = new Map(CARDS.map(c => {
 const kit = (c: Card) => kits.get(c.id) ?? c.kit;
 export const roster = () => players.all().filter(p => !p.isSummon);
 const phase = () => String(store.get("phase") ?? "prepare");
-const round = () => Number(store.get("round") ?? 0);
+const round = () => match.round;
 const card = (): Card => CARDS.find(c => c.id === store.get("card")) ?? CARDS[0]!;
 const entered = (p: Player) => p.data.get("round") === round() && p.data.get("waiting") !== true;
 const living = () => roster().filter(p => p.alive && entered(p));
 const fighting = () => phase() === "live" || phase() === "overtime";
-const wins = (team: number) => Number(store.get(`wins:${team}`) ?? 0);
+const wins = (team: number) => match.score(team);
 const teamName = (team: number) => match.teams().find(t => t.index === team)?.name ?? "Team";
 
 function select(): Card {
@@ -69,39 +73,46 @@ function publish(): void {
   });
 }
 
+/** A round's freeze began (the mode reset the world and brought everyone back): deal its game and seat everyone. */
 function begin(): void {
-  match.cleanArena();
   const c = select();
-  store.set("card", c.id); store.set("round", round() + 1); store.set("phase", "prepare");
+  store.set("card", c.id); store.set("phase", "prepare");
   store.set("deadline", tick() + Math.round(ready.value * 64)); store.set("countdown", -1);
-  rules.set("joinInProgress", true); match.setTimeOfDay(c.hour, .4);
+  match.setTimeOfDay(c.hour, .4);
   for (const p of roster()) { p.data.set("round", 0); p.data.set("steer", undefined); }
   for (const p of roster().filter(p => p.alive)) seat(p);
   say(`Round ${round()}: ${c.name} at ${c.arena}. ${c.detail}`);
   publish();
 }
 
+/** The countdown is over: the mode's round goes live (the freeze is held for it until now). */
 function start(): void {
   store.set("phase", "live"); store.set("deadline", tick() + Math.round(card().seconds * duration.value * 64));
-  rules.set("joinInProgress", false);
+  match.startRound();
   for (const p of living()) { p.unfreeze(); p.protection = 0; audio.play("toggle", { x: p.x, y: p.y, to: p.id, volume: .45 }); }
   centerPrint(`${card().name} · FIGHT`); publish();
 }
 
-function finish(winner: number): void {
+/** End the live round (the mode counts it): `winner` takes it, -1 draws it. A round in its freeze goes live first. */
+function finish(winner: number, why: string): void {
+  if (match.phase === "freeze") { store.set("phase", "live"); match.startRound(); }
+  match.endRound(winner, why);
+}
+
+/** The mode ended the round (a team eliminated, both at once, or this script's word): show the result. */
+function over(winner: number): void {
   if (phase() === "over") return;
   store.set("phase", "over");
-  if (winner >= 0) store.set(`wins:${winner}`, wins(winner) + 1);
   const result = winner < 0 ? "Round drawn" : `${teamName(winner)} win`;
   store.set("result", result); say(`${result} · ${wins(0)}:${wins(1)}`);
   for (const p of roster()) p.unfreeze();
-  match.end(winner); publish();
+  publish();
 }
 
 for (const [key, value] of Object.entries({ infiniteAmmo: true, noReloads: false, friendlyFire: false, building: false, armour: false,
-  fogOfWar: false, spectate: 0, freeCamera: true, playAfterEnd: true, botsScavenge: false, vehicles: false, tools: false, regen: false })) rules.set(key, value);
-hook("beforeMatchEnd", p => p.reason === "script" ? undefined : null);
-hook("beforeRespawnDelay", () => ({ delay: -1 }));
+  fogOfWar: false, spectate: 0, freeCamera: true, botsScavenge: false, vehicles: false, tools: false, regen: false })) rules.set(key, value);
+// The freeze lasts until the countdown says go (`start`); the dead stay down until the next round by the mode's own rule.
+hook("beforeRoundPhase", p => p.from === "freeze" && phase() !== "live" ? null : undefined);
 hook("beforeSpawnFinalize", () => ({ kit: kit(card()), protection: 0 }));
 hook("beforeFire", p => !fighting() || !player(p.soldierId) || !entered(player(p.soldierId)!) ? null : undefined);
 hook("beforeDamage", e => {
@@ -118,14 +129,14 @@ command("wc.next", (who, [id]) => {
   if (!CARDS.some(c => c.id === id)) return `Games: ${CARDS.map(c => c.id).join(", ")}`;
   store.set("next", id); return `Next game: ${CARDS.find(c => c.id === id)!.name}`;
 }, "Queue the next Wildcard game by id (operator only).");
-command("wc.skip", who => { if (who) return "This command is for the server operator (rcon)."; finish(-1); }, "Draw this round and deal the next game (operator only).");
+command("wc.skip", who => { if (who) return "This command is for the server operator (rcon)."; if (phase() !== "over") finish(-1, "skipped"); }, "Draw this round and deal the next game (operator only).");
 command("!wildcard", who => who?.tell(`Wildcard · 8v8 elimination. Fresh kit every round, no respawns. ${card().detail}`), "Read this round's rules.");
 on("spawn", e => {
   const p = player(e.soldierId); if (!p || p.isSummon || entered(p)) return;
   if (fighting()) { p.data.set("waiting", true); p.freeze(); p.centerPrint("Wildcard · You play next round"); }
-  else if (phase() !== "over") seat(p);
+  else if (phase() !== "over") { seat(p); publish(); }
 });
-on("mode", e => { if (e.what === "start") begin(); });
+on("round", e => { if (e.what === "freeze") begin(); else if (e.what === "won") over(e.team); });
 
 timer("director", () => {
   if (phase() === "over") return;
@@ -158,17 +169,13 @@ timer("director", () => {
       for (const p of alive) if ((p.x - arena.x) * (p.x - arena.x) + (p.y - arena.y) * (p.y - arena.y) > radius * radius) p.damage(5, -1, "shock");
       if (age >= 30) {
         const count = [0, 1].map(t => alive.filter(p => p.team === t).length);
-        finish(count[0] === count[1] ? -1 : count[0]! > count[1]! ? 0 : 1); return;
+        finish(count[0] === count[1] ? -1 : count[0]! > count[1]! ? 0 : 1, "overtime"); return;
       }
     }
   }
   publish();
 });
-// Settle elimination after the whole tick, so simultaneous explosions can draw.
-hook("afterStep", () => {
-  if (!fighting()) return;
-  const teams = new Set(living().map(p => p.team));
-  if (teams.size < 2) finish(teams.size ? [...teams][0]! : -1);
-});
+// (Elimination is the mode's: it judges a round once the tick is whole, so simultaneous explosions draw.)
 every(.25, "director");
+match.cleanArena();
 begin();
