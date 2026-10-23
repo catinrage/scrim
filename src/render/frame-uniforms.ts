@@ -5,13 +5,18 @@
  * Append new fields at the END of the layout only.
  */
 import type { FrameView } from "./frame";
+import { CASTER_BIN_SLOTS, CASTER_BINS, CASTER_GRID_H, CASTER_GRID_W, CASTER_NONE, casterGrid, packCasterBins } from "./caster-bins";
 import { meltBase } from "./melt-layout";
 
 export const MAX_LIGHTS = 16;
 export const MAX_SHOCKS = 8;
 /** Smoke clouds the eye's row reads: as many as the sim keeps (sim/blast.ts MAX_SMOKES), so fog and bots agree. */
 export const MAX_SMOKES = 16;
-export const MAX_CASTERS = 16;
+/**
+ * Sun-shadow casters the frame carries (palms, barrels, poles: every one whose shadow can fall in the view, a
+ * spectator's widest included); a shaded point reads only the few its cell of the view lists (render/caster-bins.ts).
+ */
+export const MAX_CASTERS = 127;
 /** Damage arcs on the screen edge at once (effects track). */
 export const MAX_ARCS = 4;
 /** Holes carved through smoke clouds the frame carries (feedback round): the newest, over all clouds. */
@@ -39,7 +44,9 @@ export const LINE_LIGHT = -4;
 export const EYE_SIGHT_LIMIT = 48;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS, CASTER_BINS } as const;
+/** Other numbers the GLSL block defines (the casters' grid: render/caster-bins.ts). */
+const DEFINES = { CASTER_GRID_W, CASTER_GRID_H, CASTER_NONE, CASTER_BIN_SLOTS } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /**
@@ -82,6 +89,8 @@ const LAYOUT = [
   ["uSmokeFloodB", "MAX_FLOOD_ROWS"], // smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number
   ["uMelt", null], // heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies
   ["uEyeView", null], // the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)
+  ["uCasterGrid", null], // the casters' grid over the view (render/caster-bins.ts): its corner xy, a cell's size xy (m)
+  ["uCasterBins", "CASTER_BINS"], // a cell's casters: three indices in uCasterA/B a float (a + 128 b + 16384 c), CASTER_NONE ending the list
 ] as const satisfies readonly (readonly [string, ArraySize | null])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -102,7 +111,7 @@ function offsets(): Record<FieldName, number> {
 export const UBO_OFFSET: Readonly<Record<FieldName, number>> = offsets();
 export const UBO_FLOATS = LAYOUT.reduce((n, [, size]) => n + vec4Count(size) * 4, 0);
 
-export const FRAME_BLOCK_GLSL = `${Object.entries(ARRAY_SIZES)
+export const FRAME_BLOCK_GLSL = `${Object.entries({ ...ARRAY_SIZES, ...DEFINES })
   .map(([define, n]) => `#define ${define} ${n}`)
   .join("\n")}
 layout(std140) uniform Frame {
@@ -179,6 +188,9 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([c.x, c.y, c.top, c.radius], o.uCasterA + i * 4);
     d.set([c.kind, c.seed, c.crown, c.sway], o.uCasterB + i * 4);
   }
+  const grid = casterGrid(cam, aspect);
+  d.set(grid, o.uCasterGrid);
+  packCasterBins(d, o.uCasterBins, casterList, casters, grid, sky.sunDir, sky.sunSoftness);
   const arcs = view.post.arcs ?? [];
   for (let i = 0; i < Math.min(arcs.length, MAX_ARCS); i++) d.set([arcs[i]!.angle, arcs[i]!.amount, 0, 0], o.uArcs + i * 4);
   let carves = 0;
