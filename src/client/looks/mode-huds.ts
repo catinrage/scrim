@@ -332,8 +332,15 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // falling shard on Meridian. The round bar is Elimination's; the heroes' own instruments are client/systems/shardfall.
   shardfall: {
     id: "shardfall", bots: [4, 5], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall"),
-    menu: { title: "Shardfall", blurb: "Ten heroes, each a kit of their own. Buy between rounds, fight over the shard when it falls.", backdrop: "yard-square", facts: ["5 v 5 heroes", "Abilities · items", "First to 7"] },
+    menu: { title: "Shardfall", blurb: "Ten heroes, each a kit of their own. Buy between rounds, fight over the shard when it falls.", backdrop: "yard-square", facts: ["5 v 5 heroes", "Abilities · items", "First to 7"],
+      variants: [
+        { id: "match", name: "Match · 5 v 5 · first to 7" },
+        { id: "demo", name: "Demo · any hero, bots on call, no cooldowns", mode: "shardfall-demo" },
+      ],
+    },
   },
+  // Its demo: a mode of its own (the script's panel; listed here so a page can open it), not in the menu's games.
+  "shardfall-demo": { id: "shardfall-demo", bots: [0, 0], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall · Demo") },
 
 };
 

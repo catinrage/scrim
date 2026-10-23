@@ -5,5 +5,7 @@ export const CUSTOM_GAMES: Readonly<Record<string, readonly ScriptSource[]>> = {
   deadwatch: [{ id: "deadwatch", file: "deadwatch.js", code: DEADWATCH_SCRIPT }],
   wildcard: [{ id: "wildcard", file: "wildcard.js", code: WILDCARD_SCRIPT }],
   shardfall: [{ id: "shardfall", file: "shardfall.js", code: SHARDFALL_SCRIPT }],
+  // Its demo is the same game, told apart by the mode (sim/teams/mode-shardfall.ts).
+  "shardfall-demo": [{ id: "shardfall", file: "shardfall.js", code: SHARDFALL_SCRIPT }],
 };
 export const customGameScripts = (mode: string): readonly ScriptSource[] => CUSTOM_GAMES[mode] ?? [];

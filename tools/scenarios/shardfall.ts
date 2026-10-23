@@ -34,6 +34,16 @@ export const SHARDFALL_SCENARIOS: Scenarios = {
     await run(page, `__scrim.debugStep(1.2)`);
     await snap("bar");
   },
+  // The demo (its own mode): the pick with "Start now", the panel, and an ability's tooltip under the pointer.
+  "shardfall-demo": async (page, snap) => {
+    await run(page, `(() => { const g=__scrim.game;${op("sf.hero", "g.localId", '"mara"')};__scrim.debugStep(.5); })()`);
+    await snap("pick");
+    await run(page, `document.querySelector(".sf-skip")?.click();__scrim.debugStep(1.5)`);
+    const box = await page.evaluate(() => { const r = document.querySelector(".sf-tile:nth-child(2)")!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y);
+    await run(page, `__scrim.debugStep(.1)`);
+    await snap("panel");
+  },
   "shardfall-look": async (page, snap) => {
     await run(page, `__scrim.debugStep(1)`);
     await snap("select");

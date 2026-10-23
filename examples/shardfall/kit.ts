@@ -5,7 +5,7 @@
  */
 import { after, audio, input, match, type Player } from "scrim";
 import { heroById, shopItemById, type HeroDef, type ShopEffect } from "./catalogue";
-import { heroOf, kitOf, live, memOf, now, touch, type Kit } from "./state";
+import { cheat, heroOf, kitOf, live, memOf, now, touch, type Kit } from "./state";
 
 /** What a cast is given: its hero, and its holder's ability power and durations (× 1 and up, from items). */
 export interface Cast {
@@ -76,7 +76,8 @@ export const ultCost = (k: Kit): number => {
 export function cast(p: Player, slot: number, free = false): void {
   const k = kitOf(p), fns = casts.get(k.hero), c = castOf(p);
   if (!live() || !p.alive || !fns || !c) return;
-  if (free) { fns[slot]?.(p, c); return; }
+  // Free (the operator's), or the demo without cooldowns: the cast spends nothing.
+  if (free || cheat(p, "nocd")) { fns[slot]?.(p, c); return; }
   if (slot < 3 ? k.charges[slot]! <= 0 : k.ult < k.cost) {
     audio.play("dryfire", { x: p.x, y: p.y, to: p.id, volume: 0.5 });
     return;
@@ -185,9 +186,9 @@ export function shield(p: Player, points: number): void {
 
 // ------------------------------------------------------------------ the keys
 
-const KEYS = [["ability_q", "Ability: Q", "KeyQ"], ["ability_e", "Ability: E (signature)", "KeyE"], ["ability_f", "Ability: F", "KeyF"], ["ultimate", "Ultimate", "KeyX"]] as const;
+const KEYS = [["ability_q", "Ability: Q", "KeyQ"], ["ability_e", "Ability: E", "KeyE"], ["ability_f", "Ability: F", "KeyF"], ["ultimate", "Ultimate", "KeyX"]] as const;
 export function registerKeys(): void {
-  KEYS.forEach(([name, label, key], slot) => input.registerAction(name, { label, defaultKey: key, cooldown: 0.2, claim: true }, (who) => cast(who, slot)));
+  KEYS.forEach(([name, label, key], slot) => input.registerAction(name, { label, defaultKey: key, cooldown: 0.2, claim: true, listed: false }, (who) => cast(who, slot)));
 }
 
 /** Call `fn` in `seconds`, unless the round has ended by then. */

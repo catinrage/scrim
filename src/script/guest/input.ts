@@ -13,6 +13,11 @@ export interface ActionSpec {
    * nothing to do): its press is the action's alone. A player's own binding of the action, or of the key, still wins.
    */
   readonly claim?: boolean;
+  /**
+   * Listed in the game-actions panel, where a player can rebind it (default true). False: the game shows its keys
+   * itself (an ability bar): the panel leaves it out, and a binding a player once made of it there is dropped.
+   */
+  readonly listed?: boolean;
 }
 export const input = Object.freeze({
   registerAction(name: string, spec: ActionSpec, fn: (who: Player) => void): void {

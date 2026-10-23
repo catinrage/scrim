@@ -6,9 +6,9 @@
 import { command, type Player } from "scrim";
 import { SELL_BACK, SHOP_SLOTS, shopItemById } from "./catalogue";
 import { hasEffect, itemSum, retune, shield } from "./kit";
-import { foesNear, fx, kitOf, memOf, now, phase, sfx, touch } from "./state";
+import { demo, foesNear, fx, kitOf, memOf, now, phase, sfx, touch } from "./state";
 
-const shopping = (): boolean => phase() === "select" || phase() === "prepare";
+const shopping = (): boolean => demo || phase() === "select" || phase() === "prepare";
 
 export function buy(p: Player, id: string): string | void {
   const item = shopItemById(id), k = kitOf(p);

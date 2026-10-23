@@ -12,7 +12,7 @@ import { roundShield } from "./items";
 import { botHero, botShop } from "./bots";
 import { dawnBreaks, forgetClouds } from "./heroes-controllers";
 import { forgetSnares } from "./heroes-sentinels";
-import { enemies, fx, kitOf, memOf, now, phase, roster, sfx, touch, type Phase } from "./state";
+import { demo, demoFlags, enemies, fx, kitOf, memOf, now, phase, roster, sfx, touch, type Phase } from "./state";
 
 /** Team colours of the shard's light (the sandbox's sides: Raiders, Task Force). */
 const TEAM_COLOR = ["#ff7556", "#7eaaff"], GOLD = "#ffd36a";
@@ -78,7 +78,8 @@ export function begin(): void {
   store.set("result", "");
   store.set("shard", { s: "wait", at: 0, c: [0, 0], who: -1, x: zone!.x, y: zone!.y } as unknown as Json);
   for (const p of roster()) ready(p, !first);
-  setPhase(first ? "select" : "prepare", first ? T.select : T.prepare);
+  // The demo's pick waits for its people (then the round is live for good: demo.ts).
+  setPhase(first ? "select" : "prepare", demo ? 3600 : first ? T.select : T.prepare);
   if (!first) for (const p of roster()) if (p.isBot) botShop(p);
 }
 
@@ -99,13 +100,14 @@ export function ready(p: Player, ult: boolean): void {
 
 /** The prepare is over: the round is live. */
 function start(): void {
-  setPhase("live", T.round);
+  setPhase("live", demo ? 3600 * 24 : T.round);
   const s = shard();
-  s.at = now() + T.shardAt;
+  // In the demo the shard falls when its panel calls it.
+  s.at = demo ? Number.MAX_SAFE_INTEGER : now() + T.shardAt;
   store.set("shard", s as unknown as Json);
   if (match.phase === "freeze") match.startRound();
   for (const p of roster()) p.unfreeze();
-  centerPrint(`Round ${match.round} · the shard falls in ${T.shardAt} s`);
+  centerPrint(demo ? "Demo · the panel on the right calls bots, the shard and the rest" : `Round ${match.round} · the shard falls in ${T.shardAt} s`);
 }
 
 /** The mode ended the round (a team down, or the script's word): the result, and the pay next round. */
@@ -119,6 +121,11 @@ export function over(winner: number, why = ""): void {
   for (const p of roster()) p.unfreeze();
 }
 function finish(winner: number, why: string): void {
+  if (demo) {
+    centerPrint(`${teamName(winner)} · ${why}`);
+    store.set("shard", { s: "wait", at: Number.MAX_SAFE_INTEGER, c: [0, 0], who: -1, x: zone!.x, y: zone!.y } as unknown as Json);
+    return;
+  }
   if (match.phase === "freeze") match.startRound();
   match.endRound(winner, why);
 }
@@ -134,6 +141,7 @@ function pickFor(p: Player, pick: (p: Player, id: string) => string | void): voi
 export function step(pick: (p: Player, id: string) => string | void): void {
   const ph = phase();
   if (ph === "select" || ph === "prepare") {
+    if (demo && ph === "select" && roster().some((p) => !p.isBot) && roster().every((p) => p.isBot || kitOf(p).hero)) store.set("ends", now());
     if (ph === "select") for (const p of roster()) if (p.isBot && !kitOf(p).hero && (now() > ends() - 2 || ((tick() + p.id * 37) % 160 < 16))) pickFor(p, pick);
     if (now() < ends()) return;
     for (const p of roster()) pickFor(p, pick);
@@ -143,11 +151,17 @@ export function step(pick: (p: Player, id: string) => string | void): void {
   }
   if (ph !== "live") return;
   runShard();
-  if (phase() === "live" && now() >= ends()) {
+  if (!demo && phase() === "live" && now() >= ends()) {
     const s = shard(), alive = [0, 1].map((t) => roster().filter((p) => p.alive && p.team === t).length);
     const winner = s.c[0] !== s.c[1] ? (s.c[0] > s.c[1] ? 0 : 1) : alive[0] !== alive[1] ? (alive[0]! > alive[1]! ? 0 : 1) : -1;
     finish(winner, s.c[0] !== s.c[1] ? "more of the shard charged" : "time");
   }
+}
+
+/** The demo's call: the shard falls (again) in a few seconds, its charge cleared. */
+export function dropShard(): void {
+  if (!zone) return;
+  store.set("shard", { s: "wait", at: now() + T.shardWarning + 0.5, c: [0, 0], who: -1, x: zone.x, y: zone.y } as unknown as Json);
 }
 
 function runShard(): void {
@@ -200,5 +214,5 @@ function runShard(): void {
 export function publish(): void {
   const s = shard();
   store.set("sf", { phase: phase(), ends: ends(), round: match.round, result: String(store.get("result") ?? ""),
-    shard: s ? { s: s.s, at: s.at, c0: s.c[0], c1: s.c[1], who: s.who, x: s.x, y: s.y } : null } as unknown as Json);
+    shard: s ? { s: s.s, at: s.at, c0: s.c[0], c1: s.c[1], who: s.who, x: s.x, y: s.y } : null, ...(demo ? { demo: demoFlags() } : {}) } as unknown as Json);
 }

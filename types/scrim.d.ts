@@ -60,7 +60,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.14.0";
+  export const API_VERSION = "1.15.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1260,6 +1260,11 @@ declare module "scrim" {
        * nothing to do): its press is the action's alone. A player's own binding of the action, or of the key, still wins.
        */
       readonly claim?: boolean;
+      /**
+       * Listed in the game-actions panel, where a player can rebind it (default true). False: the game shows its keys
+       * itself (an ability bar): the panel leaves it out, and a binding a player once made of it there is dropped.
+       */
+      readonly listed?: boolean;
   }
   export const input: Readonly<{
       registerAction(name: string, spec: ActionSpec, fn: (who: Player) => void): void;

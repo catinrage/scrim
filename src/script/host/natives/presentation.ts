@@ -25,15 +25,15 @@ export function presentationNatives(hs:HostedScript):Record<string,NativeFn>{
       if(typeof name!=="string"||!widgetId(name)||name!==name.toLowerCase())throw Error("Invalid action name (use lower case)");
       const spec=JSON.parse(String(json));
       if(!spec||typeof spec.label!=="string"||!spec.label||spec.label.length>80)throw Error("Invalid action label");
-      const key=spec.defaultKey??"",cooldown=spec.cooldown??.25,claim=spec.claim??false;
-      if(spec.defaultKey===null||spec.cooldown===null||typeof claim!=="boolean"||claim&&!key)throw Error("Invalid action options");
+      const key=spec.defaultKey??"",cooldown=spec.cooldown??.25,claim=spec.claim??false,listed=spec.listed??true;
+      if(spec.defaultKey===null||spec.cooldown===null||typeof claim!=="boolean"||typeof listed!=="boolean"||claim&&!key)throw Error("Invalid action options");
       if(typeof key!=="string"||key!==""&&(RESERVED.has(key)||cleanBinding(key)!==key||tokensOf(key).length!==1||tokenKind(key)==="pad")||!finite(cooldown)||cooldown<.1||cooldown>3600)throw Error("Invalid action binding or cooldown");
-      const actions=(env().get("$actions")??[]) as {name:string;label:string;key:string;command:string;cooldown:number;claim?:boolean}[];
+      const actions=(env().get("$actions")??[]) as {name:string;label:string;key:string;command:string;cooldown:number;claim?:boolean;listed?:boolean}[];
       const command=`!act_${(textHash(hs.id)>>>0).toString(16)}_${String(name).toLowerCase()}`;
       const old=actions.find(a=>a.name===name);
-      if(old){if(old.command===command&&old.key===key&&old.label===spec.label&&old.cooldown===Math.ceil(cooldown*64)&&(old.claim??false)===claim)return command;throw Error("An action cannot change after registration");}
+      if(old){if(old.command===command&&old.key===key&&old.label===spec.label&&old.cooldown===Math.ceil(cooldown*64)&&(old.claim??false)===claim&&(old.listed??true)===listed)return command;throw Error("An action cannot change after registration");}
       if(actions.length>=16)throw Error("Action limit exceeded");
-      env().show("$actions","public");env().set("$actions",[...actions,{name,label:spec.label,key,command,cooldown:Math.ceil(cooldown*64),...(claim?{claim}:{})}]);
+      env().show("$actions","public");env().set("$actions",[...actions,{name,label:spec.label,key,command,cooldown:Math.ceil(cooldown*64),...(claim?{claim}:{}),...(listed?{}:{listed})}]);
       return command;
     },
     actionUse:(name,who)=>{

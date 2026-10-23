@@ -101,10 +101,11 @@ describe("the games", () => {
     const games = menuGames();
     expect(games.map((g) => g.id)).toEqual(listed());
     // Every mode a page can play is in the menu now (Heist joined once it had its level and its guards' brain): as a
-    // game of its own, or as a form of one (Strike's practice is offered in Strike's setup, not as a second card).
+    // game of its own, or as a form of one (Strike's practice is offered in Strike's setup, not as a second card; so is
+    // Shardfall's demo in Shardfall's).
     const forms = games.flatMap((g) => (g.variants ?? []).map((f) => f.mode ?? g.id));
     expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id) && !forms.includes(id))).toEqual([]);
-    expect(forms.filter((id) => !listed().includes(id))).toEqual(["strike-practice"]);
+    expect(forms.filter((id) => !listed().includes(id))).toEqual(["strike-practice", "shardfall-demo"]);
     for (const g of games) {
       const menu = MODE_HUDS[g.id]!.menu!;
       expect([g.title, g.blurb, g.backdrop]).toEqual([menu.title, menu.blurb, menu.backdrop]);

@@ -20,6 +20,17 @@ bun run server --config=examples/shardfall/server.json
 Money: 800 to start, 1000 for a win, 700 + 250 a loss in a row for a loss (to three), 200 a kill, 75 an assist, 300
 for the shard. Charges of Q, E and F come back on cooldowns; the ultimate (**X**) fills a point at a time: a kill, a death, a new round, the shard.
 
+In a game of your own (you and bots), **Start now** ends the pick once you have a hero. A hero may be on both teams,
+never twice on one.
+
+## The demo
+
+**Play → Shardfall → Demo** (`?mode=shardfall-demo&bots=0v0`) is a practice ground, like Dota's demo hero. Pick a
+hero and the round is live for good; the panel at the right changes your hero at any time, calls an ally or an enemy
+(any hero, or one you choose) where you aim and sends them away, and switches **no cooldowns**, **infinite shards**
+(the shop opens any time), **invincible** and **idle bots**; it refreshes your abilities and ultimate, heals everyone,
+brings back the fallen (they return by themselves after 3 s) and drops the shard. Each button is a `!demo` command.
+
 ## The heroes
 
 | Hero | Role | Innate | Q · E · F · X |

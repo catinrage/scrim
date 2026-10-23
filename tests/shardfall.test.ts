@@ -15,6 +15,9 @@ const SECOND = 64;
 const errors = (h: Hosted) => h.reports.filter((r) => r.level !== "info").map((r) => `${r.tick} ${r.level}: ${r.text}`);
 const match = (ai: boolean) =>
   hostedMatch({ mode: "shardfall", map: "meridian", seed: 7, bots: [5, 5], options: { rules: { botsAi: ai } } } as never, customGameScripts("shardfall"));
+/** A match with a person in it (soldier "Ada", team 0) and four bots beside her. */
+const withPerson = (mode = "shardfall", bots = [4, 5]) =>
+  hostedMatch({ mode, map: "meridian", seed: 7, bots, options: { rules: { botsAi: false }, players: [{ name: "Ada", team: 0 }] } } as never, customGameScripts(mode));
 const op = (h: Hosted, name: string, ...args: (string | number)[]) =>
   h.sim.dispatch({ type: "script", op: "call", id: "shardfall", name: `cmd:${name}`, args: [-1, ...args.map(String)] });
 
@@ -105,4 +108,111 @@ describe("the HUD's models", () => {
     expect(shop?.columns.flatMap((c) => c.rows).length).toBe(SHOP_ITEMS.length);
     expect(shop?.columns.flatMap((c) => c.rows).some((r) => r.can)).toBe(true);
   });
+});
+
+/** Player `who`'s own chat command (`!word args…`), as the server runs it. */
+const say = (h: Hosted, who: number, word: string, ...args: string[]) => {
+  h.sim.dispatch({ type: "script", op: "call", id: "shardfall", name: `cmd:${word}`, args: [who, ...args] });
+  run(h.sim, 2);
+};
+
+/** Player `who` presses the key of the script's action `name` (its command: `!act_<script>_<name>`). */
+const press = (h: Hosted, who: number, name: string) => {
+  const actions = h.sim.state.scripts!.bags.shardfall!.data.$actions as { name: string; command: string }[];
+  say(h, who, actions.find((x) => x.name === name)!.command.slice(1));
+};
+
+describe("the keys", () => {
+  test("an ability's key spends a charge; the actions are not listed in the game-actions panel", async () => {
+    const h = await withPerson();
+    run(h.sim, SECOND);
+    const me = h.sim.state.soldiers.find((q) => !q.isBot)!;
+    say(h, me.id, "hero", "sable");
+    say(h, me.id, "skip");
+    run(h.sim, SECOND);
+    expect(sfOf(h.sim.state)?.phase).toBe("live");
+    const before = kitOf(h.sim.state, me.id)!.charges[1]!;
+    press(h, me.id, "ability_e");
+    run(h.sim, SECOND / 4);
+    expect(kitOf(h.sim.state, me.id)!.charges[1]).toBe(before - 1);
+    const actions = h.sim.state.scripts!.bags.shardfall!.data.$actions as { listed?: boolean; claim?: boolean }[];
+    expect(actions.every((x) => x.listed === false && x.claim === true)).toBe(true);
+  });
+});
+
+describe("the pick", () => {
+  test("the same hero on both sides, never twice on one", async () => {
+    const h = await match(false);
+    run(h.sim, SECOND);
+    const s = h.sim.state, a = s.soldiers.find((q) => q.team === 0)!, b = s.soldiers.find((q) => q.team === 1)!;
+    const mate = s.soldiers.find((q) => q.team === 0 && q.id !== a.id)!;
+    // A hero neither side has picked yet (the bots pick through the select).
+    const taken = new Set(heroesOf(s).values()), hero = HEROES.find((d) => !taken.has(d.id))!.id;
+    say(h, a.id, "hero", hero);
+    say(h, b.id, "hero", hero);
+    say(h, mate.id, "hero", hero);
+    const heroes = heroesOf(h.sim.state);
+    expect([heroes.get(a.id), heroes.get(b.id)]).toEqual([hero, hero]);
+    expect(heroes.get(mate.id)).not.toBe(hero);
+  });
+
+  test("a game of one person ends its pick on `!skip` once that person has a hero", async () => {
+    const h = await withPerson();
+    run(h.sim, SECOND);
+    const me = h.sim.state.soldiers.find((q) => !q.isBot)!;
+    say(h, me.id, "skip");
+    run(h.sim, SECOND);
+    expect(sfOf(h.sim.state)?.phase).toBe("select");
+    say(h, me.id, "hero", "rook");
+    run(h.sim, SECOND / 4);
+    const names = new Map(h.sim.state.soldiers.filter((q) => q.team === me.team).map((q) => [q.id, q.name]));
+    expect(selectModel(h.sim.state, me.id, me.team, names)?.skip).toBe(true);
+    say(h, me.id, "skip");
+    run(h.sim, SECOND);
+    expect(sfOf(h.sim.state)?.phase).toBe("live");
+    expect(errors(h)).toEqual([]);
+  });
+});
+
+describe("the demo", () => {
+  const demoMatch = () => withPerson("shardfall-demo", [0, 0]);
+
+  test("live once its person has a hero; bots called and sent away; the switches; the round never over", async () => {
+    const h = await demoMatch();
+    run(h.sim, SECOND);
+    const me = h.sim.state.soldiers.find((q) => !q.isBot)!;
+    expect(sfOf(h.sim.state)?.phase).toBe("select");
+    say(h, me.id, "hero", "vex");
+    run(h.sim, 2 * SECOND);
+    expect(sfOf(h.sim.state)?.phase).toBe("live");
+    say(h, me.id, "demo", "enemy", "forge");
+    say(h, me.id, "demo", "enemy");
+    say(h, me.id, "demo", "ally", "lumen");
+    run(h.sim, SECOND);
+    const foes = () => h.sim.state.soldiers.filter((q) => q.team !== me.team);
+    expect(foes().length).toBe(2);
+    expect(heroesOf(h.sim.state).get(foes()[0]!.id)).toBe("forge");
+    for (const flag of ["nocd", "gold", "god"]) say(h, me.id, "demo", flag);
+    run(h.sim, SECOND);
+    expect(sfOf(h.sim.state)?.demo).toEqual({ nocd: true, gold: true, god: true, idle: false });
+    expect(kitOf(h.sim.state, me.id)?.gold).toBeGreaterThan(50000);
+    // No cooldowns: a cast leaves every charge where it was.
+    say(h, me.id, "hero", "ignis");
+    const before = kitOf(h.sim.state, me.id)!.charges.slice();
+    press(h, me.id, "ability_e");
+    run(h.sim, SECOND / 2);
+    run(h.sim, SECOND / 4);
+    say(h, me.id, "demo", "clear", "enemy");
+    run(h.sim, SECOND);
+    expect(foes().length).toBe(0);
+    // The enemy side wiped: the round goes on.
+    run(h.sim, 5 * SECOND);
+    expect(sfOf(h.sim.state)?.phase).toBe("live");
+    expect(heroesOf(h.sim.state).get(me.id)).toBe("ignis");
+    expect(kitOf(h.sim.state, me.id)!.charges).toEqual(before);
+    say(h, me.id, "demo", "shard");
+    run(h.sim, 5 * SECOND);
+    expect(sfOf(h.sim.state)?.shard?.s).toBe("down");
+    expect(errors(h)).toEqual([]);
+  }, 30_000);
 });

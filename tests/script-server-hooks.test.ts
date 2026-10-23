@@ -52,6 +52,18 @@ describe("chat", () => {
   });
 });
 
+describe("a script action's key", () => {
+  test("is never chat: taken by its script or by none (its script stopped), nobody hears it", () => {
+    const w = match();
+    w.say("!act_bfe21f32_ability_e");
+    w.server.hooks.command.add(() => undefined);
+    w.say("!act_bfe21f32_ability_e");
+    w.say("!act and more");
+    expect(w.read(w.ada)).toEqual(["player:!act and more"]);
+    expect(w.read(w.cy)).toEqual(["player:!act and more"]);
+  });
+});
+
 describe("a team change", () => {
   test("refused in the hook's words, or by a cancel; sent to watch instead of the side asked for", () => {
     const h = held({ bots: "1v1", maxPlayers: 4 });

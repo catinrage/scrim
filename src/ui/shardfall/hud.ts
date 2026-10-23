@@ -24,15 +24,22 @@ const MARKUP = /* html */ `
     </div>
     <ol class="sf-tiles" data-ui="sf-tiles"></ol>
     <div class="sf-gold"><b data-ui="sf-gold"></b><span>◆</span></div>
+    <div class="sf-tip" data-ui="sf-tip" hidden></div>
   </div>
 </section>`;
+
+/** What a tile's tooltip tells: its key and name, its cooldown (or its cost in points), what it does. */
+function tipHtml(t: AbilityTile): string {
+  const cost = t.ult ? `Ultimate · ${t.ult.cost} points` : `${t.total} s cooldown${t.most > 1 ? ` · ${t.most} charges` : ""}`;
+  return `<p class="sf-tip-head"><kbd>${t.key}</kbd><b>${escapeHtml(t.name)}</b></p><p class="sf-tip-cost">${cost}</p><p class="sf-tip-detail">${escapeHtml(t.detail)}</p>`;
+}
 
 /** A tile's markup, its numbers aside (written each frame). */
 function tileHtml(t: AbilityTile, i: number): string {
   const pips = t.ult
     ? Array.from({ length: t.ult.cost }, () => "<i></i>").join("")
     : t.most > 1 ? Array.from({ length: t.most }, () => "<i></i>").join("") : "";
-  return `<li class="sf-tile${t.ult ? " sf-ult" : ""}" data-slot="${i}" title="${escapeHtml(`${t.name} · ${t.detail}`)}">
+  return `<li class="sf-tile${t.ult ? " sf-ult" : ""}" data-slot="${i}">
     <span class="sf-tile-face">${glyph(t.icon, t.ult ? 30 : 26)}<b class="sf-tile-left"></b></span>
     <kbd>${t.key}</kbd>
     <span class="sf-pips">${pips}</span>
@@ -44,11 +51,37 @@ export class ShardfallHud {
   private readonly w = new Writer();
   private readonly p: Record<string, HTMLElement> = {};
   private hero = "";
+  /** The pointer, in the page (the HUD takes no pointer events: the aim goes through it); the tile it is over (-1). */
+  private pointer = { x: -1, y: -1 };
+  private tip = -1;
+  private readonly move = (e: PointerEvent): void => { this.pointer = { x: e.clientX, y: e.clientY }; };
 
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["sf-shard", "sf-ours", "sf-theirs", "sf-shard-text", "sf-bar", "sf-name", "sf-role", "sf-shield", "sf-tiles", "sf-gold"]) this.p[name] = part(this.root, name);
+    for (const name of ["sf-shard", "sf-ours", "sf-theirs", "sf-shard-text", "sf-bar", "sf-name", "sf-role", "sf-shield", "sf-tiles", "sf-gold", "sf-tip"]) this.p[name] = part(this.root, name);
+    window.addEventListener("pointermove", this.move, { passive: true });
+  }
+
+  /** The tooltip of the tile under the pointer, or none. */
+  private renderTip(bar: BarModel): void {
+    const tiles = this.p["sf-tiles"]!.children, { x, y } = this.pointer;
+    let over = -1;
+    for (let i = 0; i < tiles.length; i++) {
+      const r = tiles[i]!.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) over = i;
+    }
+    const tip = this.p["sf-tip"]!;
+    if (over !== this.tip) {
+      this.tip = over;
+      const t = bar.tiles[over];
+      tip.hidden = !t;
+      if (t) {
+        tip.innerHTML = tipHtml(t);
+        const li = tiles[over] as HTMLElement;
+        tip.style.left = `${li.offsetLeft + li.offsetWidth / 2}px`;
+      }
+    }
   }
 
   render(bar: BarModel | null, shard: ShardModel | null): void {
@@ -60,6 +93,7 @@ export class ShardfallHud {
       this.hero = bar.hero.id;
       root.style.setProperty("--hero", bar.hero.color);
       this.p["sf-tiles"]!.innerHTML = bar.tiles.map(tileHtml).join("");
+      this.tip = -2;
       this.w.text(this.p["sf-name"]!, bar.hero.name);
       this.w.text(this.p["sf-role"]!, bar.hero.role);
     }
@@ -79,6 +113,7 @@ export class ShardfallHud {
       const lit = t.ult ? t.ult.points : t.charges;
       for (let n = 0; n < pips.length; n++) this.w.data(pips[n] as HTMLElement, "on", n < lit ? "1" : "0");
     });
+    this.renderTip(bar);
   }
 
   private renderShard(m: ShardModel | null): void {
@@ -92,6 +127,7 @@ export class ShardfallHud {
   }
 
   dispose(): void {
+    window.removeEventListener("pointermove", this.move);
     this.root.remove();
   }
 }
