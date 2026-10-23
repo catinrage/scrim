@@ -17,9 +17,10 @@
  * With `--boot-sound` the page plays a scripted minute of sound in the place of the frames, and what its meter kept
  * is posted as `"sound"` (desktop/sound-report.ts).
  */
-import { app, type BrowserWindow } from "electron";
+import { app } from "electron";
 import { frameReport, gpuSetup, type FrameReportOptions } from "./frame-report";
 import type { Log } from "./log";
+import type { GameWindow } from "./window";
 import { NET_STATUS, netReport, netStatusOf } from "./net-report";
 import { soundReport, type SoundOptions } from "./sound-report";
 
@@ -71,7 +72,7 @@ export interface BootReportOptions extends FrameReportOptions {
 export const NO_HARNESS =
   "This app is a release: its page has no debug harness (window.__scrim), which a check reads the page by. Check a check app instead — `bun run desktop:build:check` packages one into release/check/Scrim-win32-x64, which the checks run by default.";
 
-export async function runBootReport(win: BrowserWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
+export async function runBootReport(win: GameWindow, target: string, info: Readonly<Record<string, unknown>>, o: BootReportOptions, log: Log): Promise<void> {
   const post = async (body: Record<string, unknown>): Promise<void> => {
     try {
       const res = await fetch(target, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -163,12 +164,12 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
       if (o.sound !== null) {
         await post({ stage: "sound", sound: await soundReport(read, o.sound, () => win.isDestroyed()) });
         if (win.isDestroyed()) return;
-        win.hide();
+        win.window.hide();
       } else if (o.net !== null) {
         await netReport(read, ask, o.net, () => win.isDestroyed(), shot);
         if (win.isDestroyed()) return;
         await shot();
-        win.hide();
+        win.window.hide();
       } else if (o.frames) {
         if (typeof o.frames === "function") o.frames();
         await sleep(SETTLE_MS);
@@ -177,7 +178,7 @@ export async function runBootReport(win: BrowserWindow, target: string, info: Re
         if (win.isDestroyed()) return;
         const image = await win.webContents.capturePage();
         // Its frames counted and its picture taken, the window has nothing more to show.
-        win.hide();
+        win.window.hide();
         await post({ stage: "shot", size: image.getSize(), png: image.toPNG().toString("base64") });
       }
       await post({ stage: "gpu", ...(await gpuSetup(log)) });
