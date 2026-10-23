@@ -108,6 +108,25 @@ describe("FrameBuilder with the registered systems", () => {
     expect(view.lights[1]!.shadowRow).toBe(-1);
   });
 
+  test("zoomed out (a spectator), every lamp the view shows is lit, not the play view's sixteen", () => {
+    const ctx = context();
+    const lamps = {
+      name: "lamps",
+      draw: (_c: ClientContext, _f: FrameInfo, out: import("../src/client/frame-builder").DrawLists) => {
+        // Forty wall lamps across a 44 m view, the play view's light budget twice over.
+        for (let i = 0; i < 40; i++) out.lights.add({ x: 30 + (i % 10) * 7, y: 25 + Math.floor(i / 10) * 8, z: 2.4, color: [2, 2, 2], radius: 4, shadows: true });
+      },
+    };
+    ctx.camera.override = { x: 61, y: 37, viewHeight: 44 };
+    const view = new FrameBuilder(createPost()).build(ctx, frame(), [lamps]);
+    expect(view.lights).toHaveLength(40);
+    expect(view.lights.every((l) => l.color[0] === 2)).toBe(true);
+    // The low preset's eight a play view keeps as many per metre zoomed out.
+    const low = new FrameBuilder(createPost());
+    low.lightBudget = 8;
+    expect(low.build(ctx, frame(), [lamps]).lights.length).toBeGreaterThan(30);
+  });
+
   test("smoke clouds from the sim reach the frame, swelling, then thinning out", () => {
     const ctx = context();
     const builder = new FrameBuilder(createPost());

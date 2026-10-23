@@ -181,7 +181,11 @@ vec3 mistLight(vec3 pos) {
 vec3 mistLamps(vec3 pos, float dens) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
-  for (int i = 0; i < count; i++) {
+  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
+  ivec4 bin = lightBin(pos.xy);
+  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
+    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
+    if (i >= count) break;
     // From its position, or a line light's nearest point (a beam's glow in the mist along its length).
     vec3 lp = lightFrom(i, pos);
     vec2 d = pos.xy - lp.xy;

@@ -155,7 +155,7 @@ describe("lamps", () => {
         name: "lights",
         draw: (_c: ClientContext, _f: FrameInfo, out: DrawLists) => {
           for (const l of lamps) out.lights.add(l);
-          for (let i = 0; i < MAX_LIGHTS; i++) out.lights.add({ ...flash, x: 20 + i });
+          for (let i = 0; i < MAX_LIGHTS; i++) out.lights.add({ ...flash, x: 20 + i * 0.4 });
         },
       },
     ];

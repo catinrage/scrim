@@ -84,6 +84,15 @@ float lightReach(int i) {
   return C.w > -3.0 ? uLightA[i].w : uLightA[i].w - length(C.xyz);
 }
 
+/**
+ * The lights whose reach may touch the floor point xy: its cell of the view's grid (render/light-bins.ts), four
+ * 6-bit indices to a lane. The s-th is (bin[s >> 2] >> (6 * (s & 3))) & 63, LIGHT_NONE (or one past the count) ending.
+ */
+ivec4 lightBin(vec2 xy) {
+  ivec2 cell = clamp(ivec2(floor((xy - uCasterGrid.xy) / uCasterGrid.zw)), ivec2(0), ivec2(CASTER_GRID_W - 1, CASTER_GRID_H - 1));
+  return ivec4(uLightBins[cell.y * CASTER_GRID_W + cell.x] + 0.5);
+}
+
 /** A cone light's soft cone (core/light-cone.ts: coneShare, and coneAt — light i's share toward a point). */
 ${CONE_GLSL}
 
