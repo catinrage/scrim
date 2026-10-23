@@ -1,5 +1,5 @@
 /**
- * Grass that grows (render/grass.ts draws it; client/systems/grass.ts says where and what bends it): short blades
+ * Grass that grows (render/grass.ts draws it; client/systems/grass.ts says where and what bends it): shin-high blades
  * standing out of the grass tiles, drawn after the scene and before the bodies, depth-tested (a wall in front hides
  * them) and blended over the ground, never writing depth.
  *
@@ -97,7 +97,8 @@ void main() {
   if ((mask & 8) == 0) edge = min(edge, 1.0 - f.y);
   float jag = (vnoise(root * 3.5) - 0.5) * 0.4 + (vnoise(root * 14.0) - 0.5) * 0.12;
   float grow = smoothstep(0.1, 0.32, edge + jag * 0.5);
-  // Taller in clumps, shorter where the turf is dry (the ground's patches: materials-terrain.ts grassMat).
+  // Up a soldier's shins (0.24 .. 0.46 m; its eye is at 1.6), taller in clumps, shorter where the turf is dry (the
+  // ground's patches: materials-terrain.ts grassMat).
   float dry = smoothstep(0.48, 0.78, vnoise(root * 0.48 + 17.0));
   float clump = vnoise(root * 1.9 + 3.0);
   vec4 field = texture(uGrassBend, root * uGrassField.z / uGrassField.xy);
@@ -106,15 +107,15 @@ void main() {
   float burn = field.w;
   float snow = uWeather2.z;
   float wet = uWeather2.x;
-  float h = mix(0.11, 0.26, rH * rH) * mix(0.7, 1.25, clump) * mix(1.0, 0.78, dry) * grow;
-  h *= (1.0 - 0.72 * burn) * (1.0 - 0.55 * snow) * (1.0 - 0.2 * crush);
+  float h = mix(0.24, 0.46, rH * rH) * mix(0.7, 1.25, clump) * mix(1.0, 0.78, dry) * grow;
+  h *= (1.0 - 0.72 * burn) * (1.0 - 0.55 * snow) * (1.0 - 0.35 * crush);
   if (h < 0.012) return;
 
   // Its own lean: over its face, one way or the other.
   float phi = rTurn * TAU;
   vec2 across = vec2(cos(phi), sin(phi));
   vec2 face = vec2(-across.y, across.x) * (rLean < 0.5 ? -1.0 : 1.0);
-  vec2 lean = face * mix(0.3, 0.78, fract(rLean * 2.0));
+  vec2 lean = face * mix(0.2, 0.6, fract(rLean * 2.0));
   // The wind: a steady push its way, gusts running downwind over the field, and a flutter (a breath of it when calm).
   vec2 wind = uEnv.xy;
   float ws = length(wind);
@@ -162,7 +163,7 @@ void main() {
   float up = theta > 1e-3 ? h * sin(a) / theta : h * t;
   // As wide as it is, or a pixel (and fainter); a little wider still, for its edge to be smoothed over.
   float px = uCam3.x;
-  float w0 = mix(0.024, 0.042, rW);
+  float w0 = mix(0.028, 0.048, rW);
   float half0 = max(w0 * 0.5, px * 0.55);
   vAlpha = min(1.0, w0 * 0.5 / (px * 0.55)) * smoothstep(0.012, 0.03, h);
   float taper = level == 0 ? 1.0 : level == 1 ? 0.68 : 0.0;
