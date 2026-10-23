@@ -182,7 +182,8 @@ const jailbreak: Game = {
     const jail = [...jailed(), victim.id];
     const k = killerOf(t, e);
     // The killer's longest-held teammate breaks out, back on its own pad.
-    const free = k && jail.map(id => player(id)).find(q => q && !q.alive && q.team === k.killer.team);
+    const side = k?.killer.team;
+    const free = k && jail.map(id => player(id)).find(q => q && !q.alive && q.team === side);
     if (free && free.respawn()) {
       jail.splice(jail.indexOf(free.id), 1);
       const pad = t.padOf(free); free.teleport(pad.x, pad.y); free.aim = free.team === 0 ? 0 : Math.PI; free.protection = 1;
