@@ -204,10 +204,11 @@ describe("sun-shadow casters", () => {
 
   test("at most MAX_CASTERS, the nearest the view centre first", () => {
     const sun: [number, number, number] = [0, 0, 1];
-    const many: CasterView[] = Array.from({ length: MAX_CASTERS + 9 }, (_, i) => ({ x: 10 + i * 0.5, y: 10, top: 1, radius: 0.3, kind: 0, crown: 0, seed: 0, sway: 0 }));
-    const out = cullCasters(many, { x0: 0, y0: 0, x1: 20, y1: 20 }, sun, []);
+    // A ring of casters a step further out each, all in the view: the nearest MAX_CASTERS kept.
+    const many: CasterView[] = Array.from({ length: MAX_CASTERS + 9 }, (_, i) => ({ x: 20 + Math.cos(i) * i * 0.1, y: 20 + Math.sin(i) * i * 0.1, top: 1, radius: 0.3, kind: 0, crown: 0, seed: 0, sway: 0 }));
+    const out = cullCasters(many, { x0: 0, y0: 0, x1: 40, y1: 40 }, sun, []);
     expect(out).toHaveLength(MAX_CASTERS);
-    expect(Math.max(...out.map((c) => c.x))).toBeLessThan(10 + MAX_CASTERS * 0.5);
+    expect(Math.max(...out.map((c) => Math.hypot(c.x - 20, c.y - 20)))).toBeLessThan(MAX_CASTERS * 0.1);
   });
 
   test("palm sway is gentle in a calm and stronger in a gust, and never wild", () => {

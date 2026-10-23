@@ -40,8 +40,9 @@ export interface SkyView {
   /** Global heat shimmer 0..1 (noon). */
   heat: number;
   /**
-   * Props that cast sun shadows (palms, barrels, the well, lamp poles), nearest
-   * the camera first, up to MAX_CASTERS (world+light track, M1).
+   * Props that cast sun shadows (palms, barrels, the well, lamp poles): every one
+   * whose shadow can fall in the view, up to MAX_CASTERS (the nearest the camera
+   * if ever more), binned over the view for the shaders (render/caster-bins.ts).
    */
   casters?: readonly CasterView[];
 }
