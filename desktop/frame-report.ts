@@ -8,6 +8,7 @@
 import { app, BrowserWindow, contentTracing, screen } from "electron";
 import { fpsSeries, framesScript, frameStats, GPU_TIMER_READ, GPU_TIMER_START, keyScript, LAYER_SCRIPT, OVERLAY_KEYS, type FrameStats, type Overlay } from "./frames";
 import type { Log } from "./log";
+import type { GameWindow } from "./window";
 
 /** How long frames are counted for (ms): in the match, and under each menu. */
 const MATCH_MS = 3000;
@@ -79,10 +80,10 @@ export interface FrameReportOptions {
   readonly trace: { readonly categories: readonly string[]; readonly file: string } | null;
 }
 
-export async function frameReport(win: BrowserWindow, read: PageRead, o: FrameReportOptions, log: Log): Promise<FrameReport> {
+export async function frameReport(win: GameWindow, read: PageRead, o: FrameReportOptions, log: Log): Promise<FrameReport> {
   const notes: string[] = [];
-  const display = screen.getDisplayMatching(win.getBounds());
-  const size = win.getContentSize();
+  const display = screen.getDisplayMatching(win.window.getBounds());
+  const size = win.window.getContentSize();
   if (!(await toLayer(read, "none"))) notes.push("the game did not leave its menus: the match's frames were counted under one");
   let trace: string | null = null;
   if (o.trace) {
@@ -126,7 +127,7 @@ export async function frameReport(win: BrowserWindow, read: PageRead, o: FrameRe
   const pause = await under("pause");
   return {
     display: { refreshHz: display.displayFrequency, width: display.size.width, height: display.size.height, scale: display.scaleFactor },
-    window: { width: size[0] ?? 0, height: size[1] ?? 0, maximized: win.isMaximized(), fullScreen: win.isFullScreen(), focused: win.isFocused() },
+    window: { width: size[0] ?? 0, height: size[1] ?? 0, maximized: win.window.isMaximized(), fullScreen: win.isFilled(), focused: win.window.isFocused() },
     match,
     matchSeries: fpsSeries(stamps),
     gpu,

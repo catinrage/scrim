@@ -21,7 +21,7 @@
  * starts: the profile folder is moved to its new name before anything opens it (profile-move.ts), and the settings
  * of the bundled build's old origin are carried to the new one before the game loads (settings-carry.ts).
  */
-import { app, type BrowserWindow, dialog, Menu, protocol } from "electron";
+import { app, dialog, Menu, protocol } from "electron";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,7 +46,7 @@ import { AddonFolder, nodeAddonFs } from "./addons";
 import * as nodeFs from "node:fs";
 import { ReplayFolder, REPLAYS_DIR } from "./replays";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
-import { BACKGROUND, bringOnScreen, createGameWindow } from "./window";
+import { BACKGROUND, bringOnScreen, createGameWindow, type GameWindow } from "./window";
 
 /** Which build this is: the number of the game's build it was packaged round (core/build-info.ts; desktop/stage.ts stamps it in). */
 const BUILD = PACKAGED ? buildLabel(PACKAGED, true) : "unpackaged";
@@ -138,9 +138,9 @@ function recordCarried(what: string): void {
 }
 
 /** In the game's window, before the game loads: the settings of the bundled build's old origin, carried to this one. */
-async function carrySettings(win: BrowserWindow): Promise<void> {
+async function carrySettings(win: GameWindow): Promise<void> {
   const from = `${APP_SCHEME}://${LEGACY_HOST}`;
-  const page = { load: (to: string) => win.loadURL(to), run: (code: string): Promise<unknown> => win.webContents.executeJavaScript(code) };
+  const page = { load: (to: string) => win.webContents.loadURL(to), run: (code: string): Promise<unknown> => win.webContents.executeJavaScript(code) };
   const { found, written } = await carryOverSettings(page, from, APP_ORIGIN);
   const what = `${written} of ${found} settings carried over from ${from} to ${APP_ORIGIN}`;
   recordCarried(what);
@@ -179,8 +179,8 @@ function start(): void {
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
     if (win.isDestroyed()) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
+    if (win.window.isMinimized()) win.window.restore();
+    win.window.focus();
   });
   const reportTo = opts.bootReport;
   if (reportTo) {

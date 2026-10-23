@@ -3,10 +3,11 @@
  * screen as the game's own — and what moves it between them: the page (through the bridge: desktop/bridge.ts), F11,
  * the system itself.
  *
- * Chromium has no exclusive fullscreen: its fullscreen window is a borderless one laid over its display. So
- * "borderless" is that window, which stays up when another takes the focus; and "fullscreen" is the same window as
- * the screen's own: it steps aside (minimizes) when it loses the focus and fills the screen again when it is brought
- * back, as a game that owns the screen does.
+ * Chromium has no exclusive fullscreen, and the app does not use Chromium's (it leaves ghosts in Alt+Tab on Vulkan):
+ * the window fills the screen as a frameless window laid over its display (screen-fill.ts), which is what the
+ * `ModeWindow` here calls full screen. So "borderless" is that window, which stays up when another takes the focus;
+ * and "fullscreen" is the same window as the screen's own: it steps aside (minimizes) when it loses the focus and
+ * fills the screen again when it is brought back, as a game that owns the screen does.
  *
  * It steps aside a moment after the focus went, and only if it has not come back: Windows says "blur" for more than
  * another window taking the screen. Measured in the app (the owner, 2026-10-02: "when minimized, its impossible to

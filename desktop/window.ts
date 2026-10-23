@@ -1,7 +1,7 @@
 /**
- * The game's window (desktop/main.ts): dark, no menu, where it was last time and in the mode it was in
- * (window-state.ts, window-mode.ts); F11 fills the screen and leaves it, F5 reloads, F12 opens DevTools; links that
- * leave the game open in the browser. A page that fails to load (the dev server not started yet) or stops says so in
+ * The game's window (desktop/main.ts): dark, no menu, its own title bar (window-frame.ts), where it was last time and
+ * in the mode it was in (window-state.ts, window-mode.ts); F11 fills the screen and leaves it (screen-fill.ts), F5
+ * reloads, F12 opens DevTools; links that leave the game open in the browser. A page that fails to load (the dev server not started yet) or stops says so in
  * the window; the dev build keeps trying until the server answers.
  *
  * The page is sandboxed, its context isolated, with no Node; its preload (preload.ts) gives it the bridge
@@ -9,21 +9,21 @@
  * server (lane.ts) — which goes to the server the page's own WebSocket went to: the window watches its requests for
  * that, so the page never says.
  */
-import { app, BrowserWindow, dialog, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
+import { app, dialog, screen, shell, type BaseWindow, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
 import type { LaneRelay } from "./lane";
 import type { ReplayFolder } from "./replays";
 import type { AddonFolder } from "./addons";
-import { ORIGIN_ARG } from "./channels";
 import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
-import { WindowModes } from "./window-mode";
-import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, restoreWindow, saveWindowState, type WindowState } from "./window-state";
+import { WindowModes, type ModeWindow } from "./window-mode";
+import type { ScreenFill } from "./screen-fill";
+import { BACKGROUND, frame, modeWindowOf } from "./window-frame";
+import { loadWindowState, restoreWindow, saveWindowState, type WindowState } from "./window-state";
 
-/** The page's own background (src/index.html's theme colour): no white flash before its first paint. */
-export const BACKGROUND = "#120d08";
+export { BACKGROUND };
 /** How often the dev build asks a dev server that did not answer again (ms). */
 const RETRY_MS = 2000;
 /** Where a window nobody is to see opens (px, each way): far off every screen. */
@@ -54,7 +54,7 @@ export interface GameWindowOptions {
    * Something to do in the window before the game loads (main.ts: the settings carried over, once per profile).
    * Whatever becomes of it, the game loads next; a failure is logged.
    */
-  readonly before?: (win: BrowserWindow) => Promise<void>;
+  readonly before?: (win: GameWindow) => Promise<void>;
   /**
    * How the page's game is hosted and stopped (main.ts: desktop/host.ts starts the server program). The game goes
    * with the page that asked for it: a page that is left — reloaded, gone, its window closed — hosts nothing more.
@@ -73,6 +73,16 @@ export interface GameWindowOptions {
   readonly lane?: (deliver: (bytes: Uint8Array) => void) => LaneRelay;
 }
 
+/** The game's window: the window itself, and the game's page in it (its title bar is the window's own: title-bar.ts). */
+export interface GameWindow {
+  readonly window: BaseWindow;
+  /** The game's page. */
+  readonly webContents: WebContents;
+  isDestroyed(): boolean;
+  /** It fills its screen (screen-fill.ts): borderless, or as the screen's own. */
+  isFilled(): boolean;
+}
+
 const sameSite = (a: string, b: string): boolean => {
   try {
     const x = new URL(a);
@@ -86,12 +96,12 @@ const sameSite = (a: string, b: string): boolean => {
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Load `url`; a failure is handled (logged, shown) by the did-fail-load listener, not by the caller. */
-function load(win: BrowserWindow, url: string): void {
-  if (!win.isDestroyed()) win.loadURL(url).catch(() => undefined);
+function load(win: GameWindow, url: string): void {
+  if (!win.isDestroyed()) win.webContents.loadURL(url).catch(() => undefined);
 }
 
 /** A message in the window instead of the game (a page of its own; F5 goes back to the game). */
-function showMessage(win: BrowserWindow, title: string, lines: readonly string[]): void {
+function showMessage(win: GameWindow, title: string, lines: readonly string[]): void {
   const html =
     `<!doctype html><meta charset="utf-8"><title>${APP_NAME}</title>` +
     `<body style="margin:0;height:100vh;display:grid;place-items:center;background:${BACKGROUND};color:#e9dcc6;font:16px/1.5 system-ui,sans-serif">` +
@@ -100,7 +110,7 @@ function showMessage(win: BrowserWindow, title: string, lines: readonly string[]
   load(win, `data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
 
-function handleKeys(win: BrowserWindow, url: string, modes: WindowModes): void {
+function handleKeys(win: GameWindow, url: string, modes: WindowModes): void {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.isAutoRepeat) return;
     if (input.key === "F11") {
@@ -113,13 +123,15 @@ function handleKeys(win: BrowserWindow, url: string, modes: WindowModes): void {
       else win.webContents.reload();
     } else if (input.key === "F12") {
       event.preventDefault();
-      win.webContents.toggleDevTools();
+      // (Apart from the window: its page is a view in it, which keeps no DevTools docked.)
+      if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
+      else win.webContents.openDevTools({ mode: "detach" });
     }
   });
 }
 
 /** The window stays on the game's site; http(s) links anywhere else open in the default browser. */
-function keepOnSite(win: BrowserWindow, url: string): void {
+function keepOnSite(win: GameWindow, url: string): void {
   const openOutside = (target: string): void => {
     if (/^https?:\/\//i.test(target)) void shell.openExternal(target);
   };
@@ -139,7 +151,7 @@ function keepOnSite(win: BrowserWindow, url: string): void {
   win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
 }
 
-function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
+function reportFailures(win: GameWindow, o: GameWindowOptions): void {
   let retry: ReturnType<typeof setTimeout> | null = null;
   win.webContents.on("did-fail-load", (_event, code, description, failedUrl, isMainFrame) => {
     if (!isMainFrame || code === ERR_ABORTED) return;
@@ -164,7 +176,7 @@ function reportFailures(win: BrowserWindow, o: GameWindowOptions): void {
  * The window's own IPC (its page's alone, gone with it) as the bridge reads it (bridge.ts): each event read down to
  * who sent it — the page's main frame, or a frame inside it.
  */
-function bridgeIpc(win: BrowserWindow): BridgeIpc {
+function bridgeIpc(win: GameWindow): BridgeIpc {
   const ipc = win.webContents.ipc;
   const sender = (e: IpcMainEvent | IpcMainInvokeEvent): BridgeSender => senderOf(e, win);
   const heard = new Set<string>();
@@ -191,7 +203,7 @@ function bridgeIpc(win: BrowserWindow): BridgeIpc {
  * in the system's file manager, and open the dialog a player picks a replay file in — whose answer, a path, never
  * reaches the page: the file is copied into the folder under a name the app makes. A test run opens no dialog.
  */
-function replayKeeper(win: BrowserWindow, folder: ReplayFolder, o: GameWindowOptions): ReplayKeeper {
+function replayKeeper(win: GameWindow, folder: ReplayFolder, o: GameWindowOptions): ReplayKeeper {
   return {
     list: () => folder.list(),
     read: (name) => folder.read(name),
@@ -205,7 +217,7 @@ function replayKeeper(win: BrowserWindow, folder: ReplayFolder, o: GameWindowOpt
     },
     async pick() {
       if (o.testRun !== false || win.isDestroyed()) return null;
-      const picked = await dialog.showOpenDialog(win, { title: "Import a replay", buttonLabel: "Import", filters: [{ name: "Scrim replays", extensions: ["scrim-replay"] }], properties: ["openFile"] });
+      const picked = await dialog.showOpenDialog(win.window, { title: "Import a replay", buttonLabel: "Import", filters: [{ name: "Scrim replays", extensions: ["scrim-replay"] }], properties: ["openFile"] });
       const path = picked.canceled ? undefined : picked.filePaths[0];
       return path === undefined ? null : folder.take(path);
     },
@@ -217,7 +229,7 @@ function replayKeeper(win: BrowserWindow, folder: ReplayFolder, o: GameWindowOpt
  * page alone; where it sends is where the page's newest WebSocket went, which the window sees go out; and it goes
  * with the page — left, reloaded, gone, its window closed.
  */
-function laneRelay(win: BrowserWindow, o: GameWindowOptions): LaneRelay | null {
+function laneRelay(win: GameWindow, o: GameWindowOptions): LaneRelay | null {
   if (!o.lane) return null;
   const contents = win.webContents;
   const relay = o.lane((bytes) => {
@@ -236,13 +248,13 @@ function laneRelay(win: BrowserWindow, o: GameWindowOptions): LaneRelay | null {
     if (details.isMainFrame && !details.isSameDocument) relay.left();
   });
   contents.on("render-process-gone", () => relay.left());
-  win.on("close", () => relay.left());
+  win.window.on("close", () => relay.left());
   return relay;
 }
 
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
-function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowState): WindowModes {
-  const modes = new WindowModes(win, {
+function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOptions, state: WindowState): WindowModes {
+  const modes = new WindowModes(modeWindow, {
     filled: state.filled ?? "borderless",
     testRun: o.testRun !== false,
     changed: (mode) => {
@@ -265,94 +277,70 @@ function bridgeWindow(win: BrowserWindow, o: GameWindowOptions, state: WindowSta
     ...(relay ? { lane: relay } : {}),
     ...(o.addons ? { addons: o.addons } : {}),
   });
-  win.on("close", release);
+  win.window.on("close", release);
   if (host) {
     // The page that hosted is no more — it loads again, it stopped, its window closes —: its game goes with it.
     win.webContents.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) void host.stop();
     });
     win.webContents.on("render-process-gone", () => void host.stop());
-    win.on("close", () => void host.stop());
+    win.window.on("close", () => void host.stop());
   }
   return modes;
 }
 
 /** The windows opened off the screen, and where each belongs on it. */
-const offscreen = new WeakMap<BrowserWindow, WindowState>();
+const offscreen = new WeakMap<GameWindow, { readonly state: WindowState; readonly fill: ScreenFill }>();
 
 /** Bring a test run's window that opened off the screen to its place on it: above the other windows, not activated. */
-export function bringOnScreen(win: BrowserWindow): void {
-  const state = offscreen.get(win);
-  if (!state || win.isDestroyed()) return;
-  win.setAlwaysOnTop(true, "screen-saver");
-  win.setPosition(state.x, state.y);
-  if (state.maximized) win.maximize();
-  if (state.fullScreen) win.setFullScreen(true);
+export function bringOnScreen(win: GameWindow): void {
+  const at = offscreen.get(win);
+  if (!at || win.isDestroyed()) return;
+  const { state, fill } = at;
+  win.window.setAlwaysOnTop(true, "screen-saver");
+  win.window.setPosition(state.x, state.y);
+  if (state.fullScreen) fill.set(true, state.maximized);
+  else if (state.maximized) win.window.maximize();
 }
 
 /** Open the window where it was last time and load the game. */
-export function createGameWindow(o: GameWindowOptions): BrowserWindow {
+export function createGameWindow(o: GameWindowOptions): GameWindow {
   const areas = screen.getAllDisplays().map((d) => d.workArea);
   const state = restoreWindow(loadWindowState(o.stateFile), areas, screen.getPrimaryDisplay().workArea);
-  const win = new BrowserWindow({
-    x: state.x,
-    y: state.y,
-    width: state.width,
-    height: state.height,
-    minWidth: MIN_WIDTH,
-    minHeight: MIN_HEIGHT,
-    title: o.title,
-    icon: o.icon,
-    backgroundColor: BACKGROUND,
-    show: false,
-    focusable: o.testRun === false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      nodeIntegrationInSubFrames: false,
-      sandbox: true,
-      webviewTag: false,
-      // The bridge (preload.ts), given to the game's own page alone: the preload is told that page's origin.
-      preload: o.preload,
-      additionalArguments: [`${ORIGIN_ARG}${originOf(o.url)}`],
-      spellcheck: false,
-      backgroundThrottling: o.testRun === false,
-    },
-  });
+  const { window, game, fill } = frame(o, state);
+  const win: GameWindow = { window, webContents: game.webContents, isDestroyed: () => window.isDestroyed(), isFilled: () => fill.filled };
   if (o.testRun === "offscreen") {
-    offscreen.set(win, state);
-    win.setPosition(OFFSCREEN, OFFSCREEN);
-    win.showInactive();
+    offscreen.set(win, { state, fill });
+    window.setPosition(OFFSCREEN, OFFSCREEN);
+    window.showInactive();
   } else {
     if (o.testRun) {
-      win.setAlwaysOnTop(true, "screen-saver");
-      win.showInactive();
+      window.setAlwaysOnTop(true, "screen-saver");
+      window.showInactive();
     }
-    // Maximizing shows the window already maximized; fullscreen comes once it is shown.
-    if (state.maximized) win.maximize();
-    else if (!o.testRun) win.show();
-    if (state.fullScreen) win.setFullScreen(true);
+    // Maximizing shows the window already maximized; one that fills the screen is shown filling it.
+    if (state.fullScreen) fill.set(true, state.maximized);
+    else if (state.maximized) window.maximize();
+    if (!o.testRun && !window.isVisible()) window.show();
   }
   // What the system does to the window goes in the app's log: a report of a window that would not come back needs the
   // order of it (so the Alt+Tab fault was found: window-mode.ts).
   const say = (event: string): void =>
-    o.log(`window event: ${event}${win.isDestroyed() ? "" : ` (minimized ${win.isMinimized()}, fullscreen ${win.isFullScreen()}, focused ${win.isFocused()}, visible ${win.isVisible()})`}`);
-  win.on("focus", () => say("focus"));
-  win.on("blur", () => say("blur"));
-  win.on("minimize", () => say("minimize"));
-  win.on("restore", () => say("restore"));
-  win.on("show", () => say("show"));
-  win.on("hide", () => say("hide"));
-  win.on("enter-full-screen", () => say("enter-full-screen"));
-  win.on("leave-full-screen", () => say("leave-full-screen"));
+    o.log(`window event: ${event}${window.isDestroyed() ? "" : ` (minimized ${window.isMinimized()}, filled ${fill.filled}, focused ${window.isFocused()}, visible ${window.isVisible()})`}`);
+  window.on("focus", () => say("focus"));
+  window.on("blur", () => say("blur"));
+  window.on("minimize", () => say("minimize"));
+  window.on("restore", () => say("restore"));
+  window.on("show", () => say("show"));
+  window.on("hide", () => say("hide"));
+  fill.onChange((filled) => say(filled ? "fill the screen" : "leave the screen"));
   // The title stays the app's ("Scrim (dev)" for the dev build), whatever the page calls itself.
-  win.on("page-title-updated", (event) => event.preventDefault());
+  game.webContents.on("page-title-updated", (event) => event.preventDefault());
   // (After the window is in the state it starts in: the mode the page first reads is that one.)
-  const modes = bridgeWindow(win, o, state);
-  win.on("close", () => {
+  const modes = bridgeWindow(win, modeWindowOf(window, fill), o, state);
+  window.on("close", () => {
     try {
-      saveWindowState(o.stateFile, { ...win.getNormalBounds(), maximized: win.isMaximized(), fullScreen: win.isFullScreen(), ...(modes.filled === "fullscreen" ? { filled: modes.filled } : {}) });
+      saveWindowState(o.stateFile, { ...fill.normalBounds, maximized: fill.maximized, fullScreen: fill.filled, ...(modes.filled === "fullscreen" ? { filled: modes.filled } : {}) });
     } catch (err) {
       o.log(`window state not saved: ${err instanceof Error ? err.message : String(err)}`);
     }
