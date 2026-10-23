@@ -4,7 +4,7 @@ import { readWidgets, widgetCommand, type Widget } from "../script/widget-protoc
 import type { KnownState } from "../sim/known";
 import { tokenLabel } from "../core/bindings";
 /** A script's action: its label, key and command; `claim`: its key is taken from the game's own controls. */
-export interface ScriptActionView { readonly label:string;readonly key:string;readonly command:string;readonly claim?:boolean; }
+export interface ScriptActionView { readonly label:string;readonly key:string;readonly command:string;readonly claim?:boolean;readonly listed?:false; }
 export interface WidgetView { readonly key:string;readonly script:string;readonly widget:Widget; }
 export function widgetsFor(state:Pick<KnownState,"scripts">,who:number):WidgetView[]{
   return Object.entries(state.scripts?.bags??{}).flatMap(([script,bag])=>readWidgets(bag.soldiers[String(who)]?.$widgets).map(widget=>({key:`${script}:${widget.id}`,script,widget})));
@@ -15,7 +15,7 @@ export function actionsFor(state:Pick<KnownState,"scripts">):ScriptActionView[]{
     const raw=bag.data.$actions;
     if(!Array.isArray(raw)||raw.length>16)continue;
     for(const a of raw){if(!a||typeof a!=="object"||Array.isArray(a))continue;
-      if(typeof a.label==="string"&&a.label.length<=80&&typeof a.key==="string"&&a.key.length<32&&widgetCommand(a.command))out.push({label:a.label,key:a.key,command:a.command,...(a.claim===true?{claim:true}:{})});
+      if(typeof a.label==="string"&&a.label.length<=80&&typeof a.key==="string"&&a.key.length<32&&widgetCommand(a.command))out.push({label:a.label,key:a.key,command:a.command,...(a.claim===true?{claim:true}:{}),...(a.listed===false?{listed:false as const}:{})});
     }
   }
   return out.slice(0,64);
@@ -66,7 +66,9 @@ export class ScriptWidgets {
     }
     return {node,title,text,bars,buttons,shape:""};
   }
-  render(views:WidgetView[],actions:ScriptActionView[],bindings:ReadonlyMap<string,string>):void{
+  render(views:WidgetView[],all:ScriptActionView[],bindings:ReadonlyMap<string,string>):void{
+    // An action its game shows itself (`listed: false`: an ability bar) has no row here.
+    const actions=all.filter(a=>a.listed!==false);
     this.views=views;this.actions=actions;this.bindings=bindings;
     for(const key of this.dismissed.keys())if(!views.some(v=>v.key===key))this.dismissed.delete(key);
     const shown=views.filter(v=>this.dismissed.get(v.key)!==v.widget.serial);

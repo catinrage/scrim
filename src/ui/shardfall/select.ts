@@ -2,9 +2,10 @@
  * Shardfall's hero pick (css/shardfall.css): the screen before the first round. Ten cards in four rows by role, each
  * in its hero's colour; the hero under the pointer (or the one picked) told whole on the right — its innate, its four
  * abilities with their keys, how to play against it; the team along the bottom with what each has picked, and the
- * clock. A card is a button: pressing it asks for that hero (the script answers by the team's picks).
+ * clock. A card is a button: pressing it asks for that hero (the script answers by the team's picks). In a game of
+ * one person, once that person has picked, "Start now" ends the pick (`!skip`).
  */
-import { escapeHtml, fromHtml, part, Writer } from "../dom";
+import { escapeHtml, fromHtml, part, show, Writer } from "../dom";
 import { glyph } from "./icons";
 import type { SelectModel } from "./model";
 import { heroById, type HeroDef } from "../../sim/content/shardfall";
@@ -14,6 +15,7 @@ const MARKUP = /* html */ `
   <header class="sf-select-head">
     <p class="sf-eyebrow">Shardfall · round 1</p>
     <h2>Choose your hero</h2>
+    <button class="sf-skip" data-ui="sf-skip" type="button" hidden>Start now</button>
     <p class="sf-select-clock" data-ui="sf-select-clock"></p>
   </header>
   <div class="sf-select-body">
@@ -45,10 +47,11 @@ export class ShardfallSelect {
   private hover = "";
   private shown = "";
 
-  constructor(mount: HTMLElement, pick: (hero: string) => void) {
+  constructor(mount: HTMLElement, pick: (hero: string) => void, skip: () => void) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["sf-select-clock", "sf-roles", "sf-detail", "sf-team"]) this.p[name] = part(this.root, name);
+    for (const name of ["sf-select-clock", "sf-skip", "sf-roles", "sf-detail", "sf-team"]) this.p[name] = part(this.root, name);
+    this.p["sf-skip"]!.addEventListener("click", skip);
     const roles = this.p["sf-roles"]!;
     roles.addEventListener("click", (e) => {
       const card = (e.target as HTMLElement).closest<HTMLElement>("[data-hero]");
@@ -68,7 +71,9 @@ export class ShardfallSelect {
   render(m: SelectModel | null): void {
     if (this.root.hidden !== (m === null)) this.root.hidden = m === null;
     if (!m) return;
-    this.w.text(this.p["sf-select-clock"]!, `${Math.ceil(m.left)}`);
+    // A pick with no clock to speak of (the demo's) shows none.
+    this.w.text(this.p["sf-select-clock"]!, m.left > 600 ? "" : `${Math.ceil(m.left)}`);
+    show(this.p["sf-skip"]!, m.skip);
     this.w.html(this.p["sf-roles"]!, m.roles.map((r) => `<div class="sf-role">
         <p class="sf-role-name">${glyph(r.id, 16)}${escapeHtml(r.name)}<span>${escapeHtml(r.detail)}</span></p>
         <div class="sf-cards">${r.cards.map((c) => `<button class="sf-card" data-hero="${c.hero.id}" data-state="${c.state}" style="--hero:${c.hero.color}">

@@ -13,6 +13,16 @@ export const phase = (): Phase => String(store.get("phase") ?? "prepare") as Pha
 export const live = (): boolean => phase() === "live";
 export const roster = (): Player[] => players.all().filter((p) => !p.isSummon);
 
+// ------------------------------------------------------------------ the demo (its mode: sim/teams/mode-shardfall.ts)
+
+/** This match is Shardfall's demo: any hero any time, bots on call, the round never over (demo.ts). */
+export const demo = match.mode === "shardfall-demo";
+/** The demo's switches, as its panel sets them. */
+export interface DemoFlags { nocd: boolean; gold: boolean; god: boolean; idle: boolean }
+export const demoFlags = (): DemoFlags => ({ nocd: false, gold: false, god: false, idle: false, ...(store.get("demo") as Partial<DemoFlags> | undefined) });
+/** A switch of the demo that holds for `p` (the people in it: bots play by the rules). */
+export const cheat = (p: Player, flag: keyof DemoFlags): boolean => demo && !p.isBot && demoFlags()[flag];
+
 // ------------------------------------------------------------------ a player's kit (data "kit", its owner's)
 
 export interface Kit {

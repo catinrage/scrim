@@ -14,6 +14,18 @@ export const SHARDFALL_OPTIONS = { scoreLimit: 7, rounds: 13, freezeTime: 12, ro
 export const SHARDFALL_MODE: RoundsMode = elimination({
   id: "shardfall", name: "Shardfall", map: "meridian", bots: [4, 5], bombs: false,
   options: SHARDFALL_OPTIONS, tools: false, scriptedContent: true,
-  rules: { infiniteAmmo: false, friendlyFire: false, armour: false, fogOfWar: true, building: false, vehicles: false,
+  rules: { infiniteAmmo: false, noReloads: false, friendlyFire: false, armour: false, fogOfWar: true, building: false, vehicles: false,
+    tools: false, regen: false, spectate: 1 },
+});
+
+/**
+ * Shardfall's demo (Dota's demo hero): Meridian with no one else until you call them, the round never ending — a fallen
+ * hero is back in seconds — and the script's demo panel: any hero at any time, allies and enemies on call, no cooldowns,
+ * money without end, a body that takes no harm, the shard down on demand. A mode of its own so the script knows it.
+ */
+export const SHARDFALL_DEMO_MODE: RoundsMode = elimination({
+  id: "shardfall-demo", name: "Shardfall: Demo", map: "meridian", bots: [0, 0], bombs: false,
+  options: { ...SHARDFALL_OPTIONS, scoreLimit: 99, rounds: 197, freezeTime: 3, roundTime: 3600 }, tools: false, scriptedContent: true,
+  rules: { infiniteAmmo: false, noReloads: false, friendlyFire: false, armour: false, fogOfWar: false, building: false, vehicles: false,
     tools: false, regen: false, spectate: 1 },
 });

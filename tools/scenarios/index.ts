@@ -226,6 +226,7 @@ export function pageMapFor(name: string): string {
  */
 export function pageOptionsFor(name: string): string {
   if (name in WILDCARD_SCENARIOS) return "mode=wildcard&bots=7v8&ai=0";
+  if (name === "shardfall-demo") return "mode=shardfall-demo&bots=0v0&ai=1";
   if (name in SHARDFALL_SCENARIOS) return "mode=shardfall&bots=4v5&ai=1";
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";

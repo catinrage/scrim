@@ -1,5 +1,5 @@
 /** Authenticated action input and declarative UI. The replica is read only. */
-import { BINDS_ID, readBinds, withBind } from "../config/command-binds";
+import { BINDS_ID, readBinds, withBind, withoutBind } from "../config/command-binds";
 import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenKind, tokensOf } from "../../core/bindings";
 import { ScriptWidgets, widgetsFor, actionsFor, type ScriptActionView } from "../../ui/script-widgets";
 import { matchLayer } from "../match-layer";
@@ -56,6 +56,10 @@ export function scriptToolsSystem():ClientSystem{
       const widgets=widgetsFor(ctx.sim.state,ctx.homeId??ctx.localId),actions=actionsFor(ctx.sim.state);
       if(!widgets.length&&!actions.length){waiting=null;view?.dispose();view=null;return;}
       view??=new ScriptWidgets(parent,send,bind,focus);
+      // An unlisted action has no row to rebind it: a binding a player once made of it (in the panel it had) goes.
+      const unlisted=new Set(actions.filter(a=>a.listed===false).map(a=>`say ${a.command}`));
+      const stale=binds().filter(b=>unlisted.has(b.line));
+      if(ctx.profile&&stale.length){let text=String(ctx.profile.get(BINDS_ID));for(const b of stale)text=withoutBind(text,b.token);ctx.profile.set(BINDS_ID,text);}
       const bound=new Map<string,string>();for(const b of binds())if(b.line.startsWith("say !"))bound.set(b.line.slice(4),b.token);
       view.render(widgets,actions,bound);
     },

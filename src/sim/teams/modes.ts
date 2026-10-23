@@ -48,7 +48,7 @@ import { SANDBOX } from "./mode-sandbox";
 import { STRIKE, STRIKE_PRACTICE } from "./mode-strike";
 import { TDM } from "./mode-tdm";
 import { WILDCARD_MODE } from "./mode-wildcard";
-import { SHARDFALL_MODE } from "./mode-shardfall";
+import { SHARDFALL_DEMO_MODE, SHARDFALL_MODE } from "./mode-shardfall";
 import { BEACON } from "./mode-beacon";
 import { NIGHTFALL } from "./mode-nightfall";
 import { CTF } from "./mode-ctf";
@@ -274,7 +274,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [ELIMINATION.id]: ELIMINATION, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE, [SHARDFALL_MODE.id]: SHARDFALL_MODE });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [ELIMINATION.id]: ELIMINATION, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE, [SHARDFALL_MODE.id]: SHARDFALL_MODE, [SHARDFALL_DEMO_MODE.id]: SHARDFALL_DEMO_MODE });
   return registry;
 }
 

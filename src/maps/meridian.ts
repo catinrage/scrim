@@ -116,7 +116,7 @@ export function buildMeridian(): MapDef {
   b.entity("callout", cx, 41, 0, { name: "Gardens", w: 56, h: 10 });
 
   for (let y = 3; y < h - 2; y += 4) for (let x = 3; x < w - 2; x += 4) if (b.isOpen(x, y)) b.waypoint(x, y);
-  return encodeMap(b, { id: "meridian", name: "Meridian", radarRange: 30, modes: ["shardfall"] });
+  return encodeMap(b, { id: "meridian", name: "Meridian", radarRange: 30, modes: ["shardfall", "shardfall-demo"] });
 }
 
 export const MERIDIAN_MAP = buildMeridian();

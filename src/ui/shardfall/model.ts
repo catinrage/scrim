@@ -5,6 +5,7 @@
  */
 import { HEROES, ROLES, SHOP_COLORS, SHOP_ITEMS, SHOP_SLOTS, heroById, type HeroDef, type HeroRole, type ShopColor } from "../../sim/content/shardfall";
 import type { KnownState } from "../../sim/known";
+import { rosterOf } from "../../sim/interest/roster";
 
 type Bags = NonNullable<KnownState["scripts"]>["bags"];
 type View = { readonly scripts?: { readonly bags: Bags }; readonly soldiers: KnownState["soldiers"]; readonly time: number; readonly roster?: KnownState["roster"] };
@@ -16,7 +17,10 @@ export interface SfPublic {
   readonly round: number;
   readonly result: string;
   readonly shard: { readonly s: "wait" | "warn" | "down" | "taken"; readonly at: number; readonly c0: number; readonly c1: number; readonly who: number; readonly x: number; readonly y: number } | null;
+  /** The demo's switches (its mode only: examples/shardfall/demo.ts). */
+  readonly demo?: DemoFlags;
 }
+export interface DemoFlags { readonly nocd: boolean; readonly gold: boolean; readonly god: boolean; readonly idle: boolean }
 /** A player's own kit (examples/shardfall/state.ts `Kit`). */
 export interface SfKit {
   readonly hero: string;
@@ -109,6 +113,8 @@ export function shardModel(v: View, myTeam: number): ShardModel | null {
   const ours = myTeam === 1 ? s.c1 : s.c0, theirs = myTeam === 1 ? s.c0 : s.c1;
   if (s.s === "wait" || s.s === "warn") {
     const falls = Math.max(0, s.at - v.time);
+    // The demo's shard waits for its call.
+    if (falls > 3600) return null;
     return { text: s.s === "warn" ? "The shard is falling" : "The shard falls in", tone: s.s === "warn" ? "warn" : "calm", ours, theirs, falls };
   }
   const tone = s.who === 2 ? "contested" : s.who === myTeam ? "ours" : s.who >= 0 ? "theirs" : "calm";
@@ -130,6 +136,8 @@ export interface SelectModel {
   readonly team: readonly { readonly name: string; readonly hero: string; readonly me: boolean }[];
   readonly mine: HeroDef | null;
   readonly left: number;
+  /** The pick may be ended now (a game of one person, who has picked: `!skip`). */
+  readonly skip: boolean;
 }
 export function selectModel(v: View, id: number, team: number, names: ReadonlyMap<number, string>): SelectModel | null {
   const sf = sfOf(v);
@@ -144,6 +152,7 @@ export function selectModel(v: View, id: number, team: number, names: ReadonlyMa
     team: mates.map((sid) => ({ name: names.get(sid) ?? "", hero: heroes.get(sid) ?? "", me: sid === id })),
     mine,
     left: Math.max(0, sf.ends - v.time),
+    skip: sf.demo === undefined && mine !== null && rosterOf(v).every((r) => r.isBot || r.id === id),
   };
 }
 
@@ -172,7 +181,7 @@ export interface ShopModel {
 export function shopModel(v: View, id: number): ShopModel | null {
   const sf = sfOf(v), k = kitOf(v, id);
   if (!sf || !k || !k.hero) return null;
-  const open = sf.phase === "select" || sf.phase === "prepare";
+  const open = sf.demo !== undefined || sf.phase === "select" || sf.phase === "prepare";
   const full = k.items.length >= SHOP_SLOTS;
   return {
     columns: SHOP_COLORS.map((c) => ({ ...c, rows: SHOP_ITEMS.filter((i) => i.color === c.id).map((i): ShopRow => {

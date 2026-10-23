@@ -97,6 +97,9 @@ export interface Relaying {
 }
 
 /** A line the server says to one client alone (a flood's notice, a command's reply). */
+/** A script action's command line (`!act_…`). */
+const ACTION_LINE = /^!act_[0-9a-f]+_/i;
+
 const notice = (text: string): Omit<ChatMessage, "n"> => ({ t: "chat", from: "notice", name: "", side: -1, text });
 
 /**
@@ -104,6 +107,12 @@ const notice = (text: string): Omit<ChatMessage, "n"> => ({ t: "chat", from: "no
  * speaker, the line itself changed — or null: nobody hears it.
  */
 function hooked(seat: Seat, text: string, team: boolean, o: Relaying): { readonly text: string; readonly team: boolean } | null {
+  // A script action's key press (script/host/natives/presentation.ts names them `!act_<script>_<name>`) is never chat:
+  // whether a script took it or none did (its script stopped, the match between scripts), nobody hears it.
+  if (ACTION_LINE.test(text)) {
+    if (o.sim && o.hooks) askCommand(o.sim, o.hooks, { seatId: seat.id, soldierId: seat.soldier, name: nameOf(seat, o.state) }, text);
+    return null;
+  }
   if (!o.sim || !o.hooks) return { text, team };
   const who = { seatId: seat.id, soldierId: seat.soldier, name: nameOf(seat, o.state) };
   const command = askCommand(o.sim, o.hooks, who, text);

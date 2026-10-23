@@ -17,12 +17,13 @@ import { trackClouds } from "./heroes-controllers";
 import { springSnares } from "./heroes-sentinels";
 import { unveil } from "./heroes-duelists";
 import { begin, onKill, over, publish, setZone, shardDown, step } from "./rounds";
-import { enemies, flush, forget, fx, kitOf, live, mates, memOf, now, phase, roster, sfx, touch } from "./state";
+import { cheat, demo, enemies, flush, forget, fx, kitOf, live, mates, memOf, now, phase, roster, sfx, touch } from "./state";
+import { demoFell, demoStep, registerDemo } from "./demo";
 import { SHARD_RADIUS } from "./catalogue";
 
 const map = world.map();
 const zone = map.regions.find((r) => r.name === "Shardfall:shard");
-if (match.mode !== "shardfall" || !zone) throw new Error("Shardfall needs its mode and the Meridian (meridian) map.");
+if (match.mode !== "shardfall" && !demo || !zone) throw new Error("Shardfall needs its mode and the Meridian (meridian) map.");
 setZone(zone);
 
 /** Each hero's gun: a variant of a shipped weapon, its own name and numbers. */
@@ -38,7 +39,7 @@ function pick(p: Player, id: string, force = false): string | void {
   const hero = heroById(id), k = kitOf(p);
   if (!hero) return `Heroes: ${HEROES.map((h) => h.id).join(", ")}`;
   if (k.hero === id) return;
-  if (k.hero && phase() !== "select" && !force) return "Heroes are picked before the first round.";
+  if (k.hero && phase() !== "select" && !force && !demo) return "Heroes are picked before the first round.";
   if (!force && roster().some((q) => mates(p, q) && kitOf(q).hero === id)) return `${hero.name} is taken on your team.`;
   k.hero = id;
   k.cost = ultCost(k);
@@ -59,7 +60,7 @@ function pick(p: Player, id: string, force = false): string | void {
   flush();
 }
 
-for (const [key, value] of Object.entries({ infiniteAmmo: false, friendlyFire: false, building: false, armour: false, fogOfWar: true,
+for (const [key, value] of Object.entries({ infiniteAmmo: false, noReloads: false, friendlyFire: false, building: false, armour: false, fogOfWar: true,
   spectate: 1, vehicles: false, tools: false, regen: false, botsScavenge: false })) rules.set(key, value);
 
 show("sf", "public");
@@ -67,7 +68,15 @@ show("hero", "public");
 show("kit", "owner");
 registerKeys();
 registerShop();
+registerDemo(pick);
 command("!hero", (who, [id]) => (who ? pick(who, String(id ?? "")) : "For players."), "Pick your Shardfall hero by its id.");
+// A game of one person (the rest bots) need not wait out the pick once that person has a hero.
+command("!skip", (who) => {
+  if (!who || phase() !== "select") return "The pick is over.";
+  if (roster().some((q) => !q.isBot && !q.is(who))) return "Only in a game of your own: the others are still picking.";
+  if (!kitOf(who).hero) return "Pick a hero first.";
+  store.set("ends", now());
+}, "End the hero pick now (a game of your own).");
 // The operator's (rcon: tests, the screenshot harness): a cast for a player, the pick or prepare cut short.
 command("sf.cast", (who, [id, slot]) => {
   const p = player(Number(id));
@@ -86,7 +95,9 @@ command("!shardfall", (who) => who?.tell("Shardfall · 5v5. Q, E, F: abilities. 
 // ------------------------------------------------------------------ the hooks a fight runs through
 
 // The pick and the prepare hold the round's freeze until the step says go.
-hook("beforeRoundPhase", (p) => (p.from === "freeze" && phase() !== "live" ? null : undefined));
+// The demo's round is never over (a side wiped or not): its fallen come back instead (demo.ts).
+hook("beforeRoundPhase", (p) => (p.from === "freeze" && phase() !== "live" || demo && p.from === "live" ? null : undefined));
+hook("beforeMatchEnd", () => (demo ? null : undefined));
 hook("beforeSpawnFinalize", (p) => { const who = player(p.soldierId); return who ? { kit: kitItems(who), protection: 0 } : undefined; });
 hook("beforeFire", () => (live() ? undefined : null));
 hook("beforeDrop", () => null);
@@ -95,6 +106,7 @@ hook("beforeBuy", () => null);
 hook("beforeDamage", (e) => {
   if (!live()) return null;
   const t = player(e.targetId), a = player(e.attackerId);
+  if (t && cheat(t, "god")) return null;
   let x = 1;
   const inn = t && innateOf(t);
   if (t && inn?.taken) x *= inn.taken(t, e.damageType);
@@ -141,6 +153,7 @@ on("death", (e) => {
   if (live()) addUlt(v, 1);
   if (k && enemies(k, v)) { addUlt(k, 1); innateOf(k)?.kill?.(k, v); }
   onKill(k, v, assist);
+  demoFell(v);
 });
 on("spawn", (e) => {
   const p = player(e.soldierId);
@@ -160,6 +173,7 @@ on("reset", () => forget());
 
 timer("step", () => {
   step(pick);
+  demoStep();
   const shard = shardDown();
   for (const p of roster()) {
     const m = memOf(p);
