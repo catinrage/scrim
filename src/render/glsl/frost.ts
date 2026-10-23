@@ -61,7 +61,13 @@ void main() {
   vec3 sun = uSunCol.rgb * sunShadow(lw, n) * max(dot(n, uSunDir.xyz), 0.0);
   vec3 lamps = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
-  for (int i = 0; i < count; i++) lamps += slLight(i, lw);
+  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
+  ivec4 bin = lightBin(lw.xy);
+  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
+    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
+    if (i >= count) break;
+    lamps += slLight(i, lw);
+  }
   vLight = sun + ambientLight(lw, n) * wallAO(lw) + glowKnee(lamps);
   // The fog of war as the floor's (a face's from the tile it looks onto).
   vSeen = uEye.w > 0.0 ? vec2(mix(1.0, face ? visibilityAt(lw.xy, w.z) : seenAtZ(w.xy, w.z), uEye.w), mix(1.0, focusAt(w.xy), uEye.w)) : vec2(1.0);

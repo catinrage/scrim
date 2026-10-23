@@ -136,7 +136,11 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
   // Lights crossing smoke (smoke-light.ts; compiled out of the lean copies, render/weather-free.ts).
   bool smoky = SMOKE_LIT > 0;
 #endif
-  for (int i = 0; i < count; i++) {
+  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
+  ivec4 bin = lightBin(pos.xy);
+  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
+    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
+    if (i >= count) break;
     // From its position, or a line light's nearest point (common.ts lightFrom).
     vec3 toL = lightFrom(i, pos) - pos;
     float d = length(toL);

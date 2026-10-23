@@ -99,7 +99,7 @@ describe("frame uniform block", () => {
   test("more lights than the budget are dropped, not overflowed", () => {
     const d = new Float32Array(UBO_FLOATS);
     const v = view();
-    v.lights = Array.from({ length: 40 }, () => v.lights[0]!);
+    v.lights = Array.from({ length: MAX_LIGHTS + 9 }, () => v.lights[0]!);
     packFrame(v, d, { width: 100, height: 100, mapW: 4, mapH: 4 });
     expect(d[UBO_OFFSET.uCam3 + 2]).toBe(MAX_LIGHTS);
   });

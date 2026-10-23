@@ -25,6 +25,7 @@ import type {
   HeatStamp,
   DarkView,
 } from "../render/frame";
+import { BASE_VIEW_HEIGHT } from "./camera";
 import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
@@ -378,9 +379,14 @@ export class FrameBuilder {
     return out;
   }
 
-  /** The lights that touch the view, the lightBudget (≤ MAX_LIGHTS) most important (client/light-budget.ts; into `out`). */
+  /**
+   * The lights that touch the view, the most important (client/light-budget.ts; into `out`): the lightBudget for the
+   * play view, as many more as a wider one shows floor (a spectator zoomed out: the same lamps lit per metre), at most
+   * MAX_LIGHTS — a shaded point reads only those its cell lists (render/light-bins.ts), however many there are.
+   */
   private budgetLights(cx: number, cy: number, viewW: number, viewH: number, dt: number, budget: LightBudget = this.budget, out: LightView[] = this.lightViews): LightView[] {
-    return budget.pick(this.lists.lights.requests, cx, cy, viewW, viewH, this.lightBudget, dt, out);
+    const wider = Math.max(1, viewH / BASE_VIEW_HEIGHT);
+    return budget.pick(this.lists.lights.requests, cx, cy, viewW, viewH, Math.min(MAX_LIGHTS, Math.round(this.lightBudget * wider * wider)), dt, out);
   }
 }
 

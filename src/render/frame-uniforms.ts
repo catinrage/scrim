@@ -6,9 +6,16 @@
  */
 import type { FrameView } from "./frame";
 import { CASTER_BIN_SLOTS, CASTER_BINS, CASTER_GRID_H, CASTER_GRID_W, CASTER_NONE, casterGrid, packCasterBins } from "./caster-bins";
+import { LIGHT_BIN_SLOTS, LIGHT_BINS, LIGHT_NONE, packLightBins } from "./light-bins";
 import { meltBase } from "./melt-layout";
 
-export const MAX_LIGHTS = 16;
+/**
+ * Lights the frame carries: every lamp a spectator's widest view shows, with room for the flashes; a shaded point
+ * loops over the few its cell of the view lists (render/light-bins.ts).
+ */
+export const MAX_LIGHTS = 48;
+/** The lights that may cross smoke (bits of a 32-bit mask in the smoke shaders: glsl/smoke-light.ts): the first 32. */
+export const MAX_SMOKE_LIGHTS = 32;
 export const MAX_SHOCKS = 8;
 /** Smoke clouds the eye's row reads: as many as the sim keeps (sim/blast.ts MAX_SMOKES), so fog and bots agree. */
 export const MAX_SMOKES = 16;
@@ -44,9 +51,9 @@ export const LINE_LIGHT = -4;
 export const EYE_SIGHT_LIMIT = 48;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS, CASTER_BINS } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS, CASTER_BINS, LIGHT_BINS } as const;
 /** Other numbers the GLSL block defines (the casters' grid: render/caster-bins.ts). */
-const DEFINES = { CASTER_GRID_W, CASTER_GRID_H, CASTER_NONE, CASTER_BIN_SLOTS } as const;
+const DEFINES = { CASTER_GRID_W, CASTER_GRID_H, CASTER_NONE, CASTER_BIN_SLOTS, LIGHT_BIN_SLOTS, LIGHT_NONE } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /**
@@ -91,6 +98,7 @@ const LAYOUT = [
   ["uEyeView", null], // the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)
   ["uCasterGrid", null], // the casters' grid over the view (render/caster-bins.ts): its corner xy, a cell's size xy (m)
   ["uCasterBins", "CASTER_BINS"], // a cell's casters: three indices in uCasterA/B a float (a + 128 b + 16384 c), CASTER_NONE ending the list
+  ["uLightBins", "LIGHT_BINS"], // a cell's lights (render/light-bins.ts, on uCasterGrid): four indices in uLightA–D a float (a + 64 b + 4096 c + 262144 d), LIGHT_NONE ending the list
 ] as const satisfies readonly (readonly [string, ArraySize | null])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -156,7 +164,8 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     d.set([l.color[0], l.color[1], l.color[2], l.shadowRow], o.uLightB + i * 4);
     if (l.line) d.set([l.line[0], l.line[1], l.line[2], LINE_LIGHT], o.uLightC + i * 4);
     else d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
-    const mask = l.smokeMask ?? 0;
+    // Only the first MAX_SMOKE_LIGHTS may cross smoke (a bit each of the smoke shaders' masks); the rest light it plain.
+    const mask = i < MAX_SMOKE_LIGHTS ? (l.smokeMask ?? 0) : 0;
     if (mask !== 0) smokeLit++;
     d.set([l.falloff ?? LIGHT_FALLOFF, mask !== 0 ? 1 : 0, l.smokeGround ?? 0, mask], o.uLightD + i * 4);
   }
@@ -191,6 +200,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   const grid = casterGrid(cam, aspect);
   d.set(grid, o.uCasterGrid);
   packCasterBins(d, o.uCasterBins, casterList, casters, grid, sky.sunDir, sky.sunSoftness);
+  packLightBins(d, o.uLightBins, view.lights, lights, grid);
   const arcs = view.post.arcs ?? [];
   for (let i = 0; i < Math.min(arcs.length, MAX_ARCS); i++) d.set([arcs[i]!.angle, arcs[i]!.amount, 0, 0], o.uArcs + i * 4);
   let carves = 0;

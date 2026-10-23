@@ -152,12 +152,10 @@ float casterShadow(vec3 P) {
   float pen = max(uSunCol.w, 0.005);
   // The casters whose shadow can fall in this point's cell of the view (render/caster-bins.ts).
   ivec2 cell = clamp(ivec2(floor((P.xy - uCasterGrid.xy) / uCasterGrid.zw)), ivec2(0), ivec2(CASTER_GRID_W - 1, CASTER_GRID_H - 1));
-  vec4 bin = uCasterBins[cell.y * CASTER_GRID_W + cell.x];
+  ivec4 bin = ivec4(uCasterBins[cell.y * CASTER_GRID_W + cell.x] + 0.5);
   float vis = 1.0;
-  for (int s = 0; s < CASTER_BIN_SLOTS; s++) {
-    // Its float by a lane select, not a variable index (tests/shader-dynamic-index.test.ts: ANGLE's D3D11 backend).
-    float three = dot(bin, vec4(equal(ivec4(s / 3), ivec4(0, 1, 2, 3))));
-    int i = (int(three + 0.5) >> (7 * (s % 3))) & 127;
+  for (int s = 0; s < CASTER_BIN_SLOTS + LOOP_ZERO; s++) {
+    int i = (bin[s / 3] >> (7 * (s % 3))) & 127;
     if (i >= CASTER_NONE || i >= n) break;
     vec4 A = uCasterA[i];
     vec4 B = uCasterB[i];
