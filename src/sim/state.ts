@@ -115,45 +115,40 @@ export interface Soldier extends SoldierExtras {
 
   // ------------------------------------------------------ appended (fix round)
   /**
-   * A semi-automatic or bolt press not yet answered (sim/items/trigger.ts): made
-   * while the gun cycles, it fires as soon as the cycle ends if Fire is still
-   * held, or was let go only in the cycle's last TRIGGER_BUFFER; the shot, a
-   * draw or a reload spends it.
+   * A semi-automatic or bolt press not yet answered (sim/items/trigger.ts): made while the gun cycles, it fires as soon
+   * as the cycle ends if Fire is still held, or was let go only in the cycle's last TRIGGER_BUFFER; the shot, a draw or
+   * a reload spends it.
    */
   triggerArmed: boolean;
 
   // ------------------------------------------------------- appended (skins)
   /**
-   * Which of its team's skins it wears (sim/skins.ts: 0 .. its TeamDef's
-   * `skins` − 1, 0 the team's classic look; the client's team look draws them). Set when it
-   * joins — a bot's is dealt, a player's is their pick — and kept through
+   * Which of its team's skins it wears (sim/skins.ts: 0 .. its TeamDef's `skins` − 1, 0 the team's classic look; the
+   * client's team look draws them). Set when it joins — a bot's is dealt, a player's is their pick — and kept through
    * respawns and restarts; `Sim.setSkin` changes it.
    */
   skin: number;
 
   // ------------------------------------------------- appended (the crouch round)
   /**
-   * How far down it is (sim/stance.ts): 0 standing .. 1 crouched, moving
-   * toward the Crouch button's wish over CROUCH.time. Its eye, chest and
-   * top, its speed, stride and steadiness follow it. 0 again at a respawn.
+   * How far down it is (sim/stance.ts): 0 standing .. 1 crouched, moving toward the Crouch button's wish over
+   * CROUCH.time. Its eye, chest and top, its speed, stride and steadiness follow it. 0 again at a respawn.
    */
   crouch: number;
 
   // ------------------------------------------- appended (foundation P2: the damage model, sim/damage/)
   /**
-   * Its status effects (sim/damage/status.ts), in the order they began: a
-   * flashbang's whiteout (`blinded`: `blindness(s)`, `blindHold(s)`) and the
-   * rest of STATUSES. Ticked in the status phase; what does not outlast death
+   * Its status effects (sim/damage/status.ts), in the order they began: a flashbang's whiteout (`blinded`:
+   * `blindness(s)`, `blindHold(s)`) and the rest of STATUSES. Ticked in the status phase; what does not outlast death
    * ends at it; a respawn clears them.
    */
   status: StatusInstance[];
 
   // ------------------------------- appended (foundation P3b: the inventory, sim/items/inventory.ts)
   /**
-   * What it carries (replaces the M3 slots, grenade record, selected kind and
-   * active / last slot): item instances by category index, then in the order
-   * they came — a gun with its magazine and reserve, each grenade kind a
-   * stack (one used up stays at 0 until the next spawn).
+   * What it carries (replaces the M3 slots, grenade record, selected kind and active / last slot): item instances by
+   * category index, then in the order they came — a gun with its magazine and reserve, each grenade kind a stack (one
+   * used up stays at 0 until the next spawn).
    */
   items: ItemInstance[];
   /** The uid of the item in hand (NO_ITEM: none — a moment after death, later seated or busy). */
@@ -178,9 +173,8 @@ export interface Soldier extends SoldierExtras {
 
   // ------------------------------------- appended (the playtest round: aim punch, sim/punch.ts)
   /**
-   * The jolt a hit gave its aim (rad; + turns it from +x toward +y): added to
-   * `aim` wherever its hands use it (sim/items/wielder.ts), easing back to 0
-   * in ~0.3 s. 0 at rest and at a respawn.
+   * The jolt a hit gave its aim (rad; + turns it from +x toward +y): added to `aim` wherever its hands use it
+   * (sim/items/wielder.ts), easing back to 0 in ~0.3 s. 0 at rest and at a respawn.
    */
   punch: number;
   /** How fast the punch moves (rad/s): its critically damped spring's (sim/punch.ts `settlePunch`). */
@@ -188,9 +182,8 @@ export interface Soldier extends SoldierExtras {
 
   // ------------------------------------ appended (foundation P6b: actors, sim/teams/actors.ts)
   /**
-   * The body it fights in (ACTORS, content/actors.ts): its radius and hit
-   * points at spawn, its heights and crouch (sim/stance.ts), speed and
-   * resistance profile. Its team's actor when it joins: "soldier" today.
+   * The body it fights in (ACTORS, content/actors.ts): its radius and hit points at spawn, its heights and crouch
+   * (sim/stance.ts), speed and resistance profile. Its team's actor when it joins: "soldier" today.
    */
   actor: string;
 
