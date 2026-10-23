@@ -3,7 +3,7 @@
  * the run (the stepped sim's tiles, as a building's change would lay them):
  *
  * - `grass-look`: the lawn at play zoom at noon and at golden hour, and close up: blades standing out of the turf,
- *   lit as the ground is, in the shadows of the palms and the walls.
+ *   lit as the ground is, in the shadows of the palms and the walls; close, up the player's shins.
  * - `grass-walk`: the player runs across it: the blades part round the body and lie down behind it, then stand again.
  * - `grass-drive`: a pickup drives over it: flattened under the hull, pressed lanes under the wheels.
  * - `grass-blast`: an HE on the lawn: the ring throws the blades outward as it passes; flattened and burnt after.
@@ -55,7 +55,9 @@ async function look(page: Page, snap: (name: string) => Promise<void>): Promise<
   await snap("look-noon");
   const r = await report(page, "look");
   if (r.tiles < 100 || r.blades < 1) fail("no grass drawn on the lawn");
-  await run(page, `__scrim.camera(${js({ x: 24, y: 19, viewHeight: 6 })})`);
+  // Close, the player off the middle: the blades up its shins, seen from the side as the camera's slant shows them.
+  await run(page, `__scrim.teleport(26, 19)`);
+  await run(page, `__scrim.camera(${js({ x: 24.6, y: 18.2, viewHeight: 5 })})`);
   await hold(page, 0.3);
   await snap("look-close");
   await run(page, `__scrim.camera(null)`);
