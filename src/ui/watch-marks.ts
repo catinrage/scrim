@@ -9,7 +9,7 @@
  *   same mark and fan, smaller, and an arrow out to where he is.
  * - **The job's marker** (`ModeObjective.marker`: only once the thing has been seen): a small cut diamond over it with
  *   its name and how far it is, quiet; held at the screen's edge with an arrow when it is off the screen; gone when
- *   the player stands at it.
+ *   the player stands at it. The Tutorial's lesson marks where it is done the same way (`ModeLesson.marker`).
  *
  * Pooled by soldier id; moved by transforms only; text written only when it changes.
  */
@@ -141,7 +141,7 @@ export class WatchMarks {
   /** Draw the mode's marks this frame (a mode without them, or none: nothing). */
   render(m: ModeHudModel | null, at: WatchFrame): void {
     this.watchers(m?.watch ?? [], at);
-    this.objective(m?.objective?.marker ?? null, at);
+    this.objective(m?.objective?.marker ?? m?.lesson?.marker ?? null, at);
   }
 
   clear(): void {

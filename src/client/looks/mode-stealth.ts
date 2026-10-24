@@ -34,8 +34,8 @@ export interface ModeGem {
 
 /** A place in the world the HUD points at, discreetly (never before the local eye has seen it). */
 export interface ModeMarker {
-  /** What it is, for its mark: a safe, the loot, a way out. */
-  readonly kind: "safe" | "loot" | "exit";
+  /** What it is, for its mark: a safe, the loot, a way out; (appended: the Tutorial) where a lesson is done. */
+  readonly kind: "safe" | "loot" | "exit" | "goal";
   readonly x: number;
   readonly y: number;
   /** Small print beside it: "Safe", "Loot", "Way out". */

@@ -143,7 +143,7 @@ export class ShellView {
     this.main = new KitList("shell-list shell-list--main", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.games.setItems(data.games.map((g, i) => ({ index: two(i + 1), label: g.title })));
+    this.games.setItems(data.games.map((g, i) => ({ index: two(i + 1), label: g.title, ...(g.mark ? { mark: g.mark } : {}) })));
     this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join"), hosts: el("p", "shell-blurb") };
     this.hosts = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.hosts.setItems(hostsOf(data).map((g, i) => ({ index: two(i + 1), label: g.title })));

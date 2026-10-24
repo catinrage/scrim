@@ -348,6 +348,8 @@ function accept(state: ShellState, data: ShellData): Step {
   if (state.level === "games") {
     const game = data.games[row];
     if (!game) return same(state);
+    // A game with nothing to set up (the Tutorial) starts at once.
+    if (game.direct) return same(state, sound("start"), { type: "start", setup: defaultSetup(game, data.baseline), game });
     // The same game again: its setup as the player left it. Another: its own, with Start in focus (Enter again plays).
     const kept = state.setup?.mode === game.id;
     const setup = kept ? state.setup! : defaultSetup(game, data.baseline);

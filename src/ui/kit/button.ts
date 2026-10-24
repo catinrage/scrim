@@ -7,11 +7,12 @@
 import { el } from "../dom";
 
 /** A large entry of a list (`KitList`): its number in small print and its label in the display face. */
-export function entryButton(index: string, label: string): HTMLButtonElement {
+export function entryButton(index: string, label: string, mark?: string): HTMLButtonElement {
   const b = el("button", "k-entry");
   b.type = "button";
   b.tabIndex = -1;
   b.append(el("span", "k-entry-index", index), el("span", "k-entry-label", label));
+  if (mark) b.append(el("span", "k-entry-mark", mark));
   return b;
 }
 

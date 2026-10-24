@@ -48,6 +48,11 @@ export interface GameEntry {
   /** The forms its setup offers, the first its own; absent: it has one. */
   readonly variants?: readonly ModeVariant[];
   readonly scriptedRoster?: boolean;
+  // appended (the Tutorial: where a new player begins)
+  /** A short word beside its title ("Start here"); absent: none. */
+  readonly mark?: string;
+  /** Picked, it starts at once with its default setup (no setup screen). */
+  readonly direct?: boolean;
 }
 
 /** What the list is read from. */
@@ -117,6 +122,8 @@ export function menuGames(src: GameSources = gameSources(), demo = DEMO): GameEn
       ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
       link: mode.link === true,
       ...(mode.scriptedRoster ? { scriptedRoster: true } : {}),
+      ...(hud.menu.mark ? { mark: hud.menu.mark } : {}),
+      ...(hud.menu.direct ? { direct: true } : {}),
       // (A form that names a mode the sim does not know is not offered.)
       ...(hud.menu.variants ? { variants: hud.menu.variants.filter((f) => f.mode === undefined || src.modes[f.mode] !== undefined) } : {}),
     });

@@ -23,6 +23,8 @@
 import type { ModeBanner, ModeDeal, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
 import { setFocusMark } from "./kit/button";
+import { LessonCard } from "./lesson-card";
+import type { KeyLabels } from "./key-labels";
 
 /** m:ss, counting up to the next whole second (the clock reads 0:00 only when time is up). */
 export function clockText(seconds: number): string {
@@ -105,8 +107,11 @@ function factsHtml(facts: NonNullable<ModeBanner["facts"]>): string {
   return `<dl class="mode-facts">${facts.map((f) => `<div class="mode-fact"><dt>${escapeHtml(f.label)}</dt><dd>${escapeHtml(f.value)}</dd></div>`).join("")}</dl>`;
 }
 
-/** Is the match bar shown for model `m`: a mode with its own top line (its `objective`: ui/stealth-hud.ts) shows none. */
-export const showsBar = (m: ModeHudModel | null): boolean => !!m && !m.objective;
+/**
+ * Is the match bar shown for model `m`: a mode with its own top line (its `objective`: ui/stealth-hud.ts; the Tutorial's
+ * `lesson`: ui/lesson-card.ts) shows none; nor, under a result, does a bar with nothing on it but its title.
+ */
+export const showsBar = (m: ModeHudModel | null): boolean => !!m && !m.objective && !m.lesson && !(m.banner && m.scores.length === 0 && m.clock === null);
 
 /** Something to do at a match's end: its id (the button's `data-action`) and what the button says. */
 export interface ModeAction {
@@ -147,9 +152,12 @@ export class ModeHudView {
   private focusDue = false;
   private readonly w = new Writer();
   private readonly root: HTMLElement;
+  /** The Tutorial's step card (ui/lesson-card.ts): the lesson in hand, under the banner. */
+  readonly lesson: LessonCard;
 
   constructor(mount: HTMLElement) {
     this.root = mount;
+    this.lesson = new LessonCard(mount);
     this.bar = fromHtml(
       `<section class="mode-bar" data-ui="mode-bar" data-hud-band aria-label="Match" hidden><div class="mode-bar-body" data-ui="mode-bar-body"></div><div class="mode-deal" data-ui="mode-deal" hidden><div data-ui="mode-deal-card"></div><div class="mode-deal-notes" data-ui="mode-deal-notes"></div></div></section>`,
     );
@@ -203,8 +211,14 @@ export class ModeHudView {
     this.actions.querySelectorAll<HTMLElement>(".mode-action")[this.focus]?.focus({ preventScroll: true });
   }
 
+  /** What was rebound: the keys a lesson's card prints go through it (ui/key-labels.ts). */
+  set keys(labels: KeyLabels) {
+    this.lesson.keys = labels;
+  }
+
   /** Show the mode's HUD now (null: none — the sandbox). */
   render(m: ModeHudModel | null): void {
+    this.lesson.render(m);
     const bar = showsBar(m);
     show(this.bar, bar);
     this.root.classList.toggle("has-mode", !!m);

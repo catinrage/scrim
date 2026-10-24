@@ -262,7 +262,7 @@ export class GameUi {
   private printKeys(): void {
     const labels = keyLabels(this.profile.bindings());
     this.hud.setKeyLabels(labels);
-    this.targeting.keys = labels;
+    this.targeting.keys = this.mode.keys = labels;
     this.worn.keys = labels;
     this.armour.relabel(labels);
     relabelKeys(this.root, labels);
@@ -394,8 +394,8 @@ export class GameUi {
     const mode = hud.model(st, ctx.localId, this.seen);
     this.mode.render(mode);
     this.stealth.render(mode);
-    // Its marks in the world: over the guards the local eye sees, on the job's thing.
-    const marks = !!mode?.watch?.length || !!mode?.objective?.marker;
+    // Its marks in the world: over the guards the local eye sees, on the job's thing, where a lesson is done.
+    const marks = !!mode?.watch?.length || !!mode?.objective?.marker || !!mode?.lesson?.marker;
     this.watch.render(marks ? mode : null, marks ? this.watchFrames.of(ctx, frame, me, proj, w, h, glare) : IDLE_WATCH);
     const banner = !!mode?.banner;
     // (One who watches with no soldier of its own — a server's watcher, a late joiner — has no vitals, arms or keys of

@@ -2,6 +2,7 @@ import { MEDIC_DRONE_SCENARIOS } from "./medic-drone";
 import { HAMMER_SCENARIOS } from "./hammer";
 import { DRONE_COMBAT_SCENARIOS } from "./drone-combat";
 import { DEADWATCH_SCENARIOS } from "./deadwatch";
+import { TUTORIAL_SCENARIOS } from "./tutorial";
 /**
  * Every shot-harness scenario. Each track owns tools/scenarios/<track>.ts;
  * this file only merges them (scenario names must be unique).
@@ -118,6 +119,7 @@ ALL.push(DOGHOUSE_SCENARIOS);
 ALL.push(WILDCARD_SCENARIOS);
 ALL.push(SHARDFALL_SCENARIOS);
 ALL.push(ESCORT_DRONE_SCENARIOS, DEADWATCH_SCENARIOS, MEDIC_DRONE_SCENARIOS, DRONE_COMBAT_SCENARIOS);
+ALL.push(TUTORIAL_SCENARIOS);
 ALL.push(HAMMER_SCENARIOS);
 // appended (the shader diet's pixel checks, tools/scenarios/diet.ts)
 ALL.push(DIET_SCENARIOS);
@@ -235,6 +237,7 @@ export function pageOptionsFor(name: string): string {
   if (name === "shardfall-demo") return "mode=shardfall-demo&bots=0v0&ai=1";
   if (name in SHARDFALL_SCENARIOS) return "mode=shardfall&bots=4v5&ai=1";
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
+  if (name === "tutorial") return "mode=tutorial";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";

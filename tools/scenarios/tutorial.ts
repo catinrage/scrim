@@ -1,0 +1,59 @@
+/**
+ * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, the
+ * armoury's list half done, the course's result, and the demo's list of games with the Tutorial marked "Start here".
+ *
+ *   bun tools/shot.ts tutorial [outDir]
+ *   bun tools/shot.ts tutorial-menu [outDir]
+ *
+ * The course is moved on in the server's sim (`game.authority`) and the replica synced, as a test sets a scene.
+ */
+import { lessonsOf } from "../../src/sim/tutorial/course";
+import { asDesktop, fail, reopen, run, type Scenarios } from "./common";
+import { shot } from "./ui-kit";
+
+/** Lesson `id` in hand: the one before it set, then met by a hop of the player to (x, y) — a portal's step. */
+function lessonAt(id: string, x: number, y: number): string {
+  const i = lessonsOf("dust-yard").findIndex((l) => l.id === id);
+  if (i < 1) throw new Error(`No lesson ${id}`);
+  return `(()=>{
+    const g=__scrim.game,a=g.authority,st=a.state.mode.state,me=g.localId;
+    st.step=${i - 1};st.lastUp=1;
+    a.dispatch({type:"teleport",id:me,x:${x},y:${y}});
+    for(let k=0;k<3;k++)a.step(new Map());
+    g.sync();
+    if(st.step!==${i})throw Error("Not on lesson ${id}: "+st.step);
+  })()`;
+}
+
+export const TUTORIAL_SCENARIOS: Scenarios = {
+  async tutorial(page, snap) {
+    await run(page, "__scrim.debugStep(1)");
+    if ((await run(page, "!!document.querySelector('.lesson:not([hidden]) .ls-title')")) !== true) fail("the step card is up on the first lesson");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "first-lesson");
+    // The armoury, the Whisper Stone and the freeze grenade used: the player at its rack row.
+    await run(page, lessonAt("yard-armoury", 7.5, 40.6));
+    await run(page, "(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.marks.push(0,2);st.progress=2;g.sync();})()");
+    await run(page, "__scrim.debugStep(1.2)");
+    if ((await run(page, "document.querySelectorAll('.ls-item.is-done').length")) !== 2) fail("two of the armoury's things are ticked off");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "armoury");
+    // The course done: its result.
+    await run(page, "(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.phase=1;st.step=99;st.endedAt=st.startedAt+412;st.falls=1;g.authority.step(new Map());g.sync();})()");
+    await run(page, "__scrim.debugStep(1.5)");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "complete");
+  },
+  async "tutorial-menu"(page, snap) {
+    await asDesktop(page);
+    await reopen(page, "menu=1&demo=1");
+    await run(page, "document.fonts.ready.then(() => true)");
+    await page.keyboard.press("Enter");
+    await run(page, "__scrim.debugStep(0.4)");
+    await page.keyboard.press("ArrowDown");
+    await run(page, "__scrim.debugStep(1.2)");
+    if ((await run(page, "document.querySelector('.k-entry.is-focus .k-entry-mark')?.textContent")) !== "Start here") fail("the Tutorial is in focus, marked Start here");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "demo-games");
+  },
+};
