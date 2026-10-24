@@ -23,6 +23,8 @@ import { HEIST_NIGHT_EYE } from "./heist/night";
 import { HEIST_REMEMBERS, heistHud } from "./mode-hud-heist";
 import { dmHud, tdmHud } from "./mode-hud-match";
 import { wildcardHud } from "./mode-hud-wildcard";
+import { tutorialHud, type ModeLesson } from "./mode-hud-tutorial";
+import { TUTORIAL_MODE } from "../../sim/tutorial/types";
 import { eliminationHud, roundsHud } from "./mode-hud-rounds";
 import { ELIMINATION_SHORT } from "../../sim/content/elimination";
 import { strikeHud } from "./mode-hud-strike";
@@ -137,6 +139,9 @@ export interface ModeHudModel {
   readonly deal?: ModeDeal;
   /** The bar's own dress, by name (css `.mode-bar[data-dress]`). Absent: the HUD's own. */
   readonly dress?: string;
+  // appended (the Tutorial: ui/lesson-card.ts)
+  /** The lesson in hand, as the step card prints it (the bar is not shown while this is). Absent: none. */
+  readonly lesson?: ModeLesson;
 }
 
 /** A game dealt for a round (Wildcard's): a card under the bar, and a line under it while it matters. */
@@ -174,6 +179,11 @@ export interface ModeMenu {
   // appended (the itch.io demo: core/demo-gate.ts)
   /** Its place in the demo's list of games (ui/shell/games.ts), the first 1; absent: the demo does not offer it. */
   readonly demo?: number;
+  // appended (the Tutorial: where a new player begins)
+  /** A short word beside its title in the list ("Start here"); absent: none. */
+  readonly mark?: string;
+  /** Picked, it starts at once, as it is set up by default (no setup screen: nothing in it to choose). */
+  readonly direct?: boolean;
 }
 
 /** A form a game is played in, as its setup offers it: the same game with other knobs, or another mode of the registry in its place. */
@@ -346,6 +356,20 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   // Its demo: a mode of its own (the script's panel; listed here so a page can open it), not in the menu's games.
   "shardfall-demo": { id: "shardfall-demo", bots: [0, 0], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall · Demo") },
+  // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD. Second
+  // in the demo's list, after the sandbox, and marked for a new player: picked, it starts at once.
+  [TUTORIAL_MODE]: {
+    id: TUTORIAL_MODE, bots: [0, 0], map: "dust-yard", ownNoise: true, model: (v) => tutorialHud(v),
+    menu: {
+      title: "Tutorial",
+      blurb: "Learn the game a step at a time, then try a portal gun and a few stranger things.",
+      backdrop: "yard-square",
+      facts: ["Solo", "14 lessons", "About 10 min"],
+      demo: 1.5,
+      mark: "Start here",
+      direct: true,
+    },
+  },
 
 };
 

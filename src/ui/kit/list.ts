@@ -14,6 +14,9 @@ export interface ListItem {
   readonly index: string;
   readonly label: string;
   readonly disabled?: boolean;
+  // appended (the Tutorial's "Start here")
+  /** A short word in small print after its label; absent: none. */
+  readonly mark?: string;
 }
 
 export interface ListHandlers {
@@ -48,7 +51,7 @@ export class KitList {
   /** Fill the list (its rows are numbered in their own print). */
   setItems(items: readonly ListItem[]): void {
     this.buttons = items.map((item) => {
-      const b = entryButton(item.index, item.label);
+      const b = entryButton(item.index, item.label, item.mark);
       b.setAttribute("role", "menuitem");
       b.disabled = item.disabled === true;
       return b;

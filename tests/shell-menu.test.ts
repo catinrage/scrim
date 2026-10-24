@@ -124,7 +124,7 @@ describe("the games", () => {
     const heist = games.find((g) => g.id === "heist")!;
     expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
     // Only a mode with an hour of its own names one.
-    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch"]);
+    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "tutorial"]);
   });
 
   describe("a new mode", () => {
@@ -406,6 +406,18 @@ describe("the menu's navigation", () => {
     expect(run(home.state, [nav("back")]).effects).toEqual([]);
   });
 
+  test("the Tutorial is marked for a new player, and starts at once: it has nothing to set up", () => {
+    const at = data.games.findIndex((g) => g.id === "tutorial");
+    const game = data.games[at]!;
+    expect([game.mark, game.direct, game.map, game.scriptedRoster]).toEqual(["Start here", true, "dust-yard", true]);
+    // (Only it: every other game opens its setup.)
+    expect(data.games.filter((g) => g.direct || g.mark).map((g) => g.id)).toEqual(["tutorial"]);
+    const games = run(initialState(), [nav("accept")]);
+    const started = run(games.state, [...Array.from({ length: at }, () => nav("down")), nav("accept")]);
+    expect(started.state.level).toBe("games");
+    expect(started.effects.slice(-2)).toEqual([{ type: "sound", sound: "start" }, { type: "start", setup: defaultSetup(game), game }]);
+  });
+
   test("in a setup, left and right step the row in focus; Enter steps it on; at an end there is a knock, not a change", () => {
     const at = data.games.findIndex((g) => g.id === "tdm");
     const setup = run(initialState(), [nav("accept"), ...Array.from({ length: at }, () => nav("down")), nav("accept")]).state;
@@ -488,8 +500,8 @@ describe("the feed's camera", () => {
 describe("the demo (core/demo-gate.ts)", () => {
   test("it lists only the games marked for it, in the order they are marked with, each on its own map", () => {
     const demo = menuGames(gameSources(), true);
-    expect(demo.map((g) => g.id)).toEqual(["sandbox", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
-    expect(demo.map((g) => g.map)).toEqual([DEFAULT_MAP_ID, "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
+    expect(demo.map((g) => g.id)).toEqual(["sandbox", "tutorial", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
+    expect(demo.map((g) => g.map)).toEqual([DEFAULT_MAP_ID, "dust-yard", "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
     // Every mark is a place of its own: two games never share one.
     const marks = Object.values(MODE_HUDS).flatMap((h) => (h.menu?.demo !== undefined ? [h.menu.demo] : []));
     expect(new Set(marks).size).toBe(marks.length);

@@ -1,0 +1,235 @@
+/*
+ * The Tutorial's step card (ui/lesson-card.ts): the lesson in hand at the left of the screen. The UI kit's family
+ * (ui/kit/tokens.css: its ink, bone and gold, Tektur condensed for display, small print, hairlines, corners cut like
+ * the logo's strokes), at the HUD's own scale: 1em here is the HUD's rem, so it sits with the radar over it and the
+ * vitals under it at every window size.
+ *
+ * What moves, moves by transform and opacity.
+ */
+.lesson {
+  position: absolute;
+  left: var(--gutter);
+  top: 52%;
+  translate: 0 -50%;
+  width: 23em;
+  font-size: 1rem;
+  pointer-events: none;
+}
+
+.ls-card {
+  position: relative;
+  padding: 1.05em 1.3em 1.1em 1.35em;
+  background: linear-gradient(100deg, rgba(var(--k-ink-rgb), 0.86), rgba(var(--k-ink-rgb), 0.74) 70%, rgba(var(--k-ink-rgb), 0.6));
+  border: var(--k-hair) solid var(--k-rule);
+  /* The logo's cut, at the top right and the bottom left. */
+  clip-path: polygon(0 0, calc(100% - 1.1em) 0, 100% 1.1em, 100% 100%, 1.1em 100%, 0 calc(100% - 1.1em));
+  text-shadow: 0 0.06em 0.14em rgba(var(--k-ink-rgb), 0.9);
+}
+
+/* The gold stroke down its left edge: the card is the one thing of the kit's on the screen. */
+.ls-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.2em;
+  height: calc(100% - 1.1em);
+  background: linear-gradient(var(--k-gold), rgba(252, 193, 55, 0.25));
+}
+
+.ls-card.is-new {
+  animation: ls-in var(--k-slow) var(--k-ease) both;
+}
+
+.ls-card.is-new .ls-title {
+  animation: ls-title-in 1.1s var(--k-ease) both;
+}
+
+@keyframes ls-in {
+  from {
+    opacity: 0;
+    transform: translateX(-1.4em);
+  }
+}
+
+@keyframes ls-title-in {
+  0%,
+  35% {
+    color: var(--k-gold-hot);
+  }
+}
+
+.ls-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  margin: 0;
+}
+
+.ls-count {
+  color: var(--k-bone-dim);
+}
+
+.ls-title {
+  margin: 0.32em 0 0.28em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.62em;
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.ls-text {
+  margin: 0 0 0.85em;
+  font-size: 0.86em;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--k-bone-soft);
+}
+
+/* ------------------------------------------------------------------ keys */
+
+.ls-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1.3em;
+  margin: 0 0 0.8em;
+  padding: 0;
+  list-style: none;
+}
+
+.ls-key {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.ls-caps {
+  display: flex;
+  gap: 0.22em;
+}
+
+.lesson .ls-cap {
+  min-width: 2.4em;
+  height: 2.4em;
+  margin: 0;
+  font-size: 0.66em;
+  border-color: var(--k-bone-soft);
+  color: var(--k-bone);
+  background: rgba(var(--k-ink-rgb), 0.7);
+  box-shadow: inset 0 -0.16em 0 rgba(235, 228, 211, 0.12);
+}
+
+.ls-key-label {
+  font-size: 0.68em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+/* ------------------------------------------------------------------ what it asks for */
+
+.ls-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4em 1em;
+  margin: 0 0 0.85em;
+  padding: 0;
+  list-style: none;
+}
+
+.ls-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: 0.82em;
+  font-weight: 400;
+  color: var(--k-bone);
+  transition: color var(--k-mid) ease;
+}
+
+/* A small cut diamond: hollow to do, filled gold once done. */
+.ls-item::before {
+  content: "";
+  flex: none;
+  width: 0.56em;
+  height: 0.56em;
+  rotate: 45deg;
+  border: var(--k-hair) solid var(--k-gold);
+  transition: background-color var(--k-mid) ease;
+}
+
+.ls-item.is-done {
+  color: var(--k-bone-dim);
+  text-decoration: line-through;
+  text-decoration-color: rgba(252, 193, 55, 0.6);
+}
+
+.ls-item.is-done::before {
+  background: var(--k-gold);
+}
+
+.ls-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin: 0 0 0.85em;
+}
+
+.ls-bar {
+  flex: 1;
+  height: 0.22em;
+  overflow: hidden;
+  background: var(--k-bone-faint);
+}
+
+.ls-fill {
+  display: block;
+  height: 100%;
+  background: var(--k-gold);
+  transform-origin: left center;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.ls-of {
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold);
+}
+
+/* ------------------------------------------------------------------ the course */
+
+.ls-steps {
+  display: flex;
+  gap: 0.2em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A tick per lesson: a stroke with its ends cut, as the kit's marker is. */
+.ls-step {
+  flex: 1;
+  height: 0.18em;
+  background: rgba(235, 228, 211, 0.2);
+  clip-path: polygon(0.12em 0, 100% 0, calc(100% - 0.12em) 100%, 0 100%);
+}
+
+.ls-step.is-done {
+  background: var(--k-bone-soft);
+}
+
+.ls-step.is-now {
+  background: var(--k-gold);
+}
+
+/* The mode's banner says how it went: the card steps aside while it is up. */
+#ui.has-mode-banner .lesson {
+  visibility: hidden;
+}
