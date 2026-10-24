@@ -75,7 +75,8 @@ export const PLACEMENT_KINDS = {
    * A door filling the tile it stands on, a one-tile doorway in a wall (sim/doors/door.ts): its angle is the way it
    * faces — square to the wall, out of the side its leaf is on —, `params.def` its definition (DOORS: "wooden-door",
    * "steel-door"; the first when absent), `params.locked` whether it starts locked (absent: its definition's),
-   * `params.open` that it starts open. The map's tile there is floor: the door makes it wall while it is shut.
+   * `params.open` that it starts open, `params.lockdown` that a heist's alarm locks it (sim/heist/police.ts). The
+   * map's tile there is floor: the door makes it wall while it is shut.
    */
   door: disc("fixture", 0.45),
   // appended (Heist: the mode's objects, sim/heist/)

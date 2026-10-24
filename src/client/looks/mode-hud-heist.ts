@@ -7,7 +7,7 @@
  *    The step in hand has a marker in the world once its thing has been seen (the safe, the bag where it was last
  *    seen lying); the ways out are known from the start: the thieves came in by them. A guard reads his own line.
  *  - **The strip across the top** while the guards are roused: the alarm with its clock — "they know you are here" —,
- *    then caution for the rest of the night.
+ *    then caution for the rest of the night; once the police are called, how long until they come.
  *  - **The light gem**: how lit the thief is (`Soldier.exposure`), and whether that is enough to be seen from across
  *    the yard — the dark's own rule: exposure at its full.
  *  - **The loot on its back.**
@@ -23,6 +23,7 @@
 import { CUFFS } from "../../sim/heist/cuffs";
 import { LOOT, lootDef } from "../../sim/heist/loot";
 import { SAFE } from "../../sim/heist/safe";
+import { policeLeft } from "../../sim/heist/police";
 import { alarmLeft, alarmOn, heistOf, heistOn, heistTime, thiefInPlay } from "../../sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type CuffsEntity, type HeistState, type LootEntity, type SafeEntity } from "../../sim/heist/types";
 import { rosterRow } from "../../sim/interest/roster";
@@ -58,6 +59,7 @@ const PHASE_NOTES: Readonly<Record<string, string>> = {
 const ENDED: Readonly<Record<string, readonly [string, string]>> = {
   [HEIST_RESULT.Won]: ["Out with the loot", "The thieves got away"],
   [HEIST_RESULT.Lost]: ["Caught", "Every thief is in cuffs"],
+  [HEIST_RESULT.Police]: ["The police came", "The police came"],
 };
 
 /** m:ss of a whole heist (rounded down to the second, as a stopwatch reads). */
@@ -174,10 +176,15 @@ function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<KnownSo
   return { eyebrow, line: HEIST_STEPS[job.step]!, steps: stepsAt(job.step), marker: job.marker };
 }
 
-/** The strip across the top: the alarm and its clock, then caution; nothing in stealth, nor once it is over. */
+/**
+ * The strip across the top: once the police are called, their clock — the alarm up or run out, what counts is how long
+ * until they come —; before, the alarm and its clock, then caution; nothing in stealth, nor once it is over.
+ */
 function alertOf(now: number, st: Readonly<HeistState>, team: number): ModeAlert | undefined {
   if (!heistOn(st)) return undefined;
   const thief = team === HEIST_SIDE.Thieves;
+  const police = policeLeft(now, st);
+  if (police !== null) return { tone: "alarm", title: "Police", line: thief ? "Get out before they come" : "Hold them till the police come", seconds: police };
   if (alarmOn(st)) return { tone: "alarm", title: "Alarm", line: thief ? "They know you are here" : "A thief has been seen", seconds: alarmLeft(now, st) };
   if (st.phase === HEIST_PHASE.Caution) return { tone: "caution", title: "Caution", line: thief ? "The guards are wary" : "Stay wary", seconds: null };
   return undefined;
@@ -237,20 +244,21 @@ function banner(v: ModeView, st: Readonly<HeistState>, team: number, id: number)
   const won = st.result === HEIST_RESULT.Won;
   const thief = team === HEIST_SIDE.Thieves;
   const mine = (won ? HEIST_SIDE.Thieves : HEIST_SIDE.Guards) === team;
-  const title = !won ? "Caught" : st.stars >= HEIST_STARS ? "A clean job" : st.stars === 2 ? "Got away" : "Got away, loudly";
-  const by = thief && !won ? cuffedBy(v, id) : "";
+  const police = st.result === HEIST_RESULT.Police;
+  const title = police ? "Too late" : !won ? "Caught" : st.stars >= HEIST_STARS ? "A clean job" : st.stars === 2 ? "Got away" : "Got away, loudly";
+  const by = thief && !won && !police ? cuffedBy(v, id) : "";
   return {
     eyebrow: won ? "The heist is done" : "The heist is over",
     title,
     color: teamCss(v, won ? HEIST_SIDE.Thieves : HEIST_SIDE.Guards),
     outcome: mine ? "win" : "loss",
-    detail: won ? `Away with ${dollars(st.money)}` : by ? `${by} has you in cuffs` : "Every thief is in cuffs",
+    detail: won ? `Away with ${dollars(st.money)}` : police ? "The police came" : by ? `${by} has you in cuffs` : "Every thief is in cuffs",
     next: null,
     podium: [],
     rating: { earned: st.stars, of: HEIST_STARS },
     facts: heistFacts(v.time, st),
     hint: "Esc · Restart",
-    look: thief && !won ? "caption" : "kit",
+    look: thief && !won && !police ? "caption" : "kit",
   };
 }
 

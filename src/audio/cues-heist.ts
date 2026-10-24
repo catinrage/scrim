@@ -3,7 +3,8 @@
  *
  * - `heist` — the alarm raised: a sharp sting, in the head (the siren is a loop: audio/siren.ts); its clock run out:
  *   two soft notes. A safe opened: its bolts, then its door. Loot taken up, put down, set down for good in a way out. A thief cuffed: the first
- *   bracelet as the guard starts, the second and the lock as he is caught. A guard taken down: the sap's thud. The end: the win's notes or the loss's,
+ *   bracelet as the guard starts, the second and the lock as he is caught. A guard taken down: the sap's thud. A door
+ *   locked down by the alarm: its bolt thrown. The end: the win's notes or the loss's,
  *   by the side the local player is on.
  * - `alert` — a guard's alert changed: his handset is heard where he stands (a sound in the world, as his step is);
  *   and a low sting, in the head, when he has noticed something and the local player is whom he noticed or can see
@@ -15,7 +16,7 @@
  *
  * What each thing sounds like is its sound look's (client/looks/heist/sounds.ts), by its definition's id.
  */
-import { SWITCH_LOOKS } from "../client/looks/fixture-looks";
+import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
 import { LOOT_SOUNDS, SAFE_SOUNDS } from "../client/looks/heist/sounds";
 import type { SimEventMap } from "../sim/events";
 import { ALERT } from "../sim/guards/alert";
@@ -69,6 +70,15 @@ export function heistCues(e: SimEventMap["heist"], w: CueWorld, out: Cue[]): voi
       return;
     case "freed":
       out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "release", local: mine, source: e.by }));
+      return;
+    case "lockdown": {
+      // The alarm locks a door: its bolt thrown, in what it is made of.
+      const look = DOOR_LOOKS.find(w.defOf?.(e.entityId) ?? "");
+      if (look) out.push(cue("door", e.x, e.y, { z: 1, variant: "unlock", surface: look.sound === "steel" ? "metal" : "wood" }));
+      return;
+    }
+    case "police":
+      // The police called: the alarm's own sting says it. Come, the loss's notes are the `lost` that follows.
       return;
     case "won":
     case "lost": {

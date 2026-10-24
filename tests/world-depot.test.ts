@@ -115,7 +115,7 @@ describe("the Depot", () => {
     for (const s of guards) expect(within(s, ROOMS.lobby)).toBe(true);
   });
 
-  test("the safe stands in its room against the east wall, its mouth to the room; the way out is in the lot, far from every way in", () => {
+  test("the safe stands in its room against the east wall, its mouth to the room; the way out is in the lot, far from every way in, and a second on the street", () => {
     const [safe] = placed("safe");
     expect(placed("safe").length).toBe(1);
     expect([safe!.x, safe!.y]).toEqual([DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y]);
@@ -128,9 +128,9 @@ describe("the Depot", () => {
     expect(grid.isWalkable(tile(at).tx, tile(at).ty)).toBe(true);
     expect(Math.hypot(at.x - safe!.x, at.y - safe!.y)).toBeLessThan(SAFE_REACH);
     expect(tilesClear(map, at.x, at.y, safe!.x, safe!.y)).toBe(true);
-    // The way out: one, outside the wall, its whole ring on open ground.
-    const [out] = placed("extraction");
-    expect(placed("extraction").length).toBe(1);
+    // The ways out: the lot's first, outside the wall, its whole ring on open ground; the street's second (below).
+    const [out, street] = placed("extraction");
+    expect(placed("extraction").length).toBe(2);
     expect([out!.x, out!.y, out!.params?.radius]).toEqual([DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y, DEPOT_SPOTS.wayOut.radius]);
     expect(within(out!, BLOCKS.lot)).toBe(true);
     for (let k = 0; k < 16; k++) {
@@ -138,6 +138,15 @@ describe("the Depot", () => {
       expect(map.isSolid(Math.floor(out!.x + Math.cos(a) * DEPOT_SPOTS.wayOut.radius), Math.floor(out!.y + Math.sin(a) * DEPOT_SPOTS.wayOut.radius))).toBe(false);
     }
     for (const from of [DEPOT_SPOTS.start, DEPOT_SPOTS.gate, DEPOT_SPOTS.gap]) expect(Math.hypot(out!.x - from.x, out!.y - from.y)).toBeGreaterThan(40);
+    // The second way out (the alarm's chase: sim/heist/police.ts): on the street, outside the wall, its ring on open
+    // ground — the long way from the safe, by the gate or the fence's gap.
+    expect([street!.x, street!.y, street!.params?.radius]).toEqual([DEPOT_SPOTS.street.x, DEPOT_SPOTS.street.y, DEPOT_SPOTS.street.radius]);
+    expect(within(street!, BLOCKS.street)).toBe(true);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      expect(map.isSolid(Math.floor(street!.x + Math.cos(a) * DEPOT_SPOTS.street.radius), Math.floor(street!.y + Math.sin(a) * DEPOT_SPOTS.street.radius))).toBe(false);
+    }
+    expect(Math.hypot(street!.x - safe!.x, street!.y - safe!.y)).toBeGreaterThan(55);
   });
 
   test("every lamp is on a named circuit, hangs where it can, and every circuit has a switch", () => {
