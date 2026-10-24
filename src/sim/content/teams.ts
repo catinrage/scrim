@@ -57,7 +57,7 @@ export const TEAM_DEFS: readonly TeamDef[] = [
     name: "Guards",
     skins: 2,
     spawns: 1,
-    roster: { names: ["Mason", "Ortiz", "Kowalski", "Reyes", "Bishop", "Dunn", "Hale", "Novak"], primaries: [] },
+    roster: { names: ["Mason", "Ortiz", "Kowalski", "Reyes", "Bishop", "Dunn", "Hale", "Novak", "Quinn"], primaries: [] },
     actor: "soldier",
   },
 ];

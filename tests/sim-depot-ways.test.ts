@@ -5,14 +5,14 @@
  * (tests/depot-thief.ts `careful`): a guard retuned changes when he goes, never whether he can.
  */
 import { describe, expect, test } from "bun:test";
-import { ROOMS } from "../src/maps/depot";
+import { BLOCKS, ROOMS } from "../src/maps/depot";
 import { DOOR } from "../src/sim/doors/door";
 import { HEIST_PHASE, HEIST_RESULT } from "../src/sim/heist/types";
 import { alerts, careful, night, noticed, type Night } from "./depot-thief";
 import { WAYS } from "./depot-ways";
 import { of } from "./sim-fixtures";
 
-/** He stands in the dark office, nobody the wiser, every door shut behind him. */
+/** He stands in the dark office, nobody the wiser, every door of the west yard shut behind him (the east yard's guards come and go through theirs). */
 function expectInUnnoticed(n: Night): void {
   const t = n.thief();
   const R = ROOMS.officeB;
@@ -20,7 +20,7 @@ function expectInUnnoticed(n: Night): void {
   expect(noticed(n)).toBe(false);
   expect(alerts(n)).toEqual([]);
   expect(n.st()).toMatchObject({ result: HEIST_RESULT.Playing, phase: HEIST_PHASE.Stealth, alarms: 0, seen: 0, suspicions: [] });
-  expect(n.sim.world.all(DOOR).filter((d) => d.open).map((d) => [d.tx, d.ty])).toEqual([]);
+  expect(n.sim.world.all(DOOR).filter((d) => d.open && d.tx < BLOCKS.divider.x0).map((d) => [d.tx, d.ty])).toEqual([]);
 }
 
 describe("the Depot's ways in, against the guards' brain", () => {

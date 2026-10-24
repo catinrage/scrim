@@ -12,7 +12,7 @@
  *   6 m only what is lit is seen (`gloom`, sim/dark-sight.ts), and bots carry
  *   their flashlights on. One smoke is one smoke (no infinite ammo); nobody
  *   is protected at a spawn, nobody comes back.
- * - **What a match of it opens with** (sim/recipe.ts): five guards against
+ * - **What a match of it opens with** (sim/recipe.ts): nine guards against
  *   the players' thieves — one for each post of its level, the Depot
  *   (src/maps/depot), the map it opens on.
  * - **Loadouts** (content/heist.ts HEIST_KITS): a thief his lockpick, a
@@ -156,7 +156,7 @@ export const HEIST: GameModeDef<HeistState> = {
   rules: { infiniteAmmo: false, spawnProtection: 0 },
   options: HEIST_OPTIONS,
   env: HEIST_NIGHT,
-  bots: [0, 5],
+  bots: [0, 9],
   map: "depot",
   setup: startHeist,
   loadout: (_ctx, s) => (s.team === HEIST_SIDE.Thieves ? HEIST_KITS.thieves : HEIST_KITS.guards),

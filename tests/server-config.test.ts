@@ -35,7 +35,7 @@ describe("a server's configuration", () => {
     const dm = configOf({ mode: "dm" });
     expect([dm.errors, dm.config.map, dm.config.bots]).toEqual([[], "dust-yard", [5]]);
     const heist = configOf({ mode: "heist" });
-    expect([heist.errors, heist.config.map, heist.config.bots]).toEqual([[], "depot", [0, 5]]);
+    expect([heist.errors, heist.config.map, heist.config.bots]).toEqual([[], "depot", [0, 9]]);
     expect(configOf({ mode: "dm", bots: "6" }).config.bots).toEqual([6]);
     expect(configOf({ bots: 3 }).config.bots).toEqual([3, 3]);
     expect(configOf({ mode: "heist", map: "dust-yard" }).errors).toEqual(['map: Heist is not played on "dust-yard"']);

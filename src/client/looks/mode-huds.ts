@@ -276,17 +276,17 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     },
     model: eliminationHud,
   },
-  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against five guards on their rounds, on its
+  // appended (Heist, sim/teams/mode-heist.ts): one thief — the player — against nine guards on their rounds, on its
   // level, the Depot (the mode's own roster and map; its night is its environment's, its one smoke its rules'; the
   // picture of that night is its night eye's). Its HUD remembers where the safe and the loot were seen, and draws
   // the thief's own noise at its true reach.
   heist: {
     id: "heist",
-    bots: [0, 5],
+    bots: [0, 9],
     map: "depot",
     menu: {
       title: "Heist",
-      blurb: "A depot at night, five guards, a safe that moves each run. Sap them from behind, get out before the police.",
+      blurb: "A depot at night, nine guards, a safe that moves each run. Sap them from behind, get out before the police.",
       backdrop: "depot-yard",
       facts: ["Stealth", "Takedowns"],
       demo: 4,

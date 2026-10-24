@@ -14,7 +14,7 @@
  * thinking.
  */
 import { describe, expect, test } from "bun:test";
-import { DEPOT_SPOTS, DOORS, POSTS, ROUTES } from "../src/maps/depot";
+import { BLOCKS, DEPOT_SPOTS, DOORS, POSTS, ROUTES } from "../src/maps/depot";
 import { DOOR } from "../src/sim/doors/door";
 import { HEIST_PHASE, HEIST_RESULT } from "../src/sim/heist/types";
 import { TICK_DT } from "../src/sim/types";
@@ -93,6 +93,7 @@ describe("the Depot can be won clean against the guards' brain", () => {
     expect(alerts(n)).toEqual([]);
     // He picked the three locks, and left every door as he found it: shut.
     expect(of(n.log, "door").filter((e) => e.what === "unlock" && e.soldierId === thief.id).length).toBe(3);
-    expect(n.sim.world.all(DOOR).filter((d) => d.open).map((d) => [d.tx, d.ty])).toEqual([]);
+    // (The east yard's guards come and go through their own doors.)
+    expect(n.sim.world.all(DOOR).filter((d) => d.open && d.tx < BLOCKS.divider.x0).map((d) => [d.tx, d.ty])).toEqual([]);
   }, 120_000);
 });

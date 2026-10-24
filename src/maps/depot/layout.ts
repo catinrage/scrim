@@ -9,7 +9,7 @@
  *   │ fuse box            back strip        back door   │
  *   │ ┌──────────────────┐ walk ┌───────────────────────┴───┐
  * a │ │ WAREHOUSE        ├──────┤ lobby │ corridor          │
- * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ roofs
+ * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ east yard
  * l gap                  │      └─front─┴─window────────────┤
  * e │ └────[dock door]───┘         │     forecourt: bays,   │
  * y │   apron (floodlit)      the dark lane   a lamp post   │
@@ -39,26 +39,32 @@
  * side. The lot is walled all round; its one door is the back gate, a steel
  * door onto the east end of the back strip — the way out picked from inside.
  *
- * Two ways out: the lot, and the street's west end, where the alley comes
- * down. The alarm locks the depot down (sim/heist/police.ts): the back gate,
- * the office's front and west doors and the warehouse's west door shut and
+ * The depot grew east (east-plan.ts): a second yard, its garage, counting
+ * house and truck park, its own gate. Three ways out: the lot, the street's
+ * west end, where the alley comes down, and the street's east end. The alarm
+ * locks the depot down (sim/heist/police.ts): the lot's two gates, the
+ * office's front and west doors, the warehouse's west door, the door between
+ * the yards, the garage's west door and the counting house's front shut and
  * lock — the guards carry keys, a thief must pick his way out.
  */
 import type { FloorName } from "../../sim/map-types";
 import type { Rect } from "../builder";
+import { CHAIN_LINK, EAST_BLOCKS, EAST_DOORS, EAST_GATE, EAST_LOOT, EAST_ROOMS, EAST_SPOTS } from "./east-plan";
 
-export const DEPOT_SIZE = { w: 64, h: 48, seed: 0x0de907 } as const;
+export { CHAIN_LINK, EAST_GATE };
+
+export const DEPOT_SIZE = { w: 128, h: 48, seed: 0x0de907 } as const;
 
 /** The depot's blocks. */
 export const BLOCKS = {
   /** The street along the south: a sidewalk under the wall, four lanes of asphalt. */
-  street: { x0: 1, y0: 41, x1: 63, y1: 46 },
+  street: { x0: 1, y0: 41, x1: 127, y1: 46 },
   /** The alley down the west side, from under the neighbours' roofs to the street: the one way along the outside. */
   alley: { x0: 1, y0: 10, x1: 4, y1: 41 },
   /** The lot behind the depot's north-east corner, where the way out is: walled all round, its one door the back gate. */
   lot: { x0: 55, y0: 1, x1: 63, y1: 9 },
-  /** The perimeter wall's ring (the lot is cut out of its north-east corner). */
-  wall: { x0: 4, y0: 4, x1: 60, y1: 41 },
+  /** The perimeter wall's ring, round both yards (the lot is cut out of its north side, above the office). */
+  wall: { x0: 4, y0: 4, x1: 124, y1: 41 },
   warehouse: { x0: 7, y0: 9, x1: 28, y1: 24 },
   /** The canopy between the warehouse's east door and the office's west door. */
   walkway: { x0: 28, y0: 10, x1: 34, y1: 13 },
@@ -75,6 +81,7 @@ export const BLOCKS = {
   apron: { x0: 8, y0: 24, x1: 28, y1: 31 },
   drive: { x0: 30, y0: 24, x1: 34, y1: 42 },
   forecourt: { x0: 35, y0: 18, x1: 59, y1: 30 },
+  ...EAST_BLOCKS,
 } as const satisfies Record<string, Rect>;
 
 /** The office's rooms (their floors: the walls between them are the partitions at x 40, 47, 53 and y 12). */
@@ -84,6 +91,7 @@ export const ROOMS = {
   officeA: { x0: 41, y0: 13, x1: 47, y1: 17 },
   officeB: { x0: 48, y0: 13, x1: 53, y1: 17 },
   safeRoom: { x0: 54, y0: 13, x1: 59, y1: 17 },
+  ...EAST_ROOMS,
 } as const satisfies Record<string, Rect>;
 
 /** The main gate: a gap in the south wall (its first tile and width). */
@@ -132,12 +140,13 @@ export const DOORS = {
   backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door", floor: "gravel", outdoors: true, lockdown: true },
   /** Behind the lobby's desk, into the first office: the way on from the front door while the lobby guard walks his round. */
   reception: { tx: 40, ty: 15, angle: EAST },
+  ...EAST_DOORS,
 } as const satisfies Record<string, DoorPlan>;
 
 export type DoorName = keyof typeof DOORS;
 
 /** The lamp circuits: every lamp is on one, every one has a switch (fixtures.ts); the fuse box cuts them all. */
-export const CIRCUITS = ["gate", "yard", "dock", "warehouse", "walkway", "lobby", "corridor", "office", "safe", "back"] as const;
+export const CIRCUITS = ["gate", "yard", "dock", "warehouse", "walkway", "lobby", "corridor", "office", "safe", "back", "east-gate", "park", "fuel", "garage", "bank", "counting", "vault"] as const;
 export type Circuit = (typeof CIRCUITS)[number];
 
 /** Places the tests and the shot scenario use (m). */
@@ -173,6 +182,7 @@ export const DEPOT_SPOTS = {
   lobby: { x: 37.5, y: 13.5 },
   walkway: { x: 31, y: 11.5 },
   lot: { x: 58.5, y: 4.5 },
+  ...EAST_SPOTS,
 } as const;
 
 /**
@@ -193,18 +203,20 @@ export const LOOT_SPOTS: readonly { readonly def?: string; readonly x: number; r
   { x: 36.5, y: 6.2, angle: -0.6 },
   { x: 21.5, y: 36.6, angle: 2.1 },
   { x: 55.5, y: 24.5, angle: -1.2 },
+  ...EAST_LOOT,
 ];
 
 /**
  * Where the safe may stand (the heist keeps one each run: sim/heist/shuffle.ts — the first when the level is as drawn):
  * in its own room against the east wall, its door to the west (DEPOT_SPOTS.safe); against the warehouse's back wall by
- * its east door, its door to the south; in the second office, the store, against its east wall, its door to the west.
- * `at`: where a thief stands to work it.
+ * its east door, its door to the south; in the second office, the store, against its east wall, its door to the west;
+ * in the counting house's vault, in the east yard, against its east wall. `at`: where a thief stands to work it.
  */
 export const SAFE_SPOTS = [
   { x: 58.45, y: 14.5, angle: Math.PI, at: { x: 57.35, y: 14.5 } },
   { x: 24.5, y: 10.55, angle: Math.PI / 2, at: { x: 24.5, y: 11.65 } },
   { x: 52.45, y: 15, angle: Math.PI, at: { x: 51.35, y: 15 } },
+  { ...EAST_SPOTS.vaultSafe, angle: Math.PI, at: EAST_SPOTS.atVaultSafe },
 ] as const;
 
 /** The middle of a door's tile. */

@@ -92,8 +92,8 @@ describe("the session changes the menu's stage", () => {
     expect(h.menu!.restage("depot")).toBe(true);
     const depot = h.session.game;
     expect([yard.disposed, depot === yard, depot.backdrop, depot.sim.map.data.def.id, depot.sim.state.mode.id, h.session.screen]).toEqual([true, false, true, "depot", "heist", "menu"]);
-    // Nobody plays it; its five guards are the game's own, at the level's posts.
-    expect([depot.localId, depot.sim.state.soldiers.length, depot.sim.state.soldiers.every((s) => s.isBot && s.team === 1)]).toEqual([-1, 5, true]);
+    // Nobody plays it; its nine guards are the game's own, at the level's posts.
+    expect([depot.localId, depot.sim.state.soldiers.length, depot.sim.state.soldiers.every((s) => s.isBot && s.team === 1)]).toEqual([-1, 9, true]);
     expect([depot.settings.timeOfDay, depot.settings.botsAi, depot.sim.state.env!.moonlight]).toEqual([HEIST_NIGHT.hour, true, HEIST_NIGHT.moonlight]);
     // The menu was left standing: told once that its stage went, handed the next — not opened again, never left.
     expect([h.menu!.opened.length, h.menu!.unstaged, h.menu!.staged, h.menu!.left, h.menu!.entered]).toEqual([1, 1, [depot], 0, 1]);

@@ -11,7 +11,7 @@
  */
 import { TILE_FLAG } from "../../sim/map-types";
 import { parkingBay, rect, wallRing, type MapBuilder } from "../builder";
-import { BLOCKS, DEPOT_SIZE, FENCE, GATE } from "./layout";
+import { BLOCKS, CHAIN_LINK, DEPOT_SIZE, EAST_GATE, FENCE, GATE } from "./layout";
 
 /** The block the depot stands on: the neighbours' walls and roofs, the street, the alley down the west side. */
 export function surroundings(b: MapBuilder): void {
@@ -21,7 +21,10 @@ export function surroundings(b: MapBuilder): void {
   b.block(rect(0, 46, w, 2), "tall", { wall: "plaster", trim: true });
   b.block(rect(16, 46, 11, 2), "tall", { wall: "sandstone", trim: true });
   b.block(rect(41, 46, 8, 2), "tall", { wall: "sandstone", trim: true, cracks: true });
+  b.block(rect(70, 46, 12, 2), "tall", { wall: "sandstone", trim: true });
+  b.block(rect(98, 46, 9, 2), "tall", { wall: "sandstone", trim: true, cracks: true });
   b.prop("dome", 9, 47, { scale: 1.1 }).prop("vent", 23.5, 46.5).prop("vent", 36.5, 46.5).prop("dome", 53, 47, { scale: 1.2 });
+  b.prop("dome", 76, 47, { scale: 1.0 }).prop("vent", 89.5, 46.5).prop("dome", 102, 47, { scale: 0.9 }).prop("vent", 116.5, 46.5);
   // The street: a sidewalk under the depot's wall, four lanes of asphalt with their centre line.
   const s = BLOCKS.street;
   b.ground(rect(s.x0, s.y0, s.x1 - s.x0, 1), "paving", { cracks: true });
@@ -31,27 +34,44 @@ export function surroundings(b: MapBuilder): void {
   for (const [x, y, lw, lh] of [[1, 14, 3, 4], [1, 31, 3, 3]] as const) b.flag(rect(x, y, lw, lh), TILE_FLAG.Rubble);
   // No lane runs round the block (the owner, 2026-10-24: a path round the whole map made the heist too easy): the
   // neighbours' roofs come up to the depot's wall behind it and along its east side, and over the alley's head. The lot
-  // is the depot's own, reached through the back gate.
+  // is the depot's own, reached through its steel doors.
   const a = BLOCKS.alley;
+  const lot = BLOCKS.lot;
+  const er = BLOCKS.eastRoofs;
   b.block(rect(1, 1, 20, 3), "tall", { wall: "plaster", trim: true });
   b.block(rect(21, 1, 15, 3), "tall", { wall: "sandstone", trim: true, cracks: true });
-  b.block(rect(36, 1, BLOCKS.lot.x0 - 36, 3), "tall", { wall: "plaster", trim: true });
+  b.block(rect(36, 1, lot.x0 - 36, 3), "tall", { wall: "plaster", trim: true });
+  b.block(rect(lot.x1, 1, 30, 3), "tall", { wall: "sandstone", trim: true });
+  b.block(rect(lot.x1 + 30, 1, w - 1 - lot.x1 - 30, 3), "tall", { wall: "plaster", trim: true, cracks: true });
   b.block(rect(a.x0, 4, a.x1 - a.x0, a.y0 - 4), "tall", { wall: "sandstone", trim: true });
-  b.block(rect(BLOCKS.wall.x1, BLOCKS.lot.y1, 3, 14), "tall", { wall: "sandstone", trim: true });
-  b.block(rect(BLOCKS.wall.x1, BLOCKS.lot.y1 + 14, 3, BLOCKS.wall.y1 - BLOCKS.lot.y1 - 14), "tall", { wall: "plaster", trim: true, cracks: true });
+  b.block(rect(er.x0, er.y0, er.x1 - er.x0, 18), "tall", { wall: "sandstone", trim: true });
+  b.block(rect(er.x0, er.y0 + 18, er.x1 - er.x0, er.y1 - er.y0 - 18), "tall", { wall: "plaster", trim: true, cracks: true });
   b.prop("vent", 6.5, 2.5).prop("dome", 15, 2, { scale: 0.9 }).prop("vent", 27.5, 2.5).prop("dome", 44, 2, { scale: 1.1 }).prop("vent", 50.5, 1.5);
-  b.prop("vent", 61.5, 14.5).prop("dome", 61.5, 29, { scale: 1.0 }).prop("vent", 61.5, 37.5);
+  b.prop("vent", 70.5, 2.5).prop("dome", 84, 2, { scale: 1.0 }).prop("vent", 99.5, 1.5).prop("dome", 112, 2, { scale: 1.15 });
+  b.prop("vent", 125.5, 14.5).prop("dome", 125.5, 29, { scale: 1.0 }).prop("vent", 125.5, 37.5);
 }
 
-/** The perimeter: tall concrete slabs, the gate in the south wall, the fence along the alley, the lot cut out of the north-east corner. */
+/**
+ * The perimeter: tall concrete slabs round both yards, a gate in the south wall of each, the fence along the alley, the
+ * chain-link along the street in the east yard, the lot cut out of the north side; the wall between the two yards.
+ */
 export function perimeter(b: MapBuilder): void {
   const R = BLOCKS.wall;
-  wallRing(b, R, { height: "tall", wall: "concrete", gates: [{ side: "s", at: GATE.x, width: GATE.width, floor: "asphalt" }] });
+  const gates = [GATE, EAST_GATE].map((g) => ({ side: "s" as const, at: g.x, width: g.width, floor: "asphalt" as const }));
+  wallRing(b, R, { height: "tall", wall: "concrete", gates });
   b.ground({ x0: R.x0 + 1, y0: R.y0 + 1, x1: R.x1 - 1, y1: R.y1 - 1 }, "gravel");
-  // The lot takes the corner; the wall steps round it (the office's own walls close its south side).
+  // The lot takes a bite of the north side; the wall steps round it (the office's own walls close most of its south side).
   const lot = BLOCKS.lot;
   b.ground(lot, "gravel");
   b.block(rect(lot.x0 - 1, R.y0, 1, lot.y1 - R.y0), "tall", { wall: "concrete" });
+  b.block(rect(lot.x1, R.y0, 1, lot.y1 - R.y0 + 1), "tall", { wall: "concrete" });
+  b.block(rect(BLOCKS.office.x1, lot.y1, lot.x1 - BLOCKS.office.x1, 1), "tall", { wall: "concrete" });
+  // Between the yards: the old east wall, a door in it (fixtures.ts) and a gap knocked through it further south.
+  b.block(BLOCKS.divider, "tall", { wall: "concrete" });
+  b.ground(rect(BLOCKS.divider.x0, 32, 1, 3), "gravel", { rubble: true });
+  // The chain-link along the street: wall high, one cut in it.
+  b.block(rect(CHAIN_LINK.x0, CHAIN_LINK.y, CHAIN_LINK.x1 - CHAIN_LINK.x0, 1), "wall", { wall: "metal" });
+  b.ground(rect(CHAIN_LINK.cut, CHAIN_LINK.y, 1, 1), "earth", { rubble: true });
   // The fence: corrugated sheet, wall high; one sheet gone (the quiet way in), two bent down.
   b.block(rect(FENCE.x, FENCE.y0, 1, FENCE.y1 - FENCE.y0), "wall", { wall: "metal" });
   b.ground(rect(FENCE.x, FENCE.gap, 1, 1), "earth", { rubble: true });
@@ -59,6 +79,8 @@ export function perimeter(b: MapBuilder): void {
   // Concrete stops inside the gateway's jambs.
   b.block(rect(GATE.x - 1, GATE.y - 1, 1, 1), "low", { wall: "concrete" });
   b.block(rect(GATE.x + GATE.width, GATE.y - 1, 1, 1), "low", { wall: "concrete" });
+  b.block(rect(EAST_GATE.x - 1, EAST_GATE.y - 1, 1, 1), "low", { wall: "concrete" });
+  b.block(rect(EAST_GATE.x + EAST_GATE.width, EAST_GATE.y - 1, 1, 1), "low", { wall: "concrete" });
 }
 
 /** The yard's surfaces: what tells the dock from the drive from the office's forecourt at a glance. */

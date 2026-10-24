@@ -1,6 +1,6 @@
 /**
  * Heist's level, the Depot (src/maps/depot), as `?mode=heist` opens it: its night, a guard at each post (and kept
- * there: the stills are of the level, not of the patrols). Five stills:
+ * there: the stills are of the level, not of the patrols). Seven stills:
  *
  *   yard:      the yard from the dark lane: the apron's, the gate's and the forecourt's pools round the thief standing
  *              in the dark between them, the guards at the gate, the passage's mouth and the dock, the office's front
@@ -9,8 +9,10 @@
  *              it, the dark offices, the back door's bulkhead outside
  *   safe-room: the safe's room, its steel door picked and open, the safe cracked, the bag in its mouth
  *   yard-dark: the same yard with the fuse box pulled: only the guards' flashlights and the moon
- *   overview:  the whole depot at night, the guards taken out (their five flashlights and the map's lamps are more
- *              than one frame's sixteen lights), no fog of war: every pool, the lot's way out
+ *   overview:  the old depot (the west yard) at night, the guards taken out (their flashlights and the map's lamps are
+ *              more than one frame's sixteen lights), no fog of war: every pool, the lot's way out
+ *   east:      the east yard the same way: the garage, the counting house, the truck park, the east gate
+ *   counting-house: the counting house from inside, its lamps lit: the lobby, the guard room, the counting room, the vault
  *
  * The run logs how bright the night came out, still by still (SPOTS): the ground no lamp reaches, wall tops, rooms
  * with no lamp on, the pools — the numbers Heist's night eye (client/looks/heist/night.ts) was tuned by.
@@ -35,6 +37,9 @@ const CORRIDOR: View = [46.5, 11.5, 14];
 const SAFE_ROOM: View = [56, 13.6, 7.5];
 /** The whole depot, wall to wall: the street's near half below it, the lot above. */
 const OVERVIEW: View = [32, 23.5, 42];
+/** The east yard, wall to wall; the counting house from over its lobby. */
+const EAST_YARD: View = [93.5, 23.5, 42];
+const COUNTING_HOUSE: View = [107.5, 16, 15];
 /** Where the thief stands in the yard's stills: west of the drive, in the dark between the apron's pool and the gate's. */
 const IN_THE_LANE = { x: 28.5, y: 32.5 };
 
@@ -177,6 +182,17 @@ export const HEIST_LEVEL_SCENARIOS: Scenarios = {
     await hold(page, 1.4);
     await logState(page, "the safe's room");
     await still(page, snap, "safe-room", SAFE_ROOM);
+
+    // The counting house from inside, the thief in its lobby; then the east yard wall to wall (east-plan.ts), no fog.
+    await stand(page, 100.5, 20.5, { x: 110, y: 16 }, 1);
+    await logState(page, "the counting house");
+    await still(page, snap, "counting-house", COUNTING_HOUSE);
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: false }); g.applySettings(); })()`);
+    await stand(page, DEPOT_SPOTS.streetEast.x - 6, DEPOT_SPOTS.streetEast.y, { x: 110, y: 44 }, 1);
+    await run(page, `__scrim.camera(${js({ x: EAST_YARD[0], y: EAST_YARD[1], viewHeight: EAST_YARD[2] })})`);
+    await logState(page, "the east yard");
+    await still(page, snap, "east", EAST_YARD);
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: true }); g.applySettings(); __scrim.camera(null); })()`);
 
     // The fuse box pulled (two and a half seconds), then the same yard.
     await stand(page, DEPOT_SPOTS.atFuseBox.x, DEPOT_SPOTS.atFuseBox.y, DEPOT_SPOTS.fuseBox);

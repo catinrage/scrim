@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mapById, MAPS } from "../src/maps";
-import { BLOCKS, buildDepot, CIRCUITS, DEPOT, DEPOT_SIZE, DEPOT_SPOTS, DOORS, FENCE, GATE, POSTS, LOOT_SPOTS, ROOMS, ROUTES, SAFE_SPOTS } from "../src/maps/depot";
+import { BLOCKS, buildDepot, CHAIN_LINK, CIRCUITS, DEPOT, DEPOT_SIZE, DEPOT_SPOTS, DOORS, EAST_GATE, FENCE, GATE, POSTS, LOOT_SPOTS, ROOMS, ROUTES, SAFE_SPOTS } from "../src/maps/depot";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { botGrid } from "../src/sim/bot-nav";
 import { doorGrid } from "../src/sim/bot-doors";
@@ -36,15 +36,15 @@ const placed = (kind: string): EntityPlacement[] => data.entities.filter((e) => 
 const within = (p: { x: number; y: number }, r: { x0: number; y0: number; x1: number; y1: number }): boolean => p.x >= r.x0 && p.x < r.x1 && p.y >= r.y0 && p.y < r.y1;
 /** Is (x, y) inside a blocking prop's circle, grown by `pad`? */
 const inProp = (x: number, y: number, pad = 0): boolean => map.obstacles.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + pad);
-/** The door tiles, and the fence's gap: the one-tile ways through a wall. */
-const DOORWAYS = new Set([...Object.values(DOORS).map((d) => `${d.tx},${d.ty}`), `${FENCE.x},${FENCE.gap}`]);
+/** The door tiles, the fence's gap and the cut in the chain-link: the one-tile ways through a wall. */
+const DOORWAYS = new Set([...Object.values(DOORS).map((d) => `${d.tx},${d.ty}`), `${FENCE.x},${FENCE.gap}`, `${CHAIN_LINK.cut},${CHAIN_LINK.y}`]);
 
 describe("the Depot", () => {
-  test("is a map of the game, the size of Dust Yard, closed all round, and builds the same twice", () => {
+  test("is a map of the game, twice Dust Yard (as tall, twice as wide), closed all round, and builds the same twice", () => {
     expect(MAPS).toContain(DEPOT);
     expect(mapById("depot")).toBe(DEPOT);
     const yard = parseMap(DUST_YARD);
-    expect([data.w, data.h]).toEqual([yard.w, yard.h]);
+    expect([data.w, data.h]).toEqual([yard.w * 2, yard.h]);
     expect([data.w, data.h]).toEqual([DEPOT_SIZE.w, DEPOT_SIZE.h]);
     for (let x = 0; x < data.w; x++) expect([map.isSolid(x, 0), map.isSolid(x, data.h - 1)]).toEqual([true, true]);
     for (let y = 0; y < data.h; y++) expect([map.isSolid(0, y), map.isSolid(data.w - 1, y)]).toEqual([true, true]);
@@ -97,7 +97,35 @@ describe("the Depot", () => {
     expect(seen[idx(DEPOT_SPOTS.gap.x + 2, DEPOT_SPOTS.gap.y)]).toBe(1);
   });
 
-  test("passages are two tiles wide: the only squeezes are its doorways and the gap in the fence", () => {
+  test("the east yard has ways in of its own — its gate, the cut in the chain-link — and the knocked-through gap from the old yard: any one of them is enough", () => {
+    const doors = new Set(Object.values(DOORS).map((d) => `${d.tx},${d.ty}`));
+    const eastGate = Array.from({ length: EAST_GATE.width }, (_, k) => `${EAST_GATE.x + k},${EAST_GATE.y}`);
+    const cut = `${CHAIN_LINK.cut},${CHAIN_LINK.y}`;
+    const gap = [32, 33, 34].map((y) => `${BLOCKS.divider.x0},${y}`);
+    /** Is the truck park reached from the street with every door shut and these tiles walled? */
+    const reached = (walled: readonly string[]): boolean => {
+      const shut = new Set([...doors, ...walled]);
+      const seen = new Uint8Array(data.w * data.h);
+      const stack: [number, number][] = [[Math.floor(DEPOT_SPOTS.start.x), Math.floor(DEPOT_SPOTS.start.y)]];
+      while (stack.length > 0) {
+        const [x, y] = stack.pop()!;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!grid.isWalkable(nx, ny) || shut.has(`${nx},${ny}`) || seen[ny * data.w + nx]) continue;
+          seen[ny * data.w + nx] = 1;
+          stack.push([nx, ny]);
+        }
+      }
+      return seen[idx(DEPOT_SPOTS.parkPost.x, DEPOT_SPOTS.parkPost.y)] === 1;
+    };
+    expect([reached([]), reached([cut, ...gap]), reached([...eastGate, ...gap]), reached([...eastGate, cut])]).toEqual([true, true, true, true]);
+    expect(reached([...eastGate, cut, ...gap])).toBe(false);
+    // Its doors: one from the old yard's forecourt, one from the lot; the counting house's vault behind steel.
+    expect([DOORS.yardDoor.tx, DOORS.lotEast.def, DOORS.vault.def]).toEqual([BLOCKS.divider.x0, "steel-door", "steel-door"]);
+  });
+
+  test("passages are two tiles wide: the only squeezes are its doorways, the gap in the fence and the cut in the chain-link", () => {
     const pinched: string[] = [];
     for (let y = 0; y < data.h; y++) {
       for (let x = 0; x < data.w; x++) {
@@ -108,24 +136,27 @@ describe("the Depot", () => {
     expect(pinched.sort()).toEqual([...DOORWAYS].sort());
   });
 
-  test("two ways in — the gate and the fence's gap — and a locked one; the wall is whole everywhere else", () => {
+  test("four ways in — the two gates, the fence's gap and the cut in the chain-link — and two locked ones into the lot; the wall is whole everywhere else", () => {
     const R = BLOCKS.wall;
     const lot = BLOCKS.lot;
-    // The ring as the wall runs: round the yard, stepping round the lot at the north-east corner.
+    // The ring as the wall runs: round both yards, stepping round the lot in the north side.
     const ring: [number, number][] = [];
     for (let x = R.x0; x < lot.x0; x++) ring.push([x, R.y0]);
     for (let y = R.y0; y < lot.y1; y++) ring.push([lot.x0 - 1, y]);
-    for (let x = lot.x0 - 1; x < R.x1; x++) ring.push([x, lot.y1]);
-    for (let y = lot.y1; y < R.y1; y++) ring.push([R.x1 - 1, y]);
+    for (let x = lot.x0 - 1; x <= lot.x1; x++) ring.push([x, lot.y1]);
+    for (let y = R.y0; y < lot.y1; y++) ring.push([lot.x1, y]);
+    for (let x = lot.x1; x < R.x1; x++) ring.push([x, R.y0]);
+    for (let y = R.y0; y < R.y1; y++) ring.push([R.x1 - 1, y]);
     for (let x = R.x0; x < R.x1; x++) ring.push([x, R.y1 - 1]);
     for (let y = R.y0; y < R.y1; y++) ring.push([R.x0, y]);
     const open = [...new Set(ring.filter(([x, y]) => map.isWalkable(x, y)).map(([x, y]) => `${x},${y}`))].sort();
-    const gate = Array.from({ length: GATE.width }, (_, k) => `${GATE.x + k},${GATE.y}`);
-    expect(open).toEqual([...gate, `${FENCE.x},${FENCE.gap}`, `${DOORS.backGate.tx},${DOORS.backGate.ty}`].sort());
+    const gates = [GATE, EAST_GATE].flatMap((g) => Array.from({ length: g.width }, (_, k) => `${g.x + k},${g.y}`));
+    const locked = [DOORS.backGate, DOORS.lotEast].map((d) => `${d.tx},${d.ty}`);
+    expect(open).toEqual([...gates, `${FENCE.x},${FENCE.gap}`, `${CHAIN_LINK.cut},${CHAIN_LINK.y}`, ...locked].sort());
     // Nothing of the wall is lower than a body but the fence's bent sheets: nobody sees in over it elsewhere.
     const low = ring.filter(([x, y]) => map.solidAt(x, y) === SOLID.Low).map(([x, y]) => `${x},${y}`);
     expect(low).toEqual(FENCE.low.map((y) => `${FENCE.x},${y}`));
-    expect(DOORS.backGate.def).toBe("steel-door");
+    expect([DOORS.backGate.def, DOORS.lotEast.def]).toEqual(["steel-door", "steel-door"]);
     expect(DOOR_DEFS.get("steel-door").locked).toBe(true);
   });
 
@@ -149,7 +180,7 @@ describe("the Depot", () => {
     for (const s of guards) expect(within(s, ROOMS.lobby)).toBe(true);
   });
 
-  test("the safe stands in its room against the east wall, its mouth to the room — or at one of two other spots; the way out is in the lot, far from every way in, and a second on the street", () => {
+  test("the safe stands in its room against the east wall, its mouth to the room — or at one of three other spots; the way out is in the lot, far from every way in, and two more at the street's ends", () => {
     // The safes it may stand at (the heist keeps one each run — the first as the level is drawn: sim/heist/shuffle.ts).
     const safes = placed("safe");
     expect(safes.map((p) => [p.x, p.y, p.angle])).toEqual(SAFE_SPOTS.map((p) => [p.x, p.y, p.angle]));
@@ -158,7 +189,7 @@ describe("the Depot", () => {
     expect(within(safe!, ROOMS.safeRoom)).toBe(true);
     expect(Math.cos(safe!.angle)).toBeCloseTo(-1, 9);
     expect(SAFE_SPOTS[0]!.at).toEqual(DEPOT_SPOTS.atSafe);
-    expect([within(safes[1]!, BLOCKS.warehouse), within(safes[2]!, ROOMS.officeB)]).toEqual([true, true]);
+    expect([within(safes[1]!, BLOCKS.warehouse), within(safes[2]!, ROOMS.officeB), within(safes[3]!, ROOMS.vault)]).toEqual([true, true, true]);
     const r = SAFES.all[0]!.radius;
     const handles = data.entities.filter((p) => p.kind === "door" || p.kind === "switch");
     for (const [i, spot] of SAFE_SPOTS.entries()) {
@@ -174,8 +205,8 @@ describe("the Depot", () => {
       for (const h of handles) expect({ safe: i, handle: `${h.kind}@${h.x},${h.y}`, far: Math.hypot(h.x - at.x, h.y - at.y) > 2.5 }).toEqual({ safe: i, handle: `${h.kind}@${h.x},${h.y}`, far: true });
     }
     // The ways out: the lot's first, outside the wall, its whole ring on open ground; the street's second (below).
-    const [out, street] = placed("extraction");
-    expect(placed("extraction").length).toBe(2);
+    const [out, street, streetEast] = placed("extraction");
+    expect(placed("extraction").length).toBe(3);
     expect([out!.x, out!.y, out!.params?.radius]).toEqual([DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y, DEPOT_SPOTS.wayOut.radius]);
     expect(within(out!, BLOCKS.lot)).toBe(true);
     for (let k = 0; k < 16; k++) {
@@ -192,13 +223,22 @@ describe("the Depot", () => {
       expect(map.isSolid(Math.floor(street!.x + Math.cos(a) * DEPOT_SPOTS.street.radius), Math.floor(street!.y + Math.sin(a) * DEPOT_SPOTS.street.radius))).toBe(false);
     }
     expect(Math.hypot(street!.x - safe!.x, street!.y - safe!.y)).toBeGreaterThan(55);
+    // The third, at the street's east end: the way out nearest the counting house, round by the east gate or the cut.
+    const se = DEPOT_SPOTS.streetEast;
+    expect([streetEast!.x, streetEast!.y, streetEast!.params?.radius]).toEqual([se.x, se.y, se.radius]);
+    expect(within(streetEast!, BLOCKS.street)).toBe(true);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      expect(map.isSolid(Math.floor(se.x + Math.cos(a) * se.radius), Math.floor(se.y + Math.sin(a) * se.radius))).toBe(false);
+    }
   });
 
   test("every lamp is on a named circuit, hangs where it can, and every circuit has a switch", () => {
     const lamps = mapLamps(map);
-    expect(lamps.length).toBeGreaterThanOrEqual(12);
-    // Sixteen lights a frame at most (render/frame-uniforms.ts MAX_LIGHTS): the whole depot's lamps and the way out's glow fit in one.
-    expect(lamps.length).toBeLessThanOrEqual(15);
+    expect(lamps.length).toBeGreaterThanOrEqual(24);
+    // Sixteen lights a frame at most (render/frame-uniforms.ts MAX_LIGHTS; the client keeps those that touch the view):
+    // whatever stretch of the depot a wide view holds (48 m across), its lamps and a way out's glow fit in one.
+    for (let x0 = 0; x0 + 48 <= data.w; x0 += 4) expect({ x0, fit: lamps.filter((l) => l.x >= x0 && l.x < x0 + 48).length <= 15 }).toEqual({ x0, fit: true });
     const used = new Set(lamps.map((l) => l.circuit));
     expect([...used].sort()).toEqual([...CIRCUITS].sort());
     for (const p of data.props) {
@@ -258,10 +298,11 @@ describe("the Depot", () => {
       expect({ where, jambs: map.heightAt(tx - fy, ty + fx) >= 2 && map.heightAt(tx + fy, ty - fx) >= 2 }).toEqual({ where, jambs: true });
       expect({ where, through: grid.isWalkable(tx + fx, ty + fy) && grid.isWalkable(tx - fx, ty - fy) }).toEqual({ where, through: true });
     }
-    // Steel, locked: the safe's room and the back gate. The office's back door is wood, and locked for the night.
+    // Steel, locked: the safe's room, the vault and the lot's two doors. The office's, the garage's and the counting
+    // house's back doors are wood, locked for the night, and so are the garage's store and the counting house's side door.
     const steel = doors.filter((d) => d.params?.def === "steel-door").map((d) => `${Math.floor(d.x)},${Math.floor(d.y)}`);
-    expect(steel.sort()).toEqual([`${DOORS.backGate.tx},${DOORS.backGate.ty}`, `${DOORS.safeRoom.tx},${DOORS.safeRoom.ty}`].sort());
-    expect(doors.filter((d) => d.params?.locked === true).map((d) => [Math.floor(d.x), Math.floor(d.y)])).toEqual([[DOORS.back.tx, DOORS.back.ty]]);
+    expect(steel.sort()).toEqual([DOORS.backGate, DOORS.safeRoom, DOORS.lotEast, DOORS.vault].map((d) => `${d.tx},${d.ty}`).sort());
+    expect(doors.filter((d) => d.params?.locked === true).map((d) => [Math.floor(d.x), Math.floor(d.y)])).toEqual([DOORS.back, DOORS.garageBack, DOORS.store, DOORS.bankBack, DOORS.bankSide].map((d) => [d.tx, d.ty]));
   });
 
   test("made of the right stuff: steel round the warehouse's concrete, plaster round the office's paving and boards, gravel in the yard", () => {
@@ -300,13 +341,12 @@ describe("the Depot's guards", () => {
   const routeOf = (name: string): EntityPlacement[] => waypoints.filter((w) => w.params?.route === name).sort((a, b) => Number(a.params?.order) - Number(b.params?.order));
   const routes = [...new Set(waypoints.map((w) => String(w.params?.route)))];
 
-  test("five posts on open floor; one keeps his post at the gate, the others each walk a route of their own", () => {
+  test("nine posts on open floor; two keep their posts at the gates, the others each walk a route of their own", () => {
     expect(posts.length).toBe(POSTS.length);
-    expect(posts.length).toBeGreaterThanOrEqual(4);
-    expect(posts.length).toBeLessThanOrEqual(6);
+    expect(posts.length).toBe(9);
     for (const p of posts) expect({ at: `${p.x},${p.y}`, open: grid.isWalkable(tile(p).tx, tile(p).ty) && !inProp(p.x, p.y, 0.3) }).toEqual({ at: `${p.x},${p.y}`, open: true });
     const walked = posts.map((p) => p.params?.route).filter((r) => r !== undefined);
-    expect(posts.filter((p) => p.params?.route === undefined).length).toBe(1);
+    expect(posts.filter((p) => p.params?.route === undefined).length).toBe(2);
     expect([posts[0]!.x, posts[0]!.y, posts[0]!.params?.route]).toEqual([DEPOT_SPOTS.gatePost.x, DEPOT_SPOTS.gatePost.y, undefined]);
     expect(new Set(walked).size).toBe(walked.length);
     expect([...walked].sort()).toEqual([...routes].sort());
@@ -314,6 +354,9 @@ describe("the Depot's guards", () => {
     // The gate's guard faces the gateway.
     const g = posts[0]!;
     expect(Math.atan2(DEPOT_SPOTS.gate.y - g.y, DEPOT_SPOTS.gate.x - g.x)).toBeCloseTo(g.angle, 9);
+    const e = posts.find((p) => p !== g && p.params?.route === undefined)!;
+    expect([e.x, e.y]).toEqual([DEPOT_SPOTS.eastGatePost.x, DEPOT_SPOTS.eastGatePost.y]);
+    expect(Math.atan2(DEPOT_SPOTS.eastGate.y - e.y, DEPOT_SPOTS.eastGate.x - e.x)).toBeCloseTo(e.angle, 9);
   });
 
   test("every waypoint says its route, its order (1, 2, 3 …), and where it waits how long and which way it looks", () => {
@@ -339,7 +382,7 @@ describe("the Depot's guards", () => {
     const sim = new Sim(data, { seed: 5, mode: "heist", modeOptions: { guardsAi: 0 } });
     const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     const walk = doorGrid(sim, guard, botGrid(sim.map));
-    const locked = new Set([DOORS.safeRoom, DOORS.backGate, DOORS.back].map((d) => `${d.tx},${d.ty}`));
+    const locked = new Set([DOORS.safeRoom, DOORS.backGate, DOORS.back, DOORS.lotEast, DOORS.garageBack, DOORS.store, DOORS.vault, DOORS.bankBack, DOORS.bankSide].map((d) => `${d.tx},${d.ty}`));
     const lengths: Record<string, number> = {};
     for (const name of routes) {
       const points = routeOf(name);
@@ -369,10 +412,10 @@ describe("the Depot's guards", () => {
     expect([near("yard", mouth, 2), near("dock", mouth, 2)]).toEqual([true, true]);
     expect(routes.filter((r) => near(r, DEPOT_SPOTS.fuseBox, 3))).toEqual(["back"]);
     expect(near("back", { x: DOORS.backGate.tx + 0.5, y: DOORS.backGate.ty + 0.5 }, 4)).toBe(true);
-    // Nobody patrols outside the wall, nor inside the safe's room.
+    // Nobody patrols outside the wall, nor inside the safe's room or the vault.
     for (const w of waypoints) {
       expect(within(w, BLOCKS.wall) && !within(w, BLOCKS.lot)).toBe(true);
-      expect(within(w, ROOMS.safeRoom)).toBe(false);
+      expect(within(w, ROOMS.safeRoom) || within(w, ROOMS.vault)).toBe(false);
     }
   });
 });

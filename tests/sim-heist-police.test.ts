@@ -120,8 +120,8 @@ describe("the police", () => {
 });
 
 describe("the lockdown", () => {
-  test("the Depot marks the back gate, the office's front and west doors and the warehouse's west door", () => {
-    expect(LOCKDOWN.sort()).toEqual(["backGate", "front", "officeWest", "warehouseWest"]);
+  test("the Depot marks the lot's two gates, the office's front and west doors, the warehouse's west door, the door between the yards, the garage's west door and the counting house's front", () => {
+    expect(LOCKDOWN.sort()).toEqual(["backGate", "bankFront", "front", "garageWest", "lotEast", "officeWest", "warehouseWest", "yardDoor"]);
   });
 
   test("the alarm shuts and locks them, once: one standing open swings shut first, one with a body in it waits for it to clear", () => {
@@ -148,8 +148,9 @@ describe("the lockdown", () => {
     put(thief, DEPOT_SPOTS.lobby);
     log.push(...idle(sim, thief, 1.5));
     expect([west.open, west.locked, st.lockdown]).toEqual([false, true, []]);
-    // One event a door it locked (the back gate, a steel door, was locked already: it says nothing).
-    expect(of(log, "heist").filter((e) => e.what === "lockdown").map((e) => e.entityId).sort()).toEqual([front.id, west.id, ware.id].sort());
+    // One event a door it locked (the lot's gates, steel doors, were locked already: they say nothing).
+    const east = (["yardDoor", "garageWest", "bankFront"] as const).map((n) => doorOf(sim, n).id);
+    expect(of(log, "heist").filter((e) => e.what === "lockdown").map((e) => e.entityId).sort()).toEqual([front.id, west.id, ware.id, ...east].sort());
     expect(doorOf(sim, "backGate").locked).toBe(true);
   });
 
@@ -167,13 +168,14 @@ describe("the lockdown", () => {
   });
 });
 
-describe("the second way out", () => {
-  test("the Depot has two: the lot, and the street's west end — loot carried into either is secured", () => {
+describe("the other ways out", () => {
+  test("the Depot has three: the lot, and the street's two ends — loot carried into any is secured", () => {
     const { sim, thief } = heist();
     const st = heistOf(sim.state)!;
     expect(st.zones.map((id) => [sim.world.get(id)!.x, sim.world.get(id)!.y])).toEqual([
       [DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y],
       [DEPOT_SPOTS.street.x, DEPOT_SPOTS.street.y],
+      [DEPOT_SPOTS.streetEast.x, DEPOT_SPOTS.streetEast.y],
     ]);
     const box = sim.world.all(LOOT).find((e) => e.def === "cash-box")!;
     put(thief, box);

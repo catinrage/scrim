@@ -198,7 +198,7 @@ export const MENU_STAGE: StageDef = {
 /**
  * The match behind Heist's entry: a heist at the Depot (src/maps/depot) with nobody playing the thief — the game's own
  * night (its hour and its sliver of moon are the mode's: sim/teams/mode-heist.ts), its lamps on their circuits, its
- * five guards at their posts and on their routes with the brain they play with. Nothing is staged: it is the game.
+ * nine guards at their posts and on their routes with the brain they play with. Nothing is staged: it is the game.
  */
 export const DEPOT_STAGE: StageDef = {
   map: DEPOT,
