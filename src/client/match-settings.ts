@@ -25,7 +25,7 @@ import { wrapHours } from "../sim/daylight";
 import type { EnvState } from "../sim/environment";
 import type { MatchOptions } from "../sim/recipe";
 import type { SimRules } from "../sim/state";
-import { modeById } from "../sim/teams/modes";
+import { DEFAULT_MODE, modeById } from "../sim/teams/modes";
 import { weatherSettings } from "../sim/weather-mix";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "./settings";
 
@@ -75,13 +75,17 @@ function modeSettings(mode: string): Partial<SandboxSettings> {
   };
 }
 
+/** The sandbox panel's cheats, off: what every game but the sandbox starts with, whatever the sandbox was last left with. */
+const NO_CHEATS: Partial<SandboxSettings> = { godMode: false, infiniteAmmo: false, noReloads: false };
+
 /**
  * The settings a local match starts from: the defaults, under what the page remembers (`prefs`: client/config/store.ts), under
  * its mode's own rules, hour, moon and weather (a mode's night is not a preference, nor its finite ammunition), under
- * the page's own (`own`: its address's options, which win over everything).
+ * the page's own (`own`: its address's options, which win over everything). A game other than the sandbox starts
+ * without the panel's cheats, saved or default — a game that wants one says so in its own rules (Wildcard's reserves).
  */
 export function startingSettings(mode: string, prefs: Partial<SandboxSettings>, own: Partial<SandboxSettings> = {}): SandboxSettings {
-  return { ...DEFAULT_SETTINGS, ...prefs, ...modeSettings(mode), ...own };
+  return { ...DEFAULT_SETTINGS, ...prefs, ...(mode === DEFAULT_MODE ? {} : NO_CHEATS), ...modeSettings(mode), ...own };
 }
 
 /** The part of a match's options the settings decide: its rules, its hour, its moon, its weather. */

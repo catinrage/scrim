@@ -249,8 +249,8 @@ describe("the page ?mode=heist opens", () => {
     expect(starts).toMatchObject({ timeOfDay: 1, moonlight: 0.15, infiniteAmmo: false, weather: "rain", botsAi: true });
     // The page's own hour still wins.
     expect(startingSettings("heist", {}, optionsFromQuery(new URLSearchParams("mode=heist&time=3")).settings)).toMatchObject({ timeOfDay: 3, moonlight: 0.15 });
-    // Other modes are untouched: the sandbox's magazines stay full.
-    expect(startingSettings("tdm", {}, {})).toMatchObject({ timeOfDay: DEFAULT_SETTINGS.timeOfDay, infiniteAmmo: DEFAULT_SETTINGS.infiniteAmmo });
+    // Other modes keep their hour, and count their ammunition as every game but the sandbox does.
+    expect(startingSettings("tdm", {}, {})).toMatchObject({ timeOfDay: DEFAULT_SETTINGS.timeOfDay, infiniteAmmo: false });
   });
 
   test("its own rules are not said on the sandbox's status line; a rule the player changed is — and the other modes' lines are as they were", () => {
@@ -258,7 +258,9 @@ describe("the page ?mode=heist opens", () => {
     expect(own).toEqual(["Counted ammo", "Moonlight 15 %"]);
     expect(statusBeyond(sandboxStatus(startingSettings("heist", {})), own)).toEqual([]);
     expect(statusBeyond(sandboxStatus({ ...startingSettings("heist", {}), godMode: true, moonlight: 0.4, botsAi: false }), own)).toEqual(["God mode", "Bots idle", "Moonlight 40 %"]);
-    for (const mode of ["sandbox", "tdm", "dm"]) expect(sandboxStatus(startingSettings(mode, {}))).toEqual([]);
+    // The sandbox says nothing; a match's counted ammunition is its own baseline, which play leaves out (statusBeyond).
+    expect(sandboxStatus(startingSettings("sandbox", {}))).toEqual([]);
+    for (const mode of ["tdm", "dm"]) expect(sandboxStatus(startingSettings(mode, {}))).toEqual(["Counted ammo"]);
     expect(statusBeyond(["Counted ammo", "God mode"], [])).toEqual(["Counted ammo", "God mode"]);
   });
 

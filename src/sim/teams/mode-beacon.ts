@@ -36,6 +36,8 @@ export const BEACON: GameModeDef<BeaconState> = {
   name: "Beacon",
   teams: SANDBOX_TEAMS,
   options: BEACON_OPTIONS,
+  // Ammunition is counted, as in any game: infinite ammunition is the sandbox's (its panel's switch, the rules' default).
+  rules: { infiniteAmmo: false },
   retunes: MATCH_RETUNES,
   env: BEACON_HOURS.dusk,
   // Five a side with the player, on the yard.

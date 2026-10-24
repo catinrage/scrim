@@ -81,7 +81,7 @@ export const DM: GameModeDef<MatchState> = {
   bots: [5],
   map: "dust-yard",
   relations: () => REL.Enemy,
-  rules: { respawnDelay: 2, botRespawnDelay: 2 },
+  rules: { respawnDelay: 2, botRespawnDelay: 2, infiniteAmmo: false },
   options: { scoreLimit: 15, timeLimit: 600, intermission: 10 },
   retunes: MATCH_RETUNES,
   setup: (ctx, options) => startMatch(ctx, options),
