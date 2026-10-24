@@ -161,5 +161,19 @@ export const DEPOT_SPOTS = {
   lot: { x: 58.5, y: 4.5 },
 } as const;
 
+/**
+ * The loot about the depot besides the safe's (the heist places it: sim/teams/mode-heist.ts), each a good step from any
+ * switch or door: a crate of gold in the warehouse's middle aisle, under its lamp; a cash box by the warehouse's west
+ * door, in the dark; a jewel case in the first office, a cash box in the second; a cash box on the floor of the guard
+ * hut, at the gate guard's feet.
+ */
+export const LOOT_SPOTS = [
+  { def: "gold-crate", x: 17.5, y: 13.5, angle: 0.4 },
+  { def: "cash-box", x: 9.5, y: 16.5, angle: -0.3 },
+  { def: "jewel-case", x: 43, y: 16.3, angle: 0.2 },
+  { def: "cash-box", x: 51.5, y: 15.5, angle: 1.1 },
+  { def: "cash-box", x: 37.6, y: 39.2, angle: 2.6 },
+] as const;
+
 /** The middle of a door's tile. */
 export const doorSpot = (name: DoorName): { x: number; y: number } => ({ x: DOORS[name].tx + 0.5, y: DOORS[name].ty + 0.5 });

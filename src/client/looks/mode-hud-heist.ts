@@ -66,6 +66,9 @@ export function stopwatch(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Dollars as the HUD prints them: "$0", "$8,500", "$20,000". */
+export const dollars = (n: number): string => `$${Math.max(0, Math.round(n)).toLocaleString("en-US")}`;
+
 /** "none", "1 bag", "3 bags" … */
 const count = (n: number, one: string, many: string, none = "none"): string => (n <= 0 ? none : n === 1 ? `1 ${one}` : `${n} ${many}`);
 
@@ -83,6 +86,7 @@ export function objectiveLine(st: Readonly<HeistState>, team: number, caught: bo
 export function heistFacts(now: number, st: Readonly<HeistState>): ModeFact[] {
   return [
     { label: "Time", value: stopwatch(heistTime(now, st)) },
+    { label: "Take", value: dollars(st.money) },
     { label: "Loot", value: count(st.loot, "bag", "bags") },
     { label: "Alarms", value: st.alarms <= 0 ? "none" : String(st.alarms) },
     { label: "Seen", value: count(st.seen, "time", "times", "never") },
@@ -165,7 +169,9 @@ function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<KnownSo
   if (!thief || !me) return { eyebrow: "Watch", line: alarmOn(st) ? "Find the thieves" : "Guard the safe", steps: [], marker: null };
   const job = thiefJob(v, st, me, eye);
   if (caught) return { eyebrow: "Objective", line: "Caught", steps: stepsAt(job.step), marker: null };
-  return { eyebrow: "Objective", line: HEIST_STEPS[job.step]!, steps: stepsAt(job.step), marker: job.marker };
+  // (Something secured: what is out already says over the step in hand — and that a way out is a way to leave.)
+  const eyebrow = st.secured > 0 ? `${dollars(st.money)} secured` : "Objective";
+  return { eyebrow, line: HEIST_STEPS[job.step]!, steps: stepsAt(job.step), marker: job.marker };
 }
 
 /** The strip across the top: the alarm and its clock, then caution; nothing in stealth, nor once it is over. */
@@ -177,11 +183,17 @@ function alertOf(now: number, st: Readonly<HeistState>, team: number): ModeAlert
   return undefined;
 }
 
-/** The loot on soldier `id`'s back: how many bags' worth; nothing when it carries none. */
+/** The loot on soldier `id`'s back: what it is (the safe's bag: "Loot"; a gold crate …) and how many bags' worth; nothing when it carries none. */
 function carryOf(v: ModeView, id: number): ModeCarry | undefined {
   let bags = 0;
-  for (const e of v.entities) if (e.kind === LOOT.id && (e as Known<LootEntity>).carrier === id) bags += lootDef(e as Known<LootEntity>).value;
-  return bags > 0 ? { label: "Loot", count: bags } : undefined;
+  let label = "Loot";
+  for (const e of v.entities) {
+    if (e.kind !== LOOT.id || (e as Known<LootEntity>).carrier !== id) continue;
+    const def = lootDef(e as Known<LootEntity>);
+    bags += def.value;
+    label = def.name;
+  }
+  return bags > 0 ? { label, count: bags } : undefined;
 }
 
 // ------------------------------------------------------------------ the guards' attention
@@ -232,7 +244,7 @@ function banner(v: ModeView, st: Readonly<HeistState>, team: number, id: number)
     title,
     color: teamCss(v, won ? HEIST_SIDE.Thieves : HEIST_SIDE.Guards),
     outcome: mine ? "win" : "loss",
-    detail: won ? "Out through the gate with the loot" : by ? `${by} has you in cuffs` : "Every thief is in cuffs",
+    detail: won ? `Away with ${dollars(st.money)}` : by ? `${by} has you in cuffs` : "Every thief is in cuffs",
     next: null,
     podium: [],
     rating: { earned: st.stars, of: HEIST_STARS },

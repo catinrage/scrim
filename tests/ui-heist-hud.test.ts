@@ -7,6 +7,7 @@
  * things drawn: the safe, the loot on the floor and on a back, the way out's
  * mark, the cuffs.
  */
+import { LEAVE } from "../src/sim/heist/score";
 import { describe, expect, test } from "bun:test";
 import { areaLookOf } from "../src/client/looks/area-looks";
 import { LOOT_LOOKS, SAFE_LOOKS } from "../src/client/looks/heist/looks";
@@ -125,8 +126,9 @@ describe("the heist's HUD model", () => {
     put(thief, HEIST_SPOTS.atSafe);
     use(sim, thief, 8.1);
     press(sim, thief);
+    // In the way out the bag is secured; he stands there until they are away (sim/heist/score.ts LEAVE).
     put(thief, HEIST_SPOTS.wayOut);
-    runTicks(sim, ticks(3));
+    runTicks(sim, ticks(LEAVE + 0.2));
     const st = heistOf(sim.state)!;
     expect(st.result).toBe(HEIST_RESULT.Won);
     const m = heistHud(sim.state, thief.id)!;
@@ -140,6 +142,7 @@ describe("the heist's HUD model", () => {
     expect(b.rating).toEqual({ earned: 3, of: HEIST_STARS });
     expect(b.facts).toEqual([
       { label: "Time", value: stopwatch(st.endedAt) },
+      { label: "Take", value: "$20,000" },
       { label: "Loot", value: "1 bag" },
       { label: "Alarms", value: "none" },
       { label: "Seen", value: "never" },
@@ -163,7 +166,7 @@ describe("the heist's HUD model", () => {
     runTicks(sim, 2);
     const b = heistHud(sim.state, thief.id)!.banner!;
     expect(b).toMatchObject({ title: "Caught", outcome: "loss", color: teamCss(sim.state, HEIST_SIDE.Guards), rating: { earned: 0, of: 3 }, look: "caption", detail: "Every thief is in cuffs" });
-    expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["none", "1", "1 time"]);
+    expect(b.facts!.map((f) => f.value).slice(1)).toEqual(["$0", "none", "1", "1 time"]);
     expect(bannerHtml(b)).not.toContain("is-earned");
     // The guard's side won it: the kit's print at the centre.
     expect(heistHud(sim.state, guard.id)!.banner).toMatchObject({ outcome: "win", look: "kit" });
@@ -196,15 +199,18 @@ describe("the heist's HUD model", () => {
     use(sim, thief, 7.1);
     expect(safe.open).toBe(true);
     runTicks(sim, 1);
-    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[E] Take the loot");
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[E] Take the loot · $20,000");
     expect(heistHint(sim, guard, null)).toBe("");
     press(sim, thief);
     expect(heistHint(sim, thief, interactable(sim, thief))).toBe("[G] Put the loot down");
     // On the move the line is clear; and once the heist is over there is nothing left to say.
     runTicks(sim, ticks(0.5), () => new Map([[thief.id, cmd({ moveX: -1 })]]));
     expect(heistHint(sim, thief, interactable(sim, thief))).toBe("");
+    // In the way out: the bag secured, the clock to leave says how long — and once they are away, nothing.
     put(thief, HEIST_SPOTS.wayOut);
-    runTicks(sim, 2);
+    runTicks(sim, 3);
+    expect(heistHint(sim, thief, interactable(sim, thief))).toBe("Leaving in 3 · step out to go back for more");
+    runTicks(sim, ticks(LEAVE));
     expect(heistOf(sim.state)!.result).toBe(HEIST_RESULT.Won);
     expect(heistHint(sim, thief, interactable(sim, thief))).toBe("");
   });
