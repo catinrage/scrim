@@ -1,6 +1,6 @@
 /**
  * The Depot's ground and what stands on it in the open (the buildings are
- * buildings.ts): the street and the lanes round the block, the perimeter —
+ * buildings.ts): the street, the alley and the neighbours' roofs, the perimeter —
  * concrete slabs, a corrugated fence along the alley with a sheet missing,
  * the gate —, the yard's surfaces (gravel, the dock's concrete apron, the
  * asphalt drive, the office's paved forecourt with its painted bays) and
@@ -13,7 +13,7 @@ import { TILE_FLAG } from "../../sim/map-types";
 import { parkingBay, rect, wallRing, type MapBuilder } from "../builder";
 import { BLOCKS, DEPOT_SIZE, FENCE, GATE } from "./layout";
 
-/** The block the depot stands on: the neighbours' walls, the street, the lanes and the lot behind. */
+/** The block the depot stands on: the neighbours' walls and roofs, the street, the alley down the west side. */
 export function surroundings(b: MapBuilder): void {
   const { w, h } = DEPOT_SIZE;
   b.ring(rect(0, 0, w, h), "tall", { wall: "sandstone", trim: true });
@@ -27,9 +27,20 @@ export function surroundings(b: MapBuilder): void {
   b.ground(rect(s.x0, s.y0, s.x1 - s.x0, 1), "paving", { cracks: true });
   b.ground(rect(s.x0, s.y0 + 1, s.x1 - s.x0, 4), "asphalt");
   b.flag(rect(s.x0, s.y0 + 2, s.x1 - s.x0, 2), TILE_FLAG.Lane);
-  // The lanes round the block are bare earth, littered here and there.
-  for (const [x, y, lw, lh] of [[1, 14, 3, 4], [1, 31, 3, 3], [9, 1, 5, 3], [27, 1, 4, 3], [44, 1, 6, 3]] as const) b.flag(rect(x, y, lw, lh), TILE_FLAG.Rubble);
-  b.ground(rect(60, 9, 3, 32), "gravel");
+  // The alley down the west side is bare earth, littered here and there.
+  for (const [x, y, lw, lh] of [[1, 14, 3, 4], [1, 31, 3, 3]] as const) b.flag(rect(x, y, lw, lh), TILE_FLAG.Rubble);
+  // No lane runs round the block (the owner, 2026-10-24: a path round the whole map made the heist too easy): the
+  // neighbours' roofs come up to the depot's wall behind it and along its east side, and over the alley's head. The lot
+  // is the depot's own, reached through the back gate.
+  const a = BLOCKS.alley;
+  b.block(rect(1, 1, 20, 3), "tall", { wall: "plaster", trim: true });
+  b.block(rect(21, 1, 15, 3), "tall", { wall: "sandstone", trim: true, cracks: true });
+  b.block(rect(36, 1, BLOCKS.lot.x0 - 36, 3), "tall", { wall: "plaster", trim: true });
+  b.block(rect(a.x0, 4, a.x1 - a.x0, a.y0 - 4), "tall", { wall: "sandstone", trim: true });
+  b.block(rect(BLOCKS.wall.x1, BLOCKS.lot.y1, 3, 14), "tall", { wall: "sandstone", trim: true });
+  b.block(rect(BLOCKS.wall.x1, BLOCKS.lot.y1 + 14, 3, BLOCKS.wall.y1 - BLOCKS.lot.y1 - 14), "tall", { wall: "plaster", trim: true, cracks: true });
+  b.prop("vent", 6.5, 2.5).prop("dome", 15, 2, { scale: 0.9 }).prop("vent", 27.5, 2.5).prop("dome", 44, 2, { scale: 1.1 }).prop("vent", 50.5, 1.5);
+  b.prop("vent", 61.5, 14.5).prop("dome", 61.5, 29, { scale: 1.0 }).prop("vent", 61.5, 37.5);
 }
 
 /** The perimeter: tall concrete slabs, the gate in the south wall, the fence along the alley, the lot cut out of the north-east corner. */
@@ -109,17 +120,16 @@ export function cover(b: MapBuilder): void {
   b.prop("barrel", 6.5, 5.6).prop("barrel", 19.4, 8.5).prop("barrel", 41.5, 5.5);
 }
 
-/** Palms, in the yard's beds and out in the lanes; drums and a crate in the lot. */
+/** Palms, in the yard's beds and out in the alley; drums and a crate in the lot. */
 export function plants(b: MapBuilder): void {
   // In the yard.
   b.prop("palm", 36, 22, { scale: 1.0 }).prop("palm", 40, 32, { scale: 0.9 }).prop("palm", 6.1, 38, { scale: 1.05 });
   b.prop("palm", 27, 38.1, { scale: 0.95 }).prop("palm", 57.9, 34, { scale: 1.0 }).prop("palm", 57.8, 20.9, { scale: 0.9 });
-  // In the lanes and across the street.
-  b.prop("palm", 2.0, 9.4, { scale: 1.0 }).prop("palm", 1.8, 28.6, { scale: 0.9 }).prop("palm", 19.5, 1.9, { scale: 1.0 });
-  b.prop("palm", 40.3, 1.8, { scale: 0.95 }).prop("palm", 61.6, 23.3, { scale: 1.0 }).prop("palm", 61.4, 36.2, { scale: 0.9 });
+  // In the alley.
+  b.prop("palm", 2.0, 11.4, { scale: 1.0 }).prop("palm", 1.8, 28.6, { scale: 0.9 }).prop("palm", 2.2, 36.4, { scale: 0.95 });
   // The lot: a palm in its corner, what somebody left behind.
   b.prop("palm", 61.6, 7.4, { scale: 1.05 });
   b.block(rect(55, 1, 1, 1), "low", { wall: "crate" });
   b.prop("barrel", 56.5, 1.5).prop("barrel", 62.4, 1.6);
-  b.prop("barrel", 1.6, 20.4).prop("barrel", 2.3, 39.5).prop("barrel", 61.5, 12.6);
+  b.prop("barrel", 1.6, 20.4).prop("barrel", 2.3, 39.5);
 }
