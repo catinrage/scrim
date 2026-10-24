@@ -50,7 +50,6 @@ export const TUTORIAL_SCENARIOS: Scenarios = {
     await run(page, "document.fonts.ready.then(() => true)");
     await page.keyboard.press("Enter");
     await run(page, "__scrim.debugStep(0.4)");
-    await page.keyboard.press("ArrowDown");
     await run(page, "__scrim.debugStep(1.2)");
     if ((await run(page, "document.querySelector('.k-entry.is-focus .k-entry-mark')?.textContent")) !== "Start here") fail("the Tutorial is in focus, marked Start here");
     await run(page, "__scrim.game.render()");

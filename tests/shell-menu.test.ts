@@ -500,8 +500,8 @@ describe("the feed's camera", () => {
 describe("the demo (core/demo-gate.ts)", () => {
   test("it lists only the games marked for it, in the order they are marked with, each on its own map", () => {
     const demo = menuGames(gameSources(), true);
-    expect(demo.map((g) => g.id)).toEqual(["sandbox", "tutorial", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
-    expect(demo.map((g) => g.map)).toEqual([DEFAULT_MAP_ID, "dust-yard", "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
+    expect(demo.map((g) => g.id)).toEqual(["tutorial", "sandbox", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
+    expect(demo.map((g) => g.map)).toEqual(["dust-yard", DEFAULT_MAP_ID, "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
     // Every mark is a place of its own: two games never share one.
     const marks = Object.values(MODE_HUDS).flatMap((h) => (h.menu?.demo !== undefined ? [h.menu.demo] : []));
     expect(new Set(marks).size).toBe(marks.length);

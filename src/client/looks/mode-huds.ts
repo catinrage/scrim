@@ -356,8 +356,8 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   // Its demo: a mode of its own (the script's panel; listed here so a page can open it), not in the menu's games.
   "shardfall-demo": { id: "shardfall-demo", bots: [0, 0], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall · Demo") },
-  // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD. Second
-  // in the demo's list, after the sandbox, and marked for a new player: picked, it starts at once.
+  // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD. First
+  // in the demo's list, before the sandbox, and marked for a new player: picked, it starts at once.
   [TUTORIAL_MODE]: {
     id: TUTORIAL_MODE, bots: [0, 0], map: "dust-yard", ownNoise: true, model: (v) => tutorialHud(v),
     menu: {
@@ -365,7 +365,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
       blurb: "Learn the game a step at a time, then try a portal gun and a few stranger things.",
       backdrop: "yard-square",
       facts: ["Solo", "14 lessons", "About 10 min"],
-      demo: 1.5,
+      demo: 0.5,
       mark: "Start here",
       direct: true,
     },
