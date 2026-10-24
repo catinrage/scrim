@@ -120,6 +120,8 @@ function heistClass(e: SimEventMap["heist"]): EventClass {
     case "phase":
     case "won":
     case "lost":
+    case "police":
+    case "lockdown":
       return "public";
     case "sighted":
     case "suspicious":

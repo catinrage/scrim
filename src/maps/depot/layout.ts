@@ -35,6 +35,11 @@
  *    and the corridor, which the lobby guard walks on his round.
  * A short cut for whoever picks its lock: the back gate, a steel door from the
  * lot where the way out is, onto the east end of the back strip.
+ *
+ * Two ways out: the lot, and the street's west end, where the alley comes
+ * down. The alarm locks the depot down (sim/heist/police.ts): the back gate,
+ * the office's front and west doors and the warehouse's west door shut and
+ * lock — the guards carry keys, a thief must pick his way out.
  */
 import type { FloorName } from "../../sim/map-types";
 import type { Rect } from "../builder";
@@ -99,14 +104,16 @@ export interface DoorPlan {
   readonly locked?: boolean;
   readonly floor?: FloorName;
   readonly outdoors?: boolean;
+  /** The alarm locks it (sim/heist/police.ts): shut, and locked until a pick or keys open it again. */
+  readonly lockdown?: boolean;
 }
 
 /** Every door of the depot, by name. */
 export const DOORS = {
-  warehouseWest: { tx: 7, ty: 14, angle: WEST, floor: "concrete" },
+  warehouseWest: { tx: 7, ty: 14, angle: WEST, floor: "concrete", lockdown: true },
   warehouseEast: { tx: 27, ty: 11, angle: EAST, floor: "concrete" },
-  officeWest: { tx: 34, ty: 11, angle: WEST },
-  front: { tx: 37, ty: 17, angle: SOUTH },
+  officeWest: { tx: 34, ty: 11, angle: WEST, lockdown: true },
+  front: { tx: 37, ty: 17, angle: SOUTH, lockdown: true },
   /** Locked at night: three seconds' work for a pick, in the back porch's light. */
   back: { tx: 44, ty: 9, angle: NORTH, locked: true },
   /** The door that closes the lit corridor off from the lobby. */
@@ -117,7 +124,7 @@ export const DOORS = {
   between: { tx: 47, ty: 15, angle: EAST },
   safeRoom: { tx: 55, ty: 12, angle: NORTH, def: "steel-door" },
   /** The short cut: from the lot onto the back strip. */
-  backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door", floor: "gravel", outdoors: true },
+  backGate: { tx: 54, ty: 6, angle: EAST, def: "steel-door", floor: "gravel", outdoors: true, lockdown: true },
   /** Behind the lobby's desk, into the first office: the way on from the front door while the lobby guard walks his round. */
   reception: { tx: 40, ty: 15, angle: EAST },
 } as const satisfies Record<string, DoorPlan>;
@@ -137,6 +144,8 @@ export const DEPOT_SPOTS = {
   gap: { x: 4.5, y: 21.5 },
   /** The way out, in the lot: its middle and radius. */
   wayOut: { x: 58.5, y: 4.5, radius: 2.5 },
+  /** The second way out, at the street's west end where the alley comes down: the long way, round by the gate or the fence's gap. */
+  street: { x: 4.5, y: 43.5, radius: 2.2 },
   /** The safe against the safe room's east wall, its door to the west, and where a thief stands to work it. */
   safe: { x: 58.45, y: 14.5 },
   atSafe: { x: 57.35, y: 14.5 },

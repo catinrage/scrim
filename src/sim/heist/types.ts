@@ -33,8 +33,8 @@ export type HeistPhase = (typeof HEIST_PHASE)[keyof typeof HEIST_PHASE];
 export const HEIST_OBJECTIVE = { Safe: "safe", Loot: "loot", Out: "out" } as const;
 export type HeistObjective = (typeof HEIST_OBJECTIVE)[keyof typeof HEIST_OBJECTIVE];
 
-/** How a heist stands: still on, won (a thief got out with the loot), lost (every thief is caught). */
-export const HEIST_RESULT = { Playing: "", Won: "won", Lost: "lost" } as const;
+/** How a heist stands: still on, won (a thief got out with the loot), lost (every thief is caught), lost to the police (they came: police.ts). */
+export const HEIST_RESULT = { Playing: "", Won: "won", Lost: "lost", Police: "police" } as const;
 export type HeistResult = (typeof HEIST_RESULT)[keyof typeof HEIST_RESULT];
 
 /** Something a guard found suspicious (alarm.ts `reportSuspicion`): where, when, who, and what it was. */
@@ -107,6 +107,13 @@ export type HeistState = {
   secured: number;
   /** Since when (sim time, s) a thief has stood in a way out empty-handed with something secured (-1: nobody does): LEAVE s of it, they are away. */
   leaveAt: number;
+  // appended (Heist: the alarm as a chase — police.ts)
+  /** Sim time (s) the police come (-1: nobody has called them): the first alarm calls them, `policeTime` s off. */
+  policeAt: number;
+  /** How long the police take to come (s; 0: they never do): the mode's `policeTime` option. */
+  policeTime: number;
+  /** The doors the alarm locks down (entity ids) that are not locked yet; each is locked once, and a pick may open it again. */
+  lockdown: number[];
 };
 
 // ------------------------------------------------------------------ definitions (content/heist.ts)

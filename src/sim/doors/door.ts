@@ -127,6 +127,24 @@ function unlock(ctx: SimContext, s: Soldier, e: DoorEntity): void {
   makeNoise(ctx, { x: e.x, y: e.y, z: 1, reach: DOORS.get(e.def).noise.lock, by: s.id, source: e.def, sourceId: e.id });
 }
 
+/**
+ * A lockdown (a heist's alarm: sim/heist/police.ts) on it: standing open, it starts to swing shut — nobody's hand, unless
+ * a body stands in it —; shut, it locks. True once it is locked (or was already); false while it is still on its way.
+ */
+export function lockDown(ctx: SimContext, e: DoorEntity): boolean {
+  if (e.locked) return true;
+  if (e.open || e.swing > 0) {
+    if (e.open && !occupied(ctx, e)) {
+      e.open = false;
+      e.loud = false;
+      say(ctx, e, e.by, "close", false);
+    }
+    return false;
+  }
+  e.locked = true;
+  return true;
+}
+
 /** `s` opens it: the doorway is clear from now, its leaf swinging; heard as far as `s` was loud. */
 export function openDoor(ctx: SimContext, s: Soldier, e: DoorEntity): void {
   if (ctx.hooks.doorStateChange.size && !control(ctx, "doorStateChange", { entityId: e.id, soldierId: s.id, open: true, locked: e.locked, reason: "open" })) return;

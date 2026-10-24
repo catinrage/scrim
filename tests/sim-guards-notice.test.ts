@@ -41,7 +41,7 @@ describe("a guard notices a thief", () => {
     const second = play(sim, 4, () => g.alert >= ALERT.Alarmed);
     expect(g.notice).toBe(1);
     expect(of(second, "alert")).toMatchObject([{ soldierId: g.id, level: 2, was: 1, why: "sight", target: thief.id }]);
-    expect(of(second, "heist").map((e) => e.what)).toEqual(["sighted", "phase"]);
+    expect(of(second, "heist").map((e) => e.what)).toEqual(["sighted", "phase", "police"]);
     expect([st.phase, st.alarms, st.seen, st.seenId, st.seenBy]).toEqual([HEIST_PHASE.Alarm, 1, 1, thief.id, g.id]);
   });
 

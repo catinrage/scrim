@@ -134,14 +134,15 @@ function job(h: Heist): Logged[] {
 }
 
 describe("a heist on the Depot", () => {
-  test("the mode opens on it: a thief on the street, a guard at each of its five posts facing as posted, the safe shut, the way out marked in the lot", () => {
+  test("the mode opens on it: a thief on the street, a guard at each of its five posts facing as posted, the safe shut, the ways out marked in the lot and on the street", () => {
     expect(mapForMode("heist")).toBe(DEPOT);
     const { sim, thief, guards, st } = heist();
     expect([thief.x, thief.y]).toEqual([DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y]);
     expect(guards.map((g) => [g.x, g.y, g.aim])).toEqual(POSTS.map((p) => [p.at.x, p.at.y, p.angle]));
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, result: "", guardsAi: 0 });
-    expect(st.zones.length).toBe(1);
+    expect(st.zones.length).toBe(2);
     expect(sim.world.get(st.zones[0]!)).toMatchObject({ x: DEPOT_SPOTS.wayOut.x, y: DEPOT_SPOTS.wayOut.y, radius: DEPOT_SPOTS.wayOut.radius });
+    expect(sim.world.get(st.zones[1]!)).toMatchObject({ x: DEPOT_SPOTS.street.x, y: DEPOT_SPOTS.street.y, radius: DEPOT_SPOTS.street.radius });
     expect(sim.world.all(SAFE).map((s) => [s.x, s.y, s.open])).toEqual([[DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y, false]]);
     // Every door shut — its tile wall —, the three locks locked.
     const doors = sim.world.all(DOOR);

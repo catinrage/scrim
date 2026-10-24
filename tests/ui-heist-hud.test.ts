@@ -90,7 +90,8 @@ describe("the heist's HUD model", () => {
   });
 
   test("the alarm: a strip across the top with its clock; then caution, for the rest of the night", () => {
-    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20, guardsAi: 0 } });
+    // (No police: their clock takes the strip once they are called — tests/sim-heist-police.test.ts.)
+    const sim = new Sim(MAP, { seed: 4, mode: "heist", modeOptions: { alarmTime: 20, guardsAi: 0, policeTime: 0 } });
     const thief = sim.addSoldier({ name: "Thief", team: HEIST_SIDE.Thieves });
     const guard = sim.addSoldier({ name: "Mason", team: HEIST_SIDE.Guards, isBot: true });
     runTicks(sim, 1);

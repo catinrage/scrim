@@ -20,12 +20,15 @@
  *   the alarm where the body lies, as a clear sight does — once a body (`found`), with a `heist` "body" event.
  * - **The clock** (`stepAlarm`, the mode's tick): an alarm that runs out
  *   leaves the guards wary — `caution`, for the rest of the heist.
+ * - **The police** (police.ts): the first alarm calls them, and locks the
+ *   doors the map marks.
  *
  * All of it is sim state and sim time: a heist replays exactly.
  */
 import type { SimContext } from "../context";
 import type { SimState, Soldier } from "../state";
 import { hostile } from "../teams/teams";
+import { callPolice } from "./police";
 import { alarmOn, announce, heistOf, heistOn, thiefInPlay } from "./state";
 import { HEIST_PHASE, HEIST_SIDE, type HeistState, type Sight } from "./types";
 
@@ -45,6 +48,8 @@ function setPhase(ctx: SimContext, st: HeistState, phase: string, by: number, ta
   if (from === phase) return;
   st.phase = phase;
   announce(ctx, "phase", { by, target, x: st.seenX, y: st.seenY, value: st.alarms, note: from });
+  // The first alarm calls the police, and locks the depot down (police.ts).
+  if (phase === HEIST_PHASE.Alarm) callPolice(ctx, st);
 }
 
 /**

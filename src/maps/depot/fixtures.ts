@@ -44,7 +44,7 @@ const WALL_FACE = 0.02;
 export function doors(b: MapBuilder): void {
   for (const name of Object.keys(DOORS) as DoorName[]) {
     const d: DoorPlan = DOORS[name];
-    const params = { ...(d.def ? { def: d.def } : {}), ...(d.locked === undefined ? {} : { locked: d.locked }) };
+    const params = { ...(d.def ? { def: d.def } : {}), ...(d.locked === undefined ? {} : { locked: d.locked }), ...(d.lockdown ? { lockdown: true } : {}) };
     b.entity("door", d.tx + 0.5, d.ty + 0.5, d.angle, Object.keys(params).length > 0 ? params : undefined);
   }
 }
@@ -103,9 +103,10 @@ export function switches(b: MapBuilder): void {
   b.entity("switch", DEPOT_SPOTS.fuseBox.x, DEPOT_SPOTS.fuseBox.y, NORTH, { def: "fuse-box" });
 }
 
-/** The safe, its door toward the room; the way out, in the lot; the loot lying about (layout.ts LOOT_SPOTS). */
+/** The safe, its door toward the room; the ways out, in the lot and at the street's west end; the loot lying about (layout.ts LOOT_SPOTS). */
 export function objectives(b: MapBuilder): void {
   b.entity("safe", DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y, WEST);
   b.entity("extraction", DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y, 0, { radius: DEPOT_SPOTS.wayOut.radius });
+  b.entity("extraction", DEPOT_SPOTS.street.x, DEPOT_SPOTS.street.y, 0, { radius: DEPOT_SPOTS.street.radius });
   for (const l of LOOT_SPOTS) b.entity("loot", l.x, l.y, l.angle, { def: l.def });
 }

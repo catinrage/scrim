@@ -32,9 +32,13 @@
  * - **The guards** think with a brain of their own (`brain`: "guard",
  *   sim/guards/brain.ts): they walk their posts' routes, notice, look into
  *   what they notice, raise the alarm, stun and cuff.
+ * - **The chase** (sim/heist/police.ts): the first alarm calls the police —
+ *   they come `policeTime` s later, and the heist is lost to them — and
+ *   locks the doors the map marks for a lockdown.
  * - **Options**: `alarmTime` (s an alarm lasts from the last clear sight),
  *   `guardsAi` (1: the guards think; 0: they stand at their posts, driven
- *   only by the commands they are given — a test's, a scenario's).
+ *   only by the commands they are given — a test's, a scenario's),
+ *   `policeTime` (s the police take after the first alarm; 0: they never come).
  */
 import { spawnArea } from "../areas/area";
 import { AREAS, LOOTS } from "../content";
@@ -44,6 +48,7 @@ import { HEIST_TEAMS } from "../content/teams";
 import type { SimContext } from "../context";
 import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
+import { stepPolice } from "../heist/police";
 import { countHeist, stepResult } from "../heist/score";
 import { spawnLoot } from "../heist/loot";
 import { heistOn } from "../heist/state";
@@ -58,8 +63,8 @@ import { spawnGroupOf } from "./teams";
 /** The heist's night: one in the morning, a sliver of moon (the rules that follow: `dark` 1, `gloom` 0.85). */
 export const HEIST_NIGHT = { hour: 1, moonlight: 0.15 } as const;
 
-/** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards think. */
-export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 1 } as const;
+/** The heist's knobs: an alarm lasts a minute from the last clear sight; the guards think; the police come a minute and a half after the first alarm. */
+export const HEIST_OPTIONS = { alarmTime: 60, guardsAi: 1, policeTime: 90 } as const;
 
 /** The map's placements of `kind`, in the map's order. */
 const placed = (ctx: SimContext, kind: string): EntityPlacement[] => ctx.map.data.entities.filter((p) => p.kind === kind);
@@ -112,6 +117,9 @@ function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
     money: 0,
     secured: 0,
     leaveAt: -1,
+    policeAt: -1,
+    policeTime: Math.max(0, o.policeTime ?? HEIST_OPTIONS.policeTime),
+    lockdown: [],
   };
 }
 
@@ -151,6 +159,7 @@ export const HEIST: GameModeDef<HeistState> = {
     countHeist(ctx, st);
     stepAlarm(ctx, st);
     stepResult(ctx, st);
+    stepPolice(ctx, st);
   },
   thinks: (_ctx, s, st) => s.team !== HEIST_SIDE.Guards || st.guardsAi > 0,
   brain: (_ctx, s) => (s.team === HEIST_SIDE.Guards ? GUARD_BRAIN_ID : undefined),
