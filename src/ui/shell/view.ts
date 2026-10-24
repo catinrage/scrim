@@ -9,6 +9,7 @@
  *                    join: two lines to type on, Connect, the addresses remembered · hosts: the games that can be
  *                    hosted · host: its rows, the port's line and Host (host-view.ts)
  *   foot             the version line                             the keys of the device in hand
+ *   (under the feed: the developer's Discord, discord.ts)
  *
  * A level change swaps the panels with the kit's transition (the way the
  * motion goes says where the player came from); the focus is one lit control
@@ -30,6 +31,7 @@ import { PLAYER_NAME_MAX } from "../../net/protocol";
 
 /** The longest password the Join screen takes (a server's `sv.password` is no longer). */
 const PASSWORD_MAX = 64;
+import { discordLink } from "./discord";
 import { HostPanel } from "./host-view";
 import { RULES_FIELD } from "./rules";
 import { RulesColumn } from "./rules-view";
@@ -220,7 +222,7 @@ export class ShellView {
     this.hints = el("p", "shell-hints");
     foot.append(el("p", "shell-version k-label k-label--dim", opts.version), this.hints);
 
-    root.append(brand, column, feed, foot);
+    root.append(brand, column, feed, discordLink(), foot);
     parent.append(root);
   }
 
