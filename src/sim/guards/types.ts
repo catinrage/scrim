@@ -154,4 +154,7 @@ export interface GuardMind {
   doorTime: number;
   /** When the last sound it has answered was heard (sim time, s): one sound is answered once. */
   heardAt: number;
+  // appended (Heist's takedowns: sim/guards/bodies.ts)
+  /** It was out cold as it last thought (a sap's `out`): coming to, it raises the alarm. */
+  out: boolean;
 }

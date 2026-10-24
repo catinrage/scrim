@@ -122,7 +122,7 @@ describe("the games", () => {
     expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
     // Heist: its own facts (it is not two sides playing to a score), its level, its roster, its night's hour.
     const heist = games.find((g) => g.id === "heist")!;
-    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "No weapons", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
+    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
     // Only a mode with an hour of its own names one.
     expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch"]);
   });
@@ -488,8 +488,8 @@ describe("the feed's camera", () => {
 describe("the demo (core/demo-gate.ts)", () => {
   test("it lists only the games marked for it, in the order they are marked with, each on its own map", () => {
     const demo = menuGames(gameSources(), true);
-    expect(demo.map((g) => g.id)).toEqual(["sandbox", "tdm", "strike", "deadwatch", "wildcard"]);
-    expect(demo.map((g) => g.map)).toEqual([DEFAULT_MAP_ID, "dust-yard", "dust-strike", "quarantine", "wildcard"]);
+    expect(demo.map((g) => g.id)).toEqual(["sandbox", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
+    expect(demo.map((g) => g.map)).toEqual([DEFAULT_MAP_ID, "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
     // Every mark is a place of its own: two games never share one.
     const marks = Object.values(MODE_HUDS).flatMap((h) => (h.menu?.demo !== undefined ? [h.menu.demo] : []));
     expect(new Set(marks).size).toBe(marks.length);

@@ -74,8 +74,8 @@ describe("standing by", () => {
     const def = STATUSES.get("standby");
     expect(def).toMatchObject({ stack: "refresh", maxAmount: 1, mods: { speed: 0 }, disarms: true, keepOnDeath: false });
     expect(def.holds).toBeUndefined();
-    // No other status disarms: the freeze is the only thing that does.
-    expect(STATUSES.all.filter((d) => d.disarms).map((d) => d.id)).toEqual(["standby"]);
+    // Nothing else disarms but out cold (a sap's takedown, content/sap.ts), which holds too.
+    expect(STATUSES.all.filter((d) => d.disarms).map((d) => d.id)).toEqual(["standby", "out"]);
   });
 
   test("a soldier standing by neither steps nor attacks; it turns, switches what it holds and reloads", () => {

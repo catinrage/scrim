@@ -2,8 +2,8 @@
  * What each side of a heist may know of its state (`GameModeDef.project`; docs/plan principle 6: "the server only
  * sends a client what its player may know" — sim/interest/state-for.ts):
  *
- * - where and when a thief was last clearly seen, by whom, each thief's last sight and what the guards found
- *   suspicious are **the guards' knowledge**: anyone who is not on their side gets a state in which nobody was ever
+ * - where and when a thief was last clearly seen, by whom, each thief's last sight, what the guards found
+ *   suspicious and which of their own they found out cold are **the guards' knowledge**: anyone who is not on their side gets a state in which nobody was ever
  *   seen and nothing was found;
  * - what the thieves have to do next and how many bags they have lifted say what has been done behind the guards'
  *   backs (a safe opened, a bag taken): they are **the thieves' own** while the heist is on — a guard's state has the
@@ -23,7 +23,7 @@ export function heistFor(st: HeistState, viewer: { readonly team: number; readon
   if (viewer.all) return st;
   const sidesWith = (side: number): boolean => viewer.team === side || teamRelation(teams, viewer.team, side) === REL.Ally;
   let out = st;
-  if (!sidesWith(HEIST_SIDE.Guards)) out = { ...out, seenX: 0, seenY: 0, seenAt: -1, seenId: -1, seenBy: -1, sights: [], suspicions: [] };
+  if (!sidesWith(HEIST_SIDE.Guards)) out = { ...out, seenX: 0, seenY: 0, seenAt: -1, seenId: -1, seenBy: -1, sights: [], suspicions: [], found: [] };
   if (!sidesWith(HEIST_SIDE.Thieves) && heistOn(st)) out = { ...out, objective: HEIST_OBJECTIVE.Safe, loot: 0 };
   return out;
 }

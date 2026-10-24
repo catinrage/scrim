@@ -94,6 +94,7 @@ function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
     suspicions: [],
     zones: markWaysOut(ctx),
     guardsAi: (o.guardsAi ?? HEIST_OPTIONS.guardsAi) > 0 ? 1 : 0,
+    found: [],
   };
 }
 

@@ -166,7 +166,7 @@ export interface ModeMenu {
   /** The view behind the menu while it is picked (a BACKDROPS id: client/looks/backdrops.ts). */
   readonly backdrop: string;
   // appended (Heist: not two sides playing to a score)
-  /** Its short facts in the list, in place of those read off the mode (its teams, what wins it): "Stealth", "No weapons". The map is added after them. */
+  /** Its short facts in the list, in place of those read off the mode (its teams, what wins it): "Stealth", "Takedowns". The map is added after them. */
   readonly facts?: readonly string[];
   // appended (Strike: a game played in more than one form)
   /** The forms its setup offers, the first its own (ui/shell/setup.ts: the "Match" row); absent: it has one form. */
@@ -270,9 +270,10 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     map: "depot",
     menu: {
       title: "Heist",
-      blurb: "A depot at night, five guards on their rounds, one safe. Get in, crack it, carry the loot out unseen.",
+      blurb: "A depot at night, five guards, one safe. Crack it, sap a guard from behind, carry the loot out.",
       backdrop: "depot-yard",
-      facts: ["Stealth", "No weapons"],
+      facts: ["Stealth", "Takedowns"],
+      demo: 4,
     },
     nightEye: HEIST_NIGHT_EYE,
     remembers: HEIST_REMEMBERS,
@@ -326,11 +327,11 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   deadwatch: {
     id: "deadwatch", bots: [0, 0], map: "quarantine", model: () => null,
-    menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"], demo: 4 },
+    menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"], demo: 5 },
   },
   wildcard: {
     id: "wildcard", bots: [7, 8], map: "wildcard", model: wildcardHud,
-    menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"], demo: 5 },
+    menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"], demo: 6 },
   },
   // appended (Shardfall, sim/teams/mode-shardfall.ts, played by examples/shardfall): ten heroes, a shop, rounds over a
   // falling shard on Meridian. The round bar is Elimination's; the heroes' own instruments are client/systems/shardfall.

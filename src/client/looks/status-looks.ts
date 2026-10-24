@@ -257,6 +257,8 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
   // behind its back (the rig's bound pose).
   { id: "cuffed", icon: "status-cuffed", label: "Cuffed", color: "#ffb648", hud: true, body: { kind: "bound", amount: 1 } },
   { id: "concussed", icon: "status-dazed", label: "Stunned", color: "#e0c96c", hud: true, body: { kind: "wobble", amount: 0.13 } },
+  // appended (Heist's takedowns: a sap's blow, content/sap.ts) Out cold: slumped on its knees where it went down, swaying.
+  { id: "out", icon: "status-out", label: "Out cold", color: "#b7a6e8", hud: true, body: { kind: "wobble", amount: 0.06 } },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */
@@ -342,4 +344,6 @@ export const STATUS_ICONS: readonly IconDef[] = [
   },
   // Two bracelets and the link between them.
   { id: "status-cuffed", path: [circle(27.2, 10, 4.9), circle(27.2, 10, 3.1), circle(36.8, 10, 4.9), circle(36.8, 10, 3.1), "M30.6 9.1H33.4V10.9H30.6Z"].join("") },
+  // Out cold: a big Z and a small one over it.
+  { id: "status-out", path: ["M23.6 8.6H32.4V10.6L26.8 16.4H32.4V18.4H23.6V16.4L29.2 10.6H23.6Z", "M33.6 1.6H40.4V3.2L36.2 7.4H40.4V9H33.6V7.4L37.8 3.2H33.6Z"].join("") },
 ];

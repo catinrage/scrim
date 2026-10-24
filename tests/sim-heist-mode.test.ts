@@ -140,10 +140,10 @@ describe("the heist mode", () => {
     expect(sim.rules).toMatchObject({ dark: 1, botFlashlights: true, infiniteAmmo: false, spawnProtection: 0 });
     expect(sim.rules.gloom).toBeCloseTo(0.85, 12);
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, alarmUntil: -1, alarmTime: 60, objective: HEIST_OBJECTIVE.Safe, result: "", loot: 0, alarms: 0, seen: 0, stars: 0, caught: [], winner: -1, guardsAi: 0 });
-    // What each carries: no weapon for the thief — a smoke, three noise makers, his lockpick and the flashlight on his
-    // shoulder; his hands are empty. A guard his taser, keys, cuffs and duty flashlight (a stronger lamp).
-    expect(thief.items.map((it) => [it.def, it.count])).toEqual([["smoke", 1], ["noise-maker", 3], ["lockpick", 1], ["flashlight", 1]]);
-    expect(thief.hand).toBe(-1);
+    // What each carries: no weapon for the thief — his sap (a takedown from behind, in hand), a smoke, three noise
+    // makers, his lockpick and the flashlight on his shoulder. A guard his taser, keys, cuffs and duty flashlight (a stronger lamp).
+    expect(thief.items.map((it) => [it.def, it.count])).toEqual([["sap", 1], ["smoke", 1], ["noise-maker", 3], ["lockpick", 1], ["flashlight", 1]]);
+    expect(thief.hand).toBe(thief.items[0]!.uid);
     // (The cuffs in the kit pouch, key 7 — a category before the equipment's: tests/sandbox-cuffs.test.ts.)
     expect(yard.items.map((it) => it.def)).toEqual(["taser", "cuffs", "keys", "duty-flashlight"]);
     expect(yard.hand).toBe(yard.items[0]!.uid);

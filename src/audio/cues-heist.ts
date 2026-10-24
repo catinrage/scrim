@@ -3,7 +3,7 @@
  *
  * - `heist` — the alarm raised: a sharp sting, in the head (the siren is a loop: audio/siren.ts); its clock run out:
  *   two soft notes. A safe opened: its bolts, then its door. Loot taken up, put down. A thief cuffed: the first
- *   bracelet as the guard starts, the second and the lock as he is caught. The end: the win's notes or the loss's,
+ *   bracelet as the guard starts, the second and the lock as he is caught. A guard taken down: the sap's thud. The end: the win's notes or the loss's,
  *   by the side the local player is on.
  * - `alert` — a guard's alert changed: his handset is heard where he stands (a sound in the world, as his step is);
  *   and a low sting, in the head, when he has noticed something and the local player is whom he noticed or can see
@@ -58,6 +58,10 @@ export function heistCues(e: SimEventMap["heist"], w: CueWorld, out: Cue[]): voi
       return;
     case "caught":
       out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "lock", local: mine, source: e.by }));
+      return;
+    case "takedown":
+      // A sap's blow: a dull thud on the back of the head.
+      out.push(cue("bodyHit", e.x, e.y, { z: 1.4, weapon: "baton", amount: 30, local: mine, source: e.by }));
       return;
     case "freed":
       out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "release", local: mine, source: e.by }));

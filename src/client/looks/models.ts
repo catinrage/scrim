@@ -44,6 +44,7 @@ import { BINOCULAR_MODELS } from "./equipment/binoculars";
 import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS, POWER_TORCH_MODELS } from "./equipment/flashlight";
 import { BATON_MATERIALS, BATON_MODELS } from "./melee/baton";
 import { HAMMER_MODEL } from "./melee/hammer";
+import { SAP_MODELS } from "./heist/sap";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
@@ -124,6 +125,8 @@ MODELS.add(...LASER_COLOUR_MODELS);
 // Autonomous drone airframes (the models keep their existing rows in the drone family).
 MATERIALS.add(...ESCORT_MATERIALS);
 MODELS.add(HAMMER_MODEL);
+// appended (Heist's takedowns: the thief's sap, client/looks/heist/sap.ts)
+MODELS.add(...SAP_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;
