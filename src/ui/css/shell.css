@@ -237,9 +237,12 @@ body.shell-on #view {
   font-size: min(4.5em, calc(17em / var(--k-n, 3)));
 }
 
-/* The games: as large as the list's length allows (three at this size; ten still fit the page). */
+/*
+ * The games: as large as the list's length allows (five at this size; a longer list keeps to 18 units, so a two-line
+ * blurb and its facts stay clear of the foot's version line).
+ */
 .shell-list--games {
-  font-size: min(3.25em, calc(21em / var(--k-n, 3)));
+  font-size: min(3.25em, calc(17.5em / var(--k-n, 3)));
 }
 
 .shell-blurb {
