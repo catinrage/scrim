@@ -72,6 +72,31 @@ describe("the Depot", () => {
     expect(sealed).toEqual([]);
   });
 
+  test("no way round the outside: with its doors shut, the street reaches only the alley, the gate and the fence's gap — the lot is the back gate's", () => {
+    const doors = new Set(Object.values(DOORS).map((d) => `${d.tx},${d.ty}`));
+    const seen = new Uint8Array(data.w * data.h);
+    const s = DEPOT_SPOTS.start;
+    const stack: [number, number][] = [[Math.floor(s.x), Math.floor(s.y)]];
+    seen[idx(s.x, s.y)] = 1;
+    while (stack.length > 0) {
+      const [x, y] = stack.pop()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!grid.isWalkable(nx, ny) || doors.has(`${nx},${ny}`) || seen[ny * data.w + nx]) continue;
+        seen[ny * data.w + nx] = 1;
+        stack.push([nx, ny]);
+      }
+    }
+    // Outside the wall the street and the alley are all there is; the lot (the way out) is never reached but through the gate's lock.
+    const R = BLOCKS.wall;
+    const outside: string[] = [];
+    for (let y = 0; y < data.h; y++) for (let x = 0; x < data.w; x++) if (seen[y * data.w + x] && !within({ x, y }, R) && !within({ x, y }, BLOCKS.street) && !within({ x, y }, BLOCKS.alley)) outside.push(`${x},${y}`);
+    expect(outside).toEqual([]);
+    for (let y = BLOCKS.lot.y0; y < BLOCKS.lot.y1; y++) for (let x = BLOCKS.lot.x0; x < BLOCKS.lot.x1; x++) expect(seen[y * data.w + x]).toBe(0);
+    expect(seen[idx(DEPOT_SPOTS.gap.x + 2, DEPOT_SPOTS.gap.y)]).toBe(1);
+  });
+
   test("passages are two tiles wide: the only squeezes are its doorways and the gap in the fence", () => {
     const pinched: string[] = [];
     for (let y = 0; y < data.h; y++) {

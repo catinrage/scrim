@@ -4,13 +4,13 @@
  * tests and the shot scenario use. All in tiles (1 m); rectangles are x0, y0
  * inclusive, x1, y1 exclusive.
  *
- *      north lane (dark) ──────────────────────────────── the lot: the way out
+ *      the neighbours' roofs ──────────────────────────── the lot: the way out
  *   ┌───────────────────────────────────────────────────┬─[back gate]
  *   │ fuse box            back strip        back door   │
  *   │ ┌──────────────────┐ walk ┌───────────────────────┴───┐
  * a │ │ WAREHOUSE        ├──────┤ lobby │ corridor          │
- * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ east
- * l gap                  │      └─front─┴─window────────────┤ lane
+ * l │ │ shelving, crates │ way  │       │ A │ B │ SAFE ROOM │ roofs
+ * l gap                  │      └─front─┴─window────────────┤
  * e │ └────[dock door]───┘         │     forecourt: bays,   │
  * y │   apron (floodlit)      the dark lane   a lamp post   │
  *   │ containers                   │     ┌hut┐  containers  │
@@ -31,10 +31,13 @@
  *    back wall — every lamp of the depot is its: pulled, the depot is dark
  *    until a guard resets it, and the guards who see a lamp go out come to
  *    look —, then east along the back strip (a skip to stand behind while its
- *    guard walks by), or round the block, to the office's back door (locked)
- *    and the corridor, which the lobby guard walks on his round.
- * A short cut for whoever picks its lock: the back gate, a steel door from the
- * lot where the way out is, onto the east end of the back strip.
+ *    guard walks by), to the office's back door (locked) and the corridor,
+ *    which the lobby guard walks on his round.
+ * No lane runs round the outside (the owner, 2026-10-24: a path round the whole
+ * map, to the lot and in by the back gate, made the heist too easy): the
+ * neighbours' roofs come up to the wall behind the depot and along its east
+ * side. The lot is walled all round; its one door is the back gate, a steel
+ * door onto the east end of the back strip — the way out picked from inside.
  *
  * Two ways out: the lot, and the street's west end, where the alley comes
  * down. The alarm locks the depot down (sim/heist/police.ts): the back gate,
@@ -50,7 +53,9 @@ export const DEPOT_SIZE = { w: 64, h: 48, seed: 0x0de907 } as const;
 export const BLOCKS = {
   /** The street along the south: a sidewalk under the wall, four lanes of asphalt. */
   street: { x0: 1, y0: 41, x1: 63, y1: 46 },
-  /** The lot behind the depot's north-east corner, where the way out is. */
+  /** The alley down the west side, from under the neighbours' roofs to the street: the one way along the outside. */
+  alley: { x0: 1, y0: 10, x1: 4, y1: 41 },
+  /** The lot behind the depot's north-east corner, where the way out is: walled all round, its one door the back gate. */
   lot: { x0: 55, y0: 1, x1: 63, y1: 9 },
   /** The perimeter wall's ring (the lot is cut out of its north-east corner). */
   wall: { x0: 4, y0: 4, x1: 60, y1: 41 },
