@@ -126,7 +126,10 @@ export function givePicker(sim: () => SimView, me: () => number, request: Reques
       const b = el("button", "give-item");
       b.type = "button";
       b.dataset.control = `give-${item.id}`;
-      b.title = `Give ${item.name}`;
+      // (What it is and how it is used: the panel's card, ui/give-tip.ts — never the browser's own title.)
+      b.dataset.item = item.id;
+      b.dataset.name = item.name;
+      b.setAttribute("aria-describedby", "give-tip");
       b.innerHTML = glyphSvg(item.icon, "give-glyph");
       b.append(el("span", "give-name", item.name));
       buttons.set(item.id, b);

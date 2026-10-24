@@ -64,3 +64,5 @@ export const ARCANA_STATUS_LOOKS: readonly StatusLook[] = all((b) => b.statusLoo
 export const ARCANA_MATERIALS: readonly MaterialDef[] = all((b) => b.materials);
 export const ARCANA_ACTOR_LOOKS: readonly ActorLook[] = all((b) => b.actorLooks);
 export const ARCANA_AREA_LOOKS: Readonly<Record<string, AreaLook>> = Object.assign({}, ...ARCANA_LOOKS.map((b) => b.areaLooks ?? {}));
+// appended (the sandbox's Give list explains its items: ui/item-guides.ts)
+export { ARCANA_GUIDES } from "./guides";

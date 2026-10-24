@@ -23,7 +23,7 @@ const CONTENT_ROOTS = ["src/sim/content/arcana/", "src/client/looks/arcana/"] as
 /** The registries' own files, which append a batch's lists: the only importers of the two indexes. */
 const IMPORTERS: Readonly<Record<string, readonly string[]>> = {
   "sim/content/arcana": ["src/sim/content/index.ts"],
-  "client/looks/arcana": ["src/client/looks/index.ts", "src/client/looks/models.ts", "src/client/looks/area-looks.ts", "src/client/looks/status-looks.ts", "src/client/looks/actor-looks.ts"],
+  "client/looks/arcana": ["src/client/looks/index.ts", "src/ui/item-guides.ts", "src/client/looks/models.ts", "src/client/looks/area-looks.ts", "src/client/looks/status-looks.ts", "src/client/looks/actor-looks.ts"],
 };
 
 /** TypeScript without its comments (strings kept: a `//` inside one is rare enough in this code to check by hand). */
