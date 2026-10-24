@@ -134,21 +134,23 @@ function job(h: Heist): Logged[] {
 }
 
 describe("a heist on the Depot", () => {
-  test("the mode opens on it: a thief on the street, a guard at each of its five posts facing as posted, the safe shut, the ways out marked in the lot and on the street", () => {
+  test("the mode opens on it: a thief on the street, a guard at each of its nine posts facing as posted, the safe shut, the ways out marked in the lot and at the street's ends", () => {
     expect(mapForMode("heist")).toBe(DEPOT);
     const { sim, thief, guards, st } = heist();
     expect([thief.x, thief.y]).toEqual([DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y]);
     expect(guards.map((g) => [g.x, g.y, g.aim])).toEqual(POSTS.map((p) => [p.at.x, p.at.y, p.angle]));
     expect(st).toMatchObject({ phase: HEIST_PHASE.Stealth, result: "", guardsAi: 0 });
-    expect(st.zones.length).toBe(2);
+    expect(st.zones.length).toBe(3);
     expect(sim.world.get(st.zones[0]!)).toMatchObject({ x: DEPOT_SPOTS.wayOut.x, y: DEPOT_SPOTS.wayOut.y, radius: DEPOT_SPOTS.wayOut.radius });
     expect(sim.world.get(st.zones[1]!)).toMatchObject({ x: DEPOT_SPOTS.street.x, y: DEPOT_SPOTS.street.y, radius: DEPOT_SPOTS.street.radius });
+    expect(sim.world.get(st.zones[2]!)).toMatchObject({ x: DEPOT_SPOTS.streetEast.x, y: DEPOT_SPOTS.streetEast.y, radius: DEPOT_SPOTS.streetEast.radius });
     expect(sim.world.all(SAFE).map((s) => [s.x, s.y, s.open])).toEqual([[DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y, false]]);
-    // Every door shut — its tile wall —, the three locks locked.
+    // Every door shut — its tile wall —, the locks locked: the west yard's three, the east yard's six.
     const doors = sim.world.all(DOOR);
     expect(doors.length).toBe(Object.keys(DOORS).length);
     for (const d of doors) expect([d.open, sim.map.isSolid(d.tx, d.ty)]).toEqual([false, true]);
-    expect(doors.filter((d) => d.locked).map((d) => [d.tx, d.ty]).sort()).toEqual([DOORS.back, DOORS.safeRoom, DOORS.backGate].map((d) => [d.tx, d.ty]).sort());
+    const locks = [DOORS.back, DOORS.safeRoom, DOORS.backGate, DOORS.lotEast, DOORS.garageBack, DOORS.store, DOORS.vault, DOORS.bankBack, DOORS.bankSide];
+    expect(doors.filter((d) => d.locked).map((d) => [d.tx, d.ty]).sort()).toEqual(locks.map((d) => [d.tx, d.ty]).sort());
     // Every lamp burns; the night is the mode's.
     expect(sim.state.lamps.every((l) => l === 0)).toBe(true);
     expect(sim.rules.gloom).toBeCloseTo(0.85, 9);

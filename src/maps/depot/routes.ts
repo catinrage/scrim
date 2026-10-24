@@ -1,5 +1,5 @@
 /**
- * The Depot's guards: five posts (`guard-post` placements: where each stands
+ * The Depot's guards: nine posts (`guard-post` placements: where each stands
  * and faces as the heist begins, in the order the guards take them) and the
  * routes four of them walk once they think (`waypoint` placements, `params:
  * { route, order, wait?, look? }`: walked in ascending order, in a loop,
@@ -21,6 +21,16 @@
  *  5. **back** (126 m, about a minute): the fuse box, down the fence past
  *     the gap, along the warehouse's front, up the passage and east along the
  *     back strip to the back gate, then the whole strip back.
+ *
+ *  6. **The east gate**: no route; he stands by the booth and watches it.
+ *  7. **garage**: the apron, in by a roller door, round the trucks and the
+ *     store's door, out by the other, past the trailers.
+ *  8. **bank**: the counting house's lobby — six seconds watching the front
+ *     door —, through the guard room to the corridor's far end, and back by
+ *     the back door.
+ *  9. **park**: the truck park, up the dark strip along the east wall to the
+ *     side door, down again, along the south wall by the gate and round the
+ *     trailers.
  *
  * The windows these leave: at his post the lobby guard has his back to the
  * corridor's door and the lobby's north wall; on his round the lobby is
@@ -82,6 +92,28 @@ export const ROUTES = {
     { x: 30.5, y: 7.5 },
     { x: 51.5, y: 6.5, wait: 3, look: EAST },
   ],
+  garage: [
+    { x: 75.5, y: 26.5, wait: 3, look: SOUTH },
+    { x: 71.5, y: 21.5 },
+    { x: 68.5, y: 11.5, wait: 2, look: EAST },
+    { x: 79.5, y: 12.5 },
+    { x: 81.5, y: 21.5, wait: 2, look: SOUTH },
+    { x: 88.5, y: 36.5 },
+  ],
+  bank: [
+    { x: DEPOT_SPOTS.bankPost.x, y: DEPOT_SPOTS.bankPost.y, wait: 6, look: SOUTH },
+    { x: 100.5, y: 13.5 },
+    { x: 117.5, y: 10.8, wait: 3, look: WEST },
+    { x: 109.5, y: 10.8, wait: 2, look: NORTH },
+  ],
+  park: [
+    { x: 96.5, y: 27.5, wait: 3, look: SOUTH },
+    { x: 115.5, y: 27.5 },
+    { x: 121.5, y: 14.5, wait: 2, look: NORTH },
+    { x: 121.5, y: 30.5 },
+    { x: 101.5, y: 37.5, wait: 2, look: EAST },
+    { x: 89.5, y: 30.5 },
+  ],
 } as const satisfies Record<string, readonly RoutePoint[]>;
 
 export type RouteName = keyof typeof ROUTES;
@@ -94,6 +126,12 @@ export const POSTS: readonly { readonly at: { readonly x: number; readonly y: nu
   { at: DEPOT_SPOTS.dockPost, angle: SOUTH, route: "dock" },
   { at: DEPOT_SPOTS.lobbyPost, angle: SOUTH, route: "office" },
   { at: DEPOT_SPOTS.backPost, angle: WEST, route: "back" },
+  // The east yard's: the east gate's (toward its gateway's middle, from beside the booth), the garage's, the counting
+  // house's (in its lobby, toward the front door), the truck park's.
+  { at: DEPOT_SPOTS.eastGatePost, angle: smath.atan2(DEPOT_SPOTS.eastGate.y - DEPOT_SPOTS.eastGatePost.y, DEPOT_SPOTS.eastGate.x - DEPOT_SPOTS.eastGatePost.x) },
+  { at: DEPOT_SPOTS.garagePost, angle: SOUTH, route: "garage" },
+  { at: DEPOT_SPOTS.bankPost, angle: SOUTH, route: "bank" },
+  { at: DEPOT_SPOTS.parkPost, angle: SOUTH, route: "park" },
 ];
 
 export function guards(b: MapBuilder): void {

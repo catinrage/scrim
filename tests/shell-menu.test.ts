@@ -122,7 +122,7 @@ describe("the games", () => {
     expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
     // Heist: its own facts (it is not two sides playing to a score), its level, its roster, its night's hour.
     const heist = games.find((g) => g.id === "heist")!;
-    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 5], map: "depot", hour: modeById("heist").env!.hour });
+    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 9], map: "depot", hour: modeById("heist").env!.hour });
     // Only a mode with an hour of its own names one.
     expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "tutorial"]);
   });
@@ -241,11 +241,11 @@ describe("a match's setup", () => {
   test("a game with an hour of its own starts its setup there: a heist's row reads night, and only moving it says another hour", () => {
     const job = defaultSetup(heist());
     const night = modeById("heist").env!.hour!;
-    expect(job).toEqual({ mode: "heist", map: "depot", bots: [0, 5], difficulty: "normal", hour: night, weather: "clear" });
+    expect(job).toEqual({ mode: "heist", map: "depot", bots: [0, 9], difficulty: "normal", hour: night, weather: "clear" });
     expect(setupRows(job, heist()).map((r) => [r.field, r.label, r.note, r.value])).toEqual([
       ["map", "Map", "", "Depot"],
       ["bots:0", "Thieves", "your side", "No bots"],
-      ["bots:1", "Guards", "against you", "5 bots"],
+      ["bots:1", "Guards", "against you", "9 bots"],
       ["difficulty", "Difficulty", "", "Normal"],
       ["hour", "Time", "", "01:00 · Night"],
       ["weather", "Weather", "", "Clear"],

@@ -164,7 +164,7 @@ describe("the heist mode", () => {
   });
 
   test("a match of it opens on its own map — its level, the Depot — with a guard at each post, in its own night — unless its host says otherwise", () => {
-    expect([HEIST.map, HEIST.bots]).toEqual(["depot", [0, 5]]);
+    expect([HEIST.map, HEIST.bots]).toEqual(["depot", [0, 9]]);
     expect(mapForMode("heist")).toBe(DEPOT);
     const { sim, players } = createMatch({ mode: "heist", map: mapForMode("heist"), options: { players: [{ name: "Player", team: HEIST_SIDE.Thieves }] } });
     expect(sim.state.soldiers.map((s) => [s.team, s.isBot, s.x, s.y])).toEqual([

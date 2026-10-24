@@ -275,6 +275,10 @@ describe("the page ?mode=heist opens", () => {
       ["Kowalski", HEIST_SIDE.Guards, true],
       ["Reyes", HEIST_SIDE.Guards, true],
       ["Bishop", HEIST_SIDE.Guards, true],
+      ["Dunn", HEIST_SIDE.Guards, true],
+      ["Hale", HEIST_SIDE.Guards, true],
+      ["Novak", HEIST_SIDE.Guards, true],
+      ["Quinn", HEIST_SIDE.Guards, true],
     ]);
     const [me, ...guards] = sim.state.soldiers;
     expect([me!.x, me!.y]).toEqual([DEPOT_SPOTS.start.x, DEPOT_SPOTS.start.y]);
@@ -287,7 +291,7 @@ describe("the page ?mode=heist opens", () => {
     // The guards think: their lights on, calm — the thief unseen in the dark where he starts.
     expect(guards.map((g) => [g.flashlight, g.alert])).toEqual(POSTS.map(() => [true, 0]));
     expect(heistOf(sim.state)!.phase).toBe(HEIST_PHASE.Stealth);
-    // The gate's guard keeps his post (he has no route); the others leave theirs for their rounds.
+    // The gates' guards keep their posts (they have no route); the others leave theirs for their rounds.
     const left = guards.map(() => false);
     for (let i = 0; i < 60 * 14; i++) {
       game.advance(1 / 60, false);

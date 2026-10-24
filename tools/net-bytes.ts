@@ -35,7 +35,7 @@ function line(label: string, m: Measured): void {
 for (const [name, recipe] of [
   ["team deathmatch, 2 v 2 on Dust Yard", TDM_2V2],
   ["team deathmatch, 5 v 5 on Dust Yard", TDM_5V5],
-  ["a heist on the depot (five guards)", HEIST_DEPOT],
+  ["a heist on the depot (nine guards)", HEIST_DEPOT],
 ] as const) {
   const exact = measure(recipe, { seconds, whole, detail, before: true });
   const precise = measure(recipe, { seconds, whole, detail, server: { precise: true } });

@@ -268,7 +268,7 @@ function restage(p: Page): void {
   frames(p, rest);
   const depot = p.session.game;
   expect([yard.disposed, depot.backdrop, depot.sim.map.data.def.id, depot.sim.state.mode.id, stage(), p.session.screen]).toEqual([true, true, "depot", "heist", "depot", "menu"]);
-  expect(depot.sim.state.soldiers.filter((s) => s.isBot && s.team === 1).length).toBe(5);
+  expect(depot.sim.state.soldiers.filter((s) => s.isBot && s.team === 1).length).toBe(9);
   frames(p, 6);
   for (let i = 0; i < games.length && state().focus !== from; i++) act("up");
   act("back");

@@ -1,6 +1,6 @@
 /**
  * The Depot (docs/plan M14): Heist's first level — a walled depot at night,
- * 64 × 48 m, the size of Dust Yard. A warehouse and an office block inside a
+ * 128 × 48 m, twice Dust Yard (it grew east: east-plan.ts). A warehouse and an office block inside a
  * concrete perimeter, a guard hut by the gate, a yard of gravel and asphalt
  * between them lit in three pools; the safe in the office's far room behind
  * a locked steel door; the way out in a lot behind the north-east corner.
@@ -17,12 +17,13 @@ import { HEIST_MODE } from "../../sim/heist/types";
 import { encodeMap, MapBuilder } from "../builder";
 import { NIGHT_MODES } from "../modes";
 import { doorways, hut, office, warehouse } from "./buildings";
+import { bank, booth, eastCover, eastLamps, eastObjectives, eastSurfaces, eastSwitches, garage } from "./east";
 import { doors, lamps, objectives, switches } from "./fixtures";
 import { DEPOT_SIZE } from "./layout";
 import { guards } from "./routes";
 import { cover, perimeter, plants, surfaces, surroundings } from "./yard";
 
-export { BLOCKS, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, FENCE, GATE, LOOT_SPOTS, ROOMS, SAFE_SPOTS } from "./layout";
+export { BLOCKS, CHAIN_LINK, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, EAST_GATE, FENCE, GATE, LOOT_SPOTS, ROOMS, SAFE_SPOTS } from "./layout";
 export type { Circuit, DoorName, DoorPlan } from "./layout";
 export { POSTS, ROUTES } from "./routes";
 
@@ -39,16 +40,24 @@ export function buildDepot(): MapDef {
   surroundings(b);
   perimeter(b);
   surfaces(b);
+  eastSurfaces(b);
   warehouse(b);
   office(b);
   hut(b);
+  garage(b);
+  bank(b);
+  booth(b);
   doorways(b);
   cover(b);
+  eastCover(b);
   plants(b);
   doors(b);
   lamps(b);
+  eastLamps(b);
   switches(b);
+  eastSwitches(b);
   objectives(b);
+  eastObjectives(b);
   guards(b);
   for (const [x, y] of THIEVES) b.spawn(0, x, y, 0);
   for (const [x, y] of SPARE_GUARDS) b.spawn(1, x, y, Math.PI / 2);

@@ -109,8 +109,8 @@ const STRIKE: ModeBrief = {
 const HEIST: ModeBrief = {
   id: "heist",
   title: "Heist",
-  kind: "Stealth · one thief, five guards",
-  about: "A depot at night and five guards on their rounds. Past a few metres they see only what is lit, but they hear everything. You carry no gun: a lockpick, a sap, one smoke and three noise makers.",
+  kind: "Stealth · one thief, nine guards",
+  about: "A depot at night and nine guards on their rounds. Past a few metres they see only what is lit, but they hear everything. You carry no gun: a lockpick, a sap, one smoke and three noise makers.",
   goal: "Take what you can (the safe's loot and the valuables about the depot) and carry it out through a way out. What you secure counts in money; leave when you like.",
   notes: [
     { keys: ["walk", "crouch"], text: "Walk or crouch to stay quiet, and keep to the dark. The gem shows how lit you are." },
