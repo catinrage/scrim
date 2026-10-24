@@ -116,3 +116,139 @@
   color: var(--blood);
   border-color: var(--blood);
 }
+
+/* ------------------------------------------------------- the Give list's card */
+/* What an item is and how it is used (ui/give-tip.ts): the kit's tooltip grown into a card, standing off the panel's
+   left edge level with the item, so it never covers the list. Ink, a hairline, the gold rule down its edge. */
+
+.give-tip {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.75em);
+  z-index: 2;
+  width: 20em;
+  padding: 0.75em 0.95em 0.75em;
+  border: var(--k-hair) solid var(--k-rule);
+  border-left: calc(var(--k-hair) * 2) solid var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.97);
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.45);
+  font-size: calc(var(--k-u) * 0.82);
+  line-height: 1.4;
+  color: var(--k-bone-soft);
+  pointer-events: none;
+  animation: give-tip-in var(--k-fast) ease both;
+}
+
+.give-tip[hidden] {
+  display: none;
+}
+
+/* A plain item (a gun, a knife): its name and family alone, narrower. */
+.give-tip.is-plain {
+  width: auto;
+  min-width: 11em;
+  max-width: 20em;
+}
+
+/* Its family over its name, as a page of the manual is headed: a long name has the card's whole width. */
+.give-tip-head {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.3em;
+}
+
+.give-tip-name {
+  font-family: var(--k-display);
+  font-size: 1.12em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--k-bone);
+}
+
+.give-tip-family {
+  flex: none;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+.give-tip-does {
+  margin: 0.55em 0 0;
+  color: var(--k-bone);
+  font-weight: 400;
+}
+
+.give-tip-use {
+  margin: 0.6em 0 0;
+  padding: 0.55em 0 0;
+  border-top: var(--k-hair) solid var(--k-rule);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.give-tip-use li {
+  position: relative;
+  padding-left: 0.95em;
+}
+
+/* Each step's mark: a small gold tick, as the kit's lists are ruled. */
+.give-tip-use li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 0.4em;
+  height: var(--k-hair);
+  background: var(--k-gold);
+}
+
+/* Its keys, squared like the kit's caps. */
+.give-tip kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75em;
+  height: 1.55em;
+  margin: 0 0.12em;
+  padding: 0 0.4em;
+  border: var(--k-hair) solid var(--k-bone-dim);
+  border-radius: 0;
+  background: rgba(var(--k-ink-rgb), 0.6);
+  box-shadow: none;
+  vertical-align: 0.05em;
+  font-family: var(--k-text);
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--k-bone);
+}
+
+.give-tip-foot {
+  margin: 0.8em 0 0;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+
+.give-tip.is-plain .give-tip-foot {
+  margin-top: 0.35em;
+}
+
+@keyframes give-tip-in {
+  from {
+    opacity: 0;
+    translate: 0.4em 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .give-tip {
+    animation: none;
+  }
+}

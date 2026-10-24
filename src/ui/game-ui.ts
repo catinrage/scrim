@@ -263,7 +263,7 @@ export class GameUi {
     const labels = keyLabels(this.profile.bindings());
     this.hud.setKeyLabels(labels);
     this.targeting.keys = this.mode.keys = labels;
-    this.worn.keys = labels;
+    this.worn.keys = this.panel.keys = labels;
     this.armour.relabel(labels);
     relabelKeys(this.root, labels);
   }

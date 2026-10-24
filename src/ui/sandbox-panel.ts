@@ -28,6 +28,8 @@ import type { TeamId } from "../sim/types";
 import { fromHtml, part } from "./dom";
 import { choice, group, slider, stepper, toggle, type Control } from "./form";
 import { givePicker } from "./give-picker";
+import { GiveTip } from "./give-tip";
+import type { KeyLabels } from "./key-labels";
 import { controlButtons, homeName } from "./take-control";
 import { vehiclesPicker } from "./vehicles-picker";
 import { mapGroup, modeGroup } from "./mode-picker";
@@ -83,6 +85,8 @@ export class SandboxPanel {
   private readonly controls: Control[] = [];
   /** The way its groups ask the match and hear the answer. */
   private readonly request: Request;
+  /** The Give list's card: what an item is and how it is used. */
+  private readonly tip: GiveTip;
 
   constructor(
     mount: HTMLElement,
@@ -130,8 +134,14 @@ export class SandboxPanel {
       this.keep([vehiclesPicker(sim, () => h.localId?.() ?? -1, this.request)])[0]!.node,
       group("Debug views", rows("Debug views")),
     );
+    this.tip = new GiveTip(this.root);
     mount.append(this.root);
     this.root.addEventListener("click", this.onClick);
+  }
+
+  /** What the keys print as in the panel's print (the bindings: ui/key-labels.ts). */
+  set keys(labels: KeyLabels) {
+    this.tip.keys = labels;
   }
 
   get open(): boolean {
@@ -141,6 +151,7 @@ export class SandboxPanel {
   show(on: boolean): void {
     this.root.hidden = !on;
     if (on) this.sync();
+    else this.tip.hide();
   }
 
   sync(): void {
