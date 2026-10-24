@@ -141,10 +141,15 @@ describe("the key caps on the page", () => {
     hud.setKeyLabels(labels);
     const model = hudModel(me, game.sim.rules);
     hud.render(model, { hint: "", respawn: null, killer: null });
-    expect(strip().slice(0, 4)).toEqual(["Y", "2", "U", "4"]);
+    // (A key's cap is drawn over what it holds: the keys with something under them.)
+    const relabelled: Record<string, string> = { "1": "Y", "3": "U" };
+    const shown = model.strip.filter((k) => model.bar.some((t) => t.slot === k.index)).map((k) => relabelled[k.key] ?? k.key);
+    expect(shown).toContain("Y");
+    expect(strip()).toEqual(shown);
     // The strip is rebuilt (a key that holds something now): every cap still by its action's key.
-    hud.render({ ...model, strip: [...model.strip, { index: 4, key: "5", owned: true }] }, { hint: "", respawn: null, killer: null });
-    expect(strip()).toEqual(["Y", "2", "U", "4", "5"]);
+    const tile = { slot: 4, uid: 9999, kind: "drone", name: "Drone", glyph: null, count: 1, selected: false };
+    hud.render({ ...model, strip: [...model.strip, { index: 4, key: "5", owned: true }], bar: [...model.bar, tile] }, { hint: "", respawn: null, killer: null });
+    expect(strip()).toEqual([...shown, "5"]);
     // A chip of the worn kit made after a rebind shows the key its action has now.
     const worn = new WornRow(dom.document.createElement("div") as unknown as HTMLElement);
     worn.keys = labels;

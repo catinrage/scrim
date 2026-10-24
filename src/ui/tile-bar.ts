@@ -6,7 +6,7 @@
  */
 import { lookOf, type IconId } from "../client/looks";
 import { ITEMS } from "../sim/content";
-import { categoryAt, inCategory } from "../sim/items/inventory";
+import { carried, categoryAt, inCategory } from "../sim/items/inventory";
 import type { SimRules } from "../sim/state";
 import type { OwnSoldier } from "../sim/known";
 
@@ -28,13 +28,15 @@ export interface BarTile {
   selected: boolean;
 }
 
-/** The tiles of the categories `slots` (the strip's, in its order), each category's things in the order carried. */
+/** The tiles of the categories `slots` (the strip's, in its order), each category's things in the order carried (none for a stack used up). */
 export function barOf(s: OwnSoldier, rules: SimRules, slots: readonly number[]): BarTile[] {
   const out: BarTile[] = [];
   for (const index of slots) {
     const c = categoryAt(index);
     if (!c) continue;
     for (const it of inCategory(s, index)) {
+      // A stack used up has no tile — but for one that still sets off what it threw (a satchel's detonator).
+      if (!carried(it, rules)) continue;
       const def = ITEMS.get(it.def);
       const stack = c.cycles && c.stacked !== false;
       out.push({
