@@ -7,7 +7,7 @@
  *
  * The first time a machine prepares the shaders it says so, and that it is once (client/boot/shader-history.ts).
  *
- * Sized in em of the kit's unit (ui/kit/tokens.css --k-u). Nothing here moves but the hairline.
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u). Nothing here moves but the hairline and the picture behind.
  */
 .loading {
   position: fixed;
@@ -141,4 +141,24 @@
   letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--k-gold);
+}
+
+/*
+ * The map put up in wireframe while the game loads (ui/loading-build.ts): the whole sheet, behind the card, fading
+ * out towards the column so the print stays clear of it. It comes in softly as the page's script starts it.
+ */
+.loading-build {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 58%);
+  mask-image: linear-gradient(90deg, transparent 30%, #000 58%);
+  animation: loading-build-in 900ms var(--k-ease) both;
+}
+
+@keyframes loading-build-in {
+  from {
+    opacity: 0;
+  }
 }
