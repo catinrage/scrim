@@ -293,7 +293,6 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     },
     nightEye: HEIST_NIGHT_EYE,
     remembers: HEIST_REMEMBERS,
-    ownNoise: true,
     fresh: ["shuffle"],
     model: heistHud,
   },
