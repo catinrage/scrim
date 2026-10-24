@@ -223,6 +223,12 @@ export interface ModeHud {
    * things make, as a plain ring.
    */
   readonly ownNoise?: boolean;
+  // appended (Heist: each run its own — sim/heist/shuffle.ts)
+  /**
+   * Mode options a page draws afresh for each match it opens unless it names them (client/match-recipe.ts): a heist's
+   * `shuffle`, so that each run lays out the safe and the loot its own way. Absent: none.
+   */
+  readonly fresh?: readonly string[];
   /** Its model now; `eye`: what the local player sees and has seen (absent: nothing — it marks nobody). */
   model(view: ModeView, localId: number, eye?: ModeEye): ModeHudModel | null;
 }
@@ -280,7 +286,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     map: "depot",
     menu: {
       title: "Heist",
-      blurb: "A depot at night, five guards, one safe. Crack it, sap a guard from behind, carry the loot out.",
+      blurb: "A depot at night, five guards, a safe that moves each run. Sap them from behind, get out before the police.",
       backdrop: "depot-yard",
       facts: ["Stealth", "Takedowns"],
       demo: 4,
@@ -288,6 +294,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     nightEye: HEIST_NIGHT_EYE,
     remembers: HEIST_REMEMBERS,
     ownNoise: true,
+    fresh: ["shuffle"],
     model: heistHud,
   },
   // appended (Strike, sim/teams/mode-strike.ts): five against five in rounds, on the yard until its own map lands.

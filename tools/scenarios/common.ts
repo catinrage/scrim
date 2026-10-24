@@ -60,7 +60,8 @@ export const LOAD_TIMEOUT = Number(process.env.SHOT_LOAD_TIMEOUT ?? 180) * 1000;
  */
 export function pageQuery(extra: string, map: string): string {
   const has = (key: string): boolean => new RegExp(`(^|&)${key}=`).test(extra);
-  return [has("map") ? "" : `map=${map}`, has("glprobe") ? "" : "glprobe=0", extra].filter(Boolean).join("&");
+  // (A heist's level as drawn — its safe and its loot where the map puts them —, not a run's shuffle: sim/heist/shuffle.ts.)
+  return [has("map") ? "" : `map=${map}`, has("glprobe") ? "" : "glprobe=0", has("shuffle") ? "" : "shuffle=0", extra].filter(Boolean).join("&");
 }
 
 const READY = "(window.__scrim && window.__scrim.ready) || document.getElementById('fatal')?.hidden === false";

@@ -71,6 +71,7 @@ import { CUFFS_HANDS_SCENARIOS } from "./cuffs-hands";
 import { SAP_TAKEDOWN_SCENARIOS } from "./sap-takedown";
 import { HEIST_TAKE_SCENARIOS } from "./heist-take";
 import { HEIST_CHASE_SCENARIOS } from "./heist-chase";
+import { HEIST_SHUFFLE_SCENARIOS } from "./heist-shuffle";
 import { ARCANA_ELEMENTS_SCENARIOS } from "./arcana-elements";
 import { ARCANA_LIGHT_SCENARIOS } from "./arcana-light";
 import { ARCANA_SOUND_SCENARIOS } from "./arcana-sound";
@@ -184,6 +185,7 @@ ALL.push(CUFFS_HANDS_SCENARIOS);
 ALL.push(SAP_TAKEDOWN_SCENARIOS);
 ALL.push(HEIST_TAKE_SCENARIOS);
 ALL.push(HEIST_CHASE_SCENARIOS);
+ALL.push(HEIST_SHUFFLE_SCENARIOS);
 // appended (keys bound to console lines: tools/scenarios/console-binds.ts)
 ALL.push(CONSOLE_BINDS_SCENARIOS);
 
@@ -219,7 +221,7 @@ export function pageMapFor(name: string): string {
   // Heist's guards are shown on the heist's test map (src/maps/heist-test.ts), which the scenario reopens in its mode.
   if (name in HEIST_GUARDS_SCENARIOS) return "test-heist";
   // Heist's level is the Depot (src/maps/depot); the scenario reopens the page in the heist's mode.
-  if (name in HEIST_LEVEL_SCENARIOS || name in HEIST_TAKE_SCENARIOS || name in HEIST_CHASE_SCENARIOS) return "depot";
+  if (name in HEIST_LEVEL_SCENARIOS || name in HEIST_TAKE_SCENARIOS || name in HEIST_CHASE_SCENARIOS || name in HEIST_SHUFFLE_SCENARIOS) return "depot";
   // Strike's first map (src/maps/dust-strike).
   if (name in STRIKE_MAP_SCENARIOS) return "dust-strike";
   // Strike over a link: its page warmed up on the map its server plays (tools/scenarios/strike-online.ts).

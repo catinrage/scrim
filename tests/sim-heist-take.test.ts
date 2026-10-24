@@ -42,7 +42,8 @@ describe("the loot about the depot", () => {
   test("lies where the level says as the heist opens, anyone's to take — and the job still starts at the safe", () => {
     const { sim } = heist();
     const lying = sim.world.all(LOOT).map((e) => [e.def, e.x, e.y]);
-    expect(lying).toEqual(LOOT_SPOTS.map((l) => [l.def, l.x, l.y]));
+    // (The level as drawn: each piece on its own spot, the spare spots empty — sim/heist/shuffle.ts.)
+    expect(lying).toEqual(LOOT_SPOTS.filter((l) => l.def).map((l) => [l.def!, l.x, l.y]));
     expect(heistOf(sim.state)!.objective).toBe(HEIST_OBJECTIVE.Safe);
   });
 

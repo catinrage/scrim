@@ -111,6 +111,9 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   const limit = isNoneWord(params.get("limit") ?? "") ? 0 : count(params, "limit");
   const minutes = isNoneWord(params.get("minutes") ?? "") ? 0 : count(params, "minutes");
   if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
+  // A heist's layout (`?shuffle=0`: the level as drawn; any other number, the run it keys — sim/heist/shuffle.ts).
+  const shuffle = count(params, "shuffle");
+  if (shuffle !== null) opts.modeOptions = { ...opts.modeOptions, shuffle: Math.round(shuffle) };
   const hour = count(params, "time");
   if (hour !== null && hour <= 24) opts.settings = { ...opts.settings, timeOfDay: hour };
   const weather = (params.get("weather") ?? "").toLowerCase() as WeatherKind;

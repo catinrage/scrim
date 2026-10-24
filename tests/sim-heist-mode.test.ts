@@ -130,7 +130,7 @@ describe("the heist mode", () => {
     expect(HEIST.teams).toEqual(["thieves", "guards"]);
     expect(HEIST.options).toEqual(HEIST_OPTIONS);
     // The guards think unless a match says otherwise, with the guard brain (sim/brains.ts); a thief is nobody's bot.
-    expect(HEIST_OPTIONS).toEqual({ alarmTime: 60, guardsAi: 1, policeTime: 90 });
+    expect(HEIST_OPTIONS).toEqual({ alarmTime: 60, guardsAi: 1, policeTime: 90, shuffle: 0 });
     const { sim, thief, yard, hall, st } = heist();
     expect([brainOf(sim, yard).id, brainOf(sim, hall).id, brainOf(sim, thief).id]).toEqual(["guard", "guard", "soldier"]);
     expect(sim.state.teams.map((t) => t.def)).toEqual(["thieves", "guards"]);

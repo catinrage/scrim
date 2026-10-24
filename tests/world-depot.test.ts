@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { mapById, MAPS } from "../src/maps";
-import { BLOCKS, buildDepot, CIRCUITS, DEPOT, DEPOT_SIZE, DEPOT_SPOTS, DOORS, FENCE, GATE, POSTS, ROOMS, ROUTES } from "../src/maps/depot";
+import { BLOCKS, buildDepot, CIRCUITS, DEPOT, DEPOT_SIZE, DEPOT_SPOTS, DOORS, FENCE, GATE, POSTS, LOOT_SPOTS, ROOMS, ROUTES, SAFE_SPOTS } from "../src/maps/depot";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { botGrid } from "../src/sim/bot-nav";
 import { doorGrid } from "../src/sim/bot-doors";
@@ -104,6 +104,15 @@ describe("the Depot", () => {
     expect(DOOR_DEFS.get("steel-door").locked).toBe(true);
   });
 
+  test("every loot spot, spare or not (sim/heist/shuffle.ts), is on open floor clear of the props, a step from any door or switch", () => {
+    const handles = data.entities.filter((p) => p.kind === "door" || p.kind === "switch");
+    expect(placed("loot").map((p) => [p.x, p.y, p.params?.def ?? ""])).toEqual(LOOT_SPOTS.map((l) => [l.x, l.y, l.def ?? ""]));
+    for (const l of LOOT_SPOTS) {
+      expect({ at: `${l.x},${l.y}`, open: grid.isWalkable(tile(l).tx, tile(l).ty) && !inProp(l.x, l.y, 0.3) }).toEqual({ at: `${l.x},${l.y}`, open: true });
+      for (const h of handles) expect({ at: `${l.x},${l.y}`, handle: `${h.kind}@${h.x},${h.y}`, far: Math.hypot(h.x - l.x, h.y - l.y) > 2 }).toEqual({ at: `${l.x},${l.y}`, handle: `${h.kind}@${h.x},${h.y}`, far: true });
+    }
+  });
+
   test("the thieves start on the street, the spare guards in the lobby: on open floor, clear of walls and props", () => {
     const thieves = data.spawns.filter((s) => s.team === HEIST_SIDE.Thieves);
     const guards = data.spawns.filter((s) => s.team === HEIST_SIDE.Guards);
@@ -115,19 +124,30 @@ describe("the Depot", () => {
     for (const s of guards) expect(within(s, ROOMS.lobby)).toBe(true);
   });
 
-  test("the safe stands in its room against the east wall, its mouth to the room; the way out is in the lot, far from every way in, and a second on the street", () => {
-    const [safe] = placed("safe");
-    expect(placed("safe").length).toBe(1);
+  test("the safe stands in its room against the east wall, its mouth to the room — or at one of two other spots; the way out is in the lot, far from every way in, and a second on the street", () => {
+    // The safes it may stand at (the heist keeps one each run — the first as the level is drawn: sim/heist/shuffle.ts).
+    const safes = placed("safe");
+    expect(safes.map((p) => [p.x, p.y, p.angle])).toEqual(SAFE_SPOTS.map((p) => [p.x, p.y, p.angle]));
+    const [safe] = safes;
     expect([safe!.x, safe!.y]).toEqual([DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y]);
     expect(within(safe!, ROOMS.safeRoom)).toBe(true);
-    const r = SAFES.all[0]!.radius;
-    for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [0, 0]] as const) expect(map.isSolid(Math.floor(safe!.x + dx), Math.floor(safe!.y + dy))).toBe(false);
-    // What it holds comes out toward its door's side: that floor is open, and a thief stands there in reach of the lock.
-    const at = DEPOT_SPOTS.atSafe;
     expect(Math.cos(safe!.angle)).toBeCloseTo(-1, 9);
-    expect(grid.isWalkable(tile(at).tx, tile(at).ty)).toBe(true);
-    expect(Math.hypot(at.x - safe!.x, at.y - safe!.y)).toBeLessThan(SAFE_REACH);
-    expect(tilesClear(map, at.x, at.y, safe!.x, safe!.y)).toBe(true);
+    expect(SAFE_SPOTS[0]!.at).toEqual(DEPOT_SPOTS.atSafe);
+    expect([within(safes[1]!, BLOCKS.warehouse), within(safes[2]!, ROOMS.officeB)]).toEqual([true, true]);
+    const r = SAFES.all[0]!.radius;
+    const handles = data.entities.filter((p) => p.kind === "door" || p.kind === "switch");
+    for (const [i, spot] of SAFE_SPOTS.entries()) {
+      const p = safes[i]!;
+      for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [0, 0]] as const) expect(map.isSolid(Math.floor(p.x + dx), Math.floor(p.y + dy))).toBe(false);
+      // What it holds comes out toward its door's side: that floor is open, and a thief stands there in reach of the lock.
+      const at = spot.at;
+      expect(Math.cos(p.angle) * (at.x - p.x) + Math.sin(p.angle) * (at.y - p.y)).toBeGreaterThan(0.9);
+      expect(grid.isWalkable(tile(at).tx, tile(at).ty)).toBe(true);
+      expect(Math.hypot(at.x - p.x, at.y - p.y)).toBeLessThan(SAFE_REACH);
+      expect(tilesClear(map, at.x, at.y, p.x, p.y)).toBe(true);
+      // E is never in doubt there between the safe and a door or a switch.
+      for (const h of handles) expect({ safe: i, handle: `${h.kind}@${h.x},${h.y}`, far: Math.hypot(h.x - at.x, h.y - at.y) > 2.5 }).toEqual({ safe: i, handle: `${h.kind}@${h.x},${h.y}`, far: true });
+    }
     // The ways out: the lot's first, outside the wall, its whole ring on open ground; the street's second (below).
     const [out, street] = placed("extraction");
     expect(placed("extraction").length).toBe(2);
