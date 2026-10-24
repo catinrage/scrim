@@ -1,6 +1,6 @@
 /**
- * Bake the bundled announcer's tactical radio sound: `bun tools/master-announcer.ts` (requires FFmpeg).
- * Reads clean voices from radio.json's git revision, so rerunning never filters an already mastered clip.
+ * Bake the bundled announcer's tactical radio sound: `bun tools/master-announcer.ts [clip ids]` (requires FFmpeg).
+ * Reads clean voices from radio.json's git revision (or a clip's `clean` file), so rerunning never filters an already mastered clip.
  * The only background effect is mixed into the infected clip. Nothing here runs in the game.
  */
 import { mkdtemp, rm } from "node:fs/promises";
@@ -23,7 +23,9 @@ const TAIL = 0.14;
 const voices = [
   ...(await Bun.file(join(ROOT, "examples/doghouse/announcer.json")).json()).clips,
   ...(await Bun.file(join(folder, "scenarios.json")).json()).clips,
-] as { file: string }[];
+] as { file: string; clean?: string }[];
+/** Named clips only (`bun tools/master-announcer.ts thieves-win guards-win`); none named: every clip. */
+const only = Bun.argv.slice(2);
 
 async function run(args: string[]): Promise<Uint8Array<ArrayBuffer>> {
   const p = Bun.spawn(args, { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
@@ -69,10 +71,13 @@ function carrier(seconds: number, speechEnd: number): Float32Array {
 
 const scratch = await mkdtemp(join(tmpdir(), "scrim-radio-master-"));
 try {
-  for (const { file } of voices) {
+  for (const { file, clean: kept } of voices) {
+    if (only.length && !only.includes(file.replace(/\.mp3$/, ""))) continue;
     if (!/^[a-z-]+\.mp3$/.test(file)) throw new Error(`invalid announcer file: ${file}`);
+    if (kept !== undefined && !/^source\/clean\/[a-z-]+\.mp3$/.test(kept)) throw new Error(`invalid clean voice: ${kept}`);
     const clean = join(scratch, `clean-${file}`);
-    await Bun.write(clean, await run(["git", "show", `${recipe.sourceRef}:${DIR}/${file}`]));
+    // A clip recorded after the radio treatment keeps its clean voice in source/clean/ (`clean`); the rest are in git.
+    await Bun.write(clean, kept ? Bun.file(join(folder, kept)) : await run(["git", "show", `${recipe.sourceRef}:${DIR}/${file}`]));
     const info = JSON.parse(new TextDecoder().decode(await run([
       "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", clean,
     ])));

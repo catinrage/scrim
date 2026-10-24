@@ -393,7 +393,7 @@ export class AudioDirector implements CueWorld {
   private onEvent<K extends SimEventType>(type: K, payload: SimEventMap[K], at?: EventStamp): void {
     this.events++;
     if (type === "reset") return this.reset();
-    if (type === "mode" && this.game && this.announcer.handle(payload as SimEventMap["mode"], this.game)) this.counts.announcer = (this.counts.announcer ?? 0) + 1;
+    if (this.game && this.announcer.hear(type, payload, this.game)) this.counts.announcer = (this.counts.announcer ?? 0) + 1;
     if (type === "leave") {
       this.lastShot.delete((payload as SimEventMap["leave"]).soldierId);
       this.muzzles.delete((payload as SimEventMap["leave"]).soldierId);
