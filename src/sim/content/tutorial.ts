@@ -20,6 +20,8 @@ export const COURSE_DEFS: readonly CourseDef[] = [YARD_COURSE];
 
 /** The firing line, on the range's planks: where the player comes back from the range on. */
 const FIRING_LINE = { x: 3.5, y: 39.5, angle: 0 } as const;
+/** Ammunition runs out in the course (sim/teams/mode-tutorial.ts): behind the firing line lie more, laid again a while after each is taken. */
+const SPARES = { x: 2, carbine: 38.2, he: 40.6, smoke: 41.6 } as const;
 
 const MOVE = { keys: ["up", "left", "down", "right"], label: "Move" } as const;
 const course = YARD_COURSE.id;
@@ -74,13 +76,14 @@ export const LESSON_DEFS: readonly LessonDef[] = [
     text: "Every shot kicks the barrel up. Fire short bursts and let it settle; a hit taken jolts your aim as well.",
     keys: [{ keys: ["fire"], label: "Fire" }],
     goal: { kind: "down", count: 3 },
+    lay: [{ item: "carbine", x: SPARES.x, y: SPARES.carbine, angle: Math.PI / 2 }],
   },
   {
     id: "yard-reload",
     course,
     chapter: "Shoot and reload",
     title: "Reload",
-    text: "A reload leaves you without a gun for a moment. Do it behind cover, never in the open.",
+    text: "A reload leaves you without a gun for a moment. Do it behind cover, never in the open. A spare carbine lies behind you.",
     keys: [{ keys: ["reload"], label: "Reload" }],
     goal: { kind: "press", button: "Reload" },
   },
@@ -111,9 +114,10 @@ export const LESSON_DEFS: readonly LessonDef[] = [
     course,
     chapter: "Grenades",
     title: "Hit a target with an HE grenade",
-    text: "Hold the button to pull the pin and see the arc, then let go: it lands at the cursor. It bounces off walls, too.",
+    text: "Hold the button to pull the pin and see the arc, then let go: it lands at the cursor. It bounces off walls. More lie behind you.",
     keys: [{ keys: ["slot4"], label: "Grenades" }, { keys: ["fire"], label: "Hold, then let go" }],
     goal: { kind: "hit", count: 1, source: "he" },
+    lay: [{ item: "he", x: SPARES.x, y: SPARES.he, angle: 0 }],
   },
   {
     id: "yard-smoke",
@@ -123,6 +127,7 @@ export const LESSON_DEFS: readonly LessonDef[] = [
     text: "The same key again cycles to the smoke. Its cloud blocks sight both ways: cross an open lane under it.",
     keys: [{ keys: ["slot4"], label: "Next grenade" }, { keys: ["fire"], label: "Throw" }],
     goal: { kind: "use", items: ["smoke"], count: 1 },
+    lay: [{ item: "smoke", x: SPARES.x, y: SPARES.smoke, angle: 0 }],
   },
   // ------------------------------------------------------------------ sight and sound
   {

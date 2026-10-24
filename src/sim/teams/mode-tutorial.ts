@@ -30,8 +30,9 @@ export const TUTORIAL: GameModeDef<TutorialState> = {
   id: TUTORIAL_MODE,
   name: "Tutorial",
   teams: SANDBOX_TEAMS,
-  // The enemies a lesson puts in fight at Easy; the sandbox's tools are not part of it.
-  rules: { teamBotDifficulty: ["", "easy"] },
+  // The enemies a lesson puts in fight at Easy; the sandbox's tools are not part of it. Ammunition runs out, as in a
+  // match: a reload is a lesson, and the range's racks hand out more (content/tutorial.ts).
+  rules: { teamBotDifficulty: ["", "easy"], infiniteAmmo: false },
   env: { hour: TUTORIAL_HOUR },
   // Nobody but the player at the start: the lessons put their enemies in themselves.
   bots: [0, 0],

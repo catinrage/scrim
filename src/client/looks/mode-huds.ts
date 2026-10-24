@@ -366,7 +366,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD. First
   // in the demo's list, before the sandbox, and marked for a new player: picked, it starts at once.
   [TUTORIAL_MODE]: {
-    id: TUTORIAL_MODE, bots: [0, 0], map: "dust-yard", ownNoise: true, model: (v) => tutorialHud(v),
+    id: TUTORIAL_MODE, bots: [0, 0], map: "dust-yard", model: (v) => tutorialHud(v),
     menu: {
       title: "Tutorial",
       blurb: "Learn the game a step at a time, then try a portal gun and a few stranger things.",
