@@ -1,7 +1,7 @@
 /**
- * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, the
- * armoury's list half done, the course's result, the cheats lesson in the demo (its Cheats handle on the right edge),
- * and the demo's list of games with the Tutorial marked "Start here".
+ * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, that
+ * marker's flash (held), the armoury's list half done, the course's result, the cheats lesson in the demo (its Cheats
+ * handle on the right edge), and the demo's list of games with the Tutorial marked "Start here".
  *
  *   bun tools/shot.ts tutorial [outDir]
  *   bun tools/shot.ts tutorial-cheats [outDir]
@@ -33,9 +33,14 @@ export const TUTORIAL_SCENARIOS: Scenarios = {
     if ((await run(page, "!!document.querySelector('.lesson:not([hidden]) .ls-title')")) !== true) fail("the step card is up on the first lesson");
     await run(page, "__scrim.game.render()");
     await shot(page, snap, "first-lesson");
+    // Its marker's flash, held at its height: the ring well out from the pip, the pip hot.
+    const flashes = await run(page, `(()=>{const a=document.getAnimations().filter((x)=>/^om-goal/.test(x.animationName));for(const x of a){x.pause();x.currentTime=300;}return a.length;})()`);
+    if (flashes !== 3) fail(`the lesson's marker flashes (${String(flashes)} animations)`);
+    await shot(page, snap, "marker-flash");
+    await run(page, `document.getAnimations().forEach((x)=>/^om-goal/.test(x.animationName)&&x.play())`);
     // The armoury, the Whisper Stone and the freeze grenade used: the player at its rack row.
     await run(page, lessonAt("yard-armoury", 7.5, 40.6));
-    await run(page, "(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.marks.push(0,2);st.progress=2;g.sync();})()");
+    await run(page, "(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.marks.push(0,3);st.progress=2;g.sync();})()");
     await run(page, "__scrim.debugStep(1.2)");
     if ((await run(page, "document.querySelectorAll('.ls-item.is-done').length")) !== 2) fail("two of the armoury's things are ticked off");
     await run(page, "__scrim.game.render()");

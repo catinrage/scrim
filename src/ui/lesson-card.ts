@@ -4,10 +4,12 @@
  * print, a cut corner) at the HUD's own scale.
  *
  * - **Its head**: the part of the course in gold small print, which lesson it is of how many.
- * - **The lesson**: its title in the display face, a line or two on why it matters.
+ * - **The lesson**: its title in the display face, a line or two on why it matters, and under "To pass" exactly what
+ *   passes it.
  * - **Its keys**: the caps of the keys the player has for each action now (ui/key-labels.ts: a key rebound is printed
  *   as rebound), and what they do.
- * - **How far it has come**: a gold bar and its count, or a list of things to use, each struck off once used.
+ * - **How far it has come**: a gold bar and its count, or a list of things to use — each with what to do with it —
+ *   struck off once used.
  * - **The course**: a tick per lesson — done, in hand (gold), to come.
  *
  * A new lesson comes in from the left, its title warming to gold as it lands. Markup comes from pure functions
@@ -42,13 +44,14 @@ function keysHtml(k: ModeLessonKeys, labels: KeyLabels): string {
 export function lessonHtml(l: ModeLesson, labels: KeyLabels = NO_KEY_LABELS): string {
   const head = `<p class="k-label ls-head"><span class="k-label--gold">${escapeHtml(l.chapter)}</span><span class="ls-count">${two(l.step)} / ${two(l.of)}</span></p>`;
   const body = `<h2 class="ls-title">${escapeHtml(l.title)}</h2><p class="ls-text">${escapeHtml(l.text)}</p>`;
+  const pass = `<p class="ls-pass"><span class="k-label k-label--gold ls-pass-label">To pass</span><span class="ls-pass-text">${escapeHtml(l.pass)}</span></p>`;
   const keys = l.keys.length === 0 ? "" : `<ul class="ls-keys">${l.keys.map((k) => keysHtml(k, labels)).join("")}</ul>`;
-  const items = l.items.length === 0 ? "" : `<ul class="ls-items">${l.items.map((i) => `<li class="ls-item${i.done ? " is-done" : ""}">${escapeHtml(i.name)}</li>`).join("")}</ul>`;
+  const items = l.items.length === 0 ? "" : `<ul class="ls-items">${l.items.map((i) => `<li class="ls-item${i.done ? " is-done" : ""}"><span class="ls-item-name">${escapeHtml(i.name)}</span><span class="ls-item-how">${escapeHtml(i.how)}</span></li>`).join("")}</ul>`;
   const progress = !l.progress
     ? ""
     : `<p class="ls-progress"><span class="ls-bar"><span class="ls-fill" style="transform: scaleX(${Math.min(1, Math.max(0, l.progress.share)).toFixed(3)})"></span></span><span class="ls-of">${escapeHtml(l.progress.text)}</span></p>`;
   const ticks = `<ol class="ls-steps">${l.steps.map((s) => `<li class="ls-step is-${s.state}"></li>`).join("")}</ol>`;
-  return head + body + keys + items + progress + ticks;
+  return head + body + pass + keys + items + progress + ticks;
 }
 
 export class LessonCard {

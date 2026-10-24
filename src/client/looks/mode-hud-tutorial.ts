@@ -19,9 +19,11 @@ export interface ModeLessonKeys {
   readonly label: string;
 }
 
-/** One of the things a lesson asks to be used, ticked off as it is. */
+/** One of the things a lesson asks to be used, ticked off as it is: its name, and what to do with it to count. */
 export interface ModeLessonItem {
   readonly name: string;
+  /** "Throw it", "Fire it", "Hit a target with it": what its goal counts (sim/tutorial/goals.ts `use`). */
+  readonly how: string;
   readonly done: boolean;
 }
 
@@ -31,6 +33,8 @@ export interface ModeLesson {
   readonly chapter: string;
   readonly title: string;
   readonly text: string;
+  /** Exactly what passes it, in a plain line. */
+  readonly pass: string;
   readonly keys: readonly ModeLessonKeys[];
   /** Which lesson it is (1 the first), of how many. */
   readonly step: number;
@@ -60,14 +64,24 @@ function progressOf(lesson: LessonDef, st: Readonly<TutorialState>): ModeLesson[
   return { text, share: need.of > 0 ? done / need.of : 0 };
 }
 
+/**
+ * What to do with item `id` for a `use` goal to count it: a thrown thing or a fired round counts while it flies; any
+ * other use counts once it strikes a target (sim/tutorial/goals.ts `used`).
+ */
+export function useHow(id: string): string {
+  const kind = ITEMS.find(id)?.fire?.kind;
+  return kind === "throw" ? "Throw it" : kind === "projectile" ? "Fire it" : "Hit a target with it";
+}
+
 /** The card for lesson `lesson`, the `step`th of `all`. */
 function lessonCard(lesson: LessonDef, st: Readonly<TutorialState>, all: readonly LessonDef[]): ModeLesson {
   const goal = lesson.goal;
-  const items = goal.kind === "use" && goal.items.length > 1 ? goal.items.map((id, i) => ({ name: ITEMS.find(id)?.name ?? id, done: st.marks.includes(i) })) : [];
+  const items = goal.kind === "use" && goal.items.length > 1 ? goal.items.map((id, i) => ({ name: ITEMS.find(id)?.name ?? id, how: useHow(id), done: st.marks.includes(i) })) : [];
   return {
     chapter: lesson.chapter,
     title: lesson.title,
     text: lesson.text,
+    pass: lesson.pass,
     keys: lesson.keys.map((k) => ({ actions: k.keys, label: k.label })),
     step: st.step + 1,
     of: all.length,

@@ -187,6 +187,89 @@
   transition: opacity 240ms ease;
 }
 
+/*
+ * A lesson's marker (the Tutorial's: data-kind "goal") flashes every few seconds so the eye finds it on any floor: a
+ * burst of light and a bright ring, edged in ink, run out from its pip, the pip swells hot, then it rests.
+ */
+.om[data-kind="goal"]::before,
+.om[data-kind="goal"]::after {
+  content: "";
+  position: absolute;
+  left: -0.5em;
+  top: -0.5em;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The ring: hot gold, an ink edge either side so it reads on sand and in the dark alike. */
+.om[data-kind="goal"]::before {
+  border: 0.16em solid var(--k-gold-hot);
+  box-shadow: 0 0 0 0.06em rgba(var(--k-ink-rgb), 0.55), inset 0 0 0 0.06em rgba(var(--k-ink-rgb), 0.55), 0 0 1em rgba(255, 214, 120, 0.9);
+  animation: om-goal-ring 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+/* The burst: a soft disc of light behind the pip. */
+.om[data-kind="goal"]::after {
+  background: radial-gradient(circle, rgba(255, 236, 180, 0.95), rgba(255, 214, 120, 0.55) 40%, rgba(252, 193, 55, 0) 70%);
+  animation: om-goal-burst 2.4s ease-out infinite;
+}
+
+.om[data-kind="goal"] .om-pip {
+  z-index: 1;
+  animation: om-goal-pip 2.4s ease-out infinite;
+}
+
+@keyframes om-goal-ring {
+  0% {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(6);
+  }
+}
+
+@keyframes om-goal-burst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  30%,
+  100% {
+    opacity: 0;
+    transform: scale(4.5);
+  }
+}
+
+@keyframes om-goal-pip {
+  0% {
+    scale: 1.7;
+    background: var(--k-gold-hot);
+    box-shadow: 0 0 1.4em 0.4em rgba(255, 214, 120, 0.95);
+  }
+  35%,
+  100% {
+    scale: 1;
+    box-shadow: 0 0 0.6em rgba(252, 193, 55, 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om[data-kind="goal"]::before,
+  .om[data-kind="goal"]::after,
+  .om[data-kind="goal"] .om-pip {
+    animation-duration: 4.8s;
+  }
+}
+
 /* A small cut diamond over the thing. */
 .om-pip {
   position: absolute;
