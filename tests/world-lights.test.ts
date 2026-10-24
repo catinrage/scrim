@@ -19,7 +19,7 @@ import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import type { CasterView } from "../src/render/frame";
 import { PROP_PRELUDE } from "../src/render/glsl/entity-props";
 import { AWNING_FS } from "../src/render/glsl/entity-props-roof";
-import { LIGHT_FALLOFF, MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
+import { LIGHT_FALLOFF, MAX_CASTERS, MAX_LIGHTS, PLAY_LIGHTS } from "../src/render/frame-uniforms";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT, type PropPlacement } from "../src/sim/map-types";
@@ -168,7 +168,7 @@ describe("lamps", () => {
     } as unknown as ClientContext;
     const f = { dt: 1 / 60, realDt: 1 / 60, time: 0, alpha: 0, ticks: 0, interp: null, aim: { x: 0, y: 0 } } as unknown as FrameInfo;
     const out = builder.build(ctx, f, systems);
-    expect(out.lights).toHaveLength(MAX_LIGHTS);
+    expect(out.lights).toHaveLength(PLAY_LIGHTS);
     expect(out.lights.every((l) => l.color[0] === 8)).toBe(true);
     expect(out.lights.map((l) => l.shadowRow)).toEqual(out.lights.map((_, i) => i + 1));
   });

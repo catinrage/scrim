@@ -14,6 +14,12 @@ import { meltBase } from "./melt-layout";
  * loops over the few its cell of the view lists (render/light-bins.ts).
  */
 export const MAX_LIGHTS = 48;
+/**
+ * Lights the play view carries at most (the high preset's budget; a wider view scales it up to MAX_LIGHTS): no more
+ * than a cell of the view lists (LIGHT_BIN_SLOTS), so no cell drops one — a dropped light ends at the cell's square
+ * edge, and blinks there as flashes reorder the budget.
+ */
+export const PLAY_LIGHTS = LIGHT_BIN_SLOTS;
 /** The lights that may cross smoke (bits of a 32-bit mask in the smoke shaders: glsl/smoke-light.ts): the first 32. */
 export const MAX_SMOKE_LIGHTS = 32;
 export const MAX_SHOCKS = 8;

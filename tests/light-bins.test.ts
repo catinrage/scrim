@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { CASTER_BINS, CASTER_GRID_W, casterGrid } from "../src/render/caster-bins";
 import type { CameraView, LightView } from "../src/render/frame";
-import { MAX_LIGHTS, MAX_SMOKE_LIGHTS, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
+import { MAX_LIGHTS, MAX_SMOKE_LIGHTS, PLAY_LIGHTS, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { skyAt, TIME_PRESETS } from "../src/client/sky";
+import { QUALITY } from "../src/client/quality";
+import { FrameBuilder } from "../src/client/frame-builder";
+import { createPost } from "../src/client/post";
 import { LIGHT_BIN_SLOTS, LIGHT_NONE, packLightBins } from "../src/render/light-bins";
 
 /** A cell's lights as the shaders read them (glsl/common.ts lightBin). */
@@ -67,5 +70,11 @@ describe("the lights binned over the view", () => {
     const listed = new Set<number>();
     for (let cell = 0; cell < CASTER_BINS; cell++) for (const i of cellList(d, UBO_OFFSET.uLightBins, cell)) listed.add(i);
     expect(listed.size).toBe(MAX_LIGHTS);
+  });
+
+  test("the play view carries no more lights than a cell lists, so no cell drops one at its square edge", () => {
+    expect(PLAY_LIGHTS).toBeLessThanOrEqual(LIGHT_BIN_SLOTS);
+    for (const q of Object.values(QUALITY)) expect(q.lights).toBeLessThanOrEqual(LIGHT_BIN_SLOTS);
+    expect(new FrameBuilder(createPost()).lightBudget).toBeLessThanOrEqual(LIGHT_BIN_SLOTS);
   });
 });
