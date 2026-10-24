@@ -48,6 +48,8 @@ export const TDM: GameModeDef<MatchState> = {
   bots: [2, 3],
   map: "dust-yard",
   options: { scoreLimit: 25, timeLimit: 600, intermission: 10 },
+  // Ammunition is counted, as in any game: infinite ammunition is the sandbox's (its panel's switch, the rules' default).
+  rules: { infiniteAmmo: false },
   // (Changed in play — a server's `mp.*` —, the match's clock reads its limits again at once: sim/teams/match.ts.)
   retunes: MATCH_RETUNES,
   setup: (ctx, options) => startMatch(ctx, options),

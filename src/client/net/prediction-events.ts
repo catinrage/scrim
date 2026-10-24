@@ -109,6 +109,8 @@ export const SERVERS_WORD: ReadonlySet<SimEventType> = new Set<SimEventType>([
   "seat",
   "arc",
   "heist",
+  // (appended) A status that ended on the soldier — faded, or gone with its death: what was dosed on it is the server's.
+  "statusEnd",
 ]);
 
 /** What goes with a shot of its tick: its rounds' lines. */

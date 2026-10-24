@@ -42,6 +42,8 @@ export const CTF: GameModeDef<CtfState> = {
   bots: [3, 4],
   map: "dust-yard",
   options: CTF_OPTIONS,
+  // Ammunition is counted, as in any game: infinite ammunition is the sandbox's (its panel's switch, the rules' default).
+  rules: { infiniteAmmo: false },
   // (Its limits and its wait, changed in play: the match reads them again at once — sim/ctf/match.ts.)
   retunes: { ...MATCH_RETUNES, respawn: "now" },
   // (Closures, not the functions themselves: the modes' modules import each other through the sim, so nothing here is read before a call.)

@@ -8,6 +8,8 @@
  */
 import { describe, expect, test } from "bun:test";
 import { MatchRequests, rulesFrom, RULE_SETTINGS, startingSettings, type MatchLink } from "../src/client/match-settings";
+import { modeRules } from "../src/sim/match-rules";
+import { DEFAULT_MODE, modes } from "../src/sim/teams/modes";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../src/client/settings";
 import { listenerFor } from "../src/client/systems/hud";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -89,6 +91,22 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
     expect(game.settings.fogOfWar).toBe(false);
     expect(game.visibility.enabled).toBe(true);
     expect(ear.soundPings).toBe(true);
+  });
+});
+
+describe("ammunition is counted in every game but the sandbox", () => {
+  test("each game's own rules count it (Wildcard's games keep their reserves); the sandbox's default does not", () => {
+    const infinite = Object.values(modes()).filter((m) => !m.id.startsWith("test-") && modeRules(m).infiniteAmmo).map((m) => m.id);
+    expect(infinite).toEqual([DEFAULT_MODE, "wildcard"]);
+  });
+
+  test("the sandbox panel's cheats, saved, start the sandbox and no other game; a game's own rule still wins", () => {
+    const saved = { godMode: true, infiniteAmmo: true, noReloads: true };
+    expect(startingSettings(DEFAULT_MODE, saved)).toMatchObject(saved);
+    for (const id of ["tdm", "dm", "ctf", "beacon", "elimination", "strike", "heist", "tutorial"]) expect(startingSettings(id, saved)).toMatchObject({ godMode: false, infiniteAmmo: false, noReloads: false });
+    expect(startingSettings("wildcard", saved)).toMatchObject({ godMode: false, infiniteAmmo: true, noReloads: false });
+    // (The page's own address still goes over it all.)
+    expect(startingSettings("tdm", saved, { infiniteAmmo: true }).infiniteAmmo).toBe(true);
   });
 });
 
