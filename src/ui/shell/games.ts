@@ -8,9 +8,11 @@
  * it has one of its own.
  *
  * Pure: the registries are arguments (the game's by default), so tests hand
- * in their own.
+ * in their own. The demo (core/demo-gate.ts) lists only the games marked for
+ * it, in the order they are marked with.
  */
 import { MODE_HUDS, type ModeHud, type ModeVariant } from "../../client/looks/mode-huds";
+import { DEMO } from "../../core/demo-gate";
 import { DEFAULT_MAP_ID, MAPS } from "../../maps";
 import { TEAMS } from "../../sim/content";
 import type { MapDef } from "../../sim/map-types";
@@ -85,10 +87,17 @@ export function goalFacts(mode: Pick<GameModeDef, "options">): string[] {
 /** The bots per team a mode opens with, one count per team in play (none where its roster names none). */
 const rosterOf = (hud: ModeHud, teams: number): number[] => Array.from({ length: teams }, (_, t) => Math.max(0, Math.floor(hud.bots[t] ?? 0)));
 
-/** The games the menu lists: every mode with a menu entry that the sim knows, in the registry's order. */
-export function menuGames(src: GameSources = gameSources()): GameEntry[] {
+/** A mode's menu entries in the order the menu lists them: the registry's; in the demo, those marked for it, by their mark. */
+function listed(huds: Readonly<Record<string, ModeHud>>, demo: boolean): [string, ModeHud][] {
+  const all = Object.entries(huds);
+  if (!demo) return all;
+  return all.filter(([, hud]) => hud.menu?.demo !== undefined).sort(([, a], [, b]) => a.menu!.demo! - b.menu!.demo!);
+}
+
+/** The games the menu lists: every mode with a menu entry that the sim knows, in the registry's order (`demo`: see `listed`). */
+export function menuGames(src: GameSources = gameSources(), demo = DEMO): GameEntry[] {
   const out: GameEntry[] = [];
-  for (const [id, hud] of Object.entries(src.huds)) {
+  for (const [id, hud] of listed(src.huds, demo)) {
     const mode = src.modes[id];
     if (!mode || !hud.menu) continue;
     const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));

@@ -48,3 +48,6 @@ export const buildDefine = (info: BuildInfo): Record<string, string> => ({ SCRIM
 
 /** What the bundler defines for the debug harness (src/core/debug-gate.ts): a check build has it; a release does not. */
 export const harnessDefine = (checks: boolean): Record<string, string> => ({ "globalThis.SCRIM_DEBUG_API": checks ? "true" : "false" });
+
+/** What the bundler defines for the demo (src/core/demo-gate.ts): the itch.io demo's build has it; every other does not. */
+export const demoDefine = (demo: boolean): Record<string, string> => ({ "globalThis.SCRIM_DEMO": demo ? "true" : "false" });

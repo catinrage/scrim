@@ -35,6 +35,7 @@ import { serverUrl, shownAddress } from "../../net/address";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
 import type { HostSetup } from "../../client/desktop-api";
+import { DEMO } from "../../core/demo-gate";
 import { menuGames, type GameEntry } from "./games";
 import { adjustHost, defaultHost, hostGames, hostRows, hostSetup, typePort, type HostDraft, type HostRow } from "./host";
 import { adjustSetup, baselineOf, defaultSetup, setupChoices, setupRows, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupRow } from "./setup";
@@ -56,20 +57,24 @@ export interface MainEntry {
   readonly hostOnly?: boolean;
   /** Only where the page keeps the player's replays (client/replays). */
   readonly replaysOnly?: boolean;
+  // appended (the itch.io demo: core/demo-gate.ts)
+  /** Not in the demo, which is played alone against bots. */
+  readonly fullOnly?: boolean;
 }
 
 /** The main list. Later entries come as they exist (shell.md: "Replays"). */
 export const MAIN_ENTRIES: readonly MainEntry[] = [
   { id: "play", label: "Play", blurb: "Pick a game, set the ground and go." },
-  { id: "join", label: "Join a server", blurb: "Play on a server, by its address." },
-  { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true },
-  { id: "replays", label: "Replays", blurb: "Watch a match again: every one you play is kept.", replaysOnly: true },
+  { id: "join", label: "Join a server", blurb: "Play on a server, by its address.", fullOnly: true },
+  { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true, fullOnly: true },
+  { id: "replays", label: "Replays", blurb: "Watch a match again: every one you play is kept.", replaysOnly: true, fullOnly: true },
   { id: "settings", label: "Settings", blurb: "Sound, sight, the camera and your kit." },
   { id: "quit", label: "Quit", blurb: "Close Scrim.", desktopOnly: true },
 ];
 
-/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one, Replays only where it keeps them. */
-export const mainEntries = (desktop: boolean, host = false, replays = false): MainEntry[] => MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly) && (replays || !e.replaysOnly));
+/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one, Replays only where it keeps them; in the demo, none of the three nor Join. */
+export const mainEntries = (desktop: boolean, host = false, replays = false, demo = DEMO): MainEntry[] =>
+  MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly) && (replays || !e.replaysOnly) && (!demo || !e.fullOnly));
 
 /** What the menu lists. */
 export interface ShellData {

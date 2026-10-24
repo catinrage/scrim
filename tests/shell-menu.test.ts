@@ -484,3 +484,31 @@ describe("the feed's camera", () => {
     expect(feed.tick(0.25, "east")).toBe("arcade");
   });
 });
+
+describe("the demo (core/demo-gate.ts)", () => {
+  test("it lists only the games marked for it, in the order they are marked with, each on its own map", () => {
+    const demo = menuGames(gameSources(), true);
+    expect(demo.map((g) => g.id)).toEqual(["tdm", "strike", "deadwatch", "wildcard", "sandbox"]);
+    expect(demo.map((g) => g.map)).toEqual(["dust-yard", "dust-strike", "quarantine", "wildcard", DEFAULT_MAP_ID]);
+    // Every mark is a place of its own: two games never share one.
+    const marks = Object.values(MODE_HUDS).flatMap((h) => (h.menu?.demo !== undefined ? [h.menu.demo] : []));
+    expect(new Set(marks).size).toBe(marks.length);
+  });
+
+  test("the whole game is untouched: every game in the registry's order", () => {
+    expect(menuGames(gameSources(), false).map((g) => g.id)).toEqual(menuGames(gameSources()).map((g) => g.id));
+    expect(menuGames(gameSources(), false).length).toBeGreaterThan(menuGames(gameSources(), true).length);
+  });
+
+  test("it is played alone: no Join a server, Host a game or Replays, wherever it runs", () => {
+    expect(mainEntries(true, true, true, true).map((e) => e.id)).toEqual(["play", "settings", "quit"]);
+    expect(mainEntries(false, false, false, true).map((e) => e.id)).toEqual(["play", "settings"]);
+    expect(mainEntries(true, true, true, false).map((e) => e.id)).toEqual(["play", "join", "host", "replays", "settings", "quit"]);
+  });
+
+  test("its version line says so", () => {
+    const build = { version: "0.1.0", commit: "4a1f0aa", built: "2026-10-24T11:14:00Z" };
+    expect(versionLine(true, build, true)).toContain("· Demo ·");
+    expect(versionLine(true, build, false)).toContain("· Pre-alpha ·");
+  });
+});
