@@ -2,8 +2,9 @@
  * The HUD's hint line for a restraint (handcuffs: sim/items/restrain.ts), in any mode that has them — Heist's guards,
  * the sandbox's Give panel: carrying one, with an enemy it can go on in reach (held by the status it needs, not yet
  * restrained, nothing between: the sim's own `restrainTarget` — or, the cuffs in hand, one on his feet with his back to
- * it), "Hold [E] Cuff Viper". Nothing while the hands are busy (the dial says: "Cuffing").
+ * it), "Hold [E] Cuff Viper" — the verb its look's (the sap: "Take down Viper"). Nothing while the hands are busy (the dial says: "Cuffing").
  */
+import { lookOf } from "../client/looks";
 import { ITEMS } from "../sim/content";
 import { CUFFS, freeingTool, freesOf } from "../sim/heist/cuffs";
 import type { CuffsEntity } from "../sim/heist/types";
@@ -20,7 +21,8 @@ export function cuffHint(sim: SimView, s: Readonly<OwnSoldier>): string {
     const on = action ? restrainTarget(sim, s, action, s.hand === it.uid) : null;
     if (!on) continue;
     const name = rosterRow(sim.state, on.id)?.name;
-    return name ? `Hold [E] Cuff ${name}` : "Hold [E] Cuff";
+    const verb = lookOf(it.def)?.channel?.verb ?? "Cuff";
+    return name ? `Hold [E] ${verb} ${name}` : `Hold [E] ${verb}`;
   }
   return "";
 }

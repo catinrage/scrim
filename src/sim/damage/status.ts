@@ -86,6 +86,12 @@ export function isDisarmed(bearer: Readonly<StatusBearer>): boolean {
   return false;
 }
 
+/** A status knocks the bearer out now (its `senseless`: a sap's takedown): its mind, a guard's, does nothing. */
+export function isSenseless(bearer: Readonly<StatusBearer>): boolean {
+  for (const inst of bearer.status) if (STATUSES.get(inst.id).senseless === true && inst.amount > 0) return true;
+  return false;
+}
+
 /** What holds the bearer holds it as it stands (`rigid`: frozen in ice), not on its knees (a stun). */
 export function heldRigid(bearer: Readonly<StatusBearer>): boolean {
   for (const inst of bearer.status) {

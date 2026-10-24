@@ -415,6 +415,9 @@ export interface RestrainAction {
   readonly behind?: RestrainBehind;
   /** What takes it off again: a friend's E held with a carried tool of `tag`, `time` s (the first carried, in order). */
   readonly free?: readonly RestrainFree[];
+  // appended (Heist: the thief's sap — content/sap.ts)
+  /** s the status holds once it is on (a sap's knock-out), and nothing is locked on him; absent: for good, locked on (the cuffs). */
+  readonly hold?: number;
 }
 
 /**

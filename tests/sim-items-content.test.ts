@@ -84,6 +84,7 @@ describe("the content registries", () => {
       "power-torch",
       "baton",
       "hammer",
+      "sap",
     ]);
   });
 

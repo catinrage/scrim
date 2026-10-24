@@ -249,6 +249,9 @@ export interface StatusDef {
    * gadget's key do nothing —; it may still aim, switch what it holds, reload, pick up and drop.
    */
   readonly disarms?: boolean;
+  // appended (Heist: a sap's takedown — content/sap.ts, sim/guards/brain.ts)
+  /** Its bearer is out cold while it lasts: a guard's mind sees, hears and does nothing; a fellow guard who finds the body raises the alarm. */
+  readonly senseless?: boolean;
 }
 
 /** A status on a bearer (`Soldier.status`, and an entity's `status` if its kind has one): plain data in the state. */

@@ -730,6 +730,9 @@ export interface ChannelLook {
   // appended (Heist: the thief and the guard)
   /** How the body works it at a spot in the world — a lock, a pair of wrists (absent: it works on itself, or holds still). */
   readonly work?: WorkStyleId;
+  // appended (Heist's takedowns: the sap)
+  /** What the hint asks for, a restraint's: "Take down" (absent: "Cuff" — ui/cuff-hints.ts). */
+  readonly verb?: string;
 }
 
 

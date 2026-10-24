@@ -17,7 +17,9 @@
  * 4. **looks the house over** (sim/guards/house.ts, lamps.ts), calm: a door it believes shut found open, one it left
  *    open in a hurry, a lamp of its beat gone dark that is its to put back. While one is dark it is warier;
  * 5. **does its task** (sim/guards/tasks.ts, arrest.ts): patrol, look, hunt, or the arrest of a thief it clearly sees
- *    this tick — the only thing its taser and its cuffs are ever for.
+ *    this tick — the only thing its taser and its cuffs are ever for;
+ * 6. **finds its fellows out cold** (sim/guards/bodies.ts: a thief's sap) and raises the alarm where they lie — and,
+ *    out cold itself, does nothing until it comes to, when it raises the alarm itself.
  *
  * Its command is built as the soldier brain's is: round what is in its way (sim/bot-traffic.ts), out of what would
  * hurt it (sim/bot-hazards.ts), turning at its difficulty's rate; it walks unless it is alarmed, carries its light
@@ -43,6 +45,7 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { ALERT, ALERT_WHY, setAlert, type AlertWhy } from "./alert";
 import { arrest, inHand, kitOf } from "./arrest";
+import { findBodies, outCold } from "./bodies";
 import { watch } from "./eyes";
 import { doorBehind, inspect } from "./house";
 import { darkened } from "./lamps";
@@ -202,15 +205,15 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, g: GuardMind, def: Gu
 export function guardThink(ctx: SimContext, s: Soldier, b: BotBrain): Command {
   if (s.seat >= 0) return idleCommand(s.aim);
   const g = (b.guard ??= createGuardMind(ctx, s));
+  if (outCold(ctx, s, g)) return idleCommand(s.aim);
   const def = guardDef(ctx.state.rules, s);
   const held = kitOf(s).cuffs?.status ?? null;
   let on = alarmOf(ctx, b, g);
   const seen = watch(ctx, s, g, def, noticing(ctx, g, def, on !== null), held);
   const clear = seen !== null && s.notice >= 1;
-  if (clear) {
-    sighted(ctx, s, b, g, seen);
-    on = alarmOf(ctx, b, g);
-  }
+  if (clear) sighted(ctx, s, b, g, seen);
+  // A fellow found out cold (sim/guards/bodies.ts): the alarm, where he lies.
+  if (clear || findBodies(ctx, s, def)) on = alarmOf(ctx, b, g);
   answer(ctx, s, b, g, def, on, clear ? seen : null);
   if (seen && s.notice >= def.mark && (g.task === TASK.Patrol || g.task === TASK.Look)) suspect(ctx, s, g, def, seen.x, seen.y, ALERT_WHY.Glimpse, seen.id);
   listen(ctx, s, b, g, def);

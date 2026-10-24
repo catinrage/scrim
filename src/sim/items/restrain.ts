@@ -17,6 +17,9 @@
  * record keeps that: `Busy.on`). One the status holds is the easy case still, from any side, the restraint anywhere in
  * the kit. Whoever it is going on bears `seized` meanwhile, its amount how far the hands have got: his HUD says so.
  *
+ * A restraint with a `hold` of its own (the thief's sap, content/sap.ts) is a takedown: its status (`out`) holds that
+ * long and nothing is locked on him — the event says "takedown".
+ *
  * E asks here first (sim/pickup.ts `tryPickup`): an enemy to restrain comes
  * before a thing to use. With the restraint in hand, Fire does the same.
  */
@@ -173,6 +176,11 @@ export const restrainBehaviour: ActionBehaviour<RestrainAction> = {
     // Begun on him on his feet: on him, still there (keepRestraint saw he had not got away); else whoever the status holds.
     const on = !action ? null : done?.on ? (ctx.world.soldier(done.on.id) ?? null) : restrainTarget(ctx, s, action);
     if (!action || !on || !on.alive || statusAmount(on, action.status) > 0) return;
+    // A knock-out (a sap's `hold`): for that long, nothing locked on him.
+    if (action.hold !== undefined) {
+      if (applyStatus(ctx, on, action.status, 1, { source: def.id, by: s.id, hold: action.hold })) announce(ctx, "takedown", { by: s.id, target: on.id, x: on.x, y: on.y, note: def.id });
+      return;
+    }
     // Held for good: the status's dose names its hold. One it does not take on (a spawn's protection) stays free.
     if (!applyStatus(ctx, on, action.status, 1, { source: def.id, by: s.id, hold: RESTRAINED_HOLD })) return;
     const cuffs = lockCuffs(ctx, s, on, item.def, action.status);

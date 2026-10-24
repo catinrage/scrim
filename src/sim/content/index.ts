@@ -39,6 +39,7 @@ import { LEGACY_ITEMS } from "./items-legacy";
 import { MATERIAL_DEFS } from "./materials";
 import { BATON, MELEE_AMMO, MELEE_ITEMS } from "./melee";
 import { CONCUSSED, HAMMER } from "./hammer";
+import { KNOCKED_OUT, SAP } from "./sap";
 import { LASER_AMMO, LASER_ITEMS } from "./laser";
 import { PROFILE_DEFS } from "./profiles";
 import { GRENADE_PROJECTILES } from "./projectiles";
@@ -264,6 +265,9 @@ PROFILES.add(...DEADWATCH_PROFILES);
 // appended (the owner's hammer: physical damage or a one-second contact stun)
 ITEMS.add(HAMMER);
 STATUSES.add(CONCUSSED);
+// appended (Heist's takedowns, content/sap.ts): the thief's sap, and out cold
+ITEMS.add(SAP);
+STATUSES.add(KNOCKED_OUT);
 // appended (Shardfall, examples/shardfall/: the heroes' bodies)
 ACTORS.add(...HERO_ACTORS);
 

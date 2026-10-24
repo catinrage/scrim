@@ -85,6 +85,7 @@ export function createGuardMind(ctx: SimContext, s: Soldier): GuardMind {
     ajar: [],
     doorTime: 0,
     heardAt: -1,
+    out: false,
   };
 }
 

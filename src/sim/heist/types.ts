@@ -98,6 +98,9 @@ export type HeistState = {
   zones: number[];
   /** The guards think (1) or stand at their posts (0): the mode's `guardsAi` option. */
   guardsAi: number;
+  // appended (Heist's takedowns: content/sap.ts)
+  /** The guards found out cold (soldier ids), in the order they were: each raised the alarm once (alarm.ts `reportBody`). */
+  found: number[];
 };
 
 // ------------------------------------------------------------------ definitions (content/heist.ts)

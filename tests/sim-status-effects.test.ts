@@ -63,6 +63,7 @@ describe("the statuses as data", () => {
       // The match rules' (sim/content/statuses.ts RULE_STATUSES: health coming back).
       "recovering",
       "concussed",
+      "out",
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

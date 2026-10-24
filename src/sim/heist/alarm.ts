@@ -16,6 +16,8 @@
  * - **Something suspicious** (`reportSuspicion`): a noise, a glimpse, a lamp
  *   gone dark. It changes no phase; the last few are kept (`suspicions`) for
  *   the other guards, the HUD and a server, and each says so with an event.
+ * - **A body** (`reportBody`): a guard finds one of his own out cold (a thief's sap), or comes to himself. It raises
+ *   the alarm where the body lies, as a clear sight does — once a body (`found`), with a `heist` "body" event.
  * - **The clock** (`stepAlarm`, the mode's tick): an alarm that runs out
  *   leaves the guards wary — `caution`, for the rest of the heist.
  *
@@ -96,6 +98,33 @@ export function reportSuspicion(ctx: SimContext, guardId: number, x: number, y: 
   st.suspicions.push({ x, y, at: state.time, by: guard.id, why });
   if (st.suspicions.length > ALARM.suspicions) st.suspicions.splice(0, st.suspicions.length - ALARM.suspicions);
   announce(ctx, "suspicious", { by: guard.id, x, y, value: st.suspicions.length, note: why });
+  return true;
+}
+
+/**
+ * Guard `guardId` found guard `bodyId` out cold (himself: he came to unfound). The alarm is raised where the body lies
+ * — or its clock starts again —, the guards sent there as to a thief's last sight. True the first time that body is
+ * found; false after, and when there is nothing to report: no heist on, no such guard alive.
+ */
+export function reportBody(ctx: SimContext, guardId: number, bodyId: number): boolean {
+  const state = ctx.state;
+  const st = heistOf(state);
+  if (!st || !heistOn(st) || st.found.includes(bodyId)) return false;
+  const guard = guardOf(state, guardId);
+  const body = guardOf(state, bodyId);
+  if (!guard || !body) return false;
+  st.found.push(body.id);
+  st.seenX = body.x;
+  st.seenY = body.y;
+  st.seenAt = state.time;
+  st.seenId = -1;
+  st.seenBy = guard.id;
+  announce(ctx, "body", { by: guard.id, target: body.id, x: body.x, y: body.y, value: st.found.length });
+  if (!alarmOn(st)) {
+    st.alarms++;
+    setPhase(ctx, st, HEIST_PHASE.Alarm, guard.id, -1);
+  }
+  st.alarmUntil = state.time + st.alarmTime;
   return true;
 }
 
