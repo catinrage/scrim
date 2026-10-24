@@ -10,7 +10,8 @@ import { scriptScreenSystem } from "./script-screen";
  * (systems/net-graph.ts); the network information — frames a second, the
  * ping and the loss, small, in a corner, when the player's setting asks
  * (systems/net-info.ts); the link's notice — quiet, or lost and being come
- * back on (systems/link-notice.ts).
+ * back on (systems/link-notice.ts); the Tutorial's goal, a beacon in the world where the lesson in hand is done
+ * (systems/tutorial-goal.ts).
  */
 import type { SystemFactory } from "../system";
 import { consoleLogSystem } from "./console-log";
@@ -19,9 +20,10 @@ import { linkNoticeSystem } from "./link-notice";
 import { netGraphSystem } from "./net-graph";
 import { netInfoSystem } from "./net-info";
 import { pingsSystem } from "./pings";
+import { tutorialGoalSystem } from "./tutorial-goal";
 
 /**
  * The team pings (systems/pings.ts) after the HUD: its markers and wheel go over the HUD's tags and numbers. The
  * game's log (systems/console-log.ts) draws nothing: the console prints it.
  */
-export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, netInfoSystem, linkNoticeSystem, consoleLogSystem, scriptScreenSystem, scriptToolsSystem];
+export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, netInfoSystem, linkNoticeSystem, consoleLogSystem, scriptScreenSystem, scriptToolsSystem, tutorialGoalSystem];

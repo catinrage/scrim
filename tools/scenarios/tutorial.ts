@@ -1,7 +1,8 @@
 /**
- * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, that
- * marker's flash (held), the armoury's list half done, the course's result, the cheats lesson in the demo (its Cheats
- * handle on the right edge), and the demo's list of games with the Tutorial marked "Start here".
+ * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, its
+ * goal's beacon in the world (client/systems/goal-beacon.ts) in a wave, at rest and met, the armoury's list half
+ * done, the course's result, the cheats lesson in the demo (its Cheats handle on the right edge), and the demo's list
+ * of games with the Tutorial marked "Start here".
  *
  *   bun tools/shot.ts tutorial [outDir]
  *   bun tools/shot.ts tutorial-cheats [outDir]
@@ -33,11 +34,22 @@ export const TUTORIAL_SCENARIOS: Scenarios = {
     if ((await run(page, "!!document.querySelector('.lesson:not([hidden]) .ls-title')")) !== true) fail("the step card is up on the first lesson");
     await run(page, "__scrim.game.render()");
     await shot(page, snap, "first-lesson");
-    // Its marker's flash, held at its height: the ring well out from the pip, the pip hot.
-    const flashes = await run(page, `(()=>{const a=document.getAnimations().filter((x)=>/^om-goal/.test(x.animationName));for(const x of a){x.pause();x.currentTime=300;}return a.length;})()`);
-    if (flashes !== 3) fail(`the lesson's marker flashes (${String(flashes)} animations)`);
-    await shot(page, snap, "marker-flash");
-    await run(page, `document.getAnimations().forEach((x)=>/^om-goal/.test(x.animationName)&&x.play())`);
+    // The goal's beacon in the world, grown in and through a wave.
+    if ((await run(page, "!!__scrim.ext.tutorialGoal?.where()")) !== true) fail("the first lesson's goal has its beacon");
+    // (The player a few steps short of it, so it is on the screen.)
+    await run(page, `(()=>{const g=__scrim.game;g.authority.dispatch({type:"teleport",id:g.localId,x:3.5,y:26});g.authority.step(new Map());g.sync();})()`);
+    await run(page, "__scrim.debugStep(2.4)");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "beacon");
+    await run(page, "__scrim.debugStep(1.1)");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "beacon-rest");
+    // Stepped onto it: the lesson met, a burst where it stood.
+    await run(page, `(()=>{const g=__scrim.game;g.authority.dispatch({type:"teleport",id:g.localId,x:4.5,y:29.5});for(let k=0;k<3;k++)g.authority.step(new Map());g.sync();})()`);
+    await run(page, "__scrim.debugStep(0.2)");
+    if ((await run(page, "__scrim.ext.tutorialGoal.where()")) !== null) fail("the beacon is gone once its lesson is met");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "beacon-met");
     // The armoury, the Whisper Stone and the freeze grenade used: the player at its rack row.
     await run(page, lessonAt("yard-armoury", 7.5, 40.6));
     await run(page, "(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.marks.push(0,3);st.progress=2;g.sync();})()");
