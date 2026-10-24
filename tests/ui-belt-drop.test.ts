@@ -15,7 +15,7 @@ afterEach(() => {
   dom = null;
 });
 
-test("a dropped kind's chip leaves its belt; the rest of the belt stays", () => {
+test("a dropped kind's tile leaves the bar; the rest of the belt stays", () => {
   dom = installFakeDom();
   const sim = rangeSim();
   const s = addAt(sim, 10.5, 4.5);
@@ -23,7 +23,7 @@ test("a dropped kind's chip leaves its belt; the rest of the belt stays", () => 
   putIn(sim.state, s, "drone");
   const hud = new HudView(dom.document.createElement("div") as unknown as HTMLElement);
   const root = hud.root as unknown as FakeElement;
-  const chips = (): string[] => ["ap-mine", "drone"].filter((k) => root.querySelector(`.chip--${k}`) !== null);
+  const chips = (): string[] => ["ap-mine", "drone"].filter((k) => root.querySelector(`.tile--${k}`) !== null);
   const frame = { hint: "", respawn: null, killer: null };
   hud.render(hudModel(s, sim.rules), frame);
   expect(chips()).toEqual(["ap-mine", "drone"]);

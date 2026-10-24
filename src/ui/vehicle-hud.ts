@@ -55,6 +55,7 @@ export function vehicleHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel): 
     reload: -1,
     strip: [],
     belts: [],
+    bar: [],
     throws: false,
     nextKey: null,
     scoped: false,

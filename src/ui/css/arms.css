@@ -1,7 +1,7 @@
 /* ----------------------------------------------------------------- arms */
-/* Bottom right: the key strip, magazine │ reserve, the weapon, the reload bar, the belts' chips (split from hud.css). */
+/* Bottom right: magazine │ reserve, the weapon, the reload bar (split from hud.css); the tile bar: tile-bar.css. */
 
-/* Keys, magazine │ reserve, weapon, belts */
+/* Magazine │ reserve, weapon */
 .ammo[data-kind="charges"] .ammo-rule { display: none; }
 
 .hud-arms {
@@ -10,34 +10,6 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.4rem;
-}
-
-.hud-slots {
-  display: flex;
-  gap: 0.28rem;
-  margin-bottom: 0.2rem;
-}
-
-.slot kbd {
-  margin: 0;
-  opacity: 0.55;
-  transition:
-    opacity var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    box-shadow var(--dur) ease;
-}
-
-.slot.is-empty kbd {
-  opacity: 0.2;
-}
-
-.slot.is-active kbd {
-  opacity: 1;
-  color: var(--ink);
-  border-color: var(--amber);
-  background: var(--amber);
-  box-shadow: 0 0 12px var(--amber-glow);
 }
 
 .ammo {
@@ -283,64 +255,4 @@
   to {
     transform: rotate(60deg);
   }
-}
-
-.hud-belt {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: min(40rem, 60vw);
-  gap: 0.4rem;
-  margin-top: 0.25rem;
-  opacity: 0.8;
-  transition: opacity var(--dur) ease;
-}
-
-.hud-belt.is-active {
-  opacity: 1;
-}
-
-.chip {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.2rem;
-  height: 1.45rem;
-  padding: 0 0.55rem 0 0.1rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(24, 15, 7, 0.5);
-  font-size: 0.6rem;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-soft);
-  text-shadow: none;
-  transition:
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    box-shadow var(--dur) ease;
-}
-
-.chip-glyph {
-  width: 2.4rem;
-  height: 0.75rem;
-  margin: 0 -0.5rem;
-}
-
-.chip-count {
-  margin-left: 0.25rem;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-}
-
-.chip.is-selected {
-  color: var(--ink);
-  border-color: var(--amber);
-  background: var(--amber);
-  box-shadow: 0 0 14px var(--amber-glow);
-}
-
-.chip.is-empty {
-  opacity: 0.35;
 }
