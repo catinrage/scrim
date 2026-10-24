@@ -161,6 +161,33 @@ body.shell-on #view {
   color: var(--k-bone);
 }
 
+/* The demo's banner (core/demo-gate.ts): a gold stamp cut at two corners, as the facts' ticks are, and a line under it. */
+.shell-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.7em;
+  margin-left: 0.6em;
+}
+
+.shell-demo-stamp {
+  padding: 0.34em 0.62em 0.3em 0.84em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--k-ink);
+  background: var(--k-gold);
+  clip-path: polygon(0 0, calc(100% - 0.45em) 0, 100% 0.45em, 100% 100%, 0.45em 100%, 0 calc(100% - 0.45em));
+}
+
+.shell-demo-note {
+  color: var(--k-bone-soft);
+}
+
 /* ---------------------------------------------------------------- column */
 
 .shell-col {

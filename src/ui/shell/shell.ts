@@ -37,6 +37,7 @@
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
+import { DEMO } from "../../core/demo-gate";
 import type { Game } from "../../client/game";
 import type { MenuHandle } from "../../client/session/session";
 import type { MatchPlan } from "../../client/session/spec";
@@ -108,7 +109,7 @@ export interface ShellOptions {
 }
 
 /** The version line: the name and the build's number (core/build-info.ts), the stage of the work, where it runs — and on the dev server, which has no number, the content it holds. One line beside the widest row of key hints: 58 characters at most. */
-export const versionLine = (desktop: boolean, build = BUILD): string => `Scrim ${buildLabel(build)} · Pre-alpha${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
+export const versionLine = (desktop: boolean, build = BUILD, demo = DEMO): string => `Scrim ${buildLabel(build)} · ${demo ? "Demo" : "Pre-alpha"}${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
 
 export class Shell implements MenuHandle {
   private state: ShellState;
@@ -162,7 +163,7 @@ export class Shell implements MenuHandle {
     this.previews = new Previews(() => this.audio ?? null);
     this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined, opts.scripts ?? []);
     this.feed = new FeedSwitch(opts.stage.backdrop);
-    this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
+    this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop), demo: DEMO }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
     document.body.classList.add("shell-on");
     this.view.render(this.state);
     this.quitting = new QuitConfirm({

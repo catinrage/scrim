@@ -3,7 +3,7 @@
  * live backdrop. It prints a state of the model (model.ts) with the kit's
  * controls (ui/kit) and reports what the pointer does; it decides nothing.
  *
- *   brand            the S and the wordmark                      the feed: which camera, where, the hour, the sky
+ *   brand            the S, the wordmark (the demo's banner)     the feed: which camera, where, the hour, the sky
  *   section          where the player is, and the way back
  *   a level's panel  main: the entries · games: the list from the mode registry · setup: the rows and Start ·
  *                    join: two lines to type on, Connect, the addresses remembered · hosts: the games that can be
@@ -47,6 +47,9 @@ export interface ViewOptions {
   readonly logo: string | null;
   /** The version line. */
   readonly version: string;
+  // appended (the itch.io demo: core/demo-gate.ts)
+  /** The demo: its banner beside the wordmark. */
+  readonly demo?: boolean;
 }
 
 /** Which camera of the stage the feed shows. */
@@ -120,6 +123,12 @@ export class ShellView {
       brand.append(logo);
     }
     brand.append(el("h1", "shell-wordmark", "Scrim"));
+    // The demo's banner: a gold stamp, and what it is a demo of under it.
+    if (opts.demo) {
+      const banner = el("div", "shell-demo");
+      banner.append(el("span", "shell-demo-stamp", "Demo"), el("span", "shell-demo-note k-label", "The full game is in the works"));
+      brand.append(banner);
+    }
 
     // Where the player is: the way back, the level's number and name, on a rule.
     const section = el("div", "shell-section shell-rise");
