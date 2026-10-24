@@ -41,6 +41,7 @@ import { KitToasts } from "./ui/kit/toast";
 import { SkippedNotice } from "./ui/skipped-notice";
 import { benchOptions, pickPrograms, postBootReport, postBootShot, runShaderBench } from "./client/boot/shader-bench";
 import { ShaderHistory } from "./client/boot/shader-history";
+import { LoadingBuild } from "./ui/loading-build";
 import { loadFraction, LoadingScreen, shaderStep } from "./ui/loading-screen";
 import { Curtain } from "./ui/shell/curtain";
 import { menuRequested } from "./ui/shell/gate";
@@ -121,6 +122,8 @@ async function boot(): Promise<void> {
   if (bootPost) postBootReport(report, bootPost, bootReload === "first-frame" || bootReload === "all" ? bootReload : null);
   const loading = new LoadingScreen(document.getElementById("loading"));
   loading.show("Starting the graphics…", 0.02);
+  // Behind the card, a map put up in wireframe while the game loads (ui/loading-build.ts).
+  const loadingBuild = new LoadingBuild(document.getElementById("loading"), { still: manual });
   // What the player keeps (client/config): nothing on the shot harness's page. Read first, for the tips' keys.
   const store = new SettingsStore(manual ? null : browserStorage());
   // The tips on every loading screen (ui/tips): one deck for the page, so each wait goes on through them — from a
@@ -147,6 +150,7 @@ async function boot(): Promise<void> {
     );
   } catch (err) {
     loadingTip.stop();
+    loadingBuild.stop();
     showFatal(err instanceof Error ? err.message : String(err), err);
     return;
   }
@@ -246,6 +250,7 @@ async function boot(): Promise<void> {
       BOOT.sampleHeap(heapBytes());
       overlay?.refresh();
       loading.hide();
+      loadingBuild.stop();
       loadingTip.stop();
       announceSkipped();
       // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
