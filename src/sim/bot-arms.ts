@@ -128,16 +128,17 @@ export const backup = (arms: Armoury): ItemInstance | null => (arms.inHand > 0 ?
  * charging blade's reach (a chainsaw's `charge`), that blade over any gun. With
  * a pin out it keeps what it holds. A gun is never chosen closer than its
  * `minRange` (a launcher's own blast), and `prefer` (a launcher taken up for its
- * blast: sim/bot-launchers.ts) goes before everything.
+ * blast: sim/bot-launchers.ts) goes before everything. `noCharge`: no charging blade over a gun (no straight way to
+ * the foe: sim/bot-close-in.ts).
  */
-export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number, prefer = -1): number {
+export function weaponChoice(s: Soldier, arms: Armoury, dist: number, swapBack: number, prefer = -1, noCharge = false): number {
   if (s.grenadeHold !== 0) return -1;
   // A launcher taken up for its blast (sim/bot-launchers.ts splashChoice).
   if (prefer >= 0) return prefer !== s.hand ? prefer : -1;
   const { guns } = arms;
   // Close enough to charge with a blade made for it (a chainsaw): that, over any gun; else a close-in gun (a
   // flamethrower) near enough.
-  let want: ItemInstance | null = dist > 0 && charging(s, arms, dist) ? arms.charger : null;
+  let want: ItemInstance | null = dist > 0 && !noCharge && charging(s, arms, dist) ? arms.charger : null;
   if (!want && dist > 0) want = closeIn(s, guns, dist, swapBack);
   for (let i = 0; i < guns.length && !want; i++) {
     const hints = hintsOf(ITEMS.get(guns[i]!.def));

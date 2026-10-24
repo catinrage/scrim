@@ -50,6 +50,7 @@ import * as smath from "../core/smath";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
 import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
+import { straightWay, wayRound } from "./bot-close-in";
 import { steerClear } from "./bot-hazards";
 import { doorPress } from "./bot-doors";
 import { foeSeen, isSight, leadOf, see, seenOf, ageOf } from "./bot-memory";
@@ -331,7 +332,9 @@ function command(ctx: SimContext, s: Soldier, b: BotBrain, intent: Intent, targe
   const splash = stun >= 0 ? stun : splashChoice(ctx, s, arms, target, dist);
   // Out of a fight, a blade that runs on fuel is taken up to be refuelled when its tank is low (`tidy` reloads it).
   const prefer = splash < 0 && !target ? refuelChoice(s, arms, rules, BOT.reloadBelow) : splash;
-  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer);
+  // (A chainsaw is charged with only where the way to the foe is straight: across a low wall, a gun if it has one.)
+  const blocked = target !== null && arms.charger !== null && arms.guns.length > 0 && !straightWay(ctx, s, target);
+  const item = intent.item !== undefined && intent.item >= 0 ? intent.item : weaponChoice(s, arms, dist, BOT.swapBack, prefer, blocked);
   return { moveX: move.x, moveY: move.y, aimAngle: aim, aimDist: intent.aimDist, buttons, slot: -1, item, ...(intent.aimZ !== undefined ? { aimZ: intent.aimZ } : {}) };
 }
 
@@ -425,7 +428,9 @@ export function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arm
   const hold = !reacted || (shooting && !melee && !pressing);
   let buttons = pressing || shielded ? BUTTON.Walk : 0;
   // Charging with a blade made for it (a chainsaw: sim/bot-arms.ts): straight at its foe, the throttle open all along.
-  const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist);
+  // (Only with a straight way to it: across a low wall it takes the way round first, its gun in hand if it has one.)
+  const straight = !melee || straightWay(ctx, s, t);
+  const charge = reacted && s.hand === arms.charger?.uid && charging(s, arms, dist) && straight;
   if (charge && st.rules.botsFire) buttons |= BUTTON.Fire;
   // Up close behind a shield: the bash.
   if (shielded && reacted && st.rules.botsFire) buttons |= shieldBash(s, dist);
@@ -435,9 +440,12 @@ export function combat(ctx: SimContext, s: Soldier, b: BotBrain, t: Soldier, arm
   const aimed = d.recoilControl > 0 ? aimedOf(def, item) : null;
   const pull = aimed ? -d.recoilControl * recoilAt(aimed, s.burst) : 0;
   const aim = exact + error * smath.sin(st.time * d.aimSway + s.id * 1.7);
+  // A blade across cover it cannot walk through (a low wall it sees its foe over) reaches nobody: the way round to him
+  // (sim/bot-close-in.ts), not the stand-off of a gunner behind cover. (A blade whose tank is dry backs off instead.)
+  const round = melee && !straight && !(fuelled && (item?.mag ?? 0) <= 0) ? wayRound(ctx, s, b, t) : null;
   return {
     // With a wall close behind its tube it steps forward, off the wall, before it fires.
-    move: block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d),
+    move: round ?? (block === "wall" ? { x: dx / dist, y: dy / dist } : hold ? ZERO : pressing || charge ? { x: dx / dist, y: dy / dist } : strafe(ctx, s, b, dx / dist, dy / dist, dist, def, arms, d)),
     aim: pull !== 0 ? aim + pull : aim,
     aimDist: dist,
     fire: shooting && (slow || melee) && shieldLetsFire(s),
