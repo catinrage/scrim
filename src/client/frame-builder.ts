@@ -27,7 +27,7 @@ import type {
 } from "../render/frame";
 import { BASE_VIEW_HEIGHT } from "./camera";
 import type { WindowRequest } from "./sub-views";
-import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
+import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, PLAY_LIGHTS } from "../render/frame-uniforms";
 import type { EntityShaderId } from "../render/glsl/entities";
 import type { SmokeCloud } from "../sim/state";
 import { LightBudget } from "./light-budget";
@@ -248,8 +248,8 @@ export function createDrawLists(post: PostParams): DrawLists {
 
 
 export class FrameBuilder {
-  /** Lights drawn at most (the graphics quality's budget; MAX_LIGHTS at most). */
-  lightBudget = MAX_LIGHTS;
+  /** Lights the play view draws at most (the graphics quality's budget; PLAY_LIGHTS at most). */
+  lightBudget = PLAY_LIGHTS;
   /** Debug (perf proof): false leaves every light unmarked, so none crosses smoke (the rendering before the smoke-lights round). */
   smokeLights = true;
   private readonly lists: DrawLists;
@@ -386,7 +386,7 @@ export class FrameBuilder {
    */
   private budgetLights(cx: number, cy: number, viewW: number, viewH: number, dt: number, budget: LightBudget = this.budget, out: LightView[] = this.lightViews): LightView[] {
     const wider = Math.max(1, viewH / BASE_VIEW_HEIGHT);
-    return budget.pick(this.lists.lights.requests, cx, cy, viewW, viewH, Math.min(MAX_LIGHTS, Math.round(this.lightBudget * wider * wider)), dt, out);
+    return budget.pick(this.lists.lights.requests, cx, cy, viewW, viewH, Math.min(MAX_LIGHTS, Math.round(Math.min(this.lightBudget, PLAY_LIGHTS) * wider * wider)), dt, out);
   }
 }
 

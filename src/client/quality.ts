@@ -12,7 +12,7 @@
  * custom quality (`presetOf`). The adaptive resolution still lowers the scale
  * below the ceiling when frames run long, unless it is switched off.
  */
-import { MAX_LIGHTS } from "../render/frame-uniforms";
+import { PLAY_LIGHTS } from "../render/frame-uniforms";
 import type { Detail, SandboxSettings } from "./settings";
 
 /** A preset, or parts that match none. */
@@ -21,7 +21,7 @@ export type GraphicsQuality = Detail | "custom";
 export interface QualityPreset {
   /** Highest render scale the adaptive resolution may use. */
   maxScale: number;
-  /** Lights drawn at most (the most important first; ≤ MAX_LIGHTS). */
+  /** Lights drawn at most (the most important first; ≤ PLAY_LIGHTS). */
   lights: number;
   /** Particles alive at most in the glow and lit pools. */
   glowParticles: number;
@@ -33,7 +33,7 @@ export interface QualityPreset {
 export const QUALITY: Readonly<Record<Detail, QualityPreset>> = {
   low: { maxScale: 0.7, lights: 8, glowParticles: 2500, litParticles: 1200, bloomLevels: 4 },
   medium: { maxScale: 0.85, lights: 12, glowParticles: 4000, litParticles: 2000, bloomLevels: 5 },
-  high: { maxScale: 1, lights: MAX_LIGHTS, glowParticles: 6000, litParticles: 3000, bloomLevels: 6 },
+  high: { maxScale: 1, lights: PLAY_LIGHTS, glowParticles: 6000, litParticles: 3000, bloomLevels: 6 },
 };
 
 /** The presets a player picks among. */
