@@ -123,3 +123,9 @@ export function menuGames(src: GameSources = gameSources(), demo = DEMO): GameEn
   }
   return out;
 }
+
+/** What the demo lets a page start besides the menu (the sandbox panel's Mode and Map groups): its games' modes, and the maps they open on. */
+export function demoPlay(src: GameSources = gameSources()): { readonly modes: ReadonlySet<string>; readonly maps: ReadonlySet<string> } {
+  const games = menuGames(src, true);
+  return { modes: new Set(games.map((g) => g.id)), maps: new Set(games.map((g) => g.map)) };
+}

@@ -60,7 +60,7 @@ function watch(c: ConsoleContext, session: ConsoleSession, tape: OpenedTape, nam
 }
 
 export const SESSION_COMMANDS: readonly DefinedCommand[] = [
-  define({ id: "map", group: "session", may: "operator", local: true, args: [{ name: "map", type: "map" }], help: "Another map in the match's place. On the main menu: a match on it." }, (c, [id]) => {
+  define({ id: "map", group: "session", full: true, may: "operator", local: true, args: [{ name: "map", type: "map" }], help: "Another map in the match's place. On the main menu: a match on it." }, (c, [id]) => {
     const session = sessionOf(c, "map");
     if (!session) return;
     if (session.replaying) return c.fail(REPLAYING);
@@ -77,7 +77,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     c.say(`${map.name}.`);
     c.close();
   }),
-  define({ id: "mode", group: "session", may: "operator", local: true, args: [{ name: "mode", type: "mode" }], help: "Another game mode in the match's place. On the main menu: a match of it." }, (c, [id]) => {
+  define({ id: "mode", group: "session", full: true, may: "operator", local: true, args: [{ name: "mode", type: "mode" }], help: "Another game mode in the match's place. On the main menu: a match of it." }, (c, [id]) => {
     const session = sessionOf(c, "mode");
     if (!session) return;
     if (session.replaying) return c.fail(REPLAYING);
@@ -109,7 +109,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
     if (!c.env.quit) return c.warn("Only the desktop app can close itself: a browser's tab is yours to close.");
     c.env.quit();
   }),
-  define({ id: "record", group: "session", may: "anyone", match: true, args: [], help: "Keep this match's tape as a replay, by hand: Replays lists it, replay plays it." }, (c) => {
+  define({ id: "record", group: "session", full: true, may: "anyone", match: true, args: [], help: "Keep this match's tape as a replay, by hand: Replays lists it, replay plays it." }, (c) => {
     const session = sessionOf(c, "record");
     if (!session) return;
     if (!session.replays) return c.fail("This session keeps no replays.");
@@ -119,7 +119,7 @@ export const SESSION_COMMANDS: readonly DefinedCommand[] = [
       (err: unknown) => c.fail(`record: ${err instanceof Error ? err.message : String(err)}`),
     );
   }),
-  define({ id: "replay", group: "session", may: "anyone", args: [{ name: "tape", type: "tape", optional: true, rest: true }], help: "Watch a replay: the last one kept, one by its name, or a replay file by its address." }, (c, [word]) => {
+  define({ id: "replay", group: "session", full: true, may: "anyone", args: [{ name: "tape", type: "tape", optional: true, rest: true }], help: "Watch a replay: the last one kept, one by its name, or a replay file by its address." }, (c, [word]) => {
     const session = sessionOf(c, "replay");
     if (!session) return;
     const store = c.env.replays;

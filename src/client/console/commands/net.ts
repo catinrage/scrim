@@ -25,6 +25,7 @@ export const NET_COMMANDS: readonly DefinedCommand[] = [
     {
       id: "connect",
       group: "net",
+      full: true,
       may: "anyone",
       secretFrom: 1,
       args: [
@@ -42,17 +43,17 @@ export const NET_COMMANDS: readonly DefinedCommand[] = [
       c.close();
     },
   ),
-  define({ id: "disconnect", group: "net", may: "anyone", args: [], help: "Leave the server." }, (c) => {
+  define({ id: "disconnect", group: "net", full: true, may: "anyone", args: [], help: "Leave the server." }, (c) => {
     const session = c.env.session;
     if (!session?.disconnect) return c.fail(`disconnect ${UNAVAILABLE}`);
     if (session.server === null) return c.fail("Not on a server.");
     if (sessionTook(c, session, session.disconnect())) c.close();
   }),
   // appended (M9: the server's console)
-  define({ id: "rcon_password", group: "net", may: "anyone", secret: true, args: [{ name: "password", type: "text", rest: true, optional: true }], help: "The server's admin token, for rcon (alone: forget it)." }, (c, [password]) => {
+  define({ id: "rcon_password", group: "net", full: true, may: "anyone", secret: true, args: [{ name: "password", type: "text", rest: true, optional: true }], help: "The server's admin token, for rcon (alone: forget it)." }, (c, [password]) => {
     const word = password === undefined ? "" : String(password);
     if (!c.setRcon(word === "" ? null : word)) return c.fail("rcon_password is for the server you are on: join it first (connect <address>).");
     c.say(word === "" ? "rcon has no password now." : "rcon will send it to this server, while you are on it: rcon <command> runs a line there as its operator.");
   }),
-  define({ id: "rcon", group: "net", may: "anyone", args: [{ name: "command", type: "text", rest: true }], help: "Run a line on the server as its operator (rcon_password first)." }, (c, [line]) => c.server(String(line), true)),
+  define({ id: "rcon", group: "net", full: true, may: "anyone", args: [{ name: "command", type: "text", rest: true }], help: "Run a line on the server as its operator (rcon_password first)." }, (c, [line]) => c.server(String(line), true)),
 ];

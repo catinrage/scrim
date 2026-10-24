@@ -60,9 +60,6 @@ export interface GameConsoleOptions {
   readonly log?: ConsoleLog;
   /** What it hears the keys on (the window). */
   readonly target?: ListenTarget | null;
-  // appended (the itch.io demo: core/demo-gate.ts)
-  /** False: its key does not bring it down (the demo); bound keys still run their lines through it. Default: it does. */
-  readonly keyed?: boolean;
 }
 
 export class GameConsole {
@@ -220,7 +217,7 @@ export class GameConsole {
   // ---------------------------------------------------------------- devices
   private onKeyDown = (e: KeyboardEvent): void => {
     const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
-    if (e.code === CONSOLE_KEY && plain && this.o.keyed !== false) {
+    if (e.code === CONSOLE_KEY && plain) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!e.repeat) this.toggle();
