@@ -19,7 +19,7 @@ import { DUST_YARD, SPOTS } from "../src/maps/dust-yard";
 import type { CasterView } from "../src/render/frame";
 import { PROP_PRELUDE } from "../src/render/glsl/entity-props";
 import { AWNING_FS } from "../src/render/glsl/entity-props-roof";
-import { LIGHT_FALLOFF, MAX_CASTERS, MAX_LIGHTS, PLAY_LIGHTS } from "../src/render/frame-uniforms";
+import { LIGHT_FALLOFF, MAX_CASTERS, MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { GameMap } from "../src/sim/game-map";
 import { parseMap } from "../src/sim/map-parser";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT, type PropPlacement } from "../src/sim/map-types";
@@ -155,7 +155,7 @@ describe("lamps", () => {
         name: "lights",
         draw: (_c: ClientContext, _f: FrameInfo, out: DrawLists) => {
           for (const l of lamps) out.lights.add(l);
-          for (let i = 0; i < MAX_LIGHTS; i++) out.lights.add({ ...flash, x: 20 + i * 0.4 });
+          for (let i = 0; i < MAX_LIGHTS; i++) out.lights.add({ ...flash, x: 20 + i });
         },
       },
     ];
@@ -168,7 +168,7 @@ describe("lamps", () => {
     } as unknown as ClientContext;
     const f = { dt: 1 / 60, realDt: 1 / 60, time: 0, alpha: 0, ticks: 0, interp: null, aim: { x: 0, y: 0 } } as unknown as FrameInfo;
     const out = builder.build(ctx, f, systems);
-    expect(out.lights).toHaveLength(PLAY_LIGHTS);
+    expect(out.lights).toHaveLength(MAX_LIGHTS);
     expect(out.lights.every((l) => l.color[0] === 8)).toBe(true);
     expect(out.lights.map((l) => l.shadowRow)).toEqual(out.lights.map((_, i) => i + 1));
   });
@@ -204,11 +204,10 @@ describe("sun-shadow casters", () => {
 
   test("at most MAX_CASTERS, the nearest the view centre first", () => {
     const sun: [number, number, number] = [0, 0, 1];
-    // A ring of casters a step further out each, all in the view: the nearest MAX_CASTERS kept.
-    const many: CasterView[] = Array.from({ length: MAX_CASTERS + 9 }, (_, i) => ({ x: 20 + Math.cos(i) * i * 0.1, y: 20 + Math.sin(i) * i * 0.1, top: 1, radius: 0.3, kind: 0, crown: 0, seed: 0, sway: 0 }));
-    const out = cullCasters(many, { x0: 0, y0: 0, x1: 40, y1: 40 }, sun, []);
+    const many: CasterView[] = Array.from({ length: MAX_CASTERS + 9 }, (_, i) => ({ x: 10 + i * 0.5, y: 10, top: 1, radius: 0.3, kind: 0, crown: 0, seed: 0, sway: 0 }));
+    const out = cullCasters(many, { x0: 0, y0: 0, x1: 20, y1: 20 }, sun, []);
     expect(out).toHaveLength(MAX_CASTERS);
-    expect(Math.max(...out.map((c) => Math.hypot(c.x - 20, c.y - 20)))).toBeLessThan(MAX_CASTERS * 0.1);
+    expect(Math.max(...out.map((c) => c.x))).toBeLessThan(10 + MAX_CASTERS * 0.5);
   });
 
   test("palm sway is gentle in a calm and stronger in a gust, and never wild", () => {

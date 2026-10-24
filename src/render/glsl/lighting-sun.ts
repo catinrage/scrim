@@ -18,8 +18,7 @@
  * casterShadow(): props that stand above the floor (palm trunks and crowns,
  * barrels, the well, lamp posts) as analytic shapes from the frame block
  * (uWorld.x casters, uCasterA/B), so a palm's canopy falls on the sand frond
- * for frond, on walls and bodies alike: those its cell of the view lists
- * (uCasterGrid, uCasterBins: render/caster-bins.ts), however wide the view.
+ * for frond, on walls and bodies alike.
  *
  * Requires HEADER, NOISE, WORLD, PALM and the helpers at the top of LIGHTING.
  */
@@ -150,13 +149,8 @@ float casterShadow(vec3 P) {
   vec2 lh = L.xy / L.z;
   float lhLen = length(lh);
   float pen = max(uSunCol.w, 0.005);
-  // The casters whose shadow can fall in this point's cell of the view (render/caster-bins.ts).
-  ivec2 cell = clamp(ivec2(floor((P.xy - uCasterGrid.xy) / uCasterGrid.zw)), ivec2(0), ivec2(CASTER_GRID_W - 1, CASTER_GRID_H - 1));
-  ivec4 bin = ivec4(uCasterBins[cell.y * CASTER_GRID_W + cell.x] + 0.5);
   float vis = 1.0;
-  for (int s = 0; s < CASTER_BIN_SLOTS + LOOP_ZERO; s++) {
-    int i = (bin[s / 3] >> (7 * (s % 3))) & 127;
-    if (i >= CASTER_NONE || i >= n) break;
+  for (int i = 0; i < n; i++) {
     vec4 A = uCasterA[i];
     vec4 B = uCasterB[i];
     if (distance(A.xy, gSkipCaster) < 0.01) continue;
