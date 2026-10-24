@@ -49,10 +49,10 @@ function goTo(sim: Sim, me: Soldier, x: number, y: number): void {
 }
 
 describe("the mode and its lessons", () => {
-  test("is in the registry, alone and without the sandbox's tools, on Dust Yard", () => {
+  test("is in the registry, alone and with the sandbox's tools, on Dust Yard", () => {
     const m = modeById(TUTORIAL_MODE);
     expect([m.name, m.map, m.bots]).toEqual(["Tutorial", "dust-yard", [0, 0]]);
-    expect([modeHasTools(TUTORIAL_MODE), modeLinks(TUTORIAL_MODE)]).toEqual([false, false]);
+    expect([modeHasTools(TUTORIAL_MODE), modeLinks(TUTORIAL_MODE)]).toEqual([true, false]);
     expect(DUST_YARD.modes).toContain(TUTORIAL_MODE);
     expect(courseFor("dust-yard").id).toBe("dust-yard");
   });
@@ -228,6 +228,18 @@ describe("walking the course", () => {
     take("chainsaw");
     goTo(sim, me, 9.5, 38.6);
     for (let i = 0; i < ticks(3) && lessonId(sim) === "yard-armoury"; i++) play(sim, me, 1, { aimAngle: -Math.PI / 2, aimDist: 1, buttons: BUTTON.Fire });
+    expect(lessonId(sim)).toBe("yard-cheats");
+  });
+
+  test("the cheats: the panel's key on the card, met once one of its cheats is on — not by another rule", () => {
+    const { sim, me } = tutorial();
+    skipTo(sim, me, "yard-cheats");
+    expect(lessonOf(st(sim))!.keys).toEqual([{ keys: ["panel"], label: "Cheats" }]);
+    sim.dispatch({ type: "setRules", rules: { friendlyFire: true } });
+    play(sim, me, 2);
+    expect(lessonId(sim)).toBe("yard-cheats");
+    sim.dispatch({ type: "setRules", rules: { godMode: true } });
+    play(sim, me, 2);
     expect(lessonId(sim)).toBe("yard-fight");
   });
 

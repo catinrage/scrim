@@ -104,8 +104,11 @@ const clear: Check<"clear"> = (ctx, st) => {
   return st.bots.length > 0 && st.progress >= st.bots.length;
 };
 
+/** A cheat of the sandbox panel's is on: the rules it switches, as the sim holds them. */
+const cheat: Check<"cheat"> = (ctx) => ctx.state.rules.godMode || ctx.state.rules.infiniteAmmo || ctx.state.rules.noReloads;
+
 /** GOALS: a goal's kind → its check. */
-export const GOALS: { readonly [K in LessonGoal["kind"]]: Check<K> } = { reach, walk, crouch, press, down, hit, carry, drop, use, portal, clear };
+export const GOALS: { readonly [K in LessonGoal["kind"]]: Check<K> } = { reach, walk, crouch, press, down, hit, carry, drop, use, portal, clear, cheat };
 
 /** Is `goal` met now (counting into `st` what it counts)? */
 export function goalMet(ctx: SimContext, st: TutorialState, me: Soldier, goal: LessonGoal): boolean {

@@ -48,7 +48,8 @@ export interface CourseBot extends CourseSpot {
  * - `drop`: the player carries no `item`;
  * - `use`: `count` of `items` used — something one of them threw or fired is in flight, or one of them struck a target;
  * - `portal`: the player has stepped through a portal;
- * - `clear`: every enemy the lesson put in is down.
+ * - `clear`: every enemy the lesson put in is down;
+ * - `cheat`: one of the sandbox panel's cheats is on (god mode, infinite ammunition, no reloads).
  */
 export type LessonGoal =
   | { readonly kind: "reach"; readonly x: number; readonly y: number; readonly r: number }
@@ -61,7 +62,8 @@ export type LessonGoal =
   | { readonly kind: "drop"; readonly item: ItemId }
   | { readonly kind: "use"; readonly items: readonly ItemId[]; readonly count: number }
   | { readonly kind: "portal" }
-  | { readonly kind: "clear" };
+  | { readonly kind: "clear" }
+  | { readonly kind: "cheat" };
 
 /** A key the step card shows, and what it does: the actions' keys (core/bindings.ts BINDABLE names) as the player has them. */
 export interface LessonKeys {

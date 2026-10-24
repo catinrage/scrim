@@ -1,8 +1,10 @@
 /**
  * The Tutorial (sim/teams/mode-tutorial.ts): its step card (ui/lesson-card.ts) and marker on the first lesson, the
- * armoury's list half done, the course's result, and the demo's list of games with the Tutorial marked "Start here".
+ * armoury's list half done, the course's result, the cheats lesson in the demo (its Cheats handle on the right edge),
+ * and the demo's list of games with the Tutorial marked "Start here".
  *
  *   bun tools/shot.ts tutorial [outDir]
+ *   bun tools/shot.ts tutorial-cheats [outDir]
  *   bun tools/shot.ts tutorial-menu [outDir]
  *
  * The course is moved on in the server's sim (`game.authority`) and the replica synced, as a test sets a scene.
@@ -43,6 +45,16 @@ export const TUTORIAL_SCENARIOS: Scenarios = {
     await run(page, "__scrim.debugStep(1.5)");
     await run(page, "__scrim.game.render()");
     await shot(page, snap, "complete");
+  },
+  async "tutorial-cheats"(page, snap) {
+    await reopen(page, "mode=tutorial&demo=1");
+    const i = lessonsOf("dust-yard").findIndex((l) => l.id === "yard-cheats");
+    await run(page, `(()=>{const g=__scrim.game,st=g.authority.state.mode.state;st.step=${i};g.authority.step(new Map());g.sync();})()`);
+    await run(page, "__scrim.debugStep(1.2)");
+    if ((await run(page, "document.querySelector('.lesson:not([hidden]) .ls-title')?.textContent")) !== "Turn on a cheat") fail("the cheats lesson is in hand");
+    if ((await run(page, "!!document.querySelector('.cheats-tab:not([hidden])')")) !== true) fail("the Cheats handle shows");
+    await run(page, "__scrim.game.render()");
+    await shot(page, snap, "cheats");
   },
   async "tutorial-menu"(page, snap) {
     await asDesktop(page);
