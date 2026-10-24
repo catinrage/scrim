@@ -73,9 +73,16 @@ export const BINDABLE = [
   "engine",
   // appended (hands up: sim/hands-up.ts)
   "handsUp",
+  // appended (a game's brief: ui/mode-brief.ts)
+  "brief",
 ] as const satisfies readonly Action[];
 
 export type BindableAction = (typeof BINDABLE)[number];
+
+const BINDABLE_SET: ReadonlySet<string> = new Set(BINDABLE);
+
+/** Is `name` an action a player may bind? */
+export const isBindable = (name: string): name is BindableAction => BINDABLE_SET.has(name);
 
 /** An action's tokens, as one string: "KeyW ArrowUp", "Mouse1 Pad7", "" (nothing bound). */
 export type BindingText = string;
@@ -146,6 +153,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   engine: "KeyO",
   // Hands up: J, beside the horn's H (which a driver needs at any moment).
   handsUp: "KeyJ",
+  // A game's brief, again: F2, beside the sandbox panel's F1.
+  brief: "F2",
 };
 
 /**

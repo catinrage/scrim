@@ -12,7 +12,7 @@
  * (`.k-key`: Enter, Esc, the arrows — never rebound) and are left alone.
  * A key that is no action's at first ("Esc", "Wheel") is printed as written.
  */
-import { BINDABLE, CONTEXT, DEFAULT_BINDINGS, tokenKind, tokenLabel, tokensOf, type Bindings } from "../core/bindings";
+import { BINDABLE, CONTEXT, DEFAULT_BINDINGS, tokenKind, tokenLabel, tokensOf, type BindableAction, type Bindings } from "../core/bindings";
 
 /** What to print instead of an action's first key's label, by that label ("E" → "F"); a label not in it is printed as it is. */
 export type KeyLabels = ReadonlyMap<string, string>;
@@ -46,6 +46,9 @@ export function keyLabels(bindings: Bindings): KeyLabels {
   }
   return out;
 }
+
+/** What a key cap of `action` prints now, for `bindings`: its first key's label (`UNBOUND_LABEL` when it has none). */
+export const actionKey = (bindings: Bindings, action: BindableAction): string => firstKeyLabel(bindings[action] ?? "") || UNBOUND_LABEL;
 
 /** The label to print for `label` (a key as a hint writes it). */
 export const keyLabel = (label: string, labels: KeyLabels): string => labels.get(label) ?? label;

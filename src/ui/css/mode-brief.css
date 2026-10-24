@@ -1,0 +1,244 @@
+/*
+ * A game's brief (ui/mode-brief.ts): a card at the centre over the held frame (PostParams.hold blurs and dims it; the
+ * sheet here darkens its edges) — the game's name and kind, what it is and its objective on the left, its notes
+ * numbered on the right, the key that shows it again and the plate that shuts it along its foot.
+ *
+ * Sized in em of the kit's unit (ui/kit/tokens.css --k-u): 70 wide and about 32 tall, so it stands clear of every
+ * edge of the 80 × 45 screen.
+ */
+.mode-brief {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding-bottom: 1em;
+  pointer-events: auto;
+  user-select: none;
+}
+
+
+/* The frame round the card steps back: darker toward the edges. */
+.brief-sheet {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 85% at 50% 48%, rgba(var(--k-ink-rgb), 0.42) 0%, rgba(var(--k-ink-rgb), 0.72) 62%, rgba(var(--k-ink-rgb), 0.9) 100%);
+  animation: k-sheet-in var(--k-mid) ease both;
+}
+
+.brief-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26em minmax(0, 1fr);
+  grid-template-areas:
+    "side notes"
+    "foot foot";
+  column-gap: 3em;
+  width: 70em;
+  max-width: calc(100% - 4em);
+  padding: 2.5em 3em 0;
+  border: var(--k-hair) solid var(--k-rule);
+  background:
+    linear-gradient(180deg, rgba(252, 193, 55, 0.045) 0%, rgba(252, 193, 55, 0) 22%),
+    rgba(var(--k-ink-rgb), 0.9);
+  box-shadow: 0 1.6em 4.4em rgba(0, 0, 0, 0.55);
+  animation: brief-in 560ms var(--k-ease) both;
+}
+
+/* The gold on its head, as the logo's stroke: one short bar at the top left, cut at its ends. */
+.brief-card::before {
+  content: "";
+  position: absolute;
+  top: calc(-0.5 * 0.26em);
+  left: 3em;
+  width: 5.2em;
+  height: 0.26em;
+  background: var(--k-gold);
+  clip-path: polygon(0.26em 0, 100% 0, calc(100% - 0.26em) 100%, 0 100%);
+}
+
+/* Its corners marked, as a page of the field manual's. */
+.brief-card::after {
+  content: "";
+  position: absolute;
+  inset: -0.6em;
+  pointer-events: none;
+  --m: 1.1em;
+  --c: var(--k-bone-dim);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--m) var(--k-hair) no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / var(--k-hair) var(--m) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--m) var(--k-hair) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--k-hair) var(--m) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--m) var(--k-hair) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--k-hair) var(--m) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--m) var(--k-hair) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--k-hair) var(--m) no-repeat;
+}
+
+/* ------------------------------------------------------------------ the game */
+
+.brief-side {
+  grid-area: side;
+}
+
+.brief-side > p,
+.brief-title {
+  margin: 0;
+}
+
+.brief-title {
+  margin-top: 0.22em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 3.9em;
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--k-bone);
+}
+
+.brief-kind {
+  margin-top: 0.85em !important;
+}
+
+.brief-about {
+  margin-top: 1.25em !important;
+  font-size: 0.98em;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--k-bone-soft);
+}
+
+/* The objective: under a gold stroke, on a wash of gold that fades to the right. */
+.brief-goal {
+  position: relative;
+  margin-top: 1.6em;
+  padding: 0.85em 0.6em 0.95em 1.35em;
+  background: linear-gradient(90deg, var(--k-gold-wash) 0%, rgba(252, 193, 55, 0.04) 60%, rgba(252, 193, 55, 0) 100%);
+}
+
+.brief-goal::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0.3em;
+  background: var(--k-gold);
+  clip-path: polygon(0 0.3em, 100% 0, 100% calc(100% - 0.3em), 0 100%);
+}
+
+.brief-goal p {
+  margin: 0;
+}
+
+.brief-goal-text {
+  margin-top: 0.45em !important;
+  font-size: 1.06em;
+  font-weight: 400;
+  line-height: 1.42;
+  color: var(--k-bone);
+}
+
+/* ------------------------------------------------------------------ the notes */
+
+.brief-notes {
+  grid-area: notes;
+  padding-top: 0.3em;
+}
+
+.brief-head {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin: 0 0 0.3em;
+}
+
+.brief-head::after {
+  content: "";
+  flex: 1;
+  height: var(--k-hair);
+  background: var(--k-rule);
+}
+
+.brief-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brief-note {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr);
+  align-items: baseline;
+  padding: 0.82em 0;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  animation: brief-note-in 520ms var(--k-ease) both;
+  animation-delay: calc(160ms + var(--i, 0) * 70ms);
+}
+
+.brief-note:last-child {
+  border-bottom: 0;
+}
+
+.brief-index {
+  color: var(--k-gold);
+  letter-spacing: 0.14em;
+}
+
+.brief-text {
+  margin: 0;
+  font-size: 0.94em;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: var(--k-bone-soft);
+}
+
+/* A note's keys lead its line, as caps. */
+.brief-keys {
+  display: inline-flex;
+  gap: 0.3em;
+  margin-right: 0.6em;
+  vertical-align: 0.08em;
+}
+
+.brief-keys .k-key {
+  min-width: 2.2em;
+  height: 2.2em;
+  margin: 0;
+  border-color: var(--k-bone-soft);
+  font-size: 0.66em;
+  color: var(--k-bone);
+}
+
+/* ------------------------------------------------------------------ the foot */
+
+.brief-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.8em;
+  padding: 1.05em 0 1.25em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.brief-again {
+  margin-left: 0;
+}
+
+@keyframes brief-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.1em) scale(0.985);
+  }
+}
+
+@keyframes brief-note-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.9em);
+  }
+}

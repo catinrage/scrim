@@ -48,6 +48,7 @@
 @import "./ui/css/viewer.css";
 @import "./ui/css/replays.css";
 @import "./ui/css/chat.css";
+@import "./ui/css/mode-brief.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

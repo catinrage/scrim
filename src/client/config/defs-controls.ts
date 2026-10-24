@@ -61,6 +61,7 @@ const ROWS: Readonly<Record<BindableAction, BindRow>> = {
   engine: { group: "Other", label: "Engine", help: "A driver's: the engine on and off. Off, it rolls to a stop; W starts it too. (F at the wheel: the lights.)" },
   respawn: { group: "Other", label: "Respawn", help: "Back in at once when down; a driver's handbrake." },
   panel: { group: "Other", label: "Sandbox panel", help: "The sandbox's tools, where a match allows them." },
+  brief: { group: "Other", label: "Game guide", help: "What the game in play is, how it is won and how to play it. It also shows the first time you play each game." },
   spectateNext: { group: "Spectating", label: "Next player", help: "Down: watch the next player the match lets you." },
   spectatePrev: { group: "Spectating", label: "Previous player", help: "Down: watch the one before." },
   spectateMode: { group: "Spectating", label: "Free camera", help: "Down: leave the players for a camera of your own, and back (where the match allows one)." },

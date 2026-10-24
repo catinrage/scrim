@@ -68,7 +68,7 @@ const MARKUP = /* html */ `
     <p class="respawn-skip" data-ui="respawn-skip"><kbd class="kbd-wide">Space</kbd> respawn now</p>
   </section>
   <p class="hud-keys" data-ui="keys" aria-hidden="true">
-    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>Z</kbd> ping <span data-ui="keys-sandbox"><kbd>F1</kbd> sandbox </span><kbd>Esc</kbd> menu
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>Shift</kbd> walk <kbd>C</kbd> crouch <kbd>R</kbd> reload <kbd>Tab</kbd> score <kbd>Z</kbd> ping <span data-ui="keys-sandbox"><kbd>F1</kbd> sandbox </span><span data-ui="keys-brief" hidden><kbd>F2</kbd> guide </span><kbd>Esc</kbd> menu
   </p>
 </div>`;
 
@@ -192,6 +192,12 @@ export class HudView {
   /** The sandbox's panel is the player's to open (false: a guest of a server — its key is not on the reminder). */
   set sandboxKey(on: boolean) {
     const key = this.root.querySelector<HTMLElement>('[data-ui="keys-sandbox"]');
+    if (key && key.hidden === on) key.hidden = !on;
+  }
+
+  /** The game in play has a brief to show again (ui/mode-brief.ts): its key is on the reminder. */
+  set briefKey(on: boolean) {
+    const key = this.root.querySelector<HTMLElement>('[data-ui="keys-brief"]');
     if (key && key.hidden === on) key.hidden = !on;
   }
 

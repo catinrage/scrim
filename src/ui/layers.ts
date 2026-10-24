@@ -10,10 +10,14 @@
  * world goes on behind it, Esc pauses over it, and B leaves it where it is —
  * it goes when play does. `team` is the team menu (ui/team-menu.ts: CS's M —
  * its own key, or the pause menu's Team): its key opens and shuts it over play
- * and over the results; it holds the clock as the pause menu does.
+ * and over the results; it holds the clock as the pause menu does. `brief` is
+ * the game's brief (ui/mode-brief.ts: what the game is, how it is won, how to
+ * play it — up by itself the first time a game is played, and by its key, F2):
+ * its key opens and shuts it over play and over the results, Esc and B shut
+ * it; it holds the clock too.
  */
-export type Layer = "none" | "pause" | "settings" | "panel" | "pick" | "results" | "team";
-export type LayerKey = "pause" | "panel" | "back" | "team";
+export type Layer = "none" | "pause" | "settings" | "panel" | "pick" | "results" | "team" | "brief";
+export type LayerKey = "pause" | "panel" | "back" | "team" | "brief";
 
 export function nextLayer(layer: Layer, key: LayerKey): Layer {
   switch (key) {
@@ -25,11 +29,13 @@ export function nextLayer(layer: Layer, key: LayerKey): Layer {
       return layer === "settings" ? "pause" : layer === "results" ? "results" : "none";
     case "team":
       return layer === "team" ? "none" : layer === "none" || layer === "results" ? "team" : layer;
+    case "brief":
+      return layer === "brief" ? "none" : layer === "none" || layer === "results" ? "brief" : layer;
   }
 }
 
-/** The sim clock stops (pause menu and its settings, the team menu). */
-export const isPausedLayer = (layer: Layer): boolean => layer === "pause" || layer === "settings" || layer === "team";
+/** The sim clock stops (pause menu and its settings, the team menu, the game's brief). */
+export const isPausedLayer = (layer: Layer): boolean => layer === "pause" || layer === "settings" || layer === "team" || layer === "brief";
 
 /** The player's input turns into commands only with no layer up. */
 export const controlsOn = (layer: Layer): boolean => layer === "none";
