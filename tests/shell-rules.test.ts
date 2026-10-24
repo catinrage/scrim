@@ -57,7 +57,7 @@ describe("a setup's Rules", () => {
   test("each game's own: Strike's round, its short match's seven rounds; competitive Strike lifts no fog", () => {
     const strike = game("strike");
     const s = step(defaultSetup(strike), strike, "rules");
-    expect([row(s, strike, "rule:roundsToWin")?.value, row(s, strike, "rule:freezeTime")?.value, row(s, strike, "rule:startMoney")?.value]).toEqual(["13", "15 sec", "$800"]);
+    expect([row(s, strike, "rule:roundsToWin")?.value, row(s, strike, "rule:freezeTime")?.value, row(s, strike, "rule:startMoney")?.value]).toEqual(["13", "5 sec", "$800"]);
     expect(row(s, strike, "rule:fogOfWar")).toBeUndefined();
     const short = step(s, strike, "variant");
     expect(row(short, strike, "rule:roundsToWin")?.value).toBe("7");
@@ -126,14 +126,14 @@ describe("Host a game's Rules", () => {
     expect(hostRows(draft, strike).find((r) => r.field === "rule:fogOfWar")).toBeUndefined();
     for (const field of ["rule:friendlyFire", "rule:freezeTime"]) draft = adjustHost(draft, field as never, 1, undefined, strike);
     const competitive = hostSetup(draft, "Ada", strike).setup!;
-    expect([competitive.mode, competitive.rules]).toEqual(["strike", { "friendly-fire": true, "freeze-time": 20 }]);
+    expect([competitive.mode, competitive.rules]).toEqual(["strike", { "friendly-fire": true, "freeze-time": 7 }]);
     const { config, errors } = configOf(undefined, parseArgs(hostArgs(competitive)).values);
     expect(errors).toEqual([]);
-    expect([config.mode, config.rules.friendlyFire, config.modeOptions.freezeTime]).toEqual(["strike", true, 20]);
+    expect([config.mode, config.rules.friendlyFire, config.modeOptions.freezeTime]).toEqual(["strike", true, 7]);
     // The short match: its 7 rounds are its own (the Match row's limit), not a rule changed.
     const short = adjustHost(draft, "variant", 1, undefined, strike);
     expect(hostRows(short, strike).find((r) => r.field === "rule:roundsToWin")).toMatchObject({ value: "7", note: "" });
-    expect(hostSetup(short, "Ada", strike).setup).toMatchObject({ mode: "strike", limit: 7, rules: { "friendly-fire": true, "freeze-time": 20 } });
+    expect(hostSetup(short, "Ada", strike).setup).toMatchObject({ mode: "strike", limit: 7, rules: { "friendly-fire": true, "freeze-time": 7 } });
     // Practice: a mode of its own, which lifts the fog where the host says so.
     const practice = adjustHost(adjustHost(short, "variant", 1, undefined, strike), "rule:fogOfWar", 1, undefined, strike);
     const made = hostSetup(practice, "Ada", strike).setup!;
