@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
 import { optionsFromQuery } from "../src/client/url-options";
-import { BEACON_MODES, CTF_MODES, DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits, NIGHT_MODES, STRIKE_MODES } from "../src/maps";
+import { BEACON_MODES, CTF_MODES, DEFAULT_MAP_ID, FIGHT_MODES, mapById, mapForMode, MAPS, mapSuits, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "../src/maps";
 import { DEPOT } from "../src/maps/depot";
 import { DUST_VALLEY } from "../src/maps/dust-valley";
 import { DUST_YARD } from "../src/maps/dust-yard";
@@ -28,7 +28,8 @@ describe("the modes a map suits", () => {
     expect(DEPOT.modes).toEqual(["heist", ...NIGHT_MODES]);
     // (The yard is Strike's stand-in too, until its own map lands: it marks out what a round needs.)
     // (And Beacon's, Nightfall's and Capture the Flag's: each marks out what its game asks of a map.)
-    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES]);
+    // (And the Tutorial's: its course is laid out on the yard.)
+    expect(DUST_YARD.modes).toEqual([...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES, ...TUTORIAL_MODES]);
     // (Written by the map builder: its meta's modes are the def's.)
     expect(DUST_VALLEY.modes).toEqual([...FIGHT_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES]);
     expect(FIGHT_MODES).not.toContain("heist");
