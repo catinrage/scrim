@@ -88,7 +88,9 @@ export type Action =
   // appended (a vehicle's engine, sim/vehicles/switches.ts): at the wheel, the engine on and off
   | "engine"
   // appended (hands up: sim/hands-up.ts)
-  | "handsUp";
+  | "handsUp"
+  // appended (a game's brief, ui/mode-brief.ts): what the game in play is, how it is won, how to play it
+  | "brief";
 
 /**
  * Keyboard codes → actions, as the defaults have them (core/bindings.ts DEFAULT_BINDINGS and what is fixed). The mouse

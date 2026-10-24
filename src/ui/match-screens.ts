@@ -2,15 +2,16 @@
  * The kit's screens over a match (docs/plan/milestones/shell.md SH.4, SH.6):
  * the pause menu (ui/pause), the settings page (ui/settings), the team menu
  * (ui/team-menu.ts: a side, or spectate — the pause menu's Team, or its own
- * key) and the way on from a match's end (ui/results.ts, on the mode's
- * banner: ui/mode-hud.ts).
+ * key), the game's brief (ui/mode-brief.ts: its own key, or by itself the
+ * first time a game is played) and the way on from a match's end
+ * (ui/results.ts, on the mode's banner: ui/mode-hud.ts).
  * Each keeps its focus in a model; one set of devices (ui/kit/nav.ts
  * `NavDevices`) gives them the keyboard's and the gamepad's actions while one
  * of them is up — heard before the game's own input, so a menu's key is never
  * also the game's. Their sounds play on the page's audio engine, on its
  * interface bus: heard while the match — and its sound — is paused.
  *
- * Behind the pause menu and a result at the centre the frame is held: out of
+ * Behind the pause menu, the team menu, the brief and a result at the centre the frame is held: out of
  * focus and dimmed by the post chain itself (`hold`: PostParams.hold), eased
  * on real time — and the HUD, which is drawn over the frame, steps back. Not
  * behind the settings, where a change is to be seen.
@@ -31,7 +32,9 @@ import type { InputSource } from "../core/input";
 import { modeById } from "../sim/teams/modes";
 import { NavDevices, type NavAction, type NavDevice } from "./kit/nav";
 import { UiSounds } from "./kit/sounds";
-import type { Layer } from "./layers";
+import { nextLayer, type Layer } from "./layers";
+import { MatchBriefs } from "./brief-gate";
+import { BriefScreen } from "./mode-brief";
 import type { ModeHudView } from "./mode-hud";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEntry, type PauseEntryId, type PauseState } from "./pause/model";
 import { copyText } from "./pause/hosting";
@@ -49,7 +52,7 @@ import { TeamMenu } from "./team-menu";
  */
 const HOLD = { held: 1, rate: 9 } as const;
 /** The layers that are the kit's screens: their focus is a model's, their devices `NavDevices`. */
-const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results", "team"]);
+const KIT_LAYERS: ReadonlySet<Layer> = new Set(["pause", "settings", "results", "team", "brief"]);
 
 /** Is `layer` one of the kit's screens? */
 export const isKitLayer = (layer: Layer): boolean => KIT_LAYERS.has(layer);
@@ -87,6 +90,9 @@ export class MatchScreens {
   private readonly team: TeamMenu | null;
   /** The layer the team menu was opened from: its way back (the pause menu, or the match). */
   private teamFrom: Layer = "none";
+  /** The game's brief: its screen (its devices are these), and which it is, when it comes up and its key. */
+  private readonly brief: BriefScreen;
+  readonly briefs: MatchBriefs;
   /** The way on from the match's end: which of its options has the focus (this match's, kept through a pause). */
   private results: ResultsState = initialResults();
   /**
@@ -122,6 +128,17 @@ export class MatchScreens {
           sound: (sound) => this.sounds.play(sound),
         })
       : null;
+    this.brief = new BriefScreen(root, { close: () => host.setLayer("none"), sound: (sound) => this.sounds.play(sound) });
+    this.briefs = new MatchBriefs(ctx.watch ? null : ctx.sim.state.mode.id, o, {
+      screen: this.brief,
+      bindings: () => o.profile.bindings(),
+      layer: () => host.layer(),
+      toggle: () => {
+        const next = nextLayer(host.layer(), "brief");
+        this.opening(next);
+        host.setLayer(next);
+      },
+    });
     // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
     const hosted = session?.hosting ?? null;
     this.addresses = hosted ? giveAddresses(hosted) : [];
@@ -189,6 +206,8 @@ export class MatchScreens {
       this.team?.setDevice(this.nav.device);
       if (before !== "team") this.team?.show();
     } else this.team?.hide();
+    if (layer === "brief") this.brief.setDevice(this.nav.device);
+    else this.brief.hide();
     if (layer === "results" && before !== "results") this.offer();
     this.o.mode.showActions(layer === "results");
     // (Back from the pause menu the way on is where it was left.)
@@ -197,6 +216,8 @@ export class MatchScreens {
 
   /** Once a frame: the devices (the keyboard's actions come as they are pressed; a gamepad's here), and the hold's easing on real time. */
   update(input: Pick<InputSource, "pressed">, realDt: number): void {
+    // The game's brief: its key, or by itself the first time the game is played, once the match is on screen.
+    this.briefs.update(input.pressed("brief"), this.ctx.host?.screen === "playing", realDt);
     this.nav.update(input, realDt);
     this.settings?.update();
     this.team?.update();
@@ -223,12 +244,14 @@ export class MatchScreens {
     else if (layer === "settings") this.settings?.act(action);
     else if (layer === "results") this.resultsAct({ type: "nav", action });
     else if (layer === "team") this.team?.act(action);
+    else if (layer === "brief") this.brief.act(action);
   }
 
   private setDevice(device: NavDevice): void {
     this.pauseView.setDevice(device);
     this.settings?.setDevice(device);
     this.team?.setDevice(device);
+    this.brief.setDevice(device);
   }
 
   private pauseAct(action: PauseAction): void {
@@ -333,9 +356,9 @@ export class MatchScreens {
     });
   }
 
-  /** How far the frame is held behind `layer`: behind the pause menu, the team menu and a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
+  /** How far the frame is held behind `layer`: behind the pause menu, the team menu, the brief and a result at the centre; not behind a result that is a caption under the scene — nor behind the settings, where a change is to be seen. */
   private holdFor(layer: Layer): number {
-    if (layer === "pause" || layer === "team") return HOLD.held;
+    if (layer === "pause" || layer === "team" || layer === "brief") return HOLD.held;
     return layer === "results" && !this.o.mode.caption ? HOLD.held : 0;
   }
 

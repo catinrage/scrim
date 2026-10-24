@@ -103,7 +103,6 @@ const SCREEN_MARGIN = 60;
 /** No body to outline (the hitboxes are off). */
 const NO_BODIES: DebugFrame["bodies"] = [];
 
-
 export class GameUi {
   private readonly groundTip: GroundItemTooltip;
   readonly hud: HudView;
@@ -251,6 +250,7 @@ export class GameUi {
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
     this.handle = new PanelHandle(root, this.hud, () => this.key("panel"));
+    this.hud.briefKey = this.screens.briefs.has;
     // The keys the HUD prints follow the bindings (ui/key-labels.ts): now, and as the player rebinds one.
     this.printKeys();
     this.offKeys = this.profile.on((def) => {
@@ -288,8 +288,8 @@ export class GameUi {
     this.panel.show(layer === "panel");
     this.picker.show(layer === "pick");
     this.root.classList.toggle("has-panel", layer === "panel");
-    // Under the pause menu, its settings and the team menu the HUD steps back: the frame is the world's alone (css/pause.css).
-    this.root.classList.toggle("has-screen", layer === "pause" || layer === "settings" || layer === "team");
+    // Under the pause menu, its settings, the team menu and the game's brief the HUD steps back: the frame is the world's alone (css/pause.css).
+    this.root.classList.toggle("has-screen", layer === "pause" || layer === "settings" || layer === "team" || layer === "brief");
     document.body.classList.toggle("ui-cursor", layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
     ctx.setControlsEnabled(false);

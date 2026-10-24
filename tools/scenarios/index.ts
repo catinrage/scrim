@@ -72,6 +72,7 @@ import { SAP_TAKEDOWN_SCENARIOS } from "./sap-takedown";
 import { HEIST_TAKE_SCENARIOS } from "./heist-take";
 import { HEIST_CHASE_SCENARIOS } from "./heist-chase";
 import { HEIST_SHUFFLE_SCENARIOS } from "./heist-shuffle";
+import { MODE_BRIEF_SCENARIOS } from "./mode-brief";
 import { ARCANA_ELEMENTS_SCENARIOS } from "./arcana-elements";
 import { ARCANA_LIGHT_SCENARIOS } from "./arcana-light";
 import { ARCANA_SOUND_SCENARIOS } from "./arcana-sound";
@@ -188,6 +189,8 @@ ALL.push(HEIST_CHASE_SCENARIOS);
 ALL.push(HEIST_SHUFFLE_SCENARIOS);
 // appended (keys bound to console lines: tools/scenarios/console-binds.ts)
 ALL.push(CONSOLE_BINDS_SCENARIOS);
+// appended (a game's brief, opened by its key: tools/scenarios/mode-brief.ts)
+ALL.push(MODE_BRIEF_SCENARIOS);
 
 function merge(): Scenarios {
   const out: Record<string, Scenarios[string]> = {};

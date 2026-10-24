@@ -157,17 +157,17 @@ describe("the key caps on the page", () => {
     const hud = new HudView(dom.document.createElement("div") as unknown as HTMLElement);
     const root = hud.root as unknown as FakeElement;
     const reminder = (): string[] => texts(root.querySelector('[data-ui="keys"]') as unknown as FakeElement);
-    expect(reminder()).toEqual(["W", "A", "S", "D", "Shift", "C", "R", "Tab", "Z", "F1", "Esc"]);
+    expect(reminder()).toEqual(["W", "A", "S", "D", "Shift", "C", "R", "Tab", "Z", "F1", "F2", "Esc"]);
     const host = new SettingsHost(new SettingsStore(null));
     host.set(bindId("crouch"), "ControlLeft Pad11");
     host.set(bindId("up"), "KeyI ArrowUp");
     hud.setKeyLabels(keyLabels(host.bindings()));
-    expect(reminder()).toEqual(["I", "A", "S", "D", "Shift", "Ctrl", "R", "Tab", "Z", "F1", "Esc"]);
+    expect(reminder()).toEqual(["I", "A", "S", "D", "Shift", "Ctrl", "R", "Tab", "Z", "F1", "F2", "Esc"]);
     // The stance's cap and the respawn's are the same actions' keys.
     expect((root.querySelector('[data-ui="stance"] kbd') as unknown as FakeElement).textContent).toBe("Ctrl");
     host.reset(bindId("crouch"));
     host.reset(bindId("up"));
     hud.setKeyLabels(keyLabels(host.bindings()));
-    expect(reminder()).toEqual(["W", "A", "S", "D", "Shift", "C", "R", "Tab", "Z", "F1", "Esc"]);
+    expect(reminder()).toEqual(["W", "A", "S", "D", "Shift", "C", "R", "Tab", "Z", "F1", "F2", "Esc"]);
   });
 });
