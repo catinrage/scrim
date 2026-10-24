@@ -108,6 +108,19 @@ describe("walking the course", () => {
     expect(lessonId(sim)).toBe("yard-range");
   });
 
+  test("ammunition runs out, as in a match: shots empty the magazine, and a reload fills it again", () => {
+    const { sim, me } = tutorial();
+    expect(sim.rules.infiniteAmmo).toBe(false);
+    const gun = (): { mag: number; reserve: number } => me.items.find((i) => i.def === "carbine")! as unknown as { mag: number; reserve: number };
+    const [full, spare] = [gun().mag, gun().reserve];
+    for (let i = 0; i < ticks(1); i++) play(sim, me, 1, { aimAngle: Math.PI / 2, aimDist: 6, buttons: i % 2 === 0 ? BUTTON.Fire : 0 });
+    expect(gun().mag).toBeLessThan(full);
+    play(sim, me, 2, { buttons: BUTTON.Reload });
+    play(sim, me, ticks(4));
+    expect(gun().mag).toBe(full);
+    expect(gun().reserve).toBeLessThan(spare);
+  });
+
   test("the range: the firing line, three targets down, a reload — and the rifle laid out as its lesson begins", () => {
     const { sim, me } = tutorial();
     skipTo(sim, me, "yard-range");
@@ -156,8 +169,8 @@ describe("walking the course", () => {
     play(sim, me, ticks(0.5), { aimAngle: 0, aimDist: 4, buttons: BUTTON.Fire });
     play(sim, me, ticks(3), { aimAngle: 0, aimDist: 4 });
     expect(lessonId(sim)).toBe("yard-smoke");
-    // Key 4 again: the next on the belt — the flash, then the smoke.
-    for (let i = 0; i < 2; i++) {
+    // Key 4 again goes on along the belt to the smoke (what is in hand after a throw depends on what is left of it).
+    for (let i = 0; i < 3 && me.items.find((it) => it.uid === me.hand)?.def !== "smoke"; i++) {
       play(sim, me, 1, { slot: 3 });
       play(sim, me, ticks(0.6));
     }
