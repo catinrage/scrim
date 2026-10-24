@@ -79,6 +79,7 @@ import { keyLabels, relabelKeys } from "./key-labels";
 import { Radar } from "./radar";
 import { absentRows, RadarContacts, radarLineClear } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
+import { PanelHandle } from "./cheats-tab";
 import { ViewerBar } from "./viewer/bar";
 import { Scoreboard } from "./scoreboard";
 import { RAY_LIFE, type UiEvents } from "./ui-events";
@@ -143,6 +144,7 @@ export class GameUi {
   private saidSeen = 0;
   private saidBy: unknown = null;
   readonly panel: SandboxPanel;
+  private readonly handle: PanelHandle;
   /** Take control's picker over the world (ui/take-control.ts: the `pick` layer). */
   readonly picker: ControlPicker;
   /** The channel dial (P7d: a bandage wrapped, a crate put down, a mask pulled on …), the status row, the worn kit. */
@@ -248,8 +250,7 @@ export class GameUi {
     document.body.classList.toggle("ui-watching", this.viewer !== null);
     window.addEventListener("keydown", this.onKey);
     if (!manual) window.addEventListener("blur", this.onBlur);
-    // (A guest of a server has no sandbox panel: its key is not on the reminder.)
-    if (ctx.guest) this.hud.sandboxKey = false;
+    this.handle = new PanelHandle(root, this.hud, () => this.key("panel"));
     // The keys the HUD prints follow the bindings (ui/key-labels.ts): now, and as the player rebinds one.
     this.printKeys();
     this.offKeys = this.profile.on((def) => {
@@ -304,7 +305,7 @@ export class GameUi {
     if (input.pressed("pause")) this.key("pause");
     // (The sandbox's panel is its match's operator's — a guest of a server has none to open — and no part of a mode
     // without the sandbox's tools: docs/plan D22.)
-    if (input.pressed("panel") && !ctx.guest && !this.viewer && toolsOn(ctx.sim.state)) this.key("panel");
+    if (this.handle.update(!ctx.guest && !this.viewer && toolsOn(ctx.sim.state), this.layer) && input.pressed("panel")) this.key("panel");
     // The team menu (CS's M): where the player may ask its server to be elsewhere — not in a replay.
     if (input.pressed("teamMenu") && ctx.team && !this.viewer) this.key("team");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
