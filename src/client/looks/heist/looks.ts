@@ -67,6 +67,10 @@ export interface LootLook {
 
 export const LOOT_LOOKS: Readonly<Record<string, LootLook>> = {
   "loot-bag": { model: "loot-bag", scale: 1.2, lie: 0.5, shadow: 0.7 },
+  // appended (the loot about the depot: client/looks/heist/loot-models.ts)
+  "cash-box": { model: "cash-box", scale: 1.35, lie: 0.3, shadow: 0.65 },
+  "jewel-case": { model: "jewel-case", scale: 1.4, lie: -0.4, shadow: 0.6 },
+  "gold-crate": { model: "gold-crate", scale: 1.1, lie: 0.15, shadow: 0.8 },
 };
 
 /** How a safe is drawn (client/renderers/safe.ts), by its definition's id (SAFES). */

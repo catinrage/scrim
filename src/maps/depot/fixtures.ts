@@ -32,7 +32,7 @@
  * view holds a handful, and the guards' flashlights have room.
  */
 import type { MapBuilder } from "../builder";
-import { BLOCKS, DEPOT_SPOTS, DOORS, type Circuit, type DoorName, type DoorPlan } from "./layout";
+import { BLOCKS, DEPOT_SPOTS, DOORS, LOOT_SPOTS, type Circuit, type DoorName, type DoorPlan } from "./layout";
 
 const EAST = 0;
 const SOUTH = Math.PI / 2;
@@ -103,8 +103,9 @@ export function switches(b: MapBuilder): void {
   b.entity("switch", DEPOT_SPOTS.fuseBox.x, DEPOT_SPOTS.fuseBox.y, NORTH, { def: "fuse-box" });
 }
 
-/** The safe, its door toward the room; the way out, in the lot. */
+/** The safe, its door toward the room; the way out, in the lot; the loot lying about (layout.ts LOOT_SPOTS). */
 export function objectives(b: MapBuilder): void {
   b.entity("safe", DEPOT_SPOTS.safe.x, DEPOT_SPOTS.safe.y, WEST);
   b.entity("extraction", DEPOT_SPOTS.wayOut.x, DEPOT_SPOTS.wayOut.y, 0, { radius: DEPOT_SPOTS.wayOut.radius });
+  for (const l of LOOT_SPOTS) b.entity("loot", l.x, l.y, l.angle, { def: l.def });
 }

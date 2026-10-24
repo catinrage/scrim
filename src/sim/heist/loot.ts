@@ -16,7 +16,9 @@
  *   it wears one of the definition's `dropsOn` statuses (`cuffed`). It lies
  *   at his feet.
  *
- * A `heist` event says each change: "loot" (taken up), "lootDropped" (why).
+ * - **Secured**: carried into a way out, it is gone and counted (`secureLoot`, the mode's score.ts).
+ *
+ * A `heist` event says each change: "loot" (taken up), "lootDropped" (why), "secured".
  * A mode asks who carries one (`carriedBy`) and counts those lifted (`taken`).
  */
 import * as smath from "../../core/smath";
@@ -174,6 +176,20 @@ export function dropLoot(ctx: SimContext, e: LootEntity, reason: string): void {
     endStatus(ctx, s, def.burden, "dropped");
   }
   announce(ctx, "lootDropped", { by, entityId: e.id, x: e.x, y: e.y, value: def.value, note: reason });
+}
+
+/**
+ * Bag `e`, carried into a way out by its carrier, is secured: it is gone from the world, his burden with it, and what
+ * it is worth is the thieves' (`money`). Emits `heist` "secured". Returns what it was worth ($).
+ */
+export function secureLoot(ctx: SimContext, e: LootEntity): number {
+  const def = lootDef(e);
+  const s = e.carrier >= 0 ? ctx.world.soldier(e.carrier) : undefined;
+  if (s) endStatus(ctx, s, def.burden, "secured");
+  announce(ctx, "secured", { by: e.carrier, entityId: e.id, x: e.x, y: e.y, value: def.money ?? 0, note: def.id });
+  e.carrier = -1;
+  ctx.world.remove(e, "secured");
+  return def.money ?? 0;
 }
 
 /** One tick of a bag: carried, it rides with its carrier — who may put it down, be made to, or be heard under it. */

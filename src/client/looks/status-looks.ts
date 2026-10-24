@@ -259,6 +259,9 @@ export const STATUS_LOOK_DEFS: readonly StatusLook[] = [
   { id: "concussed", icon: "status-dazed", label: "Stunned", color: "#e0c96c", hud: true, body: { kind: "wobble", amount: 0.13 } },
   // appended (Heist's takedowns: a sap's blow, content/sap.ts) Out cold: slumped on its knees where it went down, swaying.
   { id: "out", icon: "status-out", label: "Out cold", color: "#b7a6e8", hud: true, body: { kind: "wobble", amount: 0.06 } },
+  // appended (Heist: the loot about the depot) A light piece, and a heavy one: the body bends as much as it weighs.
+  { id: "laden-light", icon: "status-laden", label: "Carrying loot", color: "#e8c56a", hud: true, body: { kind: "burden", weight: 0.45 } },
+  { id: "laden-heavy", icon: "status-laden", label: "Heavy loot", color: "#f0a64a", hud: true, body: { kind: "burden", weight: 1 } },
 ];
 
 /** Every status's look, by the status's id (a status without one shows nothing of its own). */

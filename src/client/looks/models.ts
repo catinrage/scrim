@@ -45,6 +45,7 @@ import { DUTY_FLASHLIGHT_MODELS, FLASHLIGHT_MODELS, POWER_TORCH_MODELS } from ".
 import { BATON_MATERIALS, BATON_MODELS } from "./melee/baton";
 import { HAMMER_MODEL } from "./melee/hammer";
 import { SAP_MODELS } from "./heist/sap";
+import { LOOT_MODELS } from "./heist/loot-models";
 import { GARAND_MODELS } from "./arsenal/garand-model";
 import { BEACON_MATERIALS, BEACON_MODELS } from "./beacon/models";
 import { NIGHTFALL_MATERIALS, NIGHTFALL_MODELS } from "./nightfall/claws";
@@ -127,6 +128,8 @@ MATERIALS.add(...ESCORT_MATERIALS);
 MODELS.add(HAMMER_MODEL);
 // appended (Heist's takedowns: the thief's sap, client/looks/heist/sap.ts)
 MODELS.add(...SAP_MODELS);
+// appended (Heist: the loot about the depot, client/looks/heist/loot-models.ts)
+MODELS.add(...LOOT_MODELS);
 
 /** The atlas row of model `id` (row 0 is "none"). */
 export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;

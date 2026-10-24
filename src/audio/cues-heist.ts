@@ -2,7 +2,7 @@
  * Heist heard (docs/plan M14; the handler table is audio/cues.ts): what the heist's own events sound like.
  *
  * - `heist` — the alarm raised: a sharp sting, in the head (the siren is a loop: audio/siren.ts); its clock run out:
- *   two soft notes. A safe opened: its bolts, then its door. Loot taken up, put down. A thief cuffed: the first
+ *   two soft notes. A safe opened: its bolts, then its door. Loot taken up, put down, set down for good in a way out. A thief cuffed: the first
  *   bracelet as the guard starts, the second and the lock as he is caught. A guard taken down: the sap's thud. The end: the win's notes or the loss's,
  *   by the side the local player is on.
  * - `alert` — a guard's alert changed: his handset is heard where he stands (a sound in the world, as his step is);
@@ -52,6 +52,10 @@ export function heistCues(e: SimEventMap["heist"], w: CueWorld, out: Cue[]): voi
     case "lootDropped":
       // (Its note says why it was put down; what it is, the thing itself says.)
       if (LOOT_SOUNDS[w.defOf?.(e.entityId) ?? ""]) out.push(cue("loot", e.x, e.y, { variant: "drop", surface: w.floorSurface(e.x, e.y), local: mine, source: e.by }));
+      return;
+    case "secured":
+      // Loot carried out: set down in the way out, for good.
+      if (LOOT_SOUNDS[e.note]) out.push(cue("loot", e.x, e.y, { variant: "drop", surface: w.floorSurface(e.x, e.y), local: mine, source: e.by }));
       return;
     case "cuffing":
       out.push(cue("cuffs", e.x, e.y, { z: 0.6, variant: "ratchet", local: mine, source: e.by }));

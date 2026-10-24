@@ -56,7 +56,7 @@ import type { SwitchDef } from "../lamps/types";
 import { SWITCH_DEFS } from "./switches";
 import type { DoorDef } from "../doors/types";
 import { DOOR_DEFS } from "./doors";
-import { HEIST_ITEMS, LOOT_DEFS, SAFE_DEFS } from "./heist";
+import { HEIST_ITEMS, LOOT_BURDENS, LOOT_DEFS, SAFE_DEFS } from "./heist";
 import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
 import type { GuardDef } from "../guards/types";
@@ -268,6 +268,8 @@ STATUSES.add(CONCUSSED);
 // appended (Heist's takedowns, content/sap.ts): the thief's sap, and out cold
 ITEMS.add(SAP);
 STATUSES.add(KNOCKED_OUT);
+// appended (Heist: loot all over the depot, content/heist.ts): what the lighter and the heavier loot weigh
+STATUSES.add(...LOOT_BURDENS);
 // appended (Shardfall, examples/shardfall/: the heroes' bodies)
 ACTORS.add(...HERO_ACTORS);
 

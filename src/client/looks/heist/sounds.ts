@@ -21,7 +21,7 @@ export const SAFE_SOUNDS: Readonly<Record<string, SafeSound>> = {
 
 /** How loot sounds, by its definition's id (LOOTS): taken up, put down, and riding on a running back (its `noise`). */
 export interface LootSound {
-  /** What it is made of: a canvas bag of bundles and coin. */
+  /** What it is made of: a canvas bag of bundles and coin (a box, a case and a crate are heard as one, for now). */
   readonly kind: "bag";
   /** How loud it jangles on a running back, against being heaved up (1). */
   readonly jangle: number;
@@ -29,6 +29,10 @@ export interface LootSound {
 
 export const LOOT_SOUNDS: Readonly<Record<string, LootSound>> = {
   "loot-bag": { kind: "bag", jangle: 0.7 },
+  // appended (the loot about the depot): coins in a box, a case's trinkets, a crate's bars knocking
+  "cash-box": { kind: "bag", jangle: 0.45 },
+  "jewel-case": { kind: "bag", jangle: 0.3 },
+  "gold-crate": { kind: "bag", jangle: 1 },
 };
 
 /**

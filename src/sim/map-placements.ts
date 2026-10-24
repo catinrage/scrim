@@ -144,6 +144,9 @@ export const PLACEMENT_KINDS = {
   // appended (the quad: sim/content/vehicles.ts)
   /** A quad bike (an ATV): its hull's footprint. */
   quad: vehicle(2.1, 1.2, false),
+  // appended (Heist: loot all over the level — sim/teams/mode-heist.ts places it as the heist starts; in another mode it is nothing)
+  /** A piece of loot lying there (the heist's): `params.def` its definition (LOOTS: "cash-box", "gold-crate" …). */
+  loot: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

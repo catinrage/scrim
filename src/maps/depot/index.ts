@@ -22,7 +22,7 @@ import { DEPOT_SIZE } from "./layout";
 import { guards } from "./routes";
 import { cover, perimeter, plants, surfaces, surroundings } from "./yard";
 
-export { BLOCKS, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, FENCE, GATE, ROOMS } from "./layout";
+export { BLOCKS, CIRCUITS, DEPOT_SIZE, DEPOT_SPOTS, DOORS, doorSpot, FENCE, GATE, LOOT_SPOTS, ROOMS } from "./layout";
 export type { Circuit, DoorName, DoorPlan } from "./layout";
 export { POSTS, ROUTES } from "./routes";
 

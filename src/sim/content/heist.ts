@@ -18,6 +18,7 @@
  *
  * APPEND-ONLY, like every content list.
  */
+import type { StatusDef } from "../damage/types";
 import type { LootDef, SafeDef } from "../heist/types";
 import type { LoadoutEntry } from "../items/inventory";
 import type { ItemDef } from "../items/types";
@@ -93,10 +94,25 @@ export const HEIST_ITEMS: readonly ItemDef[] = [LOCKPICK, KEYS, CUFFS];
  * alone 9 m: 1.6 times as far) every 1.2 s — a ring of noise at a time on the HUD, not one at every step —, and cuffs
  * make it let go. One bag, one point.
  */
-export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1 };
+export const LOOT_BAG: LootDef = { id: "loot-bag", name: "Loot", burden: "laden", noise: 14.4, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1, money: 20000 };
+
+/**
+ * Appended (Heist: loot all over the depot, the owner 2026-10-24 — the mode places them where the map's `loot`
+ * placements say): a petty-cash box, light and quiet ($2,500, `laden-light`: 90 % speed); a jeweller's case, the same
+ * but worth more ($6,000); a crate of gold, heavy and loud ($12,000, `laden-heavy`: 55 % speed, heard 18 m off running).
+ */
+export const CASH_BOX: LootDef = { id: "cash-box", name: "Cash box", burden: "laden-light", noise: 0, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1, money: 2500 };
+export const JEWEL_CASE: LootDef = { id: "jewel-case", name: "Jewel case", burden: "laden-light", noise: 0, noiseGap: 1.2, dropsOn: ["cuffed"], value: 1, money: 6000 };
+export const GOLD_CRATE: LootDef = { id: "gold-crate", name: "Gold crate", burden: "laden-heavy", noise: 18, noiseGap: 0.9, dropsOn: ["cuffed"], value: 1, money: 12000 };
 
 /** Every kind of loot, in the registry's order. */
-export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG];
+export const LOOT_DEFS: readonly LootDef[] = [LOOT_BAG, CASH_BOX, JEWEL_CASE, GOLD_CRATE];
+
+/** What the lighter and the heavier loot weigh on their carrier: 90 % speed, and 55 % (the safe's bag, `laden`: 72 %). */
+export const LOOT_BURDENS: readonly StatusDef[] = [
+  { id: "laden-light", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, mods: { speed: 0.9 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+  { id: "laden-heavy", stack: "refresh", maxAmount: 1, hold: 1, decay: 0, mods: { speed: 0.55 }, keepOnDeath: false, cleansedBy: [], blockedBy: [] },
+];
 
 /**
  * The safe: a floor safe a soldier walks round (0.48 m), its lock eight seconds' work for a lockpick; open, it gives up

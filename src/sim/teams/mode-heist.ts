@@ -22,6 +22,10 @@
  *   order, facing as the post does), then at their team's spawn points.
  * - **The ways out**: an `extraction` area for each of the map's
  *   `extraction` placements, made as the heist starts.
+ * - **The loot about the level**: a piece for each of the map's `loot`
+ *   placements (cash boxes, jewel cases, gold), anyone's to take. Carried
+ *   into a way out, a piece is secured and counted in money; with something
+ *   secured, a thief leaves when he likes (sim/heist/score.ts).
  * - **Its state** (sim/heist/types.ts HeistState): the phase and the alarm's
  *   clock (sim/heist/alarm.ts — what the guards' brain reports), the score
  *   and how it ended (sim/heist/score.ts). Play is held once it is over.
@@ -33,7 +37,7 @@
  *   only by the commands they are given — a test's, a scenario's).
  */
 import { spawnArea } from "../areas/area";
-import { AREAS } from "../content";
+import { AREAS, LOOTS } from "../content";
 import { EXTRACTION_AREA } from "../content/areas";
 import { HEIST_KITS } from "../content/heist";
 import { HEIST_TEAMS } from "../content/teams";
@@ -41,6 +45,7 @@ import type { SimContext } from "../context";
 import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
 import { countHeist, stepResult } from "../heist/score";
+import { spawnLoot } from "../heist/loot";
 import { heistOn } from "../heist/state";
 import { heistFor } from "../heist/secrets";
 import { HEIST_MODE, HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../heist/types";
@@ -69,8 +74,17 @@ function markWaysOut(ctx: SimContext): number[] {
   });
 }
 
-/** A heist as it begins: stealth, no alarm, nothing counted, the ways out marked. */
+/** The loot the map's `loot` placements say lies about, each its `params.def` (LOOTS; one the registry does not know: none), anyone's to take. */
+function placeLoot(ctx: SimContext): void {
+  for (const p of placed(ctx, "loot")) {
+    const def = LOOTS.find(String(p.params?.def ?? ""));
+    if (def) spawnLoot(ctx, def, { x: p.x, y: p.y, angle: p.angle });
+  }
+}
+
+/** A heist as it begins: stealth, no alarm, nothing counted, the ways out marked, the loot lying about. */
 function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
+  placeLoot(ctx);
   return {
     phase: HEIST_PHASE.Stealth,
     alarmUntil: -1,
@@ -95,6 +109,9 @@ function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
     zones: markWaysOut(ctx),
     guardsAi: (o.guardsAi ?? HEIST_OPTIONS.guardsAi) > 0 ? 1 : 0,
     found: [],
+    money: 0,
+    secured: 0,
+    leaveAt: -1,
   };
 }
 

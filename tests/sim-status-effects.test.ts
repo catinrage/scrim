@@ -64,6 +64,9 @@ describe("the statuses as data", () => {
       "recovering",
       "concussed",
       "out",
+      // Heist's take (sim/content/heist.ts LOOT_BURDENS: loot on the back, the heavier the slower).
+      "laden-light",
+      "laden-heavy",
     ]);
     // What a status blocks or leaves behind is a status too.
     for (const d of shipped(STATUSES.all)) for (const id of [...(d.blocks ?? []), ...(d.then ? [d.then.status] : [])]) expect({ status: d.id, names: id, known: STATUSES.has(id) }).toEqual({ status: d.id, names: id, known: true });

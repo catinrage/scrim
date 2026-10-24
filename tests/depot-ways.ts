@@ -15,6 +15,7 @@
  * From the dark office: the corridor, the safe room's lock, the safe; and out by the back door, the back strip and
  * the back gate to the lot.
  */
+import { LEAVE } from "../src/sim/heist/score";
 import { DEPOT_SPOTS } from "../src/maps/depot";
 import { HEIST_OBJECTIVE } from "../src/sim/heist/types";
 import { EAST, leg, NORTH, SOUTH, type Leg, type Night } from "./depot-thief";
@@ -113,6 +114,8 @@ export const OUT: readonly Leg[] = [
     h.pass("back", NORTH);
     h.go([{ x: 46, y: 6.5 }]);
     h.pass("backGate", EAST);
+    // In the way out the bag is secured; he stands there until they are away (sim/heist/score.ts LEAVE).
     h.go([DEPOT_SPOTS.wayOut]);
+    h.idle(LEAVE + 0.2);
   }),
 ];

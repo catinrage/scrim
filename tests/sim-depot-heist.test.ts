@@ -9,6 +9,7 @@
  * lane as the dark rule judges them; every switch working its own lamps and
  * the fuse box cutting them all; two runs hashing the same.
  */
+import { LEAVE } from "../src/sim/heist/score";
 import { describe, expect, test } from "bun:test";
 import { mapForMode } from "../src/maps";
 import { DEPOT, DEPOT_SPOTS, doorSpot, DOORS, POSTS, ROOMS } from "../src/maps/depot";
@@ -126,8 +127,9 @@ function job(h: Heist): Logged[] {
   log.push(...holdUse(sim, thief, 3.1, NORTH));
   go([{ x: 44.5, y: 8.4 }, { x: 46, y: 6.5 }, { x: 53.2, y: 6.5 }]);
   log.push(...holdUse(sim, thief, 4.1, EAST));
-  // Into the lot, to the way out.
+  // Into the lot, to the way out — the bag secured as he steps in —, and he stands there until they are away.
   go([{ x: 55.6, y: 6.5 }, DEPOT_SPOTS.wayOut]);
+  log.push(...runTicks(sim, ticks(LEAVE + 0.2), () => new Map([[thief.id, cmd()]])));
   return log;
 }
 
@@ -169,8 +171,8 @@ describe("a heist on the Depot", () => {
       for (const g of guards) if (visibleEnemy(sim, g) === thief) sightings.push(`${g.name} sees him at ${thief.x.toFixed(1)}, ${thief.y.toFixed(1)} (tick ${sim.state.tick})`);
     };
     const log = job(h);
-    expect(of(log, "heist").map((e) => e.what)).toEqual(["safe", "loot", "won"]);
-    expect(st).toMatchObject({ result: HEIST_RESULT.Won, winner: thief.id, loot: 1, alarms: 0, seen: 0, stars: 3, phase: HEIST_PHASE.Stealth });
+    expect(of(log, "heist").map((e) => e.what)).toEqual(["safe", "loot", "secured", "won"]);
+    expect(st).toMatchObject({ result: HEIST_RESULT.Won, winner: thief.id, loot: 1, money: 20000, alarms: 0, seen: 0, stars: 3, phase: HEIST_PHASE.Stealth });
     expect(sightings.slice(0, 5)).toEqual([]);
     // The guards stood where they were posted, and none heard a thing: no running step in earshot, no door, lock or bolt.
     expect(guards.map((g) => [g.x, g.y])).toEqual(POSTS.map((p) => [p.at.x, p.at.y]));

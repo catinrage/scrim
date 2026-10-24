@@ -87,7 +87,7 @@ describe("the Depot can be won clean against the guards' brain", () => {
     const n = night();
     careful(n, [...WAYS.warehouse, ...theSafe(n), ...OUT]);
     const thief = n.thief();
-    expect(of(n.log, "heist").map((e) => e.what)).toEqual(["safe", "loot", "won"]);
+    expect(of(n.log, "heist").map((e) => e.what)).toEqual(["safe", "loot", "secured", "won"]);
     expect(n.st()).toMatchObject({ result: HEIST_RESULT.Won, winner: thief.id, loot: 1, alarms: 0, seen: 0, stars: 3, phase: HEIST_PHASE.Stealth, suspicions: [] });
     // Not once did a guard so much as wonder.
     expect(alerts(n)).toEqual([]);

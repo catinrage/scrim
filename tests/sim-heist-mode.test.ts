@@ -19,7 +19,7 @@ import { CUFFS } from "../src/sim/heist/cuffs";
 import { carriedBy, LOOT } from "../src/sim/heist/loot";
 import { SAFE } from "../src/sim/heist/safe";
 import { brainOf } from "../src/sim/brains";
-import { starsOf } from "../src/sim/heist/score";
+import { LEAVE, starsOf } from "../src/sim/heist/score";
 import { alarmLeft, heistOf, heistTime } from "../src/sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "../src/sim/heist/types";
 import { parseMap } from "../src/sim/map-parser";
@@ -90,6 +90,8 @@ function walk(sim: Sim, s: Soldier, points: readonly Point[], walking = false): 
       out.push(...runTicks(sim, 1, () => new Map([[s.id, c]])));
     }
   }
+  // At the way out with the loot secured: he stands there until the thieves are away (sim/heist/score.ts LEAVE).
+  if ((heistOf(sim.state)?.secured ?? 0) > 0) for (let i = 0; i < ticks(LEAVE + 0.5) && !over(); i++) out.push(...runTicks(sim, 1, () => new Map([[s.id, cmd()]])));
   return out;
 }
 
@@ -199,10 +201,14 @@ describe("the heist mode", () => {
     const h = heist();
     const { sim, thief, st } = h;
     const log = job(h);
-    expect(heistLog(log)).toEqual(["safe", "loot", "won"]);
+    expect(heistLog(log)).toEqual(["safe", "loot", "secured", "won"]);
+    // The bag secured as he stepped into the way out — gone, and its worth counted —; LEAVE s standing there, away.
+    const secured = of(log, "heist").find((e) => e.what === "secured")!;
     const won = of(log, "heist").find((e) => e.what === "won")!;
+    expect(secured).toMatchObject({ by: thief.id, value: 20000, note: "loot-bag" });
+    expect(won.at - secured.at).toBeGreaterThanOrEqual(ticks(LEAVE));
     expect(won).toMatchObject({ by: thief.id, entityId: st.zones[0], value: 3, phase: HEIST_PHASE.Stealth });
-    expect(st).toMatchObject({ result: HEIST_RESULT.Won, winner: thief.id, loot: 1, alarms: 0, seen: 0, stars: 3, phase: HEIST_PHASE.Stealth });
+    expect(st).toMatchObject({ result: HEIST_RESULT.Won, winner: thief.id, loot: 1, money: 20000, secured: 1, alarms: 0, seen: 0, stars: 3, phase: HEIST_PHASE.Stealth });
     expect(st.endedAt).toBe(sim.state.time);
     expect(heistTime(sim.state.time + 5, st)).toBe(st.endedAt - st.startedAt);
     expect(heistTime(sim.state.time, st)).toBeGreaterThan(20);

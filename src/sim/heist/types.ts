@@ -101,6 +101,12 @@ export type HeistState = {
   // appended (Heist's takedowns: content/sap.ts)
   /** The guards found out cold (soldier ids), in the order they were: each raised the alarm once (alarm.ts `reportBody`). */
   found: number[];
+  // appended (Heist: loot all over the depot, scored in money — score.ts)
+  /** What has been carried out ($) and how many pieces: a piece of loot taken to a way out is secured there, and gone. */
+  money: number;
+  secured: number;
+  /** Since when (sim time, s) a thief has stood in a way out empty-handed with something secured (-1: nobody does): LEAVE s of it, they are away. */
+  leaveAt: number;
 };
 
 // ------------------------------------------------------------------ definitions (content/heist.ts)
@@ -137,6 +143,9 @@ export interface LootDef {
   readonly dropsOn: readonly StatusId[];
   /** What it is worth on the score (bags: 1). */
   readonly value: number;
+  // appended (Heist: loot all over the depot, scored in money — score.ts)
+  /** What it is worth carried out ($; absent: nothing). */
+  readonly money?: number;
 }
 
 // ------------------------------------------------------------------ entities
