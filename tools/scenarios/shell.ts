@@ -35,6 +35,7 @@
  */
 import type { Page } from "playwright-core";
 import { MENU_STAGE } from "../../src/client/looks/backdrops";
+import { DISCORD_URL } from "../../src/ui/shell/discord";
 import { asDesktop, fail, reopen, reopenLive, run, viewport, warmUp, type Scenarios } from "./common";
 import { settle } from "./ui-kit";
 
@@ -66,7 +67,7 @@ async function boxes(page: Page): Promise<Box[]> {
   return JSON.parse(
     (await run(
       page,
-      `JSON.stringify([".shell-brand", ".shell-logo", ".shell-wordmark", ".shell-section", ".shell-panel:not([hidden])", ".shell-panel:not([hidden]) .k-list", ".shell-panel:not([hidden]) .k-entry.is-focus", ".shell-panel:not([hidden]) .shell-blurb", ".shell-panel:not([hidden]) .shell-facts", ".shell-rows", ".shell-start", ".shell-feed", ".shell-foot", ".shell-version", ".shell-hints"].flatMap((q) => {
+      `JSON.stringify([".shell-brand", ".shell-logo", ".shell-wordmark", ".shell-section", ".shell-panel:not([hidden])", ".shell-panel:not([hidden]) .k-list", ".shell-panel:not([hidden]) .k-entry.is-focus", ".shell-panel:not([hidden]) .shell-blurb", ".shell-panel:not([hidden]) .shell-facts", ".shell-rows", ".shell-start", ".shell-feed", ".shell-discord", ".shell-foot", ".shell-version", ".shell-hints"].flatMap((q) => {
         const n = document.querySelector(q);
         if (!n || n.offsetParent === null) return [];
         const b = n.getBoundingClientRect();
@@ -98,6 +99,10 @@ async function checkLayout(page: Page, label: string): Promise<void> {
   const feed = by(".shell-feed");
   const panel = by(".shell-panel:not([hidden])");
   if (feed && panel) check(panel.x + panel.w <= feed.x, `${label}: the feed is clear of the menu's column`);
+  // (The developer's Discord: under the feed, clear of the column.)
+  below(".shell-feed", ".shell-discord");
+  const discord = by(".shell-discord");
+  if (discord && panel) check(panel.x + panel.w <= discord.x, `${label}: the Discord plate is clear of the menu's column`);
   const [version, hints] = [by(".shell-version"), by(".shell-hints")];
   if (version && hints) check(version.x + version.w <= hints.x, `${label}: the version line is clear of the key hints`);
 }
@@ -135,6 +140,22 @@ export const SHELL_SCENARIOS: Scenarios = {
     const opened = JSON.parse((await run(page, "JSON.stringify({ nodes: document.querySelectorAll('*').length, ext: Object.keys(__scrim.ext).length })")) as string) as { nodes: number; ext: number };
     await checkLayout(page, `main ${size}`);
     if (stills.includes("main")) await snap(`main-${size}`);
+
+    // The developer's Discord: the plate lights under the pointer, and a click opens the profile outside the game.
+    const discord = JSON.parse((await run(page, "JSON.stringify({ href: document.querySelector('.shell-discord')?.href, target: document.querySelector('.shell-discord')?.target })")) as string) as { href?: string; target?: string };
+    check(discord.href === DISCORD_URL && discord.target === "_blank", `the Discord plate links the profile: ${discord.href}`);
+    await page.hover(".shell-discord");
+    if (stills.includes("discord")) await snap(`discord-${size}`);
+    // (Off the network here: the profile's page is answered in place, so the page that opens is seen to load it.)
+    await page.context().route("https://discord.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>Discord</title>" }));
+    const popup = page.waitForEvent("popup", { timeout: 5000 }).catch(() => null);
+    await page.click(".shell-discord");
+    const profile = await popup;
+    await profile?.waitForLoadState().catch(() => undefined);
+    check(profile !== null && profile.url().startsWith("https://discord.com/users/"), `the click opens the profile in a page of its own (${profile?.url() ?? "none"})`);
+    await profile?.close();
+    check((await run(page, "document.activeElement?.classList.contains('shell-discord') === true")) === false, "the plate keeps no focus after the click");
+    await page.mouse.move(1, 1);
 
     // The keyboard alone: down and up the list, into the games, to Team Deathmatch, into its setup.
     await page.keyboard.press("ArrowDown");

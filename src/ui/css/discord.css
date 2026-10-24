@@ -1,0 +1,132 @@
+/*
+ * The developer's Discord on the main menu (ui/shell/discord.ts): a plate under the feed, right-aligned with it. At
+ * rest it is the page's small print on a pool of shade, the badge the one colour of Discord's own; under the pointer
+ * the plate takes the blurple's wash and edge, and the badge glows.
+ */
+
+.shell-discord {
+  --discord: #5865f2;
+  --discord-rgb: 88, 101, 242;
+  right: 5.6em;
+  top: 10.8em;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  padding: 0.5em 0.95em 0.5em 0.5em;
+  color: var(--k-bone);
+  text-decoration: none;
+  text-shadow: var(--k-legible);
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.62), rgba(var(--k-ink-rgb), 0.4));
+  box-shadow: inset 0 0 0 var(--k-hair) var(--k-rule);
+  /* Cut at two corners, as the demo's stamp and the facts' ticks are. */
+  clip-path: polygon(0 0, calc(100% - 0.55em) 0, 100% 0.55em, 100% 100%, 0.55em 100%, 0 calc(100% - 0.55em));
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  -webkit-user-drag: none;
+  transition:
+    background var(--k-mid) ease,
+    box-shadow var(--k-mid) ease,
+    opacity var(--k-mid) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.shell-discord-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3em;
+  height: 2.3em;
+  color: #fff;
+  background: var(--discord);
+  clip-path: polygon(0 0, calc(100% - 0.4em) 0, 100% 0.4em, 100% 100%, 0.4em 100%, 0 calc(100% - 0.4em));
+  transition: filter var(--k-mid) ease;
+}
+
+.shell-discord-mark {
+  display: block;
+  width: 1.42em;
+  height: auto;
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.shell-discord-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3em;
+}
+
+.shell-discord-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.18em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shell-discord-out {
+  width: 0.62em;
+  height: 0.62em;
+  color: var(--k-bone-dim);
+  transition:
+    color var(--k-mid) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.shell-discord-note {
+  font-size: 0.62em;
+  line-height: 1;
+}
+
+.shell-discord:hover,
+.shell-discord:focus-visible {
+  background: linear-gradient(90deg, rgba(var(--discord-rgb), 0.3), rgba(var(--discord-rgb), 0.14));
+  box-shadow: inset 0 0 0 var(--k-hair) rgba(var(--discord-rgb), 0.85);
+  transform: translateX(-0.2em);
+}
+
+.shell-discord:hover .shell-discord-badge,
+.shell-discord:focus-visible .shell-discord-badge {
+  filter: brightness(1.12) drop-shadow(0 0 0.5em rgba(var(--discord-rgb), 0.7));
+}
+
+.shell-discord:hover .shell-discord-mark {
+  transform: scale(1.08);
+}
+
+.shell-discord:hover .shell-discord-out,
+.shell-discord:focus-visible .shell-discord-out {
+  color: var(--k-bone);
+  transform: translate(0.12em, -0.12em);
+}
+
+.shell-discord:active {
+  transform: translateX(-0.2em) scale(0.98);
+}
+
+/* With the menu's other parts: it comes in after the feed, rests under a page over the menu, and leaves with the rest. */
+.shell[data-state="in"] .shell-discord {
+  animation-delay: 580ms;
+}
+
+.shell:not([data-layer="menu"]) .shell-discord {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.shell.is-asking .shell-discord {
+  opacity: 0.22;
+}
+
+:root[data-motion] .shell-discord,
+:root[data-motion] .shell-discord-mark,
+:root[data-motion] .shell-discord-out {
+  transition-duration: 0ms;
+}
