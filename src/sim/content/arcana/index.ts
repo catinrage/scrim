@@ -21,6 +21,7 @@ import { LIGHT } from "./light";
 import { SPACE } from "./space";
 import { NATURE } from "./nature";
 import { SOUND } from "./sound";
+import { ARCANA_LESSON_EXTRAS } from "./tutorial";
 
 /** The tag every Arcana item carries (its family in the sandbox's Give picker). */
 export const ARCANA_TAG = "arcana";
@@ -59,3 +60,5 @@ export const ARCANA_STATUSES: readonly StatusDef[] = all((b) => b.statuses);
 export const ARCANA_DAMAGE_TYPES: readonly DamageTypeDef[] = all((b) => b.damageTypes);
 export const ARCANA_PROFILES: readonly ResistanceProfile[] = all((b) => b.profiles);
 export const ARCANA_ACTORS: readonly ActorDef[] = all((b) => b.actors);
+// appended (the Tutorial: what Arcana lays out in its armoury — sim/tutorial/types.ts `LessonExtra`)
+export { ARCANA_LESSON_EXTRAS };

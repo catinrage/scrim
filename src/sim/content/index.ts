@@ -61,7 +61,7 @@ import type { LootDef, SafeDef } from "../heist/types";
 import { NOISE_ITEMS, NOISE_PROJECTILES } from "./noise";
 import type { GuardDef } from "../guards/types";
 import { GUARD_DEFS } from "./guards";
-import { ARCANA_ACTORS, ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
+import { ARCANA_ACTORS, ARCANA_AMMO, ARCANA_AREAS, ARCANA_DAMAGE_TYPES, ARCANA_ITEMS, ARCANA_LESSON_EXTRAS, ARCANA_PROFILES, ARCANA_PROJECTILES, ARCANA_STATUSES } from "./arcana";
 import type { BuildingDef } from "../build/types";
 import { BUY_DEFS, type BuyDef } from "./strike-catalogue";
 import { BOMB_DEFS, STRIKE_ITEMS } from "./strike-bomb";
@@ -77,6 +77,8 @@ import type { FlagDef } from "../ctf/types";
 import { DEADWATCH_ACTORS, DEADWATCH_PROFILES } from "./deadwatch";
 import { HERO_ACTORS } from "./shardfall-actors";
 import { ARMOUR_ITEMS } from "./armour";
+import { COURSE_DEFS, LESSON_DEFS, lessonsWith } from "./tutorial";
+import type { CourseDef, LessonDef } from "../tutorial/types";
 
 /** Inventory categories: `Command.slot` is a category's index. */
 export const CATEGORIES = new Registry<CategoryDef>("category").add(...CATEGORY_DEFS);
@@ -273,8 +275,14 @@ STATUSES.add(...LOOT_BURDENS);
 // appended (Shardfall, examples/shardfall/: the heroes' bodies)
 ACTORS.add(...HERO_ACTORS);
 
+// appended (the Tutorial, content/tutorial.ts: sim/tutorial/)
+/** The Tutorial's courses: the map each is laid out on, what its enemies carry. */
+export const COURSES = new Registry<CourseDef>("course").add(...COURSE_DEFS);
+/** The Tutorial's lessons, in the order their course plays them (with what Arcana lays out in its armoury). */
+export const LESSONS = new Registry<LessonDef>("lesson").add(...lessonsWith(LESSON_DEFS, ARCANA_LESSON_EXTRAS));
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS, COURSES, LESSONS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

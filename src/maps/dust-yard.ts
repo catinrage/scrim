@@ -21,7 +21,7 @@
  */
 import type { EntityPlacement } from "../sim/map-placements";
 import type { MapDef } from "../sim/map-types";
-import { BEACON_MODES, CTF_MODES, FIGHT_MODES, NIGHT_MODES, STRIKE_MODES } from "./modes";
+import { BEACON_MODES, CTF_MODES, FIGHT_MODES, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "./modes";
 
 /** The firing range: where to stand, and where the dummies are (metres along the lane, due east). */
 export const RANGE = {
@@ -111,8 +111,8 @@ const CTF_BASES: readonly EntityPlacement[] = [
 export const DUST_YARD: MapDef = {
   id: "dust-yard",
   name: "Dust Yard",
-  // A fighting ground, and Strike's stand-in until its own map lands.
-  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES],
+  // A fighting ground, and Strike's stand-in until its own map lands; the Tutorial's course runs down to its range.
+  modes: [...FIGHT_MODES, ...STRIKE_MODES, ...BEACON_MODES, ...NIGHT_MODES, ...CTF_MODES, ...TUTORIAL_MODES],
   entities: [...STRIKE_REGIONS, ...BEACON_SPOTS, ...CTF_BASES],
   // On the range's platform (and a step off it) the view reaches the 35 m dummy.
   lookouts: [{ x0: RANGE.platform.x0, y0: RANGE.platform.y0 - 1, x1: RANGE.platform.x1 + 1, y1: RANGE.platform.y1 + 1, reach: 30 }],
