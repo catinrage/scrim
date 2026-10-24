@@ -251,11 +251,7 @@ vec3 slLight(int i, vec3 q) {
 vec3 smokeLampsAt(vec3 w) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
-  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
-  ivec4 bin = lightBin(w.xy);
-  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
-    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
-    if (i >= count) break;
+  for (int i = 0; i < count; i++) {
     if (uLightD[i].y < 0.5) sum += slLight(i, w);
   }
   return sum;
@@ -338,11 +334,7 @@ float smokeLumps(vec2 p) {
 vec3 smokeGlow(vec3 p) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
-  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
-  ivec4 bin = lightBin(p.xy);
-  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
-    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
-    if (i >= count) break;
+  for (int i = 0; i < count; i++) {
     if (uLightD[i].y < 0.5) continue;
     sum += slLight(i, vec3(p.xy, clamp(uLightA[i].z, p.z, uLightD[i].z + SL_GLOW_Z)));
   }

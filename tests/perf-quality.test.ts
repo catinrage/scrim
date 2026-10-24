@@ -11,7 +11,7 @@ import type { ClientContext, FrameInfo } from "../src/client/system";
 import { Visibility } from "../src/client/visibility";
 import { WeatherState } from "../src/client/weather";
 import { TEST_YARD } from "../src/maps/test-yard";
-import { MAX_LIGHTS, PLAY_LIGHTS } from "../src/render/frame-uniforms";
+import { MAX_LIGHTS } from "../src/render/frame-uniforms";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { SimAction } from "../src/sim/actions";
@@ -49,7 +49,7 @@ const frame = (): FrameInfo => ({ dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 0.
 describe("graphics quality (client/quality.ts)", () => {
   test("high is the game as designed; each step down costs less on every budget", () => {
     expect(DEFAULT_SETTINGS.graphicsQuality).toBe("high");
-    expect(QUALITY.high).toEqual({ maxScale: 1, lights: PLAY_LIGHTS, glowParticles: MAX_PARTICLES, litParticles: 3000, bloomLevels: 6 });
+    expect(QUALITY.high).toEqual({ maxScale: 1, lights: MAX_LIGHTS, glowParticles: MAX_PARTICLES, litParticles: 3000, bloomLevels: 6 });
     for (const k of KEYS) {
       expect(QUALITY.low[k]).toBeLessThan(QUALITY.medium[k]);
       expect(QUALITY.medium[k]).toBeLessThan(QUALITY.high[k]);
@@ -62,7 +62,7 @@ describe("graphics quality (client/quality.ts)", () => {
     applyQuality("low", t);
     expect([t.resolution.maxScale, t.frame.lightBudget, t.glow.budget, t.lit.budget, t.renderer.bloomLevels]).toEqual([0.7, 8, 2500, 1200, 4]);
     applyQuality("nonsense" as never, t);
-    expect(t.frame.lightBudget).toBe(PLAY_LIGHTS);
+    expect(t.frame.lightBudget).toBe(MAX_LIGHTS);
   });
 
   test("a particle pool stops spawning at its budget (and frees within it)", () => {

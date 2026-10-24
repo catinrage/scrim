@@ -27,7 +27,7 @@
  * front door (the yard guard stops in it), the back door's lock, the fuse
  * box — whoever pulls it stands in the light it kills.
  *
- * Fifteen lamps: with the way out's glow, well within one frame's lights
+ * Fifteen lamps: with the way out's glow, one frame's sixteen lights
  * (render/frame-uniforms.ts MAX_LIGHTS) show the whole depot; in play the
  * view holds a handful, and the guards' flashlights have room.
  */

@@ -68,11 +68,7 @@ bool openAir(vec2 xy, float z) {
 vec3 precipLight(vec3 p) {
   vec3 c = uSky.rgb * 1.35 + uGround.rgb * 0.35 + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.22;
   int n = min(LIGHT_COUNT, MAX_LIGHTS);
-  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
-  ivec4 bin = lightBin(p.xy);
-  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
-    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
-    if (i >= n) break;
+  for (int i = 0; i < n; i++) {
     vec3 d = lightFrom(i, p) - p;
     float r = length(d);
     float R = lightReach(i);

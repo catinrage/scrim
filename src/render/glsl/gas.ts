@@ -62,13 +62,7 @@ void main() {
   vec3 sun = uSunCol.rgb * sunShadow(lw, up) * (0.45 + 0.4 * max(uSunDir.z, 0.0));
   vec3 lamps = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
-  // Only the lights its cell of the view lists (common.ts lightBin): the ones whose reach may touch it.
-  ivec4 bin = lightBin(lw.xy);
-  for (int slot = 0; slot < LIGHT_BIN_SLOTS + LOOP_ZERO; slot++) {
-    int i = (bin[slot >> 2] >> (6 * (slot & 3))) & 63;
-    if (i >= count) break;
-    lamps += slLight(i, lw);
-  }
+  for (int i = 0; i < count; i++) lamps += slLight(i, lw);
   vLight = sun + ambientLight(lw, up) + glowKnee(lamps);
   gl_Position = projectWorld(w.xy, w.z);
 }
