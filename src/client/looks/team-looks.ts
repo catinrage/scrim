@@ -94,6 +94,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     safe: { css: "#56b4e9", ring: [0.09, 0.45, 0.82] },
     bearing: "prowler",
     rim: 1.6,
+    victory: "thieves-win",
     wears: [
       // (Their light is the flashlight on the shoulder strap, as everyone's: client/looks/equipment/flashlight.ts.)
       // The noise makers, in a row across the back of the belt, each on its end with its bell up (from above: three
@@ -112,6 +113,7 @@ const HEIST_LOOKS: readonly TeamLook[] = [
     skins: GUARDS,
     safe: { css: "#f0e442", ring: [0.86, 0.77, 0.05] },
     bearing: "watchman",
+    victory: "guards-win",
     wears: [
       // (Their light is the flashlight on the shoulder strap, as everyone's: client/looks/equipment/flashlight.ts.)
       // The duty belt: the sidearm in its holster on the right hip, muzzle down; the keys hanging at the left; the

@@ -94,6 +94,24 @@
       "generation": "ntZTu98bv5zTOJh8VSjK",
       "duration": 1.68,
       "file": "pink-team-win.mp3"
+    },
+    {
+      "id": "thieves-win",
+      "text": "Thieves win.",
+      "direction": "confident",
+      "generation": "lgV5HGiKyNI6QsvXbn3q",
+      "duration": 1.52,
+      "file": "thieves-win.mp3",
+      "clean": "source/clean/thieves-win.mp3"
+    },
+    {
+      "id": "guards-win",
+      "text": "Guards win.",
+      "direction": "confident",
+      "generation": "C6ePKlLlkxxZs2cwr1QZ",
+      "duration": 1.52,
+      "file": "guards-win.mp3",
+      "clean": "source/clean/guards-win.mp3"
     }
   ]
 }

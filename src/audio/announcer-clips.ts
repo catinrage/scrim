@@ -25,6 +25,10 @@ import purple from "../../assets/sounds/announcer/purple-team-win.mp3";
 import cyan from "../../assets/sounds/announcer/cyan-team-win.mp3";
 // @ts-ignore: the bundler supplies an asset URL
 import pink from "../../assets/sounds/announcer/pink-team-win.mp3";
+// @ts-ignore: the bundler supplies an asset URL
+import thieves from "../../assets/sounds/announcer/thieves-win.mp3";
+// @ts-ignore: the bundler supplies an asset URL
+import guards from "../../assets/sounds/announcer/guards-win.mp3";
 import { Registry } from "../sim/registry";
 
 export const ANNOUNCER_CLIPS = new Registry<{ readonly id: string; readonly url: string }>("announcer clip").add(
@@ -41,4 +45,6 @@ export const ANNOUNCER_CLIPS = new Registry<{ readonly id: string; readonly url:
   { id: "purple-team-win", url: purple as string },
   { id: "cyan-team-win", url: cyan as string },
   { id: "pink-team-win", url: pink as string },
+  { id: "thieves-win", url: thieves as string },
+  { id: "guards-win", url: guards as string },
 );
