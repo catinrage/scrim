@@ -90,6 +90,27 @@
   color: var(--k-bone-soft);
 }
 
+/* What passes it: a plain line under a gold hairline, in brighter print than the why above it. */
+.ls-pass {
+  display: grid;
+  gap: 0.22em;
+  margin: 0 0 0.85em;
+  padding: 0.5em 0 0 0.7em;
+  border-top: var(--k-hair) solid rgba(252, 193, 55, 0.35);
+  background: linear-gradient(90deg, rgba(252, 193, 55, 0.09), rgba(252, 193, 55, 0) 75%);
+}
+
+.ls-pass-label {
+  font-size: 0.62em;
+}
+
+.ls-pass-text {
+  font-size: 0.86em;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--k-bone);
+}
+
 /* ------------------------------------------------------------------ keys */
 
 .ls-keys {
@@ -143,9 +164,10 @@
 }
 
 .ls-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 0.55em;
+  column-gap: 0.55em;
   font-size: 0.82em;
   font-weight: 400;
   color: var(--k-bone);
@@ -155,12 +177,24 @@
 /* A small cut diamond: hollow to do, filled gold once done. */
 .ls-item::before {
   content: "";
-  flex: none;
+  grid-row: span 2;
   width: 0.56em;
   height: 0.56em;
   rotate: 45deg;
   border: var(--k-hair) solid var(--k-gold);
   transition: background-color var(--k-mid) ease;
+}
+
+/* What to do with it, in small print under its name. */
+.ls-item-how {
+  grid-column: 2;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  color: var(--k-bone-soft);
+}
+
+.ls-item.is-done .ls-item-how {
+  color: var(--k-bone-dim);
 }
 
 .ls-item.is-done {

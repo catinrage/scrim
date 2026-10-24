@@ -68,6 +68,10 @@ describe("the mode and its lessons", () => {
       if (l.goal.kind === "press") expect(BUTTON).toHaveProperty(l.goal.button);
       expect(l.title.length).toBeLessThanOrEqual(40);
       expect(l.text.length).toBeLessThanOrEqual(160);
+      // What passes it, said plainly and briefly: a sentence of its own.
+      expect(l.pass.length).toBeGreaterThan(10);
+      expect(l.pass.length).toBeLessThanOrEqual(100);
+      expect(l.pass.endsWith(".")).toBe(true);
     }
     // The armoury shows the portal gun first, then four of the strangest things.
     const ids = lessonsOf("dust-yard").map((l) => l.id);
@@ -80,7 +84,7 @@ describe("the mode and its lessons", () => {
     const arcana = (id: string): boolean => ITEMS.get(id).tags.includes(ARCANA_TAG);
     expect(alone.goal.kind === "use" && alone.goal.items.some(arcana)).toBe(false);
     expect((alone.lay ?? []).some((l) => arcana(l.item))).toBe(false);
-    expect(armoury.goal).toMatchObject({ kind: "use", count: 4 });
+    expect(armoury.goal).toMatchObject({ kind: "use", items: ["void-pearl", "molotov", "chainsaw", "freeze-grenade", "rpg7"], count: 5 });
     expect(armoury.goal.kind === "use" && arcana(armoury.goal.items[0]!)).toBe(true);
     expect(armoury.lay!.length).toBeGreaterThan(alone.lay!.length);
   });
@@ -181,7 +185,7 @@ describe("walking the course", () => {
     expect(st(sim).bots.length).toBe(1);
   });
 
-  test("the armoury: through a portal of one's own, then the four strange things used on the targets", () => {
+  test("the armoury: through a portal of one's own, then the five strange things used on the targets", () => {
     const { sim, me } = tutorial();
     skipTo(sim, me, "yard-portal");
     goTo(sim, me, 6.5, 36.5);
@@ -197,7 +201,7 @@ describe("walking the course", () => {
     expect(lessonId(sim)).toBe("yard-armoury");
   });
 
-  test("the armoury's four strange things, each taken up and used once: the lesson met only by all four", () => {
+  test("the armoury's five strange things, each taken up and used once: the lesson met only by all five", () => {
     const { sim, me } = tutorial();
     skipTo(sim, me, "yard-armoury");
     const lesson = lessonOf(st(sim))!;
@@ -217,13 +221,13 @@ describe("walking the course", () => {
     play(sim, me, 2, { aimAngle: 0, aimDist: 10, buttons: BUTTON.Fire });
     play(sim, me, 2, { aimAngle: 0, aimDist: 10 });
     expect(st(sim).progress).toBe(1);
-    // Thrown, as far east: the stone, then the freeze grenade (its frost well away from where the player goes next).
-    for (const item of ["whisper-stone", "freeze-grenade"]) {
+    // Thrown, as far east: the pearl, the molotov, then the freeze grenade (its frost well away from where the player goes next).
+    for (const item of ["void-pearl", "molotov", "freeze-grenade"]) {
       take(item);
       play(sim, me, ticks(0.5), { aimAngle: 0, aimDist: 10, buttons: BUTTON.Fire });
       play(sim, me, 2, { aimAngle: 0, aimDist: 10 });
     }
-    expect([st(sim).progress, lessonId(sim)]).toEqual([3, "yard-armoury"]);
+    expect([st(sim).progress, lessonId(sim)]).toEqual([4, "yard-armoury"]);
     // The saw, on the 5 m target from a pace off.
     take("chainsaw");
     goTo(sim, me, 9.5, 38.6);

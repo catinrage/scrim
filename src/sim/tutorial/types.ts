@@ -82,6 +82,8 @@ export interface LessonDef {
   readonly title: string;
   /** Why, and how, in a sentence or two. */
   readonly text: string;
+  /** Exactly what passes it, in a plain line the card prints under "To pass": "Stand on the flashing gold marker." */
+  readonly pass: string;
   /** The keys it names (none: the card shows none). */
   readonly keys: readonly LessonKeys[];
   readonly goal: LessonGoal;

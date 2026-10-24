@@ -43,6 +43,7 @@ describe("the step card's model", () => {
     expect([l.chapter, l.title, l.step, l.of]).toEqual(["Move and look", "Walk to the marker", 1, lessonsOf("dust-yard").length]);
     expect(l.keys).toEqual([{ actions: ["up", "left", "down", "right"], label: "Move" }]);
     expect(l.marker).toEqual({ kind: "goal", x: 4.5, y: 29.5, label: "Here" });
+    expect(l.pass).toBe("Stand on the flashing gold marker.");
     expect(l.steps.map((s) => s.state).slice(0, 3)).toEqual(["now", "todo", "todo"]);
     expect([m.banner, showsBar(m)]).toEqual([null, false]);
     expect(MODE_HUDS[TUTORIAL_MODE]!.model(sim.state, id)?.lesson?.title).toBe("Walk to the marker");
@@ -60,16 +61,17 @@ describe("the step card's model", () => {
     expect(tutorialHud(sim.state)!.lesson!.progress).toEqual({ text: "0 / 3", share: 0 });
   });
 
-  test("the armoury lists its four things by name, each ticked off as it is used", () => {
+  test("the armoury lists its five things by name and what to do with each, each ticked off as it is used", () => {
     const { sim, id } = tutorial();
     skipTo(sim, id, "yard-armoury");
-    tutorialOf(sim.state)!.marks.push(2);
+    tutorialOf(sim.state)!.marks.push(3);
     const l = tutorialHud(sim.state)!.lesson!;
     expect(l.items).toEqual([
-      { name: "Whisper Stone", done: false },
-      { name: "Chainsaw", done: false },
-      { name: "Freeze grenade", done: true },
-      { name: "RPG-7", done: false },
+      { name: "Void Pearl", how: "Throw it", done: false },
+      { name: "Molotov", how: "Throw it", done: false },
+      { name: "Chainsaw", how: "Hit a target with it", done: false },
+      { name: "Freeze grenade", how: "Throw it", done: true },
+      { name: "RPG-7", how: "Fire it", done: false },
     ]);
     expect(l.progress).toBeNull();
   });
@@ -116,7 +118,9 @@ describe("the step card", () => {
     expect(html).toContain("The armoury");
     expect(html).toContain(`${String(l.step).padStart(2, "0")} / ${String(l.of).padStart(2, "0")}`);
     expect(html).toContain("&lt;b&gt;Try&lt;/b&gt;");
-    expect(html.match(/class="ls-item[ "]/g)?.length).toBe(4);
+    expect(html.match(/class="ls-item[ "]/g)?.length).toBe(5);
+    expect(html).toContain(`<span class="ls-item-name">Chainsaw</span><span class="ls-item-how">Hit a target with it</span>`);
+    expect(html).toContain(`<span class="k-label k-label--gold ls-pass-label">To pass</span><span class="ls-pass-text">${l.pass}</span>`);
     expect(html.match(/class="ls-step /g)?.length).toBe(l.of);
     expect(html.match(/ls-step is-now/g)?.length).toBe(1);
     expect(html).not.toContain("ls-progress");
