@@ -27,7 +27,7 @@ const scores = (sim: Sim): number[] => sim.state.teams.map((t) => t.score);
 describe("a match of Strike as it begins", () => {
   test("its knobs are the mode's, with the options over them; a match is first to 13 of 24, the short one first to 7 of 12", () => {
     const st = strike(new Sim(STRIKE_YARD, { mode: STRIKE_MODE }));
-    expect(st).toMatchObject({ phase: STRIKE_PHASE.Freeze, round: 1, half: 1, phaseAt: 0, phaseEnds: 15, buyUntil: 35, scoreLimit: 13, rounds: 24, freezeTime: 15, roundTime: 115, overTime: 5, buyTime: 20 });
+    expect(st).toMatchObject({ phase: STRIKE_PHASE.Freeze, round: 1, half: 1, phaseAt: 0, phaseEnds: 5, buyUntil: 25, scoreLimit: 13, rounds: 24, freezeTime: 5, roundTime: 115, overTime: 5, buyTime: 20 });
     expect(st).toMatchObject({ startMoney: 800, maxMoney: 16000, freeMoney: 0, buyAnywhere: 0, winner: -1, reason: "", champion: -1, endedBy: "", history: [], funds: [0, 0] });
     expect(st.objective).toEqual({ side: -1, what: "", by: -1, since: -1, until: -1 });
     expect(Object.keys(STRIKE_OPTIONS).every((k) => typeof (st as Record<string, unknown>)[k] === "number")).toBe(true);

@@ -27,7 +27,7 @@ export const STRIKE_TEAMS: readonly string[] = SANDBOX_TEAMS;
 export const STRIKE_OPTIONS = {
   scoreLimit: 13,
   rounds: 0,
-  freezeTime: 15,
+  freezeTime: 5,
   roundTime: 115,
   overTime: 5,
   buyTime: 20,

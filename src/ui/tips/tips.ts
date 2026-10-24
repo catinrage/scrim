@@ -84,8 +84,8 @@ const HEIST_TIPS: readonly Tip[] = [
 
 /** Strike (sim/teams/mode-strike.ts; sim/strike/, sim/content/strike.ts) and its practice. */
 const STRIKE_TIPS: readonly Tip[] = [
-  // sim/content/strike.ts freezeTime 15; sim/content/statuses.ts (frozen: no moving, no firing)
-  { id: "strike-freeze", modes: STRIKE, text: "Every round opens with a 15 s freeze: nobody moves, but you can buy, switch weapons and reload." },
+  // sim/content/strike.ts freezeTime 5; sim/content/statuses.ts (frozen: no moving, no firing)
+  { id: "strike-freeze", modes: STRIKE, text: "Every round opens with a 5 s freeze: nobody moves, but you can buy, switch weapons and reload." },
   // sim/content/strike.ts buyTime 20, sim/strike/buy.ts (your side's buy zone), client/strike/buy-control.ts
   { id: "strike-buy", modes: STRIKE, text: "{buy} opens the buy list, in your side's buy zone, through the freeze and the round's first 20 s." },
   // sim/content/strike.ts STRIKE_ECONOMY.kill, sim/content/strike-catalogue.ts (the AWP's own)
