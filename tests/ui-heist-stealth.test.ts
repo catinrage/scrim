@@ -263,8 +263,9 @@ describe("the job and its marker", () => {
     expect([o.line, o.marker]).toEqual(["Caught", null]);
   });
 
-  test("the mode's HUD says what its eye remembers, and that its own noise is drawn", () => {
-    expect(MODE_HUDS.heist).toMatchObject({ remembers: HEIST_REMEMBERS, ownNoise: true });
+  test("the mode's HUD says what its eye remembers; the player's own noise is drawn in no mode", () => {
+    expect(MODE_HUDS.heist).toMatchObject({ remembers: HEIST_REMEMBERS });
+    for (const hud of Object.values(MODE_HUDS)) expect(hud.ownNoise).toBeUndefined();
     expect(HEIST_REMEMBERS).toEqual([SAFE.id, LOOT.id]);
     // The modes that came before ask for neither.
     for (const id of ["sandbox", "tdm", "dm"]) expect([MODE_HUDS[id]!.remembers, MODE_HUDS[id]!.ownNoise]).toEqual([undefined, undefined]);

@@ -1,9 +1,9 @@
 /**
- * Heist's HUD (docs/plan M14: the light gem, the noise ring, the guards' attention, the job, the alarm, the result),
+ * Heist's HUD (docs/plan M14: the light gem, the guards' attention, the job, the alarm, the result),
  * on the mode's test map at night (`?mode=heist`), six stills:
  *
- *   shadow:     the thief running through the dark yard — the gem dark ("Hidden"), the job's first step, and the ring
- *               of his own noise out at its reach
+ *   shadow:     the thief running through the dark yard — the gem dark ("Hidden"), the job's first step, and no ring
+ *               of his own noise (komeil: none is drawn)
  *   lamp:       stepped into the floodlight's pool in front of the yard's guard — the gem burning ("Exposed"), the
  *               guard's fan opening toward him, half filled
  *   suspicious: back at the pool's edge (the gem in half light), a "?" over the guard; the other guard, beyond the
@@ -108,7 +108,7 @@ export const HEIST_HUD_SCENARIOS: Scenarios = {
     console.log(`[heist-hud] the thief's exposure is ${judged ? "the sim's" : "set by the scenario (the sim does not judge it yet)"}`);
     const expose = (v: number): Promise<unknown> => (judged ? Promise.resolve() : run(page, `(() => { __scrim.game.sim.soldier(${me}).exposure = ${v}; __scrim.game.render(); })()`));
 
-    // 1. Running east through the dark: the gem dark, the first step, his noise's ring.
+    // 1. Running east through the dark: the gem dark, the first step, and no ring of his own noise.
     await run(page, `__scrim.setAim(${SPOT.dark.x + 12}, ${SPOT.dark.y})`);
     await hold(page, 1.0, { moveX: 1, moveY: 0 });
     await expose(0.15);
@@ -116,14 +116,10 @@ export const HEIST_HUD_SCENARIOS: Scenarios = {
     const rings = await get<{ own: number; ownRings: number }>(page, "__scrim.ext.ui.stats()");
     check(s.job === "Find the safe" && s.count === "01 / 04", `the job's first step (${s.job}, ${s.count})`);
     check(s.gem === "hidden" && s.word === "Hidden", `in the dark the gem is dark (${s.gem}, "${s.word}", lit ${s.lit})`);
-    check(rings.own >= 2 && rings.ownRings >= 1, `running rings his own noise (${rings.own} so far, ${rings.ownRings} on the floor)`);
+    check(rings.own === 0 && rings.ownRings === 0, `running rings nothing of his own noise (${rings.own} so far, ${rings.ownRings} on the floor)`);
     check(s.marks.length === 0 && s.marker === "", "no guard is marked, nothing is pointed at");
     await still("shadow");
 
-    // Walking makes no ring: quiet movement draws none.
-    const before = rings.own;
-    await hold(page, 1.0, { moveX: -1, moveY: 0, buttons: 16 });
-    check((await get<{ own: number }>(page, "__scrim.ext.ui.stats()")).own === before, "walking rings nothing");
 
     // 2. Into the floodlight's pool, in front of the yard's guard: the gem burns, his fan opens toward the thief.
     await run(page, "__scrim.setAim(null)");
