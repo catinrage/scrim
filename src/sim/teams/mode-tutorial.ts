@@ -11,7 +11,8 @@
  *   before one); an enemy never — a lesson is over once its enemies are down.
  * - **Its state** (sim/tutorial/types.ts): the lesson in hand and how far its goal has come. Play is held once the
  *   last lesson is met: the course's result is up.
- * - It is played alone (no link), with no sandbox tools: the course is the lesson, not the panel.
+ * - It is played alone (no link). The sandbox panel's tools are there (F1, or the Cheats handle in the demo): a lesson
+ *   shows the way to it, and its cheats start off.
  */
 import { SANDBOX_KIT } from "../content/kits";
 import { SANDBOX_TEAMS } from "../content/teams";
@@ -30,15 +31,14 @@ export const TUTORIAL: GameModeDef<TutorialState> = {
   id: TUTORIAL_MODE,
   name: "Tutorial",
   teams: SANDBOX_TEAMS,
-  // The enemies a lesson puts in fight at Easy; the sandbox's tools are not part of it. Ammunition runs out, as in a
-  // match: a reload is a lesson, and the range's racks hand out more (content/tutorial.ts).
+  // The enemies a lesson puts in fight at Easy. Ammunition runs out, as in a match: a reload is a lesson, and the range
+  // lays out more (content/tutorial.ts); the panel's cheats are the player's to turn on.
   rules: { teamBotDifficulty: ["", "easy"], infiniteAmmo: false },
   env: { hour: TUTORIAL_HOUR },
   // Nobody but the player at the start: the lessons put their enemies in themselves.
   bots: [0, 0],
   map: "dust-yard",
   scriptedRoster: true,
-  tools: false,
   setup: (ctx) => startCourse(ctx),
   loadout: (ctx, s) => kitLoadout(s.team === TUTORIAL_SIDE.Enemy ? courseFor(ctx.map.data.def.id).enemyKit : SANDBOX_KIT, s.spawnPrimary),
   spawnAt: (ctx, s, st, joining) => {

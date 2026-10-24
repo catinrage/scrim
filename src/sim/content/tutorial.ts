@@ -2,7 +2,7 @@
  * The Tutorial's course on Dust Yard (sim/tutorial/, sim/teams/mode-tutorial.ts): its lessons, in the order they are
  * played, and the course itself. Six parts, as the demo's plan has them — move and look, shoot and reload, pick up
  * and swap, grenades, sight and sound — then the armoury (a portal gun first, then a few of the game's stranger things)
- * and a fight against two easy bots.
+ * the cheats of the sandbox panel, and a fight against two easy bots.
  *
  * The armoury's stranger things are partly Arcana's, which nothing outside its folder may name: it lays its own out
  * (content/arcana/tutorial.ts, joined here by `lessonsWith`).
@@ -169,6 +169,16 @@ export const LESSON_DEFS: readonly LessonDef[] = [
       { item: "flamethrower", x: 16.5, y: 42.5, angle: 0 },
       { item: "laser-rifle", x: 18.5, y: 42.5, angle: 0 },
     ],
+  },
+  // ------------------------------------------------------------------ cheats
+  {
+    id: "yard-cheats",
+    course,
+    chapter: "Cheats",
+    title: "Turn on a cheat",
+    text: "Press the key, or click Cheats at the right edge, to open the sandbox panel. Turn on god mode, infinite ammo or no reloads.",
+    keys: [{ keys: ["panel"], label: "Cheats" }],
+    goal: { kind: "cheat" },
   },
   // ------------------------------------------------------------------ a real fight
   {

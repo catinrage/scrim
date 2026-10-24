@@ -242,7 +242,7 @@ export function pageOptionsFor(name: string): string {
   if (name === "shardfall-demo") return "mode=shardfall-demo&bots=0v0&ai=1";
   if (name in SHARDFALL_SCENARIOS) return "mode=shardfall&bots=4v5&ai=1";
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
-  if (name === "tutorial") return "mode=tutorial";
+  if (name === "tutorial" || name === "tutorial-cheats") return "mode=tutorial";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";
