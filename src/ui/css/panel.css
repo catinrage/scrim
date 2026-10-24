@@ -397,3 +397,80 @@
   text-transform: uppercase;
   color: var(--faint);
 }
+
+/* The panel's handle (ui/cheats-tab.ts, the demo's): a tab of the drawer's ink on the right edge, its key and its name;
+   gold where the pointer is on it. */
+.cheats-tab {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.3rem 0.85rem 0.9rem;
+  border: var(--k-hair) solid var(--k-rule);
+  border-right: 0;
+  border-left: 3px solid var(--k-gold);
+  background: linear-gradient(90deg, rgba(var(--k-ink-rgb), 0.9), rgba(var(--k-ink-rgb), 0.96));
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: cheats-tab-in 0.6s var(--ease-out) 0.4s both;
+  transition: padding-right 0.2s var(--ease-out), background-color 0.2s ease;
+  z-index: 14;
+}
+
+.cheats-tab[hidden] {
+  display: none;
+}
+
+/* A chevron: the drawer comes out this way. */
+.cheats-tab::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-left: 2px solid var(--k-gold);
+  border-bottom: 2px solid var(--k-gold);
+  rotate: 45deg;
+  margin-right: 0.1rem;
+}
+
+.cheats-tab-label {
+  font-family: var(--k-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+.cheats-tab kbd {
+  margin: 0;
+  color: var(--k-bone);
+  border-color: rgba(252, 193, 55, 0.55);
+}
+
+.cheats-tab:hover {
+  padding-right: 1.5rem;
+  background-color: rgba(252, 193, 55, 0.08);
+}
+
+.cheats-tab:hover kbd {
+  border-color: var(--k-gold);
+}
+
+@keyframes cheats-tab-in {
+  from {
+    opacity: 0;
+    translate: 100% -50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheats-tab {
+    animation: none;
+    transition: none;
+  }
+}
