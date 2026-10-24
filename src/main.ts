@@ -11,7 +11,6 @@
 import { BOOT, heapBytes } from "./client/boot/start";
 import { AudioCore } from "./audio/engine";
 import { Input } from "./core/input";
-import { DEMO } from "./core/demo-gate";
 import { createDebugApi, type ScrimDebug } from "./client/debug";
 import { registerDebug } from "./client/debug-ext";
 import { registerPerfDebug } from "./client/perf-debug";
@@ -265,8 +264,6 @@ async function boot(): Promise<void> {
     audio: () => audio,
     storage: manual ? null : browserStorage(),
     still: manual,
-    // (The demo has no console to bring down: core/demo-gate.ts.)
-    keyed: !DEMO,
   });
   // The keys bound to console lines (`bind f "say hi"`: client/console/bound-keys.ts), run through it as they are pressed in play.
   listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive });
