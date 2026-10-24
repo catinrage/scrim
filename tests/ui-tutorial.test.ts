@@ -43,7 +43,7 @@ describe("the step card's model", () => {
     expect([l.chapter, l.title, l.step, l.of]).toEqual(["Move and look", "Walk to the marker", 1, lessonsOf("dust-yard").length]);
     expect(l.keys).toEqual([{ actions: ["up", "left", "down", "right"], label: "Move" }]);
     expect(l.marker).toEqual({ kind: "goal", x: 4.5, y: 29.5, label: "Here" });
-    expect(l.pass).toBe("Stand on the flashing gold marker.");
+    expect(l.pass).toBe("Walk into the gold beacon.");
     expect(l.steps.map((s) => s.state).slice(0, 3)).toEqual(["now", "todo", "todo"]);
     expect([m.banner, showsBar(m)]).toEqual([null, false]);
     expect(MODE_HUDS[TUTORIAL_MODE]!.model(sim.state, id)?.lesson?.title).toBe("Walk to the marker");
