@@ -159,13 +159,15 @@ describe("the desktop app's boot check reads the page's error screen too", () =>
 });
 
 describe("the shot harness's page options", () => {
-  test("the scenario's map and no build-time probe, unless SHOT_QUERY says otherwise", async () => {
+  test("the scenario's map, no build-time probe and a heist as drawn, unless SHOT_QUERY says otherwise", async () => {
     const { pageQuery } = await import("../tools/scenarios/common");
-    expect(pageQuery("", "dust-yard")).toBe("map=dust-yard&glprobe=0");
-    expect(pageQuery("bots=2v3", "dust-yard")).toBe("map=dust-yard&glprobe=0&bots=2v3");
-    expect(pageQuery("map=test-yard&ai=1", "dust-yard")).toBe("glprobe=0&map=test-yard&ai=1");
+    expect(pageQuery("", "dust-yard")).toBe("map=dust-yard&glprobe=0&shuffle=0");
+    expect(pageQuery("bots=2v3", "dust-yard")).toBe("map=dust-yard&glprobe=0&shuffle=0&bots=2v3");
+    expect(pageQuery("map=test-yard&ai=1", "dust-yard")).toBe("glprobe=0&shuffle=0&map=test-yard&ai=1");
     // A full check of every program on the harness's backend.
-    expect(pageQuery("glprobe=1", "dust-valley")).toBe("map=dust-valley&glprobe=1");
-    expect(pageQuery("gldebug=1&glprobe=1&map=dust-yard", "dust-valley")).toBe("gldebug=1&glprobe=1&map=dust-yard");
+    expect(pageQuery("glprobe=1", "dust-valley")).toBe("map=dust-valley&shuffle=0&glprobe=1");
+    expect(pageQuery("gldebug=1&glprobe=1&map=dust-yard", "dust-valley")).toBe("shuffle=0&gldebug=1&glprobe=1&map=dust-yard");
+    // A run of a heist's own (sim/heist/shuffle.ts).
+    expect(pageQuery("shuffle=7", "depot")).toBe("map=depot&glprobe=0&shuffle=7");
   });
 });

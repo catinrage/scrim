@@ -173,15 +173,33 @@ export const DEPOT_SPOTS = {
 /**
  * The loot about the depot besides the safe's (the heist places it: sim/teams/mode-heist.ts), each a good step from any
  * switch or door: a crate of gold in the warehouse's middle aisle, under its lamp; a cash box by the warehouse's west
- * door, in the dark; a jewel case in the first office, a cash box in the second; a cash box on the floor of the guard
- * hut, at the gate guard's feet.
+ * door, in the dark; a jewel case in the first office, a cash box in the second, by its window; a cash box on the floor
+ * of the guard hut, at the gate guard's feet. Then the spare spots (no `def`): where a run's shuffle may put a piece
+ * instead (sim/heist/shuffle.ts) — on the warehouse's loading floor, behind a skip on the back strip, in the yard behind
+ * the containers south of the apron, in the shadow of the container parked on the forecourt.
  */
-export const LOOT_SPOTS = [
+export const LOOT_SPOTS: readonly { readonly def?: string; readonly x: number; readonly y: number; readonly angle: number }[] = [
   { def: "gold-crate", x: 17.5, y: 13.5, angle: 0.4 },
   { def: "cash-box", x: 9.5, y: 16.5, angle: -0.3 },
   { def: "jewel-case", x: 43, y: 16.3, angle: 0.2 },
-  { def: "cash-box", x: 51.5, y: 15.5, angle: 1.1 },
+  { def: "cash-box", x: 51, y: 16.3, angle: 1.1 },
   { def: "cash-box", x: 37.6, y: 39.2, angle: 2.6 },
+  { x: 12.5, y: 20.3, angle: 0.9 },
+  { x: 36.5, y: 6.2, angle: -0.6 },
+  { x: 21.5, y: 36.6, angle: 2.1 },
+  { x: 55.5, y: 24.5, angle: -1.2 },
+];
+
+/**
+ * Where the safe may stand (the heist keeps one each run: sim/heist/shuffle.ts — the first when the level is as drawn):
+ * in its own room against the east wall, its door to the west (DEPOT_SPOTS.safe); against the warehouse's back wall by
+ * its east door, its door to the south; in the second office, the store, against its east wall, its door to the west.
+ * `at`: where a thief stands to work it.
+ */
+export const SAFE_SPOTS = [
+  { x: 58.45, y: 14.5, angle: Math.PI, at: { x: 57.35, y: 14.5 } },
+  { x: 24.5, y: 10.55, angle: Math.PI / 2, at: { x: 24.5, y: 11.65 } },
+  { x: 52.45, y: 15, angle: Math.PI, at: { x: 51.35, y: 15 } },
 ] as const;
 
 /** The middle of a door's tile. */
