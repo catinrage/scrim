@@ -59,3 +59,25 @@ test("a switch of hands keeps the tiles and moves the light; a new thing carried
   hud.render(hudModel(s, sim.rules), frame);
   expect(root.querySelector(".tile--ap-mine")).not.toBeNull();
 });
+
+test("a stack used up has no tile, but for a detonator; the groups stand in rows, an empty row not drawn", () => {
+  dom = installFakeDom();
+  const sim = rangeSim();
+  const s = addAt(sim, 10.5, 4.5);
+  putIn(sim.state, s, "satchel");
+  putIn(sim.state, s, "flare");
+  for (const it of s.items) if (it.def === "satchel" || it.def === "flare") it.count = 0;
+  const m = hudModel(s, sim.rules);
+  expect(m.bar.some((t) => t.kind === "flare")).toBe(false);
+  expect(m.bar.find((t) => t.kind === "satchel")?.count).toBe(0);
+  const hud = new HudView(dom.document.createElement("div") as unknown as HTMLElement);
+  hud.render(m, { hint: "", respawn: null, killer: null });
+  const root = hud.root as unknown as FakeElement;
+  const rows = root.querySelectorAll(".bar-row") as unknown as FakeElement[];
+  // Each row holds groups of its own keys only, top to bottom: 1–3, 4, 5–6, the rest.
+  const ROW = (slot: number): number => [0, 0, 0, 1, 2, 2][slot] ?? 3;
+  const per = rows.map((r) => (r.querySelectorAll(".bar-group") as unknown as FakeElement[]).map((g) => ROW(Number(g.dataset.slot))));
+  expect(per.every((r) => r.length > 0 && r.every((x) => x === r[0]))).toBe(true);
+  expect(per.map((r) => r[0])).toEqual([...per.map((r) => r[0])].sort());
+  expect(new Set(per.map((r) => r[0])).size).toBe(per.length);
+});

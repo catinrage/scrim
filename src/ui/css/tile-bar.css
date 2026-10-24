@@ -1,15 +1,22 @@
 /* ------------------------------------------------------------- tile bar */
 /*
- * Bottom right, under the weapon line (ui/tile-bar-view.ts): a group per key — its cap over its tiles — and a tile per
- * thing carried: its icon and a small count. The tile in hand is lit and opens to its full name; the name slides open
+ * Bottom right, under the weapon line (ui/tile-bar-view.ts): rows of groups, a group per key — its cap over its
+ * tiles — and a tile per thing carried: its icon and a small count. The tile in hand is lit and opens to its full name; the name slides open
  * and shut (max-width, padding), so a switch of hands reads as one tile handing the light to the next.
  */
 .hud-slots {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+
+.bar-row {
+  display: flex;
   justify-content: flex-end;
   align-items: flex-end;
   gap: 0.75rem;
-  margin-top: 0.3rem;
 }
 
 .bar-group {
@@ -35,10 +42,6 @@
     background var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
     box-shadow var(--dur) ease;
-}
-
-.bar-group.is-empty kbd {
-  opacity: 0.3;
 }
 
 .bar-group.is-active kbd {
@@ -80,13 +83,6 @@
     border-color var(--dur-fast) ease,
     box-shadow var(--dur) ease,
     opacity var(--dur-fast) ease;
-}
-
-/* A key with nothing under it: an empty socket. */
-.tile--none {
-  border-style: dashed;
-  background: rgba(24, 15, 7, 0.25);
-  opacity: 0.45;
 }
 
 .tile-glyph {
