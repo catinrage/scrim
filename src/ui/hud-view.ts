@@ -1,17 +1,18 @@
 /**
  * The HUD's corners (PLAN §4 "HUD (sketch)"): health ✚ and armour ◈ with
  * their bars bottom-left, and the stance (a figure standing or crouched, and
- * its key: the crouch round); the key strip (a key per category: 1–4 always,
- * 5–7 while they hold something), magazine │ reserve, the weapon and the belts
- * (the grenade kinds) bottom-right; the reload bar, the heat bar (an item that
+ * its key: the crouch round); magazine │ reserve, the weapon and the tile bar
+ * (a key per category — 1–4 always, 5–7 while they hold something — over a tile
+ * per thing it holds: ui/tile-bar-view.ts) bottom-right; the reload bar, the heat bar (an item that
  * overheats: P3c) with the spin gauge beside it (an item that spins up: a minigun's barrels, a saw's revs) and
  * hints; the respawn prompt. It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
 import { iconOf } from "../client/looks";
-import { el, escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
+import { escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
-import { ammoHint, countText, type Belt, type HudModel, type Killer, type RespawnModel } from "./format";
+import { ammoHint, countText, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
+import { TileBar } from "./tile-bar-view";
 
 /** Health at or below this pulses red. */
 const LOW_HP = 30;
@@ -45,7 +46,6 @@ const MARKUP = /* html */ `
     <span class="bar bar--armour" data-ui="armour-bar"><i></i></span>
   </section>
   <section class="hud-arms" data-ui="arms" aria-label="Weapon">
-    <div class="hud-slots" data-ui="slots"></div>
     <div class="ammo" data-ui="ammo">
       <span class="ammo-mag" data-ui="mag">0</span><span class="ammo-rule" aria-hidden="true"></span><span class="ammo-reserve" data-ui="reserve">0</span>
     </div>
@@ -55,6 +55,7 @@ const MARKUP = /* html */ `
       <span class="spin-gauge" data-ui="spin">${SPIN_GAUGE}</span>
       <span class="bar bar--heat" data-ui="heat"><i></i></span>
     </div>
+    <div class="hud-slots" data-ui="slots" aria-label="What you carry"></div>
   </section>
   <p class="hud-hint" data-ui="hint" aria-live="polite"></p>
   <p class="hud-status" data-ui="status" data-hud-band aria-label="Sandbox rules in force"></p>
@@ -85,12 +86,8 @@ export class HudView {
   readonly root: HTMLElement;
   private readonly w = new Writer();
   private readonly p: Record<string, HTMLElement> = {};
-  /** The strip's keys by category index, and which categories they are (rebuilt when that changes). */
-  private readonly keys = new Map<number, HTMLElement>();
-  private stripFor = "";
-  /** A box per belt carried (by category index), and each belt's chips (by item). */
-  private readonly belts = new Map<number, HTMLElement>();
-  private readonly chips = new Map<string, { node: HTMLElement; count: HTMLElement }>();
+  /** The tile bar: the strip's keys, each over the things carried under it (ui/tile-bar-view.ts). */
+  private bar!: TileBar;
   private glyphFor: string | null = "";
   private lastHp = -1;
   private hintText = "";
@@ -120,6 +117,7 @@ export class HudView {
     for (const name of ["vitals", "stance", "hp", "hp-value", "armour", "armour-value", "hp-bar", "armour-bar", "slots", "mag", "reserve", "ammo", "weapon", "weapon-glyph", "weapon-line", "weapon-mode", "reload", "heat", "spin", "spin-heat", "arms", "hint", "respawn", "respawn-by", "respawn-ring", "respawn-count", "respawn-skip", "keys", "status"]) {
       this.p[name] = part(this.root, name);
     }
+    this.bar = new TileBar(this.p.slots!);
   }
 
   render(m: HudModel, x: HudExtras): void {
@@ -139,7 +137,7 @@ export class HudView {
     p["hp-bar"]!.classList.toggle("is-mending", m.mending);
     p.hp!.classList.toggle("is-mending", m.mending);
 
-    this.renderStrip(m);
+    this.bar.render(m.strip, m.bar, m.slot, this.keyLabels);
     p.ammo!.classList.toggle("is-none", !m.hasAmmo);
     w.data(p.ammo!, "state", m.ammo);
     w.data(p.ammo!, "kind", m.regenerating ? "charges" : "rounds");
@@ -170,7 +168,6 @@ export class HudView {
     p.spin!.classList.toggle("is-on", m.spin >= 0);
     p.spin!.classList.toggle("is-full", m.spin >= 1);
     w.prop(p.spin!, "--spin", Math.max(0, m.spin).toFixed(3));
-    this.renderBelts(m);
 
     const hint = x.hint || ammoHint(m);
     if (hint !== this.hintText) {
@@ -204,81 +201,6 @@ export class HudView {
   /** Fade the key reminder once the player has found their feet. */
   set keysVisible(on: boolean) {
     this.p.keys!.classList.toggle("is-faded", !on);
-  }
-
-  /** The key strip: a key per category shown (rebuilt only when which ones changes), lit in hand, dimmed empty. */
-  private renderStrip(m: HudModel): void {
-    const shown = m.strip.map((k) => k.index).join(",");
-    if (shown !== this.stripFor) {
-      this.stripFor = shown;
-      const strip = this.p.slots!;
-      strip.replaceChildren();
-      this.keys.clear();
-      for (const k of m.strip) {
-        const slot = el("span", "slot");
-        slot.dataset.slot = String(k.index);
-        slot.append(el("kbd", "", k.key));
-        strip.append(slot);
-        this.keys.set(k.index, slot);
-      }
-      // (New caps: printed by the keys their actions have now.)
-      relabelKeys(strip, this.keyLabels);
-    }
-    for (const k of m.strip) {
-      const slot = this.keys.get(k.index)!;
-      slot.classList.toggle("is-active", m.slot === k.index);
-      slot.classList.toggle("is-empty", !k.owned);
-    }
-  }
-
-  /** The belts: a row of chips per belt carried (after the reload bar, in category order), lit while in hand. */
-  private renderBelts(m: HudModel): void {
-    for (const [index, box] of this.belts) {
-      if (m.belts.some((b) => b.index === index)) continue;
-      box.remove();
-      this.belts.delete(index);
-      for (const key of [...this.chips.keys()]) if (key.startsWith(`${index}:`)) this.chips.delete(key);
-    }
-    for (const b of m.belts) {
-      const box = this.beltBox(b);
-      box.classList.toggle("is-active", m.slot === b.index);
-      for (const g of b.chips) {
-        const key = `${b.index}:${g.kind}`;
-        let chip = this.chips.get(key);
-        if (!chip) {
-          const node = el("span", `chip chip--${g.kind}`);
-          node.innerHTML = g.glyph ? glyphSvg(g.glyph, "chip-glyph") : "";
-          node.append(el("span", "chip-label", g.label));
-          const count = el("span", "chip-count");
-          node.append(count);
-          box.append(node);
-          chip = { node, count };
-          this.chips.set(key, chip);
-        }
-        chip.node.classList.toggle("is-selected", g.selected);
-        chip.node.classList.toggle("is-empty", g.count <= 0);
-        this.w.text(chip.count, countText(g.count));
-      }
-      // A kind no longer carried (dropped: sim/drop-hand.ts) leaves its belt.
-      for (const [key, chip] of this.chips) {
-        if (!key.startsWith(`${b.index}:`) || b.chips.some((g) => key === `${b.index}:${g.kind}`)) continue;
-        chip.node.remove();
-        this.chips.delete(key);
-      }
-    }
-  }
-
-  /** A belt's box, made at the end of the arms block the first time it is carried (belts come in category order). */
-  private beltBox(b: Belt): HTMLElement {
-    let box = this.belts.get(b.index);
-    if (!box) {
-      box = el("div", "hud-belt");
-      box.dataset.belt = String(b.index);
-      const after = [...this.belts.entries()].filter(([i]) => i > b.index).sort(([a], [c]) => a - c)[0]?.[1] ?? null;
-      this.p.arms!.insertBefore(box, after);
-      this.belts.set(b.index, box);
-    }
-    return box;
   }
 
   private renderRespawn(x: HudExtras): void {

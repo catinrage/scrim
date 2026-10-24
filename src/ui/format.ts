@@ -21,6 +21,7 @@ import { REGEN } from "../sim/damage/regen";
 import type { SimRules } from "../sim/state";
 import { MAX_ARMOUR, MAX_HP, type TeamId } from "../sim/types";
 import type { KnownItem, KnownSoldier, OwnSoldier } from "../sim/known";
+import { barOf, type BarTile } from "./tile-bar";
 
 // (A team's name is its definition's, sim/content/teams.ts; its colours its look's, client/looks/team-looks.ts.)
 
@@ -116,6 +117,9 @@ export interface HudModel {
   // appended (match rules: health that comes back, sim/damage/regen.ts)
   /** Its health is climbing back by itself (the rules' regeneration: the `recovering` mark): the bar shows it, quietly. */
   mending: boolean;
+  // appended (the tile bar: ui/tile-bar.ts)
+  /** A tile for each thing carried under the strip's keys, in the strip's order. */
+  bar: BarTile[];
 }
 
 /**
@@ -217,6 +221,7 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
   const mag = hasAmmo ? item.mag : 0;
   const magSize = gun.ammo?.magazine ?? 0;
   const reserve = hasAmmo ? (rules.infiniteAmmo ? Infinity : item.reserve) : 0;
+  const strip = stripOf(s, rules);
   return {
     alive: s.alive,
     hp: Math.max(0, Math.round(s.hp)),
@@ -235,7 +240,7 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
     // A cell that charges itself and never reloads (the portal gun's): no reload to ask for.
     ammo: gun.ammo?.regen !== undefined && gun.ammo.reload.kind === "none" ? "ok" : ammoState(mag, magSize, reserve, hasAmmo),
     reload: reloadProgress(s),
-    strip: stripOf(s, rules),
+    strip,
     belts: beltsOf(s, rules),
     throws: def.fire?.kind === "throw",
     nextKey: beltKey(s),
@@ -246,6 +251,7 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
     mode: modeLabel(s),
     spin: item && gun.spin ? item.spin : -1,
     mending: s.alive && s.status.some((inst) => inst.id === REGEN.status),
+    bar: barOf(s, rules, strip.map((k) => k.index)),
   };
 }
 
@@ -256,8 +262,8 @@ export function hudModel(s: OwnSoldier, rules: SimRules): HudModel {
  */
 export function heldWhileDown(m: HudModel, lastAlive: HudModel | null): HudModel {
   if (m.alive || !lastAlive) return m;
-  const { weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin } = lastAlive;
-  return { ...m, weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, reload: -1 };
+  const { weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, bar } = lastAlive;
+  return { ...m, weapon, weaponName, slot, hasAmmo, regenerating, mag, magSize, reserve, ammo, strip, belts, throws, nextKey, heat, overheated, mode, spin, bar, reload: -1 };
 }
 
 /**

@@ -61,6 +61,7 @@ export function seatedHud(sim: SimView, s: Readonly<OwnSoldier>, m: HudModel, ru
     reload: mountReload(mount, def),
     strip: [],
     belts: [],
+    bar: [],
     throws: false,
     nextKey: null,
     scoped: false,

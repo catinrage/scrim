@@ -1,0 +1,164 @@
+/* ------------------------------------------------------------- tile bar */
+/*
+ * Bottom right, under the weapon line (ui/tile-bar-view.ts): a group per key — its cap over its tiles — and a tile per
+ * thing carried: its icon and a small count. The tile in hand is lit and opens to its full name; the name slides open
+ * and shut (max-width, padding), so a switch of hands reads as one tile handing the light to the next.
+ */
+.hud-slots {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.3rem;
+}
+
+.bar-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.bar-group kbd {
+  min-width: 1.6em;
+  height: 1.6em;
+  margin: 0;
+  padding: 0 0.4em;
+  border-bottom-width: 1px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  opacity: 0.7;
+  background: rgba(24, 15, 7, 0.5);
+  transition:
+    opacity var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur) ease;
+}
+
+.bar-group.is-empty kbd {
+  opacity: 0.3;
+}
+
+.bar-group.is-active kbd {
+  opacity: 1;
+  color: var(--ink);
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+
+.bar-tiles {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.tile {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.05rem;
+  height: 2.05rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.42rem;
+  background: rgba(24, 15, 7, 0.55);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+  text-shadow: none;
+  transition:
+    padding 260ms var(--ease-out),
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur) ease,
+    opacity var(--dur-fast) ease;
+}
+
+/* A key with nothing under it: an empty socket. */
+.tile--none {
+  border-style: dashed;
+  background: rgba(24, 15, 7, 0.25);
+  opacity: 0.45;
+}
+
+.tile-glyph {
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: 1rem;
+  max-width: 2.6rem;
+}
+
+/* The name and count, shut but for the tile in hand. */
+.tile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width 260ms var(--ease-out),
+    margin-left 260ms var(--ease-out),
+    opacity 140ms ease;
+}
+
+.tile-count {
+  padding-left: 0.45rem;
+  border-left: 1px solid rgba(18, 13, 8, 0.3);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.tile:not(.has-count) .tile-count {
+  display: none;
+}
+
+/* The count of a shut tile, small in its corner. */
+.tile-badge {
+  position: absolute;
+  right: 0.18rem;
+  bottom: 0.12rem;
+  font-size: 0.46rem;
+  letter-spacing: 0;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  transition: opacity var(--dur-fast) ease;
+}
+
+.tile.is-selected {
+  padding: 0 0.75rem;
+  color: var(--ink);
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 14px var(--amber-glow);
+}
+
+.tile.is-selected .tile-name {
+  max-width: 14rem;
+  margin-left: 0.5rem;
+  opacity: 1;
+  transition:
+    max-width 260ms var(--ease-out),
+    margin-left 260ms var(--ease-out),
+    opacity 200ms ease 80ms;
+}
+
+.tile.is-selected .tile-badge {
+  opacity: 0;
+}
+
+.tile.is-empty:not(.is-selected) {
+  opacity: 0.4;
+}
