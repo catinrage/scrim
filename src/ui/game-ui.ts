@@ -303,9 +303,11 @@ export class GameUi {
   update(ctx: ClientContext, frame: FrameInfo): void {
     const input = ctx.input;
     if (input.pressed("pause")) this.key("pause");
-    // (The sandbox's panel is its match's operator's — a guest of a server has none to open — and no part of a mode
-    // without the sandbox's tools: docs/plan D22.)
-    if (this.handle.update(!ctx.guest && !this.viewer && toolsOn(ctx.sim.state), this.layer) && input.pressed("panel")) this.key("panel");
+    // (The sandbox's panel is its match's operator's — a guest of a server has it only while the server's cheats are
+    // on, its tools taken of its own soldier there: server/policy.ts — and no part of a mode without the sandbox's
+    // tools: docs/plan D22.)
+    const mine = !ctx.guest || ctx.admin?.cheats === true;
+    if (this.handle.update(mine && !this.viewer && toolsOn(ctx.sim.state), this.layer) && input.pressed("panel")) this.key("panel");
     // The team menu (CS's M): where the player may ask its server to be elsewhere — not in a replay.
     if (input.pressed("teamMenu") && ctx.team && !this.viewer) this.key("team");
     // The match's end, as the page's session reads it: its way on has the pointer until play goes on (or a menu opens).
