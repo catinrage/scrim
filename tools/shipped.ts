@@ -58,6 +58,36 @@ export const PACKAGE_FILES: readonly RegExp[] = [
 /** What the packaged folder cannot go without: the app, the server it hosts with, and the licences of what it is built on. */
 export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
 
+/**
+ * What the Linux app may hold (desktop/build.ts `--linux`): the same parts, as Linux has them — the launcher script
+ * (Scrim) and the Electron binary it starts (scrim-app), Electron's shared libraries and helpers, the window's PNG icon,
+ * the Linux server program.
+ */
+export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
+  /^Scrim$/,
+  /^scrim-app$/,
+  /^LICENSE$/,
+  /^LICENSES\.chromium\.html$/,
+  /^version$/,
+  // Electron's runtime: its shared libraries (ffmpeg, ANGLE's EGL and GLES, the Vulkan loader, SwiftShader), its
+  // helpers (the crash handler, the sandbox's, unused: the launcher starts it without), Chromium's resources and
+  // locales, V8's snapshots, ICU's data.
+  /^lib[\w.-]+\.so(?:\.\d+)*$/,
+  /^(?:chrome-sandbox|chrome_crashpad_handler)$/,
+  /^(?:chrome_100_percent|chrome_200_percent|resources)\.pak$/,
+  /^locales\/[\w-]+\.pak$/,
+  /^(?:snapshot_blob|v8_context_snapshot)\.bin$/,
+  /^icudtl\.dat$/,
+  /^vk_swiftshader_icd\.json$/,
+  /^resources\/app\.asar$/,
+  /^resources\/scrim\.png$/,
+  /^resources\/THIRD-PARTY-NOTICES\.md$/,
+  /^resources\/scrim-server$/,
+];
+
+/** What the Linux app cannot go without. */
+export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
+
 /** The files of `files` that `allowed` does not name: what must not ship. */
 export const strangers = (files: readonly string[], allowed: readonly RegExp[]): string[] => files.filter((f) => !allowed.some((r) => r.test(f)));
 

@@ -10,7 +10,7 @@ import { failedLine, listeningLine, reachAddresses, readAnnounce, withPort } fro
 import { configOf, parseArgs, USAGE } from "../server/config";
 import { Dedicated } from "../server/dedicated";
 import { watchParent, type ParentInput, type ParentWord } from "../server/parent";
-import { SERVER_BIN, SERVER_EXE, SERVER_PROGRAMS } from "../server/program";
+import { SERVER_BIN, SERVER_EXE, SERVER_PROGRAMS, serverProgramFor } from "../server/program";
 import { listenWs } from "../server/ws-host";
 import { loopback } from "../src/net/loopback";
 import { PROTOCOL, type ClientMessage, type JoinMessage, type RefusedMessage, type ServerMessage } from "../src/net/protocol";
@@ -81,6 +81,8 @@ describe("what a server says to whoever started it", () => {
 
   test("the programs: one for Windows, one for Linux — and what they carry of others' work is in the notices", async () => {
     expect(SERVER_PROGRAMS.map((p) => `${p.target} ${p.file}`)).toEqual([`bun-windows-x64 ${SERVER_EXE}`, `bun-linux-x64 ${SERVER_BIN}`]);
+    // The desktop app hosts with its own machine's: the Windows app with the one, the Linux app with the other.
+    expect([serverProgramFor("win32"), serverProgramFor("linux")]).toEqual([SERVER_EXE, SERVER_BIN]);
     // A program is the server and Bun's runtime in one file: the notices say so, for the Bun this repository is pinned to.
     const notices = await Bun.file(new URL("../THIRD-PARTY-NOTICES.md", import.meta.url)).text();
     const bun = ((await Bun.file(new URL("../package.json", import.meta.url)).json()) as { engines: { bun: string } }).engines.bun;

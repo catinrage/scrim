@@ -199,6 +199,12 @@ export function encodeIco(images: readonly { readonly size: number; readonly png
   return concat([header, ...images.map((img) => img.png)]);
 }
 
+/** A square source image (decoded RGBA) as one PNG of `size`: the Linux app's window icon (Linux reads no .ico). */
+export function iconPng(source: Image, size = 256): Uint8Array {
+  if (source.width !== source.height) throw new Error(`the icon must be square, not ${source.width}×${source.height}`);
+  return encodePng(size, size, iconAt(premultiply(source), source.width, source.height, size));
+}
+
 /** The .ico of a square source image (decoded RGBA): every size in ICON_SIZES. */
 export function iconIco(source: Image): Uint8Array {
   if (source.width !== source.height) throw new Error(`the icon must be square, not ${source.width}×${source.height}`);
