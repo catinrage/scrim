@@ -51,6 +51,10 @@ export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 export const PRELOAD_FILE = "preload.js";
 /** The app's icon in its resources folder (desktop/build.ts puts it there: the window and the shortcuts use it). */
 export const ICON_FILE = "scrim.ico";
+/** The Linux app's window icon (Linux reads no .ico): one PNG (desktop/build.ts `--linux`). */
+export const LINUX_ICON_FILE = "scrim.png";
+/** The window icon the app on `platform` (process.platform) carries in its resources. */
+export const iconFileFor = (platform: string): string => (platform === "win32" ? ICON_FILE : LINUX_ICON_FILE);
 /** The dev server as the user runs it in WSL (`PORT=4433 bun run dev`); Windows reaches WSL's localhost. */
 export const DEV_URL = "http://localhost:4433/";
 

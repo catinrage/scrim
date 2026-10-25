@@ -28,6 +28,7 @@ bash tools/land-one.sh track/<name>   # the lead lands one branch alone (scratch
 bun tools/shot.ts <scenario> <outDir>               # screenshot harness; scenarios drive window.__scrim
 bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match as a replay file; `check <file>` plays it back
 bun run desktop:build && bun run desktop:install    # the desktop app, a release (no window.__scrim: src/core/debug-gate.ts)
+bun run desktop:build:linux    # the same app for Linux x64: release/Scrim-linux-x64/Scrim (a launcher script)
 bun run desktop:build:check && bun run desktop:check    # a check app (release/check/, the harness in it), booted and reported
 bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless match server (--help lists the rest);
                        # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477

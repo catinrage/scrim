@@ -15,6 +15,12 @@
  *     the icon, the notices and the server program — and Electron's and Chromium's licences, without which it is
  *     not a release.
  *
+ * `--linux` (`bun run desktop:build:linux`): the same app for Linux x64 instead → release/Scrim-linux-x64/Scrim, with
+ * the Linux server program (release/server/scrim-server) and a PNG for the window's icon (Linux reads no .ico). Its
+ * launcher is a script, Scrim, starting the Electron binary (scrim-app) with `--no-sandbox`: Chromium's sandbox on
+ * Linux wants a setuid-root helper, which no zip carries, or user namespaces some distributions forbid — without
+ * either it will not start; the page is the app's own bundle (the GPU sandbox's reasoning: desktop/gpu-config.ts).
+ *
  * `bun run desktop:install` then puts it on Windows (desktop/install.ts); `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64
  * bun run desktop:check` boots it without installing it (desktop/boot-check.ts).
  *
@@ -24,14 +30,14 @@
  */
 import { packager } from "@electron/packager";
 import { rm } from "node:fs/promises";
-import { SERVER_DIR, SERVER_EXE } from "../server/program";
+import { SERVER_BIN, SERVER_DIR, SERVER_EXE } from "../server/program";
 import { buildLabel, parseBuild } from "../src/core/build-info";
 import { BUILD_FILE, readPackage } from "../tools/build-info";
 import { NOTICES_FILE } from "../tools/notices";
-import { filesUnder, lacking, PACKAGE_FILES, PACKAGE_REQUIRED, refuseStrangers } from "../tools/shipped";
+import { filesUnder, lacking, LINUX_PACKAGE_FILES, LINUX_PACKAGE_REQUIRED, PACKAGE_FILES, PACKAGE_REQUIRED, refuseStrangers } from "../tools/shipped";
 import { decodePng } from "../tools/png";
-import { APP_NAME, ICON_FILE } from "./args";
-import { ICON_SOURCE, iconIco } from "./icon";
+import { APP_NAME, ICON_FILE, LINUX_ICON_FILE } from "./args";
+import { ICON_SOURCE, iconIco, iconPng } from "./icon";
 import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { exeDetails, stageApp } from "./stage";
 import { CHECK_PACKAGED_DIR, PACKAGED_DIR } from "./windows";
@@ -42,12 +48,15 @@ import { CHECK_PACKAGED_DIR, PACKAGED_DIR } from "./windows";
  * release/check/Scrim-win32-x64. Never installed: a release is what players get (src/core/debug-gate.ts).
  */
 const checks = process.argv.includes("--checks");
+const linux = process.argv.includes("--linux");
 const DIST = checks ? "dist-check" : "dist";
 const STAGE = checks ? "release/stage-check" : "release/stage";
 const OUT = checks ? "release/check" : "release";
-const PACKAGED = checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
+const PACKAGED = linux ? `${OUT}/${APP_NAME}-linux-x64` : checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
 const ICON_DIR = "release/icon";
-const ICON = `${ICON_DIR}/${ICON_FILE}`;
+const ICON = `${ICON_DIR}/${linux ? LINUX_ICON_FILE : ICON_FILE}`;
+/** The Linux app's Electron binary: its launcher script takes the app's name (see the top). */
+const LINUX_BINARY = "scrim-app";
 
 /** Say why there is nothing to package, and stop. */
 function giveUp(why: string): never {
@@ -58,7 +67,8 @@ function giveUp(why: string): never {
 // The game's build, by its number: what the app is stamped with.
 const build = parseBuild(await Bun.file(`${DIST}/${BUILD_FILE}`).text().catch(() => null));
 if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : ""}\` does both)`);
-const SERVER = `${SERVER_DIR}/${SERVER_EXE}`;
+const SERVER_FILE = linux ? SERVER_BIN : SERVER_EXE;
+const SERVER = `${SERVER_DIR}/${SERVER_FILE}`;
 if (!(await Bun.file(SERVER).exists())) giveUp(`no ${SERVER}: build the server program first (\`bun run server:build\`; \`bun run desktop:build\` does all of it)`);
 const electronVersion = ((await Bun.file("node_modules/electron/package.json").json()) as { version: string }).version;
 const { author } = await readPackage();
@@ -69,13 +79,15 @@ await stageApp(STAGE, DIST, build, checks).catch((err: unknown) => {
   for (const log of err instanceof AggregateError ? err.errors : []) console.error(log);
   giveUp(err instanceof Error ? err.message : String(err));
 });
-await Bun.write(ICON, iconIco(decodePng(new Uint8Array(await Bun.file(ICON_SOURCE).arrayBuffer()))));
+const iconSource = decodePng(new Uint8Array(await Bun.file(ICON_SOURCE).arrayBuffer()));
+await Bun.write(ICON, linux ? iconPng(iconSource) : iconIco(iconSource));
 
 await packager({
   dir: STAGE,
   out: OUT,
   name: APP_NAME,
-  platform: "win32",
+  ...(linux ? { executableName: LINUX_BINARY } : {}),
+  platform: linux ? "linux" : "win32",
   arch: "x64",
   electronVersion,
   overwrite: true,
@@ -86,15 +98,20 @@ await packager({
   ...exeDetails(build, author),
   quiet: true,
 });
+if (linux) {
+  const launcher = `${PACKAGED}/${APP_NAME}`;
+  await Bun.write(launcher, `#!/bin/sh\n# ${APP_NAME}: the app, without Chromium's sandbox (desktop/build.ts says why).\nexec "$(dirname "$(readlink -f "$0")")/${LINUX_BINARY}" --no-sandbox "$@"\n`);
+  await Bun.$`chmod 755 ${launcher} ${PACKAGED}/${LINUX_BINARY} ${PACKAGED}/resources/${SERVER_FILE}`.quiet();
+}
 const packaged = await filesUnder(PACKAGED);
 try {
-  refuseStrangers(PACKAGED, packaged, PACKAGE_FILES);
+  refuseStrangers(PACKAGED, packaged, linux ? LINUX_PACKAGE_FILES : PACKAGE_FILES);
 } catch (err) {
   giveUp(err instanceof Error ? err.message : String(err));
 }
-const lacks = lacking(packaged, PACKAGE_REQUIRED);
+const lacks = lacking(packaged, linux ? LINUX_PACKAGE_REQUIRED : PACKAGE_REQUIRED);
 if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
 const size = (await Bun.$`du -sm ${PACKAGED}`.quiet().text()).split("\t")[0];
 const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
-const server = Bun.file(`${PACKAGED}/resources/${SERVER_EXE}`).size;
-console.log(`\n  packaged ${PACKAGED}/${checks ? " — a check app (the debug harness in its page): the desktop checks run it" : ""} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB; the server it hosts with, resources/${SERVER_EXE}: ${(server / 1048576).toFixed(1)} MB`);
+const server = Bun.file(`${PACKAGED}/resources/${SERVER_FILE}`).size;
+console.log(`\n  packaged ${PACKAGED}/${checks ? " — a check app (the debug harness in its page): the desktop checks run it" : ""} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB; the server it hosts with, resources/${SERVER_FILE}: ${(server / 1048576).toFixed(1)} MB`);

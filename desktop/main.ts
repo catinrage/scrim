@@ -25,10 +25,10 @@ import { app, dialog, Menu, protocol } from "electron";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SERVER_EXE } from "../server/program";
+import { serverProgramFor } from "../server/program";
 import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { DEBUG_API } from "../src/core/debug-gate";
-import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, ICON_FILE, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
+import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, iconFileFor, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
@@ -109,12 +109,12 @@ app.on("child-process-gone", (_event, d) => log(`${d.type} process gone: ${d.rea
 const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? err.message) : String(err));
 
 /**
- * A game hosted for friends (host.ts): the server program beside the app's own files (resources\scrim-server.exe:
- * desktop/build.ts puts it there), started as a child with a fresh admin token for each run — made here, handed to
+ * A game hosted for friends (host.ts): the server program beside the app's own files (resources\scrim-server.exe;
+ * resources/scrim-server on Linux: desktop/build.ts puts it there), started as a child with a fresh admin token for each run — made here, handed to
  * the page that hosts, and written nowhere.
  */
 const gameHost = new GameHost({
-  program: join(process.resourcesPath, SERVER_EXE),
+  program: join(process.resourcesPath, serverProgramFor(process.platform)),
   exists: existsSync,
   spawn: (program, args, env) => startChild(program, args, env, userData),
   token: () => randomBytes(24).toString("base64url"),
@@ -154,7 +154,7 @@ function start(): void {
   // (Every response of the scheme carries the page's content security policy: src/client/page-policy.ts.)
   protocol.handle(APP_SCHEME, withPageHeaders(carry === "due" ? withSettingsPage(BACKGROUND, bundle) : bundle));
   if (carry === "none") recordCarried("a new profile: no settings to carry over");
-  const icon = join(process.resourcesPath, ICON_FILE);
+  const icon = join(process.resourcesPath, iconFileFor(process.platform));
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
   let carried: Promise<void> = Promise.resolve();
   const win = createGameWindow({

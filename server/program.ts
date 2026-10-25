@@ -12,6 +12,9 @@ export const SERVER_EXE = "scrim-server.exe";
 /** The Linux program: for whoever runs a server on a machine of theirs. */
 export const SERVER_BIN = "scrim-server";
 
+/** The program a desktop app on `platform` (process.platform) hosts with: the Windows one, else the Linux one. */
+export const serverProgramFor = (platform: string): string => (platform === "win32" ? SERVER_EXE : SERVER_BIN);
+
 /** The programs built, each for the machine it runs on (Bun's compile targets). */
 export const SERVER_PROGRAMS = [
   { target: "bun-windows-x64", file: SERVER_EXE, what: "Windows x64" },

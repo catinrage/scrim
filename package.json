@@ -25,6 +25,8 @@
     "shot": "bun tools/shot.ts",
     "desktop:build": "bun run build && bun tools/server-build.ts && bun desktop/build.ts",
     "desktop:build:demo": "bun run build:demo && bun tools/server-build.ts && bun desktop/build.ts",
+    "desktop:build:linux": "bun run build && bun tools/server-build.ts && bun desktop/build.ts --linux",
+    "desktop:build:demo:linux": "bun run build:demo && bun tools/server-build.ts && bun desktop/build.ts --linux",
     "desktop:build:check": "bun run typecheck && bun tools/build.ts --checks && bun tools/server-build.ts && bun desktop/build.ts --checks",
     "desktop:install": "bun desktop/install.ts",
     "desktop:check": "bun desktop/boot-check.ts",

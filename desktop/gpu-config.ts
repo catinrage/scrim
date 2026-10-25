@@ -101,6 +101,9 @@ export function gpuPlan(i: GpuPlanInput): GpuPlan {
   if (i.fallback && i.fallback.build === i.build) {
     return { backend: "default", own: true, switches: switchesFor(null, i.platform), why: `Chromium's own backend: Vulkan did not work here (${i.fallback.trouble})` };
   }
+  // On Linux Chromium's own backend is OpenGL through ANGLE: shaders build fast without Vulkan (FXC is Windows'), and
+  // a Vulkan swapchain there is up to the driver.
+  if (i.platform === "linux") return { backend: "default", own: true, switches: switchesFor(null, i.platform), why: "Chromium's own backend: OpenGL on Linux, its shaders quick to build" };
   return { backend: "vulkan", own: true, switches: switchesFor("vulkan", i.platform), why: "Vulkan: fast shader builds, composited on the GPU" };
 }
 
