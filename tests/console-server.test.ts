@@ -144,6 +144,28 @@ describe("the page's console on a server", () => {
     expect(w.log.join("\n")).not.toContain("sesame");
   });
 
+  test("rcon's line completes as the server's operator types it: its names, then their arguments", () => {
+    const w = onServer("Bo");
+    const values = (line: string, caret = line.length): string[] => w.c.core.complete(line, caret).candidates.map((x) => x.value);
+    // A guest's own line offers only what it may run; after rcon, every name of the server's — its variables too.
+    expect(values("kic")).not.toContain("kick");
+    expect(values("rcon kic")).toContain("kick");
+    expect(values("rcon sv_ch")).toContain("sv_cheats");
+    expect(values("rcon ma")).toContain("map");
+    const at = w.c.core.complete("rcon kic", 8);
+    expect([at.start, at.end, at.typed]).toEqual([5, 8, "kic"]);
+    // The arguments: a map, a switch, a player, a difficulty.
+    expect(values("rcon changelevel dust-v")).toEqual(["dust-valley"]);
+    expect(values("rcon map dust-yard ")).toContain("sandbox");
+    expect(values("rcon sv_cheats ")).toEqual(["1", "0"]);
+    expect(values("rcon kick ")).toContain("Bo");
+    expect(values("rcon bot_difficulty ")).toContain("hard");
+    expect(w.c.core.complete("rcon kick ", 10).usage).toBe("kick <player> [reason…]");
+    // Nothing past a word that is none of the server's; and the operator's own line completes the arguments too.
+    expect(values("rcon nonsense ")).toEqual([]);
+    expect(onServer("Ada", "sesame").c.core.complete("changelevel dep", 15).candidates.map((x) => x.value)).toEqual(["depot"]);
+  });
+
   test("in a match of the page's own the server's names are a server's: said so", () => {
     const c = sessionConsole();
     expect(c.run("status")).toEqual(["error status is a server's: this match is not on one (the server's console is reached on a server — connect <address>)."]);

@@ -39,18 +39,25 @@ export const goesToServer = (name: string, s: Standing): boolean => s.remote && 
 /** Why the server's `name` cannot be run from here — this match is the page's own. */
 export const noServer = (name: string): string => `${name} is a server's: this match is not on one (the server's console is reached on a server — connect <address>).`;
 
+/** Whom the server's names are offered for: `operator` — as its operator (rcon's line); `all` — every one, those the page's own commands take too (a line that all goes to the server). */
+export interface ServerOffer {
+  readonly operator?: boolean;
+  readonly all?: boolean;
+}
+
 /** The server's names the completion offers where they are reached: what the player may run, and — its operator — the variables. */
-export function serverCandidates(s: Standing): Candidate[] {
+export function serverCandidates(s: Standing, as: ServerOffer = {}): Candidate[] {
   if (!s.remote || !s.match) return [];
+  const operator = s.operator || as.operator === true;
   const out: Candidate[] = [];
   for (const d of ADMIN_COMMANDS.all) {
-    if (!shippedAdmin(d) || (!s.operator && d.may !== ANYONE)) continue;
-    if (COMMANDS.find(d.id) && COMMANDS.find(d.id)?.local !== true) continue;
+    if (!shippedAdmin(d) || (!operator && d.may !== ANYONE)) continue;
+    if (!as.all && COMMANDS.find(d.id) && COMMANDS.find(d.id)?.local !== true) continue;
     out.push({ value: d.id, hint: adminUsage(d).slice(d.id.length).trim(), help: d.help });
     // (A CS2 spelling is offered too: a CS player's habit finds it.)
-    for (const alias of d.aliases ?? []) if (!COMMANDS.find(alias)) out.push({ value: alias, hint: `= ${d.id}`, help: d.help });
+    for (const alias of d.aliases ?? []) if (as.all || !COMMANDS.find(alias)) out.push({ value: alias, hint: `= ${d.id}`, help: d.help });
   }
-  if (!s.operator) return out;
+  if (!operator) return out;
   for (const v of adminVariables()) {
     if (!shippedAdmin(v) || !fits(v, s)) continue;
     out.push({ value: v.id, hint: v.takes, help: v.help });
