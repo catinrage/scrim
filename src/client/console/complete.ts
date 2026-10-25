@@ -18,7 +18,8 @@ import { kindOf, commandCandidates, valueCandidates, variableCandidates, type Ar
 import { COMMANDS, offered, usageOf } from "./defs";
 import { quoteWord, wordAtCaret } from "./parse";
 import { variableOffered } from "./variables";
-import { goesToServer, serverUsage } from "./server-lines";
+import { goesToServer, serverNamed, serverUsage } from "./server-lines";
+import { isRcon, rconWords, serverArgOffer } from "./server-complete";
 
 export interface Completion {
   /** The part of the line a candidate takes the place of: [start, end). */
@@ -67,6 +68,7 @@ export function fitting(all: readonly Candidate[], typed: string): { readonly ca
 export function completionsFor(line: string, caret: number, scope: ArgScope, all = false): Completion {
   const at = wordAtCaret(line, caret);
   const name = (at.before[0]?.text ?? "").toLowerCase();
+  if (at.index > 0 && isRcon(name, scope.standing)) return rconCompletion(line, caret, at.before[1]?.start ?? at.start, scope);
   const command = at.index > 0 ? COMMANDS.find(name) : undefined;
   const variable = at.index > 0 && !command ? (settingById(name) ?? aliasedSetting(name)) : undefined;
   let pool: readonly Candidate[] = NONE;
@@ -79,6 +81,8 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
     // (The server's own: what it is, from its registry — its arguments are the server's to read.)
     usage = server.usage;
     help = server.help;
+    const named = serverNamed(name, scope.standing);
+    if (named) pool = serverArgOffer(named, at.index, scope);
   } else if (command && offered(command, scope.standing)) {
     usage = usageOf(command);
     help = command.help;
@@ -102,6 +106,14 @@ export function completionsFor(line: string, caret: number, scope: ArgScope, all
     }
   }
   return { start: at.start, end: at.end, index: at.index, typed: at.typed, candidates: fit.candidates, leading: fit.leading, usage, help };
+}
+
+/** What the caret's word is after `rcon` (the server's line begins at `head`): the server's as its operator types it, every place in it the line's own. */
+function rconCompletion(line: string, caret: number, head: number, scope: ArgScope): Completion {
+  const { at, pool, usage, help } = rconWords(line.slice(head), caret - head, scope);
+  const fit = fitting(pool, at.typed);
+  const rcon = COMMANDS.find("rcon");
+  return { start: head + at.start, end: head + at.end, index: at.index + 1, typed: at.typed, candidates: fit.candidates, leading: fit.leading, usage: usage || (rcon ? usageOf(rcon) : ""), help: help || (rcon?.help ?? "") };
 }
 
 /** What the caret's word would be completed to: the rest of the best candidate, when it begins with what is typed. "": nothing. */
