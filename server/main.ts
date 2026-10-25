@@ -96,8 +96,8 @@ function giveUp(reason: FailedReason, lines: readonly string[], code: number, us
   process.exit(code);
 }
 
-/** The configuration: the file named (or `server.json` here, when there is one) under the command line. Exits on what is wrong with either. */
-async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
+/** The configuration: the file named (or `server.json` here, when there is one) under the command line — and, for the log, where it came from. Exits on what is wrong with either. */
+async function readConfig(argv: readonly string[]): Promise<{ readonly config: ServerConfig; readonly from: string }> {
   const args = parseArgs(argv);
   if (args.help) {
     console.log(USAGE);
@@ -120,11 +120,15 @@ async function readConfig(argv: readonly string[]): Promise<ServerConfig> {
   const made = configOf(content, token && args.values.adminToken === undefined ? { ...args.values, adminToken: token } : args.values);
   errors.push(...made.errors);
   if (errors.length > 0) giveUp("config", errors, 2, true);
-  return made.config;
+  // (What was read, and whose admin token wins: a server that refuses the token its file names says why.)
+  const where = file === null ? "none (a hosted game)" : content !== undefined ? (named ?? `server.json in ${process.cwd()}`) : `none (no server.json in ${process.cwd()})`;
+  const tokenFrom = args.values.adminToken !== undefined ? "the command line" : token ? "SCRIM_ADMIN_TOKEN" : made.config.adminToken ? "the configuration file" : "";
+  return { config: made.config, from: `configuration file: ${where}${tokenFrom ? `; the admin token is the one from ${tokenFrom}` : "; no admin token"}` };
 }
 
-const config = await readConfig(process.argv.slice(2));
+const { config, from: configFrom } = await readConfig(process.argv.slice(2));
 log(`Scrim server ${buildLabel(BUILD, true)}`);
+log(configFrom);
 // Its scripts (server/scripts.ts): read, compiled and made ready before its first match, which has them from its first tick.
 const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null, process.cwd(), customGameScripts(config.mode));
 /** A hosted game's clients are told its host ended it; a server's, that it is shutting down. */
