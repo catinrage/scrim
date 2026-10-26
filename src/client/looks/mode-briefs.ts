@@ -200,6 +200,20 @@ const SHARDFALL: ModeBrief = {
   ],
 };
 
+const BASEWAR: ModeBrief = {
+  id: "basewar",
+  title: "Base War",
+  kind: "Commander · two bases · three lanes",
+  about: "You command a base on Old Town. Spawners you build send squads down three lanes on their own; money comes in by the second and for every kill.",
+  goal: "Wreck the enemy HQ. Its shield holds while its side keeps a forward pad, or until it has lost three buildings.",
+  notes: [
+    { keys: ["1", "2", "3", "4", "5"], text: "Pick a spawner from the build bar, then click your own ground or a pad you hold." },
+    { text: "The mouse wheel zooms from the street to the whole town; Space jumps between the two." },
+    { text: "Click a building to send it to another lane, upgrade it, or buy the next age at the HQ." },
+    { text: "Drag a lane's flag to rally its squads; Attack, Hold and Fall back set how they fight." },
+  ],
+};
+
 /** Every game's brief, by mode id (a game in more than one form: each form's id, one brief). */
 export const MODE_BRIEFS: Readonly<Record<string, ModeBrief>> = {
   sandbox: SANDBOX,
@@ -216,6 +230,7 @@ export const MODE_BRIEFS: Readonly<Record<string, ModeBrief>> = {
   wildcard: WILDCARD,
   shardfall: SHARDFALL,
   "shardfall-demo": SHARDFALL,
+  basewar: BASEWAR,
 };
 
 /** The brief of mode `id`; null: it has none. */
