@@ -27,7 +27,8 @@
 }
 
 /* The soldier's HUD steps back while the commander's is up (its vitals and arms are nobody's). */
-#ui.is-commander .hud {
+#ui.is-commander .hud,
+#ui.is-commander .crosshair {
   display: none;
 }
 

@@ -32,7 +32,7 @@ import type { ClientContext, ClientSystem } from "../system";
 import { CommanderBodies } from "./bodies";
 import { demoPort, type DemoPort } from "./demo";
 import { hudModel, WHY } from "./hud-model";
-import { livePort, type CmdOrder, type CmdState, type CommanderPort } from "./port";
+import { livePort, mapMarks, type CmdOrder, type CmdState, type CommanderPort } from "./port";
 import { alongPath, nearestShare, Pulses, squadsOf, type SquadMark } from "./squads";
 import { CommanderZoom, heightFor, lodOf, type Lod } from "./zoom";
 
@@ -283,6 +283,7 @@ export function commanderSystem(): ClientSystem {
   }
 
   function unmount(): void {
+    if (overlay) context?.setControlsEnabled(true);
     overlay?.canvas.remove();
     hud?.dispose();
     overlay = null;
@@ -300,7 +301,9 @@ export function commanderSystem(): ClientSystem {
       context = ctx;
       const map = ctx.sim.map;
       if (demoAsked()) {
-        demo = demoPort(map.w, map.h);
+        demo = demoPort(map.w, map.h, mapMarks(map.data as unknown as Parameters<typeof mapMarks>[0]));
+        // (Nothing is hidden in base war: the stand-in shows the map as the mode will.)
+        ctx.dispatch({ type: "setRules", rules: { fogOfWar: false } });
         port = demo;
       } else port = livePort(ctx.sim, () => ctx.localId, ctx.dispatch);
       const ev = ctx.sim.events;
@@ -373,7 +376,10 @@ export function commanderSystem(): ClientSystem {
         }
       }
       pulses.update(frame.realDt);
-      if (ctx.controlsLive !== false && !dragWorld) zoom.pan(ctx.input.moveVector(), shift, frame.realDt);
+      // The keys are the commander's, not the soldier's: its body stands (nothing of the command is sent), the move
+      // keys pan — unless the clock is stopped (a menu over the match).
+      ctx.setControlsEnabled(false);
+      if (!ctx.paused && !dragWorld) zoom.pan(ctx.input.moveVector(), shift, frame.realDt);
       zoom.update(frame.realDt);
       // The camera is the commander's: where the zoom looks, as tall as it is, at the height that keeps Scrim's lens.
       const cam = ctx.camera;

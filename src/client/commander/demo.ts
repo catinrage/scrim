@@ -7,7 +7,7 @@
  */
 import { BUILDINGS } from "../../sim/content";
 import type { BuildingDef } from "../../sim/build/types";
-import { buildMenu, spawnerWork, type CmdBuilding, type CmdLane, type CmdOrder, type CmdPad, type CmdRoute, type CmdSide, type CmdState, type CmdUnit, type CmdZone, type CommanderPort, type Stance, type UnitRole } from "./port";
+import { buildMenu, spawnerWork, type Marks, type CmdBuilding, type CmdLane, type CmdOrder, type CmdPad, type CmdRoute, type CmdSide, type CmdState, type CmdUnit, type CmdZone, type CommanderPort, type Stance, type UnitRole } from "./port";
 import { alongPath, nearestShare } from "./squads";
 import { DEMO_BRANCHES as BRANCH_NAMES, DEMO_ROSTER as ROSTER, type DemoSpawner as Spawner } from "../looks/commander-demo";
 
@@ -65,7 +65,8 @@ export interface DemoPort extends CommanderPort {
 }
 
 /** A demo battle over a map `w` × `h` m with these routes (none: three made up across it). */
-export function demoPort(w: number, h: number, mapRoutes: readonly CmdRoute[] = [], seed = 7): DemoPort {
+export function demoPort(w: number, h: number, marks: Marks | null = null, seed = 7): DemoPort {
+  const mapRoutes: readonly CmdRoute[] = marks?.routes ?? [];
   const defs = demoDefs();
   const menu = buildMenu([...ROSTER.map((r) => defs.get(r.id)!), ...BUILDINGS.all]);
   let rng = seed >>> 0 || 1;
@@ -79,16 +80,19 @@ export function demoPort(w: number, h: number, mapRoutes: readonly CmdRoute[] = 
   const flares: { x: number; y: number; w: number; id?: number; angle?: number }[] = [];
   let wallet = 1850;
   const sides: { age: number; toward: number; lost: number }[] = [0, 1].map(() => ({ age: 1, toward: 0, lost: 0 }));
-  const zones: CmdZone[] = [0, 1].map((team) => ({ team, x: team === 0 ? w * 0.085 : w * 0.915, y: h / 2, w: w * 0.13, h: h * 0.7, angle: 0 }));
-  const hqs = zones.map((z) => ({ team: z.team, x: z.team === 0 ? w * 0.03 + 3 : w * 0.97 - 3, y: h / 2 }));
-  const pads: CmdPad[] = routes.flatMap((r) => [0.3, 0.5, 0.7].map((s, order) => {
+  const made = marks === null || marks.zones.length === 0;
+  const zones: CmdZone[] = made ? [0, 1].map((team) => ({ team, x: team === 0 ? w * 0.085 : w * 0.915, y: h / 2, w: w * 0.13, h: h * 0.7, angle: 0 })) : marks.zones;
+  const hqs = made || marks.hqs.length < 2 ? [0, 1].map((team) => ({ team, x: team === 0 ? w * 0.03 + 3 : w * 0.97 - 3, y: h / 2 })) : marks.hqs;
+  // Each side's buildings go on its largest piece of ground.
+  const home = [0, 1].map((team) => zones.filter((z) => z.team === team).sort((a, b) => b.w * b.h - a.w * a.h)[0] ?? zones[team]!);
+  const pads: CmdPad[] = marks && marks.pads.length > 0 ? marks.pads.map((p) => ({ ...p, team: p.order === 0 ? 0 : p.order === 2 ? 1 : -1 })) : routes.flatMap((r) => [0.3, 0.5, 0.7].map((s, order) => {
     const p = alongPath(r.path, s, { x: 0, y: 0, angle: 0 });
     return { lane: r.lane, order, x: p.x, y: p.y, radius: 4, team: order === 0 ? 0 : order === 2 ? 1 : -1 };
   }));
   // Each side's HQ and a starting base (mirrored), spread over its ground.
   const hqDef = BUILDINGS.get("med-tent");
   for (const team of [0, 1]) {
-    const z = zones[team]!;
+    const z = home[team]!;
     buildings.push({ id: nextId++, def: hqDef, team, x: hqs[team]!.x, y: hqs[team]!.y, hp: 1, lane: 1, left: 0, hq: true });
     ROSTER.forEach((r, i) => {
       if (team === 0 && i >= 5) return;

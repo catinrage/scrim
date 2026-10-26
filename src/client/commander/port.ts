@@ -15,7 +15,7 @@
  *
  * Read afresh every frame from the replica; nothing here is kept.
  */
-import { BUILDINGS } from "../../sim/content";
+import { BUILDINGS, UNITS } from "../../sim/content";
 import type { BuildingDef } from "../../sim/build/types";
 import type { SimView } from "../../sim/view";
 import type { Dispatch, SimAction } from "../../sim/actions";
@@ -201,7 +201,7 @@ export function buildMenu(defs: readonly BuildingDef[]): BuildingDef[] {
 }
 
 /** The map's own marks: build grounds, HQ spots, pads, lane centre lines (read once per map). */
-interface Marks {
+export interface Marks {
   readonly zones: CmdZone[];
   readonly pads: Omit<CmdPad, "team">[];
   readonly hqs: { team: number; x: number; y: number }[];
@@ -210,7 +210,7 @@ interface Marks {
 
 const MARKS = new WeakMap<object, Marks>();
 
-function marksOf(data: { readonly entities: readonly { kind: string; x: number; y: number; angle: number; params?: Readonly<Record<string, unknown>> }[] }): Marks {
+export function mapMarks(data: { readonly entities: readonly { kind: string; x: number; y: number; angle: number; params?: Readonly<Record<string, unknown>> }[] }): Marks {
   let m = MARKS.get(data);
   if (m) return m;
   const zones: CmdZone[] = [];
@@ -242,7 +242,7 @@ function marksOf(data: { readonly entities: readonly { kind: string; x: number; 
 }
 
 /** The port over a live match: the replica `sim`, the local player `me`, orders through `dispatch`. */
-export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, unitInfo: (def: string) => UnitInfo | null = () => null, menuDefs: () => readonly BuildingDef[] = () => BUILDINGS.all): CommanderPort {
+export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, unitInfo: (def: string) => UnitInfo | null = (def) => UNITS.find(def) ?? null, menuDefs: () => readonly BuildingDef[] = () => BUILDINGS.all): CommanderPort {
   let menu: BuildingDef[] | null = null;
   return {
     def: (id) => BUILDINGS.find(id),
@@ -300,7 +300,7 @@ export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, uni
           });
         }
       }
-      const marks = marksOf(sim.map.data as unknown as Parameters<typeof marksOf>[0]);
+      const marks = mapMarks(sim.map.data as unknown as Parameters<typeof mapMarks>[0]);
       const padState = Array.isArray(ms.pads) ? (ms.pads as unknown[]) : [];
       const pads = marks.pads.map((p, i) => ({ ...p, team: num(obj(padState[i]).team, -1) }));
       menu ??= buildMenu(menuDefs());

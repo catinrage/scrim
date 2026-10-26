@@ -201,7 +201,7 @@ export class CommanderHud {
     if (p.unit) body.push(el("p", "cmd-next", ""));
     if (p.own && p.lane >= 0) {
       const lanes = el("div", "cmd-choice");
-      lanes.append(el("span", "k-label", "Sends to"));
+      lanes.append(el("span", "k-label", "Lane"));
       LANE_NAMES.forEach((name, i) => {
         const x = el("button", `cmd-pill${i === p.lane ? " is-on" : ""}`, name);
         x.type = "button";
@@ -212,7 +212,7 @@ export class CommanderHud {
     }
     if (p.branches.length > 0) {
       const ups = el("div", "cmd-branches");
-      ups.append(el("span", "k-label", p.own ? `Upgrade to tier ${p.tier + 1} · pick one` : `Tier ${p.tier + 1} branches`));
+      ups.append(el("span", "k-label", p.own ? `Tier ${p.tier + 1} · pick one` : `Tier ${p.tier + 1} branches`));
       for (const br of p.branches) {
         const x = el("button", "cmd-branch");
         x.type = "button";
