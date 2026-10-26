@@ -67,6 +67,8 @@ export function holdLine(ctx: SimContext, e: UnitEntity, ax: number, ay: number,
 
 /** Push `dir` away from the friendly units in `near` (centres and radii; `r`: its own) that crowd unit `e`. */
 export function keepRoom(e: UnitEntity, r: number, near: readonly { readonly x: number; readonly y: number; readonly r: number }[], count: number, dir: { x: number; y: number }): void {
+  let px = 0;
+  let py = 0;
   for (let i = 0; i < count; i++) {
     const o = near[i]!;
     const dx = e.x - o.x;
@@ -77,12 +79,17 @@ export function keepRoom(e: UnitEntity, r: number, near: readonly { readonly x: 
     const k = (PUSH * (ROOM - Math.max(0, gap))) / ROOM;
     // Two bodies on one spot part by their ids, the same way every time.
     if (d < 1e-6) {
-      dir.x += e.id & 1 ? k : -k;
+      px += e.id & 1 ? k : -k;
       continue;
     }
-    dir.x += (dx / d) * k;
-    dir.y += (dy / d) * k;
+    px += (dx / d) * k;
+    py += (dy / d) * k;
   }
+  // A crowd all round pushes no harder than one friend pressed close: it edges out of it, never flung.
+  const p = smath.hypot(px, py);
+  const s = p > PUSH ? PUSH / p : 1;
+  dir.x += px * s;
+  dir.y += py * s;
 }
 
 /** Each squad's middle this tick, by sim (its state): the sum of its units' places and how many. */
@@ -126,8 +133,10 @@ export function packPace(ctx: SimContext, e: UnitEntity, dir: { readonly x: numb
 }
 
 /**
- * Turn unit `e`'s heading toward `dir` (bent, so of any length) by TURN of the way, into `dir` as a unit vector;
- * one standing still takes the new way at once. False: no way at all.
+ * Turn unit `e`'s heading toward `dir` (bent, so of any length) by TURN of the way, into `dir` as a unit vector and
+ * `e.heading`; one that stood still last tick takes the new way at once. It turns from the way it meant to walk, never
+ * from the way it moved: a body sliding along a wall would otherwise keep sliding, the wall's way fed back as its own.
+ * False: no way at all.
  */
 export function turnToward(e: UnitEntity, speed: number, dir: { x: number; y: number }): boolean {
   let x = dir.x;
@@ -136,17 +145,22 @@ export function turnToward(e: UnitEntity, speed: number, dir: { x: number; y: nu
   if (l < 1e-6) return false;
   x /= l;
   y /= l;
-  const v = smath.hypot(e.vx, e.vy);
-  if (v > speed * 0.2) {
-    x = (e.vx / v) * (1 - TURN) + x * TURN;
-    y = (e.vy / v) * (1 - TURN) + y * TURN;
+  if (smath.hypot(e.vx, e.vy) > speed * 0.2) {
+    x = smath.cos(e.heading) * (1 - TURN) + x * TURN;
+    y = smath.sin(e.heading) * (1 - TURN) + y * TURN;
     const m = smath.hypot(x, y);
-    if (m < 1e-6) return false;
-    x /= m;
-    y /= m;
+    // Wanting to go straight back: it turns on the spot.
+    if (m < 1e-6) {
+      x = dir.x / l;
+      y = dir.y / l;
+    } else {
+      x /= m;
+      y /= m;
+    }
   }
   dir.x = x;
   dir.y = y;
+  e.heading = smath.atan2(y, x);
   return true;
 }
 

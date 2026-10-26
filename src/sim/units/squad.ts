@@ -78,6 +78,7 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
       lat: 0,
       pace: 1,
       weave: 0,
+      heading: spec.angle,
     };
     const e = ctx.world.spawn(UNIT, fields);
     packPlace(ctx, e);
