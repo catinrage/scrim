@@ -36,6 +36,8 @@ import { FORCE_KIND } from "../forces/held";
 import { BOMB } from "../strike/bomb";
 import { BEACON } from "../beacon/beacon";
 import { FLAG } from "../ctf/flag";
+import { LANE } from "../units/lane";
+import { UNIT } from "../units/unit";
 import type { KnownEntity } from "../known";
 import type { AnyKindDef, Entity, EntityKindDef, EntityKindId } from "./entity";
 
@@ -94,6 +96,9 @@ function fill(): void {
   add(BEACON);
   // appended (Capture the Flag: a team's flag, riding with its carrier once the soldiers have moved)
   add(FLAG);
+  // appended (the base-war mode: units fighting by themselves, stepping in the control phase; the lanes they walk)
+  add(UNIT);
+  add(LANE);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

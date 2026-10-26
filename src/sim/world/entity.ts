@@ -287,6 +287,12 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * puts it down in its own step. Absent: G is the hands' alone.
    */
   readonly takesDrop?: (ctx: SimRead, e: V, s: Readonly<KnownSoldier>) => boolean;
+  // appended (the base-war mode's units: sim/units/)
+  /**
+   * Rounds and blades of its own side pass it by (sim/items/targets.ts): a squad fires through its own ranks. Absent:
+   * whoever's rounds meet it (unless it is a soldier: friendly fire's rule).
+   */
+  readonly friendsPass?: boolean;
 }
 
 /** A lamp an entity is (`EntityKindDef.lamp`): as the dark rule reads a map's lamp (sim/lamps/lamps.ts `MapLamp`). */

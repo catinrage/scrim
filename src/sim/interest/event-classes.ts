@@ -455,6 +455,8 @@ export const EVENT_RULES: Rules = {
   rise: { to: "heard", of: (e) => [e.soldierId], body: (e) => e.soldierId, place: true, at: (e, o) => put(o, e.x, e.y, 1), sound: RISE_SOUND, hush: { soldierId: NOBODY } },
   // A flag taken, dropped, returned or captured is everyone's news: both flags are objective markers every player knows.
   flag: PUBLIC,
+  // A unit down is seen where it falls, and heard round it as a body that drops (who struck it: the ones seen).
+  unitDown: { to: "heard", of: (e) => [e.killerId], place: true, at: (e, o) => put(o, e.x, e.y, 1), sound: 30, hush: { killerId: NOBODY, byId: NOBODY } },
   // Body armour (sim/armour/): a piece put on or taken off is seen with the body; a blast vest's beeps are heard round
   // it (VEST_SOUND), seen with the body; thorns dealt back are seen where they land, and by both it is about.
   armour: { to: "seen", of: (e) => [e.soldierId], body: (e) => e.soldierId },

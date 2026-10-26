@@ -57,6 +57,7 @@ import type { CrewedEntity } from "../seats/types";
 import { BOMB_KIND, BOMB_STATE, type BombEntity } from "../strike/bomb-types";
 import { BEACON_KIND } from "../beacon/types";
 import { FLAG_KIND } from "../ctf/types";
+import { LANE_KIND, UNIT_KIND } from "../units/types";
 import { SUPPLY } from "../supply/supply";
 import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
@@ -274,6 +275,10 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   // A flag is an objective marker: everyone knows both, wherever they are — home, carried (its carrier's body is still
   // shown only where it is seen), or lying with its clock running.
   [FLAG_KIND]: { sees: always, everywhere: always },
+  // A lane, its rally point and its stance: the commanders' orders, drawn on the map for both sides.
+  [LANE_KIND]: { sees: always, everywhere: always },
+  // A unit is a body: seen where it stands (a drone where it flies), and not kept once it is out of sight.
+  [UNIT_KIND]: { sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
 };
 
 const NO_RULE: KindInterest = {};

@@ -23,6 +23,8 @@ import type { SupplyDef } from "../supply/types";
 import type { DroneDef } from "../drone/types";
 import type { VehicleDef } from "../vehicles/types";
 import type { PingDef } from "../ping-types";
+import type { UnitDef } from "../units/types";
+import { UNIT_DEFS } from "./units";
 import { contentHash as hashOf, Registry } from "../registry";
 import { ACTOR_DEFS } from "./actors";
 import { AMMO_DEFS } from "./ammo";
@@ -281,8 +283,12 @@ export const COURSES = new Registry<CourseDef>("course").add(...COURSE_DEFS);
 /** The Tutorial's lessons, in the order their course plays them (with what Arcana lays out in its armoury). */
 export const LESSONS = new Registry<LessonDef>("lesson").add(...lessonsWith(LESSON_DEFS, ARCANA_LESSON_EXTRAS));
 
+// appended (the base-war mode's units, content/units.ts: sim/units/)
+/** The units a base-war spawner sends: riflemen, rocket troops, snipers, medics … (sim/units/). */
+export const UNITS = new Registry<UnitDef>("unit").add(...UNIT_DEFS);
+
 /** Every content registry, in the order they are filled and hashed. */
-export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS, COURSES, LESSONS] as const;
+export const CONTENT_REGISTRIES = [CATEGORIES, AMMO, ITEMS, DAMAGE_TYPES, PROFILES, STATUSES, MATERIALS, TEAMS, PROJECTILES, AREAS, BOT_DIFFICULTIES, ACTORS, EMPLACEMENTS, SUPPLIES, MINES, DRONES, VEHICLES, PINGS, SWITCHES, DOORS, LOOTS, SAFES, GUARDS, BUILDINGS, BUYS, BOMBS, BEACONS, FLAGS, COURSES, LESSONS, UNITS] as const;
 
 /** The hash of every definition (test-only ones left out). */
 export const contentHash = (): number => hashOf(CONTENT_REGISTRIES);

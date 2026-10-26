@@ -64,7 +64,7 @@ export function targetsFor(ctx: SimContext, shooter: Shooter, near?: readonly nu
   for (const id of near) {
     const d = ctx.world.get(id);
     if (d?.kind === DUMMY.id) dummy(d as DummyEntity);
-    else if (bands && d) banded(d, out);
+    else if (bands && d && !(kindOf(d).friendsPass && !ff && friendly(st, shooter, d))) banded(d, out);
   }
   return out;
 }

@@ -40,10 +40,11 @@ import type { NightfallEvents } from "./events-nightfall";
 import type { CtfEvents } from "./events-ctf";
 import type { ArmourEvents } from "./events-armour";
 import type { ScriptEvents } from "./events-scripts";
+import type { UnitEvents } from "./events-units";
 
-export type BodyKind = "soldier" | "dummy" | "drone";
+export type BodyKind = "soldier" | "dummy" | "drone" | "unit";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents, ArmourEvents, ScriptEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents, ArmourEvents, ScriptEvents, UnitEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
   /** A footstep landed. `loud` is false while walking (silent, no ping). */

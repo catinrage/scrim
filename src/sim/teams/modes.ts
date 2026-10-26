@@ -254,7 +254,25 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * sandbox's tools, so nothing is compiled in the middle of play. Absent: what the match names.
    */
   readonly scriptedContent?: true;
+  // appended (the base-war mode's units: sim/units/)
+  /**
+   * A unit died (sim/units/unit.ts; its `unitDown` event said so): which (`unit`, a UNITS id), whose side it was on, and
+   * whose blow it was (`killerTeam`, -1: the world; `killerOwner`, the soldier credited, -1: nobody) — what its bounty
+   * pays. Absent: nothing.
+   */
+  onUnitDeath?(ctx: SimContext, d: UnitDeath, st: S): void;
 }
+
+/** What a mode is told of a unit's death (`GameModeDef.onUnitDeath`). */
+export interface UnitDeath {
+  readonly unit: string;
+  readonly team: number;
+  readonly killerTeam: number;
+  readonly killerOwner: number;
+}
+
+/** A unit died: the mode in play is told (its `onUnitDeath`). */
+export const unitDiedFor = (ctx: SimContext, d: UnitDeath): void => modeOf(ctx).onUnitDeath?.(ctx, d, ctx.state.mode.state);
 
 /** When a change of knob `knob` takes effect in a match of mode `m` (`GameModeDef.retunes`): "now", "round", or "match" — the next one. */
 export const knobTakes = (m: Pick<GameModeDef, "retunes">, knob: string): "now" | "round" | "match" => (m.retunes && Object.hasOwn(m.retunes, knob) ? m.retunes[knob]! : "match");
