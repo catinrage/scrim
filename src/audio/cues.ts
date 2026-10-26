@@ -698,6 +698,10 @@ const HANDLERS: Handlers = {
   // A script's words (sim/events-scripts.ts) are the HUD's: no sound of their own.
   scriptMedia: (e,_w,out) => { if(e.kind==="sound"&&SCRIPT_SOUNDS.has(e.id))out.push(cue(e.id as import("./cue-table").CueName,e.x,e.y,{gain:e.volume})); },
   scriptSay: silent,
+  // appended (the base-war mode's units, sim/units/): a unit down falls as a body does, once its killing tracer lands.
+  unitDown(e, w, out) {
+    out.push(cue("death", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: FALL_TIME + flight(w, e.killerId, e.source, e.x, e.y) }));
+  },
 };
 
 /**
