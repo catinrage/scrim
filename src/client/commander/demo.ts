@@ -58,6 +58,7 @@ interface DemoBuilding {
 
 export interface DemoPort extends CommanderPort {
   /** `dt` s of the demo's battle (the view steps it, once a frame). */
+  read(): CmdState;
   step(dt: number): void;
   /** Where fights flared since the last call (a pulse each). */
   fights(): readonly { x: number; y: number; w: number; id?: number; angle?: number }[];
