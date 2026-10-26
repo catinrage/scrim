@@ -51,7 +51,8 @@
 .cmd-top,
 .cmd-lanes,
 .cmd-card,
-.cmd-build {
+.cmd-build,
+.cmd-ride {
   background: linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.86), rgba(var(--k-ink-rgb), 0.74));
   border: var(--k-hair) solid var(--k-rule);
   clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
@@ -500,4 +501,35 @@
   min-width: 1.9em;
   height: 1.9em;
   margin-right: 0.25em;
+}
+
+/* ------------------------------------------------- riding a unit (possession) */
+
+.cmd-ride {
+  position: absolute;
+  top: 1.1em;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.5em 1.3em 0.55em;
+  pointer-events: none;
+  text-shadow: var(--k-legible);
+  animation: fade-in 0.6s var(--k-ease) both;
+}
+
+.cmd-ride[hidden] {
+  display: none;
+}
+
+.cmd-ride-name {
+  font-family: var(--k-display);
+  font-size: 1.1em;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.cmd-ride .k-hint {
+  margin-left: 0.4em;
 }

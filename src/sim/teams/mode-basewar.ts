@@ -9,9 +9,10 @@
  * - **The cap**: 200 living units a side; at it, the side's spawners wait (sim/basewar/cap.ts).
  * - **What wins**: wrecking the enemy HQ — shielded until its side holds no forward pad and has lost three
  *   buildings (sim/basewar/shield.ts). No time limit by default.
- * - **The players' own bodies** stand at their base with the sandbox's kit, back 5 s after a death (the commander's
- *   view and possession are the client's: they come later). Bots are level 1 commanders (sim/basewar/bot.ts) and
- *   their bodies keep to the normal soldier AI.
+ * - **The players' own bodies** stand at their base with the sandbox's kit, back 5 s after a death, while their
+ *   players command from above (the client's commander view). A player may **possess** a unit of its side (the
+ *   orders "possess" and "release": sim/basewar/possess.ts): its body takes the unit's place and gun, and goes home
+ *   when it lets go. Bots are level 1 commanders (sim/basewar/bot.ts) and their bodies keep to the normal soldier AI.
  * - **Everyone knows everything**: its state is public, and there is no fog of war.
  * - The turrets are the sentries a kit puts up elsewhere, here by order, on the build ground or a pad held.
  */

@@ -52,7 +52,9 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 
 ## Not yet
 
-- Possession (a unit promoted to a soldier and back), transports, real vehicle hulls (the pickup gunner is a large
+(Possession — a unit on foot taken by its player as a soldier and given back — is the mode's: sim/basewar/possess.ts.)
+
+- Transports, real vehicle hulls (the pickup gunner is a large
   circle with an M2), recon drones marking targets, gunships, anti-air units. Recon drones fly and only `aa` targets
   them, so today nothing can hit them.
 - Map props (barrels, palms) are not walked round; walls, soldiers, other units and solid boxes are.

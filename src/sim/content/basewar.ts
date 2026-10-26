@@ -37,3 +37,6 @@ export const AGE_MOST = AGE_COSTS.length + 1;
 
 /** A pad's ground (m): who stands within this of its middle holds it. */
 export const PAD_RADIUS = 4;
+
+/** What a player possessing a unit carries besides the unit's own gun (sim/basewar/possess.ts). */
+export const RIDER_EXTRAS: readonly string[] = ["knife"];

@@ -10,12 +10,14 @@
  * - **the world**: the units (kind `unit`: def, hp, maxHp, squad, lane — its lane's entity id —, its gun's mount), the lanes (kind `lane`: index, path, rally
  *   0..1 along it, stance), the buildings (kind `building`, a spawner's work `{ left, lane }`, its def's spawner work
  *   `{ unit, every, tier, branches }`) and the ruins;
- * - **orders** (the sim action `order`, routed to the mode): build, lane, rally, stance, upgrade, age — its answer ""
- *   or why not.
+ * - **orders** (the sim action `order`, routed to the mode): build, lane, rally, stance, upgrade, age, possess and
+ *   release — its answer "" or why not;
+ * - **possession** (the mode's `riders`: soldier, unit): the unit the local player rides, if any.
  *
  * Read afresh every frame from the replica; nothing here is kept.
  */
 import { BUILDINGS, UNITS } from "../../sim/content";
+import { possessable } from "../../sim/basewar/possess";
 import type { BuildingDef } from "../../sim/build/types";
 import type { SimView } from "../../sim/view";
 import type { Dispatch, SimAction } from "../../sim/actions";
@@ -144,6 +146,8 @@ export interface CmdState {
   readonly routes: readonly CmdRoute[];
   /** The defs the build bar offers: tier 1 spawners and the turrets (sentries), price order. */
   readonly menu: readonly BuildingDef[];
+  /** The unit def the local player rides now (possession); null or absent: it commands. */
+  readonly riding?: string | null;
 }
 
 /** What the view knows of a unit def (the unit core's UNITS: its item, its tags). */
@@ -159,7 +163,9 @@ export type CmdOrder =
   | { readonly order: "rally"; readonly args: readonly [lane: number, x: number, y: number] }
   | { readonly order: "stance"; readonly args: readonly [lane: number, stance: Stance] }
   | { readonly order: "upgrade"; readonly args: readonly [building: number, branch: number] }
-  | { readonly order: "age"; readonly args: readonly [] };
+  | { readonly order: "age"; readonly args: readonly [] }
+  | { readonly order: "possess"; readonly args: readonly [unit: number] }
+  | { readonly order: "release"; readonly args: readonly [] };
 
 export interface CommanderPort {
   /** The match as the view reads it now; null: not a base-war match. */
@@ -192,6 +198,12 @@ export function spawnerWork(def: BuildingDef): { readonly unit: string; readonly
     if (o.kind === BASEWAR.spawner) return { unit: String(o.unit ?? ""), every: num(o.every, 1), tier: num(o.tier, 1), age: num(o.age, num(o.tier, 1)), branches: Array.isArray(o.branches) ? (o.branches as string[]) : [] };
   }
   return null;
+}
+
+/** A unit of def `def` may be taken (possessed): one on foot with a gun a soldier carries (the mode's rule). */
+export function takeable(def: string): boolean {
+  const d = UNITS.find(def);
+  return d !== undefined && possessable(d);
 }
 
 /** The defs the build bar offers: every spawner of tier 1, then every sentry (a turret), each cheapest first. */
@@ -308,6 +320,7 @@ export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, uni
           ? padState.map((p) => ({ lane: num(p.lane), order: num(p.order), x: num(p.x), y: num(p.y), radius: marks.pads.find((m) => Math.hypot(m.x - num(p.x), m.y - num(p.y)) < 1)?.radius ?? 4, team: num(p.team, -1) }))
           : marks.pads.map((p) => ({ ...p, team: -1 }));
       menu ??= buildMenu(menuDefs());
+      const rider = Array.isArray(ms.riders) ? (ms.riders as unknown[]).map(obj).find((r) => num(r.soldier, -1) === id && id >= 0) : undefined;
       return {
         side,
         me: id,
@@ -324,6 +337,7 @@ export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, uni
         hqs: marks.hqs,
         routes: marks.routes,
         menu,
+        riding: rider ? String(rider.unit ?? "") : null,
       };
     },
     order(o, answer) {

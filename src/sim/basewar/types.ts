@@ -49,6 +49,18 @@ export type BaseWarPad = {
   reach: number;
 };
 
+/** A player riding one of its side's units (sim/basewar/possess.ts): what the unit was, to give it back. */
+export type BaseWarRider = {
+  /** The soldier that rides it (the player's own). */
+  soldier: number;
+  /** Its UNITS id, its side, the player credited with what it does, its lane (its side's lane index; -1: none), its squad. */
+  unit: string;
+  team: number;
+  owner: number;
+  lane: number;
+  squad: number;
+};
+
 export type BaseWarState = MatchState & {
   /** Its knobs (content/basewar.ts BASEWAR_OPTIONS), as the match plays them. */
   cap: number;
@@ -68,6 +80,8 @@ export type BaseWarState = MatchState & {
   sides: BaseWarSide[];
   /** The map's forward pads, in its order. */
   pads: BaseWarPad[];
+  /** Who rides a unit now (possession), in the order they took it. */
+  riders: BaseWarRider[];
 };
 
 /** Base war's state in `state`, or null: another mode. */

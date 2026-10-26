@@ -11,6 +11,8 @@
  * - "lane" [building, lane]: the lane a spawner of its side sends its squads down.
  * - "rally" [lane, x, y]: its side's rally point on that lane, the point of the lane's path nearest (x, y).
  * - "stance" [lane, stance]: its side's stance on that lane ("attack", "hold", "fallback").
+ * - "possess" [unit]: the player takes a unit of its side and plays it as its soldier; "release" []: gives it back
+ *   (possess.ts). Free.
  */
 import { AGE_COSTS } from "../content/basewar";
 import { BUILDINGS } from "../content";
@@ -31,6 +33,7 @@ import { gone } from "../world/entity";
 import { pay } from "./economy";
 import { alongPath, laneFrom, lanePaths, nearestLane, onBase } from "./map";
 import { padAt } from "./pads";
+import { possess, release } from "./possess";
 import { laneOf, setRally, setStance, STANCES, type Stance } from "../units";
 import { playing } from "../teams/match";
 import type { BaseWarState } from "./types";
@@ -48,7 +51,7 @@ const num = (v: JsonValue | undefined): number | null => (typeof v === "number" 
 
 type Order = (ctx: SimContext, st: BaseWarState, s: Soldier, args: readonly JsonValue[]) => string;
 
-const ORDERS: Readonly<Record<string, Order>> = { build, upgrade, age, lane, rally, stance };
+const ORDERS: Readonly<Record<string, Order>> = { build, upgrade, age, lane, rally, stance, possess, release: (ctx, st, s) => release(ctx, st, s) };
 
 /** Soldier `s`'s player gives order `order` (see the header). */
 export function giveOrder(ctx: SimContext, st: BaseWarState, s: Soldier, order: string, args: readonly JsonValue[]): string {

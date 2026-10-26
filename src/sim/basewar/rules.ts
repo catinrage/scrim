@@ -3,7 +3,7 @@
  * spot and its lanes; it ends when an HQ is wrecked — its side has lost — and the next match begins after the
  * intermission, with fresh bases.
  *
- * Each tick, in the mode's phase: what orders put up rises (orders.ts), the drip is paid (economy.ts), the pads are
+ * Each tick, in the mode's phase: what orders put up rises (orders.ts), riders who died or went let go (possess.ts), the drip is paid (economy.ts), the pads are
  * held or taken (pads.ts), wrecks are counted and the shields kept to the rule (shield.ts), the units counted, the bot
  * commanders think (bot.ts), and an HQ that has fallen ends the match.
  */
@@ -21,6 +21,7 @@ import { stepBots } from "./bot";
 import { payBounty, stepDrip } from "./economy";
 import { hqSpot, laneFrom, lanePaths } from "./map";
 import { stepSites } from "./orders";
+import { stepRiders } from "./possess";
 import { freshPads, stepPads } from "./pads";
 import { countLosses, stepShields } from "./shield";
 import { bountyOf, LANE, spawnLane, UNIT, unitCount } from "../units";
@@ -51,6 +52,7 @@ export function startBaseWar(ctx: SimContext, o: ModeOptions): BaseWarState {
     nextBot: 0,
     sides: [],
     pads: [],
+    riders: [],
   };
   raiseBases(ctx, st);
   return st;
@@ -62,6 +64,8 @@ function raiseBases(ctx: SimContext, st: BaseWarState): void {
   st.nextBot = ctx.state.time + st.botEvery;
   st.sides = ctx.state.teams.map(freshSide);
   st.pads = freshPads(ctx);
+  // (Nobody rides what is cleared: everyone is home again as the new match begins.)
+  st.riders = [];
   // The last match's units and lanes go (they are the match's, not a round's: nothing else clears them).
   for (const e of [...ctx.world.all(UNIT), ...ctx.world.all(LANE)]) ctx.world.remove(e, "cleared");
   const def = BUILDINGS.get(HQ_DEF);
@@ -110,6 +114,7 @@ export function tickBaseWar(ctx: SimContext, st: BaseWarState): void {
     return;
   }
   stepSites(ctx, st);
+  stepRiders(ctx, st);
   stepDrip(ctx, st);
   stepPads(ctx, st);
   countLosses(ctx, st);
