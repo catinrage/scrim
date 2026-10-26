@@ -35,6 +35,7 @@ import { CTF_SYSTEMS } from "./registry-ctf";
 import { SPECTATE_SYSTEMS } from "./registry-spectate";
 import { ARMOUR_SYSTEMS } from "./registry-armour";
 import { SHARDFALL_SYSTEMS } from "./registry-shardfall";
+import { COMMANDER_SYSTEMS } from "./registry-commander";
 
 export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...WORLD_SYSTEMS,
@@ -63,4 +64,5 @@ export const SYSTEM_FACTORIES: readonly SystemFactory[] = [
   ...SPECTATE_SYSTEMS,
   ...ARMOUR_SYSTEMS,
   ...SHARDFALL_SYSTEMS,
+  ...COMMANDER_SYSTEMS,
 ];
