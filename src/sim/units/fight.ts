@@ -177,6 +177,9 @@ export function stepFight(ctx: SimContext, e: UnitEntity, def: UnitDef): boolean
     engaged = d - t.r <= def.range;
     const off = Math.abs(angleDiff(m.yaw, want));
     pull = engaged && (off <= ON_TARGET || off <= t.r / Math.max(1, d));
+  } else {
+    // Nothing to shoot: the gun comes round to the way it walks (its body's facing, sim/units/move.ts).
+    m.yaw = traverse(m.yaw, e.angle, mount.turn * TICK_DT);
   }
   const item = ITEMS.get(m.item.def);
   // Dry, it reloads at once (its reserve never ends: a unit is fed by its building).
