@@ -3,7 +3,8 @@
  * Attack"): every `botEvery` s, each bot player of a side spends what it has, through the same orders a player gives
  * (orders.ts) — so it plays by the same rules and the same money:
  *
- * - its HQ's next age, once its side has four buildings standing and it can pay what is left of the price;
+ * - toward its HQ's next age, once its side has four buildings standing a age (half its turns: it saves up for it
+ *   bit by bit, as an age takes what is given);
  * - else a tier up for one of its side's spawners, now and then, when it has the money;
  * - else a tier 1 spawner it can pay for, on a spot of its side's build ground, its squads down a lane at random.
  *
@@ -29,6 +30,8 @@ const TRIES = 12;
 const AGE_AT = 4;
 /** The chance a bot that can pay for a tier up takes one rather than a new building. */
 const UPGRADE_ODDS = 0.35;
+/** Of its turns once it has buildings enough, how many go toward the next age. */
+const SAVE_ODDS = 0.5;
 
 /** Each bot commander's thought, every `botEvery` s. */
 export function stepBots(ctx: SimContext, st: BaseWarState): void {
@@ -41,7 +44,7 @@ export function stepBots(ctx: SimContext, st: BaseWarState): void {
 
 function think(ctx: SimContext, st: BaseWarState, s: Soldier): void {
   const side = st.sides[s.team]!;
-  if (side.ageCost > 0 && side.standing.length >= AGE_AT && s.money >= side.ageCost - side.toward) {
+  if (side.ageCost > 0 && side.standing.length >= AGE_AT * side.age && botRandom(ctx.state) < SAVE_ODDS) {
     giveOrder(ctx, st, s, "age", []);
     return;
   }

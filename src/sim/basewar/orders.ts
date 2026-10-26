@@ -174,12 +174,14 @@ function stance(ctx: SimContext, _st: BaseWarState, s: Soldier, args: readonly J
   return "";
 }
 
-/** What an order puts up rises by itself: each site of a side's that only an order lays, built on over its build time. */
+/**
+ * What a side puts up rises by itself, over its build time: a spawner, and a gun or anything else of the mode's palette
+ * its commander ordered (nobody lays bricks in base war; a builder's hands on a kit's site only hurry it).
+ */
 export function stepSites(ctx: SimContext, st: BaseWarState): void {
   for (const e of ctx.world.all(BUILDING)) {
     if (gone(e) || e.progress >= 1 || !st.sides[e.team]) continue;
     const def = BUILDINGS.get(e.def);
-    if (!def.orders) continue;
     const next = Math.min(1, e.progress + TICK_DT / Math.max(TICK_DT, def.buildTime));
     e.hp = Math.min(def.hp, e.hp + (next - e.progress) * def.hp);
     if (next >= 1) complete(ctx, e, def, e.owner);

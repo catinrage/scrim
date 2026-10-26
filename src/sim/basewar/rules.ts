@@ -16,7 +16,7 @@ import { snapSpot } from "../build/geometry";
 import type { Soldier } from "../state";
 import { clearScores, endMatch, matchOver, nextMatch, playing, startMatch, type Standings } from "../teams/match";
 import type { ModeOptions } from "../teams/modes";
-import { hostile, spawnGroupOf } from "../teams/teams";
+import { hostile, REL, spawnGroupOf, teamRelation } from "../teams/teams";
 import { stepBots } from "./bot";
 import { payBounty, stepDrip } from "./economy";
 import { hqSpot, laneFrom, lanePaths } from "./map";
@@ -65,14 +65,17 @@ function raiseBases(ctx: SimContext, st: BaseWarState): void {
   // The last match's units and lanes go (they are the match's, not a round's: nothing else clears them).
   for (const e of [...ctx.world.all(UNIT), ...ctx.world.all(LANE)]) ctx.world.remove(e, "cleared");
   const def = BUILDINGS.get(HQ_DEF);
+  const spots = st.sides.map((_, team) => hqSpot(ctx.map.data, spawnGroupOf(ctx.state, team)));
   st.sides.forEach((side, team) => {
-    const at = hqSpot(ctx.map.data, spawnGroupOf(ctx.state, team));
+    const at = spots[team];
     if (!at) return;
     const turn = Math.round(at.angle / ((Math.PI * 2) / def.turns));
     side.hq = spawnBuilding(ctx, def, snapSpot(def, turn, at.x, at.y), { id: -1, team }, 1).id;
+    // Each lane runs on to the enemy's HQ: a lane's squads under Attack go all the way, not to its base's edge.
+    const foe = spots.find((s, t) => s !== null && teamRelation(ctx.state, team, t) === REL.Enemy);
     lanePaths(ctx.map.data).forEach((_, index) => {
       const path = laneFrom(ctx.map.data, index, at);
-      if (path.length >= 2) spawnLane(ctx, { team, index, path });
+      if (path.length >= 2) spawnLane(ctx, { team, index, path: foe ? [...path, { x: foe.x, y: foe.y }] : path });
     });
   });
 }

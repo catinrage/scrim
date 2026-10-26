@@ -41,6 +41,12 @@ export type BaseWarPad = {
   taking: number;
   /** The building on it (-1: none). */
   building: number;
+  // appended
+  /**
+   * How far from its middle (m) a side stands on it: PAD_RADIUS, or as far as its lane's street where the pad stands
+   * beside it — squads walking their lane take the pad by passing it.
+   */
+  reach: number;
 };
 
 export type BaseWarState = MatchState & {

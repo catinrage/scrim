@@ -6,6 +6,9 @@
  *
  * A field is a pure function of the tiles: it is derived, never in the state, cached by map and goal and made again
  * when the map's tiles change (`GameMap.version`). The same tiles give the same field in every process.
+ *
+ * The buildings standing on the map block tiles too (`setFlowBlockers`: the tiles under their boxes, by a key of
+ * what stands): a base full of spawners is walked round, not into. A new key makes the fields again.
  */
 import type { GameMap } from "../game-map";
 
@@ -16,6 +19,8 @@ const STRAIGHT_SLACK = 0.75;
 
 interface Fields {
   version: number;
+  /** The blockers' key the fields were made for ("": none). */
+  blockers: string;
   byGoal: Map<number, Float32Array>;
   /** Per tile: walkable (1) or not; beside a blocked tile (1) or not — the tiles' part of every field, made once. */
   open: Uint8Array;
@@ -27,6 +32,30 @@ export const FIELDS_KEPT = 96;
 
 const cache = new WeakMap<GameMap, Fields>();
 
+/** The tiles blocked beyond the map's own (1: a building stands on it), and a key of what blocks them. */
+interface Blockers {
+  readonly key: string;
+  readonly tiles: Uint8Array;
+}
+
+const blockersOf = new WeakMap<GameMap, Blockers>();
+
+/** The tiles of `map` that what stands on it blocks (`tiles`: w × h, 1 blocked), under `key`; the fields follow a new key. */
+export function setFlowBlockers(map: GameMap, key: string, tiles: Uint8Array): void {
+  if (blockersOf.get(map)?.key === key) return;
+  blockersOf.set(map, { key, tiles });
+}
+
+/** The key of the blockers `map`'s fields are made with now ("": none). */
+export const flowBlockersKey = (map: GameMap): string => blockersOf.get(map)?.key ?? "";
+
+/** Is tile (x, y) of `map` blocked: its own tile, or a building on it. */
+function blockedAt(map: GameMap, x: number, y: number): boolean {
+  if (map.isBlocked(x, y)) return true;
+  const b = blockersOf.get(map);
+  return b !== undefined && b.tiles[y * map.w + x] === 1;
+}
+
 const DX = [1, -1, 0, 0, 1, 1, -1, -1];
 const DY = [0, 0, 1, -1, 1, -1, 1, -1];
 const COST = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
@@ -34,8 +63,9 @@ const COST = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 /** The field to goal tile index `goal` on `map` (made now if the cache has none for the tiles as they are). */
 export function flowField(map: GameMap, goal: number): Float32Array {
   let f = cache.get(map);
-  if (!f || f.version !== map.version) {
-    f = { version: map.version, byGoal: new Map(), ...masks(map) };
+  const blockers = flowBlockersKey(map);
+  if (!f || f.version !== map.version || f.blockers !== blockers) {
+    f = { version: map.version, blockers, byGoal: new Map(), ...masks(map) };
     cache.set(map, f);
   }
   let field = f.byGoal.get(goal);
@@ -63,7 +93,7 @@ export function goalTile(map: GameMap, x: number, y: number, radius = 6): number
         if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
         const cx = tx + ox;
         const cy = ty + oy;
-        if (map.inBounds(cx, cy) && !map.isBlocked(cx, cy)) return cy * map.w + cx;
+        if (map.inBounds(cx, cy) && !blockedAt(map, cx, cy)) return cy * map.w + cx;
       }
     }
   }
@@ -77,13 +107,15 @@ function masks(map: GameMap): { open: Uint8Array; near: Uint8Array } {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (map.isBlocked(x, y)) {
+      if (blockedAt(map, x, y)) {
         open[i] = 0;
         continue;
       }
       open[i] = 1;
       for (let d = 0; d < 8; d++) {
-        if (map.isBlocked(x + DX[d]!, y + DY[d]!)) {
+        const nx = x + DX[d]!;
+        const ny = y + DY[d]!;
+        if (map.isBlocked(nx, ny) || (map.inBounds(nx, ny) && blockedAt(map, nx, ny))) {
           near[i] = 1;
           break;
         }
@@ -143,9 +175,9 @@ export function flowStep(map: GameMap, field: Float32Array, x: number, y: number
   const sy = gy - y;
   const straight = Math.sqrt(sx * sx + sy * sy);
   // Where the field's way is no longer than the straight line (nothing stands between), walk the straight line.
-  if (here === Number.POSITIVE_INFINITY || here <= straight + STRAIGHT_SLACK) {
+  if (here !== Number.POSITIVE_INFINITY && here <= straight + STRAIGHT_SLACK) {
     unit(sx, sy, out);
-    return here !== Number.POSITIVE_INFINITY;
+    return true;
   }
   let best = here;
   let bx = -1;
@@ -162,8 +194,9 @@ export function flowStep(map: GameMap, field: Float32Array, x: number, y: number
     by = ny;
   }
   if (bx < 0) {
+    // Nowhere lower: on a tile the field never reached (pressed against a building's box, say), straight at the goal.
     unit(sx, sy, out);
-    return true;
+    return here !== Number.POSITIVE_INFINITY;
   }
   unit(bx + 0.5 - x, by + 0.5 - y, out);
   return true;
