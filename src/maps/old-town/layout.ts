@@ -137,7 +137,7 @@ export const PAD_SIZE = 6;
 
 /** The central plaza, and the loop the avenue takes round its island (the loop's middle lines, m). */
 export const CENTRAL_PLAZA: Rect = box(88, 44, 120, 76);
-export const PLAZA_LOOP = { x0: 95, y0: 51, x1: 113, y1: 69, width: 8 } as const;
+export const PLAZA_LOOP = { x0: 95, y0: 51, x1: 113, y1: 69, width: 6 } as const;
 /** The island inside the loop: the centre pad on it. */
 export const PLAZA_ISLAND: Rect = box(99, 55, 109, 65);
 

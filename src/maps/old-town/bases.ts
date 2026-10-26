@@ -1,8 +1,8 @@
 /**
- * Old Town's two bases (the west's authored, the east its mirror): a gravel
- * yard behind a wall of HESCO two tiles thick, the lanes coming in through
+ * Old Town's two bases (the west's authored, the east its mirror): a yard of
+ * packed earth behind a wall of HESCO two tiles thick, the lanes coming in through
  * its gates (their streets, laid after, cut them: streets.ts), steel posts
- * either side of each gate; the spine, the concrete road down the yard from
+ * either side of each gate; the spine, the asphalt road down the yard from
  * the Top lane to the Bottom past the HQ; the HQ's apron at the back of the
  * yard, where the avenue ends; and the build grids, the open blocks between
  * the roads, concrete with a yellow line round each (laid last: `grids`),
@@ -24,7 +24,7 @@ const GATE_ROWS: readonly (readonly [number, number])[] = [STREETS.top, STREETS.
 /** The yard, its walls, and the HQ's apron (before the streets: their bands cut the gates). */
 export function bases(b: MapBuilder): void {
   const { h } = OLD_TOWN_SIZE;
-  twin(BASE_YARD, (r) => void b.ground(r, "gravel"));
+  twin(BASE_YARD, (r) => void b.ground(r, "earth"));
   // The base's own walls behind and beside it: concrete, a house high (the map's edge), not the town's sandstone.
   twin(rect(0, 0, FRONT_WALL.x0, BASE_YARD.y0), (r) => void b.block(r, "tall", { wall: "concrete", roof: "concrete", trim: true }));
   twin(rect(0, BASE_YARD.y1, FRONT_WALL.x0, h - BASE_YARD.y1), (r) => void b.block(r, "tall", { wall: "concrete", roof: "concrete", trim: true }));
@@ -41,8 +41,8 @@ export function grids(b: MapBuilder): void {
     twin(rect(FRONT_WALL.x0, y0 - 1, FRONT_WALL.x1 - FRONT_WALL.x0, 1), (r) => void b.block(r, "tall", { wall: "metal", roof: "metal" }));
     twin(rect(FRONT_WALL.x0, y1, FRONT_WALL.x1 - FRONT_WALL.x0, 1), (r) => void b.block(r, "tall", { wall: "metal", roof: "metal" }));
   }
-  // Grass on the yard's gravel where it is left between a grid and a road (a verge a tile or two wide).
-  for (const g of GRIDS_WEST) twin(grow(g, 2), (r) => void b.paint(r, "grass", (x, y) => b.floorAt(x, y) === "gravel"));
+  // Grass on the yard's earth where it is left between a grid and a road (a verge a tile or two wide).
+  for (const g of GRIDS_WEST) twin(grow(g, 2), (r) => void b.paint(r, "grass", (x, y) => b.floorAt(x, y) === "earth"));
   for (const g of GRIDS_WEST) {
     twin(g, (r) => {
       b.ground(r, "concrete");

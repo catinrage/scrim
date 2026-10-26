@@ -91,6 +91,7 @@ import { CHAT_SCENARIOS } from "./chat";
 import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
 import { STRIKE_MAP_SCENARIOS } from "./strike-map";
+import { OLD_TOWN_SCENARIOS } from "./old-town";
 import { NIGHT_BODIES_SCENARIOS } from "./night-bodies";
 import { STRIKE_SCENARIOS } from "./strike";
 import { STRIKE_BOMB_SCENARIOS } from "./strike-bomb";
@@ -140,6 +141,8 @@ ALL.push(SOUND_SCENARIOS);
 ALL.push(HOST_SCENARIOS);
 // appended (Strike's first map, Dust Strike: tools/scenarios/strike-map.ts)
 ALL.push(STRIKE_MAP_SCENARIOS);
+// appended (Old Town, the base-war map: tools/scenarios/old-town.ts)
+ALL.push(OLD_TOWN_SCENARIOS);
 // appended (no glow at night: tools/scenarios/night-bodies.ts)
 ALL.push(NIGHT_BODIES_SCENARIOS);
 // appended (Strike's plain HUD — the round, the money, the buy list: tools/scenarios/strike.ts)
@@ -227,6 +230,7 @@ export function pageMapFor(name: string): string {
   if (name in HEIST_LEVEL_SCENARIOS || name in HEIST_TAKE_SCENARIOS || name in HEIST_CHASE_SCENARIOS || name in HEIST_SHUFFLE_SCENARIOS) return "depot";
   // Strike's first map (src/maps/dust-strike).
   if (name in STRIKE_MAP_SCENARIOS) return "dust-strike";
+  if (name in OLD_TOWN_SCENARIOS) return "old-town";
   // Strike over a link: its page warmed up on the map its server plays (tools/scenarios/strike-online.ts).
   if (name in STRIKE_ONLINE_SCENARIOS) return "dust-strike";
   if (name in SEATS_SCENARIOS) return "dust-strike";

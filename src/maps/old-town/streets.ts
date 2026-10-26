@@ -18,8 +18,8 @@ const SETTS: RoadOpts = { width: 8, floor: "stone", kind: "street", shoulder: { 
 const AVENUE: RoadOpts = { width: 10, floor: "asphalt", kind: "street", shoulder: { floor: "paving", width: 1 }, lanes: true };
 /** The plaza's loop round the island (no centre line on a curve of the road). */
 const LOOP: RoadOpts = { width: PLAZA_LOOP.width, floor: "asphalt", kind: "street" };
-/** The base's spine: concrete. */
-const SPINE_ROAD: RoadOpts = { width: SPINE_WIDTH, floor: "concrete", kind: "road" };
+/** The base's spine: asphalt, dark between the grids' concrete. */
+const SPINE_ROAD: RoadOpts = { width: SPINE_WIDTH, floor: "asphalt", kind: "road" };
 
 export function streets(b: MapBuilder): void {
   squares(b);
@@ -108,17 +108,17 @@ function island(b: MapBuilder): void {
 }
 
 /**
- * The pads: a platform of concrete, a yellow line round it, a white tick in each corner and a cross at its middle —
- * read from high above as a place to take. Chest-high bollards stand off its corners (where its square has room).
+ * The pads: a deck of steel plate, a yellow line round it and a white square at its middle — read from high above as
+ * a place to take, and not as a build grid's concrete. Chest-high bollards stand off its corners (where its square has
+ * room).
  */
 function pads(b: MapBuilder): void {
   const half = PAD_SIZE / 2;
   for (const p of PADS) {
     const r = { x0: p.x - half, y0: p.y - half, x1: p.x + half, y1: p.y + half };
-    b.ground(r, "concrete");
+    b.ground(r, "metal");
     b.flag(r, TILE_FLAG.Bay);
-    b.flag(rect(p.x - 1, p.y, 2, 1), TILE_FLAG.Paint);
-    b.flag(rect(p.x, p.y - 1, 1, 2), TILE_FLAG.Paint);
+    b.flag(rect(p.x - 1, p.y - 1, 2, 2), TILE_FLAG.Paint);
     if (p.square === PLAZA_ISLAND || p.order === 2) continue;
     // Bollards off the corners of a pad in a square of its own (laid with their mirrors).
     for (const [x, y] of [[r.x0 - 2, r.y0 - 1], [r.x1 + 1, r.y0 - 1], [r.x0 - 2, r.y1], [r.x1 + 1, r.y1]] as const) {
