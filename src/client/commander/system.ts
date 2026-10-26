@@ -483,6 +483,8 @@ export function commanderSystem(): ClientSystem {
           startPlacing(null);
         }
         rideHint?.set(st.riding ? (UNITS.find(st.riding)?.name ?? st.riding) : null);
+        // Riding a unit, the player hears with its soldier's ears again.
+        if (cam.ear === ear) cam.ear = null;
         // (Its fellow units are still drawn as soldiers about it; the fights' marks fade unseen.)
         pulses.update(frame.realDt);
         lod = lodOf(cam.viewHeight);
