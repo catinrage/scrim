@@ -14,6 +14,7 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 | `fight.ts` | looking for a target (priority tags, the stance's shift, only `aa` shoots `air`), turning the gun, firing it |
 | `move.ts` | walking the lane point by point on flow fields, closing in, queueing at the goal, sliding round bodies and walls |
 | `pack.ts` | walking as a pack: each unit's own line across the lane, its weave and pace, room from friends, the squad's pace |
+| `routes.ts` | a lane's other ways (side streets, alleys, squares), found as it is laid |
 | `flow.ts` | flow fields: Dijkstra over the tiles to a goal tile, cached by map and goal, made again when the tiles change |
 | `lane.ts` | the `lane` kind: a side's road, its rally point and stance; the goal its units walk to |
 | `squad.ts` | what the mode calls: `spawnSquad`, `unitCount`, `unitsNear`, `bountyOf`, `squadOf` |
@@ -27,6 +28,13 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
   under Fall back. A unit walks the lane's points toward the goal (`wp`), forward or back; it is done with a point
   within 2.5 m of it or once it is nearer the next one, so a crowd flows past a point instead of circling it. At the
   goal it stands, and the ones behind queue behind it.
+- **Other ways.** As a lane is laid it finds up to 3 other ways from its start to its end (`routes`): the shortest
+  through a tile at least 9 m off its line, mid-way, no longer than 1.3 times the lane's own; a way into a dead end
+  and back, or one mostly within 2 tiles of the lane's or another kept way, is thrown out. A way is kept as corners
+  that see each other. Half the squads sent under Attack take one (the gameplay dice; a whole squad the same one) and
+  walk it corner to corner, straight where the line is clear, else on the corner's flow field. Hold or Fall back puts
+  them back on the lane's own way from its point nearest. On Old Town each lane gets 2 or 3: the side courtyards, the
+  centre square, the two cross streets and the four alleys between the roads.
 - **Pathing.** Each leg is walked downhill on the flow field of the point it heads for: one field per lane point
   (and per rally spot), shared by every unit of both sides. Where the field's way is no longer than the straight line,
   the unit walks straight. A field costs 4 to 14 ms to make on a 208 × 120 map; the cache keeps 96 per map.
@@ -53,8 +61,8 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 
 | Scene | Units alive | Fighting | Tick mean | p99 | Budget |
 | --- | --- | --- | --- | --- | --- |
-| town: three lanes, both sides refilled to 200 | 394 | 26 | 2.0 ms | 3.8 ms | 15.6 ms |
-| brawl: both sides 30 m apart in the open | 290 | 88 | 2.9 ms | 7.3 ms | 15.6 ms |
+| town: three lanes, both sides refilled to 200 | 394 | 26 | 2.9 ms | 4.8 ms | 15.6 ms |
+| brawl: both sides 30 m apart in the open | 290 | 88 | 2.6 ms | 6.4 ms | 15.6 ms |
 
 ## Not yet
 

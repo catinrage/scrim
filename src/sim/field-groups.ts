@@ -409,9 +409,9 @@ const BEACON = { def: P, spot: P, state: P, since: P } as const satisfies Own<Be
 // whether its carrier held Drop last tick is the server's.
 // A unit (the base-war mode: no fog of war) shows all it is: what it is, how hurt, its squad and lane, what it aims at;
 // when it looks again and its next heal pulse are the server's.
-const UNIT = { def: B, hp: B, maxHp: B, squad: B, lane: B, wp: B, target: B, seats: B, mounts: B, look: S, mend: S, lat: S, pace: S, weave: S, heading: S } as const satisfies Own<UnitEntity>;
+const UNIT = { def: B, hp: B, maxHp: B, squad: B, lane: B, wp: B, target: B, seats: B, mounts: B, look: S, mend: S, lat: S, pace: S, weave: S, heading: S, route: S } as const satisfies Own<UnitEntity>;
 // A lane, its rally point and its stance are everyone's: the commander's orders are drawn on the map for both sides.
-const LANE = { index: P, path: P, rally: P, stance: P } as const satisfies Own<LaneEntity>;
+const LANE = { index: P, path: P, rally: P, stance: P, routes: P } as const satisfies Own<LaneEntity>;
 const FLAG = { def: B, state: B, carrier: B, homeX: B, homeY: B, homeAngle: B, since: B, until: B, by: B, dropHeld: S } as const satisfies Own<FlagEntity>;
 
 /**

@@ -22,7 +22,8 @@ import { LAYER } from "../world/entity";
 import { obb, type Obb } from "../world/obb";
 import { syncBlockers } from "./blockers";
 import { flowField, flowStep, goalTile } from "./flow";
-import { laneGoal, pointOf, pointsOf, type LaneGoal } from "./lane";
+import { laneGoal, nearestOn, type LaneGoal } from "./lane";
+import { lineClear } from "./routes";
 import { stanceOf, targetNow } from "./fight";
 import { holdLine, keepRoom, packPace, turnToward } from "./pack";
 import { STANCE, UNIT_KIND, type LaneEntity, type UnitDef, type UnitEntity } from "./types";
@@ -83,6 +84,11 @@ export function stepMove(ctx: SimContext, e: UnitEntity, def: UnitDef, firing: b
   e.angle = m && e.target >= 0 ? m.yaw : smath.atan2(dir.y, dir.x);
 }
 
+/** The points unit `e` walks this tick, flat: its lane's own, or the route of the lane it takes. */
+let way: readonly number[] = [];
+/** It walks one of its lane's other ways: corner to corner, straight where the line is clear. */
+let onRoute = false;
+
 /** Which way unit `e` walks this tick, into `dir`; false: it stands. */
 function heading(ctx: SimContext, e: UnitEntity, def: UnitDef, stance: string, firing: boolean): boolean {
   if (stance !== STANCE.Fallback) {
@@ -93,61 +99,85 @@ function heading(ctx: SimContext, e: UnitEntity, def: UnitDef, stance: string, f
   }
   const lane = e.lane >= 0 ? (ctx.world.get(e.lane) as LaneEntity | undefined) : undefined;
   if (!lane) return false;
-  laneGoal(lane, goal);
-  const n = pointsOf(lane);
+  const route = e.route >= 0 ? lane.routes[e.route] : undefined;
+  if (route && stance === STANCE.Attack) {
+    // The goal is the route's end (the lane's own end, by another way).
+    way = route;
+    onRoute = true;
+    goal.leg = (route.length >> 1) - 2;
+    goal.x = route[route.length - 2]!;
+    goal.y = route[route.length - 1]!;
+  } else {
+    // Told to hold or fall back (or its route gone), it is back on the lane's own way from its point nearest.
+    if (e.route >= 0) {
+      e.route = -1;
+      e.wp = nearestOn(lane.path, e.x, e.y);
+    }
+    way = lane.path;
+    onRoute = false;
+    laneGoal(lane, goal);
+  }
+  const n = way.length >> 1;
   if (e.wp < 0) e.wp = 0;
   if (e.wp > n - 1) e.wp = n - 1;
   // Forward to the goal's leg, then to the goal itself; past it, back point by point.
   for (let i = 0; i < n + 1; i++) {
     if (e.wp <= goal.leg) {
-      if (passed(lane, e, e.wp, e.wp + 1)) {
+      if (passed(e, e.wp, e.wp + 1)) {
         e.wp++;
         continue;
       }
-      pointOf(lane, e.wp, point);
+      wayPoint(e.wp, point);
       if (!walkTo(ctx, e, def, point.x, point.y)) return false;
       // Its leg: from the point before (the first leg, from its start toward the next).
-      pointOf(lane, Math.max(0, e.wp - 1), from);
-      if (e.wp === 0) pointOf(lane, 1, point);
+      wayPoint(Math.max(0, e.wp - 1), from);
+      if (e.wp === 0) wayPoint(1, point);
       holdLine(ctx, e, from.x, from.y, point.x, point.y, 1, dir);
       return true;
     }
     if (e.wp === goal.leg + 1) {
       if (arrived(ctx, e, def)) return false;
       if (!walkTo(ctx, e, def, goal.x, goal.y)) return false;
-      pointOf(lane, goal.leg, from);
+      wayPoint(goal.leg, from);
       const d = smath.hypot(goal.x - e.x, goal.y - e.y);
       holdLine(ctx, e, from.x, from.y, goal.x, goal.y, Math.min(1, d / GATHER), dir);
       return true;
     }
-    if (passed(lane, e, e.wp - 1, e.wp - 2)) {
+    if (passed(e, e.wp - 1, e.wp - 2)) {
       e.wp--;
       continue;
     }
-    pointOf(lane, e.wp - 1, point);
+    wayPoint(e.wp - 1, point);
     if (!walkTo(ctx, e, def, point.x, point.y)) return false;
     // The leg as the lane runs it (base to enemy), so its line stays on the same side going back.
-    pointOf(lane, e.wp, from);
+    wayPoint(e.wp, from);
     holdLine(ctx, e, point.x, point.y, from.x, from.y, 1, dir);
     return true;
   }
   return false;
 }
 
+/** Point `i` of the way walked, into `out`. */
+function wayPoint(i: number, out: { x: number; y: number }): { x: number; y: number } {
+  out.x = way[i * 2]!;
+  out.y = way[i * 2 + 1]!;
+  return out;
+}
+
 const after = { x: 0, y: 0 };
 const from = { x: 0, y: 0 };
 
 /**
- * Is unit `e` done with point `i` of `lane` on its way on to point `next`: within WAYPOINT_REACH of it, or nearer to
- * the next point than it is (a crowd at a point goes on past it, not round and round it)? A last point (no `next`)
- * is passed only within reach.
+ * Is unit `e` done with point `i` of the way it walks on its way on to point `next`: within WAYPOINT_REACH of it, or
+ * nearer to the next point than it is (a crowd at a point goes on past it, not round and round it)? A last point (no
+ * `next`) is passed only within reach.
  */
-function passed(lane: Readonly<LaneEntity>, e: UnitEntity, i: number, next: number): boolean {
-  pointOf(lane, i, point);
+function passed(e: UnitEntity, i: number, next: number): boolean {
+  wayPoint(i, point);
   const d = smath.hypot(point.x - e.x, point.y - e.y);
   if (d <= WAYPOINT_REACH) return true;
-  if (next < 0 || next >= pointsOf(lane)) return false;
-  pointOf(lane, next, after);
+  if (next < 0 || next >= way.length >> 1) return false;
+  wayPoint(next, after);
   return smath.hypot(after.x - e.x, after.y - e.y) < smath.hypot(after.x - point.x, after.y - point.y);
 }
 
@@ -175,10 +205,14 @@ function arrived(ctx: SimContext, e: UnitEntity, def: UnitDef): boolean {
   return false;
 }
 
-/** Walk toward (x, y): straight for a flyer, else down the flow field of its tile. */
+/**
+ * Walk toward (x, y): straight for a flyer, and for one on a route whose line there is clear (a route's corners see
+ * each other: no field of its own is made for it); else down the flow field of its tile.
+ */
 function walkTo(ctx: SimContext, e: UnitEntity, def: UnitDef, x: number, y: number): boolean {
   if (def.flies) return toward(x - e.x, y - e.y);
   syncBlockers(ctx);
+  if (onRoute && lineClear(ctx.map, e.x, e.y, x, y, def.radius)) return toward(x - e.x, y - e.y);
   const tile = goalTile(ctx.map, x, y);
   if (tile < 0) return toward(x - e.x, y - e.y);
   flowStep(ctx.map, flowField(ctx.map, tile), e.x, e.y, x, y, dir);

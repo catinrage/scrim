@@ -1,7 +1,8 @@
 /**
  * Putting units into the world and counting them (sim/units/README.md): what the base-war mode's spawners call.
  * A squad comes out in rings round where it is sent (a wall it stands in pushes it out on its first step), and walks
- * its lane from the lane's point nearest to there.
+ * its lane from the lane's point nearest to there — or, for half the squads sent under Attack, one of the lane's other
+ * ways (sim/units/routes.ts) from its point nearest to there.
  */
 import * as smath from "../../core/smath";
 import { UNITS } from "../content";
@@ -9,12 +10,12 @@ import type { SimContext, SimRead } from "../context";
 import { newMount } from "../seats/mount";
 import type { EntityFields } from "../world/entity";
 import { LAYER } from "../world/entity";
-import { laneOf, pointOf, pointsOf } from "./lane";
+import { laneOf, nearestOn } from "./lane";
 import { mountOf, LOOK_TICKS } from "./fight";
 import { packPlace } from "./pack";
 import { randomRange } from "../random";
 import { UNIT } from "./unit";
-import { UNIT_KIND, type LaneEntity, type UnitEntity } from "./types";
+import { STANCE, UNIT_KIND, type UnitEntity } from "./types";
 
 /** What `spawnSquad` takes. */
 export interface SquadSpec {
@@ -37,13 +38,17 @@ export interface SquadSpec {
 const SPACING = 0.5;
 /** How far (m) each strays from its ring's place as it comes out. */
 const JITTER = 0.4;
+/** The share of squads sent under Attack that take one of their lane's other ways (sim/units/routes.ts). */
+const ROUTE_ODDS = 0.5;
 
 /** Send a squad (see `SquadSpec`); the number of units put in. Unknown unit: throws. */
 export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
   const def = UNITS.get(spec.unit);
   const count = Math.max(0, Math.floor(spec.count ?? def.squad));
   const lane = spec.lane >= 0 ? laneOf(ctx, spec.team, spec.lane) : undefined;
-  const wp = lane ? nearestPoint(lane, spec.x, spec.y) : 0;
+  // Under Attack a squad may go by one of its lane's other ways (half of them do), the whole squad by the same one.
+  const route = lane && lane.stance === STANCE.Attack && lane.routes.length > 0 && randomRange(ctx.state, 0, 1) < ROUTE_ODDS ? Math.min(lane.routes.length - 1, Math.floor(randomRange(ctx.state, 0, lane.routes.length))) : -1;
+  const wp = lane ? nearestOn(route >= 0 ? lane.routes[route]! : lane.path, spec.x, spec.y) : 0;
   const mount = mountOf(def);
   let squad = -1;
   let put = 0;
@@ -72,6 +77,7 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
       squad,
       lane: lane ? lane.id : -1,
       wp,
+      route,
       target: -1,
       look: 0,
       mend: 1,
@@ -89,22 +95,6 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
     put++;
   }
   return put;
-}
-
-/** The point of `lane` nearest (x, y): where a unit sent from there joins it. */
-function nearestPoint(lane: Readonly<LaneEntity>, x: number, y: number): number {
-  const p = { x: 0, y: 0 };
-  let best = 0;
-  let bestD = Infinity;
-  for (let i = 0; i < pointsOf(lane); i++) {
-    pointOf(lane, i, p);
-    const d = smath.hypot(p.x - x, p.y - y);
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  }
-  return best;
 }
 
 /** Every unit in the world. */
