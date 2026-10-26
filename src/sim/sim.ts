@@ -75,7 +75,7 @@ import { WRECK } from "./vehicles/wreck";
 import { stepTeamSight } from "./team-sight";
 import { stepPings, type PingAsk } from "./pings";
 import { createSoldier, createState, DEFAULT_RULES, type SimRules, type SimState, type Soldier, type TeamSetup } from "./state";
-import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, modeOf, relationsOf, retuneMode, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
+import { DEFAULT_MODE, isFrozen, joinedMode, loadoutFor, modeById, modeOf, relationsOf, retuneMode, orderOf, shopOf, spawnFor, stepMode, type GameModeDef, type ModeOptions } from "./teams/modes";
 import { isTeam, skinsOf, teamDef, teamStates, type Relation } from "./teams/teams";
 import { TICK_DT } from "./types";
 import { restock } from "./items/inventory";
@@ -415,6 +415,11 @@ export class Sim implements SimContext {
         return setGod(this.soldier(a.id), a.on);
       case "suicide":
         return suicide(this, a.id);
+      case "order": {
+        // The mode's orders (sim/teams/modes.ts `order`: base war's — sim/basewar/orders.ts).
+        const s = this.soldier(a.id);
+        return s ? orderOf(this, s, a.order, a.args) : NOBODY;
+      }
     }
   }
 

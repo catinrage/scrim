@@ -24,5 +24,8 @@ export const CTF_MODES: readonly string[] = ["ctf"];
 /** The Tutorial (sim/teams/mode-tutorial.ts): a map a course is laid out on (content/tutorial.ts) names it. */
 export const TUTORIAL_MODES: readonly string[] = ["tutorial"];
 
+/** Base war (sim/teams/mode-basewar.ts): a map that marks out its HQs, build ground, pads and lanes names it (sim/basewar/map.ts); the yard stands in until one does. */
+export const BASEWAR_MODES: readonly string[] = ["basewar"];
+
 /** Does `map` suit `mode`? An empty mode list needs a server's script; an absent list suits every mode. */
 export const mapSuits = (map: Pick<MapDef, "modes">, mode: string, scripted = false): boolean => map.modes === undefined || map.modes.includes(mode) || (scripted && map.modes.length === 0);

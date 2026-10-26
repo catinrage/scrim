@@ -111,6 +111,11 @@ function press(ctx: SimContext, s: Soldier, action: BuildAction, item: ItemInsta
     return;
   }
   if (!plan || !s.plan) return;
+  // (What only an order puts up — a spawner, an HQ — no kit lays: sim/build/palette.ts `kitBuilding`.)
+  if (plan.orders) {
+    ctx.emit("buildRefused", { soldierId: s.id, def: plan.id, reason: "off", x: s.x, y: s.y });
+    return;
+  }
   const spot = planSpot(s, plan, s.plan.turn, action.hold);
   // What is laid in lines is staked out by dragging: the line starts here and is laid as Fire is let go (`drag`).
   if (plan.line) {
