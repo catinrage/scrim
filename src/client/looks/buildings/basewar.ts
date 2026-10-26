@@ -11,6 +11,7 @@ import {
   BARRACKS_MARKSMEN_MODEL,
   BARRACKS_MODEL,
   BAY_SIZE,
+  BAY_GHOST,
   BAY_WRECK,
   FIELD_HOSPITAL_MODEL,
   HQ_MODEL,
@@ -19,6 +20,7 @@ import {
   ROCKET_RANGE_MODEL,
   SNIPER_LODGE_MODEL,
   SPAWNER_SIZE,
+  SPAWNER_GHOST,
   SPAWNER_WRECK,
 } from "./basewar-models";
 import type { BuildingLooksBatch } from "./index";
@@ -67,6 +69,7 @@ const spawner = (id: string, model: string, bay = false): BuildingLook => ({
   model,
   site: `${id}-site`,
   wreck: bay ? BAY_WRECK.id : SPAWNER_WRECK.id,
+  ghost: bay ? BAY_GHOST.id : SPAWNER_GHOST.id,
   shadow: bay ? boxShadow(BAY_SIZE.l, BAY_SIZE.w, BAY_SIZE.h) : boxShadow(SPAWNER_SIZE.l, SPAWNER_SIZE.w, SPAWNER_SIZE.h),
   contact: 0.8,
   surface: "concrete",
@@ -101,6 +104,6 @@ const BUILDING_LOOKS: readonly BuildingLook[] = [
 export const BASEWAR_LOOKS: BuildingLooksBatch = {
   id: "basewar",
   icons: ICONS,
-  models: [HQ_MODEL, HQ_WRECK, BARRACKS_MODEL, ROCKET_RANGE_MODEL, SNIPER_LODGE_MODEL, FIELD_HOSPITAL_MODEL, MOTOR_POOL_MODEL, AIRFIELD_MODEL, BARRACKS_ASSAULT_MODEL, BARRACKS_MARKSMEN_MODEL, SPAWNER_WRECK, BAY_WRECK, ...SITES],
+  models: [HQ_MODEL, HQ_WRECK, BARRACKS_MODEL, ROCKET_RANGE_MODEL, SNIPER_LODGE_MODEL, FIELD_HOSPITAL_MODEL, MOTOR_POOL_MODEL, AIRFIELD_MODEL, BARRACKS_ASSAULT_MODEL, BARRACKS_MARKSMEN_MODEL, SPAWNER_WRECK, BAY_WRECK, SPAWNER_GHOST, BAY_GHOST, ...SITES],
   buildings: BUILDING_LOOKS,
 };

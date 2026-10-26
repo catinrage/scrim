@@ -158,7 +158,10 @@ export interface BuildingLook {
    * from it, then another — written in the order they come). A model of its own, lying as `model` does.
    */
   readonly damage?: ModelId;
-  /** What its plan's ghost is drawn with when it has no `model` to show whole (a tile building: its bulk, in light). */
+  /**
+   * What its plan's ghost is drawn with instead of its `model`: a tile building's bulk, in light; an object whose model
+   * the plan's light would leave a flat slab from above (a hut's roof), its frame.
+   */
   readonly ghost?: ModelId;
   /**
    * A work that slides part of its model draws it turned this much from the building's facing (rad): a part's

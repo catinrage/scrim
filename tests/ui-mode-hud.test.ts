@@ -77,6 +77,7 @@ describe("the mode HUDs' model", () => {
       { id: "shardfall", name: "Shardfall" },
       { id: "shardfall-demo", name: "Shardfall: Demo" },
       { id: "tutorial", name: "Tutorial" },
+      { id: "basewar", name: "Base War" },
     ]);
     expect(MODE_HUDS.tdm!.bots).toEqual([2, 3]);
     expect(MODE_HUDS.dm!.bots).toEqual([5]);

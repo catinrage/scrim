@@ -254,6 +254,45 @@ function wreckOf(id: string, l: number, w: number, wall: MaterialId): ModelDef {
 export const SPAWNER_WRECK = wreckOf("basewar-spawner-wreck", L, W, "paint-olive");
 export const BAY_WRECK = wreckOf("basewar-bay-wreck", BAY_L, BAY_W, "paint-grey");
 
+// ------------------------------------------------------------------ the plans' ghosts
+
+/**
+ * A plan's bulk in light (a look's `ghost`), `l` × `w` × `h` (m), its door `door` wide each side of the middle: from
+ * above a hut's model is one flat roof, which the plan's light (brighter as a face turns from the eye) leaves a dim
+ * slab. This one is its frame — the edges as rods, its corners as posts, the door's frame —, a ribbed roof inside it
+ * and a chevron on the roof to the side it faces: what reads of it from overhead is its shape and its way.
+ */
+function ghostOf(id: string, l: number, w: number, h: number, door: number): ModelDef {
+  const hl = l / 2;
+  const hw = w / 2;
+  const r = 0.07;
+  const ring = (z: number): PartDef[] => [
+    rod(P(-hl, -hw, z), P(hl, -hw, z), r, "steel"),
+    rod(P(hl, -hw, z), P(hl, hw, z), r, "steel"),
+    rod(P(hl, hw, z), P(-hl, hw, z), r, "steel"),
+    rod(P(-hl, hw, z), P(-hl, -hw, z), r, "steel"),
+  ];
+  const doorH = Math.min(2.1, h - 0.8);
+  return {
+    id,
+    vehicle: true,
+    parts: [
+      ...ring(0.1),
+      ...ring(h - 0.1),
+      ...[-1, 1].flatMap((sx) => [-1, 1].map((sy) => rod(P(sx * hl, sy * hw, 0.1), P(sx * hl, sy * hw, h - 0.1), r, "steel"))),
+      block(-hl + 0.2, hl - 0.2, -hw + 0.2, hw - 0.2, h - 0.3, h - 0.2, "galvanised", 0.02, { detail: "ribs", n: Math.round(l * 3) }),
+      rod(P(hl, -door, 0.1), P(hl, -door, doorH), r * 0.8, "steel"),
+      rod(P(hl, door, 0.1), P(hl, door, doorH), r * 0.8, "steel"),
+      rod(P(hl, -door, doorH), P(hl, door, doorH), r * 0.8, "steel"),
+      rod(P(hl * 0.15, -hw * 0.45, h), P(hl * 0.6, 0, h), r * 1.3, "steel"),
+      rod(P(hl * 0.6, 0, h), P(hl * 0.15, hw * 0.45, h), r * 1.3, "steel"),
+    ],
+  };
+}
+
+export const SPAWNER_GHOST = ghostOf("basewar-spawner-ghost", L, W, HGT, 0.62);
+export const BAY_GHOST = ghostOf("basewar-bay-ghost", BAY_L, BAY_W, BAY_H, 1.3);
+
 /** A spawner's box (the definitions'), and a bay's: for the sites and the shadows. */
 export const SPAWNER_SIZE = { l: L, w: W, h: HGT } as const;
 export const BAY_SIZE = { l: BAY_L, w: BAY_W, h: BAY_H } as const;

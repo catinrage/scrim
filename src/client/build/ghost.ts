@@ -54,8 +54,9 @@ export function drawGhost(out: DrawLists, cam: CameraView, glow: Particles, def:
   const geo = def.geometry;
   const color = ok ? PLAN_COLOR.ok : PLAN_COLOR.no;
   const code = ok ? 1 : 2;
-  // An object's own model; a tile building's bulk in light (its look's `ghost`), or the frame that stands round it.
-  const model = geo.kind === "object" ? look.model : (look.ghost ?? (look.dress === "frame" ? look.model : undefined));
+  // Its look's `ghost` where it has one (a tile building's bulk in light; a hut's frame, which reads where its flat roof
+  // would not); else an object's own model, or the frame that stands round a tile building.
+  const model = look.ghost ?? (geo.kind === "object" || look.dress === "frame" ? look.model : undefined);
   if (model) {
     extra[7] = code + GHOST.there;
     extra[8] = extra[9] = extra[10] = 1;
