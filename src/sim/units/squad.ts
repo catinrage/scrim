@@ -11,6 +11,8 @@ import type { EntityFields } from "../world/entity";
 import { LAYER } from "../world/entity";
 import { laneOf, pointOf, pointsOf } from "./lane";
 import { mountOf, LOOK_TICKS } from "./fight";
+import { packPlace } from "./pack";
+import { randomRange } from "../random";
 import { UNIT } from "./unit";
 import { UNIT_KIND, type LaneEntity, type UnitEntity } from "./types";
 
@@ -33,6 +35,8 @@ export interface SquadSpec {
 
 /** How far apart a squad's units stand as they come out (m, beyond their bodies). */
 const SPACING = 0.5;
+/** How far (m) each strays from its ring's place as it comes out. */
+const JITTER = 0.4;
 
 /** Send a squad (see `SquadSpec`); the number of units put in. Unknown unit: throws. */
 export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
@@ -47,8 +51,9 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
     // A ring round the spot: the first at its middle, the rest round it.
     const ring = i === 0 ? 0 : (def.radius * 2 + SPACING) * (1 + Math.floor((i - 1) / 6));
     const a = spec.angle + ((i - 1) % 6) * (Math.PI / 3);
-    const x = spec.x + smath.cos(a) * ring;
-    const y = spec.y + smath.sin(a) * ring;
+    // A little loose, not drilled: each a step off its ring's place.
+    const x = spec.x + smath.cos(a) * ring + randomRange(ctx.state, -JITTER, JITTER);
+    const y = spec.y + smath.sin(a) * ring + randomRange(ctx.state, -JITTER, JITTER);
     const fields: EntityFields<UnitEntity> = {
       x,
       y,
@@ -70,8 +75,12 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
       target: -1,
       look: 0,
       mend: 1,
+      lat: 0,
+      pace: 1,
+      weave: 0,
     };
     const e = ctx.world.spawn(UNIT, fields);
+    packPlace(ctx, e);
     // Its first look staggered by its id, so a squad does not look all in one tick.
     e.look = 1 + (e.id % LOOK_TICKS);
     if (squad < 0) squad = e.id;

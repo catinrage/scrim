@@ -13,6 +13,7 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 | `unit.ts` | the `unit` kind: its body, its tick, a blow landing on it, its end (`unitDown`, the mode's `onUnitDeath`) |
 | `fight.ts` | looking for a target (priority tags, the stance's shift, only `aa` shoots `air`), turning the gun, firing it |
 | `move.ts` | walking the lane point by point on flow fields, closing in, queueing at the goal, sliding round bodies and walls |
+| `pack.ts` | walking as a pack: each unit's own line across the lane, its weave and pace, room from friends, the squad's pace |
 | `flow.ts` | flow fields: Dijkstra over the tiles to a goal tile, cached by map and goal, made again when the tiles change |
 | `lane.ts` | the `lane` kind: a side's road, its rally point and stance; the goal its units walk to |
 | `squad.ts` | what the mode calls: `spawnSquad`, `unitCount`, `unitsNear`, `bountyOf`, `squadOf` |
@@ -29,6 +30,11 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 - **Pathing.** Each leg is walked downhill on the flow field of the point it heads for: one field per lane point
   (and per rally spot), shared by every unit of both sides. Where the field's way is no longer than the straight line,
   the unit walks straight. A field costs 4 to 14 ms to make on a 208 × 120 map; the cache keeps 96 per map.
+- **A pack, not a file.** Each unit draws its place as it comes out (gameplay dice): a line up to 2.4 m either side of
+  the lane's, a pace of 0.92 to 1.08, and the phase of a slow 0.7 m weave about its line. The field's way is bent
+  toward that line, away from friends nearer than 1.1 m, and its heading turns a quarter of the way each tick; one
+  2.5 m ahead of its squad's middle slows to 0.75, one behind hurries to 1.12. Within 8 m of the goal it draws in
+  from its line. A squad comes out in rings, each unit up to 0.4 m off its ring's place.
 - **Targets.** Every 8 ticks (staggered by id) a unit looks within its `sight` for an enemy soldier, unit or
   `building` with nothing solid between at chest height. The best is the first of its `priority` tags, then the nearest;
   Attack puts buildings first, Hold last. In range it stands and fires (on Fall back it fires as it walks); in sight
@@ -47,8 +53,8 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
 
 | Scene | Units alive | Fighting | Tick mean | p99 | Budget |
 | --- | --- | --- | --- | --- | --- |
-| town: three lanes, both sides refilled to 200 | 395 | 32 | 1.8 ms | 5.8 ms | 15.6 ms |
-| brawl: both sides 30 m apart in the open | 323 | 89 | 3.1 ms | 7.2 ms | 15.6 ms |
+| town: three lanes, both sides refilled to 200 | 394 | 26 | 2.0 ms | 3.8 ms | 15.6 ms |
+| brawl: both sides 30 m apart in the open | 290 | 88 | 2.9 ms | 7.3 ms | 15.6 ms |
 
 ## Not yet
 
