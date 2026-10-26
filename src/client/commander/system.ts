@@ -305,7 +305,7 @@ export function commanderSystem(): ClientSystem {
         // (Nothing is hidden in base war: the stand-in shows the map as the mode will.)
         ctx.dispatch({ type: "setRules", rules: { fogOfWar: false } });
         port = demo;
-      } else port = livePort(ctx.sim, () => ctx.localId, ctx.dispatch);
+      } else port = livePort(ctx.sim, () => ctx.localId, (a) => ctx.dispatch(a));
       const ev = ctx.sim.events;
       const t = (): number => clock;
       const offs = [

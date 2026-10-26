@@ -353,7 +353,8 @@ export function mountNow(e: Crewed, index: number, out: MountFrame): MountFrame 
 export function eventMount(sim: SimView, mountId: number | undefined, item: string): { e: Known<EmplacementEntity>; index: number } | null {
   if (mountId === undefined) return null;
   const e = sim.world.get(mountId) as Known<EmplacementEntity> | undefined;
-  if (!e || !Array.isArray(e.mounts)) return null;
+  // (A thing with mounts and no crew def — a base-war unit, its gun in its own hands — has no mount to draw from.)
+  if (!e || !Array.isArray(e.mounts) || !crewOf(e)) return null;
   const index = e.mounts.findIndex((m) => m.item.def === item);
   return index >= 0 ? { e, index } : null;
 }

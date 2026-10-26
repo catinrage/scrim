@@ -138,7 +138,14 @@ export class CommanderHud {
         this.bar.append(node);
       }
     }
-    for (const c of m.cards) this.cardNodes.get(c.def.id)?.classList.toggle("is-short", !c.afford);
+    for (const c of m.cards) {
+      const node = this.cardNodes.get(c.def.id);
+      if (!node) continue;
+      node.classList.toggle("is-short", !c.afford && c.needsAge === 0);
+      node.classList.toggle("is-locked", c.needsAge > 0);
+      const price = node.querySelector<HTMLElement>(".cmd-build-price");
+      if (price) this.text(price, c.needsAge > 0 ? `Age ${AGE_NAMES[c.needsAge] ?? c.needsAge}` : money(c.price));
+    }
   }
 
   private renderLanes(m: HudModel): void {

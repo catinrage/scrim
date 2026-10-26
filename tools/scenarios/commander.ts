@@ -7,6 +7,12 @@
  *   close:   the same fight at Scrim's own height — the units as Scrim's soldiers
  *   card:    a spawner picked in the west base — its card: tier, unit, lane, the two branches waiting on age II
  *   placing: a Barracks held over the west base's ground — its ghost and its footprint, the grid
+ *
+ * `commander-live` — the same view over a real base-war match (`?mode=basewar`, its bot commander playing the east):
+ *
+ *   high:  ninety seconds in — both sides' squads on their lanes, the flags, the pads, a Barracks of ours going up
+ *   close: an enemy squad on its lane at Scrim's own height — the units as Scrim's soldiers
+ *   placing: the real Barracks held over our base's ground — its ghost, its footprint, the grid
  */
 import { run, type Scenarios } from "./common";
 
@@ -30,6 +36,19 @@ export const COMMANDER_SCENARIOS: Scenarios = {
     await run(page, `(() => { const b = __scrim.ext.commander.read().buildings.find((b) => b.team === 0 && !b.hq); ${look("b.x + 8", "b.y", 46)}; __scrim.debugStep(0.3); __scrim.ext.commander.pick(b.id); __scrim.debugStep(0.5); })()`);
     await snap("card");
     await run(page, `${look(30, 60, 40)}; __scrim.ext.commander.pick(null); __scrim.debugStep(0.3); __scrim.ext.commander.place(${js("demo-barracks")}, 26, 52); __scrim.debugStep(0.5)`);
+    await snap("placing");
+  },
+
+  async "commander-live"(page, snap) {
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: false }); g.applySettings(); })(); __scrim.timeOfDay(15.5); __scrim.debugStep(1)`);
+    await run(page, `__scrim.ext.commander.order({ order: "build", args: [${js("barracks")}, 28, 43, 0, 1] })`);
+    await run(page, `__scrim.debugStep(90, 20)`);
+    await run(page, `${look(104, 60, 200)}; __scrim.debugStep(1.5)`);
+    await snap("high");
+    await run(page, `(() => { const u = __scrim.ext.commander.read().units.find((u) => u.team === 1); window.__near = u ? [u.x, u.y] : [104, 60]; })()`);
+    await run(page, `${look("__near[0]", "__near[1]", 15)}; __scrim.debugStep(2.5)`);
+    await snap("close");
+    await run(page, `${look(30, 64, 40)}; __scrim.debugStep(0.6); __scrim.ext.commander.place(${js("barracks")}, 24, 70); __scrim.debugStep(0.5)`);
     await snap("placing");
   },
 };

@@ -141,8 +141,11 @@ describe("the bars' model and the port's reading", () => {
     expect(kinds.indexOf("turret")).toBeGreaterThan(0);
     expect(kinds.slice(kinds.indexOf("turret")).every((k) => k === "turret")).toBe(true);
     expect(menu.filter((d) => spawnerWork(d)).every((d) => spawnerWork(d)!.tier === 1)).toBe(true);
-    // (Today's buildings: the sentries and nothing else.)
-    expect(buildMenu(BUILDINGS.all).every((d) => d.works.some((w) => w.kind === "sentry"))).toBe(true);
+    // (The real buildings: base war's spawners, then the sentries; no tier-2 branch in the bar.)
+    const real = buildMenu(BUILDINGS.all);
+    const first = real.findIndex((d) => !spawnerWork(d));
+    expect(real.slice(0, first).every((d) => spawnerWork(d)!.tier === 1)).toBe(true);
+    expect(real.slice(first).every((d) => d.works.some((w) => w.kind === "sentry"))).toBe(true);
   });
 
   test("a card says what can be paid, and which branch waits on an age", () => {
