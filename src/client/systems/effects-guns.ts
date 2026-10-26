@@ -23,7 +23,11 @@ import { PRIORITY, TIER, type FxEnv } from "./effects-core";
 import { casingDelay, FIRE_STYLES, firesPellets, lookOf, type GunLook } from "../looks";
 import { FLASH_LIGHT, FLASH_SPRITE, FLOOR_BOUNCE, GUN_SMOKE, SPARK, TRACER_BLUR, TRACER_HALO_DAY, TRACER_LOOK, scale } from "./effects-palette";
 import type { KnownSoldier } from "../../sim/known";
-import { ownSoldier } from "../../sim/view";
+import { ownSoldier, type SimView } from "../../sim/view";
+import { UNIT_KIND } from "../../sim/units/types";
+
+/** How far behind a unit's muzzle its brass comes out (m). */
+const UNIT_PORT_BACK = 0.35;
 
 /** Tracers fly this fast (m/s): client/tracer.ts, shared with the audio (impacts sound when their tracer arrives). */
 export { TRACER_SPEED };
@@ -85,6 +89,10 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"], at?: EventStamp): void
   // The shooter's own hands on it: the local player's kick. A gun that fires by itself (a sentry: its rounds are its
   // owner's, who may be anywhere) kicks nobody's camera.
   const local = s.id === ctx.localId && handsOn(ctx.sim, s.id, e.mountId);
+  // A base-war unit's round names the player whose building sent it, and the unit as its mount: it comes out of the
+  // unit's own gun (the sim's muzzle), never out of the player's hands wherever the player is.
+  const unit = unitOf(ctx.sim, e.mountId);
+  const body = unit ?? s;
   const dx = Math.cos(e.angle);
   const dy = Math.sin(e.angle);
   // A stream (the minigun) does its light, brass and smoke with every so many rounds of its burst.
@@ -96,11 +104,11 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"], at?: EventStamp): void
   }
   // The muzzle: a mounted gun's own (effects-mounts.ts), else the rig's (fallback: aim × barrel), unless a wall pulled
   // the sim's muzzle in closer.
-  const mounted = mountMuzzle(fx, e, mountAt);
-  const m = mounted ?? muzzleAnchor(s, e.weapon, e.angle);
+  const mounted = unit ? null : mountMuzzle(fx, e, mountAt);
+  const m = mounted ?? (unit ? unitMuzzle(e, dx, dy) : muzzleAnchor(s, e.weapon, e.angle));
   const simReach = Math.hypot(e.x - s.x, e.y - s.y);
-  const mx = !mounted && simReach < 0.5 ? e.x : m.x;
-  const my = !mounted && simReach < 0.5 ? e.y : m.y;
+  const mx = unit || (!mounted && simReach < 0.5) ? e.x : m.x;
+  const my = unit || (!mounted && simReach < 0.5) ? e.y : m.y;
   // The shot's bullets draw their tracers from here (they follow this event in the same tick).
   let muzzle = fx.muzzles.get(s.id);
   if (!muzzle) fx.muzzles.set(s.id, (muzzle = { x: 0, y: 0, z: 0 }));
@@ -133,14 +141,18 @@ export function onShot(fx: FxEnv, e: SimEventMap["shot"], at?: EventStamp): void
     const lightReach = look.reach * (1 + DAY_REACH * (1 - fx.dark) + NIGHT_REACH * fx.dark);
     const falloff = DAY_FALLOFF + (NIGHT_FALLOFF - DAY_FALLOFF) * fx.dark;
     const at = { x: mx + dx * 0.1, y: my + dy * 0.1, z: m.z };
-    keepLightOut(ctx.sim.map, s.x, s.y, at);
+    keepLightOut(ctx.sim.map, body.x, body.y, at);
     fx.lights.add({ ...at, color: scale(FLASH_LIGHT, power), radius: lightReach, falloff, shadows: true, priority: PRIORITY.muzzle, life: FLASH_LIFE, hold: 0.35 });
   }
   // A wisp of smoke drifting off the muzzle.
   const puffs = nth(every?.puff) ? fx.budget(ctx.lit, look.smoke, TIER.Cosmetic) : 0;
   for (let i = 0; i < puffs; i++) {
     const v = rng.range(0.4, 1.4);
-    ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + s.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + s.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
+    ctx.lit.spawn({ x: mx + dx * rng.range(0, 0.15), y: my + dy * rng.range(0, 0.15), z: m.z + rng.range(-0.03, 0.05), vx: dx * v + body.vx * 0.5 + rng.range(-0.15, 0.15), vy: dy * v + body.vy * 0.5 + rng.range(-0.15, 0.15), vz: rng.range(0.1, 0.35), life: rng.range(0.8, 1.5), size: rng.range(0.05, 0.08), sizeEnd: rng.range(0.3, 0.5), color: GUN_SMOKE, alpha: rng.range(0.12, 0.22), drag: 2.2, walls: true, kind: LIT_KIND.Puff, fadeIn: 0.05 });
+  }
+  if (look.casing && unit) {
+    if (nth(every?.casing)) casingFrom(fx, unitPort(e, dx, dy), unit.vx, unit.vy, e.angle, look);
+    return;
   }
   if (look.links && !mounted && e.burst % Math.max(1, look.links.every) === 0) ejectLink(fx, s, e.weapon, look.links);
   if (look.casing && mounted) ejectFromMount(fx, e, look);
@@ -174,18 +186,23 @@ function wideBurst(fx: FxEnv, look: GunLook, burst: NonNullable<GunLook["burst"]
 
 /** Brass (or a shotgun hull) out of the port, to the right, tumbling. */
 export function ejectCasing(fx: FxEnv, s: KnownSoldier, weapon: ItemId, look: GunLook): void {
+  if (!look.casing || fx.budget(fx.ctx.lit, 1, TIER.Normal) === 0) return;
+  casingFrom(fx, ejectAnchor(s, weapon), s.vx, s.vy, s.aim, look, false);
+}
+
+/** A case out of port `p` of a gun moving at (vx, vy), aimed along `aim` (`budget`: ask the particles' budget first). */
+function casingFrom(fx: FxEnv, p: Anchor, vx: number, vy: number, aim: number, look: GunLook, budget = true): void {
   const c = look.casing;
   const { ctx, rng } = fx;
-  if (!c || fx.budget(ctx.lit, 1, TIER.Normal) === 0) return;
-  const p = ejectAnchor(s, weapon);
+  if (!c || (budget && fx.budget(ctx.lit, 1, TIER.Normal) === 0)) return;
   const v = rng.range(1.3, 2.2);
   const floor = FLOOR_BOUNCE[ctx.sim.map.floorSurface(Math.floor(p.x), Math.floor(p.y))];
   ctx.lit.spawn({
     x: p.x,
     y: p.y,
     z: p.z,
-    vx: p.dirX * v + s.vx + rng.range(-0.3, 0.3),
-    vy: p.dirY * v + s.vy + rng.range(-0.3, 0.3),
+    vx: p.dirX * v + vx + rng.range(-0.3, 0.3),
+    vy: p.dirY * v + vy + rng.range(-0.3, 0.3),
     vz: p.dirZ * v + rng.range(0.6, 1.4),
     life: rng.range(CASING_LIFE[0], CASING_LIFE[1]),
     size: c.width,
@@ -197,7 +214,7 @@ export function ejectCasing(fx: FxEnv, s: KnownSoldier, weapon: ItemId, look: Gu
     restitution: floor.restitution + 0.08,
     friction: 0.72,
     slide: floor.slide,
-    angle: s.aim + Math.PI / 2 + rng.range(-0.6, 0.6),
+    angle: aim + Math.PI / 2 + rng.range(-0.6, 0.6),
     spin: rng.range(14, 28) * (rng.chance(0.5) ? 1 : -1),
     fadeIn: 1e-4,
     fadeOut: 2,
@@ -411,4 +428,20 @@ function dumpEmpties(fx: FxEnv, s: KnownSoldier, weapon: ItemId, dump: NonNullab
       fadeOut: 2,
     });
   }
+}
+
+/** The base-war unit a shot's `mountId` names (its gun its own: no seat, no crew), or null. */
+function unitOf(sim: SimView, mountId: number | undefined): { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number } | null {
+  const e = mountId === undefined ? undefined : sim.world.get(mountId);
+  return e && e.kind === UNIT_KIND ? e : null;
+}
+
+/** A unit's muzzle: where the sim fired from, along the shot. */
+function unitMuzzle(e: SimEventMap["shot"], dx: number, dy: number): Anchor {
+  return { x: e.x, y: e.y, z: e.z, dirX: dx, dirY: dy, dirZ: 0 };
+}
+
+/** A unit's ejection port: a little behind its muzzle, throwing to the right of the shot. */
+function unitPort(e: SimEventMap["shot"], dx: number, dy: number): Anchor {
+  return { x: e.x - dx * UNIT_PORT_BACK, y: e.y - dy * UNIT_PORT_BACK, z: e.z, dirX: -dy, dirY: dx, dirZ: 0.3 };
 }
