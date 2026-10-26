@@ -92,6 +92,7 @@ import { NET_SCENARIOS } from "./net";
 import { SOUND_SCENARIOS } from "./sound";
 import { STRIKE_MAP_SCENARIOS } from "./strike-map";
 import { OLD_TOWN_SCENARIOS } from "./old-town";
+import { COMMANDER_SCENARIOS } from "./commander";
 import { NIGHT_BODIES_SCENARIOS } from "./night-bodies";
 import { STRIKE_SCENARIOS } from "./strike";
 import { STRIKE_BOMB_SCENARIOS } from "./strike-bomb";
@@ -143,6 +144,8 @@ ALL.push(HOST_SCENARIOS);
 ALL.push(STRIKE_MAP_SCENARIOS);
 // appended (Old Town, the base-war map: tools/scenarios/old-town.ts)
 ALL.push(OLD_TOWN_SCENARIOS);
+// appended (base war's commander view, over Old Town: tools/scenarios/commander.ts)
+ALL.push(COMMANDER_SCENARIOS);
 // appended (no glow at night: tools/scenarios/night-bodies.ts)
 ALL.push(NIGHT_BODIES_SCENARIOS);
 // appended (Strike's plain HUD — the round, the money, the buy list: tools/scenarios/strike.ts)
@@ -230,7 +233,7 @@ export function pageMapFor(name: string): string {
   if (name in HEIST_LEVEL_SCENARIOS || name in HEIST_TAKE_SCENARIOS || name in HEIST_CHASE_SCENARIOS || name in HEIST_SHUFFLE_SCENARIOS) return "depot";
   // Strike's first map (src/maps/dust-strike).
   if (name in STRIKE_MAP_SCENARIOS) return "dust-strike";
-  if (name in OLD_TOWN_SCENARIOS) return "old-town";
+  if (name in OLD_TOWN_SCENARIOS || name in COMMANDER_SCENARIOS) return "old-town";
   // Strike over a link: its page warmed up on the map its server plays (tools/scenarios/strike-online.ts).
   if (name in STRIKE_ONLINE_SCENARIOS) return "dust-strike";
   if (name in SEATS_SCENARIOS) return "dust-strike";
@@ -248,6 +251,7 @@ export function pageOptionsFor(name: string): string {
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
   if (name === "tutorial" || name === "tutorial-cheats") return "mode=tutorial";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";
+  if (name in COMMANDER_SCENARIOS) return "commander=demo&bots=0v0";
   if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in DOGHOUSE_SCENARIOS) return "mode=sandbox&bots=0v0";

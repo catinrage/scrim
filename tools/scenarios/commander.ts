@@ -1,0 +1,35 @@
+/**
+ * The commander's view (base war: src/client/commander/) over Old Town, the stand-in battle playing
+ * (`?commander=demo`): `commander` — five stills down the one zoom, and the bars at work.
+ *
+ *   high:    the whole map — the veil, both bases, the lanes' flows, the pads, squads as icons, the fights
+ *   mid:     a fight on a lane from the middle height — the squads ringed in their colours, the bodies fading in
+ *   close:   the same fight at Scrim's own height — the units as Scrim's soldiers
+ *   card:    a spawner picked in the west base — its card: tier, unit, lane, the two branches waiting on age II
+ *   placing: a Barracks held over the west base's ground — its ghost and its footprint, the grid
+ */
+import { run, type Scenarios } from "./common";
+
+const js = (v: unknown): string => JSON.stringify(v);
+
+/** The point between the nearest two units of the two sides (a fight), left in `window.__near`. */
+const NEAR = `(() => { const s = __scrim.ext.commander.read(); let best = [104, 60], bd = 1e9; for (const a of s.units) for (const b of s.units) { if (a.team === b.team) continue; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < bd) { bd = d; best = [(a.x + b.x) / 2, (a.y + b.y) / 2]; } } window.__near = best; return best; })()`;
+
+const look = (x: string | number, y: string | number, h: number): string => `__scrim.ext.commander.look(${x}, ${y}, ${h})`;
+
+export const COMMANDER_SCENARIOS: Scenarios = {
+  async commander(page, snap) {
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: false }); g.applySettings(); })(); __scrim.timeOfDay(15.5); __scrim.ext.commander.fastForward(50); __scrim.debugStep(2)`);
+    await run(page, `${look(104, 60, 200)}; __scrim.debugStep(1.5)`);
+    await snap("high");
+    await run(page, NEAR);
+    await run(page, `${look("__near[0]", "__near[1]", 42)}; __scrim.debugStep(0.6)`);
+    await snap("mid");
+    await run(page, `${look("__near[0]", "__near[1]", 15)}; __scrim.debugStep(0.6)`);
+    await snap("close");
+    await run(page, `(() => { const b = __scrim.ext.commander.read().buildings.find((b) => b.team === 0 && !b.hq); ${look("b.x + 8", "b.y", 46)}; __scrim.debugStep(0.3); __scrim.ext.commander.pick(b.id); __scrim.debugStep(0.5); })()`);
+    await snap("card");
+    await run(page, `${look(30, 60, 40)}; __scrim.ext.commander.pick(null); __scrim.debugStep(0.3); __scrim.ext.commander.place(${js("demo-barracks")}, 26, 52); __scrim.debugStep(0.5)`);
+    await snap("placing");
+  },
+};

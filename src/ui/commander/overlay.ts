@@ -135,7 +135,7 @@ export class CommanderOverlay {
 
   /** Each side's build ground: washed in its colour, a fine grid in it, its edge. Stronger high up, and while placing. */
   private zones(g: CanvasRenderingContext2D, m: OverlayModel): void {
-    const k = Math.max(m.lod.map, m.placing ? 0.75 : 0.18);
+    const k = m.placing ? 1.6 : Math.max(m.lod.map, 0.18);
     for (const z of m.state.zones) {
       const c = this.colorOf(m, z.team);
       const own = z.team === m.state.side;

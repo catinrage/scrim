@@ -55,7 +55,7 @@ export class CommanderBodies {
       ev.on("shot", (e) => {
         if (e.mountId !== undefined) this.bodies.get(e.mountId)?.rig.onShot(this.time, e.weapon);
       }),
-      ev.on("unitDown" as never, ((e: { unitId: number; angle: number }) => this.down(e.unitId, e.angle)) as never),
+      ev.on("unitDown", (e) => this.down(e.unitId, e.angle)),
     );
     return () => {
       for (const off of this.offs) off();
