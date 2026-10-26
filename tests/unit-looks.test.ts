@@ -17,10 +17,10 @@ describe("the units' looks", () => {
 
   test("each look names a unit, and a vehicle's or an airframe's look that exists", () => {
     for (const l of UNIT_LOOKS.all) {
-      expect(UNITS.find(l.id)).not.toBeNull();
+      expect(UNITS.find(l.id)).toBeDefined();
       expect(Boolean(l.vehicle) !== Boolean(l.drone)).toBe(true);
-      if (l.vehicle) expect(VEHICLE_LOOKS.find(l.vehicle.look)).not.toBeNull();
-      if (l.drone) expect(DRONE_LOOKS.find(l.drone.look)).not.toBeNull();
+      if (l.vehicle) expect(VEHICLE_LOOKS.find(l.vehicle.look)).toBeDefined();
+      if (l.drone) expect(DRONE_LOOKS.find(l.drone.look)).toBeDefined();
     }
   });
 });
