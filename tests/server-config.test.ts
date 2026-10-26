@@ -53,7 +53,7 @@ describe("a server's configuration", () => {
     expect(errors).toEqual([
       '"colour": not an option of the server\'s configuration',
       'mode: "hostage" is not a game mode (sandbox, tdm, dm, elimination, heist, strike, strike-practice, beacon, nightfall, ctf, deadwatch, wildcard, shardfall, shardfall-demo, tutorial)',
-      'map: "nowhere" is not a map (test-yard, dust-yard, dust-valley, test-annex, test-heist, depot, dust-strike, doghouse, quarantine, wildcard, meridian)',
+      'map: "nowhere" is not a map (test-yard, dust-yard, dust-valley, test-annex, test-heist, depot, dust-strike, doghouse, quarantine, wildcard, meridian, old-town)',
       'difficulty: "brutal" is not a difficulty (easy, normal, hard, expert)',
       'rules.friendlyFire: "yes" is not a rule\'s value (Friendly fire: on or off)',
       "rules.noSuchRule: 1 is not a rule's value",
