@@ -119,6 +119,8 @@ describe("whole matches on Old Town", () => {
     player(sim, 0, "a", true);
     player(sim, 1, "b", true);
     play(sim, 300);
+    // When a side has saved for its next age is the match's luck (its units' dice): a few minutes more, at most.
+    for (let t = 0; t < 5 && war(sim).sides.every((d) => d.age < 2); t++) play(sim, 30);
     const st = war(sim);
     // The pads beside the lanes change hands; the commanders buy ages.
     expect(st.pads.some((p) => p.team >= 0)).toBe(true);

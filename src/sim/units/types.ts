@@ -88,6 +88,8 @@ export interface UnitEntity extends CrewedEntity {
   pace: number;
   /** The phase of the slow weave about its place (rad). */
   weave: number;
+  /** The way it walks (rad): turned a little each tick toward the way it wants, whatever it bumps into. */
+  heading: number;
 }
 
 /**

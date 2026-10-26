@@ -32,7 +32,7 @@ bot brain, no commands. A unit is an entity of the `unit` kind with one mount (i
   the unit walks straight. A field costs 4 to 14 ms to make on a 208 × 120 map; the cache keeps 96 per map.
 - **A pack, not a file.** Each unit draws its place as it comes out (gameplay dice): a line up to 2.4 m either side of
   the lane's, a pace of 0.92 to 1.08, and the phase of a slow 0.7 m weave about its line. The field's way is bent
-  toward that line, away from friends nearer than 1.1 m, and its heading turns a quarter of the way each tick; one
+  toward that line, away from friends nearer than 1.1 m, and its heading (its own, not the way a wall slid it) turns a quarter of the way each tick; one
   2.5 m ahead of its squad's middle slows to 0.75, one behind hurries to 1.12. Within 8 m of the goal it draws in
   from its line. A squad comes out in rings, each unit up to 0.4 m off its ring's place.
 - **Targets.** Every 8 ticks (staggered by id) a unit looks within its `sight` for an enemy soldier, unit or
