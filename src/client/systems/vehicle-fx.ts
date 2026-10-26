@@ -17,6 +17,7 @@
  * An enemy's vehicle the local eye cannot see makes none of it (the fog of war) — its tyre tracks neither: a decal
  * stays for good.
  */
+import { UNIT_LOOKS } from "../looks/unit-looks";
 import { TAU } from "../../core/math";
 import { VEHICLES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
@@ -524,6 +525,11 @@ export function vehicleFxSystem(): ClientSystem {
         ev.on("vehicleHit", (e) => onHit(ctx, e)),
         ev.on("vehicleCrash", (e) => onCrash(ctx, e)),
         ev.on("vehicleWrecked", (e) => onWrecked(ctx, e)),
+        // (A base-war vehicle unit down blows up as the vehicle it is drawn as: client/looks/unit-looks.ts.)
+        ev.on("unitDown", (e) => {
+          const v = UNIT_LOOKS.find(e.def)?.vehicle;
+          if (v && VEHICLES.find(v.look)) onWrecked(ctx, { entityId: e.unitId, def: v.look, x: e.x, y: e.y, angle: e.angle, by: e.byId, source: e.source });
+        }),
         ev.on("entityEnd", (e) => {
           tracks.delete(e.entityId);
           burning.delete(e.entityId);

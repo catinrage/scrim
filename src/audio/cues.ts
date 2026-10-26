@@ -26,7 +26,7 @@ import { beaconCues } from "./cues-beacon";
 import { flagCues } from "./cues-ctf";
 import { bounceGain } from "./surfaces";
 import { reloadSounds } from "./reload-sounds";
-import { MINES, PROJECTILES } from "../sim/content";
+import { MINES, PROJECTILES, UNITS } from "../sim/content";
 import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
 import { statusLookOf } from "../client/looks/status-looks";
 import { DOOR_LOOKS, SWITCH_LOOKS } from "../client/looks/fixture-looks";
@@ -724,6 +724,8 @@ const HANDLERS: Handlers = {
   scriptSay: silent,
   // appended (the base-war mode's units, sim/units/): a unit down falls as a body does, once its killing tracer lands.
   unitDown(e, w, out) {
+    // (A vehicle blows up, as a vehicle wrecked does.)
+    if (UNITS.find(e.def)?.tags.includes("vehicle")) return void out.push(cue("wreck", e.x, e.y, { z: 1, echo: true, delay: flight(w, shooterOf(w, e.killerId, e.byId), e.source, e.x, e.y) }));
     out.push(cue("death", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: FALL_TIME + flight(w, shooterOf(w, e.killerId, e.byId), e.source, e.x, e.y) }));
   },
 };
