@@ -8,6 +8,7 @@ import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { GameMap } from "../src/sim/game-map";
 import { flowField, goalTile } from "../src/sim/units/flow";
+import { laneRoutes } from "../src/sim/units/routes";
 import { laneOf, setRally, setStance, spawnLane, spawnSquad, STANCE, unitCount, unitsIn, unitsNear, type UnitEntity } from "../src/sim/units";
 import { entityFieldGroup } from "../src/sim/field-groups";
 import { SANDBOX } from "../src/sim/teams/mode-sandbox";
@@ -53,6 +54,44 @@ describe("flow fields", () => {
       expect(u.x).toBeGreaterThan(50);
       expect(Math.abs(u.y - 5.5)).toBeLessThan(4);
     }
+  });
+});
+
+/** Two streets 10.5 m apart, joined by two alleys: the lane runs the top one, the other way is the bottom one. */
+const STREETS = parseMap({
+  id: "test-units-streets",
+  name: "Streets",
+  map: Array.from({ length: 18 }, (_, y) => {
+    const open = (x: number): boolean => (y >= 1 && y <= 5) || (y >= 12 && y <= 16) || (y >= 6 && y <= 11 && ((x >= 20 && x <= 24) || (x >= 76 && x <= 80)));
+    return Array.from({ length: 100 }, (_, x) => (x === 0 || x === 99 || !open(x) ? "H" : y === 3 && x === 1 ? "A" : y === 3 && x === 98 ? "B" : ".")).join("");
+  }),
+});
+
+describe("other ways", () => {
+  test("a lane finds the parallel street as another way, the same each time, and squads take it to the lane's end", () => {
+    const map = new GameMap(STREETS);
+    const path = [{ x: 3.5, y: 3.5 }, { x: 50.5, y: 3.5 }, { x: 96.5, y: 3.5 }];
+    const routes = laneRoutes(map, path);
+    expect(routes.length).toBeGreaterThanOrEqual(1);
+    const ys = (r: number[]) => r.filter((_, i) => i % 2 === 1);
+    expect(Math.max(...ys(routes[0]!))).toBeGreaterThan(11);
+    expect(laneRoutes(new GameMap(STREETS), path)).toEqual(routes);
+    const s = sim(STREETS);
+    spawnLane(s, { team: 0, index: 0, path });
+    expect(laneOf(s, 0, 0)!.routes).toEqual(routes);
+    spawnSquad(s, { unit: "rifleman", team: 0, owner: -1, x: 4, y: 3.5, angle: 0, lane: 0, count: 4 });
+    for (const u of units(s)) u.route = 0;
+    let deepest = 0;
+    for (let t = 0; t < 40; t++) {
+      runTicks(s, 64);
+      for (const u of units(s)) deepest = Math.max(deepest, u.y);
+    }
+    expect(deepest).toBeGreaterThan(11);
+    for (const u of units(s)) expect(u.x).toBeGreaterThan(88);
+    // Told to hold, a squad on another way is back on the lane's own.
+    setStance(s, laneOf(s, 0, 0)!, STANCE.Hold);
+    runTicks(s, 1);
+    for (const u of units(s)) expect(u.route).toBe(-1);
   });
 });
 

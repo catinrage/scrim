@@ -60,14 +60,23 @@ const DX = [1, -1, 0, 0, 1, 1, -1, -1];
 const DY = [0, 0, 1, -1, 1, -1, 1, -1];
 const COST = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 
-/** The field to goal tile index `goal` on `map` (made now if the cache has none for the tiles as they are). */
-export function flowField(map: GameMap, goal: number): Float32Array {
+/** The fields of `map` for its tiles and blockers as they are now (a new cache when either changed). */
+function fieldsOf(map: GameMap): Fields {
   let f = cache.get(map);
   const blockers = flowBlockersKey(map);
   if (!f || f.version !== map.version || f.blockers !== blockers) {
     f = { version: map.version, blockers, byGoal: new Map(), ...masks(map) };
     cache.set(map, f);
   }
+  return f;
+}
+
+/** Per tile of `map`, as the fields see it now: walkable (1) or not (its own tile or a building's). Read only. */
+export const openTiles = (map: GameMap): Uint8Array => fieldsOf(map).open;
+
+/** The field to goal tile index `goal` on `map` (made now if the cache has none for the tiles as they are). */
+export function flowField(map: GameMap, goal: number): Float32Array {
+  const f = fieldsOf(map);
   let field = f.byGoal.get(goal);
   if (field) {
     // Asked again: the most recent (a Map keeps its keys in the order they were set).

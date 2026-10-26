@@ -5,12 +5,14 @@
  * (`setRally`, `setStance`).
  *
  * Where a lane's units go is its **goal** (`laneGoal`): its end under Attack, its rally point under Hold, its start
- * under Fall back — a point on one of its legs.
+ * under Fall back — a point on one of its legs. Under Attack a squad may go there by one of the lane's other ways
+ * (`routes`, sim/units/routes.ts): found as it is laid, they are the lane's for good.
  */
 import * as smath from "../../core/smath";
 import type { SimContext, SimRead } from "../context";
 import type { Known } from "../known";
 import { flowField, goalTile } from "./flow";
+import { laneRoutes } from "./routes";
 import type { EntityFields, EntityKindDef } from "../world/entity";
 import { LANE_KIND, STANCE, STANCES, type LaneEntity, type Stance } from "./types";
 
@@ -32,6 +34,8 @@ export interface LaneSpec {
   readonly rally?: number;
   /** Default Attack. */
   readonly stance?: Stance;
+  /** Look for its other ways (sim/units/routes.ts; default true). */
+  readonly routes?: boolean;
 }
 
 /** Lay lane `spec` (the kind's one factory). Throws on a path of fewer than two points. */
@@ -54,6 +58,7 @@ export function spawnLane(ctx: SimContext, spec: LaneSpec): LaneEntity {
     path,
     rally: clamp01(spec.rally ?? 1),
     stance: spec.stance ?? STANCE.Attack,
+    routes: spec.routes === false ? [] : laneRoutes(ctx.map, spec.path),
   };
   const lane = ctx.world.spawn(LANE, fields);
   // Its points' flow fields are made now, at setup, rather than in a tick of play as its first unit walks it.
@@ -132,6 +137,20 @@ export function alongLane(lane: Readonly<Known<LaneEntity>>, t: number, out: Lan
 export function laneGoal(lane: Readonly<Known<LaneEntity>>, out: LaneGoal): LaneGoal {
   const t = lane.stance === STANCE.Attack ? 1 : lane.stance === STANCE.Hold ? lane.rally : 0;
   return alongLane(lane, t, out);
+}
+
+/** The point of a flat path (a lane's own, or one of its routes) nearest (x, y): where a unit sent from there joins it. */
+export function nearestOn(path: readonly number[], x: number, y: number): number {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < path.length >> 1; i++) {
+    const d = smath.hypot(path[i * 2]! - x, path[i * 2 + 1]! - y);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
 }
 
 const clamp01 = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t);

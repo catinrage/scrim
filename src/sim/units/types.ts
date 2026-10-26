@@ -90,6 +90,8 @@ export interface UnitEntity extends CrewedEntity {
   weave: number;
   /** The way it walks (rad): turned a little each tick toward the way it wants, whatever it bumps into. */
   heading: number;
+  /** Which of its lane's other ways it walks (`LaneEntity.routes`), -1: the lane's own; `wp` indexes its points. */
+  route: number;
 }
 
 /**
@@ -105,6 +107,11 @@ export interface LaneEntity extends Entity {
   /** Where its rally point is: 0 its start .. 1 its end, by length along it. */
   rally: number;
   stance: Stance;
+  /**
+   * Its other ways from its start to its end (sim/units/routes.ts): side streets, alleys, squares, each flat as `path`,
+   * found once as it is laid. A squad sent down the lane under Attack may take one of them.
+   */
+  routes: number[][];
 }
 
 /** A unit's own definition. */
