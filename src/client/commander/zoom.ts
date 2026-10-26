@@ -16,9 +16,9 @@ export const ZOOM = { step: 1.18, rate: 9, panRate: 14, pan: 0.85, margin: 1.06 
 
 /**
  * The bands of detail by the view's height (m): bodies drawn whole up close, fading out between `bodies`; squads
- * outlined in the middle (`outline`: in, full, out); icons coming in over `icons`; the map's tint over `map`.
+ * tagged in the middle (`outline`: in, full, out; none while the soldiers are the picture); icons coming in over `icons`; the map's tint over `map`.
  */
-export const LOD = { bodies: [46, 78], outline: [20, 30, 52, 80], icons: [40, 72], map: [55, 120] } as const;
+export const LOD = { bodies: [46, 78], outline: [26, 38, 52, 80], icons: [40, 72], map: [55, 120] } as const;
 
 export interface Lod {
   /** 0..1: the units drawn as Scrim soldiers (their rigs). */

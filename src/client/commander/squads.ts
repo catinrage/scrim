@@ -23,7 +23,7 @@ export interface SquadMark {
 
 const ROLES: readonly UnitRole[] = ["infantry", "vehicle", "air", "support"];
 
-/** Gather `units` by squad (a squad split across the map by more than `split` m is two marks). */
+/** Gather `units` by squad (a squad split across the map by more than `split` m is two marks; crowding squads one: `huddle`). */
 export function squadsOf(units: readonly CmdUnit[], split = 14): SquadMark[] {
   const by = new Map<number, CmdUnit[]>();
   for (const u of units) {
@@ -43,7 +43,51 @@ export function squadsOf(units: readonly CmdUnit[], split = 14): SquadMark[] {
     }
   }
   out.sort((a, b) => a.squad - b.squad || a.x - b.x);
+  return huddle(out);
+}
+
+/** The widest a huddle grows (m). */
+const HUDDLE_MOST = 9;
+
+/**
+ * One side's squads that crowd together (their rings `gap` m apart or less) are one mark (the playtest: squads
+ * gathered at a rally drew dozens of rings over each other): where they are on average, all of them counted, the
+ * farthest of them its spread, what most of them are. Merged until no two of a side overlap.
+ */
+export function huddle(marks: SquadMark[], gap = 2): SquadMark[] {
+  const out = marks.slice();
+  for (let merged = true; merged; ) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const a = out[i]!;
+        const b = out[j]!;
+        // (By side, as the overlay colours them: one side's squads join, never two sides'.)
+        const side = a.team;
+        if (b.team !== side) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > a.spread + b.spread + gap) continue;
+        // (A column down a lane stays a few rings, not one round the whole of it; squads stood on each other always join.)
+        const j2 = joined(a, b);
+        if (j2.spread > HUDDLE_MOST && d > gap) continue;
+        out[i] = j2;
+        out.splice(j, 1);
+        merged = true;
+        break;
+      }
+    }
+  }
   return out;
+}
+
+function joined(a: SquadMark, b: SquadMark): SquadMark {
+  const n = a.count + b.count;
+  const x = (a.x * a.count + b.x * b.count) / n;
+  const y = (a.y * a.count + b.y * b.count) / n;
+  const spread = Math.max(Math.hypot(a.x - x, a.y - y) + a.spread, Math.hypot(b.x - x, b.y - y) + b.spread);
+  const big = a.count >= b.count ? a : b;
+  const heading = Math.atan2(Math.sin(a.heading) * a.count + Math.sin(b.heading) * b.count, Math.cos(a.heading) * a.count + Math.cos(b.heading) * b.count);
+  return { squad: Math.min(a.squad, b.squad), team: a.team, lane: big.lane, x, y, count: n, health: (a.health * a.count + b.health * b.count) / n, spread, role: big.role, heading };
 }
 
 function markOf(squad: number, list: readonly CmdUnit[]): SquadMark {

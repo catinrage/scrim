@@ -9,7 +9,7 @@
  * - **the pads**: a diamond in whoever holds it;
  * - **the buildings**: a team-coloured tile with what it does (the unit role it sends, a turret's sight, the HQ's
  *   star, the HQ's shield as a ring) and its health bar, the bar alone up close where the world draws the building;
- * - **the squads**: in the middle, a ring of team colour round each; high up, an icon by role sized by headcount, the
+ * - **the squads**: in the middle, a small tag over each (its colour, its count); high up, an icon by role sized by headcount, the
  *   count in it and its health round it; and the fights as rings flaring where they are hottest;
  * - **what the player points at and has picked**, and a plan's footprint while it places one.
  *
@@ -280,28 +280,42 @@ export class CommanderOverlay {
     });
   }
 
-  /** The middle band: a ring of team colour round each squad, as wide as it is spread. */
+  /**
+   * The middle band: a small tag over each squad (crowding squads one tag: squads.ts `huddle`) — its side's colour,
+   * how many, a hurt one's health under it. No ring round the soldiers (the playtest: rings round squads gathered at
+   * a rally swamped the view): the soldiers stay the picture, the tag says whose and how many.
+   */
   private outlines(g: CanvasRenderingContext2D, m: OverlayModel): void {
-    const k = m.lod.outline;
+    const k = m.lod.outline * (1 - m.lod.icons);
     if (k < 0.02) return;
+    g.save();
+    g.font = "600 9.5px Jost, Futura, system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
     for (const s of m.squads) {
       const c = this.colorOf(m, s.team);
       const p = m.project(s.x, s.y);
-      const r = (s.spread + 1.4) * m.metre;
+      const y = p.y - Math.max(12, 1.6 * m.metre);
+      const text = String(s.count);
+      const w = Math.max(14, g.measureText(text).width + 8);
+      g.globalAlpha = k;
       g.beginPath();
-      g.arc(p.x, p.y, r, 0, Math.PI * 2);
-      g.fillStyle = rgba(c, 0.08 * k);
+      g.roundRect(p.x - w / 2, y - 6.5, w, 13, 3);
+      g.fillStyle = rgba(c, 0.88);
       g.fill();
-      g.lineWidth = 1.6;
-      g.strokeStyle = rgba(c, 0.75 * k);
+      g.lineWidth = 1;
+      g.strokeStyle = "rgba(14, 9, 5, 0.8)";
       g.stroke();
-      // Its health, as the ring's arc filled from the top.
-      g.beginPath();
-      g.arc(p.x, p.y, r + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.health);
-      g.lineWidth = 2;
-      g.strokeStyle = rgba("#f6ecd9", 0.6 * k);
-      g.stroke();
+      g.fillStyle = "rgba(16, 10, 6, 0.92)";
+      g.fillText(text, p.x, y + 0.5);
+      if (s.health < 0.98) {
+        g.fillStyle = "rgba(10, 7, 4, 0.75)";
+        g.fillRect(p.x - w / 2, y + 8, w, 2.5);
+        g.fillStyle = s.health > 0.35 ? "#f6ecd9" : "#ff5a4d";
+        g.fillRect(p.x - w / 2, y + 8, w * s.health, 2.5);
+      }
     }
+    g.restore();
   }
 
   /** The fights: rings flaring out of the hottest spots, warm white, their glow under them. */
