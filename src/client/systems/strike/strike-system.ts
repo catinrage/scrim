@@ -236,7 +236,7 @@ export function strikeSystem(): ClientSystem {
       // What takes the controls from the list: the pause menu, the match's end — and the sandbox's panel, where the
       // mode has one and the player may open it (ui/game-ui.ts: not a guest's, not a competitive mode's — there its
       // key does nothing, and the list stays).
-      const panel = ctx.input.pressed("panel") && !ctx.guest && toolsOn(ctx.sim.state);
+      const panel = ctx.input.pressed("panel") && (!ctx.guest || ctx.admin?.cheats === true) && toolsOn(ctx.sim.state);
       const taken = ctx.paused || ctx.host?.screen === "results" || ctx.input.pressed("pause") || panel;
       const live = holding || (ctx.controlsLive ?? true);
       // The moment passes as buy time runs out; the freeze's end leaves an open list open (CS's buy menu stays).

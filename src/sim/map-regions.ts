@@ -19,6 +19,7 @@
  * | a flag's base    | `flag`, `params.team` the group whose flag stands there (Capture the Flag:   |
  * |                  | sim/ctf/map.ts) — its stand the placement's point, its ground where a capture  |
  * |                  | counts                                                                        |
+ * | a build ground   | `base`, `params.team` the group that builds there (base war: sim/basewar/)    |
  *
  * A region's ground: a box `params.w` m long (along the placement's angle)
  * and `params.h` m wide, centred on the placement; or, with neither, a disc
@@ -39,11 +40,11 @@ import type { EntityPlacement } from "./map-placements";
 import { SOLID, type MapData } from "./map-types";
 
 /** The placement kinds that are regions. */
-export const REGION_KINDS = ["buy-zone", "site", "callout", "flag"] as const;
+export const REGION_KINDS = ["buy-zone", "site", "callout", "flag", "base"] as const;
 export type RegionKind = (typeof REGION_KINDS)[number];
 
 /** A region's radius when its placement gives it no shape (m), by kind. */
-export const REGION_RADIUS: Readonly<Record<RegionKind, number>> = { "buy-zone": 6, site: 5, callout: 4, flag: 2.5 };
+export const REGION_RADIUS: Readonly<Record<RegionKind, number>> = { "buy-zone": 6, site: 5, callout: 4, flag: 2.5, base: 12 };
 
 /** No group: a region that is either side's (a buy zone with no `team`; every site, every callout). */
 export const ANY_GROUP = -1;
@@ -95,7 +96,7 @@ const READ = new WeakMap<MapData, Regions>();
 function read(map: MapData): Regions {
   let regions = READ.get(map);
   if (regions) return regions;
-  const out: Record<RegionKind, Region[]> = { "buy-zone": [], site: [], callout: [], flag: [] };
+  const out: Record<RegionKind, Region[]> = { "buy-zone": [], site: [], callout: [], flag: [], base: [] };
   for (const p of map.entities) if (isKind(p.kind)) out[p.kind].push(regionOf(p, p.kind, out[p.kind].length));
   regions = out;
   READ.set(map, regions);

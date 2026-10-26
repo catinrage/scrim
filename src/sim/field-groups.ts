@@ -73,6 +73,7 @@ import type { BombEntity } from "./strike/bomb-types";
 import type { BeaconEntity } from "./beacon/types";
 import type { FlagEntity } from "./ctf/types";
 import type { Entity } from "./world/entity";
+import type { LaneEntity, UnitEntity } from "./units/types";
 
 export type FieldGroup = "public" | "presence" | "team" | "owner" | "server";
 
@@ -406,6 +407,11 @@ const BOMB = { def: B, state: B, by: B, site: B, plantedAt: B, until: B, defuser
 const BEACON = { def: P, spot: P, state: P, since: P } as const satisfies Own<BeaconEntity>;
 // A flag is everyone's to know wherever it is (sim/interest/kinds.ts): its state, who carries it, its stand, its clock;
 // whether its carrier held Drop last tick is the server's.
+// A unit (the base-war mode: no fog of war) shows all it is: what it is, how hurt, its squad and lane, what it aims at;
+// when it looks again and its next heal pulse are the server's.
+const UNIT = { def: B, hp: B, maxHp: B, squad: B, lane: B, wp: B, target: B, seats: B, mounts: B, look: S, mend: S } as const satisfies Own<UnitEntity>;
+// A lane, its rally point and its stance are everyone's: the commander's orders are drawn on the map for both sides.
+const LANE = { index: P, path: P, rally: P, stance: P } as const satisfies Own<LaneEntity>;
 const FLAG = { def: B, state: B, carrier: B, homeX: B, homeY: B, homeAngle: B, since: B, until: B, by: B, dropHeld: S } as const satisfies Own<FlagEntity>;
 
 /**
@@ -440,6 +446,8 @@ export interface KindRecords {
   bomb: BombEntity;
   beacon: BeaconEntity;
   flag: FlagEntity;
+  unit: UnitEntity;
+  lane: LaneEntity;
 }
 
 /** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
@@ -470,6 +478,8 @@ export const KIND_TABLES = {
   bomb: BOMB,
   beacon: BEACON,
   flag: FLAG,
+  unit: UNIT,
+  lane: LANE,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

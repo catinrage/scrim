@@ -8,7 +8,8 @@
  * test map (`test-heist`) stays for the tests written on it. Dust Strike
  * (`dust-strike`: a two-site desert town) is Strike's first map. A map may
  * name the modes it suits (`MapDef.modes`, ./modes.ts): the hosts offer it
- * for those only.
+ * for those only. Old Town (`old-town`: a town between two walled bases, three
+ * lanes) is the base-war map.
  */
 import type { MapDef } from "../sim/map-types";
 import { modeById } from "../sim/teams/modes";
@@ -23,8 +24,9 @@ import { QUARANTINE } from "./quarantine";
 import { DOGHOUSE } from "./doghouse";
 import { WILDCARD } from "./wildcard";
 import { MERIDIAN_MAP } from "./meridian";
+import { OLD_TOWN } from "./old-town";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP, OLD_TOWN];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 

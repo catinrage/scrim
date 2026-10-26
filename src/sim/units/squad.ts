@@ -1,0 +1,126 @@
+/**
+ * Putting units into the world and counting them (sim/units/README.md): what the base-war mode's spawners call.
+ * A squad comes out in rings round where it is sent (a wall it stands in pushes it out on its first step), and walks
+ * its lane from the lane's point nearest to there.
+ */
+import * as smath from "../../core/smath";
+import { UNITS } from "../content";
+import type { SimContext, SimRead } from "../context";
+import { newMount } from "../seats/mount";
+import type { EntityFields } from "../world/entity";
+import { LAYER } from "../world/entity";
+import { laneOf, pointOf, pointsOf } from "./lane";
+import { mountOf, LOOK_TICKS } from "./fight";
+import { UNIT } from "./unit";
+import { UNIT_KIND, type LaneEntity, type UnitEntity } from "./types";
+
+/** What `spawnSquad` takes. */
+export interface SquadSpec {
+  /** Its UNITS id. */
+  readonly unit: string;
+  readonly team: number;
+  /** The soldier credited with what it does (the player whose building sent it; -1: nobody). */
+  readonly owner: number;
+  readonly x: number;
+  readonly y: number;
+  /** Which way it faces as it comes out (rad). */
+  readonly angle: number;
+  /** Its side's lane index (sim/units/lane.ts `laneOf`); -1: none — it holds where it stands. */
+  readonly lane: number;
+  /** How many (default: the definition's `squad`). */
+  readonly count?: number;
+}
+
+/** How far apart a squad's units stand as they come out (m, beyond their bodies). */
+const SPACING = 0.5;
+
+/** Send a squad (see `SquadSpec`); the number of units put in. Unknown unit: throws. */
+export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
+  const def = UNITS.get(spec.unit);
+  const count = Math.max(0, Math.floor(spec.count ?? def.squad));
+  const lane = spec.lane >= 0 ? laneOf(ctx, spec.team, spec.lane) : undefined;
+  const wp = lane ? nearestPoint(lane, spec.x, spec.y) : 0;
+  const mount = mountOf(def);
+  let squad = -1;
+  let put = 0;
+  for (let i = 0; i < count; i++) {
+    // A ring round the spot: the first at its middle, the rest round it.
+    const ring = i === 0 ? 0 : (def.radius * 2 + SPACING) * (1 + Math.floor((i - 1) / 6));
+    const a = spec.angle + ((i - 1) % 6) * (Math.PI / 3);
+    const x = spec.x + smath.cos(a) * ring;
+    const y = spec.y + smath.sin(a) * ring;
+    const fields: EntityFields<UnitEntity> = {
+      x,
+      y,
+      z: def.lift,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      angle: spec.angle,
+      owner: spec.owner,
+      team: spec.team,
+      seats: [],
+      mounts: def.item ? [newMount(ctx.state, mount, spec.angle)] : [],
+      def: def.id,
+      hp: def.hp,
+      maxHp: def.hp,
+      squad,
+      lane: lane ? lane.id : -1,
+      wp,
+      target: -1,
+      look: 0,
+      mend: 1,
+    };
+    const e = ctx.world.spawn(UNIT, fields);
+    // Its first look staggered by its id, so a squad does not look all in one tick.
+    e.look = 1 + (e.id % LOOK_TICKS);
+    if (squad < 0) squad = e.id;
+    e.squad = squad;
+    put++;
+  }
+  return put;
+}
+
+/** The point of `lane` nearest (x, y): where a unit sent from there joins it. */
+function nearestPoint(lane: Readonly<LaneEntity>, x: number, y: number): number {
+  const p = { x: 0, y: 0 };
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < pointsOf(lane); i++) {
+    pointOf(lane, i, p);
+    const d = smath.hypot(p.x - x, p.y - y);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Every unit in the world. */
+export const unitsIn = (ctx: Pick<SimRead, "world">) => ctx.world.all(UNIT);
+
+/** Living units of team `team` (the cap's count). */
+export function unitCount(ctx: Pick<SimRead, "world">, team: number): number {
+  let n = 0;
+  for (const u of unitsIn(ctx)) if (u.team === team) n++;
+  return n;
+}
+
+const nearIds: number[] = [];
+
+/** Living units of team `team` within `r` m of (x, y) (a pad's capture). */
+export function unitsNear(ctx: Pick<SimRead, "world">, x: number, y: number, r: number, team: number): number {
+  let n = 0;
+  for (const id of ctx.world.near(x, y, r, LAYER.Body, nearIds)) {
+    const e = ctx.world.get(id);
+    if (e && e.kind === UNIT_KIND && e.team === team && smath.hypot(e.x - x, e.y - y) <= r) n++;
+  }
+  return n;
+}
+
+/** Money a kill of a unit of `unit` pays. */
+export const bountyOf = (unit: string): number => UNITS.get(unit).bounty;
+
+/** How many units of `unit` a spawner sends at once. */
+export const squadOf = (unit: string): number => UNITS.get(unit).squad;
