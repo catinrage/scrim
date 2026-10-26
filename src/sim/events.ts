@@ -163,6 +163,9 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
     // appended (the baton: a club's blow clacks on plates — audio/synth-baton.ts)
     /** A piece of body armour (sim/armour/) took some of it. Absent: none did (kevlar's share is `armourDamage`). */
     armoured?: boolean;
+    // appended (base war's sound: a unit's blow is no hand's — audio/cues.ts hears it as the fight's, not its owner's)
+    /** The entity that dealt it (the blow's `byId`: a mount's gun, a unit's, a rocket, a grenade). Absent: the attacker's own hands. */
+    byId?: number;
   };
   /** A body died (soldiers) or fell over (dummies). */
   death: {

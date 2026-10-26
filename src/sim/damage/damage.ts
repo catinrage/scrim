@@ -199,6 +199,7 @@ function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): numb
     ...(blow.zone !== undefined ? { zone: blow.zone } : {}),
     ...(punch !== 0 ? { punch } : {}),
     ...(worn && armoured ? ARMOURED : {}),
+    ...(blow.byId >= 0 ? { byId: blow.byId } : {}),
   });
   if (victim.hp <= 0) killSoldier(ctx, victim, blow);
   else carryStatus(ctx, victim, blow, split.hp);

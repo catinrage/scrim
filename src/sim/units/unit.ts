@@ -96,6 +96,7 @@ function damageUnit(ctx: SimContext, e: UnitEntity, info: DamageInfo): number {
     ...(info.distance !== undefined ? { distance: info.distance } : {}),
     damageType: info.type,
     ...(info.zone !== undefined ? { zone: info.zone } : {}),
+    ...(info.byId >= 0 ? { byId: info.byId } : {}),
   });
   if (e.hp <= 0) unitDown(ctx, e, info);
   return damage;

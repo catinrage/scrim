@@ -440,6 +440,14 @@ export interface CueWorld {
   // appended (Strike's bomb: audio/cues-strike.ts)
   /** The seconds of fuse left of bomb entity `id` (null: unknown, or it is gone); absent: unknown. */
   fuseLeft?(id: number): number | null;
+  // appended (base war's units heard as the fight they are: audio/cues.ts `shooterOf`)
+  /**
+   * Entity `id` is a base-war unit (sim/units/), or a round one fired: a gun with no hands. Its blows are credited to
+   * the player whose building sent it, but they are the fight's, never that player's own fire. Absent: none is.
+   */
+  byUnit?(id: number): boolean;
+  /** Where base-war unit `id` stands (null: none — not a unit, or gone); absent: unknown. */
+  unitAt?(id: number): Point | null;
 }
 
 /** A lamp, as the cues hear it: where its light hangs (m), and whether it burns. */
