@@ -1,0 +1,496 @@
+/*
+ * The commander's view (base war: ui/commander/): its map layer over the world, and its bars in the UI kit's look —
+ * ink panels with cut corners, bone print, the logo's gold for what is the player's to press, team colour where a
+ * side is meant. Sized in the kit's unit, so the bars are the same picture at every screen size.
+ */
+
+/* The map layer: the world's pointer while the view is up (the game's own cursor is hidden over the canvas). */
+.cmd-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.cmd-map.is-placing {
+  cursor: crosshair;
+}
+
+.cmd-map.is-pointing {
+  cursor: pointer;
+}
+
+.cmd-map.is-dragging {
+  cursor: grabbing;
+}
+
+/* The soldier's HUD steps back while the commander's is up (its vitals and arms are nobody's). */
+#ui.is-commander .hud {
+  display: none;
+}
+
+.cmd-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: var(--k-legible);
+  animation: fade-in 0.9s var(--k-ease) both;
+}
+
+.cmd-hud button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* A panel: ink, a hairline, its corners cut as the logo's strokes are. */
+.cmd-top,
+.cmd-lanes,
+.cmd-card,
+.cmd-build {
+  background: linear-gradient(180deg, rgba(var(--k-ink-rgb), 0.86), rgba(var(--k-ink-rgb), 0.74));
+  border: var(--k-hair) solid var(--k-rule);
+  clip-path: polygon(var(--k-cut) 0, 100% 0, 100% calc(100% - var(--k-cut)), calc(100% - var(--k-cut)) 100%, 0 100%, 0 var(--k-cut));
+  backdrop-filter: blur(6px);
+}
+
+/* ---------------------------------------------------------------- the top */
+
+.cmd-top {
+  position: absolute;
+  top: 1.1em;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2.2em;
+  padding: 0.55em 1.6em 0.6em;
+}
+
+.cmd-purse {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+
+.cmd-coin {
+  width: 0.85em;
+  height: 0.85em;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, var(--k-gold-hot), var(--k-gold) 55%, #b67a12);
+  box-shadow: 0 0 0.8em var(--k-gold-glow);
+}
+
+.cmd-money {
+  font-family: var(--k-display);
+  font-size: 1.75em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold-hot);
+}
+
+.cmd-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-width: 4.5em;
+}
+
+.cmd-stat b {
+  font-family: var(--k-display);
+  font-size: 1.1em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmd-meter,
+.cmd-age-meter,
+.cmd-health {
+  position: relative;
+  display: block;
+  height: 0.22em;
+  background: var(--k-bone-faint);
+  overflow: hidden;
+}
+
+.cmd-meter-fill,
+.cmd-age-meter i,
+.cmd-health i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: var(--k-bone-soft);
+  transition: transform var(--k-mid) var(--k-ease);
+}
+
+.cmd-hud.is-capped .cmd-meter-fill {
+  background: var(--k-alarm);
+}
+
+.cmd-shield {
+  color: #9fe6ff;
+}
+
+.cmd-shield.is-open {
+  color: var(--k-alarm);
+}
+
+/* ------------------------------------------------------------ the build bar */
+
+/* (Centred in what the lanes' panel leaves of the foot: half its width to the right of the middle.) */
+.cmd-bar {
+  position: absolute;
+  left: calc(50% + 6.6em);
+  bottom: 1.3em;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.45em;
+}
+
+.cmd-build {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 0.25em;
+  width: 4.75em;
+  padding: 0.5em 0.3em 0.55em;
+  transition:
+    background var(--k-fast) ease,
+    border-color var(--k-fast) ease,
+    transform var(--k-fast) var(--k-ease);
+}
+
+.cmd-build .k-key {
+  position: absolute;
+  top: 0.35em;
+  left: 0.35em;
+  min-width: 1.7em;
+  height: 1.7em;
+  margin: 0;
+  padding: 0;
+}
+
+.cmd-build .cmd-glyph {
+  width: 1.7em;
+  height: 1.7em;
+  margin-top: 0.15em;
+}
+
+.cmd-build .k-key:empty {
+  display: none;
+}
+
+.cmd-build-name {
+  font-size: 0.62em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.cmd-build-price {
+  font-family: var(--k-display);
+  font-size: 0.82em;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold);
+}
+
+.cmd-build.is-first-turret {
+  margin-left: 0.7em;
+}
+
+.cmd-build:hover {
+  border-color: var(--k-gold);
+  transform: translateY(-0.15em);
+}
+
+.cmd-build.is-placing {
+  border-color: var(--k-gold);
+  background: linear-gradient(180deg, rgba(252, 193, 55, 0.2), rgba(var(--k-ink-rgb), 0.8));
+  box-shadow: inset 0 -0.18em 0 var(--k-gold);
+}
+
+.cmd-build.is-short .cmd-build-price {
+  color: var(--k-alarm);
+}
+
+.cmd-build.is-short .cmd-glyph,
+.cmd-build.is-short .cmd-build-name {
+  opacity: 0.45;
+}
+
+/* --------------------------------------------------------------- the lanes */
+
+.cmd-lanes {
+  position: absolute;
+  left: 1.3em;
+  bottom: 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 0.7em 0.8em 0.75em;
+}
+
+.cmd-lanes-title {
+  margin-bottom: 0.15em;
+}
+
+.cmd-lane {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.cmd-lane-name {
+  width: 5.2em;
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k-bone-soft);
+}
+
+.cmd-stance {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  height: 1.9em;
+  padding: 0 0.5em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(var(--k-ink-rgb), 0.4);
+  opacity: 0.62;
+  transition:
+    opacity var(--k-fast) ease,
+    border-color var(--k-fast) ease,
+    background var(--k-fast) ease;
+}
+
+.cmd-stance .cmd-glyph {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.cmd-stance-name {
+  display: none;
+  font-size: 0.7em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.cmd-stance:hover {
+  opacity: 1;
+}
+
+.cmd-stance.is-on {
+  opacity: 1;
+  border-color: var(--k-gold);
+  background: var(--k-gold-wash);
+  color: var(--k-gold-hot);
+}
+
+.cmd-stance.is-on .cmd-stance-name {
+  display: inline;
+}
+
+/* ---------------------------------------------------- the card of the picked */
+
+.cmd-card {
+  position: absolute;
+  right: 1.3em;
+  bottom: 7.6em;
+  width: 15.5em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 0.9em 1em 1em;
+  pointer-events: auto;
+}
+
+.cmd-card[hidden] {
+  display: none;
+}
+
+.cmd-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+}
+
+.cmd-card-title {
+  flex: 1;
+  font-family: var(--k-display);
+  font-size: 1.15em;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.cmd-card-close {
+  border: 0;
+  background: none;
+  font-size: 1.2em !important;
+  line-height: 1;
+  color: var(--k-bone-dim) !important;
+}
+
+.cmd-card-close:hover {
+  color: var(--k-bone) !important;
+}
+
+.cmd-card-blurb,
+.cmd-next {
+  margin: 0;
+  font-size: 0.82em;
+  color: var(--k-bone-soft);
+}
+
+.cmd-next {
+  color: var(--k-bone-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cmd-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.cmd-choice .k-label {
+  flex: 1;
+}
+
+.cmd-pill {
+  padding: 0.25em 0.55em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(var(--k-ink-rgb), 0.4);
+  font-size: 0.72em !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase;
+}
+
+.cmd-pill:hover {
+  border-color: var(--k-bone-dim);
+}
+
+.cmd-pill.is-on {
+  border-color: var(--k-gold);
+  color: var(--k-gold-hot) !important;
+  background: var(--k-gold-wash);
+}
+
+.cmd-branches,
+.cmd-age {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.cmd-branch {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6em;
+  padding: 0.5em 0.7em;
+  border: var(--k-hair) solid var(--k-rule);
+  border-left: 0.16em solid var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.35);
+  text-align: left;
+  transition:
+    background var(--k-fast) ease,
+    border-color var(--k-fast) ease;
+}
+
+.cmd-branch:hover:not(:disabled) {
+  background: var(--k-gold-wash);
+  border-color: var(--k-gold);
+}
+
+.cmd-branch:disabled {
+  cursor: default;
+  border-left-color: var(--k-bone-dim);
+}
+
+.cmd-branch-name {
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
+.cmd-branch-price {
+  font-family: var(--k-display);
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold);
+}
+
+.cmd-branch.is-short .cmd-branch-price {
+  color: var(--k-alarm);
+}
+
+.cmd-branch.is-locked {
+  border-left-color: var(--k-bone-dim);
+}
+
+.cmd-branch.is-locked .cmd-branch-price {
+  color: var(--k-bone-dim);
+}
+
+.cmd-age-meter i {
+  background: var(--k-gold);
+}
+
+/* ------------------------------------------------------------ the rest */
+
+.cmd-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 9.4em;
+  transform: translate(-50%, 0.4em);
+  padding: 0.4em 1.1em;
+  font-size: 0.85em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k-alarm);
+  background: rgba(var(--k-ink-rgb), 0.82);
+  border: var(--k-hair) solid rgba(var(--k-alarm-rgb), 0.45);
+  opacity: 0;
+  transition:
+    opacity var(--k-mid) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.cmd-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.cmd-keys {
+  position: absolute;
+  top: 1.35em;
+  right: 1.3em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35em;
+  opacity: 0.7;
+}
+
+.cmd-keys .k-hint {
+  margin-left: 0;
+}
+
+.cmd-keys .k-key {
+  min-width: 1.9em;
+  height: 1.9em;
+  margin-right: 0.25em;
+}
