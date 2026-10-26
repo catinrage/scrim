@@ -17,7 +17,13 @@ const STRAIGHT_SLACK = 0.75;
 interface Fields {
   version: number;
   byGoal: Map<number, Float32Array>;
+  /** Per tile: walkable (1) or not; beside a blocked tile (1) or not — the tiles' part of every field, made once. */
+  open: Uint8Array;
+  near: Uint8Array;
 }
+
+/** The most fields kept for one map: the least recently asked goes first (a rally point dragged along makes many). */
+export const FIELDS_KEPT = 96;
 
 const cache = new WeakMap<GameMap, Fields>();
 
@@ -29,14 +35,18 @@ const COST = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 export function flowField(map: GameMap, goal: number): Float32Array {
   let f = cache.get(map);
   if (!f || f.version !== map.version) {
-    f = { version: map.version, byGoal: new Map() };
+    f = { version: map.version, byGoal: new Map(), ...masks(map) };
     cache.set(map, f);
   }
   let field = f.byGoal.get(goal);
-  if (!field) {
-    field = buildField(map, goal);
-    f.byGoal.set(goal, field);
+  if (field) {
+    // Asked again: the most recent (a Map keeps its keys in the order they were set).
+    f.byGoal.delete(goal);
+  } else {
+    field = buildField(map, f, goal);
+    if (f.byGoal.size >= FIELDS_KEPT) f.byGoal.delete(f.byGoal.keys().next().value!);
   }
+  f.byGoal.set(goal, field);
   return field;
 }
 
@@ -60,12 +70,10 @@ export function goalTile(map: GameMap, x: number, y: number, radius = 6): number
   return -1;
 }
 
-function buildField(map: GameMap, goal: number): Float32Array {
+function masks(map: GameMap): { open: Uint8Array; near: Uint8Array } {
   const { w, h } = map;
-  const n = w * h;
-  const dist = new Float32Array(n).fill(Number.POSITIVE_INFINITY);
-  const open = new Uint8Array(n);
-  const near = new Uint8Array(n);
+  const open = new Uint8Array(w * h);
+  const near = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -82,8 +90,19 @@ function buildField(map: GameMap, goal: number): Float32Array {
       }
     }
   }
+  return { open, near };
+}
+
+let heap: Heap | null = null;
+
+function buildField(map: GameMap, masks: { readonly open: Uint8Array; readonly near: Uint8Array }, goal: number): Float32Array {
+  const { w, h } = map;
+  const n = w * h;
+  const { open, near } = masks;
+  const dist = new Float32Array(n).fill(Number.POSITIVE_INFINITY);
   if (goal < 0 || goal >= n || !open[goal]) return dist;
-  const heap = new Heap(n);
+  if (!heap || heap.room < n * 8) heap = new Heap(n);
+  heap.size = 0;
   dist[goal] = 0;
   heap.push(goal, 0);
   while (heap.size > 0) {
@@ -162,11 +181,13 @@ class Heap {
   private readonly keys: Float64Array;
   size = 0;
   lastKey = 0;
+  readonly room: number;
 
   constructor(n: number) {
     // A tile is pushed at most once per improvement: eight neighbours each, so 8n bounds it.
-    this.ids = new Int32Array(Math.max(16, n * 8));
-    this.keys = new Float64Array(Math.max(16, n * 8));
+    this.room = Math.max(16, n * 8);
+    this.ids = new Int32Array(this.room);
+    this.keys = new Float64Array(this.room);
   }
 
   push(id: number, key: number): void {

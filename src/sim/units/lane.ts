@@ -10,6 +10,7 @@
 import * as smath from "../../core/smath";
 import type { SimContext, SimRead } from "../context";
 import type { Known } from "../known";
+import { flowField, goalTile } from "./flow";
 import type { EntityFields, EntityKindDef } from "../world/entity";
 import { LANE_KIND, STANCE, STANCES, type LaneEntity, type Stance } from "./types";
 
@@ -54,7 +55,16 @@ export function spawnLane(ctx: SimContext, spec: LaneSpec): LaneEntity {
     rally: clamp01(spec.rally ?? 1),
     stance: spec.stance ?? STANCE.Attack,
   };
-  return ctx.world.spawn(LANE, fields);
+  const lane = ctx.world.spawn(LANE, fields);
+  // Its points' flow fields are made now, at setup, rather than in a tick of play as its first unit walks it.
+  for (const p of spec.path) fieldAt(ctx, p.x, p.y);
+  return lane;
+}
+
+/** Make (or touch) the flow field to (x, y): derived from the tiles, so made whenever it is asked first. */
+function fieldAt(ctx: Pick<SimContext, "map">, x: number, y: number): void {
+  const tile = goalTile(ctx.map, x, y);
+  if (tile >= 0) flowField(ctx.map, tile);
 }
 
 /** Every lane in the world, as a client may know them (all of a lane is public). */
@@ -64,9 +74,13 @@ export const lanesIn = (ctx: Pick<SimRead, "world">): readonly Known<LaneEntity>
 export const laneOf = (ctx: Pick<SimContext, "world">, team: number, index: number): LaneEntity | undefined => ctx.world.all(LANE).find((l) => l.team === team && l.index === index);
 
 /** Move `lane`'s rally point to `t` (0..1 along it). */
-export function setRally(_ctx: SimContext, lane: LaneEntity, t: number): void {
-  if (Number.isFinite(t)) lane.rally = clamp01(t);
+export function setRally(ctx: SimContext, lane: LaneEntity, t: number): void {
+  if (!Number.isFinite(t)) return;
+  lane.rally = clamp01(t);
+  fieldAt(ctx, alongLane(lane, lane.rally, rallyAt).x, rallyAt.y);
 }
+
+const rallyAt: LaneGoal = { leg: 0, x: 0, y: 0 };
 
 /** Set `lane`'s stance (an unknown word is ignored). */
 export function setStance(_ctx: SimContext, lane: LaneEntity, stance: Stance): void {

@@ -12,6 +12,7 @@ import { UNITS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 import { unitDiedFor } from "../teams/modes";
+import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";
 import { stepFight } from "./fight";
@@ -63,7 +64,7 @@ function stepMend(ctx: SimContext, e: UnitEntity, def: UnitDef): void {
   e.mend += 1;
   for (const id of ctx.world.near(e.x, e.y, def.healRange, LAYER.Body, mendIds)) {
     const o = ctx.world.get(id);
-    if (!o || o.kind !== UNIT_KIND || o.team !== e.team) continue;
+    if (!o || o.kind !== UNIT_KIND || !friendly(ctx.state, e, o)) continue;
     const u = o as UnitEntity;
     if (u.hp >= u.maxHp) continue;
     const amount = Math.min(def.heal, u.maxHp - u.hp);
