@@ -5,8 +5,9 @@
  * it is at the goal. An enemy in sight but out of range draws it straight at it (not when falling back); one in range
  * holds it where it is, firing.
  *
- * Its body slides along walls and round the bodies near it — soldiers, other units on foot, hulls and buildings'
- * boxes (sim/collision.ts `moveCircle`), as a soldier's does; a flyer goes straight over everything.
+ * Its body slides along walls and round the bodies near it — soldiers, other units on foot (but a friend of another
+ * lane's), hulls and buildings' boxes (sim/collision.ts `moveCircle`), as a soldier's does; a flyer goes straight
+ * over everything. Its way round the buildings is the flow fields' (sim/units/blockers.ts).
  */
 import * as smath from "../../core/smath";
 import { moveCircle, type BoxObstacle, type CircleObstacle } from "../collision";
@@ -16,6 +17,7 @@ import { TICK_DT } from "../types";
 import { solidBox } from "../world/blockers";
 import { LAYER } from "../world/entity";
 import { obb, type Obb } from "../world/obb";
+import { syncBlockers } from "./blockers";
 import { flowField, flowStep, goalTile } from "./flow";
 import { laneGoal, pointOf, pointsOf, type LaneGoal } from "./lane";
 import { stanceOf, targetNow } from "./fight";
@@ -145,6 +147,7 @@ function arrived(ctx: SimContext, e: UnitEntity, def: UnitDef): boolean {
 /** Walk toward (x, y): straight for a flyer, else down the flow field of its tile. */
 function walkTo(ctx: SimContext, e: UnitEntity, def: UnitDef, x: number, y: number): boolean {
   if (def.flies) return toward(x - e.x, y - e.y);
+  syncBlockers(ctx);
   const tile = goalTile(ctx.map, x, y);
   if (tile < 0) return toward(x - e.x, y - e.y);
   flowStep(ctx.map, flowField(ctx.map, tile), e.x, e.y, x, y, dir);
@@ -173,8 +176,11 @@ function gatherNear(ctx: SimContext, e: UnitEntity, def: UnitDef): void {
     const o = ctx.world.get(id);
     if (!o || o.dead) continue;
     if (o.kind === UNIT_KIND) {
-      const od = UNITS.get((o as UnitEntity).def);
-      if (!od.flies) push(o.x, o.y, od.radius);
+      const u = o as UnitEntity;
+      const od = UNITS.get(u.def);
+      // A friend bound down another lane walks through: two of a side's streams crossing in its base would
+      // otherwise wedge head on and stand there for good.
+      if (!od.flies && !(u.lane !== e.lane && friendly(ctx.state, e, u))) push(o.x, o.y, od.radius);
       continue;
     }
     const b = boxPool[boxes.length] ?? (boxPool[boxes.length] = obb());

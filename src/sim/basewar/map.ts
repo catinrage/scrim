@@ -112,6 +112,21 @@ export function alongPath(path: readonly Pt[], x: number, y: number): number {
   return total > 0 ? bestAt / total : 0;
 }
 
+/** How far (m) (x, y) lies from `path`, its nearest point on any leg (Infinity: no path). */
+export function offPath(path: readonly Pt[], x: number, y: number): number {
+  let best = path.length === 1 ? smath.hypot(path[0]!.x - x, path[0]!.y - y) : Number.POSITIVE_INFINITY;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i]!;
+    const b = path[i + 1]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const u = len2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
+    best = Math.min(best, smath.hypot(a.x + dx * u - x, a.y + dy * u - y));
+  }
+  return best;
+}
+
 /** The lane whose path passes nearest (x, y) (-1: the map has none). */
 export function nearestLane(map: MapData, x: number, y: number): number {
   let best = Number.POSITIVE_INFINITY;
