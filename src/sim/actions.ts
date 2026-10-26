@@ -117,7 +117,14 @@ export type SimAction =
    */
   | { readonly type: "god"; readonly id: number; readonly on?: boolean }
   // appended (player-requested death, cancellable by a custom game)
-  | { readonly type: "suicide"; readonly id: number };
+  | { readonly type: "suicide"; readonly id: number }
+  // appended (base war: a commander's orders — sim/teams/modes.ts `order`, sim/basewar/orders.ts)
+  /**
+   * The player of soldier `id` gives the mode in play order `order` with `args` (plain JSON: base war's "build",
+   * "upgrade", "age", "lane", "rally", "stance"). Result: "" — done —, else why not, in a word ("money", "room",
+   * "age" …; "mode": the mode takes no orders).
+   */
+  | { readonly type: "order"; readonly id: number; readonly order: string; readonly args: readonly JsonValue[] };
 
 /** What a `script` action does. */
 export type ScriptOp = "attach" | "detach" | "call";
@@ -153,6 +160,7 @@ export interface ActionResults {
   script: boolean;
   god: GodAnswer;
   suicide: string;
+  order: string;
 }
 
 /** What a `god` action answers: the soldier's god mode as it is now, or "refused" (nobody, or a bot). */
@@ -220,6 +228,7 @@ const REFUSED: { readonly [K in ActionType]: ActionResults[K] } = {
   script: false,
   god: "refused",
   suicide: "Suicide was refused.",
+  order: "refused",
 };
 
 /**
@@ -262,7 +271,7 @@ function cleanKnobs(raw: unknown): Record<string, number> | null {
  * The actions a player may ask of its own soldier (their `id`) where it does not run the match (a guest of a server:
  * server/acting.ts): what is its own and harms nobody — the kit it wears, what it buys with its own money.
  */
-export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund", "suicide"]);
+export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSkin", "buy", "refund", "suicide", "order"]);
 
 /**
  * The sandbox's tools, as actions (appended, M9): what a server's `sv.cheats` lets a guest ask too, where the mode in
@@ -270,6 +279,10 @@ export const OWN_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["setSki
  * rules and the match itself stay the operator's.
  */
 export const TOOL_ACTIONS: ReadonlySet<ActionType> = new Set<ActionType>(["give", "refill", "teleport", "spawnVehicle", "removeVehicles", "setTimeOfDay", "setWeatherTarget", "settleWeather", "god"]);
+
+/** The shape of an order's name (a mode's: "build", "upgrade"), and the most its arguments hold (characters of JSON). */
+const ORDER_NAME = /^[a-z][a-z-]{0,31}$/;
+const ORDER_ARGS_MOST = 1024;
 
 /** The ops of a `script` action, the shape of a script's id and of a handler's name, and the most its arguments hold (characters of JSON). */
 const SCRIPT_OPS: readonly string[] = ["attach", "detach", "call"];
@@ -385,6 +398,9 @@ export function cleanAction(raw: SimAction): SimAction | null {
     case "refund":
       // (Which entries there are is the mode's to say, as it is applied.)
       return id(a.id) && typeof a.item === "string" && a.item.length <= BUY_ID_MAX ? { type: a.type, id: a.id, item: a.item } : null;
+    case "order":
+      if (!id(a.id) || typeof a.order !== "string" || !ORDER_NAME.test(a.order) || !Array.isArray(a.args) || JSON.stringify(a.args).length > ORDER_ARGS_MOST) return null;
+      return { type: a.type, id: a.id, order: a.order, args: jsonCopy(a.args) as JsonValue[] };
     case "setModeOptions": {
       const options = cleanKnobs(a.options);
       return options ? { type: a.type, options } : null;

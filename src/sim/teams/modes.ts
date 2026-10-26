@@ -54,6 +54,7 @@ import { NIGHTFALL } from "./mode-nightfall";
 import { CTF } from "./mode-ctf";
 import { ELIMINATION } from "./mode-elimination";
 import { TUTORIAL } from "./mode-tutorial";
+import { BASEWAR } from "./mode-basewar";
 import type { KnownSoldier } from "../known";
 import type { RoundSpec, RoundsState } from "../rounds/types";
 import { matchOf } from "./match";
@@ -261,6 +262,12 @@ export interface GameModeDef<S extends ModeState = ModeState> {
    * pays. Absent: nothing.
    */
   onUnitDeath?(ctx: SimContext, d: UnitDeath, st: S): void;
+  // appended (base war: a commander's orders — the `order` action, sim/basewar/orders.ts)
+  /**
+   * Soldier `s`'s player gives it order `order` with `args` (plain JSON): "" — done —, else why not, in a word (the
+   * UI's to print). Absent: the mode takes no orders (NO_SHOP's word, "mode").
+   */
+  order?(ctx: SimContext, s: Soldier, order: string, args: readonly JsonValue[], st: S): string;
 }
 
 /** What a mode is told of a unit's death (`GameModeDef.onUnitDeath`). */
@@ -293,7 +300,7 @@ let registry: Record<string, GameModeDef> | null = null;
 export function modes(): Readonly<Record<string, GameModeDef>> {
   // (An object with no prototype: an id is looked up as it was given — a server's configuration, a hello, a page's
   // request — and a word every object answers to, "constructor", names no mode.)
-  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [ELIMINATION.id]: ELIMINATION, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE, [SHARDFALL_MODE.id]: SHARDFALL_MODE, [SHARDFALL_DEMO_MODE.id]: SHARDFALL_DEMO_MODE, [TUTORIAL.id]: TUTORIAL });
+  registry ??= Object.assign(Object.create(null) as Record<string, GameModeDef>, { [SANDBOX.id]: SANDBOX, [TDM.id]: TDM, [DM.id]: DM, [ELIMINATION.id]: ELIMINATION, [HEIST.id]: HEIST, [STRIKE.id]: STRIKE, [STRIKE_PRACTICE.id]: STRIKE_PRACTICE, [BEACON.id]: BEACON, [NIGHTFALL.id]: NIGHTFALL, [CTF.id]: CTF, [DEADWATCH.id]: DEADWATCH, [WILDCARD_MODE.id]: WILDCARD_MODE, [SHARDFALL_MODE.id]: SHARDFALL_MODE, [SHARDFALL_DEMO_MODE.id]: SHARDFALL_DEMO_MODE, [TUTORIAL.id]: TUTORIAL, [BASEWAR.id]: BASEWAR });
   return registry;
 }
 
@@ -378,6 +385,9 @@ export const NO_SHOP = "mode";
 
 /** Soldier `s` asks the shop of the mode in play to sell it `item`, or to take it back: "" — done —, else why not (NO_SHOP: it has none). */
 export const shopOf = (ctx: SimContext, s: Soldier, what: "buy" | "refund", item: string): string => modeOf(ctx).shop?.(ctx, s, what, item, ctx.state.mode.state) ?? NO_SHOP;
+
+/** Soldier `s`'s player gives the mode in play an order: "" — done —, else why not (NO_SHOP: it takes none). */
+export const orderOf = (ctx: SimContext, s: Soldier, order: string, args: readonly JsonValue[]): string => modeOf(ctx).order?.(ctx, s, order, args, ctx.state.mode.state) ?? NO_SHOP;
 
 /** The mode's phase of the tick (PHASE.Mode). */
 export function stepMode(ctx: SimContext): void {

@@ -10,7 +10,7 @@
  */
 import type { MapDef } from "../../sim/map-types";
 import { encodeMap, MapBuilder } from "../builder";
-import { FIGHT_MODES } from "../modes";
+import { BASEWAR_MODES, FIGHT_MODES } from "../modes";
 import { bases, grids } from "./bases";
 import { OLD_TOWN_SIZE } from "./layout";
 import { lamps } from "./lights";
@@ -24,8 +24,8 @@ export { CALLOUTS } from "./places";
 /** How far the radar reaches on Old Town (m): a lane's stretch either side. */
 export const OLD_TOWN_RADAR_RANGE = 40;
 
-/** The games Old Town is offered for: the fights, until base war's own mode joins them. */
-const SUITS: readonly string[] = [...FIGHT_MODES];
+/** The games Old Town is offered for: the fights, and base war, whose town it is. */
+const SUITS: readonly string[] = [...FIGHT_MODES, ...BASEWAR_MODES];
 
 export function buildOldTown(): MapDef {
   const b = new MapBuilder(OLD_TOWN_SIZE.w, OLD_TOWN_SIZE.h, OLD_TOWN_SIZE.seed, "sand");

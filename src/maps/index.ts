@@ -36,7 +36,7 @@ export function mapById(id: string): MapDef {
   return def;
 }
 
-export { BEACON_MODES, CTF_MODES, FIGHT_MODES, mapSuits, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "./modes";
+export { BASEWAR_MODES, BEACON_MODES, CTF_MODES, FIGHT_MODES, mapSuits, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "./modes";
 
 /**
  * The map a match of game mode `mode` opens on when its host names none: the mode's own (`GameModeDef.map`), else the
