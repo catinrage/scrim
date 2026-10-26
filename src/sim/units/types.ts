@@ -82,6 +82,12 @@ export interface UnitEntity extends CrewedEntity {
   look: number;
   /** Seconds until its next heal pulse (a medic). */
   mend: number;
+  /** Its place in the pack across its lane (m off the lane's line, + to the left; sim/units/pack.ts). */
+  lat: number;
+  /** Its own pace, a share of its definition's speed (about 1). */
+  pace: number;
+  /** The phase of the slow weave about its place (rad). */
+  weave: number;
 }
 
 /**

@@ -110,6 +110,23 @@ describe("squads", () => {
     expect(rifleHits.filter((h) => h.targetId === medic && Math.abs(h.angle) < Math.PI / 2)).toHaveLength(0);
   });
 
+  test("a squad walks its lane as a loose pack, not in single file, and a crowd of squads does not jam", () => {
+    const s = sim();
+    spawnLane(s, { team: 0, index: 0, path: [{ x: 4, y: 6 }, { x: 40, y: 6 }, { x: 76, y: 6 }] });
+    for (let i = 0; i < 3; i++) spawnSquad(s, { unit: "rifleman", team: 0, owner: -1, x: 6, y: 6, angle: 0, lane: 0, count: 6 });
+    runTicks(s, 64 * 6);
+    const first = units(s).filter((u) => u.squad === units(s)[0]!.squad);
+    const ys = first.map((u) => u.y);
+    const xs = first.map((u) => u.x);
+    // Spread across the road, and together along it.
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(1.5);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(10);
+    // Each its own place: no two walking pressed nose to tail.
+    for (const a of first) for (const b of first) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.6);
+    runTicks(s, 64 * 20);
+    for (const u of units(s)) expect(u.x).toBeGreaterThan(60);
+  });
+
   test("a stance: Hold stands at the rally point, Fall back walks home", () => {
     const s = sim();
     spawnLane(s, { team: 0, index: 1, path: [{ x: 4, y: 6 }, { x: 40, y: 6 }, { x: 76, y: 6 }], rally: 0.5, stance: STANCE.Hold });

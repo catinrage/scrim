@@ -5,6 +5,9 @@
  * it is at the goal. An enemy in sight but out of range draws it straight at it (not when falling back); one in range
  * holds it where it is, firing.
  *
+ * It walks as one of a pack (sim/units/pack.ts): its own line beside the lane's, weaving, room kept from its friends,
+ * its squad's pace, its heading turning over a few ticks.
+ *
  * Its body slides along walls and round the bodies near it — soldiers, other units on foot (but a friend of another
  * lane's), hulls and buildings' boxes (sim/collision.ts `moveCircle`), as a soldier's does; a flyer goes straight
  * over everything. Its way round the buildings is the flow fields' (sim/units/blockers.ts).
@@ -21,6 +24,7 @@ import { syncBlockers } from "./blockers";
 import { flowField, flowStep, goalTile } from "./flow";
 import { laneGoal, pointOf, pointsOf, type LaneGoal } from "./lane";
 import { stanceOf, targetNow } from "./fight";
+import { holdLine, keepRoom, packPace, turnToward } from "./pack";
 import { STANCE, UNIT_KIND, type LaneEntity, type UnitDef, type UnitEntity } from "./types";
 import { UNITS } from "../content";
 
@@ -28,12 +32,16 @@ import { UNITS } from "../content";
 export const WAYPOINT_REACH = 2.5;
 /** A unit this close to its lane's goal (m) stands there. */
 export const GOAL_REACH = 3;
+/** Within this (m) of its lane's goal a unit draws in from its line toward the goal itself. */
+const GATHER = 8;
 
 const goal: LaneGoal = { leg: 0, x: 0, y: 0 };
 const point = { x: 0, y: 0 };
 const dir = { x: 0, y: 0 };
 const ids: number[] = [];
 const circles: CircleObstacle[] = [];
+/** Of `circles`, the friendly units on foot (kept apart from), as `friendCount` of `friends`. */
+const friends: CircleObstacle[] = [];
 const circlePool: CircleObstacle[] = [];
 const boxes: BoxObstacle[] = [];
 const boxPool: Obb[] = [];
@@ -48,15 +56,24 @@ export function stepMove(ctx: SimContext, e: UnitEntity, def: UnitDef, firing: b
     if (m && e.target >= 0) e.angle = m.yaw;
     return;
   }
-  const dx = dir.x * def.speed * TICK_DT;
-  const dy = dir.y * def.speed * TICK_DT;
+  if (!def.flies) {
+    gatherNear(ctx, e, def);
+    keepRoom(e, def.radius, friends, friends.length, dir);
+  }
+  if (!turnToward(e, def.speed, dir)) {
+    e.vx = 0;
+    e.vy = 0;
+    return;
+  }
+  const step = def.speed * packPace(ctx, e, dir) * TICK_DT;
+  const dx = dir.x * step;
+  const dy = dir.y * step;
   const x0 = e.x;
   const y0 = e.y;
   if (def.flies) {
     e.x += dx;
     e.y += dy;
   } else {
-    gatherNear(ctx, e, def);
     const to = moveCircle(ctx.map, circles, e.x, e.y, def.radius, dx, dy, boxes);
     e.x = to.x;
     e.y = to.y;
@@ -88,23 +105,37 @@ function heading(ctx: SimContext, e: UnitEntity, def: UnitDef, stance: string, f
         continue;
       }
       pointOf(lane, e.wp, point);
-      return walkTo(ctx, e, def, point.x, point.y);
+      if (!walkTo(ctx, e, def, point.x, point.y)) return false;
+      // Its leg: from the point before (the first leg, from its start toward the next).
+      pointOf(lane, Math.max(0, e.wp - 1), from);
+      if (e.wp === 0) pointOf(lane, 1, point);
+      holdLine(ctx, e, from.x, from.y, point.x, point.y, 1, dir);
+      return true;
     }
     if (e.wp === goal.leg + 1) {
       if (arrived(ctx, e, def)) return false;
-      return walkTo(ctx, e, def, goal.x, goal.y);
+      if (!walkTo(ctx, e, def, goal.x, goal.y)) return false;
+      pointOf(lane, goal.leg, from);
+      const d = smath.hypot(goal.x - e.x, goal.y - e.y);
+      holdLine(ctx, e, from.x, from.y, goal.x, goal.y, Math.min(1, d / GATHER), dir);
+      return true;
     }
     if (passed(lane, e, e.wp - 1, e.wp - 2)) {
       e.wp--;
       continue;
     }
     pointOf(lane, e.wp - 1, point);
-    return walkTo(ctx, e, def, point.x, point.y);
+    if (!walkTo(ctx, e, def, point.x, point.y)) return false;
+    // The leg as the lane runs it (base to enemy), so its line stays on the same side going back.
+    pointOf(lane, e.wp, from);
+    holdLine(ctx, e, point.x, point.y, from.x, from.y, 1, dir);
+    return true;
   }
   return false;
 }
 
 const after = { x: 0, y: 0 };
+const from = { x: 0, y: 0 };
 
 /**
  * Is unit `e` done with point `i` of `lane` on its way on to point `next`: within WAYPOINT_REACH of it, or nearer to
@@ -165,6 +196,7 @@ function toward(dx: number, dy: number): boolean {
 /** The bodies near unit `e` that it walks round, into `circles` and `boxes`: soldiers, units on foot, solid boxes. */
 function gatherNear(ctx: SimContext, e: UnitEntity, def: UnitDef): void {
   circles.length = 0;
+  friends.length = 0;
   boxes.length = 0;
   for (const id of ctx.world.near(e.x, e.y, def.radius + 1.5, LAYER.Body | LAYER.Blocker, ids)) {
     if (id === e.id) continue;
@@ -179,8 +211,11 @@ function gatherNear(ctx: SimContext, e: UnitEntity, def: UnitDef): void {
       const u = o as UnitEntity;
       const od = UNITS.get(u.def);
       // A friend bound down another lane walks through: two of a side's streams crossing in its base would
-      // otherwise wedge head on and stand there for good.
-      if (!od.flies && !(u.lane !== e.lane && friendly(ctx.state, e, u))) push(o.x, o.y, od.radius);
+      // otherwise wedge head on and stand there for good. One of its own lane it keeps room from (the pack).
+      if (!od.flies && !(u.lane !== e.lane && friendly(ctx.state, e, u))) {
+        push(o.x, o.y, od.radius);
+        if (friendly(ctx.state, e, u)) friends.push(circles[circles.length - 1]!);
+      }
       continue;
     }
     const b = boxPool[boxes.length] ?? (boxPool[boxes.length] = obb());
