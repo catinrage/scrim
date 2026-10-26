@@ -116,6 +116,8 @@ const REMAINS_FADE = 1.2;
 const raised = (s: KnownSoldier): boolean => s.fell !== null && (s.fell.raised || s.fell.consumed === true) && s.fell.life === s.deaths;
 /** Soldier `s` is down and its body has been raised since: there is no body of it to draw. */
 const taken = (s: KnownSoldier): boolean => !s.alive && raised(s);
+/** Soldier `s` is off the field (sim/basewar/bench.ts): it has no body at all. */
+const benched = (s: KnownSoldier): boolean => !s.alive && s.offField === true;
 
 /** How thin soldier `s`'s limbs are drawn (its row's kit: bare bones), for its shadow's capsules. */
 const thinOf = (s: Pick<KnownSoldier, "actor">): number => (actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1);
@@ -565,6 +567,12 @@ export function soldierSystem(): ClientSystem {
     restraints(ctx.sim, bound);
     const me = ownSoldier(ctx.sim, ctx.localId);
     for (const s of ctx.sim.state.soldiers) {
+      // Off the field (a base war commander: sim/basewar/bench.ts): no body — the one it had lies or fades as one
+      // gone from the state does.
+      if (benched(s)) {
+        if (bodies.has(s.id)) depart(s);
+        continue;
+      }
       const b = settle(ctx, s, bodyOf(s));
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
@@ -735,7 +743,7 @@ export function soldierSystem(): ClientSystem {
       const body = bodies.get(s.id);
       const consumed = !s.alive && (body?.motion.consumed || s.fell?.consumed);
       if (consumed && body) markCorpse(out, fallenKey(s.id, s.deaths), body, s.id, s.team, out.entities.items.length, true);
-      if ((s.hidden && s.alive) || taken(s) || consumed) continue;
+      if ((s.hidden && s.alive) || taken(s) || consumed || benched(s)) continue;
       const b = bodyOf(s);
       // Made since the last update (it never is, in a frame of the game): judged before it is drawn.
       if (!b.judged) judge(ctx, s, b, 0);

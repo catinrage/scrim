@@ -7,6 +7,7 @@ import { parseMap } from "../src/sim/map-parser";
 import type { MapDef } from "../src/sim/map-types";
 import { Sim, type SimOptions } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
+import { unbench } from "../src/sim/basewar/bench";
 import { BASEWAR_MODE, type BaseWarState } from "../src/sim/basewar/types";
 import type { BuildingEntity } from "../src/sim/build/types";
 import type { ModeOptions } from "../src/sim/teams/modes";
@@ -51,6 +52,12 @@ export const war = (sim: Sim): BaseWarState => sim.state.mode.state as BaseWarSt
 /** A player of team `team`, in the roster. */
 export function player(sim: Sim, team: number, name = `p${team}`, isBot = false): Soldier {
   return sim.addSoldier({ name, team, isBot });
+}
+
+/** Soldier `s` off the bench (a commander has no body: sim/basewar/bench.ts), standing at (x, y). */
+export function stand(sim: Sim, s: Soldier, x: number, y: number): Soldier {
+  unbench(sim, s, x, y, 0);
+  return s;
 }
 
 /** Step `seconds` of play. */

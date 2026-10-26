@@ -195,6 +195,7 @@ export const SOLDIER_GROUPS = {
   handsUp: B, // its hands up (sim/hands-up.ts): whoever perceives the body sees the surrender
   tune: B, // how a script tuned it (sim/scripts/tune.ts): whoever perceives the body knows — its own client predicts by it
   god: O, // its own god mode (the console's `god`: sim/soldier-tools.ts): its player's to know, nobody else's
+  offField: P, // a commander in no body (base war: sim/basewar/bench.ts): everyone's to know — nobody draws it
 } as const satisfies Groups<Soldier>;
 
 /**

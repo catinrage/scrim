@@ -1,13 +1,12 @@
 /**
- * Possession in base war (sim/basewar/possess.ts): a player takes a unit of its side — its body in the unit's place,
- * with its gun, as hurt — and gives it back — the unit on its lane again, as hurt as the soldier, the soldier home
- * whole with the kit —; refused for an enemy's unit, a vehicle, a bot, one already riding; a death or a body gone to
- * a bot ends it.
+ * Possession in base war (sim/basewar/possess.ts): a player — on the bench, with no body (sim/basewar/bench.ts) —
+ * takes a unit of its side — its body up in the unit's place, with its gun, as hurt — and gives it back — the unit on
+ * its lane again, as hurt as the soldier, the soldier on the bench again —; refused for an enemy's unit, a vehicle, a
+ * bot, one already riding; a death or a body gone to a bot ends it.
  */
 import { describe, expect, test } from "bun:test";
 import { UNITS } from "../src/sim/content";
 import { heldItem } from "../src/sim/loadout";
-import { teamSpawns } from "../src/sim/respawn";
 import { hpMax } from "../src/sim/scripts/tune";
 import { spawnSquad, UNIT, type UnitEntity } from "../src/sim/units";
 import { possessable } from "../src/sim/basewar/possess";
@@ -28,11 +27,13 @@ describe("possession", () => {
     const sim = baseWarSim();
     const a = player(sim, 0);
     play(sim, 0.5);
+    expect([a.alive, a.offField]).toEqual([false, true]);
     const [u] = squad(sim, "rifleman", 0, 30);
     u!.hp = u!.maxHp / 2;
     const warps: string[] = [];
     sim.events.on("warp", (e) => warps.push(e.how));
     expect(order(sim, a, "possess", u!.id)).toBe("");
+    expect([a.alive, a.offField]).toEqual([true, undefined]);
     expect(sim.world.get(u!.id)).toBeUndefined();
     expect([Math.round(a.x), Math.round(a.y)]).toEqual([30, 15]);
     expect(heldItem(a)?.def).toBe("ak47");
@@ -42,7 +43,7 @@ describe("possession", () => {
     expect(warps).toEqual(["possess"]);
   });
 
-  test("let go: the unit back where the soldier stands, as hurt, in its squad; the soldier home whole with the kit at a spawn of its side", () => {
+  test("let go: the unit back where the soldier stands, as hurt, in its squad; the soldier on the bench again", () => {
     const sim = baseWarSim();
     const a = player(sim, 0);
     play(sim, 0.5);
@@ -55,10 +56,11 @@ describe("possession", () => {
     expect([back.def, Math.round(back.x), back.squad, back.team]).toEqual(["rifleman", 34, u!.squad, 0]);
     expect(back.hp).toBe(Math.round(back.maxHp / 4));
     expect(war(sim).riders).toEqual([]);
-    expect(a.hp).toBe(hpMax(a));
-    expect(teamSpawns(sim, 0).some((p) => Math.hypot(a.x - p.x, a.y - p.y) < 3)).toBe(true);
+    expect([a.alive, a.offField, a.respawnTimer]).toEqual([false, true, -1]);
     expect(a.items.some((i) => i.def === "ak47")).toBe(false);
     expect(order(sim, a, "release")).toBe("riding");
+    play(sim, 10);
+    expect(a.alive).toBe(false);
   });
 
   test("refused: an enemy's unit, a vehicle or a drone, a bot's body, one riding already, the dead, nothing", () => {
@@ -87,7 +89,7 @@ describe("possession", () => {
     expect(ok).not.toContain("recon-drone");
   });
 
-  test("a rider who dies has let go: no unit comes back, and it respawns at its base with the kit", () => {
+  test("a rider who dies has let go: no unit comes back, and it is on the bench again (no respawn), free to possess another", () => {
     const sim = baseWarSim();
     const a = player(sim, 0);
     play(sim, 0.5);
@@ -98,10 +100,12 @@ describe("possession", () => {
     a.respawnTimer = 5;
     play(sim, 0.2);
     expect(war(sim).riders).toEqual([]);
-    expect(sim.world.all(UNIT)).toHaveLength(0);
+    expect(sim.world.all(UNIT).filter((x) => x.team === 0)).toHaveLength(0);
     play(sim, 6);
-    expect(a.alive).toBe(true);
-    expect(a.items.some((i) => i.def === "ak47")).toBe(false);
+    expect([a.alive, a.offField]).toEqual([false, true]);
+    const [next] = squad(sim, "rifleman", 0, 26);
+    expect(order(sim, a, "possess", next!.id)).toBe("");
+    expect([a.alive, Math.round(a.x)]).toEqual([true, 26]);
   });
 
   test("a body that goes to a bot gives its unit back first", () => {
@@ -113,7 +117,8 @@ describe("possession", () => {
     a.isBot = true;
     play(sim, 0.1);
     expect(war(sim).riders).toEqual([]);
-    expect(sim.world.all(UNIT)).toHaveLength(1);
+    expect(sim.world.all(UNIT).filter((x) => x.team === 0)).toHaveLength(1);
+    expect([a.alive, a.offField]).toEqual([false, true]);
   });
 });
 

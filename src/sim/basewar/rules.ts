@@ -3,7 +3,7 @@
  * spot and its lanes; it ends when an HQ is wrecked — its side has lost — and the next match begins after the
  * intermission, with fresh bases.
  *
- * Each tick, in the mode's phase: what orders put up rises (orders.ts), riders who died or went let go (possess.ts), the drip is paid (economy.ts), the pads are
+ * Each tick, in the mode's phase: a side with no player gets a bot commander (bench.ts), what orders put up rises (orders.ts), riders who died or went let go (possess.ts), the drip is paid (economy.ts), the pads are
  * held or taken (pads.ts), wrecks are counted and the shields kept to the rule (shield.ts), the units counted, the bot
  * commanders think (bot.ts), and an HQ that has fallen ends the match.
  */
@@ -17,6 +17,7 @@ import type { Soldier } from "../state";
 import { clearScores, endMatch, matchOver, nextMatch, playing, startMatch, type Standings } from "../teams/match";
 import type { ModeOptions } from "../teams/modes";
 import { hostile, REL, spawnGroupOf, teamRelation } from "../teams/teams";
+import { bench, fillSides } from "./bench";
 import { stepBots } from "./bot";
 import { payBounty, stepDrip } from "./economy";
 import { hqSpot, laneFrom, lanePaths } from "./map";
@@ -84,9 +85,11 @@ function raiseBases(ctx: SimContext, st: BaseWarState): void {
   });
 }
 
-/** A soldier joins: its first money. */
+/** A soldier joins (and each new match): its first money, and the bench — a commander has no body (bench.ts). */
 export function joinBaseWar(ctx: SimContext, st: BaseWarState, s: Soldier): void {
-  if (s.summon === null) s.money = Math.min(st.maxMoney, st.startMoney);
+  if (s.summon !== null) return;
+  s.money = Math.min(st.maxMoney, st.startMoney);
+  bench(ctx, s);
 }
 
 /** A soldier died: its killer's side is paid a soldier's bounty, and the killer counts it. */
@@ -113,6 +116,7 @@ export function tickBaseWar(ctx: SimContext, st: BaseWarState): void {
     for (const s of ctx.state.soldiers) joinBaseWar(ctx, st, s);
     return;
   }
+  fillSides(ctx, st.sides.length);
   stepSites(ctx, st);
   stepRiders(ctx, st);
   stepDrip(ctx, st);

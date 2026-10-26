@@ -11,7 +11,7 @@ import { BUILDING } from "../src/sim/build/building";
 import { MATCH } from "../src/sim/teams/match";
 import { unitDiedFor } from "../src/sim/teams/modes";
 import { laneOf, unitCount, unitsIn } from "../src/sim/units";
-import { baseWarSim, building, order, play, player, strike, war } from "./basewar-fixtures";
+import { baseWarSim, building, order, play, player, stand, strike, war } from "./basewar-fixtures";
 import { of } from "./sim-fixtures";
 import { OLD_TOWN } from "../src/maps/old-town";
 import { parseMap } from "../src/sim/map-parser";
@@ -156,8 +156,7 @@ describe("the pads and the shield", () => {
     const hq = st.sides[1]!.hq;
     expect(strike(sim, hq, 500, a.id)).toBe(0);
     // Team 1 takes the pad: its soldier stands on it alone.
-    b.x = 40;
-    b.y = 15;
+    stand(sim, b, 40, 15);
     const log = play(sim, O.padTime + 0.1);
     expect(of(log, "basewar").filter((e) => e.what === "pad").map((e) => e.team)).toEqual([1]);
     expect(st.sides[1]!.pads).toBe(1);
@@ -171,8 +170,7 @@ describe("the pads and the shield", () => {
     // Team 0 takes the pad back: team 1's shield drops, and a blow lands.
     b.x = 70;
     b.y = 5;
-    a.x = 40;
-    a.y = 15;
+    stand(sim, a, 40, 15);
     const down = play(sim, O.padTime + 0.1);
     expect(of(down, "basewar").map((e) => e.what)).toEqual(["pad", "shield-down"]);
     expect(st.sides[1]!.shield).toBe(false);
