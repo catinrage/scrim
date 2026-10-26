@@ -148,6 +148,28 @@ export const PLACEMENT_KINDS = {
   // appended (Heist: loot all over the level — sim/teams/mode-heist.ts places it as the heist starts; in another mode it is nothing)
   /** A piece of loot lying there (the heist's): `params.def` its definition (LOOTS: "cash-box", "gold-crate" …). */
   loot: disc("fixture", 0),
+  // appended (Base war: what a map made for it marks out — sim/basewar/map.ts; in another mode it is nothing)
+  /**
+   * A side's headquarters (base war): `params.team` the spawn group whose HQ stands there, its angle the way it faces
+   * (toward the enemy). The mode puts the HQ building on it as a match begins: keep its box clear.
+   */
+  hq: disc("fixture", 3.5),
+  /**
+   * A side's free build ground (base war), read as a region (sim/map-regions.ts): `params.team` the spawn group it is
+   * for; a box `w` × `h` along the angle, or a disc of `radius`. A side may have several.
+   */
+  base: disc("fixture", 0),
+  /**
+   * A forward pad (base war): open ground mid-map a side takes by standing on it. `params.lane` its lane (0 top, 1 mid,
+   * 2 bottom), `params.order` its place along the lane (0 nearest group 0's base, rising toward group 1's).
+   */
+  pad: disc("fixture", 2),
+  /**
+   * A point on a lane's centre line (base war): `params.lane` (0 top, 1 mid, 2 bottom), `params.order` (0 just outside
+   * group 0's base, rising toward group 1's), `params.width` the lane's drivable width there (m). A lane's points in
+   * order are its route. Nothing stands there.
+   */
+  lane: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;
