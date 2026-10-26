@@ -131,6 +131,9 @@ function heistClass(e: SimEventMap["heist"]): EventClass {
   }
 }
 
+/** A `basewar` event by what it says: a shield, a pad or an age is everyone's (where is the map's own); an order is its side's. */
+const basewarClass = (e: SimEventMap["basewar"]): EventClass => (e.what === "built" || e.what === "upgraded" ? "team" : "public");
+
 /** A `bomb` event by what it says: who may know. */
 function bombClass(e: SimEventMap["bomb"]): EventClass {
   if (e.what === "issued" || e.what === "taken") return "team";
@@ -449,6 +452,8 @@ export const EVENT_RULES: Rules = {
   round: PUBLIC,
   // Beacon: where the light burns, where it goes next and who holds its ring are everyone's (objective information).
   beacon: PUBLIC,
+  // Base war's news (sim/basewar/): a shield, a pad, an age are everyone's; what a side ordered up is its own.
+  basewar: { to: basewarClass, of: () => [], side: (e) => ({ id: NOBODY, team: e.team }), at: (e, o) => put(o, e.x, e.y, 1), sound: 0 },
   // Nightfall: its news is everyone's — who turned, the wake, dawn — and says nothing of where; a body standing up
   // Hollow is seen with the body or at its place, its shriek heard round it (src/audio/cue-table.ts `rise`).
   nightfall: PUBLIC,

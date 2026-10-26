@@ -85,6 +85,7 @@ const SAMPLES: { readonly [K in SimEventType]: SimEventMap[K] } = {
   roundReset: { mode: "strike", cleared: 4, restored: 2 },
   round: { what: "won", round: 3, team: 0, by: -1, value: 2, note: "eliminated" },
   beacon: { what: "taken", match: 1, spot: 2, next: -1, team: 1, value: 2, x: 15, y: 5 },
+  basewar: { what: "shield-down", team: 1, value: 0, id: 4, x: 15, y: 5 },
   nightfall: { what: "turned", soldierId: BOT, by: -1, value: 0, note: "wake" },
   rise: { soldierId: BOT, x: 15, y: 5, angle: 0, how: "risen" },
   backblast: { soldierId: BOT, item: "test-launcher", x: 14.6, y: 5, z: 1.2, angle: Math.PI, length: 6, arc: 0.38, wall: -1, reflected: 0 },
@@ -231,6 +232,7 @@ const EXPECTED: { readonly [K in SimEventType]: readonly CueName[] } = {
   round: [],
   // Beacon's light taken by the other side: its sting in the head (audio/cues-beacon.ts).
   beacon: ["beacon"],
+  basewar: [],
   nightfall: [],
   rise: ["hollow"],
   backblast: [],

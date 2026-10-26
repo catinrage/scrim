@@ -33,6 +33,8 @@ import { SENTRY_WORK } from "./work-sentry";
 import { SHELTER } from "./work-shelter";
 import { SNARE } from "./work-snare";
 import { STORE } from "./work-supply";
+import { SPAWNER } from "./work-spawner";
+import { SHIELD } from "./work-shield";
 import type { Known, KnownSoldier } from "../known";
 
 /** What a wrench would fit to a work next: what the HUD calls it, and how long the work takes (s). */
@@ -104,6 +106,8 @@ function works(): { readonly [K in WorkKind]: BehaviourFor<K> } {
     snare: SNARE as unknown as BehaviourFor<"snare">,
     platform: PLATFORM as unknown as BehaviourFor<"platform">,
     pad: PAD as unknown as BehaviourFor<"pad">,
+    spawner: SPAWNER as unknown as BehaviourFor<"spawner">,
+    shield: SHIELD as unknown as BehaviourFor<"shield">,
   };
   return registry;
 }

@@ -347,6 +347,8 @@ const HANDLERS: Handlers = {
   round: silent,
   // Beacon's light moved on, or its ring changed hands (sim/beacon/): the lantern catching and dying, the light's stings (audio/cues-beacon.ts).
   beacon: beaconCues,
+  // Base war's news (sim/basewar/): no sound of its own yet — the buildings it names are heard as buildings are.
+  basewar: () => {},
   // A launcher's backblast (Phase 5): its roar is the launch's (the launcher's look), heard with it.
   backblast: silent,
   // Phase 6: rounds taken from a crate, a rattle of links at it.

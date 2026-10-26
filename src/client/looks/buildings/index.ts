@@ -18,6 +18,7 @@ import type { IconDef, ItemLook, ProjectileLook } from "../types";
 import { BASE_LOOKS } from "./base";
 import { SENTRY_LOOKS } from "./sentries";
 import { GROUND_LOOKS } from "./ground";
+import { BASEWAR_LOOKS } from "./basewar";
 import type { BuildingLook } from "./types";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
@@ -42,6 +43,7 @@ export const BUILDING_LOOK_BATCHES: readonly BuildingLooksBatch[] = [
   BASE_LOOKS, // batch 1: the builder's kit; the Floodlight Tower, the Supply Depot, the Med Tent
   SENTRY_LOOKS, // batch 2: guns that think for themselves
   GROUND_LOOKS, // batch 3: walls and ground
+  BASEWAR_LOOKS, // base war: the HQ and the spawners
 ];
 
 const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): readonly T[] => BUILDING_LOOK_BATCHES.flatMap((b) => pick(b) ?? []);

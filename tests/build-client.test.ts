@@ -549,7 +549,7 @@ describe("the build menu's rows and the hint line", () => {
     const h = harness({ entities: true });
     const me = h.ctx.sim.soldier(h.ctx.localId)!;
     const rows = buildRows(h.ctx.sim, me.id);
-    expect(rows.map((r) => r.id)).toEqual(BUILDINGS.all.map((d) => d.id));
+    expect(rows.map((r) => r.id)).toEqual(BUILDINGS.all.filter((d) => !d.orders).map((d) => d.id));
     const depot = () => buildRows(h.ctx.sim, me.id).find((r) => r.id === "supply-depot")!;
     expect([depot().standing, depot().cap, atCap(depot()), countText(depot())]).toEqual([0, 1, false, "0 / 1"]);
     put(h, "supply-depot", 24.5, 12.5, 0, 0.3);

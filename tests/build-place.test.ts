@@ -39,7 +39,7 @@ describe("the buildings are content", () => {
     }
   });
 
-  test("the kit is an item whose Fire builds; sandbox and Deadwatch allow construction", () => {
+  test("the kit is an item whose Fire builds; sandbox, Deadwatch and base war allow construction", () => {
     expect(ITEMS.get("builder-kit")).toBe(BUILDER_KIT);
     expect(BUILDER_KIT).toMatchObject({ category: "deployable", stack: 1, droppable: "hand", fire: { kind: "build" } });
     expect(BUILDER_KIT.bot).toBeUndefined();
@@ -48,7 +48,7 @@ describe("the buildings are content", () => {
     expect(SITE.reach).toBeGreaterThanOrEqual(0.3 + HOLD + 0.5);
     for (const [id, mode] of Object.entries(modes())) {
       if (id.startsWith("test-")) continue;
-      expect({ id, building: mode.rules?.building ?? false }).toEqual({ id, building: id === "sandbox" || id === "deadwatch" });
+      expect({ id, building: mode.rules?.building ?? false }).toEqual({ id, building: id === "sandbox" || id === "deadwatch" || id === "basewar" });
     }
   });
 });

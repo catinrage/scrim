@@ -97,7 +97,8 @@ describe("fog of war, sound pings and friendly fire are rules of the match", () 
 describe("ammunition is counted in every game but the sandbox", () => {
   test("each game's own rules count it (Wildcard's games keep their reserves); the sandbox's default does not", () => {
     const infinite = Object.values(modes()).filter((m) => !m.id.startsWith("test-") && modeRules(m).infiniteAmmo).map((m) => m.id);
-    expect(infinite).toEqual([DEFAULT_MODE, "wildcard"]);
+    // (Base war: nobody restocks its turrets, and its units carry what they fire.)
+    expect(infinite).toEqual([DEFAULT_MODE, "wildcard", "basewar"]);
   });
 
   test("the sandbox panel's cheats, saved, start the sandbox and no other game; a game's own rule still wins", () => {

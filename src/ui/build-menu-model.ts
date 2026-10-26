@@ -8,7 +8,7 @@ import { BUILDINGS } from "../sim/content";
 import type { SimView } from "../sim/view";
 import { BUILDING_LOOKS } from "../client/looks/buildings";
 import { WORLD_ICON } from "../client/looks";
-import { allowedBuilding } from "../sim/build/palette";
+import { kitBuilding } from "../sim/build/palette";
 
 export interface BuildRow {
   /** Its index in BUILDINGS (`BuildOrder.def`), its id, and the steps of a full turn its plan goes through. */
@@ -26,7 +26,7 @@ export interface BuildRow {
 
 /** The rows for soldier `owner`, in the registry's order. */
 export function buildRows(sim: Pick<SimView, "world" | "rules" | "state">, owner: number): BuildRow[] {
-  return BUILDINGS.all.flatMap((d, def) => !allowedBuilding(sim,d.id)?[]:[{
+  return BUILDINGS.all.flatMap((d, def) => !kitBuilding(sim,d.id)?[]:[{
     def,
     id: d.id,
     turns: d.turns,

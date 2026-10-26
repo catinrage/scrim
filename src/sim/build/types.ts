@@ -177,10 +177,33 @@ export interface PadWork {
 }
 
 /**
+ * A spawner (WORKS "spawner": sim/build/work-spawner.ts; base war, sim/basewar/): every `every` s it sends a squad
+ * of `unit` (a UnitDef id) out of its front, down its lane — while its side is under its cap of living units (a mode's
+ * `cap`: sim/basewar/cap.ts). `tier` is how far up its line it stands (1..3), `branches` the two definitions a tier
+ * up it may become (absent: none: the top of its line), `age` the age its side needs for it (absent: 1).
+ */
+export interface SpawnerWork {
+  readonly kind: "spawner";
+  readonly unit: string;
+  readonly every: number;
+  readonly tier: number;
+  readonly branches?: readonly [string, string];
+  readonly age?: number;
+}
+
+/**
+ * A shield (WORKS "shield": sim/build/work-shield.ts; base war's HQ): while it is up, every blow that lands on the
+ * building is stopped by it and the structure is spared. What raises and drops it is the mode's (sim/basewar/shield.ts).
+ */
+export interface ShieldWork {
+  readonly kind: "shield";
+}
+
+/**
  * What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member.
  * (`SentryWork`, batch 2: a gun that thinks for itself — sim/build/sentry-types.ts.)
  */
-export type WorkDef = LightWork | SupplyWork | ShelterWork | SentryWork | GateWork | SnareWork | PlatformWork | PadWork;
+export type WorkDef = LightWork | SupplyWork | ShelterWork | SentryWork | GateWork | SnareWork | PlatformWork | PadWork | SpawnerWork | ShieldWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */
@@ -248,6 +271,9 @@ export interface BuildingDef {
   readonly line?: number;
   /** Anyone with a wrench in hand may take it down, not its side alone (wire is cut by whoever gets to it). */
   readonly cut?: boolean;
+  // appended (base war: what a commander's order puts up — sim/basewar/orders.ts)
+  /** Only an order puts it up: no kit's menu offers it, and a kit's Fire does not lay it (an HQ, a spawner). */
+  readonly orders?: true;
 }
 
 // ------------------------------------------------------------------ the records
