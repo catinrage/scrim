@@ -27,8 +27,9 @@ import { ARCANA_RENDERERS } from "./renderers-arcana";
 import { STRIKE_RENDERERS } from "./renderers-strike";
 import { BEACON_RENDERERS } from "./beacon";
 import { CTF_RENDERERS } from "./renderers-ctf";
+import { unitRenderer } from "./unit";
 import type { RendererFactory } from "./types";
 
-export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS, ...PORTAL_RENDERERS, ...DRONE_RENDERERS, ...VEHICLE_RENDERERS, ...HEIST_RENDERERS, ...FIXTURE_RENDERERS, ...BUILDING_RENDERERS, ...ARCANA_RENDERERS, ...STRIKE_RENDERERS, ...BEACON_RENDERERS, ...CTF_RENDERERS];
+export const ENTITY_RENDERERS: readonly RendererFactory[] = [...LOOKS_RENDERERS, ...EMPLACEMENT_RENDERERS, ...EQUIPMENT_RENDERERS, ...PORTAL_RENDERERS, ...DRONE_RENDERERS, ...VEHICLE_RENDERERS, ...HEIST_RENDERERS, ...FIXTURE_RENDERERS, ...BUILDING_RENDERERS, ...ARCANA_RENDERERS, ...STRIKE_RENDERERS, ...BEACON_RENDERERS, ...CTF_RENDERERS, unitRenderer as RendererFactory];
 
 export type { EntityRenderer, RendererFactory } from "./types";

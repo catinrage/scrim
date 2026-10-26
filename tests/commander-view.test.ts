@@ -78,6 +78,8 @@ describe("the commander's zoom", () => {
     expect(high.icons).toBe(1);
     expect(high.map).toBe(1);
     expect(lodOf(40).outline).toBeGreaterThan(0.9);
+    // (No rings while the soldiers are the picture.)
+    expect(lodOf(24).outline).toBe(0);
     // Every band moves one way as the view widens (the outline's rise, then its fall).
     let last = lodOf(15);
     for (let h = 16; h <= 160; h++) {
@@ -105,6 +107,15 @@ describe("squads and fights from high up", () => {
 
   test("a squad strayed apart is two marks", () => {
     expect(squadsOf([unit(1, 1, 0, 0), unit(2, 1, 1, 0), unit(3, 1, 60, 0)]).map((m) => m.count)).toEqual([2, 1]);
+  });
+
+  test("squads of a side crowding a rally are one mark, all of them counted; an enemy's beside them stays its own", () => {
+    const crowd = [unit(1, 1, 0, 0), unit(2, 1, 1, 0), unit(3, 3, 2, 1), unit(4, 3, 3, 1), unit(5, 5, 1, 2, { role: "vehicle" }), unit(6, 7, 2, 0, { team: 1 })];
+    const marks = squadsOf(crowd);
+    expect(marks).toHaveLength(2);
+    const ours = marks.find((m) => m.team === 0)!;
+    expect([ours.count, ours.role, ours.squad]).toEqual([5, "infantry", 1]);
+    for (const u of crowd.filter((u) => u.team === 0)) expect(Math.hypot(u.x - ours.x, u.y - ours.y)).toBeLessThanOrEqual(ours.spread + 1e-9);
   });
 
   test("shots warm the pulse they land in; pulses cool and go", () => {
