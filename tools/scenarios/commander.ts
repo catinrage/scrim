@@ -51,4 +51,22 @@ export const COMMANDER_SCENARIOS: Scenarios = {
     await run(page, `${look(30, 64, 40)}; __scrim.debugStep(0.6); __scrim.ext.commander.place(${js("barracks")}, 24, 70); __scrim.debugStep(0.5)`);
     await snap("placing");
   },
+
+  /** Possession: a rifleman of the player's taken (the dive, then the soldier among its squad), given back (the rise). */
+  async "commander-possess"(page, snap) {
+    await run(page, `(() => { const g = __scrim.game; Object.assign(g.settings, { fogOfWar: false }); g.applySettings(); })(); __scrim.timeOfDay(15.5); __scrim.debugStep(1)`);
+    await run(page, `__scrim.ext.commander.order({ order: "build", args: [${js("barracks")}, 28, 43, 0, 1] })`);
+    await run(page, `__scrim.debugStep(60, 20)`);
+    await run(page, `(() => { const c = __scrim.ext.commander; const s = c.read(); const u = s.units.filter((u) => u.team === s.side && u.def === ${js("rifleman")}).sort((a, b) => b.x - a.x)[0]; window.__took = u ? u.id : -1; if (u) { ${look("u.x", "u.y", 40)}; } })()`);
+    await run(page, `__scrim.debugStep(0.5); __scrim.ext.commander.pickUnit(window.__took); __scrim.debugStep(0.3)`);
+    await snap("unit-card");
+    await run(page, `__scrim.ext.commander.take(window.__took); __scrim.debugStep(0.25)`);
+    await snap("diving");
+    await run(page, `__scrim.debugStep(2.5)`);
+    await snap("riding");
+    await run(page, `__scrim.ext.commander.release(); __scrim.debugStep(0.35)`);
+    await snap("rising");
+    await run(page, `__scrim.debugStep(2)`);
+    await snap("back");
+  },
 };

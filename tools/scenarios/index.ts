@@ -251,7 +251,7 @@ export function pageOptionsFor(name: string): string {
   if (name in DEADWATCH_SCENARIOS) return "mode=deadwatch&bots=0v0&ai=1";
   if (name === "tutorial" || name === "tutorial-cheats") return "mode=tutorial";
   if (name in HAMMER_SCENARIOS) return "mode=sandbox&bots=0v0";
-  if (name === "commander-live") return "mode=basewar";
+  if (name === "commander-live" || name === "commander-possess") return "mode=basewar";
   if (name in COMMANDER_SCENARIOS) return "commander=demo&bots=0v0";
   if (name in ESCORT_DRONE_SCENARIOS || name in MEDIC_DRONE_SCENARIOS || name in DRONE_COMBAT_SCENARIOS) return "mode=sandbox&bots=0v0";
   if (name in TERRAIN_SCENARIOS) return "mode=sandbox&bots=0v0";

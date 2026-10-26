@@ -2,10 +2,11 @@
  * What the commander's bars say (base war), worked out from the match as the port reads it: the purse, the side's
  * strength and age, the build bar's cards (what each costs, whether it can be paid), the lanes' rows, and the card
  * of what is picked — a building's tier, its unit, its lane and its two branches a tier up (their price, the age they
- * wait on), the HQ's age to buy. Pure: the HUD draws it (ui/commander/hud.ts), the tests read it.
+ * wait on), the HQ's age to buy — or a unit's: what it is, how hurt, its lane, whether it can be taken. Pure: the HUD draws it (ui/commander/hud.ts), the tests read it.
  */
 import type { BuildingDef } from "../../sim/build/types";
-import { spawnerWork, type CmdBuilding, type CmdState, type Stance } from "./port";
+import { UNITS } from "../../sim/content";
+import { spawnerWork, takeable, type CmdBuilding, type CmdState, type CmdUnit, type Stance } from "./port";
 
 export const LANE_NAMES: readonly string[] = ["Top", "Mid", "Bottom"];
 export const STANCE_NAMES: Readonly<Record<Stance, string>> = { attack: "Attack", hold: "Hold", fallback: "Fall back" };
@@ -20,6 +21,11 @@ export const WHY: Readonly<Record<string, string>> = {
   max: "Already at the last age",
   ground: "Build on your own ground",
   lane: "No such lane",
+  kind: "Only units on foot can be taken",
+  unit: "That unit is gone",
+  dead: "You are down",
+  riding: "Already in a unit",
+  bot: "A bot cannot take units",
 };
 
 export interface BuildCard {
@@ -57,6 +63,16 @@ export interface PickedCard {
   readonly age: { readonly next: number; readonly cost: number; readonly toward: number } | null;
 }
 
+/** A unit picked: its own side's (it may be taken), what it is, its squad's headcount, its lane's name. */
+export interface UnitCard {
+  readonly unit: CmdUnit;
+  readonly name: string;
+  readonly own: boolean;
+  readonly takeable: boolean;
+  readonly squad: number;
+  readonly lane: string;
+}
+
 export interface HudModel {
   readonly wallet: number;
   readonly units: number;
@@ -67,13 +83,15 @@ export interface HudModel {
   readonly cards: readonly BuildCard[];
   readonly lanes: readonly { readonly index: number; readonly name: string; readonly stance: Stance }[];
   readonly picked: PickedCard | null;
+  /** The unit picked (none while a building is). */
+  readonly unit: UnitCard | null;
   readonly winner: number;
 }
 
 const KEYS = "1234567890";
 
-/** The bars' model: `pickedId` the building picked (null: none), `find` a def by id (a branch a tier up). */
-export function hudModel(st: CmdState, pickedId: number | null, find: (id: string) => BuildingDef | undefined): HudModel {
+/** The bars' model: `pickedId` the building picked (null: none), `find` a def by id (a branch a tier up), `unitId` the unit picked. */
+export function hudModel(st: CmdState, pickedId: number | null, find: (id: string) => BuildingDef | undefined, unitId: number | null = null): HudModel {
   const side = st.sides[st.side];
   const enemy = st.sides.find((_, i) => i !== st.side);
   const cards: BuildCard[] = st.menu.map((def, i) => ({
@@ -121,6 +139,17 @@ export function hudModel(st: CmdState, pickedId: number | null, find: (id: strin
     cards,
     lanes,
     picked,
+    unit: picked ? null : unitCard(st, unitId),
     winner: st.winner,
   };
+}
+
+/** Unit `id`'s card (null: none, or gone). */
+function unitCard(st: CmdState, id: number | null): UnitCard | null {
+  const u = id === null ? undefined : st.units.find((x) => x.id === id);
+  if (!u) return null;
+  const own = u.team === st.side;
+  let squad = 0;
+  for (const x of st.units) if (x.squad === u.squad) squad++;
+  return { unit: u, name: UNITS.find(u.def)?.name ?? u.def, own, takeable: own && takeable(u.def), squad, lane: u.lane >= 0 ? (LANE_NAMES[u.lane] ?? `Lane ${u.lane + 1}`) : "" };
 }

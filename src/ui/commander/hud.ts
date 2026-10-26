@@ -4,11 +4,11 @@
  * build bar — a card per building it may put up, its key, its price, dimmed when the wallet cannot pay it —; down
  * the left the lanes, each with its three stances (the one it holds lit); down the right the card of what is
  * picked: a building's tier, its unit and when the next squad comes, its lane, its two branches a tier up (or the
- * age they wait on), the HQ's next age; a short word when an order is refused; and the keys.
+ * age they wait on), the HQ's next age — or a unit's, with "Take control" (possession); a short word when an order is refused; and the keys.
  *
  * Built once; `render` writes only what changed. What the player presses goes to the handlers.
  */
-import { AGE_NAMES, LANE_NAMES, STANCE_NAMES, type HudModel, type PickedCard } from "../../client/commander/hud-model";
+import { AGE_NAMES, LANE_NAMES, STANCE_NAMES, type HudModel, type PickedCard, type UnitCard } from "../../client/commander/hud-model";
 import { STANCES, spawnerWork, type Stance } from "../../client/commander/port";
 import { el } from "../dom";
 import { keyHint } from "../kit/button";
@@ -20,6 +20,8 @@ export interface CommanderHandlers {
   lane(building: number, lane: number): void;
   upgrade(building: number, branch: number): void;
   age(): void;
+  /** Take control of unit `id` (possession). */
+  take(unit: number): void;
   close(): void;
 }
 
@@ -93,7 +95,7 @@ export class CommanderHud {
     this.toast = el("div", "cmd-toast");
     this.toast.setAttribute("role", "status");
     const keys = el("div", "cmd-keys");
-    keys.append(keyHint(["Wheel"], "Zoom"), keyHint(["W", "A", "S", "D"], "Pan"), keyHint(["RMB"], "Drag"), keyHint(["Space"], "Overview"), keyHint(["Esc"], "Cancel"));
+    keys.append(keyHint(["Wheel"], "Zoom"), keyHint(["W", "A", "S", "D"], "Pan"), keyHint(["RMB"], "Drag"), keyHint(["Space"], "Overview"), keyHint(["Dbl-click", "F"], "Take a unit"), keyHint(["Esc"], "Cancel"));
     this.root.append(top, this.lanes, this.card, this.bar, this.toast, keys);
     mount.append(this.root);
   }
@@ -114,7 +116,37 @@ export class CommanderHud {
     this.shield.classList.toggle("is-open", !m.enemyShield);
     this.renderBar(m);
     this.renderLanes(m);
-    this.renderCard(m.picked, m);
+    if (m.picked || !m.unit) this.renderCard(m.picked, m);
+    else this.renderUnit(m.unit);
+  }
+
+  private renderUnit(u: UnitCard): void {
+    this.card.hidden = false;
+    const key = ["unit", u.unit.id, u.takeable, u.squad, u.lane, Math.round(u.unit.health * 40)].join("|");
+    if (key === this.cardKey) return;
+    this.cardKey = key;
+    const head = el("div", "cmd-card-head");
+    head.append(el("span", "cmd-card-title", u.name), el("span", `k-label ${u.own ? "k-label--gold" : ""}`, u.own ? "Yours" : "Enemy"));
+    const close = el("button", "cmd-card-close", "×");
+    close.type = "button";
+    close.addEventListener("click", () => this.on.close());
+    head.append(close);
+    const health = el("div", "cmd-health");
+    const fill = el("i");
+    fill.style.transform = `scaleX(${Math.max(0, Math.min(1, u.unit.health)).toFixed(3)})`;
+    health.append(fill);
+    const facts = [u.squad > 1 ? `One of a squad of ${u.squad}` : "On its own", u.lane ? `${u.lane} lane` : ""].filter(Boolean).join(" · ");
+    const body: HTMLElement[] = [head, health, el("p", "cmd-card-blurb", facts)];
+    if (u.own) {
+      const go = el("button", "cmd-branch cmd-take");
+      go.type = "button";
+      go.disabled = !u.takeable;
+      go.classList.toggle("is-locked", !u.takeable);
+      go.append(el("span", "cmd-branch-name", u.takeable ? "Take control" : "Only units on foot can be taken"), el("span", "cmd-branch-price", u.takeable ? "F" : ""));
+      go.addEventListener("click", () => this.on.take(u.unit.id));
+      body.push(go);
+    }
+    this.card.replaceChildren(...body);
   }
 
   private renderBar(m: HudModel): void {
@@ -253,6 +285,11 @@ export class CommanderHud {
       body.push(box);
     }
     this.card.replaceChildren(...body);
+  }
+
+  /** Shown or not (hidden while the player rides a unit: the soldier's own HUD is up). */
+  show(on: boolean): void {
+    this.root.hidden = !on;
   }
 
   /** A short word over the build bar (a refused order), for a few seconds. */
