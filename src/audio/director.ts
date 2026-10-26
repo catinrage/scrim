@@ -55,7 +55,8 @@ import type { Bus, FaultReport } from "./guard";
 import { playCue } from "./recipes";
 import { reloadSounds } from "./reload-sounds";
 import { itemSounds } from "./item-sounds";
-import { distanceDelay, emptyPlacement, place, placeDirect, WALL_MUFFLE, type Muffle } from "./spatial";
+import { distanceDelay, emptyPlacement, place, placeDirect, WALL_MUFFLE, type Muffle, type Spread } from "./spatial";
+import { UnitSounds } from "./crowd";
 import { EARS_SHUT_AFTER, MUFFLE_PER_DEAF, Ringing } from "./synth-grenades";
 import { Flybys } from "./flyby";
 import { realDelay, RepeatGate, TickClock } from "./timing";
@@ -67,12 +68,8 @@ import { HeardShots, RoundLegs, type RoundLeg } from "../client/tracer";
 import { pingSeenBy } from "../sim/pings";
 import { links } from "../sim/portals/transit";
 import { DroneLoops, droneSounds } from "./drone-loops";
-import { VehicleLoops, type VehicleSound } from "./vehicle-loops";
-import { VEHICLES } from "../sim/content";
-import { forwardSpeed } from "../sim/vehicles/drive";
-import type { VehicleEntity } from "../sim/vehicles/types";
-import { VEHICLE } from "../sim/vehicles/vehicle";
-import { VEHICLE_LOOKS } from "../client/looks/vehicle-looks";
+import { VehicleLoops } from "./vehicle-loops";
+import { VehicleSounds } from "./vehicle-sounds";
 import { StatusSounds } from "./status-sounds";
 import { BreathSounds } from "./breath-sounds";
 import { EngineLoops } from "./engine-loops";
@@ -163,9 +160,7 @@ export class AudioDirector implements CueWorld {
   readonly breaths = new BreathSounds();
   /** Vehicles' engines, skids and horns (Phase 8: audio/vehicle-loops.ts). */
   readonly vehicles: VehicleLoops;
-  private readonly vehicleSounds: VehicleSound[] = [];
-  private readonly vehicleSoundPool: VehicleSound[] = [];
-  private readonly vehicleDefs = new Map<number, string>();
+  private readonly vehicleSounds = new VehicleSounds();
   private readonly playCue = (cue: Cue): void => void this.play(cue);
   /** Running saws' engines (Phase 4's chainsaw: audio/engine-loops.ts). */
   readonly engines: EngineLoops;
@@ -216,6 +211,9 @@ export class AudioDirector implements CueWorld {
   private readonly legs = new RoundLegs();
   /** Shots heard and not seen this frame (a server's `sound`, client/tracer.ts): what their rounds strike is heard as a tracer from there would get there. */
   private readonly heard = new HeardShots();
+  /** Base war's units, their rounds, the crowd's thinning (audio/crowd.ts); an ear over the world (the camera's `ear`). */
+  private readonly units = new UnitSounds((id) => this.game?.sim.world.get(id));
+  private ear: Readonly<Spread> | null = null;
   private readonly counts: Record<string, number> = {};
   private readonly clock = new TickClock();
   private readonly gate = new RepeatGate();
@@ -344,6 +342,9 @@ export class AudioDirector implements CueWorld {
     return this.heard.from(id) ? undefined : this.legs.of(id);
   }
 
+  readonly byUnit = (id: number): boolean => this.units.byUnit(id);
+  readonly unitAt = (id: number): Point | null => this.units.unitAt(id);
+
   /** The local player sees this ping: it is theirs, or their side's (sim/pings.ts `pingSeenBy`). */
   seesPing(e: SimEventMap["ping"]): boolean {
     const st = this.game?.sim.state;
@@ -421,10 +422,14 @@ export class AudioDirector implements CueWorld {
     if (type === "bullet") this.legs.onBullet(payload as SimEventMap["bullet"]);
     // Through a portal (the portal gun): a rocket flies a new way, and may pass the listener after all.
     if (type === "transit") this.flybys.forget((payload as SimEventMap["transit"]).id);
+    if (type === "launch") this.units.onLaunch(payload as SimEventMap["launch"]);
     if (type === "shot") {
       const e = payload as SimEventMap["shot"];
-      // (A shot seen by its place alone names nobody — a server's word, sim/interest/ —: nobody's muzzle is kept.)
-      if (e.soldierId >= 0) {
+      // A base-war unit's gun is its own shooter: its muzzle is its, not the credited player's.
+      const gun = this.units.gunOf(e.mountId);
+      if (gun >= 0) this.muzzles.set(gun, { x: e.x, y: e.y });
+      else if (e.soldierId >= 0) {
+        // (A shot seen by its place alone names nobody — a server's word, sim/interest/ —: nobody's muzzle is kept.)
         this.muzzles.set(e.soldierId, { x: e.x, y: e.y });
         this.legs.forget(e.soldierId);
         // (Its stamp says when the client's own prediction said it: what the round struck comes later — client/tracer.ts.)
@@ -469,13 +474,15 @@ export class AudioDirector implements CueWorld {
     if (!cue.positional) placeDirect(p, delay, cue.pan);
     else {
       // Heard through a portal (the portal gun): from behind the near end's face, when that way is open and shorter.
-      // A signal placed in the world (a ping) is never muffled by walls.
+      // A signal placed in the world (a ping) is never muffled by walls; nothing is, to an ear over the world.
       const info = CUE_INFO[cue.name];
-      const blocked = !info.open && this.blocked(cue);
-      const through = this.throughPortal(cue, blocked);
+      const over = this.ear !== null;
+      const blocked = !info.open && !over && this.blocked(cue);
+      const through = over ? null : this.throughPortal(cue, blocked);
       const x = through ? through.x : cue.x;
       const y = through ? through.y : cue.y;
-      if (!place(p, x, y, this.lx, this.ly, this.viewWidth, info.reach, through ? false : blocked, delay, this.muffleOf(cue, info, blocked))) {
+      if (!place(p, x, y, this.lx, this.ly, this.viewWidth, info.reach, through ? false : blocked, delay, this.muffleOf(cue, info, blocked), this.ear ?? undefined) || (over && !cue.local && !this.units.thin.pass(info.kind, this.core.now))) {
+        // (Out of earshot; or a crowd heard from over it, thinned to what the mix carries: audio/crowd.ts.)
         this.culled++;
         return null;
       }
@@ -590,6 +597,7 @@ export class AudioDirector implements CueWorld {
     this.heard.turn();
     this.gate.reset();
     this.clock.reset();
+    this.units.reset();
   }
 
   /**
@@ -622,8 +630,10 @@ export class AudioDirector implements CueWorld {
     this.clock.mark(game.sim.state.time);
     const me = this.local(game);
     const alive = me !== null && me.alive;
-    this.lx = alive ? me.x : game.camera.x;
-    this.ly = alive ? me.y : game.camera.y;
+    // An ear over the world (base war's commander view: client/commander/zoom.ts) hears what the view shows.
+    const over = (this.ear = game.camera.ear);
+    this.lx = over ? over.x : alive ? me.x : game.camera.x;
+    this.ly = over ? over.y : alive ? me.y : game.camera.y;
     this.viewWidth = game.camera.viewHeight * game.aspect();
     if (!this.core.ctx) return;
     // The guard's look at the master chain: a fault healed cut the mix every loop here was made into.
@@ -665,7 +675,7 @@ export class AudioDirector implements CueWorld {
     this.spins.follow(game.sim.state.soldiers, game.sim.state.time, this.lx, this.ly, this.viewWidth, this.wallBetween, dt, spinVoiceOf);
     // The drones' rotors, the nearest few (and its own pilot's, faintly, over the feed).
     this.drones.follow(droneSounds(game.sim, game.localId), this.lx, this.ly, this.viewWidth, sheltered);
-    this.followVehicles(game, dt);
+    this.vehicles.follow(this.vehicleSounds.read(game, this.floorSurface.bind(this)), this.vehicleSounds.lookOf, this.lx, this.ly, this.viewWidth, this.wallBetween, dt);
     // What statuses sound like on the bodies, and the local player's mask (P7d, Phase 6).
     if (!game.paused) this.statusSounds.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
     if (!game.paused) this.breaths.follow(game.sim.state.soldiers, me, this.lx, this.ly, dt, this.playCue);
@@ -688,33 +698,6 @@ export class AudioDirector implements CueWorld {
     if (!strikesOnAndOn(source)) return;
     const by = "attackerId" in e ? e.attackerId : e.soldierId;
     this.engines.onBite(by, type === "hit" ? "flesh" : "wall", this.game?.sim.state.time ?? 0);
-  }
-
-  /** Each vehicle's engine, skid and horn (audio/vehicle-loops.ts), from the sim; nothing allocated once warm. */
-  private followVehicles(game: ClientContext, dt: number): void {
-    const list = game.sim.world.all(VEHICLE);
-    const sounds = this.vehicleSounds;
-    sounds.length = 0;
-    this.vehicleDefs.clear();
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i] as Known<VehicleEntity>;
-      const pool = this.vehicleSoundPool;
-      const s = pool[i] ?? (pool[i] = { id: 0, x: 0, y: 0, speed: 0, throttle: 0, slip: 0, horn: false, running: false, top: 1 });
-      s.id = e.id;
-      s.x = e.x;
-      s.y = e.y;
-      s.speed = forwardSpeed(e);
-      s.throttle = e.throttle;
-      s.slip = e.slip;
-      s.horn = e.horn;
-      s.running = e.engine; // (as switched: sim/vehicles/switches.ts — off, it is silent)
-      s.top = VEHICLES.get(e.def).drive.top;
-      s.surface = this.floorSurface(e.x, e.y);
-      sounds.push(s);
-      this.vehicleDefs.set(e.id, e.def);
-    }
-    if (game.paused) for (const s of sounds) s.running = s.horn = false;
-    this.vehicles.follow(sounds, (id) => VEHICLE_LOOKS.find(this.vehicleDefs.get(id) ?? ""), this.lx, this.ly, this.viewWidth, this.wallBetween, dt);
   }
 
   /** The definition of the building entity `id` (null: gone, or no building). */

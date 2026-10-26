@@ -89,9 +89,23 @@ export interface Reach {
 }
 
 /**
+ * An ear over the world rather than on it (base war's commander view: client/commander/zoom.ts `earOver`): what lies
+ * `d` m off is heard as if `d / spread + lift` m off — the fight the view shows, however wide, as one heard from the
+ * sky over it.
+ */
+export interface Spread {
+  readonly spread: number;
+  readonly lift: number;
+}
+
+/** A soldier's ear: every distance as it is. */
+export const ON_THE_GROUND: Readonly<Spread> = { spread: 1, lift: 0 };
+
+/**
  * Fill `out` for a source at (x, y) heard at (lx, ly). `blocked` says a wall
  * stands in between (the caller asks the sim's line-of-sight helpers), and
- * `wall` how it muffles this sound (the one muffle of any wall unless given).
+ * `wall` how it muffles this sound (the one muffle of any wall unless given);
+ * `ear`, how far the ear's hearing spreads (an ear over the world: `Spread`).
  * Returns false when the sound is out of earshot (nothing to play).
  */
 export function place(
@@ -105,15 +119,17 @@ export function place(
   blocked: boolean,
   extraDelay = 0,
   wall: Readonly<Muffle> = WALL_MUFFLE,
+  ear: Readonly<Spread> = ON_THE_GROUND,
 ): boolean {
   const dx = x - lx;
   const dy = y - ly;
-  const d = Math.hypot(dx, dy);
+  const flat = Math.hypot(dx, dy);
+  const d = flat / Math.max(1, ear.spread) + ear.lift;
   const g = distanceGain(d, reach.half, reach.max);
   if (g <= 1e-4) return false;
   out.distance = d;
-  out.dirX = d > 1e-6 ? dx / d : 0;
-  out.dirY = d > 1e-6 ? dy / d : 0;
+  out.dirX = flat > 1e-6 ? dx / flat : 0;
+  out.dirY = flat > 1e-6 ? dy / flat : 0;
   out.delay = extraDelay + distanceDelay(d);
   out.gain = blocked ? g * wall.gain : g;
   out.cutoff = blocked ? Math.min(wall.cutoff, distanceCutoff(d)) : distanceCutoff(d);

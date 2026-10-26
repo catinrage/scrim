@@ -165,4 +165,10 @@ export class Camera {
     const py = view.y + (y - view.y) * k;
     return { x: 0.5 + (px - view.x) / (view.viewHeight * aspect), y: 0.5 + (py - view.y) / view.viewHeight };
   }
+  // appended (base war's commander view: client/commander/system.ts; audio/director.ts)
+  /**
+   * Where the player hears from instead of its soldier — a commander's view over the map — and how its hearing
+   * spreads as the view widens (audio/spatial.ts `Spread`); null: its soldier's ears (or, down, the camera's).
+   */
+  ear: { x: number; y: number; spread: number; lift: number } | null = null;
 }

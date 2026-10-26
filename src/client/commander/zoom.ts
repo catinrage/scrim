@@ -53,6 +53,24 @@ export const heightFor = (viewHeight: number, ratio = 1): number => viewHeight *
 /** The tallest view (m): the whole map (`w` × `h` m) in the 16:9 box, with a little room round it. */
 export const widestFor = (w: number, h: number): number => Math.max(h, w / BOX_ASPECT) * ZOOM.margin;
 
+/**
+ * How the commander's hearing spreads as the view widens (audio/spatial.ts `Spread`): what is `d` m off is heard as if
+ * `d / spread + lift` m off, `spread` the view's height over the nearest view's and `lift` that many metres of sky a
+ * step (`liftPer`), `liftMax` at most. Up close it is a soldier's ear; over the whole map the fight on the screen is
+ * heard from above it — its guns and blasts, every one a little far off; a body's fall only from nearer down.
+ */
+export const EAR = { liftPer: 3, liftMax: 24 } as const;
+
+/** The commander's ear over `spot` with a view `view` tall, `least` the nearest view: into `out`. */
+export function earOver(spot: { readonly x: number; readonly y: number }, view: number, least: number, out: { x: number; y: number; spread: number; lift: number }): typeof out {
+  const k = Math.max(1, view / Math.max(1, least));
+  out.x = spot.x;
+  out.y = spot.y;
+  out.spread = k;
+  out.lift = Math.min(EAR.liftMax, (k - 1) * EAR.liftPer);
+  return out;
+}
+
 export class CommanderZoom {
   /** Where it looks, as shown (eased), and where it is headed. */
   readonly spot = { x: 0, y: 0 };

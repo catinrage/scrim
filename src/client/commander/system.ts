@@ -42,7 +42,7 @@ import { demoPort, type DemoPort } from "./demo";
 import { hudModel, WHY } from "./hud-model";
 import { livePort, mapMarks, takeable, type CmdOrder, type CmdState, type CommanderPort } from "./port";
 import { alongPath, nearestShare, Pulses, squadsOf, type SquadMark } from "./squads";
-import { CommanderZoom, heightFor, lodOf, type Lod } from "./zoom";
+import { CommanderZoom, earOver, heightFor, lodOf, type Lod } from "./zoom";
 
 /** Where the camera starts (a share of the whole map's view, over the player's own HQ), and the double click's dive. */
 const START = { share: 0.45 } as const;
@@ -60,6 +60,8 @@ export function commanderSystem(): ClientSystem {
   const pulses = new Pulses();
   const bodies = new CommanderBodies();
   const box = obb();
+  /** Where the commander hears from (the camera's `ear`: audio/director.ts). */
+  const ear = { x: 0, y: 0, spread: 1, lift: 0 };
   const at = { x: 0, y: 0, angle: 0 };
   let port: CommanderPort | null = null;
   let demo: DemoPort | null = null;
@@ -392,6 +394,7 @@ export function commanderSystem(): ClientSystem {
       context.camera.follow = null;
       context.camera.followAim = null;
     }
+    if (context?.camera.ear === ear) context.camera.ear = null;
   }
 
   return {
@@ -507,6 +510,8 @@ export function commanderSystem(): ClientSystem {
       cam.y = zoom.spot.y;
       cam.viewHeight = cam.baseViewHeight = zoom.view;
       cam.height = cam.baseHeight = heightFor(zoom.view, ctx.settings.cameraHeight / CAMERA_HEIGHT);
+      // The ear is the view's: the fight it shows is heard, however wide (zoom.ts `earOver`).
+      cam.ear = earOver(zoom.spot, zoom.view, zoom.least, ear);
       lod = lodOf(zoom.view);
       squads = squadsOf(st.units);
       if (!dragging && !dragWorld && pointer.inside && !placing) {

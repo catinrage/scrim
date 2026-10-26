@@ -73,6 +73,23 @@ function atSoldier(w: CueWorld, id: number, out: Cue[], name: CueName, fields: P
   if (p) out.push(cue(name, p.x, p.y, { local: id === w.localId, ...fields }));
 }
 
+/**
+ * Whose hands a shot, a round or a blow is heard from: a base-war unit's gun (`mountId` or `byId`, sim/units/) is its
+ * own shooter — where it stands, its muzzle, never the local player's — though the player whose building sent it is
+ * the one credited (`soldierId`, `attackerId`).
+ */
+const shooterOf = (w: CueWorld, soldierId: number, by: number | undefined): number => (by !== undefined && by >= 0 && w.byUnit?.(by) ? by : soldierId);
+
+/** Where `id` is heard from: a soldier, or a base-war unit (a gun with no hands: its reload, its empty click). */
+const handsAt = (w: CueWorld, id: number): Point | null => w.soldierAt(id) ?? w.unitAt?.(id) ?? null;
+
+/** `atSoldier` for what a pair of hands does with a gun: a base-war unit's (`mountId`) where the unit stands. */
+function atHands(w: CueWorld, soldierId: number, mountId: number | undefined, out: Cue[], name: CueName, fields: Partial<Cue>): void {
+  const by = shooterOf(w, soldierId, mountId);
+  const p = handsAt(w, by);
+  if (p) out.push(cue(name, p.x, p.y, { local: by === w.localId, ...fields }));
+}
+
 const silent = (): void => {};
 
 /** How far outside a door's tile its sounds are placed (m). */
@@ -185,11 +202,11 @@ const HANDLERS: Handlers = {
   charge(e, w, out) {
     // The hammer coming back as a charge starts (the look's charge sound; it goes off as the charge fills).
     const sound = lookOf(e.item)?.sound.charge;
-    if (e.stage === "start" && sound) atSoldier(w, e.soldierId, out, "charge", { weapon: e.item, variant: sound });
+    if (e.stage === "start" && sound) atHands(w, e.soldierId, e.mountId, out, "charge", { weapon: e.item, variant: sound });
   },
   overheat(e, w, out) {
     // Its look's: the steam's hiss as it locks, the relay's click as it frees.
-    if (lookOf(e.item)?.sound.overheat) atSoldier(w, e.soldierId, out, "overheat", { weapon: e.item, variant: e.locked ? "lock" : "free" });
+    if (lookOf(e.item)?.sound.overheat) atHands(w, e.soldierId, e.mountId, out, "overheat", { weapon: e.item, variant: e.locked ? "lock" : "free" });
   },
   busy(e, w, out) {
     if (e.state !== "start") return;
@@ -251,7 +268,7 @@ const HANDLERS: Handlers = {
   launch(e, w, out) {
     const sound = lookOf(e.item)?.sound.launch;
     if (!sound) return;
-    const local = e.soldierId === w.localId;
+    const local = shooterOf(w, e.soldierId, e.mountId) === w.localId;
     // A mortar's clank and thoomp (its look's launch sound: audio/synth-mortar.ts).
     if (sound === "mortar") {
       out.push(cue("mortar", e.x, e.y, { z: e.z, weapon: e.item, variant: "fire", local, echo: true, source: e.soldierId }));
@@ -447,10 +464,11 @@ const HANDLERS: Handlers = {
     // a stream of fire (a flamethrower) through its own (audio/stream-loops.ts).
     const loops = lookOf(e.weapon)?.sound;
     // A stream's burst catches with a whump on its first pulse.
-    if (loops?.stream && e.burst === 0) out.push(cue("torch", e.x, e.y, { z: e.z, weapon: e.weapon, variant: "start", local: e.soldierId === w.localId, source: e.soldierId }));
+    const by = shooterOf(w, e.soldierId, e.mountId);
+    if (loops?.stream && e.burst === 0) out.push(cue("torch", e.x, e.y, { z: e.z, weapon: e.weapon, variant: "start", local: by === w.localId, source: by }));
     if (loops?.spin || loops?.stream) return;
-    const local = e.soldierId === w.localId;
-    out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: e.soldierId, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
+    const local = by === w.localId;
+    out.push(cue("shot", e.x, e.y, { z: e.z, weapon: e.weapon, local, echo: true, source: by, ...(e.mode !== undefined ? { mode: e.mode } : {}) }));
     // Its look: the pump or bolt it works after the shot, and when its casing lands (as slow or as quick as the gun
     // cycles: client/looks/cycle.ts).
     const look = lookOf(e.weapon);
@@ -470,8 +488,9 @@ const HANDLERS: Handlers = {
     const floor = e.nz > 0.7;
     // Twelve pellets land at once: each is quieter.
     const pellet = firesPellets(e.weapon);
-    const local = e.soldierId === w.localId;
-    const delay = flight(w, e.soldierId, e.weapon, e.x, e.y);
+    const by = shooterOf(w, e.soldierId, e.mountId);
+    const local = by === w.localId;
+    const delay = flight(w, by, e.weapon, e.x, e.y);
     out.push(cue("impact", e.x, e.y, { z: e.z, surface: e.surface, weapon: e.weapon, variant: floor ? "floor" : "wall", gain: pellet ? 0.6 : 1, local, delay }));
     // A round may whine off a wall it only glanced; a blade never does.
     if (e.ricochet && !floor && strikeOf(e.weapon) === "round" && w.random() < RICOCHET_CHANCE) {
@@ -481,13 +500,15 @@ const HANDLERS: Handlers = {
   hit(e, w, out) {
     // A running saw in a body is its engine's chatter (audio/engine-loops.ts) — and, for its sawyer, the kill's tick.
     if (strikesOnAndOn(e.source)) {
-      if (e.attackerId === w.localId && e.hpLeft <= 0) out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: "kill", amount: e.damage }));
+      if (shooterOf(w, e.attackerId, e.byId) === w.localId && e.hpLeft <= 0) out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: "kill", amount: e.damage }));
       return;
     }
     // A round or a blade slaps a body (its fire style); a blast and the world have sounds of their own.
     const weapon = strikeOf(e.source) !== "none" ? e.source : null;
-    // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too).
-    const delay = flight(w, e.attackerId, e.source, e.x, e.y);
+    // The blow lands when its tracer does: the wet hit and the hit marker's tick (the marker waits too). A unit's
+    // blow (base war) is its own: from its muzzle, and no tick in its owner's ears — the fight is heard, not scored.
+    const by = shooterOf(w, e.attackerId, e.byId);
+    const delay = flight(w, by, e.source, e.x, e.y);
     // A round through the body's centre (the hit's zone, sim/damage/profiles.ts) lands solid: a deeper slap, its own tick.
     const solid = e.zone === "centre";
     if (weapon && e.targetKind === "drone") {
@@ -499,7 +520,7 @@ const HANDLERS: Handlers = {
       const variant = solid ? "solid" : e.armoured && strikeOf(weapon) === "blunt" ? "armour" : "";
       out.push(cue(name, e.x, e.y, { z: e.z, weapon, amount: e.damage, gain: firesPellets(e.source) ? 0.55 : 1, delay, ...(variant ? { variant } : {}) }));
     }
-    if (e.attackerId === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
+    if (by === w.localId && !(e.targetKind === "soldier" && e.targetId === w.localId)) {
       out.push(cue("hitMarker", e.x, e.y, { positional: false, local: true, variant: e.hpLeft <= 0 ? "kill" : solid ? "solid" : "hit", amount: e.damage, delay }));
     }
     // An enemy's round hurts when it lands, with the damage flash and the health drop.
@@ -530,11 +551,12 @@ const HANDLERS: Handlers = {
     out.push(cue("whizz", e.x, e.y, { positional: false, local: true, pan: side * 0.7, gain: clamp(1.15 - e.distance, 0.35, 1), amount: e.distance, delay }));
   },
   dryfire(e, w, out) {
-    atSoldier(w, e.soldierId, out, "dryfire", { weapon: e.weapon });
+    atHands(w, e.soldierId, e.mountId, out, "dryfire", { weapon: e.weapon });
   },
   reload(e, w, out) {
-    const p = w.soldierAt(e.soldierId);
-    if (p) reloadCues(e.weapon, e.stage, p, e.soldierId === w.localId, w, out, e.soldierId);
+    const by = shooterOf(w, e.soldierId, e.mountId);
+    const p = handsAt(w, by);
+    if (p) reloadCues(e.weapon, e.stage, p, by === w.localId, w, out, by);
   },
   switch(e, w, out) {
     atSoldier(w, e.soldierId, out, "draw", { weapon: e.to });
@@ -679,7 +701,7 @@ const HANDLERS: Handlers = {
   },
   // appended (an en-bloc clip, sim/items/clip.ts) — the empty clip's ping as it flies out, or a part-spent one's clack.
   clip(e, w, out) {
-    atSoldier(w, e.soldierId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
+    atHands(w, e.soldierId, e.mountId, out, "clip", { z: 1.3, weapon: e.weapon, variant: e.rounds > 0 ? "rounds" : "" });
   },
   // appended (Nightfall, sim/nightfall/): its stings, and a body standing up Hollow (audio/cues-nightfall.ts).
   nightfall: nightfallCues,
@@ -702,7 +724,7 @@ const HANDLERS: Handlers = {
   scriptSay: silent,
   // appended (the base-war mode's units, sim/units/): a unit down falls as a body does, once its killing tracer lands.
   unitDown(e, w, out) {
-    out.push(cue("death", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: FALL_TIME + flight(w, e.killerId, e.source, e.x, e.y) }));
+    out.push(cue("death", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: FALL_TIME + flight(w, shooterOf(w, e.killerId, e.byId), e.source, e.x, e.y) }));
   },
 };
 

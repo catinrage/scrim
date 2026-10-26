@@ -171,7 +171,7 @@ export const EVENT_RULES: Rules = {
     at: (e, o) => put(o, e.x, e.y, e.z),
     sound: 40,
     // (How hard it landed and whether it landed solid are in its sound: the ear's to know.)
-    hush: { targetId: NOBODY, attackerId: NOBODY, armourDamage: 0, hpLeft: 0, headshot: false, distance: undefined, punch: undefined },
+    hush: { targetId: NOBODY, attackerId: NOBODY, armourDamage: 0, hpLeft: 0, headshot: false, distance: undefined, punch: undefined, byId: undefined },
   },
   // Who does not see it is told of it all the same (`kill`: sim/interest/events-for.ts).
   // (Something summoned falls apart louder than a body drops: its item's own sound.)
