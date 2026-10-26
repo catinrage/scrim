@@ -9,36 +9,7 @@ import { BUILDINGS } from "../../sim/content";
 import type { BuildingDef } from "../../sim/build/types";
 import { buildMenu, spawnerWork, type CmdBuilding, type CmdLane, type CmdOrder, type CmdPad, type CmdRoute, type CmdSide, type CmdState, type CmdUnit, type CmdZone, type CommanderPort, type Stance, type UnitRole } from "./port";
 import { alongPath, nearestShare } from "./squads";
-
-interface Spawner {
-  readonly id: string;
-  readonly name: string;
-  readonly blurb: string;
-  readonly price: number;
-  readonly role: UnitRole;
-  readonly item: string;
-  readonly every: number;
-  readonly squad: number;
-}
-
-/** The design's first roster (tier 1), as the demo's defs. */
-const ROSTER: readonly Spawner[] = [
-  { id: "demo-barracks", name: "Barracks", blurb: "Riflemen · AK-47 and M4", price: 300, role: "infantry", item: "ak47", every: 9, squad: 5 },
-  { id: "demo-rocket-range", name: "Rocket Range", blurb: "Rocket troops · RPG-7", price: 450, role: "infantry", item: "rpg7", every: 13, squad: 3 },
-  { id: "demo-sniper-lodge", name: "Sniper Lodge", blurb: "Snipers · SSG 08", price: 400, role: "infantry", item: "ssg08", every: 14, squad: 2 },
-  { id: "demo-field-hospital", name: "Field Hospital", blurb: "Medics · heal nearby squads", price: 350, role: "support", item: "sidearm", every: 15, squad: 2 },
-  { id: "demo-motor-pool", name: "Motor Pool", blurb: "Pickups with a gunner", price: 700, role: "vehicle", item: "m249", every: 20, squad: 1 },
-  { id: "demo-airfield", name: "Airfield", blurb: "Recon drones · mark targets", price: 900, role: "air", item: "scout-drone", every: 18, squad: 2 },
-];
-
-const BRANCH_NAMES: Readonly<Record<string, readonly [string, string]>> = {
-  "demo-barracks": ["Assault squad", "Marksmen"],
-  "demo-rocket-range": ["Tank hunters", "Grenadiers"],
-  "demo-sniper-lodge": ["AWP snipers", "Spotters"],
-  "demo-field-hospital": ["Combat medics", "Field engineers"],
-  "demo-motor-pool": ["Humvees", "Troop trucks"],
-  "demo-airfield": ["HE drones", "Interceptors"],
-};
+import { DEMO_BRANCHES as BRANCH_NAMES, DEMO_ROSTER as ROSTER, type DemoSpawner as Spawner } from "../looks/commander-demo";
 
 /** The demo's defs: a spawner per roster line, its two branches a tier up, built as BuildingDefs over a real one's body. */
 function demoDefs(): Map<string, BuildingDef> {
@@ -154,7 +125,8 @@ export function demoPort(w: number, h: number, mapRoutes: readonly CmdRoute[] = 
       b.left -= dt;
       if (b.left <= 0) {
         b.left += rosterOf(b.def).every;
-        if (units.filter((u) => u.team === b.team).length < 200) spawn(b);
+        const side = b.team;
+        if (units.filter((u) => u.team === side).length < 200) spawn(b);
       }
     }
     for (const u of units) {
@@ -163,8 +135,9 @@ export function demoPort(w: number, h: number, mapRoutes: readonly CmdRoute[] = 
       // The nearest enemy in reach: it stops and fights; otherwise it walks its lane to the rally (hold) or on (attack).
       let foe: DemoUnit | null = null;
       let best = u.role === "air" ? 16 : 13;
+      const own = u.team;
       for (const v of units) {
-        if (v.team === u.team || v.hp <= 0) continue;
+        if (v.team === own || v.hp <= 0) continue;
         const d = Math.hypot(v.x - u.x, v.y - u.y);
         if (d < best) {
           best = d;
@@ -187,10 +160,10 @@ export function demoPort(w: number, h: number, mapRoutes: readonly CmdRoute[] = 
       if (Math.abs(goal - u.share) > speed * dt) u.share += Math.sign(goal - u.share) * speed * dt;
       alongPath(path, u.share, at);
       // In its squad's loose block round the lane's line.
-      const side = (u.slot % 3) - 1;
+      const across = (u.slot % 3) - 1;
       const back = Math.floor(u.slot / 3);
-      const tx = at.x - Math.sin(at.angle) * side * 1.6 - Math.cos(at.angle) * back * 1.5;
-      const ty = at.y + Math.cos(at.angle) * side * 1.6 - Math.sin(at.angle) * back * 1.5;
+      const tx = at.x - Math.sin(at.angle) * across * 1.6 - Math.cos(at.angle) * back * 1.5;
+      const ty = at.y + Math.cos(at.angle) * across * 1.6 - Math.sin(at.angle) * back * 1.5;
       const k = Math.min(1, dt * 3);
       const mx = (tx - u.x) * k;
       const my = (ty - u.y) * k;
