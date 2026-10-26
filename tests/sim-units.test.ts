@@ -166,6 +166,18 @@ describe("squads", () => {
     for (const u of units(s)) expect(u.x).toBeGreaterThan(60);
   });
 
+  test("a unit with nothing to shoot faces the way it walks, its gun too, whichever way it came out facing", () => {
+    const s = sim();
+    spawnLane(s, { team: 0, index: 0, path: [{ x: 70, y: 6 }, { x: 6, y: 6 }], routes: false });
+    // Sent out facing east, it walks west.
+    spawnSquad(s, { unit: "rifleman", team: 0, owner: -1, x: 70, y: 6, angle: 0, lane: 0, count: 1 });
+    runTicks(s, 64 * 3);
+    const u = units(s)[0]!;
+    expect(u.vx).toBeLessThan(0);
+    expect(Math.cos(u.angle)).toBeLessThan(-0.8);
+    expect(Math.cos(u.mounts[0]!.yaw)).toBeLessThan(-0.8);
+  });
+
   test("a stance: Hold stands at the rally point, Fall back walks home", () => {
     const s = sim();
     spawnLane(s, { team: 0, index: 1, path: [{ x: 4, y: 6 }, { x: 40, y: 6 }, { x: 76, y: 6 }], rally: 0.5, stance: STANCE.Hold });
