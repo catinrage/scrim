@@ -131,7 +131,8 @@ export class PostFx {
         post.damageDir = a.angle;
       }
     }
-    if (me) {
+    // (One off the field — a base war commander: sim/basewar/bench.ts — has no body to be hurt: no colour drains.)
+    if (me && me.offField !== true) {
       // Low HP: colour drains below LOW_HP, pulsing with a heartbeat that quickens as it falls.
       const up = vitals.alive(me);
       const hp = up ? vitals.hp(me) : 0;

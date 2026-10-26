@@ -178,4 +178,10 @@ export interface SoldierExtras {
   // appended (CS's `god` under sv_cheats: one player's own god mode — sim/soldier-tools.ts)
   /** Nothing hurts it (its own god mode, the console's `god`); absent: as the match's rules say. A bot's is never set. */
   god?: true;
+  // appended (base war's commanders — sim/basewar/bench.ts)
+  /**
+   * Its body is off the field: its player commands from above, in no body (base war's, but while it possesses a unit).
+   * Down in the state's terms, never back on its own, and drawn nowhere — not as a corpse either. Absent: as anyone.
+   */
+  offField?: true;
 }

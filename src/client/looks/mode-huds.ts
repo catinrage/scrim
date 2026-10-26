@@ -379,7 +379,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   // appended (Base war, sim/teams/mode-basewar.ts): two bases on Old Town, spawners that send squads down three lanes,
   // an HQ behind a shield. Its instruments are the commander view's (client/commander/), not a bar of its own.
   basewar: {
-    id: "basewar", bots: [0, 1], map: "old-town", model: () => null,
+    id: "basewar", bots: [0, 0], map: "old-town", model: () => null,
     menu: {
       title: "Base War",
       blurb: "Build spawners, send squads down three lanes, take the pads and break the enemy HQ's shield.",

@@ -196,7 +196,8 @@ export function spectateSystem(): ClientSystem {
       const who = watcherOf(ctx);
       const me = who?.me;
       model = null;
-      if (!dw || ctx.watch || ctx.backdrop || !who || !me || me.alive) {
+      // (One off the field — a base war commander: sim/basewar/bench.ts — is not dead: it watches from its own view.)
+      if (!dw || ctx.watch || ctx.backdrop || !who || !me || me.alive || me.offField === true) {
         mates.length = 0;
         dw?.reset();
         dw?.tell(ctx);

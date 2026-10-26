@@ -167,6 +167,8 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.vy = 0;
   s.aim = spawn.angle;
   s.alive = true;
+  // On the field (a base war commander's body is not: sim/basewar/bench.ts).
+  delete s.offField;
   s.hp = hpMax(s);
   s.armour = armour ? 100 : 0;
   s.helmet = false;
