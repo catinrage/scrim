@@ -186,10 +186,10 @@ const num = (v: unknown, or = 0): number => (typeof v === "number" && Number.isF
 const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
 
 /** A def's spawner work (the mode's `{ kind: "spawner", unit, every, tier, branches }`), or null. */
-export function spawnerWork(def: BuildingDef): { readonly unit: string; readonly every: number; readonly tier: number; readonly branches: readonly string[] } | null {
+export function spawnerWork(def: BuildingDef): { readonly unit: string; readonly every: number; readonly tier: number; readonly age: number; readonly branches: readonly string[] } | null {
   for (const w of def.works) {
     const o = w as unknown as Json;
-    if (o.kind === BASEWAR.spawner) return { unit: String(o.unit ?? ""), every: num(o.every, 1), tier: num(o.tier, 1), branches: Array.isArray(o.branches) ? (o.branches as string[]) : [] };
+    if (o.kind === BASEWAR.spawner) return { unit: String(o.unit ?? ""), every: num(o.every, 1), tier: num(o.tier, 1), age: num(o.age, num(o.tier, 1)), branches: Array.isArray(o.branches) ? (o.branches as string[]) : [] };
   }
   return null;
 }
@@ -301,13 +301,18 @@ export function livePort(sim: SimView, me: () => number, dispatch: Dispatch, uni
         }
       }
       const marks = mapMarks(sim.map.data as unknown as Parameters<typeof mapMarks>[0]);
-      const padState = Array.isArray(ms.pads) ? (ms.pads as unknown[]) : [];
-      const pads = marks.pads.map((p, i) => ({ ...p, team: num(obj(padState[i]).team, -1) }));
+      // (The mode's pads, whose they are, when it keeps them; else the map's, nobody's.)
+      const padState = Array.isArray(ms.pads) ? (ms.pads as unknown[]).map(obj) : [];
+      const pads: CmdPad[] =
+        padState.length > 0
+          ? padState.map((p) => ({ lane: num(p.lane), order: num(p.order), x: num(p.x), y: num(p.y), radius: marks.pads.find((m) => Math.hypot(m.x - num(p.x), m.y - num(p.y)) < 1)?.radius ?? 4, team: num(p.team, -1) }))
+          : marks.pads.map((p) => ({ ...p, team: -1 }));
       menu ??= buildMenu(menuDefs());
       return {
         side,
         me: id,
-        wallet: num(obj(ms.wallet)[String(id)]),
+        // (A player's money is its soldier's: the mode's economy pays and charges it.)
+        wallet: num((own as unknown as Json | undefined)?.money, num(obj(ms.wallet)[String(id)])),
         sides,
         cap: num(ms.cap, 200),
         winner: num(ms.winner, -1),

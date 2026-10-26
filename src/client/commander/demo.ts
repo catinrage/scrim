@@ -68,7 +68,8 @@ export interface DemoPort extends CommanderPort {
 export function demoPort(w: number, h: number, marks: Marks | null = null, seed = 7): DemoPort {
   const mapRoutes: readonly CmdRoute[] = marks?.routes ?? [];
   const defs = demoDefs();
-  const menu = buildMenu([...ROSTER.map((r) => defs.get(r.id)!), ...BUILDINGS.all]);
+  // (Its own spawners, and the real list's turrets: the real spawners are base war's, not the stand-in's.)
+  const menu = buildMenu([...ROSTER.map((r) => defs.get(r.id)!), ...BUILDINGS.all.filter((d) => !spawnerWork(d))]);
   let rng = seed >>> 0 || 1;
   const rand = (): number => ((rng = (rng * 1664525 + 1013904223) >>> 0) / 4294967296);
   let nextId = 1;

@@ -30,6 +30,8 @@ export interface BuildCard {
   readonly afford: boolean;
   /** "spawner" (it sends units) or "turret". */
   readonly kind: "spawner" | "turret";
+  /** The age it waits on, when the side is not there yet (0: none). */
+  readonly needsAge: number;
 }
 
 export interface BranchCard {
@@ -80,6 +82,7 @@ export function hudModel(st: CmdState, pickedId: number | null, find: (id: strin
     price: def.price,
     afford: st.wallet >= def.price,
     kind: spawnerWork(def) ? "spawner" : "turret",
+    needsAge: (spawnerWork(def)?.age ?? 1) > (side?.age ?? 1) ? spawnerWork(def)!.age : 0,
   }));
   const lanes = st.lanes.filter((l) => l.team === st.side).sort((a, b) => a.index - b.index).map((l) => ({ index: l.index, name: LANE_NAMES[l.index] ?? `Lane ${l.index + 1}`, stance: l.stance }));
   const b = pickedId === null ? undefined : st.buildings.find((x) => x.id === pickedId);
@@ -92,8 +95,8 @@ export function hudModel(st: CmdState, pickedId: number | null, find: (id: strin
     for (const [index, id] of (work?.branches ?? []).entries()) {
       const def = find(id);
       if (!def) continue;
-      const tier = spawnerWork(def)?.tier ?? (work?.tier ?? 1) + 1;
-      branches.push({ def, index, price: def.price, afford: st.wallet >= def.price, needsAge: tier > age ? tier : 0 });
+      const needs = spawnerWork(def)?.age ?? (work?.tier ?? 1) + 1;
+      branches.push({ def, index, price: def.price, afford: st.wallet >= def.price, needsAge: needs > age ? needs : 0 });
     }
     const s = st.sides[b.team];
     picked = {

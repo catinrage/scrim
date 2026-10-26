@@ -222,6 +222,12 @@
   color: var(--k-alarm);
 }
 
+.cmd-build.is-locked .cmd-build-price {
+  color: var(--k-bone-dim);
+}
+
+.cmd-build.is-locked .cmd-glyph,
+.cmd-build.is-locked .cmd-build-name,
 .cmd-build.is-short .cmd-glyph,
 .cmd-build.is-short .cmd-build-name {
   opacity: 0.45;
