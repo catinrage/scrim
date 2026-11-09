@@ -4,7 +4,7 @@ import type {GameMap} from '../sim/game-map';
 import {drawPlan} from './radar-map';
 import {el} from './dom';
 const orderName=(s:string)=>({follow:'Following',regroup:'Regrouping',hold:'Holding',defend:'Defending'}[s]??s);
-const ammo=(i:ScreenSquadItem)=>i.mag||i.reserve?`${i.mag} / ${i.reserve}`:i.count>1?`×${i.count}`:'';
+const ammo=(i:ScreenSquadItem)=>i.mag||i.reserve?`${Math.ceil(i.mag)} / ${Math.ceil(i.reserve)}`:i.count>1?`×${i.count}`:'';
 export class ScriptSquad{
  readonly root=el('section','sg-squad');
  private readonly roster=el('nav','sg-squad-roster');private readonly stats=el('p','sg-squad-stats');

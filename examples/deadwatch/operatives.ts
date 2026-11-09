@@ -4,7 +4,7 @@ import {items,player,players,store,tick,world,type Player,type ScreenSquad,type 
 import {living,member,notify,type Run,type Survivor,type Operative} from './run-state';
 export const OPERATIVE_COST=10000,OPERATIVE_LIMIT=5;
 const names=['Rook','Vega','Flint','Echo','Sable','Kestrel','Mako','Warden'];
-const carried=(p:Player):ScreenSquadItem[]=>p.items().map(i=>({...i,name:String(items.def(i.item)?.name??i.item)}));
+const carried=(p:Player):ScreenSquadItem[]=>p.items().map(i=>({...i,mag:Math.ceil(i.mag),reserve:Math.ceil(i.reserve),name:String(items.def(i.item)?.name??i.item)}));
 const alive=(r:Run)=>(r.operatives??[]).filter(o=>player(o.id)?.alive);
 export const operativePlayers=(r:Run):Player[]=>alive(r).map(o=>player(o.id)!);
 export function rallyOperatives(r:Run):void{for(const p of operativePlayers(r)){p.heal(p.hpMax);for(const status of ['bleeding','burning','gassed'])p.clearStatus(status);}}

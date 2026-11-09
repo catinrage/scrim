@@ -73,3 +73,21 @@ test('recruiting is unavailable mid-wave and malformed squad widgets fail closed
  const view=screenFor(h.sim.state,state(h).owner)!;expect(view.squad!.hireLocked).toBe('Recruit between waves');expect(parseScreen({...view,squad:{...view.squad,used:6}})).toBeNull();
  expect(parseScreen({...view,squad:{...view.squad,command:'!deadwatch; quit'}})).toBeNull();clean(h);
 });
+test('toggling thermal goggles with N keeps the Deadwatch screen valid while the battery drains',async()=>{
+ const h=await make(),id=state(h).owner;state(h).cleared=4;member(h).balance=2000;
+ command(h,'buy','thermal');command(h,'ready');run(h.sim,1);
+ const initial=screenFor(h.sim.state,id)!;expect(initial.cue?.id).toBe('survival-wave');
+ h.sim.step(new Map([[id,{moveX:0,moveY:0,aimAngle:0,aimDist:1,buttons:0,slot:0,equip:1}]]));
+ for(let i=0;i<64;i++){
+  run(h.sim,1);
+  const view=screenFor(h.sim.state,id);
+  expect(view).not.toBeNull();
+  expect(view!.notice?.serial).toBe(initial.notice?.serial);
+  expect(view!.cue?.serial).toBe(initial.cue?.serial);
+ }
+ expect(h.sim.soldier(id)!.items.find(i=>i.def==='thermal')?.on).toBe(true);
+ expect(Number.isInteger(h.sim.soldier(id)!.items.find(i=>i.def==='thermal')!.mag)).toBe(false);
+ const rawView=screenFor(h.sim.state,id)!;
+ expect(parseScreen({...rawView,squad:{...rawView.squad!,inventory:rawView.squad!.inventory.map(i=>i.item==='thermal'?{...i,mag:119.75}:i)}})).not.toBeNull();
+ clean(h);
+});
