@@ -127,7 +127,9 @@ export class Unpacker {
         return { a: this.places(depth) };
       case T.PlacesLength: {
         const a = this.places(depth);
-        return { a, n: r.varuint() };
+        const n = r.varuint();
+        if (n > PLACE_MOST) throw new WireFault("a length no list has");
+        return { a, n };
       }
       case T.ById:
       case T.ByUid: {

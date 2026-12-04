@@ -194,7 +194,8 @@ export class People {
    * who it is. A side that is not given: it waits on, told why and how the sides stand. Nothing is said while one
    * that watches goes on watching as it did. True when there is something to send.
    */
-  admit(seat: Seat, side: unknown, watch: boolean): boolean {
+  admit(seat: Seat, side: unknown, watch: boolean, now?: number): boolean {
+    if (seat.waiting && !seat.operator && now !== undefined && !seat.asks.take(now)) return false;
     const wasWaiting = seat.waiting;
     const got: Seated = this.o.seated ? this.o.seated(seat, this.sim, side, watch) : watch ? { watches: typeof side === "number" ? side : -1 } : seat.soldier;
     const changed = this.place(seat, got, side, seat.waiting);

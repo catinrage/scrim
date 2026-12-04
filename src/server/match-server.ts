@@ -85,7 +85,7 @@ import { freshSalt } from "../sim/random";
 import type { SimAction } from "../sim/actions";
 import { act, deal, mayAct, placesOf } from "./acting";
 import type { Judging } from "./policy";
-import { isRecord } from "./checks";
+import { ANSWERS_MOST, isRecord } from "./checks";
 import { consoleLine, queue, watchAs } from "./hearing";
 import { consoleChat, relay } from "./chat";
 import type { ServerHooks } from "./hooks";
@@ -459,14 +459,14 @@ export class MatchServer {
   private readonly exists = (id: number): boolean => this.sim.soldier(id) !== undefined;
 
   /**
-   * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — the slowest
-   * round trip of late (server/latency.ts), and the ticks its client draws the world behind the newest state —, the
+   * The oldest picture `seat`'s commands are judged by (ticks: sim/rewind.ts): its link's measured delay — its median
+   * round trip with bounded jitter (server/latency.ts), and the ticks its client draws behind the newest state —, the
    * sim's own cap at most. A client that says its picture was older gains nothing past its own link's delay; one not
    * measured yet is judged at the present. A host with no clock measures nothing: the sim's cap alone.
    */
   private rewindCap(seat: Seat): number {
     if (!this.latency || !this.now) return REWIND_MOST;
-    const ms = seat.echoes.worst(this.now());
+    const ms = seat.echoes.bound(this.now());
     return ms === null ? 0 : Math.min(REWIND_MOST, Math.ceil(ms / TICK_MS) + PICTURE_TICKS);
   }
 
@@ -612,7 +612,7 @@ export class MatchServer {
     const message = taken as ClientMessage;
     if (!isRecord(message) || !this.seats.has(seat) || seat.away) return false;
     // One that waits has one thing to say: that it is ready (to play, or to watch).
-    if (seat.waiting) return message.t === "ready" ? this.people.admit(seat, message.side, message.watch === true) : false;
+    if (seat.waiting) return message.t === "ready" ? this.people.admit(seat, message.side, message.watch === true, this.clockMs) : false;
     // One that watches commands nobody: what it holds of its states is taken, its commands are not (its actions are
     // judged as anyone's: server/policy.ts — a guest's name no soldier of its own).
     if (seat.watcher && message.t === "cmd" && (!Array.isArray(message.commands) || message.commands.length > 0)) {
@@ -626,7 +626,7 @@ export class MatchServer {
       if (reset) this.people.letGo();
       const acted = act(this.sim, this.seats, seat, message, this.judging, this.clockMs);
       if (reset) this.people.rewatch();
-      seat.answers.push(acted.answer);
+      if (acted.now || seat.answers.length < ANSWERS_MOST) seat.answers.push(acted.answer);
       // (Refused, nothing changed: its answer goes to it alone — or, past its budget, with its next state.)
       if (!acted.done && acted.now) seat.owed = true;
       return acted.done;
