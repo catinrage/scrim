@@ -18,9 +18,11 @@ const turn = (): Promise<void> => new Promise<void>((resolve) => setImmediate(re
 /** Wait until `done()` holds (asked every turn of the event loop); throws, saying `what`, after `ms`. */
 export async function until(done: () => boolean, what = "what was waited for", ms = 5000): Promise<void> {
   const t0 = performance.now();
+  let spins = 0;
   while (!done()) {
     if (performance.now() - t0 > ms) throw new Error(`Timed out after ${ms} ms waiting for ${what}`);
-    await turn();
+    if (++spins <= 4) await turn();
+    else await new Promise<void>((resolve) => setTimeout(resolve, 1));
   }
 }
 

@@ -18,12 +18,12 @@ export function installable(dir: string, exeName: string): boolean {
  * Remove an install of the app: the folder, if it holds `exeName`. Whether it did (anything else is left alone). The
  * exe goes last: a removal that fails part-way leaves a folder still known as an install, which the next one finishes.
  */
-export function removeInstall(dir: string, exeName: string): boolean {
+export function removeInstall(dir: string, exeName: string, remove: (path: string) => void = (p) => rmSync(p, { recursive: true, force: true })): boolean {
   if (!existsSync(join(dir, exeName))) return false;
   for (const entry of readdirSync(dir)) {
-    if (entry !== exeName) rmSync(join(dir, entry), { recursive: true, force: true });
+    if (entry !== exeName) remove(join(dir, entry));
   }
-  rmSync(dir, { recursive: true, force: true });
+  remove(dir);
   return true;
 }
 

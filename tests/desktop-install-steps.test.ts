@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installable, refusal, removeInstall, removeShortcuts, shortcutStarts } from "../desktop/install-steps";
@@ -33,16 +33,15 @@ describe("the installer's steps (desktop/install-steps.ts)", () => {
     expect(removeInstall(join(root, "never-there"), "OldApp.exe")).toBe(false);
   });
 
-  // (Root removes what a read-only folder holds, so there is nothing to see as root.)
-  test.skipIf(process.getuid?.() === 0)("a removal that fails part-way leaves the exe, so the next install still knows the folder and finishes it", () => {
+  test("a removal that fails part-way leaves the exe, so the next install still knows the folder and finishes it", () => {
     const dir = folder("half-removed", ["OldApp.exe", "a.dll", "resources/app.asar", "z.pak"]);
-    chmodSync(join(dir, "resources"), 0o500);
-    try {
-      expect(() => removeInstall(dir, "OldApp.exe")).toThrow();
-      expect(existsSync(join(dir, "OldApp.exe"))).toBe(true);
-    } finally {
-      chmodSync(join(dir, "resources"), 0o700);
-    }
+    const blocked = join(dir, "resources");
+    const flaky = (p: string): void => {
+      if (p === blocked) throw new Error("EBUSY: resource busy");
+      rmSync(p, { recursive: true, force: true });
+    };
+    expect(() => removeInstall(dir, "OldApp.exe", flaky)).toThrow("EBUSY");
+    expect(existsSync(join(dir, "OldApp.exe"))).toBe(true);
     expect(removeInstall(dir, "OldApp.exe")).toBe(true);
     expect(existsSync(dir)).toBe(false);
   });
