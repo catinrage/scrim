@@ -59,6 +59,7 @@ pixels of 11 million differ, each by 1/255).
   - E7 synchronous framebuffer checks
   - E11 teardown and scratch growth
   - J5 a pass list with declared inputs and outputs in `src/render/renderer.ts`
+- [ ] **P.5** *(Future / deferred — not in current plan)* **Sliding camera-local decal window (toroidal clipmap):** for big worlds (`768 × 768`+), replace or layer over the downscaled whole-map decal/melt canvas (`fitMapRes`) with a fixed-size high-res (`16 px/m`, e.g. `2048 × 2048` covering 128 × 128 m) camera-centered toroidal texture that scrolls in tile steps, clears newly entered strips, and keeps full Dust-Yard-grade crispness on massive maps at constant ~16 MiB VRAM (see [battle-royale.md](battle-royale.md) §4.1).
 
 ## S — Security *(ongoing)*
 

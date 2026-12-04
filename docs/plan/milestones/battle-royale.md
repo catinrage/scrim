@@ -77,10 +77,17 @@ weather** (time running during a match and weather by region are later ideas); o
 
 ## 4. Constraints found, and how to meet them
 
-1. **Wall-distance texture size.** At 8 texels a tile, 768 tiles → 6144 × 6144 RGBA8 ≈ 150 MB, too big. Options (pick in
-   track W1): a lower resolution for big maps (4 texels → 37 MB; check the look of AO and wall edges), chunked textures
-   resident only near the camera (M16.2's streaming with an LRU), or both. Every level texture must respect
-   `MAX_TEXTURE_SIZE` (8192 is common; check the desktop app's).
+1. **Wall-distance, decal & melt texture sizes.** At 8 texels a tile, 768 tiles → 6144 × 6144 RGBA8 ≈ 150 MB (and
+   whole-map decals + melt at 16 texels a tile reached ~1.84 GiB). **Baseline in place (`fitMapRes`, `src/render/gl.ts`):**
+   all 12 shipped maps keep exact `16 / 16 / 8` texels per tile, while oversized worlds automatically downscale whole-map
+   decals, melt and `wallDist` to fit both the VRAM budget and `GL_MAX_TEXTURE_SIZE` (~40.5 MiB on 768 × 768).
+   **Future idea (deferred — not in the current plan): sliding camera-local decal window (clipmap / toroidal ring buffer).**
+   Keep a fixed high-resolution (e.g. `2048 × 2048` at `16 px/m` = 128 × 128 m around the camera, ~16 MiB) wrap-around
+   decal (and optionally melt) texture that scrolls in tile-aligned steps as the camera moves, clearing newly exposed
+   border strips and re-stamping/aging recent nearby marks from a compact CPU ring of decal events (or keeping distant
+   marks on a coarse low-res world canvas). That would give 768 × 768+ maps the exact same `16 px/m` crispness for blood,
+   scorch, shell casings and craters as Dust Yard without whole-map VRAM scaling.
+   Every level texture must continue to respect `MAX_TEXTURE_SIZE` (8192 is common; check the desktop app's).
 2. **Material slots.** 8 floors and 8 walls free. Proposed new floors: `grass`, `field` (crop rows / ploughed), `forest`
    (leaf litter), `mud`, `shallow` (shallow water), `deep` (deep water), `snow` (later). New walls: `wood` (barns,
    fences, cabins), `brick` (city), `glass`? (windows; shot-through rules later), `tree` (trunks as tall solids). If 16 is
