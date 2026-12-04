@@ -34,7 +34,8 @@ import { ENTITY_VS, type EntityShaderId } from "./glsl/entities";
 import { entityOnScreen } from "./entity-list";
 import { entityPlan, type PlannedProgram } from "./entity-programs";
 import { clearLabel, WeatherFreePrograms, withoutWeather, type WeatherPair } from "./weather-free";
-import { ProgramBuilds, type BuildFailure, type ProgramBuild } from "./program-builds";
+import { ProgramBuilds, type BuildFailure, type BuildSpec, type ProgramBuild } from "./program-builds";
+import { probeHintFor, type ProbeHint } from "./program-probe";
 import { variantOf } from "./shader-features";
 import type { ProgramEnv, ProgramNeed, ProgramRegistry, ProgramWhen, RendererOptions } from "./program-options";
 import { WEATHER_EFFECT } from "./program-options";
@@ -131,6 +132,8 @@ export class RendererPrograms implements ProgramRegistry {
   private readonly onFail: () => void;
   /** Each program's name for the player (ProgramRegistry.request `effect`; its label when it was given none). */
   private readonly effects = new Map<ProgramBuild<Program>, string>();
+  /** Explicit pipeline hints registered per program label (falls back to `probeHintFor(label)`). */
+  private readonly probeHints = new Map<string, ProbeHint>();
   /** The weather-free copies (`pair`): one that failed takes nothing away while its full program draws. */
   private readonly clearCopies = new Set<ProgramBuild<Program>>();
   /**
@@ -327,7 +330,16 @@ export class RendererPrograms implements ProgramRegistry {
     for (const pass of this.entityPrePasses.get("soldier") ?? []) pass.get();
   }
 
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when: ProgramWhen = "boot", need: ProgramNeed = "optional", effect = label): ProgramBuild<Program> {
+  request(
+    label: string,
+    vs: string,
+    fs: string,
+    assign: (p: Program) => void,
+    when: ProgramWhen = "boot",
+    need: ProgramNeed = "optional",
+    effect = label,
+    probe?: ProbeHint,
+  ): ProgramBuild<Program> {
     const build = this.builds.add(
       { label, vs, fs },
       (p) => {
@@ -338,6 +350,7 @@ export class RendererPrograms implements ProgramRegistry {
       need === "required",
     );
     this.effects.set(build, effect);
+    if (probe) this.probeHints.set(label, probe);
     if (when === "boot") this.core.push(build);
     if (this.booted && (!this.upFront || this.staged)) this.builds.prewarmAll();
     return build;
@@ -369,11 +382,11 @@ export class RendererPrograms implements ProgramRegistry {
   }
 
   /** The probe, timed: a program is ready once it has drawn (its first draw may be where the driver compiles it for good). */
-  private probing(probe: (p: Program) => void): (p: Program) => void {
-    return (p) => {
+  private probing(probe: (p: Program, hint?: ProbeHint) => void): (p: Program, spec: BuildSpec) => void {
+    return (p, spec) => {
       const t0 = performance.now();
       try {
-        probe(p);
+        probe(p, this.probeHints.get(spec.label) ?? probeHintFor(spec.label));
       } finally {
         const t1 = performance.now();
         p.timing.probeMs = t1 - t0;

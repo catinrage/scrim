@@ -87,6 +87,10 @@ export class Session implements MatchHost {
   /** Raised at each opening: a curtain that closes for an opening since overtaken does nothing. */
   private opening = 0;
   private booted = false;
+  /** True while the WebGL context is lost and recovering: input is paused while the live match and connection stay up. */
+  private graphicsLost = false;
+  /** True while the player is choosing a side on the team-pick overlay. */
+  private pickingSide = false;
   /** The match's tape kept, the match watched again, a tape of the player's store watched (replays.ts). */
   readonly replays: SessionReplays;
 
@@ -101,6 +105,7 @@ export class Session implements MatchHost {
       first: () => this.first,
       handle: () => this.handle,
       ending: (old) => {
+        this.pickingSide = false;
         this.joiner.unseat();
         this.replays.left(old);
       },
@@ -264,9 +269,26 @@ export class Session implements MatchHost {
     else this.fatal(messageOf(err), err);
   }
 
+  /** True while rendering is paused for a transient WebGL context loss/restore cycle. */
+  get contextLost(): boolean {
+    return this.graphicsLost;
+  }
+
+  /** Pause or resume input across a transient WebGL context loss without tearing down the active match or connection. */
+  setContextLost(lost: boolean): void {
+    if (this.state.screen === "halted" || this.graphicsLost === lost) return;
+    this.graphicsLost = lost;
+    this.o.input.endFrame();
+    this.syncInput();
+  }
+
   /** How far the world being made has come (the curtain prints it while it waits). */
   progress(): LoadProgress {
     return this.worlds.progress();
+  }
+
+  private syncInput(): void {
+    this.o.input.enabled = !this.graphicsLost && !this.pickingSide && inputOf(this.state) !== "none";
   }
 
   // ----------------------------------------------------------------- machine
@@ -275,7 +297,7 @@ export class Session implements MatchHost {
     const step = reduce(this.state, event);
     if (step.state === this.state) return false;
     this.state = step.state;
-    this.o.input.enabled = inputOf(this.state) !== "none";
+    this.syncInput();
     for (const effect of step.effects) this.carryOut(effect);
     return true;
   }
@@ -304,6 +326,7 @@ export class Session implements MatchHost {
 
   /** The server's match is not there: what was being made of it and never showed ends here; the join screen says why, with the ways on. */
   private fail(): void {
+    this.pickingSide = false;
     this.joiner.unseat();
     // The server is changing its map: it is joined again at once, the side the player had kept (a game hosted here too).
     if (this.joiner.failure?.kind === "changing") {
@@ -377,7 +400,8 @@ export class Session implements MatchHost {
   private seat(game: Game): void {
     // While the player is asked nobody is at the controls (the pick has its own devices); seated, they are the match's again.
     this.joiner.seat(game, this.state.menu ? () => this.leave() : null, (on) => {
-      this.o.input.enabled = !on && inputOf(this.state) !== "none";
+      this.pickingSide = on;
+      this.syncInput();
       if (!game.disposed) game.setControlsEnabled(!on && this.state.screen === "playing");
     });
   }
@@ -406,6 +430,8 @@ export class Session implements MatchHost {
   /** The page stops for good, once: the machine halts, the input is off, the error screen gets what it stopped on. */
   private fatal(message: string, cause?: unknown): void {
     if (this.state.screen === "halted") return;
+    this.graphicsLost = false;
+    this.pickingSide = false;
     this.send({ type: "halt" });
     this.o.input.enabled = false;
     this.o.onFatal(message, cause);

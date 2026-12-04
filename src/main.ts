@@ -20,6 +20,7 @@ import { replayFromQuery, replayOptions } from "./client/replay-driver";
 import { pageReplays } from "./client/replays";
 import { replaysDebug } from "./client/replays/debug";
 import { FrameFence } from "./render/frame-fence";
+import { attachContextRecovery, type ContextRecoveryHandle } from "./client/session/context-recovery";
 import { Session } from "./client/session/session";
 import { SettingsHost, storedBindings } from "./client/config/host";
 import { canHost, desktopBridge, DesktopWindow, hostGame, laneSocket, stopHosting } from "./client/desktop-bridge";
@@ -27,7 +28,6 @@ import { browserStorage, SettingsStore } from "./client/config/store";
 import { optionsFromQuery, registerTestDefs } from "./client/url-options";
 import { Renderer } from "./render/renderer";
 import { DEFAULT_MODE } from "./sim/teams/modes";
-import { ContextLostError } from "./render/gl-errors";
 import type { BootReport } from "./client/boot/timeline";
 import { GAME_LOG } from "./client/console";
 import { pageEnv } from "./client/console/page-env";
@@ -64,11 +64,15 @@ declare global {
 
 /** What the page stopped on (the first: the error screen keeps it), null while it runs. */
 let fatalMessage: string | null = null;
+/** Active WebGL context recovery controller, disposed if the page stops fatally. */
+let contextRecovery: ContextRecoveryHandle | null = null;
 
 /** The error screen (ui/fatal-screen.ts), over everything: `message`, and `cause`, the error the page stopped on. */
 function showFatal(message: string, cause?: unknown): void {
   if (fatalMessage !== null) return;
   fatalMessage = message;
+  contextRecovery?.dispose();
+  contextRecovery = null;
   showFatalScreen(document.getElementById("fatal"), fatalView(message, cause));
   document.getElementById("loading")?.setAttribute("hidden", "");
   console.error(message);
@@ -261,6 +265,19 @@ async function boot(): Promise<void> {
       settle();
     },
   });
+  contextRecovery = attachContextRecovery({
+    canvas,
+    renderer: r,
+    session,
+    root: document.body,
+    manual,
+    onRestoredManual: () => {
+      if (!session.started || session.game.disposed) return;
+      while (!r.buildsIdle) r.pump();
+      session.game.render();
+    },
+    log: (msg) => GAME_LOG.warn(msg),
+  });
   // The console (ui/console): the backquote brings it down over whatever the session shows. Made before the first
   // world, so its keys are heard before any screen's.
   const pageConsole = new GameConsole(document.body, {
@@ -303,12 +320,6 @@ async function boot(): Promise<void> {
     registerDebug("replays", replaysDebug(replays.store, session.replays));
   }
   window.addEventListener("resize", () => r.resize());
-  canvas.addEventListener("webglcontextlost", () => {
-    // No restore path (the renderer's programs and targets would all need rebuilding): the game stops for good, on
-    // the error screen's "The graphics context was lost". (No preventDefault: the browser is not asked to restore the
-    // context. The frame under way may have seen the loss first — Renderer.pump — and stopped the game already.)
-    session.haltOn(new ContextLostError());
-  });
   canvas.focus({ preventScroll: true });
 }
 

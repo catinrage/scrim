@@ -14,17 +14,17 @@
  * Stamps on wall faces (DecalStamp.face) go to the face atlas instead
  * (render/face-decals.ts), which the scene reads where it shades a face.
  */
-import { Program, RenderTarget, type GL } from "./gl";
+import { fitMapRes, maxTextureSize, Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
 import type { LevelTextures } from "./level-textures";
 import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
-import { DECAL_KIND, DECAL_RES } from "./decal-layout";
+import { DECAL_KIND, DECAL_MAX_SIDE, DECAL_MAX_TEXELS, DECAL_RES } from "./decal-layout";
 import { TEX_UNIT } from "./glsl/common";
 import { DECAL_FS, DECAL_VS } from "./glsl/decals";
 import { FaceDecals } from "./face-decals";
 
-export { DECAL_KIND, DECAL_RES } from "./decal-layout";
+export { DECAL_KIND, DECAL_MAX_SIDE, DECAL_MAX_TEXELS, DECAL_RES } from "./decal-layout";
 
 /**
  * Floats per packed stamp: x, y, drawn radius, rot · rgb, alpha · kind, seed, radius, surface height (−1: any) ·
@@ -34,15 +34,20 @@ export const STAMP_FLOATS = 16;
 /** Stamps drawn per frame at most (the effects system queues the rest). */
 export const MAX_STAMPS = 2048;
 
-/** How far past its radius a stamp's quad reaches (satellite droplets), and the least it covers (m). */
+/** How far past its radius a stamp's quad reaches (satellite droplets). */
 const DRAW_SCALE = 1.3;
-const MIN_DRAW = 1.5 / DECAL_RES;
 
 /**
  * Pack stamps for the instanced draw (pure: no GL). Control stamps are
  * skipped; returns how many were written (at most `out.length / STAMP_FLOATS`).
  */
-export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, include: (s: DecalStamp) => boolean = () => true): number {
+export function packStamps(
+  stamps: readonly DecalStamp[],
+  out: Float32Array,
+  include: (s: DecalStamp) => boolean = () => true,
+  res = DECAL_RES,
+): number {
+  const minDraw = 1.5 / Math.max(1, res);
   const max = Math.floor(out.length / STAMP_FLOATS);
   let n = 0;
   for (const s of stamps) {
@@ -52,7 +57,7 @@ export function packStamps(stamps: readonly DecalStamp[], out: Float32Array, inc
     const o = n++ * STAMP_FLOATS;
     out[o] = s.x;
     out[o + 1] = s.y;
-    out[o + 2] = Math.max(s.radius * DRAW_SCALE, s.radius + MIN_DRAW);
+    out[o + 2] = Math.max(s.radius * DRAW_SCALE, s.radius + minDraw);
     out[o + 3] = s.rot;
     out[o + 4] = s.color[0];
     out[o + 5] = s.color[1];
@@ -83,6 +88,8 @@ export class DecalMap {
   readonly faces: FaceDecals;
   mapW = 1;
   mapH = 1;
+  /** Effective texels per tile (DECAL_RES on normal maps; scaled down on huge worlds to fit VRAM and GL_MAX_TEXTURE_SIZE). */
+  res = DECAL_RES;
   /** Stamps drawn so far (debug). */
   stamped = 0;
 
@@ -96,15 +103,19 @@ export class DecalMap {
     this.vao = this.createVao();
     this.faces = new FaceDecals(gl, programs);
     this.clear();
-    this.build = programs.request("decals", DECAL_VS, DECAL_FS, () => {}, "boot", "optional", "marks on the ground");
+    this.build = programs.request("decals", DECAL_VS, DECAL_FS, (p) => p.use().f("uTexel", 1 / this.res), "boot", "optional", "marks on the ground");
   }
 
-  /** Size the map for a level (clears it). */
+  /** Size the map for a level (clears it), enforcing GL_MAX_TEXTURE_SIZE and the VRAM budget. */
   resize(mapW: number, mapH: number): void {
     this.mapW = mapW;
     this.mapH = mapH;
-    this.target.resize(mapW * DECAL_RES, mapH * DECAL_RES);
-    this.permanent.resize(mapW * DECAL_RES, mapH * DECAL_RES);
+    const maxSide = Math.min(maxTextureSize(this.gl), DECAL_MAX_SIDE);
+    this.res = fitMapRes(mapW, mapH, DECAL_RES, maxSide, DECAL_MAX_TEXELS);
+    const w = Math.min(maxSide, Math.max(1, Math.round(mapW * this.res)));
+    const h = Math.min(maxSide, Math.max(1, Math.round(mapH * this.res)));
+    this.target.resize(w, h);
+    this.permanent.resize(w, h);
     this.faces.resize(mapW, mapH);
     this.clear();
   }
@@ -147,7 +158,7 @@ export class DecalMap {
     gl.bindTexture(gl.TEXTURE_2D, level.tiles);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    program.use();
+    program.use().f("uTexel", 1 / this.res);
     gl.bindVertexArray(this.vao);
     const marks = this.upload(stamps, isMark);
     if (marks > 0) this.draw(this.permanent, marks);
@@ -170,7 +181,7 @@ export class DecalMap {
 
   private upload(stamps: readonly DecalStamp[], include: (s: DecalStamp) => boolean): number {
     const { gl } = this;
-    const n = packStamps(stamps, this.packed, include);
+    const n = packStamps(stamps, this.packed, include, this.res);
     if (n > 0) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, this.packed.subarray(0, n * STAMP_FLOATS), gl.DYNAMIC_DRAW);

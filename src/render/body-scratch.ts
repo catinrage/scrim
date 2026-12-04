@@ -6,7 +6,7 @@
  * only its body's own pixels into it: `begin` shifts the viewport so the body's box starts at the scratch's origin).
  */
 import type { CameraView, EntityDraw } from "./frame";
-import type { GL, Program, RenderTarget } from "./gl";
+import { maxTextureSize, type GL, type Program, type RenderTarget } from "./gl";
 import { TEX_UNIT } from "./glsl/common";
 import type { ProgramBuild } from "./program-builds";
 
@@ -21,6 +21,13 @@ export interface PixelBox {
 /** Room round a body's projected quad (pixels): the rasteriser's rounding never reaches outside it. */
 const MARGIN = 2;
 const LAYERS = 4;
+/** Smallest side (pixels) allocated for the body scratch texture arrays. */
+export const SCRATCH_MIN = 64;
+/** Consecutive frames at <= SCRATCH_SHRINK_RATIO of allocated area before shrinking back down. */
+export const SCRATCH_SHRINK_FRAMES = 300;
+export const SCRATCH_SHRINK_RATIO = 0.25;
+
+const nextPow2 = (v: number): number => Math.max(SCRATCH_MIN, 1 << Math.ceil(Math.log2(Math.max(1, v))));
 
 /**
  * The pixels entity `e`'s quad covers in a target of w × h pixels (the entity vertex shader's projection:
@@ -65,8 +72,18 @@ export class BodyScratch {
   private readonly fbos: WebGLFramebuffer[] = [];
   private width = 0;
   private height = 0;
+  private framePeakW = 0;
+  private framePeakH = 0;
+  private smallFrames = 0;
+  private windowPeakW = 0;
+  private windowPeakH = 0;
 
   constructor(private readonly gl: GL) {}
+
+  /** Current allocated scratch dimensions (0 × 0 until first draw). */
+  get size(): { readonly width: number; readonly height: number } {
+    return { width: this.width, height: this.height };
+  }
 
   /** Scratch `k` (0 or 1): its texture array (four layers). */
   texture(k: number): WebGLTexture {
@@ -79,11 +96,13 @@ export class BodyScratch {
    */
   begin(k: number, box: PixelBox, tw: number, th: number): void {
     const { gl } = this;
+    this.framePeakW = Math.max(this.framePeakW, box.w);
+    this.framePeakH = Math.max(this.framePeakH, box.h);
     this.ensure(box.w, box.h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbos[k]!);
     gl.viewport(-box.x, -box.y, tw, th);
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, box.w, box.h);
+    gl.scissor(0, 0, Math.min(box.w, this.width), Math.min(box.h, this.height));
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 1);
@@ -93,12 +112,71 @@ export class BodyScratch {
     this.gl.disable(this.gl.SCISSOR_TEST);
   }
 
-  /** Grow both scratches to at least w × h (never shrinks). */
-  private ensure(w: number, h: number): void {
-    if (w <= this.width && h <= this.height) return;
+  /**
+   * Called once per frame after rendering: if the scratch arrays have stayed oversized (needed area <= 1/4 of
+   * allocated area) for SCRATCH_SHRINK_FRAMES consecutive frames, shrink them back to the recent peak so zooming
+   * in once does not pin 128 MiB of RGBA32F MRT arrays forever.
+   */
+  endFrame(): void {
+    const pw = this.framePeakW;
+    const ph = this.framePeakH;
+    this.framePeakW = 0;
+    this.framePeakH = 0;
+    if (this.width === 0 || this.height === 0) return;
+    const maxTex = maxTextureSize(this.gl);
+    const needW = Math.min(maxTex, pw > 0 ? nextPow2(pw) : SCRATCH_MIN);
+    const needH = Math.min(maxTex, ph > 0 ? nextPow2(ph) : SCRATCH_MIN);
+    const curArea = this.width * this.height;
+    if (needW * needH <= curArea * SCRATCH_SHRINK_RATIO && (needW < this.width || needH < this.height)) {
+      this.smallFrames++;
+      this.windowPeakW = Math.max(this.windowPeakW, needW);
+      this.windowPeakH = Math.max(this.windowPeakH, needH);
+      if (this.smallFrames >= SCRATCH_SHRINK_FRAMES) {
+        const targetW = Math.max(SCRATCH_MIN, this.windowPeakW);
+        const targetH = Math.max(SCRATCH_MIN, this.windowPeakH);
+        this.smallFrames = 0;
+        this.windowPeakW = 0;
+        this.windowPeakH = 0;
+        if (targetW * targetH < curArea) this.allocate(targetW, targetH);
+      }
+    } else {
+      this.smallFrames = 0;
+      this.windowPeakW = 0;
+      this.windowPeakH = 0;
+    }
+  }
+
+  dispose(): void {
     const { gl } = this;
-    const nw = Math.max(this.width, 64, 1 << Math.ceil(Math.log2(w)));
-    const nh = Math.max(this.height, 64, 1 << Math.ceil(Math.log2(h)));
+    for (const t of this.textures) gl.deleteTexture(t);
+    for (const f of this.fbos) gl.deleteFramebuffer(f);
+    this.textures.length = 0;
+    this.fbos.length = 0;
+    this.width = 0;
+    this.height = 0;
+    this.framePeakW = 0;
+    this.framePeakH = 0;
+    this.smallFrames = 0;
+    this.windowPeakW = 0;
+    this.windowPeakH = 0;
+  }
+
+  /** Grow both scratches to at least w × h (clamped to GL_MAX_TEXTURE_SIZE). */
+  private ensure(w: number, h: number): void {
+    const maxTex = maxTextureSize(this.gl);
+    const cw = Math.min(maxTex, w);
+    const ch = Math.min(maxTex, h);
+    if (cw <= this.width && ch <= this.height) return;
+    const nw = Math.min(maxTex, Math.max(this.width, nextPow2(cw)));
+    const nh = Math.min(maxTex, Math.max(this.height, nextPow2(ch)));
+    this.smallFrames = 0;
+    this.windowPeakW = 0;
+    this.windowPeakH = 0;
+    this.allocate(nw, nh);
+  }
+
+  private allocate(nw: number, nh: number): void {
+    const { gl } = this;
     for (const t of this.textures) gl.deleteTexture(t);
     for (const f of this.fbos) gl.deleteFramebuffer(f);
     this.textures.length = 0;
