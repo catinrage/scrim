@@ -141,10 +141,10 @@ describe("whom each value lets the dead follow", () => {
 });
 
 describe("spectators: mp.allow_spectators (CS's mp_allowspectators)", () => {
-  test("on by default in every mode, and offered in every one — competitive Strike's too: who may watch is no rule of play", () => {
+  test("off by default in competitive Strike (FoW protection), on in every other mode, and offered in every one", () => {
     const allow = ruleById("allowSpectators")!;
     expect([variableOf(allow), flagOf(allow), allow.alias, ruleOfVariable("mp_allowspectators")?.id, DEFAULT_RULES.allowSpectators]).toEqual(["mp.allow_spectators", "allow-spectators", "mp_allowspectators", "allowSpectators", true]);
-    for (const mode of MODES) expect({ mode, offered: rulesOf(mode, true).some((d) => d.id === "allowSpectators"), on: ruleDefault(allow, mode) }).toEqual({ mode, offered: true, on: true });
+    for (const mode of MODES) expect({ mode, offered: rulesOf(mode, true).some((d) => d.id === "allowSpectators"), on: ruleDefault(allow, mode) }).toEqual({ mode, offered: true, on: mode !== STRIKE_MODE });
     // (A switch, held as one: a number is no answer.)
     expect([cleanRules({ allowSpectators: false }), cleanRules({ allowSpectators: 0 }), [true, false].map((v) => formatRule(allow, v))]).toEqual([{ allowSpectators: false }, {}, ["On", "Off"]]);
   });

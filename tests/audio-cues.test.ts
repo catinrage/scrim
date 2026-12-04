@@ -530,8 +530,10 @@ describe("what a server's filter sends to be heard (sim/interest/event-classes.t
       // (Somebody's body in this world stands where the samples' soldier does: an event that names no place sounds from there.)
       const heard = cues(stood, { ...world(), soldierAt: () => null, dummyAt: () => null }).filter((c) => c.positional);
       // Each cue by what makes it sound as it does: its recipe, its variant, its level and what it is about.
-      const names = (list: readonly Cue[]): string => list.map((c) => `${c.name}/${c.variant}/${c.weapon}/${c.surface}/${c.amount}/${c.gain}/${c.mode}`).sort().join(",");
-      if (names(heard) !== names(whole)) lost.push(`${type}: whole it makes [${names(whole)}], heard [${names(heard)}]`);
+      // (Unseen switch/pin/throw intentionally strip weapon/grenade id to "" to prevent FoW loadout leaks while keeping generic foley.)
+      const hushWeapon = type === "switch" || type === "pin" || type === "throw";
+      const names = (list: readonly Cue[], maskWeapon = false): string => list.map((c) => `${c.name}/${c.variant}/${maskWeapon ? "" : c.weapon}/${c.surface}/${c.amount}/${c.gain}/${c.mode}`).sort().join(",");
+      if (names(heard) !== names(whole, hushWeapon)) lost.push(`${type}: whole it makes [${names(whole)}], heard [${names(heard)}]`);
     }
     expect(lost).toEqual([]);
   });

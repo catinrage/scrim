@@ -129,8 +129,8 @@ describe("sound rings from what a server sends", () => {
     expect(driver.sent.get("heard")).toBe(2);
     expect(driver.sent.get("explode") ?? 0).toBe(0);
     expect(ui.pings.map((p) => [p.kind, p.x, p.y])).toEqual([
-      ["blast", 58.5, 16.5],
-      ["noise", EAST.x, EAST.y],
+      ["blast", Math.round(58.5), Math.round(16.5)],
+      ["noise", Math.round(EAST.x), Math.round(EAST.y)],
     ]);
     expect(ui.pings[1]!.reach).toBe(14);
     ui.dispose();

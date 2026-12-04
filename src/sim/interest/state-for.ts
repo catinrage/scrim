@@ -36,7 +36,7 @@ import { modeById, type ModeState } from "../teams/modes";
 import type { Entity } from "../world/entity";
 import { bodyGroups, LATELY, LATELY_TICKS, UNSEEN } from "./bodies";
 import { earOf } from "./ear";
-import type { Looking } from "./kinds";
+import { interestOf, type Looking } from "./kinds";
 import { learnLamps, learnThings, learnTiles, type Knowledge } from "./knowledge";
 import { bodyOf, newPass, rosterIn, type Pass } from "./pass";
 import { scriptsFor } from "../scripts/shown";
@@ -126,7 +126,8 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
   for (const s of st.soldiers) {
     const groups = lately(k, view, s, st.tick, bodyGroups(ctx, view, ear, s));
     if (groups === 0) continue;
-    seen?.set(s.id, groups);
+    // Unseen bodies (BY_EAR / BY_LIGHT / BY_TEAM / LATELY) only expose public script fields, never presence.
+    seen?.set(s.id, (groups & UNSEEN) !== 0 ? GROUPS.public : groups);
     soldiers.push(bodyOf(pass, s, groups));
     known.add(s.id);
     if ((groups & UNSEEN) === 0) eyes.add(s.id);
@@ -137,6 +138,13 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
   const at: Looking = { ctx, view, soldiers: known, eyes };
   const entities: Entity[] = [];
   learnThings(at, ear, k, entities, pass);
+  if (!view.all) {
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i]!;
+      const patch = interestOf(e.kind).veil?.(at, e);
+      if (patch) entities[i] = { ...e, ...patch };
+    }
+  }
   learnTiles(ctx, view, k);
   learnLamps(ctx, view, k);
   // What it holds now, by kind: the very map it had, where nothing came into its replica or went out of it (the

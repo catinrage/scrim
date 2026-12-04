@@ -11,7 +11,7 @@ import type { Game } from "../src/client/game";
 import { SidePick, type PickedGame, type PickView } from "../src/client/session/pick";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
-import { STRIKE_MODE, STRIKE_PHASE } from "../src/sim/strike/types";
+import { STRIKE_MODE, STRIKE_PHASE, STRIKE_PRACTICE_MODE } from "../src/sim/strike/types";
 import { teamDef, teamStates, versus } from "../src/sim/teams/teams";
 import { pauseEntries } from "../src/ui/pause/model";
 import { pickModal, pickNote, pickOptions, TEAM_TEXT } from "../src/ui/shell/pick-screen";
@@ -72,8 +72,15 @@ describe("in a match against bots on one's own machine", () => {
     expect([truth.soldier(game.localId)?.team, truth.soldier(game.localId)?.isBot, side()]).toEqual([team, false, 1]);
   });
 
-  test("in Strike too: mid-round the spectator follows either side and takes the free camera, and plays again from the next freeze", () => {
-    const { game, input } = games.make({ map: STRIKE_YARD_DEF, mode: STRIKE_MODE, modeOptions: { ...QUICK, roundTime: 60 }, bots: [2, 2], settings: { botsAi: false } });
+  test("in Strike Practice: mid-round the spectator follows either side and takes the free camera, and plays again from the next freeze (competitive Strike refuses by default)", () => {
+    // Competitive Strike turns spectators off by default so players cannot drop out for omniscient FoW.
+    const comp = games.make({ map: STRIKE_YARD_DEF, mode: STRIKE_MODE, modeOptions: { ...QUICK, roundTime: 60 }, bots: [2, 2], settings: { botsAi: false } }).game;
+    while (strike(comp.authority).phase !== STRIKE_PHASE.Live) frames(comp, 1);
+    comp.team!.choose(null, true);
+    frames(comp);
+    expect(comp.watcher).toBeNull();
+    // Strike Practice keeps free spectating enabled.
+    const { game, input } = games.make({ map: STRIKE_YARD_DEF, mode: STRIKE_PRACTICE_MODE, modeOptions: { ...QUICK, roundTime: 60 }, bots: [2, 2], settings: { botsAi: false } });
     const truth = game.authority;
     while (strike(truth).phase !== STRIKE_PHASE.Live) frames(game, 1);
     game.team!.choose(null, true);

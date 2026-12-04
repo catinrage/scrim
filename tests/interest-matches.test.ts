@@ -268,7 +268,8 @@ function checkFrame(w: Watch, player: number): void {
       const rule = ruleOf(src.type);
       expect(rule.as).toBeUndefined();
       const reach = typeof rule.sound === "function" ? rule.sound(sim, src.payload as never) : (rule.sound ?? 0);
-      expect({ tick, of: heard.of, heard: hears(sim, me!, heard.x, heard.y, heard.z, reach) }).toEqual({ tick, of: heard.of, heard: true });
+      // Heard coords are quantized to SOUND_GRID (1 m), which can nudge an edge-of-reach sound up to ~0.71 m.
+      expect({ tick, of: heard.of, heard: hears(sim, me!, heard.x, heard.y, heard.z, reach + 1) }).toEqual({ tick, of: heard.of, heard: true });
       // Nobody it does not know is named.
       for (const id of idsOf(heard.event, ["soldierId", "attackerId", "ownerId", "owner", "pilotId", "by", "shooterId"])) if (src.type !== "death") expect({ tick, of: heard.of, named: id, known: known.has(id) }).toEqual({ tick, of: heard.of, named: id, known: true });
       continue;

@@ -122,7 +122,7 @@ describe("light", () => {
     me.status.push({ id: "blinded", amount: 1, hold: 5, source: "flash", by: -1, pulse: 0, carry: 0 });
     served.step();
     expect(inFrame(served.frame(me.id), foe.id)).toBeUndefined();
-    expect(LIGHT.through).toBe(true);
+    expect(LIGHT.through).toBe(false);
   });
 
   test("a flare burning out of sight is known by the light it throws on my screen; a thing that throws no light is not", () => {

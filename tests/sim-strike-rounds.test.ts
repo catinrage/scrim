@@ -331,7 +331,8 @@ describe("people come and go", () => {
   test("the mode's data: a bot keeps the place of one who is away and has it for good; a late comer watches with its side until a freeze", () => {
     for (const id of [STRIKE_MODE, STRIKE_PRACTICE_MODE]) {
       const mode = modeById(id);
-      expect([id, mode.away, mode.gone, mode.late, mode.watchers]).toEqual([id, "bot", "bot", "watches", "side"]);
+      // Competitive Strike restricts watchers to their side (FoW protection); Practice allows unrestricted spectating.
+      expect([id, mode.away, mode.gone, mode.late, mode.watchers]).toEqual([id, "bot", "bot", "watches", id === STRIKE_MODE ? "side" : "all"]);
     }
     const sim = strikeSim();
     sides(sim);

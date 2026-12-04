@@ -47,13 +47,14 @@ import type { CuffsEntity, LootEntity } from "../heist/types";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND, type ForceEntity } from "../forces/held";
 import { SWITCH } from "../lamps/switch";
-import { viewHolds, viewSeesPoint, type PlayerView } from "../perception/player";
+import { clearLine } from "../los";
+import { nobodys, viewHolds, viewSeesPoint, type PlayerView } from "../perception/player";
 import { PULSE_KIND, type PulseEntity } from "../pulse";
 import { PORTAL } from "../portals/portal";
 import type { PortalEntity } from "../portals/types";
 import { PROJECTILE, type ProjectileEntity } from "../projectiles/projectile";
 import { EMPLACEMENT } from "../seats/emplacement";
-import type { CrewedEntity } from "../seats/types";
+import type { CrewedEntity, MountState } from "../seats/types";
 import { BOMB_KIND, BOMB_STATE, type BombEntity } from "../strike/bomb-types";
 import { BEACON_KIND } from "../beacon/types";
 import { FLAG_KIND } from "../ctf/types";
@@ -97,6 +98,8 @@ export interface KindInterest<E extends Entity = Entity> {
   readonly everywhere?: (at: Looking, e: E) => boolean;
   /** What its `team` fields are to a side that is not its own, written over the copy `out` (a mine's `seen`: that side's bit). */
   readonly shape?: (view: Readonly<PlayerView>, e: E, out: Record<string, unknown>) => void;
+  /** Fields masked from the filtered copy for viewers without full vision (`!view.all`), even when the entity is friendly or everywhere. */
+  readonly veil?: (at: Looking, e: E) => Record<string, unknown> | null;
 }
 
 /** How far the sounds things make all along carry (m): the audio's own reaches (src/audio/*-loops.ts). An area that sounds says how far itself (`AreaDef.heard`). */
@@ -148,16 +151,60 @@ function discSeen(at: Looking, x: number, y: number, r: number, z: number = CLOU
 }
 
 /**
- * The player has the light of a thing at (x, y) that reaches `r` m before it: it falls on its screen (`LIGHT.through`:
- * as the picture draws it today) — or, the stricter rule, a place on the floor within it is in its eyes' line.
- * (Generous by a wall's shadow: the light's own lines are not traced; the client draws it with its shadows.)
+ * The player has the light of a thing at (x, y) that reaches `r` m before it: its center or a floor point within `r`
+ * that has clear line from both the light and the viewer's eyes (unless `LIGHT.through` is enabled).
  */
 export function lightSeen(at: Looking, x: number, y: number, r: number): boolean {
   if (!(r > 0) || !viewHolds(at.view, x, y, r)) return false;
-  return LIGHT.through || discSeen(at, x, y, r, LIT_Z);
+  if (LIGHT.through) return true;
+  if (point(at, x, y, LIT_Z)) return true;
+  const map = at.ctx.map;
+  for (const share of RINGS) {
+    for (let i = 0; i < RING_POINTS; i++) {
+      const a = (i / RING_POINTS) * Math.PI * 2 + share;
+      const px = x + smath.cos(a) * r * share;
+      const py = y + smath.sin(a) * r * share;
+      if (clearLine(map, x, y, 0.5, px, py, LIT_Z) && point(at, px, py, LIT_Z)) return true;
+    }
+  }
+  return false;
 }
 
 const hasCrew = (e: CrewedEntity): boolean => e.seats.some((id) => id >= 0);
+
+/** Whether entity `e` belongs to the viewer, their side, or seats them directly. */
+function isSide(at: Looking, e: CrewedEntity): boolean {
+  const { ctx, view } = at;
+  if (view.id >= 0 && (e.owner === view.id || e.seats.includes(view.id))) return true;
+  return !nobodys(view) && e.team >= 0 && friendly(ctx.state, view, { id: e.owner, team: e.team });
+}
+
+/** Mask mount aim and firing/ammo state on a heard-only crewed hull so unseen engines never leak gunner state. */
+function maskMounts(mounts: readonly MountState[], yaw: number): MountState[] {
+  return mounts.map((m) => ({
+    ...m,
+    yaw,
+    aimDist: 0,
+    drawTimer: 0,
+    fireCooldown: 0,
+    reloadTimer: 0,
+    reloadStage: "idle",
+    burst: 0,
+    spread: 0,
+    recoil: 0,
+    shotCount: 0,
+    sinceShot: 99,
+    scope: 0,
+    actionTimer: 0,
+    triggerArmed: false,
+    grenadeHold: 0,
+    burstLeft: 0,
+    charge: 0,
+    latched: false,
+    brass: 0,
+    item: { ...m.item, mode: 0, on: false, heat: 0, spin: 0, mag: 0, reserve: 0, count: 1, ammo: "", locked: false, regen: 0 },
+  }));
+}
 
 /** The player's own soldier stands within `r` m of (x, y): what holds there, it feels. */
 function standsWithin(at: Looking, x: number, y: number, r: number): boolean {
@@ -228,9 +275,31 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
       if (!view.all) out.seen = e.seen & teamBit(view.team);
     },
   }),
-  [DRONE.id]: kind<DroneEntity>({ bodyRefs: ["healTarget"], sees: (at, e) => point(at, e.x, e.y, e.z), hum: (_ctx, e) => (flying(e.mode) ? HUM.drone : 0) }),
+  [DRONE.id]: kind<DroneEntity>({
+    bodyRefs: ["healTarget"],
+    sees: (at, e) => point(at, e.x, e.y, e.z),
+    hum: (_ctx, e) => (flying(e.mode) ? HUM.drone : 0),
+    veil: (at, e) => {
+      if (isSide(at, e)) return null;
+      if (!entitySeen(at, e)) {
+        return {
+          owner: -1,
+          station: -1,
+          seats: e.seats.map(() => -1),
+          mounts: e.mounts.length > 0 ? maskMounts(e.mounts, e.angle) : e.mounts,
+        };
+      }
+      const ownerHidden = e.owner >= 0 && !at.eyes.has(e.owner);
+      const seatHidden = e.seats.some((id) => id >= 0 && !at.eyes.has(id));
+      if (!ownerHidden && !seatHidden) return null;
+      return {
+        ...(ownerHidden ? { owner: -1 } : {}),
+        ...(seatHidden ? { seats: e.seats.map((id) => (id >= 0 && at.eyes.has(id) ? id : -1)) } : {}),
+      };
+    },
+  }),
   [DRONE_STATION.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.8) },
-  // A hull by its corners; parked, it stands where it was last seen; manned, its engine is heard.
+  // A hull by its corners; parked, it stands where it was last seen; manned, its engine is heard (crew/mounts masked while unseen).
   [VEHICLE.id]: kind<VehicleEntity>({
     sees: (at, e) => {
       const hull = VEHICLES.get(e.def).hull;
@@ -238,6 +307,14 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
     },
     keeps: (e) => !hasCrew(e),
     hum: (_ctx, e) => (hasCrew(e) ? HUM.vehicle : 0),
+    veil: (at, e) => {
+      if (isSide(at, e) || entitySeen(at, e)) return null;
+      return {
+        owner: -1,
+        seats: e.seats.map(() => -1),
+        mounts: e.mounts.length > 0 ? maskMounts(e.mounts, e.angle) : e.mounts,
+      };
+    },
   }),
   [WRECK.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
   [SWITCH.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, e.z) || point(at, e.x, e.y, 1) },
@@ -255,6 +332,7 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [BOMB_KIND]: kind<BombEntity>({
     sees: (at, e) => (e.state === BOMB_STATE.Dropped ? point(at, e.x, e.y, e.z + MID) : true),
     everywhere: (_at, e) => e.state === BOMB_STATE.Planted || e.state === BOMB_STATE.Defused,
+    veil: (at, e) => (e.defuser >= 0 && !at.eyes.has(e.defuser) ? { defuser: -1 } : null),
   }),
   [BUILDING.id]: kind<BuildingEntity>({
     keeps: always,
