@@ -38,7 +38,8 @@ export interface ReplayFs {
   size(path: string): number | null;
   /** The file's first bytes, `most` at the most (null: it cannot be read). */
   head(path: string, most: number): Uint8Array | null;
-  read(path: string): Uint8Array | null;
+  /** The file's bytes, no more than `most` when given (null: missing, not a plain file, or larger). */
+  read(path: string, most?: number): Uint8Array | null;
   /** Write a new file at `path` (its directory made when it is not there). False: it could not be written — or one is there already. */
   write(path: string, bytes: Uint8Array): boolean;
   remove(path: string): boolean;
@@ -89,7 +90,8 @@ export class ReplayFolder {
     if (path === null) return null;
     const size = this.fs.size(path);
     if (size === null || size > TAPE_FILE_MOST) return null;
-    return this.fs.read(path);
+    const bytes = this.fs.read(path, TAPE_FILE_MOST);
+    return bytes !== null && bytes.length <= TAPE_FILE_MOST ? bytes : null;
   }
 
   /**
@@ -130,8 +132,8 @@ export class ReplayFolder {
     const size = this.fs.size(path);
     if (size === null) return { refused: "That file could not be read." };
     if (size > TAPE_FILE_MOST) return { refused: `That file is ${(size / 1048576).toFixed(0)} MB: a replay is ${TAPE_FILE_MOST / 1048576} MB at most.` };
-    const bytes = this.fs.read(path);
-    if (!bytes) return { refused: "That file could not be read." };
+    const bytes = this.fs.read(path, TAPE_FILE_MOST);
+    if (!bytes || bytes.length > TAPE_FILE_MOST) return { refused: "That file could not be read." };
     const name = this.save(bytes);
     if (name !== null) return { name };
     const start = bodyStart(bytes);
