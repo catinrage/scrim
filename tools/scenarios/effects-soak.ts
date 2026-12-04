@@ -12,7 +12,6 @@ import { js, pin, stats, unpin, warmUp } from "./effects-kit";
 
 /** Budgets the effects promise (effects-core.ts, frame-uniforms.ts). */
 const MAX_FX_LIGHTS = 10;
-const MAX_LIGHTS = 16;
 const MAX_FX_SHOCKS = 6;
 
 interface Sample {

@@ -6,7 +6,6 @@
  * uWeather2.w, which the frame fills from the same rules).
  */
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { canSeePoint, eyeRow, rowSeesAt, sightAlong, SIGHT_EPS } from "../src/client/sight";
 import { eyeSight, Visibility } from "../src/client/visibility";
 import { Rng } from "../src/core/rng";

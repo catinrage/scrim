@@ -245,7 +245,7 @@ describe("what a leaver owned follows each thing's own rule", () => {
 });
 
 describe("a match nobody was ever away from holds nothing of it", () => {
-  const busy = (sim: Sim, ids: readonly number[]) => (i: number) => new Map(ids.map((id, k) => [id, { ...idleCommand(0), moveX: Math.cos(i * 0.05 + k), moveY: Math.sin(i * 0.03 + k), buttons: i % 40 < 4 ? BUTTON.Fire : 0 }]));
+  const busy = (_sim: Sim, ids: readonly number[]) => (i: number) => new Map(ids.map((id, k) => [id, { ...idleCommand(0), moveX: Math.cos(i * 0.05 + k), moveY: Math.sin(i * 0.03 + k), buttons: i % 40 < 4 ? BUTTON.Fire : 0 }]));
 
   test("no field of it is in the state until it is used, and none is left once everyone is back", () => {
     const { sim, ada } = match(OUT.id);

@@ -17,7 +17,6 @@ import { addAt, arm, cmd, hold, of, runTicks } from "./sim-fixtures";
 const N = -Math.PI / 2;
 const E = 0;
 const S = Math.PI / 2;
-const W = Math.PI;
 
 const yard = (): Sim => new Sim(PORTAL_YARD, { seed: 3 });
 

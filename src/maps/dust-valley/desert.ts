@@ -37,7 +37,7 @@ const OUTCROPS: readonly (readonly [number, number, OutcropOpts])[] = [
 export function desert(b: MapBuilder): void {
   // Several humps each, ragged: rock, not stepped cones — kept off the roads and a stride clear of what is built.
   const built = new Uint8Array(b.w * b.h);
-  b.each({ x0: 0, y0: 0, x1: b.w, y1: b.h }, (x, y, i) => {
+  b.each({ x0: 0, y0: 0, x1: b.w, y1: b.h }, (x, y, _i) => {
     if (b.isOpen(x, y)) return;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (b.inside(x + dx, y + dy)) built[b.index(x + dx, y + dy)] = 1;
   });

@@ -16,7 +16,7 @@ import { BINDABLE, DEFAULT_BINDINGS, type Bindings } from "../src/core/bindings"
 import { UiSounds } from "../src/ui/kit/sounds";
 import { gpuFacts, gpuName } from "../src/ui/settings/gpu";
 import { focusOf, helpOf, initialSettings, modalView, reduce, TABS, type SettingsAction, type SettingsData, type SettingsEffect, type SettingsState } from "../src/ui/settings/model";
-import { draggedTo, fieldKind, fieldView, nudgeOf, pickable, resetIds, rowsOf, slotViews, stepped, type SettingsRow } from "../src/ui/settings/rows";
+import { draggedTo, fieldKind, fieldView, nudgeOf, pickable, resetIds, rowsOf, slotViews, stepped } from "../src/ui/settings/rows";
 import { SettingsScreen } from "../src/ui/settings/screen";
 import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 

@@ -13,7 +13,7 @@ import { Rng } from "../src/core/rng";
 import { BUTTON } from "../src/sim/command";
 import { GameMap } from "../src/sim/game-map";
 import { PROJECTILES } from "../src/sim/content";
-import { flatReach, fuseTicks, launchAt, THROW, throwArc, throwLaunch, throwSpeed } from "../src/sim/projectiles/throw";
+import { flatReach, fuseTicks, launchAt, THROW, throwArc, throwSpeed } from "../src/sim/projectiles/throw";
 import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";

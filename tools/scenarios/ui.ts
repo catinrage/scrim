@@ -9,7 +9,7 @@ import { OWN_DROP_WAIT } from "../../src/sim/pickup";
 import { run, viewport, type Scenarios } from "./common";
 import { UI_LIVE_SCENARIOS } from "./ui-live";
 import { UI_SANDBOX_SCENARIOS } from "./ui-sandbox";
-import { check, checkLayout, patient, clip, control, domWrites, faceViper, fillScene, focused, get, ids, js, layer, press, reopenWithBots, setting, settingOf, settingsRow, settingsState, shot, shown, slide, stage, step, text } from "./ui-kit";
+import { check, checkLayout, patient, clip, domWrites, faceViper, fillScene, get, ids, js, layer, press, reopenWithBots, setting, settingOf, settingsRow, settingsState, shot, shown, stage, step, text } from "./ui-kit";
 
 export const UI_SCENARIOS: Scenarios = patient({
   ...UI_LIVE_SCENARIOS,

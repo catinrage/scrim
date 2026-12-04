@@ -16,7 +16,6 @@ import { LIGHTING } from "../src/render/glsl/lighting";
 import { LIT_PARTICLE_FS, PARTICLE_VS } from "../src/render/glsl/particles";
 import { SCENE_FS, SCENE_PART_NAMES } from "../src/render/glsl/scene";
 import { coneShaftAt, MIST, MIST_PROFILE, mistVeilAt, SHAFT } from "../src/render/glsl/weather-mist";
-import type { Program } from "../src/render/gl";
 import { clearLabel, WeatherFreePrograms, withoutWeather } from "../src/render/weather-free";
 import { D3D11_RENDERER, rendererPrograms } from "./null-renderer";
 

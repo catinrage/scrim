@@ -384,12 +384,6 @@ describe("a push keeps the forces' rules, as a pull does", () => {
 
 // ------------------------------------------------------------------ as seen and heard
 
-function drawn(b: ParticleBatch, kind: number): number {
-  let n = 0;
-  for (let i = 0; i < b.count; i++) if (Math.floor(b.data[i * 12 + 11]! + 0.001) === kind) n++;
-  return n;
-}
-
 function setup(fog = false) {
   const h = harness({ map: YARD_DEF, glow: 3000, lit: 3000, fog });
   const systems = [screamFxSystem(), fieldSystem()];

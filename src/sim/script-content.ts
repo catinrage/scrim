@@ -3,7 +3,6 @@ import { ACTORS, ITEMS } from "./content";
 import { contentHash, DERIVED_CAP } from "./registry";
 import type { ActorSpec, ItemSpec } from "./script-content-spec";
 import type { ItemDef } from "./items/types";
-import type { ActorDef } from "./teams/types";
 export interface ContentEntry { readonly kind:"item"|"actor";readonly name:string;readonly spec:ItemSpec|ActorSpec;readonly id:string; }
 type Data = Record<string,unknown>;
 type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;

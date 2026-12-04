@@ -23,7 +23,6 @@ import { AMMO_CRATE } from "../src/sim/content/items-equipment";
 import { dispersionAt } from "../src/sim/items/dispersion";
 import type { ProjectileAction } from "../src/sim/items/types";
 import { arcRange, flightTime } from "../src/sim/projectiles/arc";
-import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { pivotOf } from "../src/sim/seats/mount";
 import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";

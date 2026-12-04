@@ -218,7 +218,6 @@ const SHOTS = {
     // The player is a defender from here on (staged by hand: team 1), at the bomb, E held.
     await page$(page, `const b = bomb(); const m = me(); m.team = 1; const q = clear(b.x - 0.9, b.y); __scrim.teleport(q.x, q.y); __scrim.setAim(b.x, b.y);
       for (const s of sim.state.soldiers) if (s.id !== m.id) { s.x = ${STRIKE_SPOTS.defenders.x}; s.y = ${STRIKE_SPOTS.defenders.y}; }`);
-    const at = await get<{ x: number; y: number }>(page, `(() => { ${PRELUDE} const b = bomb(); return { x: b.x, y: b.y }; })()`);
     await pin(page, null, 4);
     await hold(page, 0.3);
     let v = await view(page);

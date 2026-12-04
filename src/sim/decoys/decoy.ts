@@ -215,7 +215,7 @@ function countOf(e: Readonly<DecoyEntity>, beat: DecoyBeat): number {
 }
 
 /** How long a beat `e` cannot play (or a rest) is silent for (s). */
-function restOf(e: Readonly<DecoyEntity>, beat: DecoyBeat): number {
+function restOf(_e: Readonly<DecoyEntity>, beat: DecoyBeat): number {
   if (beat.kind === "rest" || beat.kind === "shots") return beat.time;
   if (beat.kind === "reload") return 1.5;
   return 0;

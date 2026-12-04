@@ -4,7 +4,7 @@
  * cuts the mix that carried it, makes the chain anew and has the beds start again; the fault is named by its bus and
  * counted, and the game says so once.
  *
- * The judgement on plain numbers; the healing over the fake context that keeps the graph (tests/fake-audio.ts), whose
+ * The judgement on plain numbers; the healing over the fake context that keeps the graph (tests/audio-fake.ts), whose
  * analysers read what a test tells them to. What a real browser's chain does with such a sample is the shot
  * harness's `sound-guard` scenario.
  */
@@ -16,8 +16,7 @@ import type { AudioStats } from "../src/audio/director";
 import { mapById } from "../src/maps";
 import { faultLine, silencedLine, SoundNotice, soundNotice, SOUND_NOTICE_SECONDS } from "../src/ui/sound-notice";
 import type { Toast } from "../src/ui/kit/toast";
-import { fakeCore } from "./audio-fake";
-import { FakeAudioContext, withFakeAudio, type FakeNode } from "./fake-audio";
+import { fakeCore, FakeAudioContext, withFakeAudio, type FakeNode } from "./audio-fake";
 import { gamesToEnd } from "./game-fixtures";
 
 const games = gamesToEnd();
@@ -162,7 +161,7 @@ function reaches(from: FakeNode, to: unknown, seen = new Set<FakeNode>()): boole
   seen.add(from);
   return [...from.outputs].some((n) => reaches(n, to, seen));
 }
-const analysersOn = (node: unknown): FakeNode[] => [...(node as FakeNode).outputs].filter((n) => n.kind === "Analyser");
+const analysersOn = (node: unknown): FakeNode[] => [...(node as FakeNode).outputs].filter((n) => n.kind === "analyser");
 
 describe("the guard on a chain", () => {
   test("reads a few times a second by the chain's own clock, and makes nothing while all is well", async () => {
@@ -208,7 +207,7 @@ describe("the guard on a chain", () => {
       expect(guard.stats()).toMatchObject({ restarts: 1, first: null });
       // The ambience bus of the mix that was cut still carries it.
       for (const p of MIX_POINTS) expect(analysersOn(mix[p])).toHaveLength(1);
-      expect(ctx.nodes.find((n) => n.kind === "ConstantSource")!.outputs).toEqual(new Set([mix.shelf, mix.dry] as unknown as FakeNode[]));
+      expect(ctx.nodes.find((n) => n.kind === "constantSource")!.outputs).toEqual(new Set([mix.shelf, mix.dry] as unknown as FakeNode[]));
       analysersOn(mix.ambience)[0]!.signal = Number.NaN;
       analysersOn(mix.dry)[0]!.signal = Number.NaN;
       expect(guard.check(1.05)).toBeNull();
@@ -218,7 +217,7 @@ describe("the guard on a chain", () => {
       expect(word).toMatchObject({ announce: true, silence: null, report: { kind: "not a number", where: "ambience", seen: true, points: ["ambience", "dry"], at: 1, gave: { bad: GUARD.window } } });
       for (const p of MIX_POINTS) expect(analysersOn(mix[p])).toHaveLength(0);
       // The whisper that kept the cut mix's two filters running until they were read: stopped, and off them.
-      const whisper = ctx.nodes.find((n) => n.kind === "ConstantSource")!;
+      const whisper = ctx.nodes.find((n) => n.kind === "constantSource")!;
       expect([whisper.startedAt !== undefined, whisper.stopAt !== undefined, whisper.outputs.size]).toEqual([true, true, 0]);
       // The chain made in its place is judged from the reading after.
       expect(guard.check(1 + 2 * STEP)).toBeNull();
@@ -363,7 +362,7 @@ describe("the engine heals a faulty master chain", () => {
       const [a, b] = [new FakeAudioContext(), new FakeAudioContext()];
       bare.useContext(a as unknown as BaseAudioContext);
       guarded.useContext(b as unknown as BaseAudioContext);
-      expect(a.nodes.filter((n) => n.kind === "Analyser")).toHaveLength(0);
+      expect(a.nodes.filter((n) => n.kind === "analyser")).toHaveLength(0);
       expect(b.nodes.length - a.nodes.length).toBe(2);
       b.advance(1);
       expect(bare.watch()).toBe(false);
@@ -382,7 +381,7 @@ describe("the engine heals a faulty master chain", () => {
     await withFakeAudio(() => {
       // Arrange
       const { core, world, face, heard } = engine();
-      const old = { ui: core.ui as unknown as FakeNode, limiter: face.nodes.find((n) => n.kind === "DynamicsCompressor")! };
+      const old = { ui: core.ui as unknown as FakeNode, limiter: face.nodes.find((n) => n.kind === "dynamicsCompressor")! };
       expect(reaches(old.ui, face.destination)).toBe(true);
       const worldNodes = world.nodes.length;
 

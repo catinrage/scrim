@@ -219,7 +219,7 @@ describe("the arrest", () => {
   test("a thief who runs is chased, and stunned when the guard gets within reach", () => {
     const d = depot();
     const { sim, thief, st } = d;
-    const g = d.guard(DEPOT_SPOTS.watchPost);
+    d.guard(DEPOT_SPOTS.watchPost);
     play(sim, 1);
     put(thief, DEPOT_SPOTS.yardLamp);
     play(sim, 6, () => st.phase === HEIST_PHASE.Alarm);

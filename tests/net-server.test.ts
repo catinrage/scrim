@@ -28,7 +28,7 @@ import { hashValue } from "../src/sim/hash";
 import { interestFilter, rosterOf } from "../src/sim/interest";
 import { Sim } from "../src/sim/sim";
 import { TICK_DT } from "../src/sim/types";
-import { HeadlessClient, JoinError, wander, type BotScript } from "../tools/net-client";
+import { HeadlessClient, wander, type BotScript } from "../tools/net-client";
 import { EAST, NEAR, VIEW_YARD, WEST } from "./interest-fixtures";
 import { round, settle, stopHosts, testHost, testServer, until, type TestServer } from "./net-fixtures";
 import { addAt } from "./sim-fixtures";

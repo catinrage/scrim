@@ -94,7 +94,7 @@ describe("cuffs and hands, through the server", () => {
     }, 60_000);
 
     test(`${name}: holstered, J puts the hands up — the server's soldier, and the replica's`, () => {
-      const { game, server, me, other: foe, frames, tap } = scene([0, 1], net);
+      const { game, me, other: foe, frames, tap } = scene([0, 1], net);
       game.teleport(14.5, 4.5, foe.id);
       tap("holster");
       frames(10);

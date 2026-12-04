@@ -13,7 +13,7 @@ import { STRIKE_SIDE } from "../src/sim/strike/map";
 import { objectiveBonus, objectiveEnds } from "../src/sim/strike/objective";
 import { STRIKE_PHASE, STRIKE_PRACTICE_MODE, STRIKE_REASON } from "../src/sim/strike/types";
 import { runTicks } from "./sim-fixtures";
-import { goLive, kill, playRounds, QUICK, sides, strike, strikeSim, ticks, until, winRound } from "./strike-fixtures";
+import { goLive, kill, playRounds, QUICK, sides, strike, strikeSim, ticks, until } from "./strike-fixtures";
 
 const money = (sim: Sim): number[] => sim.state.soldiers.map((s) => s.money);
 

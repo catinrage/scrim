@@ -8,7 +8,6 @@
 import { describe, expect, test } from "bun:test";
 import { modelRow } from "../src/client/looks/models";
 import { Visibility } from "../src/client/visibility";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { EntityDraw } from "../src/render/frame";
 import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { playerScreen, SCREEN } from "../src/sim/perception/screen";

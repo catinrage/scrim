@@ -16,12 +16,12 @@
 import type { ClientContext, FrameInfo } from "../client/system";
 import { teamCss } from "../client/looks/team-looks";
 import { rosterOf, rosterRow } from "../sim/interest/roster";
-import { friendly, teamDef } from "../sim/teams/teams";
+import { teamDef } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { el } from "./dom";
 import type { Control } from "./form";
 import type { KnownSoldier, KnownState } from "../sim/known";
-import { ownSoldier, type SimView } from "../sim/view";
+import type { SimView } from "../sim/view";
 import { seenByLocal } from "../client/seen";
 
 /** How near the pointer's point (at chest height) must come to a soldier's centre to pick it (m). */

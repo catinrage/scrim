@@ -1,5 +1,5 @@
 /** Talent combat rules use the same damage/status hooks as every other custom game. */
-import {dice,hook,on,player,players,tick,items,type Player} from "scrim";
+import {dice,hook,on,player,players,items} from "scrim";
 import {get,put,member} from "./run-state";
 import {infectedById} from "../../src/sim/content/deadwatch-roster";
 const direct=(source:string,type="")=>!source.startsWith("script:")&&["bullet","pellet","melee","blade","electric","fire","energy"].includes(type)&&

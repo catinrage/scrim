@@ -2,7 +2,7 @@
 /** Shared waves, private survivor builds; all input is authenticated by the script command hook. */
 import {command,dice,every,hook,match,on,player,players,saved,store,tick,timer,world,type Player} from 'scrim';
 import {BOUNTY,DEATH_DROP_CHANCE,DEATH_DROPS,infectedKind,LOOT_POOLS,PREP_SECONDS,START_SECONDS,wavePlan} from './balance';
-import {get,put,credit,notify,passive,member,living,type Run} from './run-state';
+import {get,put,credit,passive,member,living,type Run} from './run-state';
 import {announce,fresh,rally,syncCrew,MAX_SURVIVORS} from './crew';
 import {publish} from './presentation';
 import {purchase,invest} from './progression';

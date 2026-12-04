@@ -132,7 +132,7 @@ export function columnFxSystem(): ClientSystem {
         for (let n = budgeted(ctx.lit, Math.floor(o.smoke), TIER.Cosmetic); o.smoke >= 1; o.smoke--) if (n-- > 0) wisp(ctx, a, extent.radius, ground);
       }
     },
-    draw(ctx, frame, out) {
+    draw(ctx, _frame, out) {
       shadows.begin();
       const cam = ctx.camera.view();
       // How much of the day is out (sim/daylight.ts: the rules' `dark` is 0 by day, 1 at night).

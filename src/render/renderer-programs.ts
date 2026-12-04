@@ -24,7 +24,7 @@
  * names what is off in the player's words (`skippedEffects`, ui/skipped-notice.ts) — each optional program is
  * registered with those words (`effect`).
  */
-import { Program, type GL } from "./gl";
+import { Program } from "./gl";
 import type { FrameView } from "./frame";
 import { TEX_UNIT } from "./glsl/common";
 import { FULLSCREEN_VS, SCENE_AIR_CLEAR_FS, SCENE_AIR_FS, SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES, SCENE_TRACE_FS } from "./glsl/scene";

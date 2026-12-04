@@ -101,7 +101,7 @@ describe("reload, pickup, drop, E", () => {
     const { sim, a, b } = range();
     emptySlot(a, SLOT.primary);
     let take = false;
-    sim.hooks.pickup.add((_c, p) => (take ? { mag: 1, reserve: 0 } : null));
+    sim.hooks.pickup.add(() => (take ? { mag: 1, reserve: 0 } : null));
     spawnDrop(sim, b, { ...held(b)!, uid: sim.state.nextItemUid++ }, 0, { speed: 0, up: 0 }, { x: a.x, y: a.y, z: 0 });
     runTicks(sim, 64);
     expect(sim.world.all(PICKUP).filter((d) => d.rack < 0)).toHaveLength(1);

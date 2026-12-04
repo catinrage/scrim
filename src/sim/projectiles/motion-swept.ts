@@ -31,7 +31,7 @@ import { armedBy, flightStop, predictFlight, sweptTick, type FlightSkip, type Fl
 import { homeIn } from "./homing";
 import { bounceOf, isAudible, STRIKE_GAP, stepGrenadeBody, strikePoint, type Contact } from "./motion-bounce";
 import { wobblePhase } from "./motion-rocket";
-import type { Motion, Strike } from "./motions";
+import type { Motion } from "./motions";
 import type { ProjectileEntity } from "./projectile";
 import type { ProjectileDef } from "./types";
 import { gateFor } from "../portals/transit";

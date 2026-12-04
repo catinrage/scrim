@@ -1,6 +1,5 @@
 import {expect,test} from 'bun:test';
 import { ScriptHost } from '../src/script/host/host';
-import { scriptHash } from '../src/sim/scripts/host';
 import { scriptsFor,NOBODY_LOOKING } from '../src/sim/scripts/shown';
 import { GROUPS } from '../src/sim/field-groups';
 import { readWidgets,widgetOf } from '../src/script/widget-protocol';

@@ -12,7 +12,6 @@ import type { MapData } from "../src/sim/map-types";
 import { nightfallProblems } from "../src/sim/nightfall/invariants";
 import { NIGHTFALL_RESULT } from "../src/sim/nightfall/types";
 import { isHeld } from "../src/sim/damage/status";
-import { TICK_DT } from "../src/sim/types";
 import { DEPOT_MAP, night, nightSim } from "./nightfall-fixtures";
 
 const YARD = parseMap(DUST_YARD);

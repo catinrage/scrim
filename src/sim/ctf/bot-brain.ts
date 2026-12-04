@@ -222,7 +222,7 @@ function escort(ctx: SimContext, s: Soldier, b: BotBrain, m: CtfMind, d: BotDiff
  * After the taker of its own flag (its marker is known to everyone): nearer his base than he is, it waits for him there
  * (on his stand's ground, where he must come to score); else after him, down the way to his base, where he is going.
  */
-function hunt(ctx: SimContext, s: Soldier, b: BotBrain, m: CtfMind, d: BotDifficultyDef, home: number, away: number): Intent {
+function hunt(ctx: SimContext, s: Soldier, b: BotBrain, m: CtfMind, d: BotDifficultyDef, _home: number, away: number): Intent {
   const own = flagOfTeam(ctx, s.team);
   if (!own || own.state !== FLAG_STATE.Carried || away < 0) return still(s.aim);
   const ahead = wayTo(ctx.map, away, s.x, s.y) + CTF_BOTS.leg / 2 < wayTo(ctx.map, away, own.x, own.y);

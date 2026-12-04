@@ -24,7 +24,7 @@ import { GLOBE } from "../looks/beacon/models";
 import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { teamRing } from "../looks/team-looks";
-import type { DrawLists, LightInput } from "../frame-builder";
+import type { LightInput } from "../frame-builder";
 import { GLOW_KIND, LIT_KIND, type FrameParticle } from "../particles";
 import { darkness } from "../sky";
 import { budgeted, TIER } from "../systems/effects-core";

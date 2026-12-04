@@ -11,7 +11,7 @@ import { giveAddresses } from "../src/client/join/host";
 import { initialPause, pauseEntries, reducePause, type PauseAction, type PauseEffect, type PauseState } from "../src/ui/pause/model";
 import { internetNote } from "../src/ui/pause/hosting";
 import { PauseView } from "../src/ui/pause/view";
-import { adjustHost, defaultHost, HOST_NOTES, HOST_PLAYERS, hostGames, hostName, hostRows, hostSeats, hostSetup, PORT_ERROR, typePort } from "../src/ui/shell/host";
+import { adjustHost, defaultHost, HOST_NOTES, HOST_PLAYERS, hostGames, hostName, hostSeats, hostSetup, PORT_ERROR, typePort } from "../src/ui/shell/host";
 import { focusOf, hostGameOf, hostRowsOf, initialState, JOIN_HOST_HELP, joinHelp, mainEntries, reduce, rowCount, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { menuGames } from "../src/ui/shell/games";
 import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";

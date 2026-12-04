@@ -24,7 +24,7 @@ import { hashValue } from "../src/sim/hash";
 import { heistOf } from "../src/sim/heist/state";
 import { HEIST_SIDE } from "../src/sim/heist/types";
 import type { SimEvent, SimEventMap } from "../src/sim/events";
-import { classOf, copyKnowledge, interestOf, LATELY_TICKS, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot, type TickEvent } from "../src/sim/interest";
+import { classOf, copyKnowledge, interestOf, LATELY_TICKS, rosterOf, ruleOf, soundReach, stateFor, type ClientFrame, type Spot } from "../src/sim/interest";
 import { newItem, type ItemInstance } from "../src/sim/items/inventory";
 import { playerView, viewHolds } from "../src/sim/perception/player";
 import { pingSeenBy } from "../src/sim/pings";

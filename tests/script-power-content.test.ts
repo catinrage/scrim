@@ -6,7 +6,7 @@ import { ScriptHost } from "../src/script/host/host";
 import { playReplay,ReplayRecorder,type ReplayRecipe } from "../src/sim/replay";
 import { mapById } from "../src/maps";
 import { scriptsFor,NOBODY_LOOKING } from "../src/sim/scripts/shown";
-import { hostOn,hostedMatch,source,NONE,run } from "./script-host-fixtures";
+import { hostOn,hostedMatch,source,NONE } from "./script-host-fixtures";
 import { rangeSim,addAt } from "./sim-fixtures";
 const code=(damage=81)=>`import {items,actors,players,store,timer,every,hook,world} from 'scrim';
   const gun=items.define('rifle',{extends:'ak47',name:'Custom Rifle',damage:${damage},rpm:400,magazine:7,reserve:14,reloadTime:1.2});

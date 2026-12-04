@@ -140,7 +140,7 @@ export class GrassField {
 
   /** Spring back, ease off, grow again over `dt` s; the cells that settled leave the list. Writes their bytes. */
   step(dt: number): void {
-    const { bend, crush, burn, bytes, live, inLive } = this;
+    const { bend, crush, burn, live, inLive } = this;
     const crushFade = dt / CRUSH_FADE;
     const burnFade = dt / BURN_FADE;
     let n = 0;

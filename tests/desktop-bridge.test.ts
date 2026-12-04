@@ -5,7 +5,7 @@
  * (desktop/window-state.ts). The page's side is tests/desktop-page.test.ts.
  */
 import { describe, expect, test } from "bun:test";
-import { WINDOW_MODES, type WindowMode } from "../src/client/desktop-api";
+import type { WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, MODE_GAP_MS, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
 import { ORIGIN_ARG } from "../desktop/channels";
 import { STEP_ASIDE_AFTER, WindowModes, type FilledMode, type ModeWindow } from "../desktop/window-mode";

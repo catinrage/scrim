@@ -31,7 +31,7 @@ import type { FrameView } from "../src/render/frame";
 import { hashValue } from "../src/sim/hash";
 import type { MatchServer } from "../src/server/match-server";
 import { addBot, removeBot } from "../src/ui/roster";
-import { FakeAudioContext, withFakeAudio } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio } from "./audio-fake";
 import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
 import { knownState } from "../src/net/state-plan";
 
