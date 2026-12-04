@@ -14,8 +14,8 @@
  * (sim/smoke-carve.ts), and the client's fire, smoke, debris and scorch.
  */
 import * as smath from "../../core/smath";
-import type { HeightQuery, LinePost } from "../hitscan";
-import { TILES_ONLY, traceLine } from "../hitscan";
+import type { HeightQuery, LineBlockers, LinePost } from "../hitscan";
+import { linePostsOf, TILES_ONLY, traceLine } from "../hitscan";
 import { clearLine } from "../los";
 import { roofBetween, type RoofQuery } from "../roofs";
 
@@ -30,21 +30,40 @@ for (let k = 0; k < BLAST_WRAP.points; k++) {
   WRAP_Y.push(smath.sin(a) * BLAST_WRAP.radius);
 }
 
-/** An open line for a blast: clear through the tiles and posts, and not through a roof. */
-const open = (map: HeightQuery & RoofQuery, x: number, y: number, z: number, tx: number, ty: number, tz: number, stems: readonly LinePost[]): boolean =>
-  clearLine(map, x, y, z, tx, ty, tz, stems) && !roofBetween(map, x, y, z, tx, ty, tz);
+/** An open line for a blast: clear through the tiles, posts, solid OBB hulls, and not through a roof. */
+const open = (
+  map: HeightQuery & RoofQuery,
+  x: number,
+  y: number,
+  z: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  stems: readonly LinePost[],
+  blockers?: LineBlockers,
+): boolean => clearLine(map, x, y, z, tx, ty, tz, stems, blockers) && !roofBetween(map, x, y, z, tx, ty, tz);
 
 /**
  * A blast centred at (x, y), `z` above the floor, reaches the point (tx, ty)
  * at `tz`: an open line from its centre, or from a wrap point its centre
  * reaches (at its own height) to there.
  */
-export function blastReaches(map: HeightQuery & RoofQuery, x: number, y: number, z: number, tx: number, ty: number, tz: number, stems: readonly LinePost[] = map.stems ?? TILES_ONLY): boolean {
-  if (open(map, x, y, z, tx, ty, tz, stems)) return true;
+export function blastReaches(
+  map: HeightQuery & RoofQuery,
+  x: number,
+  y: number,
+  z: number,
+  tx: number,
+  ty: number,
+  tz: number,
+  stems: readonly LinePost[] = linePostsOf(map),
+  blockers?: LineBlockers,
+): boolean {
+  if (open(map, x, y, z, tx, ty, tz, stems, blockers)) return true;
   for (let k = 0; k < BLAST_WRAP.points; k++) {
     const wx = x + WRAP_X[k]!;
     const wy = y + WRAP_Y[k]!;
-    if (clearLine(map, x, y, z, wx, wy, z, stems) && open(map, wx, wy, z, tx, ty, tz, stems)) return true;
+    if (clearLine(map, x, y, z, wx, wy, z, stems, blockers) && open(map, wx, wy, z, tx, ty, tz, stems, blockers)) return true;
   }
   return false;
 }

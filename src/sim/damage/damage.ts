@@ -139,6 +139,9 @@ const ARMOURED = { armoured: true } as const;
 /** A blow lands on a soldier (the hooks have had their say). */
 function damageSoldier(ctx: SimContext, victim: Soldier, info: DamageInfo): number {
   if (!victim.alive) return 0;
+  // Inside an enclosed hull (sim/seats/seats.ts): only blows coming through the hull itself (blast share, crash,
+  // wreck: `byId === victim.seat`), ongoing status pulses, or explicit script blows reach the occupant.
+  if (victim.hidden && !info.pulse && !(victim.seat >= 0 && info.byId === victim.seat && (info.type === "explosive" || info.type === "crush")) && !info.source.startsWith("script:")) return 0;
   // Protected after its spawn (sim/spawn-guard.ts): the blow is turned away whole.
   if (guarded(victim)) return deflectBlow(ctx, victim, info);
   // A riot shield takes what it covers of a blow from where it stands (sim/melee/shield.ts): the rest reaches the body.

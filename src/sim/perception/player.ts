@@ -56,6 +56,7 @@ import { friendly, sharesSight } from "../teams/teams";
 import { NO_SMOKE, seesHeat } from "../thermal-sight";
 import { veilReach } from "../veil";
 import { EYE_HEIGHT, NO_TEAM } from "../types";
+import { lineBlockers } from "../world/blockers";
 import { kindOf } from "../world/kinds";
 import { flownBy, playerScreen } from "./screen";
 import type { BotView } from "./view";
@@ -80,6 +81,8 @@ export interface PlayerEye {
   dark: number;
   /** A device's eye (sim/perception/viewer.ts): what is outside its arc and range it does not see. Null: no device's. */
   device: Viewer | null;
+  /** Entity id this eye is seated in (-1: none): ignored as a hull blocker when looking out. */
+  seat: number;
 }
 
 /** A player's view: who looks, and through what. */
@@ -107,7 +110,7 @@ export interface PlayerView {
   readonly hears: number[];
 }
 
-const blankEye = (): PlayerEye => ({ x: 0, y: 0, z: EYE_HEIGHT, screen: { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }, sky: false, heat: false, dark: Number.POSITIVE_INFINITY, device: null });
+const blankEye = (): PlayerEye => ({ x: 0, y: 0, z: EYE_HEIGHT, screen: { x: 0, y: 0, halfWidth: 0, halfHeight: 0 }, sky: false, heat: false, dark: Number.POSITIVE_INFINITY, device: null, seat: -1 });
 
 /** A view to fill (`playerView` reuses the one it is handed: its eyes are kept from one ask to the next). */
 export const newPlayerView = (): PlayerView => ({ id: -1, team: NO_TEAM, all: true, blind: false, shares: false, sight: DARK_SIGHT.far, eyes: [], count: 0, follows: -1, free: false, hears: [] });
@@ -143,6 +146,7 @@ function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void
     e.sky = true;
     e.heat = (flown as { thermal?: boolean }).thermal === true;
     e.dark = Number.POSITIVE_INFINITY;
+    e.seat = -1;
     return;
   }
   e.x = s.x;
@@ -152,6 +156,7 @@ function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void
   e.sky = false;
   e.heat = s.alive && seesHeat(s);
   e.dark = s.alive ? darkReachOf(rules, s) : darkSightRange(rules);
+  e.seat = s.alive ? s.seat : -1;
   // What it sits at may be an eye of its own (a tower's glass, a camera's feed): beside the soldier's.
   if (!s.alive || s.seat < 0) return;
   const seat = ctx.world.get(s.seat);
@@ -165,6 +170,7 @@ function addEyesOf(ctx: SimRead, v: PlayerView, s: Readonly<KnownSoldier>): void
   d.heat = device.thermal === true;
   d.dark = device.night === true ? Number.POSITIVE_INFINITY : darkSightRange(rules);
   d.device = device;
+  d.seat = s.seat;
   // A device has no screen but its arc and range: a square round it that holds them.
   const reach = Math.min(device.range, DARK_SIGHT.far);
   d.screen.x = device.x;
@@ -315,18 +321,18 @@ function before(v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: n
  * Eye `e` sees the point (x, y), `z` up, straight: before it, and the line clear — from the sky, by the sky's rule;
  * to a point up in the sky, the same rule the other way (what sees down is seen from below).
  */
-function straight(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number): boolean {
+function straight(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number, ignoreEnd = false, skip2 = -1): boolean {
   if (!before(v, e, x, y)) return false;
   const smokes = smokesOf(ctx, e);
   if (e.sky) return z >= e.z || skyClear(ctx.map, smokes, e.x, e.y, e.z, x, y, z);
-  return lineOfSight(ctx.map, smokes, e.x, e.y, x, y, e.z, z);
+  return lineOfSight(ctx.map, smokes, e.x, e.y, x, y, e.z, z, lineBlockers(ctx.world, { skip: e.seat, skip2, ignoreStart: e.device !== null, ignoreEnd }));
 }
 
 /**
  * Eye `e` sees the point (x, y), `z` up, through a linked pair of portals: how far off the entry's window is (m), or
  * -1 when it sees it through none. Not from the sky, nor through a device (they look straight).
  */
-function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number): number {
+function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, x: number, y: number, z: number, ignoreEnd = false, skip2 = -1): number {
   if (e.sky || e.device !== null) return -1;
   const pairs = links(ctx.world);
   if (pairs.length === 0) return -1;
@@ -336,7 +342,7 @@ function through(ctx: SimRead, v: Readonly<PlayerView>, e: Readonly<PlayerEye>, 
     const sx = spotX(l.from);
     const sy = spotY(l.from);
     if (!onScreen(e.screen, sx, sy) || !seesWindow(ctx.map, smokes, l.from, e.x, e.y, e.z, v.sight)) continue;
-    if (!lineOfSight(ctx.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z)) continue;
+    if (!lineOfSight(ctx.map, smokes, peekX(l.to), peekY(l.to), x, y, EYE_HEIGHT, z, lineBlockers(ctx.world, { skip: skip2, ignoreEnd }))) continue;
     const dx = sx - e.x;
     const dy = sy - e.y;
     return Math.sqrt(dx * dx + dy * dy);
@@ -380,7 +386,7 @@ export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, 
   if (v.blind) return false;
   for (let i = 0; i < v.count; i++) {
     const e = v.eyes[i]!;
-    if (straight(ctx, v, e, x, y, z) || through(ctx, v, e, x, y, z) >= 0) return true;
+    if (straight(ctx, v, e, x, y, z, true) || through(ctx, v, e, x, y, z, true) >= 0) return true;
   }
   return false;
 }
@@ -390,7 +396,7 @@ export function viewSeesPoint(ctx: SimRead, v: Readonly<PlayerView>, x: number, 
  * soldier's `lit`); leave it out for a body the dark's rule does not judge (one lying dead). `near`: how near an eye
  * must be to make it out (m: a living soldier's veil — sim/veil.ts `veilReach`); leave it out for a body with none.
  */
-export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY): boolean {
+export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y: number, eyeZ: number = EYE_HEIGHT, lit?: boolean, near: number = Number.POSITIVE_INFINITY, skip2 = -1): boolean {
   if (v.all) return true;
   if (v.blind) return false;
   for (let i = 0; i < v.count; i++) {
@@ -399,10 +405,10 @@ export function viewSeesBody(ctx: SimRead, v: Readonly<PlayerView>, x: number, y
     if (near !== Number.POSITIVE_INFINITY && !within(e, x, y, near)) continue;
     const shown = lit !== false || e.dark === Number.POSITIVE_INFINITY;
     if (shown || within(e, x, y, e.dark)) {
-      if (straight(ctx, v, e, x, y, eyeZ)) return true;
+      if (straight(ctx, v, e, x, y, eyeZ, false, skip2)) return true;
     }
     // Through a window it is as far off as the window.
-    const d = through(ctx, v, e, x, y, eyeZ);
+    const d = through(ctx, v, e, x, y, eyeZ, false, skip2);
     if (d >= 0 && (shown || d <= e.dark)) return true;
   }
   return false;
@@ -447,7 +453,7 @@ function baseSeesSoldier(ctx: SimRead, v: Readonly<PlayerView>, s: Readonly<Know
   // (Its own side's, whoever looks — its soldier, or one who watches with the side.)
   if (!nobodys(v) && friendly(ctx.state, v, s)) return true;
   if (s.hidden) return false;
-  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s));
+  if (s.alive) return viewSeesBody(ctx, v, s.x, s.y, eyeHeight(s), s.lit, veilReach(s), s.seat);
   const f = s.fell;
   return f && f.life === s.deaths ? viewSeesFallen(ctx, v, s.x, s.y, f.angle) : viewSeesBody(ctx, v, s.x, s.y);
 }

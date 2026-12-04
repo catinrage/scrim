@@ -18,6 +18,8 @@
  */
 import type { HeightQuery } from "../hitscan";
 import { SOLID, SOLID_HEIGHT } from "../map-types";
+import type { BodyShape } from "../world/entity";
+import { topAlong } from "../world/steps";
 
 /**
  * The tiles an area fills: a window `w` × `h` of the map's tiles from
@@ -38,6 +40,8 @@ export interface Flood {
 
 /** Tiles at least this tall stop a cloud (walls and tall blocks; low cover it flows over). */
 export const WALL_TOP = SOLID_HEIGHT[SOLID.Wall]!;
+/** Solid OBB hulls & object buildings at least this tall stop a cloud (Humvee, Pickup cab, wrecks, Watchtower, tall structures). */
+export const CLOUD_HULL_TOP = 1.5;
 /** The widest window (tiles): a row's bits fit in 16 (the frame carries each row as one float). */
 export const FLOOD_SIDE = 15;
 /**
@@ -64,13 +68,35 @@ const COST = new Int32Array(FLOOD_SIDE * FLOOD_SIDE);
 const OPEN = new Uint8Array(FLOOD_SIDE * FLOOD_SIDE);
 const BUCKETS: number[][] = [];
 
+/** Pre-projected solid OBB blocker passed from sim/world/blockers.ts (`floodBoxesNear`). */
+export interface FloodBox {
+  readonly x: number;
+  readonly y: number;
+  readonly c: number;
+  readonly s: number;
+  readonly hl: number;
+  readonly hw: number;
+  readonly shape: BodyShape;
+}
+
 /**
  * Flood from (x, y) over `map` as far as `reach` m (into `out`, rewritten in
  * place): a pool (`ground` its level) over floor at that level only, a cloud
- * over anything lower than WALL_TOP. Deterministic: the same map, point and
- * reach give the same bits.
+ * over anything lower than WALL_TOP. When `boxes` are given, solid OBB hulls
+ * and solid object buildings also block tiles they cover (all solid boxes for
+ * pools; hulls at least CLOUD_HULL_TOP tall for clouds). Deterministic: the
+ * same map, boxes, point and reach give the same bits.
  */
-export function floodFrom(map: HeightQuery, x: number, y: number, reach: number, pool: boolean, ground: number, out: Flood = emptyFlood()): Flood {
+export function floodFrom(
+  map: HeightQuery,
+  x: number,
+  y: number,
+  reach: number,
+  pool: boolean,
+  ground: number,
+  out: Flood = emptyFlood(),
+  boxes?: readonly FloodBox[],
+): Flood {
   const cx = Math.floor(x);
   const cy = Math.floor(y);
   const half = Math.min(HALF, Math.ceil(reach));
@@ -78,10 +104,27 @@ export function floodFrom(map: HeightQuery, x: number, y: number, reach: number,
   const x0 = cx - half;
   const y0 = cy - half;
   const limit = Math.floor(reach * STRAIGHT);
+  const boxCount = boxes ? boxes.length : 0;
   const passable = (tx: number, ty: number): boolean => {
     if (map.inBounds && !map.inBounds(tx, ty)) return false;
     const h = map.heightAt(tx, ty);
-    return pool ? h === ground : h < WALL_TOP;
+    if (pool ? h !== ground : h >= WALL_TOP) return false;
+    if (boxCount > 0) {
+      const px = tx + 0.5;
+      const py = ty + 0.5;
+      for (let k = 0; k < boxCount; k++) {
+        const b = boxes![k]!;
+        const dx = px - b.x;
+        const dy = py - b.y;
+        const u = dx * b.c + dy * b.s;
+        if (Math.abs(u) > b.hl) continue;
+        const v = -dx * b.s + dy * b.c;
+        if (Math.abs(v) > b.hw) continue;
+        const top = topAlong(b.shape, u);
+        if (pool ? top > ground : top >= CLOUD_HULL_TOP) return false;
+      }
+    }
+    return true;
   };
   for (let i = 0; i < side * side; i++) {
     COST[i] = -1;

@@ -32,7 +32,9 @@ import { applyStatus, BLINDED, DAZED } from "../damage/status";
 import type { GameMap } from "../game-map";
 import { TILES_ONLY, traceLine } from "../hitscan";
 import { lineOfSight } from "../los";
+import { roofBetween } from "../roofs";
 import { eyeHeight } from "../stance";
+import { lineBlockers } from "../world/blockers";
 import { bangAt, deafen } from "./bang";
 import type { PayloadSource } from "./payloads";
 import type { EncloseDef, FlashBangDef, FlashLightDef, FlashPayload } from "./types";
@@ -98,13 +100,13 @@ export function popFlash(ctx: SimContext, at: PayloadSource, def: FlashPayload):
   const enclosure = enclosureAt(ctx.map, def.enclose, at.x, at.y);
   const dose = { source: at.item, by: at.owner, fromX: at.x, fromY: at.y };
   for (const s of st.soldiers) {
-    if (!s.alive) continue;
+    if (!s.alive || s.hidden) continue;
     const dx = at.x - s.x;
     const dy = at.y - s.y;
     const distance = smath.hypot(dx, dy);
     const eye = eyeHeight(s);
-    // Light: only to eyes that see the flash (where its stance holds them: a crouched soldier behind a low wall may be shielded).
-    if (lineOfSight(ctx.map, ctx.world.sightBlockers(), at.x, at.y, s.x, s.y, oz, eye)) {
+    // Light: only to eyes that see the flash (blocked by walls, solid hulls, roofs, posts, and dense smoke).
+    if (!roofBetween(ctx.map, at.x, at.y, oz, s.x, s.y, eye) && lineOfSight(ctx.map, ctx.world.sightBlockers(), at.x, at.y, s.x, s.y, oz, eye, lineBlockers(ctx.world, { skip: s.seat }))) {
       const c = distance > 1e-6 ? (dx * smath.cos(s.aim) + dy * smath.sin(s.aim)) / distance : 1;
       const light = flashLight(def.light, c, distance, enclosure);
       if (light >= def.light.min) {

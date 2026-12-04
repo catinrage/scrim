@@ -35,7 +35,8 @@
  */
 import * as smath from "../core/smath";
 import { SMOKE_AREA } from "./content/areas";
-import { TILES_ONLY, traceLine, type HeightQuery, type LinePost } from "./hitscan";
+import { linePostsOf, TILES_ONLY, traceLine, type HeightQuery, type LineBlockers, type LinePost } from "./hitscan";
+import { roofBetween } from "./roofs";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
 import { DENSE_END, DENSE_START, denseSpans } from "./smoke-carve";
 import type { SmokeCloud } from "./state";
@@ -114,8 +115,8 @@ export function smokeSeeReach(c: Readonly<SmokeCloud>, ox: number, oy: number, d
  * rule (`clearLine`) and no dense smoke in between. Both heights default to
  * the floor, where every solid blocks.
  */
-export function lineOfSight(map: HeightQuery, smokes: readonly SmokeCloud[], ax: number, ay: number, bx: number, by: number, az = 0, bz = 0): boolean {
-  return clearLine(map, ax, ay, az, bx, by, bz) && smokeClear(smokes, ax, ay, bx, by);
+export function lineOfSight(map: HeightQuery, smokes: readonly SmokeCloud[], ax: number, ay: number, bx: number, by: number, az = 0, bz = 0, blockers?: LineBlockers): boolean {
+  return clearLine(map, ax, ay, az, bx, by, bz, undefined, blockers) && smokeClear(smokes, ax, ay, bx, by);
 }
 
 /**
@@ -135,15 +136,17 @@ export function soldiersSee(
   by: number,
   aEye: number = EYE_HEIGHT,
   bEye: number = EYE_HEIGHT,
+  blockers?: LineBlockers,
 ): boolean {
-  return lineOfSight(map, smokes, ax, ay, bx, by, aEye, bEye);
+  return lineOfSight(map, smokes, ax, ay, bx, by, aEye, bEye, blockers);
 }
 
 /**
  * A 3D segment from (ax, ay, az) to (bx, by, bz) is clear: it passes above
- * every tile it crosses and every thin post (`stems`: the map's own by
- * default; TILES_ONLY for tiles alone) — the line rule, `traceLine`; outside
- * the map always blocks. Heights in metres above the floor.
+ * every tile it crosses, every solid post (`stems`: the map's own by default;
+ * TILES_ONLY for tiles alone), covered roofs on sloped lines, and optional
+ * solid world OBB `blockers` — the line rule, `traceLine`; outside the map
+ * always blocks. Heights in metres above the floor.
  */
 export function clearLine(
   map: HeightQuery,
@@ -153,13 +156,19 @@ export function clearLine(
   bx: number,
   by: number,
   bz: number,
-  stems: readonly LinePost[] = map.stems ?? TILES_ONLY,
+  stems: readonly LinePost[] = linePostsOf(map),
+  blockers?: LineBlockers,
 ): boolean {
   const len = smath.hypot(bx - ax, by - ay);
   if (len < 1e-9) {
     const tx = Math.floor(ax);
     const ty = Math.floor(ay);
-    return (!map.inBounds || map.inBounds(tx, ty)) && Math.min(az, bz) >= map.heightAt(tx, ty) - Z_EPS;
+    const lo = Math.min(az, bz);
+    const hi = Math.max(az, bz);
+    if ((map.inBounds && !map.inBounds(tx, ty)) || lo < map.heightAt(tx, ty) - Z_EPS) return false;
+    if (roofBetween(map, ax, ay, az, bx, by, bz)) return false;
+    for (const p of stems) if ((ax - p.x) * (ax - p.x) + (ay - p.y) * (ay - p.y) < p.radius * p.radius && lo < p.top - Z_EPS) return false;
+    return !blockers || !blockers.at(ax, ay, lo, hi);
   }
-  return traceLine(map, ax, ay, az, (bx - ax) / len, (by - ay) / len, (bz - az) / len, len, stems) === null;
+  return traceLine(map, ax, ay, az, (bx - ax) / len, (by - ay) / len, (bz - az) / len, len, stems, blockers) === null;
 }

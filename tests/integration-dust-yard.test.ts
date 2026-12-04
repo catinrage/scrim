@@ -22,7 +22,7 @@ import { PROP_FS } from "../src/render/glsl/entity-props-yard";
 import { PROJECTILES, TEAMS } from "../src/sim/content";
 import { bounceOf, predictArc } from "../src/sim/projectiles/motion-bounce";
 import { throwLaunch } from "../src/sim/projectiles/throw";
-import { lineOfSight } from "../src/sim/los";
+import { clearLine, lineOfSight } from "../src/sim/los";
 import { parseMap } from "../src/sim/map-parser";
 import { PROP_INFO } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
@@ -242,6 +242,8 @@ describe("fog of war follows the sim's line of sight", () => {
           checked++;
           if (sim && !lineOfSight(map, clouds, ex!, ey!, x, y)) shadowed++;
           if (row === sim) continue;
+          // A finite-top solid prop (barrel, well, rack, sign) shadows the floor in the sim while the GPU eye row casts tall stems only.
+          if (row && !sim && z < EYE_HEIGHT && clearLine(map, ex!, ey!, EYE_HEIGHT, x, y, z, map.stems)) continue;
           disagree++;
           // Only on an edge: within the row's slack of its reach (a ray clipping a block's corner) or of
           // where a low wall's shadow ends, or behind a second low run the row does not keep.

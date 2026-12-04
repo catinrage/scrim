@@ -34,12 +34,13 @@ import { applyDamage } from "../damage/damage";
 import { damageTile } from "../damage/tiles";
 import { DUMMY, type DummyEntity } from "../dummies";
 import type { Target } from "../hitscan";
-import { clearLine } from "../los";
+import { roofBetween } from "../roofs";
 import { topOf } from "../shot-line";
 import { blastReaches } from "./blast-reach";
 import { carveBlast } from "../smoke-carve";
 import { thawBlast } from "../areas/apply";
 import { friendly, type Side } from "../teams/teams";
+import { lineBlockers } from "../world/blockers";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { localU, obb, obbNearest } from "../world/obb";
@@ -76,6 +77,7 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
   // The bang numbs the ears of everyone near before the blow lands (one it kills goes down deafened: the ringing
   // fades while it is down), from where it went off (the audio rings from there).
   if (def.bang) deafenAround(ctx, at.x, at.y, oz, def.bang, { source: at.item, by: at.owner, fromX: at.x, fromY: at.y });
+  const blockers = lineBlockers(ctx.world);
   for (const t of blastTargets(ctx, at, blastReachOf(def))) {
     if (t.box) {
       blastHull(ctx, at, def, oz, t);
@@ -90,7 +92,7 @@ export function blast(ctx: SimContext, at: PayloadSource, def: BlastPayload): vo
     // To the torso, crouched or not: a grenade on the low wall a soldier crouches behind still reaches him (one standing
     // up in a hull's ring: its torso up there). A body in a band of heights (a mine) is reached at the middle of its band.
     const tz = t.band ? (t.band.z0 + t.band.z1) / 2 : def.bodyZ + (t.lift ?? 0);
-    if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, tz)) continue;
+    if (damage <= 0 || !blastReaches(ctx.map, at.x, at.y, oz, t.x, t.y, tz, undefined, blockers)) continue;
     const angle = distance > 1e-6 ? smath.atan2(t.y - at.y, t.x - at.x) : 0;
     applyDamage(ctx, t.id, {
       attackerId: at.owner,
@@ -136,7 +138,7 @@ function blastHull(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: nu
   const reach = at.air && oz > top ? smath.hypot(flat, oz - top) : flat;
   const damage = blastDamageAt(def, reach, blastRadiusToward(def, at, nearest.x, nearest.y));
   const z = Math.min(top * 0.5, oz);
-  if (damage <= 0 || (reach > 1e-6 && !blastReaches(ctx.map, at.x, at.y, oz, nearest.x, nearest.y, z))) return;
+  if (damage <= 0 || (reach > 1e-6 && !blastReaches(ctx.map, at.x, at.y, oz, nearest.x, nearest.y, z, undefined, lineBlockers(ctx.world, { skip: t.id })))) return;
   const dx = t.x - at.x;
   const dy = t.y - at.y;
   const angle = smath.hypot(dx, dy) > 1e-6 ? smath.atan2(dy, dx) : 0;
@@ -216,6 +218,7 @@ function blastTiles(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: n
   const ty1 = Math.floor(at.y + r);
   // A blast that is nowhere (its place no number) reaches no wall: the loop over its tiles would never end.
   if (!tileRange(tx0, tx1, ty0, ty1)) return;
+  const blockers = lineBlockers(ctx.world);
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       if (!map.inBounds(tx, ty) || !map.isSolid(tx, ty)) continue;
@@ -225,8 +228,11 @@ function blastTiles(ctx: SimContext, at: PayloadSource, def: BlastPayload, oz: n
       const damage = Math.round(blastDamageAt(def, d) * def.tiles);
       if (damage <= 0) continue;
       const top = map.heightAt(tx, ty);
-      const z = Math.min(oz, top);
-      if (d > FACE_GAP && !clearLine(map, at.x, at.y, oz, px + ((at.x - px) / d) * FACE_GAP, py + ((at.y - py) / d) * FACE_GAP, z)) continue;
+      // Just below the tile's top face (1 mm): a 2.2 m wall stored in float32 sits under a 2.2 m roof plane, not above it.
+      const z = Math.min(oz, Math.max(0, top - 1e-3));
+      if (d > FACE_GAP) {
+        if (!blastReaches(map, at.x, at.y, oz, px + ((at.x - px) / d) * FACE_GAP, py + ((at.y - py) / d) * FACE_GAP, z, undefined, blockers)) continue;
+      } else if (roofBetween(map, at.x, at.y, oz, tx + 0.5, ty + 0.5, z)) continue;
       const angle = d > 1e-6 ? smath.atan2(py - at.y, px - at.x) : 0;
       damageTile(ctx, tx, ty, {
         attackerId: at.owner,

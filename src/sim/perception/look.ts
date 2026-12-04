@@ -26,6 +26,7 @@ import { clearLine, smokeClear } from "../los";
 import { eyeHeight } from "../stance";
 import type { SimRules, SimState } from "../state";
 import { seesHeat } from "../thermal-sight";
+import { lineBlockers } from "../world/blockers";
 import { botView, sightScale, type BotView } from "./view";
 import type { KnownSoldier } from "../known";
 
@@ -138,8 +139,9 @@ export function heatOf(ctx: Pick<SimContext, "world">, eye: Eye, s: Readonly<Kno
 
 type LineContext = Pick<SimContext, "state" | "map" | "world">;
 
-/** The line rule between two soldiers' eyes, each at its stance's height: no wall, tall block or thin post in it. */
-const wallClear = (ctx: LineContext, lo: Readonly<KnownSoldier>, hi: Readonly<KnownSoldier>): boolean => clearLine(ctx.map, lo.x, lo.y, eyeHeight(lo), hi.x, hi.y, eyeHeight(hi));
+/** The line rule between two soldiers' eyes, each at its stance's height: no wall, tall block, solid post, roof or solid hull in it (each skips its own seat). */
+const wallClear = (ctx: LineContext, lo: Readonly<KnownSoldier>, hi: Readonly<KnownSoldier>): boolean =>
+  clearLine(ctx.map, lo.x, lo.y, eyeHeight(lo), hi.x, hi.y, eyeHeight(hi), undefined, lineBlockers(ctx.world, { skip: lo.seat, skip2: hi.seat }));
 
 /** No dense smoke hides one from the other (sim/los.ts `smokeClear`: its carved holes let sight through). */
 const smokeFree = (ctx: LineContext, lo: Readonly<KnownSoldier>, hi: Readonly<KnownSoldier>): boolean => smokeClear(ctx.world.sightBlockers(), lo.x, lo.y, hi.x, hi.y);
