@@ -35,6 +35,9 @@
 
 /** Texels per metre: a laser's strip (~0.3 m wide) spans five. */
 export const MELT_RES = 16;
+/** Hard VRAM cap for the melt map: max side and max texels (RG16F = 4 B/texel; 8M texels = 32 MiB). */
+export const MELT_MAX_SIDE = 4096;
+export const MELT_MAX_TEXELS = 8 * 1024 * 1024;
 /**
  * The least a stamp eases over (m): two and a half texels, so the map holds a smooth field that its linear read
  * follows exactly along a strip — a thin strip thresholded from a coarser, harder field came out as a staircase.

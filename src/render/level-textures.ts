@@ -8,10 +8,13 @@
  *              solids count as neither side, so pillars inside an arcade leave it fully roofed).
  */
 import { HEIGHT_UNITS_PER_METRE, SOLID, TILE_FLAG } from "../sim/map-types";
-import { createTexture, type GL } from "./gl";
+import { createTexture, fitMapRes, maxTextureSize, type GL } from "./gl";
 
 export const WALLDIST_RES = 8;
 export const WALLDIST_MAX = 2;
+/** Hard VRAM/RAM cap for the wall-distance field: max side and max texels (RGBA8 = 4 B/texel GPU + 4 B CPU). */
+export const WALLDIST_MAX_SIDE = 2048;
+export const WALLDIST_MAX_TEXELS = 4 * 1024 * 1024;
 /** Rows of tiles the distance field is built by at a time, when deferred (load performance: a few ms a band). */
 const DIST_BAND = 4;
 
@@ -36,8 +39,12 @@ export interface LevelOptions {
 export class LevelTextures {
   readonly w: number;
   readonly h: number;
-  readonly tiles: WebGLTexture;
-  readonly wallDist: WebGLTexture;
+  /** Effective texels per tile for `wallDist` (WALLDIST_RES on normal maps; scaled down on big worlds). */
+  readonly distRes: number;
+  readonly distW: number;
+  readonly distH: number;
+  private tilesTex: WebGLTexture;
+  private wallDistTex: WebGLTexture;
   private readonly tileData: Uint8Array;
   private readonly distData: Uint8Array;
   /** What of each texture is still to upload (texels, both corners included; null: nothing): the whole of it at first. */
@@ -61,32 +68,60 @@ export class LevelTextures {
   ) {
     this.w = src.w;
     this.h = src.h;
+    const maxSide = Math.min(maxTextureSize(gl), WALLDIST_MAX_SIDE);
+    this.distRes = fitMapRes(src.w, src.h, WALLDIST_RES, maxSide, WALLDIST_MAX_TEXELS);
+    this.distW = src.w * this.distRes;
+    this.distH = src.h * this.distRes;
     this.tileData = new Uint8Array(src.w * src.h * 4);
-    this.distData = new Uint8Array(src.w * WALLDIST_RES * src.h * WALLDIST_RES * 4);
-    this.tiles = createTexture(gl, {
-      width: src.w,
-      height: src.h,
-      internalFormat: gl.RGBA8,
-      format: gl.RGBA,
-      type: gl.UNSIGNED_BYTE,
-      filter: gl.NEAREST,
-    });
-    this.wallDist = createTexture(gl, {
-      width: src.w * WALLDIST_RES,
-      height: src.h * WALLDIST_RES,
-      internalFormat: gl.RGBA8,
-      format: gl.RGBA,
-      type: gl.UNSIGNED_BYTE,
-    });
+    this.distData = new Uint8Array(this.distW * this.distH * 4);
+    this.tilesTex = this.makeTilesTex(gl);
+    this.wallDistTex = this.makeWallDistTex(gl);
     packTiles(src, this.tileData);
     this.shape = new Uint8Array(src.w * src.h);
     for (let i = 0; i < this.shape.length; i++) this.shape[i] = shapeOf(src, i);
     this.tilesDirty = this.allTiles();
     this.distDirty = null;
     if (options.deferDistances) return;
-    buildDistances(src, this.distData);
+    buildDistances(src, this.distData, undefined, this.distRes);
     this.distRow = src.h;
     this.distDirty = this.allDistances();
+  }
+
+  get tiles(): WebGLTexture {
+    return this.tilesTex;
+  }
+
+  get wallDist(): WebGLTexture {
+    return this.wallDistTex;
+  }
+
+  private makeTilesTex(gl: GL): WebGLTexture {
+    return createTexture(gl, {
+      width: this.w,
+      height: this.h,
+      internalFormat: gl.RGBA8,
+      format: gl.RGBA,
+      type: gl.UNSIGNED_BYTE,
+      filter: gl.NEAREST,
+    });
+  }
+
+  private makeWallDistTex(gl: GL): WebGLTexture {
+    return createTexture(gl, {
+      width: this.distW,
+      height: this.distH,
+      internalFormat: gl.RGBA8,
+      format: gl.RGBA,
+      type: gl.UNSIGNED_BYTE,
+    });
+  }
+
+  /** Recreate GPU textures on a restored WebGL context and schedule full re-upload of preserved CPU data. */
+  restore(gl: GL): void {
+    this.tilesTex = this.makeTilesTex(gl);
+    this.wallDistTex = this.makeWallDistTex(gl);
+    this.tilesDirty = this.allTiles();
+    this.distDirty = this.complete ? this.allDistances() : null;
   }
 
   private allTiles(): TileRect {
@@ -94,7 +129,7 @@ export class LevelTextures {
   }
 
   private allDistances(): TileRect {
-    return { x0: 0, y0: 0, x1: this.w * WALLDIST_RES - 1, y1: this.h * WALLDIST_RES - 1 };
+    return { x0: 0, y0: 0, x1: this.distW - 1, y1: this.distH - 1 };
   }
 
   /** Is the distance field complete (not still being built a band at a time)? */
@@ -109,7 +144,7 @@ export class LevelTextures {
   buildSome(deadline: number, now: () => number = () => performance.now()): boolean {
     while (this.distRow < this.h) {
       const y1 = Math.min(this.h - 1, this.distRow + DIST_BAND - 1);
-      buildDistances(this.src, this.distData, { x0: 0, y0: this.distRow, x1: this.w - 1, y1 });
+      buildDistances(this.src, this.distData, { x0: 0, y0: this.distRow, x1: this.w - 1, y1 }, this.distRes);
       this.distRow = y1 + 1;
       if (this.distRow >= this.h) this.distDirty = this.allDistances();
       if (now() >= deadline) break;
@@ -118,8 +153,8 @@ export class LevelTextures {
   }
 
   dispose(gl: GL): void {
-    gl.deleteTexture(this.tiles);
-    gl.deleteTexture(this.wallDist);
+    gl.deleteTexture(this.tilesTex);
+    gl.deleteTexture(this.wallDistTex);
   }
 
   /**
@@ -148,7 +183,7 @@ export class LevelTextures {
   markDirty(): void {
     packTiles(this.src, this.tileData);
     for (let i = 0; i < this.shape.length; i++) this.shape[i] = shapeOf(this.src, i);
-    buildDistances(this.src, this.distData);
+    buildDistances(this.src, this.distData, undefined, this.distRes);
     this.distRow = this.h;
     this.tilesDirty = this.allTiles();
     this.distDirty = this.allDistances();
@@ -188,21 +223,21 @@ export class LevelTextures {
     const x1 = Math.min(this.w - 1, tx + REACH);
     const y1 = Math.min(this.h - 1, ty + REACH);
     // (Rows a deferred build has not reached yet are built from the tiles as they are now when it gets there.)
-    buildDistances(this.src, this.distData, { x0, y0, x1, y1: Math.min(y1, this.distRow - 1) });
+    buildDistances(this.src, this.distData, { x0, y0, x1, y1: Math.min(y1, this.distRow - 1) }, this.distRes);
     if (!this.complete) return;
-    const R = WALLDIST_RES;
+    const R = this.distRes;
     this.distDirty = union(this.distDirty, x0 * R, y0 * R, (x1 + 1) * R - 1, (y1 + 1) * R - 1);
   }
 
   sync(gl: GL): void {
     if (this.tilesDirty) {
-      gl.bindTexture(gl.TEXTURE_2D, this.tiles);
+      gl.bindTexture(gl.TEXTURE_2D, this.tilesTex);
       this.upload(gl, this.tileData, this.w, this.h, this.tilesDirty);
       this.tilesDirty = null;
     }
     if (this.distDirty) {
-      gl.bindTexture(gl.TEXTURE_2D, this.wallDist);
-      this.upload(gl, this.distData, this.w * WALLDIST_RES, this.h * WALLDIST_RES, this.distDirty);
+      gl.bindTexture(gl.TEXTURE_2D, this.wallDistTex);
+      this.upload(gl, this.distData, this.distW, this.distH, this.distDirty);
       this.distDirty = null;
     }
   }
@@ -274,7 +309,7 @@ let masks = { n: 0, anySolid: new Uint8Array(0), wallUp: new Uint8Array(0), tall
  * Distance field texels for the whole map, or only the tiles of `only` (exported for tests). A part reads the tiles
  * within REACH of it and no others: its cost is the part's, whatever the map's size.
  */
-export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect): void {
+export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect, res = WALLDIST_RES): void {
   const { w, h } = src;
   const n = w * h;
   if (masks.n < n) masks = { n, anySolid: new Uint8Array(n), wallUp: new Uint8Array(n), tall: new Uint8Array(n), covered: new Uint8Array(n), open: new Uint8Array(n) };
@@ -294,7 +329,7 @@ export function buildDistances(src: TileSource, out: Uint8Array, only?: TileRect
       open[i] = covered[i] || anySolid[i] ? 0 : 1;
     }
   }
-  const R = WALLDIST_RES;
+  const R = Math.max(1, res);
   const W = w * R;
   // Open desert on a big map: a tile with nothing within reach has the same texels throughout (the capped distances,
   // "far outside any roof"), so it is filled at once instead of measured texel by texel.

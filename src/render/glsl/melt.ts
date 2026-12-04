@@ -26,6 +26,8 @@ layout(location = 1) in vec4 aSeg;
 layout(location = 2) in vec4 aVal;
 /** The map's size (m): the map's texture covers it exactly. */
 uniform vec2 uMapSize;
+/** World metres per texel (1 / effective res): keeps pad/softness accurate when scaled down on big worlds. */
+uniform float uTexel;
 out vec2 vP;
 flat out vec4 vSeg;
 flat out vec3 vVal;
@@ -37,7 +39,7 @@ void main() {
   vec2 t = len > 1e-4 ? d / len : vec2(1.0, 0.0);
   vec2 n = vec2(-t.y, t.x);
   // Room for its ragged reach and a texel and a half more, so its soft edge is never cut.
-  float r = aVal.x * ${(1.03 + (RAG.broad + RAG.fine) * 0.65).toFixed(3)} + ${(1.5 / MELT_RES).toFixed(4)};
+  float r = aVal.x * ${(1.03 + (RAG.broad + RAG.fine) * 0.65).toFixed(3)} + 1.5 * max(uTexel, ${(1 / MELT_RES).toFixed(4)});
   vec2 p = (a + b) * 0.5 + t * aCorner.x * (len * 0.5 + r) + n * aCorner.y * r;
   vP = p;
   vSeg = aSeg;
@@ -56,6 +58,8 @@ flat in vec4 vSeg;
 flat in vec3 vVal;
 /** The clocks as the map stores them: the melt's regrowth clock (less its rebased part), the frost's. */
 uniform vec2 uClock;
+/** World metres per texel (1 / effective res). */
+uniform float uTexel;
 out vec4 outColor;
 void main() {
   vec2 a = vSeg.xy;
@@ -67,7 +71,7 @@ void main() {
   float r = vVal.x * (1.0 + rag);
   if (d >= r) discard;
   // All of it within 55 % of r, easing to nothing at r over at least MELT_SOFT (melt-layout.ts stampValue).
-  float soft = min(r, max(r * 0.45, ${MELT_SOFT.toFixed(4)}));
+  float soft = min(r, max(r * 0.45, max(uTexel * 2.5, ${MELT_SOFT.toFixed(4)})));
   float t = clamp((d - (r - soft)) / soft, 0.0, 1.0);
   float v = vVal.y * (1.0 - t * t * (3.0 - 2.0 * t));
   // A heat stamp into the first channel, frost into the second above zero — both under the max blend, which leaves the

@@ -29,6 +29,9 @@ const ENUMS: Readonly<Record<string, number>> = {
   VERTEX_SHADER: 0x8b31,
   FRAGMENT_SHADER: 0x8b30,
   RGBA16F: 0x881a,
+  RGBA8: 0x8058,
+  RG16F: 0x822f,
+  MAX_TEXTURE_SIZE: 0x0d33,
 };
 
 const COMPLETION_STATUS_KHR = 0x91b1;
@@ -59,6 +62,10 @@ export interface FakeGlOptions {
   readonly failLink?: readonly string[];
   /** Fragment sources whose program raises INVALID_OPERATION at every draw (the link reports success). */
   readonly failDraw?: readonly string[];
+  /** Reported GL_MAX_TEXTURE_SIZE (default: 8192). */
+  readonly maxTextureSize?: number;
+  /** Extensions that return null (e.g. "EXT_color_buffer_float" to test restore failure). */
+  readonly failExt?: readonly string[];
 }
 
 export interface FakeGl {
@@ -71,6 +78,10 @@ export interface FakeGl {
   readonly failDraw: Set<string>;
   /** Lose the context: every question answers null from now on, `getError` says so once. */
   lose(): void;
+  /** Restore a lost context (for `webglcontextrestored` tests). */
+  restore(): void;
+  /** Extensions to fail dynamically (mutate between lose/restore to test failed restoration). */
+  readonly failExt: Set<string>;
   /** The calls named `name`. */
   named(name: string): GlCall[];
   /** The fragment source of the program in use (""), and of a program object. */
@@ -85,6 +96,7 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   const calls: GlCall[] = [];
   const pending: number[] = [];
   const failDraw = new Set(options.failDraw ?? []);
+  const failExt = new Set(options.failExt ?? []);
   const ids = new Map<string, number>();
   let lost = false;
   let lostSaid = false;
@@ -106,12 +118,20 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
   };
   const own: Record<string, (...args: never[]) => unknown> = {
     getExtension: (name: string) => {
+      if (failExt.has(name)) return null;
       if (name === "KHR_parallel_shader_compile") return options.parallel === false ? null : { COMPLETION_STATUS_KHR };
       if (name === "WEBGL_debug_renderer_info") return { UNMASKED_VENDOR_WEBGL, UNMASKED_RENDERER_WEBGL };
       if (name === "EXT_disjoint_timer_query_webgl2") return null;
       return {};
     },
-    getParameter: (p: number) => (p === UNMASKED_RENDERER_WEBGL ? (options.renderer ?? "Fake GL") : p === UNMASKED_VENDOR_WEBGL ? "Fake vendor" : 16),
+    getParameter: (p: number) =>
+      p === UNMASKED_RENDERER_WEBGL
+        ? (options.renderer ?? "Fake GL")
+        : p === UNMASKED_VENDOR_WEBGL
+          ? "Fake vendor"
+          : p === ENUMS.MAX_TEXTURE_SIZE
+            ? (options.maxTextureSize ?? 8192)
+            : 16,
     checkFramebufferStatus: () => ENUMS.FRAMEBUFFER_COMPLETE,
     isContextLost: () => lost,
     getError: () => {
@@ -183,8 +203,15 @@ export function fakeGl(options: FakeGlOptions = {}): FakeGl {
     calls,
     pending,
     failDraw,
+    failExt,
     lose: () => {
       lost = true;
+    },
+    restore: () => {
+      lost = false;
+      lostSaid = false;
+      pending.length = 0;
+      current = null;
     },
     named: (name) => calls.filter((c) => c.name === name),
     fragmentOf,

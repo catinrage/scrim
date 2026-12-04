@@ -68,7 +68,8 @@ ${WORLD}
 #define K_CRATER ${DECAL_KIND.Crater}
 #define K_MPRINT ${DECAL_KIND.MudPrint}
 #define K_RUT ${DECAL_KIND.MudRut}
-#define TEXEL ${(1 / DECAL_RES).toFixed(5)}
+uniform float uTexel;
+#define TEXEL (max(uTexel, ${(1 / DECAL_RES).toFixed(5)}))
 ${WALL_CUT}
 ${BURN_LINE}
 ${FUEL_SPLASH}

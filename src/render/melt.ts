@@ -15,14 +15,14 @@
  * (water lies over ice). That clock is the client's to restart (`frostWipe`:
  * the channel is wiped with it): it is never rebased.
  */
-import { Program, RenderTarget, type GL } from "./gl";
+import { fitMapRes, maxTextureSize, Program, RenderTarget, type GL } from "./gl";
 import type { MeltStamp, MeltView } from "./frame";
 import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
 import { TEX_UNIT } from "./glsl/common";
 import { MELT_FS, MELT_SHIFT_FS, MELT_VS } from "./glsl/melt";
 import { FULLSCREEN_VS } from "./glsl/scene";
-import { GROUND_EMPTY, MELT_EMPTY, MELT_RES, meltBase } from "./melt-layout";
+import { GROUND_EMPTY, MELT_EMPTY, MELT_MAX_SIDE, MELT_MAX_TEXELS, MELT_RES, meltBase } from "./melt-layout";
 
 /** A stamp's kind (its packed third value: glsl/melt.ts): heat on the snow, frost, standing water. */
 const HEAT = 0;
@@ -49,6 +49,8 @@ export class MeltMap {
   private blank = true;
   mapW = 1;
   mapH = 1;
+  /** Effective texels per metre (MELT_RES on normal maps; scaled down on big worlds to fit VRAM and GL_MAX_TEXTURE_SIZE). */
+  res = MELT_RES;
   /** Stamps drawn so far (debug). */
   stamped = 0;
 
@@ -61,7 +63,7 @@ export class MeltMap {
     this.vao = this.createVao();
     this.empty = gl.createVertexArray()!;
     this.clear();
-    this.stampBuild = programs.request("melt", MELT_VS, MELT_FS, () => {}, "boot", "optional", "melting snow");
+    this.stampBuild = programs.request("melt", MELT_VS, MELT_FS, (p) => p.use().f("uTexel", 1 / this.res), "boot", "optional", "melting snow");
     this.shiftBuild = programs.request("melt-shift", FULLSCREEN_VS, MELT_SHIFT_FS, () => {}, "boot", "optional", "melting snow");
   }
 
@@ -69,11 +71,15 @@ export class MeltMap {
     return this.target.texture;
   }
 
-  /** Size the map for a level (clears it). */
+  /** Size the map for a level (clears it), enforcing GL_MAX_TEXTURE_SIZE and the VRAM budget. */
   resize(mapW: number, mapH: number): void {
     this.mapW = mapW;
     this.mapH = mapH;
-    this.target.resize(Math.max(1, Math.round(mapW * MELT_RES)), Math.max(1, Math.round(mapH * MELT_RES)));
+    const maxSide = Math.min(maxTextureSize(this.gl), MELT_MAX_SIDE);
+    this.res = fitMapRes(mapW, mapH, MELT_RES, maxSide, MELT_MAX_TEXELS);
+    const w = Math.min(maxSide, Math.max(1, Math.round(mapW * this.res)));
+    const h = Math.min(maxSide, Math.max(1, Math.round(mapH * this.res)));
+    this.target.resize(w, h);
     this.clear();
   }
 
@@ -128,7 +134,7 @@ export class MeltMap {
     }
     this.base = base;
     if (stampProgram) {
-      stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f2("uClock", melt.clock - base, melt.frostClock ?? 0);
+      stampProgram.use().f2("uMapSize", this.mapW, this.mapH).f2("uClock", melt.clock - base, melt.frostClock ?? 0).f("uTexel", 1 / this.res);
       // Heat and frost keep the larger of what was there and themselves; then water, below zero, the smaller.
       const heat = this.pack(melt.stamps, HEAT, 0);
       const n = melt.frost ? this.pack(melt.frost, FROST, heat) : heat;

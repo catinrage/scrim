@@ -6,6 +6,9 @@
 
 /** Texels per tile (metre) of the world decal map. */
 export const DECAL_RES = 16;
+/** Hard VRAM cap for one decal layer: max side and max texels (2×RGBA8 = 8 B/texel; 8M texels = 64 MiB). */
+export const DECAL_MAX_SIDE = 4096;
+export const DECAL_MAX_TEXELS = 8 * 1024 * 1024;
 
 /**
  * Decal shapes. APPEND-ONLY. `FadeLayer` is not a shape but a control stamp:

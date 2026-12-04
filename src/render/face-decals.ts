@@ -12,11 +12,11 @@
  * reads the lookup where it shades a face and the atlas only for marked ones.
  * Stamps are drawn once, when new; drying stamps darken what is there.
  */
-import { createTexture, Program, RenderTarget, type GL } from "./gl";
+import { createTexture, maxTextureSize, Program, RenderTarget, type GL } from "./gl";
 import type { DecalStamp } from "./frame";
 import type { ProgramBuild } from "./program-builds";
 import type { ProgramRegistry } from "./renderer";
-import { FACE_ATLAS_H, FACE_ATLAS_W, FACE_SLOT_H, FACE_SLOT_W, slotOrigin } from "./face-layout";
+import { FACE_ATLAS_H, FACE_ATLAS_W, FACE_SLOTS, FACE_SLOT_H, FACE_SLOT_W, slotOrigin } from "./face-layout";
 import { FaceSlots } from "./face-slots";
 import { MAX_TILE_HEIGHT } from "../sim/map-types";
 import { FACE_PARAMS, FACE_STAMP_FS, FACE_STAMP_VS } from "./glsl/face-decals";
@@ -25,6 +25,8 @@ import { FACE_PARAMS, FACE_STAMP_FS, FACE_STAMP_VS } from "./glsl/face-decals";
 export const FACE_STAMP_FLOATS = 12 + FACE_PARAMS;
 /** Face stamps drawn per frame at most (the rest of a frame's are dropped). */
 export const MAX_FACE_STAMPS = 1024;
+/** Up to this many dirty lookup tiles in a frame go up as individual 1×1 texels; more coalesce into one dirty rect. */
+const DIRTY_TEXEL_LIMIT = 64;
 
 /**
  * Pack the face stamps of one pass (`dry` or not) for the instanced draw
@@ -75,6 +77,15 @@ export class FaceDecals {
   private readonly vao: WebGLVertexArrayObject;
   private readonly buffer: WebGLBuffer;
   private readonly packed = new Float32Array(MAX_FACE_STAMPS * FACE_STAMP_FLOATS);
+  /** Which tile currently owns each atlas slot (−1: free), so an eviction marks the old tile dirty too. */
+  private readonly ownerTx = new Int32Array(FACE_SLOTS).fill(-1);
+  private readonly ownerTy = new Int32Array(FACE_SLOTS).fill(-1);
+  /** Lookup tile indices (ty * mapW + tx) changed since the last upload. */
+  private readonly dirtyTiles = new Set<number>();
+  /** True after resize/clear: upload the full lookup once. */
+  private fullDirty = true;
+  /** Reusable scratch for coalesced dirty-rect lookup uploads. */
+  private part = new Uint8Array(0);
   /** Face stamps drawn so far (debug). */
   stamped = 0;
 
@@ -97,9 +108,16 @@ export class FaceDecals {
 
   /** Size the lookup for a level (forgets every mark). */
   resize(mapW: number, mapH: number): void {
+    const maxTex = maxTextureSize(this.gl);
+    const w = Math.min(maxTex, Math.max(1, mapW));
+    const h = Math.min(maxTex, Math.max(1, mapH));
     this.gl.deleteTexture(this.lookupTex);
-    this.lookupTex = this.makeLookup(mapW, mapH);
-    this.slots.resize(mapW, mapH);
+    this.lookupTex = this.makeLookup(w, h);
+    this.slots.resize(w, h);
+    this.ownerTx.fill(-1);
+    this.ownerTy.fill(-1);
+    this.dirtyTiles.clear();
+    this.fullDirty = true;
     this.clearAtlas();
     this.uploadLookup();
   }
@@ -107,6 +125,10 @@ export class FaceDecals {
   /** Wipe every mark (a restart). */
   clear(): void {
     this.slots.clear();
+    this.ownerTx.fill(-1);
+    this.ownerTy.fill(-1);
+    this.dirtyTiles.clear();
+    this.fullDirty = true;
     this.clearAtlas();
     this.uploadLookup();
   }
@@ -125,8 +147,21 @@ export class FaceDecals {
     const wipe: number[] = [];
     for (const s of stamps) {
       if (!s.face || s.face.dry) continue;
-      const g = slots.acquire(s.face.tx, s.face.ty, s.face.side);
-      if (g?.reused) wipe.push(g.slot);
+      const { tx, ty, side } = s.face;
+      const had = slots.find(tx, ty, side);
+      const g = slots.acquire(tx, ty, side);
+      if (!g) continue;
+      if (g.reused) {
+        const oldTx = this.ownerTx[g.slot]!;
+        const oldTy = this.ownerTy[g.slot]!;
+        if (oldTx >= 0 && oldTy >= 0) this.dirtyTiles.add(oldTy * slots.mapW + oldTx);
+        wipe.push(g.slot);
+      }
+      if (had < 0) {
+        this.ownerTx[g.slot] = tx;
+        this.ownerTy[g.slot] = ty;
+        this.dirtyTiles.add(ty * slots.mapW + tx);
+      }
     }
     this.atlas.bind();
     for (const slot of wipe) this.clearSlot(slot);
@@ -161,13 +196,51 @@ export class FaceDecals {
     this.gl.deleteVertexArray(this.vao);
   }
 
-  /** Upload the lookup if a face gained or lost its slot. */
+  /** Upload only the changed lookup texels (1×1 per tile for small updates, tight dirty rect for bursts, full on resize/clear). */
   private uploadLookup(): void {
     const { gl, slots } = this;
     if (!slots.dirty) return;
     gl.bindTexture(gl.TEXTURE_2D, this.lookupTex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, slots.mapW, slots.mapH, gl.RGBA, gl.UNSIGNED_BYTE, slots.lookup);
+    const n = this.dirtyTiles.size;
+    if (this.fullDirty || n === 0) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, slots.mapW, slots.mapH, gl.RGBA, gl.UNSIGNED_BYTE, slots.lookup);
+    } else if (n <= DIRTY_TEXEL_LIMIT) {
+      const mapW = slots.mapW;
+      for (const idx of this.dirtyTiles) {
+        const tx = idx % mapW;
+        const ty = (idx - tx) / mapW;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, tx, ty, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, slots.lookup, idx * 4);
+      }
+    } else {
+      const mapW = slots.mapW;
+      let x0 = mapW;
+      let y0 = slots.mapH;
+      let x1 = 0;
+      let y1 = 0;
+      for (const idx of this.dirtyTiles) {
+        const tx = idx % mapW;
+        const ty = (idx - tx) / mapW;
+        if (tx < x0) x0 = tx;
+        if (tx > x1) x1 = tx;
+        if (ty < y0) y0 = ty;
+        if (ty > y1) y1 = ty;
+      }
+      const w = x1 - x0 + 1;
+      const h = y1 - y0 + 1;
+      if (w >= mapW && h >= slots.mapH) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, mapW, slots.mapH, gl.RGBA, gl.UNSIGNED_BYTE, slots.lookup);
+      } else {
+        if (this.part.length < w * h * 4) this.part = new Uint8Array(w * h * 4);
+        for (let y = 0; y < h; y++) {
+          const from = ((y0 + y) * mapW + x0) * 4;
+          this.part.set(slots.lookup.subarray(from, from + w * 4), y * w * 4);
+        }
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this.part, 0);
+      }
+    }
+    this.dirtyTiles.clear();
+    this.fullDirty = false;
     slots.dirty = false;
   }
 

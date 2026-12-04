@@ -3,6 +3,55 @@ import { ContextLostError } from "./gl-errors";
 
 export type GL = WebGL2RenderingContext;
 
+/** Currently bound WebGLProgram per context (skipped when Program.use() sees it already bound). */
+const BOUND_PROGRAM = new WeakMap<GL, WebGLProgram | null>();
+
+/** Hardware GL_MAX_TEXTURE_SIZE per context (WebGL2 floor 2048; safe default 4096 on test fakes). */
+const MAX_TEX_SIZE = new WeakMap<GL, number>();
+
+/**
+ * Notify the per-context program cache that external code changed or cleared the bound program
+ * (e.g. `gl.useProgram(null)`, `ProgramProbe.draw`, or context restore).
+ */
+export function invalidateBoundProgram(gl: GL, bound: WebGLProgram | null = null): void {
+  BOUND_PROGRAM.set(gl, bound);
+}
+
+/** Clear all per-context GL state caches (called on WebGL context loss / restore). */
+export function resetGlState(gl: GL): void {
+  BOUND_PROGRAM.delete(gl);
+  MAX_TEX_SIZE.delete(gl);
+}
+
+/**
+ * Query hardware `GL_MAX_TEXTURE_SIZE` once per context, safely handling test fake GL contexts
+ * that return dummy small integers or null/NaN.
+ */
+export function maxTextureSize(gl: GL): number {
+  let limit = MAX_TEX_SIZE.get(gl);
+  if (limit !== undefined) return limit;
+  const raw = typeof gl.getParameter === "function" ? Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) : Number.NaN;
+  // WebGL2 guarantees >= 2048; a test fake returning e.g. 16 or NaN falls back to 4096.
+  limit = Number.isFinite(raw) && raw >= 2048 ? Math.floor(raw) : 4096;
+  if (typeof gl.isContextLost !== "function" || !gl.isContextLost()) MAX_TEX_SIZE.set(gl, limit);
+  return limit;
+}
+
+/**
+ * Largest power-of-two texels-per-tile resolution `<= baseRes` (at least 1) whose map texture stays
+ * within both `maxSide` on each axis and `maxTexels` total texels. Preserves exact `baseRes` on
+ * normal maps while preventing VRAM / `MAX_TEXTURE_SIZE` blowups on big worlds (e.g. 768×768).
+ */
+export function fitMapRes(mapW: number, mapH: number, baseRes: number, maxSide: number, maxTexels: number): number {
+  const w = Math.max(1, mapW);
+  const h = Math.max(1, mapH);
+  const cap = Math.min(baseRes, Math.floor(maxSide / Math.max(w, h)), Math.floor(Math.sqrt(maxTexels / (w * h))));
+  if (cap <= 1) return 1;
+  let r = 1;
+  while (r * 2 <= cap) r *= 2;
+  return r;
+}
+
 function annotateSource(source: string, log: string): string {
   const lines = source.split("\n");
   const marks = new Set<number>();
@@ -114,11 +163,15 @@ export class Program {
       gl.deleteShader(pending.fs);
       this.pending = null;
     }
+    if (BOUND_PROGRAM.get(gl) === this.handle) BOUND_PROGRAM.set(gl, null);
     gl.deleteProgram(this.handle);
   }
 
   use(): this {
-    this.gl.useProgram(this.handle);
+    if (BOUND_PROGRAM.get(this.gl) !== this.handle) {
+      this.gl.useProgram(this.handle);
+      BOUND_PROGRAM.set(this.gl, this.handle);
+    }
     return this;
   }
 

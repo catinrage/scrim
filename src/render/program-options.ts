@@ -5,6 +5,7 @@
  */
 import type { Program, GL } from "./gl";
 import type { ProgramBuild } from "./program-builds";
+import type { ProbeHint } from "./program-probe";
 
 /**
  * Lets render hooks (occlusion rows, decals, future passes) register their own
@@ -24,7 +25,16 @@ export interface ProgramRegistry {
    * the notice says is off when it is skipped ("bloom", "rain": ui/skipped-notice.ts); every optional program has one
    * (tests/skipped-notice.test.ts).
    */
-  request(label: string, vs: string, fs: string, assign: (p: Program) => void, when?: ProgramWhen, need?: ProgramNeed, effect?: string): ProgramBuild<Program>;
+  request(
+    label: string,
+    vs: string,
+    fs: string,
+    assign: (p: Program) => void,
+    when?: ProgramWhen,
+    need?: ProgramNeed,
+    effect?: string,
+    probe?: ProbeHint,
+  ): ProgramBuild<Program>;
 }
 
 /** When a program is built (ProgramRegistry.request). */
@@ -100,5 +110,5 @@ export interface ProgramEnv {
    * Draws once with a program just set up and reads the GL errors (render/program-probe.ts): throws when the draw
    * raised one. null: no probe (RendererOptions.probe false).
    */
-  readonly probe: ((p: Program) => void) | null;
+  readonly probe: ((p: Program, hint?: ProbeHint) => void) | null;
 }
