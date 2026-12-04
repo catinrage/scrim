@@ -42,6 +42,8 @@ export interface GameWindowOptions {
   readonly log: Log;
   /** Load the page again every RETRY_MS while it fails (the dev server). */
   readonly retry: boolean;
+  /** Allow opening DevTools (F12): only in dev or check builds (`dev || DEBUG_API`), never in a release build. */
+  readonly devTools?: boolean;
   /**
    * A test run's window (desktop/boot-report.ts): it keeps rendering whatever covers it, stays above the other windows
    * (a covered window is not presented, so its frame rate would say nothing) and never takes the keyboard (whoever is
@@ -110,7 +112,7 @@ function showMessage(win: GameWindow, title: string, lines: readonly string[]): 
   load(win, `data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
 }
 
-function handleKeys(win: GameWindow, url: string, modes: WindowModes): void {
+function handleKeys(win: GameWindow, url: string, modes: WindowModes, allowDevTools: boolean): void {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.isAutoRepeat) return;
     if (input.key === "F11") {
@@ -123,6 +125,7 @@ function handleKeys(win: GameWindow, url: string, modes: WindowModes): void {
       else win.webContents.reload();
     } else if (input.key === "F12") {
       event.preventDefault();
+      if (!allowDevTools) return;
       // (Apart from the window: its page is a view in it, which keeps no DevTools docked.)
       if (win.webContents.isDevToolsOpened()) win.webContents.closeDevTools();
       else win.webContents.openDevTools({ mode: "detach" });
@@ -236,9 +239,10 @@ function laneRelay(win: GameWindow, o: GameWindowOptions): LaneRelay | null {
     if (win.isDestroyed() || contents.isDestroyed()) return;
     if (originOf(contents.mainFrame.url) === originOf(o.url)) contents.send(CHANNEL.laneData, bytes);
   });
-  // (One listener a session: the window's own. Every request goes on as it was.)
-  contents.session.webRequest.onBeforeRequest({ urls: ["ws://*/*", "wss://*/*"] }, (details, callback) => {
+  // (One listener a session: the window's own. Only a completed WebSocket upgrade — HTTP 101 — pins the relay.)
+  contents.session.webRequest.onHeadersReceived({ urls: ["ws://*/*", "wss://*/*"] }, (details, callback) => {
     callback({});
+    if (details.statusCode !== 101) return;
     if (win.isDestroyed() || contents.isDestroyed() || details.webContentsId !== contents.id) return;
     // The game's own page, its main frame: no other page's socket says where this window's datagrams go.
     if (details.frame !== undefined && details.frame !== null && details.frame !== contents.mainFrame) return;
@@ -345,7 +349,13 @@ export function createGameWindow(o: GameWindowOptions): GameWindow {
       o.log(`window state not saved: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-  handleKeys(win, o.url, modes);
+  const allowDevTools = o.devTools === true;
+  if (!allowDevTools) {
+    game.webContents.on("devtools-opened", () => {
+      if (!win.isDestroyed() && !game.webContents.isDestroyed()) game.webContents.closeDevTools();
+    });
+  }
+  handleKeys(win, o.url, modes, allowDevTools);
   keepOnSite(win, o.url);
   reportFailures(win, o);
   if (o.before) {

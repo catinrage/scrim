@@ -35,14 +35,25 @@ export interface LaneRelayOptions {
    * Rejects when it cannot be made.
    */
   readonly connect: (host: string, port: number, data: (bytes: Uint8Array) => void) => Promise<RelaySocket>;
-  /** The datagram port the server whose WebSocket is at `host`:`port` says it has — its own word, asked for by the app —; 0: none. */
-  readonly udpPort: (host: string, port: number, secure: boolean) => Promise<number>;
+  /**
+   * The datagram port the server whose WebSocket is at `host`:`port` says it has — its own word, asked for by the app —;
+   * 0: none. When `resolve` is supplied, `address` is the resolved IP already pinned for this open attempt.
+   */
+  readonly udpPort: (host: string, port: number, secure: boolean, address?: string) => Promise<number>;
+  /**
+   * Resolve `host` once before querying `/status` and connecting UDP, so DNS rebinding cannot redirect UDP packets
+   * after `/status` is checked. Absent: `host` is used directly (unit tests over fake sockets).
+   */
+  readonly resolve?: (host: string) => Promise<string>;
   /** A datagram for the page. */
   readonly deliver: (bytes: Uint8Array) => void;
   /** The clock, ms. */
   readonly now: () => number;
   readonly log: Log;
 }
+
+/** The lowest UDP port accepted from a server's `/status` (ports under 1024 are privileged system ports). */
+export const LANE_PORT_MIN = 1024;
 
 /** The most datagrams carried a second, and at once, each way: a game sends 64 with a probe now and then. */
 export const RELAY = { perSecond: 512, burst: 1024 } as const;
@@ -113,20 +124,30 @@ export class LaneRelay {
     this.close();
     if (server === null) return false;
     const mine = ++this.asked;
+    let address = server.host;
+    if (this.o.resolve) {
+      try {
+        address = await this.o.resolve(server.host);
+      } catch (err) {
+        this.o.log(`lane: could not resolve ${server.host} (${err instanceof Error ? err.message : String(err)})`);
+        return false;
+      }
+      if (mine !== this.asked || this.server !== server) return false;
+    }
     let port = 0;
     try {
-      port = await this.o.udpPort(server.host, server.port, server.secure);
+      port = await this.o.udpPort(server.host, server.port, server.secure, this.o.resolve ? address : undefined);
     } catch {
       port = 0;
     }
     if (mine !== this.asked || this.server !== server) return false;
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    if (!Number.isInteger(port) || port < LANE_PORT_MIN || port > 65535) {
       this.o.log(`lane: the server at ${server.host}:${server.port} names no datagram port: both lanes stay on its WebSocket`);
       return false;
     }
     let socket: RelaySocket;
     try {
-      socket = await this.o.connect(server.host, port, (bytes) => this.heard(mine, bytes));
+      socket = await this.o.connect(address, port, (bytes) => this.heard(mine, bytes));
     } catch (err) {
       this.o.log(`lane: no datagram socket to ${server.host}:${port} (${err instanceof Error ? err.message : String(err)})`);
       return false;

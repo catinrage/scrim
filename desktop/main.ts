@@ -36,7 +36,7 @@ import { GameHost } from "./host";
 import { startChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LaneRelay } from "./lane";
-import { askUdpPort, connectUdp } from "./lane-socket";
+import { askUdpPort, connectUdp, resolveHost } from "./lane-socket";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
 import { urlForLog } from "./log-url";
@@ -62,7 +62,7 @@ function readText(file: string): string | null {
   }
 }
 
-const opts = parseArgs(process.argv.slice(1));
+const opts = parseArgs(process.argv.slice(1), { debug: DEBUG_API });
 const dev = opts.dev !== null;
 // The profile, brought from the folder it had under the app's old name the first time — before anything creates or
 // opens it: the log just below is the first to, Electron the next.
@@ -166,6 +166,7 @@ function start(): void {
     stateFile: join(userData, "window-state.json"),
     log,
     retry: dev,
+    devTools: dev || DEBUG_API,
     testRun: opts.bootReport === null ? false : opts.bootOffscreen ? "offscreen" : true,
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
     host: gameHost,
@@ -174,7 +175,7 @@ function start(): void {
     // The scripts the player keeps: the profile's addons/ (addons.ts) — single player hosts them, a hosted game too.
     addons: new AddonFolder(join(userData, "addons"), nodeAddonFs(nodeFs), join),
     // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
-    lane: (deliver) => new LaneRelay({ connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
+    lane: (deliver) => new LaneRelay({ resolve: resolveHost, connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
@@ -210,7 +211,10 @@ function fail(what: string): void {
 }
 
 if (opts.errors.length > 0) {
-  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: --dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS, --boot-report=URL`));
+  const options = DEBUG_API
+    ? "--dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS, --boot-report=URL"
+    : "--query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS";
+  void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: ${options}`));
 } else if (!app.requestSingleInstanceLock()) {
   // This profile's app is already open (the shortcut clicked twice): that window comes to the front instead.
   app.quit();

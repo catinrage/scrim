@@ -41,7 +41,7 @@
  * handed in (`HostOptions`), so the flow is tested with a child that only
  * says what the test makes it say.
  */
-import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
+import { HOST_RULE_FLAGS, type HostAnswer, type HostSetup } from "../src/client/desktop-api";
 import { readAnnounce } from "../server/announce";
 import { oneLine } from "../server/log-line";
 import type { Log } from "./log";
@@ -112,8 +112,10 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     ...(setup.limit !== undefined ? [`--limit=${setup.limit}`] : []),
     ...(setup.minutes !== undefined ? [`--minutes=${setup.minutes}`] : []),
     ...(setup.name !== "" ? [`--name=${setup.name}`] : []),
-    // The match rules that differ from the game's own (sim/match-rules/): each its flag, its value a number or 1/0.
-    ...Object.entries(setup.rules ?? {}).map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),
+    // The match rules that differ from the game's own (sim/match-rules/): only allowlisted flags, each a number or 1/0.
+    ...Object.entries(setup.rules ?? {})
+      .filter(([flag, v]) => HOST_RULE_FLAGS.has(flag) && (typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))))
+      .map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),
     // Its scripts: bare names the server finds in addons/ beside it — the profile's, where it runs (server/scripts.ts).
     ...(setup.scripts ?? []).map((name) => `--script=${name}`),
     // (Its periodic line on its ticks is a dedicated server's operator's to read: nobody reads this one's.)
