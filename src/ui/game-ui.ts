@@ -76,6 +76,7 @@ import { ControlPicker } from "./take-control";
 import { ownSoldier } from "../sim/view";
 import { ChatBox } from "./chat/chat-box";
 import { GroundItemTooltip } from "./ground-item-tip";
+import { cursorClaimsFor, type CursorClaims } from "./cursor-claim";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -153,6 +154,8 @@ export class GameUi {
    * player; the game latches before the systems update, so by then that frame went by with the controls off.
    */
   private controlsDue = false;
+  private readonly claims: CursorClaims;
+  private readonly claimOwner = {};
   private readonly offReset: () => void;
   /** Stops hearing the bindings change. */
   private readonly offKeys: () => void;
@@ -166,6 +169,7 @@ export class GameUi {
     const manual = new URLSearchParams(location.search).has("manual");
     // (What the page remembers is in the settings already: the game read it before it made its match — client/config/store.ts.)
     this.profile = ctx.profile ?? standaloneHost(ctx);
+    this.claims = cursorClaimsFor(ctx);
     root.replaceChildren();
     root.classList.add("is-live");
     const mapName = ctx.sim.map.data.def.name;
@@ -262,9 +266,9 @@ export class GameUi {
     this.root.classList.toggle("has-panel", layer === "panel");
     // Under the pause menu, its settings, the team menu and the game's brief the HUD steps back: the frame is the world's alone (css/pause.css).
     this.root.classList.toggle("has-screen", layer === "pause" || layer === "settings" || layer === "team" || layer === "brief");
-    document.body.classList.toggle("ui-cursor", layer !== "none");
+    this.claims.setCursor(this.claimOwner, layer !== "none");
     if (isPausedLayer(layer) !== ctx.paused) ctx.setPaused(isPausedLayer(layer));
-    ctx.setControlsEnabled(false);
+    this.claims.setControls(this.claimOwner, true);
     this.controlsDue = controlsOn(layer);
     if (before !== "none" && layer === "none") {
       (document.activeElement as HTMLElement | null)?.blur();
@@ -338,7 +342,7 @@ export class GameUi {
     }
     if (this.controlsDue) {
       this.controlsDue = false;
-      ctx.setControlsEnabled(true);
+      this.claims.setControls(this.claimOwner, false);
     }
   }
 
@@ -478,13 +482,16 @@ export class GameUi {
     window.removeEventListener("keydown", this.onKey);
     this.chat?.dispose();
     window.removeEventListener("blur", this.onBlur);
+    this.panel.dispose();
     this.screens.dispose();
     this.viewer?.dispose();
     this.gpu.dispose();
     this.targeting.dispose();
     this.droneFeed.dispose();
     this.airLock.dispose();
-    document.body.classList.remove("ui-cursor", "ui-watching");
+    this.controlsDue = false;
+    this.claims.release(this.claimOwner);
+    document.body.classList.remove("ui-watching");
     this.root.replaceChildren();
     this.root.classList.remove("is-live", "has-panel", "has-screen", "has-result", "is-watching", "is-free");
   }

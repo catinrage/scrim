@@ -12,7 +12,7 @@
  * it → entities aloft (a drone in the air, over all of it) → weather (rain, splashes, snow) → afterimage capture →
  * shock → bloom → (the thermal view's heat) → composite.
  */
-import { Program, RenderTarget, type GL } from "./gl";
+import { Program, RenderTarget, setGlDebug, type GL } from "./gl";
 import type { CameraView, EntityDraw, FrameView } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
@@ -37,7 +37,7 @@ import { DarkPass } from "./dark";
 import { ColumnPass } from "./column";
 import { FrostPass } from "./frost";
 import { HeatMap } from "./heat";
-import { trackGpuMemory, type GpuMemory } from "./gpu-memory";
+import { GpuMemory, trackGpuMemory } from "./gpu-memory";
 import { BodyScratch, drawPrePasses, type PixelBox } from "./body-scratch";
 import { compilesWithFxc } from "./backend";
 import { SceneTrace } from "./scene-trace";
@@ -173,7 +173,7 @@ export class Renderer {
       powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 is not available in this browser.");
-    this.gpuMemory = trackGpuMemory(gl);
+    this.gpuMemory = globalThis.SCRIM_DEBUG_API !== false ? trackGpuMemory(gl) : new GpuMemory();
     if (!gl.getExtension("EXT_color_buffer_float")) {
       throw new Error("This GPU/browser lacks EXT_color_buffer_float (floating point render targets).");
     }
@@ -189,6 +189,7 @@ export class Renderer {
     this.timer = new GpuTimer(gl);
     this.errors = new GlErrorLog(gl, (e) => console.error(`[render] GL error ${e.error} at ${e.where} on ${this.info.renderer}`));
     this.passErrors = new PassErrors(this.errors, options.glDebug === true);
+    setGlDebug(gl, options.glDebug === true);
 
     const ubo = gl.createBuffer();
     if (!ubo) throw new Error("Could not create uniform buffer");

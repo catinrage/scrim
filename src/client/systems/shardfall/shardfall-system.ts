@@ -15,6 +15,7 @@ import { barModel, selectModel, sfOf, shardModel, shopModel, type BarModel, type
 import { ShardfallDemo, type DemoModel } from "../../../ui/shardfall/demo";
 import { ShardfallSelect } from "../../../ui/shardfall/select";
 import { ShardfallShop } from "../../../ui/shardfall/shop";
+import { cursorClaimsFor } from "../../../ui/cursor-claim";
 import { registerDebug } from "../../debug-ext";
 import { matchLayer } from "../../match-layer";
 import type { ClientContext, ClientSystem } from "../../system";
@@ -34,13 +35,13 @@ export function shardfallSystem(): ClientSystem {
   let shopOpen = false;
   let holds = false;
   let context: ClientContext | null = null;
+  const claimOwner = {};
   const say = (command: string): void => { context?.chat?.say(command, false); };
-  /** The cursor and the controls go to a panel while one is up. */
+  /** The cursor and the controls go to a panel while one is up (coordinated so other overlays keep theirs). */
   const hold = (on: boolean): void => {
     if (on === holds || !context) return;
     holds = on;
-    context.setControlsEnabled(!on);
-    document.body.classList.toggle("ui-cursor", on);
+    cursorClaimsFor(context).set(claimOwner, on);
   };
   const mount = (ctx: ClientContext): boolean => {
     if (hud) return true;

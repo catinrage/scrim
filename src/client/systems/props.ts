@@ -7,6 +7,7 @@
  * Registers the track's debug helpers (__scrim.ext.world).
  */
 import { eyeHeight } from "../../sim/stance";
+import type { KnownSoldier } from "../../sim/known";
 import { damp } from "../../core/math";
 import type { CasterView } from "../../render/frame";
 import type { EntityShaderId } from "../../render/glsl/entities";
@@ -128,7 +129,9 @@ export function propsSystem(): ClientSystem {
   let props: readonly PropPlacement[] = [];
   let awningDirs: { x: number; y: number }[] = [];
   let awningSeeds: number[] = [];
+  let awnings: { idx: number; cx: number; cy: number }[] = [];
   let fades = new Float32Array(0);
+  const nearSoldiers: KnownSoldier[] = [];
   const casters: CasterView[] = [];
   const culled: CasterView[] = [];
   // Reused every frame: a prop's screen bounds and its parameters.
@@ -154,6 +157,13 @@ export function propsSystem(): ClientSystem {
       props = ctx.sim.map.data.props;
       awningDirs = props.map((p) => (p.kind === "awning" ? awningDir(ctx.sim.map, p) : { x: 0, y: 0 }));
       awningSeeds = awningRunSeeds(props, awningDirs);
+      awnings = [];
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i]!;
+        if (p.kind !== "awning") continue;
+        const d = awningDirs[i]!;
+        awnings.push({ idx: i, cx: p.x + d.x * 0.35, cy: p.y + d.y * 0.35 });
+      }
       fades = new Float32Array(props.length).fill(1);
       registerDebug("world", {
         stats: () => ({ ...worldStats }),
@@ -177,16 +187,45 @@ export function propsSystem(): ClientSystem {
     },
     update(ctx, frame) {
       // Awnings turn see-through while someone the player can see stands under them (never giving away a hidden enemy).
+      if (awnings.length === 0) return;
+      const cam = ctx.camera.view();
+      const halfH = cam.viewHeight * 0.5 + WINDOW_MARGIN;
+      const halfW = cam.viewHeight * 0.5 * ctx.aspect() + WINDOW_MARGIN;
+      const minX = cam.x - halfW;
+      const maxX = cam.x + halfW;
+      const minY = cam.y - halfH;
+      const maxY = cam.y + halfH;
+      const windows = ctx.subViews;
       const soldiers = ctx.sim.state.soldiers;
-      const seen = (s: (typeof soldiers)[number]) => s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id);
-      props.forEach((p, i) => {
-        if (p.kind !== "awning") return;
-        const d = awningDirs[i]!;
-        const cx = p.x + d.x * 0.35;
-        const cy = p.y + d.y * 0.35;
-        const under = soldiers.some((s) => s.alive && Math.abs(s.x - cx) < 1.1 && Math.abs(s.y - cy) < 1.1 && seen(s));
-        fades[i] = damp(fades[i]!, under ? AWNING_SEE_THROUGH : 1, 8, frame.realDt);
-      });
+      nearSoldiers.length = 0;
+      for (let j = 0; j < soldiers.length; j++) {
+        const s = soldiers[j]!;
+        if (!s.alive) continue;
+        if ((s.x >= minX - 1.2 && s.x <= maxX + 1.2 && s.y >= minY - 1.2 && s.y <= maxY + 1.2) || (windows !== undefined && windows.near(s.x, s.y, WINDOW_MARGIN + 1.2))) {
+          nearSoldiers.push(s);
+        }
+      }
+      for (let k = 0; k < awnings.length; k++) {
+        const a = awnings[k]!;
+        const inView = (a.cx >= minX && a.cx <= maxX && a.cy >= minY && a.cy <= maxY) || (windows !== undefined && windows.near(a.cx, a.cy, WINDOW_MARGIN));
+        if (!inView) {
+          if (fades[a.idx]! < 1) {
+            const next = damp(fades[a.idx]!, 1, 8, frame.realDt);
+            fades[a.idx] = next > 0.999 ? 1 : next;
+          }
+          continue;
+        }
+        let under = false;
+        for (let j = 0; j < nearSoldiers.length; j++) {
+          const s = nearSoldiers[j]!;
+          if (Math.abs(s.x - a.cx) < 1.1 && Math.abs(s.y - a.cy) < 1.1 && (s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id))) {
+            under = true;
+            break;
+          }
+        }
+        const next = damp(fades[a.idx]!, under ? AWNING_SEE_THROUGH : 1, 8, frame.realDt);
+        fades[a.idx] = !under && next > 0.999 ? 1 : next;
+      }
     },
     draw(ctx, frame, out) {
       const cam = ctx.camera.view();

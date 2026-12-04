@@ -2,6 +2,34 @@
 import type {GameScreen,ScreenCreature} from "../script/guest/screen";
 import {ActorPreview} from "./actor-preview";
 import {el} from "./dom";
+
+const F64=new Float64Array(1);
+const U32=new Uint32Array(F64.buffer);
+
+/** Zero-allocation dual-32-bit FNV-1a structural hash of plain JSON values (replaces per-frame JSON.stringify). */
+export function hashJson(v:unknown,out:[number,number]):void{
+ let h1=0x811c9dc5,h2=0x9e3779b9;
+ const mix=(n:number):void=>{h1=Math.imul(h1^n,0x01000193);h2=Math.imul(h2^(n+0x85ebca6b),0xc2b2ae35);};
+ const mixStr=(s:string):void=>{mix(s.length);for(let i=0;i<s.length;i++)mix(s.charCodeAt(i));};
+ const walk=(x:unknown):void=>{
+  if(x===null){mix(1);return;}
+  if(x===undefined){mix(2);return;}
+  const t=typeof x;
+  if(t==="boolean"){mix(x?3:4);return;}
+  if(t==="number"){mix(5);F64[0]=x as number;mix(U32[0]!);mix(U32[1]!);return;}
+  if(t==="string"){mix(6);mixStr(x as string);return;}
+  if(Array.isArray(x)){mix(7);mix(x.length);for(let i=0;i<x.length;i++)walk(x[i]);return;}
+  if(t==="object"){
+   mix(8);
+   const rec=x as Record<string,unknown>;
+   for(const k in rec){const val=rec[k];if(val!==undefined){mixStr(k);walk(val);}}
+   mix(9);
+  }
+ };
+ walk(v);
+ out[0]=h1>>>0;out[1]=h2>>>0;
+}
+
 export class ScriptBestiary{
  readonly root=el("section","sg-bestiary");
  private readonly roster=el("nav","sg-creature-roster");
@@ -10,14 +38,15 @@ export class ScriptBestiary{
  private readonly notes=el("article","sg-creature-notes");
  private readonly unknown=el("div","sg-unknown-model","?");
  private readonly preview=new ActorPreview();
- private entries:readonly ScreenCreature[]=[];private selected="";private signature="";private active=false;
+ private entries:readonly ScreenCreature[]=[];private selected="";private hasHash=false;private h1=0;private h2=0;private readonly tmp:[number,number]=[0,0];private active=false;
  constructor(){
   const index=el("div","sg-creature-index");index.append(this.progress,this.roster);
   this.roster.setAttribute("aria-label","Infected field guide");this.stage.append(this.preview.root,this.unknown);
   this.unknown.setAttribute("aria-hidden","true");this.root.append(index,this.stage,this.notes);
  }
  render(model:NonNullable<GameScreen["bestiary"]>):void{
-  const signature=JSON.stringify(model);if(signature===this.signature)return;this.signature=signature;
+  hashJson(model,this.tmp);if(this.hasHash&&this.tmp[0]===this.h1&&this.tmp[1]===this.h2)return;
+  this.hasHash=true;this.h1=this.tmp[0];this.h2=this.tmp[1];
   this.entries=model.entries;
   if(!this.entries.some(e=>e.id===this.selected))this.selected=(this.entries.find(e=>e.unlocked)??this.entries[0])?.id??"";
   this.progress.textContent=`${this.entries.filter(e=>e.unlocked).length} / ${this.entries.length} discovered · Wave ${model.cleared} cleared`;

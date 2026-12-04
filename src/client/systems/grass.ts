@@ -51,6 +51,9 @@ export function grassSystem(): ClientSystem {
   let mapW = 0;
   let mapH = 0;
   let mapVersion = -1;
+  let lastMapData: unknown = null;
+  let baseGrass = 0;
+  let hadStateTiles = false;
   let owed = 0;
   let any = false;
   const view: GrassView = { tiles, count: 0, field: field.bytes, w: 0, h: 0, res: field.res, version: 0 };
@@ -62,15 +65,40 @@ export function grassSystem(): ClientSystem {
   };
 
   /**
-   * Size the field for the match's map, and see whether it has any grass at all — again whenever its tiles change (a
-   * building raised on the grass; grass laid).
+   * Size the field for the match's map, and see whether it has any grass at all — scanning the base map once and
+   * checking only `state.tiles` overrides when `map.version` bumps.
    */
   function fit(ctx: ClientContext): void {
     const map = ctx.sim.map;
-    if (map.w === mapW && map.h === mapH && map.version === mapVersion) return;
+    if (map.w === mapW && map.h === mapH && map.version === mapVersion && map.data === lastMapData) return;
     const grass = (tx: number, ty: number): boolean => map.floorAt(tx, ty) === FLOOR.grass && map.heightAt(tx, ty) === 0;
+    const newMap = map.data !== lastMapData || map.w !== mapW || map.h !== mapH;
+    const d = map.data;
+    if (newMap) {
+      let n = 0;
+      for (let i = 0; i < d.floor.length; i++) if (d.floor[i] === FLOOR.grass && d.height[i] === 0) n++;
+      baseGrass = n;
+      lastMapData = d;
+    }
+    const stateTiles = ctx.sim.state.tiles;
     let found = false;
-    for (let ty = 0; ty < map.h && !found; ty++) for (let tx = 0; tx < map.w; tx++) if (grass(tx, ty)) { found = true; break; }
+    // Direct `map.setTile` bypass without `state.tiles` (synthetic test): fall back to scanning `map.tiles`.
+    if (stateTiles.length === 0 && ((!newMap && !hadStateTiles) || (newMap && map.version > 0))) {
+      for (let ty = 0; ty < map.h && !found; ty++) for (let tx = 0; tx < map.w; tx++) if (grass(tx, ty)) { found = true; break; }
+    } else {
+      let count = baseGrass;
+      const curFloor = map.tiles.floor;
+      const curHeight = map.tiles.height;
+      for (let k = 0; k < stateTiles.length; k++) {
+        const i = stateTiles[k]!.i;
+        const was = d.floor[i] === FLOOR.grass && d.height[i] === 0;
+        const now = curFloor[i] === FLOOR.grass && curHeight[i] === 0;
+        if (now && !was) count++;
+        else if (was && !now) count--;
+      }
+      found = count > 0;
+    }
+    hadStateTiles = stateTiles.length > 0;
     // (A map with no grass keeps a field of a cell; the grid is made again only when its size changes.)
     if (map.w !== mapW || map.h !== mapH || found !== any) field.resize(found ? map.w : 1, found ? map.h : 1, grass);
     mapW = map.w;

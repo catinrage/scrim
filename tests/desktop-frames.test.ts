@@ -117,8 +117,10 @@ describe("how fast the app presents (desktop/frames.ts)", () => {
     expect(run(LAYER_SCRIPT, { document: page({ cursor: true }) })).toBe("other");
     // The marks themselves, in the game's source.
     const ui = await read("src/ui/game-ui.ts");
+    const claims = await read("src/ui/cursor-claim.ts");
     expect(ui).toContain('classList.toggle("has-panel", layer === "panel")');
-    expect(ui).toContain('classList.toggle("ui-cursor", layer !== "none")');
+    expect(ui).toContain('setCursor(this.claimOwner, layer !== "none")');
+    expect(claims).toContain('classList.toggle("ui-cursor"');
     for (const name of ["pause", "settings"]) expect(await read(`src/ui/${name}/view.ts`)).toContain(`root.dataset.ui = "${name}"`);
     expect(await read("src/index.html")).toContain('<div id="ui">');
   });

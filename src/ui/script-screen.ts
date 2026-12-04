@@ -5,7 +5,7 @@ import {glyphSvg} from "./glyphs";
 import {el} from "./dom";
 import {screenSeconds,type ScreenModel} from "./script-screen-model";
 import type {ScreenOffer,ScreenTalent} from "../script/guest/screen";
-import {ScriptBestiary} from "./script-bestiary";
+import {ScriptBestiary,hashJson} from "./script-bestiary";
 import {ScriptTalents} from "./script-talents";
 import {ScriptSquad} from "./script-squad";
 import type {GameMap} from "../sim/game-map";
@@ -22,7 +22,11 @@ export class ScriptScreen{
  private readonly requirements=el("div","sg-requirements");private readonly purchase=el("button","sg-purchase");private readonly feedback=el("div","sg-feedback");private readonly keyhelp=el("span","sg-keyhelp");
  private readonly shopFoot=el("footer","sg-shop-foot");private readonly actions=el("div","sg-actions");private readonly summary=el("div","sg-summary");private readonly summaryFacts=el("dl","sg-summary-facts");
  private readonly openButton=el("button","sg-uplink","B · Quartermaster");private readonly browser=el("div","sg-browser");private readonly inspector=el("aside","sg-inspect");private readonly bestiary=new ScriptBestiary();private readonly tree:ScriptTalents;private readonly upgradeTree:ScriptTalents;
- private model:ScreenModel|null=null;private group="";private selected="";private signature="";private notice=-1;private left=-1;
+ private model:ScreenModel|null=null;private group="";private selected="";private notice=-1;private left=-1;
+ private readonly tmp:[number,number]=[0,0];
+ private shopH:[number,number,boolean]=[0,0,false];private treeH:[number,number,boolean]=[0,0,false];private upgH:[number,number,boolean]=[0,0,false];
+ private bestH:[number,number,boolean]=[0,0,false];private actH:[number,number,boolean]=[0,0,false];private sumH:[number,number,boolean]=[0,0,false];
+ private pagesKey="";private lastWidth="";
  private rowButtons:HTMLButtonElement[]=[];private offers:readonly ScreenOffer[]=[];private page:Page="armory";
  private readonly squad:ScriptSquad;private readonly squadButton=el("button","sg-uplink","Operatives");
  open=false;
@@ -47,19 +51,29 @@ export class ScriptScreen{
   if(this.open&&this.page==="armory")this.rowButtons.find(b=>b.dataset.id===this.selected)?.focus({preventScroll:true});
  }
  render(view:ScreenModel,tick:number):void{
-  this.model=view;this.root.dataset.phase=view.phase;text(this.brand,view.title);text(this.wave,`${view.stageLabel} ${String(view.stage).padStart(2,"0")}`);
-  text(this.wallet,`${money(view.balance)} ${view.currency}`);text(this.shopWallet,`${money(view.balance)} ${view.currency}`);text(this.points,`${view.tree?.points??0} insight`);this.points.hidden=!view.tree;
+  this.model=view;if(this.root.dataset.phase!==view.phase)this.root.dataset.phase=view.phase;text(this.brand,view.title);text(this.wave,`${view.stageLabel} ${String(view.stage).padStart(2,"0")}`);
+  text(this.wallet,`${money(view.balance)} ${view.currency}`);text(this.shopWallet,`${money(view.balance)} ${view.currency}`);text(this.points,`${view.tree?.points??0} insight`);if(this.points.hidden!==!view.tree)this.points.hidden=!view.tree;
   text(this.phase,view.phase==="prepare"?"Next breach":view.phase==="over"?"Signal lost":"Breach active");text(this.count,view.phase==="active"?`${view.remaining} infected`:view.phase==="over"?"Run ended":`${screenSeconds(view,tick)}s`);
-  this.progress.style.width=`${view.phase==="active"?Math.max(0,1-view.remaining/Math.max(1,view.total))*100:100}%`;this.openButton.disabled=view.phase!=="prepare"&&!(view.phase==="active"&&view.squad);text(this.openButton,view.phase==="prepare"?"B · Quartermaster":view.squad&&view.phase==="active"?"B · Operatives":"Uplink offline");
-  this.squadButton.hidden=!view.squad;this.squadButton.disabled=view.phase==="over";text(this.squadButton,`Operatives · ${view.squad?.used??0}/${view.squad?.limit??0}`);if(view.squad)this.squad.render(view.squad);
-  this.summary.hidden=view.phase!=="over";if(this.open&&view.phase!=="prepare"&&!(view.phase==="active"&&this.liveControls))this.setOpen(false);this.placeActions();
+  const width=`${view.phase==="active"?Math.max(0,1-view.remaining/Math.max(1,view.total))*100:100}%`;if(width!==this.lastWidth){this.lastWidth=width;this.progress.style.width=width;}
+  const openDis=view.phase!=="prepare"&&!(view.phase==="active"&&view.squad);if(this.openButton.disabled!==openDis)this.openButton.disabled=openDis;
+  text(this.openButton,view.phase==="prepare"?"B · Quartermaster":view.squad&&view.phase==="active"?"B · Operatives":"Uplink offline");
+  if(this.squadButton.hidden!==!view.squad)this.squadButton.hidden=!view.squad;const squadDis=view.phase==="over";if(this.squadButton.disabled!==squadDis)this.squadButton.disabled=squadDis;
+  text(this.squadButton,`Operatives · ${view.squad?.used??0}/${view.squad?.limit??0}`);if(view.squad)this.squad.render(view.squad);
+  if(this.summary.hidden!==(view.phase!=="over"))this.summary.hidden=view.phase!=="over";if(this.open&&view.phase!=="prepare"&&!(view.phase==="active"&&this.liveControls))this.setOpen(false);this.placeActions();
   if(view.notice&&view.notice.serial!==this.notice){this.notice=view.notice.serial;text(this.cue,view.notice.text);this.cue.dataset.tone=view.notice.tone;this.cue.classList.remove("sg-announce");void this.cue.offsetWidth;this.cue.classList.add("sg-announce");text(this.feedback,view.notice.text);}
-  const signature=JSON.stringify([view.phase,view.shop,view.tree,view.upgrades,view.actions,view.summary,view.bestiary,!!view.squad]);
-  if(signature!==this.signature){
-   this.signature=signature;this.offers=view.shop?.offers??[];text(this.shopTitle,view.shop?.title??"Supplies");
-   if(view.tree)this.tree.render(view.tree);if(view.upgrades)this.upgradeTree.render(view.upgrades);if(view.bestiary)this.bestiary.render(view.bestiary);this.renderPages();this.renderGroups();this.renderRows();this.renderActions();this.switchPage(this.page);
-   this.summaryFacts.replaceChildren(...(view.summary??[]).flatMap(f=>[el("dt","",f.label),el("dd","",f.value)]));
-  }this.clock(tick);
+  const dirty=(val:unknown,slot:[number,number,boolean]):boolean=>{hashJson(val,this.tmp);if(slot[2]&&slot[0]===this.tmp[0]&&slot[1]===this.tmp[1])return false;slot[0]=this.tmp[0];slot[1]=this.tmp[1];slot[2]=true;return true;};
+  const shopChanged=dirty(view.shop,this.shopH),treeChanged=dirty(view.tree,this.treeH),upgChanged=dirty(view.upgrades,this.upgH);
+  const bestChanged=dirty(view.bestiary,this.bestH),actChanged=dirty(view.actions,this.actH),sumChanged=dirty(view.summary,this.sumH);
+  if(shopChanged){this.offers=view.shop?.offers??[];text(this.shopTitle,view.shop?.title??"Supplies");this.renderGroups();this.renderRows();}
+  if(treeChanged&&view.tree)this.tree.render(view.tree);
+  if(upgChanged&&view.upgrades)this.upgradeTree.render(view.upgrades);
+  if(bestChanged&&view.bestiary)this.bestiary.render(view.bestiary);
+  if(actChanged)this.renderActions();
+  if(sumChanged)this.summaryFacts.replaceChildren(...(view.summary??[]).flatMap(f=>[el("dt","",f.label),el("dd","",f.value)]));
+  const pagesKey=`${view.phase}|${this.offers.length}|${view.tree?view.tree.nodes.length:-1}|${view.upgrades?view.upgrades.nodes.length:-1}|${view.bestiary?1:0}|${view.squad?1:0}`;
+  if(pagesKey!==this.pagesKey){this.pagesKey=pagesKey;this.renderPages();this.switchPage(this.page);}
+  else if(shopChanged||treeChanged||upgChanged||bestChanged)this.switchPage(this.page);
+  this.clock(tick);
  }
  clock(tick:number):void{if(!this.model)return;if(this.model.phase!=="prepare"){text(this.shopClock,this.model.phase==="active"?`Wave ${this.model.stage} · Live orders`:"Run ended");return;}const left=screenSeconds(this.model,tick);if(left===this.left)return;this.left=left;text(this.count,`${left}s`);text(this.shopClock,`Breach in ${left}s`);this.shopClock.classList.toggle("sg-urgent",left<=5);}
  private renderPages():void{

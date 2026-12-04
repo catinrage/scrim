@@ -249,4 +249,11 @@ export class SandboxPanel {
     if (action === "close") this.h.close();
     else if (action === "restart") this.h.restart();
   };
+
+  /** Clean up tooltip timers, event listeners, and DOM root. */
+  dispose(): void {
+    this.tip.dispose();
+    this.root.removeEventListener("click", this.onClick);
+    this.root.remove();
+  }
 }

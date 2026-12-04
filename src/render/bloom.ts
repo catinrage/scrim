@@ -57,17 +57,17 @@ export class BloomChain {
 
   constructor(private readonly gl: GL) {}
 
-  /** Its levels for a frame of w × h pixels (made again: empty until drawn). */
+  /** Its levels for a frame of w × h pixels (resized in place when already built: empty until drawn). */
   resize(w: number, h: number): void {
     const { gl } = this;
-    for (const t of this.levels) t.dispose();
-    this.levels = [];
     let bw = w;
     let bh = h;
     for (let i = 0; i < BLOOM_LEVELS; i++) {
       bw = Math.max(1, bw >> 1);
       bh = Math.max(1, bh >> 1);
-      this.levels.push(new RenderTarget(gl, bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT));
+      const existing = this.levels[i];
+      if (existing) existing.resize(bw, bh);
+      else this.levels.push(new RenderTarget(gl, bw, bh, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT));
     }
   }
 

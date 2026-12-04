@@ -3,26 +3,46 @@ import { ScriptAudio } from "../../audio/script-audio";
 /** Owner-scoped scripted interfaces. UI controls never dispatch privileged sim actions. */
 import type { ClientContext, ClientSystem } from "../system";
 import { matchLayer } from "../match-layer";
-import { screenFor, scriptCommand, type ScreenModel } from "../../ui/script-screen-model";
+import { parseScreen, scriptCommand, type ScreenModel } from "../../ui/script-screen-model";
+import { hashJson } from "../../ui/script-bestiary";
 import { ScriptScreen } from "../../ui/script-screen";
+import { cursorClaimsFor } from "../../ui/cursor-claim";
 import { registerDebug } from "../debug-ext";
+
+/** First raw `$screen` payload for soldier `id` without re-validating unchanged frames. */
+function rawScreenOf(bags: Record<string, { soldiers: Record<string, Record<string, unknown>> }> | undefined, id: number): unknown {
+  if (!bags) return undefined;
+  const key = String(id);
+  for (const name in bags) {
+    const raw = bags[name]?.soldiers[key]?.$screen;
+    if (raw !== undefined) return raw;
+  }
+  return undefined;
+}
 
 export function scriptScreenSystem(): ClientSystem {
   let audio: ScriptAudio | null = null;
   let markers: ScriptMarkers | null = null;
   let view: ScriptScreen | null = null;
   let current: ScreenModel | null = null;
-  let last = "";
+  let lastRaw: unknown = undefined;
+  let lastTick = -1;
+  let lastWho = -1;
+  let lastH1 = 0;
+  let lastH2 = 0;
+  let hasHash = false;
+  const hashScratch: [number, number] = [0, 0];
   let holding = false;
   let ownsControls = false;
   let context: ClientContext;
+  const claimOwner = {};
+  const resetCache = (): void => { lastRaw = undefined; lastTick = -1; lastWho = -1; hasHash = false; };
   const send = (command: string): void => { if (scriptCommand(command)) context.chat?.say(command, false); };
   const syncControls = (taken = false): void => {
     const next = !taken && (holding || current?.phase === "over");
-    if(next === ownsControls)return;
-    ownsControls=next;
-    if(!taken)context.setControlsEnabled(!next);
-    document.body.classList.toggle("ui-cursor",next || taken);
+    if (next === ownsControls) return;
+    ownsControls = next;
+    if (context) cursorClaimsFor(context).set(claimOwner, next);
   };
   const toggle = (open: boolean, own = true): void => {
     view?.setOpen(open);
@@ -46,27 +66,48 @@ export function scriptScreenSystem(): ClientSystem {
       };
       window.addEventListener("keydown", key);
       const offDebug = registerDebug("scriptScreen", { open: (open = true) => toggle(open), state: () => ({ open: holding, model: current, audio: audio?.stats() ?? null }), command: send });
-      return () => { offClaim(); offDebug(); window.removeEventListener("keydown", key); current=null; toggle(false); view?.dispose(); markers?.dispose(); audio?.reset(); };
+      return () => { offClaim(); offDebug(); window.removeEventListener("keydown", key); current=null; resetCache(); toggle(false); view?.dispose(); markers?.dispose(); audio?.reset(); };
     },
     update(ctx, frame) {
-      current = screenFor(ctx.sim.state, ctx.homeId ?? ctx.localId);
-      if (!current) { if (view) { toggle(false); view.dispose(); view = null; markers?.dispose(); markers=null; audio?.reset(); last = ""; } return; }
+      const who = ctx.homeId ?? ctx.localId;
+      const tick = ctx.sim.state.tick;
+      const raw = rawScreenOf(ctx.sim.state.scripts?.bags as Record<string, { soldiers: Record<string, Record<string, unknown>> }> | undefined, who);
+      let screenChanged = false;
+      if (raw === undefined) {
+        current = null;
+        resetCache();
+      } else if (!(raw === lastRaw && who === lastWho && tick === lastTick)) {
+        hashJson(raw, hashScratch);
+        if (raw === lastRaw && who === lastWho && hasHash && hashScratch[0] === lastH1 && hashScratch[1] === lastH2) {
+          lastTick = tick;
+        } else {
+          current = parseScreen(raw);
+          lastRaw = raw;
+          lastWho = who;
+          lastTick = tick;
+          lastH1 = hashScratch[0];
+          lastH2 = hashScratch[1];
+          hasHash = true;
+          screenChanged = current !== null;
+        }
+      }
+      if (!current) { if (view) { toggle(false); view.dispose(); view = null; markers?.dispose(); markers=null; audio?.reset(); resetCache(); } return; }
       const mount = matchLayer();
       if (!mount || ctx.backdrop) return;
       if (!audio && ctx.audio) audio = new ScriptAudio(ctx.audio);
       audio?.follow(ctx.settings.volumeSfx); audio?.handle(current.cue);
+      const created = !view;
       view ??= new ScriptScreen(mount, send, toggle,ctx.sim.map);
       markers ??= new ScriptMarkers(mount);
       markers.update(ctx, frame, current.markers ?? []);
-      const changed = JSON.stringify(current);
-      if (changed !== last) { last = changed; view.render(current, ctx.sim.state.tick); }
+      if (screenChanged || created) view.render(current, tick);
       const taken = ctx.paused || ctx.input.pressed("pause") || mount.classList.contains("has-screen") || mount.classList.contains("has-panel");
       if (holding && (taken || current.phase !== "prepare"&&!(current.phase==="active"&&view.liveControls))) toggle(false, !taken);
       else if (!holding && (current.phase === "prepare"||current.phase==="active"&&current.squad) && ctx.controlsLive !== false && ctx.input.pressed("buy")) toggle(true);
       syncControls(taken);
-      view.clock(ctx.sim.state.tick);
+      view.clock(tick);
     },
     draw(_ctx, frame, out) { if(current) markers?.draw(frame, out, current.markers ?? []); },
-    clearRound() { last = ""; audio?.reset(); },
+    clearRound() { resetCache(); audio?.reset(); },
   };
 }

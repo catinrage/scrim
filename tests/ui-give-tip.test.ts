@@ -55,4 +55,27 @@ describe("the Give list's card", () => {
     expect(card.hidden).toBe(true);
     tip.hide();
   });
+
+  test("dispose() cancels pending hover/grace timers, removes listeners, and removes the card", async () => {
+    dom = installFakeDom();
+    const panel = document.createElement("aside");
+    panel.innerHTML = `<div class="give-family" data-family="Equipment"><button class="give-item" data-item="cuffs" data-name="Handcuffs"></button></div>`;
+    document.body.append(panel);
+    const tip = new GiveTip(panel);
+    const fakePanel = panel as unknown as FakeElement;
+    const card = fakePanel.querySelector(".give-tip")!;
+    const item = fakePanel.querySelector(".give-item")!;
+    const listenersBefore = fakePanel.listeners.length;
+    expect(listenersBefore).toBeGreaterThan(0);
+
+    // Start the rest timer, then dispose before it fires.
+    fakePanel.fire(fakeEvent("pointerover", { target: item }));
+    (tip as unknown as { dispose(): void }).dispose();
+    expect(fakePanel.listeners.length).toBe(0);
+    expect(card.isConnected).toBe(false);
+    await Bun.sleep(GIVE_TIP_REST_MS + 40);
+    // Timer must not fire and re-show the detached card.
+    expect(card.hidden).toBe(true);
+    expect(card.innerHTML).toBe("");
+  });
 });

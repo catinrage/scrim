@@ -132,6 +132,27 @@ export function scoreColumns<T>(rows: readonly T[], n: number): T[][] {
 /** The foot line in the sandbox (a game mode's is its name and goal). */
 export const SANDBOX_FOOT = "Sandbox · kills, assists and deaths since the yard was opened";
 
+interface RowNodes {
+  readonly tr: HTMLElement;
+  readonly nameTd: HTMLElement;
+  readonly nameText: HTMLElement;
+  readonly botTag: HTMLElement;
+  readonly deadTag: HTMLElement;
+  readonly kills: HTMLElement;
+  readonly assists: HTMLElement;
+  readonly deaths: HTMLElement;
+  readonly ping: HTMLElement;
+  name: string;
+  killsVal: number;
+  assistsVal: number;
+  deathsVal: number;
+  bot: boolean;
+  alive: boolean;
+  local: boolean;
+  pingText: string;
+  pingTone: string;
+}
+
 export class Scoreboard {
   readonly root: HTMLElement;
   private readonly w = new Writer();
@@ -139,10 +160,11 @@ export class Scoreboard {
   private readonly footLine: HTMLElement;
   /** Each section's tables' bodies (two for a lone section split in columns). */
   private bodies: HTMLElement[][] = [];
+  /** Reusable row DOM nodes per team & column so dynamic cell changes update in place. */
+  private rowPools: RowNodes[][][] = [];
   private totals: HTMLElement[] = [];
   /** The teams the sections were built for (their definitions, in order) and their columns. */
   private built = "";
-  private lastKey = "";
 
   constructor(mount: HTMLElement, mapName: string) {
     this.root = fromHtml(`
@@ -175,37 +197,97 @@ export class Scoreboard {
     const teams = scoreRows(state, localId, latency);
     const layout = scoreLayout(teams);
     this.build(state, layout);
-    const key = JSON.stringify(teams);
-    if (key === this.lastKey) return;
-    this.lastKey = key;
-    teams.forEach((t, i) => {
+    for (let i = 0; i < teams.length; i++) {
+      const t = teams[i]!;
       this.w.text(this.totals[i]!, String(t.kills));
       const bodies = this.bodies[i]!;
-      scoreColumns(t.rows, bodies.length).forEach((rows, c) => bodies[c]!.replaceChildren(...rows.map((r) => this.row(r))));
-    });
+      const pools = this.rowPools[i]!;
+      const cols = scoreColumns(t.rows, bodies.length);
+      for (let c = 0; c < bodies.length; c++) this.syncColumn(bodies[c]!, pools[c]!, cols[c]!);
+    }
+  }
+
+  /** Reconcile one column's rows in place: reuse existing `<tr>` nodes and touch only cells that changed. */
+  private syncColumn(body: HTMLElement, pool: RowNodes[], rows: readonly ScoreRow[]): void {
+    while (pool.length > rows.length) pool.pop()!.tr.remove();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]!;
+      let node = pool[i];
+      if (!node) {
+        node = this.createRow(r);
+        pool.push(node);
+        body.append(node.tr);
+        continue;
+      }
+      if (node.local !== r.local) {
+        node.local = r.local;
+        node.tr.classList.toggle("is-local", r.local);
+      }
+      if (node.alive !== r.alive) {
+        node.alive = r.alive;
+        node.tr.classList.toggle("is-dead", !r.alive);
+        if (!r.alive) node.nameTd.append(node.deadTag);
+        else node.deadTag.remove();
+      }
+      if (node.bot !== r.bot) {
+        node.bot = r.bot;
+        if (r.bot) node.nameTd.insertBefore(node.botTag, node.deadTag.parentNode === node.nameTd ? node.deadTag : null);
+        else node.botTag.remove();
+      }
+      if (node.name !== r.name) {
+        node.name = r.name;
+        node.nameText.textContent = r.name;
+      }
+      if (node.killsVal !== r.kills) {
+        node.killsVal = r.kills;
+        node.kills.textContent = String(r.kills);
+      }
+      if (node.assistsVal !== r.assists) {
+        node.assistsVal = r.assists;
+        node.assists.textContent = String(r.assists);
+      }
+      if (node.deathsVal !== r.deaths) {
+        node.deathsVal = r.deaths;
+        node.deaths.textContent = String(r.deaths);
+      }
+      if (node.pingText !== r.ping.text) {
+        node.pingText = r.ping.text;
+        node.ping.textContent = r.ping.text;
+      }
+      if (node.pingTone !== r.ping.tone) {
+        node.pingTone = r.ping.tone;
+        node.ping.dataset.tone = r.ping.tone;
+      }
+    }
   }
 
   /** A player's row: name (and its tags), K · A · D, PING. */
-  private row(r: ScoreRow): HTMLElement {
+  private createRow(r: ScoreRow): RowNodes {
     const tr = el("tr", `score-row${r.local ? " is-local" : ""}${r.alive ? "" : " is-dead"}`);
-    const name = el("td", "c-name");
-    name.append(el("span", "score-name", r.name));
-    if (r.bot) name.append(el("span", "score-tag", "bot"));
-    if (!r.alive) name.append(el("span", "score-tag score-tag--dead", "down"));
+    const nameTd = el("td", "c-name");
+    const nameText = el("span", "score-name", r.name);
+    const botTag = el("span", "score-tag", "bot");
+    const deadTag = el("span", "score-tag score-tag--dead", "down");
+    nameTd.append(nameText);
+    if (r.bot) nameTd.append(botTag);
+    if (!r.alive) nameTd.append(deadTag);
+    const kills = el("td", "c-num", String(r.kills));
+    const assists = el("td", "c-num c-assists", String(r.assists));
+    const deaths = el("td", "c-num", String(r.deaths));
     const ping = el("td", "c-num c-ping", r.ping.text);
     ping.dataset.tone = r.ping.tone;
-    tr.append(name, el("td", "c-num", String(r.kills)), el("td", "c-num c-assists", String(r.assists)), el("td", "c-num", String(r.deaths)), ping);
-    return tr;
+    tr.append(nameTd, kills, assists, deaths, ping);
+    return { tr, nameTd, nameText, botTag, deadTag, kills, assists, deaths, ping, name: r.name, killsVal: r.kills, assistsVal: r.assists, deathsVal: r.deaths, bot: r.bot, alive: r.alive, local: r.local, pingText: r.ping.text, pingTone: r.ping.tone };
   }
 
   /** A section per team in play, in its name and colour, its rows in `layout`'s columns (built again when either changes). */
   private build(state: ScoreView, layout: ScoreLayout): void {
-    this.root.dataset.density = layout.density;
+    this.w.data(this.root, "density", layout.density);
     const key = `${state.teams.map((t) => t.def).join(",")}|${layout.columns.join(",")}`;
     if (key === this.built) return;
     this.built = key;
-    this.lastKey = "";
     this.bodies = [];
+    this.rowPools = [];
     this.totals = [];
     this.teamsBox.replaceChildren();
     this.teamsBox.style.setProperty("--team-count", String(Math.max(1, state.teams.length)));
@@ -222,14 +304,17 @@ export class Scoreboard {
       const tables = el("div", "score-tables");
       tables.style.setProperty("--score-columns", String(columns));
       const bodies: HTMLElement[] = [];
+      const pools: RowNodes[][] = [];
       for (let c = 0; c < columns; c++) {
         const table = fromHtml(`<table class="score-table"><thead><tr>${heads}</tr></thead><tbody></tbody></table>`);
         bodies.push(table.querySelector("tbody")!);
+        pools.push([]);
         tables.append(table);
       }
       box.append(head, tables);
       this.teamsBox.append(box);
       this.bodies.push(bodies);
+      this.rowPools.push(pools);
       this.totals.push(total);
     });
   }
