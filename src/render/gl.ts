@@ -188,6 +188,15 @@ export function createTexture(gl: GL, o: TextureOptions): WebGLTexture {
   return tex;
 }
 
+/** Contexts with `?gldebug=1` enabled: check FBO completeness on resize as well as initial creation. */
+const GL_DEBUG = new WeakSet<GL>();
+
+/** Enable or disable extra synchronous FBO status checks on resize for `gl`. */
+export function setGlDebug(gl: GL, enabled: boolean): void {
+  if (enabled) GL_DEBUG.add(gl);
+  else GL_DEBUG.delete(gl);
+}
+
 /** A color texture + framebuffer, optionally with a depth renderbuffer. */
 export class RenderTarget {
   texture: WebGLTexture;
@@ -208,7 +217,7 @@ export class RenderTarget {
     const fbo = gl.createFramebuffer();
     if (!fbo) throw new Error("createFramebuffer failed");
     this.fbo = fbo;
-    this.attach();
+    this.attach(true);
   }
 
   resize(width: number, height: number): void {
@@ -218,7 +227,7 @@ export class RenderTarget {
     this.gl.deleteTexture(this.texture);
     if (this.depth) this.gl.deleteRenderbuffer(this.depth);
     this.texture = this.makeTexture();
-    this.attach();
+    this.attach(false);
   }
 
   bind(): void {
@@ -244,7 +253,7 @@ export class RenderTarget {
     });
   }
 
-  private attach(): void {
+  private attach(verify = true): void {
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texture, 0);
@@ -254,8 +263,10 @@ export class RenderTarget {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, this.width, this.height);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
     }
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`Framebuffer incomplete: 0x${status.toString(16)}`);
+    if (verify || GL_DEBUG.has(gl)) {
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`Framebuffer incomplete: 0x${status.toString(16)}`);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 }

@@ -6,7 +6,7 @@
  * order too), its rectangles, what the last frame drew.
  */
 import type { GameMap } from "../../sim/game-map";
-import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
+import { COVERED_ROOF_HEIGHT, TILE_FLAG } from "../../sim/map-types";
 import { registerDebug } from "../debug-ext";
 import { MAX_EDGES, OVERHEAD, OVERHEAD_ORDER, overheadDraw, roofRects, roofsInView, type RoofRect } from "../overhead";
 import { viewRect } from "../world-props";
@@ -16,6 +16,26 @@ import { canvasTiles } from "../build/roofed";
 /** How far past the floor's view a roof may still show (m): a roof leans out from the view's centre. */
 const VIEW_MARGIN = 1;
 
+/** Compact signature of roof-affecting overrides in `sim.state.tiles` plus standing building canvases (O(changed tiles)). */
+function roofSignature(map: GameMap, list: readonly { readonly i: number }[], canvas: readonly { x: number; y: number }[]): string {
+  const d = map.data;
+  const tiles = map.tiles;
+  // Base map's covered/height vs current overrides: only tiles in `state.tiles` can differ from `map.data`.
+  let sig = "";
+  for (let k = 0; k < list.length; k++) {
+    const i = list[k]!.i;
+    const baseRoof = (d.flags[i]! & TILE_FLAG.Covered) !== 0 && d.height[i]! <= COVERED_ROOF_HEIGHT + 0.01;
+    const nowRoof = (tiles.flags[i]! & TILE_FLAG.Covered) !== 0 && tiles.height[i]! <= COVERED_ROOF_HEIGHT + 0.01;
+    const floor = tiles.floor[i]!;
+    if (baseRoof !== nowRoof || (nowRoof && floor !== d.floor[i]!)) sig += `${i}:${nowRoof ? 1 : 0}:${floor},`;
+  }
+  if (canvas.length > 0) {
+    sig += "|";
+    for (let k = 0; k < canvas.length; k++) sig += `${canvas[k]!.x},${canvas[k]!.y};`;
+  }
+  return sig;
+}
+
 export function roofsSystem(): ClientSystem {
   let rects: RoofRect[] = [];
   /** Each rect's outline segments as the shader reads them (uExtra), packed once. */
@@ -24,21 +44,39 @@ export function roofsSystem(): ClientSystem {
   const P0 = [0, 0, 0, 0];
   const P1 = [0, 0, 0, 0];
   const P2 = [0, 0, 0, 0];
-  const stats = { rects: 0, drawn: 0 };
-  /** The map's tile version the rects were built from (a changed tile rebuilds them: sim/game-map.ts version). */
+  const stats = { rects: 0, drawn: 0, rebuilds: 0 };
+  /** The map's tile version the rects were built from (a changed tile rebuilds them only if roofs/canvases changed). */
   let built = -1;
-  const build = (map: GameMap, sim: ClientContext["sim"]): void => {
+  let lastData: GameMap["data"] | null = null;
+  let baseAwnings: { x: number; y: number }[] = [];
+  let lastSig = "";
+  let hadStateTiles = false;
+  const build = (map: GameMap, sim: ClientContext["sim"], force = false): void => {
+    const canvas = canvasTiles(sim);
+    const sameMap = map.data === lastData;
+    if (!sameMap) {
+      lastData = map.data;
+      baseAwnings = map.data.props.filter((p) => p.kind === "awning");
+    }
+    const stateTiles = sim.state.tiles;
+    const sig = roofSignature(map, stateTiles, canvas);
+    // If `map.version` changed while `state.tiles` stayed empty (direct map.setTile in a test), rebuild safely.
+    const bypassed = sameMap && stateTiles.length === 0 && !hadStateTiles;
+    hadStateTiles = stateTiles.length > 0;
+    built = map.version;
+    if (!force && sameMap && !bypassed && sig === lastSig) return;
+    lastSig = sig;
     // Where an awning hangs, or a tent's own canvas lies, that is the tile's cover: drawn by itself.
-    rects = roofRects(map.tiles, [...map.data.props.filter((p) => p.kind === "awning"), ...canvasTiles(sim)]);
+    rects = roofRects(map.tiles, canvas.length > 0 ? [...baseAwnings, ...canvas] : baseAwnings);
     outlines.clear();
     for (const r of rects) outlines.set(r, Float32Array.from({ length: MAX_EDGES * 4 }, (_, i) => r.edges[i] ?? 0));
     stats.rects = rects.length;
-    built = map.version;
+    stats.rebuilds++;
   };
   return {
     name: "roofs",
     attach(ctx) {
-      build(ctx.sim.map, ctx.sim);
+      build(ctx.sim.map, ctx.sim, true);
       registerDebug("overhead", {
         /** The overhead layer on or off (no argument: as it is); returns whether it is on. */
         enabled: (on?: boolean) => {

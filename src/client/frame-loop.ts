@@ -81,7 +81,7 @@ export class FrameLoop {
       }
       // The programs not built yet are pre-warmed in the background (render/program-builds.ts).
       this.renderer.pump();
-      this.perf.update(raw);
+      this.perf.update(raw, this.cap.fps);
       game.advance(Math.min(raw, MAX_FRAME));
     } catch (err) {
       game.haltOn(err);

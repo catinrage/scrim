@@ -81,7 +81,7 @@ import { Presence } from "./soldier-presence";
 import { Ghosts, ghostSpots } from "../rig/ghosts";
 import { bodyBuffers, drawSoldier, MARK, NO_PAINT, ORDER, type SoldierLook } from "../rig/draw";
 import { addLampLight, lampGlare } from "../rig/lamp-light";
-import { SoldierRig } from "../rig/rig";
+import { SoldierRig, type RigInput } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
 import { DRAW_SCALE, toBody } from "../rig/space";
@@ -111,6 +111,8 @@ const LONG_FALLEN = 60;
 const SEEN_RATE = 14;
 /** What something summoned leaves when it falls fades out over the last of its remains' time (s). */
 const REMAINS_FADE = 1.2;
+/** Extra world margin around the camera view (m) beyond which unseen living soldiers defer CPU IK. */
+const OFFSCREEN_MARGIN = 6;
 
 /** Something has raised the body soldier `s` left at its last death (sim/summons/remains.ts): that body is gone. */
 const raised = (s: KnownSoldier): boolean => s.fell !== null && (s.fell.raised || s.fell.consumed === true) && s.fell.life === s.deaths;
@@ -172,6 +174,10 @@ export function soldierSystem(): ClientSystem {
   /** A seated soldier's hands on its mount's grips, a rider's seat astride a saddle (reused). */
   const mountHands = seatedHands();
   const rideIn = rideInput();
+  /** Reused input object for `SoldierRig.update` (avoids per-soldier per-frame allocations). */
+  const rigIn: RigInput = { x: 0, y: 0, aim: 0, aimX: 0, aimY: 0, inHand: null, mode: 0, grenadeHold: 0, time: 0, dt: 0, blind: 0, toFlash: null, crouch: 0, mount: null, sway: 0, shock: 0, empty: false, shield: undefined, shake: 0, shieldTurn: 0, bearing: undefined, alert: 0, lit: false, work: null, cue: null, burden: 0, bound: 0, boundFacing: undefined, handsUp: 0, scope: 0, gait: undefined, ride: null };
+  /** Off-screen unseen living soldiers whose CPU IK was deferred; snapped cleanly on wake or death. */
+  const dormant = new Set<number>();
   /** Whom cuffs are going on this frame, how far they have got and from which side (systems/body-state.ts `restraints`). */
   const bound = new Map<number, Restraint>();
   /** The ghosts soldiers left along a way they came back (rig/ghosts.ts). */
@@ -213,6 +219,7 @@ export function soldierSystem(): ClientSystem {
     tracers.flush(`s${id}`);
     const b = bodies.get(id);
     bodies.delete(id);
+    dormant.delete(id);
     punches.forget(id);
     flashes.delete(id);
     barrels.forget(id);
@@ -264,6 +271,7 @@ export function soldierSystem(): ClientSystem {
         bodies.delete(s.id);
       }
       const b = bodyOf(s);
+      dormant.delete(s.id);
       b.rig.onSpawn(toBody(e.x), toBody(e.y), e.angle);
       b.armour.reset();
       resetMotion(b.motion);
@@ -352,6 +360,7 @@ export function soldierSystem(): ClientSystem {
       tracers.when(`s${e.victimId}`, e.killerId, e.source, e.x, e.y, (at) => {
         const b = bodies.get(e.victimId);
         if (!b) return;
+        if (dormant.delete(e.victimId)) b.rig.snap(toBody(e.x), toBody(e.y), soldier(e.victimId)?.aim ?? e.angle);
         b.rig.onDeath(at, e.angle, lay, blast ? BLAST_FALL : 1);
         if (blast) b.blown = { x: e.x, y: e.y, angle: e.angle };
       });
@@ -386,6 +395,7 @@ export function soldierSystem(): ClientSystem {
       tracers.cancel(`s${e.soldierId}`);
       punches.forget(e.soldierId);
       bodies.delete(e.soldierId);
+      dormant.delete(e.soldierId);
       flashes.delete(e.soldierId);
       barrels.forget(e.soldierId);
       presence.forget(e.soldierId);
@@ -396,6 +406,7 @@ export function soldierSystem(): ClientSystem {
       punches.clear();
       barrels.clear();
       bodies.clear();
+      dormant.clear();
       presence.clear();
       flashes.clear();
       clearPoses();
@@ -565,7 +576,9 @@ export function soldierSystem(): ClientSystem {
       if (f.body.seen < 0.02) fading.splice(i, 1);
     }
     restraints(ctx.sim, bound);
-    const me = ownSoldier(ctx.sim, ctx.localId);
+    const cam = ctx.camera.view();
+    const cullH = cam.viewHeight * 0.5 + OFFSCREEN_MARGIN;
+    const cullW = cam.viewHeight * 0.5 * ctx.aspect() + OFFSCREEN_MARGIN;
     for (const s of ctx.sim.state.soldiers) {
       // Off the field (a base war commander: sim/basewar/bench.ts): no body — the one it had lies or fades as one
       // gone from the state does.
@@ -574,6 +587,11 @@ export function soldierSystem(): ClientSystem {
         continue;
       }
       const b = settle(ctx, s, bodyOf(s));
+      const local = s.id === ctx.localId;
+      if (!local && s.alive && !b.rig.dead && !s.flashlight && b.judged && b.seen < 0.02 && (Math.abs(s.x - cam.x) > cullW || Math.abs(s.y - cam.y) > cullH) && !(ctx.subViews && ctx.subViews.near(s.x, s.y, OFFSCREEN_MARGIN))) {
+        dormant.add(s.id);
+        continue;
+      }
       // Down in the sim, its fall not shown yet: it still stands, gun in hand.
       const up = s.alive || !b.rig.dead;
       // How it carries itself, what its hands work at, its load and its bonds (systems/body-state.ts).
@@ -586,7 +604,6 @@ export function soldierSystem(): ClientSystem {
       frame.interp.pose(s.id, s.x, s.y, s.crouch, s.aim, frame.alpha, interp);
       // What it wears over its kit (client/armour-wear.ts): kept on the body as it falls.
       if (s.alive) b.armour.follow(ctx.sim, s, interp.x, interp.y, interp.angle, teamLook(teams, s.team)?.color ?? NO_PAINT, frame.time, frame.dt, ctx.weather.ground.snowCover, cloakViewOf(ctx, s), armingOf(s, ctx.sim.state.tick));
-      const local = s.id === ctx.localId;
       // Manning a gun (sim/seats/): its hands on the grips, facing where the gun points (client/mounts.ts).
       const seated = s.alive ? handsOnMount(ctx.sim, s, frame.interp, frame.alpha, mountHands) : null;
       // On a ladder (a watchtower's: client/build/climb.ts): drawn on its way up it, or down, while its dial fills.
@@ -613,43 +630,22 @@ export function soldierSystem(): ClientSystem {
       // Frozen solid (client/systems/status-ice.ts): its rig's clock stops — its pose held as it froze.
       if (stillOf(s)) b.stillAt ??= frame.time;
       else b.stillAt = null;
+      const bx = toBody(interp.x);
+      const by = toBody(interp.y);
+      if (dormant.delete(s.id)) b.rig.snap(bx, by, aim);
       // The rig works in body space (rig/space.ts: the draw scale about the world's origin).
-      const pose = b.rig.update({
-        x: toBody(interp.x),
-        y: toBody(interp.y),
-        aim,
-        aimX: toBody(aimX),
-        aimY: toBody(aimY),
-        inHand: seated ? null : s.alive ? inHands(ctx.sim, s) : up ? b.hand : null,
-        mode: b.mode,
-        grenadeHold: s.grenadeHold,
-        time: b.stillAt ?? frame.time,
-        dt: b.stillAt === null ? frame.dt : 0,
-        blind: up ? blindness(s) : 0,
-        toFlash: towardFlash(s),
-        crouch: s.alive ? interp.z : 0,
-        mount: seated,
-        sway: up ? swayOf(s) : 0,
-        shock: up ? convulsionOf(s) : 0,
-        // Nothing loaded and no reload under way: a launcher's round is gone from its muzzle (its look's `showsLoad`).
-        empty: s.alive && s.reloadStage === "idle" && (wielded(s)?.mag ?? 1) === 0,
-        shield: stepMeleeRig(b.melee, s).shield,
-        shake: b.melee.shake,
-        shieldTurn: b.melee.turn,
-        bearing: st.bearing,
-        alert: st.alert,
-        lit: st.lit,
-        work: st.work,
-        cue: st.cue,
-        burden: st.burden,
-        bound: st.bound,
-        boundFacing: st.boundFacing,
-        handsUp: st.handsUp,
-        scope: s.alive ? s.scope : 0,
-        gait: b.armour.shown ? gaitStyleOf(b.armour.look.gait) : undefined,
-        // Astride a saddle (a quad's riders: client/rides.ts).
-        ride: s.alive ? rideOf(ctx.sim, s, frame.interp, frame.alpha, rideIn) : null,
-      });
+      rigIn.x = bx; rigIn.y = by; rigIn.aim = aim; rigIn.aimX = toBody(aimX); rigIn.aimY = toBody(aimY);
+      rigIn.inHand = seated ? null : up ? b.hand : null; rigIn.mode = b.mode; rigIn.grenadeHold = s.grenadeHold;
+      rigIn.time = b.stillAt ?? frame.time; rigIn.dt = b.stillAt === null ? frame.dt : 0;
+      rigIn.blind = up ? blindness(s) : 0; rigIn.toFlash = towardFlash(s); rigIn.crouch = s.alive ? interp.z : 0;
+      rigIn.mount = seated; rigIn.sway = up ? swayOf(s) : 0; rigIn.shock = up ? convulsionOf(s) : 0;
+      rigIn.empty = s.alive && s.reloadStage === "idle" && (wielded(s)?.mag ?? 1) === 0;
+      rigIn.shield = stepMeleeRig(b.melee, s).shield; rigIn.shake = b.melee.shake; rigIn.shieldTurn = b.melee.turn;
+      rigIn.bearing = st.bearing; rigIn.alert = st.alert; rigIn.lit = st.lit; rigIn.work = st.work; rigIn.cue = st.cue;
+      rigIn.burden = st.burden; rigIn.bound = st.bound; rigIn.boundFacing = st.boundFacing; rigIn.handsUp = st.handsUp;
+      rigIn.scope = s.alive ? s.scope : 0; rigIn.gait = b.armour.shown ? gaitStyleOf(b.armour.look.gait) : undefined;
+      rigIn.ride = s.alive ? rideOf(ctx.sim, s, frame.interp, frame.alpha, rideIn) : null;
+      const pose = b.rig.update(rigIn);
       const drawn = lift > 0 ? (b.lifted = liftPose(pose, lift, b.lifted)) : pose;
       publishPose(s.id, drawn);
       b.shown = drawn;

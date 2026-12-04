@@ -2,11 +2,23 @@
 import { BINDS_ID, readBinds, withBind, withoutBind } from "../config/command-binds";
 import { BINDABLE, DEFAULT_BINDINGS, RESERVED, tokenKind, tokensOf } from "../../core/bindings";
 import { ScriptWidgets, widgetsFor, actionsFor, type ScriptActionView } from "../../ui/script-widgets";
+import { cursorClaimsFor } from "../../ui/cursor-claim";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
 export function scriptToolsSystem():ClientSystem{
   let ctx:ClientContext,view:ScriptWidgets|null=null,waiting:ScriptActionView|null=null,release:(()=>void)|null=null;
-  const focus=(held:boolean)=>{held=held||waiting!==null;if(held&&!release)release=ctx.input.hold?.()??null;else if(!held&&release){release();release=null;}if(view)view.root.classList.toggle("sw-controls-held",held);};
+  const claimOwner={};
+  const focus=(held:boolean)=>{
+    held=held||waiting!==null;
+    if(held&&!release)release=ctx.input.hold?.()??null;
+    else if(!held&&release){release();release=null;}
+    if(view)view.root.classList.toggle("sw-controls-held",held);
+    if(ctx){
+      const claims=cursorClaimsFor(ctx);
+      claims.setCursor(claimOwner,held);
+      claims.setControls(claimOwner,held&&(waiting!==null||(view?.hasModal??false)));
+    }
+  };
   const send=(command:string)=>ctx.chat?.say(command,false);
   const binds=()=>ctx.profile?readBinds(String(ctx.profile.get(BINDS_ID))):[];
   /** A key a script's action claims (`ActionSpec.claim`), taken from the game's own controls: pressed, the action runs. */
@@ -57,10 +69,13 @@ export function scriptToolsSystem():ClientSystem{
       if(!widgets.length&&!actions.length){waiting=null;view?.dispose();view=null;return;}
       view??=new ScriptWidgets(parent,send,bind,focus);
       // An unlisted action has no row to rebind it: a binding a player once made of it (in the panel it had) goes.
-      const unlisted=new Set(actions.filter(a=>a.listed===false).map(a=>`say ${a.command}`));
-      const stale=binds().filter(b=>unlisted.has(b.line));
-      if(ctx.profile&&stale.length){let text=String(ctx.profile.get(BINDS_ID));for(const b of stale)text=withoutBind(text,b.token);ctx.profile.set(BINDS_ID,text);}
-      const bound=new Map<string,string>();for(const b of binds())if(b.line.startsWith("say !"))bound.set(b.line.slice(4),b.token);
+      let currentBinds=binds();
+      if(ctx.profile&&currentBinds.length&&actions.some(a=>a.listed===false)){
+        const unlisted=new Set(actions.filter(a=>a.listed===false).map(a=>`say ${a.command}`));
+        const stale=currentBinds.filter(b=>unlisted.has(b.line));
+        if(stale.length){let text=String(ctx.profile.get(BINDS_ID));for(const b of stale)text=withoutBind(text,b.token);ctx.profile.set(BINDS_ID,text);currentBinds=binds();}
+      }
+      const bound=new Map<string,string>();for(const b of currentBinds)if(b.line.startsWith("say !"))bound.set(b.line.slice(4),b.token);
       view.render(widgets,actions,bound);
     },
     clearRound(){waiting=null;view?.dispose();view=null;focus(false);},

@@ -58,7 +58,9 @@ export function rgba(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 }
 
-const same = (a: CmdPick | null, b: CmdPick | null): boolean => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+const isPad = (p: CmdPick | null, index: number): boolean => p !== null && p.kind === "pad" && p.index === index;
+const isBuilding = (p: CmdPick | null, id: number): boolean => p !== null && p.kind === "building" && p.id === id;
+const isRally = (p: CmdPick | null, lane: number): boolean => p !== null && p.kind === "rally" && p.lane === lane;
 
 /** What a building's icon shows: the HQ, a turret, the role of the unit it sends. */
 export function markOf(b: CmdBuilding, roleOfUnit: (unit: string) => BuildingMark = () => "infantry"): BuildingMark {
@@ -255,7 +257,7 @@ export class CommanderOverlay {
       const c = p.team >= 0 ? this.colorOf(m, p.team) : NEUTRAL;
       const s = m.project(p.x, p.y);
       const r = Math.max(SIZE.pad, p.radius * m.metre);
-      const hot = same(m.hover, { kind: "pad", index: i });
+      const hot = isPad(m.hover, i);
       g.beginPath();
       g.arc(s.x, s.y, r, 0, Math.PI * 2);
       g.fillStyle = rgba(c, p.team >= 0 ? 0.12 : 0.05);
@@ -345,8 +347,8 @@ export class CommanderOverlay {
       const c = this.colorOf(m, b.team);
       const p = m.project(b.x, b.y);
       const size = b.hq ? SIZE.hq : SIZE.building;
-      const hot = same(m.hover, { kind: "building", id: b.id });
-      const picked = same(m.picked, { kind: "building", id: b.id });
+      const hot = isBuilding(m.hover, b.id);
+      const picked = isBuilding(m.picked, b.id);
       if (icons > 0.02) {
         g.save();
         g.globalAlpha = icons;
@@ -477,8 +479,8 @@ export class CommanderOverlay {
       const dragged = own && d !== null && d.lane === l.index;
       alongPath(l.path, this.rallyShare(m, l), this.at);
       const p = m.project(this.at.x, this.at.y);
-      const hot = own && (same(m.hover, { kind: "rally", lane: l.index }) || dragged);
-      const picked = own && same(m.picked, { kind: "rally", lane: l.index });
+      const hot = own && (isRally(m.hover, l.index) || dragged);
+      const picked = own && isRally(m.picked, l.index);
       const r = own ? SIZE.flag * (hot || picked ? 1.15 : 1) : SIZE.flag * 0.7;
       const lift = r + 10;
       g.save();

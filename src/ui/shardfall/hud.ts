@@ -46,53 +46,121 @@ function tileHtml(t: AbilityTile, i: number): string {
   </li>`;
 }
 
+interface TileRef {
+  readonly el: HTMLElement;
+  readonly left: HTMLElement;
+  readonly pips: HTMLCollection;
+}
+
+interface TileRect {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly midX: number;
+}
+
 export class ShardfallHud {
   readonly root: HTMLElement;
   private readonly w = new Writer();
   private readonly p: Record<string, HTMLElement> = {};
   private hero = "";
   /** The pointer, in the page (the HUD takes no pointer events: the aim goes through it); the tile it is over (-1). */
-  private pointer = { x: -1, y: -1 };
+  private readonly pointer = { x: -1, y: -1 };
+  private pointerDirty = false;
+  private rectsDirty = true;
+  private barShown = false;
   private tip = -1;
-  private readonly move = (e: PointerEvent): void => { this.pointer = { x: e.clientX, y: e.clientY }; };
+  private tileRefs: TileRef[] = [];
+  private tileRects: TileRect[] = [];
+  private readonly observer: ResizeObserver | null = null;
+  private readonly move = (e: PointerEvent): void => {
+    if (this.pointer.x === e.clientX && this.pointer.y === e.clientY) return;
+    this.pointer.x = e.clientX;
+    this.pointer.y = e.clientY;
+    this.pointerDirty = true;
+  };
+  private readonly onResize = (): void => {
+    this.rectsDirty = true;
+  };
 
   constructor(mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
     for (const name of ["sf-shard", "sf-ours", "sf-theirs", "sf-shard-text", "sf-bar", "sf-name", "sf-role", "sf-shield", "sf-tiles", "sf-gold", "sf-tip"]) this.p[name] = part(this.root, name);
     window.addEventListener("pointermove", this.move, { passive: true });
+    window.addEventListener("resize", this.onResize, { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      this.observer = new ResizeObserver(this.onResize);
+      this.observer.observe(this.p["sf-bar"]!);
+    }
   }
 
-  /** The tooltip of the tile under the pointer, or none. */
+  /** Cache tile bounding boxes once on layout/hero change so steady frames never force synchronous layout. */
+  private measureTiles(): void {
+    this.rectsDirty = false;
+    const rects: TileRect[] = [];
+    for (let i = 0; i < this.tileRefs.length; i++) {
+      const li = this.tileRefs[i]!.el;
+      const r = li.getBoundingClientRect();
+      rects.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, midX: li.offsetLeft + li.offsetWidth / 2 });
+    }
+    this.tileRects = rects;
+  }
+
+  /** The tooltip of the tile under the pointer, or none (hit-tests cached rects; no per-frame DOM reads). */
   private renderTip(bar: BarModel): void {
-    const tiles = this.p["sf-tiles"]!.children, { x, y } = this.pointer;
+    if (!this.pointerDirty && !this.rectsDirty && this.tip >= -1) return;
+    this.pointerDirty = false;
+    const { x, y } = this.pointer;
     let over = -1;
-    for (let i = 0; i < tiles.length; i++) {
-      const r = tiles[i]!.getBoundingClientRect();
-      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) over = i;
+    if (x >= 0 || y >= 0) {
+      if (this.rectsDirty) this.measureTiles();
+      for (let i = 0; i < this.tileRects.length; i++) {
+        const r = this.tileRects[i]!;
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) over = i;
+      }
     }
     const tip = this.p["sf-tip"]!;
     if (over !== this.tip) {
       this.tip = over;
       const t = bar.tiles[over];
-      tip.hidden = !t;
+      show(tip, !!t);
       if (t) {
         tip.innerHTML = tipHtml(t);
-        const li = tiles[over] as HTMLElement;
-        tip.style.left = `${li.offsetLeft + li.offsetWidth / 2}px`;
+        tip.style.left = `${this.tileRects[over]!.midX}px`;
       }
     }
   }
 
   render(bar: BarModel | null, shard: ShardModel | null): void {
     this.renderShard(shard);
-    show(this.p["sf-bar"]!, bar !== null);
-    if (!bar) return;
+    const visible = bar !== null;
+    show(this.p["sf-bar"]!, visible);
+    if (!bar) {
+      this.barShown = false;
+      return;
+    }
+    if (!this.barShown) {
+      this.barShown = true;
+      this.rectsDirty = true;
+    }
     const root = this.p["sf-bar"]!;
-    if (bar.hero.id !== this.hero) {
+    const heroChanged = bar.hero.id !== this.hero;
+    // Measure before DOM writes when layout changed under the same hero (avoids write->read reflow).
+    if (!heroChanged && this.rectsDirty && (this.pointer.x >= 0 || this.pointer.y >= 0)) this.measureTiles();
+    if (heroChanged) {
       this.hero = bar.hero.id;
       root.style.setProperty("--hero", bar.hero.color);
-      this.p["sf-tiles"]!.innerHTML = bar.tiles.map(tileHtml).join("");
+      const list = this.p["sf-tiles"]!;
+      list.innerHTML = bar.tiles.map(tileHtml).join("");
+      this.tileRefs = Array.from(list.children, (node) => {
+        const el = node as HTMLElement;
+        return { el, left: el.querySelector<HTMLElement>(".sf-tile-left")!, pips: el.querySelector(".sf-pips")!.children };
+      });
+      this.tileRects = [];
+      this.rectsDirty = true;
+      this.pointerDirty = true;
       this.tip = -2;
       this.w.text(this.p["sf-name"]!, bar.hero.name);
       this.w.text(this.p["sf-role"]!, bar.hero.role);
@@ -100,19 +168,18 @@ export class ShardfallHud {
     this.w.data(root, "live", bar.live ? "1" : "0");
     this.w.text(this.p["sf-shield"]!, bar.shield > 0 ? `${bar.shield}` : "");
     this.w.text(this.p["sf-gold"]!, bar.gold.toLocaleString("en-US"));
-    const tiles = this.p["sf-tiles"]!.children;
-    bar.tiles.forEach((t, i) => {
-      const li = tiles[i] as HTMLElement | undefined;
-      if (!li) return;
+    for (let i = 0; i < bar.tiles.length; i++) {
+      const ref = this.tileRefs[i];
+      if (!ref) continue;
+      const t = bar.tiles[i]!;
       const cooling = !t.ult && t.left > 0;
-      this.w.data(li, "ready", t.ready ? "1" : "0");
-      this.w.data(li, "cooling", cooling && !t.ready ? "1" : "0");
-      this.w.prop(li, "--sweep", cooling ? (1 - t.left / Math.max(0.01, t.total)).toFixed(3) : "1");
-      this.w.text(li.querySelector<HTMLElement>(".sf-tile-left")!, cooling && !t.ready ? String(Math.ceil(t.left)) : "");
-      const pips = li.querySelector(".sf-pips")!.children;
+      this.w.data(ref.el, "ready", t.ready ? "1" : "0");
+      this.w.data(ref.el, "cooling", cooling && !t.ready ? "1" : "0");
+      this.w.prop(ref.el, "--sweep", cooling ? (1 - t.left / Math.max(0.01, t.total)).toFixed(3) : "1");
+      this.w.text(ref.left, cooling && !t.ready ? String(Math.ceil(t.left)) : "");
       const lit = t.ult ? t.ult.points : t.charges;
-      for (let n = 0; n < pips.length; n++) this.w.data(pips[n] as HTMLElement, "on", n < lit ? "1" : "0");
-    });
+      for (let n = 0; n < ref.pips.length; n++) this.w.data(ref.pips[n] as HTMLElement, "on", n < lit ? "1" : "0");
+    }
     this.renderTip(bar);
   }
 
@@ -128,6 +195,8 @@ export class ShardfallHud {
 
   dispose(): void {
     window.removeEventListener("pointermove", this.move);
+    window.removeEventListener("resize", this.onResize);
+    this.observer?.disconnect();
     this.root.remove();
   }
 }

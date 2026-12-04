@@ -1,22 +1,26 @@
 import { describe, expect, test } from "bun:test";
+import { FrameCap } from "../src/client/frame-cap";
+import { FrameLoop, type LoopedGame } from "../src/client/frame-loop";
 import { ADAPT, AdaptiveResolution } from "../src/client/perf";
 
-/** A GPU-bound game: the frame takes `cost(scale)` seconds, never less than one 60 Hz refresh. */
+/** A GPU-bound game: the frame takes `cost(scale)` seconds, never less than one 60 Hz refresh (or the active cap). */
 function simulate(
   seconds: number,
   cost: (scale: number, t: number, frame: number) => number,
-  start: { adapt?: AdaptiveResolution; target?: { renderScale: number } } = {},
+  start: { adapt?: AdaptiveResolution; target?: { renderScale: number }; capFps?: number } = {},
 ): { target: { renderScale: number }; adapt: AdaptiveResolution; scales: number[]; changes: number } {
   const target = start.target ?? { renderScale: 1 };
   const adapt = start.adapt ?? new AdaptiveResolution(target);
+  const capFps = start.capFps ?? 0;
+  const floor = capFps > 0 ? Math.max(1 / 60, 1 / capFps) : 1 / 60;
   const scales: number[] = [];
   let t = 0;
   let frame = 0;
   let changes = 0;
   let last = target.renderScale;
   while (t < seconds) {
-    const dt = Math.max(1 / 60, cost(target.renderScale, t, frame++));
-    adapt.update(dt);
+    const dt = Math.max(floor, cost(target.renderScale, t, frame++));
+    adapt.update(dt, capFps);
     t += dt;
     if (target.renderScale !== last) {
       changes++;
@@ -166,5 +170,75 @@ describe("adaptive resolution (client/perf.ts)", () => {
     adapt.maxScale = 0.95;
     const after = simulate(400, () => 0.03, { adapt, target });
     expect(Math.max(target.renderScale, ...after.scales)).toBeLessThanOrEqual(0.95);
+  });
+
+  test("steady 30 fps frame cap never causes AdaptiveResolution to drop renderScale", () => {
+    // 60 Hz display capped to 30 fps (33.3 ms intervals): must hold full scale with zero drops.
+    const steady = simulate(120, fill(0.008), { capFps: 30 });
+    expect(steady.target.renderScale).toBe(1);
+    expect(steady.changes).toBe(0);
+
+    // 165 Hz display driven through real FrameCap at 30 fps (alternating ~30.3 ms / ~36.4 ms intervals).
+    const cap = new FrameCap();
+    cap.fps = 30;
+    const target = { renderScale: 1 };
+    const adapt = new AdaptiveResolution(target);
+    let last = 0;
+    let changes = 0;
+    const stepMs = 1000 / 165;
+    for (let now = stepMs; now < 120_000; now += stepMs) {
+      if (!cap.take(now)) continue;
+      const dt = (now - last) / 1000;
+      last = now;
+      adapt.update(dt, cap.fps);
+      if (target.renderScale !== 1) changes++;
+    }
+    expect(target.renderScale).toBe(1);
+    expect(changes).toBe(0);
+  });
+
+  test("under a 30 fps cap, genuinely slow GPU frames still drop scale and recover when load clears", () => {
+    // 55 ms fill-bound frames exceed 30 fps budget: scale drops until frames fit, then recovers at 30 fps cap.
+    const heavy = simulate(60, fill(0.055), { capFps: 30 });
+    expect(heavy.target.renderScale).toBeLessThan(1);
+    const recovered = simulate(120, fill(0.01), { adapt: heavy.adapt, target: heavy.target, capFps: 30 });
+    expect(recovered.target.renderScale).toBe(1);
+  });
+
+  test("FrameLoop forwards active cap.fps to perf.update so 30 fps cap stays at renderScale 1", () => {
+    const prevRaf = globalThis.requestAnimationFrame;
+    let queued: FrameRequestCallback | null = null;
+    const step = (now: number): void => {
+      const fn = queued;
+      queued = null;
+      fn?.(now);
+    };
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      queued = cb;
+      return 1;
+    }) as typeof requestAnimationFrame;
+    try {
+      const target = { renderScale: 1 };
+      const perf = new AdaptiveResolution(target);
+      const game: LoopedGame = { host: undefined, onReady: () => {}, loadFrame: () => true, advance: () => {}, haltOn: (e) => { throw e; }, enter: () => {} };
+      const loop = new FrameLoop(game, { pump: () => {}, markBooted: () => {} }, perf);
+      loop.cap.fps = 30;
+      loop.start();
+      const t0 = performance.now();
+      // First frame finishes loading.
+      step(t0 + 16);
+      // 30 s of 60 Hz display ticks under a 30 fps cap: scale must never drop or oscillate.
+      let minScale = target.renderScale;
+      for (let i = 2; i <= 1800; i++) {
+        step(t0 + i * (1000 / 60));
+        if (target.renderScale < minScale) minScale = target.renderScale;
+      }
+      loop.stop();
+      expect(target.renderScale).toBe(1);
+      expect(minScale).toBe(1);
+    } finally {
+      if (prevRaf === undefined) delete (globalThis as Record<string, unknown>).requestAnimationFrame;
+      else globalThis.requestAnimationFrame = prevRaf;
+    }
   });
 });

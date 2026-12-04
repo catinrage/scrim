@@ -37,6 +37,17 @@ export class GiveTip {
   private readonly card: HTMLElement;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private shown: HTMLElement | null = null;
+  private disposed = false;
+  private readonly onOver = (e: Event): void => this.toward(itemOf(e.target), false);
+  private readonly onHide = (): void => this.hide();
+  private readonly onFocusIn = (e: Event): void => {
+    const item = itemOf(e.target);
+    if (item?.matches(":focus-visible")) this.toward(item, true);
+    else if (!item) this.hide();
+  };
+  private readonly onFocusOut = (e: Event): void => {
+    if (!itemOf((e as FocusEvent).relatedTarget)) this.hide();
+  };
 
   constructor(private readonly panel: HTMLElement) {
     this.card = el("div", "give-tip");
@@ -44,18 +55,12 @@ export class GiveTip {
     this.card.id = "give-tip";
     this.card.hidden = true;
     panel.append(this.card);
-    panel.addEventListener("pointerover", (e) => this.toward(itemOf(e.target), false));
-    panel.addEventListener("pointerleave", () => this.hide());
-    panel.addEventListener("pointerdown", () => this.hide());
+    panel.addEventListener("pointerover", this.onOver);
+    panel.addEventListener("pointerleave", this.onHide);
+    panel.addEventListener("pointerdown", this.onHide);
     // The keyboard's and the gamepad's focus: the card follows it at once.
-    panel.addEventListener("focusin", (e) => {
-      const item = itemOf(e.target);
-      if (item?.matches(":focus-visible")) this.toward(item, true);
-      else if (!item) this.hide();
-    });
-    panel.addEventListener("focusout", (e) => {
-      if (!itemOf((e as FocusEvent).relatedTarget)) this.hide();
-    });
+    panel.addEventListener("focusin", this.onFocusIn);
+    panel.addEventListener("focusout", this.onFocusOut);
   }
 
   /** Hide the card (the panel closes, the pointer leaves). */
@@ -67,9 +72,22 @@ export class GiveTip {
     this.card.innerHTML = "";
   }
 
+  /** Cancel pending timers, detach event listeners, and remove the tooltip card. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.hide();
+    this.panel.removeEventListener("pointerover", this.onOver);
+    this.panel.removeEventListener("pointerleave", this.onHide);
+    this.panel.removeEventListener("pointerdown", this.onHide);
+    this.panel.removeEventListener("focusin", this.onFocusIn);
+    this.panel.removeEventListener("focusout", this.onFocusOut);
+    this.card.remove();
+  }
+
   /** Over `item` (null: off every item): show its card, after a rest unless one already shows or `now`. */
   private toward(item: HTMLElement | null, now: boolean): void {
-    if (item === this.shown) return;
+    if (this.disposed || item === this.shown) return;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     this.shown = item;
@@ -84,7 +102,7 @@ export class GiveTip {
 
   private show(item: HTMLElement): void {
     this.timer = null;
-    if (!item.isConnected || item.hidden) return;
+    if (this.disposed || !item.isConnected || item.hidden) return;
     const id = item.dataset.item ?? "";
     const family = item.closest<HTMLElement>(".give-family")?.dataset.family ?? "";
     this.card.innerHTML = giveTipHtml(id, item.dataset.name ?? id, family, this.keys);
