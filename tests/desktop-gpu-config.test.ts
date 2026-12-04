@@ -15,13 +15,17 @@ describe("the desktop app's GPU backend (desktop/gpu-config.ts)", () => {
   });
 
   test("the sandbox is left alone where the window is not another process's to the driver (not Windows)", () => {
-    expect(names({ platform: "darwin" })).toBe("--use-angle=vulkan --ignore-gpu-blocklist --force_high_performance_gpu");
+    expect(names({ platform: "darwin", override: "vulkan" })).toBe("--use-angle=vulkan --ignore-gpu-blocklist --force_high_performance_gpu");
     expect(names({ platform: "linux", override: "vulkan" })).toBe("--use-angle=vulkan --ignore-gpu-blocklist --force_high_performance_gpu");
   });
 
-  test("on Linux the app chooses Chromium's own backend (OpenGL): no FXC to wait for there", () => {
-    const plan = gpuPlan(input({ platform: "linux" }));
-    expect([plan.backend, plan.own, switchText(plan.switches)]).toEqual(["default", true, "--ignore-gpu-blocklist --force_high_performance_gpu"]);
+  test("on Linux and macOS the app chooses Chromium's own backend (OpenGL / Metal): no FXC to wait for there", () => {
+    const linux = gpuPlan(input({ platform: "linux" }));
+    expect([linux.backend, linux.own, switchText(linux.switches)]).toEqual(["default", true, "--ignore-gpu-blocklist --force_high_performance_gpu"]);
+    expect(linux.why).toContain("OpenGL");
+    const mac = gpuPlan(input({ platform: "darwin" }));
+    expect([mac.backend, mac.own, switchText(mac.switches)]).toEqual(["default", true, "--ignore-gpu-blocklist --force_high_performance_gpu"]);
+    expect(mac.why).toContain("Metal");
   });
 
   test("a profile that remembers Vulkan's trouble with this build starts on Chromium's own backend, sandboxed", () => {

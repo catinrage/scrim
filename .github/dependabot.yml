@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    ignore:
+      # Strictly pinned by tests/toolchain.test.ts to match .bun-version and TypeScript 7.
+      - dependency-name: "typescript"
+      - dependency-name: "@types/bun"
