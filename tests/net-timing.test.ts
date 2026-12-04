@@ -32,8 +32,8 @@ import { blow } from "./damage-fixtures";
 import { NetWorld, type NetClient } from "./lag-fixtures";
 import type { Heard } from "./server-fixtures";
 
-/** Team Deathmatch on Dust Yard: the player among bots that fight (nobody dies of it: what is measured is the player's own step). */
-const FIGHT: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 8, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } };
+/** Team Deathmatch on Dust Yard: the player among bots that fight (nobody dies of it: what is measured is the player's own step; seed picked so bots seldom walk across the player's path after `linePosts` low-prop cover). */
+const FIGHT: MatchRecipe = { mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 11, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } };
 /** Two players and nobody else. */
 const PAIR: MatchRecipe = { mode: "sandbox", map: DUST_YARD, bots: [0, 0], seed: 8, options: { players: [{ name: "A", team: 0 }, { name: "B", team: 1 }], rules: { botsAi: false, godMode: true } } };
 

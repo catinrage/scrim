@@ -293,7 +293,7 @@ describe("clear weather costs the scene nothing", () => {
     const renderer = await Bun.file(new URL("../src/render/renderer.ts", import.meta.url)).text();
     // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round).
     expect(renderer).toContain("const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
-    expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));");
+    expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, gpu.weather.programsFor(view.weather));");
     expect(renderer).toContain("for (const pair of programs.scenes) {");
     expect(renderer).toContain("const p = programs.weatherFree.pick(pair, this.weatherShows);");
     // Each scene program is a pair: itself and its weather-free copy, both required (render/renderer-programs.ts).

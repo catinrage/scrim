@@ -50,14 +50,14 @@ describe("the renderer's order", () => {
       return i;
     };
     const order = [
-      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.alpha,"),
-      at("drawParticles(gl, this.litStream, lit, 0, litLow);"),
-      at("drawParticles(gl, this.glowStream, glow, 0, glowLow);"),
-      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.overhead,"),
-      at("drawParticles(gl, this.litStream, lit, litLow, view.lit.count - litLow);"),
-      at("drawParticles(gl, this.glowStream, glow, glowLow, view.glow.count - glowLow);"),
-      at("this.drawEntities(view.entities, view.camera, ENTITY_GROUP.aloft,"),
-      at("this.weather.draw("),
+      at("drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.alpha], ENTITY_GROUP.alpha,"),
+      at("drawParticles(gl, gpu.litStream, lit, 0, litLow);"),
+      at("drawParticles(gl, gpu.glowStream, glow, 0, glowLow);"),
+      at("drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.overhead], ENTITY_GROUP.overhead,"),
+      at("drawParticles(gl, gpu.litStream, lit, litLow, view.lit.count - litLow);"),
+      at("drawParticles(gl, gpu.glowStream, glow, glowLow, view.glow.count - glowLow);"),
+      at("drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.aloft], ENTITY_GROUP.aloft,"),
+      at("gpu.weather.draw("),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(GPU_PASSES.indexOf("overhead")).toBe(GPU_PASSES.indexOf("glow") + 1);

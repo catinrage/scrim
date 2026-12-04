@@ -47,7 +47,8 @@ describe("one stream that loses 2 %: the late commands run, and the player's own
 
 /** A busy player's `seconds` on a link: what the server's buffer counted of its commands, and how many ticks ran more than one of them, or none. */
 function counted(lag: LagOptions, seconds: number) {
-  const world = new NetWorld({ mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 8, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } });
+  // (Seed picked so bots seldom bump the player's lane during the 30 s run after `linePosts` low-prop cover.)
+  const world = new NetWorld({ mode: "tdm", map: DUST_YARD, bots: [2, 3], seed: 13, options: { players: [{ name: "P", team: 0 }], rules: { botsAi: true, godMode: true } } });
   const client = world.join({ lag: { seed: 41, ...lag }, play: (tick) => busy(tick) });
   let carried = 0;
   const step = world.server.sim.step.bind(world.server.sim);

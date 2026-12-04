@@ -214,6 +214,6 @@ describe("weather-free copies", () => {
     // The lean copies are drawn while neither the weather nor a light crossing smoke shows (smoke-lights round) —
     // or while the weather's own programs are still building (it waits, whole).
     expect(renderer).toContain("const weather = weatherOnScene(view.weather) || lightsCrossSmoke(view.lights);");
-    expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, this.weather.programsFor(view.weather));");
+    expect(renderer).toContain("this.weatherShows = weather && programs.weatherReady(view, gpu.weather.programsFor(view.weather));");
   });
 });

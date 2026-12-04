@@ -103,9 +103,9 @@ describe("whole bot matches of Capture the Flag", () => {
   test(
     "Dust Yard, Normal and Hard: matches end, flags are taken, captured and returned, nobody is stuck, every tick sound",
     () => {
-      // (Seeds whose matches end in ten minutes — one tied at its time limit plays overtime —, picked again when the
-      // sim began to hold commands to their grids: sim/command.ts.)
-      const runs = both("dust-yard", 1, 2);
+      // (Seeds whose matches end in ten minutes — one tied at its time limit plays overtime —, updated when the
+      // sim began to hold commands to their grids and when finite-top props joined `linePosts`: sim/game-map.ts.)
+      const runs = both("dust-yard", 1, 1);
       for (const r of runs) expect(r.ends).toBeGreaterThanOrEqual(1);
       expect(runs.flatMap((r) => r.stuck)).toEqual([]);
       expect(sum(runs, "captured")).toBeGreaterThanOrEqual(6);
@@ -119,7 +119,7 @@ describe("whole bot matches of Capture the Flag", () => {
   test(
     "Dust Valley, Normal and Hard: the long way between the bases is run, flags are captured and returned, nobody is stuck",
     () => {
-      const runs = both("dust-valley", 3, 3);
+      const runs = both("dust-valley", 1, 3);
       for (const r of runs) expect(r.ends).toBeGreaterThanOrEqual(1);
       expect(runs.flatMap((r) => r.stuck)).toEqual([]);
       expect(sum(runs, "captured")).toBeGreaterThanOrEqual(3);
