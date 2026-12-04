@@ -17,6 +17,10 @@ function wave(ctx: BaseAudioContext, cylinders: number, intake: boolean): Period
   return made;
 }
 
+const GAIN_EPS = 1e-3;
+const FREQ_EPS = 0.5;
+const changed = (prev: number, next: number, eps: number): boolean => (next === 0 && prev !== 0) || !(Math.abs(next - prev) <= eps);
+
 export class VehicleEngineLoop {
   private readonly drive = new EngineDrive();
   private readonly exhaust: OscillatorNode;
@@ -28,6 +32,12 @@ export class VehicleEngineLoop {
   private readonly turbulence: GainNode;
   private readonly nodes: AudioScheduledSourceNode[] = [];
   private last: number;
+  private lastCycle = Number.NaN;
+  private lastTone = Number.NaN;
+  private lastExhaust = Number.NaN;
+  private lastIntake = Number.NaN;
+  private lastMechanical = Number.NaN;
+  private lastTurbulence = Number.NaN;
   private stopped = false;
 
   constructor(core: AudioCore, private readonly voice: VehicleEngineVoice, output: AudioNode, at: number) {
@@ -69,15 +79,39 @@ export class VehicleEngineLoop {
     const firing = v.idle + (v.redline - v.idle) * rev;
     const uneven = (1 - rev) * (0.008 * Math.sin(t * 5.13 + s.id) + 0.004 * Math.sin(t * 21.7));
     const cycle = firing / v.cylinders * (1 + uneven);
-    this.exhaust.frequency.setTargetAtTime(cycle, t, 0.025);
-    this.intake.frequency.setTargetAtTime(cycle, t, 0.025);
+    const cycleEps = Math.max(0.2, FREQ_EPS / v.cylinders);
+    if (changed(this.lastCycle, cycle, cycleEps)) {
+      this.lastCycle = cycle;
+      this.exhaust.frequency.setTargetAtTime(cycle, t, 0.025);
+      this.intake.frequency.setTargetAtTime(cycle, t, 0.025);
+    }
     // These resonators stay fixed; throttle opens the spectral envelope instead of pitching the whole exhaust.
-    this.tone.frequency.setTargetAtTime(420 + 950 * v.tone + 1800 * load + 400 * rev, t, 0.07);
+    const toneFreq = 420 + 950 * v.tone + 1800 * load + 400 * rev;
+    if (changed(this.lastTone, toneFreq, FREQ_EPS)) {
+      this.lastTone = toneFreq;
+      this.tone.frequency.setTargetAtTime(toneFreq, t, 0.07);
+    }
     const on = s.running ? v.gain : 0;
-    this.exhaustLevel.gain.setTargetAtTime(on * (0.28 + 0.12 * rev + 0.55 * load), t, 0.05);
-    this.intakeLevel.gain.setTargetAtTime(on * (0.025 + 0.23 * load) * (0.5 + rev), t, 0.06);
-    this.mechanical.gain.setTargetAtTime(on * (0.008 + 0.018 * rev) * (1 + (v.rasp ?? 0)), t, 0.05);
-    this.turbulence.gain.setTargetAtTime(on * (0.025 + 0.13 * load) * (0.35 + rev), t, 0.06);
+    const exhaust = on * (0.28 + 0.12 * rev + 0.55 * load);
+    if (changed(this.lastExhaust, exhaust, GAIN_EPS)) {
+      this.lastExhaust = exhaust;
+      this.exhaustLevel.gain.setTargetAtTime(exhaust, t, 0.05);
+    }
+    const intake = on * (0.025 + 0.23 * load) * (0.5 + rev);
+    if (changed(this.lastIntake, intake, GAIN_EPS)) {
+      this.lastIntake = intake;
+      this.intakeLevel.gain.setTargetAtTime(intake, t, 0.06);
+    }
+    const mechanical = on * (0.008 + 0.018 * rev) * (1 + (v.rasp ?? 0));
+    if (changed(this.lastMechanical, mechanical, GAIN_EPS)) {
+      this.lastMechanical = mechanical;
+      this.mechanical.gain.setTargetAtTime(mechanical, t, 0.05);
+    }
+    const turbulence = on * (0.025 + 0.13 * load) * (0.35 + rev);
+    if (changed(this.lastTurbulence, turbulence, GAIN_EPS)) {
+      this.lastTurbulence = turbulence;
+      this.turbulence.gain.setTargetAtTime(turbulence, t, 0.06);
+    }
   }
 
   stop(t: number): void {

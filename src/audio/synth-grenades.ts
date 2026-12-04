@@ -171,10 +171,13 @@ export class Ringing {
 
   stop(at = this.core.now): void {
     if (!this.gain) return;
+    const gain = this.gain;
+    const oscs = this.oscs;
     // Drop a ring still scheduled to start (a bang that had not arrived yet).
-    this.gain.gain.cancelScheduledValues(at);
-    this.gain.gain.setTargetAtTime(0, at, 0.2);
-    for (const o of this.oscs) o.stop(at + 1.2);
+    gain.gain.cancelScheduledValues(at);
+    gain.gain.setTargetAtTime(0, at, 0.2);
+    for (const o of oscs) o.stop(at + 1.2);
+    oscs[0]?.addEventListener("ended", () => gain.disconnect(), { once: true });
     this.gain = null;
     this.oscs = [];
     this.level = 0;
@@ -183,7 +186,7 @@ export class Ringing {
   private build(ctx: BaseAudioContext, at: number): void {
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(this.core.post);
+    gain.connect(this.core.postSfx);
     for (const f of RING_FREQS) {
       const o = ctx.createOscillator();
       o.frequency.value = f;

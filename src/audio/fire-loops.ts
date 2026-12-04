@@ -40,6 +40,9 @@ const MOUNT_KEPT = 2;
 /** How quickly levels follow (s): the roar comes in fast and dies slower (the tail). */
 const ON = 0.04;
 const OFF = 0.35;
+const GAIN_EPS = 1e-3;
+const FREQ_EPS = 0.5;
+const changed = (prev: number, next: number, eps: number): boolean => (next === 0 && prev !== 0) || !(Math.abs(next - prev) <= eps);
 
 /**
  * One burning thing's loop: a rumble (brown noise, low-passed), a whoosh (noise in a band), a crackle (high noise
@@ -55,6 +58,13 @@ export class FireLoop {
   private readonly crackle: GainNode;
   private readonly hiss: GainNode;
   private readonly band: BiquadFilterNode;
+  private lastRumble = Number.NaN;
+  private lastWhoosh = Number.NaN;
+  private lastCrackle = Number.NaN;
+  private lastHiss = Number.NaN;
+  private lastGain = Number.NaN;
+  private lastCutoff = Number.NaN;
+  private lastPan = Number.NaN;
   private stopped = false;
 
   constructor(
@@ -137,13 +147,38 @@ export class FireLoop {
   follow(t: number, voice: StreamVoice, roar: number, hiss: number, p: Placement): void {
     if (this.stopped) return;
     const k = roar > 0.01 ? ON : OFF;
-    this.rumble.gain.setTargetAtTime(voice.roar.gain * 0.9 * roar, t, k);
-    this.whoosh.gain.setTargetAtTime(voice.roar.gain * 0.55 * roar, t, k);
-    this.crackle.gain.setTargetAtTime(voice.crackle.gain * roar * 0.5, t, k);
-    this.hiss.gain.setTargetAtTime(voice.pilot.gain * hiss, t, 0.08);
-    this.out.gain.setTargetAtTime(p.gain, t, 0.03);
-    this.lp.frequency.setTargetAtTime(p.cutoff, t, 0.03);
-    this.pan.pan.setTargetAtTime(p.pan, t, 0.03);
+    const rumble = voice.roar.gain * 0.9 * roar;
+    if (changed(this.lastRumble, rumble, GAIN_EPS)) {
+      this.lastRumble = rumble;
+      this.rumble.gain.setTargetAtTime(rumble, t, k);
+    }
+    const whoosh = voice.roar.gain * 0.55 * roar;
+    if (changed(this.lastWhoosh, whoosh, GAIN_EPS)) {
+      this.lastWhoosh = whoosh;
+      this.whoosh.gain.setTargetAtTime(whoosh, t, k);
+    }
+    const crackle = voice.crackle.gain * roar * 0.5;
+    if (changed(this.lastCrackle, crackle, GAIN_EPS)) {
+      this.lastCrackle = crackle;
+      this.crackle.gain.setTargetAtTime(crackle, t, k);
+    }
+    const hissGain = voice.pilot.gain * hiss;
+    if (changed(this.lastHiss, hissGain, GAIN_EPS)) {
+      this.lastHiss = hissGain;
+      this.hiss.gain.setTargetAtTime(hissGain, t, 0.08);
+    }
+    if (changed(this.lastGain, p.gain, GAIN_EPS)) {
+      this.lastGain = p.gain;
+      this.out.gain.setTargetAtTime(p.gain, t, 0.03);
+    }
+    if (changed(this.lastCutoff, p.cutoff, FREQ_EPS)) {
+      this.lastCutoff = p.cutoff;
+      this.lp.frequency.setTargetAtTime(p.cutoff, t, 0.03);
+    }
+    if (changed(this.lastPan, p.pan, GAIN_EPS)) {
+      this.lastPan = p.pan;
+      this.pan.pan.setTargetAtTime(p.pan, t, 0.03);
+    }
   }
 
   /** Fade it out from `t` and let its nodes go. */

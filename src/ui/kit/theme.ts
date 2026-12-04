@@ -1,73 +1,197 @@
 /**
  * The main menu's theme (Silent Breach): a loop on the interface's bus (audio/engine.ts `ui`) while the menu is up.
  *
- * The interface's bus lives in an audio context of its own (audio/ui-bus.ts), not the world's (`core.ctx`), and a node
- * can only be connected to nodes of its own context: the theme is decoded and made in the bus's (`core.ui.context`),
- * and started on its clock (`core.uiStart`).
+ * Streams via HTMLAudioElement + MediaElementAudioSourceNode when available so the 4.4 MB MP3 is never expanded into
+ * ~74.5 MB of pinned float32 PCM. Environments without HTMLAudioElement (headless tests, offline contexts) fall back to
+ * decodeAudioData with a loopsWhole()-safe loop end, releasing the decoded buffer on stop. Subscribes to UiBus heals
+ * so menu music seamlessly re-attaches if the interface chain is rebuilt.
  */
+import { loopsWhole } from "../../audio/buffers";
 import type { AudioCore } from "../../audio/engine";
 
 // @ts-ignore
 import themeUrl from "../../../assets/sounds/theme.mp3";
 
+const THEME_GAIN = 0.4;
+
 let themeBuffer: AudioBuffer | null = null;
 let loadPromise: Promise<void> | null = null;
 let currentSource: AudioBufferSourceNode | null = null;
+let currentElement: HTMLAudioElement | null = null;
+let currentMediaSource: MediaElementAudioSourceNode | null = null;
 let currentGain: GainNode | null = null;
+let activeCore: AudioCore | null = null;
+let offHeal: (() => void) | null = null;
 let stopFlag = false;
+let playGen = 0;
 /** A failed load was said in the console (once: the menus after it try again, quietly). */
 let warned = false;
 
-/** Play the theme (fetched and decoded the first time). Resolves once it has started, or failed to. */
+function canStream(ctx: BaseAudioContext): ctx is AudioContext {
+  return typeof Audio === "function" && typeof (ctx as Partial<AudioContext>).createMediaElementSource === "function";
+}
+
+function attachHeal(core: AudioCore): void {
+  offHeal?.();
+  offHeal = core.onUiHeal(() => reattach(core));
+}
+
+function reattach(core: AudioCore): void {
+  if (stopFlag || activeCore !== core || !core.ui) return;
+  const ctx = core.ui.context;
+  if (currentMediaSource && currentElement) {
+    try { currentMediaSource.disconnect(); } catch {}
+    try { currentGain?.disconnect(); } catch {}
+    const gain = ctx.createGain();
+    gain.gain.value = THEME_GAIN;
+    currentMediaSource.connect(gain).connect(core.ui);
+    currentGain = gain;
+    if (currentElement.paused) void Promise.resolve(currentElement.play()).catch(() => {});
+    return;
+  }
+  if (currentSource || themeBuffer) {
+    if (currentSource) {
+      try { currentSource.stop(); } catch {}
+      try { currentSource.disconnect(); } catch {}
+      currentSource = null;
+    }
+    try { currentGain?.disconnect(); } catch {}
+    currentGain = null;
+    if (themeBuffer) startBufferNode(core, themeBuffer);
+  }
+}
+
+/** Play the theme on `core.ui`. Resolves once playback has started, or failed to. */
 export function playThemeMusic(core: AudioCore): Promise<void> {
+  if (!core.ui) return Promise.resolve();
+  if (activeCore && activeCore !== core) stopThemeMusic();
   stopFlag = false;
-  if (currentSource) return Promise.resolve(); // already playing
+  if (currentMediaSource || currentSource) return Promise.resolve(); // already playing
+  activeCore = core;
+
+  const ctx = core.ui.context;
+  if (canStream(ctx)) return startStream(core, ctx);
 
   if (themeBuffer) {
-    startNode(core, themeBuffer);
+    startBufferNode(core, themeBuffer);
     return Promise.resolve();
   }
-  loadPromise ??= loadTheme(core).catch((e: unknown) => {
+  const gen = ++playGen;
+  loadPromise ??= loadTheme(core, gen).catch((e: unknown) => {
     loadPromise = null; // the next menu tries again
+    if (gen !== playGen || stopFlag) return;
     if (!warned) console.warn("Theme load failed", e);
     warned = true;
   });
   return loadPromise;
 }
 
-async function loadTheme(core: AudioCore): Promise<void> {
+function startStream(core: AudioCore, ctx: AudioContext): Promise<void> {
+  const gen = ++playGen;
+  const el = new Audio(themeUrl);
+  el.loop = true;
+  const media = ctx.createMediaElementSource(el);
+  const gain = ctx.createGain();
+  gain.gain.value = THEME_GAIN;
+  media.connect(gain).connect(core.ui);
+  currentElement = el;
+  currentMediaSource = media;
+  currentGain = gain;
+  attachHeal(core);
+  try {
+    const playing = el.play();
+    if (playing && typeof playing.then === "function") {
+      return playing.catch((e: unknown) => {
+        if (gen !== playGen || stopFlag) return;
+        stopThemeMusic();
+        if (!warned) console.warn("Theme load failed", e);
+        warned = true;
+      });
+    }
+  } catch (e: unknown) {
+    stopThemeMusic();
+    if (!warned) console.warn("Theme load failed", e);
+    warned = true;
+  }
+  return Promise.resolve();
+}
+
+async function loadTheme(core: AudioCore, gen: number): Promise<void> {
   const res = await fetch(themeUrl);
   if (!res.ok) throw new Error(`Missing theme music (HTTP ${res.status})`);
   const arrayBuffer = await res.arrayBuffer();
-  themeBuffer = await core.ui.context.decodeAudioData(arrayBuffer);
-  if (!stopFlag) startNode(core, themeBuffer);
+  if (gen !== playGen || stopFlag) return;
+  const decoded = await core.ui.context.decodeAudioData(arrayBuffer);
+  if (gen !== playGen || stopFlag) return;
+  themeBuffer = decoded;
+  startBufferNode(core, decoded);
 }
 
-function startNode(core: AudioCore, buffer: AudioBuffer) {
+function startBufferNode(core: AudioCore, buffer: AudioBuffer) {
   if (stopFlag || currentSource) return;
   // The interface's own context, not the world's (`core.ctx`): the bus refuses a node of another context.
   const ctx = core.ui.context;
   const src = ctx.createBufferSource();
   src.buffer = buffer;
-  src.loop = true;
+  // Only set native loop when the decoded length loops whole (audio/buffers.ts); otherwise re-trigger on ended so
+  // Chromium never reads a frame past the end on wrap.
+  const whole = buffer.length > 0 && buffer.sampleRate > 0 && loopsWhole(buffer.length, buffer.sampleRate);
+  src.loop = whole;
 
   const gain = ctx.createGain();
-  gain.gain.value = 0.4; // Soft background volume
+  gain.gain.value = THEME_GAIN; // Soft background volume
 
   src.connect(gain).connect(core.ui);
-  src.start(core.uiStart);
+  const startAt = core.uiStart;
+  src.start(startAt);
+  if (!whole) {
+    src.stop(startAt + buffer.duration);
+    src.addEventListener(
+      "ended",
+      () => {
+        if (currentSource !== src) return;
+        try { src.disconnect(); } catch {}
+        try { gain.disconnect(); } catch {}
+        currentSource = null;
+        currentGain = null;
+        if (!stopFlag && activeCore === core && themeBuffer) startBufferNode(core, themeBuffer);
+      },
+      { once: true },
+    );
+  }
   currentSource = src;
   currentGain = gain;
+  attachHeal(core);
 }
 
 export function stopThemeMusic() {
   stopFlag = true;
+  playGen++;
+  offHeal?.();
+  offHeal = null;
+  activeCore = null;
+  loadPromise = null;
+  if (currentElement) {
+    currentElement.pause();
+    currentElement.currentTime = 0;
+    currentElement.src = "";
+    currentElement.load?.();
+    currentElement = null;
+  }
+  if (currentMediaSource) {
+    try { currentMediaSource.disconnect(); } catch {}
+    currentMediaSource = null;
+  }
   if (currentSource) {
-    currentSource.stop();
-    currentSource.disconnect();
+    try { currentSource.stop(); } catch {}
+    try { currentSource.disconnect(); } catch {}
     currentSource = null;
   }
   // Off the bus too: nothing of the theme is left on it.
-  currentGain?.disconnect();
-  currentGain = null;
+  if (currentGain) {
+    try { currentGain.disconnect(); } catch {}
+    currentGain = null;
+  }
+  // Release decoded fallback PCM buffer so ~74.5 MB is never pinned while in a match.
+  themeBuffer = null;
 }

@@ -31,6 +31,9 @@ const ROAR_OFF = 0.045;
 const FOLLOW = 0.03;
 /** Below this spin, and not firing, a loop is silent and may stop. */
 export const SPIN_QUIET = 0.002;
+const GAIN_EPS = 1e-3;
+const FREQ_EPS = 0.5;
+const changed = (prev: number, next: number, eps: number): boolean => (next === 0 && prev !== 0) || !(Math.abs(next - prev) <= eps);
 
 export class SpinLoop {
   private readonly nodes: AudioScheduledSourceNode[] = [];
@@ -51,6 +54,12 @@ export class SpinLoop {
   private readonly flicker: GainNode;
   /** Where each noise source starts in its buffer (two guns' roars must not be the same noise). */
   private readonly offsets = new Map<AudioScheduledSourceNode, number>();
+  private lastPitch = Number.NaN;
+  private lastWhine = Number.NaN;
+  private lastFiring: boolean | null = null;
+  private lastGain = Number.NaN;
+  private lastCutoff = Number.NaN;
+  private lastPan = Number.NaN;
   private stopped = false;
 
   constructor(
@@ -168,29 +177,47 @@ export class SpinLoop {
     const v = this.voice;
     const s = Math.max(0, Math.min(1, spin));
     const pitch = v.whine.from + (v.whine.to - v.whine.from) * Math.pow(s, 0.85);
-    this.saw.frequency.setTargetAtTime(pitch, t, FOLLOW);
-    this.octave.frequency.setTargetAtTime(pitch * 2.01, t, FOLLOW);
-    this.hum.frequency.setTargetAtTime(pitch * 0.5, t, FOLLOW);
-    this.whineBand.frequency.setTargetAtTime(pitch * 1.5, t, FOLLOW);
+    if (changed(this.lastPitch, pitch, FREQ_EPS)) {
+      this.lastPitch = pitch;
+      this.saw.frequency.setTargetAtTime(pitch, t, FOLLOW);
+      this.octave.frequency.setTargetAtTime(pitch * 2.01, t, FOLLOW);
+      this.hum.frequency.setTargetAtTime(pitch * 0.5, t, FOLLOW);
+      this.whineBand.frequency.setTargetAtTime(pitch * 1.5, t, FOLLOW);
+    }
     // The whine is there from the first turn, loudest at full spin; under the roar it thins a little.
     const whine = v.whine.gain * Math.pow(s, 0.6) * (firing ? 0.7 : 1);
-    this.whine.gain.setTargetAtTime(whine, t, FOLLOW);
-    this.humGain.gain.setTargetAtTime(whine * 0.6, t, FOLLOW);
-    const roar = firing ? v.roar.gain : 0;
-    const k = firing ? ROAR_ON : ROAR_OFF;
-    // The pulse swings the level between 0 and `roar` (a falling saw: −½ its depth over a base of ½).
-    this.roar.gain.setTargetAtTime(roar * 0.5, t, k);
-    this.roarDepth.gain.setTargetAtTime(-roar * 0.5, t, k);
-    const thump = firing ? v.thump.gain : 0;
-    this.thump.gain.setTargetAtTime(thump * 0.5, t, k);
-    this.thumpDepth.gain.setTargetAtTime(-thump * 0.5, t, k);
-    // The brass keeps pattering down a moment after the last round (flickering ±80 % of its level).
-    const brass = firing ? v.brass.gain : 0;
-    this.brass.gain.setTargetAtTime(brass, t, firing ? 0.02 : 0.25);
-    this.flicker.gain.setTargetAtTime(brass * 0.8, t, firing ? 0.02 : 0.25);
-    this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
-    this.lp.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
-    this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    if (changed(this.lastWhine, whine, GAIN_EPS)) {
+      this.lastWhine = whine;
+      this.whine.gain.setTargetAtTime(whine, t, FOLLOW);
+      this.humGain.gain.setTargetAtTime(whine * 0.6, t, FOLLOW);
+    }
+    if (firing !== this.lastFiring) {
+      this.lastFiring = firing;
+      const roar = firing ? v.roar.gain : 0;
+      const k = firing ? ROAR_ON : ROAR_OFF;
+      // The pulse swings the level between 0 and `roar` (a falling saw: −½ its depth over a base of ½).
+      this.roar.gain.setTargetAtTime(roar * 0.5, t, k);
+      this.roarDepth.gain.setTargetAtTime(-roar * 0.5, t, k);
+      const thump = firing ? v.thump.gain : 0;
+      this.thump.gain.setTargetAtTime(thump * 0.5, t, k);
+      this.thumpDepth.gain.setTargetAtTime(-thump * 0.5, t, k);
+      // The brass keeps pattering down a moment after the last round (flickering ±80 % of its level).
+      const brass = firing ? v.brass.gain : 0;
+      this.brass.gain.setTargetAtTime(brass, t, firing ? 0.02 : 0.25);
+      this.flicker.gain.setTargetAtTime(brass * 0.8, t, firing ? 0.02 : 0.25);
+    }
+    if (changed(this.lastGain, p.gain, GAIN_EPS)) {
+      this.lastGain = p.gain;
+      this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
+    }
+    if (changed(this.lastCutoff, p.cutoff, FREQ_EPS)) {
+      this.lastCutoff = p.cutoff;
+      this.lp.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
+    }
+    if (changed(this.lastPan, p.pan, GAIN_EPS)) {
+      this.lastPan = p.pan;
+      this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    }
   }
 
   /** Fade it out from `t` and let its nodes go. */

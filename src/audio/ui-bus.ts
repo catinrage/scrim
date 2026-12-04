@@ -53,6 +53,8 @@ export class UiBus {
   /** Its own chain's limiter, and the guard on that chain (null: none — or the chain ends in the engine's master). */
   private limiter: AudioNode | null = null;
   private guard: SoundGuard | null = null;
+  /** Listeners notified after `watch` rebuilds the interface chain (e.g. menu music re-attaching to the fresh `ui` bus). */
+  private readonly healListeners = new Set<() => void>();
 
   /** Its context is its own: what it sounds is heard while the world's is held. */
   get separate(): boolean {
@@ -120,7 +122,16 @@ export class UiBus {
     this.build(ctx, master);
     this.setVolumes(v, masterLevel);
     guard.healed(ctx, "interface");
+    for (const fn of [...this.healListeners]) fn();
     return null;
+  }
+
+  /** Run `fn` after the interface chain is healed and rebuilt; returns an unsubscribe callback. */
+  onHeal(fn: () => void): () => void {
+    this.healListeners.add(fn);
+    return () => {
+      this.healListeners.delete(fn);
+    };
   }
 
   /** Make the chain in the world's own context, ending in its master (one context: offline, or no second to be had). */
@@ -158,7 +169,7 @@ export class UiBus {
   /** Run its own context (a gesture unlocked the audio), unless the page is out of sight. */
   resume(): void {
     const ctx = this.live();
-    if (ctx && !this.away && ctx.state === "suspended") void ctx.resume().catch(() => {});
+    if (ctx && !this.away && (ctx.state === "suspended" || (ctx.state as string) === "interrupted")) void ctx.resume().catch(() => {});
   }
 
   /** The page went out of sight, or came back: its own context rests with it (told only as that changes). */
@@ -173,6 +184,8 @@ export class UiBus {
 
   /** Release its own context (the engine's end). */
   close(): void {
+    this.healListeners.clear();
+    this.guard?.cancel();
     const ctx = this.live();
     this.ctx = null;
     if (ctx) void ctx.close().catch(() => {});

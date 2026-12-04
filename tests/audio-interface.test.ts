@@ -169,10 +169,10 @@ describe("the interface's sound has a context of its own", () => {
         stopThemeMusic();
         expect(source.stopAt).toBeDefined();
         expect(face.census()).toMatchObject({ live: quiet.live, endless: 0 });
-        // A menu that comes back after a match plays it again, from the buffer decoded the first time.
+        // A menu that comes back after a match plays it again cleanly (the fallback decoded PCM buffer was released on stop).
         await playThemeMusic(core);
         expect(themes()).toHaveLength(2);
-        expect(fetched).toHaveLength(2);
+        expect(fetched).toHaveLength(3);
       } finally {
         stopThemeMusic();
         globalThis.fetch = realFetch;

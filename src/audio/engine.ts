@@ -43,7 +43,7 @@
  *   reverb ───┘                                                         (the match's mix ends here)
  */
 import { clamp } from "../core/math";
-import { aroundPanner, faceTheScreen } from "./around";
+import { acquireAroundPanner, faceTheScreen, releaseAroundPanner } from "./around";
 import { makeImpulse, makeNoise } from "./buffers";
 import type { EchoTap } from "./echoes";
 import { SoundGuard, type Bus, type FaultWord, type GuardStats, type MixPoint } from "./guard";
@@ -102,8 +102,10 @@ export class AudioCore {
   sfx!: GainNode;
   ambience!: GainNode;
   reverbIn!: GainNode;
-  /** After the muffle: the flashbang ringing (it must not muffle itself). */
+  /** After the muffle: unmuffled post-mix bus (announcer, scripts). */
   post!: GainNode;
+  /** After the muffle, scaled by Effects (`sfx`) volume: flashbang tinnitus ringing. */
+  postSfx!: GainNode;
   noise!: AudioBuffer;
   brown!: AudioBuffer;
   /**
@@ -141,6 +143,10 @@ export class AudioCore {
   private hush = 0;
   /** Held still by the game (`hold`): the live context stays suspended, whatever unlocks it meanwhile. */
   private held = false;
+  /** Pooled HRTF panner metadata for active spatial voices (disconnected & returned on ended / release / cut). */
+  private readonly voiceNodes = new WeakMap<Voice, { lp: BiquadFilterNode; panner: PannerNode | null; ctx: BaseAudioContext; pending: number }>();
+  private readonly inputVoice = new WeakMap<AudioNode, Voice>();
+  private readonly fading = new Map<Voice, ReturnType<typeof setTimeout>>();
 
   /** True when sounds can be scheduled (a running live context the game does not hold still, or an offline one). */
   get ready(): boolean {
@@ -181,10 +187,15 @@ export class AudioCore {
     return this.face.preview(bus);
   }
 
+  /** Subscribe to interface-chain heals (audio/ui-bus.ts) so persistent UI audio can re-attach to the rebuilt `ui` bus. */
+  onUiHeal(fn: () => void): () => void {
+    return this.face.onHeal(fn);
+  }
+
   /** `guard: false`: no guard on the chain — not a node of it is made (tools/render-sounds.ts compares the two). */
   constructor(opts: { readonly guard?: boolean } = {}) {
     this.guard = opts.guard === false ? null : new SoundGuard();
-    this.budget.onRelease = (v) => v.out.disconnect();
+    this.budget.onRelease = (v) => this.releaseVoice(v);
   }
 
   /**
@@ -215,7 +226,7 @@ export class AudioCore {
     // Held still: one just made is told so (it would start by itself); one made before already was.
     if (this.held) {
       if (made) this.follow();
-    } else if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    } else if (ctx.state === "suspended" || (ctx.state as string) === "interrupted") void ctx.resume().catch(() => {});
   }
 
   /**
@@ -253,6 +264,10 @@ export class AudioCore {
 
   /** Release the live contexts (the end of an engine that was one match's own; the page's is never closed). */
   close(): void {
+    this.budget.drain((v) => this.releaseVoice(v));
+    for (const v of [...this.fading.keys()]) this.releaseVoice(v);
+    this.fading.clear();
+    this.guard?.cancel();
     const ctx = this.ctx;
     this.ctx = null;
     this.face.close();
@@ -268,13 +283,16 @@ export class AudioCore {
     const ctx = this.ctx;
     if (!ctx) return;
     this.swapMix(ctx);
-    // (Another match's mix: a bus the guard had left out of the last one is back in this.)
+    // (Another match's mix: cancel any pending post-heal probe from the last one, and reset its strikes.)
+    this.guard?.cancel();
     this.guard?.book.fresh();
   }
 
   /** The mix off the output, its voices forgotten, and a fresh one in its place. */
   private swapMix(ctx: BaseAudioContext): void {
-    this.budget.drain(() => {});
+    this.budget.drain((v) => this.releaseVoice(v));
+    for (const v of [...this.fading.keys()]) this.releaseVoice(v);
+    this.fading.clear();
     this.mixOut.disconnect();
     this.openMix(ctx);
   }
@@ -369,6 +387,7 @@ export class AudioCore {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.volumes.master * MASTER_LEVEL, t, 0.05);
     this.sfx.gain.setTargetAtTime(this.volumes.sfx, t, 0.05);
+    this.postSfx.gain.setTargetAtTime(this.volumes.sfx, t, 0.05);
     this.ambience.gain.setTargetAtTime(this.volumes.ambience, t, 0.05);
   }
 
@@ -431,7 +450,12 @@ export class AudioCore {
     lp.frequency.value = p.cutoff;
     lp.Q.value = 0.5;
     out.gain.value = p.gain;
-    input.connect(lp).connect(this.panner(ctx, p, opts.around === true)).connect(out).connect(this.sfx);
+    const pan = this.panner(ctx, p, opts.around === true);
+    if (pan.pooled) {
+      this.voiceNodes.set(voice, { lp, panner: pan.node as PannerNode, ctx, pending: 0 });
+      this.inputVoice.set(input, voice);
+    }
+    input.connect(lp).connect(pan.node).connect(out).connect(this.sfx);
     const sendLevel = opts.reverb * (0.6 + enclosure) * (p.muffled ? 0.5 : 1);
     if (sendLevel > 0.005) {
       const send = ctx.createGain();
@@ -441,14 +465,63 @@ export class AudioCore {
     return voice;
   }
 
-  /** A voice's panner: all round the head where it says so and has a way it lies (audio/around.ts), else the stereo pan. */
-  private panner(ctx: BaseAudioContext, p: Placement, around: boolean): AudioNode {
+  /** A voice's panner: pooled HRTF all round the head where requested and supported, else a stereo panner. */
+  private panner(ctx: BaseAudioContext, p: Placement, around: boolean): { node: AudioNode; pooled: boolean } {
     const x = p.dirX ?? 0;
     const y = p.dirY ?? 0;
-    if (around && (x !== 0 || y !== 0)) return aroundPanner(ctx, x, y);
+    if (around && (x !== 0 || y !== 0)) {
+      const hrtf = acquireAroundPanner(ctx, x, y);
+      if (hrtf) return { node: hrtf, pooled: true };
+    }
     const pan = ctx.createStereoPanner();
     pan.pan.value = p.pan;
-    return pan;
+    return { node: pan, pooled: false };
+  }
+
+  /** Disconnect a voice's low-pass and return its pooled HRTF panner once its dry sources finish (idempotent). */
+  private releasePanner(v: Voice): void {
+    const meta = this.voiceNodes.get(v);
+    if (!meta || !meta.panner) return;
+    const panner = meta.panner;
+    meta.panner = null;
+    try {
+      meta.lp.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+    releaseAroundPanner(meta.ctx, panner);
+  }
+
+  /** Disconnect a finished, stolen or drained voice and return any pooled HRTF panner. */
+  private releaseVoice(v: Voice): void {
+    const timer = this.fading.get(v);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.fading.delete(v);
+    }
+    this.releasePanner(v);
+    this.voiceNodes.delete(v);
+    try {
+      v.out.disconnect();
+    } catch {
+      // Already disconnected.
+    }
+  }
+
+  /** Track sources attached to a pooled voice's input so its HRTF panner returns as soon as they end. */
+  private trackSource(out: AudioNode, src: AudioScheduledSourceNode): void {
+    const voice = this.inputVoice.get(out);
+    if (!voice) return;
+    const meta = this.voiceNodes.get(voice);
+    if (!meta || !meta.panner || typeof src.addEventListener !== "function") return;
+    meta.pending++;
+    src.addEventListener(
+      "ended",
+      () => {
+        if (--meta.pending <= 0) this.releasePanner(voice);
+      },
+      { once: true },
+    );
   }
 
   /**
@@ -461,7 +534,9 @@ export class AudioCore {
     v.stolen = true;
     v.out.gain.cancelScheduledValues(ctx.currentTime);
     v.out.gain.setTargetAtTime(0, ctx.currentTime, STEAL_FADE / 3);
-    if (!this.offline) setTimeout(() => v.out.disconnect(), STEAL_FADE * 4000);
+    if (!this.offline) {
+      this.fading.set(v, setTimeout(() => this.releaseVoice(v), STEAL_FADE * 4000));
+    }
   }
 
   /** Wall echoes: delayed, darkened copies of the voice, panned toward each wall (at most `max` taps). */
@@ -500,7 +575,7 @@ export class AudioCore {
   tone(
     out: AudioNode,
     t: number,
-    opts: { type?: OscillatorType; f0: number; f1?: number; glide?: number; attack?: number; decay: number; gain: number; detune?: number },
+    opts: { type?: OscillatorType; f0: number; f1?: number; glide?: number; attack?: number; decay: number; gain: number; detune?: number; onEnded?: () => void },
   ): void {
     const ctx = this.ctxOf(out);
     const osc = ctx.createOscillator();
@@ -514,6 +589,8 @@ export class AudioCore {
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), t + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + attack + opts.decay);
     osc.connect(env).connect(out);
+    this.trackSource(out, osc);
+    if (opts.onEnded && typeof osc.addEventListener === "function") osc.addEventListener("ended", opts.onEnded, { once: true });
     this.sources++;
     osc.start(t);
     osc.stop(t + attack + opts.decay + 0.05);
@@ -523,7 +600,7 @@ export class AudioCore {
   burst(
     out: AudioNode,
     t: number,
-    opts: { type?: BiquadFilterType; freq: number; freq1?: number; q?: number; attack?: number; decay: number; gain: number; brown?: boolean },
+    opts: { type?: BiquadFilterType; freq: number; freq1?: number; q?: number; attack?: number; decay: number; gain: number; brown?: boolean; onEnded?: () => void },
   ): void {
     const ctx = this.ctxOf(out);
     const src = ctx.createBufferSource();
@@ -541,6 +618,8 @@ export class AudioCore {
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), t + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + attack + opts.decay);
     src.connect(f).connect(env).connect(out);
+    this.trackSource(out, src);
+    if (opts.onEnded && typeof src.addEventListener === "function") src.addEventListener("ended", opts.onEnded, { once: true });
     this.sources++;
     src.start(t, offset);
     src.stop(t + attack + opts.decay + 0.05);
@@ -594,6 +673,9 @@ export class AudioCore {
     this.dry.connect(this.muffleLp);
     this.post = ctx.createGain();
     this.post.connect(this.mixOut);
+    this.postSfx = ctx.createGain();
+    this.postSfx.gain.value = this.volumes.sfx;
+    this.postSfx.connect(this.post);
 
     this.sfx = ctx.createGain();
     this.sfx.gain.value = this.volumes.sfx;

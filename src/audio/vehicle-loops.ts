@@ -25,6 +25,9 @@ const REACH = { half: 10, max: 90 } as const;
 const SKID = { from: 1.2, full: 5 } as const;
 /** A loop quiet this long (s) is stopped. */
 const QUIET_FOR = 0.6;
+const GAIN_EPS = 1e-3;
+const FREQ_EPS = 0.5;
+const changed = (prev: number, next: number, eps: number): boolean => (next === 0 && prev !== 0) || !(Math.abs(next - prev) <= eps);
 
 /** What a loop needs of a vehicle this frame (filled in place by the director: nothing allocated per frame). */
 export interface VehicleSound {
@@ -55,6 +58,13 @@ export class VehicleLoop {
   private readonly horn: GainNode;
   /** Where each noise source starts in its buffer (two vehicles' rumbles must not be the same noise). */
   private readonly offsets = new Map<AudioScheduledSourceNode, number>();
+  private lastSkid = Number.NaN;
+  private lastRoad = Number.NaN;
+  private lastRolling = Number.NaN;
+  private lastHorn = Number.NaN;
+  private lastGain = Number.NaN;
+  private lastCutoff = Number.NaN;
+  private lastPan = Number.NaN;
   private stopped = false;
 
   constructor(
@@ -129,14 +139,39 @@ export class VehicleLoop {
     this.motor.follow(t, s);
     const skid = Math.max(0, Math.min(1, (s.slip - SKID.from) / (SKID.full - SKID.from)));
     const soft = s.surface === "sand" || s.surface === "earth";
-    this.skid.gain.setTargetAtTime((soft ? 0.16 : 0.5) * skid * skid, t, 0.05);
-    this.road.frequency.setTargetAtTime(s.surface === "sand" ? 380 : s.surface === "earth" ? 800 : 1350, t, FOLLOW);
+    const skidGain = (soft ? 0.16 : 0.5) * skid * skid;
+    if (changed(this.lastSkid, skidGain, GAIN_EPS)) {
+      this.lastSkid = skidGain;
+      this.skid.gain.setTargetAtTime(skidGain, t, 0.05);
+    }
+    const roadFreq = s.surface === "sand" ? 380 : s.surface === "earth" ? 800 : 1350;
+    if (changed(this.lastRoad, roadFreq, FREQ_EPS)) {
+      this.lastRoad = roadFreq;
+      this.road.frequency.setTargetAtTime(roadFreq, t, FOLLOW);
+    }
     const rolling = Math.min(1, Math.abs(s.speed) / Math.max(1, s.top));
-    this.rolling.gain.setTargetAtTime((soft ? 0.13 : 0.09) * Math.pow(rolling, 1.3), t, FOLLOW);
-    this.horn.gain.setTargetAtTime(s.horn ? this.look.horn.gain : 0, t, 0.02);
-    this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
-    this.lp.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
-    this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    const rollingGain = (soft ? 0.13 : 0.09) * Math.pow(rolling, 1.3);
+    if (changed(this.lastRolling, rollingGain, GAIN_EPS)) {
+      this.lastRolling = rollingGain;
+      this.rolling.gain.setTargetAtTime(rollingGain, t, FOLLOW);
+    }
+    const hornGain = s.horn ? this.look.horn.gain : 0;
+    if (changed(this.lastHorn, hornGain, GAIN_EPS)) {
+      this.lastHorn = hornGain;
+      this.horn.gain.setTargetAtTime(hornGain, t, 0.02);
+    }
+    if (changed(this.lastGain, p.gain, GAIN_EPS)) {
+      this.lastGain = p.gain;
+      this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
+    }
+    if (changed(this.lastCutoff, p.cutoff, FREQ_EPS)) {
+      this.lastCutoff = p.cutoff;
+      this.lp.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
+    }
+    if (changed(this.lastPan, p.pan, GAIN_EPS)) {
+      this.lastPan = p.pan;
+      this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    }
   }
 
   /** Fade it out from `t` and let its nodes go. */

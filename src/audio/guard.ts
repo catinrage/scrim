@@ -371,6 +371,34 @@ export class SoundGuard {
     return this.book.record({ kind: p.kind, where, seen, points: MIX_POINTS.filter((point) => at[point]), at: p.at, handed: p.handed, gave: p.gave });
   }
 
+  /** Cancel any pending post-heal probe (match exit / mix cut): stop its whisper, detach its probes, and drop its record. */
+  cancel(): void {
+    const p = this.pending;
+    if (!p) return;
+    this.pending = null;
+    if (p.probes) {
+      for (const { node, tap } of p.probes) {
+        try {
+          node.disconnect(tap);
+        } catch {
+          // Off it already.
+        }
+      }
+    }
+    if (p.whisper) {
+      try {
+        p.whisper.stop();
+      } catch {
+        // Already stopped.
+      }
+      try {
+        p.whisper.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+  }
+
   stats(): GuardStats {
     return this.book.stats();
   }

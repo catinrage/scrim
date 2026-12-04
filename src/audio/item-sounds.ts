@@ -34,33 +34,42 @@ const fetchClip = async (url: string): Promise<ArrayBuffer> => {
 };
 
 export class ItemSounds {
-  private readonly buffers = new Map<string, AudioBuffer>();
-  private readonly loading = new Map<string, Promise<void>>();
-  private readonly failed = new Map<string, number>();
+  private readonly buffers = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+  private readonly loading = new WeakMap<BaseAudioContext, Map<string, Promise<void>>>();
+  private readonly failed = new WeakMap<BaseAudioContext, Map<string, number>>();
   constructor(private readonly source = fetchClip) {}
+
+  private mapFor<V>(cache: WeakMap<BaseAudioContext, Map<string, V>>, ctx: BaseAudioContext): Map<string, V> {
+    let map = cache.get(ctx);
+    if (!map) cache.set(ctx, (map = new Map()));
+    return map;
+  }
 
   /** Preload after the first sound gesture; a failed request is retried after thirty context seconds. */
   follow(ctx: BaseAudioContext): void {
+    const buffers = this.mapFor(this.buffers, ctx);
+    const loading = this.mapFor(this.loading, ctx);
+    const failed = this.mapFor(this.failed, ctx);
     for (const clip of ITEM_CLIPS.all) {
-      if (this.buffers.has(clip.id) || this.loading.has(clip.id) || ctx.currentTime - (this.failed.get(clip.id) ?? -Infinity) < 30) continue;
+      if (buffers.has(clip.id) || loading.has(clip.id) || ctx.currentTime - (failed.get(clip.id) ?? -Infinity) < 30) continue;
       const pending = this.source(clip.url).then((bytes) => ctx.decodeAudioData(bytes)).then((buffer) => {
-        this.buffers.set(clip.id, buffer);
-      }).catch(() => { this.failed.set(clip.id, ctx.currentTime); }).finally(() => this.loading.delete(clip.id));
-      this.loading.set(clip.id, pending);
+        buffers.set(clip.id, buffer);
+      }).catch(() => { failed.set(clip.id, ctx.currentTime); }).finally(() => loading.delete(clip.id));
+      loading.set(clip.id, pending);
     }
   }
 
   /** Offline previews wait for the same recorded bank the live director uses. */
   async preload(ctx: BaseAudioContext): Promise<void> {
     this.follow(ctx);
-    await Promise.all(this.loading.values());
+    await Promise.all(this.loading.get(ctx)?.values() ?? []);
   }
 
   /** False while decoding or unavailable: the existing synthesized effect still sounds. */
   schedule(core: AudioCore, out: AudioNode, at: number, cue: Cue): boolean {
     const id = itemClipOf(cue);
-    const buffer = id ? this.buffers.get(id) : undefined;
     const ctx = core.ctx;
+    const buffer = id && ctx ? this.buffers.get(ctx)?.get(id) : undefined;
     if (!buffer || !ctx) return false;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();

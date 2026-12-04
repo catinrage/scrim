@@ -80,10 +80,10 @@ const RETRY = 30;
 export class ReloadSounds {
   /** Game seconds per real second (the sandbox's slow motion): the director sets it as the game's runs. */
   timeScale = 1;
-  private buffer: AudioBuffer | null = null;
-  private shift = 0;
-  private loading = false;
-  private failedAt = Number.NEGATIVE_INFINITY;
+  private readonly buffers = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+  private readonly shifts = new WeakMap<BaseAudioContext, number>();
+  private readonly loading = new WeakSet<BaseAudioContext>();
+  private readonly failedAt = new WeakMap<BaseAudioContext, number>();
   private readonly playing = new Map<number, Playing[]>();
   /** The context it was loaded into: its clock is a cancel's now. */
   private ctx: BaseAudioContext | null = null;
@@ -93,9 +93,13 @@ export class ReloadSounds {
     private readonly source: SpriteSource = fetchSprite,
   ) {}
 
+  private bufferOf(ctx: BaseAudioContext | null): AudioBuffer | undefined {
+    return ctx ? this.buffers.get(ctx)?.get("sprite") : undefined;
+  }
+
   /** The clips are decoded and can be played. */
   get ready(): boolean {
-    return this.buffer !== null;
+    return this.bufferOf(this.ctx) !== undefined;
   }
 
   /** Once a frame while the world's sound runs (the director): the sprite loaded into `ctx`, the clips' offsets slowed with the game. */
@@ -106,27 +110,34 @@ export class ReloadSounds {
 
   /** Fetch and decode the sprite into `ctx`'s rate, once (again a while after a failure); cheap to call every frame. */
   load(ctx: BaseAudioContext): void {
-    this.ctx = ctx;
-    if (this.buffer || this.loading || ctx.currentTime - this.failedAt < RETRY) return;
-    this.loading = true;
+    if (this.ctx !== ctx) {
+      this.ctx = ctx;
+      this.playing.clear();
+    }
+    if (this.bufferOf(ctx) || this.loading.has(ctx)) return;
+    const failed = this.failedAt.get(ctx) ?? Number.NEGATIVE_INFINITY;
+    if (ctx.currentTime - failed < RETRY) return;
+    this.loading.add(ctx);
     void this.source()
       .then((bytes) => ctx.decodeAudioData(bytes))
       .then((buffer) => {
-        this.shift = decodedShift(buffer.getChannelData(0), buffer.sampleRate, this.sheet);
-        this.buffer = buffer;
+        let map = this.buffers.get(ctx);
+        if (!map) this.buffers.set(ctx, (map = new Map()));
+        map.set("sprite", buffer);
+        this.shifts.set(ctx, decodedShift(buffer.getChannelData(0), buffer.sampleRate, this.sheet));
       })
       .catch(() => {
         // The synthesised foley goes on standing in; a while later it is tried again.
-        this.failedAt = ctx.currentTime;
+        this.failedAt.set(ctx, ctx.currentTime);
       })
       .finally(() => {
-        this.loading = false;
+        this.loading.delete(ctx);
       });
   }
 
   /** `item`'s reload is heard as clips: they are decoded, and it has some. */
   plays(item: string | null): boolean {
-    return this.buffer !== null && item !== null && this.sheet.items[item] !== undefined;
+    return this.ready && item !== null && this.sheet.items[item] !== undefined;
   }
 
   /** `item`'s `stage` has clips to play (its cue is made only then). */
@@ -144,10 +155,11 @@ export class ReloadSounds {
    * voice) at level `gain`; `by`: whose reload (a cancel stops what has not started). False: nothing to play.
    */
   schedule(out: AudioNode, t: number, item: string | null, stage: string, gain: number, by: number): boolean {
-    const buffer = this.buffer;
+    const ctx = out.context;
+    const buffer = this.bufferOf(ctx);
     const events = stageEvents(this.sheet, item, stage);
     if (!buffer || events.length === 0) return false;
-    const ctx = out.context;
+    const shift = this.shifts.get(ctx) ?? 0;
     const list = this.live(by, ctx.currentTime);
     for (const [, offset, clip, level] of events) {
       const where = this.sheet.clips[clip];
@@ -158,7 +170,7 @@ export class ReloadSounds {
       g.gain.value = LEVEL * level * gain;
       src.connect(g).connect(out);
       const at = t + offset / this.timeScale;
-      src.start(at, Math.max(0, where[0] + this.shift), where[1]);
+      src.start(at, Math.max(0, where[0] + shift), where[1]);
       list.push({ source: src, at });
     }
     return true;

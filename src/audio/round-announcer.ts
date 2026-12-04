@@ -21,8 +21,18 @@ const source: AnnouncementSource = async (url) => {
   return r.arrayBuffer();
 };
 
+const RETRY = 30;
+const decodedBuffers = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
+const loadingClips = new WeakMap<BaseAudioContext, Map<string, Promise<AudioBuffer | null>>>();
+const failedClips = new WeakMap<BaseAudioContext, Map<string, number>>();
+
+function mapFor<V>(cache: WeakMap<BaseAudioContext, Map<string, V>>, ctx: BaseAudioContext): Map<string, V> {
+  let map = cache.get(ctx);
+  if (!map) cache.set(ctx, (map = new Map()));
+  return map;
+}
+
 export class RoundAnnouncer {
-  private readonly loading = new Map<string, Promise<AudioBuffer | null>>();
   private active: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private turn = 0;
   private last = "";
@@ -36,9 +46,26 @@ export class RoundAnnouncer {
     if (this.active) this.active.gain.gain.value = 0.9 * volume;
     const ctx = this.core.ctx;
     if (!ctx) return;
+    const buffers = mapFor(decodedBuffers, ctx);
+    const loading = mapFor(loadingClips, ctx);
+    const failed = mapFor(failedClips, ctx);
     for (const clip of ANNOUNCER_CLIPS.all) {
-      if (this.loading.has(clip.id)) continue;
-      this.loading.set(clip.id, this.fetchClip(clip.url).then((bytes) => ctx.decodeAudioData(bytes)).catch(() => null));
+      if (buffers.has(clip.id) || loading.has(clip.id)) continue;
+      if (ctx.currentTime - (failed.get(clip.id) ?? -Infinity) < RETRY) continue;
+      const pending = this.fetchClip(clip.url)
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((buffer) => {
+          buffers.set(clip.id, buffer);
+          return buffer;
+        })
+        .catch(() => {
+          failed.set(clip.id, ctx.currentTime);
+          return null;
+        })
+        .finally(() => {
+          if (loading.get(clip.id) === pending) loading.delete(clip.id);
+        });
+      loading.set(clip.id, pending);
     }
   }
 
@@ -91,23 +118,29 @@ export class RoundAnnouncer {
     // The spoken line sits after deafness's low-pass, at the effects level and under the master volume.
     const ctx = this.core.ctx!;
     if (outcome) playCue(this.core, makeCue("sting", 0, 0, { positional: false, local: true, variant: outcome === "draw" ? "caution" : outcome === "loss" ? "lose" : "win" }), emptyPlacement(), null);
-    void this.loading.get(clip)?.then((buffer) => {
-      if (!buffer || turn !== this.turn || !this.core.ready || this.core.now - began > 2) return;
-      const source = ctx.createBufferSource();
-      const gain = ctx.createGain();
-      source.buffer = buffer;
-      gain.gain.value = this.volume * 0.9;
-      source.connect(gain).connect(this.core.post);
-      this.active = { source, gain };
-      source.addEventListener("ended", () => {
-        source.disconnect(); gain.disconnect();
-        if (this.active?.source === source) this.active = null;
-      }, { once: true });
-      this.core.sources++;
-      source.start(this.core.start + 0.08);
-      source.stop(this.core.start + 0.08 + buffer.duration);
+    const cached = decodedBuffers.get(ctx)?.get(clip);
+    if (cached) this.playBuffer(ctx, cached, turn, began);
+    else void loadingClips.get(ctx)?.get(clip)?.then((buffer) => {
+      if (buffer) this.playBuffer(ctx, buffer, turn, began);
     });
     return true;
+  }
+
+  private playBuffer(ctx: BaseAudioContext, buffer: AudioBuffer, turn: number, began: number): void {
+    if (turn !== this.turn || !this.core.ready || this.core.ctx !== ctx || this.core.now - began > 2) return;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = this.volume * 0.9;
+    source.connect(gain).connect(this.core.post);
+    this.active = { source, gain };
+    source.addEventListener("ended", () => {
+      source.disconnect(); gain.disconnect();
+      if (this.active?.source === source) this.active = null;
+    }, { once: true });
+    this.core.sources++;
+    source.start(this.core.start + 0.08);
+    source.stop(this.core.start + 0.08 + buffer.duration);
   }
 
   reset(): void { this.stop(); this.last = ""; }

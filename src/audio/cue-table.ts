@@ -236,7 +236,7 @@ export const CUE_INFO: Readonly<Record<CueName, CueInfo>> = {
   melee: { kind: "foley", reach: r(3, 20), dur: 0.35, reverb: 0.1 },
   impact: { kind: "impact", reach: r(4, 40), dur: 0.45, reverb: 0.25 },
   ricochet: { kind: "impact", reach: r(6, 50), dur: 0.6, reverb: 0.3 },
-  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1, gap: 0.015 },
+  bodyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.1, gap: 0.045 },
   dummyHit: { kind: "body", reach: r(3.5, 30), dur: 0.3, reverb: 0.15, gap: 0.015 },
   hitMarker: { kind: "ui", reach: r(1, 1), dur: 0.32, reverb: 0, gap: 0.04 },
   hurt: { kind: "ui", reach: r(1, 1), dur: 0.45, reverb: 0.05, gap: 0.06 },

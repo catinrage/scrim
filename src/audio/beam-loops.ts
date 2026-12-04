@@ -27,6 +27,9 @@ const LINGER = 0.35;
 /** How quickly the hum charges up and the placement follows (s, time constants). */
 const CHARGE = 0.1;
 const FOLLOW = 0.03;
+const GAIN_EPS = 1e-3;
+const FREQ_EPS = 0.5;
+const changed = (prev: number, next: number, eps: number): boolean => (next === 0 && prev !== 0) || !(Math.abs(next - prev) <= eps);
 
 /** What the beam's end burns: nothing, a wall, a body. */
 export type Burning = "none" | "wall" | "body";
@@ -50,6 +53,14 @@ export class BeamLoop {
   private readonly sizzle: GainNode;
   private readonly sizzleBand: BiquadFilterNode;
   private readonly spitDepth: GainNode;
+  private lastOn: boolean | null = null;
+  private lastBurning: Burning | null = null;
+  private lastGain = Number.NaN;
+  private lastCutoff = Number.NaN;
+  private lastPan = Number.NaN;
+  private lastEndGain = Number.NaN;
+  private lastEndCutoff = Number.NaN;
+  private lastEndPan = Number.NaN;
   private stopped = false;
 
   constructor(
@@ -165,28 +176,53 @@ export class BeamLoop {
   follow(t: number, on: boolean, burning: Burning, p: Placement, e: Placement): void {
     if (this.stopped) return;
     const v = this.voice;
-    // Charging up as it comes on (the pitch climbs, the low-pass opens); dropping away as it goes off.
-    const f = on ? v.hum.to : v.hum.from * 0.6;
-    const k = on ? CHARGE : 0.09;
-    this.saw.frequency.setTargetAtTime(f, t, k);
-    this.fifth.frequency.setTargetAtTime(f * 1.5, t, k);
-    this.sub.frequency.setTargetAtTime(f * 0.5, t, k);
-    this.humBand.frequency.setTargetAtTime(on ? f * 9 : 250, t, k);
-    this.hum.gain.setTargetAtTime(on ? v.hum.gain : 0, t, on ? 0.03 : 0.1);
-    const crackle = on ? v.crackle.gain : 0;
-    this.crackle.gain.setTargetAtTime(crackle * 0.5, t, on ? 0.02 : 0.05);
-    this.crackleDepth.gain.setTargetAtTime(crackle * 0.25, t, on ? 0.02 : 0.05);
-    this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
-    this.air.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
-    this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    const onChanged = on !== this.lastOn;
+    if (onChanged) {
+      this.lastOn = on;
+      // Charging up as it comes on (the pitch climbs, the low-pass opens); dropping away as it goes off.
+      const f = on ? v.hum.to : v.hum.from * 0.6;
+      const k = on ? CHARGE : 0.09;
+      this.saw.frequency.setTargetAtTime(f, t, k);
+      this.fifth.frequency.setTargetAtTime(f * 1.5, t, k);
+      this.sub.frequency.setTargetAtTime(f * 0.5, t, k);
+      this.humBand.frequency.setTargetAtTime(on ? f * 9 : 250, t, k);
+      this.hum.gain.setTargetAtTime(on ? v.hum.gain : 0, t, on ? 0.03 : 0.1);
+      const crackle = on ? v.crackle.gain : 0;
+      this.crackle.gain.setTargetAtTime(crackle * 0.5, t, on ? 0.02 : 0.05);
+      this.crackleDepth.gain.setTargetAtTime(crackle * 0.25, t, on ? 0.02 : 0.05);
+    }
+    if (changed(this.lastGain, p.gain, GAIN_EPS)) {
+      this.lastGain = p.gain;
+      this.out.gain.setTargetAtTime(p.gain, t, FOLLOW);
+    }
+    if (changed(this.lastCutoff, p.cutoff, FREQ_EPS)) {
+      this.lastCutoff = p.cutoff;
+      this.air.frequency.setTargetAtTime(p.cutoff, t, FOLLOW);
+    }
+    if (changed(this.lastPan, p.pan, GAIN_EPS)) {
+      this.lastPan = p.pan;
+      this.pan.pan.setTargetAtTime(p.pan, t, FOLLOW);
+    }
     // A body sizzles lower and wetter; a wall hisses bright.
-    const sizzle = !on || burning === "none" ? 0 : v.sizzle.gain * (burning === "body" ? 1.1 : 0.9);
-    this.sizzleBand.frequency.setTargetAtTime(burning === "body" ? v.sizzle.freq * 0.55 : v.sizzle.freq, t, 0.02);
-    this.sizzle.gain.setTargetAtTime(sizzle * 0.55, t, 0.03);
-    this.spitDepth.gain.setTargetAtTime(sizzle * 0.22, t, 0.03);
-    this.endOut.gain.setTargetAtTime(e.gain, t, FOLLOW);
-    this.endAir.frequency.setTargetAtTime(e.cutoff, t, FOLLOW);
-    this.endPan.pan.setTargetAtTime(e.pan, t, FOLLOW);
+    if (onChanged || burning !== this.lastBurning) {
+      this.lastBurning = burning;
+      const sizzle = !on || burning === "none" ? 0 : v.sizzle.gain * (burning === "body" ? 1.1 : 0.9);
+      this.sizzleBand.frequency.setTargetAtTime(burning === "body" ? v.sizzle.freq * 0.55 : v.sizzle.freq, t, 0.02);
+      this.sizzle.gain.setTargetAtTime(sizzle * 0.55, t, 0.03);
+      this.spitDepth.gain.setTargetAtTime(sizzle * 0.22, t, 0.03);
+    }
+    if (changed(this.lastEndGain, e.gain, GAIN_EPS)) {
+      this.lastEndGain = e.gain;
+      this.endOut.gain.setTargetAtTime(e.gain, t, FOLLOW);
+    }
+    if (changed(this.lastEndCutoff, e.cutoff, FREQ_EPS)) {
+      this.lastEndCutoff = e.cutoff;
+      this.endAir.frequency.setTargetAtTime(e.cutoff, t, FOLLOW);
+    }
+    if (changed(this.lastEndPan, e.pan, GAIN_EPS)) {
+      this.lastEndPan = e.pan;
+      this.endPan.pan.setTargetAtTime(e.pan, t, FOLLOW);
+    }
   }
 
   /** Fade it out from `t` and let its nodes go. */

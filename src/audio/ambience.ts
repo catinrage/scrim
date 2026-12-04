@@ -1,9 +1,11 @@
 /**
  * The idle world's sound (PLAN §3): desert wind with slow gusts and a thin
  * whistle, distant birds by day, crickets by night, a lamp's hum up close.
- * Wind (from Sonic Sense's `WindBed`), crickets and hum are continuous graphs
- * built once, whose levels follow the mix (no allocation per frame); birds are
- * short calls scheduled every few seconds while it is day.
+ * Wind (from Sonic Sense's `WindBed`), crickets and hum are independent
+ * continuous beds built lazily when their intensity rises above 0 and shut
+ * down once faded cleanly back to 0 (no idle DSP in clear daytime); birds are
+ * short calls scheduled every few seconds while it is day and disconnected on
+ * ended.
  */
 import type { AmbienceMix } from "./ambience-mix";
 import type { AudioCore } from "./engine";
@@ -19,6 +21,9 @@ const HUM_LEVEL = 0.03;
 const BIRD_LEVEL = 0.04;
 /** Seconds for a bed to swell or settle. */
 const SWELL = 0.8;
+/** Below this target gain a bed ramps to 0 and shuts down after `SHUTDOWN_AFTER` s. */
+const BED_SILENT = 1e-4;
+const SHUTDOWN_AFTER = SWELL * 2;
 /** Seconds between bird calls (at full daylight). */
 const BIRD_GAP: readonly [number, number] = [2.5, 7];
 
@@ -34,13 +39,49 @@ const CRICKETS: readonly Cricket[] = [
   { freq: 4650, pulse: 28.5, chirp: 0.83, pan: 0.6 },
 ];
 
+interface Bed {
+  readonly out: GainNode;
+  readonly sources: AudioScheduledSourceNode[];
+  applied: number;
+  quietSince: number;
+}
+
+/** Disconnect bus nodes once every scheduled source feeding them has ended. */
+function disconnectOnEnd(sources: readonly AudioScheduledSourceNode[], nodes: readonly AudioNode[]): void {
+  let left = sources.length;
+  const cleanup = (): void => {
+    for (const n of nodes) {
+      try {
+        n.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+  };
+  if (left === 0) {
+    cleanup();
+    return;
+  }
+  const done = (): void => {
+    if (--left <= 0) cleanup();
+  };
+  for (const s of sources) {
+    if (typeof s.addEventListener === "function") s.addEventListener("ended", done, { once: true });
+    else s.onended = done;
+  }
+}
+
+function stopBed(bed: Bed, t: number, tail: number): void {
+  bed.out.gain.setTargetAtTime(0, t, Math.max(0.005, tail / 4));
+  disconnectOnEnd(bed.sources, [bed.out]);
+  for (const s of bed.sources) s.stop(t + tail);
+}
+
 export class Ambience {
   private running = false;
-  private sources: AudioScheduledSourceNode[] = [];
-  private wind: GainNode | null = null;
-  private crickets: GainNode | null = null;
-  private hum: GainNode | null = null;
-  private applied = { wind: -1, crickets: -1, hum: -1 };
+  private windBed: Bed | null = null;
+  private cricketsBed: Bed | null = null;
+  private humBed: Bed | null = null;
   private nextBird = 1.5;
   /** The wind bed's parts the weather moves (weather round): its band, gust gain and whistle. */
   private windBand: BiquadFilterNode | null = null;
@@ -54,23 +95,24 @@ export class Ambience {
     return this.running;
   }
 
-  /** Build the beds (silent until the first update). `at` defaults to now. */
+  /** Enable ambience tracking; individual beds start lazily on the first non-zero mix update. */
   start(at = this.core.now): void {
     const ctx = this.core.ctx;
     if (!ctx || this.running) return;
     this.running = true;
-    this.wind = this.buildWind(ctx, at);
-    this.crickets = this.buildCrickets(ctx, at);
-    this.hum = this.buildHum(ctx, at);
     this.nextBird = at + between(0.5, 2);
   }
 
-  /** Follow the mix; schedule bird calls. `now` defaults to the context clock (offline rendering passes its own). */
+  /** Follow the mix; lazily start active beds, shut down silent ones after fade, and schedule bird calls. */
   update(mix: AmbienceMix, now = this.core.now): void {
-    if (!this.running) return;
-    this.level(this.wind, "wind", mix.wind * WIND_LEVEL, now);
-    this.level(this.crickets, "crickets", mix.crickets * CRICKET_LEVEL, now);
-    this.level(this.hum, "hum", mix.hum * HUM_LEVEL, now);
+    const ctx = this.core.ctx;
+    if (!this.running || !ctx) return;
+    this.windBed = this.followBed(this.windBed, mix.wind * WIND_LEVEL, now, () => this.buildWind(ctx, now), () => {
+      this.windBand = this.windGust = this.windWhistle = null;
+      this.windApplied = { band: -1, gust: -1, whistle: -1 };
+    });
+    this.cricketsBed = this.followBed(this.cricketsBed, mix.crickets * CRICKET_LEVEL, now, () => this.buildCrickets(ctx, now));
+    this.humBed = this.followBed(this.humBed, mix.hum * HUM_LEVEL, now, () => this.buildHum(ctx, now));
     if (now >= this.nextBird) {
       if (mix.birds > 0.05) this.bird(now + 0.05, mix.birds);
       this.nextBird = now + between(BIRD_GAP[0], BIRD_GAP[1]) / Math.max(0.35, mix.birds);
@@ -81,12 +123,11 @@ export class Ambience {
     const ctx = this.core.ctx;
     if (!ctx || !this.running) return;
     const t = ctx.currentTime;
-    for (const g of [this.wind, this.crickets, this.hum]) g?.gain.setTargetAtTime(0, t, SWELL / 4);
-    for (const s of this.sources) s.stop(t + SWELL);
-    this.sources = [];
-    this.wind = this.crickets = this.hum = null;
+    if (this.windBed) stopBed(this.windBed, t, SWELL);
+    if (this.cricketsBed) stopBed(this.cricketsBed, t, SWELL);
+    if (this.humBed) stopBed(this.humBed, t, SWELL);
+    this.windBed = this.cricketsBed = this.humBed = null;
     this.windBand = this.windGust = this.windWhistle = null;
-    this.applied = { wind: -1, crickets: -1, hum: -1 };
     this.windApplied = { band: -1, gust: -1, whistle: -1 };
     this.running = false;
   }
@@ -96,7 +137,7 @@ export class Ambience {
    * gale howls), each gust swells it, and the thin whistle comes up in a strong wind. Moves params only on change.
    */
   gusts(speed: number, gust: number, now = this.core.now): void {
-    if (!this.running) return;
+    if (!this.running || !this.windBed) return;
     const band = WIND_BAND + WIND_BAND_PER_MS * Math.min(speed, 18);
     const swell = 0.65 * (1 + 0.45 * gust * Math.min(1, speed / 3));
     const whistle = (WHISTLE_LEVEL / WIND_LEVEL) * (0.6 + 2.6 * Math.min(1, Math.max(0, (speed - 3) / 9)));
@@ -115,30 +156,49 @@ export class Ambience {
     }
   }
 
-  private level(g: GainNode | null, key: keyof Ambience["applied"], value: number, now: number): void {
-    if (!g || Math.abs(this.applied[key] - value) < 1e-4) return;
-    this.applied[key] = value;
-    g.gain.setTargetAtTime(value, now, SWELL / 3);
+  private followBed(bed: Bed | null, target: number, now: number, build: () => Bed, onStop?: () => void): Bed | null {
+    if (target > BED_SILENT) {
+      const b = bed ?? build();
+      b.quietSince = -Infinity;
+      if (Math.abs(b.applied - target) >= 1e-4) {
+        b.applied = target;
+        b.out.gain.setTargetAtTime(target, now, SWELL / 3);
+      }
+      return b;
+    }
+    if (!bed) return null;
+    if (bed.applied !== 0) {
+      bed.applied = 0;
+      bed.out.gain.setTargetAtTime(0, now, SWELL / 3);
+    }
+    if (bed.quietSince === -Infinity || now < bed.quietSince) bed.quietSince = now;
+    else if (now - bed.quietSince >= SHUTDOWN_AFTER) {
+      stopBed(bed, now, 0.05);
+      onStop?.();
+      return null;
+    }
+    return bed;
   }
 
-  private startSource<T extends AudioScheduledSourceNode>(node: T, at: number): T {
+  private startSource<T extends AudioScheduledSourceNode>(list: AudioScheduledSourceNode[], node: T, at: number): T {
     node.start(at);
-    this.sources.push(node);
+    list.push(node);
     return node;
   }
 
-  private lfo(ctx: BaseAudioContext, freq: number, depth: number, target: AudioParam, at: number, type: OscillatorType = "sine"): void {
+  private lfo(ctx: BaseAudioContext, list: AudioScheduledSourceNode[], freq: number, depth: number, target: AudioParam, at: number, type: OscillatorType = "sine"): void {
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.value = freq;
     const d = ctx.createGain();
     d.gain.value = depth;
     o.connect(d).connect(target);
-    this.startSource(o, at);
+    this.startSource(list, o, at);
   }
 
   /** Brown noise through a slowly sweeping band, swelling in gusts, with a thin whistle riding the gusts. */
-  private buildWind(ctx: BaseAudioContext, at: number): GainNode {
+  private buildWind(ctx: BaseAudioContext, at: number): Bed {
+    const sources: AudioScheduledSourceNode[] = [];
     const out = ctx.createGain();
     out.gain.value = 0;
     out.connect(this.core.ambience);
@@ -155,9 +215,9 @@ export class Ambience {
     src.connect(band).connect(gust);
     this.windBand = band;
     this.windGust = gust;
-    this.lfo(ctx, 0.07, 220, band.frequency, at);
-    this.lfo(ctx, 0.13, 0.35, gust.gain, at);
-    this.startSource(src, at);
+    this.lfo(ctx, sources, 0.07, 220, band.frequency, at);
+    this.lfo(ctx, sources, 0.13, 0.35, gust.gain, at);
+    this.startSource(sources, src, at);
 
     const hiss = ctx.createBufferSource();
     hiss.buffer = this.core.noise;
@@ -170,13 +230,15 @@ export class Ambience {
     whistle.gain.value = WHISTLE_LEVEL / WIND_LEVEL;
     hiss.connect(whistleBand).connect(whistle).connect(gust);
     this.windWhistle = whistle;
-    this.lfo(ctx, 0.05, 350, whistleBand.frequency, at);
-    this.startSource(hiss, at);
-    return out;
+    this.windApplied = { band: -1, gust: -1, whistle: -1 };
+    this.lfo(ctx, sources, 0.05, 350, whistleBand.frequency, at);
+    this.startSource(sources, hiss, at);
+    return { out, sources, applied: -1, quietSince: -Infinity };
   }
 
   /** Each cricket: a tone gated by a fast pulse (the chirp's grain) and a slow one (chirp trains). */
-  private buildCrickets(ctx: BaseAudioContext, at: number): GainNode {
+  private buildCrickets(ctx: BaseAudioContext, at: number): Bed {
+    const sources: AudioScheduledSourceNode[] = [];
     const out = ctx.createGain();
     out.gain.value = 0;
     out.connect(this.core.ambience);
@@ -190,15 +252,16 @@ export class Ambience {
       const pan = ctx.createStereoPanner();
       pan.pan.value = c.pan;
       carrier.connect(grain).connect(train).connect(pan).connect(out);
-      this.lfo(ctx, c.pulse, 0.5, grain.gain, at, "square");
-      this.lfo(ctx, c.chirp, 0.5, train.gain, at, "square");
-      this.startSource(carrier, at);
+      this.lfo(ctx, sources, c.pulse, 0.5, grain.gain, at, "square");
+      this.lfo(ctx, sources, c.chirp, 0.5, train.gain, at, "square");
+      this.startSource(sources, carrier, at);
     }
-    return out;
+    return { out, sources, applied: -1, quietSince: -Infinity };
   }
 
   /** Mains-like hum of a lamp: 100 Hz and its harmonics, with a faint buzz. */
-  private buildHum(ctx: BaseAudioContext, at: number): GainNode {
+  private buildHum(ctx: BaseAudioContext, at: number): Bed {
+    const sources: AudioScheduledSourceNode[] = [];
     const out = ctx.createGain();
     out.gain.value = 0;
     out.connect(this.core.ambience);
@@ -218,9 +281,9 @@ export class Ambience {
       const gain = ctx.createGain();
       gain.gain.value = g;
       o.connect(gain).connect(lp);
-      this.startSource(o, at);
+      this.startSource(sources, o, at);
     }
-    return out;
+    return { out, sources, applied: -1, quietSince: -Infinity };
   }
 
   /** A distant bird: two to five quick chirps (or a trill), from a random side, darkened by distance. */
@@ -238,11 +301,18 @@ export class Ambience {
     const base = between(2500, 4000);
     const trill = Math.random() < 0.3;
     const n = trill ? 6 + Math.floor(Math.random() * 4) : 2 + Math.floor(Math.random() * 4);
+    let left = n;
+    const onEnded = (): void => {
+      if (--left > 0) return;
+      for (const node of [out, lp, pan]) {
+        try { node.disconnect(); } catch {}
+      }
+    };
     let at = t;
     for (let i = 0; i < n; i++) {
       const f = base * between(0.92, 1.12);
       const up = Math.random() < 0.6;
-      this.core.tone(out, at, { f0: f, f1: f * (up ? 1.35 : 0.75), glide: trill ? 0.03 : 0.06, attack: 0.006, decay: trill ? 0.035 : between(0.05, 0.09), gain: 1 });
+      this.core.tone(out, at, { f0: f, f1: f * (up ? 1.35 : 0.75), glide: trill ? 0.03 : 0.06, attack: 0.006, decay: trill ? 0.035 : between(0.05, 0.09), gain: 1, onEnded });
       at += trill ? 0.045 : between(0.09, 0.2);
     }
   }
