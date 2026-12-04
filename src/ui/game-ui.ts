@@ -19,33 +19,21 @@
  */
 import { cursorAimHeight } from "../client/aim";
 import { aimedItem, ownItemUp } from "../client/mounts";
-import type { Point } from "../client/camera";
 import type { DrawLists } from "../client/frame-builder";
-import type { Pose } from "../client/interpolate";
 import { scopeShows } from "../client/post";
-import { livePunch, punchedPoint } from "../client/shown-punch";
 import { requestOf, type ClientContext, type FrameInfo } from "../client/system";
-import { sightScale } from "../sim/bot-blind";
 import { ITEMS } from "../sim/content";
 import { blindness } from "../sim/damage/status";
-import { PICKUP, type PickupEntity } from "../sim/drops";
-import { smokeDisc } from "../client/sight-carve";
-import { eyeSight } from "../client/visibility";
-import { tagVeil } from "../client/smoke-veil";
 import { aimedOf, spreadCone } from "../sim/items/spread";
-import type { RosterRow } from "../sim/state";
-import { eyeHeight } from "../sim/stance";
-import { sightingOf } from "../sim/team-sight";
-import { friendly, teamOfGroup } from "../sim/teams/teams";
+import { teamOfGroup } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
 import { teamCss } from "../client/looks/team-looks";
-import { interactable } from "../sim/world/interact";
 import { Crosshair } from "./crosshair";
 import { SpectatorCursor } from "./spectator-cursor";
-import { bodiesOf, DebugOverlay, type DebugFlags, type DebugFrame } from "./debug-overlay";
-import { Floaters, glareFade, tagOver, type Projector } from "./floaters";
+import { DebugOverlay } from "./debug-overlay";
+import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, pickupText, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
 import { modeById, modeHurries, respawnDelayOf, toolsOn } from "../sim/teams/modes";
@@ -55,20 +43,14 @@ import { StealthHud } from "./stealth-hud";
 import { IDLE_WATCH, WatchFrames } from "./watch-frame";
 import { WatchMarks } from "./watch-marks";
 import { HudView } from "./hud-view";
-import { deployHint } from "./deploy-hint";
-import { buildingHint, kitHint, planHint } from "./build-hints";
-import { seatedCone, seatedHud, seatHint } from "./seat-hud";
+import { actionHint } from "./hud-hints";
+import { createWorldHudScratch, crosshairAt, drawDebug, drawFloaters, drawRadar, worldProjector } from "./hud-world";
+import { seatedCone, seatedHud } from "./seat-hud";
 import { TargetingView } from "./targeting";
 import { DroneFeedView } from "./drone-feed";
 import { AirLockView } from "./air-lock";
 import { droneFeedModel } from "./drone-feed-model";
-import { droneHint } from "./drone-hints";
-import { fixtureHint } from "./fixture-hints";
-import { cuffHint, freeHint } from "./cuff-hints";
-import { heistHint } from "./heist-hints";
-import { bombHint } from "./bomb-model";
 import { feedCutOf, feedOf } from "../client/systems/drone-view";
-import { shownPings } from "../client/systems/pings";
 import { targetingModel } from "./targeting-model";
 import { KillFeed } from "./killfeed";
 import { controlsOn, isPausedLayer, layerOnBlur, nextLayer, type Layer, type LayerKey } from "./layers";
@@ -77,12 +59,12 @@ import { standaloneHost, type SettingsHost } from "../client/config/host";
 import { MatchScreens } from "./match-screens";
 import { keyLabels, relabelKeys } from "./key-labels";
 import { Radar } from "./radar";
-import { absentRows, RadarContacts, radarLineClear } from "./radar-contacts";
+import { RadarContacts } from "./radar-contacts";
 import { SandboxPanel } from "./sandbox-panel";
 import { PanelHandle } from "./cheats-tab";
 import { ViewerBar } from "./viewer/bar";
 import { Scoreboard } from "./scoreboard";
-import { RAY_LIFE, type UiEvents } from "./ui-events";
+import type { UiEvents } from "./ui-events";
 import { ChannelBar } from "./channel-bar";
 import { HandsUpHint } from "./hands-up-hint";
 import { ModeCallout } from "./mode-callout";
@@ -91,17 +73,12 @@ import { StatusRow, statusChips, WornRow, wornChips } from "./status-row";
 import { ArmourLine, armourHud } from "./armour-hud";
 import { HullView, vehicleHullModel } from "./vehicle-hull";
 import { ControlPicker } from "./take-control";
-import type { Known, KnownSoldier, OwnSoldier } from "../sim/known";
 import { ownSoldier } from "../sim/view";
 import { ChatBox } from "./chat/chat-box";
 import { GroundItemTooltip } from "./ground-item-tip";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
-/** Keep projected points this far outside the screen (px) before dropping them. */
-const SCREEN_MARGIN = 60;
-/** No body to outline (the hitboxes are off). */
-const NO_BODIES: DebugFrame["bodies"] = [];
 
 export class GameUi {
   private readonly groundTip: GroundItemTooltip;
@@ -119,8 +96,6 @@ export class GameUi {
   readonly airLock: AirLockView;
   /** Who the radar shows: friends, enemies the team sees, last-seen marks (ui/radar-contacts.ts). */
   readonly contacts = new RadarContacts();
-  /** Who is in the match and out of the state this frame (reused: ui/radar-contacts.ts `absentRows`). */
-  private readonly absent: RosterRow[] = [];
   readonly debug: DebugOverlay;
   readonly scoreboard: Scoreboard;
   /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
@@ -169,10 +144,8 @@ export class GameUi {
   private lastAlive: HudModel | null = null;
   /** The page's settings, live (client/config/host.ts): the match's own when the page gave it none. */
   private readonly profile: SettingsHost;
-  private readonly pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  private readonly tagPose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
-  /** The aim point turned by the local player's punch (reused). */
-  private readonly punched: Point = { x: 0, y: 0 };
+  /** Reusable scratch buffers for world-space HUD draws (ui/hud-world.ts). */
+  private readonly worldScratch = createWorldHudScratch();
   private readonly gpu = new GpuReadout();
   /**
    * The controls come back at the end of an update, not at once. A key or click that closed a menu between frames
@@ -180,7 +153,6 @@ export class GameUi {
    * player; the game latches before the systems update, so by then that frame went by with the controls off.
    */
   private controlsDue = false;
-  private readonly debugFlags: DebugFlags = { hitboxes: false, rays: false, occlusion: false, stats: false };
   private readonly offReset: () => void;
   /** Stops hearing the bindings change. */
   private readonly offKeys: () => void;
@@ -414,7 +386,7 @@ export class GameUi {
       // run and no key to press, and what the dead do meanwhile is the rule's to show: client/systems/spectate.ts).
       const delay = up || banner ? null : respawnDelayOf(ctx.sim, me);
       this.hud.render(model, {
-        hint: me.alive ? this.handsUp.text || planHint(ctx.sim, me) || this.pickupHint(ctx, me) || deployHint(ctx.sim, me) || kitHint(ctx.sim, me) : "",
+        hint: actionHint(ctx.sim, me, this.handsUp.text),
         hintFade: glare,
         respawn: delay === null ? null : respawnModel(me, delay, modeHurries(ctx.sim.state.mode.id)),
         killer: delay === null ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
@@ -424,7 +396,7 @@ export class GameUi {
       this.hull.render(vehicleHullModel(ctx.sim, me));
       this.worn.render(me.alive ? wornChips(me) : []);
       this.armour.render(armourHud(me, ctx.sim.state.tick));
-      const at = this.crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me);
+      const at = crosshairAt(ctx, frame, proj, cursorAimHeight(aimedItem(ctx.sim, me)), me, this.viewer !== null, this.worldScratch);
       // Flying a drone, its feed's HUD is the screen's (ui/drone-feed.ts): the soldier's crosshair and arms give way.
       const feed = this.menuOpen ? null : droneFeedModel(ctx.sim, feedOf(), ctx.localId, ctx.camera, ctx.aspect(), w, h, frame.interp, frame.alpha);
       this.droneFeed.render(feed, w, h, frame.time, feedCutOf() > 0.15);
@@ -436,7 +408,7 @@ export class GameUi {
       this.crosshair.place(at?.x ?? 0, at?.y ?? 0, visible);
       // (A match played without a radar shows none: its rule, sim/state.ts `radar`.)
       this.radar.root.hidden = !ctx.sim.rules.radar;
-      if (ctx.sim.rules.radar) this.drawRadar(ctx, frame, me, out);
+      if (ctx.sim.rules.radar) drawRadar(ctx, frame, me, out, this.radar, this.contacts, this.events, this.worldScratch);
       // Manning a mortar: its targeting view over the world (ui/targeting-model.ts).
       const tg = this.menuOpen ? null : targetingModel(ctx.sim, me, ctx.camera, ctx.aspect(), w, h, at ?? { x: w / 2, y: h / 2 }, this.targeting.shells);
       this.targeting.render(tg, w, h, frame.time);
@@ -456,30 +428,9 @@ export class GameUi {
     }
     this.feed.render(this.events.feed, (t) => teamCss(st, t));
     this.scoreboard.render(st, ctx.localId, mode ? `${mode.title} · ${mode.goal}` : null, ctx.latency);
-    // Friends' tags where the eye sees them (the local player's side: sim/teams/teams.ts); an enemy has none (ui/floaters.ts `tagOver`)
-    // — but under the sandbox's debug view (its operator's, in a mode that has the tools), and for a watcher with no body.
-    const friend = (s: KnownSoldier): boolean => me !== undefined && friendly(st, me, s);
-    // (Allies' tags are the match's rule: `nameTags`, on unless its host says otherwise.)
-    const tagged = (s: KnownSoldier): boolean => friend(s) && ctx.sim.rules.nameTags;
-    const foes = me === undefined || (ctx.settings.showFoeTags && !ctx.guest && toolsOn(st));
-    // Scoped, what the black hides stays hidden: a tag or number shows only through the circle or the line of fire.
-    const aspect = ctx.aspect();
-    const seen = (x: number, y: number): boolean => {
-      const p = ctx.camera.worldToScreen(x, y, aspect, AIM_HEIGHT);
-      return scopeShows(out.post, p.x, p.y, aspect);
-    };
-    this.floaters.renderTags(
-      ctx.sim.state.soldiers,
-      (s) => tagOver({ own: s.id === ctx.localId, friend: tagged(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
-      (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, this.tagPose),
-      proj,
-      (s, p) => (seen(p.x, p.y) ? this.smokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),
-      vitals,
-      (s) => teamCss(st, s.team),
-    );
-    this.floaters.renderNumbers(this.events.numbers, ctx.settings.damageNumbers, proj, (n) => seen(n.x, n.y), glare);
+    drawFloaters(ctx, frame, out, me, proj, glare, this.floaters, this.events, this.worldScratch);
     if (this.layer === "pick") this.picker.frame(ctx, frame, w, h);
-    this.drawDebug(ctx, frame, out, me, w, h);
+    drawDebug(ctx, frame, out, me, w, h, this.debug, this.events, this.gpu, this.worldScratch);
   }
 
   /** Take control of soldier `id` (enemy or ally; the player's own: back to it) and close whatever was open. */
@@ -540,28 +491,7 @@ export class GameUi {
 
   /** World → CSS px on a w × h view (null well off screen). */
   projector(ctx: ClientContext, w: number, h: number): Projector {
-    const aspect = ctx.aspect();
-    return {
-      toScreen: (x, y, z) => {
-        const p = ctx.camera.worldToScreen(x, y, aspect, z);
-        const sx = p.x * w;
-        const sy = p.y * h;
-        if (sx < -SCREEN_MARGIN || sy < -SCREEN_MARGIN || sx > w + SCREEN_MARGIN || sy > h + SCREEN_MARGIN) return null;
-        return { x: sx, y: sy };
-      },
-    };
-  }
-
-  /**
-   * How plainly a soldier at (x, y) shows through smoke, as its tag and blip do (client/smoke-veil.ts):
-   * a friend (`friend`) always; anyone else fades with its body and is gone once only a ghost of it shows.
-   */
-  private smokeVeil(ctx: ClientContext, friend: boolean, x: number, y: number): number {
-    const clouds = ctx.sim.world.sightBlockers();
-    // Eyes that see heat (thermal: client/visibility.ts) see through it.
-    if (clouds.length === 0 || ctx.visibility.heat) return 1;
-    const me = ownSoldier(ctx.sim, ctx.localId);
-    return tagVeil(clouds, friend, x, y, { cam: ctx.camera.view(), ground: ctx.sim.map, eye: me ?? undefined });
+    return worldProjector(ctx, w, h);
   }
 
   /** A body's name, team and its colour for the respawn prompt. */
@@ -585,151 +515,6 @@ export class GameUi {
     if (!host) return this.restart();
     this.setLayer("none");
     host.restart();
-  }
-
-  /**
-   * The radar: enemies only while the team sees them (the sim's team sight, or the local eye on this screen), then
-   * where they were last seen; washed out by a flashbang's whiteout as the world is.
-   */
-  private drawRadar(ctx: ClientContext, frame: FrameInfo, me: KnownSoldier, out: DrawLists): void {
-    const eye = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const st = ctx.sim.state;
-    const glare = blindness(me);
-    const aspect = ctx.aspect();
-    const scale = sightScale(glare);
-    const contacts = this.contacts.update({
-      soldiers: st.soldiers,
-      localId: me.id,
-      friendly: (s) => friendly(st, me, s),
-      now: st.time,
-      sighting: (id) => sightingOf(st, me.team, id),
-      mine: (s) => this.seesOnScreen(ctx, me, s, aspect, scale, out),
-      vitals: this.events.vitals,
-      // (Behind a server: whoever is out of sight is out of the state, and keeps its last-seen mark.)
-      absent: absentRows(st.roster, st.soldiers, this.absent),
-    });
-    this.radar.update({
-      x: eye.x,
-      y: eye.y,
-      aim: eye.angle,
-      team: me.team,
-      friends: contacts.friends,
-      enemies: contacts.enemies,
-      ghosts: contacts.ghosts,
-      pings: ctx.sim.rules.soundPings ? this.events.pings : [],
-      smokes: ctx.visibility.heat ? [] : ctx.sim.world.sightBlockers(),
-      fog: ctx.visibility.enabled,
-      sight: eyeSight(ctx.sim.rules),
-      eyeZ: ctx.visibility.eyeZ,
-      glare,
-      darkGlare: ctx.settings.reduceFlashes,
-      // The team's pings (client/systems/pings.ts): the world markers' list.
-      marks: shownPings(),
-    });
-  }
-
-  /**
-   * The local eye sees enemy `s` on this screen now: where the camera looks (a wide window, a scope's push, a
-   * lookout — not the sim's 16:9 view), shrunk by a whiteout as the sim shrinks anyone's (`scale`: sightScale),
-   * not behind the scope's black, and drawn by the fog of war (eye to eye, not lost in smoke).
-   */
-  private seesOnScreen(ctx: ClientContext, me: KnownSoldier, s: KnownSoldier, aspect: number, scale: number, out: DrawLists): boolean {
-    if (scale <= 0) return false;
-    const p = ctx.camera.worldToScreen(s.x, s.y, aspect, AIM_HEIGHT);
-    const half = 0.5 * scale;
-    if (Math.abs(p.x - 0.5) > half || Math.abs(p.y - 0.5) > half || !scopeShows(out.post, p.x, p.y, aspect)) return false;
-    if(!ctx.visibility.enabled&&!radarLineClear(ctx.sim.map,ctx.visibility.heat?[]:ctx.sim.world.sightBlockers(),me,s))return false;
-    return ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) && this.smokeVeil(ctx, friendly(ctx.sim.state, me, s), s.x, s.y) > 0;
-  }
-
-  private drawDebug(ctx: ClientContext, frame: FrameInfo, out: DrawLists, me: KnownSoldier | undefined, w: number, h: number): void {
-    const s = ctx.settings;
-    const flags = this.debugFlags;
-    flags.hitboxes = s.showHitboxes;
-    flags.rays = s.showBulletRays;
-    flags.occlusion = s.showOcclusion;
-    flags.stats = s.showStats;
-    if (!flags.hitboxes && !flags.rays && !flags.occlusion && !flags.stats) {
-      this.debug.idle();
-      return;
-    }
-    const aspect = ctx.aspect();
-    const eye = me ? frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose) : null;
-    const smokes = flags.occlusion ? ctx.sim.world.sightBlockers().map((c) => smokeDisc(c)).filter((d) => d !== null) : [];
-    this.debug.render({
-      flags,
-      state: ctx.sim.state,
-      // The match's bodies through the debug channel, where the game has one; else those the client's state holds.
-      bodies: flags.hitboxes ? (ctx.debug?.bodies() ?? bodiesOf(ctx.sim.state.soldiers)) : NO_BODIES,
-      map: ctx.sim.map,
-      rays: this.events.rays,
-      rayLife: RAY_LIFE,
-      eye: eye ? { x: eye.x, y: eye.y, z: ctx.visibility.eyeZ } : null,
-      sight: eyeSight(ctx.sim.rules),
-      smokes,
-      lights: out.lights.requests,
-      stats: ctx.stats,
-      gpu: this.gpu.state,
-      quality: ctx.settings.graphicsQuality,
-      project: (x, y, z) => {
-        const p = ctx.camera.worldToScreen(x, y, aspect, z);
-        return { x: p.x * w, y: p.y * h };
-      },
-      width: w,
-      height: h,
-    });
-  }
-
-  /**
-   * On the mouse (no lag), or over the stick's aim point at the height it aims at (client/aim.ts: a grenade's is the
-   * floor). A hit's punch moves it where the next round goes — the aim point turned round the soldier — and it eases
-   * back with the punch (client/shown-punch.ts).
-   */
-  private crosshairAt(ctx: ClientContext, frame: FrameInfo, proj: Projector, height: number, me: KnownSoldier): Point | null {
-    const input = ctx.input;
-    // (Watched, the crosshair is where whoever is followed aimed: the pointer is the viewer's own.)
-    const at = input.mouseInside && !this.viewer ? { x: input.mouseX, y: input.mouseY } : proj.toScreen(frame.aim.x, frame.aim.y, height);
-    const punch = livePunch(me.id);
-    if (!at || punch === 0) return at;
-    const body = frame.interp.pose(me.id, me.x, me.y, 0, me.aim, frame.alpha, this.pose);
-    const turned = punchedPoint(body.x, body.y, frame.aim.x, frame.aim.y, punch, this.punched);
-    const from = proj.toScreen(frame.aim.x, frame.aim.y, height);
-    const to = proj.toScreen(turned.x, turned.y, height);
-    if (from && to) {
-      at.x += to.x - from.x;
-      at.y += to.y - from.y;
-    }
-    return at;
-  }
-
-  /**
-   * "[E] Pick up Longshot" when E would take a weapon — "[E] Replace AK-47 with Longshot" when its slot is full (E
-   * swaps them; with the slot empty, walking over it picks it up) —: the sim's own rule for what E reaches (sim/world/interact.ts);
-   * "[E] Man the M2" near a gun it may man, how to leave it while it mans one (ui/seat-hud.ts).
-   */
-  private pickupHint(ctx: ClientContext, me: OwnSoldier): string {
-    const e = me.seat >= 0 ? null : interactable(ctx.sim, me);
-    // A drone flown, a station's table or a drone lying switched off in reach (ui/drone-hints.ts).
-    const drone = droneHint(ctx.sim, me, e);
-    if (drone) return drone;
-    const seat = seatHint(ctx.sim, me, e);
-    if (seat) return seat;
-    // Cuffs carried and an enemy in reach to put them on (ui/cuff-hints.ts): E's first business (sim/pickup.ts); a friend's to take off.
-    const cuffs = me.seat >= 0 ? "" : cuffHint(ctx.sim, me) || freeHint(ctx.sim, me, e);
-    if (cuffs) return cuffs;
-    // A door or a switch in reach (ui/fixture-hints.ts).
-    const fixture = fixtureHint(ctx.sim, me, e);
-    if (fixture) return fixture;
-    // The heist's safe and loot (ui/heist-hints.ts).
-    const heist = heistHint(ctx.sim, me, e);
-    if (heist) return heist;
-    // Strike's bomb (ui/bomb-model.ts): plant it, defuse it, pick it up.
-    const bomb = bombHint(ctx.sim, me, e);
-    if (bomb) return bomb;
-    // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
-    const building = buildingHint(ctx.sim, me, e);
-    if (building) return building;
-    return e?.kind === PICKUP.id ? pickupText(me, (e as Known<PickupEntity>).item.def) : "";
   }
 
   /** A gamepad in a menu: d-pad moves, A presses, B backs out. */

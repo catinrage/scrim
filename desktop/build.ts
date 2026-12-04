@@ -21,6 +21,10 @@
  * Linux wants a setuid-root helper, which no zip carries, or user namespaces some distributions forbid — without
  * either it will not start; the page is the app's own bundle (the GPU sandbox's reasoning: desktop/gpu-config.ts).
  *
+ * `--demo` (`bun run desktop:build:demo`, `bun run desktop:build:demo:linux`): the itch.io demo (src/core/demo-gate.ts)
+ * omits Host a game and Join a server, so it packages no standalone server binary (omitted from `extraResource`,
+ * Linux `chmod`, and the shipped-file lists).
+ *
  * `bun run desktop:install` then puts it on Windows (desktop/install.ts); `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64
  * bun run desktop:check` boots it without installing it (desktop/boot-check.ts).
  *
@@ -34,7 +38,7 @@ import { SERVER_BIN, SERVER_DIR, SERVER_EXE } from "../server/program";
 import { buildLabel, parseBuild } from "../src/core/build-info";
 import { BUILD_FILE, readPackage } from "../tools/build-info";
 import { NOTICES_FILE } from "../tools/notices";
-import { filesUnder, lacking, LINUX_PACKAGE_FILES, LINUX_PACKAGE_REQUIRED, PACKAGE_FILES, PACKAGE_REQUIRED, refuseStrangers } from "../tools/shipped";
+import { filesUnder, lacking, packageFiles, packageRequired, refuseStrangers } from "../tools/shipped";
 import { decodePng } from "../tools/png";
 import { APP_NAME, ICON_FILE, LINUX_ICON_FILE } from "./args";
 import { ICON_SOURCE, iconIco, iconPng } from "./icon";
@@ -42,21 +46,67 @@ import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { exeDetails, stageApp } from "./stage";
 import { CHECK_PACKAGED_DIR, PACKAGED_DIR } from "./windows";
 
-/**
- * `--checks`: package a check app instead (`bun run desktop:build:check`) — the game's check build (dist-check/,
- * `bun tools/build.ts --checks`: the debug harness in its page, what the desktop checks drive) into
- * release/check/Scrim-win32-x64. Never installed: a release is what players get (src/core/debug-gate.ts).
- */
-const checks = process.argv.includes("--checks");
-const linux = process.argv.includes("--linux");
-const DIST = checks ? "dist-check" : "dist";
-const STAGE = checks ? "release/stage-check" : "release/stage";
-const OUT = checks ? "release/check" : "release";
-const PACKAGED = linux ? `${OUT}/${APP_NAME}-linux-x64` : checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
 const ICON_DIR = "release/icon";
-const ICON = `${ICON_DIR}/${linux ? LINUX_ICON_FILE : ICON_FILE}`;
 /** The Linux app's Electron binary: its launcher script takes the app's name (see the top). */
 const LINUX_BINARY = "scrim-app";
+
+/** Resolved inputs, resources, permissions, and shipped-file checks for one desktop packaging run. */
+export interface PackagePlan {
+  /**
+   * `--checks`: package a check app instead (`bun run desktop:build:check`) — the game's check build (dist-check/,
+   * `bun tools/build.ts --checks`: the debug harness in its page, what the desktop checks drive) into
+   * release/check/Scrim-win32-x64. Never installed: a release is what players get (src/core/debug-gate.ts).
+   */
+  readonly checks: boolean;
+  readonly linux: boolean;
+  /** `--demo`: package the itch.io demo (`bun run desktop:build:demo`) without the standalone server binary (src/core/demo-gate.ts). */
+  readonly demo: boolean;
+  readonly dist: string;
+  readonly stage: string;
+  readonly out: string;
+  readonly packaged: string;
+  readonly icon: string;
+  readonly serverFile: string | null;
+  readonly server: string | null;
+  readonly extraResource: readonly string[];
+  readonly chmodFiles: readonly string[];
+  readonly allowedFiles: readonly RegExp[];
+  readonly requiredFiles: readonly string[];
+}
+
+/** Build the packaging plan from CLI arguments (`--checks`, `--linux`, `--demo`). */
+export function packagePlan(argv: readonly string[]): PackagePlan {
+  const checks = argv.includes("--checks");
+  const linux = argv.includes("--linux");
+  const demo = argv.includes("--demo");
+  const dist = checks ? "dist-check" : "dist";
+  const stage = checks ? "release/stage-check" : "release/stage";
+  const out = checks ? "release/check" : "release";
+  const packaged = linux ? `${out}/${APP_NAME}-linux-x64` : checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
+  const icon = `${ICON_DIR}/${linux ? LINUX_ICON_FILE : ICON_FILE}`;
+  const serverFile = demo ? null : linux ? SERVER_BIN : SERVER_EXE;
+  const server = serverFile ? `${SERVER_DIR}/${serverFile}` : null;
+  const extraResource = [icon, `${dist}/${NOTICES_FILE}`, ...(server ? [server] : [])];
+  const chmodFiles = linux
+    ? [`${packaged}/${APP_NAME}`, `${packaged}/${LINUX_BINARY}`, ...(serverFile ? [`${packaged}/resources/${serverFile}`] : [])]
+    : [];
+  return {
+    checks,
+    linux,
+    demo,
+    dist,
+    stage,
+    out,
+    packaged,
+    icon,
+    serverFile,
+    server,
+    extraResource,
+    chmodFiles,
+    allowedFiles: packageFiles({ linux, demo }),
+    requiredFiles: packageRequired({ linux, demo }),
+  };
+}
 
 /** Say why there is nothing to package, and stop. */
 function giveUp(why: string): never {
@@ -64,54 +114,62 @@ function giveUp(why: string): never {
   process.exit(1);
 }
 
-// The game's build, by its number: what the app is stamped with.
-const build = parseBuild(await Bun.file(`${DIST}/${BUILD_FILE}`).text().catch(() => null));
-if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : ""}\` does both)`);
-const SERVER_FILE = linux ? SERVER_BIN : SERVER_EXE;
-const SERVER = `${SERVER_DIR}/${SERVER_FILE}`;
-if (!(await Bun.file(SERVER).exists())) giveUp(`no ${SERVER}: build the server program first (\`bun run server:build\`; \`bun run desktop:build\` does all of it)`);
-const electronVersion = ((await Bun.file("node_modules/electron/package.json").json()) as { version: string }).version;
-const { author } = await readPackage();
+async function main(): Promise<void> {
+  const plan = packagePlan(process.argv.slice(2));
+  const { checks, linux, demo, dist: DIST, stage: STAGE, out: OUT, packaged: PACKAGED, icon: ICON } = plan;
 
-// What earlier builds left: the stage, the icon, and what was packaged under the app's old name.
-for (const stale of [STAGE, ICON_DIR, LEGACY_PACKAGED_DIR]) await rm(stale, { recursive: true, force: true });
-await stageApp(STAGE, DIST, build, checks).catch((err: unknown) => {
-  for (const log of err instanceof AggregateError ? err.errors : []) console.error(log);
-  giveUp(err instanceof Error ? err.message : String(err));
-});
-const iconSource = decodePng(new Uint8Array(await Bun.file(ICON_SOURCE).arrayBuffer()));
-await Bun.write(ICON, linux ? iconPng(iconSource) : iconIco(iconSource));
+  // The game's build, by its number: what the app is stamped with.
+  const build = parseBuild(await Bun.file(`${DIST}/${BUILD_FILE}`).text().catch(() => null));
+  if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build${demo ? ":demo" : ""}\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : demo ? ":demo" : ""}\` does both)`);
+  if (plan.server && !(await Bun.file(plan.server).exists())) giveUp(`no ${plan.server}: build the server program first (\`bun run server:build\`; \`bun run desktop:build\` does all of it)`);
+  const electronVersion = ((await Bun.file("node_modules/electron/package.json").json()) as { version: string }).version;
+  const { author } = await readPackage();
 
-await packager({
-  dir: STAGE,
-  out: OUT,
-  name: APP_NAME,
-  ...(linux ? { executableName: LINUX_BINARY } : {}),
-  platform: linux ? "linux" : "win32",
-  arch: "x64",
-  electronVersion,
-  overwrite: true,
-  asar: true,
-  prune: false,
-  icon: ICON,
-  extraResource: [ICON, `${DIST}/${NOTICES_FILE}`, SERVER],
-  ...exeDetails(build, author),
-  quiet: true,
-});
-if (linux) {
-  const launcher = `${PACKAGED}/${APP_NAME}`;
-  await Bun.write(launcher, `#!/bin/sh\n# ${APP_NAME}: the app, without Chromium's sandbox (desktop/build.ts says why).\nexec "$(dirname "$(readlink -f "$0")")/${LINUX_BINARY}" --no-sandbox "$@"\n`);
-  await Bun.$`chmod 755 ${launcher} ${PACKAGED}/${LINUX_BINARY} ${PACKAGED}/resources/${SERVER_FILE}`.quiet();
+  // What earlier builds left: the stage, the icon, and what was packaged under the app's old name.
+  for (const stale of [STAGE, ICON_DIR, LEGACY_PACKAGED_DIR]) await rm(stale, { recursive: true, force: true });
+  await stageApp(STAGE, DIST, build, checks).catch((err: unknown) => {
+    for (const log of err instanceof AggregateError ? err.errors : []) console.error(log);
+    giveUp(err instanceof Error ? err.message : String(err));
+  });
+  const iconSource = decodePng(new Uint8Array(await Bun.file(ICON_SOURCE).arrayBuffer()));
+  await Bun.write(ICON, linux ? iconPng(iconSource) : iconIco(iconSource));
+
+  await packager({
+    dir: STAGE,
+    out: OUT,
+    name: APP_NAME,
+    ...(linux ? { executableName: LINUX_BINARY } : {}),
+    platform: linux ? "linux" : "win32",
+    arch: "x64",
+    electronVersion,
+    overwrite: true,
+    asar: true,
+    prune: false,
+    icon: ICON,
+    extraResource: [...plan.extraResource],
+    ...exeDetails(build, author),
+    quiet: true,
+  });
+  if (linux) {
+    const launcher = `${PACKAGED}/${APP_NAME}`;
+    await Bun.write(launcher, `#!/bin/sh\n# ${APP_NAME}: the app, without Chromium's sandbox (desktop/build.ts says why).\nexec "$(dirname "$(readlink -f "$0")")/${LINUX_BINARY}" --no-sandbox "$@"\n`);
+    await Bun.$`chmod 755 ${plan.chmodFiles}`.quiet();
+  }
+  const packaged = await filesUnder(PACKAGED);
+  try {
+    refuseStrangers(PACKAGED, packaged, plan.allowedFiles);
+  } catch (err) {
+    giveUp(err instanceof Error ? err.message : String(err));
+  }
+  const lacks = lacking(packaged, plan.requiredFiles);
+  if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
+  const size = (await Bun.$`du -sm ${PACKAGED}`.quiet().text()).split("\t")[0];
+  const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
+  const kindNote = checks ? " — a check app (the debug harness in its page): the desktop checks run it" : demo ? " — the demo" : "";
+  const serverNote = plan.serverFile
+    ? `; the server it hosts with, resources/${plan.serverFile}: ${(Bun.file(`${PACKAGED}/resources/${plan.serverFile}`).size / 1048576).toFixed(1)} MB`
+    : "; demo build (no server program)";
+  console.log(`\n  packaged ${PACKAGED}/${kindNote} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB${serverNote}`);
 }
-const packaged = await filesUnder(PACKAGED);
-try {
-  refuseStrangers(PACKAGED, packaged, linux ? LINUX_PACKAGE_FILES : PACKAGE_FILES);
-} catch (err) {
-  giveUp(err instanceof Error ? err.message : String(err));
-}
-const lacks = lacking(packaged, linux ? LINUX_PACKAGE_REQUIRED : PACKAGE_REQUIRED);
-if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
-const size = (await Bun.$`du -sm ${PACKAGED}`.quiet().text()).split("\t")[0];
-const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
-const server = Bun.file(`${PACKAGED}/resources/${SERVER_FILE}`).size;
-console.log(`\n  packaged ${PACKAGED}/${checks ? " — a check app (the debug harness in its page): the desktop checks run it" : ""} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB; the server it hosts with, resources/${SERVER_FILE}: ${(server / 1048576).toFixed(1)} MB`);
+
+if (import.meta.main) await main();

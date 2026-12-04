@@ -88,6 +88,31 @@ export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
 /** What the Linux app cannot go without. */
 export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
 
+/** Options selecting the shipped-file allowlist and required list for a desktop package. */
+export interface PackageListOptions {
+  readonly linux?: boolean;
+  /** The demo (`desktop/build.ts --demo`: src/core/demo-gate.ts) ships no standalone server binary. */
+  readonly demo?: boolean;
+}
+
+const serverResource = (linux?: boolean): string => (linux ? "resources/scrim-server" : "resources/scrim-server.exe");
+
+/** What the packaged folder may hold for `o.linux` and `o.demo` (the demo omits the server binary). */
+export function packageFiles(o: PackageListOptions = {}): readonly RegExp[] {
+  const base = o.linux ? LINUX_PACKAGE_FILES : PACKAGE_FILES;
+  if (!o.demo) return base;
+  const server = serverResource(o.linux);
+  return base.filter((r) => !r.test(server));
+}
+
+/** What the packaged folder cannot go without for `o.linux` and `o.demo` (the demo omits the server binary). */
+export function packageRequired(o: PackageListOptions = {}): readonly string[] {
+  const base = o.linux ? LINUX_PACKAGE_REQUIRED : PACKAGE_REQUIRED;
+  if (!o.demo) return base;
+  const server = serverResource(o.linux);
+  return base.filter((f) => f !== server);
+}
+
 /** The files of `files` that `allowed` does not name: what must not ship. */
 export const strangers = (files: readonly string[], allowed: readonly RegExp[]): string[] => files.filter((f) => !allowed.some((r) => r.test(f)));
 
