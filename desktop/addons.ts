@@ -16,7 +16,56 @@ export interface AddonFs {
   /** The plain files in `dir`, by name. */
   files(dir: string): string[];
   size(path: string): number;
-  read(path: string): string;
+  /** Read a plain file's UTF-8 text (bounded by `maxBytes` when supported; null if missing, symlink, non-file, or too large). */
+  read(path: string, maxBytes?: number): string | null;
+}
+
+const CHUNK_BYTES = 64 * 1024;
+
+/** Open `path` without following symlinks, verify `fstatSync(fd).isFile()` and `size <= maxBytes`, and read bounded bytes directly from `fd`. */
+function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: number): string | null {
+  if (!Number.isFinite(maxBytes) || maxBytes < 0) return null;
+  const nofollow = fs.constants.O_NOFOLLOW ?? 0;
+  const flags = fs.constants.O_RDONLY | nofollow | (fs.constants.O_NONBLOCK ?? 0);
+  let fd: number | undefined;
+  try {
+    if (nofollow === 0 && fs.lstatSync(path).isSymbolicLink()) return null;
+    fd = fs.openSync(path, flags);
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > maxBytes) return null;
+    const cap = maxBytes + 1;
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (total < cap) {
+      const want = Math.min(CHUNK_BYTES, cap - total);
+      const buf = new Uint8Array(want);
+      const n = fs.readSync(fd, buf, 0, want, total);
+      if (n <= 0) break;
+      total += n;
+      if (total > maxBytes) return null;
+      chunks.push(n === want ? buf : buf.subarray(0, n));
+    }
+    if (chunks.length === 0) return "";
+    const out = chunks.length === 1 ? chunks[0]! : new Uint8Array(total);
+    if (chunks.length > 1) {
+      let at = 0;
+      for (const chunk of chunks) {
+        out.set(chunk, at);
+        at += chunk.length;
+      }
+    }
+    return new TextDecoder().decode(out);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Already closed.
+      }
+    }
+  }
 }
 
 /** Node's: the app's. */
@@ -24,8 +73,11 @@ export function nodeAddonFs(fs: typeof import("node:fs")): AddonFs {
   return {
     exists: (dir) => fs.existsSync(dir),
     files: (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name),
-    size: (path) => fs.statSync(path).size,
-    read: (path) => fs.readFileSync(path, "utf8"),
+    size: (path) => {
+      const stat = fs.lstatSync(path);
+      return stat.isFile() ? stat.size : Number.POSITIVE_INFINITY;
+    },
+    read: (path, maxBytes = ADDON_BYTES_MOST) => readBoundedText(fs, path, maxBytes),
   };
 }
 
@@ -60,8 +112,14 @@ export class AddonFolder {
   read(name: string): string | null {
     if (!isAddonName(name) || !this.list().includes(name)) return null;
     const path = this.join(this.dir, name);
-    if (this.fs.size(path) > ADDON_BYTES_MOST) return null;
-    const text = this.fs.read(path);
+    let text: string | null;
+    try {
+      if (this.fs.size(path) > ADDON_BYTES_MOST) return null;
+      text = this.fs.read(path, ADDON_BYTES_MOST);
+    } catch {
+      return null;
+    }
+    if (text === null) return null;
     if (!/\.m?ts$/i.test(name)) return text;
     return this.strip ? this.strip(text) : null;
   }

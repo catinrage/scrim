@@ -31,6 +31,7 @@
  *    every interface: `127.0.0.1` for a check on one machine (nothing else reaches it, and Windows' firewall does
  *    not ask about it).
  */
+import { DEBUG_API } from "../src/core/debug-gate";
 import { GPU_OVERRIDES } from "./gpu-config";
 import { NET_SECONDS } from "./net-report";
 import { LEGACY_APP_NAME } from "./legacy";
@@ -93,18 +94,31 @@ export interface DesktopOptions {
   readonly errors: readonly string[];
 }
 
-/** An http(s) URL, normalised; a bare port means localhost; null for anything else. */
-function httpUrl(raw: string): string | null {
-  if (/^\d{1,5}$/.test(raw)) return `http://localhost:${raw}/`;
+/** Hosts accepted for `--dev` and `--boot-report`: loopback only, so a remote page can never receive `window.scrimDesktop`. */
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** A loopback http(s) URL, normalised; a bare port (when `allowPort`) means localhost; null for anything else. */
+function loopbackHttpUrl(raw: string, allowPort: boolean): string | null {
+  if (allowPort && /^\d{1,5}$/.test(raw)) {
+    const port = Number(raw);
+    return port >= 1 && port <= 65535 ? `http://localhost:${port}/` : null;
+  }
   try {
     const url = new URL(raw);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "") return null;
+    return LOOPBACK_HOSTS.has(url.hostname.toLowerCase()) ? url.toString() : null;
   } catch {
     return null;
   }
 }
 
-export function parseArgs(argv: readonly string[]): DesktopOptions {
+export interface ParseArgsOptions {
+  /** Whether debug/check options (`--dev`, `--boot-report`) are accepted (default: `DEBUG_API`). */
+  readonly debug?: boolean;
+}
+
+export function parseArgs(argv: readonly string[], options?: ParseArgsOptions): DesktopOptions {
+  const debug = options?.debug ?? DEBUG_API;
   let dev: string | null = null;
   let query = "";
   let profile: string | null = null;
@@ -122,16 +136,24 @@ export function parseArgs(argv: readonly string[]): DesktopOptions {
     const name = eq < 0 ? arg : arg.slice(0, eq);
     const value = eq < 0 ? null : arg.slice(eq + 1);
     if (name === "--dev") {
-      dev = value === null ? DEV_URL : httpUrl(value);
-      if (dev === null) errors.push(`--dev: "${value}" is not an http(s) URL or a port`);
+      if (!debug) {
+        errors.push("--dev is not available in a release build");
+      } else {
+        dev = value === null ? DEV_URL : loopbackHttpUrl(value, true);
+        if (dev === null) errors.push(`--dev: "${value}" is not a loopback http(s) URL or a port`);
+      }
     } else if (name === "--query") {
       query = (value ?? "").replace(/^\?/, "");
     } else if (name === "--profile") {
       profile = value || null;
       if (profile === null) errors.push("--profile needs a folder: --profile=C:\\path");
     } else if (name === "--boot-report") {
-      bootReport = value === null ? null : httpUrl(value);
-      if (bootReport === null) errors.push(`--boot-report: "${value ?? ""}" is not an http(s) URL`);
+      if (!debug) {
+        errors.push("--boot-report is not available in a release build");
+      } else {
+        bootReport = value === null ? null : loopbackHttpUrl(value, false);
+        if (bootReport === null) errors.push(`--boot-report: "${value ?? ""}" is not a loopback http(s) URL`);
+      }
     } else if (name === "--gpu") {
       gpu = value !== null && GPU_OVERRIDES.includes(value) ? value : null;
       if (gpu === null) errors.push(`--gpu: "${value ?? ""}" is not one of ${GPU_OVERRIDES.join(", ")}`);

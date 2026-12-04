@@ -6,6 +6,7 @@ out
 dist
 dist-check
 *.tgz
+*.bun-build
 
 # screenshots and rendered sounds, when the shot harness or tools/render-sounds.ts is pointed inside the repo
 # (their defaults are /tmp/scrim-shots and /tmp/scrim-sounds)

@@ -17,8 +17,10 @@
  * crosses, the app again on its side): a page names no program, no path and
  * no option of its own.
  *
- * It imports nothing: the preload is this file and a few lines.
+ * It imports only the match-rule definitions (pure data, no runtime imports):
+ * the preload stays self-contained and requires only `electron`.
  */
+import { RULE_DEFS } from "../sim/match-rules/defs";
 
 /** The window's modes: a framed window; the whole screen without a frame; the screen as the game's own. */
 export const WINDOW_MODES = ["windowed", "borderless", "fullscreen"] as const;
@@ -80,6 +82,11 @@ export const HOST_LIMITS = {
   scripts: 16,
 } as const;
 
+/** The exact match-rule flag names a hosted game may pass to the server (`sim/match-rules/defs.ts`). */
+export const HOST_RULE_FLAGS: ReadonlySet<string> = new Set(
+  RULE_DEFS.filter((d) => d.host).map((d) => d.id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)),
+);
+
 /** The port a hosted game listens on unless the host says another (net/address.ts `DEFAULT_PORT`: what a friend's game knocks at when the address names none). */
 export const HOST_PORT = 4477;
 
@@ -130,8 +137,8 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
 }
 
 /**
- * A setup's match rules, each a flag's name (`HOST_LIMITS.rule`) with a switch or a finite number — nothing that could be
- * read as another option of the server, which checks each against its rule itself — or null: they are none.
+ * A setup's match rules, each an allowlisted match-rule flag (`HOST_RULE_FLAGS`) with a switch or a finite number —
+ * nothing that could be read as another option of the server — or null: they are none.
  */
 function cleanHostRules(raw: unknown): Record<string, number | boolean> | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -139,7 +146,7 @@ function cleanHostRules(raw: unknown): Record<string, number | boolean> | null {
   if (entries.length > HOST_LIMITS.rules) return null;
   const out: Record<string, number | boolean> = {};
   for (const [flag, v] of entries) {
-    if (!HOST_LIMITS.rule.test(flag) || !(typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)))) return null;
+    if (!HOST_RULE_FLAGS.has(flag) || !(typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)))) return null;
     out[flag] = v;
   }
   return out;

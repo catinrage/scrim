@@ -5,18 +5,32 @@
  * this machine.
  */
 import { createSocket } from "node:dgram";
-import { isIPv6 } from "node:net";
-import type { RelaySocket } from "./lane";
+import { lookup } from "node:dns/promises";
+import { request as httpRequest, type RequestOptions } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { isIP, isIPv6 } from "node:net";
+import { LANE_PORT_MIN, type RelaySocket } from "./lane";
 
 /** How long a server has to say its status (ms), and the most of its answer that is read (bytes: a status is a few hundred). */
 const STATUS_WAIT_MS = 4000;
 const STATUS_BYTES_MOST = 64 * 1024;
 
+/** Resolve `host` once to an IP literal (IPv4 or IPv6), so `/status` and UDP connect target the exact same host. */
+export async function resolveHost(host: string): Promise<string> {
+  if (isIP(host) !== 0) return host;
+  const { address } = await lookup(host, { verbatim: true });
+  if (isIP(address) === 0) throw new Error(`unexpected address for ${host}`);
+  return address;
+}
+
 /**
- * A UDP socket connected to `host`:`port` (a name is looked up by the system): what it sends goes there alone, and
- * what it hears — handed to `data`, as bytes of their own — comes from there alone.
+ * A UDP socket connected to `host`:`port` (already resolved to a pinned IP by `LaneRelay`): what it sends goes there
+ * alone, and what it hears — handed to `data`, as bytes of their own — comes from there alone.
  */
 export function connectUdp(host: string, port: number, data: (bytes: Uint8Array) => void): Promise<RelaySocket> {
+  if (!Number.isInteger(port) || port < LANE_PORT_MIN || port > 65535) {
+    return Promise.reject(new RangeError(`invalid datagram port: ${port}`));
+  }
   return new Promise((resolve, reject) => {
     const socket = createSocket(isIPv6(host) ? "udp6" : "udp4");
     let made = false;
@@ -50,40 +64,97 @@ export function connectUdp(host: string, port: number, data: (bytes: Uint8Array)
   });
 }
 
+/** A `net.connect` lookup callback that always returns the already-resolved IP literal without another DNS query. */
+function pinnedLookup(address: string, family: 4 | 6): NonNullable<RequestOptions["lookup"]> {
+  return ((_hostname: string, options: unknown, callback?: unknown) => {
+    const done = (typeof options === "function" ? options : callback) as (err: NodeJS.ErrnoException | null, addr: unknown, fam?: number) => void;
+    if (typeof options === "object" && options !== null && (options as { all?: boolean }).all) {
+      done(null, [{ address, family }]);
+    } else {
+      done(null, address, family);
+    }
+  }) as NonNullable<RequestOptions["lookup"]>;
+}
+
 /**
  * The datagram port the server whose WebSocket is at `host`:`port` says it has (0: none — it says none, it did not
- * answer, what it said is no status). The request goes to that address and nowhere it is sent on to; its answer is
- * read to a bound.
+ * answer, what it said is no status, or it named a privileged port < 1024). The request connects exclusively to the
+ * pinned IP (`pinnedIp`, or resolved once here) while keeping `host` for the HTTP `Host` header and TLS SNI/cert check;
+ * redirects are refused, and its answer is read to a bound.
  */
-export async function askUdpPort(host: string, port: number, secure: boolean): Promise<number> {
-  const at = isIPv6(host) ? `[${host}]` : host;
-  const res = await fetch(`${secure ? "https" : "http"}://${at}:${port}/status`, { signal: AbortSignal.timeout(STATUS_WAIT_MS), redirect: "error", headers: { accept: "application/json" } });
-  if (!res.ok || res.body === null) return 0;
-  const reader = res.body.getReader();
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > STATUS_BYTES_MOST) {
-      void reader.cancel();
-      return 0;
-    }
-    parts.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let at2 = 0;
-  for (const part of parts) {
-    bytes.set(part, at2);
-    at2 += part.length;
-  }
-  let said: unknown;
-  try {
-    said = JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    return 0;
-  }
-  const udp = said !== null && typeof said === "object" ? (said as { udp?: unknown }).udp : undefined;
-  return typeof udp === "number" && Number.isInteger(udp) && udp >= 1 && udp <= 65535 ? udp : 0;
+export async function askUdpPort(host: string, port: number, secure: boolean, pinnedIp?: string): Promise<number> {
+  const ip = pinnedIp ?? (await resolveHost(host));
+  const family = isIP(ip);
+  if (family !== 4 && family !== 6) throw new Error(`invalid address: ${ip}`);
+  const request = secure ? httpsRequest : httpRequest;
+  return new Promise<number>((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
+    const req = request(
+      {
+        hostname: host,
+        port,
+        path: "/status",
+        method: "GET",
+        agent: false,
+        headers: { accept: "application/json" },
+        lookup: pinnedLookup(ip, family),
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          return finish(() => reject(new Error(`redirect (${status})`)));
+        }
+        if (status < 200 || status >= 300) {
+          res.resume();
+          return finish(() => resolve(0));
+        }
+        const parts: Uint8Array[] = [];
+        let size = 0;
+        res.on("data", (chunk: Uint8Array | string) => {
+          const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+          size += buf.length;
+          if (size > STATUS_BYTES_MOST) {
+            res.destroy();
+            finish(() => resolve(0));
+            return;
+          }
+          parts.push(buf);
+        });
+        res.on("end", () => {
+          finish(() => {
+            const bytes = new Uint8Array(size);
+            let at = 0;
+            for (const part of parts) {
+              bytes.set(part, at);
+              at += part.length;
+            }
+            let said: unknown;
+            try {
+              said = JSON.parse(new TextDecoder().decode(bytes));
+            } catch {
+              return resolve(0);
+            }
+            const udp = said !== null && typeof said === "object" ? (said as { udp?: unknown }).udp : undefined;
+            resolve(typeof udp === "number" && Number.isInteger(udp) && udp >= LANE_PORT_MIN && udp <= 65535 ? udp : 0);
+          });
+        });
+        res.on("error", (err) => finish(() => reject(err)));
+        res.on("close", () => finish(() => resolve(0)));
+      },
+    );
+    const timer = setTimeout(() => {
+      const err = new Error("status request timed out");
+      req.destroy(err);
+      finish(() => reject(err));
+    }, STATUS_WAIT_MS);
+    req.on("error", (err) => finish(() => reject(err)));
+    req.end();
+  });
 }
