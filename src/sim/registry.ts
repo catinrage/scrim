@@ -72,6 +72,9 @@ export function deepFreeze<T>(value: T, seen: Set<object> = new Set()): T {
   return Object.freeze(value);
 }
 
+/** Maximum derived script definitions cached per registry before unpinned entries must be evicted. */
+export const DERIVED_CAP = 4096;
+
 /** An ordered, append-only set of definitions by id (a test's own aside: `remove`). Order = registration order (content/index.ts fixes it). */
 export class Registry<T extends Def> {
   /** Content-addressed script variants. They never change base enumeration, indices, or the built-in content hash. */
@@ -141,9 +144,37 @@ export class Registry<T extends Def> {
     if (!/^mod-[a-z0-9._-]+-[0-9a-f]{8}$/.test(def.id) || this.byId.has(def.id)) throw new Error("Invalid derived definition id");
     const bad = notPlainData(def); if (bad) throw new Error(bad);
     const old = this.derived.get(def.id);
-    if (old) { if (JSON.stringify(old)!==JSON.stringify(def)) throw new Error("Derived definition hash collision"); return; }
-    if (this.derived.size >= 4096) throw new Error("Script definition cache is full (4096 per registry)");
+    if (old) {
+      if (JSON.stringify(old) !== JSON.stringify(def)) throw new Error("Derived definition hash collision");
+      // Refresh LRU order on reuse.
+      this.derived.delete(def.id);
+      this.derived.set(def.id, old);
+      return;
+    }
+    if (this.derived.size >= DERIVED_CAP) throw new Error(`Script definition cache is full (${DERIVED_CAP} per registry)`);
     this.derived.set(def.id, deepFreeze(def));
+  }
+
+  /** Number of script-derived definitions currently cached in this registry. */
+  get derivedCount(): number {
+    return this.derived.size;
+  }
+
+  /** Remove one derived definition by id (base definitions are never touched). */
+  removeDerived(id: string): boolean {
+    return this.derived.delete(id);
+  }
+
+  /** Evict oldest derived definitions not in `keep` until `derived.size <= limit`. */
+  evictDerived(keep: ReadonlySet<string>, limit = 0): number {
+    let removed = 0;
+    for (const id of [...this.derived.keys()]) {
+      if (this.derived.size <= limit) break;
+      if (keep.has(id)) continue;
+      this.derived.delete(id);
+      removed++;
+    }
+    return removed;
   }
 
   /** Every definition, in registration order. */

@@ -32,6 +32,9 @@ export interface ScriptCode {
 /** A fresh host part. */
 const freshPart = (): ScriptHostPart => ({ errors: 0, off: "", timers: [], nextTimer: 1, rules: {}, saved: {}, items: {}, kits: {} });
 
+/** Maximum visibilityCheck (query) invocations allowed per script per tick. */
+const QUERY_CALLS_PER_TICK = 512;
+
 export class HostedScript {
   private nativeWork = 0;
   /** Bounded native work shares the outer guest call, including reentrant hooks; query calls get their own budget. */
@@ -47,11 +50,20 @@ export class HostedScript {
   /** The tick the budget counts for, and what is left of it. */
   private tickAt = Number.NaN;
   private left = 0;
+  /** Separate per-tick budget for read-only query hooks (visibilityCheck), so client queries cannot spend tick budget. */
+  private queryTickAt = Number.NaN;
+  private queryLeft = 0;
+  private queryCallsLeft = 0;
+  /** Stop deferred while inside a read-only visibility query to avoid mid-query state mutation or re-entrancy. */
+  private pendingStop: { readonly reason: string; readonly record: boolean } | null = null;
+  /** Last external timeout error already counted in this callback (avoids double-counting if uncaught). */
+  private countedError: string | null = null;
   /** Failures outside the tick (counted here, not in the state: the server's hooks are not replayed). */
   private outside = 0;
   private readonly budgets: Budgets;
   private readonly maxErrors: number;
   private readonly wallMs: number;
+  private readonly loadWallMs: number;
   /** The server's hooks, where it is attached to a match's server (chat, team changes: src/script/host/bridge.ts). */
   server: ServerHooks | null = null;
   /** Its order among the host's scripts (its own hooks of the host's kind run in it). */
@@ -74,6 +86,19 @@ export class HostedScript {
     this.budgets = budgetsOf(o);
     this.maxErrors = Math.max(1, Math.floor(o.maxErrors ?? DEFAULT_MAX_ERRORS));
     this.wallMs = o.wallMs ?? DEFAULT_WALL_MS;
+    this.loadWallMs = Math.max(this.wallMs, Math.min(2000, this.wallMs * 10));
+  }
+
+  /** Monotonic wall clock (ms) for external I/O budgets (uses host clock when provided). */
+  now(): number {
+    return this.o.clock ? this.o.clock() : performance.now();
+  }
+
+  /** Record a deterministic external timeout failure even when the guest catches the thrown error. */
+  noteExternalFailure(message: string): void {
+    this.countedError = null;
+    this.fail(new GuestError("throw", message, ""));
+    this.countedError = message;
   }
 
   /** The match it is attached to (throws before it is). */
@@ -126,7 +151,8 @@ export class HostedScript {
   /** Run the script's module (its top-level code) under the load budget. Throws a `GuestError` (attaching then fails). */
   load(modules: (name: string) => string | null): void {
     this.nativeWork = 0;
-    this.engine.evalModule(this.code.code, this.code.file, modules, this.budgets.load);
+    this.countedError = null;
+    this.engine.evalModule(this.code.code, this.code.file, modules, this.budgets.load, this.o.clock ? this.loadWallMs : Infinity);
   }
 
   /**
@@ -137,7 +163,10 @@ export class HostedScript {
     if (this.off !== "" || !this.engine.alive) return undefined;
     const api = this.api;
     const outer = this.engine.busy === 0;
-    if(outer)this.nativeWork = 0;
+    if (outer) {
+      this.nativeWork = 0;
+      this.countedError = null;
+    }
     const query = this.queryDepth > 0;
     if (outer && !query) {
       const tick = api.sim.state.tick;
@@ -146,18 +175,30 @@ export class HostedScript {
         this.left = this.budgets.tick;
       }
       if (this.left <= 0) return undefined;
+    } else if (outer && query) {
+      const tick = api.sim.state.tick;
+      if (tick !== this.queryTickAt) {
+        this.queryTickAt = tick;
+        this.queryLeft = this.budgets.tick;
+        this.queryCallsLeft = QUERY_CALLS_PER_TICK;
+      }
+      if (this.queryLeft <= 0 || this.queryCallsLeft <= 0) return undefined;
+      this.queryCallsLeft--;
     } else if (this.engine.busy >= MOST_NESTED) {
       this.report("warn", `a call ${MOST_NESTED} deep was refused (a hook that sets off its own hook)`);
       return undefined;
     }
     try {
-      return this.engine.call(name, args, query ? this.budgets.call : Math.min(this.budgets.call, this.left), this.o.clock ? this.wallMs : Infinity);
+      const budget = query ? Math.min(this.budgets.call, this.queryLeft) : Math.min(this.budgets.call, this.left);
+      return this.engine.call(name, args, budget, this.o.clock ? this.wallMs : Infinity);
     } catch (e) {
       this.fail(e);
       return undefined;
     } finally {
       if (outer) {
-        if (!query) this.left -= this.engine.used;
+        if (query) this.queryLeft -= this.engine.used;
+        else this.left -= this.engine.used;
+        this.countedError = null;
         if (this.off !== "") this.dispose();
       }
     }
@@ -176,6 +217,10 @@ export class HostedScript {
   fail(e: unknown): void {
     if (this.off !== "") return;
     const err = e instanceof GuestError ? e : new GuestError("throw", e instanceof Error ? e.message : String(e), "");
+    if (this.countedError !== null && err.stop === "throw" && (err.message === `Error: ${this.countedError}` || err.message === this.countedError)) {
+      this.countedError = null;
+      return;
+    }
     const api = this.api;
     const inside = api.writable() && this.queryDepth === 0;
     let errors: number;
@@ -184,7 +229,7 @@ export class HostedScript {
       errors = ++part.errors;
     } else errors = ++this.outside;
     this.report("error", `${err.message} — ${errors} of ${this.maxErrors} failures`);
-    if (err.stop === "memory") this.stop(`out of memory`, false);
+    if (err.stop === "memory") this.stop(`out of memory`, !inside);
     else if (err.stop === "wall") this.stop("ran past the wall clock", true);
     else if (errors >= this.maxErrors) this.stop(`${errors} failures`, !inside);
   }
@@ -196,6 +241,13 @@ export class HostedScript {
   stop(reason: string, record: boolean): void {
     if (this.off !== "") return;
     this.off = reason;
+    if (this.queryDepth > 0) {
+      this.pendingStop = { reason, record };
+      if (this.engine.busy === 0) this.dispose();
+      this.report("error", `stopped: ${reason}; the match goes on without it`);
+      this.onStop?.(reason);
+      return;
+    }
     const api = this.api;
     if (api.writable()) this.part().off = reason;
     api.sim.scripts.detach(this.id);
@@ -203,5 +255,18 @@ export class HostedScript {
     if (this.engine.busy === 0) this.dispose();
     this.report("error", `stopped: ${reason}; the match goes on without it`);
     this.onStop?.(reason);
+  }
+
+  /** Complete a stop that was deferred while inside a read-only visibility query. */
+  flushPendingStop(): boolean {
+    const p = this.pendingStop;
+    if (!p) return false;
+    this.pendingStop = null;
+    const api = this.api;
+    if (api.writable()) this.part().off = p.reason;
+    api.sim.scripts.detach(this.id);
+    if (p.record) api.sim.dispatch({ type: "script", op: "detach", id: this.id, note: p.reason });
+    if (this.engine.busy === 0) this.dispose();
+    return true;
   }
 }

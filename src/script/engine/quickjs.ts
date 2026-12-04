@@ -75,10 +75,11 @@ export class ScriptEngine {
   private readonly natives: QuickJSHandle;
   private readonly entries = new Map<string, QuickJSHandle>();
   private readonly clock: (() => number) | undefined;
-  /** The interrupts the call under way may take, and has taken; its wall-clock deadline (ms). */
+  /** The interrupts the call under way may take, and has taken; its wall-clock deadline (ms) and external extension used. */
   private limit = Infinity;
   private count = 0;
   private deadline = Infinity;
+  private externalExtended = 0;
   /** What stopped the call under way (null: nothing yet). */
   private stopped: Stop | null = null;
   /** Calls under way (a guest's native that reaches the sim, whose hooks call the guest again). */
@@ -146,33 +147,33 @@ export class ScriptEngine {
     h.dispose();
   }
 
-  /** Run `code` as a script (the prelude, the API's library), under `interrupts`. Throws a `GuestError`. */
-  evalScript(code: string, file: string, interrupts: number): void {
-    this.run(interrupts, undefined, () => this.vm.evalCode(code, file, { type: "global", strict: true }), true);
+  /** Run `code` as a script (the prelude, the API's library), under `interrupts` (and optional `wallMs`). Throws a `GuestError`. */
+  evalScript(code: string, file: string, interrupts: number, wallMs = Infinity): void {
+    this.run(interrupts, wallMs, () => this.vm.evalCode(code, file, { type: "global", strict: true }), true);
   }
 
   /**
    * Run `code` as an ES module (a modder's script: `import { on } from "scrim"`), its imports found by `modules` (a
-   * module's text, or null: there is none), under `interrupts`. Throws a `GuestError`.
+   * module's text, or null: there is none), under `interrupts` (and optional `wallMs`). Throws a `GuestError`.
    */
-  evalModule(code: string, file: string, modules: (name: string) => string | null, interrupts: number): void {
+  evalModule(code: string, file: string, modules: (name: string) => string | null, interrupts: number, wallMs = Infinity): void {
     this.rt.setModuleLoader((name) => modules(name) ?? { error: new Error(`there is no module "${name}" (a script imports "scrim" and nothing else yet)`) });
-    this.run(interrupts, undefined, () => {
+    this.run(interrupts, wallMs, () => {
       const r = this.vm.evalCode(code, file, { type: "module" });
       if (r.error) return r;
       // A module's evaluation is a promise (top-level await): its jobs run now, under the same budget.
       const jobs = this.rt.executePendingJobs();
       if (jobs.error) {
-        r.value.dispose();
+        if (r.value.alive && !isStatic(this.vm, r.value)) r.value.dispose();
         return { error: jobs.error };
       }
       const done = this.vm.getPromiseState(r.value);
       if (done.type === "rejected") {
-        r.value.dispose();
+        if (r.value.alive && !isStatic(this.vm, r.value)) r.value.dispose();
         return { error: done.error };
       }
-      if (done.type === "fulfilled" && done.value !== r.value && done.value.alive) done.value.dispose();
-      if (r.value.alive) r.value.dispose();
+      if (done.type === "fulfilled" && done.value !== r.value && done.value.alive && !isStatic(this.vm, done.value)) done.value.dispose();
+      if (r.value.alive && !isStatic(this.vm, r.value)) r.value.dispose();
       return { value: this.vm.undefined };
     });
   }
@@ -185,20 +186,37 @@ export class ScriptEngine {
     const fn = this.entry(name);
     return this.run(interrupts, wallMs, () => {
       const handles = args.map((a) => this.toHandle(a));
+      let r: { value?: QuickJSHandle; error?: QuickJSHandle };
       try {
-        return this.vm.callFunction(fn, this.vm.undefined, ...handles);
+        r = this.vm.callFunction(fn, this.vm.undefined, ...handles);
       } finally {
         for (const h of handles) if (h.alive && !isStatic(this.vm, h)) h.dispose();
       }
+      if (r.error) return r;
+      if (this.depth === 1 && this.stopped === null) {
+        const jobs = this.rt.executePendingJobs();
+        if (jobs.error) {
+          if (r.value && r.value.alive && !isStatic(this.vm, r.value)) r.value.dispose();
+          return { error: jobs.error };
+        }
+      }
+      return r;
     });
   }
 
-  /** SQL has its own process deadline; time waiting on it is not guest CPU time. */
-  external<T>(run: () => T): T {
+  /** SQL has its own bounded deadline; wait time up to `maxExtendMs` is not counted against guest CPU wallMs. */
+  external<T>(run: () => T, maxExtendMs = 150): T {
     const before = this.clock?.();
     try { return run(); }
     finally {
-      if (before !== undefined) this.deadline += Math.max(0, this.clock!() - before);
+      if (before !== undefined && Number.isFinite(this.deadline)) {
+        const elapsed = Math.max(0, this.clock!() - before);
+        const cap = Math.max(0, maxExtendMs);
+        const grant = Math.min(elapsed, Math.max(0, cap - this.externalExtended));
+        this.externalExtended += grant;
+        this.deadline += grant;
+        if (this.clock!() > this.deadline) this.stopped ??= "wall";
+      }
     }
   }
 
@@ -226,6 +244,7 @@ export class ScriptEngine {
       this.limit = interrupts;
       this.count = 0;
       this.stopped = null;
+      this.externalExtended = 0;
       this.deadline = this.clock && wallMs !== undefined && Number.isFinite(wallMs) ? this.clock() + wallMs : Infinity;
     }
     this.depth++;
@@ -236,9 +255,19 @@ export class ScriptEngine {
       this.depth--;
     }
     if (r.error) {
-      const e = this.vm.dump(r.error) as { name?: unknown; message?: unknown; stack?: unknown } | unknown;
-      r.error.dispose();
+      let e: unknown;
+      try {
+        e = this.vm.dump(r.error) as { name?: unknown; message?: unknown; stack?: unknown } | unknown;
+      } catch {
+        e = "unserializable error";
+      } finally {
+        if (r.error.alive && !isStatic(this.vm, r.error)) r.error.dispose();
+      }
       throw this.errorOf(e);
+    }
+    if (outer && this.stopped !== null) {
+      if (r.value && !isStatic(this.vm, r.value) && r.value.alive) r.value.dispose();
+      throw this.errorOf(null);
     }
     // (Out of memory is an error the guest may catch: a call that went on past one has still used its memory up — and
     // linear memory never comes back.)
@@ -276,10 +305,18 @@ export class ScriptEngine {
       case "undefined":
         return undefined;
       default: {
-        const v = vm.dump(h) as unknown;
-        if (v === null) return null;
+        const kind = vm.typeof(h);
+        if (kind === "object") {
+          let v: unknown;
+          try {
+            v = vm.dump(h) as unknown;
+          } catch {
+            v = undefined;
+          }
+          if (v === null) return null;
+        }
         // (An object or a function is no plain value: what crosses is said in text — JSON — by the library.)
-        throw new GuestError("throw", `a value that is not plain crossed to the host (${typeof v})`, "");
+        throw new GuestError("throw", `a value that is not plain crossed to the host (${kind})`, "");
       }
     }
   }
@@ -299,8 +336,8 @@ export class ScriptEngine {
     if (this.disposed) return;
     this.disposed = true;
     try {
-      for (const h of this.entries.values()) h.dispose();
-      this.natives.dispose();
+      for (const h of this.entries.values()) if (h.alive && !isStatic(this.vm, h)) h.dispose();
+      if (this.natives.alive) this.natives.dispose();
       this.vm.dispose();
       this.rt.dispose();
     } catch {

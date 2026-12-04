@@ -82,6 +82,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
       part.saved = JSON.parse(JSON.stringify(input?.saved ?? {})) as Record<string, Json>;
     }
     hs.input = input ?? {};
+    api.hook("preStep", () => void hs.flushPendingStop(), -1e9 - 1);
     bridge.begin();
     http.begin();
     api.onDetach(() => {

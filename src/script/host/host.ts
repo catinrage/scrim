@@ -16,6 +16,7 @@
 import type { MatchServer } from "../../server/match-server";
 import type { CommandProposal } from "../../server/hooks";
 import type { ScriptModule, ScriptRef, ScriptResolver } from "../../sim/scripts/host";
+import { registerContentHost, releaseContentHost } from "../../sim/script-content";
 import type { Json } from "../../sim/scripts/types";
 import type { Sim } from "../../sim/sim";
 import type { JsonValue } from "../../sim/teams/modes";
@@ -172,6 +173,7 @@ export class ScriptHost {
    */
   attachSet(sim: Sim, set: readonly Prepared[], direct: boolean): void {
     this.sim = sim;
+    registerContentHost(this, () => this.sim?.state ?? null);
     this.book.clear();
     this.live = [];
     for (const p of set) this.attachOne(sim, p, direct);
@@ -293,16 +295,19 @@ export class ScriptHost {
     });
   }
 
-  /** Let the match that ran go: its engines (their memory) with it. */
+  /** Let the match that ran go: its engines (their memory) and unpinned derived definitions with it. */
   private release(): void {
+    const prev = this.sim;
     for (const p of this.live) p.hs.dispose();
     this.live = [];
+    releaseContentHost(this, prev?.state);
   }
 
-  /** Done: the saved stores written, every engine let go. */
+  /** Done: the saved stores written, every engine and SQLite worker let go. */
   close(): void {
     this.flush();
     this.release();
+    this.o.database?.close?.();
     this.offCommand?.();
     this.offCommand = null;
     this.server = null;

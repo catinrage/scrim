@@ -1,6 +1,6 @@
 /** Match manifests, shared immutable registry variants. No match changes the built-in catalogues or another manifest. */
 import { ACTORS, ITEMS } from "./content";
-import { contentHash } from "./registry";
+import { contentHash, DERIVED_CAP } from "./registry";
 import type { ActorSpec, ItemSpec } from "./script-content-spec";
 import type { ItemDef } from "./items/types";
 import type { ActorDef } from "./teams/types";
@@ -9,6 +9,8 @@ type Data = Record<string,unknown>;
 type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;
 const installed = new Map<string,string>();
 const validated = new WeakMap<object,{script:string;signature:string;entry:ContentEntry}>();
+const activeHosts = new Map<object, () => ContentState | null>();
+const DERIVED_EVICT_TARGET = 3072;
 const record=(v:unknown):v is Data=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const idPattern=/^[a-z][a-z0-9._-]{0,31}$/;
 const limits:Record<string,readonly[number,number]>={damage:[0,5000],rpm:[1,3000],magazine:[1,1000],reserve:[0,10000],reloadTime:[.1,30],drawTime:[0,10],weight:[0,100],runSpeed:[.1,30],hp:[1,100000],speed:[.1,5],radius:[.15,2],crowdRadius:[.15,3],darkSight:[0,256]};
@@ -51,9 +53,50 @@ function itemDefinition(e:ContentEntry):ItemDef{
   }
   return d as unknown as ItemDef;
 }
-export function installEntry(e:ContentEntry):void{
+function activeContentIds(extra?: ContentState): Set<string> {
+  const keep = new Set<string>();
+  for (const read of activeHosts.values()) {
+    const st = read();
+    if (st) for (const e of contentEntries(st)) keep.add(e.id);
+  }
+  if (extra) for (const e of contentEntries(extra)) keep.add(e.id);
+  return keep;
+}
+
+/** Evict stale script-derived definitions not declared by any active match (`keep`), down to `limit` per registry. */
+export function pruneScriptContent(keep: ReadonlySet<string> = activeContentIds(), limit = 0): number {
+  const removed = ITEMS.evictDerived(keep, limit) + ACTORS.evictDerived(keep, limit);
+  if (removed > 0) {
+    for (const id of [...installed.keys()]) if (!ITEMS.has(id) && !ACTORS.has(id)) installed.delete(id);
+  }
+  return removed;
+}
+
+/** Pin a live match/host's declared script content so eviction never drops active definitions. */
+export function registerContentHost(owner: object, read: () => ContentState | null): void {
+  activeHosts.set(owner, read);
+}
+
+/** Release a match/host when it ends or closes, removing derived definitions no other active match still declares. */
+export function releaseContentHost(owner: object, ended?: ContentState | null): number {
+  activeHosts.delete(owner);
+  const keep = activeContentIds();
+  if (!ended) return pruneScriptContent(keep, DERIVED_EVICT_TARGET);
+  let removed = 0;
+  for (const e of contentEntries(ended)) {
+    if (keep.has(e.id)) continue;
+    const reg = e.kind === "item" ? ITEMS : ACTORS;
+    if (reg.removeDerived(e.id)) removed++;
+    installed.delete(e.id);
+  }
+  return removed;
+}
+
+export function installEntry(e:ContentEntry, keep?: ReadonlySet<string>):void{
+  const reg = e.kind === "item" ? ITEMS : ACTORS;
   const signature=JSON.stringify(e);
-  if(installed.get(e.id)===signature)return;
+  if(installed.get(e.id)===signature && reg.has(e.id))return;
+  if(reg.derivedCount >= DERIVED_CAP && !reg.has(e.id)) pruneScriptContent(keep ?? activeContentIds(), DERIVED_EVICT_TARGET);
   if(e.kind==="item")ITEMS.installDerived(itemDefinition(e));
   else {const p=e.spec as ActorSpec,base=ACTORS.get(p.extends),d={...base,id:e.id,name:p.name,look:p.look??p.extends};
     for(const key of ["hp","speed","radius","crowdRadius","darkSight"] as const)if(p[key]!==undefined)(d as unknown as Data)[key]=p[key];
@@ -81,7 +124,13 @@ export function contentEntries(state:ContentState):ContentEntry[]{
   return out;
 }
 /** Called before rebuilding a snapshot/replica's world, including a late join and replay seek. */
-export function installScriptContent(state:ContentState):void{for(const e of contentEntries(state))installEntry(e);}
+export function installScriptContent(state:ContentState):void{
+  const entries = contentEntries(state);
+  if (entries.length === 0) return;
+  const needKeep = ITEMS.derivedCount + entries.length >= DERIVED_CAP || ACTORS.derivedCount + entries.length >= DERIVED_CAP;
+  const keep = needKeep ? activeContentIds(state) : undefined;
+  for (const e of entries) installEntry(e, keep);
+}
 /** A cached variant is usable only where this match's manifest declares it. */
 export function contentAllowed(state:ContentState,id:string,kind:ContentEntry['kind']):boolean{
   return !id.startsWith('mod-')||contentEntries(state).some(e=>e.id===id&&e.kind===kind);

@@ -8,12 +8,22 @@ import type { SimState } from "../state";
 import { scriptSeed } from "../random";
 import type { Json, ScriptBag, ScriptsState, ScriptValues } from "./types";
 
-/** The deepest a script's value may nest, and the most parts it may have. */
+/** The deepest a script's value may nest, its most parts, its longest string, and its serialized byte caps. */
 export const JSON_DEPTH = 16;
 export const JSON_PARTS = 10_000;
+export const JSON_STRING_MAX = 16_384;
+export const JSON_VALUE_BYTES = 131_072;
+export const BAG_BYTES_MAX = 512 * 1024;
+export const SAVED_BYTES_MAX = 256 * 1024;
 
 /** Keys a value may not have: an object's own machinery. */
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Check that a table key is not a prototype-machinery name and fits the string cap. */
+export function checkKey(key: string): void {
+  if (BAD_KEYS.has(key)) throw new Error(`A script's key may not be "${key}"`);
+  if (key.length > JSON_STRING_MAX) throw new Error(`A script's key exceeds ${JSON_STRING_MAX} characters`);
+}
 
 /**
  * `v` as a value a script may keep: a copy, of plain JSON — or it throws, saying why (a function, a cycle, a number
@@ -21,27 +31,85 @@ const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
  */
 export function cleanJson(v: unknown): Json {
   let parts = 0;
+  let bytes = 0;
+  const charge = (n: number): void => {
+    bytes += n;
+    if (bytes > JSON_VALUE_BYTES) throw new Error(`A script's value exceeds ${JSON_VALUE_BYTES} bytes`);
+  };
   const walk = (x: unknown, depth: number): Json => {
     if (++parts > JSON_PARTS) throw new Error(`A script's value has more than ${JSON_PARTS} parts`);
     if (depth > JSON_DEPTH) throw new Error(`A script's value nests deeper than ${JSON_DEPTH}`);
-    if (x === null || typeof x === "string" || typeof x === "boolean") return x;
+    if (x === null) {
+      charge(4);
+      return null;
+    }
+    if (typeof x === "boolean") {
+      charge(x ? 4 : 5);
+      return x;
+    }
+    if (typeof x === "string") {
+      if (x.length > JSON_STRING_MAX) throw new Error(`A script's string exceeds ${JSON_STRING_MAX} characters`);
+      charge(x.length + 2);
+      return x;
+    }
     if (typeof x === "number") {
       if (!Number.isFinite(x)) throw new Error("A script's value holds a number that is not finite");
-      return Object.is(x, -0) ? 0 : x;
+      const n = Object.is(x, -0) ? 0 : x;
+      charge(String(n).length);
+      return n;
     }
-    if (Array.isArray(x)) return x.map((y) => walk(y, depth + 1));
+    if (Array.isArray(x)) {
+      charge(2 + x.length);
+      return x.map((y) => walk(y, depth + 1));
+    }
     if (typeof x === "object" && Object.getPrototypeOf(x) === Object.prototype) {
+      charge(2);
       const out: Record<string, Json> = {};
       for (const key of Object.keys(x)) {
-        if (BAD_KEYS.has(key)) throw new Error(`A script's value has a key "${key}"`);
+        checkKey(key);
         const y = (x as Record<string, unknown>)[key];
-        if (y !== undefined) out[key] = walk(y, depth + 1);
+        if (y !== undefined) {
+          charge(key.length + 4);
+          out[key] = walk(y, depth + 1);
+        }
       }
       return out;
     }
     throw new Error(`A script's value holds a ${typeof x}: only JSON is kept`);
   };
   return walk(v, 0);
+}
+
+/** Deterministic serialized-size estimate (chars) of a clean JSON value without allocating a JSON string. */
+export function jsonBytes(v: Json | undefined): number {
+  if (v === undefined) return 0;
+  if (v === null) return 4;
+  if (typeof v === "boolean") return v ? 4 : 5;
+  if (typeof v === "string") return v.length + 2;
+  if (typeof v === "number") return String(v).length;
+  if (Array.isArray(v)) {
+    let total = 2 + v.length;
+    for (let i = 0; i < v.length; i++) total += jsonBytes(v[i]);
+    return total;
+  }
+  let total = 2;
+  for (const key in v) {
+    if (!Object.hasOwn(v, key)) continue;
+    total += key.length + 4 + jsonBytes((v as Record<string, Json>)[key]);
+  }
+  return total;
+}
+
+/** Deterministic size estimate of a script's replicated/live data bag (`data`, `soldiers`, `entities`). */
+export function bagBytes(bag: Readonly<ScriptBag>): number {
+  let total = jsonBytes(bag.data);
+  for (const id in bag.soldiers) {
+    if (Object.hasOwn(bag.soldiers, id)) total += id.length + 4 + jsonBytes(bag.soldiers[id]);
+  }
+  for (const id in bag.entities) {
+    if (Object.hasOwn(bag.entities, id)) total += id.length + 4 + jsonBytes(bag.entities[id]);
+  }
+  return total;
 }
 
 /** A copy of a kept value to hand a script (nothing it does to it reaches the state). */
@@ -60,7 +128,7 @@ export function bagOf(state: SimState, id: string, seed: number): ScriptBag {
 
 /** `table[key]` set to `value` (cleaned), or deleted for `undefined`. */
 export function setValue(table: ScriptValues, key: string, value: unknown): void {
-  if (BAD_KEYS.has(key)) throw new Error(`A script's key may not be "${key}"`);
+  checkKey(key);
   if (value === undefined) delete table[key];
   else table[key] = cleanJson(value);
 }
@@ -96,13 +164,34 @@ export function pruneRecords(state: SimState, entityAlive: (id: number) => boole
   }
 }
 
-/** A new match on the same sim (a restart): what was kept of its soldiers and things goes — their ids are dealt again —, a script's own data stays. */
+/**
+ * A new match on the same sim (a restart): soldier/entity records, zones, pending events, transient quotas/actors,
+ * one-shot timers, pending HTTP callbacks, and transient error counts reset cleanly; repeating timers re-base to the
+ * new tick clock so they do not freeze waiting for an old match's tick; a script's own user data stays.
+ */
 export function restartScripts(state: SimState): void {
   const scripts = state.scripts;
   if (!scripts) return;
   for (const id in scripts.bags) {
-    scripts.bags[id]!.soldiers = {};
-    scripts.bags[id]!.entities = {};
+    const bag = scripts.bags[id]!;
+    bag.soldiers = {};
+    bag.entities = {};
+    bag.rng = scriptSeed(state.rng, id);
+    delete bag.data.$mediaQuota;
+    delete bag.data.$actors;
+    const host = bag.host;
+    if (host) {
+      if (host.off === "") {
+        host.errors = 0;
+        host.timers = host.timers.filter((t) => t.every > 0).map((t) => ({ ...t, at: state.tick + t.every }));
+      } else {
+        host.timers = [];
+      }
+      host.kits = {};
+      if (host.http) host.http.pending = {};
+    }
   }
   scripts.inside = {};
+  scripts.zones = [];
+  scripts.events = [];
 }
