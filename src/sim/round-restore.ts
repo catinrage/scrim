@@ -98,13 +98,16 @@ function restoreTiles(ctx: SimContext, start: ReadonlyMap<number, Readonly<TileC
     if (now && was ? sameTile(now, was) : now === was) continue;
     const tx = i % w;
     const ty = Math.floor(i / w);
-    if (was) changeTile(ctx, tx, ty, was);
-    else resetTile(ctx, tx, ty);
+    if (was) {
+      if (was.floor === undefined && now?.floor !== undefined) resetTile(ctx, tx, ty);
+      changeTile(ctx, tx, ty, was);
+    } else resetTile(ctx, tx, ty);
     n++;
   }
   return n;
 }
 
-const sameTile = (a: Readonly<TileChange>, b: Readonly<TileChange>): boolean => a.hp === b.hp && a.solid === b.solid && a.height === b.height && a.wall === b.wall && a.flags === b.flags;
+const sameTile = (a: Readonly<TileChange>, b: Readonly<TileChange>): boolean =>
+  a.hp === b.hp && a.solid === b.solid && a.height === b.height && a.wall === b.wall && a.flags === b.flags && a.floor === b.floor;
 
 const sameList = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);

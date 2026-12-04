@@ -30,7 +30,7 @@ export const DM_SPAWN = {
   tries: 40,
 } as const;
 
-const floorCache = new WeakMap<GameMap, Uint32Array>();
+const floorCache = new WeakMap<GameMap, { readonly version: number; readonly floor: Uint32Array }>();
 
 /** The four ways a body walks from a tile to the next, for the floor's flood. */
 const STEPS: readonly (readonly [number, number])[] = [
@@ -45,8 +45,8 @@ const STEPS: readonly (readonly [number, number])[] = [
  * time, from the map's spawn points and patrol points. Made once a map.
  */
 export function spawnFloor(map: GameMap): Uint32Array {
-  let floor = floorCache.get(map);
-  if (floor) return floor;
+  const cached = floorCache.get(map);
+  if (cached && cached.version === map.version) return cached.floor;
   const grid = botGrid(map);
   const seen = new Uint8Array(map.w * map.h);
   const queue: number[] = [];
@@ -70,8 +70,8 @@ export function spawnFloor(map: GameMap): Uint32Array {
       queue.push(ny * map.w + nx);
     }
   }
-  floor = Uint32Array.from(queue.sort((a, b) => a - b));
-  floorCache.set(map, floor);
+  const floor = Uint32Array.from(queue.sort((a, b) => a - b));
+  floorCache.set(map, { version: map.version, floor });
   return floor;
 }
 

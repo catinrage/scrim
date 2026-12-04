@@ -3,9 +3,9 @@
  * Rook (a concussion charge, a gale, a pearl that drags, a wail). They find enemies and break their hold; what they
  * do is loud, and it has a tell.
  */
-import { math, players, type Player } from "scrim";
-import { defineInnate, defineKit, later, pulse } from "./kit";
-import { enemies, foesNear, fx, inCone, kitOf, sfx, sight, target, touch } from "./state";
+import { math, player, players, type Player } from "scrim";
+import { defineInnate, defineKit, defineLater, definePulse, later, pulse } from "./kit";
+import { enemies, foesNear, fx, inCone, kitOf, saveKit, sfx, sight, target } from "./state";
 
 const SABLE = "#ffb02e", ROOK = "#ff3355";
 
@@ -17,9 +17,34 @@ function batter(q: Player): void {
   const k = kitOf(q);
   if (k.shield <= 0) return;
   k.shield = Math.max(0, k.shield - 25);
-  touch(q);
+  saveKit(q, k);
   fx("shield", q.position, ROOK, { scale: 0.8 });
 }
+
+definePulse("sable_ring", (i, id) => {
+  const p = player(Number(id));
+  if (p) fx("ring", p.position, SABLE, { scale: 3 + i * 3 });
+});
+definePulse("rook_ring", (_i, arg) => {
+  const [x, y] = arg as [number, number];
+  fx("telegraph", { x, y }, ROOK, { scale: 4 });
+});
+defineLater("rook_blast", (arg) => {
+  const [id, x, y, power, duration] = arg as [number, number, number, number, number];
+  const p = player(id);
+  if (!p) return;
+  const at = { x, y };
+  for (const q of foesNear(p, x, y, 4)) {
+    if (!sight(at, q.position)) continue;
+    q.status("dazed", 1, 1.5 * duration, p.id);
+    q.status("deafened", 1, 3, p.id);
+    q.damage(12 * power, p.id, "explosive");
+    batter(q);
+  }
+  fx("burst", at, ROOK, { scale: 1.4 });
+  fx("shockwave", at, ROOK);
+  sfx("boom", at);
+});
 
 /** Throw enemies of `p` in its aim's cone (`range` m, `half` rad) back from it at `speed` m/s; `then` each. */
 function cone(p: Player, range: number, half: number, speed: number, then: (q: Player) => void): void {
@@ -55,7 +80,7 @@ defineKit("sable", [
     }
     if (found[0]) reveal(p, found[0], 1.5);
     fx("shockwave", p.position, SABLE, { scale: 2.6 });
-    pulse(3, 0.15, (i) => fx("ring", p.position, SABLE, { scale: 3 + i * 3 }));
+    pulse("sable_ring", 3, 0.15, p.id);
     sfx("bell", p.position);
     return true;
   },
@@ -87,20 +112,9 @@ defineKit("rook", [
   (p, c) => {
     const at = target(p, 12);
     fx("trail", p.position, ROOK, { to: at });
-    pulse(4, 0.25, () => fx("telegraph", at, ROOK, { scale: 4 }));
+    pulse("rook_ring", 4, 0.25, [at.x, at.y]);
     sfx("charge", p.position, 0.6);
-    later(1, () => {
-      for (const q of foesNear(p, at.x, at.y, 4)) {
-        if (!sight(at, q.position)) continue;
-        q.status("dazed", 1, 1.5 * c.duration, p.id);
-        q.status("deafened", 1, 3, p.id);
-        q.damage(12 * c.power, p.id, "explosive");
-        batter(q);
-      }
-      fx("burst", at, ROOK, { scale: 1.4 });
-      fx("shockwave", at, ROOK);
-      sfx("boom", at);
-    });
+    later(1, "rook_blast", [p.id, at.x, at.y, c.power, c.duration]);
     return true;
   },
   // E · Gale: a shove down a cone.

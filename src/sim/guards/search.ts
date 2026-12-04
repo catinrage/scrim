@@ -43,12 +43,12 @@ interface Spot {
   readonly y: number;
 }
 
-const SPOTS = new WeakMap<GameMap, readonly Spot[]>();
+const SPOTS = new WeakMap<GameMap, { readonly version: number; readonly spots: readonly Spot[] }>();
 
-/** The map's search spots, in the map's order (see the file's comment). */
+/** The map's search spots, in the map's order (see the file's comment; rebuilt when tiles change). */
 export function searchSpots(map: GameMap): readonly Spot[] {
-  let spots = SPOTS.get(map);
-  if (spots) return spots;
+  const cached = SPOTS.get(map);
+  if (cached && cached.version === map.version) return cached.spots;
   const grid = botGrid(map);
   const out: Spot[] = [];
   const add = (x: number, y: number): void => {
@@ -66,9 +66,8 @@ export function searchSpots(map: GameMap): readonly Spot[] {
       add(cx - ux * SEARCH.beside, cy - uy * SEARCH.beside);
     } else if (p.kind === "safe") add(p.x + ux * SEARCH.beside, p.y + uy * SEARCH.beside);
   }
-  spots = out;
-  SPOTS.set(map, spots);
-  return spots;
+  SPOTS.set(map, { version: map.version, spots: out });
+  return out;
 }
 
 /** Another living guard of `s`'s side heads for spot `i`. */

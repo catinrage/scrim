@@ -27,6 +27,7 @@
  * and never claims a difference a jump could have made.
  */
 import { ReplayPlayback, replayProblems, type Replay } from "./replay";
+import { scriptHash, type ScriptRef, type ScriptResolver } from "./scripts/host";
 import type { Sim } from "./sim";
 import type { SimSnapshot } from "./snapshot";
 import { TICK_RATE } from "./types";
@@ -42,6 +43,7 @@ export const KEYFRAMES_MOST = 300;
 interface Keyframe {
   readonly step: number;
   readonly snapshot: SimSnapshot;
+  readonly scripts: readonly ScriptRef[];
 }
 
 /** How a run keeps its keyframes (the defaults: `KEYFRAME_EVERY`, `KEYFRAMES_MOST`; a test's own, to see them thinned in a short match). */
@@ -88,13 +90,14 @@ export class ReplayRun {
     readonly replay: Replay,
     sim: Sim,
     plan: KeyframePlan = {},
+    private readonly resolve?: ScriptResolver,
   ) {
     if (replay.start) sim.loadState(replay.start);
     this.every = Math.max(1, Math.floor(plan.every ?? KEYFRAME_EVERY));
     this.most = Math.max(2, Math.floor(plan.most ?? KEYFRAMES_MOST));
     this.inputs = new ReplayPlayback(replay);
-    this.problems = replayProblems(replay);
-    this.keyframes.push({ step: 0, snapshot: sim.snapshot() });
+    this.problems = replayProblems(replay, resolve);
+    this.keyframes.push({ step: 0, snapshot: sim.snapshot(), scripts: sim.scripts.refs() });
   }
 
   /** How it stands. */
@@ -145,6 +148,7 @@ export class ReplayRun {
       const from = this.before(to);
       // (Run on from where it stands when that is nearer than the keyframe: a jump a little way ahead loads nothing.)
       if (this.inputs.step > to || this.inputs.step < from.step) {
+        this.restoreScripts(sim, from.scripts);
         sim.loadState(from.snapshot);
         this.inputs.jump(from.step);
       }
@@ -176,7 +180,7 @@ export class ReplayRun {
   private keep(sim: Sim, step: number): void {
     const frames = this.keyframes;
     if (this.before(step).step === step) return;
-    const frame = { step, snapshot: sim.snapshot() };
+    const frame = { step, snapshot: sim.snapshot(), scripts: sim.scripts.refs() };
     // (In step order: a jump back and a run through again add none; a run past the last adds at the end.)
     let at = frames.length;
     while (at > 0 && frames[at - 1]!.step > step) at--;
@@ -185,6 +189,29 @@ export class ReplayRun {
     // Too many: every other one goes (the first stays), and from here on they are taken twice as far apart.
     this.every *= 2;
     for (let i = frames.length - 1; i > 0; i--) if (frames[i]!.step % this.every !== 0) frames.splice(i, 1);
+  }
+
+  /** Bring `sim.scripts` back to the attached/staged set of a keyframe before its snapshot is loaded. */
+  private restoreScripts(sim: Sim, want: readonly ScriptRef[]): void {
+    const refs = this.replay.scripts;
+    if (!refs || refs.length === 0) return;
+    const current = sim.scripts.refs();
+    let keep = 0;
+    while (keep < current.length && keep < want.length && current[keep]!.id === want[keep]!.id && current[keep]!.hash === want[keep]!.hash) keep++;
+    for (let i = current.length - 1; i >= keep; i--) sim.scripts.detach(current[i]!.id);
+    if (this.resolve) {
+      for (let i = keep; i < want.length; i++) {
+        const ref = want[i]!;
+        const mod = this.resolve(ref);
+        if (!mod || scriptHash(mod.source) !== ref.hash || mod.runtime !== ref.runtime) continue;
+        sim.scripts.attach(mod);
+      }
+      for (const ref of refs) {
+        if (!ref.later || sim.scripts.has(ref.id)) continue;
+        const mod = this.resolve(ref);
+        if (mod && scriptHash(mod.source) === ref.hash && mod.runtime === ref.runtime) sim.scripts.stage(mod);
+      }
+    }
   }
 
   /** A recorded step was played on `sim`: is its state's hash the recorded one, where one was recorded and the head passes for the first time? */

@@ -75,17 +75,17 @@ function planOf(map: GameMap, x: number, y: number, ring: number): RingPlan {
   return { x, y, ring, inside: ins.length > 0 ? ins : [{ x, y, face: 0 }], edge: pick(edge, KEEP.edgeApart, KEEP.edge) };
 }
 
-const PLANS = new WeakMap<GameMap, readonly RingPlan[]>();
+const PLANS = new WeakMap<GameMap, { readonly version: number; readonly plans: readonly RingPlan[] }>();
 
-/** Each beacon spot's plan for the bots (worked out on first use; the ring is the map's lantern's). */
+/** Each beacon spot's plan for the bots (worked out on first use, rebuilt when tiles change; the ring is the map's lantern's). */
 export function ringPlans(map: GameMap): readonly RingPlan[] {
-  let plans = PLANS.get(map);
-  if (!plans) {
+  let entry = PLANS.get(map);
+  if (!entry || entry.version !== map.version) {
     const ring = BEACONS.get(BEACON_DEFS[0]!.id).ring;
-    plans = beaconSpots(map.data).map((s) => planOf(map, s.x, s.y, ring));
-    PLANS.set(map, plans);
+    entry = { version: map.version, plans: beaconSpots(map.data).map((s) => planOf(map, s.x, s.y, ring)) };
+    PLANS.set(map, entry);
   }
-  return plans;
+  return entry.plans;
 }
 
 /**

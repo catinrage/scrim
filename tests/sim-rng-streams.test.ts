@@ -12,6 +12,7 @@ import { botRandom, cosmeticRandom, nextRandom, STREAM, streamSeed } from "../sr
 import { createMatch } from "../src/sim/recipe";
 import type { CommandSet, Sim } from "../src/sim/sim";
 import type { SimState } from "../src/sim/state";
+import { spawnSquad } from "../src/sim/units/squad";
 
 const NONE: CommandSet = new Map();
 /** A quarter of a minute of bots, twice over: seconds on a busy machine. */
@@ -102,12 +103,35 @@ describe("an extra cosmetic draw cannot shift what bots decide", () => {
 });
 
 describe("who draws from which stream", () => {
-  test("no bot module, and nothing of the guards', draws from the gameplay stream", async () => {
+  test("spawning a squad draws from the bots stream, leaving the gameplay stream untouched", () => {
+    const sim = standoff(41);
+    const [gameBefore, botsBefore] = [sim.state.rng, sim.state.rngBots];
+    expect(spawnSquad(sim, { unit: "rifleman", team: 0, owner: -1, x: 10.5, y: 10.5, angle: 0, lane: -1, count: 3 })).toBe(3);
+    expect(sim.state.rng).toBe(gameBefore);
+    expect(sim.state.rngBots).not.toBe(botsBefore);
+  });
+
+  test("no bot, guard, unit or mode AI module draws from the gameplay or cosmetic stream", async () => {
+    const globs = [
+      "src/sim/bot*.ts",
+      "src/sim/guards/**/*.ts",
+      "src/sim/units/**/*.ts",
+      "src/sim/basewar/bot*.ts",
+      "src/sim/strike/bot*.ts",
+      "src/sim/nightfall/bots/**/*.ts",
+      "src/sim/beacon/bot*.ts",
+      "src/sim/ctf/bot*.ts",
+    ];
     const offenders: string[] = [];
-    for await (const path of new Glob("src/sim/{bot*.ts,guards/**/*.ts}").scan({ cwd: `${import.meta.dir}/..` })) {
-      const code = (await Bun.file(`${import.meta.dir}/../${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-      if (/\b(nextRandom|randomRange|cosmeticRandom)\b/.test(code)) offenders.push(path);
+    let scanned = 0;
+    for (const pattern of globs) {
+      for await (const path of new Glob(pattern).scan({ cwd: `${import.meta.dir}/..` })) {
+        scanned++;
+        const code = (await Bun.file(`${import.meta.dir}/../${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+        if (/\b(nextRandom|randomRange|cosmeticRandom)\b/.test(code)) offenders.push(path);
+      }
     }
+    expect(scanned).toBeGreaterThan(50);
     expect(offenders).toEqual([]);
   });
 

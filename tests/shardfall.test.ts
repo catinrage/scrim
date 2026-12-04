@@ -216,3 +216,60 @@ describe("the demo", () => {
     expect(errors(h)).toEqual([]);
   }, 30_000);
 });
+
+describe("snapshot and reload determinism", () => {
+  test("a mid-combat snapshot loaded into a fresh match reproduces the same hashes tick for tick", async () => {
+    const a = await match(true);
+    // Run past select + well into live combat, stopping between quarter-second step ticks.
+    run(a.sim, 32 * SECOND + 7);
+    const snap = a.sim.snapshot();
+    const b = await match(true);
+    b.sim.loadState(snap);
+    expect(b.sim.stateHash()).toBe(a.sim.stateHash());
+    for (let s = 0; s < 16; s++) {
+      run(a.sim, SECOND);
+      run(b.sim, SECOND);
+      expect(b.sim.stateHash()).toBe(a.sim.stateHash());
+    }
+    expect(errors(a)).toEqual([]);
+    expect(errors(b)).toEqual([]);
+  }, 120_000);
+
+  test("Forge temporary walls and Nyx eclipse survive snapshot+load and expire at the exact same tick", async () => {
+    const setup = async () => {
+      const h = await match(false);
+      op(h, "sf.abilities", "0");
+      const [p0, p1] = h.sim.state.soldiers;
+      op(h, "sf.hero", p0!.id, "forge");
+      op(h, "sf.hero", p1!.id, "nyx");
+      run(h.sim, SECOND / 4);
+      op(h, "sf.go");
+      run(h.sim, SECOND);
+      return { h, forge: p0!.id, nyx: p1!.id };
+    };
+    const a = await setup();
+    const tilesBefore = a.h.sim.state.tiles.length;
+    const hourBefore = a.h.sim.state.env?.hour;
+    op(a.h, "sf.cast", a.forge, 0); // Forge Q: Barricade (20 s wall)
+    op(a.h, "sf.cast", a.nyx, 3); // Nyx X: Eclipse (12 s night)
+    run(a.h.sim, SECOND + 5);
+    const solidCount = (sim: import("../src/sim/sim").Sim) => sim.state.tiles.filter((t) => t.solid !== 0).length;
+    expect(solidCount(a.h.sim)).toBeGreaterThan(tilesBefore);
+    expect(a.h.sim.state.env?.hour).toBeGreaterThan(20);
+    const snap = a.h.sim.snapshot();
+
+    const b = await setup();
+    b.h.sim.loadState(snap);
+    expect(b.h.sim.stateHash()).toBe(a.h.sim.stateHash());
+    // Step 22 s so both Eclipse (12 s) and Barricade (20 s) expire.
+    for (let s = 0; s < 22; s++) {
+      run(a.h.sim, SECOND);
+      run(b.h.sim, SECOND);
+      expect(b.h.sim.stateHash()).toBe(a.h.sim.stateHash());
+    }
+    expect(solidCount(b.h.sim)).toBe(tilesBefore);
+    expect(b.h.sim.state.env?.hour).toBe(hourBefore);
+    expect(errors(a.h)).toEqual([]);
+    expect(errors(b.h)).toEqual([]);
+  }, 60_000);
+});

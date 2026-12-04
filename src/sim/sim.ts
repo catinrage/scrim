@@ -89,6 +89,7 @@ import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
 import { installScriptContent, contentAllowed } from "./script-content";
 import { askJoin, askSpawned } from "./hooks/life";
 import { setGod, teleport } from "./soldier-tools";
+import { clearPackMiddles } from "./units/pack";
 
 /** Default sandbox seed. */
 export const DEFAULT_SEED = 0x9e3779b9;
@@ -187,6 +188,8 @@ export class Sim implements SimContext {
    * the commands of each tick, the whole of a session's input. Whoever records a replay may drain it.
    */
   readonly actionLog: LoggedAction[] = [];
+  /** Monotonic count of actions logged since this sim was made (tracks past `actionLog` trims). */
+  private actionTotal = 0;
   /** Actions dispatched while a tick ran: applied as the next one starts. */
   private readonly queued: SimAction[] = [];
   /** A tick is running (an action dispatched now waits for the next). */
@@ -245,6 +248,11 @@ export class Sim implements SimContext {
     return this.knobs;
   }
 
+  /** Total actions logged since this sim was made (monotonic, even as `actionLog` is trimmed). */
+  get actionCount(): number {
+    return this.actionTotal;
+  }
+
   // ------------------------------------------------------------------ snapshots (sim/snapshot.ts)
 
   /**
@@ -289,6 +297,7 @@ export class Sim implements SimContext {
     if (retile) this.map.applyTiles(this.state.tiles);
     installScriptContent(this.state);
     this.world.rebuild();
+    clearPackMiddles(this.state);
     this.seedValue = snapshot.seed >>> 0;
     this.knobs = { ...snapshot.modeOptions };
     this.queued.length = 0;
@@ -328,6 +337,7 @@ export class Sim implements SimContext {
 
   /** Log a checked action for the tick to come, and apply it. */
   private take(action: SimAction): ActionResult {
+    this.actionTotal++;
     this.actionLog.push({ tick: this.state.tick + 1, action });
     return this.apply(action);
   }
@@ -613,10 +623,13 @@ export class Sim implements SimContext {
     const salt = this.state.salt;
     Object.assign(this.state, createState(this.seed, this.state.rules, teams, this.state.mode.id));
     if (salt) this.state.salt = salt;
-    // (Whoever was taken out while its player was away is not of the new match: sim/presence.ts.)
+    // (Whoever was taken out while its player was away, lag trails, or a filtered roster are not of the new match.)
     delete this.state.bench;
+    delete this.state.trailsFrom;
+    delete this.state.roster;
     this.state.env = env;
     restartScripts(this.state);
+    clearPackMiddles(this.state);
     this.log.length = 0;
     // The map's tiles as parsed again, if any had changed (the state's tile changes are gone): sim/game-map.ts.
     if (retile) this.map.applyTiles(this.state.tiles);

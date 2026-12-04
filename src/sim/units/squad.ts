@@ -13,7 +13,7 @@ import { LAYER } from "../world/entity";
 import { laneOf, nearestOn } from "./lane";
 import { mountOf, LOOK_TICKS } from "./fight";
 import { packPlace } from "./pack";
-import { randomRange } from "../random";
+import { botRange } from "../random";
 import { UNIT } from "./unit";
 import { STANCE, UNIT_KIND, type UnitEntity } from "./types";
 
@@ -47,7 +47,7 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
   const count = Math.max(0, Math.floor(spec.count ?? def.squad));
   const lane = spec.lane >= 0 ? laneOf(ctx, spec.team, spec.lane) : undefined;
   // Under Attack a squad may go by one of its lane's other ways (half of them do), the whole squad by the same one.
-  const route = lane && lane.stance === STANCE.Attack && lane.routes.length > 0 && randomRange(ctx.state, 0, 1) < ROUTE_ODDS ? Math.min(lane.routes.length - 1, Math.floor(randomRange(ctx.state, 0, lane.routes.length))) : -1;
+  const route = lane && lane.stance === STANCE.Attack && lane.routes.length > 0 && botRange(ctx.state, 0, 1) < ROUTE_ODDS ? Math.min(lane.routes.length - 1, Math.floor(botRange(ctx.state, 0, lane.routes.length))) : -1;
   const wp = lane ? nearestOn(route >= 0 ? lane.routes[route]! : lane.path, spec.x, spec.y) : 0;
   const mount = mountOf(def);
   let squad = -1;
@@ -57,8 +57,8 @@ export function spawnSquad(ctx: SimContext, spec: SquadSpec): number {
     const ring = i === 0 ? 0 : (def.radius * 2 + SPACING) * (1 + Math.floor((i - 1) / 6));
     const a = spec.angle + ((i - 1) % 6) * (Math.PI / 3);
     // A little loose, not drilled: each a step off its ring's place.
-    const x = spec.x + smath.cos(a) * ring + randomRange(ctx.state, -JITTER, JITTER);
-    const y = spec.y + smath.sin(a) * ring + randomRange(ctx.state, -JITTER, JITTER);
+    const x = spec.x + smath.cos(a) * ring + botRange(ctx.state, -JITTER, JITTER);
+    const y = spec.y + smath.sin(a) * ring + botRange(ctx.state, -JITTER, JITTER);
     const fields: EntityFields<UnitEntity> = {
       x,
       y,

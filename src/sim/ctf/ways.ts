@@ -18,6 +18,7 @@ import { basesOf } from "./map";
 
 /** A base's field: the way to its stand from every tile (m; -1: no way), by the base's index among the map's. */
 interface MapWays {
+  readonly version: number;
   readonly grid: WalkGrid;
   readonly fields: readonly Float64Array[];
 }
@@ -26,13 +27,13 @@ const WAYS = new WeakMap<GameMap, MapWays>();
 
 function waysOf(map: GameMap): MapWays {
   let ways = WAYS.get(map);
-  if (ways) return ways;
+  if (ways && ways.version === map.version) return ways;
   const grid = botGrid(map);
   const fields = basesOf(map.data).map((r) => {
     const at = nearestWalkable(grid, Math.floor(r.x), Math.floor(r.y));
     return at ? field(grid, [at.y * grid.w + at.x]) : new Float64Array(grid.w * grid.h).fill(-1);
   });
-  ways = { grid, fields };
+  ways = { version: map.version, grid, fields };
   WAYS.set(map, ways);
   return ways;
 }
@@ -84,7 +85,11 @@ function legDown(grid: WalkGrid, f: Float64Array | undefined, x: number, y: numb
 }
 
 /** Fields to places that are no stand (a flag lying, a carrier on the run), by the place's tile: the last few asked, per map. */
-const PLACES = new WeakMap<GameMap, Map<number, Float64Array>>();
+interface PlacesCache {
+  readonly version: number;
+  readonly fields: Map<number, Float64Array>;
+}
+const PLACES = new WeakMap<GameMap, PlacesCache>();
 /** How many such fields a map keeps (the oldest asked goes first). */
 const PLACES_KEPT = 24;
 
@@ -92,8 +97,12 @@ const PLACES_KEPT = 24;
 function fieldTo(map: GameMap, grid: WalkGrid, tx: number, ty: number): Float64Array | undefined {
   const at = tileAt(grid, tx, ty);
   if (at < 0) return undefined;
-  let kept = PLACES.get(map);
-  if (!kept) PLACES.set(map, (kept = new Map()));
+  let entry = PLACES.get(map);
+  if (!entry || entry.version !== map.version) {
+    entry = { version: map.version, fields: new Map() };
+    PLACES.set(map, entry);
+  }
+  const kept = entry.fields;
   let f = kept.get(at);
   if (f) {
     // (Asked again: the newest.)

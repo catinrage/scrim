@@ -17,7 +17,7 @@ import { trackClouds } from "./heroes-controllers";
 import { springSnares } from "./heroes-sentinels";
 import { unveil } from "./heroes-duelists";
 import { begin, onKill, over, publish, setZone, shardDown, step } from "./rounds";
-import { cheat, demo, enemies, flush, forget, fx, kitOf, live, mates, memOf, now, phase, roster, sfx, touch } from "./state";
+import { cheat, demo, enemies, fx, kitOf, live, mates, memOf, now, phase, roster, saveKit, saveMem, sfx } from "./state";
 import { demoFell, demoStep, registerDemo } from "./demo";
 import { SHARD_RADIUS } from "./catalogue";
 
@@ -43,6 +43,7 @@ function pick(p: Player, id: string, force = false): string | void {
   if (!force && roster().some((q) => mates(p, q) && kitOf(q).hero === id)) return `${hero.name} is taken on your team.`;
   k.hero = id;
   k.cost = ultCost(k);
+  saveKit(p, k);
   p.become(heroActor(id));
   rearm(p);
   roundShield(p);
@@ -56,8 +57,6 @@ function pick(p: Player, id: string, force = false): string | void {
     fx("aura", p.position, hero.color, { scale: 1.2 });
     sfx("raise", p.position, 0.5);
   }
-  touch(p);
-  flush();
 }
 
 for (const [key, value] of Object.entries({ infiniteAmmo: false, noReloads: false, friendlyFire: false, building: false, armour: false, fogOfWar: true,
@@ -122,7 +121,7 @@ hook("beforeHurt", (e) => {
   if (k.shield <= 0) return;
   const take = Math.min(k.shield, e.hp);
   k.shield -= take;
-  touch(t);
+  saveKit(t, k);
   return { hp: e.hp - take };
 });
 hook("beforeStatusApply", (e) => {
@@ -137,9 +136,16 @@ hook("beforeBotAction", (e) => botStep(e));
 
 on("hit", (e) => {
   const a = player(e.attackerId), t = player(e.targetId);
-  if (t) { memOf(t).combat = now(); unveil(t); }
+  if (t) {
+    const mt = memOf(t);
+    mt.combat = now();
+    saveMem(t, mt);
+    unveil(t);
+  }
   if (!a || !t || !enemies(a, t)) return;
-  memOf(a).combat = now();
+  const ma = memOf(a);
+  ma.combat = now();
+  saveMem(a, ma);
   if (e.source === gunOf(a)) gunHit(a, t, e.damage);
   innateOf(a)?.hit?.(a, t, e.damage, e.source);
 });
@@ -148,8 +154,10 @@ on("death", (e) => {
   const v = player(e.victimId);
   if (!v || v.isSummon) return;
   const k = player(e.killerId), assist = e.assisterId === undefined ? null : player(e.assisterId);
-  memOf(v).fell = { x: e.x, y: e.y, at: now() };
-  memOf(v).lent = undefined;
+  const mv = memOf(v);
+  mv.fell = { x: e.x, y: e.y, at: now() };
+  mv.lent = undefined;
+  saveMem(v, mv);
   if (live()) addUlt(v, 1);
   if (k && enemies(k, v)) { addUlt(k, 1); innateOf(k)?.kill?.(k, v); }
   onKill(k, v, assist);
@@ -167,7 +175,6 @@ on("round", (e) => {
   if (e.what === "freeze") begin();
   else if (e.what === "won") over(e.team, e.note === "elimination" ? "" : e.note);
 });
-on("reset", () => forget());
 
 // ------------------------------------------------------------------ the quarter-second step
 
@@ -180,6 +187,7 @@ timer("step", () => {
     m.still = math.hypot(p.x - m.lastX, p.y - m.lastY) < 0.05 ? m.still + 0.25 : 0;
     m.lastX = p.x;
     m.lastY = p.y;
+    saveMem(p, m);
     if (!p.alive) continue;
     recharge(p);
     expire(p);
@@ -188,7 +196,6 @@ timer("step", () => {
   if (live()) { trackClouds(); springSnares(); }
   botCasts(shard);
   botRoutes(shard, SHARD_RADIUS);
-  flush();
   publish();
 });
 every(0.25, "step");

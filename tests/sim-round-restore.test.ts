@@ -16,7 +16,7 @@ import { RACK } from "../src/sim/drops";
 import { DUMMY } from "../src/sim/dummies";
 import { throwSwitch, SWITCH } from "../src/sim/lamps/switch";
 import { parseMap } from "../src/sim/map-parser";
-import { SOLID, type MapDef } from "../src/sim/map-types";
+import { FLOOR, SOLID, type MapDef } from "../src/sim/map-types";
 import { Sim } from "../src/sim/sim";
 import type { SimState } from "../src/sim/state";
 import { STRIKE_MODE, STRIKE_PHASE } from "../src/sim/strike/types";
@@ -128,6 +128,39 @@ describe("a new round of Strike finds the world as its match began", () => {
     expect(of(log, "roundReset")).toEqual([{ type: "roundReset", mode: STRIKE_MODE, cleared: expect.any(Number), restored: 0, at: expect.any(Number) }]);
     // Nothing of the map's went or came back.
     expect(of(log, "entityEnd").filter((e) => !entityKinds()[e.kind]!.roundScoped)).toEqual([]);
+  });
+
+  test("a tile whose floor material was changed (including a doorway with a start TileChange) is restored on round reset", () => {
+    const sim = piecesSim();
+    const start = world(piecesSim().state);
+    const doorFloorBefore = sim.map.floorAt(9, 2);
+    const openFloorBefore = sim.map.floorAt(15, 2);
+    sides(sim, 1);
+    goLive(sim);
+    // Change the doorway tile's floor (tile (9, 2) already has a start TileChange from its shut door) and an open tile's floor.
+    changeTile(sim, 9, 2, {
+      hp: 0,
+      solid: sim.map.solidAt(9, 2),
+      height: sim.map.heightAt(9, 2),
+      wall: sim.map.wallAt(9, 2),
+      flags: sim.map.flagsAt(9, 2),
+      floor: doorFloorBefore === FLOOR.grass ? FLOOR.sand : FLOOR.grass,
+    });
+    changeTile(sim, 15, 2, {
+      hp: 0,
+      solid: sim.map.solidAt(15, 2),
+      height: sim.map.heightAt(15, 2),
+      wall: sim.map.wallAt(15, 2),
+      flags: sim.map.flagsAt(15, 2),
+      floor: openFloorBefore === FLOOR.grass ? FLOOR.sand : FLOOR.grass,
+    });
+    expect(sim.map.floorAt(9, 2)).not.toBe(doorFloorBefore);
+    expect(sim.map.floorAt(15, 2)).not.toBe(openFloorBefore);
+    winRound(sim, 0);
+    until(sim, STRIKE_PHASE.Freeze);
+    expect(sim.map.floorAt(9, 2)).toBe(doorFloorBefore);
+    expect(sim.map.floorAt(15, 2)).toBe(openFloorBefore);
+    expect(world(sim.state)).toEqual(start);
   });
 });
 

@@ -158,6 +158,27 @@ describe("a recorded match replays to the same hashes", () => {
     expect(playReplay(replay, mapById).ok).toBe(true);
   });
 
+  test("trimming sim.actionLog past the last drained reference never duplicates already-recorded actions", () => {
+    const recipe: ReplayRecipe = { mode: "sandbox", map: "dust-yard", bots: [0, 1], seed: 6, options: { players: [{ name: "Player", team: 0 }] } };
+    const { sim, players } = createMatch({ ...recipe, map: mapById(recipe.map) });
+    const recorder = new ReplayRecorder(sim, recipe);
+    sim.dispatch({ type: "refill", id: players[0]! });
+    sim.dispatch({ type: "setRules", rules: { godMode: true } });
+    sim.step(NONE);
+    recorder.record(NONE);
+    expect(recorder.replay().actions).toHaveLength(2);
+    // Simulate sim.actionLog losing the previously-last entry while retaining an earlier drained entry.
+    sim.actionLog.pop();
+    sim.step(NONE);
+    recorder.record(NONE);
+    expect(recorder.replay().actions).toHaveLength(2);
+    // A subsequent action is recorded exactly once.
+    sim.dispatch({ type: "setRules", rules: { godMode: false } });
+    sim.step(NONE);
+    recorder.record(NONE);
+    expect(recorder.replay().actions).toHaveLength(3);
+  });
+
   test("a file that is no replay is refused, saying why; another build's or other content's is named before it is played", () => {
     const { replay } = record(BOT_MATCH, 64);
     const text = encodeReplay(replay);
