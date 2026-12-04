@@ -4,7 +4,7 @@
  * know it, its timers, its commands, its own rules. Every write goes through the env or the host part, and only while
  * the match may be written.
  */
-import { cleanJson } from "../../../sim/scripts/store";
+import { BAG_BYTES_MAX, bagBytes, checkKey, cleanJson, JSON_VALUE_BYTES, jsonBytes, SAVED_BYTES_MAX, setValue } from "../../../sim/scripts/store";
 import type { Json, ScriptBag } from "../../../sim/scripts/types";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
 import type { Bridge } from "../bridge";
@@ -73,23 +73,58 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
     },
     dSet: (scope, rid, key, text) => {
       hs.must("Keeping a value");
+      const s = scopeOf(scope);
       const k = str(key, "a key");
-      if (["$content","$actions","$mediaQuota","$widgets","$widgetSequence"].includes(k) || k.startsWith("$action.")) throw new Error("This key is owned by the script API");
-      const value: unknown = text === undefined || text === null ? undefined : JSON.parse(str(text, "a value"));
-      switch (scopeOf(scope)) {
+      if (k.startsWith("$") && !(s === "player" && k === "$screen")) throw new Error("This key is owned by the script API");
+      checkKey(k);
+      let value: unknown;
+      if (text === undefined || text === null) value = undefined;
+      else {
+        const raw = str(text, "a value");
+        if (raw.length > JSON_VALUE_BYTES) throw new Error(`A script's value exceeds ${JSON_VALUE_BYTES} bytes`);
+        value = cleanJson(JSON.parse(raw));
+      }
+      if (s === "saved") {
+        hs.must("Keeping a saved value");
+        const saved = hs.part().saved;
+        if (value === undefined) delete saved[k];
+        else {
+          const oldBytes = Object.hasOwn(saved, k) ? k.length + 4 + jsonBytes(saved[k]) : 0;
+          const nextBytes = k.length + 4 + jsonBytes(value as Json);
+          if (jsonBytes(saved) - oldBytes + nextBytes > SAVED_BYTES_MAX) throw new Error(`A script's saved store exceeds ${SAVED_BYTES_MAX} bytes`);
+          setValue(saved, k, value);
+        }
+        return undefined;
+      }
+      if (value !== undefined) {
+        const b = bag();
+        if (b) {
+          let oldVal: Json | undefined;
+          let extraContainer = 0;
+          if (s === "match") oldVal = Object.hasOwn(b.data, k) ? b.data[k] : undefined;
+          else if (s === "player") {
+            const id = String(num(rid, "a player"));
+            const row = b.soldiers[id];
+            if (!row) extraContainer = id.length + 6;
+            oldVal = row && Object.hasOwn(row, k) ? row[k] : undefined;
+          } else {
+            const id = String(num(rid, "a thing"));
+            const row = b.entities[id];
+            if (!row) extraContainer = id.length + 6;
+            oldVal = row && Object.hasOwn(row, k) ? row[k] : undefined;
+          }
+          const oldBytes = oldVal === undefined ? 0 : k.length + 4 + jsonBytes(oldVal);
+          const nextBytes = extraContainer + k.length + 4 + jsonBytes(value as Json);
+          if (bagBytes(b) - oldBytes + nextBytes > BAG_BYTES_MAX) throw new Error(`A script's data bag exceeds ${BAG_BYTES_MAX} bytes`);
+        }
+      }
+      switch (s) {
         case "match":
           return env().set(k, value);
         case "player":
           return env().soldierSet(num(rid, "a player"), k, value);
         case "entity":
           return env().entitySet(num(rid, "a thing"), k, value);
-        case "saved": {
-          hs.must("Keeping a saved value");
-          const saved = hs.part().saved;
-          if (value === undefined) delete saved[k];
-          else saved[k] = cleanJson(value);
-          return undefined;
-        }
       }
     },
     dKeys: (scope, rid) => {
@@ -108,9 +143,10 @@ export function ownNatives(hs: HostedScript, bridge: Bridge, reg: Registrar): Re
       }
     },
     show: (key, who) => {
-      if (["$content","$actions","$mediaQuota","$widgets","$widgetSequence"].includes(String(key)) || String(key).startsWith("$action.")) throw new Error("This key is owned by the script API");
+      const k = str(key, "a key");
+      if (k.startsWith("$") && !(k === "$screen" && who === "owner")) throw new Error("This key is owned by the script API");
       if (typeof who !== "string" || !SHOWN.includes(who)) throw new Error(`no one is "${String(who)}" (public, team, owner, presence, server)`);
-      env().show(str(key, "a key"), who as "public");
+      env().show(k, who as "public");
     },
     tAdd: (name, delay, every) => {
       hs.must("Setting a timer");

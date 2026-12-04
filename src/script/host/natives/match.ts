@@ -79,6 +79,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
       switch (op) {
         case "timeOfDay":
           hs.must("Changing the time of day");
+          hs.spendNativeWork(8);
           if (!finite(a) || (b !== undefined && !finite(b))) return false;
           setTimeOfDay(st, a, typeof b === "number" ? b : undefined);
           return true;
@@ -92,6 +93,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
         }
       }
       hs.must("Moving the match on");
+      hs.spendNativeWork(op === "cleanArena" ? 64 : 8);
       switch (op) {
         case "setScore":
           if (team === null || team < 0 || !finite(b)) return false;
@@ -124,6 +126,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
     rGet: (name) => (typeof name === "string" && Object.hasOwn(DEFAULT_RULES, name) ? JSON.stringify(ctx().state.rules[name as keyof SimRules]) : ""),
     rSet: (name, text) => {
       hs.must("Setting a rule");
+      hs.spendNativeWork(4);
       if (typeof name !== "string" || !Object.hasOwn(DEFAULT_RULES, name)) return false;
       const clean = cleanRules({ [name]: JSON.parse(String(text)) });
       if (!Object.hasOwn(clean, name)) return false;
@@ -141,6 +144,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
     iList: () => JSON.stringify([...ITEMS.all.map((d) => d.id),...contentEntries(ctx().state).filter(e=>e.kind==="item").map(e=>e.id)]),
     iTune: (soldier, item, text) => {
       hs.must("Tuning an item");
+      hs.spendNativeWork(4);
       if (typeof item !== "string" || !ITEMS.find(item) || !contentAllowed(ctx().state,item,"item")) throw new Error(`there is no item "${String(item)}"`);
       const part = hs.part();
       const raw = JSON.parse(String(text)) as Record<string, unknown>;
@@ -164,6 +168,7 @@ export function matchNatives(hs: HostedScript, bridge: Bridge): Record<string, N
     },
     say: (kind, to, team, text) => {
       hs.must("Saying something");
+      hs.spendNativeWork(4);
       if (typeof kind !== "string" || !KINDS.includes(kind)) throw new Error(`words are said in "chat", "center" or "feed"`);
       const tick = ctx().state.tick;
       if (tick !== saidAt) {

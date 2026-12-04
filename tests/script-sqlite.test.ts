@@ -104,7 +104,7 @@ describe("built-in SQLite", () => {
    const h = await hostedMatch(recipe,[source("wait",`import {database,hook,store} from "scrim";
      hook("postStep",()=>{database.query("SELECT 1"); let sum=0; for(let i=0;i<20000;i++) sum+=i; store.set("sum",sum);});`)],{
      clock:()=>now, wallMs:100, budgets:{call:1000000,tick:1000000},
-     database:{execute:()=>{now+=2000;return JSON.stringify({results:[{rows:[{value:1}],changes:0,lastInsertRowid:0}]});}}
+     database:{execute:()=>{now+=120;return JSON.stringify({results:[{rows:[{value:1}],changes:0,lastInsertRowid:0}]});}}
    }); hosts.push(h.host); h.sim.step(NONE);
    expect(h.sim.state.scripts!.bags.wait!.data.sum).toBe(199990000);
    expect(h.host.status()[0]).toMatchObject({running:true,errors:0});

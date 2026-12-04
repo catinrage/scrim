@@ -77,8 +77,9 @@ export interface Natives {
 
 declare const __n: Natives;
 
-/** The host's natives. */
-export const N: Natives = __n;
+/** The host's natives, captured privately before removing `globalThis.__n` from user script scope. */
+export const N: Natives = Object.freeze(Object.assign(Object.create(null), __n)) as Natives;
+delete (globalThis as Record<string, unknown>).__n;
 
 /** `text` as JSON, or `fallback` where there is none. */
 export function parsed<T>(text: string | undefined, fallback: T): T {

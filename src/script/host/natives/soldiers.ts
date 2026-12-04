@@ -177,6 +177,7 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return JSON.stringify(s.tune ?? {});
     }
     hs.must("Acting on a player");
+    hs.spendNativeWork(op === "throw" || op === "respawn" || op === "strip" || op === "kill" || op === "damage" ? 16 : 4);
     switch (op) {
       case "equip":
         if (!s.alive || !finite(a) || !Number.isInteger(a)) return false;
@@ -205,14 +206,16 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         if (s.alive) return false;
         respawn(ctx(), s);
         return s.alive;
-      case "teleport":
-        if (!finite(a) || !finite(b)) return false;
+      case "teleport": {
+        const map = ctx().map;
+        if (!finite(a) || !finite(b) || a < 0 || b < 0 || a >= map.w || b >= map.h) return false;
         s.x = a;
         s.y = b;
         s.vx = 0;
         s.vy = 0;
         ctx().world.touch(s);
         return true;
+      }
       case "rename": {
         if (typeof a !== "string") return false;
         const p = ctx().hooks.nameChange.size ? control(ctx(), "nameChange", { soldierId: s.id, from: s.name, to: a }) : { to: a };
@@ -331,6 +334,7 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     sSet: (id, field, v) => {
       hs.must("Setting a player's value");
+      hs.spendNativeWork(2);
       const s = find(id);
       return s ? write(s, String(field), v) : false;
     },
@@ -341,9 +345,11 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     sTune: (id, text) => {
       hs.must("Tuning a player");
+      hs.spendNativeWork(4);
       return tune(get(id), JSON.parse(String(text)) as Record<string, unknown>);
     },
     sees: (a, b) => {
+      hs.spendNativeWork(4);
       const s = find(a);
       const t = find(b);
       if (!s || !t || !s.alive || !t.alive) return false;

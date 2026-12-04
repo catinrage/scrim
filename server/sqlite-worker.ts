@@ -38,17 +38,36 @@ export function executeSqlite(file: string, request: string): string {
     })();
   } finally { db.close(); }
 }
-export async function sqliteWorker(): Promise<never> {
-  let reply: string;
+
+function runSafely(raw: string): string {
   try {
-    const input = JSON.parse(await Bun.stdin.text()) as { file: string; request: string };
-    reply = executeSqlite(input.file, input.request);
+    const input = JSON.parse(raw) as { file: string; request: string };
+    return executeSqlite(input.file, input.request);
   } catch (e) {
     // Host paths and OS messages never reach the script.
     const error = e instanceof Error ? e.message.replace(/(?:[A-Za-z]:)?[\\/]\S+/g, "[path]").slice(0, 250) : "SQL failed";
-    reply = JSON.stringify({ error });
+    return JSON.stringify({ error });
   }
-  await Bun.write(Bun.stdout, reply);
+}
+
+export async function sqliteWorker(): Promise<never> {
+  if (process.argv.includes("--persistent")) {
+    await Bun.write(Bun.stdout, "READY\n");
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for await (const chunk of Bun.stdin.stream()) {
+      buffer += decoder.decode(chunk, { stream: true });
+      let nl = buffer.indexOf("\n");
+      while (nl >= 0) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        if (line !== "") await Bun.write(Bun.stdout, `${runSafely(line)}\n`);
+        nl = buffer.indexOf("\n");
+      }
+    }
+    process.exit(0);
+  }
+  await Bun.write(Bun.stdout, runSafely(await Bun.stdin.text()));
   process.exit(0);
 }
 if (import.meta.main) await sqliteWorker();

@@ -111,6 +111,7 @@ export function hostAddons(server: MatchServer, names: readonly string[], bridge
     const host = new ScriptHost([...builtins, ...extra.filter((s) => !builtins.some((b) => b.id === s.id))], {
       report: (r) => (r.level === "info" ? GAME_LOG.note("Script", `${r.script}: ${r.text}`) : GAME_LOG[r.level](`script ${r.script}: ${r.text}`, "Script")),
       saved: stores ??= pageStores(),
+      clock: () => performance.now(),
     });
     page = { names: key, host, server };
     await host.attachTo(server);

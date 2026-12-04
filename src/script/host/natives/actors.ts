@@ -13,9 +13,11 @@ export function actorNatives(hs: HostedScript): Record<string, NativeFn> {
   return {
     sSpawn: (team, actor, name, x, y) => {
       hs.must("Spawning an actor");
+      hs.spendNativeWork(32);
       if (typeof team !== "number" || !Number.isInteger(team) || typeof actor !== "string" || !ACTORS.find(actor) || !contentAllowed(hs.api.sim.state,actor,"actor") || typeof name !== "string") return -1;
       if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return -1;
       const ctx = hs.api.sim;
+      if (x < 0 || y < 0 || x >= ctx.map.w || y >= ctx.map.h) return -1;
       const ids = owned().filter((id) => ctx.state.soldiers.some((s) => s.id === id));
       if (ids.length >= 64 || ctx.state.soldiers.length >= 128 || !ctx.map.isWalkable(Math.floor(x), Math.floor(y))) return -1;
       const id = joinSoldier(ctx, { team, actor, name: name.slice(0, 32), x, y, isBot: true });
@@ -24,6 +26,7 @@ export function actorNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     sRemove: (id) => {
       hs.must("Removing an actor");
+      hs.spendNativeWork(16);
       const ids = owned();
       if (typeof id !== "number" || !ids.includes(id)) return false;
       const s = hs.api.sim.state.soldiers.find((s) => s.id === id);

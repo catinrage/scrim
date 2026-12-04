@@ -16,7 +16,7 @@ export const PRELUDE = `(function () {
     if (name in g) { try { Object.defineProperty(g, name, { value: undefined, writable: false, configurable: false }); } catch (e) {} }
   }
   Object.freeze(Math);
-  const n = g.__n;
+  const log = g.__n.log;
   const say = function (level) {
     return function () {
       const words = [];
@@ -26,7 +26,7 @@ export const PRELUDE = `(function () {
         try { t = typeof w === "string" ? w : JSON.stringify(w); } catch (e) { t = String(w); }
         words.push(t === undefined ? String(w) : t);
       }
-      n.log(level, words.join(" "));
+      log(level, words.join(" "));
     };
   };
   Object.defineProperty(g, "console", { value: Object.freeze({ log: say("info"), info: say("info"), warn: say("warn"), error: say("error"), debug: say("info") }) });

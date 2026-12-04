@@ -32,6 +32,8 @@ const HAND_HEIGHT = 1;
 /** The most zones scripts keep, and the shape of a zone's id. */
 const ZONES_MOST = 256;
 const ZONE_ID = /^[\w.:-]{1,48}$/;
+/** The most live entities allowed in the world when a script spawns an item or placement. */
+const ENTITIES_MOST = 512;
 
 /** What an entity is of (an item lying loose, a vehicle's definition), or "". */
 function defOf(e: Entity): string {
@@ -44,9 +46,11 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
   const ctx = () => hs.api.sim;
   const live = (): Entity[] => ctx().state.entities.filter((e) => !e.dead);
   const find = (id: GuestValue): Entity | undefined => (typeof id === "number" ? ctx().world.get(id) : undefined);
+  const inBounds = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < ctx().map.w && y < ctx().map.h;
   return {
     blast:(x,y,radius,damage,owner)=>{
       hs.must("Creating a blast");
+      hs.spendNativeWork(64);
       const c=ctx();
       if(!finite(x)||!finite(y)||!finite(radius)||!finite(damage)||!finite(owner)||radius<.5||radius>12||damage<0||damage>5000||x<0||y<0||x>=c.map.w||y>=c.map.h)return false;
       const by=c.state.soldiers.find(s=>s.id===owner);
@@ -54,7 +58,10 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
       blast(c,{id:-1,owner,team:by?.team??-1,item:HE_PROJECTILE.id,x,y,z:.4},{...HE_BLAST,radius,damage,tiles:0});
       return true;
     },
-    los: (ax, ay, bx, by) => finite(ax) && finite(ay) && finite(bx) && finite(by) && lineOfSight(ctx().map, ctx().world.sightBlockers(), ax, ay, bx, by, EYE_HEIGHT, EYE_HEIGHT),
+    los: (ax, ay, bx, by) => {
+      hs.spendNativeWork(4);
+      return finite(ax) && finite(ay) && finite(bx) && finite(by) && lineOfSight(ctx().map, ctx().world.sightBlockers(), ax, ay, bx, by, EYE_HEIGHT, EYE_HEIGHT);
+    },
     eIds: (kind) => JSON.stringify(live().filter((e) => kind === "" || e.kind === kind).map((e) => e.id)),
     eNear: (x, y, r, kind) => {
       if (!finite(x) || !finite(y) || !finite(r)) return "[]";
@@ -87,6 +94,7 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     eDo: (id, op, a, b) => {
       hs.must("Acting on a thing");
+      hs.spendNativeWork(4);
       const e = find(id);
       if (!e || e.dead) return false;
       switch (op) {
@@ -94,7 +102,7 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
           ctx().world.remove(e, `script:${hs.id}`);
           return true;
         case "move":
-          if (!finite(a) || !finite(b)) return false;
+          if (!finite(a) || !finite(b) || !inBounds(a, b)) return false;
           e.x = a;
           e.y = b;
           ctx().world.moved(e);
@@ -105,12 +113,14 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     spawn: (what, def, x, y, opts) => {
       hs.must("Putting something down");
-      if (!finite(x) || !finite(y) || typeof def !== "string") return -1;
+      hs.spendNativeWork(32);
+      if (!finite(x) || !finite(y) || !inBounds(x, y) || typeof def !== "string") return -1;
       const o = (typeof opts === "string" && opts !== "" ? JSON.parse(opts) : {}) as { angle?: number; params?: Record<string, string | number | boolean> };
       const angle = finite(o.angle ?? 0) ? (o.angle ?? 0) : 0;
       const c = ctx();
       switch (what) {
         case "item": {
+          if (live().length >= ENTITIES_MOST) return -1;
           const item = ITEMS.find(def);
           if (!contentAllowed(c.state,def,"item") || !item?.droppable) return -1;
           if (item.lies !== undefined) {
@@ -123,10 +133,11 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
         }
         case "vehicle": {
           const v = VEHICLES.find(def);
-          if (!v || !c.state.rules.vehicles || c.world.all(VEHICLE).length + c.world.all(WRECK).length >= VEHICLES_MOST) return -1;
+          if (!v || !c.state.rules.vehicles || live().length >= ENTITIES_MOST || c.world.all(VEHICLE).length + c.world.all(WRECK).length >= VEHICLES_MOST) return -1;
           return spawnVehicle(c, v, x, y, angle).id;
         }
         case "place": {
+          if (live().length >= ENTITIES_MOST) return -1;
           const spawner = SPAWNERS[def as PlacementKind];
           if (!spawner) return -1;
           // (What a placement makes takes the map's ids or the match's: the thing it made is the newest in the store.)
@@ -140,6 +151,7 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
     },
     zone: (op, text) => {
       hs.must("Making a zone");
+      hs.spendNativeWork(8);
       const z = JSON.parse(String(text)) as Partial<ScriptZone>;
       if (typeof z.id !== "string" || !ZONE_ID.test(z.id)) throw new Error(`a zone's id is letters, digits and . : - (48 at most)`);
       const zones = scriptsOf(ctx().state).zones;
