@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a bug, crash, rendering glitch, or desync in Scrim
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please use [GitHub Security Advisories](https://github.com/catinrage/scrim/security/advisories/new) instead of a public issue.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Client / Platform
+      description: Where did the bug occur?
+      options:
+        - Windows Desktop App (Electron / Vulkan)
+        - Linux Desktop App (Electron)
+        - Browser (WebGL2)
+        - Dedicated Server (Windows)
+        - Dedicated Server (Linux)
+        - CLI / Tooling / Tests
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Build version or commit
+      description: Shown in the bottom-left of the main menu (e.g., `0.1.0 (abcd1234, 2026-10-18)`) or `git rev-parse --short HEAD`.
+      placeholder: "0.1.0 (abcd1234, 2026-10-18) / main"
+    validations:
+      required: true
+
+  - type: input
+    id: map_mode
+    attributes:
+      label: Map and mode
+      description: Which map, game mode, and match setup (e.g., solo vs bots, hosted, dedicated server) were you playing?
+      placeholder: "Dust Strike / Strike (5v5 bots, solo)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps to trigger the issue.
+      placeholder: |
+        1. Start a Strike match on Dust Strike
+        2. ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: What did you expect to happen, and what happened instead?
+      placeholder: |
+        **Expected:** ...
+        **Actual:** ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Logs, replay, or screenshots
+      description: Paste console/server logs, GPU/driver info, or drag-and-drop screenshots or a `.replay` file if available.
+      render: text
+    validations:
+      required: false

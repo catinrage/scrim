@@ -1,0 +1,54 @@
+name: Balance feedback
+description: Share gameplay balance feedback on modes, weapons, maps, economy, or bots
+title: "[Balance]: "
+labels: ["balance"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: What area of game balance is this feedback about?
+      options:
+        - Game mode rules & pacing
+        - Weapons & grenades
+        - Equipment, armour & arcana
+        - Economy & buy menu
+        - Map layout, cover & sightlines
+        - Bots & AI difficulty
+        - Vehicles & buildings
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: subject
+    attributes:
+      label: Specific mode, weapon, map, or bot behavior
+      description: Name the exact item, map, mode, or bot setting involved.
+      placeholder: "e.g., Strike on Dust Strike — defender eco / Rifle spread / Hard bots"
+    validations:
+      required: true
+
+  - type: textarea
+    id: current_behavior
+    attributes:
+      label: Current behavior
+      description: What feels too strong, too weak, unfair, or unfun right now, and why?
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested_adjustment
+    attributes:
+      label: Suggested adjustment
+      description: What change would improve gameplay, and what tradeoffs should be watched?
+    validations:
+      required: true
+
+  - type: textarea
+    id: match_context
+    attributes:
+      label: Match context / replay
+      description: Share player count, bot difficulty, solo vs. multiplayer ping, match seed, or attach a replay/screenshot if helpful.
+    validations:
+      required: false

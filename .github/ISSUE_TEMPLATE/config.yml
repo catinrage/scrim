@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/catinrage/scrim/security/advisories/new
+    about: Privately report security vulnerabilities (server auth/DoS/RCE, QuickJS sandbox escapes, Electron IPC/CSP, fog-of-war leaks). Never open a public issue for security bugs.

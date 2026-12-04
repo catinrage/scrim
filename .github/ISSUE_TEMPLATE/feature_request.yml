@@ -1,0 +1,58 @@
+name: Feature request
+description: Propose a new feature, game mode, map, or developer workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of Scrim does this proposal affect?
+      options:
+        - Gameplay / Game modes
+        - Weapons, items & equipment
+        - Maps & world systems
+        - Bots & AI
+        - Rendering, lighting & visuals
+        - Audio & sound design
+        - UI, menus, HUD & settings
+        - Networking & dedicated server
+        - Scripting & modding (QuickJS)
+        - Desktop app & tooling
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What gap, friction, or player/modder need does this address?
+      placeholder: "Currently, when playing/hosting ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this working in Scrim.
+      placeholder: "Add ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Are there other designs, workarounds, or existing match rules/scripts you considered?
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links, mockups, or references that help illustrate the request.
+    validations:
+      required: false

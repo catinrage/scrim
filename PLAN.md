@@ -10,7 +10,7 @@ sunlit desert, a dim arcade, and night fights lit only by lamps and muzzle flash
 
 The name nods to both parents: *Echo* (Sonic Sense's creature, and its sound made visible) and *Strike*.
 
-> **Sonic Sense lives at `/home/catinrage/projects/game/sonic-sense`.** Look at it (run it, read its shaders) for every
+> **Sonic Sense lives at `../sonic-sense`.** Look at it (run it, read its shaders) for every
 > visual decision, and copy its code in rather than rewriting it — §6 maps each file. `CLAUDE.md` has the short version.
 
 This document covers the **first stage only: a sandbox prototype**. It is not a finished game. We want one handsome map,

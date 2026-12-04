@@ -13,8 +13,8 @@
 2. Look at **§9 Status**: the first row that is not ☑ is the next work. Each row names a branch `track/<name>`.
 3. Check what exists: `git worktree list`, `git branch --list 'track/*'`, `git log --oneline main..track/<name>`. A
    branch with commits but not on `main` is work in progress: read its log and diff, finish it, don't start over.
-4. Work in your own worktree (`/home/catinrage/projects/game/.echo-strike-wt/<name>`, node_modules symlinked from the
-   main checkout); never touch the main checkout `/home/catinrage/projects/game/scrim` or other branches.
+4. Work in your own worktree (`<worktrees-dir>/<name>`, node_modules symlinked from the
+   main checkout); never touch the main checkout `<repo-root>` or other branches.
 5. Landing (the lead's job, or yours if you are acting as lead), from the main checkout:
    `bash tools/land-one.sh track/<name>` merges into a scratch copy of `main`, type-checks, runs the full suite and
    prints the tested head; then `bash tools/land-one.sh track/<name> go <head>` fast-forwards `main` to it. Under load,
@@ -224,7 +224,7 @@ revive, team spectating, team pings), and polish.
 
 The owner paused battle royale while three tracks were mid-work. Their worktrees keep everything (commits on their
 branches, and **uncommitted changes in the worktree**, which may not compile yet). Nothing of them is on `main`. To
-continue a track: `cd /home/catinrage/projects/game/.echo-strike-wt/<name>`, read `git log --oneline main..HEAD`,
+continue a track: `cd <worktrees-dir>/<name>`, read `git log --oneline main..HEAD`,
 `git status` and `git diff`, merge `main`, finish what was in progress (below), make it green (`bunx tsc --noEmit`,
 the track's tests, the full suite once), commit in small steps, then report as §0 says. The briefs the agents were given
 are the tracks' rows in §6 plus the rules of §0; reuse them.

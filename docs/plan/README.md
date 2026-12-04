@@ -158,8 +158,7 @@ Edited by the lead only. ◐ in progress · ☐ not started · ☑ done · ⏸ w
    git -C <main checkout> worktree add <worktrees dir>/<name> -b track/<name> main
    ln -s <main checkout>/node_modules <worktrees dir>/<name>/node_modules
    ```
-   On the owner's machine the main checkout is `/home/catinrage/projects/game/scrim` and the worktrees dir is
-   `/home/catinrage/projects/game/.echo-strike-wt`.
+   On the owner's machine the main checkout is `<repo-root>` and the worktrees dir is `<worktrees-dir>`.
 2. **The merge gate lands your work.** A loop merges every `track/*` branch into `main` when the merge is clean and the
    type check and the full suite pass. Commit in small green steps; before you finish, merge `main` into your branch and
    re-run your tests. Branches with another prefix (`spike/`, `review/`, `codex/`) are never merged automatically.

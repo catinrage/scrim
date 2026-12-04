@@ -1,8 +1,16 @@
 {
   "name": "scrim",
   "version": "0.1.0",
-  "author": "",
+  "author": "catinrage",
   "license": "UNLICENSED",
+  "homepage": "https://github.com/catinrage/scrim#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/catinrage/scrim.git"
+  },
+  "bugs": {
+    "url": "https://github.com/catinrage/scrim/issues"
+  },
   "module": "index.ts",
   "type": "module",
   "private": true,

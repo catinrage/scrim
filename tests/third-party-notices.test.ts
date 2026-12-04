@@ -163,10 +163,15 @@ describe("the game's own copyright line (tools/copyright.ts)", () => {
     expect([named.appCopyright, named.win32metadata.CompanyName]).toEqual(["© 2026 Jane Doe", "Jane Doe"]);
   });
 
-  test("package.json grants nothing: its licence is UNLICENSED, and no licence file stands at the root", async () => {
+  test("package.json is UNLICENSED and the root LICENSE reserves all rights to catinrage", async () => {
     const pkg = await readPackage();
     expect(pkg.license).toBe("UNLICENSED");
-    expect(readdirSync(ROOT).filter((f) => /^(licen[cs]e|copying|unlicense)(\.|$)/i.test(f))).toEqual([]);
+    expect(copyrightLine(pkg.author)).toBe("© 2026 catinrage");
+    expect(readdirSync(ROOT).filter((f) => /^(licen[cs]e|copying|unlicense)(\.|$)/i.test(f))).toEqual(["LICENSE"]);
+    const license = readFileSync(join(ROOT, "LICENSE"), "utf8");
+    expect(license).toContain("Copyright (c) 2026 catinrage");
+    expect(license).toContain("All Rights Reserved");
+    for (const oss of ["MIT License", "Apache License", "GNU General Public License"]) expect(license).not.toContain(oss);
   });
 
   test("the notices' header holds the mark the line is written at, once — and no line of its own", () => {

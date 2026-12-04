@@ -1,0 +1,70 @@
+Scrim Source-Available License (All Rights Reserved)
+
+Copyright (c) 2026 catinrage. All Rights Reserved.
+
+This repository makes the source code and assets of Scrim publicly visible for
+personal evaluation and community contributions. Scrim is source-available
+software, not open-source software. Except for the limited permissions expressly
+granted below, catinrage retains sole ownership and all copyright, trademark,
+and other intellectual property rights in and to Scrim, its source code, assets,
+documentation, and compiled builds.
+
+1. Limited Permissions Granted
+
+Subject to your compliance with this License, catinrage grants you a limited,
+non-exclusive, non-transferable, revocable license to:
+
+  a) Personal, Non-Commercial Local Use: view, clone, compile, and run Scrim
+     locally on your own devices solely for personal play, study, testing, and
+     evaluation.
+
+  b) Contributions: fork this repository on GitHub and modify the code solely
+     for the purpose of preparing and submitting Pull Requests, bug reports, or
+     patches back to the official repository at
+     https://github.com/catinrage/scrim. Contributions submitted to the official
+     repository are subject to the Contributor License Grant in CONTRIBUTING.md.
+
+2. Reserved Rights (Prohibited Without Prior Written Permission)
+
+Unless you have received prior written permission from catinrage, you may NOT:
+
+  a) Redistribute, publish, mirror, or otherwise make available the source code,
+     assets, or compiled binaries of Scrim, whether modified or unmodified, in
+     whole or in part — including hosting public web builds, repackaging, or
+     uploading to storefronts, download sites, or package registries.
+
+  b) Use Scrim, its source code, assets, or compiled binaries for any commercial
+     purpose, including sale, sublicensing, paid hosting, advertising, or
+     monetization.
+
+  c) Rebrand Scrim, remove or obscure any copyright, license, or attribution
+     notices, or claim authorship or ownership of Scrim or any derivative work.
+
+  d) Maintain or distribute a public standalone fork, clone, or derivative game
+     outside the limited contribution permission in Section 1(b).
+
+3. Third-Party Components
+
+Scrim incorporates third-party libraries, fonts, and runtimes listed in
+THIRD-PARTY-NOTICES.md. Those third-party components remain governed by their
+own respective licenses, and nothing in this License restricts your rights under
+those third-party licenses.
+
+4. Termination
+
+The limited permissions granted under this License terminate automatically if
+you breach any of its terms.
+
+5. Disclaimer of Warranty and Limitation of Liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+6. Licensing Inquiries
+
+For commercial licensing, redistribution, or other permission requests, please
+contact catinrage via GitHub at https://github.com/catinrage/scrim.

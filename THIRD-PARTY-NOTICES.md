@@ -184,6 +184,36 @@ a tube…) were generated for the game with ElevenLabs Sound Effects on the owne
 the output is the owner's. They carry no third party's notice; they are named here so a reader knows where they came
 from (`tools/reload-sfx/` in the source).
 
+## Item sounds
+
+Eighteen bundled item foley and equipment sounds (`assets/sounds/items/*.mp3`: pickups, drops, handcuffs, noise maker
+and pressure-mine warning) were generated for the game with ElevenLabs Sound Effects (`eleven_text_to_sound_v2`) on the
+owner's own account; under ElevenLabs' terms the output is the owner's. Provenance, prompts and mastering details are
+recorded in `assets/sounds/items/README.md` and `assets/sounds/items/elevenlabs.json`. They carry no third party's
+notice, are bundled locally and require no ElevenLabs service at play time.
+
+## Round announcements
+
+Fifteen bundled tactical-radio announcer clips (`assets/sounds/announcer/*.mp3`: team victory lines, draws, Nightfall
+survival/infection and Heist endings, plus the mixed creature accent in `everyone-infected.mp3`) were generated on the
+owner's own ElevenLabs account (Clive — Determined Hero, `eleven_v4`; Sound Effects `eleven_text_to_sound_v2`); under
+ElevenLabs' terms the output is the owner's. Provenance, voice settings and radio mastering are recorded in
+`assets/sounds/announcer/README.md`, `assets/sounds/announcer/scenarios.json` and `assets/sounds/announcer/radio.json`.
+They carry no third party's notice, are bundled locally and require no ElevenLabs service at play time.
+
+## Deadwatch audio
+
+Deadwatch's nine announcement and interface/creature clips (`assets/sounds/deadwatch/*.mp3`) were generated on the
+owner's connected ElevenLabs account (Clive — Determined Hero, ElevenLabs v4; Sound Effects v2); under ElevenLabs'
+terms the output is the owner's. Generation provenance, prompts and the tactical radio filter are recorded in
+`assets/sounds/deadwatch/manifest.json`; clean source clips are retained beside it. They carry no third party's notice,
+are bundled locally and require no ElevenLabs service at play time.
+
+## Menu music
+
+The main menu soundtrack (`assets/sounds/theme.mp3`, *Silent Breach*) is bundled locally with the game for offline
+playback (`src/ui/kit/theme.ts`) and carries no third party's notice.
+
 ## quickjs-emscripten-core
 
 Scripts (the game's mods: `src/script/`) run in QuickJS compiled to WebAssembly — on a server, and in the page where
@@ -317,5 +347,3 @@ picohttpparser, zstd, simdutf, tinycc, uSockets, a fork of uWebSockets, zlib-ng,
 Windows), libdeflate, libjpeg-turbo, libspng, libwebp, highway and uucode, each under its own licence, and embeds a
 set of MIT-licensed packages that stand in for Node's modules. The whole list, with every library's licence, is Bun's
 `LICENSE.md`: <https://github.com/oven-sh/bun/blob/bun-v1.4.2/LICENSE.md>. The web build carries none of it.
-
-Deadwatch's nine announcement and interface/creature clips were generated on the owner's connected ElevenLabs account (Clive — Determined Hero, ElevenLabs v4; Sound Effects v2). Generation provenance, prompts and the tactical radio filter are recorded in `assets/sounds/deadwatch/manifest.json`; clean source clips are retained beside it. They are bundled locally and require no ElevenLabs service at play time.
