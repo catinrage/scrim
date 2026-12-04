@@ -49,6 +49,8 @@ export function scriptIdOf(file: string): string {
   );
 }
 
+const readHostContentState = (host: ScriptHost) => host.contentState();
+
 export class ScriptHost {
   readonly book: ScriptBook;
   private readonly saved: SavedStores;
@@ -78,6 +80,11 @@ export class ScriptHost {
   /** The scripts it hosts, in their order. */
   get sources(): readonly ScriptSource[] {
     return this.list;
+  }
+
+  /** State currently attached to this host, used weakly by script-content eviction. */
+  contentState(): Sim["state"] | null {
+    return this.sim?.state ?? null;
   }
 
   private check(s: ScriptSource): void {
@@ -173,7 +180,7 @@ export class ScriptHost {
    */
   attachSet(sim: Sim, set: readonly Prepared[], direct: boolean): void {
     this.sim = sim;
-    registerContentHost(this, () => this.sim?.state ?? null);
+    registerContentHost(this, readHostContentState);
     this.book.clear();
     this.live = [];
     for (const p of set) this.attachOne(sim, p, direct);

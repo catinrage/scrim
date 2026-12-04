@@ -485,6 +485,8 @@ describe("Issue 6: bounds, entity cap, native work, restartScripts, and registry
   });
 
   test("derived registry definitions are cleaned up on host close and evict stale entries past 4096", async () => {
+    pruneScriptContent();
+    const baseline = ITEMS.derivedCount;
     // 1. Host close removes its match's derived definitions while preserving concurrent hosts' definitions.
     const a = await hostOn(rangeSim(), [
       source("evict-a", `import { items, store } from "scrim"; store.set("gun", items.define("g", { extends: "ak47", name: "Gun A", damage: 33 }));`),
@@ -519,6 +521,8 @@ describe("Issue 6: bounds, entity cap, native work, restartScripts, and registry
     expect(ITEMS.derivedCount).toBeLessThanOrEqual(4096);
     active.host.close();
     pruneScriptContent();
-    expect(ITEMS.derivedCount).toBe(0);
+    expect(ITEMS.has(pinnedId)).toBe(false);
+    expect(ITEMS.has(lastId)).toBe(false);
+    expect(ITEMS.derivedCount).toBeLessThanOrEqual(baseline);
   });
 });

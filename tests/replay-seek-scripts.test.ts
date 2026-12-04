@@ -74,16 +74,21 @@ describe("ReplayRun with scripts", () => {
 
   async function checkHostedSeek(name: string, recipe: ReplayRecipe, steps: number, jumps: readonly number[], onStep?: (sim: import("../src/sim/sim").Sim, step: number) => void): Promise<void> {
     const h = await hostedMatch(recipe, customGameScripts(name));
-    const recorder = new ReplayRecorder(h.sim, recipe);
+    let replay: Replay;
     const hashes = [h.sim.stateHash()];
-    const empty: CommandSet = new Map();
-    for (let s = 1; s <= steps; s++) {
-      onStep?.(h.sim, s);
-      h.sim.step(empty);
-      recorder.record(empty);
-      hashes.push(h.sim.stateHash());
+    try {
+      const recorder = new ReplayRecorder(h.sim, recipe);
+      const empty: CommandSet = new Map();
+      for (let s = 1; s <= steps; s++) {
+        onStep?.(h.sim, s);
+        h.sim.step(empty);
+        recorder.record(empty);
+        hashes.push(h.sim.stateHash());
+      }
+      replay = parseReplay(encodeReplay(recorder.replay()));
+    } finally {
+      h.host.close();
     }
-    const replay: Replay = parseReplay(encodeReplay(recorder.replay()));
     const resolve = await ScriptHost.resolver(replay.scripts!);
     const { sim } = replayMatch(replay, mapById, resolve);
     const run = new ReplayRun(replay, sim, { every: 64 }, resolve);

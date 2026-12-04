@@ -9,7 +9,12 @@ type Data = Record<string,unknown>;
 type Mutable<T> = T extends object ? { -readonly [K in keyof T]: Mutable<T[K]> } : T;
 const installed = new Map<string,string>();
 const validated = new WeakMap<object,{script:string;signature:string;entry:ContentEntry}>();
-const activeHosts = new Map<object, () => ContentState | null>();
+interface HostPin {
+  readonly ref: WeakRef<object>;
+  readonly read: (owner: object) => ContentState | null;
+}
+const activeHosts = new Set<HostPin>();
+const hostPins = new WeakMap<object, HostPin>();
 const DERIVED_EVICT_TARGET = 3072;
 const record=(v:unknown):v is Data=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const idPattern=/^[a-z][a-z0-9._-]{0,31}$/;
@@ -55,8 +60,13 @@ function itemDefinition(e:ContentEntry):ItemDef{
 }
 function activeContentIds(extra?: ContentState): Set<string> {
   const keep = new Set<string>();
-  for (const read of activeHosts.values()) {
-    const st = read();
+  for (const pin of [...activeHosts]) {
+    const owner = pin.ref.deref();
+    if (!owner) {
+      activeHosts.delete(pin);
+      continue;
+    }
+    const st = pin.read(owner);
     if (st) for (const e of contentEntries(st)) keep.add(e.id);
   }
   if (extra) for (const e of contentEntries(extra)) keep.add(e.id);
@@ -72,14 +82,22 @@ export function pruneScriptContent(keep: ReadonlySet<string> = activeContentIds(
   return removed;
 }
 
-/** Pin a live match/host's declared script content so eviction never drops active definitions. */
-export function registerContentHost(owner: object, read: () => ContentState | null): void {
-  activeHosts.set(owner, read);
+/** Pin a live match/host's declared script content so eviction never drops active definitions (weakly held to avoid leaks). */
+export function registerContentHost<T extends object>(owner: T, read: (owner: T) => ContentState | null): void {
+  const existing = hostPins.get(owner);
+  if (existing) activeHosts.delete(existing);
+  const pin: HostPin = { ref: new WeakRef(owner), read: read as (owner: object) => ContentState | null };
+  hostPins.set(owner, pin);
+  activeHosts.add(pin);
 }
 
 /** Release a match/host when it ends or closes, removing derived definitions no other active match still declares. */
 export function releaseContentHost(owner: object, ended?: ContentState | null): number {
-  activeHosts.delete(owner);
+  const existing = hostPins.get(owner);
+  if (existing) {
+    activeHosts.delete(existing);
+    hostPins.delete(owner);
+  }
   const keep = activeContentIds();
   if (!ended) return pruneScriptContent(keep, DERIVED_EVICT_TARGET);
   let removed = 0;
