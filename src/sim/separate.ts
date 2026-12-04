@@ -28,12 +28,14 @@
  */
 import * as smath from "../core/smath";
 import { roomFor } from "./bot-nav";
-import type { CircleObstacle } from "./collision";
-import { moveCircle } from "./collision";
+import { moveCircle, NO_BOXES, type BoxObstacle, type CircleObstacle } from "./collision";
 import type { SimContext } from "./context";
 import type { Soldier } from "./state";
-import { spacing } from "./teams/actors";
+import { crowdOf, spacing } from "./teams/actors";
 import type { KnownSoldier } from "./known";
+import { solidBoxesNear } from "./world/blockers";
+import { LAYER } from "./world/entity";
+import type { Obb } from "./world/obb";
 
 export const SEPARATE = {
   /** Most one soldier is moved apart from another in a tick (m): 2.56 m/s, two on one spot (0.8 m) in ten or so ticks. */
@@ -60,18 +62,36 @@ export function bodyRadius(s: Body, o: Body): number {
 /** What a separating soldier must not be pushed into besides walls: the props and dummies round it (no soldiers). */
 export type FixedBodies = (s: Soldier) => readonly CircleObstacle[];
 
+/** Reused query buffers for `separateSoldiers` and its solid-box lookup (no per-tick allocations). */
+const sepNear: number[] = [];
+const sepBoxes: BoxObstacle[] = [];
+const boxPool: Obb[] = [];
+/** How far round a separating soldier solid boxes (vehicles, buildings, enemy Team Gates) are queried (m). */
+const BOX_REACH = 2;
+
 /** Ease every overlapping pair of living soldiers apart a little (the rule on). */
 export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
   if (!ctx.state.rules.solidSoldiers) return;
   const list = ctx.state.soldiers;
+  let maxCrowd = 0;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i]!;
+    if (s.alive && !s.hidden) {
+      const c = crowdOf(s);
+      if (c > maxCrowd) maxCrowd = c;
+    }
+  }
+  if (maxCrowd <= 0) return;
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
     // Those riding inside a hull (Phase 8) are out of everyone's way.
     if (!a.alive || a.hidden) continue;
-    for (let j = i + 1; j < list.length; j++) {
-      const b = list[j]!;
+    const reach = crowdOf(a) + maxCrowd + SEPARATE.step * 4;
+    for (const id of ctx.world.near(a.x, a.y, reach, LAYER.Body, sepNear)) {
+      if (id <= a.id) continue;
+      const b = ctx.world.soldier(id);
       // (Two of one crew out in the open — a quad's rider and pillion — sit where their seats put them.)
-      if (!b.alive || b.hidden || (a.seat >= 0 && a.seat === b.seat)) continue;
+      if (!b || !b.alive || b.hidden || (a.seat >= 0 && a.seat === b.seat)) continue;
       const min = spacing(a, b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;
@@ -80,19 +100,25 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
       if (d >= min - SEPARATE.slack) continue;
       const [ux, uy] = d > SEPARATE.slack ? [dx / d, dy / d] : apart(ctx, a, b, min);
       const need = min - d;
-      // Half each, at most a step; what one could not take (a wall behind it), the other takes.
+      // Half each, at most a step; what one could not take (a wall or solid box behind it), the other takes.
       const gone = push(ctx, fixed, b, ux, uy, Math.min(need / 2, SEPARATE.step));
       push(ctx, fixed, a, -ux, -uy, Math.min(need - gone, SEPARATE.step));
     }
   }
 }
 
-/** Move `s` up to `dist` along (ux, uy), sliding along walls, props and dummies; how far it got along that way. */
+/** Solid boxes near `s` that separation must never push it into (vehicles, wrecks, buildings, enemy Team Gates). */
+function boxesNear(ctx: SimContext, s: Soldier): readonly BoxObstacle[] {
+  if (!ctx.world.hasBlockers()) return NO_BOXES;
+  return solidBoxesNear(ctx, s.x, s.y, BOX_REACH, boxPool, sepBoxes, s.perch, s);
+}
+
+/** Move `s` up to `dist` along (ux, uy), sliding along walls, props, dummies and solid boxes; how far it got along that way. */
 function push(ctx: SimContext, fixed: FixedBodies, s: Soldier, ux: number, uy: number, dist: number): number {
   if (dist <= 0) return 0;
   const map = ctx.map;
   const obstacles = map.obstacles.length > 0 ? [...fixed(s), ...map.obstacles] : fixed(s);
-  const r = moveCircle(map, obstacles, s.x, s.y, s.radius, ux * dist, uy * dist);
+  const r = moveCircle(map, obstacles, s.x, s.y, s.radius, ux * dist, uy * dist, boxesNear(ctx, s));
   const along = (r.x - s.x) * ux + (r.y - s.y) * uy;
   s.x = r.x;
   s.y = r.y;

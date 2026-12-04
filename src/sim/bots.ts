@@ -48,7 +48,7 @@
 import { angleDiff, wrapAngle, type Vec2 } from "../core/math";
 import * as smath from "../core/smath";
 import { blindAimError, isBlinded, panic, recover, turnScale } from "./bot-blind";
-import { navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
+import { beginNavTick, endNavTick, navigate, patrolPoints, setGoal, NAV, type Steer } from "./bot-nav";
 import { unstick } from "./bot-traffic";
 import { straightWay, wayRound } from "./bot-close-in";
 import { steerClear } from "./bot-hazards";
@@ -171,7 +171,11 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
   // One look for all of them (sim/perception/look.ts): nobody moves while the bots think, so each one's eyes are made
   // once and the line between two of them is traced once, whichever asks.
   openLook(ctx);
+  beginNavTick(ctx);
   try {
+    if (ctx.state.soldiers.length > NAV.budgetRoster) {
+      for (const s of ctx.state.soldiers) ctx.world.touch(s);
+    }
     for (const s of ctx.state.soldiers) {
       if (!s.bot || !s.alive || given.has(s.id)) continue;
       // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
@@ -179,6 +183,7 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
       else if (s.flashlight !== botLampsOn(ctx)) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(ctx, s) });
     }
   } finally {
+    endNavTick();
     closeLook(ctx);
   }
   return out;
@@ -602,7 +607,7 @@ function pickPatrolPoint(ctx: SimContext, s: Soldier, b: BotBrain): void {
   setGoal(b, s.x, s.y);
 }
 
-const walk = (s: Soldier, nav: Steer): Intent => calm(s, smath.atan2(nav.my, nav.mx), { x: nav.mx, y: nav.my });
+const walk = (s: Soldier, nav: Steer): Intent => calm(s, nav.mx === 0 && nav.my === 0 ? s.aim : smath.atan2(nav.my, nav.mx), { x: nav.mx, y: nav.my });
 
 const calm = (s: Soldier, aim: number, move: Vec2, aimDist = 4): Intent => ({ move, aim, aimDist, fire: false, exact: s.aim, tolerance: 0, buttons: 0 });
 

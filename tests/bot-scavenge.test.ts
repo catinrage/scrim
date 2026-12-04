@@ -1,6 +1,7 @@
 /** Real bot movement and E swaps: useful loaded weapons, with danger interrupting the search. */
 import { describe, expect, test } from "bun:test";
 import { scavengeStep, upgrades } from "../src/sim/bot-scavenge";
+import { pathfindCount } from "../src/sim/pathfinding";
 import { PICKUP } from "../src/sim/drops";
 import { newItem } from "../src/sim/items/inventory";
 import { see } from "../src/sim/bot-memory";
@@ -24,6 +25,27 @@ describe("bots upgrade loose weapons", () => {
     expect(bot.items.some((i) => i.def === "ak47")).toBe(true);
     expect(bot.items.some((i) => i.def === "mp9")).toBe(false);
     expect(sim.state.entities.some((e) => e.kind === "pickup" && (e as typeof drop).item.def === "mp9")).toBe(true);
+  });
+  test("scavenging across multiple ticks reuses its planned path and preserves stuckCount instead of replanning at 64 Hz", () => {
+    const { sim, bot, drop } = scene();
+    drop.x = 26.5;
+    drop.y = 4.5;
+    sim.world.moved(drop);
+    const before = pathfindCount();
+    runTicks(sim, 1);
+    const afterFirst = pathfindCount();
+    expect(afterFirst - before).toBe(1);
+    const firstPath = bot.bot!.path;
+    expect(firstPath.length).toBeGreaterThan(0);
+    bot.bot!.stuckCount = 1;
+    for (let t = 0; t < 20; t++) {
+      runTicks(sim, 1);
+      expect(bot.bot!.path).toBe(firstPath);
+      expect(bot.bot!.stuckCount).toBe(1);
+    }
+    expect(pathfindCount()).toBe(afterFirst);
+    runTicks(sim, 64 * 3);
+    expect(bot.items.some((i) => i.def === "ak47")).toBe(true);
   });
   test("empty and nearly empty upgrades are left alone", () => {
     for (const rounds of [0, 1, 7]) {

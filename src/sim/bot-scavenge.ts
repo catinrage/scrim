@@ -72,7 +72,7 @@ export function scavengeStep(ctx: SimContext, s: Soldier, b: BotBrain, target: S
   }
   if (!best) return null;
   const ready = nearest <= PICKUP_RADIUS && interactable(ctx, s)?.id === best.id;
-  setGoal(b, best.x, best.y);
+  if (b.goalX < 0 || smath.hypot(b.goalX - best.x, b.goalY - best.y) > 0.5) setGoal(b, best.x, best.y);
   const steer = ready ? { mx: 0, my: 0, failed: false } : navigate(ctx, s, b, best.x, best.y);
   if (steer.failed) return null;
   const aim = smath.atan2(best.y - s.y, best.x - s.x);

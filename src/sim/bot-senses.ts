@@ -44,13 +44,22 @@ import { hears, SOUNDS, type Sound, type SoundDef } from "./perception/hearing";
 import { eyeOf, type Eye } from "./perception/look";
 import { makesOut, seesThrough, sightClear } from "./perception/sight";
 import { BLIND_LIMIT, VIEW } from "./perception/view";
-import type { BotBrain, Soldier } from "./state";
+import type { BotBrain, SimState, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { apparent, spotX, spotY } from "./portals/sight";
 import { links } from "./portals/transit";
 import { guarded } from "./spawn-guard";
 import { simNoise } from "./weather";
 import { soundKind, soundRow, stepRow } from "./sounds";
+import { visible } from "./hooks/control-visibility";
+import { LAYER } from "./world/entity";
+
+/** Above this roster size, perception and hearing query the spatial hash instead of scanning `state.soldiers`. */
+const SPATIAL_MIN = 12;
+const sightNear: number[] = [];
+const hearNear: number[] = [];
+
+const soldierOf = (ctx: SimContext, id: number): Soldier | undefined => ctx.world.soldier(id) ?? ctx.state.soldiers.find((o) => o.id === id);
 
 // A soldier's screen is the perception service's (sim/perception/view.ts): the names it has always had here.
 export { botView, inBotView, type BotView } from "./perception/view";
@@ -85,29 +94,57 @@ export const SENSES = {
  * eyes, smoke and heat: sim/perception/sight.ts); whom it looks at is the bot's — its field of view, the spawn
  * guard, the nearest first.
  */
+/** Score candidate `o` as a visible enemy of `s` (lower is better; Infinity: not visible or worse than `bestScore`). */
+function enemyScore(ctx: SimContext, st: SimState, s: Soldier, eye: Eye, o: Soldier, current: number, bestScore: number, hookOn: boolean): number {
+  // One under spawn protection or hidden inside a hull is no target: no shot is wasted on it.
+  if (!o.alive || o.hidden || guarded(o) || !hostile(st, s, o)) return Infinity;
+  const baseMakesOut = makesOut(st.rules, eye, s, o);
+  if (!baseMakesOut && !hookOn) return Infinity;
+  const dx = o.x - s.x;
+  const dy = o.y - s.y;
+  const d = smath.hypot(dx, dy);
+  if (d > SENSES.sightRange) return Infinity;
+  const score = o.id === current ? d - 5 : d;
+  if (score >= bestScore) return Infinity;
+  if (st.rules.fogOfWar && o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) return Infinity;
+  // With fog on, cover and smoke obscure the target; with it off, the picture is unobscured. Physical firing
+  // lines are judged separately (bot-stance.ts). The costly part comes last — once a pair a look.
+  const base = baseMakesOut && sightClear(ctx, eye, s, o);
+  if (hookOn ? !visible(ctx, s.id, o.id, base) : !base) return Infinity;
+  return score;
+}
+
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   // Its eyes this look: a whiteout shrinks its screen, down to nothing at the blind limit.
   const eye = eyeOf(ctx, s);
   if (eye.scale <= 0) return null;
   const st = ctx.state;
   const current = s.bot && s.bot.mode === "engage" ? s.bot.targetId : -1;
+  const hookOn = ctx.hooks.visibilityCheck.size > 0;
   let best: Soldier | null = null;
   let bestScore = Infinity;
-  for (const o of st.soldiers) {
-    // One under spawn protection is no target (sim/spawn-guard.ts): no shot is wasted on it.
-    if (!o.alive || guarded(o) || !hostile(st, s, o) || !makesOut(st.rules, eye, s, o)) continue;
-    const dx = o.x - s.x;
-    const dy = o.y - s.y;
-    const d = smath.hypot(dx, dy);
-    if (d > SENSES.sightRange) continue;
-    const score = o.id === current ? d - 5 : d;
-    if (score >= bestScore) continue;
-    if (st.rules.fogOfWar && o.id !== current && d > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
-    // With fog on, cover and smoke obscure the target; with it off, the picture is unobscured. Physical firing
-    // lines are judged separately (bot-stance.ts). The costly part comes last — once a pair a look.
-    if (!sightClear(ctx, eye, s, o)) continue;
-    best = o;
-    bestScore = score;
+  if (st.soldiers.length <= SPATIAL_MIN) {
+    for (let i = 0; i < st.soldiers.length; i++) {
+      const o = st.soldiers[i]!;
+      const score = enemyScore(ctx, st, s, eye, o, current, bestScore, hookOn);
+      if (score < bestScore) {
+        best = o;
+        bestScore = score;
+      }
+    }
+  } else {
+    const screenR = smath.hypot(eye.reachX, eye.reachY);
+    const useEye = !hookOn && screenR < SENSES.sightRange;
+    const ids = ctx.world.near(useEye ? eye.x : s.x, useEye ? eye.y : s.y, useEye ? screenR : SENSES.sightRange, LAYER.Body, sightNear);
+    for (let i = 0; i < ids.length; i++) {
+      const o = ctx.world.soldier(ids[i]!);
+      if (!o) continue;
+      const score = enemyScore(ctx, st, s, eye, o, current, bestScore, hookOn);
+      if (score < bestScore) {
+        best = o;
+        bestScore = score;
+      }
+    }
   }
   // Nobody in plain sight: maybe someone through a linked pair of portals (sim/portals/sight.ts).
   if (best || links(ctx.world).length === 0) return best;
@@ -131,7 +168,7 @@ function throughPortals(ctx: SimContext, s: Soldier, eye: Eye, current: number):
   let bx = 0;
   let by = 0;
   for (const o of st.soldiers) {
-    if (!o.alive || guarded(o) || !hostile(st, s, o)) continue;
+    if (!o.alive || o.hidden || guarded(o) || !hostile(st, s, o)) continue;
     const l = seesThrough(ctx, eye, s, o);
     if (!l) continue;
     const dx = spotX(l.from) - s.x;
@@ -139,7 +176,7 @@ function throughPortals(ctx: SimContext, s: Soldier, eye: Eye, current: number):
     if (st.rules.fogOfWar && o.id !== current && smath.hypot(dx, dy) > SENSES.nearSense * eye.scale && Math.abs(angleDiff(s.aim, smath.atan2(dy, dx))) > SENSES.fovHalf) continue;
     apparent(l, o.x, o.y, seen);
     const d = smath.hypot(seen.x - s.x, seen.y - s.y);
-    if (d >= bestD) continue;
+    if (d >= bestD || !visible(ctx, s.id, o.id, true)) continue;
     best = o;
     bestD = d;
     bx = seen.x;
@@ -235,10 +272,16 @@ export function silencedShot(e: Pick<SimEventMap["shot"], "weapon" | "mode">): b
 
 /** A bot remembers where the flash that blinded it went off (it turns and backs away from it). */
 function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
-  const b = ctx.state.soldiers.find((o) => o.id === e.soldierId)?.bot;
+  const b = soldierOf(ctx, e.soldierId)?.bot;
   if (!b) return;
   b.flashX = e.fromX;
   b.flashY = e.fromY;
+}
+
+/** Feed `sound` to one listening bot `b` if it is hostile to `src` and hears it. */
+function hearCandidate(ctx: SimContext, st: SimState, src: Soldier | undefined, b: Soldier, x: number, y: number, sound: Sound, kind: HeardKind): void {
+  if (!b.bot || !b.alive || (src !== undefined && !hostile(st, b, src))) return;
+  if (hears(ctx, b, sound, difficultyOf(st.rules, b).hearing) > 0) heardBy(ctx, b, x, y, smath.hypot(b.x - x, b.y - y), kind);
 }
 
 /**
@@ -251,19 +294,31 @@ function flashed(ctx: SimContext, e: SimEventMap["blind"]): void {
  */
 function noise(ctx: SimContext, sourceId: number, x: number, y: number, of: SoundDef | number, kind: HeardKind, anyone = false): void {
   const st = ctx.state;
-  const src = st.soldiers.find((o) => o.id === sourceId);
+  const src = sourceId >= 0 ? soldierOf(ctx, sourceId) : undefined;
   if (!src && !(anyone && sourceId < 0)) return;
   const sound: Sound = typeof of === "number" ? { x, y, reach: of } : { x, y, reach: of.reach, masked: of.masked, loud: of.loud };
-  for (const b of st.soldiers) {
-    if (!b.bot || !b.alive || (src !== undefined && !hostile(st, b, src))) continue;
-    if (hears(ctx, b, sound, difficultyOf(st.rules, b).hearing) > 0) heardBy(ctx, b, x, y, smath.hypot(b.x - x, b.y - y), kind);
+  const baseReach = sound.reach * (sound.masked ? st.rules.stepHearing : 1);
+  if (!(baseReach > 0)) return;
+  const list = st.soldiers;
+  if (list.length <= SPATIAL_MIN) {
+    for (const b of list) hearCandidate(ctx, st, src, b, x, y, sound, kind);
+    return;
+  }
+  let maxKeen = difficultyOf(st.rules, { team: -1 }).hearing;
+  for (let t = 0; t < st.teams.length; t++) maxKeen = Math.max(maxKeen, difficultyOf(st.rules, { team: t }).hearing);
+  const maxReach = baseReach * maxKeen;
+  if (!(maxReach > 0)) return;
+  const ids = ctx.world.near(x, y, maxReach, LAYER.Body, hearNear);
+  for (let i = 0; i < ids.length; i++) {
+    const b = ctx.world.soldier(ids[i]!);
+    if (b) hearCandidate(ctx, st, src, b, x, y, sound, kind);
   }
 }
 
 /** Bots hostile to soldier `sourceId` within `range` of it hear its blade scream (0: nothing to hear). */
 function screams(ctx: SimContext, sourceId: number, range: number): void {
   if (range <= 0) return;
-  const src = ctx.state.soldiers.find((o) => o.id === sourceId);
+  const src = soldierOf(ctx, sourceId);
   if (src) noise(ctx, sourceId, src.x, src.y, range, "melee");
 }
 
@@ -277,9 +332,9 @@ function screams(ctx: SimContext, sourceId: number, range: number): void {
 function struck(ctx: SimContext, e: SimEventMap["hit"]): void {
   if (e.targetKind !== "soldier") return;
   const st = ctx.state;
-  const b = st.soldiers.find((o) => o.id === e.targetId);
+  const b = soldierOf(ctx, e.targetId);
   if (!b?.bot || !b.alive) return;
-  const attacker = st.soldiers.find((o) => o.id === e.attackerId);
+  const attacker = soldierOf(ctx, e.attackerId);
   if (!attacker || !hostile(st, b, attacker)) return;
   const heard = b.bot.memory.heard;
   if (heard !== null && heard.kind !== "hit" && st.time - heard.at <= SENSES.heardFresh) return;

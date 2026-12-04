@@ -25,6 +25,7 @@ import type { StatusDef } from "./damage/types";
 import type { BotBrain, Soldier } from "./state";
 import { friendly, hostile } from "./teams/teams";
 import type { Known } from "./known";
+import { LAYER } from "./world/entity";
 
 export const HAZARD = {
   /** How far ahead of its move a bot looks for one (m). */
@@ -41,6 +42,7 @@ export const HAZARD = {
 
 const ext: SmokeExtent = { radius: 0, density: 0 };
 const side = { id: -1, team: -1 };
+const nearIds: number[] = [];
 
 /** A status that harms its bearer: it deals damage (fire, gas), holds it or slows it (frost's chill). */
 export const harmful = (status: StatusDef): boolean => status.damage !== undefined || status.holds === true || (status.mods?.speed ?? 1) < 1;
@@ -70,7 +72,11 @@ function anyHazard(ctx: SimContext): boolean {
 
 /** The area hurting `s` that holds (x, y) — its flood, within its radius now and `margin` — or null. */
 export function hazardAt(ctx: SimContext, s: Soldier, x: number, y: number, margin: number = HAZARD.margin): AreaEntity | null {
-  for (const a of ctx.world.all(AREA)) {
+  if (ctx.world.all(AREA).length === 0) return null;
+  for (const id of ctx.world.near(x, y, margin, LAYER.Area, nearIds)) {
+    const e = ctx.world.get(id);
+    if (e?.kind !== AREA.id) continue;
+    const a = e as AreaEntity;
     if (a.strength < HAZARD.least || !hurts(ctx, a, s)) continue;
     areaExtent(a, ext);
     if (ext.radius <= 0 || ext.density < HAZARD.least) continue;
@@ -88,7 +94,7 @@ const open = (ctx: SimContext, x: number, y: number): boolean => ctx.map.isWalka
  * path through one is planned again (the brain's path dropped: sim/bot-nav.ts plans round it).
  */
 export function steerClear(ctx: SimContext, s: Soldier, b: BotBrain, move: Vec2): Vec2 {
-  if (!anyHazard(ctx)) return move;
+  if (ctx.world.all(AREA).length === 0) return move;
   const here = hazardAt(ctx, s, s.x, s.y, 0.1);
   if (here) {
     b.path = [];

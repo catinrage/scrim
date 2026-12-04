@@ -31,16 +31,19 @@
  * one of them has the other on screen and its team does not see it already
  * (the whole look is one of the service's: sim/perception/look.ts).
  */
+import * as smath from "../core/smath";
 import { links } from "./portals/transit";
 import type { SimContext } from "./context";
-import { stepLight } from "./dark-sight";
+import { DARK_SIGHT, stepLight } from "./dark-sight";
 import { stepVeils } from "./veil";
 import { offRadar, stepCloaks } from "./armour/conceal";
+import { visible } from "./hooks/control-visibility";
 import { closeLook, eyeOf, openLook, type Eye } from "./perception/look";
 import { makesOut, seesThrough, sightClear } from "./perception/sight";
 import type { Sighting, SimState, Soldier } from "./state";
 import { hostile, REL, sharesSight, teamRelation } from "./teams/teams";
 import type { KnownSoldier } from "./known";
+import { LAYER } from "./world/entity";
 
 // `a` has `b` in view (its screen, the weather, the dark; the line is the caller's): the perception service's.
 export { inView } from "./perception/sight";
@@ -86,38 +89,69 @@ export function stepTeamSight(ctx: SimContext): void {
 
 /** Each living soldier's eyes this look, in roster order (reused; null: not asked yet). */
 const eyes: (Eye | null)[] = [];
+/** Above this roster size, team sight queries the spatial hash instead of an O(N²) pairwise scan. */
+const SPATIAL_MIN = 12;
+const sightNear: number[] = [];
 
 function look(ctx: SimContext): void {
   const st = ctx.state;
   const now = st.time;
+  const list = st.soldiers;
+  const rules = st.rules;
   // Who shows in the dark this tick (nothing to judge unless the night is dark): sim/dark-sight.ts.
   stepLight(ctx);
   // Whose veil gathers or breaks, by the light just judged (sim/veil.ts): the sight below obeys it. And whose body
   // armour hides it now (sim/armour/conceal.ts): its cloak, as a veil's reach.
   stepVeils(ctx);
   stepCloaks(ctx);
-  forgetStale(st);
-  const list = st.soldiers;
-  const rules = st.rules;
-  eyes.length = 0;
-  for (let i = 0; i < list.length; i++) eyes.push(null);
-  for (let i = 0; i < list.length; i++) {
-    const a = list[i]!;
-    if (!a.alive) continue;
-    for (let j = i + 1; j < list.length; j++) {
-      const b = list[j]!;
-      if (!b.alive) continue;
-      // Each side looks for its enemies, if its team shares what it sees (a free-for-all's members see for themselves).
-      const aLooks = hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now) && makesOut(rules, (eyes[i] ??= eyeOf(ctx, a)), a, b);
-      const bLooks = hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now) && makesOut(rules, (eyes[j] ??= eyeOf(ctx, b)), b, a);
-      // Fog off gives each eye the unobscured picture. Otherwise the look keeps one physical line for the pair,
-      // with smoke judged separately for eyes that see heat (thermal goggles: sim/thermal-sight.ts).
-      if (aLooks && sightClear(ctx, eyes[i]!, a, b)) mark(st, a.team, b, a.id, now);
-      if (bLooks && sightClear(ctx, eyes[j]!, b, a)) mark(st, b.team, a, b.id, now);
+  for (let i = 0; i < list.length; i++) ctx.world.touch(list[i]!);
+  forgetStale(ctx);
+  const hookOn = ctx.hooks.visibilityCheck.size > 0;
+  if (list.length <= SPATIAL_MIN) {
+    eyes.length = 0;
+    for (let i = 0; i < list.length; i++) eyes.push(null);
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i]!;
+      if (!a.alive) continue;
+      for (let j = i + 1; j < list.length; j++) {
+        const b = list[j]!;
+        if (!b.alive) continue;
+        // Each side looks for its enemies, if its team shares what it sees (a free-for-all's members see for themselves).
+        if (!b.hidden && hostile(st, a, b) && sharesSight(st, a.team) && !markedNow(st, a.team, b.id, now)) {
+          const eyeA = (eyes[i] ??= eyeOf(ctx, a));
+          if (eyeA.scale > 0) {
+            const baseA = makesOut(rules, eyeA, a, b) && sightClear(ctx, eyeA, a, b);
+            if (hookOn ? visible(ctx, a.id, b.id, baseA) : baseA) mark(st, a.team, b, a.id, now);
+          }
+        }
+        if (!a.hidden && hostile(st, b, a) && sharesSight(st, b.team) && !markedNow(st, b.team, a.id, now)) {
+          const eyeB = (eyes[j] ??= eyeOf(ctx, b));
+          if (eyeB.scale > 0) {
+            const baseB = makesOut(rules, eyeB, b, a) && sightClear(ctx, eyeB, b, a);
+            if (hookOn ? visible(ctx, b.id, a.id, baseB) : baseB) mark(st, b.team, a, b.id, now);
+          }
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i]!;
+      if (!a.alive || !sharesSight(st, a.team)) continue;
+      const eye = eyeOf(ctx, a);
+      if (eye.scale <= 0) continue;
+      const screenR = smath.hypot(eye.reachX, eye.reachY);
+      const reach = hookOn ? Math.max(DARK_SIGHT.far, screenR) : screenR;
+      const ids = ctx.world.near(eye.x, eye.y, reach, LAYER.Body, sightNear);
+      for (let k = 0; k < ids.length; k++) {
+        const b = ctx.world.soldier(ids[k]!);
+        if (!b || !b.alive || b.hidden || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
+        const base = makesOut(rules, eye, a, b) && sightClear(ctx, eye, a, b);
+        if (hookOn ? visible(ctx, a.id, b.id, base) : base) mark(st, a.team, b, a.id, now);
+      }
     }
   }
   seenThroughPortals(ctx, now);
-  spottedByDevices(st, now);
+  spottedByDevices(ctx, now);
   announce(ctx, now);
 }
 
@@ -134,8 +168,8 @@ function seenThroughPortals(ctx: SimContext, now: number): void {
     const eye = eyeOf(ctx, a);
     if (eye.scale <= 0) continue;
     for (const b of st.soldiers) {
-      if (!b.alive || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
-      if (seesThrough(ctx, eye, a, b)) mark(st, a.team, b, a.id, now);
+      if (!b.alive || b.hidden || !hostile(st, a, b) || markedNow(st, a.team, b.id, now)) continue;
+      if (seesThrough(ctx, eye, a, b) && visible(ctx, a.id, b.id, true)) mark(st, a.team, b, a.id, now);
     }
   }
 }
@@ -165,12 +199,13 @@ function mark(st: SimState, team: number, enemy: Readonly<KnownSoldier>, by: num
 }
 
 /** A living soldier wearing `spotted` from an enemy is seen by the enemy's team (its dose's `by`), if that team shares its sight. */
-function spottedByDevices(st: SimState, now: number): void {
+function spottedByDevices(ctx: SimContext, now: number): void {
+  const st = ctx.state;
   for (const s of st.soldiers) {
-    if (!s.alive || s.status.length === 0) continue;
+    if (!s.alive || s.hidden || s.status.length === 0) continue;
     for (const inst of s.status) {
       if (inst.id !== SPOTTED || !(inst.amount > 0)) continue;
-      const spotter = soldierById(st, inst.by);
+      const spotter = soldierById(ctx, inst.by);
       if (spotter && hostile(st, spotter, s) && sharesSight(st, spotter.team)) mark(st, spotter.team, s, spotter.id, now);
     }
   }
@@ -183,12 +218,13 @@ function spottedByDevices(st: SimState, now: number): void {
  * radar now (a stealth suit: sim/armour/conceal.ts).
  * An enemy lying dead keeps its record (unseen) until it respawns.
  */
-function forgetStale(st: SimState): void {
+function forgetStale(ctx: SimContext): void {
+  const st = ctx.state;
   const list = st.sightings;
   let k = 0;
   for (let i = 0; i < list.length; i++) {
     const r = list[i]!;
-    const s = soldierById(st, r.id);
+    const s = soldierById(ctx, r.id);
     if (!s || !sharesSight(st, r.team) || teamRelation(st, r.team, s.team) !== REL.Enemy || (s.alive && s.deaths !== r.life) || offRadar(s)) continue;
     list[k++] = r;
   }
@@ -205,8 +241,7 @@ function announce(ctx: SimContext, now: number): void {
   }
 }
 
-/** The soldier with this id (the roster is short; no allocation). */
-function soldierById(st: SimState, id: number): Soldier | undefined {
-  for (const s of st.soldiers) if (s.id === id) return s;
-  return undefined;
+/** The soldier with this id (O(1) from the world's soldier index). */
+function soldierById(ctx: SimContext, id: number): Soldier | undefined {
+  return ctx.world.soldier(id);
 }

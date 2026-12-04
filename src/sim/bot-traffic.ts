@@ -24,12 +24,23 @@
 import type { Vec2 } from "../core/math";
 import * as smath from "../core/smath";
 import { botGrid, NAV, replan, roomFor } from "./bot-nav";
+import { ACTORS } from "./content";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { botRandom } from "./random";
 import type { BotBrain, Soldier } from "./state";
-import { spacing } from "./teams/actors";
+import { crowdOf, spacing } from "./teams/actors";
 import { TICK_DT } from "./types";
+import { LAYER } from "./world/entity";
+
+const nearIds: number[] = [];
+
+/** Largest crowdRadius among registered actors, for tight spatial-hash bounds without scanning the roster. */
+function maxCrowd(): number {
+  let r = 0;
+  for (const a of ACTORS.all) if (a.crowdRadius > r) r = a.crowdRadius;
+  return r;
+}
 
 /**
  * The move a bot makes this tick given the one it wants: a sidestep (or
@@ -125,8 +136,10 @@ export function avoid(ctx: SimContext, s: Soldier, mx: number, my: number): Vec2
   const ry = ux;
   let push = 0;
   let nearest = Infinity;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive) continue;
+  const reach = smath.hypot(NAV.avoidAhead, crowdOf(s) + maxCrowd() + NAV.avoidMargin);
+  for (const id of ctx.world.near(s.x, s.y, reach, LAYER.Body, nearIds)) {
+    const o = ctx.world.soldier(id);
+    if (!o || o === s || !o.alive || o.hidden) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const ahead = dx * ux + dy * uy;
@@ -187,8 +200,10 @@ function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Sold
   if (!ctx.state.rules.solidSoldiers) return null;
   let best: Soldier | null = null;
   let bestD = Infinity;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive) continue;
+  const reach = crowdOf(s) + maxCrowd() + NAV.touch;
+  for (const id of ctx.world.near(s.x, s.y, reach, LAYER.Body, nearIds)) {
+    const o = ctx.world.soldier(id);
+    if (!o || o === s || !o.alive || o.hidden) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     const d = smath.hypot(dx, dy);
@@ -201,8 +216,10 @@ function blockerAhead(ctx: SimContext, s: Soldier, mx: number, my: number): Sold
 
 /** A living soldier near enough to be the one `s` is giving way to (within their spacing, NAV.touch and NAV.clearing). */
 function soldierNear(ctx: SimContext, s: Soldier): boolean {
-  for (const o of ctx.state.soldiers) {
-    if (o !== s && o.alive && smath.hypot(o.x - s.x, o.y - s.y) <= spacing(s, o) + NAV.touch + NAV.clearing) return true;
+  const reach = crowdOf(s) + maxCrowd() + NAV.touch + NAV.clearing;
+  for (const id of ctx.world.near(s.x, s.y, reach, LAYER.Body, nearIds)) {
+    const o = ctx.world.soldier(id);
+    if (o && o !== s && o.alive && !o.hidden && smath.hypot(o.x - s.x, o.y - s.y) <= spacing(s, o) + NAV.touch + NAV.clearing) return true;
   }
   return false;
 }
@@ -221,8 +238,10 @@ function clearing(ctx: SimContext, s: Soldier, mx: number, my: number): boolean 
   if (len < 1e-9) return false;
   const ux = mx / len;
   const uy = my / len;
-  for (const o of ctx.state.soldiers) {
-    if (o === s || !o.alive) continue;
+  const reach = crowdOf(s) + maxCrowd() + NAV.touch + NAV.clearing;
+  for (const id of ctx.world.near(s.x, s.y, reach, LAYER.Body, nearIds)) {
+    const o = ctx.world.soldier(id);
+    if (!o || o === s || !o.alive || o.hidden) continue;
     const dx = o.x - s.x;
     const dy = o.y - s.y;
     if (dx * ux + dy * uy <= 0 || smath.hypot(dx, dy) > spacing(s, o) + NAV.touch + NAV.clearing) continue;

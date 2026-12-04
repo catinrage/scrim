@@ -17,7 +17,7 @@ import * as smath from "../core/smath";
 import type { SimContext } from "./context";
 import type { GameMap } from "./game-map";
 import { traceTiles } from "./hitscan";
-import { findPath, nearestWalkable, type WalkGrid } from "./pathfinding";
+import { findPath, lastPathExpanded, nearestWalkable, type WalkGrid } from "./pathfinding";
 import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
 import { doorGrid, KEYS, keysOf } from "./bot-doors";
@@ -80,6 +80,15 @@ export const NAV = {
   recheck: 1.6,
   /** Every this many ticks a bot looks whether a tile raised since stands across its way (sim/bot-buildings.ts `tilesBlock`). */
   retile: 12,
+  // appended (bot scaling: per-tick A* planning budget for large rosters)
+  /** Rosters up to this size plan freely every tick (5v5 and small matches behave identically). */
+  budgetRoster: 12,
+  /** Low-latency A* plans per tick available to any bot on large rosters. */
+  freePlansPerTick: 4,
+  /** Fair round-robin A* plans per tick reserved for `(tick + id) % slices === 0` so no bot starves. */
+  turnPlansPerTick: 4,
+  /** Total A* node expansions per tick across bots on large rosters (at least one plan always runs). */
+  nodesPerTick: 24_000,
 } as const;
 
 /** Where to go this tick (a unit direction, or zero), or that the goal is reached, or cannot be. */
@@ -92,8 +101,59 @@ export interface Steer {
 
 const ARRIVED: Steer = { mx: 0, my: 0, arrived: true, failed: false };
 const FAILED: Steer = { mx: 0, my: 0, arrived: false, failed: true };
+const WAITING: Steer = { mx: 0, my: 0, arrived: false, failed: false };
 /** Clearance kept from walls when cutting corners (m). */
 const CLEARANCE = SOLDIER_RADIUS + 0.05;
+
+interface NavBudget {
+  active: boolean;
+  tick: number;
+  freeLeft: number;
+  turnLeft: number;
+  nodesLeft: number;
+  plansDone: number;
+  slices: number;
+}
+
+const budget: NavBudget = { active: false, tick: -1, freeLeft: 0, turnLeft: 0, nodesLeft: 0, plansDone: 0, slices: 1 };
+
+/** Reset the per-tick A* planning budget for `botCommands` (inactive on rosters <= NAV.budgetRoster). */
+export function beginNavTick(ctx: SimContext): void {
+  const n = ctx.state.soldiers.length;
+  if (n <= NAV.budgetRoster) {
+    budget.active = false;
+    return;
+  }
+  budget.active = true;
+  budget.tick = ctx.state.tick;
+  budget.freeLeft = NAV.freePlansPerTick;
+  budget.turnLeft = NAV.turnPlansPerTick;
+  budget.nodesLeft = NAV.nodesPerTick;
+  budget.plansDone = 0;
+  budget.slices = Math.max(1, Math.ceil(n / NAV.turnPlansPerTick));
+}
+
+/** Close the per-tick A* planning budget once `botCommands` finishes. */
+export function endNavTick(): void {
+  budget.active = false;
+}
+
+/** Claim a per-tick A* planning slot for `s`, or return false to defer planning until a later tick. */
+function takePlanSlot(s: Soldier): boolean {
+  if (!budget.active) return true;
+  if (budget.plansDone > 0 && budget.nodesLeft <= 0) return false;
+  if ((budget.tick + s.id) % budget.slices === 0 && budget.turnLeft > 0) {
+    budget.turnLeft--;
+    budget.plansDone++;
+    return true;
+  }
+  if (budget.freeLeft > 0) {
+    budget.freeLeft--;
+    budget.plansDone++;
+    return true;
+  }
+  return false;
+}
 
 const pointCache = new WeakMap<GameMap, readonly Vec2[]>();
 const gridCache = new WeakMap<GameMap, WalkGrid>();
@@ -163,15 +223,24 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
     b.stuckCount = 0;
     return FAILED;
   }
-  if (b.path.length === 0 && !plan(ctx, s, b)) return FAILED;
+  if (b.path.length === 0) {
+    if (!takePlanSlot(s)) return WAITING;
+    if (!plan(ctx, s, b)) return FAILED;
+  }
   // A building has gone up across the way since the path was planned (sim/bot-buildings.ts): planned again, round it.
   // (Only a leg long enough to have been a short cut: a step to the next tile is the grid's own, clear when it was made.)
   const next = b.path[b.pathIndex];
-  if (next && dist(s, next) > NAV.recheck && pathBlocked(ctx, s, next.x, next.y) && !plan(ctx, s, b)) return FAILED;
+  if (next && dist(s, next) > NAV.recheck && pathBlocked(ctx, s, next.x, next.y)) {
+    if (!takePlanSlot(s)) return WAITING;
+    if (!plan(ctx, s, b)) return FAILED;
+  }
   // A tile raised across it (sandbags, a wall: sim/damage/owned-tiles.ts) — on its next point or over the leg to it.
   // (Looked at a few times a second, each bot on its own tick: a path is planned again at most that often.)
   const ahead = b.path[b.pathIndex];
-  if (ahead && (ctx.state.tick + s.id) % NAV.retile === 0 && tilesBlock(ctx, s, ahead.x, ahead.y) && !plan(ctx, s, b)) return FAILED;
+  if (ahead && (ctx.state.tick + s.id) % NAV.retile === 0 && tilesBlock(ctx, s, ahead.x, ahead.y)) {
+    if (!takePlanSlot(s)) return WAITING;
+    if (!plan(ctx, s, b)) return FAILED;
+  }
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
@@ -204,6 +273,7 @@ function planOn(ctx: SimContext, s: Soldier, b: BotBrain, grid: WalkGrid): boole
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;
   const tiles = findPath(grid, start.x, start.y, end.x, end.y, Math.max(NAV.searchNodes, (map.w * map.h) >> 2));
+  if (budget.active) budget.nodesLeft -= lastPathExpanded();
   if (!tiles) return false;
   const inTile = Math.floor(b.goalX) === end.x && Math.floor(b.goalY) === end.y;
   const last = inTile ? { x: b.goalX, y: b.goalY } : { x: end.x + 0.5, y: end.y + 0.5 };
