@@ -52,8 +52,10 @@ export class GameMap implements BlockQuery, WalkGrid {
   readonly obstacles: readonly CircleObstacle[];
   /** The same props as upright cylinders, for grenades (sim/projectiles/posts.ts). */
   readonly posts: readonly Post[];
-  /** The thin posts every line meets (palm trunks, floodlight poles: PROP_INFO.stem; sim/hitscan.ts traceLine). */
+  /** The thin posts every line meets (palm trunks, floodlight poles: PROP_INFO.stem). */
   readonly stems: readonly LinePost[];
+  /** Every solid upright prop the 2.5D line rule meets: `stems` plus finite-top props from `posts` (barrels, wells, racks, signs). */
+  readonly linePosts: readonly LinePost[];
   /** The tiles now: the parsed layers with this sim's tile changes applied (the authored variant layer is shared). */
   readonly tiles: TileLayers;
   /** Bumped by every change of a tile's layers (`setTile`, `applyTiles`; not of its hit points alone): a cache built from the tiles rebuilds when it moves. */
@@ -81,6 +83,10 @@ export class GameMap implements BlockQuery, WalkGrid {
       const top = PROP_INFO[p.kind].top;
       return [{ x: p.x, y: p.y, radius: stem * p.scale, top: top === undefined ? Infinity : top * p.scale, surface: PROP_SURFACE[p.kind] ?? "wood" }];
     });
+    this.linePosts = [
+      ...this.stems,
+      ...this.posts.filter((p) => p.top < Infinity).map((p) => ({ x: p.x, y: p.y, radius: p.r, top: p.top, surface: p.surface })),
+    ];
   }
 
   inBounds(tx: number, ty: number): boolean {

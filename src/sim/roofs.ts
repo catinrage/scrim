@@ -69,9 +69,28 @@ const POUR_GAP = 0.35;
 export function roofBetween(map: RoofQuery, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): boolean {
   if (!map.isCovered) return false;
   const r = COVERED_ROOF_HEIGHT;
-  if ((z0 - r) * (z1 - r) >= 0) return false;
-  const f = (r - z0) / (z1 - z0);
+  const above0 = z0 >= r - ROOF_EPS;
+  const above1 = z1 >= r - ROOF_EPS;
+  if (above0 === above1) return false;
+  const dz = z1 - z0;
+  const f = Math.abs(dz) > 1e-12 ? Math.max(0, Math.min(1, (r - z0) / dz)) : 0;
   return map.isCovered(Math.floor(x0 + (x1 - x0) * f), Math.floor(y0 + (y1 - y0) * f));
+}
+
+/**
+ * Where a sloped segment from (x0, y0, z0) along unit (dx, dy), rising `rise` m per m of floor run, within `maxDist`,
+ * crosses a roof (COVERED_ROOF_HEIGHT over a covered tile): the floor distance `t` along it, or -1 if it does not.
+ * Uses the same `overRoof` plane rule (ROOF_EPS) as `roofBetween`.
+ */
+export function roofCrossing(map: RoofQuery, x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): number {
+  if (!map.isCovered || rise === 0) return -1;
+  const r = COVERED_ROOF_HEIGHT;
+  const z1 = z0 + rise * maxDist;
+  const above0 = z0 >= r - ROOF_EPS;
+  const above1 = z1 >= r - ROOF_EPS;
+  if (above0 === above1) return -1;
+  const t = Math.max(0, Math.min(maxDist, (r - z0) / rise));
+  return map.isCovered(Math.floor(x0 + dx * t), Math.floor(y0 + dy * t)) ? t : -1;
 }
 
 /** Something at (x, y), `z` up, is on a roof: at the roof's height or over it, over a covered tile. */

@@ -17,6 +17,7 @@
 import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import type { Surface } from "../map-types";
+import { solidBlockersAlong } from "../world/blockers";
 import { TICK_DT } from "../types";
 import { bodiesAlong, type BodyHit } from "../world/bodies";
 import { sweepHit, sweepWorld, type SweepMap, type SweepWhat } from "./sweep";
@@ -153,8 +154,26 @@ export function sweptTick(
     let f = 2;
     const world = sweepWorld(map, start.x, start.y, start.z, b.x, b.y, b.z, hit);
     if (world) f = hit.f;
-    const struckBody = ctx !== null && def.hitsBodies && bodiesAlong(ctx, start.x, start.y, start.z, b.x, b.y, b.z, def.radius, body) && body.f < f;
-    if (struckBody) f = body.f;
+    let struckBody = false;
+    if (ctx !== null) {
+      if (def.hitsBodies) {
+        if (bodiesAlong(ctx, start.x, start.y, start.z, b.x, b.y, b.z, def.radius, body) && body.f < f) {
+          f = body.f;
+          struckBody = true;
+        }
+      } else if (solidBlockersAlong(ctx.world, start.x, start.y, start.z, b.x, b.y, b.z, def.radius, body) && body.f < f) {
+        f = body.f;
+        hit.f = body.f;
+        hit.x = body.x;
+        hit.y = body.y;
+        hit.z = body.z;
+        hit.nx = body.nx;
+        hit.ny = body.ny;
+        hit.nz = body.nz;
+        hit.what = "post";
+        hit.surface = "metal";
+      }
+    }
     // A plate that reflects, met before anything else on this stretch: it is thrown back off it, mirrored, and
     // flies on with the time left (sim/melee/reflect.ts).
     if (mirror !== null) {

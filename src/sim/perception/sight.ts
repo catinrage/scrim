@@ -47,6 +47,7 @@ import type { SimRules, SimState, SmokeCloud } from "../state";
 import { NO_SMOKE } from "../thermal-sight";
 import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
+import { lineBlockers } from "../world/blockers";
 import { eyeLine, eyeOf, heatOf, onScreen, type Eye } from "./look";
 import type { KnownSoldier } from "../known";
 
@@ -122,7 +123,7 @@ export function canSeePoint(ctx: SimContext, viewer: Readonly<KnownSoldier>, x: 
     // In the sky: as far as it truly is, and seen up to as it sees down — no roof over the viewer, no crown in the way.
     return onScreen(eye, x, y) && withinVisibility(rules, smath.hypot(dx, dy), z - eye.z) && skyClear(ctx.map, smokes, x, y, z, viewer.x, viewer.y, eye.z);
   }
-  if (onScreen(eye, x, y) && withinVisibility(rules, dx, dy) && lineOfSight(ctx.map, smokes, viewer.x, viewer.y, x, y, eye.z, z)) return true;
+  if (onScreen(eye, x, y) && withinVisibility(rules, dx, dy) && lineOfSight(ctx.map, smokes, viewer.x, viewer.y, x, y, eye.z, z, lineBlockers(ctx.world, { skip: viewer.seat, ignoreEnd: true }))) return true;
   const pairs = links(ctx.world);
   if (pairs.length === 0) return false;
   const l = bodyThrough(ctx.map, smokes, pairs, viewer.x, viewer.y, eye.z, x, y, z, eye, eye.scale);

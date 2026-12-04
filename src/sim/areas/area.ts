@@ -39,6 +39,7 @@ import { extentAt, type SmokeExtent } from "../smoke";
 import { pruneCarves } from "../smoke-carve";
 import { TICK_DT } from "../types";
 import type { GameMap } from "../game-map";
+import { floodBlockerStamp, floodBoxesNear } from "../world/blockers";
 import { LAYER, PHASE, type EntityFields, type EntityKindDef } from "../world/entity";
 import type { World } from "../world/world";
 import { doseArea, smotherArea, wetness } from "./apply";
@@ -46,7 +47,7 @@ import { driftArea } from "./drift";
 import { carryArea } from "./push";
 import { followAim } from "./follow";
 import { searFrom } from "./swallow";
-import { emptyFlood, floodFrom, floodReach } from "./flood";
+import { emptyFlood, floodFrom, floodReach, type FloodBox } from "./flood";
 import { stepRaise } from "./raise";
 import type { AreaDef, AreaEntity, AreaSpread } from "./types";
 import type { Known } from "../known";
@@ -139,20 +140,28 @@ export function spawnArea(host: AreaHost, def: AreaDef, at: AreaStart, o: AreaFi
     flood: emptyFlood(),
   };
   const a = host.world.spawn(AREA, fields);
-  reflood(host.map, a, def);
+  reflood(host.map, host.world, a, def);
   return a;
 }
 
-/** The map version each area was last flooded at (derived: a restored state floods again, to the same bits). */
-const flooded = new WeakMap<AreaEntity, number>();
+/** The map version and nearby-blocker pose stamp each area was last flooded at (derived: a restored state floods again, to the same bits). */
+const flooded = new WeakMap<AreaEntity, { version: number; stamp: number }>();
 
-/** Flood area `a` again when its centre has crossed into another tile, its reach has changed or the map has. */
-function reflood(map: GameMap, a: AreaEntity, def: AreaDef): void {
+const floodBoxScratch: FloodBox[] = [];
+
+/** Flood area `a` again when its centre has crossed into another tile, its reach has changed, the map has, or nearby solid hulls moved. */
+function reflood(map: GameMap, world: World, a: AreaEntity, def: AreaDef): void {
   const f = a.flood;
   const reach = floodReach(a.radius);
-  if (f.w > 0 && f.cx === Math.floor(a.x) && f.cy === Math.floor(a.y) && f.reach === reach && flooded.get(a) === map.version) return;
-  floodFrom(map, a.x, a.y, reach, def.pool, map.groundAt(a.originX, a.originY), f);
-  flooded.set(a, map.version);
+  const stamp = floodBlockerStamp(world, a.x, a.y, reach);
+  const prev = flooded.get(a);
+  if (f.w > 0 && f.cx === Math.floor(a.x) && f.cy === Math.floor(a.y) && f.reach === reach && prev?.version === map.version && prev.stamp === stamp) return;
+  const boxes = world.hasBlockers() ? floodBoxesNear(world, a.x, a.y, reach, floodBoxScratch) : undefined;
+  floodFrom(map, a.x, a.y, reach, def.pool, map.groundAt(a.originX, a.originY), f, boxes);
+  if (prev) {
+    prev.version = map.version;
+    prev.stamp = stamp;
+  } else flooded.set(a, { version: map.version, stamp });
 }
 
 /**
@@ -221,7 +230,7 @@ function stepArea(ctx: SimContext, a: AreaEntity): void {
   if ((def.smotheredBy || smotherers.length > 0) && smotherArea(ctx, a, def.smotheredBy, smotherers)) return;
   // What it raises (a hedge: sim/areas/raise.ts): its tiles to the height they should stand at now — or burned away.
   if (def.raises && stepRaise(ctx, a, def, def.raises)) return;
-  reflood(ctx.map, a, def);
+  reflood(ctx.map, ctx.world, a, def);
   if (def.apply) doseArea(ctx, a, def, def.apply);
 }
 

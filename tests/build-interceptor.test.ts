@@ -33,7 +33,7 @@ function scene(rules: Parameters<typeof buildSim>[0] = {}) {
   const sim = buildSim(rules);
   const owner = addAt(sim, 4.5, 21.5, { team: 0 });
   const it = putUp(sim, "interceptor", owner, AT.x, AT.y);
-  const friend = addAt(sim, AT.x - 1.5, AT.y, { team: 0 });
+  const friend = addAt(sim, AT.x - 1.5, AT.y - 1.5, { team: 0 });
   const foe = addAt(sim, 40.5, 14.5, { team: 1, aim: Math.PI });
   return { sim, owner, it, friend, foe };
 }
@@ -89,7 +89,7 @@ describe("what flies within its reach is shot out of the air", () => {
 
   test("without it, the same grenade lands beside whoever stands there", () => {
     const sim = buildSim();
-    const friend = addAt(sim, AT.x - 1.5, AT.y, { team: 0 });
+    const friend = addAt(sim, AT.x - 1.5, AT.y - 1.5, { team: 0 });
     const foe = addAt(sim, 40.5, 14.5, { team: 1, aim: Math.PI });
     fling(sim, "he", foe, 30.5, 14.5, 1.4, -14, 0, 4.5);
     const log = runTicks(sim, ticks(2));

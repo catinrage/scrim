@@ -18,13 +18,14 @@
  * theirs; each is a `vehicleCrash` event (the client's bang, sparks and dust).
  */
 import * as smath from "../../core/smath";
-import { resolveTiles, tileRange } from "../collision";
+import { moveCircle, tileRange } from "../collision";
 import type { SimContext } from "../context";
 import { applyDamage } from "../damage/damage";
 import { EMPLACEMENT, footprintOf } from "../seats/emplacement";
 import type { EmplacementEntity } from "../seats/types";
 import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
+import { solidBoxesNear } from "../world/blockers";
 import { LAYER, type Entity } from "../world/entity";
 import { kindOf } from "../world/kinds";
 import { circleOut, FACE, obb, obbDistance, obbNearest, obbOverlap, tileOut, type Obb, type Push } from "../world/obb";
@@ -50,6 +51,8 @@ const other = obb();
 const p = { nx: 0, ny: 0, depth: 0 } as Push;
 const near: number[] = [];
 const at = { x: 0, y: 0 };
+const shovePool: Obb[] = [];
+const shoveBoxes: Obb[] = [];
 
 /** The hull of vehicle `e` (of `def`) as a box, into `out`. */
 export function hullOf(e: Readonly<Entity>, def: VehicleDef, out: Obb = obb()): Obb {
@@ -274,14 +277,15 @@ function soldiers(ctx: SimContext, e: VehicleEntity, def: VehicleDef): void {
     // How fast it gains on the soldier: less what the soldier already moves away from it at (carried along by the
     // hull, or running from it). The soldier's own speed toward the hull adds nothing: it is the hull that runs it over.
     const gaining = closing - Math.max(0, s.vx * p.nx + s.vy * p.ny);
-    // Shoved out, carried along at the hull's speed; then out of any wall it was shoved into.
-    s.x += p.nx * (p.depth + CLEAR);
-    s.y += p.ny * (p.depth + CLEAR);
+    // Shoved out, carried along at the hull's speed; resolved against walls, props, other hulls, buildings, and enemy gates.
+    const dx = p.nx * (p.depth + CLEAR);
+    const dy = p.ny * (p.depth + CLEAR);
     if (closing > 0) {
       s.vx = e.vx;
       s.vy = e.vy;
     }
-    const out = resolveTiles(map, s.x, s.y, s.radius);
+    const boxes = ctx.world.hasBlockers() ? solidBoxesNear(ctx, s.x + dx * 0.5, s.y + dy * 0.5, s.radius + p.depth + 0.5, shovePool, shoveBoxes, e.id, s) : undefined;
+    const out = moveCircle(map, map.obstacles, s.x, s.y, s.radius, dx, dy, boxes);
     s.x = out.x;
     s.y = out.y;
     ctx.world.touch(s);

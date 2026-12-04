@@ -21,7 +21,8 @@
  */
 import * as smath from "../core/smath";
 import type { BodyKind } from "./events";
-import type { Surface } from "./map-types";
+import { COVERED_ROOF_HEIGHT, type Surface } from "./map-types";
+import { roofCrossing } from "./roofs";
 import { AIM_HEIGHT } from "./types";
 import type { BodyStep } from "./world/entity";
 import { rayObb, type Obb, type Span } from "./world/obb";
@@ -44,17 +45,32 @@ export interface LinePost {
   readonly surface: Surface;
 }
 
-/** What the line rule needs from a map: each tile's top (0 = open floor), and the thin posts standing on it. */
+/** What the line rule needs from a map: each tile's top (0 = open floor), solid posts, and covered roofs. */
 export interface HeightQuery {
   heightAt(tx: number, ty: number): number;
   /** Outside it every line is blocked, however high (absent: `heightAt` alone decides). */
   inBounds?(tx: number, ty: number): boolean;
   /** Thin posts lines meet as well (absent: tiles only). */
   readonly stems?: readonly LinePost[];
+  /** All solid posts (stems + finite-top props) lines meet by default (absent: falls back to `stems`). */
+  readonly linePosts?: readonly LinePost[];
+  /** Covered tiles carry a roof at COVERED_ROOF_HEIGHT (absent: no roofs). */
+  isCovered?(tx: number, ty: number): boolean;
 }
 
 /** No posts: a line through the tiles only (reach along the floor, sound). */
 export const TILES_ONLY: readonly LinePost[] = [];
+
+/** The posts a 2.5D line meets on `map`: all solid props + stems (`linePosts`), falling back to `stems` or none. */
+export const linePostsOf = (map: HeightQuery): readonly LinePost[] => map.linePosts ?? map.stems ?? TILES_ONLY;
+
+/** Solid 2.5D OBB blockers to include in a line trace (created by sim/world/blockers.ts `lineBlockers`). */
+export interface LineBlockers {
+  /** The first solid OBB hull the 2.5D line passes below the top of within `[0, maxDist)`, or null. */
+  ray(x0: number, y0: number, z0: number, dx: number, dy: number, rise: number, maxDist: number): LineHit | null;
+  /** True when a vertical segment at `(x, y)` spanning `[zLo, zHi]` hits a solid OBB hull. */
+  at(x: number, y: number, zLo: number, zHi: number): boolean;
+}
 
 /** Where a ray met a solid tile: distance, point, the tile, and the face normal (pointing out of it). */
 export interface TileHit {
@@ -74,6 +90,8 @@ export interface LineHit extends TileHit {
   nz: number;
   /** The thin post it met instead of a tile (tx, ty: the tile under the point). */
   post?: LinePost;
+  /** True when the line met a covered tile's roof (COVERED_ROOF_HEIGHT), not the tile's own solid. */
+  roof?: boolean;
 }
 
 /** A body a bullet can hit. */
@@ -300,8 +318,10 @@ function lowestIn(tx: number, ty: number): number {
  * floor direction (dx, dy), climbing `rise` metres per metre along the floor
  * (0: level, as bullets fly), for `maxDist` metres along the floor. Returns
  * the first solid whose top the line passes below (on its face, or on its top
- * where a falling line comes down into it), or null. `stems` (the map's thin
- * posts by default; TILES_ONLY for none) follow the same rule.
+ * where a falling line comes down into it), or null. `stems` (the map's solid
+ * posts by default; TILES_ONLY for none), covered roofs on sloped lines, and
+ * optional solid world OBB `blockers` (vehicles, wrecks, solid buildings)
+ * follow the same rule.
  */
 export function traceLine(
   map: HeightQuery,
@@ -312,10 +332,32 @@ export function traceLine(
   dy: number,
   rise: number,
   maxDist: number,
-  stems: readonly LinePost[] = map.stems ?? TILES_ONLY,
+  stems: readonly LinePost[] = linePostsOf(map),
+  blockers?: LineBlockers,
 ): LineHit | null {
-  const tile = traceTileLine(map, x0, y0, z0, dx, dy, rise, maxDist);
-  return stems.length > 0 ? (postLine(stems, x0, y0, z0, dx, dy, rise, tile ? tile.t : maxDist) ?? tile) : tile;
+  let best = traceTileLine(map, x0, y0, z0, dx, dy, rise, maxDist);
+  let limit = best ? best.t : maxDist;
+  if (rise !== 0 && map.isCovered) {
+    const rt = roofCrossing(map, x0, y0, z0, dx, dy, rise, limit);
+    if (rt >= 0 && (best === null || rt < best.t)) {
+      const rx = x0 + dx * rt;
+      const ry = y0 + dy * rt;
+      best = { t: rt, x: rx, y: ry, tx: Math.floor(rx), ty: Math.floor(ry), nx: 0, ny: 0, z: COVERED_ROOF_HEIGHT, nz: rise < 0 ? 1 : -1, roof: true };
+      limit = rt;
+    }
+  }
+  if (stems.length > 0) {
+    const post = postLine(stems, x0, y0, z0, dx, dy, rise, limit);
+    if (post) {
+      best = post;
+      limit = post.t;
+    }
+  }
+  if (blockers) {
+    const box = blockers.ray(x0, y0, z0, dx, dy, rise, limit);
+    if (box) best = box;
+  }
+  return best;
 }
 
 /**

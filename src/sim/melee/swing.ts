@@ -32,6 +32,7 @@ import { heldDrop, heldDropAt } from "../stance";
 import type { ItemDef, MeleeAction } from "../items/types";
 import { meleeTargets } from "../items/targets";
 import { mountOf, type Wielder } from "../items/wielder";
+import { lineBlockers } from "../world/blockers";
 import { LAYER } from "../world/entity";
 import { drink, healthOf } from "./leech";
 import { shieldCovers } from "./shield-plate";
@@ -60,7 +61,7 @@ export function swing(ctx: SimContext, w: Wielder, def: ItemDef, action: MeleeAc
     for (let i = 0; i < struck.length; i++) strike(ctx, w, def, action, struck[i]!, dists[i]!);
     return;
   }
-  const wall = traceLine(ctx.map, w.x, w.y, blade, smath.cos(aim), smath.sin(aim), 0, action.reach);
+  const wall = traceLine(ctx.map, w.x, w.y, blade, smath.cos(aim), smath.sin(aim), 0, action.reach, undefined, lineBlockers(ctx.world, { skip: w.soldier?.seat ?? w.mountId }));
   if (!wall) return;
   ctx.emit("impact", {
     soldierId: w.id,
@@ -103,7 +104,7 @@ function inReach(ctx: SimContext, w: Wielder, action: MeleeAction, blade: number
       // To the height it would strike this body at (level between two standing soldiers).
       const reach = Math.max(0, d - t.r);
       const rise = reach > 1e-9 ? (strikeZ(action.height, t) - blade) / reach : 0;
-      if (traceLine(ctx.map, w.x, w.y, blade, dx / d, dy / d, rise, reach)) continue;
+      if (traceLine(ctx.map, w.x, w.y, blade, dx / d, dy / d, rise, reach, undefined, lineBlockers(ctx.world, { skip: w.soldier?.seat ?? w.mountId, skip2: t.id }))) continue;
     }
     if (!action.cleave) {
       struck.length = 0;

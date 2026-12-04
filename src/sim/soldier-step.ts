@@ -245,8 +245,8 @@ function stepHeld(ctx: SimContext, s: Soldier, cmd: Command): void {
     s.vx = 0;
     s.vy = 0;
   } else stepStance(ctx, s, cmd, true);
-  // Braking as far as the ground grips: stunned on ice, it slides on.
-  moveSoldier(s, still, ctx.map, bodiesNear(ctx, s), TICK_DT, NO_BOXES, gripAt(ctx, s.x, s.y));
+  // Braking as far as the ground grips: stunned on ice, it slides on — still stopped by hulls, buildings, and enemy gates.
+  moveSoldier(s, still, ctx.map, bodiesNear(ctx, s), TICK_DT, boxesNear(ctx, s), gripAt(ctx, s.x, s.y));
   // Held or not, a force carries it.
   carried(ctx, s);
   carryItems(ctx, s, null, false);

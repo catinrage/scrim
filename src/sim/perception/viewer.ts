@@ -27,6 +27,7 @@ import { eyeHeight } from "../stance";
 import { hostile } from "../teams/teams";
 import { veiledFrom } from "../veil";
 import { withinVisibility } from "../weather";
+import { lineBlockers } from "../world/blockers";
 import type { KnownSoldier } from "../known";
 
 export interface Viewer {
@@ -75,14 +76,14 @@ export function viewerMakesOut(ctx: Pick<SimRead, "state">, v: Readonly<Viewer>,
 /** Viewer `v` sees soldier `target` now: the whole rule (see the file's comment). */
 export function viewerSees(ctx: SimRead, v: Readonly<Viewer>, target: Readonly<KnownSoldier>): boolean {
   if (!viewerMakesOut(ctx, v, target)) return false;
-  if (!clearLine(ctx.map, v.x, v.y, v.z, target.x, target.y, eyeHeight(target))) return false;
+  if (!clearLine(ctx.map, v.x, v.y, v.z, target.x, target.y, eyeHeight(target), undefined, lineBlockers(ctx.world, { skip: target.seat, ignoreStart: true }))) return false;
   return v.thermal === true || smokeClear(ctx.world.sightBlockers(), v.x, v.y, target.x, target.y);
 }
 
 /** Viewer `v` sees the point (x, y), `z` above the floor: in its arc and range, within the weather's visibility, the line from its eye clear. */
 export function viewerSeesPoint(ctx: SimRead, v: Readonly<Viewer>, x: number, y: number, z = 0): boolean {
   if (!inArc(v, x, y) || !withinVisibility(ctx.state.rules, x - v.x, y - v.y)) return false;
-  if (!clearLine(ctx.map, v.x, v.y, v.z, x, y, z)) return false;
+  if (!clearLine(ctx.map, v.x, v.y, v.z, x, y, z, undefined, lineBlockers(ctx.world, { ignoreStart: true, ignoreEnd: true }))) return false;
   return v.thermal === true || smokeClear(ctx.world.sightBlockers(), v.x, v.y, x, y);
 }
 

@@ -37,6 +37,7 @@ import type { ItemInstance } from "./inventory";
 import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";
 import type { HitscanAction, ItemDef, ItemId } from "./types";
+import { ROOF_SURFACE } from "../roofs";
 import { mountOf, type Wielder } from "./wielder";
 import { roundInto } from "../portals/rounds";
 import { blockRound } from "../melee/shield";
@@ -136,7 +137,7 @@ export function fireGun(ctx: SimContext, w: Wielder, def: ItemDef, action: Hitsc
     } else if (!(action.flak && spentAloft(ctx, r))) {
       emitImpact(ctx, w, weapon, r, angle);
       // A tile that takes blows (one somebody raised: sandbags, a built wall) takes the round.
-      if (r.end === "wall" && r.wall && !r.wall.post) roundStrikesTile(ctx, w, def, action, r.wall, angle);
+      if (r.end === "wall" && r.wall && !r.wall.post && !r.wall.roof) roundStrikesTile(ctx, w, def, action, r.wall, angle);
     }
   }
   afterShot(h, action);
@@ -264,7 +265,7 @@ export function emitImpact(ctx: SimContext, w: Wielder, weapon: ItemId, r: RayRe
       nx: hit.nx,
       ny: hit.ny,
       nz: hit.nz,
-      surface: hit.post?.surface ?? map.wallSurface(hit.tx, hit.ty),
+      surface: hit.roof ? ROOF_SURFACE : (hit.post?.surface ?? map.wallSurface(hit.tx, hit.ty)),
       ricochet: hit.nz === 0 && incidence < RICOCHET_COS,
       ...mountOf(w),
     });

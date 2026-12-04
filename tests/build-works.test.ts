@@ -127,18 +127,18 @@ describe("the Floodlight Tower", () => {
     const sim = buildSim({ rules: NIGHT });
     const s = builder(sim, 7.2, 12.5);
     const lit = addAt(sim, 20.5, 12.5, { team: 1 });
-    const foe = addAt(sim, 8.5, 20.5, { team: 1, primary: "carbine" });
+    const foe = addAt(sim, 8.5, 4.5, { team: 1, primary: "carbine" });
     const e = putUp(sim, "floodlight", s, 8.5, 12.5);
     runTicks(sim, ticks(LAMP.warm) + 4);
     expect(lit.lit).toBe(true);
     // Chest high, a round strikes the mast: its own hit points, the lamp unhurt.
-    const low = hold(sim, foe.id, cmd({ aimAngle: -Math.PI / 2, aimDist: 8, buttons: BUTTON.Fire }), 0.3);
+    const low = hold(sim, foe.id, cmd({ aimAngle: Math.PI / 2, aimDist: 8, buttons: BUTTON.Fire }), 0.3);
     expect(of(low, "buildingHit").every((h) => !h.head)).toBe(true);
     expect(lampOf(e).hp).toBe(LAMP.head.hp);
     const mast = e.hp;
     expect(mast).toBeLessThan(FLOODLIGHT.hp);
     // Aimed up at the head (the cursor on it: `Command.aimZ`): the lamp's own.
-    const high = hold(sim, foe.id, cmd({ aimAngle: -Math.PI / 2, aimDist: 8, aimZ: 3.3, buttons: BUTTON.Fire }), 1.5);
+    const high = hold(sim, foe.id, cmd({ aimAngle: Math.PI / 2, aimDist: 8, aimZ: 3.3, buttons: BUTTON.Fire }), 1.5);
     const broke = of(high, "building").find((x) => x.what === "head")!;
     const head = of(high, "buildingHit").filter((h) => h.at <= broke.at);
     expect(head.length).toBeGreaterThanOrEqual(2);
