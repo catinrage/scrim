@@ -30,7 +30,8 @@ afterEach(() => {
 
 describe("a server under ten clients", () => {
   test("half a minute in step: nothing waits, nothing is left over, and a tick costs a small share of its period", async () => {
-    const s = testServer({ bots: "5v5", maxPlayers: 10 });
+    // Disable reconnect seat holding here so simultaneous 10-socket teardown on Windows loopback releases every seat immediately.
+    const s = testServer({ bots: "5v5", maxPlayers: 10, reconnectTime: 0 });
     const plays: [HeadlessClient, BotScript][] = [];
     for (let i = 0; i < 10; i++) {
       const c = await HeadlessClient.join(s.url, `Bot ${i + 1}`, { env: { timed: false } });
