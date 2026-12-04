@@ -30,6 +30,10 @@ export const LATENCY_TELL_MS = 1000;
 
 /** The round trips kept of a client: more than a window holds. */
 const KEPT = 12;
+/** The most jitter above the median a rewind cap credits (ms: two ticks — covers honest jitter, bounds selective echo delay). */
+const REWIND_JITTER_MOST = 32;
+/** Scratch buffer for `Echoes.bound` (synchronous, at most `KEPT` entries). */
+const samples: number[] = [];
 
 /** A client's echoes, as its seat keeps them. */
 export class Echoes {
@@ -54,13 +58,31 @@ export class Echoes {
   }
 
   /**
-   * The slowest round trip of the window that ends at `now` (ms, `LATENCY_MOST` at most; null: none): the link's delay
-   * with its jitter — how old a picture its player can honestly have been shown (server/match-server.ts: the rewind).
+   * The slowest round trip of the window that ends at `now` (ms, `LATENCY_MOST` at most; null: none).
    */
   worst(now: number): number | null {
     let most = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < this.at.length; i++) if (now - this.at[i]! <= LATENCY_WINDOW_MS && this.took[i]! > most) most = this.took[i]!;
     return most === Number.NEGATIVE_INFINITY ? null : Math.min(LATENCY_MOST, Math.max(0, most));
+  }
+
+  /**
+   * Robust round-trip estimate for the window ending at `now` (ms, `LATENCY_MOST` at most; null: none): the lower
+   * median plus the upper-quartile spread capped at `REWIND_JITTER_MOST` (server/match-server.ts: the rewind cap).
+   * Covers honest link jitter (75th percentile for normal jitter) while resisting selective delay of occasional echoes.
+   */
+  bound(now: number): number | null {
+    samples.length = 0;
+    for (let i = 0; i < this.at.length; i++) {
+      if (now - this.at[i]! <= LATENCY_WINDOW_MS) samples.push(Math.min(LATENCY_MOST, Math.max(0, this.took[i]!)));
+    }
+    const n = samples.length;
+    if (n === 0) return null;
+    if (n === 1) return samples[0]!;
+    samples.sort((a, b) => a - b);
+    const med = samples[(n - 1) >> 1]!;
+    const q3 = samples[Math.floor((n - 1) * 0.75)]!;
+    return Math.min(LATENCY_MOST, med + Math.min(q3 - med, REWIND_JITTER_MOST));
   }
 }
 

@@ -19,6 +19,7 @@
  *
  * Everything comes back as it was sent, key for key. The reader holds every count against the bytes left.
  */
+import { COMMANDS_MOST, REPEATS_MOST } from "../protocol";
 import { folds, WireFault } from "./bytes";
 import { count, fit, FRAME, packExtras, plain, unfit, unpackExtras, type Rec } from "./messages";
 import type { Packer, Unpacker } from "./values";
@@ -43,7 +44,7 @@ type Tick = readonly (readonly [number, Rec])[];
 
 /** A tick's commands, as a message carries them: pairs of a soldier's id and a record. */
 function isTick(v: unknown): v is Tick {
-  if (!Array.isArray(v)) return false;
+  if (!Array.isArray(v) || v.length > COMMANDS_MOST) return false;
   for (const pair of v) if (!Array.isArray(pair) || pair.length !== 2 || !count(pair[0]) || !plain(pair[1])) return false;
   return true;
 }
@@ -98,6 +99,7 @@ function packTick(p: Packer, commands: Tick): void {
 function unpackTick(u: Unpacker): unknown[] {
   // (A soldier's command is two bytes at the least: its id and the lead byte.)
   const n = u.r.count(2);
+  if (n > COMMANDS_MOST) throw new WireFault("too many commands in a tick");
   const out = new Array<unknown>(n);
   for (let i = 0; i < n; i++) {
     const id = u.r.varuint();
@@ -118,7 +120,7 @@ export function packCommands(p: Packer, m: Rec): boolean {
   const f = fit(m, COMMANDS_KEYS);
   if (!f || (f.mask & COMMANDS_NEEDS) !== COMMANDS_NEEDS || m.t !== "cmd" || !count(m.tick) || !isTick(m.commands)) return false;
   const back = m.back;
-  if ((f.mask & C.back) !== 0 && !(Array.isArray(back) && back.every(isTick))) return false;
+  if ((f.mask & C.back) !== 0 && !(Array.isArray(back) && back.length <= REPEATS_MOST && back.every(isTick))) return false;
   // (What it holds of its states: all three counts — and, when it waits, that it does — or the message is no frame's.)
   const holds = (f.mask & (C_HOLDS | C.waits)) !== 0;
   if (holds && !((f.mask & C_HOLDS) === C_HOLDS && count(m.have) && m.have < 2 ** 52 && count(m.heard) && count(m.lost) && ((f.mask & C.waits) === 0 || m.waits === true))) return false;
@@ -162,6 +164,7 @@ export function unpackCommands(u: Unpacker, flags: number, holds = false): Rec {
     if ((flags & CF.Back) !== 0) {
       mask |= C.back;
       const n = r.count();
+      if (n > REPEATS_MOST) throw new WireFault("too many repeated ticks");
       const back = new Array<unknown>(n);
       for (let i = 0; i < n; i++) back[i] = unpackTick(u);
       values[3] = back;

@@ -141,6 +141,7 @@ describe("what nobody may ask", () => {
       watch: { type: "watch", id: -5, name: "W", team: -1 },
       unwatch: { type: "unwatch", id: -5 },
       leaveSide: { type: "leaveSide", id: 0 },
+      script: { type: "script", op: "detach", id: "demo" },
     };
     expect(Object.keys(of).sort()).toEqual([...SERVER_ACTIONS].sort());
     for (const action of Object.values(of)) expect(mayAct(OPERATOR, action, match("sandbox"), PLAIN)).toBe(false);

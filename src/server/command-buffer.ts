@@ -39,7 +39,8 @@
  * across the link.
  */
 import type { TickCommands } from "../net/protocol";
-import { STEPS_MOST, type Command } from "../sim/command";
+import { REWIND_MOST, STEPS_MOST, type Command } from "../sim/command";
+import { stripTickCommands } from "./checks";
 
 /** Commands stamped further ahead of the tick being made than this are refused (half a second). */
 export const AHEAD_MOST = 32;
@@ -123,8 +124,13 @@ export class CommandBuffer {
     // hear how late it is all the same.
     if (!this.began && tick < this.next) this.note(tick, tick - time);
     this.began = true;
-    this.learn(tick, commands, time, age);
-    for (let i = 0; i < back.length; i++) this.learn(tick - 1 - i, back[i]!, time, age);
+    const ahead = tick > Math.max(this.made, Math.floor(time)) + AHEAD_MOST;
+    const baseAge = !ahead && Number.isFinite(age) && age >= 0 ? Math.min(age, REWIND_MOST) : Number.NaN;
+    this.learn(tick, stripTickCommands(commands), time, baseAge === baseAge && tick >= 0 ? Math.min(baseAge, tick) : Number.NaN);
+    for (let i = 0; i < back.length; i++) {
+      const t = tick - 1 - i;
+      this.learn(t, stripTickCommands(back[i]!), time, baseAge === baseAge && t >= 0 ? Math.min(baseAge, t) : Number.NaN);
+    }
   }
 
   private learn(tick: number, commands: TickCommands, time: number, age: number): void {
@@ -143,7 +149,7 @@ export class CommandBuffer {
       return;
     } else {
       this.waiting.set(tick, commands);
-      if (age === age) this.ages.set(tick, age);
+      if (Number.isFinite(age) && age >= 0) this.ages.set(tick, age);
       if (tick <= this.made) this.late++;
       if (tick > this.newest) this.newest = tick;
     }
@@ -174,7 +180,15 @@ export class CommandBuffer {
     }
     // Ticks it was not asked about (made while nobody was at its controls: its seat held for a dropped link) are not
     // its to run: those older than it would wait for are passed over whole.
-    if (tick - this.next > LATE_MOST) this.next = tick - LATE_MOST;
+    if (tick - this.next > LATE_MOST) {
+      this.next = tick - LATE_MOST;
+      for (const t of this.waiting.keys()) {
+        if (t < this.next) {
+          this.waiting.delete(t);
+          this.ages.delete(t);
+        }
+      }
+    }
     while (ran.length < CATCH_UP_MOST && this.next <= tick) {
       const at = this.next;
       const commands = this.waiting.get(at);
@@ -208,12 +222,19 @@ export class CommandBuffer {
 /**
  * A client's command as the sim is given it: with how old the picture was that it was given by (`Command.rewind`,
  * sim/rewind.ts) — `age` ticks, when that is one at least; the sim holds it to its cap — or without,
- * whatever the client wrote there itself.
+ * whatever the client wrote there itself. Client-supplied `steps` is always stripped so only `asCommand` creates it.
  */
 export function judgedBy(command: Command, age: number): Command {
-  if (age >= 1) return { ...command, rewind: age };
-  if (command === null || typeof command !== "object" || !("rewind" in command)) return command;
-  const { rewind: _claimed, ...rest } = command;
+  if (command === null || typeof command !== "object") return command;
+  const hasSteps = "steps" in command;
+  const hasRewind = "rewind" in command;
+  if (age >= 1) {
+    if (!hasSteps) return { ...command, rewind: age };
+    const { steps: _steps, ...rest } = command;
+    return { ...rest, rewind: age };
+  }
+  if (!hasSteps && !hasRewind) return command;
+  const { steps: _steps, rewind: _claimed, ...rest } = command;
   return rest;
 }
 
@@ -248,6 +269,7 @@ export function stepsTaken(ran: readonly Slot[], tick: number, own: number, oper
   if (drives.size === 0 && ran.every((slot) => slot.commands === null)) return;
   const { cap, exists } = judging;
   const mine = (id: number): boolean => (id === own && id >= 0) || (operator && !driven.has(id) && exists(id));
+  const ageFor = (age: number, slotTick: number): number => (Number.isFinite(age) && age >= 0 ? Math.min(age + Math.max(0, tick - slotTick), cap) : Number.NaN);
   // The usual: its own tick, on time, its commands alone.
   const first = ran.length === 1 ? ran[0]! : null;
   if (first?.commands) {
@@ -256,22 +278,30 @@ export function stepsTaken(ran: readonly Slot[], tick: number, own: number, oper
     for (const [id, command] of commands) {
       if (!mine(id)) continue;
       drives.add(id);
-      out.set(id, judgedBy(command, id === own ? Math.min(age, cap) : Number.NaN));
+      out.set(id, judgedBy(command, id === own ? ageFor(age, first.tick) : Number.NaN));
     }
     return;
   }
   const steps = new Map<number, (Command | null)[]>();
   for (const id of drives) steps.set(id, []);
+  const slotSeen = new Set<number>();
   for (const slot of ran) {
     if (slot.commands) {
       drives.clear();
+      slotSeen.clear();
       for (const [id, command] of slot.commands) {
         if (!mine(id)) continue;
         drives.add(id);
+        const judged = judgedBy(command, id === own ? ageFor(slot.age, slot.tick) : Number.NaN);
         let list = steps.get(id);
         if (!list) steps.set(id, (list = []));
-        list.push(judgedBy(command, id === own ? Math.min(slot.age + (tick - slot.tick), cap) : Number.NaN));
+        if (slotSeen.has(id)) list[list.length - 1] = judged;
+        else {
+          slotSeen.add(id);
+          list.push(judged);
+        }
       }
+      for (const [id, list] of steps) if (!slotSeen.has(id)) list.push(null);
     } else for (const list of steps.values()) list.push(null);
   }
   for (const [id, list] of steps) {
