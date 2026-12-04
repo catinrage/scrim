@@ -7,9 +7,6 @@ import { reopen, run, warmUp, type Scenarios } from "./common";
 
 const js = (v: unknown): string => JSON.stringify(v);
 
-/** Open sand in the courtyard's south-west, in the afternoon sun. */
-const SUNNY = { x: 17.5, y: 15.5 } as const;
-
 /** Run the game `seconds` on (the local player's command overridden by `cmd`); nobody keeps a spawn's shield: it is no part of a still. */
 const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>
   run(

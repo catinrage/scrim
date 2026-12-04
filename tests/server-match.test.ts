@@ -17,7 +17,7 @@ import type { ClientShare, SeatView } from "../src/server/seat";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";
 import { projectState, GROUPS } from "../src/sim/field-groups";
 import { hashValue } from "../src/sim/hash";
-import { createMatch, type MatchRecipe } from "../src/sim/recipe";
+import type { MatchRecipe } from "../src/sim/recipe";
 import type { CommandSet } from "../src/sim/sim";
 import type { SimState } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";

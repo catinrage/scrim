@@ -11,7 +11,7 @@ import { Sim } from "../src/sim/sim";
 import type { ProjectileEntity } from "../src/sim/projectiles/projectile";
 import type { SimRules, Soldier } from "../src/sim/state";
 import { SOLDIER_RADIUS, TICK_DT, type GrenadeKind } from "../src/sim/types";
-import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, holdSlot, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
+import { addAt, belt, cmd, DUMMY_RANGE, handSlot, hold, of, raise, rangeSim, runTicks, setBelt, setLastSlot } from "./sim-fixtures";
 import { addGrenade, clouds, dummies, grenades } from "./world-fixtures";
 import { FUSE, PHYS } from "./sim-yards";
 

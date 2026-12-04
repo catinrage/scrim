@@ -16,7 +16,7 @@ import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { roomAt } from "../src/sim/world/blockers";
 import { emplacement, emplacementSim, NEST, pressUse } from "./emplacement-fixtures";
-import { addAt, cmd, hold, of, raise, runTicks } from "./sim-fixtures";
+import { addAt, cmd, of, raise, runTicks } from "./sim-fixtures";
 import { flying, lay, ticks, toss, WARP_YARD } from "./warp-fixtures";
 import { addPickup } from "./world-fixtures";
 

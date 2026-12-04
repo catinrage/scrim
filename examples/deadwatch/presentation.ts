@@ -2,7 +2,7 @@ import {items,player,saved,screen,tick,world,type ScreenOffer} from "scrim";
 import {OFFERS} from "./catalogue";
 import {BRANCHES,TALENTS,talentLock} from "./talents";
 import {levelOf,locked,priceOf} from "./progression";
-import {put,type Run,type Survivor,living} from "./run-state";
+import {put,type Run,type Survivor} from "./run-state";
 import {UPGRADE_BRANCHES,UPGRADE_NODES} from "./upgrades";
 import {fieldGuide} from "./field-guide";
 import {squadView} from "./operatives";

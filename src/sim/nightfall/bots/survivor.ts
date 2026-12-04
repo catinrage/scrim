@@ -70,7 +70,7 @@ function throwing(s: Readonly<Soldier>, m: NightfallMind, flare: ItemInstance): 
 }
 
 /** Its flare, when the Hollow swarm it (see the header): the throw's intent, or null. */
-function flareStep(ctx: SimContext, s: Soldier, b: BotBrain, m: NightfallMind, d: BotDifficultyDef): Intent | null {
+function flareStep(ctx: SimContext, s: Soldier, _b: BotBrain, m: NightfallMind, d: BotDifficultyDef): Intent | null {
   const flare = flareOf(ctx, s);
   const now = ctx.state.time;
   if (m.flareX >= 0) {

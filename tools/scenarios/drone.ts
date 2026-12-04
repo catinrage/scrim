@@ -19,8 +19,6 @@ const STATION = { x: 42.5, y: 91.5 } as const;
 
 const USE = 8;
 const FIRE = 1;
-const NEXT = 1 << 6;
-const PREV = 1 << 7;
 
 /** Step `seconds` tick by tick with the local player's command forced (null: none), then render. */
 const hold = (page: Page, seconds: number, cmd: Record<string, unknown> | null = null): Promise<unknown> =>

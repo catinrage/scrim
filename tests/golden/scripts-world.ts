@@ -9,7 +9,6 @@ import { BUTTON as B, Plan, rules, sec, taps, toward } from "./plan";
 import type { Script } from "./recorder";
 
 const NORTH = -Math.PI / 2;
-const SOUTH = Math.PI / 2;
 
 export const SWITCHING: Script = {
   name: "switching",

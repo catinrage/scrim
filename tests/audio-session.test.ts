@@ -6,7 +6,7 @@
  * UI's bus go on to the next match. A game on its own still makes its own
  * engine and closes it.
  *
- * Over a fake context that keeps the graph (tests/fake-audio.ts): `live` is
+ * Over a fake context that keeps the graph (tests/audio-fake.ts): `live` is
  * what feeds the destination, `endless` the sources nobody asked to stop.
  */
 import { describe, expect, test } from "bun:test";
@@ -16,7 +16,7 @@ import type { Game } from "../src/client/game";
 import { mapById } from "../src/maps";
 import { BUTTON } from "../src/sim/command";
 import { UiSounds } from "../src/ui/kit/sounds";
-import { FakeAudioContext, withFakeAudio } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio } from "./audio-fake";
 import { headlessGame } from "./game-fixtures";
 
 const YARD = { map: mapById("dust-yard"), bots: [1, 2] as const, settings: { botsAi: true, weather: "storm" as const, weatherIntensity: 1 } };

@@ -19,7 +19,6 @@ import { areasSystem } from "../src/client/systems/areas";
 import type { MeltStamp } from "../src/render/frame";
 import { FROST_FADE, frostLeft, stampValue, waterLeft, waterStored, WATER_DEEP } from "../src/render/melt-layout";
 import { wetness } from "../src/sim/areas/apply";
-import type { AreaEntity } from "../src/sim/areas/area";
 import { wetAt } from "../src/sim/areas/ground";
 import { BUTTON, type Command } from "../src/sim/command";
 import { AREAS, ITEMS, PROJECTILES, STATUSES } from "../src/sim/content";
@@ -69,7 +68,6 @@ withTestDefs(AREAS, { ...AREAS.get("fire"), id: STUBBORN_FIRE, smotheredBy: [] }
 
 const make = (rules: Partial<SimRules> = {}, seed = 5): Sim => new Sim(YARD, { seed, rules: { botsAi: false, infiniteAmmo: true, ...rules } });
 const ticks = (s: number): number => Math.round(s / TICK_DT);
-const poolOf = (sim: Sim): AreaEntity | undefined => areas(sim).find((a) => a.def === POOL);
 const soak = (s: Soldier): number => statusOf(s, SOAKED)?.amount ?? 0;
 
 /** A blow of `damage` of `type` on `target` from nobody, where it stands. */

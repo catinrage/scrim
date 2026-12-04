@@ -133,7 +133,7 @@ export class MapBuilder {
   /** Open floor of a material (clears any solid; flags as given, the rest cleared). */
   ground(r: Rect, material: FloorName, opts: FloorOpts = {}): this {
     const flags = floorFlags(opts);
-    this.each(r, (x, y, i) => {
+    this.each(r, (_x, _y, i) => {
       this.solid[i] = SOLID.Floor;
       this.floor[i] = FLOOR[material];
       this.wall[i] = WALL.sandstone;

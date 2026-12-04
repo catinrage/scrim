@@ -3,7 +3,7 @@ import { FLOOR, SOLID } from "../src/sim/map-types";
 import { changeTile } from "../src/sim/damage/tiles";
 import { PICKUP } from "../src/sim/drops";
 import { addAt,arm,rangeSim } from "./sim-fixtures";
-import { hostOn,source,NONE } from "./script-host-fixtures";
+import { hostOn,source } from "./script-host-fixtures";
 import {vehicleSim} from './vehicle-fixtures';
 import {buildSim,builder} from './build-fixtures';
 

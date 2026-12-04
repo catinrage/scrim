@@ -17,7 +17,7 @@ import type { PortalEntity } from "../../sim/portals/types";
 import { endLook } from "../looks/portal/looks";
 import type { DrawLists } from "../frame-builder";
 import { GLOW_KIND } from "../particles";
-import type { ClientContext, FrameInfo } from "../system";
+import type { ClientContext } from "../system";
 import { budgeted, TIER } from "../systems/effects-core";
 import type { EntityRenderer } from "./types";
 import type { Known } from "../../sim/known";

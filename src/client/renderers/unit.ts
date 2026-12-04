@@ -354,7 +354,7 @@ function drawDrone(ctx: ClientContext, e: Known<UnitEntity>, pose: Pose, s: Show
 const wrap = (a: number): number => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
 /** Its shadow on the ground under it, down the sun's direction, larger than it (it reads from above). */
-function shadowOf(ctx: ClientContext, out: DrawLists, pose: Pose, z: number, look: DroneLook, scale: number): void {
+function shadowOf(ctx: ClientContext, out: DrawLists, pose: Pose, z: number, _look: DroneLook, scale: number): void {
   const sun = out.sky.sunDir;
   if (sun[2] < 0.05) return;
   const ground = ctx.sim.map.groundAt(pose.x, pose.y);

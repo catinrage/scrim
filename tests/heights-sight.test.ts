@@ -16,7 +16,6 @@
  *   and anything at chest height or above is seen — as canSee says.
  */
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { canSeePoint, eyeRow, rowSees, rowSeesAt, shadowEnd, SIGHT_EPS, sightAlong } from "../src/client/sight";
 import { Visibility } from "../src/client/visibility";
 import { GLOW_KIND } from "../src/client/particles";

@@ -9,7 +9,7 @@ import { shares } from "../src/client/listen";
 import { ReplicaDriver } from "../src/client/replica-driver";
 import { Rng } from "../src/core/rng";
 import { loopback } from "../src/net/loopback";
-import type { ClientMessage, ServerMessage, StateMessage } from "../src/net/protocol";
+import type { ClientMessage, ServerMessage } from "../src/net/protocol";
 import { MatchServer } from "../src/server/match-server";
 import type { SeatView, ShareFilter } from "../src/server/seat";
 import { BUTTON, idleCommand, type Command } from "../src/sim/command";

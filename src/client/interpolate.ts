@@ -14,7 +14,6 @@
  * What its hands threw is ahead of the world too, for a moment (`ahead`).
  */
 import { angleDiff, lerp } from "../core/math";
-import type { SimEventMap } from "../sim/events";
 import { kindOf } from "../sim/world/kinds";
 import type { CrewedEntity } from "../sim/seats/types";
 import type { SimEvents } from "../sim/view";

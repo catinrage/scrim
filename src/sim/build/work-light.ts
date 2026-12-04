@@ -12,7 +12,7 @@
  */
 import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
-import type { SimContext, SimRead } from "../context";
+import type { SimRead } from "../context";
 import { makeNoise } from "../noise";
 import { TICK_DT } from "../types";
 import { BUILDING } from "./building";

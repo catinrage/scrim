@@ -31,13 +31,13 @@ interface Seated {
 }
 
 /** A gunner's command for tick `t`: it sweeps the aim, fires in bursts, ducks now and then, presses E (the seat keeps it). */
-function gunner(s: Readonly<Soldier>, t: number): Command {
+function gunner(_s: Readonly<Soldier>, t: number): Command {
   const buttons = (t % 40 < 18 ? BUTTON.Fire : 0) | (t % 150 > 130 ? BUTTON.Crouch : 0) | (t % 200 === 190 ? BUTTON.Use : 0);
   return cmd({ aimAngle: Math.sin(t * 0.03) * 0.9, aimDist: 8 + Math.sin(t * 0.07) * 3, buttons, seat: t % 210 === 205 ? 0 : -1 });
 }
 
 /** A pilot's: its stick goes round, it points about, the wheel and its camera now and then. */
-function pilotCommand(s: Readonly<Soldier>, t: number): Command {
+function pilotCommand(_s: Readonly<Soldier>, t: number): Command {
   const buttons = (t % 90 === 30 ? BUTTON.Prev : 0) | (t % 90 === 60 ? BUTTON.Next : 0);
   return { ...cmd({ moveX: Math.cos(t * 0.02), moveY: Math.sin(t * 0.035), aimAngle: t * 0.04, aimDist: 9, buttons }), ...(t % 120 === 7 ? { equip: 1 } : {}) };
 }

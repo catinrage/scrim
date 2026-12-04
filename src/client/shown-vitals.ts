@@ -7,7 +7,6 @@
  * shown health is the sim's plus what is still on its way, and a soldier whose
  * killing round is in flight still shows alive.
  */
-import type { SimEventMap } from "../sim/events";
 import { MAX_HP } from "../sim/types";
 import { TracerClock } from "./tracer";
 import type { SimEvents } from "../sim/view";

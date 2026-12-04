@@ -181,7 +181,7 @@ function corners(map: GameMap, way: readonly number[]): number[] {
 }
 
 /** Is the line from `way`'s tile `a` to tile `b` clear, and the way between within BEND of it? */
-function straight(map: GameMap, way: readonly number[], a: number, b: number, px: (k: number) => number, py: (k: number) => number): boolean {
+function straight(map: GameMap, _way: readonly number[], a: number, b: number, px: (k: number) => number, py: (k: number) => number): boolean {
   const ax = px(a);
   const ay = py(a);
   const bx = px(b);

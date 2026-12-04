@@ -27,7 +27,7 @@ const fits = (v: { readonly rule?: string }, s: Standing): boolean => {
 };
 
 /** The server's command or variable `name` names, as the page reaches it (null: none, or the page's own wins). */
-export function serverNamed(name: string, s: Standing): AdminNamed | null {
+export function serverNamed(name: string, _s: Standing): AdminNamed | null {
   const own = COMMANDS.find(name.toLowerCase());
   if (own && own.local !== true) return null;
   return lookup(name);

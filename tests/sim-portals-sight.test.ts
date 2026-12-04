@@ -18,7 +18,6 @@ import { Sim } from "../src/sim/sim";
 import { EYE_HEIGHT } from "../src/sim/types";
 import { teamSees } from "../src/sim/team-sight";
 import { Visibility } from "../src/client/visibility";
-import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { openPortal, PORTAL_YARD } from "./portal-fixtures";
 import { addAt, runTicks } from "./sim-fixtures";
 

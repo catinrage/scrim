@@ -88,7 +88,7 @@ function finishing(s: Soldier, target: Soldier | null): Intent | null {
 const BEEP_NEAR = 2;
 
 /** A sound has gone into its memory (sim/brains.ts `heard`): it goes to look — not at the bomb's beeps, nor far from its post. */
-export function strikeHeard(ctx: SimContext, s: Soldier, b: BotBrain): void {
+export function strikeHeard(ctx: SimContext, _s: Soldier, b: BotBrain): void {
   if (b.mode === "engage") return;
   const st = strikeOf(ctx.state);
   const m = b.strike;

@@ -12,7 +12,7 @@
  * (the thermal view's heat) → composite.
  */
 import { type GL, type Program, type RenderTarget, resetGlState } from "./gl";
-import type { CameraView, FrameView } from "./frame";
+import type { FrameView } from "./frame";
 import { packFrame, UBO_FLOATS } from "./frame-uniforms";
 import { TEX_UNIT } from "./glsl/common";
 import { levelFor, type LevelOptions, type LevelTextures, type TileSource } from "./level-textures";

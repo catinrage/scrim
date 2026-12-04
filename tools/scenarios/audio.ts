@@ -31,7 +31,6 @@ const step = (page: Page, seconds: number, command = ""): Promise<unknown> => ru
 const press = (page: Page, button: string): Promise<unknown> => step(page, 0.05, `{ buttons: __scrim.BUTTON.${button} }`);
 const settings = (page: Page, fields: Record<string, unknown>): Promise<unknown> =>
   run(page, `(() => { Object.assign(__scrim.game.settings, ${JSON.stringify(fields)}); __scrim.game.applySettings(); })()`);
-const me = "__scrim.game.sim.soldier(__scrim.game.localId)";
 
 /**
  * Let the audio clock catch up. `?manual` steps seconds of sim in a few

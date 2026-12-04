@@ -147,7 +147,7 @@ describe("the ring a noise is drawn as", () => {
 });
 
 describe("which of the local player's sounds ring", () => {
-  function listener(sim: Sim, me: Soldier, ownNoise: boolean | undefined): Listener {
+  function listener(_sim: Sim, me: Soldier, ownNoise: boolean | undefined): Listener {
     return { localId: me.id, soundPings: true, ear: () => ({ x: me.x, y: me.y }), canSee: () => true, canSeeSoldier: () => true, ...(ownNoise === undefined ? {} : { ownNoise }) };
   }
   const run = (sim: Sim, me: Soldier, seconds: number, buttons = 0): void => void runTicks(sim, ticks(seconds), () => new Map([[me.id, cmd({ moveX: 1, buttons })]]));

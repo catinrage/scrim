@@ -18,8 +18,7 @@
 import { MINES } from "../../sim/content";
 import { MINE, type MineEntity } from "../../sim/deployables/mine";
 import { knows } from "../../sim/deployables/spotting";
-import { TILES_ONLY, traceLine } from "../../sim/hitscan";
-import { deployRefusal, deploySpot, WALL_Z } from "../../sim/items/deploy";
+import { deployRefusal, deploySpot } from "../../sim/items/deploy";
 import { held, heldDef } from "../../sim/items/inventory";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
 import { PROJECTILES } from "../../sim/content";

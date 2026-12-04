@@ -223,7 +223,7 @@ export const BEACON_PLAN: BotPlan = {
 };
 
 /** A sound has gone into its memory (sim/brains.ts `heard`): it goes to look — not far from where it holds. */
-export function beaconHeard(ctx: SimContext, s: Soldier, b: BotBrain): void {
+export function beaconHeard(ctx: SimContext, _s: Soldier, b: BotBrain): void {
   if (b.mode === "engage") return;
   const m = b.beacon;
   const h = lastHeard(b.memory);

@@ -45,7 +45,7 @@ function bomb(h: ReturnType<typeof harness>, state: string, over: Partial<BombEn
 }
 
 /** The red the bomb's light blinks (a light of this colour near it), as the frame lists it. */
-const redLights = (h: ReturnType<typeof harness>, view: ReturnType<ReturnType<typeof harness>["build"]>) => view.lights.filter((l) => Math.abs(l.x - 20) < 1 && Math.abs(l.y - 10) < 1 && l.color[0] > l.color[1] * 3);
+const redLights = (_h: ReturnType<typeof harness>, view: ReturnType<ReturnType<typeof harness>["build"]>) => view.lights.filter((l) => Math.abs(l.x - 20) < 1 && Math.abs(l.y - 10) < 1 && l.color[0] > l.color[1] * 3);
 
 describe("the bomb's renderer", () => {
   test("planted: its model on the floor; its light shows for a moment after a beep and not between two; the last seconds' brighter", () => {

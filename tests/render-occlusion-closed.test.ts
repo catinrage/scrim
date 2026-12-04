@@ -36,7 +36,7 @@ function occlusion(usable = true) {
   return { fake, map, requests, used };
 }
 
-const clearsOf = (fake: FakeGl, calls: readonly GlCall[]): unknown[][] => calls.filter((c) => c.name === "clearColor").map((c) => [...c.args]);
+const clearsOf = (_fake: FakeGl, calls: readonly GlCall[]): unknown[][] => calls.filter((c) => c.name === "clearColor").map((c) => [...c.args]);
 const BLOCKED = [OCC_BLOCKED, OCC_BLOCKED, OCC_BLOCKED, 0];
 
 describe("the occlusion rows fail closed", () => {

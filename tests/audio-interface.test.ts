@@ -5,7 +5,7 @@
  * interface's and are heard under a pause; nothing of the world is made into it, and nothing of the interface into
  * the world's; a preview goes through the node that stands for its bus, at that bus's level; a hidden tab rests both.
  *
- * Over the fake context that keeps the graph (tests/fake-audio.ts).
+ * Over the fake context that keeps the graph (tests/audio-fake.ts).
  */
 import { describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
@@ -18,7 +18,7 @@ import { mapById } from "../src/maps";
 import { BUTTON } from "../src/sim/command";
 import { UiSounds } from "../src/ui/kit/sounds";
 import { playThemeMusic, stopThemeMusic } from "../src/ui/kit/theme";
-import { FakeAudioContext, withFakeAudio, type FakeNode } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio, type FakeNode } from "./audio-fake";
 import { headlessGame } from "./game-fixtures";
 
 const YARD = { map: mapById("test-yard"), bots: [1, 2] as const, settings: { botsAi: true, weather: "storm" as const, weatherIntensity: 1 } };
@@ -65,8 +65,8 @@ describe("the interface's sound has a context of its own", () => {
       expect([madeIn(core.sfx, world), madeIn(core.sfx, face)]).toEqual([true, false]);
       // The interface's bus and the three previews' feed one master, a limiter, the output — and nothing else is there
       // but the guard's two taps, which listen to that chain's ends and give nothing out (audio/guard.ts).
-      expect(face.nodes.map((n) => n.kind).sort()).toEqual(["Analyser", "Analyser", "DynamicsCompressor", "Gain", "Gain", "Gain", "Gain", "Gain"]);
-      expect(face.nodes.filter((n) => n.kind === "Analyser").every((n) => n.outputs.size === 0)).toBe(true);
+      expect(face.nodes.map((n) => n.kind).sort()).toEqual(["analyser", "analyser", "dynamicsCompressor", "gain", "gain", "gain", "gain", "gain"]);
+      expect(face.nodes.filter((n) => n.kind === "analyser").every((n) => n.outputs.size === 0)).toBe(true);
       const master = outputs(core.ui)[0]!;
       for (const bus of PREVIEW_BUSES) expect(outputs(core.preview(bus))).toEqual([master]);
       expect(reaches(core.ui as unknown as FakeNode, face.destination)).toBe(true);
@@ -146,7 +146,7 @@ describe("the interface's sound has a context of its own", () => {
       // (The load that fails says so in the console: not this test's to print.)
       console.warn = () => {};
       try {
-        const themes = (): FakeNode[] => started(face).filter((n) => n.kind === "BufferSource");
+        const themes = (): FakeNode[] => started(face).filter((n) => n.kind === "bufferSource");
         const quiet = face.census();
         const idle = world.nodes.length;
         // A load that fails plays nothing, and the next menu tries again.

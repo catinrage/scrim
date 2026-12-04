@@ -22,7 +22,7 @@ import { PREDICTED } from "../src/client/replica-driver";
 import { mapById } from "../src/maps";
 import { applyDamage } from "../src/sim/damage/damage";
 import { blow } from "./damage-fixtures";
-import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
+import { gamesToEnd } from "./game-fixtures";
 import { knownState } from "../src/net/state-plan";
 import { hashValue } from "../src/sim/hash";
 

@@ -313,7 +313,7 @@ export class Dedicated implements AdminHost {
       // are the host's dice, else the system's: never the match's own — a test's match stays a test's.)
       hold: { get seconds() { return d.settings.reconnectTime; }, perAddress: PER_ADDRESS, operators: !this.config.hosted, dice: this.o.random ?? systemDice },
       dropped: (seat) => this.dropped(seat),
-      resumed: (seat, was) => this.links.delete(was),
+      resumed: (_seat, was) => this.links.delete(was),
     });
     sitting = new Sitting(match, {
       replays: this.replays,

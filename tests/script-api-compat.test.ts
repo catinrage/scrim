@@ -22,7 +22,6 @@ import { MatchServer } from "../src/server/match-server";
 import { askChat, askTeamChange } from "../src/server/hooks";
 import { CONTROL_POINTS } from "../src/sim/hooks/control";
 import { HOOK_POINTS } from "../src/sim/hooks";
-import type { ReplayRecipe } from "../src/sim/replay";
 import { DTS_FILE, LIBRARY_FILE, madeFiles } from "../tools/script-api";
 import { ScriptHost } from "../src/script/host/host";
 import { held, heldDef } from "../src/sim/items/inventory";

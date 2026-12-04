@@ -24,7 +24,7 @@ import { friendly } from "../../sim/teams/teams";
 import { airGlow, MAX_SAMPLES, smokeAlong } from "../beam-medium";
 import { BeamViews, drawnEnd, shownShare, type ShownBeam } from "../beam-view";
 import { registerDebug } from "../debug-ext";
-import type { DrawLists, LightList } from "../frame-builder";
+import type { LightList } from "../frame-builder";
 import type { BeamLook } from "../looks";
 import { GLOW_KIND, LIT_KIND, type Particles } from "../particles";
 import { muzzleAnchor, type Anchor, type Holder } from "../rig/anchors";

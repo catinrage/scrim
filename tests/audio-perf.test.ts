@@ -29,20 +29,19 @@ import { lookOf } from "../src/client/looks";
 import { HUMVEE_LOOK, PICKUP_LOOK, QUAD_LOOK } from "../src/client/looks/vehicles/looks";
 import { TICK_DT } from "../src/sim/types";
 import { playThemeMusic, stopThemeMusic } from "../src/ui/kit/theme";
-import { fakeCore, type FakeContext, type FakeNode } from "./audio-fake";
-import { FakeAudioContext, withFakeAudio, type FakeNode as GraphNode } from "./fake-audio";
+import { fakeCore, FakeAudioContext, withFakeAudio, type FakeContext, type FakeNode } from "./audio-fake";
 
 const STEP = GUARD.period + 0.01;
 
-function reaches(from: GraphNode, to: unknown, seen = new Set<GraphNode>()): boolean {
+function reaches(from: FakeNode, to: unknown, seen = new Set<FakeNode>()): boolean {
   if (from === to) return true;
   if (seen.has(from)) return false;
   seen.add(from);
   return [...from.outputs].some((n) => reaches(n, to, seen));
 }
 
-function tapsOf(owner: unknown): { pre: GraphNode; post: GraphNode } {
-  const { pre, post } = (owner as { guard: { pre: GraphNode; post: GraphNode } }).guard;
+function tapsOf(owner: unknown): { pre: FakeNode; post: FakeNode } {
+  const { pre, post } = (owner as { guard: { pre: FakeNode; post: FakeNode } }).guard;
   return { pre, post };
 }
 
@@ -105,7 +104,7 @@ describe("1. theme.mp3 streaming, fallback release, and UiBus heal recovery", ()
         expect(created).toHaveLength(1);
         expect(created[0]!.loop).toBe(true);
         expect(created[0]!.plays).toBe(1);
-        const mediaNodes = face.nodes.filter((n) => n.kind === "MediaElementSource");
+        const mediaNodes = face.nodes.filter((n) => n.kind === "mediaElementSource");
         expect(mediaNodes).toHaveLength(1);
         expect(reaches(mediaNodes[0]!, core.ui)).toBe(true);
         expect(reaches(mediaNodes[0]!, face.destination)).toBe(true);
@@ -149,12 +148,12 @@ describe("1. theme.mp3 streaming, fallback release, and UiBus heal recovery", ()
 
         await playThemeMusic(core);
         expect(fetches).toBe(1);
-        const first = face.nodes.filter((n) => n.kind === "BufferSource" && n.startedAt !== undefined);
+        const first = face.nodes.filter((n) => n.kind === "bufferSource" && n.startedAt !== undefined);
         expect(first).toHaveLength(1);
         // Non-whole buffer must not use native .loop = true (avoids Chromium wrap fault); instead replays cleanly on ended.
         expect((first[0] as unknown as { loop?: boolean }).loop).toBe(false);
         face.advance(3);
-        const replayed = face.nodes.filter((n) => n.kind === "BufferSource" && n.startedAt !== undefined);
+        const replayed = face.nodes.filter((n) => n.kind === "bufferSource" && n.startedAt !== undefined);
         expect(replayed).toHaveLength(2);
         expect(reaches(replayed[1]!, core.ui)).toBe(true);
 
@@ -164,7 +163,7 @@ describe("1. theme.mp3 streaming, fallback release, and UiBus heal recovery", ()
         face.advance(STEP);
         core.watch();
         expect(core.ui).not.toBe(oldUi);
-        const activeAfterHeal = face.nodes.filter((n) => n.kind === "BufferSource" && n.startedAt !== undefined && reaches(n, core.ui));
+        const activeAfterHeal = face.nodes.filter((n) => n.kind === "bufferSource" && n.startedAt !== undefined && reaches(n, core.ui));
         expect(activeAfterHeal).toHaveLength(1);
         expect(reaches(activeAfterHeal[0]!, face.destination)).toBe(true);
 
@@ -372,7 +371,7 @@ describe("5. Pooled HRTF PannerNodes per AudioContext", () => {
       const core = new AudioCore();
       core.unlock();
       const world = FakeAudioContext.made[0]!;
-      const panners = () => world.nodes.filter((n) => n.kind === "Panner");
+      const panners = () => world.nodes.filter((n) => n.kind === "panner");
 
       for (let i = 0; i < 50; i++) {
         const angle = (i * Math.PI) / 4;
@@ -516,7 +515,7 @@ describe("7. interrupted unlock (G7), tinnitus sfx volume (G8), and SoundGuard c
       const ringing = new Ringing(core);
       ringing.start(1, world.currentTime);
 
-      const osc = world.nodes.find((n) => n.kind === "Oscillator" && n.startedAt !== undefined)!;
+      const osc = world.nodes.find((n) => n.kind === "oscillator" && n.startedAt !== undefined)!;
       const ringGain = [...osc.outputs][0]!;
       const sfxBusNode = [...ringGain.outputs][0]!;
       // Routed through an Effects-scaled post node into core.post (after muffleLp), never bypassing sfx volume.
@@ -541,11 +540,11 @@ describe("7. interrupted unlock (G7), tinnitus sfx volume (G8), and SoundGuard c
       core.onFault = (w) => heard.push(w);
 
       // Trigger a fault and heal -> guard creates whisper ConstantSource + 7 probe Analysers.
-      const oldMixNodes = [core.ambience, core.sfx, core.reverbIn, core.post] as unknown as GraphNode[];
+      const oldMixNodes = [core.ambience, core.sfx, core.reverbIn, core.post] as unknown as FakeNode[];
       tapsOf(core).post.signal = Number.NaN;
       world.advance(STEP);
       expect(core.watch()).toBe(true);
-      const whisper = world.nodes.find((n) => n.kind === "ConstantSource")!;
+      const whisper = world.nodes.find((n) => n.kind === "constantSource")!;
       expect(whisper).toBeDefined();
       expect(whisper.stopAt).toBeUndefined();
       expect(world.census().endless).toBe(1);
@@ -555,7 +554,7 @@ describe("7. interrupted unlock (G7), tinnitus sfx volume (G8), and SoundGuard c
       expect(whisper.stopAt).toBeDefined();
       expect(whisper.outputs.size).toBe(0);
       expect(world.census().endless).toBe(0);
-      for (const n of oldMixNodes) expect([...n.outputs].filter((o) => o.kind === "Analyser")).toHaveLength(0);
+      for (const n of oldMixNodes) expect([...n.outputs].filter((o) => o.kind === "analyser")).toHaveLength(0);
       expect(MIX_POINTS.length).toBe(7);
 
       // Next match advances past STEP: no stale fault from the previous match is reported or struck.

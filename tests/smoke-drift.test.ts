@@ -10,7 +10,6 @@ import { describe, expect, test } from "bun:test";
 import { startArea } from "../src/sim/areas/area";
 import { SMOKE_DRIFT_MAX, smokeDrift } from "../src/sim/smoke-clouds";
 import { lineOfSight } from "../src/sim/los";
-import { parseMap } from "../src/sim/map-parser";
 import { Sim } from "../src/sim/sim";
 import { carveBullet } from "../src/sim/smoke-carve";
 import type { SmokeCloud } from "../src/sim/state";

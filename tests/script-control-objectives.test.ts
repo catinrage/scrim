@@ -9,7 +9,7 @@ import { buildSim, putUp } from "./build-fixtures";
 import { blow } from "./damage-fixtures";
 import { held } from "./holding-fixtures";
 import { addAt, runTicks } from "./sim-fixtures";
-import { plantedRound, bombOf, FUSE } from "./strike-bomb-fixtures";
+import { plantedRound } from "./strike-bomb-fixtures";
 
 test("sentry target selection can refuse or redirect only to another eligible target", () => {
   const sim=buildSim(); const owner=addAt(sim,4.5,21.5,{team:0});

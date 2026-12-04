@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { FrameBuilder } from "../src/client/frame-builder";
 import { createPost } from "../src/client/post";
-import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
+import { GLOW_KIND } from "../src/client/particles";
 import { sightAlong } from "../src/client/sight";
 import { smokeDisc } from "../src/client/sight-carve";
 import { FLOOD_EDGE, floodSoft } from "../src/client/smoke-flood";

@@ -30,7 +30,6 @@ import { budgeted, TIER, TimedShocks } from "../effects-core";
 import { DUST, SMOKE_GREY } from "../effects-palette";
 import { PUSHED_KINDS } from "../effects-push";
 
-const TAU = Math.PI * 2;
 const extent: SmokeExtent = { radius: 0, density: 0 };
 const vel: PushVelocity = { vx: 0, vy: 0, vz: 0 };
 

@@ -1,17 +1,17 @@
 /**
  * The meter on the game's sound (audio/meter.ts: `__scrim.ext.audio.meter()`, for the shot harness's `sound-guard`
  * scenario and the desktop app's sound check) and the fault a test run plays into the mix (`playFault`). Over the
- * fake context that keeps the graph (tests/fake-audio.ts), whose analysers read what a test tells them to.
+ * fake context that keeps the graph (tests/audio-fake.ts), whose analysers read what a test tells them to.
  */
 import { describe, expect, test } from "bun:test";
 import { AudioCore } from "../src/audio/engine";
 import { GUARD } from "../src/audio/guard";
 import { METER_TAPS, meterOf, playFault } from "../src/audio/meter";
-import { FakeAudioContext, withFakeAudio, type FakeNode } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio, type FakeNode } from "./audio-fake";
 
 /** The meter's own taps on a node (its windows are longer than the guard's: the guard's taps are on two of the same nodes). */
-const metersOn = (node: unknown): FakeNode[] => [...(node as FakeNode).outputs].filter((n) => n.kind === "Analyser" && (n as unknown as { fftSize: number }).fftSize !== GUARD.window);
-const meters = (ctx: FakeAudioContext): FakeNode[] => ctx.nodes.filter((n) => n.kind === "Analyser" && (n as unknown as { fftSize: number }).fftSize !== GUARD.window);
+const metersOn = (node: unknown): FakeNode[] => [...(node as FakeNode).outputs].filter((n) => n.kind === "analyser" && (n as unknown as { fftSize: number }).fftSize !== GUARD.window);
+const meters = (ctx: FakeAudioContext): FakeNode[] => ctx.nodes.filter((n) => n.kind === "analyser" && (n as unknown as { fftSize: number }).fftSize !== GUARD.window);
 
 function engine(): { core: AudioCore; world: FakeAudioContext } {
   const core = new AudioCore();
@@ -116,7 +116,7 @@ describe("the meter on the game's sound", () => {
         world.advance(GUARD.period + 0.01);
         expect(core.watch()).toBe(true);
         meter.read();
-        [...faulty.outputs].find((n) => n.kind === "Analyser" && (n as unknown as { fftSize: number }).fftSize === GUARD.window)!.signal = Number.NaN;
+        [...faulty.outputs].find((n) => n.kind === "analyser" && (n as unknown as { fftSize: number }).fftSize === GUARD.window)!.signal = Number.NaN;
         world.advance(GUARD.period + 0.01);
         expect(core.watch()).toBe(false);
       }
@@ -143,7 +143,7 @@ describe("the meter on the game's sound", () => {
         // Assert: one source, started, feeding that bus alone; every sample an infinity.
         const [src, ...rest] = world.nodes.slice(made);
         expect(rest).toHaveLength(0);
-        expect([src!.kind, src!.startedAt !== undefined, [...src!.outputs]]).toEqual(["BufferSource", true, [node as unknown as FakeNode]]);
+        expect([src!.kind, src!.startedAt !== undefined, [...src!.outputs]]).toEqual(["bufferSource", true, [node as unknown as FakeNode]]);
         const data = (src as unknown as { buffer: { getChannelData(c: number): Float32Array } }).buffer.getChannelData(0);
         expect(data.length).toBe(world.sampleRate * 0.05);
         expect([...data].every((v, i) => v === (i % 2 === 0 ? Infinity : -Infinity))).toBe(true);

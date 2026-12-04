@@ -46,7 +46,7 @@ const TOY: GameModeDef<ToyState> = withTestMode<ToyState>({
   options: { limit: 3, other: 1 },
   setup: (ctx, o) => ({ ticks: 0, kills: 0, deaths: ctx.state.soldiers.length, frozen: false, limit: o.limit ?? 0, setups: 1 }),
   loadout: () => [{ item: "knife" }, { item: "he", count: 2 }],
-  spawnAt: (ctx) => ({ index: 0, spawn: { x: 40.5, y: 4.5, angle: Math.PI, team: 0 } as never }),
+  spawnAt: (_ctx) => ({ index: 0, spawn: { x: 40.5, y: 4.5, angle: Math.PI, team: 0 } as never }),
   respawnDelay: (ctx, s) => (s.isBot ? null : ctx.state.rules.respawnDelay),
   onKill: (_ctx, _victim, _info, st) => {
     st.kills++;

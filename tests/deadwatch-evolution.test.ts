@@ -8,7 +8,6 @@ import {OFFERS} from "../examples/deadwatch/catalogue";
 import {QUARANTINE} from "../src/maps/quarantine";
 import {parseMap} from "../src/sim/map-parser";
 import {screenFor,parseScreen} from "../src/ui/script-screen-model";
-import {applyDamage} from "../src/sim/damage/damage";
 import {killSoldier} from "../src/sim/death";
 import type {Run} from "../examples/deadwatch/run-state";
 import type {Soldier} from "../src/sim/state";
@@ -21,7 +20,6 @@ const state=(h:Hosted)=>h.sim.state.scripts!.bags.deadwatch!.data.run as unknown
 const build=(h:Hosted)=>state(h).survivors[String(state(h).owner)]!;
 const act=(h:Hosted,...words:string[])=>h.sim.dispatch({type:"script",op:"call",id:"deadwatch",name:"cmd:deadwatch",args:[state(h).owner,...words]});
 const survivor=(h:Hosted)=>h.sim.soldier(state(h).owner)!;
-const hit=(h:Hosted,s:Soldier,by:number,damage=10)=>applyDamage(h.sim,s.id,{attackerId:by,source:"p2000",damage,type:"bullet",x:s.x,y:s.y,z:1,angle:0,penetration:1,byId:-1,fromAbove:false});
 const die=(h:Hosted,s:Soldier)=>killSoldier(h.sim,s,{attackerId:state(h).owner,source:"p2000",damage:100000,type:"bullet",x:s.x,y:s.y,z:1,angle:0,penetration:1,byId:-1,fromAbove:false});
 async function threat(wave:number){const h=await make();state(h).wave=wave-1;act(h,"ready");run(h.sim,16);return h;}
 const clean=(h:Hosted)=>expect(h.reports.filter(r=>r.level==="error")).toEqual([]);

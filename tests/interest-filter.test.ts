@@ -120,7 +120,7 @@ describe("the filter behind a server's seam", () => {
   test("each seat is sent its own player's share: the body it sees, the events it may have — a seat that watches, everything", () => {
     const sim = new Sim(VIEW_YARD, { seed: 3, rules: { botsAi: false } });
     const me = addAt(sim, WEST.x, WEST.y, { team: 0, name: "me" });
-    const seen = addAt(sim, NEAR.x, NEAR.y, { team: 1, name: "seen" });
+    addAt(sim, NEAR.x, NEAR.y, { team: 1, name: "seen" });
     const hidden = addAt(sim, EAST.x, EAST.y, { team: 1, name: "hidden" });
     const { round } = served(sim);
     const seats = [

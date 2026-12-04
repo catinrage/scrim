@@ -28,7 +28,7 @@ import { HEIST_TEST } from "../src/maps/heist-test";
 import { BUTTON, type Command } from "../src/sim/command";
 import { rosterOf } from "../src/sim/interest";
 import { addBot, removeBot, type RosterHost } from "../src/ui/roster";
-import { FakeAudioContext, withFakeAudio } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio } from "./audio-fake";
 import { installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 import { gamesToEnd, type ScriptedInput } from "./game-fixtures";
 import { ghosts, hudReader, menusPrint, placedApart, sameThrows, type HudPrint } from "./interest-print";

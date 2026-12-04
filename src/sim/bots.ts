@@ -79,7 +79,7 @@ import type { SimContext } from "./context";
 import { blindness, statusMod } from "./damage/status";
 import { ITEMS } from "./content";
 import { behaviourOf } from "./items/behaviours";
-import { held, heldDef, wielded, wieldedDef, type ItemInstance } from "./items/inventory";
+import { heldDef, wielded, wieldedDef, type ItemInstance } from "./items/inventory";
 import { fireOf } from "./items/modes";
 import type { BotHints, ItemDef } from "./items/types";
 import { heldItem } from "./loadout";

@@ -3,7 +3,7 @@
  * started and left — different maps and modes, the main menu's backdrop in
  * between — on the real session, renderer, input, audio engine, shell and
  * HUD, over the fake GL (tests/fake-gl.ts), the fake audio context
- * (fake-audio.ts) and the fake page (fake-dom.ts). After each cycle, back at
+ * (audio-fake.ts) and the fake page (fake-dom.ts). After each cycle, back at
  * the menu, what the page holds is counted:
  *
  * - **listeners** on the window and the document, and on the page's elements;
@@ -62,7 +62,7 @@ import { STAGE_REST } from "../src/ui/shell/feed";
 import { menuGames } from "../src/ui/shell/games";
 import { prepareShell } from "../src/ui/shell/open";
 import { blow } from "./damage-fixtures";
-import { FakeAudioContext, withFakeAudio } from "./fake-audio";
+import { FakeAudioContext, withFakeAudio } from "./audio-fake";
 import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 import { fakeRenderer, pumpToIdle } from "./fake-gl";
 

@@ -11,7 +11,7 @@
 import { describe, expect, test } from "bun:test";
 import { Rng } from "../src/core/rng";
 import type { ClientMessage, ServerMessage } from "../src/net/protocol";
-import { dictionary, dictionaryOf, newSession, pack, unpack, Wire, type Unpacked } from "../src/net/wire";
+import { dictionary, dictionaryOf, pack, unpack, Wire, type Unpacked } from "../src/net/wire";
 import { hashValue } from "../src/sim/hash";
 import { MATCHES, play } from "./wire-matches";
 

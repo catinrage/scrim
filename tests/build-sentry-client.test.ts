@@ -18,7 +18,6 @@ import { SENTRY, type SentryWork } from "../src/sim/build/sentry-types";
 import type { BuildingEntity } from "../src/sim/build/types";
 import { SENTRY_TURRET } from "../src/sim/content/buildings/sentries";
 import { debugAction } from "../src/sim/debug-ops";
-import { TICK_DT } from "../src/sim/types";
 import { planHint } from "../src/ui/build-hints";
 import { HELD_LABELS } from "../src/ui/channel-bar";
 import { harness, kinds, type Harness } from "./effects-fixtures";
@@ -35,9 +34,6 @@ function put(h: Harness, x: number, y: number, turn = 0, progress = 1, owner = h
 }
 
 const fit = (h: Harness, e: BuildingEntity, n = 1): unknown => h.ctx.sim.dispatch(debugAction("build.fit", e.id, n));
-const steps = (h: Harness, seconds: number): void => {
-  for (let t = 0; t < seconds; t += TICK_DT) h.step();
-};
 const drawsOf = (view: FrameView, model: string): EntityDraw[] => view.entities.filter((e) => e.shader === "model" && Math.round(e.params[4]!) === modelRow(model));
 const cones = (view: FrameView) => view.lights.filter((l) => l.coneOuter > -1);
 /** The particles of `kind` in a frame's batch: each one's x, y, z. */

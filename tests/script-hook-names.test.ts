@@ -30,7 +30,7 @@ test("all 64 public hooks have a timed name declared by the SDK and accepted by 
     const dts = readFileSync("types/scrim.d.ts", "utf8");
     const declared = /export interface TimedHooks \{([^}]*)\}/.exec(dts)?.[1] ?? "";
     expect([...declared.matchAll(/^\s+(\w+):/gm)].map(m => m[1]!).sort()).toEqual(names.map(([, name]) => name).sort());
-    for (const [old, name] of names) expect(dts).toContain(`@deprecated Use ${name}.`);
+    for (const [, name] of names) expect(dts).toContain(`@deprecated Use ${name}.`);
   } finally { h.host.close(); }
 });
 
