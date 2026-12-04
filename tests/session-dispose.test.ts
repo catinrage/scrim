@@ -314,7 +314,8 @@ describe("the rule for match-scoped code", () => {
   test("no client system or UI of a match listens on the window or the document without taking the listener off again", async () => {
     const offenders: string[] = [];
     for (const pattern of ["src/client/systems/**/*.ts", "src/client/renderers/**/*.ts", "src/ui/*.ts"]) {
-      for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
+      for await (const raw of new Glob(pattern).scan({ cwd: ROOT })) {
+        const path = raw.replaceAll("\\", "/");
         const code = (await Bun.file(`${ROOT}/${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
         for (const target of ["window", "document", "document.body"]) {
           const added = code.split(`${target}.addEventListener(`).length - 1;

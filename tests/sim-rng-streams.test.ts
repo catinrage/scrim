@@ -125,7 +125,8 @@ describe("who draws from which stream", () => {
     const offenders: string[] = [];
     let scanned = 0;
     for (const pattern of globs) {
-      for await (const path of new Glob(pattern).scan({ cwd: `${import.meta.dir}/..` })) {
+      for await (const raw of new Glob(pattern).scan({ cwd: `${import.meta.dir}/..` })) {
+        const path = raw.replaceAll("\\", "/");
         scanned++;
         const code = (await Bun.file(`${import.meta.dir}/../${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
         if (/\b(nextRandom|randomRange|cosmeticRandom)\b/.test(code)) offenders.push(path);
@@ -137,7 +138,8 @@ describe("who draws from which stream", () => {
 
   test("the streams' states are written by sim/random.ts alone (and seeded where a state is made)", async () => {
     const offenders: string[] = [];
-    for await (const path of new Glob("src/sim/**/*.ts").scan({ cwd: `${import.meta.dir}/..` })) {
+    for await (const raw of new Glob("src/sim/**/*.ts").scan({ cwd: `${import.meta.dir}/..` })) {
+      const path = raw.replaceAll("\\", "/");
       if (path === "src/sim/random.ts") continue;
       const code = (await Bun.file(`${import.meta.dir}/../${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       if (/\.(rng|rngBots|rngCosmetic)\s*(=[^=]|\+=|-=)/.test(code)) offenders.push(path);

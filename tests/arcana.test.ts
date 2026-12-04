@@ -31,7 +31,10 @@ const uncommented = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ""
 
 async function sources(): Promise<{ path: string; code: string }[]> {
   const out: { path: string; code: string }[] = [];
-  for await (const path of new Glob("src/**/*.ts").scan({ cwd: ROOT })) out.push({ path, code: uncommented(await Bun.file(`${ROOT}/${path}`).text()) });
+  for await (const raw of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
+    const path = raw.replaceAll("\\", "/");
+    out.push({ path, code: uncommented(await Bun.file(`${ROOT}/${path}`).text()) });
+  }
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 

@@ -47,7 +47,7 @@ describe("the fdlibm port (src/core/smath)", () => {
   }
 
   test("every notice its modules keep is reproduced: Sun's, of each file ported, and who optimised them", async () => {
-    const files = ["core/smath.ts", ...(await Array.fromAsync(new Glob("core/smath/*.ts").scan(SRC)))];
+    const files = ["core/smath.ts", ...(await Array.fromAsync(new Glob("core/smath/*.ts").scan(SRC))).map((p) => p.replaceAll("\\", "/"))];
     const missing: string[] = [];
     let kept = 0;
     for (const file of files) {

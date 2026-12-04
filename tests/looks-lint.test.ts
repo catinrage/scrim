@@ -100,7 +100,8 @@ function legacyNames(path: string, src: string): string[] {
 describe("the legacy-id lint", () => {
   test("no code outside content names one of today's items (event names aside)", async () => {
     const found: string[] = [];
-    for await (const path of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
+    for await (const raw of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
+      const path = raw.replaceAll("\\", "/");
       if (CONTENT_ROOTS.some((r) => path.startsWith(r)) || PENDING[path] !== undefined) continue;
       found.push(...legacyNames(path, await Bun.file(`${ROOT}/${path}`).text()));
     }

@@ -23,7 +23,8 @@ describe("friend or foe goes through the relations", () => {
   });
 
   test("no module of the game — the sim, the client, the ui, the renderer, the audio — compares two sides' teams", async () => {
-    for await (const path of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
+    for await (const raw of new Glob("src/**/*.ts").scan({ cwd: ROOT })) {
+      const path = raw.replaceAll("\\", "/");
       if (ALLOWED.has(path)) continue;
       const code = (await Bun.file(`${ROOT}/${path}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       const line = code.split("\n").find((l) => SIDES_COMPARED.test(l));

@@ -152,7 +152,7 @@ async function simModules(): Promise<Map<string, string>> {
   const transpiler = new Bun.Transpiler({ loader: "ts" });
   const seen = new Map<string, string>();
   const queue: string[] = [];
-  for (const pattern of ROOTS) for await (const path of new Glob(pattern).scan({ cwd: ROOT })) queue.push(path);
+  for (const pattern of ROOTS) for await (const path of new Glob(pattern).scan({ cwd: ROOT })) queue.push(path.replaceAll("\\", "/"));
   while (queue.length > 0) {
     const path = queue.pop()!;
     if (seen.has(path)) continue;

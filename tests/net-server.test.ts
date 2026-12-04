@@ -182,8 +182,10 @@ describe("the door, over a socket", () => {
     // And the game's own join tells its player the same: a server of another version says so itself.
     const fake = testHost({
       onLink: (end) => {
-        end.send({ t: "refused", reason: "content", message: "The server and your game hold different content." });
-        end.close({ code: CLOSE.Refused, reason: "content" });
+        end.receive(() => {
+          end.send({ t: "refused", reason: "content", message: "The server and your game hold different content." });
+          end.close({ code: CLOSE.Refused, reason: "content" });
+        });
       },
     });
     await expect(HeadlessClient.join(fake.url, "Ada")).rejects.toMatchObject({ failure: { kind: "version", title: "Different version", message: "The server and your game hold different content." } });

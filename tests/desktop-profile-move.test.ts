@@ -60,7 +60,7 @@ describe("the profile folder follows the app to its new name (desktop/profile-mo
   });
 
   test("a profile a running app has open (its lock file is in it) is not touched: it stays the profile this time", () => {
-    const f = fakeFs([OLD, `${OLD}/${LOCK_FILE}`]);
+    const f = fakeFs([OLD, join(OLD, LOCK_FILE)]);
     const move = moveProfile(OLD, NEW, f.fs);
     expect(move).toMatchObject({ outcome: "busy", dir: OLD });
     expect(move.note).toContain("running app");

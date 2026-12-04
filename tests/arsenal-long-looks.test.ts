@@ -218,7 +218,8 @@ describe("the lint", () => {
   test("no code outside content names the new guns (their looks, models and definitions are data)", async () => {
     const ids = new RegExp(`["'\`](${GUNS.join("|")})["'\`]`);
     const found: string[] = [];
-    for await (const path of new Glob("src/**/*.ts").scan({ cwd: `${import.meta.dir}/..` })) {
+    for await (const raw of new Glob("src/**/*.ts").scan({ cwd: `${import.meta.dir}/..` })) {
+      const path = raw.replaceAll("\\", "/");
       if (["src/sim/content/", "src/client/looks/", "src/maps/", "src/audio/catalog.ts"].some((r) => path.startsWith(r))) continue;
       const text = await Bun.file(`${import.meta.dir}/../${path}`).text();
       if (ids.test(text)) found.push(path);

@@ -11,7 +11,7 @@ import { encodeReplay, parseReplay, playReplay, ReplayRecorder, type ReplayRecip
 import { example, hostedMatch, NONE, source } from "./script-host-fixtures";
 const dirs: string[] = [];
 const hosts: ScriptHost[] = [];
-afterEach(() => { for (const h of hosts.splice(0)) h.close(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => { for (const h of hosts.splice(0)) h.close(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
 const directory = () => { const d = mkdtempSync(join(tmpdir(), "scrim-sqlite-")); dirs.push(d); return d; };
 const recipe: ReplayRecipe = { mode: "dm", map: "dust-yard", bots: [2], seed: 157 };
 const SCHEMA = "CREATE TABLE IF NOT EXISTS players (name TEXT PRIMARY KEY, visits INTEGER NOT NULL)";

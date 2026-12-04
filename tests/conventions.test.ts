@@ -6,7 +6,10 @@ const ROOT = `${import.meta.dir}/..`;
 
 async function sources(pattern: string): Promise<{ path: string; text: string }[]> {
   const out: { path: string; text: string }[] = [];
-  for await (const path of new Glob(pattern).scan({ cwd: ROOT })) out.push({ path, text: await Bun.file(`${ROOT}/${path}`).text() });
+  for await (const raw of new Glob(pattern).scan({ cwd: ROOT })) {
+    const path = raw.replaceAll("\\", "/");
+    out.push({ path, text: await Bun.file(`${ROOT}/${path}`).text() });
+  }
   return out;
 }
 

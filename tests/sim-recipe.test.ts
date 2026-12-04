@@ -171,7 +171,8 @@ describe("a headless server can build a match", () => {
   test("nothing under src/sim imports from src/client, src/ui, src/audio or src/render", async () => {
     const offenders: string[] = [];
     let files = 0;
-    for await (const path of new Glob("src/sim/**/*.ts").scan({ cwd: ROOT })) {
+    for await (const raw of new Glob("src/sim/**/*.ts").scan({ cwd: ROOT })) {
+      const path = raw.replaceAll("\\", "/");
       files++;
       for (const spec of importsOf(await Bun.file(`${ROOT}/${path}`).text())) {
         const to = resolve(path, spec);

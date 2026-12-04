@@ -56,7 +56,7 @@ function program(dir: string, args: readonly string[]) {
     let rest = "";
     for await (const chunk of child.stdout) {
       rest += decoder.decode(chunk, { stream: true });
-      const parts = rest.split("\n");
+      const parts = rest.split(/\r?\n/);
       rest = parts.pop() ?? "";
       lines.push(...parts);
     }
@@ -88,7 +88,7 @@ describe("the program", () => {
       expect(await p.child.exited).toBe(0);
       expect(p.lines.some((l) => l.includes("asked by its console: shutting down"))).toBe(true);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
   }, 30_000);
 
@@ -107,7 +107,7 @@ describe("the program", () => {
       expect(await p.child.exited).toBe(0);
       expect(p.lines.some((l) => l.includes("whoever started it has gone: shutting down"))).toBe(true);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
     }
   }, 30_000);
 });

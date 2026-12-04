@@ -86,7 +86,7 @@ describe("a looped buffer's length", () => {
     const measured = (text: string): number => text.split("loopLength(").length - 1;
 
     // Act
-    const files = await Array.fromAsync(new Glob("src/audio/**/*.ts").scan(root));
+    const files = (await Array.fromAsync(new Glob("src/audio/**/*.ts").scan(root))).map((f) => f.replaceAll("\\", "/"));
     const makers: string[] = [];
     for (const file of files) {
       const text = await Bun.file(`${root}/${file}`).text();
@@ -112,7 +112,8 @@ describe("a looped buffer's length", () => {
     const pointed: string[] = [];
     const strays: string[] = [];
     let sources = 0;
-    for await (const file of new Glob("src/**/*.ts").scan(root)) {
+    for await (const raw of new Glob("src/**/*.ts").scan(root)) {
+      const file = raw.replaceAll("\\", "/");
       const code = (await Bun.file(`${root}/${file}`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       if (loopPoint.test(code)) pointed.push(file);
       if (audioBuffer.test(code) && !file.startsWith("src/audio/")) strays.push(file);

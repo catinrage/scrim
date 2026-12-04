@@ -42,7 +42,10 @@ export interface Module {
 export async function clientSide(): Promise<Module[]> {
   const out: Module[] = [];
   for (const pattern of ["src/client/**/*.ts", "src/ui/**/*.ts", "src/audio/**/*.ts"]) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) out.push({ path, text: code(await Bun.file(`${ROOT}/${path}`).text()) });
+    for await (const raw of new Glob(pattern).scan({ cwd: ROOT })) {
+      const path = raw.replaceAll("\\", "/");
+      out.push({ path, text: code(await Bun.file(`${ROOT}/${path}`).text()) });
+    }
   }
   return out;
 }

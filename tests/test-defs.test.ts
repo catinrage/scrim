@@ -71,7 +71,8 @@ describe("the test files", () => {
     const direct = /\b[A-Z][A-Z0-9_]*\.add\(|\baddTest(?:Kind|Mode)[(<]/;
     const found: string[] = [];
     let files = 0;
-    for await (const path of new Glob("**/*.ts").scan({ cwd: import.meta.dir })) {
+    for await (const raw of new Glob("**/*.ts").scan({ cwd: import.meta.dir })) {
+      const path = raw.replaceAll("\\", "/");
       files++;
       // The helper that wraps the sim's own test registrations.
       if (path === "test-kinds.ts") continue;

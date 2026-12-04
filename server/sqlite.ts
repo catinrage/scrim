@@ -45,7 +45,7 @@ function dropProc() {
   buf = "";
   if (ctrl) Atomics.store(ctrl, 4, 0);
   if (r) { try { r.cancel().catch(() => {}); } catch {} }
-  if (p) { try { p.kill(9); } catch {} }
+  if (p) { try { if (process.platform === "win32") p.kill(); else p.kill(9); } catch {} }
   return p;
 }
 
@@ -53,7 +53,8 @@ async function readLine() {
   while (true) {
     const nl = buf.indexOf("\\n");
     if (nl >= 0) {
-      const line = buf.slice(0, nl);
+      const raw = buf.slice(0, nl);
+      const line = raw.endsWith("\\r") ? raw.slice(0, -1) : raw;
       buf = buf.slice(nl + 1);
       return line;
     }
@@ -147,14 +148,27 @@ interface WorkerHandle {
 const TIMEOUT_REPLY = JSON.stringify({ error: "SQL worker exceeded its deadline; batch outcome may be unknown", timedOut: true });
 const FAILED_REPLY = JSON.stringify({ error: "SQL worker failed; batch outcome may be unknown" });
 
+/** Reject any symlink component in `dir` without tripping on Windows 8.3 short-path aliases (`RUNNER~1`). */
+function assertNoSymlinkPath(dir: string): void {
+  let cur = dir;
+  for (;;) {
+    if (lstatSync(cur).isSymbolicLink()) throw new Error("database directory must not be a symlink");
+    const parent = resolve(cur, "..");
+    if (parent === cur) break;
+    cur = parent;
+  }
+  if (process.platform !== "win32" && realpathSync(dir) !== dir) throw new Error("database directory must not be a symlink");
+}
+
 export function sqliteDatabases(directory: string, options: SqliteOptions = {}): SqlExecutor {
   const dir = resolve(directory);
   const defaultTimeout = Math.max(1, Math.floor(options.timeoutMs ?? SQL_TIMEOUT_MS));
-  const startupMs = Math.max(defaultTimeout, Math.floor(options.startupMs ?? 2000));
+  const startupMs = Math.max(defaultTimeout, Math.floor(options.startupMs ?? 5000));
   const decoder = new TextDecoder();
-  const bun = /^bun(?:\.exe)?$/.test(basename(process.execPath));
+  const bun = /^bun(?:\.exe)?$/i.test(basename(process.execPath));
   const baseCmd = bun ? [process.execPath, join(import.meta.dir, "sqlite-worker.ts")] : [process.execPath, "--script-sqlite-worker"];
   let handle: WorkerHandle | null = null;
+  let workerUnavailable = false;
   let seq = 0;
 
   const disposeWorker = (): void => {
@@ -169,6 +183,7 @@ export function sqliteDatabases(directory: string, options: SqliteOptions = {}):
   };
 
   const ensureWorker = (): WorkerHandle | null => {
+    if (workerUnavailable) return null;
     if (handle) return handle;
     try {
       const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "application/javascript" }));
@@ -203,6 +218,12 @@ export function sqliteDatabases(directory: string, options: SqliteOptions = {}):
     h.worker.postMessage({ type: "run", seq: s, file, request });
     // Phase 1: wait for child startup if cold (instant "not-equal" or <0.1ms when warm).
     if (Atomics.load(h.ctrl, 0) === 0) Atomics.wait(h.ctrl, 0, 0, startupMs);
+    if (Atomics.load(h.ctrl, 0) === 0) {
+      // Cold startup timed out before any query was sent to the child — fall back cleanly without losing the batch.
+      workerUnavailable = true;
+      disposeWorker();
+      return runViaSpawnSync(file, request, Math.max(timeoutMs, startupMs));
+    }
     // Phase 2: wait for query execution under tight per-query timeout.
     if (Atomics.load(h.ctrl, 0) === READY) Atomics.wait(h.ctrl, 0, READY, timeoutMs);
     const st = Atomics.load(h.ctrl, 0);
@@ -240,7 +261,7 @@ export function sqliteDatabases(directory: string, options: SqliteOptions = {}):
         if (!SCRIPT_ID.test(id) || id === "." || id === "..") throw new Error("invalid game id");
         statementsOf(request); // Reject before spawning or touching disk.
         mkdirSync(dir, { recursive: true });
-        if (realpathSync(dir) !== dir) throw new Error("database directory must not be a symlink");
+        assertNoSymlinkPath(dir);
         const file = join(dir, `${id}.sqlite`);
         for (const suffix of ["", "-journal", "-wal", "-shm"]) {
           try { const st = lstatSync(file + suffix); if (!st.isFile() || st.nlink !== 1) throw new Error("database path is not an isolated regular file"); }

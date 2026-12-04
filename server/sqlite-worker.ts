@@ -52,16 +52,17 @@ function runSafely(raw: string): string {
 
 export async function sqliteWorker(): Promise<never> {
   if (process.argv.includes("--persistent")) {
-    await Bun.write(Bun.stdout, "READY\n");
+    process.stdout.write("READY\n");
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of Bun.stdin.stream()) {
       buffer += decoder.decode(chunk, { stream: true });
       let nl = buffer.indexOf("\n");
       while (nl >= 0) {
-        const line = buffer.slice(0, nl);
+        const raw = buffer.slice(0, nl);
+        const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
         buffer = buffer.slice(nl + 1);
-        if (line !== "") await Bun.write(Bun.stdout, `${runSafely(line)}\n`);
+        if (line !== "") process.stdout.write(`${runSafely(line)}\n`);
         nl = buffer.indexOf("\n");
       }
     }

@@ -1,2 +1,15 @@
+* text=auto eol=lf
 tests/golden/recorded/*.log text eol=lf
 *.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.wasm binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
