@@ -14,7 +14,7 @@
  */
 import type { LinkEnd } from "../src/net/link";
 import { TOKEN_MOST } from "../src/net/datagram";
-import { LaneHub, type LaneServerEnd } from "../src/net/lane-server";
+import { LaneHub, type LaneServerEnd, type LaneWrapOptions } from "../src/net/lane-server";
 
 export interface UdpHostOptions {
   /** The port to listen on (0: the system's choice). */
@@ -45,7 +45,7 @@ export interface UdpHost {
   readonly hub: LaneHub;
   readonly traffic: Readonly<UdpTraffic>;
   /** A client's link opened: its end with a lane, to hand on in the stream end's place. */
-  wrap<Out, In>(end: LinkEnd<Out, In>): LaneServerEnd<Out, In>;
+  wrap<Out, In>(end: LinkEnd<Out, In>, options?: string | LaneWrapOptions): LaneServerEnd<Out, In>;
   stop(): void;
 }
 
@@ -115,7 +115,7 @@ export async function listenUdp(o: UdpHostOptions): Promise<UdpHost> {
     port: socket.port,
     hub: made,
     traffic,
-    wrap: (end) => made.wrap(end),
+    wrap: (end, options) => made.wrap(end, options),
     stop: () => {
       if (stopped) return;
       stopped = true;

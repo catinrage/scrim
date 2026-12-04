@@ -29,15 +29,30 @@ const scripts: AdminRun = (c) => {
   }
 };
 
+function escapesFolder(name: string): boolean {
+  if (name === "" || name !== name.trim() || name.includes("\0") || name.includes("\\")) return true;
+  if (name.startsWith("/") || /^[a-zA-Z]:/.test(name)) return false;
+  let depth = 0;
+  for (const seg of name.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (--depth < 0) return true;
+    } else depth++;
+  }
+  return false;
+}
+
 const load: AdminRun = (c, [file]) => {
   if (!c.host.loadScript) return c.fail("This server loads no script.");
+  const name = String(file);
+  if (escapesFolder(name)) return c.fail(`script.load ${name}: script path must stay inside the server's folder.`);
   // (The answer comes once the script's engine is made: a moment later, in the server's log and to whoever asked.)
-  void c.host.loadScript(String(file)).then(
+  void c.host.loadScript(name).then(
     (said) => {
       c.say(said);
-      c.changed(`script.load ${file}: ${said}`);
+      c.changed(`script.load ${name}: ${said}`);
     },
-    (e: unknown) => c.fail(`script.load ${file}: ${e instanceof Error ? e.message : String(e)}`),
+    (e: unknown) => c.fail(`script.load ${name}: ${e instanceof Error ? e.message : String(e)}`),
   );
 };
 

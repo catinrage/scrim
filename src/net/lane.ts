@@ -49,10 +49,10 @@
  * datagram's bytes are net/datagram.ts's.
  */
 import { GOODBYE, type Closing, type Lane, type LaneStats, type LinkEnd } from "./link";
-import { DATAGRAM_MOST, KIND, PROBE_SIZE, readDatagram, Seen, TOKEN_MOST, writeDatagram, type Datagram } from "./datagram";
+import { CHALLENGE_SIZE, DATAGRAM_MOST, KIND, PROBE_SIZE, readDatagram, readToken48, Seen, TOKEN_MOST, writeDatagram, type Datagram } from "./datagram";
 import { pack, unpack } from "./wire";
 
-export { DATAGRAM_MOST, PROBE_SIZE, readDatagram, TOKEN_MOST, writeDatagram, type Address, type Datagram } from "./datagram";
+export { CHALLENGE_SIZE, DATAGRAM_MOST, MAX_JUMP, NUMBER_MOST, PROBE_SIZE, readDatagram, TOKEN_MOST, writeDatagram, type Address, type Datagram } from "./datagram";
 
 /** A lane's times, ms. */
 export const LANE = {
@@ -83,6 +83,8 @@ export interface LaneControl {
   readonly port?: number;
   /** Either end: it takes the other's datagrams (true: the client's, once a probe was answered), or no longer does. */
   readonly on?: boolean;
+  /** The client: path-validation challenge echoed from the server's `Answer`. */
+  readonly challenge?: number;
 }
 
 const isControl = (m: unknown): m is LaneControl => m !== null && typeof m === "object" && (m as { t?: unknown }).t === "lane";
@@ -330,10 +332,13 @@ export class LaneClient<Out, In> extends LaneEnd<Out, In> {
     }
     if (!this.fresh(d)) return;
     if (d.kind === KIND.Answer) {
-      // A probe went there and its answer came back: the lane carries both ways.
+      // A probe or migration challenge was answered: echo the challenge on the stream so the server validates this endpoint.
+      const challenge = d.payload.length === CHALLENGE_SIZE ? readToken48(d.payload, 0) : 0;
       if (!this.up) {
         this.up = true;
-        this.inner.send({ t: "lane", on: true });
+        this.inner.send(challenge > 0 ? { t: "lane", on: true, challenge } : { t: "lane", on: true });
+      } else if (challenge > 0) {
+        this.inner.send({ t: "lane", on: true, challenge });
       }
     } else if (d.kind === KIND.Message) this.message(d);
   }

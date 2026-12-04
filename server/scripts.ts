@@ -9,8 +9,8 @@
  *   same way.
  * - **Saved stores** (the scripts' `saved`) are files in `script-data/` beside the server, one a script, JSON.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileHttp } from "./script-http";
 import { sqliteDatabases } from "./sqlite";
 import { ScriptHost, scriptIdOf, type ScriptSource } from "../src/script/host/host";
@@ -31,19 +31,51 @@ export function scriptCode(file: string, text: string): string {
   return /\.m?ts$/i.test(file) ? transpiler.transformSync(text) : text;
 }
 
-/** Where a script named `name` is: in `addons/` under `root` when it has no folder and is there, else as named (from `root`). */
-export function scriptPath(root: string, name: string): string {
-  const bare = basename(name) === name;
-  const inAddons = join(root, ADDONS_DIR, name);
-  if (bare && existsSync(inAddons)) return inAddons;
-  return isAbsolute(name) ? name : resolve(root, name);
+function isInside(base: string, target: string): boolean {
+  const rel = relative(base, target);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+/**
+ * Where a script named `name` is: in `addons/` under `root` when it has no folder and is there, else as named (from `root`).
+ * By default (runtime `script.load`), the resolved path (following symlinks) must stay inside `root`; CLI startup
+ * (`hostScripts`) passes `allowOutside: true` so operators may pass paths outside the server folder.
+ */
+export function scriptPath(root: string, name: string, options: { readonly allowOutside?: boolean } = {}): string {
+  if (options.allowOutside === true) {
+    const bare = basename(name) === name;
+    const inAddons = join(root, ADDONS_DIR, name);
+    if (bare && existsSync(inAddons)) return inAddons;
+    return isAbsolute(name) ? name : resolve(root, name);
+  }
+  if (name === "" || name !== name.trim() || name.includes("\0") || name.includes("\\")) {
+    throw new Error(`${name}: script path must stay inside the server's folder`);
+  }
+  const resolvedRoot = resolve(root);
+  const realRoot = existsSync(resolvedRoot) ? realpathSync(resolvedRoot) : resolvedRoot;
+  const bare = !name.includes("/") && basename(name) === name && name !== "." && name !== "..";
+  const inAddons = resolve(resolvedRoot, ADDONS_DIR, name);
+  const candidate = bare && existsSync(inAddons) ? inAddons : isAbsolute(name) ? resolve(name) : resolve(resolvedRoot, name);
+  if (!isInside(resolvedRoot, candidate)) {
+    throw new Error(`${name}: script path must stay inside the server's folder`);
+  }
+  if (existsSync(candidate)) {
+    const realTarget = realpathSync(candidate);
+    if (!isInside(realRoot, realTarget)) {
+      throw new Error(`${name}: script path must stay inside the server's folder`);
+    }
+    return realTarget;
+  }
+  return candidate;
 }
 
 /** The script in file `path`: its source (its id its file's name). Throws, saying why, for a file that is none. */
 export function readScript(path: string): ScriptSource {
   if (!SCRIPT_FILE.test(path)) throw new Error(`${path}: a script is a .ts or .js file`);
   if (!existsSync(path)) throw new Error(`${path}: no such file`);
-  if (statSync(path).size > SCRIPT_BYTES_MOST) throw new Error(`${path}: larger than a script may be`);
+  const stat = statSync(path);
+  if (!stat.isFile()) throw new Error(`${path}: not a file`);
+  if (stat.size > SCRIPT_BYTES_MOST) throw new Error(`${path}: larger than a script may be`);
   const file = basename(path);
   return { id: scriptIdOf(file), file, code: scriptCode(file, readFileSync(path, "utf8")) };
 }
@@ -98,7 +130,7 @@ export async function hostScripts(names: readonly string[], log: (line: string) 
   const sources: ScriptSource[] = [...builtins];
   for (const name of names) {
     try {
-      const s = readScript(scriptPath(root, name));
+      const s = readScript(scriptPath(root, name, { allowOutside: true }));
       if (sources.some((o) => o.id === s.id)) log(`script ${name}: another script is called ${s.id} — left out`);
       else sources.push(s);
     } catch (e) {

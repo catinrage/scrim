@@ -58,6 +58,10 @@ export const BACKLOG = 4 * 1024 * 1024;
 export const PER_ADDRESS = 8;
 const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
+/** Is `address` a direct loopback peer (not forwarded through a proxy)? */
+export const isLoopbackRequest = (address: string | undefined, req: Pick<Request, "headers">): boolean =>
+  address !== undefined && LOOPBACK.has(address.trim().toLowerCase()) && !req.headers.has("x-forwarded-for") && !req.headers.has("forwarded");
+
 /** Where a link comes from. */
 export interface Peer {
   /** The client's address, as the socket has it. */
@@ -84,7 +88,7 @@ export interface WsHostOptions {
   /** A client connected: the server's end of its link, and where it comes from. */
   onLink(end: WsServerEnd, peer: Peer): void;
   /** A request that is no upgrade (a status page); nothing: a line saying what this is. */
-  fetch?(req: Request): Response | undefined;
+  fetch?(req: Request, address?: string): Response | undefined;
   /** Handling a client's message threw `error`: its link is closed, and the server goes on (the host's log says what it was). */
   onFault?(error: unknown, peer: Peer): void;
   /** The clock the rate limit reads (ms; default `performance.now`). */
@@ -251,7 +255,10 @@ export function listenWs(o: WsHostOptions): WsHost {
     // some of the clients, and a second server started on a port by mistake would never say that it is taken.)
     reusePort: false,
     fetch(req, srv) {
-      if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return o.fetch?.(req) ?? new Response(ABOUT, { headers: { "content-type": "text/plain; charset=utf-8" } });
+      if ((req.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") {
+        const address = clientAddress(srv.requestIP(req)?.address ?? "?", req.headers.get("x-forwarded-for"), o.trustedProxy ?? "");
+        return o.fetch?.(req, address) ?? new Response(ABOUT, { headers: { "content-type": "text/plain; charset=utf-8" } });
+      }
       const origin = req.headers.get("origin");
       if (!originAllowed(origin, o.origins)) return new Response("This page may not connect to this server.\n", { status: 403 });
       // (Behind a proxy its operator trusts, the address that proxy says: server/forwarded.ts.)

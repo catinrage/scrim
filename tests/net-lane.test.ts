@@ -288,32 +288,30 @@ describe("a stranger's datagrams", () => {
     expect(atServer.at(-1)![0]).toEqual({ t: "m", i: 99 });
   });
 
-  test("one who has the token (it listened on the way) gets an answer no longer than its probe, once, and the server goes back to its client with that one's next datagram", () => {
+  test("one who has the token (it listened on the way) gets at most one challenge no longer than its probe, cannot hijack the client's address, and oversized jumps are dropped", () => {
     const { link, atClient } = live(4);
     const token = link.server.key;
     const thief = { address: "203.0.113.9", port: 4444 };
-    // A probe of its own, with a number ahead of the client's: answered there, once — sent again, not.
-    const probe = writeDatagram(1, false, token, 5000, null, null, PROBE_SIZE)!;
+    // An oversized forward jump (> MAX_JUMP) is dropped outright with no answer.
+    link.inject(writeDatagram(1, false, token, 5000, null, null, PROBE_SIZE)!, thief);
+    expect(link.strays.get("203.0.113.9:4444")).toBeUndefined();
+    // A probe within the jump window gets at most one challenge answer <= probe length, once — sent again, not.
+    const probe = writeDatagram(1, false, token, 500, null, null, PROBE_SIZE)!;
     link.inject(probe, thief);
     link.inject(probe, thief);
     const got = link.strays.get("203.0.113.9:4444")!;
     expect(got.length).toBe(1);
     expect(got[0]!.length).toBeLessThanOrEqual(probe.length);
-    expect(link.server.address).toEqual(thief);
-    // A probe shorter than a probe is, with a number of its own, is not answered at all.
-    link.inject(writeDatagram(1, false, token, 5001, null, null)!, thief);
-    expect(link.strays.get("203.0.113.9:4444")!.length).toBe(1);
-    // The client's own datagrams are older than the thief's number: the server stays where the newest came from…
-    link.server.send({ t: "m", i: 500 }, "unreliable");
-    expect(link.strays.get("203.0.113.9:4444")!.length).toBe(2);
-    // …until the client has gone past it (here: at once, by one of its own with a later number): then it is followed again.
-    const client = link.client as unknown as { numbered: number };
-    client.numbered = 6000;
-    link.client.send({ t: "m", i: 501 }, "unreliable");
-    link.server.send({ t: "m", i: 502 }, "unreliable");
-    link.advance(5);
+    // Without echoing the challenge on the client's authenticated stream, the server's address does NOT migrate to the thief.
     expect(link.server.address).toEqual({ address: "10.0.0.2", port: 50000 });
-    expect(atClient.at(-1)![0]).toEqual({ t: "m", i: 502 });
+    // A probe shorter than a probe is, with a number of its own, is not answered at all.
+    link.inject(writeDatagram(1, false, token, 501, null, null)!, thief);
+    expect(link.strays.get("203.0.113.9:4444")!.length).toBe(1);
+    // Server datagrams continue going to the real client, never reflected to the thief.
+    link.server.send({ t: "m", i: 500 }, "unreliable");
+    link.advance(5);
+    expect(link.strays.get("203.0.113.9:4444")!.length).toBe(1);
+    expect(atClient.at(-1)![0]).toEqual({ t: "m", i: 500 });
   });
 
   test("more datagrams from one address in a second than many players behind it could send are dropped unread", () => {

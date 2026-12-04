@@ -66,7 +66,7 @@ import { hostScripts, readScript, scriptPath } from "./scripts";
 import { lookup } from "../src/server/admin/defs";
 import { replayDisk } from "./replay-disk";
 import { listenUdp, type UdpHost } from "./udp-host";
-import { listenWs, type WsHost } from "./ws-host";
+import { isLoopbackRequest, listenWs, type WsHost } from "./ws-host";
 
 import { sqliteWorker } from "./sqlite-worker";
 if (process.argv.includes("--script-sqlite-worker")) await sqliteWorker();
@@ -169,17 +169,22 @@ function listen(): WsHost {
       compress: config.compress,
       trustedProxy: config.trustedProxy,
       // (What a socket brings is not trusted to be a message: the door and the match check each one.)
-      // (Its link gets a lane of its own for what may be lost, where the server has one: src/net/lane.ts.)
-      onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.origin ? `${peer.address} (${peer.origin})` : peer.address, peer.address),
+      // (Its link gets a lane of its own for what may be lost, pinned to the peer's IP and gated until admission: src/net/lane-server.ts.)
+      onLink: (end, peer) =>
+        dedicated.open(
+          (udp ? udp.wrap(end, { peerAddress: peer.address, gated: true }) : end) as unknown as DoorEnd,
+          peer.origin ? `${peer.address} (${peer.origin})` : peer.address,
+          peer.address,
+        ),
       // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
       onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
-      fetch: (req) => {
+      fetch: (req, address) => {
         const map = dedicated.downloadMap(req);
         if (map) return map;
         const path = new URL(req.url).pathname;
         if (path !== "/status") return undefined;
-        // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts.)
-        if (process.env.SCRIM_SERVER_GC === "1") Bun.gc(true);
+        // (A soak asks for the heap as it is after a full collection: tools/net-soak.ts — direct loopback only.)
+        if (process.env.SCRIM_SERVER_GC === "1" && isLoopbackRequest(address, req)) Bun.gc(true);
         const memory = process.memoryUsage();
         return Response.json({
           ...dedicated.status(),

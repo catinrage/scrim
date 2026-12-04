@@ -91,7 +91,7 @@ async function server(config: Readonly<Record<string, unknown>> = {}, o: { reado
   const clock = new Clock();
   const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line) });
   let udp: UdpHost | null = null;
-  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end) : end) as unknown as DoorEnd, peer.address) });
+  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, onLink: (end, peer) => dedicated.open((udp ? udp.wrap(end, { peerAddress: peer.address, gated: true }) : end) as unknown as DoorEnd, peer.address, peer.address) });
   if (o.udp !== false) {
     udp = await listenUdp({ port: 0, hostname: "127.0.0.1", now: clock.now, ...(o.loss !== undefined ? { loss: o.loss } : {}) });
     udps.push(udp);

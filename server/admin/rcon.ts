@@ -7,42 +7,81 @@
  * nor said back.
  */
 import { sameWord } from "../../src/server/door";
+import { plainAddress } from "../forwarded";
 
 /** Wrong words an address may send in `RCON_WINDOW_MS` before it is refused for `RCON_LOCK_MS`. */
 export const RCON_TRIES = 3;
 export const RCON_WINDOW_MS = 60_000;
 export const RCON_LOCK_MS = 5 * 60_000;
-/** Addresses whose guesses are kept at most (the oldest forgotten first). */
-const KEPT = 1024;
+/** Addresses whose guesses are kept at most (expired entries are pruned first; active/locked entries are never evicted). */
+export const RCON_KEPT = 1024;
 
 /** What became of an rcon word: right; wrong (and how many more may be tried this minute); refused, the address locked; or no rcon at all — the server has no token. */
 export type RconVerdict = { readonly ok: true } | { readonly ok: false; readonly why: "wrong"; readonly left: number } | { readonly ok: false; readonly why: "locked"; readonly seconds: number } | { readonly ok: false; readonly why: "off" };
 
 export class RconGuard {
-  /** By address: when its wrong words came (ms), and until when it is refused. */
+  /** By normalized address: when its wrong words came (ms), and until when it is refused. */
   private readonly tried = new Map<string, { at: number[]; until: number }>();
 
   constructor(
     /** The host's clock, ms. */
     private readonly now: () => number,
+    private readonly kept = RCON_KEPT,
   ) {}
 
-  /** Seconds `address` is still refused for (0: it is not). */
+  /** Remove entries whose lockout and attempt window have both expired. */
+  private prune(now: number): void {
+    for (const [key, entry] of this.tried) {
+      if (now < entry.until) continue;
+      if (entry.at.length === 0 || now - entry.at[entry.at.length - 1]! >= RCON_WINDOW_MS) {
+        this.tried.delete(key);
+      }
+    }
+  }
+
+  /** Earliest timestamp (ms) when at least one active entry expires. */
+  private soonestExpiry(now: number): number {
+    let soonest = Number.POSITIVE_INFINITY;
+    for (const entry of this.tried.values()) {
+      const exp = now < entry.until ? entry.until : entry.at.length > 0 ? entry.at[entry.at.length - 1]! + RCON_WINDOW_MS : now;
+      if (exp < soonest) soonest = exp;
+    }
+    return soonest;
+  }
+
+  /** Seconds `address` is still refused for (0: it is not). Fails closed for unseen addresses when the table is full of active entries. */
   locked(address: string): number {
-    const until = this.tried.get(address)?.until ?? Number.NEGATIVE_INFINITY;
+    const key = plainAddress(address);
     const now = this.now();
-    return now < until ? Math.ceil((until - now) / 1000) : 0;
+    const own = this.tried.get(key);
+    if (own !== undefined) {
+      return now < own.until ? Math.ceil((own.until - now) / 1000) : 0;
+    }
+    if (this.tried.size >= this.kept) {
+      this.prune(now);
+      if (this.tried.size >= this.kept) {
+        return Math.max(1, Math.ceil((this.soonestExpiry(now) - now) / 1000));
+      }
+    }
+    return 0;
   }
 
   /** One more wrong word from `address`: how many more it may send this minute (0: it is refused from now, for RCON_LOCK_MS). */
   wrong(address: string): number {
+    const key = plainAddress(address);
     const now = this.now();
-    const seen = this.tried.get(address) ?? { at: [], until: Number.NEGATIVE_INFINITY };
+    let seen = this.tried.get(key);
+    if (seen === undefined) {
+      if (this.tried.size >= this.kept) {
+        this.prune(now);
+        if (this.tried.size >= this.kept) return 0;
+      }
+      seen = { at: [], until: Number.NEGATIVE_INFINITY };
+    }
     seen.at = seen.at.filter((t) => now - t < RCON_WINDOW_MS);
     seen.at.push(now);
-    this.tried.delete(address);
-    this.tried.set(address, seen);
-    if (this.tried.size > KEPT) this.tried.delete(this.tried.keys().next().value!);
+    this.tried.delete(key);
+    this.tried.set(key, seen);
     if (seen.at.length < RCON_TRIES) return RCON_TRIES - seen.at.length;
     seen.at = [];
     seen.until = now + RCON_LOCK_MS;

@@ -15,16 +15,20 @@ import { varSize } from "./wire/bytes";
 
 /** The most bytes a datagram has: under the 1280 every IPv6 path carries, with room for a tunnel's own headers. */
 export const DATAGRAM_MOST = 1200;
+/** Bytes of a 48-bit path-validation challenge carried in an Answer. */
+export const CHALLENGE_SIZE = 6;
 /** The bytes a probe has, always: its answer is never longer (`ANSWER_MOST`). */
-export const PROBE_SIZE = 16;
+export const PROBE_SIZE = 24;
 /** A token is a whole number from 1 to this: 48 bits. */
 export const TOKEN_MOST = 2 ** 48 - 1;
 /** The largest number a datagram may have (as a token: 48 bits — a lane's lifetime at 64 a second, many times over). */
-const NUMBER_MOST = 2 ** 48 - 1;
+export const NUMBER_MOST = 2 ** 48 - 1;
+/** The largest forward sequence jump accepted at once (or on the first datagram), preventing `NUMBER_MOST` poisoning. */
+export const MAX_JUMP = 4096;
 /** The bytes of a datagram before its number: what it is, and the token. */
 export const HEAD = 7;
-/** The most bytes an answer has: its head and the longest number. */
-export const ANSWER_MOST = HEAD + 7;
+/** The most bytes an answer has: its head, the longest number, and an optional 48-bit path challenge. */
+export const ANSWER_MOST = HEAD + 7 + CHALLENGE_SIZE;
 
 export const KIND = { Probe: 1, Answer: 2, Message: 3 } as const;
 const KINDS = 0x03;
@@ -73,6 +77,23 @@ function putVarint(out: Uint8Array, at: number, v: number): number {
   return at;
 }
 
+/** Read a 48-bit big-endian unsigned integer from `bytes` at `at`. */
+export function readToken48(bytes: Uint8Array, at: number): number {
+  return (bytes[at]! * 256 + bytes[at + 1]!) * 2 ** 32 + (((bytes[at + 2]! << 24) | (bytes[at + 3]! << 16) | (bytes[at + 4]! << 8) | bytes[at + 5]!) >>> 0);
+}
+
+/** Write a 48-bit big-endian unsigned integer into `out` at `at`. */
+export function writeToken48(out: Uint8Array, at: number, value: number): void {
+  const high = Math.floor(value / 2 ** 32);
+  const low = value % 2 ** 32;
+  out[at] = high >>> 8;
+  out[at + 1] = high & 0xff;
+  out[at + 2] = low >>> 24;
+  out[at + 3] = (low >>> 16) & 0xff;
+  out[at + 4] = (low >>> 8) & 0xff;
+  out[at + 5] = low & 0xff;
+}
+
 /**
  * The datagram `bytes` are, or null: they are none of a lane's — too few, too many, another first byte, a number
  * that runs on. Nothing is allocated for what is none, and nothing is read past the end.
@@ -83,7 +104,7 @@ export function readDatagram(bytes: Uint8Array): Datagram | null {
   const first = bytes[0]!;
   const kind = first & KINDS;
   if ((first & 0xf0) !== MARK || kind === 0) return null;
-  const token = (bytes[1]! * 256 + bytes[2]!) * 2 ** 32 + (((bytes[3]! << 24) | (bytes[4]! << 16) | (bytes[5]! << 8) | bytes[6]!) >>> 0);
+  const token = readToken48(bytes, 1);
   const number = varint(bytes, HEAD);
   if (number === null || number.v === 0 || token === 0) return null;
   let at = number.end;
@@ -106,14 +127,7 @@ export function writeDatagram(kind: number, down: boolean, token: number, number
   if (length > DATAGRAM_MOST) return null;
   const out = new Uint8Array(Math.max(length, size));
   out[0] = MARK | kind | (down ? DOWN : 0) | (report ? REPORT : 0);
-  const high = Math.floor(token / 2 ** 32);
-  const low = token % 2 ** 32;
-  out[1] = high >>> 8;
-  out[2] = high & 0xff;
-  out[3] = low >>> 24;
-  out[4] = (low >>> 16) & 0xff;
-  out[5] = (low >>> 8) & 0xff;
-  out[6] = low & 0xff;
+  writeToken48(out, 1, token);
   let at = putVarint(out, HEAD, number);
   if (report) at = putVarint(out, putVarint(out, at, report[0]), report[1]);
   if (payload) out.set(payload, at);
@@ -126,9 +140,11 @@ export class Seen {
   private low = 0;
   private high = 0;
 
-  /** Is `n` one not taken before, and not too old to tell? (It is taken now.) */
+  /** Is `n` one not taken before, not too old to tell, and within `MAX_JUMP` ahead? (It is taken now.) */
   take(n: number): boolean {
+    if (!Number.isInteger(n) || n <= 0 || n > NUMBER_MOST) return false;
     const ahead = n - this.highest;
+    if (ahead > MAX_JUMP) return false;
     if (ahead > 0) {
       if (ahead >= 64) this.low = this.high = 0;
       else if (ahead >= 32) {
