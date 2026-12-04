@@ -156,3 +156,8 @@ export function textHash(text: string): number {
 
 /** Where the stream of script `id` in a sim seeded `seed` starts: far from the game's streams and from every other script's. */
 export const scriptSeed = (seed: number, id: string): number => Math.floor(hash2(streamSeed(seed, STREAM.Scripts), textHash(id), 0x5c41) * 4294967296) >>> 0;
+
+/** Re-seed a script's dice stream (e.g. on match restart), keeping every `.rng` write inside `sim/random.ts`. */
+export function resetScriptDice(holder: ScriptDice, seed: number, id: string): void {
+  holder.rng = scriptSeed(seed, id);
+}

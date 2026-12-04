@@ -5,7 +5,7 @@
  * the state behind the tick's back.
  */
 import type { SimState } from "../state";
-import { scriptSeed } from "../random";
+import { resetScriptDice, scriptSeed } from "../random";
 import type { Json, ScriptBag, ScriptsState, ScriptValues } from "./types";
 
 /** The deepest a script's value may nest, its most parts, its longest string, and its serialized byte caps. */
@@ -176,7 +176,7 @@ export function restartScripts(state: SimState): void {
     const bag = scripts.bags[id]!;
     bag.soldiers = {};
     bag.entities = {};
-    bag.rng = scriptSeed(state.rng, id);
+    resetScriptDice(bag, state.rng, id);
     delete bag.data.$mediaQuota;
     delete bag.data.$actors;
     const host = bag.host;
