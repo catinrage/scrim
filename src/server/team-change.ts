@@ -31,6 +31,10 @@ import type { Seated } from "./server-options";
 
 /** Why one may not watch: the match allows no spectators (mp.allow_spectators off). */
 export const NO_SPECTATORS = "This match allows no spectators.";
+/** Why one may not watch without a side: the mode restricts watchers to one side's fog of war. */
+export const WATCH_SIDE_REQUIRED = "Pick a side to watch in this match.";
+/** Why one may not switch to watch the opposing side in a side-restricted mode. */
+export const WATCH_OWN_SIDE = "You may only watch your own side in this match.";
 /** Why one may not play: no side has room for it, or the match has none to play for. */
 export const NO_ROOM = "The match has no room for another player.";
 /** Asked to watch by one that does. */
@@ -46,15 +50,20 @@ export interface TeamHost {
   gaveUp?(seat: SeatView, back: string | null, fell: boolean): void;
 }
 
+/** True when `side` names a valid team index in `sim`. */
+function validSide(sim: Sim, side: unknown): side is number {
+  return typeof side === "number" && Number.isInteger(side) && side >= 0 && side < sim.state.teams.length;
+}
+
 /**
- * Where one who asks to watch watches (the ready step's and the team menu's): with no side, as a spectator; with a side
- * where the mode's watchers know a side's alone, with that side. Refused where the match allows no spectators. Nothing
- * is done.
+ * Where one who asks to watch watches (the ready step's and the team menu's): in modes with unrestricted watching,
+ * as a full-match spectator (`-1`); in side-restricted modes (`watchers: "side"`), only with a valid side — never
+ * omniscient `-1`. Refused where the match allows no spectators. Nothing is done.
  */
 export function watchPlace(sim: Sim, side: unknown): Seated {
   if (!sim.state.rules.allowSpectators) return { refused: NO_SPECTATORS };
-  const sided = watchersOf(sim) === "side" && typeof side === "number" && Number.isInteger(side) && side >= 0 && side < sim.state.teams.length;
-  return { watches: sided ? side : -1 };
+  if (watchersOf(sim) === "side") return validSide(sim, side) ? { watches: side } : { refused: WATCH_SIDE_REQUIRED };
+  return { watches: -1 };
 }
 
 /**
@@ -88,11 +97,20 @@ export function fallsOnChange(sim: Sim, s: Readonly<Soldier>): boolean {
 export function changeTeam(host: TeamHost, seat: SeatView, sim: Sim, side: unknown, watch: boolean): Seated {
   const own = seat.soldier >= 0 ? sim.soldier(seat.soldier) : undefined;
   if (watch) {
-    const place = watchPlace(sim, side);
+    if (!sim.state.rules.allowSpectators) return { refused: NO_SPECTATORS };
+    let target = side;
+    if (watchersOf(sim) === "side") {
+      const bound = own ? own.team : seat.watcher === true && validSide(sim, seat.side) ? seat.side : -1;
+      if (bound >= 0) {
+        if (target !== undefined && target !== null && target !== -1 && target !== bound) return { refused: WATCH_OWN_SIDE };
+        target = bound;
+      }
+    }
+    const place = watchPlace(sim, target);
     if (typeof place === "number" || "refused" in place) return place;
     if (!own && seat.watcher === true && seat.later !== true && (seat.side ?? -1) === place.watches) return { refused: SPECTATING };
     if (own) giveUp(host, seat, sim, own, false);
-    return host.seated(seat, sim, side, true);
+    return host.seated(seat, sim, target, true);
   }
   // (Where it plays already, it is not counted: the side with fewer people is the one it would make the fewer.)
   const team = host.seating.sideOf(sim, side, own?.id ?? -1);

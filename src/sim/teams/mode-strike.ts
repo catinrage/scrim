@@ -55,8 +55,9 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     name,
     teams: STRIKE_TEAMS,
     // What is carried is counted, and nobody is protected at a spawn: the freeze holds everyone. The dead watch their
-    // side (sim/perception/watch.ts: Team only, no free camera) — fixed in the competitive game, practice's to loosen.
-    rules: { infiniteAmmo: false, spawnProtection: 0, spectate: SPECTATE.Team, freeCamera: false },
+    // side (sim/perception/watch.ts: Team only, no free camera) — fixed in the competitive game, where spectators are
+    // off by default so nobody can drop out of a side for omniscient sight; practice loosens both.
+    rules: { infiniteAmmo: false, spawnProtection: 0, spectate: SPECTATE.Team, freeCamera: false, ...(tools ? {} : { allowSpectators: false }) },
     options,
     retunes: STRIKE_RETUNES,
     bots: STRIKE_BOTS,
@@ -97,7 +98,7 @@ function strike(id: string, name: string, options: ModeOptions, tools: boolean):
     // whoever only watches knows what its side knows, and nothing of the other's.
     late: "watches",
     joinable: (_ctx, st) => st.phase === STRIKE_PHASE.Freeze,
-    watchers: "side",
+    watchers: tools ? "all" : "side",
     onJoin: (ctx, s, st) => joinStrike(ctx, s, st),
     shop: (ctx, s, what, item, st) => (what === "buy" ? buy(ctx, st, s, item) : refund(ctx, st, s, item)),
   };

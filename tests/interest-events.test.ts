@@ -118,7 +118,7 @@ describe("seen", () => {
     ]);
     const heard = got(f, "heard");
     expect(heard).toHaveLength(1);
-    expect(heard[0]).toMatchObject({ of: "explode", x: 58.5, y: 16.5, event: { grenadeId: -1, ownerId: -1, radius: 6 } });
+    expect(heard[0]).toMatchObject({ of: "explode", x: Math.round(58.5), y: Math.round(16.5), event: { grenadeId: -1, ownerId: -1, radius: 6 } });
   });
 });
 
@@ -222,7 +222,7 @@ describe("heard", () => {
     const f = served.frame(me.id);
     expect(got(f, "sound")).toMatchObject([{ of: "shot", item: "m134", by: hidden.id }]);
     expect(got(f, "dryfire")).toEqual([]);
-    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: hidden.x, y: hidden.y, event: { soldierId: hidden.id, weapon: "m134" } }]);
+    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: Math.round(hidden.x), y: Math.round(hidden.y), event: { soldierId: hidden.id, weapon: "m134" } }]);
   });
 
   test("what a mount does is seen and heard at the mount, and out of sight it is nobody's", () => {
@@ -235,7 +235,7 @@ describe("heard", () => {
     served.step();
     const f = served.frame(me.id);
     expect(got(f, "dryfire")).toEqual([]);
-    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: sentry.x, y: sentry.y, event: { soldierId: -1, mountId: undefined } }]);
+    expect(got(f, "heard")).toMatchObject([{ of: "dryfire", x: Math.round(sentry.x), y: Math.round(sentry.y), event: { soldierId: -1, mountId: undefined } }]);
     expect(got(f, "sound")).toMatchObject([{ of: "shot", by: -1 }]);
     void hidden;
   });
@@ -275,7 +275,7 @@ describe("what spreads through walls", () => {
     sim.emit("pulse", wave(60.5, 30.5));
     served.step();
     expect(got(served.frame(me.id), "pulse")).toEqual([]);
-    expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "pulse", x: 60.5, y: 30.5, event: { soldierId: -1, sourceId: -1, item: "echo-bell", reach: 0 } }]);
+    expect(got(served.frame(me.id), "heard")).toMatchObject([{ of: "pulse", x: Math.round(60.5), y: Math.round(30.5), event: { soldierId: -1, sourceId: -1, item: "echo-bell", reach: 0 } }]);
   });
 
   test("a scream's cone is seen where it may come onto my screen; out of that, it is heard", () => {
@@ -286,7 +286,7 @@ describe("what spreads through walls", () => {
     served.step();
     const f = served.frame(me.id);
     expect(got(f, "scream")).toMatchObject([{ soldierId: -1, x: hidden.x, angle: Math.PI, length: 10 }]);
-    expect(got(f, "heard")).toMatchObject([{ of: "scream", x: 60.5, event: { soldierId: -1, angle: 0, arc: 0, length: 0, item: "banshee-horn" } }]);
+    expect(got(f, "heard")).toMatchObject([{ of: "scream", x: Math.round(60.5), event: { soldierId: -1, angle: 0, arc: 0, length: 0, item: "banshee-horn" } }]);
   });
 });
 

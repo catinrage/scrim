@@ -217,30 +217,40 @@ function set(out: Spot, x: number, y: number, z: number): true {
   return true;
 }
 
+const X_COORDS = ["x", "x0", "x1", "x2"] as const;
+const Y_COORDS = ["y", "y0", "y1", "y2"] as const;
+const Z_COORDS = ["z", "z0", "z1", "z2"] as const;
+
 /**
- * The event's own fields as a hearer gets them: what the ear cannot know at rest, and who did it nobody — unless
- * the player's replica holds that body (`at.soldiers`: its team sees it, or it is heard all along) and it did it
- * with its own hands: then the ear puts the sound to it.
+ * The event's own fields as a hearer gets them: what the ear cannot know at rest, coordinate fields collapsed to the
+ * quantized heard spot `(qx, qy, qz)` (unless explicitly hushed), and who did it nobody — unless the player's replica
+ * holds that body (`at.soldiers`: its team sees it, or it is heard all along) and it did it with its own hands: then
+ * the ear puts the sound to it.
  */
-function hushed(at: Looking, rule: EventRule<SimEventType>, payload: Payload): Payload {
+function hushed(at: Looking, rule: EventRule<SimEventType>, payload: Payload, qx: number, qy: number, qz: number): Payload {
   const hush = typeof rule.hush === "function" ? rule.hush(payload as never) : rule.hush;
   const out: Payload = { ...payload };
-  if (!hush) return out;
-  const mounted = payload.mountId !== undefined;
-  for (const key in hush) {
-    const rest = (hush as Payload)[key];
-    if (rest === -1 && !mounted && at.soldiers.has(payload[key] as number)) continue;
-    out[key] = rest;
+  if (hush) {
+    const mounted = payload.mountId !== undefined;
+    for (const key in hush) {
+      const rest = (hush as Payload)[key];
+      if (rest === -1 && !mounted && at.soldiers.has(payload[key] as number)) continue;
+      out[key] = rest;
+    }
   }
+  const overridden = (k: string): boolean => hush !== undefined && Object.hasOwn(hush, k);
+  for (const k of X_COORDS) if (typeof out[k] === "number" && !overridden(k)) out[k] = qx;
+  for (const k of Y_COORDS) if (typeof out[k] === "number" && !overridden(k)) out[k] = qy;
+  for (const k of Z_COORDS) if (typeof out[k] === "number" && !overridden(k)) out[k] = qz;
   return out;
 }
 
-/** Event `ev` as the player gets it whole: itself — or, where it holds what its side alone may know, a copy with that veiled from anyone else. */
+/** Event `ev` as the player gets it whole: itself — or, where it holds what its side alone may know (or server-only data when `side < 0`), a copy with that veiled. */
 function whole(at: Looking, rule: EventRule<SimEventType>, ev: TickEvent): TickEvent {
   const veil = rule.veil?.(ev.payload as never);
   if (!veil) return ev;
   const { ctx, view } = at;
-  if (nobodys(view) || friendly(ctx.state, view, { id: -1, team: veil.side })) return ev;
+  if (veil.side >= 0 && (nobodys(view) || friendly(ctx.state, view, { id: -1, team: veil.side }))) return ev;
   return { type: ev.type, tick: ev.tick, seq: ev.seq, payload: { ...ev.payload, ...veil.fields } as SimEventMap[SimEventType] };
 }
 
@@ -275,6 +285,8 @@ function soundOf(e: Readonly<HeardSound>, by: number): HeardSound {
  * a hearer never learns (`hush`: those it sets to nobody).
  */
 function seenAs(at: Looking, before: Held, k: Readonly<Knowledge>, rule: EventRule<SimEventType>, ev: TickEvent): TickEvent {
+  // A seen death's killer/victim names are public kill-feed info; never blank them.
+  if (ev.type === "death") return whole(at, rule, ev);
   const hush = rule.hush;
   if (!hush || typeof hush === "function") return whole(at, rule, ev);
   const payload = ev.payload as unknown as Payload;
@@ -371,11 +383,12 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
       out.push(seenAs(at, before, k, rule, ev));
       continue;
     }
-    // A death it does not see: the kill feed's row.
+    // A death it does not see: the kill feed's row (never a `heard` event for a soldier/dummy death, which would leak location).
     if (ev.type === "death") {
       const d = ev.payload as SimEventMap["death"];
       // (Something summoned falling out of sight is nobody's news: no player died, no row is owed — nor a side changed.)
       if (d.summon === undefined && d.switched === undefined) out.push(make("kill", { victimId: d.victimId, victimKind: d.victimKind, killerId: d.killerId, source: d.source, headshot: d.headshot, damageType: d.damageType, assisterId: d.assisterId, flashAssist: d.flashAssist }, ev.tick, ev.seq));
+      if (d.summon === undefined) continue;
     }
     if (to !== "heard" || !ear || (got & PLACED) === 0) continue;
     if (rule.as) {
@@ -388,7 +401,10 @@ export function eventsFor(at: Looking, ear: Readonly<Ear> | null, before: Held, 
     }
     const reach = typeof rule.sound === "function" ? rule.sound(ctx, payload) : (rule.sound ?? 0);
     if (!inEarshot(ctx, ear, where.x, where.y, where.z, reach)) continue;
-    out.push(make("heard", { of: ev.type, x: where.x, y: where.y, z: where.z, event: hushed(at, rule, ev.payload as unknown as Payload) }, ev.tick, ev.seq));
+    const qx = onGrid(where.x);
+    const qy = onGrid(where.y);
+    const qz = onGrid(where.z);
+    out.push(make("heard", { of: ev.type, x: qx, y: qy, z: qz, event: hushed(at, rule, ev.payload as unknown as Payload, qx, qy, qz) }, ev.tick, ev.seq));
   }
   // What went out of its replica without the world saying so in its sight.
   for (const [id, kind] of moved ? before.entities : NOTHING) {

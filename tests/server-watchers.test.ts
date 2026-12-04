@@ -77,19 +77,20 @@ describe("a watcher on a side", () => {
     expect([none.count, none.hears, none.all]).toEqual([0, [], false]);
   });
 
-  test("a spectator with no side is sent everything, in Strike as in Team Deathmatch — and refused in words where the match allows no spectators", () => {
+  test("in competitive Strike, side-less omniscient spectating is refused even when allowSpectators is enabled (side-bound only), while Team Deathmatch still sends spectators everything", () => {
     const s = held({ mode: "strike", map: "dust-yard", bots: "1v1", maxPlayers: 2, modeOptions: QUICK, rules: { botsAi: false, allowSpectators: false } });
     const eve = s.join("Eve");
     eve.watch();
     expect([eve.driver.waiting, eve.driver.sides?.refused]).toEqual([true, "This match allows no spectators."]);
     s.dedicated.run("mp.allow_spectators 1");
+    // Side-less watch in competitive Strike (watchers: "side") must refuse instead of granting omniscient -1 vision.
     eve.watch();
-    s.pass(1);
-    expect([eve.driver.watcher, eve.you, shareOf(s, "Eve").soldiers.length]).toEqual([{ side: -1, waits: false }, -1, s.dedicated.match.sim.state.soldiers.length]);
+    expect([eve.driver.waiting, eve.driver.sides?.refused]).toEqual([true, "Pick a side to watch in this match."]);
     // With a side it names, it watches with that side, as the side's dead do.
     const fay = s.join("Fay", "10.0.0.2");
     fay.watch(1);
     expect([fay.driver.watcher, fay.you]).toEqual([{ side: 1, waits: false }, -1]);
+    // Unrestricted modes (TDM) still hand out omniscient full-match spectating.
     const t = held();
     const cy = t.join("Cy");
     cy.watch();

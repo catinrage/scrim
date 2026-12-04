@@ -95,12 +95,11 @@ const BEAM = { rays: [0, -0.25, 0.25, -0.45, 0.45], step: 2, floor: 0.1, face: 1
 /** The beam judged (reused). */
 const beam = lampBeam0();
 /**
- * How a light is known (a body's here, a thing's in sim/interest/kinds.ts). `through`: where it falls on the
- * player's screen, whatever stands between — as the picture draws it today: the fog of war dims unseen ground and
- * leaves its lights on (render/glsl/lighting-fog.ts). False would be the stricter rule — only where it falls on
- * ground the player's eyes see —, and a change to the picture: a torch's pool behind a wall would go dark.
+ * How a light is known (a body's here, a thing's in sim/interest/kinds.ts). `through` is false so a light only reveals
+ * a hidden bearer/source when its beam or glow actually reaches a floor or wall face visible to the viewer's eyes —
+ * never through unbroken solid walls.
  */
-export const LIGHT = { through: true } as const;
+export const LIGHT = { through: false } as const;
 
 /** The view has the point (x, y), `z` up, lit before it: on its screen (`LIGHT.through`), or in its eyes' line. */
 export const litBefore = (ctx: SimWhole, view: Readonly<PlayerView>, x: number, y: number, z: number): boolean => (LIGHT.through ? viewHolds(view, x, y) : viewSeesPoint(ctx, view, x, y, z));
@@ -127,7 +126,9 @@ export function lightShows(ctx: SimWhole, view: Readonly<PlayerView>, s: Readonl
     for (const share of GLOW.rings) {
       for (let i = 0; i < GLOW.points; i++) {
         const a = (i / GLOW.points) * Math.PI * 2 + share;
-        if (viewSeesPoint(ctx, view, s.x + smath.cos(a) * glow * share, s.y + smath.sin(a) * glow * share, BEAM.floor)) return true;
+        const px = s.x + smath.cos(a) * glow * share;
+        const py = s.y + smath.sin(a) * glow * share;
+        if (clearLine(ctx.map, s.x, s.y, 1, px, py, BEAM.floor) && viewSeesPoint(ctx, view, px, py, BEAM.floor)) return true;
       }
     }
   }
@@ -147,7 +148,9 @@ export function lightShows(ctx: SimWhole, view: Readonly<PlayerView>, s: Readonl
       if (!clearLine(ctx.map, beam.x, beam.y, beam.z, px, py, BEAM.floor)) {
         // The beam ends here: what it lights is the face of what stopped it, seen from the beam's side.
         const back = d - BEAM.step * 0.5;
-        if (litBefore(ctx, view, beam.x + ux * back, beam.y + uy * back, BEAM.face)) return true;
+        const hx = beam.x + ux * back;
+        const hy = beam.y + uy * back;
+        if (clearLine(ctx.map, beam.x, beam.y, beam.z, hx, hy, BEAM.face) && litBefore(ctx, view, hx, hy, BEAM.face)) return true;
         break;
       }
       if (litBefore(ctx, view, px, py, BEAM.floor)) return true;
@@ -329,7 +332,7 @@ export function knownCopy(s: Readonly<Soldier>, groups: number): Soldier {
   if (ear || light) out.status = statusesOf(s, (id) => sounds(id) || shines(id));
   const items: ItemInstance[] = [];
   if (ear) {
-    out.busy = clonePlain(s.busy);
+    out.busy = earBusy(s.busy);
     const it = hummingItem(s);
     if (it) items.push(it);
     out.hand = it ? it.uid : (plan.rest.hand as number);
@@ -339,6 +342,11 @@ export function knownCopy(s: Readonly<Soldier>, groups: number): Soldier {
   if (lamp) items.push(lamp);
   if (ear || light) out.items = items;
   return out as unknown as Soldier;
+}
+
+/** What an ear knows of `s.busy`: only the work kind (so audio loops play), never timers, item ids, or targets. */
+function earBusy(b: Soldier["busy"]): Soldier["busy"] {
+  return b ? { what: b.what, ref: -1, left: 0, total: 0, item: "", hold: 0, speed: 0, hurt: false } : null;
 }
 
 /** The lamp `s` wears (sim/lamp.ts), by its kind alone — the rest of it as its kind is made —, or null. */

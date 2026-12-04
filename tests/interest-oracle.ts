@@ -120,30 +120,38 @@ export function onItsScreen(sim: Sim, me: Readonly<Soldier>, x: number, y: numbe
 }
 
 /**
- * The player who is `me` has living soldier `s`'s light before it — on its screen, whatever stands between (the fog
- * of war dims unseen ground, it does not put its lights out): the light a status hangs over it, within its reach of
- * the screen; its flashlight's, where it stands or where its beam falls — from the lamp on its shoulder (sim/lamp.ts),
- * along its aim and 0.25 and 0.45 rad either side, on the floor every 2 m out to the beam's 14 m or the first wall,
- * and on that wall's face.
+ * The player who is `me` has living soldier `s`'s light before it: a glow or flashlight beam point that has clear
+ * line from the light source AND is visible to `me`'s own eyes (`pointSeen` — never through unbroken solid walls).
  */
 export function lightSeen(sim: Sim, me: Readonly<Soldier>, s: Readonly<Soldier>): boolean {
   if (!s.alive || s.hidden) return false;
   let glow = 0;
   for (const inst of s.status) if (inst.amount > 0) glow = Math.max(glow, STATUSES.get(inst.id).light ?? 0);
-  if (glow > 0 && onItsScreen(sim, me, s.x, s.y, glow)) return true;
+  if (glow > 0 && onItsScreen(sim, me, s.x, s.y, glow)) {
+    for (const share of [0.5, 0.95]) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + share;
+        const px = s.x + smath.cos(a) * glow * share;
+        const py = s.y + smath.sin(a) * glow * share;
+        if (clearLine(sim.map, s.x, s.y, 1, px, py, 0.1) && pointSeen(sim, me, px, py, 0.1)) return true;
+      }
+    }
+  }
   const lamp = shiningLamp(s);
   if (!lamp) return false;
-  if (onItsScreen(sim, me, s.x, s.y)) return true;
   const b = lampBeam(s, lamp, lampBeam0(), sim.map);
+  if (!onItsScreen(sim, me, b.x, b.y, b.range)) return false;
   for (const off of [0, -0.25, 0.25, -0.45, 0.45]) {
     const ux = smath.cos(s.aim + off);
     const uy = smath.sin(s.aim + off);
-    for (let d = 2; d <= 14; d += 2) {
+    for (let d = 2; d <= b.range; d += 2) {
       if (!clearLine(sim.map, b.x, b.y, b.z, b.x + ux * d, b.y + uy * d, 0.1)) {
-        if (onItsScreen(sim, me, b.x + ux * (d - 1), b.y + uy * (d - 1))) return true;
+        const hx = b.x + ux * (d - 1);
+        const hy = b.y + uy * (d - 1);
+        if (clearLine(sim.map, b.x, b.y, b.z, hx, hy, 1) && pointSeen(sim, me, hx, hy, 1)) return true;
         break;
       }
-      if (onItsScreen(sim, me, b.x + ux * d, b.y + uy * d)) return true;
+      if (pointSeen(sim, me, b.x + ux * d, b.y + uy * d, 0.1)) return true;
     }
   }
   return false;
@@ -210,7 +218,7 @@ export function weakFields(s: Readonly<Soldier>, how: string): Record<string, un
       return inst.amount > 0 && ((ear && (def.heard ?? 0) > 0) || (light && ((def.light ?? 0) > 0 || def.glows === true)));
     });
   }
-  if (ear) out.busy = s.busy;
+  if (ear) out.busy = s.busy ? { what: s.busy.what, ref: -1, left: 0, total: 0, item: "", hold: 0, speed: 0, hurt: false } : null;
   return out;
 }
 

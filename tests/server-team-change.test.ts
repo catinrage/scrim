@@ -121,8 +121,14 @@ describe("in Team Deathmatch", () => {
 });
 
 describe("in Strike", () => {
-  test("a spectator is sent everything — the other side's bodies out of everyone's sight too —, where a dead player of a side is sent its side's (Team only)", () => {
-    const h = strike();
+  test("in Strike Practice a spectator is sent everything where a dead player of a side is sent its side's (Team only); competitive Strike refuses spectators by default", () => {
+    const comp = strike();
+    const compEve = comp.join("Eve", "10.0.0.4");
+    compEve.watch();
+    comp.pass(1 / 64);
+    expect(compEve.driver.watcher).toBeNull();
+
+    const h = strike({ mode: "strike-practice" });
     const sim = h.dedicated.match.sim;
     const bo = h.join("Bo", "10.0.0.2");
     bo.ready(0);
@@ -145,8 +151,8 @@ describe("in Strike", () => {
     expect([eve.same(), bo.same()]).toEqual([true, true]);
   });
 
-  test("play, then spectate mid-round: a bot keeps the body as it stands; back to play, it watches with its side until the next freeze, then plays", () => {
-    const h = strike();
+  test("play, then spectate mid-round (with allowSpectators enabled): stays bound to own side in competitive Strike; back to play, it watches with its new side until the next freeze, then plays", () => {
+    const h = strike({ rules: { botsAi: false, allowSpectators: true } });
     const sim = h.dedicated.match.sim;
     const ada = h.join("Ada");
     ada.ready(0);
@@ -154,7 +160,8 @@ describe("in Strike", () => {
     const body = ada.you;
     ada.driver.change(undefined, true);
     h.pass(1 / 64);
-    expect([ada.you, ada.driver.watcher, sim.soldier(body)?.isBot, sim.soldier(body)?.alive]).toEqual([-1, { side: -1, waits: false }, true, true]);
+    // Side-restricted competitive Strike binds Ada to her own side (0), never omniscient (-1).
+    expect([ada.you, ada.driver.watcher, sim.soldier(body)?.isBot, sim.soldier(body)?.alive]).toEqual([-1, { side: 0, waits: false }, true, true]);
     ada.driver.change(1);
     h.pass(1 / 64);
     // Mid-round: she watches with the side she will play for, and the bots stay as they are.

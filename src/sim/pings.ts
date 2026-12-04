@@ -21,12 +21,14 @@
  * pings are placed in roster order, then the bots' sightings. Nothing random; nothing else in the state is touched but
  * the bots' orders and the pingers' `pinged`.
  */
+import * as smath from "../core/smath";
 import { orderBots } from "./bot-orders";
-import { PINGS } from "./content";
+import { PINGS, VEHICLES } from "./content";
 import type { PingCommand } from "./command";
 import type { SimContext } from "./context";
 import type { SimEvent } from "./events";
-import { canSee } from "./perception/sight";
+import { COVERED_ROOF_HEIGHT } from "./map-types";
+import { canSee, canSeePoint } from "./perception/sight";
 import type { PingDef, TeamPing } from "./ping-types";
 import type { SimState, Soldier } from "./state";
 import { teamSees } from "./team-sight";
@@ -93,7 +95,7 @@ function resolve(ctx: SimContext, s: Soldier, def: PingDef, target: number): { d
   const enemy = target >= 0 ? seenEnemy(ctx, s, target) : null;
   const onEnemy = def.attach === "enemy" ? def : def.onEnemy ? PINGS.get(def.onEnemy) : null;
   if (enemy && onEnemy) return { def: onEnemy, on: enemy };
-  const thing = target >= 0 && !enemy ? usable(ctx, target) : null;
+  const thing = target >= 0 && !enemy ? usable(ctx, s, target) : null;
   const onThing = def.attach === "thing" ? def : def.onThing ? PINGS.get(def.onThing) : null;
   if (thing && onThing) return { def: onThing, on: thing };
   return { def: def.attach ? PINGS.get(def.fallback ?? PINGS.all[0]!.id) : def, on: null };
@@ -105,10 +107,83 @@ function seenEnemy(ctx: SimContext, s: Soldier, id: number): Soldier | null {
   return t && hostile(ctx.state, s, t) && sideSees(ctx, s.team, s, t) ? t : null;
 }
 
-/** Entity `id`, if E acts on its kind (a weapon on the floor, a crate, a gun, a vehicle: sim/world/interact.ts). */
-function usable(ctx: SimContext, id: number): Entity | null {
+const HULL_CORNERS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+const DOOR_OFFSETS: readonly (readonly [number, number])[] = [
+  [0.55, 0],
+  [-0.55, 0],
+  [0, 0.55],
+  [0, -0.55],
+];
+
+/** Entity `id`, if E acts on its kind and `s`'s side currently perceives it (respects fog of war). */
+function usable(ctx: SimContext, s: Soldier, id: number): Entity | null {
   const e = ctx.world.get(id);
-  return e && kindOf(e).interact ? e : null;
+  return e && kindOf(e).interact && sideSeesThing(ctx, s.team, s, e) ? e : null;
+}
+
+/** Whether `viewer` directly sees entity `e` using its kind's geometry/height. */
+function seesEntity(ctx: SimContext, viewer: Soldier, e: Entity): boolean {
+  if (!viewer.alive) return false;
+  if (e.kind === "vehicle") {
+    const hull = VEHICLES.find((e as { def?: string }).def ?? "")?.hull;
+    if (hull) {
+      const z = hull.height * 0.6;
+      if (canSeePoint(ctx, viewer, e.x, e.y, z)) return true;
+      const c = smath.cos(e.angle);
+      const n = smath.sin(e.angle);
+      const hl = hull.length / 2;
+      const hw = hull.width / 2;
+      for (const [u, w] of HULL_CORNERS) if (canSeePoint(ctx, viewer, e.x + c * u * hl - n * w * hw, e.y + n * u * hl + c * w * hw, z)) return true;
+      return false;
+    }
+  }
+  if (e.kind === "door") {
+    if (canSeePoint(ctx, viewer, e.x, e.y, e.z + 0.5)) return true;
+    for (const [dx, dy] of DOOR_OFFSETS) if (canSeePoint(ctx, viewer, e.x + dx, e.y + dy, 1)) return true;
+    return false;
+  }
+  if (e.kind === "pickup") return canSeePoint(ctx, viewer, e.x, e.y, e.z + 0.15);
+  if (e.z >= COVERED_ROOF_HEIGHT) return canSeePoint(ctx, viewer, e.x, e.y, e.z);
+  return canSeePoint(ctx, viewer, e.x, e.y, e.z + 0.15) || canSeePoint(ctx, viewer, e.x, e.y, e.z + 0.9);
+}
+
+/** Whether `team` (or `by` alone when sight is not shared) sees entity `e` now. */
+function sideSeesThing(ctx: SimContext, team: number, by: Soldier | undefined, e: Entity): boolean {
+  const st = ctx.state;
+  if (!st.rules.fogOfWar) return true;
+  if (e.team >= 0 && friendly(st, { id: by?.id ?? -1, team }, { id: e.owner, team: e.team })) return true;
+  if (e.team < 0 && by !== undefined && e.owner === by.id) return true;
+  if (e.kind === "bomb") {
+    const state = (e as { state?: string }).state;
+    if (state === "planted" || state === "defused") return true;
+  }
+  if (e.kind === "loot") {
+    const carrier = (e as { carrier?: number }).carrier ?? -1;
+    if (carrier >= 0) {
+      const c = soldierById(st, carrier);
+      return c !== undefined && (friendly(st, { id: by?.id ?? -1, team }, c) || sideSees(ctx, team, by, c));
+    }
+  }
+  if (e.kind === "cuffs") {
+    const on = (e as { on?: number }).on ?? -1;
+    if (on >= 0) {
+      const c = soldierById(st, on);
+      return c !== undefined && (friendly(st, { id: by?.id ?? -1, team }, c) || sideSees(ctx, team, by, c));
+    }
+  }
+  if (sharesSight(st, team)) {
+    const side: Side = { id: by?.id ?? -1, team };
+    for (const o of st.soldiers) {
+      if (o.alive && o.summon === null && friendly(st, side, o) && seesEntity(ctx, o, e)) return true;
+    }
+    return false;
+  }
+  return by !== undefined && seesEntity(ctx, by, e);
 }
 
 /**
@@ -166,10 +241,10 @@ function follow(ctx: SimContext): void {
       continue;
     }
     const e = ctx.world.get(p.target);
-    p.seen = e !== undefined;
-    if (!e) continue;
-    p.x = e.x;
-    p.y = e.y;
+    p.seen = e !== undefined && sideSeesThing(ctx, p.team, soldierById(st, p.by), e);
+    if (!p.seen) continue;
+    p.x = e!.x;
+    p.y = e!.y;
   }
 }
 

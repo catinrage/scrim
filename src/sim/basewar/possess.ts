@@ -19,6 +19,8 @@
 import { ITEMS, UNITS } from "../content";
 import { RIDER_EXTRAS } from "../content/basewar";
 import type { SimContext } from "../context";
+import { PICKUP } from "../drops";
+import type { ItemInstance } from "../items/inventory";
 import { resetLoadout } from "../loadout";
 import { hpMax } from "../scripts/tune";
 import type { Soldier } from "../state";
@@ -33,6 +35,54 @@ import type { BaseWarRider, BaseWarState } from "./types";
 
 /** How far off the unit's spot the soldier may be pushed to fit (m). */
 const NUDGE = 1.5;
+/** Seconds a player must wait after releasing or losing a possessed unit before possessing again. */
+export const POSSESS_COOLDOWN = 3;
+
+type PossessState = BaseWarState & { possessAt?: Record<string, number> };
+
+function onCooldown(st: BaseWarState, soldierId: number, now: number): boolean {
+  const ps = st as PossessState;
+  const map = ps.possessAt;
+  if (!map) return false;
+  const until = map[String(soldierId)];
+  if (until === undefined) return false;
+  if (now >= until || until > now + POSSESS_COOLDOWN) {
+    delete map[String(soldierId)];
+    if (Object.keys(map).length === 0) delete ps.possessAt;
+    return false;
+  }
+  return true;
+}
+
+function setCooldown(st: BaseWarState, soldierId: number, now: number): void {
+  const ps = st as PossessState;
+  (ps.possessAt ??= {})[String(soldierId)] = now + POSSESS_COOLDOWN;
+}
+
+function pruneCooldowns(st: BaseWarState, now: number): void {
+  const ps = st as PossessState;
+  const map = ps.possessAt;
+  if (!map) return;
+  let left = 0;
+  for (const k in map) {
+    const until = map[k]!;
+    if (now >= until || until > now + POSSESS_COOLDOWN) delete map[k];
+    else left++;
+  }
+  if (left === 0) delete ps.possessAt;
+}
+
+function copyWeaponState(dst: ItemInstance, src: Readonly<ItemInstance>): void {
+  dst.mag = src.mag;
+  dst.reserve = src.reserve;
+  dst.ammo = src.ammo;
+  dst.heat = src.heat;
+  dst.spin = src.spin;
+  dst.mode = src.mode;
+  dst.on = src.on;
+  dst.locked = src.locked;
+  dst.regen = src.regen;
+}
 
 /** A unit of this def may be possessed: one on foot with a gun a soldier carries (not a vehicle's, not a drone). */
 export function possessable(def: UnitDef): boolean {
@@ -51,6 +101,7 @@ export function possess(ctx: SimContext, st: BaseWarState, s: Soldier, args: rea
   if (typeof id !== "number") return "args";
   if (s.isBot) return "bot";
   if (riderOf(st, s.id)) return "riding";
+  if (onCooldown(st, s.id, ctx.state.time)) return "cooldown";
   const e = ctx.world.get(id);
   if (!e || gone(e) || e.kind !== UNIT_KIND || !friendly(ctx.state, e, s)) return "unit";
   const u = e as UnitEntity;
@@ -61,8 +112,14 @@ export function possess(ctx: SimContext, st: BaseWarState, s: Soldier, args: rea
   if (!s.alive) unbench(ctx, s, spot.x, spot.y, u.angle);
   const lane = u.lane >= 0 ? ctx.world.get(u.lane) : undefined;
   st.riders.push({ soldier: s.id, unit: def.id, team: u.team, owner: u.owner, lane: lane && lane.kind === LANE_KIND ? (lane as LaneEntity).index : -1, squad: u.squad });
-  // The soldier is the unit now: its gun (and a knife), as hurt as it was, facing where it aimed.
+  // The soldier is the unit now: its gun (preserving ammo/cooldown) and a knife, as hurt as it was, facing where it aimed.
   resetLoadout(ctx.state, s, [def.item, ...RIDER_EXTRAS].map((item) => ({ item })));
+  const mount = u.mounts[0];
+  const gun = s.items.find((it) => it.def === def.item);
+  if (mount && gun) {
+    copyWeaponState(gun, mount.item);
+    s.fireCooldown = Math.max(s.fireCooldown, mount.fireCooldown);
+  }
   s.hp = Math.max(1, Math.round((hpMax(s) * u.hp) / Math.max(1, u.maxHp)));
   s.aim = u.mounts[0]?.yaw ?? u.angle;
   s.vx = 0;
@@ -88,9 +145,20 @@ function letGo(ctx: SimContext, st: BaseWarState, s: Soldier): boolean {
   if (at < 0) return false;
   const r = st.riders[at]!;
   st.riders.splice(at, 1);
+  setCooldown(st, s.id, ctx.state.time);
   if (!s.alive) {
     bench(ctx, s);
     return true;
+  }
+  const def = UNITS.get(r.unit);
+  const gun = s.items.find((it) => it.def === def.item);
+  // Reclaim any loose copy of the unit's weapon dropped by this rider so drop+release cannot duplicate weapons.
+  let droppedGun: ItemInstance | null = null;
+  for (const p of ctx.world.all(PICKUP)) {
+    if (p.rack < 0 && p.owner === s.id && p.item.def === def.item) {
+      if (!droppedGun) droppedGun = p.item;
+      ctx.world.remove(p, "possess");
+    }
   }
   const before = newest(ctx);
   spawnSquad(ctx, { unit: r.unit, team: r.team, owner: r.owner, x: s.x, y: s.y, angle: s.aim, lane: r.lane, count: 1 });
@@ -98,6 +166,17 @@ function letGo(ctx: SimContext, st: BaseWarState, s: Soldier): boolean {
   if (u && u !== before) {
     u.hp = Math.max(1, Math.round((u.maxHp * s.hp) / Math.max(1, hpMax(s))));
     if (r.squad >= 0) u.squad = r.squad;
+    const mount = u.mounts[0];
+    if (mount) {
+      const kept = gun ?? droppedGun;
+      if (kept) copyWeaponState(mount.item, kept);
+      else {
+        mount.item.mag = 0;
+        mount.item.reserve = 0;
+        mount.item.count = 0;
+      }
+      mount.fireCooldown = s.fireCooldown;
+    }
   }
   ctx.emit("basewar", { what: "release", team: s.team, value: s.id, id: u?.id ?? -1, x: s.x, y: s.y });
   resetLoadout(ctx.state, s, loadoutFor(ctx, s));
@@ -114,6 +193,7 @@ function newest(ctx: SimContext): UnitEntity | null {
 
 /** Each tick: a rider that died has let go (the unit died with it: it is benched); one whose body is a bot's now gives it back. */
 export function stepRiders(ctx: SimContext, st: BaseWarState): void {
+  pruneCooldowns(st, ctx.state.time);
   for (let i = st.riders.length - 1; i >= 0; i--) {
     const r = st.riders[i]!;
     const s = ctx.state.soldiers.find((o) => o.id === r.soldier);
