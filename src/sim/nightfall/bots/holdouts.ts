@@ -35,7 +35,7 @@ const ROOM_LEAST = 17;
 /** A holdout the side keeps stays its holdout while no other is nearer than this share of its distance. */
 const KEEP = 0.6;
 
-const cache = new WeakMap<GameMap, readonly Holdout[]>();
+const cache = new WeakMap<GameMap, { readonly version: number; readonly list: readonly Holdout[] }>();
 
 /** The walkable tiles round (tx, ty) within ROOM (a square). */
 function roomAt(map: GameMap, tx: number, ty: number): number {
@@ -60,10 +60,10 @@ function awayFromWall(map: GameMap, tx: number, ty: number): number | null {
   return smath.atan2(-wy, -wx);
 }
 
-/** The map's holdouts, one at most a lamp, in the lamps' order (found once). */
+/** The map's holdouts, one at most a lamp, in the lamps' order (rebuilt when tiles change). */
 export function holdouts(map: GameMap): readonly Holdout[] {
   const known = cache.get(map);
-  if (known) return known;
+  if (known && known.version === map.version) return known.list;
   const out: Holdout[] = [];
   mapLamps(map).forEach((l, lamp) => {
     const r = l.radius * DARK_SIGHT.lamp;
@@ -87,7 +87,7 @@ export function holdouts(map: GameMap): readonly Holdout[] {
     }
     if (best) out.push(best);
   });
-  cache.set(map, out);
+  cache.set(map, { version: map.version, list: out });
   return out;
 }
 

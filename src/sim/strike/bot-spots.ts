@@ -106,16 +106,16 @@ export function watchSpot(site: SitePlan, side: number, rank: number, avoid?: Po
   return spot;
 }
 
-const PLANS = new WeakMap<GameMap, MapPlan>();
+const PLANS = new WeakMap<GameMap, { readonly version: number; readonly plan: MapPlan }>();
 
-/** The map's plan for Strike's bots, worked out on first use. */
+/** The map's plan for Strike's bots, worked out on first use (rebuilt when tiles change). */
 export function mapPlan(map: GameMap): MapPlan {
-  let plan = PLANS.get(map);
-  if (!plan) {
-    plan = makePlan(map);
-    PLANS.set(map, plan);
+  let entry = PLANS.get(map);
+  if (!entry || entry.version !== map.version) {
+    entry = { version: map.version, plan: makePlan(map) };
+    PLANS.set(map, entry);
   }
-  return plan;
+  return entry.plan;
 }
 
 /** The way (m) from (x, y) to site plan `p` (where no way is known: half again the straight line). */

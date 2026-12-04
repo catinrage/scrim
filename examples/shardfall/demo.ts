@@ -5,11 +5,11 @@
  * idle bots; the abilities refreshed, health topped up, the fallen back, the shard down on call. The round never ends
  * (game.ts holds it) and the fallen are back in three seconds.
  */
-import { after, command, dice, players, rules, store, type Player } from "scrim";
+import { after, command, dice, player, players, rules, store, timer, type Player } from "scrim";
 import { heroActor, heroById, HEROES } from "./catalogue";
 import { rearm } from "./kit";
 import { dropShard } from "./rounds";
-import { demo, demoFlags, fx, kitOf, live, mates, reach, roster, sfx, touch, type DemoFlags } from "./state";
+import { demo, demoFlags, fx, kitOf, live, mates, reach, roster, saveKit, sfx, type DemoFlags } from "./state";
 
 /** The bots the demo called in (the only ones it may send away). */
 const called = (): number[] => (store.get("demoBots") as number[] | undefined) ?? [];
@@ -44,12 +44,13 @@ function clear(by: Player, which: string): void {
 
 /** Every charge and the ultimate back, at once. */
 function refresh(p: Player): void {
-  const k = kitOf(p), hero = heroById(k.hero);
+  const hero = heroById(kitOf(p).hero);
   if (!hero) return;
   rearm(p);
+  const k = kitOf(p);
   for (let i = 0; i < 3; i++) { k.charges[i] = hero.abilities[i]!.charges ?? 1; k.ready[i] = 0; }
   k.ult = k.cost;
-  touch(p);
+  saveKit(p, k);
   fx("aura", p.position, hero.color, { scale: 1 });
 }
 
@@ -70,7 +71,7 @@ export function registerDemo(pick: (p: Player, id: string, force: boolean) => st
       return;
     }
     if (word === "refresh") { for (const p of roster()) if (!p.isBot) refresh(p); sfx("charge", who.position, 0.5); return; }
-    if (word === "heal") { for (const p of roster()) if (p.alive) { p.hp = p.hpMax; touch(p); } return; }
+    if (word === "heal") { for (const p of roster()) if (p.alive) p.hp = p.hpMax; return; }
     if (word === "respawn") { for (const p of roster()) if (!p.alive) p.respawn(); return; }
     if (word === "shard") return void dropShard();
     return "Demo: hero <id> · ally|enemy [hero] · clear [ally|enemy] · nocd · gold · god · idle · refresh · heal · respawn · shard";
@@ -80,10 +81,19 @@ export function registerDemo(pick: (p: Player, id: string, force: boolean) => st
 /** Each quarter second: money without end, for those who have it on. */
 export function demoStep(): void {
   if (!demo || !demoFlags().gold) return;
-  for (const p of roster()) if (!p.isBot && kitOf(p).gold < 50000) { kitOf(p).gold = 99999; touch(p); }
+  for (const p of roster()) {
+    if (p.isBot) continue;
+    const k = kitOf(p);
+    if (k.gold < 50000) { k.gold = 99999; saveKit(p, k); }
+  }
 }
+
+timer("sf:demo_respawn", (id) => {
+  const p = player(Number(id));
+  if (p && !p.alive) p.respawn();
+});
 
 /** A fallen hero of the demo is back in three seconds. */
 export function demoFell(p: Player): void {
-  if (demo) after(3, () => { if (!p.alive) p.respawn(); });
+  if (demo) after(3, "sf:demo_respawn", p.id);
 }

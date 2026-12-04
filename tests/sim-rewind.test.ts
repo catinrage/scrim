@@ -227,4 +227,21 @@ describe("it is the sim's, and it replays", () => {
     expect(other.stateHash()).toBe(sim.stateHash());
     expect(other.state.soldiers.every((s) => !s.alive || s.trail !== undefined)).toBe(true);
   }, 60_000);
+
+  test("Sim.reset clears state.trailsFrom so the new match has no stale lag-compensation state", () => {
+    const { sim, players } = createMatch(MATCH);
+    const fresh = createMatch(MATCH).sim;
+    const before = fresh.stateHash();
+    for (let t = 1; t <= 10; t++) sim.step(new Map([[players[0]!, cmd({ aimAngle: 0, rewind: 6 })]]));
+    expect(sim.state.trailsFrom).toBe(1);
+    sim.reset();
+    expect(sim.state.tick).toBe(0);
+    expect(sim.state.trailsFrom).toBeUndefined();
+    expect("trailsFrom" in sim.state).toBe(false);
+    expect(sim.stateHash()).toBe(before);
+    // Stepping without rewind does not start recording trails again.
+    sim.step(new Map([[players[0]!, cmd({ aimAngle: 0 })]]));
+    expect(sim.state.trailsFrom).toBeUndefined();
+    expect(sim.state.soldiers.some((s) => "trail" in s)).toBe(false);
+  });
 });

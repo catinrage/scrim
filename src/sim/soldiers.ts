@@ -17,7 +17,7 @@ import { runSpeedOf } from "./items/scoped-speed";
 import { load } from "./items/weight";
 import type { SpawnPoint } from "./map-types";
 import { resetStance, stanceSpeed, strideOf } from "./stance";
-import type { Soldier } from "./state";
+import { SINCE_SHOT_CAP, type Soldier } from "./state";
 import { actorOf } from "./teams/actors";
 import { shieldSpeed } from "./melee/shield";
 import { hpMax } from "./scripts/tune";
@@ -184,6 +184,15 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.burst = 0;
   s.punch = 0;
   s.punchVel = 0;
+  s.sinceShot = SINCE_SHOT_CAP;
+  s.fireCooldown = 0;
+  s.drawTimer = 0;
+  s.lastHit = null;
+  s.noticedBy = [];
+  s.veil = 0;
+  s.stealth = 0;
+  s.cloak = 0;
+  delete s.trail;
   resetStance(s);
   // A new life: nobody has a part in it yet (sim/assists.ts).
   clearLedger(s);

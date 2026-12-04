@@ -12,6 +12,8 @@ import { held } from "../src/sim/items/inventory";
 import { PROJECTILE } from "../src/sim/projectiles/projectile";
 import { clearRound, standDown } from "../src/sim/round-reset";
 import { Sim } from "../src/sim/sim";
+import { placeAtSpawn } from "../src/sim/soldiers";
+import { SINCE_SHOT_CAP } from "../src/sim/state";
 import { MATCH, type MatchState } from "../src/sim/teams/match";
 import { TICK_DT } from "../src/sim/types";
 import type { Entity } from "../src/sim/world/entity";
@@ -112,6 +114,71 @@ describe("standDown", () => {
     expect(s.reloadStage).not.toBe("idle");
     standDown(sim, s);
     expect([s.reloadStage, s.busy]).toEqual(["idle", null]);
+  });
+
+  test("standDown and placeAtSpawn clear shot/hit/notice/stealth/trail carryover", () => {
+    const sim = rangeSim();
+    const s = addAt(sim, 10.5, 3.5);
+    const dirty = () => {
+      s.sinceShot = 0.05;
+      s.fireCooldown = 0.4;
+      s.drawTimer = 0.3;
+      s.lastHit = { attackerId: 99, source: "carbine", angle: 0, damage: 25, tick: 12, headshot: false };
+      s.noticedBy = [{ by: 4, notice: 0.7 }];
+      s.veil = 0.8;
+      s.stealth = 0.6;
+      s.cloak = 3;
+      s.trail = { from: 1, poses: [1, 2, 0, 0] };
+    };
+    dirty();
+    standDown(sim, s);
+    expect({
+      sinceShot: s.sinceShot,
+      fireCooldown: s.fireCooldown,
+      drawTimer: s.drawTimer,
+      lastHit: s.lastHit,
+      noticedBy: s.noticedBy,
+      veil: s.veil,
+      stealth: s.stealth,
+      cloak: s.cloak,
+      trail: s.trail,
+    }).toEqual({
+      sinceShot: SINCE_SHOT_CAP,
+      fireCooldown: 0,
+      drawTimer: 0,
+      lastHit: null,
+      noticedBy: [],
+      veil: 0,
+      stealth: 0,
+      cloak: 0,
+      trail: undefined,
+    });
+    expect("trail" in s).toBe(false);
+
+    dirty();
+    placeAtSpawn(s, { x: 5.5, y: 3.5, angle: 0, team: 0 }, false);
+    expect({
+      sinceShot: s.sinceShot,
+      fireCooldown: s.fireCooldown,
+      drawTimer: s.drawTimer,
+      lastHit: s.lastHit,
+      noticedBy: s.noticedBy,
+      veil: s.veil,
+      stealth: s.stealth,
+      cloak: s.cloak,
+      trail: s.trail,
+    }).toEqual({
+      sinceShot: SINCE_SHOT_CAP,
+      fireCooldown: 0,
+      drawTimer: 0,
+      lastHit: null,
+      noticedBy: [],
+      veil: 0,
+      stealth: 0,
+      cloak: 0,
+      trail: undefined,
+    });
+    expect("trail" in s).toBe(false);
   });
 });
 

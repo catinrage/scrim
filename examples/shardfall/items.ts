@@ -6,7 +6,7 @@
 import { command, type Player } from "scrim";
 import { SELL_BACK, SHOP_SLOTS, shopItemById } from "./catalogue";
 import { hasEffect, itemSum, retune, shield } from "./kit";
-import { demo, foesNear, fx, kitOf, memOf, now, phase, sfx, touch } from "./state";
+import { demo, foesNear, fx, kitOf, memOf, now, phase, saveKit, saveMem, sfx } from "./state";
 
 const shopping = (): boolean => demo || phase() === "select" || phase() === "prepare";
 
@@ -20,10 +20,10 @@ export function buy(p: Player, id: string): string | void {
   if (k.gold < item.price) return `${item.name} costs ${item.price} ◆.`;
   k.gold -= item.price;
   k.items.push(id);
+  saveKit(p, k);
   if (item.effect.shield) shield(p, item.effect.shield);
   retune(p);
   if (p.alive) p.hp = p.hpMax;
-  touch(p);
   sfx("pickup", p.position, 0.6);
   fx("aura", p.position, item.color === "weapon" ? "#ff9a3c" : item.color === "vitality" ? "#63d471" : "#b57bff", { scale: 0.8 });
 }
@@ -35,9 +35,9 @@ export function sell(p: Player, id: string): string | void {
   k.items = k.items.filter((i) => i !== id);
   k.gold += Math.floor(item.price * SELL_BACK);
   if (item.effect.shield) k.shield = Math.max(0, k.shield - item.effect.shield);
+  saveKit(p, k);
   retune(p);
   if (p.alive) p.hp = Math.min(p.hp, p.hpMax);
-  touch(p);
 }
 
 export function registerShop(): void {
@@ -62,6 +62,7 @@ export function gunHit(p: Player, target: Player, damage: number): void {
   if (tesla > 0) {
     const m = memOf(p), key = `t${target.id}`, n = (m.hits[key] ?? 0) + 1;
     m.hits[key] = n;
+    saveMem(p, m);
     const next = n % 4 === 0 ? foesNear(p, target.x, target.y, 6).find((q) => !q.is(target)) : undefined;
     if (next) {
       next.damage(tesla, p.id, "shock");
@@ -80,6 +81,6 @@ export function regenerate(p: Player): void {
 export function roundShield(p: Player): void {
   const k = kitOf(p);
   k.shield = itemSum(k, "shield");
-  touch(p);
+  saveKit(p, k);
 }
 export const unbroken = (p: Player): boolean => hasEffect(kitOf(p), "unbroken");

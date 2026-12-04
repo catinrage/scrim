@@ -36,6 +36,7 @@ export interface Guard {
 }
 
 interface BotMap {
+  readonly version: number;
   /** Way points by run: `vias[from][to]` (indices of bases). */
   readonly vias: (readonly Point[])[][];
   readonly guards: readonly Guard[];
@@ -48,12 +49,12 @@ const WAY_OUT = 9;
 
 function planOf(map: GameMap): BotMap {
   let plan = PLANS.get(map);
-  if (plan) return plan;
+  if (plan && plan.version === map.version) return plan;
   const bases = basesOf(map.data);
   const points: Point[] = [...map.data.waypoints.map((w) => ({ x: w.x, y: w.y })), ...regionsOf(map.data, "callout").map((r) => ({ x: r.x, y: r.y }))];
   const vias = bases.map((from, i) => bases.map((_to, j) => (i === j ? [] : viaPoints(map, points, i, j, from))));
   const guards = bases.map((base, i) => guardFor(map, base, i, bases.length > 1 ? (i + 1) % bases.length : -1));
-  plan = { vias, guards };
+  plan = { version: map.version, vias, guards };
   PLANS.set(map, plan);
   return plan;
 }

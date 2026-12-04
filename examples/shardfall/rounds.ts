@@ -11,8 +11,8 @@ import { addUlt, innateOf, itemSum, rearm, retune, unlend } from "./kit";
 import { roundShield } from "./items";
 import { botHero, botShop } from "./bots";
 import { dawnBreaks, forgetClouds } from "./heroes-controllers";
-import { forgetSnares } from "./heroes-sentinels";
-import { demo, demoFlags, enemies, fx, kitOf, memOf, now, phase, roster, sfx, touch, type Phase } from "./state";
+import { forgetSnares, forgetWalls } from "./heroes-sentinels";
+import { demo, demoFlags, enemies, fx, kitOf, memOf, now, phase, roster, saveKit, saveMem, sfx, type Phase } from "./state";
 
 /** Team colours of the shard's light (the sandbox's sides: Raiders, Task Force). */
 const TEAM_COLOR = ["#ff7556", "#7eaaff"], GOLD = "#ffd36a";
@@ -41,7 +41,7 @@ const teamName = (team: number): string => match.teams().find((t) => t.index ===
 function pay(p: Player, amount: number, why: string): void {
   const k = kitOf(p);
   k.gold = Math.min(9000, k.gold + amount);
-  touch(p);
+  saveKit(p, k);
   if (!p.isBot && amount > 0) p.tell(`+${amount} ◆ · ${why}`);
 }
 /** Each team's run of lost rounds. */
@@ -71,8 +71,9 @@ export function begin(): void {
   dawnBreaks();
   forgetClouds();
   forgetSnares();
+  forgetWalls();
   const last = store.get("last") as number | undefined;
-  if (first) for (const p of roster()) { kitOf(p).gold = ECONOMY.start; touch(p); }
+  if (first) for (const p of roster()) { const k = kitOf(p); k.gold = ECONOMY.start; saveKit(p, k); }
   else if (last !== undefined) payRound(last);
   store.set("last", undefined);
   store.set("result", "");
@@ -89,6 +90,7 @@ export function ready(p: Player, ult: boolean): void {
   m.buffs = {};
   m.fell = undefined;
   m.hits = {};
+  saveMem(p, m);
   unlend(p);
   rearm(p);
   roundShield(p);

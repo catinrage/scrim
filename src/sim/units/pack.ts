@@ -1,6 +1,6 @@
 /**
  * How a squad walks as a pack, not in single file (sim/units/move.ts asks it each tick). Every unit draws its own
- * place in the pack as it comes out (`packPlace`, the gameplay dice): a lane to keep to beside the lane's line
+ * place in the pack as it comes out (`packPlace`, the bots' dice): a lane to keep to beside the lane's line
  * (`lat`, m), a pace, and the phase of a slow weave about that place. Then, each tick, the way the flow field gives
  * it is bent:
  *
@@ -11,7 +11,7 @@
  */
 import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
-import { randomRange } from "../random";
+import { botRange } from "../random";
 import { UNIT_KIND, type UnitEntity } from "./types";
 
 /** How far off the lane's line a unit keeps (m), either side at most. */
@@ -38,9 +38,9 @@ const TURN = 0.25;
 
 /** A unit's place in the pack, drawn as it comes out: its line across the lane, its pace, its weave's phase. */
 export function packPlace(ctx: SimContext, e: Pick<UnitEntity, "lat" | "pace" | "weave">): void {
-  e.lat = randomRange(ctx.state, -PACK_WIDTH, PACK_WIDTH);
-  e.pace = randomRange(ctx.state, 0.92, 1.08);
-  e.weave = randomRange(ctx.state, 0, Math.PI * 2);
+  e.lat = botRange(ctx.state, -PACK_WIDTH, PACK_WIDTH);
+  e.pace = botRange(ctx.state, 0.92, 1.08);
+  e.weave = botRange(ctx.state, 0, Math.PI * 2);
 }
 
 const side = { x: 0, y: 0 };
@@ -95,15 +95,21 @@ export function keepRoom(e: UnitEntity, r: number, near: readonly { readonly x: 
 /** Each squad's middle this tick, by sim (its state): the sum of its units' places and how many. */
 interface Middles {
   tick: number;
+  entities: readonly unknown[];
   at: Map<number, { x: number; y: number; n: number }>;
 }
 const middles = new WeakMap<object, Middles>();
 
+/** Drop cached squad centroids for `state` (called when a snapshot is loaded or the sim restarts). */
+export function clearPackMiddles(state: object): void {
+  middles.delete(state);
+}
+
 /** Squad `squad`'s middle now (every unit of it, wherever it is), into `out`; false: it has no other unit. */
 function middleOf(ctx: SimContext, squad: number, out: { x: number; y: number }): boolean {
   let m = middles.get(ctx.state);
-  if (!m || m.tick !== ctx.state.tick) {
-    m = { tick: ctx.state.tick, at: new Map() };
+  if (!m || m.tick !== ctx.state.tick || m.entities !== ctx.state.entities) {
+    m = { tick: ctx.state.tick, entities: ctx.state.entities, at: new Map() };
     middles.set(ctx.state, m);
     for (const u of ctx.state.entities) {
       if (u.kind !== UNIT_KIND || u.dead) continue;

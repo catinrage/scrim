@@ -43,7 +43,7 @@
  * and `parseReplay` are a replay as plain JSON (tools, tests); the file a
  * player keeps is src/replay's (a header, and the commands packed).
  */
-import { cleanAction, type LoggedAction, type SimAction } from "./actions";
+import { cleanAction, type SimAction } from "./actions";
 import { takenCommand, type Command } from "./command";
 import { contentHash } from "./content";
 import type { MapDef } from "./map-types";
@@ -159,8 +159,8 @@ export class ReplayRecorder {
   private readonly hashes: number[] = [];
   /** What each soldier was given last, as text (to tell a change). */
   private readonly given = new Map<number, string>();
-  /** The last entry of the sim's action log already taken (the log may be trimmed under it). */
-  private last: LoggedAction | undefined;
+  /** Monotonic count of sim actions already drained (`sim.actionCount` at last look). */
+  private seen: number;
   private steps = 0;
   /** The sim as it stood when recording began, where that is not the recipe's match as it was made (`here`). */
   private readonly start: SimSnapshot | undefined;
@@ -177,7 +177,7 @@ export class ReplayRecorder {
     here = false,
   ) {
     // The match's own making (its players and bots joining) is the recipe's: what is logged from here on is recorded.
-    this.last = sim.actionLog.at(-1);
+    this.seen = sim.actionCount;
     if (here) this.start = sim.snapshot();
     // (Attached by then, a script is the start's, however it came: an action's own mark is not the recording's.)
     this.startScripts = sim.scripts.refs().map(({ later: _, ...ref }) => ref);
@@ -194,10 +194,13 @@ export class ReplayRecorder {
 
   /** The actions logged since the last look: they belong to step `step` (taken as it started). */
   private drain(step: number): void {
+    const total = this.sim.actionCount;
+    const added = total - this.seen;
+    if (added <= 0) return;
     const log = this.sim.actionLog;
-    const from = this.last === undefined ? 0 : log.lastIndexOf(this.last) + 1;
+    const from = Math.max(0, log.length - added);
     for (let i = from; i < log.length; i++) this.actions.push([step, log[i]!.action]);
-    this.last = log.at(-1) ?? this.last;
+    this.seen = total;
   }
 
   /** The sim has just taken a step with `commands`: record it, with the actions taken since the step before. */

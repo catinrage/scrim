@@ -38,32 +38,18 @@ export interface Kit {
 }
 
 const blank = (): Kit => ({ hero: "", ready: [0, 0, 0], charges: [0, 0, 0], ult: 0, cost: 8, shield: 0, gold: 0, items: [] });
-/** Kits by player, as the script last wrote them (written back to the player's data when they change). */
-const kits = new Map<number, Kit>();
-const dirty = new Set<number>();
 
 export function kitOf(p: Player): Kit {
-  let k = kits.get(p.id);
-  if (!k) {
-    const saved = p.data.get("kit") as unknown as Kit | undefined;
-    k = saved && typeof saved === "object" ? { ...blank(), ...saved } : blank();
-    kits.set(p.id, k);
-  }
-  return k;
+  const saved = p.data.get("kit") as unknown as Kit | undefined;
+  return saved && typeof saved === "object" ? { ...blank(), ...saved } : blank();
 }
-/** Mark `p`'s kit changed: written to its data at the next `flush` (a hook may not write, a timer may). */
-export const touch = (p: Player | number): void => void dirty.add(typeof p === "number" ? p : p.id);
-export function flush(): void {
-  for (const id of dirty) {
-    const p = player(id), k = kits.get(id);
-    if (!p || !k) continue;
-    p.data.set("kit", k as unknown as Json);
-    if (p.data.get("hero") !== k.hero) p.data.set("hero", k.hero);
-  }
-  dirty.clear();
+
+/** Write `p`'s kit straight through to its sim state data (survives snapshots and replay seeks at any tick). */
+export function saveKit(p: Player, k: Kit): void {
+  p.data.set("kit", k as unknown as Json);
+  if (p.data.get("hero") !== k.hero) p.data.set("hero", k.hero);
 }
 export const heroOf = (p: Player): HeroDef | undefined => heroById(kitOf(p).hero);
-export const forget = (): void => { kits.clear(); dirty.clear(); mem.clear(); };
 
 // ------------------------------------------------------------------ what the script alone keeps of a player
 
@@ -85,12 +71,16 @@ export interface Mem {
   veil: number;
   fire: number;
 }
-const mem = new Map<number, Mem>();
+const blankMem = (): Mem => ({ buffs: {}, combat: -99, still: 0, lastX: 0, lastY: 0, hits: {}, veil: 0, fire: 0 });
+const resolvePlayer = (p: Player | number): Player | null => (typeof p === "number" ? player(p) : p);
 export function memOf(p: Player | number): Mem {
-  const id = typeof p === "number" ? p : p.id;
-  let m = mem.get(id);
-  if (!m) mem.set(id, (m = { buffs: {}, combat: -99, still: 0, lastX: 0, lastY: 0, hits: {}, veil: 0, fire: 0 }));
-  return m;
+  const who = resolvePlayer(p);
+  const saved = who?.data.get("mem") as unknown as Mem | undefined;
+  return saved && typeof saved === "object" ? { ...blankMem(), ...saved } : blankMem();
+}
+export function saveMem(p: Player | number, m: Mem): void {
+  const who = resolvePlayer(p);
+  if (who) who.data.set("mem", m as unknown as Json);
 }
 
 // ------------------------------------------------------------------ space

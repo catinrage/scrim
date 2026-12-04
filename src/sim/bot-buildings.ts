@@ -32,7 +32,7 @@ import { isReloading } from "./items/reload";
 import { heldItem } from "./loadout";
 import type { WalkGrid } from "./pathfinding";
 import { canSeePoint } from "./perception/sight";
-import { nextRandom, randomRange } from "./random";
+import { botRandom, botRange } from "./random";
 import { chestAt } from "./stance";
 import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
@@ -251,7 +251,7 @@ export function structureIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: Ent
   if (b.mode !== "engage" || b.targetId !== e.id) {
     b.mode = "engage";
     b.targetId = e.id;
-    b.reactTimer = randomRange(st, d.react[0], d.react[1]);
+    b.reactTimer = botRange(st, d.react[0], d.react[1]);
     b.aimError = d.aimErrorStart;
     b.burstLeft = 0;
     b.burstTimer = 0;
@@ -274,7 +274,7 @@ export function structureIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: Ent
   const held = heldItem(s);
   if (b.burstLeft > 0 && s.sinceShot === 0) {
     b.burstLeft--;
-    if (b.burstLeft === 0) b.burstTimer = randomRange(st, d.pause[0], d.pause[1]);
+    if (b.burstLeft === 0) b.burstTimer = botRange(st, d.pause[0], d.pause[1]);
   } else if (b.burstLeft === 0) {
     b.burstTimer = Math.max(0, b.burstTimer - TICK_DT);
   }
@@ -283,7 +283,7 @@ export function structureIntent(ctx: SimContext, s: Soldier, b: BotBrain, e: Ent
   const ready = st.rules.botsFire && reacted && s.drawTimer <= 0 && loaded && dist <= hints.fireRange;
   if (ready && b.burstLeft === 0 && b.burstTimer <= 0) {
     const [lo, hi] = hints.burst;
-    b.burstLeft = lo + Math.floor(nextRandom(st) * (hi - lo + 1));
+    b.burstLeft = lo + Math.floor(botRandom(st) * (hi - lo + 1));
   }
   const aim = exact + b.aimError * smath.sin(st.time * d.aimSway + s.id * 1.7);
   // As wide as the thing is across the line to it (its box's shorter half, at least a hand's width).

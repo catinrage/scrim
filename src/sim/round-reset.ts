@@ -34,7 +34,7 @@ import { ownHands } from "./items/wielder";
 import { setScope } from "./loadout";
 import { restoreMap } from "./round-restore";
 import { leaveSeat } from "./seats/seats";
-import type { Soldier } from "./state";
+import { SINCE_SHOT_CAP, type Soldier } from "./state";
 import { dismissSummons } from "./summons/summon";
 import { gone } from "./world/entity";
 import { kindOf } from "./world/kinds";
@@ -67,6 +67,15 @@ export function standDown(ctx: SimContext, s: Soldier): void {
   s.grenadeHold = 0;
   s.actionTimer = 0;
   s.triggerArmed = false;
+  s.sinceShot = SINCE_SHOT_CAP;
+  s.fireCooldown = 0;
+  s.drawTimer = 0;
+  s.lastHit = null;
+  s.noticedBy = [];
+  s.veil = 0;
+  s.stealth = 0;
+  s.cloak = 0;
+  delete s.trail;
   // The plan it held up and the line it was staking out (a builder's kit), the deck it stood on.
   s.plan = null;
   s.planFrom = null;

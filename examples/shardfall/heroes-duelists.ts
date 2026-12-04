@@ -3,9 +3,9 @@
  * and Volta (a surge, a stun, water that shock punishes, a storm in a staff). Each cast is telegraphed: a flash, a
  * trail, a ring on the ground before anything lands.
  */
-import { math, world, type Player } from "scrim";
-import { buff, defineInnate, defineKit, lend, later, pulse, refund } from "./kit";
-import { dist, foesNear, fx, inCone, memOf, now, reach, sfx, sight, target } from "./state";
+import { math, player, world, type Player } from "scrim";
+import { buff, defineInnate, defineKit, defineLater, definePulse, later, lend, pulse, refund } from "./kit";
+import { dist, foesNear, fx, inCone, memOf, now, reach, saveMem, sfx, sight, target } from "./state";
 
 const VEX = "#c04dff", IGNIS = "#ff6a1f", VOLTA = "#3cc8ff";
 
@@ -22,9 +22,23 @@ export function unveil(p: Player): void {
   const m = memOf(p);
   if (m.veil <= 0) return;
   m.veil = 0;
+  saveMem(p, m);
   p.hide(null);
   fx("blink", p.position, "#4a1880", { scale: 0.8 });
 }
+
+defineLater("unveil", (id) => {
+  const p = player(Number(id));
+  if (p && memOf(p).veil > 0 && now() >= memOf(p).veil - 0.05) unveil(p);
+});
+definePulse("vex_embers", (_i, id) => {
+  const p = player(Number(id));
+  if (p) fx("embers", p.position, "#ff2a5a", { scale: 0.7 });
+});
+definePulse("starfall", (i, arg) => {
+  const [x, y] = arg as [number, number];
+  fx("telegraph", { x, y }, IGNIS, { scale: 3 + i * 0.75 });
+});
 
 defineKit("vex", [
   // Q · Rift Step: blink 7 m, both ends flash.
@@ -44,11 +58,12 @@ defineKit("vex", [
   (p, c) => {
     const m = memOf(p), hold = 3 * c.duration;
     m.veil = now() + hold;
+    saveMem(p, m);
     p.hide(1.5, 0.9);
     fx("blink", p.position, "#5a1a9a", { scale: 1.4 });
     fx("aura", p.position, VEX);
     sfx("veil", p.position, 0.7);
-    later(hold, () => { if (memOf(p).veil > 0 && now() >= memOf(p).veil - 0.05) unveil(p); });
+    later(hold, "unveil", p.id);
     return true;
   },
   // F · Changeling Bolt: a slow bolt that swaps places with the first body it strikes.
@@ -68,7 +83,7 @@ defineKit("vex", [
     fx("burst", p.position, "#ff2a5a", { scale: 1.6 });
     fx("aura", p.position, "#ff2a5a", { scale: 1.4 });
     sfx("leech", p.position);
-    pulse(Math.floor(hold), 1, () => fx("embers", p.position, "#ff2a5a", { scale: 0.7 }));
+    pulse("vex_embers", Math.floor(hold), 1, p.id);
     return true;
   },
 ]);
@@ -113,7 +128,7 @@ defineKit("ignis", [
     if (world.spawnProjectile("starfall-meteor", sx, sy, { owner: p.id, item: "starfall-scroll", z, vx: (at.x - sx) / fall, vy: (at.y - sy) / fall, vz: -z / fall }) === null) return false;
     sfx("meteor", at);
     fx("burst", p.position, IGNIS, { scale: 1.2 });
-    pulse(8, 0.25, (i) => fx("telegraph", at, IGNIS, { scale: 3 + i * 0.75 }));
+    pulse("starfall", 8, 0.25, [at.x, at.y]);
     return true;
   },
 ]);
@@ -121,7 +136,9 @@ defineInnate("ignis", {
   immune: ["burning"],
   taken: (p, type) => {
     if (type !== "fire") return 1;
-    memOf(p).fire = now() + 0.35;
+    const m = memOf(p);
+    m.fire = now() + 0.35;
+    saveMem(p, m);
     return 0;
   },
   tick: (p) => {
@@ -184,6 +201,7 @@ defineInnate("volta", {
     if (!source.startsWith("mod-")) return;
     const m = memOf(p), n = (m.hits[q.id] ?? 0) + 1;
     m.hits[q.id] = n;
+    saveMem(p, m);
     if (n % 4 !== 0 || !q.alive) return;
     q.damage(15, p.id, "shock");
     q.status("dazed", 1, 0.8, p.id);
