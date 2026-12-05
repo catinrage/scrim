@@ -16,13 +16,13 @@
 
 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [Español](docs/i18n/README.es.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Русский](docs/i18n/README.ru.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Português (BR)](docs/i18n/README.pt-BR.md) · [العربية](docs/i18n/README.ar.md) · [فارسی](docs/i18n/README.fa.md)
 
-<br />
-
-[![Watch the Scrim Gameplay Teaser on YouTube](https://img.youtube.com/vi/_R-aph8DnRc/maxresdefault.jpg)](https://www.youtube.com/watch?v=_R-aph8DnRc)
-
-**▶ [Watch the Gameplay Teaser on YouTube](https://www.youtube.com/watch?v=_R-aph8DnRc)**
-
 </div>
+
+![Scrim Main Menu](docs/media/main-menu.png)
+
+<p align="center">
+  <strong>▶ <a href="https://www.youtube.com/watch?v=_R-aph8DnRc">Watch the Gameplay Teaser on YouTube</a></strong>
+</p>
 
 ---
 
@@ -76,8 +76,6 @@ Scrim ships with built-in tactical modes and complete scripted custom games buil
 ---
 
 ## Quick Start
-
-![Scrim Main Menu](docs/media/main-menu.png)
 
 ### Prerequisites
 
