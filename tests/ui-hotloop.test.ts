@@ -341,14 +341,19 @@ describe("UI hot-loop thrashing", () => {
       const localRow = d.document.querySelector<FakeElement>(".score-row.is-local")!;
       expect(localRow.querySelector<FakeElement>(".c-ping")!.textContent).toBe("43");
 
-      // Alive -> dead transition updates classes and down tag in place without replacing <tr>.
+      // Alive -> dead transition updates classes and down icon in place without replacing <tr>.
       const ada = sim.soldier(adaId)!;
       ada.alive = false;
       ada.deaths = 1;
       board.render(sim.state, adaId, null, new Map([[adaId, 210]]));
       expect(replaceCalls).toBe(0);
       expect(d.document.querySelector<FakeElement>(".score-row.is-local")!.classList.contains("is-dead")).toBe(true);
-      expect(d.document.querySelector<FakeElement>(".score-row.is-local .score-tag--dead")?.textContent).toBe("down");
+      const deadMark = d.document.querySelector<FakeElement>(".score-row.is-local .score-mark--dead")!;
+      expect(deadMark.classList.contains("is-on")).toBe(true);
+      expect(deadMark.getAttribute("aria-hidden")).toBe("false");
+      const botMark = d.document.querySelector<FakeElement>(".score-row.is-local .score-mark--bot")!;
+      expect(botMark.classList.contains("is-on")).toBe(false);
+      expect(botMark.getAttribute("aria-hidden")).toBe("true");
       expect(d.document.querySelector<FakeElement>(".score-row.is-local .c-ping")!.dataset.tone).toBe("bad");
     } finally {
       JSON.stringify = origStringify;

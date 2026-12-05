@@ -282,20 +282,59 @@
   color: var(--muted);
 }
 
-.score-tag {
-  margin-left: 0.55rem;
-  padding: 0.05rem 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  font-size: max(8px, 0.56rem);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+.score-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.score-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fixed two-column status strip (down skull, bot icon) aligned at the right edge of the NAME column. */
+.score-marks {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 1.15rem);
+  column-gap: 0.25rem;
+  align-items: center;
+  justify-items: center;
+  flex: 0 0 auto;
+  padding-right: 0.35rem;
+}
+
+.score-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.score-mark.is-on {
+  visibility: visible;
+  opacity: 1;
+}
+
+.score-mark-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  display: block;
+}
+
+.score-mark--bot {
   color: var(--muted);
 }
 
-.score-tag--dead {
-  border-color: rgba(255, 59, 74, 0.45);
-  color: #ff8a8a;
+.score-mark--dead {
+  color: #ff7a7a;
 }
 
 /* A section's tables: one, or a free-for-all's rows in two columns side by side (ui/scoreboard.ts scoreLayout). */
@@ -372,9 +411,35 @@
   }
 }
 
-.scoreboard[data-density="dense"] .score-tag {
-  padding: 0 0.3rem;
-  font-size: max(7px, 0.5rem);
+.scoreboard[data-density="compact"] .score-marks {
+  grid-template-columns: repeat(2, 1rem);
+  column-gap: 0.2rem;
+}
+
+.scoreboard[data-density="compact"] .score-mark {
+  width: 1rem;
+  height: 1rem;
+}
+
+.scoreboard[data-density="compact"] .score-mark-icon {
+  width: 0.82rem;
+  height: 0.82rem;
+}
+
+.scoreboard[data-density="dense"] .score-marks {
+  grid-template-columns: repeat(2, 0.9rem);
+  column-gap: 0.15rem;
+  padding-right: 0.2rem;
+}
+
+.scoreboard[data-density="dense"] .score-mark {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.scoreboard[data-density="dense"] .score-mark-icon {
+  width: 0.72rem;
+  height: 0.72rem;
 }
 
 .scoreboard[data-density="dense"] .score-team-total {

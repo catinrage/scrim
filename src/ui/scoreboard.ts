@@ -132,12 +132,17 @@ export function scoreColumns<T>(rows: readonly T[], n: number): T[][] {
 /** The foot line in the sandbox (a game mode's is its name and goal). */
 export const SANDBOX_FOOT = "Sandbox · kills, assists and deaths since the yard was opened";
 
+/** Tactical skull glyph for down/dead players in the aligned scoreboard indicator column. */
+const DEAD_ICON = `<svg class="score-mark-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" fill-rule="evenodd"><path d="M12 2.5C7.3 2.5 4 5.9 4 10.4c0 2.5 1.1 4.4 2.8 5.6l.5.4V20.5h2.4v-2.2h1.3v2.2h2v-2.2h1.3v2.2h2.4v-4.1l.5-.4c1.7-1.2 2.8-3.1 2.8-5.6 0-4.5-3.3-7.9-8-7.9ZM8.9 9.2a2.1 2.1 0 1 0 0 4.2a2.1 2.1 0 1 0 0-4.2Zm6.2 0a2.1 2.1 0 1 0 0 4.2a2.1 2.1 0 1 0 0-4.2ZM12 13.5l1.2 2.2H10.8Z"/></svg>`;
+
+/** Tactical robot-head glyph for bot players in the aligned scoreboard indicator column. */
+const BOT_ICON = `<svg class="score-mark-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a1.4 1.4 0 1 1 0 2.8A1.4 1.4 0 0 1 12 2Zm-.9 2.5h1.8v2.2h-1.8ZM2.8 10.6h.8v5h-.8a.8.8 0 0 1-.8-.8v-3.4a.8.8 0 0 1 .8-.8Zm17.6 0h.8a.8.8 0 0 1 .8.8v3.4a.8.8 0 0 1-.8.8h-.8Z"/><path fill-rule="evenodd" d="M7.1 6.5h9.8a2.6 2.6 0 0 1 2.6 2.6v8.1a2.6 2.6 0 0 1-2.6 2.6H7.1a2.6 2.6 0 0 1-2.6-2.6V9.1a2.6 2.6 0 0 1 2.6-2.6Zm2.1 3.95a1.65 1.65 0 1 0 0 3.3a1.65 1.65 0 1 0 0-3.3Zm5.6 0a1.65 1.65 0 1 0 0 3.3a1.65 1.65 0 1 0 0-3.3Zm-5.5 5.35a.8.8 0 1 0 0 1.6h5.4a.8.8 0 1 0 0-1.6Z"/></svg>`;
+
 interface RowNodes {
   readonly tr: HTMLElement;
-  readonly nameTd: HTMLElement;
   readonly nameText: HTMLElement;
-  readonly botTag: HTMLElement;
-  readonly deadTag: HTMLElement;
+  readonly botMark: HTMLElement;
+  readonly deadMark: HTMLElement;
   readonly kills: HTMLElement;
   readonly assists: HTMLElement;
   readonly deaths: HTMLElement;
@@ -226,13 +231,13 @@ export class Scoreboard {
       if (node.alive !== r.alive) {
         node.alive = r.alive;
         node.tr.classList.toggle("is-dead", !r.alive);
-        if (!r.alive) node.nameTd.append(node.deadTag);
-        else node.deadTag.remove();
+        node.deadMark.classList.toggle("is-on", !r.alive);
+        node.deadMark.setAttribute("aria-hidden", r.alive ? "true" : "false");
       }
       if (node.bot !== r.bot) {
         node.bot = r.bot;
-        if (r.bot) node.nameTd.insertBefore(node.botTag, node.deadTag.parentNode === node.nameTd ? node.deadTag : null);
-        else node.botTag.remove();
+        node.botMark.classList.toggle("is-on", r.bot);
+        node.botMark.setAttribute("aria-hidden", r.bot ? "false" : "true");
       }
       if (node.name !== r.name) {
         node.name = r.name;
@@ -261,23 +266,25 @@ export class Scoreboard {
     }
   }
 
-  /** A player's row: name (and its tags), K · A · D, PING. */
+  /** A player's row: name (and its aligned dead/bot icon slots), K · A · D, PING. */
   private createRow(r: ScoreRow): RowNodes {
     const tr = el("tr", `score-row${r.local ? " is-local" : ""}${r.alive ? "" : " is-dead"}`);
     const nameTd = el("td", "c-name");
+    const nameCell = el("span", "score-name-cell");
     const nameText = el("span", "score-name", r.name);
-    const botTag = el("span", "score-tag", "bot");
-    const deadTag = el("span", "score-tag score-tag--dead", "down");
-    nameTd.append(nameText);
-    if (r.bot) nameTd.append(botTag);
-    if (!r.alive) nameTd.append(deadTag);
+    const marks = el("span", "score-marks");
+    const deadMark = fromHtml(`<span class="score-mark score-mark--dead${r.alive ? "" : " is-on"}" title="Down" aria-label="Down" aria-hidden="${r.alive ? "true" : "false"}">${DEAD_ICON}</span>`);
+    const botMark = fromHtml(`<span class="score-mark score-mark--bot${r.bot ? " is-on" : ""}" title="Bot" aria-label="Bot" aria-hidden="${r.bot ? "false" : "true"}">${BOT_ICON}</span>`);
+    marks.append(deadMark, botMark);
+    nameCell.append(nameText, marks);
+    nameTd.append(nameCell);
     const kills = el("td", "c-num", String(r.kills));
     const assists = el("td", "c-num c-assists", String(r.assists));
     const deaths = el("td", "c-num", String(r.deaths));
     const ping = el("td", "c-num c-ping", r.ping.text);
     ping.dataset.tone = r.ping.tone;
     tr.append(nameTd, kills, assists, deaths, ping);
-    return { tr, nameTd, nameText, botTag, deadTag, kills, assists, deaths, ping, name: r.name, killsVal: r.kills, assistsVal: r.assists, deathsVal: r.deaths, bot: r.bot, alive: r.alive, local: r.local, pingText: r.ping.text, pingTone: r.ping.tone };
+    return { tr, nameText, botMark, deadMark, kills, assists, deaths, ping, name: r.name, killsVal: r.kills, assistsVal: r.assists, deathsVal: r.deaths, bot: r.bot, alive: r.alive, local: r.local, pingText: r.ping.text, pingTone: r.ping.tone };
   }
 
   /** A section per team in play, in its name and colour, its rows in `layout`'s columns (built again when either changes). */
