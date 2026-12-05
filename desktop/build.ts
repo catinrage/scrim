@@ -163,7 +163,7 @@ async function main(): Promise<void> {
   }
   const lacks = lacking(packaged, plan.requiredFiles);
   if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
-  const size = (await Bun.$`du -sm ${PACKAGED}`.quiet().text()).split("\t")[0];
+  const size = Math.round(packaged.reduce((n, f) => n + Bun.file(`${PACKAGED}/${f}`).size, 0) / 1048576);
   const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
   const kindNote = checks ? " — a check app (the debug harness in its page): the desktop checks run it" : demo ? " — the demo" : "";
   const serverNote = plan.serverFile
