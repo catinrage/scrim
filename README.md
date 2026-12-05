@@ -8,6 +8,7 @@
 
 [![CI](https://github.com/catinrage/scrim/actions/workflows/ci.yml/badge.svg)](https://github.com/catinrage/scrim/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/catinrage/scrim?include_prereleases)](https://github.com/catinrage/scrim/releases)
+[![Watch Teaser](https://img.shields.io/badge/YouTube-Watch%20Teaser-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=_R-aph8DnRc)
 ![Bun 1.4.2](https://img.shields.io/badge/Bun-1.4.2-fbf0df?logo=bun&logoColor=14151a)
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![WebGL2 + WebAudio](https://img.shields.io/badge/Engine-WebGL2%20%2B%20WebAudio-e0a43b)
@@ -15,9 +16,13 @@
 
 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [Español](docs/i18n/README.es.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Русский](docs/i18n/README.ru.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Português (BR)](docs/i18n/README.pt-BR.md) · [العربية](docs/i18n/README.ar.md) · [فارسی](docs/i18n/README.fa.md)
 
-</div>
+<br />
 
-![Scrim Main Menu](docs/media/main-menu.png)
+[![Watch the Scrim Gameplay Teaser on YouTube](https://img.youtube.com/vi/_R-aph8DnRc/maxresdefault.jpg)](https://www.youtube.com/watch?v=_R-aph8DnRc)
+
+**▶ [Watch the Gameplay Teaser on YouTube](https://www.youtube.com/watch?v=_R-aph8DnRc)**
+
+</div>
 
 ---
 
@@ -71,6 +76,8 @@ Scrim ships with built-in tactical modes and complete scripted custom games buil
 ---
 
 ## Quick Start
+
+![Scrim Main Menu](docs/media/main-menu.png)
 
 ### Prerequisites
 
