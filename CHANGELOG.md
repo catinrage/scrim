@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Security
 
 - Hardened server command authority: stripped untrusted `Command.steps` and `rewind` fields on ingest, bounded wire unpackers and `rewindCap`, throttled `ready` and answer packets, and gated scripted action dispatch.
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed client frame-cap oscillation, WebGL canvas resize stalls, and modal/pause cursor-lock conflicts.
 - Fixed audio voice stealing, guard recovery, and looped buffer edge stability.
 - Changed macOS (`darwin`) desktop GPU selection to use Chromium's native ANGLE Metal backend by default instead of forcing `--use-angle=vulkan`.
+- Enforced LF line endings in `.gitattributes`, fixed Windows SQLite persistent-worker stdout framing and 8.3 temp-path symlink checks, and normalized cross-platform test paths so the full test suite passes natively on Windows as well as Linux.
 
 ### Performance
 
@@ -53,5 +56,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/catinrage/scrim/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/catinrage/scrim/releases/tag/v0.1.0
