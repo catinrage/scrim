@@ -320,8 +320,9 @@ describe("the app's socket as the page's lane takes it", () => {
 
 describe("the app's socket and its question to the server, on this machine", () => {
   const stops: (() => void)[] = [];
-  afterEach(() => {
-    for (const stop of stops.splice(0)) stop();
+  afterEach(async () => {
+    for (const stop of stops.splice(0).reverse()) stop();
+    await new Promise((resolve) => setImmediate(resolve));
   });
 
   test("a connected socket sends to its server alone and hears from it alone, its bytes its own", async () => {
