@@ -1,0 +1,519 @@
+/*
+ * In-Game Visual Map Editor (M12): styled in Scrim's .kit design language —
+ * dark ink surfaces, bone typography, sand gold accents, and 1px hairline rules.
+ */
+
+body.editor-on #view {
+  cursor: default;
+}
+
+.editor {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--k-ink);
+  color: var(--k-bone);
+  user-select: none;
+  pointer-events: auto;
+}
+
+/* --------------------------------------------------------------- Top bar */
+
+.ed-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65em;
+  padding: 0.55em 0.9em;
+  background: rgba(12, 13, 16, 0.96);
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding-right: 0.65em;
+  border-right: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-brand-title {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--k-bone);
+}
+
+.ed-name-input {
+  width: 11.5em;
+}
+
+.ed-size-tag {
+  white-space: nowrap;
+}
+
+.ed-top-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.ed-top-right {
+  margin-left: auto;
+}
+
+/* --------------------------------------------------------- Controls / kit */
+
+.ed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0.38em 0.72em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(235, 228, 211, 0.04);
+  color: var(--k-bone-soft);
+  font-family: var(--k-text);
+  font-size: 0.76em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--k-fast) ease, border-color var(--k-fast) ease, color var(--k-fast) ease;
+}
+
+.ed-btn:hover:not(:disabled) {
+  background: rgba(235, 228, 211, 0.1);
+  border-color: var(--k-bone-dim);
+  color: var(--k-bone);
+}
+
+.ed-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ed-btn.is-active {
+  background: var(--k-gold-wash);
+  border-color: var(--k-gold);
+  color: var(--k-gold);
+}
+
+.ed-btn--gold {
+  background: var(--k-gold);
+  border-color: var(--k-gold);
+  color: var(--k-ink);
+  font-weight: 600;
+  clip-path: polygon(0 0, calc(100% - 0.3em) 0, 100% 0.3em, 100% 100%, 0.3em 100%, 0 calc(100% - 0.3em));
+}
+
+.ed-btn--gold:hover:not(:disabled) {
+  background: var(--k-gold-hot);
+  border-color: var(--k-gold-hot);
+  color: var(--k-ink);
+}
+
+.ed-btn--ghost {
+  background: transparent;
+}
+
+.ed-input,
+.ed-select {
+  padding: 0.36em 0.55em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(8, 9, 11, 0.85);
+  color: var(--k-bone);
+  font-family: var(--k-text);
+  font-size: 0.78em;
+  outline: none;
+}
+
+.ed-input:focus,
+.ed-select:focus {
+  border-color: var(--k-gold);
+}
+
+.ed-num {
+  width: 4.2em;
+  font-family: var(--k-mono);
+}
+
+.ed-template-select {
+  max-width: 10.5em;
+}
+
+.ed-mode-select {
+  max-width: 8.5em;
+}
+
+/* ----------------------------------------------------- Validation badge */
+
+.ed-valid-badge {
+  padding: 0.36em 0.72em;
+  border: var(--k-hair) solid var(--k-rule);
+  font-family: var(--k-mono);
+  font-size: 0.7em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ed-valid-badge.is-ok {
+  border-color: rgba(102, 209, 158, 0.55);
+  background: rgba(102, 209, 158, 0.12);
+  color: #7ee3b3;
+}
+
+.ed-valid-badge.is-err {
+  border-color: rgba(var(--k-alarm-rgb), 0.7);
+  background: rgba(var(--k-alarm-rgb), 0.16);
+  color: #ff8a7a;
+}
+
+.ed-valid-drawer {
+  position: absolute;
+  top: 0.75em;
+  right: 0.75em;
+  width: min(24em, calc(100% - 1.5em));
+  max-height: 22em;
+  overflow: auto;
+  padding: 0.7em 0.85em;
+  background: rgba(12, 13, 16, 0.96);
+  border: var(--k-hair) solid var(--k-rule);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  z-index: 10;
+}
+
+.ed-valid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5em;
+  padding-bottom: 0.4em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-valid-close {
+  padding: 0.1em 0.45em;
+}
+
+.ed-valid-empty {
+  margin: 0.25em 0;
+  font-size: 0.78em;
+  color: #7ee3b3;
+}
+
+.ed-valid-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35em;
+}
+
+.ed-valid-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+  padding: 0.32em 0.42em;
+  font-size: 0.76em;
+  line-height: 1.35;
+  color: var(--k-bone-soft);
+  border: var(--k-hair) solid transparent;
+}
+
+.ed-valid-item.is-clickable {
+  cursor: pointer;
+}
+
+.ed-valid-item.is-clickable:hover {
+  background: rgba(235, 228, 211, 0.06);
+  border-color: var(--k-rule);
+}
+
+.ed-valid-dot {
+  flex: none;
+  width: 0.55em;
+  height: 0.55em;
+  margin-top: 0.35em;
+  border-radius: 50%;
+}
+
+.ed-valid-item.is-error .ed-valid-dot {
+  background: var(--k-alarm);
+}
+
+.ed-valid-item.is-warning .ed-valid-dot {
+  background: var(--k-gold);
+}
+
+/* ----------------------------------------------------- Body & Left Rail */
+
+.ed-body {
+  display: grid;
+  grid-template-columns: 16.5em 1fr;
+  min-height: 0;
+}
+
+.ed-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+  padding: 0.8em;
+  background: rgba(12, 13, 16, 0.94);
+  border-right: var(--k-hair) solid var(--k-rule);
+  overflow-y: auto;
+}
+
+.ed-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+
+.ed-sec-title {
+  font-size: 0.66em;
+  color: var(--k-bone-dim);
+}
+
+.ed-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35em;
+}
+
+.ed-tool-btn {
+  justify-content: space-between;
+  padding: 0.42em 0.55em;
+}
+
+.ed-key {
+  font-family: var(--k-mono);
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+.ed-seg-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.28em;
+}
+
+.ed-seg-btn {
+  padding: 0.36em 0.3em;
+  font-size: 0.7em;
+}
+
+.ed-swatch-col {
+  display: grid;
+  gap: 0.3em;
+}
+
+.ed-swatch-row {
+  justify-content: flex-start;
+  padding: 0.42em 0.55em;
+}
+
+.ed-swatch-meta {
+  margin-left: auto;
+  font-family: var(--k-mono);
+  font-size: 0.85em;
+  color: var(--k-bone-dim);
+}
+
+.ed-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.3em;
+  margin-bottom: 0.4em;
+}
+
+.ed-swatch-tile {
+  justify-content: flex-start;
+  padding: 0.36em 0.45em;
+  font-size: 0.68em;
+  text-align: left;
+}
+
+.ed-swatch-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-chip {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  border: var(--k-hair) solid rgba(235, 228, 211, 0.3);
+}
+
+.ed-dot {
+  flex: none;
+  width: 0.72em;
+  height: 0.72em;
+  border-radius: 50%;
+}
+
+.ed-entity-opts {
+  display: grid;
+  gap: 0.45em;
+  padding-top: 0.45em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+
+.ed-field-lbl {
+  font-size: 0.64em;
+}
+
+.ed-size-pair {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.ed-dim-x {
+  color: var(--k-bone-dim);
+  font-size: 0.8em;
+}
+
+.ed-note {
+  margin: 0.15em 0 0;
+  font-size: 0.74em;
+  line-height: 1.4;
+  color: var(--k-bone-dim);
+}
+
+/* ------------------------------------------------------------- Viewport */
+
+.ed-viewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--k-ink);
+}
+
+.ed-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.ed-zoom-box {
+  position: absolute;
+  right: 0.85em;
+  bottom: 0.85em;
+  display: flex;
+  gap: 0.25em;
+  background: rgba(12, 13, 16, 0.9);
+  padding: 0.25em;
+  border: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-zoom-btn {
+  min-width: 2.3em;
+  padding: 0.28em 0.45em;
+}
+
+/* ----------------------------------------------------------- Status bar */
+
+.ed-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  padding: 0.42em 0.9em;
+  background: rgba(12, 13, 16, 0.96);
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.ed-stat {
+  font-size: 0.68em;
+  white-space: nowrap;
+}
+
+.ed-hints {
+  margin-left: auto;
+  font-size: 0.64em;
+  letter-spacing: 0.12em;
+}
+
+/* ---------------------------------------------------------------- Modal */
+
+.ed-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 9, 11, 0.75);
+}
+
+.ed-modal {
+  width: min(22em, calc(100vw - 2em));
+  display: grid;
+  gap: 0.75em;
+  padding: 1.1em 1.25em;
+  background: #101216;
+  border: var(--k-hair) solid var(--k-gold);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+}
+
+.ed-modal-title {
+  margin: 0 0 0.2em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.25em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--k-gold);
+}
+
+.ed-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+  margin-top: 0.4em;
+}
+
+/* ------------------------------------------------------ Test Play Return */
+
+.ed-return-bar {
+  position: fixed;
+  top: 0.75em;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.42em 0.55em 0.42em 0.95em;
+  background: rgba(12, 13, 16, 0.9);
+  border: var(--k-hair) solid rgba(252, 193, 55, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.ed-return-label {
+  font-size: 0.68em;
+  color: var(--k-bone);
+}
+
+.ed-return-btn {
+  padding: 0.34em 0.75em;
+  font-size: 0.7em;
+}

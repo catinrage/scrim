@@ -147,9 +147,15 @@ export class ShellView {
       tabs.setTabs(tabItems);
       return tabs;
     };
-    const makeCustomBar = (): HTMLElement => {
+    const makeCustomBar = (withEditor: boolean): HTMLElement => {
       const bar = el("div", "shell-custom-bar");
       bar.hidden = true;
+      if (withEditor) {
+        const editorBtn = el("button", "shell-addons-btn k-label", "Map Editor");
+        editorBtn.type = "button";
+        editorBtn.addEventListener("click", () => act({ type: "openEditor" }));
+        bar.append(editorBtn);
+      }
       if (data.canOpenAddons) {
         const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");
         openBtn.type = "button";
@@ -165,11 +171,11 @@ export class ShellView {
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
     this.playTabs = makeTabs();
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.customBar = makeCustomBar();
+    this.customBar = makeCustomBar(true);
     this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join"), hosts: el("p", "shell-blurb") };
     this.hostTabs = makeTabs();
     this.hosts = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.hostCustomBar = makeCustomBar();
+    this.hostCustomBar = makeCustomBar(false);
     this.host = new HostPanel({
       point: (row) => act({ type: "point", row }),
       step: (row, dir) => act({ type: "step", row, dir }),

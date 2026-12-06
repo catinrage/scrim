@@ -48,6 +48,8 @@ import { menuRequested } from "./ui/shell/gate";
 import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
+import { EditorHost } from "./editor/host";
+import type { MatchPlan } from "./client/session/spec";
 import { refreshAddons } from "./client/addons";
 import { SoundNotice } from "./ui/sound-notice";
 import { TipDeck } from "./ui/tips/deck";
@@ -66,6 +68,7 @@ declare global {
 let fatalMessage: string | null = null;
 /** Active WebGL context recovery controller, disposed if the page stops fatally. */
 let contextRecovery: ContextRecoveryHandle | null = null;
+let editorHost: EditorHost | null = null;
 
 /** The error screen (ui/fatal-screen.ts), over everything: `message`, and `cause`, the error the page stopped on. */
 function showFatal(message: string, cause?: unknown): void {
@@ -87,9 +90,20 @@ window.addEventListener("unhandledrejection", (e) => GAME_LOG.error(e.reason ins
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
 async function boot(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  editorHost = new EditorHost({ bootSession: (plan) => bootSession(params, plan) });
+  // `?editor` (or `?editor=<map-id>`): open the visual Map Editor immediately; WebGL boots on Test Play or Main Menu.
+  if (params.has("editor")) {
+    document.getElementById("loading")?.setAttribute("hidden", "");
+    editorHost.open(params.get("editor"));
+    return;
+  }
+  await bootSession(params);
+}
+
+async function bootSession(params: URLSearchParams, overridePlan?: MatchPlan | null): Promise<void> {
   const canvas = document.getElementById("view") as HTMLCanvasElement | null;
   if (!canvas) throw new Error("Missing #view canvas");
-  const params = new URLSearchParams(location.search);
   const manual = params.has("manual");
   // `?boot=1`: the boot report over the page from the first moment, every program in flight listed, built as usual;
   // `?boot=serial`: the same with programs built one at a time, each named before it goes to the driver (a program the
@@ -136,7 +150,8 @@ async function boot(): Promise<void> {
   // The first loading screen's: the mode the address names — none for the menu, a replay, or a server (its mode is
   // not known until it answers).
   const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
-  const firstMode = menuRequested(params) || params.has("join") || params.has("replay") ? null : (params.get("mode") ?? DEFAULT_MODE);
+  const openMenuFirst = overridePlan !== undefined ? overridePlan === null : menuRequested(params);
+  const firstMode = openMenuFirst || params.has("join") || params.has("replay") ? null : (overridePlan?.mode ?? params.get("mode") ?? DEFAULT_MODE);
   loadingTip.start(firstMode);
   await nextFrame();
   try {
@@ -150,7 +165,7 @@ async function boot(): Promise<void> {
     renderer = BOOT.run(
       "renderer",
       // (`staged`: the page opens on its main menu — where builds block, the optional programs are left for the menu's time.)
-      () => new Renderer(canvas, { eager: manual, staged: menuRequested(params), serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
+      () => new Renderer(canvas, { eager: manual, staged: openMenuFirst, serial: bootMode === "serial", onPick: () => overlay?.refresh(), onFail: () => announceSkipped(), ...programSet, ...guard }),
     );
   } catch (err) {
     loadingTip.stop();
@@ -227,7 +242,7 @@ async function boot(): Promise<void> {
     renderer: r,
     input,
     audio,
-    menu: prepareShell(params, profile, servers, replays.store),
+    menu: prepareShell(params, profile, servers, replays.store, () => editorHost?.open()),
     // (Inside the desktop app a game can be hosted too: the app starts its server — client/desktop-bridge.ts.)
     // (In the desktop app a link to a server gets the app's datagram socket for what may be lost: net/lane.ts.)
     join: joinPort(joinScreen, servers, { datagrams: () => laneSocket() }, canHost() ? { start: hostGame, stop: stopHosting } : undefined),
@@ -236,16 +251,17 @@ async function boot(): Promise<void> {
       toasts.show({ title: what.title, text: what.message, seconds: 9 });
       GAME_LOG.note("net", `${what.title}. ${what.message}`);
     },
-    menuFirst: menuRequested(params),
+    menuFirst: openMenuFirst,
     firstShaders: () => shaders.firstTime,
     profile,
-    first: replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params),
+    first: overridePlan ?? (replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params)),
     tapes: replays.keeper,
     curtain,
     fence: new FrameFence(r.gl),
     manual,
     timeline: BOOT,
     onFatal: showFatal,
+    onMatch: (game) => editorHost?.onMatch(game),
     onReady: (first) => {
       if (!first) return;
       loaded = true;
@@ -287,8 +303,9 @@ async function boot(): Promise<void> {
     storage: manual ? null : browserStorage(),
     still: manual,
   });
+  editorHost?.attach(session, toasts);
   // The keys bound to console lines (`bind f "say hi"`: client/console/bound-keys.ts), run through it as they are pressed in play.
-  listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive });
+  listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive && !editorHost?.isOpen });
   // The shaders' progress on the loading screen, until the first frame is drawn — and before that, on a page that
   // opened with a server's address, that the server is being asked.
   const track = (): void => {
