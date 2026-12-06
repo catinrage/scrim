@@ -7,48 +7,20 @@
  * workspace so creating, cloning, editing, packing, and test-playing all work locally.
  */
 import { desktopBridge, type DesktopBridge } from "../client/desktop-bridge";
+import type {
+  LaunchTestRequest,
+  LaunchTestResult,
+  TestGameStatus,
+  ToolsBridge,
+  ToolsPackageFiles,
+} from "../client/desktop-api";
 import { parseAddonManifest, type AddonMeta } from "../client/addon-meta";
 
-export interface ToolsPackageFiles {
-  readonly id: string;
-  readonly dir: string;
-  readonly manifestJson: string;
-  readonly mapPath?: string;
-  readonly mapJson?: string;
-  readonly attributesJson?: string;
-  readonly teamsJson?: string;
-  readonly scripts: readonly string[];
-}
-
-export interface LaunchTestRequest {
-  readonly addon: string;
-  readonly mode?: string;
-  readonly bots?: string;
-}
-
-export type LaunchTestResult =
-  | { readonly ok: true; readonly port: number; readonly pid: number }
-  | { readonly ok: false; readonly error: string };
-
-export interface TestGameStatus {
-  readonly running: boolean;
-  readonly addon?: string;
-  readonly port?: number;
-  readonly message?: string;
-}
-
-export interface ToolsBridge {
-  readProject(name: string): Promise<ToolsPackageFiles | null>;
-  writeProjectFile(name: string, relPath: string, content: string): Promise<{ readonly ok: boolean; readonly error?: string }>;
-  revealProject(name: string): Promise<boolean>;
-  launchTestGame(req: LaunchTestRequest): Promise<LaunchTestResult>;
-  stopTestGame(): Promise<void>;
-  onTestStatus(listener: (status: TestGameStatus) => void): () => void;
-}
+export type { LaunchTestRequest, LaunchTestResult, TestGameStatus, ToolsBridge, ToolsPackageFiles };
 
 /** Return the desktop `tools` IPC bridge when running inside the Electron desktop app, else null. */
 export function toolsBridge(bridge: DesktopBridge | null = desktopBridge()): ToolsBridge | null {
-  const candidate = (bridge as (DesktopBridge & { readonly tools?: ToolsBridge }) | null)?.tools;
+  const candidate = bridge?.tools;
   return candidate && typeof candidate.readProject === "function" ? candidate : null;
 }
 

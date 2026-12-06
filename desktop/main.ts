@@ -201,6 +201,7 @@ function start(): void {
               clientProgram: process.execPath,
               devUrl: opts.dev,
               ...(!app.isPackaged ? { clientPrefixArgs: [app.getAppPath()] } : {}),
+              clientProfile: join(profileDir, "test-profile"),
               exists: existsSync,
               spawnServer: (program, args, env) => startChild(program, args, env, profileDir),
               spawnClient: (program, args, env) => startGuiChild(program, args, env, profileDir),

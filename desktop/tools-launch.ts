@@ -39,6 +39,8 @@ export interface ToolsLauncherOptions {
   readonly devUrl?: string | null;
   /** Optional arguments placed before `--query=...` when launching an unpackaged Electron client. */
   readonly clientPrefixArgs?: readonly string[];
+  /** Optional isolated profile folder (`--profile=...`) so Test Play works even if `Scrim.exe` is already open. */
+  readonly clientProfile?: string;
   readonly exists: (path: string) => boolean;
   readonly spawnServer: (program: string, args: readonly string[], env: Readonly<Record<string, string>>) => HostChild;
   readonly spawnClient: (program: string, args: readonly string[], env: Readonly<Record<string, string>>) => ToolsClientChild;
@@ -70,10 +72,11 @@ export function testServerArgs(req: LaunchTestRequest): string[] {
 }
 
 /** Build the CLI argument list for spawning a separate live `Scrim.exe` window joined to the local test server. */
-export function testClientArgs(port: number, devUrl?: string | null, prefixArgs?: readonly string[]): string[] {
+export function testClientArgs(port: number, devUrl?: string | null, prefixArgs?: readonly string[], profile?: string): string[] {
   return [
     ...(prefixArgs ?? []),
     ...(devUrl ? [`--dev=${devUrl}`] : []),
+    ...(profile ? [`--profile=${profile}`] : []),
     `--query=join=ws://127.0.0.1:${port}&menu=0`,
   ];
 }
@@ -208,7 +211,7 @@ export class ToolsLauncher {
     session.cancelTimer = () => {};
     session.port = port;
 
-    const clientArgs = testClientArgs(port, this.o.devUrl, this.o.clientPrefixArgs);
+    const clientArgs = testClientArgs(port, this.o.devUrl, this.o.clientPrefixArgs, this.o.clientProfile);
     this.o.log(`tools-launch: server listening on 127.0.0.1:${port}; spawning Scrim client (${clientArgs.join(" ")})`);
     let client: ToolsClientChild;
     try {
