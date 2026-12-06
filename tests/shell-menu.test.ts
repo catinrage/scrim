@@ -514,7 +514,7 @@ describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", (
   test("Main hides devOnly experimental modes (Base War, Shardfall) while keeping all Modes, polished Scenarios, and multiplayer", () => {
     const main = menuGames(gameSources(), false);
     const dev = menuGames(gameSources(), true);
-    expect(main.filter((g) => g.category === "mode").map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf"]);
+    expect(main.filter((g) => g.category === "mode").map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf", "battle-royale"]);
     expect(main.filter((g) => g.category === "scenario").map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "wildcard"]);
     expect(dev.filter((g) => g.category === "scenario").map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "wildcard", "shardfall", "basewar"]);
     const play = mainPlay();
@@ -537,7 +537,7 @@ describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", (
     const data = shellData(true, undefined, undefined, true, false, ["my-mode.ts"], [{ file: "my-mode.ts", title: "My Mode", blurb: "Custom test script.", mode: "tdm", map: "old-town" }], true);
     const games = reduce(initialState(), { type: "nav", action: "accept" }, data).state;
     expect(playTabOf(games)).toBe("mode");
-    expect(visibleGames(games, data).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf"]);
+    expect(visibleGames(games, data).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf", "battle-royale"]);
     // Right / E switches to Scenarios, then Custom (which triggers refreshAddons).
     const scen = reduce(games, { type: "nav", action: "right" }, data);
     expect(playTabOf(scen.state)).toBe("scenario");

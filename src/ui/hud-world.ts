@@ -19,6 +19,7 @@ import { seesInDark } from "../sim/dark-sight";
 import { blindness } from "../sim/damage/status";
 import type { KnownSoldier } from "../sim/known";
 import { eyeHeight } from "../sim/stance";
+import { brStateOf } from "../sim/br/types";
 import type { RosterRow } from "../sim/state";
 import { sightingOf } from "../sim/team-sight";
 import { toolsOn } from "../sim/teams/modes";
@@ -145,6 +146,22 @@ export function drawRadar(
     darkGlare: ctx.settings.reduceFlashes,
     // The team's pings (client/systems/pings.ts): the world markers' list.
     marks: shownPings(),
+    ...(() => {
+      const br = brStateOf(st);
+      if (!br) return {};
+      return {
+        br: {
+          zoneX: br.zone.x,
+          zoneY: br.zone.y,
+          zoneR: br.zone.radius,
+          nextX: br.zone.nextX,
+          nextY: br.zone.nextY,
+          nextR: br.zone.nextRadius,
+          plane: br.plane.active ? br.plane : null,
+          airdrops: br.airdrops,
+        },
+      };
+    })(),
   });
 }
 

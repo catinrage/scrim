@@ -141,4 +141,38 @@ Mat brickMat(vec2 p) {
   m.ao = 0.7 + 0.3 * body;
   return m;
 }
+
+// ------------------------------------------------------------------ water ---
+
+Mat waterFloorMat(vec2 p, ivec2 t, bool deep) {
+  vec2 flow = vec2(TIME * 0.24, TIME * 0.38);
+  vec3 w1 = vnoiseD(p * 0.9 + flow * 0.6);
+  vec3 w2 = vnoiseD(p * 2.4 - flow * 0.9 + vec2(w1.x * 1.1, -w1.x * 0.8));
+  float wave = w1.x * 0.55 + w2.x * 0.45;
+  vec2 grad = w1.yz * 0.14 + w2.yz * 0.22;
+  // Translucent riverbed and caustics in shallow water; rich deep river channel in deep water.
+  vec3 bed = mix(vec3(0.32, 0.3, 0.21), vec3(0.18, 0.36, 0.34), smoothstep(0.25, 0.85, wave));
+  vec3 deepCol = mix(vec3(0.035, 0.11, 0.17), vec3(0.075, 0.22, 0.29), wave);
+  vec3 c = deep ? deepCol : mix(bed, vec3(0.11, 0.32, 0.38), 0.52);
+  // Subtle sunlit caustic shimmer on shallow riverbeds.
+  if (!deep) {
+    float caustic = smoothstep(0.62, 0.92, w2.x) * (1.0 - smoothstep(0.92, 1.0, w2.x));
+    c += vec3(0.09, 0.14, 0.13) * caustic;
+    // Gentle shoreline foam against non-water land edges.
+    vec2 f = p - vec2(t);
+    float edge = 1.0;
+    if (openFloorAt(t + ivec2(-1, 0)) < FLOOR_SHALLOW) edge = min(edge, f.x);
+    if (openFloorAt(t + ivec2(1, 0)) < FLOOR_SHALLOW) edge = min(edge, 1.0 - f.x);
+    if (openFloorAt(t + ivec2(0, -1)) < FLOOR_SHALLOW) edge = min(edge, f.y);
+    if (openFloorAt(t + ivec2(0, 1)) < FLOOR_SHALLOW) edge = min(edge, 1.0 - f.y);
+    float foam = (1.0 - smoothstep(0.04, 0.32 + w2.x * 0.14, edge)) * (0.55 + 0.45 * sin(TIME * 2.2 + wave * 6.0));
+    c = mix(c, vec3(0.74, 0.82, 0.85), clamp(foam, 0.0, 0.72));
+  }
+  Mat m = matBase(c);
+  m.n = normalize(vec3(-grad, 1.0));
+  m.spec = deep ? 0.92 : 0.68;
+  m.gloss = deep ? 210.0 : 120.0;
+  m.ao = 1.0;
+  return m;
+}
 `;

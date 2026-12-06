@@ -99,6 +99,7 @@ import type { BotBrain, SimRules, Soldier } from "./state";
 import { AIM_HEIGHT, TICK_DT } from "./types";
 import { vestPress } from "./bot-vest";
 import { scavengeStep } from "./bot-scavenge";
+import { swimming } from "./water";
 
 type Span = readonly [number, number];
 
@@ -176,17 +177,45 @@ export function botCommands(ctx: SimContext, given: ReadonlyMap<number, Command>
     if (ctx.state.soldiers.length > NAV.budgetRoster) {
       for (const s of ctx.state.soldiers) ctx.world.touch(s);
     }
+    const stagger = ctx.state.soldiers.length > 16;
     for (const s of ctx.state.soldiers) {
       if (!s.bot || !s.alive || given.has(s.id)) continue;
       // Each with its own brain (sim/brains.ts: its mode's for it, else its actor's).
-      if (rules.botsAi && botThinks(ctx, s)) out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
-      else if (s.flashlight !== botLampsOn(ctx)) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(ctx, s) });
+      if (rules.botsAi && botThinks(ctx, s)) {
+        // Large rosters (>16): stagger full perception/decision ticks for non-engaging bots on foot (16 Hz)
+        // while smoothly coasting along their already-planned path on intervening ticks.
+        if (stagger && s.seat < 0 && s.lift <= 0 && !s.hidden && s.bot.mode !== "engage" && (ctx.state.tick + s.id) % 4 !== 0) {
+          out.set(s.id, coastPath(s, s.bot));
+        } else {
+          out.set(s.id, brainOf(ctx, s).think(ctx, s, s.bot));
+        }
+      } else if (s.flashlight !== botLampsOn(ctx)) out.set(s.id, { ...idleCommand(s.aim), buttons: lamp(ctx, s) });
     }
   } finally {
     endNavTick();
     closeLook(ctx);
   }
   return out;
+}
+
+/** Lightweight off-tick command for staggered large-roster bots: follow current waypoint smoothly without re-running perception. */
+function coastPath(s: Soldier, b: BotBrain): Command {
+  const p = b.path[b.pathIndex];
+  if (!p) return idleCommand(s.aim);
+  const dx = p.x - s.x;
+  const dy = p.y - s.y;
+  const d = smath.hypot(dx, dy);
+  if (d <= NAV.reach && b.pathIndex < b.path.length - 1) {
+    b.pathIndex++;
+    const next = b.path[b.pathIndex]!;
+    const ndx = next.x - s.x;
+    const ndy = next.y - s.y;
+    const nd = smath.hypot(ndx, ndy);
+    if (nd <= 1e-4) return idleCommand(s.aim);
+    return { ...idleCommand(smath.atan2(ndy, ndx)), moveX: ndx / nd, moveY: ndy / nd };
+  }
+  if (d <= NAV.arrive) return idleCommand(s.aim);
+  return { ...idleCommand(smath.atan2(dy, dx)), moveX: dx / d, moveY: dy / d };
 }
 
 /**
@@ -226,7 +255,7 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
   if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms, d);
   if (b.mode === "blind") recover(ctx, b);
-  const target = visibleEnemy(ctx, s);
+  const target = swimming(s) ? null : visibleEnemy(ctx, s);
   const siege = !saddled ? siegeTarget(ctx,s,target) : null;
   if(siege){
     const aimed=structureIntent(ctx,s,b,siege.entity,d,arms);

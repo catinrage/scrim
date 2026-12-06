@@ -23,6 +23,8 @@ import { AREA, areaDef, areaExtent } from "./area";
 import { floodHas } from "./flood";
 import type { AreaEntity } from "./types";
 import type { Known } from "../known";
+import { WATER } from "../map-types";
+import { waterAt } from "../water";
 
 const extent: SmokeExtent = { radius: 0, density: 0 };
 /** A surface within this of a pool's ground is at its level (m). */
@@ -60,6 +62,7 @@ export function gripAt(ctx: SimRead, x: number, y: number, z?: number): number {
  * a roof — or what an area lying there makes it (its `wet` × how much of it is there), the larger.
  */
 export function wetAt(ctx: SimRead, x: number, y: number): number {
+  if (waterAt(ctx.map, x, y) !== WATER.None) return 1;
   const r = ctx.state.rules;
   let wet = ctx.map.isCovered(Math.floor(x), Math.floor(y)) ? 0 : Math.min(1, Math.max(0, r.wet, r.rain));
   for (const a of ctx.world.all(AREA)) {

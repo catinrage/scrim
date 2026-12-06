@@ -21,6 +21,8 @@ import { SINCE_SHOT_CAP, type Soldier } from "./state";
 import { actorOf } from "./teams/actors";
 import { shieldSpeed } from "./melee/shield";
 import { hpMax } from "./scripts/tune";
+import { WATER } from "./map-types";
+import { WATER_RULES, waterSpeed, waterUnder } from "./water";
 
 export const MOVE = {
   /** m/s² toward the desired velocity. */
@@ -112,8 +114,12 @@ export function moveSoldier(
   grip = 1,
 ): StepInfo {
   s.walking = (cmd.buttons & BUTTON.Walk) !== 0;
-  // Crouched: slower still, walking or not (sim/stance.ts); a status may speed it up or slow it (sim/damage/status.ts: 1 with none).
-  const top = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false)) * statusMod(s, "speed");
+  const depth = waterUnder(map, s);
+  if (depth > WATER.None) s.water = depth;
+  else if (s.water !== undefined) delete s.water;
+  // Crouched: slower still, walking or not (sim/stance.ts); water slows wading and sets swim speed (sim/water.ts); a status may speed it up or slow it.
+  const landTop = stanceSpeed(s, maxSpeed(s, s.walking), maxSpeed(s, false));
+  const top = waterSpeed(depth, landTop, s.walking) * statusMod(s, "speed");
   if (cmd.moveX !== 0 || cmd.moveY !== 0) {
     steer(s, cmd.moveX, cmd.moveY, top, dt, grip);
   } else {
@@ -138,6 +144,9 @@ export function moveSoldier(
   const r = moveCircle(map, obstacles, s.x, s.y, s.radius, s.vx * dt, s.vy * dt, boxes);
   s.x = r.x;
   s.y = r.y;
+  const afterDepth = waterUnder(map, s);
+  if (afterDepth > WATER.None) s.water = afterDepth;
+  else if (s.water !== undefined) delete s.water;
   const mx = s.x - x0;
   const my = s.y - y0;
   const moved = smath.hypot(mx, my);
@@ -151,8 +160,8 @@ export function moveSoldier(
     s.vy = vy * k;
   }
   s.stride += moved;
-  // Crouched steps are shorter (sim/stance.ts).
-  const stride = strideOf(s, MOVE.stride);
+  // Crouched steps are shorter (sim/stance.ts); swimming moves by arm strokes (sim/water.ts).
+  const stride = afterDepth === WATER.Deep ? WATER_RULES.stroke : strideOf(s, MOVE.stride);
   if (s.stride < stride) return { moved, step: false, vx: vx0, vy: vy0 };
   s.stride -= stride;
   s.foot = s.foot === 0 ? 1 : 0;
@@ -169,6 +178,7 @@ export function placeAtSpawn(s: Soldier, spawn: SpawnPoint, armour: boolean): vo
   s.alive = true;
   // On the field (a base war commander's body is not: sim/basewar/bench.ts).
   delete s.offField;
+  delete s.water;
   s.hp = hpMax(s);
   s.armour = armour ? 100 : 0;
   s.helmet = false;

@@ -54,10 +54,10 @@ const gust = { x: 0, y: 0, speed: 0, gust: 0 };
 const paler = (c: readonly [number, number, number], k: number): [number, number, number] => [c[0] + (0.93 - c[0]) * k, c[1] + (0.9 - c[1]) * k, c[2] + (0.84 - c[2]) * k];
 
 /** How much dust a surface throws up behind a wheel (0: none), and how deep its tracks are (decal alpha; 0 none). */
-const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.08, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+const DUSTY: Readonly<Record<Surface, number>> = { sand: 1, earth: 0.85, stone: 0.08, wood: 0, metal: 0, cloth: 0, flesh: 0, water: 0 };
 /** The share of an earth floor's dust a grass one throws up (grass that grows: the turf holds the soil). */
 const GRASS_DUST = 0.12;
-const TRACKS: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.32, stone: 0, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+const TRACKS: Readonly<Record<Surface, number>> = { sand: 0.42, earth: 0.32, stone: 0, wood: 0, metal: 0, cloth: 0, flesh: 0, water: 0 };
 /** Dust billows a second off each rear wheel at full dustiness (fast, on sand). */
 const DUST_RATE = 42;
 /** A tyre track's stamp every this far (m), and how long each stamp is (half, m). */

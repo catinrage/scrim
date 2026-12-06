@@ -56,6 +56,9 @@ import { wornLamp } from "./lamp";
 import type { Obb } from "./world/obb";
 import type { KnownSoldier } from "./known";
 import { askFootstep } from "./hooks/sound";
+import { swimming } from "./water";
+import { stepAirborne } from "./br/plane";
+import { isAirborne } from "./br/types";
 
 /**
  * How far round a moving soldier the bodies it may bump are looked for (m):
@@ -97,7 +100,7 @@ export function bodiesNear(ctx: SimRead, s: Readonly<KnownSoldier>, soldiers = t
   if (soldiers && ctx.state.rules.solidSoldiers) {
     for (const id of ids) {
       const o = world.soldier(id);
-      if (o && o.alive && o.id !== s.id) circle(out, o.x, o.y, bodyRadius(s, o));
+      if (o && o.alive && !o.hidden && !isAirborne(o) && o.id !== s.id) circle(out, o.x, o.y, bodyRadius(s, o));
     }
   }
   for (const id of ids) {
@@ -169,6 +172,8 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
     stepSeated(ctx, s, cmd);
     return;
   }
+  // Airborne (Battle Royale plane or canopy glide, sim/br/plane.ts): steered above ground, no weapons or footsteps.
+  if (stepAirborne(ctx, s, cmd)) return;
   // Its hands up or down (sim/hands-up.ts): up, its legs walk at most.
   stepHandsUp(s, cmd);
   // As the command points it — slower with something heavy in hand (a chainsaw: sim/melee/heft.ts).
@@ -201,6 +206,7 @@ export function stepSoldier(ctx: SimContext, s: Soldier, cmd: Command, hands = t
         speed,
         loud,
         ...(far !== 1 ? { far } : {}),
+        ...(swimming(s) ? { swim: true } : {}),
       });
     }
   }

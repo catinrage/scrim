@@ -8,12 +8,14 @@ import type { KnownSoldier } from "../known";
 import { MOVE } from "../soldiers";
 import { isCrouched } from "../stance";
 import { armourOf } from "./worn";
+import { inWater, WATER_RULES } from "../water";
 
-/** Is a step `s` takes at `speed` m/s loud: running (not walking, fast enough) — or crouched, in armour whose steps are loud crouched? */
-export function stepLoud(s: Readonly<Pick<KnownSoldier, "walking" | "crouch" | "items">>, speed: number): boolean {
+/** Is a step `s` takes at `speed` m/s loud: running (not walking, fast enough) — or crouched, in armour whose steps are loud crouched, or in water? */
+export function stepLoud(s: Readonly<Pick<KnownSoldier, "walking" | "crouch" | "items" | "water">>, speed: number): boolean {
+  if (inWater(s)) return true;
   if (!s.walking && speed > MOVE.quietSpeed) return true;
   return isCrouched(s) && armourOf(s)?.steps?.crouch === true;
 }
 
-/** How many times as far `s`'s steps are heard (1: as anyone's). */
-export const stepFar = (s: Readonly<Pick<KnownSoldier, "items">>): number => armourOf(s)?.steps?.far ?? 1;
+/** How many times as far `s`'s steps are heard (1: as anyone's): further in a heavy suit, and in water. */
+export const stepFar = (s: Readonly<Pick<KnownSoldier, "items" | "water">>): number => (armourOf(s)?.steps?.far ?? 1) * (inWater(s) ? WATER_RULES.stepFar : 1);

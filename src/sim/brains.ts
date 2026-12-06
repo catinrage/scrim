@@ -27,6 +27,7 @@ import { CTF_BRAIN_ID, CTF_PLAN, ctfHeard } from "./ctf/bot-brain";
 import { soldierThink } from "./bots";
 import { nightHeard, nightPlan } from "./nightfall/bots/brain";
 import { NIGHTFALL_BRAIN_ID } from "./nightfall/bots/types";
+import { BR_BRAIN } from "./br/bots";
 import { actorOf } from "./teams/actors";
 import { brainFor } from "./teams/modes";
 
@@ -61,7 +62,7 @@ export const NIGHTFALL_BRAIN: BrainDef = { id: NIGHTFALL_BRAIN_ID, think: (ctx, 
 let registry: Record<string, BrainDef> | null = null;
 
 export function brains(): Readonly<Record<string, BrainDef>> {
-  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [BEACON_BRAIN.id]: BEACON_BRAIN, [NIGHTFALL_BRAIN.id]: NIGHTFALL_BRAIN, [CTF_BRAIN.id]: CTF_BRAIN };
+  registry ??= { [SOLDIER_BRAIN.id]: SOLDIER_BRAIN, [GUARD_BRAIN.id]: GUARD_BRAIN, [HUNTER_BRAIN.id]: HUNTER_BRAIN, [STRIKE_BRAIN.id]: STRIKE_BRAIN, [BEACON_BRAIN.id]: BEACON_BRAIN, [NIGHTFALL_BRAIN.id]: NIGHTFALL_BRAIN, [CTF_BRAIN.id]: CTF_BRAIN, [BR_BRAIN.id]: BR_BRAIN };
   return registry;
 }
 

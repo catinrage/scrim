@@ -9,6 +9,7 @@
  * team spawns.
  */
 import type { GameMap } from "../sim/game-map";
+import { FLOOR } from "../sim/map-types";
 import { footprintCorners, PLACEMENT_KINDS, placementTeam, type PlacementKind } from "../sim/map-placements";
 
 /** Pixels per tile of the close plan (near and far zoom) and of the whole-map plan. */
@@ -20,17 +21,59 @@ export type GroupColor = (group: number) => string | null;
 /** The plan at `px` pixels per tile (null without a DOM). */
 export function drawPlan(map: GameMap, px: number, groupColor: GroupColor = () => null): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
+  const maxDim = Math.max(map.w, map.h);
+  const scalePx = maxDim > 256 ? Math.max(1, Math.min(px, Math.floor(1024 / maxDim))) : px;
   const c = document.createElement("canvas");
-  c.width = map.w * px;
-  c.height = map.h * px;
+  c.width = map.w * scalePx;
+  c.height = map.h * scalePx;
   const g = c.getContext("2d");
   if (!g) return null;
-  g.scale(px, px);
+  if (map.w * map.h > 65536) {
+    drawTilesFast(g, map, scalePx);
+    g.scale(scalePx, scalePx);
+    drawRoads(g, map);
+    drawPlacements(g, map, scalePx, groupColor);
+    return c;
+  }
+  g.scale(scalePx, scalePx);
   drawRoads(g, map);
-  drawTiles(g, map, px);
-  drawPlacements(g, map, px, groupColor);
-  drawSpawns(g, map, px, groupColor);
+  drawTiles(g, map, scalePx);
+  drawPlacements(g, map, scalePx, groupColor);
+  drawSpawns(g, map, scalePx, groupColor);
   return c;
+}
+
+/** Fast ImageData rasterizer for huge worlds (>256×256) so 768×768 builds in <5 ms with crisp water & walls. */
+function drawTilesFast(g: CanvasRenderingContext2D, map: GameMap, px: number): void {
+  const cw = map.w * px;
+  const ch = map.h * px;
+  const img = g.createImageData(cw, ch);
+  const buf = new Uint32Array(img.data.buffer);
+  const { height, floor, w, h } = map.data;
+  const SHALLOW = (150 << 24) | (195 << 16) | (150 << 8) | 60;
+  const DEEP = (205 << 24) | (165 << 16) | (95 << 8) | 30;
+  const LOW = (115 << 24) | (160 << 16) | (214 << 8) | 255;
+  const WALL = (185 << 24) | (176 << 16) | (222 << 8) | 255;
+  for (let ty = 0; ty < h; ty++) {
+    for (let tx = 0; tx < w; tx++) {
+      const i = ty * w + tx;
+      const ht = height[i]!;
+      let col = 0;
+      if (ht > 0) col = ht < 1.5 ? LOW : WALL;
+      else if (floor[i] === FLOOR.deep) col = DEEP;
+      else if (floor[i] === FLOOR.shallow) col = SHALLOW;
+      if (col === 0) continue;
+      if (px === 1) {
+        buf[ty * cw + tx] = col;
+      } else {
+        for (let oy = 0; oy < px; oy++) {
+          const row = (ty * px + oy) * cw + tx * px;
+          for (let ox = 0; ox < px; ox++) buf[row + ox] = col;
+        }
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
 }
 
 function drawRoads(g: CanvasRenderingContext2D, map: GameMap): void {
@@ -63,7 +106,14 @@ function drawTiles(g: CanvasRenderingContext2D, map: GameMap, px: number): void 
     for (let tx = 0; tx < map.w; tx++) {
       const h = built(tx, ty);
       if (h <= 0) {
-        if (map.isCovered(tx, ty)) {
+        const fl = map.data.floor[ty * map.w + tx]!;
+        if (fl === FLOOR.deep) {
+          g.fillStyle = "rgba(35, 115, 180, 0.58)";
+          g.fillRect(tx, ty, 1, 1);
+        } else if (fl === FLOOR.shallow) {
+          g.fillStyle = "rgba(70, 165, 200, 0.36)";
+          g.fillRect(tx, ty, 1, 1);
+        } else if (map.isCovered(tx, ty)) {
           g.fillStyle = "rgba(255, 214, 160, 0.06)";
           g.fillRect(tx, ty, 1, 1);
         }

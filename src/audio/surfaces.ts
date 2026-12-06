@@ -5,8 +5,8 @@
  */
 import type { Surface } from "../sim/map-types";
 
-/** Footsteps: soft grit, firm earth, hard stone, hollow boards, ringing metal. */
-export type StepSound = "sand" | "earth" | "stone" | "wood" | "metal";
+/** Footsteps: soft grit, firm earth, hard stone, hollow boards, ringing metal, wading splash. */
+export type StepSound = "sand" | "earth" | "stone" | "wood" | "metal" | "water";
 
 export function stepSound(surface: Surface): StepSound {
   switch (surface) {
@@ -22,6 +22,8 @@ export function stepSound(surface: Surface): StepSound {
       return "metal";
     case "stone":
       return "stone";
+    case "water":
+      return "water";
   }
 }
 

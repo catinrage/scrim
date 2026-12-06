@@ -39,6 +39,7 @@ import { devoured } from "./forces/devour";
 import { pullLoose } from "./forces/forces";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "./world/entity";
 import { askDrop } from "./hooks/items";
+import { isDeep } from "./water";
 
 /** Reach of E from the soldier's centre to the weapon (m): sim/pickup.ts, and the ui's pickup hint. */
 export const PICKUP_RADIUS = 1.2;
@@ -228,6 +229,11 @@ function stepPickup(ctx: SimContext, d: PickupEntity): void {
   const grounded = d.z <= 0 && d.vz === 0;
   pullLoose(ctx, d, grounded, grounded && d.vx === 0 && d.vy === 0);
   moveDrop(ctx.map, d, TICK_DT, d.z > 0 ? 1 : gripAt(ctx, d.x, d.y));
+  if (d.z <= 0 && isDeep(ctx.map, d.x, d.y)) {
+    ctx.emit("sink", { x: d.x, y: d.y, item: d.item.def });
+    ctx.world.remove(d, "sunk");
+    return;
+  }
   if (devoured(ctx, d)) ctx.world.remove(d, "devoured");
 }
 

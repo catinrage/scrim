@@ -454,9 +454,13 @@ const HANDLERS: Handlers = {
     out.push(cue("rustle", e.x, e.y, { local, variant: e.crouch ? "down" : "up", gain: local ? 0.75 : 1 }));
   },
   step(e, w, out) {
-    // Walking is silent (PLAN §4): only a running step makes a sound.
+    // Walking is silent (PLAN §4): only a running step makes a sound — in water every one (sim/water.ts).
     if (!e.loud) return;
     const local = e.soldierId === w.localId;
+    if (e.swim === true) {
+      out.push(cue("water", e.x, e.y, { variant: "stroke", local, gain: local ? 0.8 : 1 }));
+      return;
+    }
     out.push(cue("step", e.x, e.y, { surface: e.surface, local, gain: clamp(e.speed / 4.7, 0.5, 1.1) * (local ? 0.8 : 1), variant: String(e.foot) }));
   },
   shot(e, w, out) {
@@ -727,6 +731,13 @@ const HANDLERS: Handlers = {
     // (A vehicle blows up, as a vehicle wrecked does.)
     if (UNITS.find(e.def)?.tags.includes("vehicle")) return void out.push(cue("wreck", e.x, e.y, { z: 1, echo: true, delay: flight(w, shooterOf(w, e.killerId, e.byId), e.source, e.x, e.y) }));
     out.push(cue("death", e.x, e.y, { surface: w.floorSurface(e.x, e.y), delay: FALL_TIME + flight(w, shooterOf(w, e.killerId, e.byId), e.source, e.x, e.y) }));
+  },
+  // The river (sim/water.ts): a thing sinking, a vehicle drowned.
+  sink(e, _w, out) {
+    out.push(cue("water", e.x, e.y, { variant: "plunk", gain: 0.3 }));
+  },
+  vehicleSunk(e, _w, out) {
+    out.push(cue("water", e.x, e.y, { z: 0.6, variant: "sunk", echo: true }));
   },
 };
 

@@ -27,8 +27,9 @@ import { MERIDIAN_MAP } from "./meridian";
 import { OLD_TOWN } from "./old-town";
 import { HARBOR } from "./harbor";
 import { FROSTPEAK } from "./frostpeak";
+import { RIVERBEND } from "./riverbend";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP, OLD_TOWN, HARBOR, FROSTPEAK];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP, OLD_TOWN, HARBOR, FROSTPEAK, RIVERBEND];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 
@@ -38,7 +39,7 @@ export function mapById(id: string): MapDef {
   return def;
 }
 
-export { BASEWAR_MODES, BEACON_MODES, CTF_MODES, FIGHT_MODES, mapSuits, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "./modes";
+export { BASEWAR_MODES, BEACON_MODES, BR_MODES, CTF_MODES, FIGHT_MODES, mapSuits, NIGHT_MODES, STRIKE_MODES, TUTORIAL_MODES } from "./modes";
 
 /**
  * The map a match of game mode `mode` opens on when its host names none: the mode's own (`GameModeDef.map`), else the

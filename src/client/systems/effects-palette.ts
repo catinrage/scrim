@@ -18,6 +18,7 @@ export const DUST: Readonly<Record<Surface, RGB>> = {
   metal: [0.5, 0.48, 0.46],
   cloth: [0.72, 0.62, 0.45],
   flesh: [0.35, 0.03, 0.03],
+  water: [0.62, 0.72, 0.78],
 };
 
 /** Chips knocked off a surface (lit albedo). */
@@ -29,13 +30,14 @@ export const CHIPS: Readonly<Record<Surface, RGB>> = {
   metal: [0.42, 0.4, 0.38],
   cloth: [0.7, 0.6, 0.42],
   flesh: [0.3, 0.02, 0.02],
+  water: [0.6, 0.7, 0.76],
 };
 
 /** Sparks per wall hit by surface (stone and metal spark; wood, cloth and sand do not). */
-export const SPARKS: Readonly<Record<Surface, number>> = { sand: 0, earth: 0, stone: 6, wood: 1, metal: 14, cloth: 0, flesh: 0 };
+export const SPARKS: Readonly<Record<Surface, number>> = { sand: 0, earth: 0, stone: 6, wood: 1, metal: 14, cloth: 0, flesh: 0, water: 0 };
 
 /** Chips per wall hit by surface. */
-export const CHIP_COUNT: Readonly<Record<Surface, number>> = { sand: 0, earth: 2, stone: 4, wood: 5, metal: 0, cloth: 7, flesh: 0 };
+export const CHIP_COUNT: Readonly<Record<Surface, number>> = { sand: 0, earth: 2, stone: 4, wood: 5, metal: 0, cloth: 7, flesh: 0, water: 0 };
 
 /** How casings, mags and chips bounce and slide on a floor: vertical restitution, slide friction (1/s). */
 export const FLOOR_BOUNCE: Readonly<Record<Surface, { restitution: number; slide: number }>> = {
@@ -46,10 +48,11 @@ export const FLOOR_BOUNCE: Readonly<Record<Surface, { restitution: number; slide
   metal: { restitution: 0.5, slide: 2.5 },
   cloth: { restitution: 0.1, slide: 16 },
   flesh: { restitution: 0.1, slide: 16 },
+  water: { restitution: 0, slide: 40 },
 };
 
 /** Footprint strength by surface (0 = none) and the colour it presses in (premultiplied by the queue's alpha). */
-export const PRINT_STRENGTH: Readonly<Record<Surface, number>> = { sand: 0.62, earth: 0.45, stone: 0.14, wood: 0, metal: 0, cloth: 0, flesh: 0 };
+export const PRINT_STRENGTH: Readonly<Record<Surface, number>> = { sand: 0.62, earth: 0.45, stone: 0.14, wood: 0, metal: 0, cloth: 0, flesh: 0, water: 0 };
 export const PRINT_COLOR: RGB = [0.1, 0.075, 0.05];
 /** A boot pressed into snow (weather round): a blue-grey hollow, strong, lasting SNOW_PRINT_LIFE times as long (less while it snows). */
 export const SNOW_PRINT_COLOR: RGB = [0.2, 0.24, 0.32];

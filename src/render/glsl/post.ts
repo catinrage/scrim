@@ -79,6 +79,7 @@ uniform vec4 uPost7;  // Phase 6 / P7d: night vision, gas mask, burning, gassed 
 uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up flare; its extra gain (the moonlight); the whiteout as a darkening (0..1: the player's weaker flashes)
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
 uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash; the frame held behind a menu (0..1), the bloom chain's share of it
+uniform vec4 uZone;   // Battle Royale safe zone: xy centre (m), z radius (m), w active (0/1)
 uniform sampler2D uHeat;
 uniform vec2 uRes;
 in vec2 vUv;
@@ -356,6 +357,17 @@ void main() {
   // Low HP also closes in a little: the edges darken.
   col *= 1.0 - edge * uPost2.z * 0.35;
   col *= 1.0 - smoothstep(0.3, 1.15, length(vv)) * uPost2.x;
+
+  // Battle Royale shrinking safe zone (M17): glowing cyan-electric haze wall at the edge, cool storm tint outside.
+  if (uZone.w > 0.5) {
+    vec2 wp = floorAtNdc(vUv * 2.0 - 1.0);
+    float zd = length(wp - uZone.xy) - uZone.z;
+    float shimmer = 0.78 + 0.22 * sin(TIME * 3.4 + (wp.x + wp.y) * 0.7);
+    float wall = exp(-zd * zd * 1.6) * shimmer;
+    float outMask = smoothstep(-0.25, 1.2, zd);
+    col = mix(col, col * vec3(0.56, 0.72, 1.06) + vec3(0.04, 0.09, 0.2), outMask * 0.52);
+    col += vec3(0.24, 0.72, 1.15) * wall * 0.65;
+  }
 
   // Sniper scope: black outside a circle round the aim; inside, a darkening lens rim, a faint
   // cool tint, a thin cross with a gap at the centre and stadia ticks. Binoculars (uPost6.w): two

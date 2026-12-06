@@ -163,6 +163,10 @@ export const step: Recipe = (c, out, t, cue) => {
       c.ring(out, at, 900 * p, [1, 2.6, 4.1], 0.18, 0.06 * g);
       c.click(out, at, 2500 * p, 0.12 * g);
       return;
+    case "water":
+      c.burst(out, at, { freq: 1100 * p, freq1: 420, q: 1.2, attack: 0.004, decay: 0.13, gain: 0.3 * g });
+      c.burst(out, at + 0.018, { type: "highpass", freq: 2400 * p, q: 0.7, attack: 0.006, decay: 0.11, gain: 0.12 * g });
+      return;
   }
 };
 

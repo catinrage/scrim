@@ -98,6 +98,17 @@ export interface RadarFrame {
   darkGlare?: boolean;
   /** The team's pings (appended, team pings: ui/ping-model.ts), drawn over everything (ui/radar-pings.ts). */
   marks?: readonly PingMark[];
+  /** Battle Royale zone, plane and airdrop markers (appended, M17). */
+  br?: {
+    readonly zoneX: number;
+    readonly zoneY: number;
+    readonly zoneR: number;
+    readonly nextX: number;
+    readonly nextY: number;
+    readonly nextR: number;
+    readonly plane?: { readonly x: number; readonly y: number; readonly angle: number; readonly startX: number; readonly startY: number; readonly endX: number; readonly endY: number } | null;
+    readonly airdrops?: readonly { readonly x: number; readonly y: number; readonly landed: boolean }[];
+  };
 }
 
 export class Radar {
@@ -182,6 +193,7 @@ export class Radar {
     g.setTransform(scale, 0, 0, scale, half - view.x * scale, half - view.y * scale);
     this.drawSight(g, f, scale, view.range);
     this.drawMap(g, scale);
+    if (f.br) this.drawBr(g, f.br, scale);
     this.drawPings(g, f.pings, scale);
     for (const gh of f.ghosts ?? []) this.drawGhost(g, gh, scale);
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
@@ -311,6 +323,62 @@ export class Radar {
     if (!plan) return;
     g.imageSmoothingEnabled = true;
     g.drawImage(plan, 0, 0, this.map.w, this.map.h);
+  }
+
+  /** Battle Royale safe zone, next safe zone, plane flight path, and airdrop diamonds on the radar. */
+  private drawBr(g: CanvasRenderingContext2D, br: NonNullable<RadarFrame["br"]>, scale: number): void {
+    if (br.zoneR > 0) {
+      g.beginPath();
+      g.arc(br.zoneX, br.zoneY, br.zoneR, 0, Math.PI * 2);
+      g.strokeStyle = "rgba(110, 200, 255, 0.9)";
+      g.lineWidth = 2 / scale;
+      g.stroke();
+    }
+    if (br.nextR > 0) {
+      g.save();
+      g.setLineDash([4 / scale, 3 / scale]);
+      g.beginPath();
+      g.arc(br.nextX, br.nextY, br.nextR, 0, Math.PI * 2);
+      g.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      g.lineWidth = 1.3 / scale;
+      g.stroke();
+      g.restore();
+    }
+    if (br.plane) {
+      g.save();
+      g.setLineDash([5 / scale, 4 / scale]);
+      g.beginPath();
+      g.moveTo(br.plane.startX, br.plane.startY);
+      g.lineTo(br.plane.endX, br.plane.endY);
+      g.strokeStyle = "rgba(255, 214, 120, 0.65)";
+      g.lineWidth = 1.4 / scale;
+      g.stroke();
+      g.restore();
+      g.save();
+      g.translate(br.plane.x, br.plane.y);
+      g.rotate(br.plane.angle);
+      const s = 5 / scale;
+      g.fillStyle = "#ffe08a";
+      g.beginPath();
+      g.moveTo(s * 1.2, 0);
+      g.lineTo(-s, s * 0.85);
+      g.lineTo(-s * 0.35, 0);
+      g.lineTo(-s, -s * 0.85);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    for (const d of br.airdrops ?? []) {
+      const s = 3.6 / scale;
+      g.fillStyle = d.landed ? "#ffd25a" : "#ff8642";
+      g.beginPath();
+      g.moveTo(d.x, d.y - s);
+      g.lineTo(d.x + s, d.y);
+      g.lineTo(d.x, d.y + s);
+      g.lineTo(d.x - s, d.y);
+      g.closePath();
+      g.fill();
+    }
   }
 
   private drawPings(g: CanvasRenderingContext2D, pings: readonly Ping[], scale: number): void {
