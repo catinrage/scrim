@@ -53,6 +53,7 @@
 @import "./ui/css/mode-brief.css";
 @import "./ui/css/commander.css";
 @import "./ui/css/editor.css";
+@import "./ui/css/tools-app.css";
 
 /*
  * Only the faces the page uses, woff2 only (every WebGL2 browser reads it): the bundler inlines each one into the CSS,

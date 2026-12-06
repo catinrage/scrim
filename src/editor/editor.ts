@@ -34,6 +34,14 @@ import { EditorState } from "./state";
 export interface MapEditorOptions {
   /** Optional map to load on open (defaults to Dust Yard if omitted). */
   readonly initialMap?: MapDef;
+  /** Mount seamlessly inside Scrim Tools Studio without duplicate Menu/Exit chrome. */
+  readonly embedded?: boolean;
+  /** Optional container element to mount the editor root into (defaults to `document.body`). */
+  readonly mountInto?: HTMLElement;
+  /** Custom save handler for embedded Studio mode (writes directly to the active project's map file). */
+  onSavePackage?(json: string): Promise<boolean> | boolean;
+  /** Notified whenever the map is mutated in Hammer. */
+  onDirty?(): void;
   /** Launch the edited map in a live local match through Scrim's Session. */
   onTestPlay(def: MapDef, mode: string, bots: readonly number[]): void;
   /** Return from Test Play directly back to the live Hammer editor world. */
@@ -91,14 +99,15 @@ export class MapEditor {
     this.state.loadFromMapDef(opts.initialMap ?? resolveEditorMap());
     this.state.tool = "select";
 
-    this.root = el("div", "kit editor");
-    this.root.id = "map-editor";
+    this.root = el("div", opts.embedded ? "kit editor is-embedded" : "kit editor");
+    if (!opts.embedded) this.root.id = "map-editor";
     this.root.hidden = true;
 
     // -------------------------------------------------------------- Top Bar
     const top = el("header", "ed-top");
     const brand = el("div", "ed-brand");
     brand.append(el("span", "ed-brand-mark k-label k-label--gold", "SCRIM"), el("span", "ed-brand-title", "HAMMER"));
+    if (opts.embedded) brand.hidden = true;
 
     this.nameInput = el("input", "ed-input ed-name-input");
     this.nameInput.type = "text";
@@ -108,6 +117,7 @@ export class MapEditor {
     this.nameInput.addEventListener("input", () => {
       this.state.name = this.nameInput.value.trim() || "Custom Map";
       this.state.id = this.state.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "custom-map";
+      this.opts.onDirty?.();
     });
     this.sizeTag = el("span", "ed-size-tag k-label k-label--dim");
 
@@ -148,9 +158,9 @@ export class MapEditor {
     exportBtn.type = "button";
     exportBtn.addEventListener("click", () => this.exportJson());
 
-    this.savePkgBtn = el("button", "ed-btn ed-btn--gold", "Save as Game");
+    this.savePkgBtn = el("button", "ed-btn ed-btn--gold", opts.embedded ? "Save Map" : "Save as Game");
     this.savePkgBtn.type = "button";
-    this.savePkgBtn.hidden = !canCreateAddonPackage();
+    this.savePkgBtn.hidden = !opts.embedded && !canCreateAddonPackage();
     this.savePkgBtn.addEventListener("click", () => void this.saveToPackage());
 
     this.undoBtn = el("button", "ed-btn", "Undo");
@@ -239,6 +249,12 @@ export class MapEditor {
     menuBtn.type = "button";
     menuBtn.addEventListener("click", () => this.exitToMenu());
 
+    if (opts.embedded) {
+      this.modeSelect.hidden = true;
+      testBtn.hidden = true;
+      menuBtn.hidden = true;
+    }
+
     rightGroup.append(this.validBadge, this.modeSelect, testBtn, menuBtn);
     top.append(brand, this.nameInput, this.sizeTag, fileGroup, envGroup, rightGroup);
 
@@ -310,7 +326,7 @@ export class MapEditor {
     newBtn.addEventListener("click", () => this.newModal.open(this.state.w, this.state.h));
 
     this.root.append(top, body, foot, this.newModal.root);
-    document.body.append(this.root);
+    (opts.mountInto ?? document.body).append(this.root);
 
     // Floating Return-to-Editor bar shown during Test Play.
     this.returnBar = el("div", "kit ed-return-bar");
@@ -326,11 +342,18 @@ export class MapEditor {
       isOpen: () => this.isOpen,
       inTestPlay: () => this.testing,
       liveCamera: () => this.live.liveGame?.camera,
-      onTilesEdited: (updates) => this.live.syncTiles(this.state, this.camera, updates),
+      onTilesEdited: (updates) => {
+        this.live.syncTiles(this.state, this.camera, updates);
+        this.opts.onDirty?.();
+      },
       onPropDragged: (ref) => {
         this.live.moveSelectedLive(this.state, ref);
+        this.opts.onDirty?.();
       },
-      onSceneChanged: () => this.live.reloadWorld(this.state, this.camera, true),
+      onSceneChanged: () => {
+        this.live.reloadWorld(this.state, this.camera, true);
+        this.opts.onDirty?.();
+      },
       onSelectionChanged: () => this.inspector.refresh(),
       onSyncHeader: () => {
         this.syncHeader();
@@ -344,7 +367,13 @@ export class MapEditor {
       },
       onUndo: () => this.performUndo(),
       onRedo: () => this.performRedo(),
-      onTestPlay: () => this.startTestPlay(),
+      onSave: () => {
+        if (this.opts.onSavePackage || this.boundPackage) void this.saveToPackage();
+      },
+      onTestPlay: () => {
+        if (this.opts.embedded) this.opts.onTestPlay(this.state.toMapDef(), this.modeSelect.value, []);
+        else this.startTestPlay();
+      },
       onReturnFromTestPlay: () => this.returnFromTestPlay(),
       onEscape: () => {
         this.newModal.close();
@@ -406,6 +435,26 @@ export class MapEditor {
   loadMapDef(def: MapDef): void {
     this.state.loadFromMapDef(def);
     this.syncAfterLoad();
+  }
+
+  /** Serialize the current map state as formatted JSON v2 (`*.scrimmap.json`). */
+  getMapJson(): string {
+    return `${JSON.stringify(this.state.toJsonMap(), null, 2)}\n`;
+  }
+
+  /** Build a live `MapDef` snapshot of the current Hammer state. */
+  getMapDef(): MapDef {
+    return this.state.toMapDef();
+  }
+
+  /** Run map validation on the current Hammer state. */
+  validate() {
+    return this.state.validate();
+  }
+
+  /** Trigger a direct package save (`Ctrl+S` / Studio launch pre-save). */
+  async saveNow(): Promise<boolean> {
+    return this.saveToPackage();
   }
 
   /** Show the Hammer UI over the live WebGL2 canvas (`reloadWorld` rebuilds backdrop when entering from Menu). */
@@ -485,6 +534,7 @@ export class MapEditor {
     if (structural || (!movedLive && (this.state.selected?.kind === "lamp" || this.state.selected?.kind === "prop" || this.state.selected?.kind === "entity"))) {
       this.live.reloadWorld(this.state, this.camera, true);
     }
+    this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
   }
@@ -494,6 +544,7 @@ export class MapEditor {
     if (!this.live.moveSelectedLive(this.state, this.state.selected) && this.state.selected?.kind === "entity") {
       this.live.reloadWorld(this.state, this.camera, true);
     }
+    this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
   }
@@ -501,6 +552,7 @@ export class MapEditor {
   private deleteSelectedObject(): void {
     if (!this.state.deleteSelected(true)) return;
     this.live.reloadWorld(this.state, this.camera, true);
+    this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
   }
@@ -572,6 +624,7 @@ export class MapEditor {
   private performUndo(): void {
     if (!this.state.undo()) return;
     this.live.syncAfterHistory(this.state, this.camera);
+    this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
   }
@@ -579,6 +632,7 @@ export class MapEditor {
   private performRedo(): void {
     if (!this.state.redo()) return;
     this.live.syncAfterHistory(this.state, this.camera);
+    this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
   }
@@ -590,6 +644,14 @@ export class MapEditor {
   }
 
   private syncPackageButton(): void {
+    if (this.opts.embedded) {
+      this.savePkgBtn.hidden = !this.opts.onSavePackage && !this.boundPackage;
+      this.savePkgBtn.textContent = "Save Map [Ctrl+S]";
+      this.savePkgBtn.title = this.boundPackage
+        ? `Save map directly to addons/${this.boundPackage}/ (Ctrl+S)`
+        : "Save map to active project (Ctrl+S)";
+      return;
+    }
     const canSave = canCreateAddonPackage();
     this.savePkgBtn.hidden = !canSave && !this.boundPackage;
     this.savePkgBtn.textContent = this.boundPackage ? `Save · ${this.boundPackage}` : "Save as Game";
@@ -598,12 +660,15 @@ export class MapEditor {
       : "Save this tweaked map as a new Dota-style Custom Game package in addons/";
   }
 
-  private async saveToPackage(): Promise<void> {
-    const json = JSON.stringify(this.state.toJsonMap(), null, 2);
+  private async saveToPackage(): Promise<boolean> {
+    const json = this.getMapJson();
+    if (this.opts.onSavePackage) {
+      return (await this.opts.onSavePackage(json)) === true;
+    }
     if (this.boundPackage) {
       const ok = await saveAddonPackageMap(this.boundPackage, json);
       this.opts.onToast?.(ok ? "Package Map Saved" : "Save Failed", ok ? `Updated addons/${this.boundPackage}/maps/` : `Could not write map for ${this.boundPackage}.`);
-      return;
+      return ok;
     }
     const baseId = (this.state.id || "custom-game").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "custom-game";
     const id = `${baseId}-${Math.floor(Date.now() / 1000) % 10000}`;
@@ -616,7 +681,7 @@ export class MapEditor {
     });
     if (!created.ok) {
       this.opts.onToast?.("Could Not Create Package", created.error);
-      return;
+      return false;
     }
     const saved = await saveAddonPackageMap(created.id, json);
     this.bindPackage(created.id);
@@ -624,6 +689,7 @@ export class MapEditor {
       saved ? "Custom Game Created" : "Package Created",
       saved ? `Saved to addons/${created.id}/ — ready to Play or Host under Custom.` : `Created addons/${created.id}/`,
     );
+    return saved;
   }
 
   private exportJson(): void {

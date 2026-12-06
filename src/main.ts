@@ -49,6 +49,8 @@ import { joinPort } from "./ui/shell/join-port";
 import { JoinScreen } from "./ui/shell/join-screen";
 import { prepareShell } from "./ui/shell/open";
 import { EditorHost } from "./editor/host";
+import { isToolsQuery } from "./tools-app/bridge";
+import { ToolsHost } from "./tools-app/host";
 import type { MatchPlan } from "./client/session/spec";
 import { refreshAddons } from "./client/addons";
 import { SoundNotice } from "./ui/sound-notice";
@@ -69,6 +71,7 @@ let fatalMessage: string | null = null;
 /** Active WebGL context recovery controller, disposed if the page stops fatally. */
 let contextRecovery: ContextRecoveryHandle | null = null;
 let editorHost: EditorHost | null = null;
+let toolsHost: ToolsHost | null = null;
 
 /** The error screen (ui/fatal-screen.ts), over everything: `message`, and `cause`, the error the page stopped on. */
 function showFatal(message: string, cause?: unknown): void {
@@ -92,8 +95,10 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimation
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   editorHost = new EditorHost();
-  const editorFirst = params.has("editor") ? editorHost.prepareBoot(params.get("editor")) : undefined;
-  await bootSession(params, undefined, editorFirst);
+  toolsHost = new ToolsHost();
+  const toolsFirst = isToolsQuery(params) ? toolsHost.prepareBoot(params.get("tools")) : undefined;
+  const editorFirst = !toolsFirst && params.has("editor") ? editorHost.prepareBoot(params.get("editor")) : undefined;
+  await bootSession(params, undefined, toolsFirst ?? editorFirst);
 }
 
 async function bootSession(
@@ -261,7 +266,10 @@ async function bootSession(
     manual,
     timeline: BOOT,
     onFatal: showFatal,
-    onMatch: (game) => editorHost?.onMatch(game),
+    onMatch: (game) => {
+      editorHost?.onMatch(game);
+      toolsHost?.onMatch(game);
+    },
     onReady: (first) => {
       if (!first) return;
       loaded = true;
@@ -274,6 +282,7 @@ async function bootSession(
       loadingTip.stop();
       announceSkipped();
       editorHost?.onSessionReady(first);
+      toolsHost?.onSessionReady(first);
       // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
       const settle = (): void => {
         if (r.programTimings().every((t) => t.readyAt >= 0 || (t.failedAt ?? -1) >= 0)) shaders.done();
@@ -305,8 +314,9 @@ async function bootSession(
     still: manual,
   });
   editorHost?.attach(session, toasts);
+  toolsHost?.attach(session, toasts);
   // The keys bound to console lines (`bind f "say hi"`: client/console/bound-keys.ts), run through it as they are pressed in play.
-  listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive && !editorHost?.isOpen });
+  listenBoundKeys({ input, settings: profile, run: (line) => pageConsole.core.run(line, true), live: () => session.started && !session.game.disposed && session.game.controlsLive && !editorHost?.isOpen && !toolsHost?.isOpen });
   // The shaders' progress on the loading screen, until the first frame is drawn — and before that, on a page that
   // opened with a server's address, that the server is being asked.
   const track = (): void => {

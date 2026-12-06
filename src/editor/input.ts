@@ -25,6 +25,7 @@ export interface EditorInputHooks {
   onToggleGrid(): void;
   onUndo(): void;
   onRedo(): void;
+  onSave?(): void;
   onTestPlay(): void;
   onReturnFromTestPlay(): void;
   onEscape(): void;
@@ -352,6 +353,12 @@ export class EditorInput {
     if (e.code === "F5") {
       e.preventDefault();
       this.hooks.onTestPlay();
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      this.hooks.onSave?.();
       return;
     }
 
