@@ -165,6 +165,9 @@ export interface ServerConfig {
   // appended (M10 SC3: scripts — server/scripts.ts)
   /** The scripts it hosts (files: a bare name is looked for in addons/ beside it first), in their order. */
   readonly scripts: readonly string[];
+  // appended (LAN discovery beacon — server/lan-beacon.ts)
+  /** Broadcast UDP LAN discovery beacons on the local network (default true; `--no-lan` disables). */
+  readonly lan: boolean;
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -206,6 +209,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   replaysKeep: 20,
   replaysPublic: false,
   scripts: [],
+  lan: true,
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -245,15 +249,17 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--replays-keep": "replaysKeep",
   "--replays-public": "replaysPublic",
   "--script": "script",
+  "--lan": "lan",
+  "--no-lan": "noLan",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--script=FILE]… [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -441,13 +447,19 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats" | "replaysPublic"): boolean => {
+  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats" | "replaysPublic" | "lan"): boolean => {
     const given = from[key];
     if (given === undefined || typeof given === "boolean") return given ?? d[key];
     if (given === "true" || given === "false") return given === "true";
     bad(key, "true or false");
     return d[key];
   };
+  let lan = flag("lan");
+  if (from.noLan !== undefined) {
+    if (from.noLan === true || from.noLan === "true") lan = false;
+    else if (from.noLan === false || from.noLan === "false") lan = true;
+    else bad("noLan", "true or false");
+  }
   const compress = flag("compress");
   const exact = flag("exact");
   const hosted = flag("hosted");
@@ -539,6 +551,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     ...replaysOf(from, bad),
     replaysPublic: flag("replaysPublic"),
     scripts,
+    lan,
   };
   return { config, errors };
 }

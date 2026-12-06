@@ -17,7 +17,7 @@
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import type { AddonFolder } from "./addons";
 import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
 import { CHANNEL } from "./channels";
@@ -83,6 +83,15 @@ export interface BridgeOptions {
   // appended (M10 SC3: scripts)
   /** The profile's addons/ folder (desktop/addons.ts): its scripts by name, plus optional folder reveal. Absent: this app has none. */
   readonly addons?: Pick<AddonFolder, "list" | "read"> & { reveal?(): Promise<boolean> | boolean };
+  // appended (UDP LAN server discovery — desktop/lan-discover.ts)
+  /** Local-network UDP server discovery listener. Absent: this app discovers none. */
+  readonly lan?: LanKeeper;
+}
+
+/** On-demand UDP LAN server discovery, as the bridge asks it (desktop/lan-discover.ts). */
+export interface LanKeeper {
+  start(): Promise<readonly LanServerInfo[]> | readonly LanServerInfo[];
+  stop(): void;
 }
 
 /** The page's datagram socket, as the bridge asks it (desktop/lane.ts `LaneRelay`): every datagram it is handed has been held to a datagram's shape. */
@@ -297,8 +306,23 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   ipc.on(CHANNEL.laneClose, (sender) => {
     if (lane && ours(sender)) lane.close();
   });
+  // UDP LAN server discovery (desktop/lan-discover.ts): started on demand when the Join screen opens, stopped when it leaves.
+  const lan = o.lan;
+  ipc.handle(CHANNEL.lanStart, async (sender): Promise<readonly LanServerInfo[]> => {
+    if (!trusted(sender, CHANNEL.lanStart) || !lan) return [];
+    try {
+      return await lan.start();
+    } catch (err) {
+      log("lan start", `bridge: lan: start failed (${err instanceof Error ? err.name : typeof err})`);
+      return [];
+    }
+  });
+  ipc.on(CHANNEL.lanStop, (sender) => {
+    if (lan && ours(sender)) lan.stop();
+  });
   return () => {
     lane?.close();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReveal]) ipc.remove(channel);
+    lan?.stop();
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
   };
 }

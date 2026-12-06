@@ -6,7 +6,8 @@
  * (ui/shell/join-screen.ts `joinView`); the kit's text line's keys
  * (ui/kit/input.ts). Pure: no DOM, no socket.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import type { LanServerInfo } from "../src/client/desktop-api";
 import { NAME_KEY, RECENT_KEY, RECENT_MAX, RecentServers } from "../src/client/join/recent";
 import type { SettingStorage } from "../src/client/config/store";
 import type { JoinView } from "../src/client/session/session";
@@ -15,10 +16,13 @@ import { DEFAULT_PORT } from "../src/net/address";
 import { inputKey } from "../src/ui/kit/input";
 import { menuRequested } from "../src/ui/shell/gate";
 import { joinView } from "../src/ui/shell/join-screen";
-import { blurbOf, draftOf, focusOf, initialState, JOIN_HINT, JOIN_ROW, joinName, reduce, rowCount, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { LanServerList } from "../src/ui/shell/lan-view";
+import { blurbOf, draftOf, focusOf, initialState, JOIN_HINT, JOIN_ROW, joinName, lanOf, reduce, rowCount, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { withoutSetup } from "../src/ui/shell/setup";
+import { ShellView } from "../src/ui/shell/view";
 import { rowHtml } from "../src/ui/killfeed";
 import { UiEvents, type Listener } from "../src/ui/ui-events";
+import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fake-dom";
 import { addAt, rangeSim } from "./sim-fixtures";
 
 const RECENT = ["ws://192.168.1.20:4477", "ws://scrim.example.org:4500"];
@@ -212,5 +216,113 @@ describe("who came into a server's match, and who went", () => {
     sim.removeSoldier(bo.id);
     ui.update(0.1);
     expect(notes()).toEqual([]);
+  });
+});
+
+describe("Local Network (LAN) servers on the Join screen", () => {
+  const LAN_SERVERS: readonly LanServerInfo[] = [
+    {
+      id: "192.168.1.50:4477",
+      address: "192.168.1.50",
+      port: 4477,
+      name: "Living Room TDM",
+      mode: "tdm",
+      map: "dust-yard",
+      players: 3,
+      maxPlayers: 10,
+      version: "0.3.0",
+      passworded: false,
+    },
+    {
+      id: "192.168.1.61:4500",
+      address: "192.168.1.61",
+      port: 4500,
+      name: "Locked Strike",
+      mode: "strike",
+      map: "dust-strike",
+      players: 6,
+      maxPlayers: 10,
+      version: "0.3.0",
+      passworded: true,
+    },
+  ];
+
+  let dom: FakeDom | null = null;
+  afterEach(() => {
+    dom?.restore();
+    dom = null;
+  });
+
+  test("model appends LAN servers after recent servers and connects immediately on click or Enter", () => {
+    const withLan: ShellData = { ...data, canLan: true, lan: LAN_SERVERS };
+    const s = atJoin(withLan);
+    expect(lanOf(withLan)).toHaveLength(2);
+    // 4 base rows + 2 recent + 2 LAN = 8 rows.
+    expect(rowCount(s, withLan)).toBe(8);
+    // One-click press on the first LAN server row joins it directly.
+    const firstLanRow = JOIN_ROW.recent + RECENT.length;
+    const clicked = run(s, [{ type: "press", row: firstLanRow }], withLan);
+    expect(joins(clicked.effects)).toEqual([{ type: "join", address: "ws://192.168.1.50:4477", name: "Ada" }]);
+    expect(draftOf(clicked.state).address).toBe("192.168.1.50:4477");
+    // Second LAN server with password typed passes password through.
+    const second = run(s, [type("password", "lanpw"), { type: "press", row: firstLanRow + 1 }], withLan);
+    expect(joins(second.effects)).toEqual([{ type: "join", address: "ws://192.168.1.61:4500", name: "Ada", password: "lanpw" }]);
+  });
+
+  test("LAN section renders server info, supports click-to-join, and stays hidden in browser builds", () => {
+    dom = installFakeDom();
+    const pressed: number[] = [];
+    const list = new LanServerList({ point: () => {}, press: (i) => pressed.push(i) });
+
+    // Browser build (`available = false`): section hidden.
+    list.render(false, LAN_SERVERS);
+    expect((list.root as unknown as FakeElement).hidden).toBe(true);
+
+    // Desktop build with no servers yet: section visible with searching message.
+    list.render(true, []);
+    expect((list.root as unknown as FakeElement).hidden).toBe(false);
+    expect(list.count).toBe(0);
+    expect((list.root.querySelector(".shell-lan-empty") as unknown as FakeElement).hidden).toBe(false);
+
+    // Discovered servers render name, mode, map, players/max, address, lock indicator, and one-click Join.
+    list.render(true, LAN_SERVERS);
+    expect(list.count).toBe(2);
+    expect((list.root.querySelector(".shell-lan-empty") as unknown as FakeElement).hidden).toBe(true);
+    const rows = list.root.querySelectorAll(".shell-lan-row") as unknown as FakeElement[];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain("Living Room TDM");
+    expect(rows[0]!.textContent).toContain("3/10");
+    expect(rows[0]!.textContent).toContain("Team Deathmatch");
+    expect(rows[0]!.textContent).toContain("Dust Yard");
+    expect(rows[0]!.textContent).toContain("192.168.1.50:4477");
+    expect(rows[0]!.textContent).toContain("Join");
+    expect(rows[0]!.textContent).not.toContain("Locked");
+    expect(rows[1]!.textContent).toContain("Locked Strike");
+    expect(rows[1]!.textContent).toContain("Locked");
+    expect(rows[1]!.textContent).toContain("6/10");
+    expect(rows[1]!.textContent).toContain("192.168.1.61:4500");
+
+    // Clicking a discovered server triggers press with its index.
+    rows[1]!.dispatchEvent(fakeEvent("click", { target: rows[1] }));
+    expect(pressed).toEqual([1]);
+
+    // End-to-end ShellView wiring: clicking the LAN row dispatches a press action for row JOIN_ROW.recent + recents.length + index.
+    const parent = dom.document.createElement("div") as unknown as HTMLElement;
+    const actions: ShellAction[] = [];
+    const withLan: ShellData = { ...data, canLan: true, lan: LAN_SERVERS };
+    const view = new ShellView(parent, withLan, { logo: null, version: "Scrim 0.3.0 · Desktop" }, { act: (a) => actions.push(a), back: () => {} });
+    view.render(atJoin(withLan));
+    const viewLanRows = view.root.querySelectorAll(".shell-lan-row") as unknown as FakeElement[];
+    expect(viewLanRows).toHaveLength(2);
+    viewLanRows[0]!.dispatchEvent(fakeEvent("click", { target: viewLanRows[0] }));
+    expect(actions).toContainEqual({ type: "press", row: JOIN_ROW.recent + RECENT.length });
+
+    // Update badge in footer shows when setUpdate is given a notice.
+    const badge = view.root.querySelector(".shell-update") as unknown as FakeElement;
+    expect(badge.hidden).toBe(true);
+    view.setUpdate({ version: "0.4.0", url: "https://github.com/catinrage/scrim/releases/tag/v0.4.0" });
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe("v0.4.0 available");
+    view.dispose();
   });
 });

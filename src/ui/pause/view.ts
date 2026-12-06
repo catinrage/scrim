@@ -25,6 +25,8 @@ export interface PauseViewOptions {
   readonly game: string;
   /** The game is one the page hosts: the addresses to give (absent: it hosts none). */
   readonly hosting?: HostingView;
+  /** The match is live on a server (hosted or remote): shows "Match live" instead of "Paused". */
+  readonly live?: boolean;
 }
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -46,17 +48,20 @@ export class PauseView {
     opts: PauseViewOptions,
     act: (action: PauseAction) => void,
   ) {
+    const heading = opts.live === true || opts.hosting !== undefined ? "Match live" : "Paused";
     const root = (this.root = el("section", "kit pause"));
     root.dataset.ui = "pause";
     root.dataset.nav = this.device;
-    root.setAttribute("aria-label", "Paused");
+    root.setAttribute("aria-label", heading);
     root.hidden = true;
     const marks = el("div", "pause-marks");
     for (const corner of ["tl", "tr", "bl", "br"]) marks.append(el("i", `shell-mark shell-mark--${corner}`));
     root.append(el("div", "pause-scrim"), marks);
 
     const section = el("div", "pause-section pause-rise");
-    section.append(el("span", "k-label k-label--gold", "§"), el("span", "k-label", "Paused"), el("i", "pause-rule"));
+    const headingEl = el("span", "k-label", heading);
+    headingEl.dataset.ui = "pause-heading";
+    section.append(el("span", "k-label k-label--gold", "§"), headingEl, el("i", "pause-rule"));
     const where = el("div", "pause-where pause-rise");
     const game = el("p", "pause-game k-label k-label--gold", opts.game);
     game.dataset.ui = "mode-name";
