@@ -188,9 +188,13 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
 #if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_BRICK)
       m = brickMat(p);
 #endif
-    } else if (mat == FLOOR_SHALLOW || mat == FLOOR_DEEP) {
-#if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_SHALLOW) || !defined(NO_FLOOR_DEEP))
-      return waterFloorMat(p, t, mat == FLOOR_DEEP);
+    } else if (mat == FLOOR_SHALLOW) {
+#if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_SHALLOW)
+      return shallowWaterMat(p, t);
+#endif
+    } else if (mat == FLOOR_DEEP) {
+#if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_DEEP)
+      return deepWaterMat(p);
 #endif
     } else {
 #if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_PAVING) || !defined(NO_FLOOR_STONE))

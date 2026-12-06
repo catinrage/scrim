@@ -6,7 +6,7 @@
  * Day & Weather controls, 100-step undo/redo, JSON v2 import/export, live
  * validation, and one-click F5 Test Play.
  */
-import { canCreateAddonPackage, createNewAddonPackage, saveAddonPackageMap } from "../client/addons";
+import { canCreateAddonPackage } from "../client/addons";
 import type { Game, GameOptions } from "../client/game";
 import type { Session } from "../client/session/session";
 import type { WeatherKind } from "../client/weather";
@@ -15,6 +15,7 @@ import { SOLID, TILE_FLAG } from "../sim/map-types";
 import { el } from "../ui/dom";
 import { EditorCamera } from "./camera-controller";
 import { buildNewMapModal, EditorRail } from "./controls";
+import { exportEditorMapJson, saveEditorMapToPackage } from "./editor-io";
 import { EditorInput } from "./input";
 import { EditorInspector } from "./inspector";
 import { EditorLiveBridge, formatClockHour } from "./live-bridge";
@@ -692,45 +693,16 @@ export class MapEditor {
       : "Save this tweaked map as a new Dota-style Custom Game package in addons/";
   }
 
-  private async saveToPackage(): Promise<boolean> {
-    const json = this.getMapJson();
-    if (this.opts.onSavePackage) {
-      return (await this.opts.onSavePackage(json)) === true;
-    }
-    if (this.boundPackage) {
-      const ok = await saveAddonPackageMap(this.boundPackage, json);
-      this.opts.onToast?.(ok ? "Package Map Saved" : "Save Failed", ok ? `Updated addons/${this.boundPackage}/maps/` : `Could not write map for ${this.boundPackage}.`);
-      return ok;
-    }
-    const baseId = (this.state.id || "custom-game").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "custom-game";
-    const id = `${baseId}-${Math.floor(Date.now() / 1000) % 10000}`;
-    const modeInfo = TEST_MODES.find((m) => m.id === this.modeSelect.value) ?? TEST_MODES[0]!;
-    const created = await createNewAddonPackage({
-      id,
-      title: this.state.name || "Custom Game",
-      baseMode: modeInfo.id === "sandbox" ? "tdm" : modeInfo.id,
-      baseMap: "dust-yard",
+  private saveToPackage(): Promise<boolean> {
+    return saveEditorMapToPackage(this.state, this.getMapJson(), this.boundPackage, this.modeSelect.value, {
+      onSavePackage: this.opts.onSavePackage,
+      onToast: this.opts.onToast,
+      onBindPackage: (id) => this.bindPackage(id),
     });
-    if (!created.ok) {
-      this.opts.onToast?.("Could Not Create Package", created.error);
-      return false;
-    }
-    const saved = await saveAddonPackageMap(created.id, json);
-    this.bindPackage(created.id);
-    this.opts.onToast?.(
-      saved ? "Custom Game Created" : "Package Created",
-      saved ? `Saved to addons/${created.id}/ — ready to Play or Host under Custom.` : `Created addons/${created.id}/`,
-    );
-    return saved;
   }
 
   private exportJson(): void {
-    const json = JSON.stringify(this.state.toJsonMap(), null, 2);
-    const a = document.createElement("a");
-    a.href = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
-    a.download = `${this.state.id || "custom-map"}.scrimmap.json`;
-    a.click();
-    this.opts.onToast?.("Map Exported", a.download);
+    exportEditorMapJson(this.state, this.opts.onToast);
   }
 
   private async handleImportFile(): Promise<void> {

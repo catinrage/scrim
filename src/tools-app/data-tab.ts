@@ -15,7 +15,6 @@ import {
   type WeaponAttributeOverride,
 } from "../packages/data";
 import {
-  CUSTOM_SOUND_RECIPES,
   parseItemsData,
   type CustomItemSpec,
 } from "../packages/items";
@@ -23,6 +22,13 @@ import { ITEMS } from "../sim/content";
 import type { SimRules } from "../sim/state";
 import { el } from "../ui/dom";
 import type { ToolsPackageFiles } from "./bridge";
+import {
+  renderCustomItemRows,
+  renderTeamOverrideRows,
+  renderWeaponOverrideRows,
+  type CustomItemFormRow,
+} from "./items-view";
+export type { CustomItemFormRow };
 
 export interface WeaponCatalogEntry {
   readonly id: string;
@@ -64,49 +70,17 @@ export interface AttributesFormModel {
   modeOptions?: Readonly<Record<string, number>>;
 }
 
-export function validateAttributesJson(
-  rawJson: string,
-): { readonly ok: true; readonly data: PackageAttributesData } | { readonly ok: false; readonly error: string } {
+function tryValidate<T>(raw: string, parse: (text: string) => T): { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: string } {
   try {
-    return { ok: true, data: parseAttributesData(rawJson) };
+    return { ok: true, data: parse(raw) };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
-export function validateTeamsJson(
-  rawJson: string,
-): { readonly ok: true; readonly data: readonly TeamDisplayOverride[] } | { readonly ok: false; readonly error: string } {
-  try {
-    return { ok: true, data: parseTeamsData(rawJson) };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-export function validateItemsJson(
-  rawJson: string,
-): { readonly ok: true; readonly data: readonly CustomItemSpec[] } | { readonly ok: false; readonly error: string } {
-  try {
-    return { ok: true, data: parseItemsData(rawJson) };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-export interface CustomItemFormRow {
-  id: string;
-  base: string;
-  name: string;
-  damage?: number;
-  fireRate?: number;
-  magSize?: number;
-  spread?: number;
-  range?: number;
-  weight?: number;
-  tint?: string;
-  sound?: string;
-}
+export const validateAttributesJson = (rawJson: string) => tryValidate<PackageAttributesData>(rawJson, parseAttributesData);
+export const validateTeamsJson = (rawJson: string) => tryValidate<readonly TeamDisplayOverride[]>(rawJson, parseTeamsData);
+export const validateItemsJson = (rawJson: string) => tryValidate<readonly CustomItemSpec[]>(rawJson, parseItemsData);
 
 export function itemsToModel(
   rawJson?: string,
@@ -646,44 +620,18 @@ export class DataTab {
   }
 
   private renderWeaponRows(): void {
-    this.weaponRowsHost.replaceChildren();
-    if (this.attrModel.weapons.length === 0) {
-      this.weaponRowsHost.append(el("p", "st-empty-note", "No weapon overrides yet. Pick a weapon above to tune damage, reload, or magazine scale."));
-      return;
-    }
-    for (let i = 0; i < this.attrModel.weapons.length; i++) {
-      const w = this.attrModel.weapons[i]!;
-      const card = el("div", "st-override-row");
-      const head = el("div", "st-override-head");
-      const def = this.weaponsCatalog.find((c) => c.id === w.itemId);
-      head.append(el("span", "st-override-name", def ? `${def.name} (${w.itemId})` : w.itemId));
-      const del = el("button", "ed-btn ed-btn--danger ed-btn--compact", "Remove");
-      del.type = "button";
-      del.addEventListener("click", () => {
+    renderWeaponOverrideRows(this.weaponRowsHost, this.attrModel.weapons, this.weaponsCatalog, {
+      el,
+      numField: (p, min, max, step, val) => this.numField(p, min, max, step, val),
+      labeled: (label, control) => this.labeled(label, control),
+      optNum,
+      onRemove: (i) => {
         this.attrModel.weapons.splice(i, 1);
         this.renderWeaponRows();
         this.markAttrDirty();
-      });
-      head.append(del);
-
-      const fields = el("div", "st-three-col");
-      const dmg = this.numField("1.0", 0.05, 20, 0.05, w.damageScale);
-      const rel = this.numField("1.0", 0.05, 20, 0.05, w.reloadScale);
-      const mag = this.numField("1.0", 0.05, 20, 0.05, w.magScale);
-      const sync = (): void => {
-        w.damageScale = optNum(dmg.value);
-        w.reloadScale = optNum(rel.value);
-        w.magScale = optNum(mag.value);
-        this.markAttrDirty();
-      };
-      dmg.addEventListener("input", sync);
-      rel.addEventListener("input", sync);
-      mag.addEventListener("input", sync);
-
-      fields.append(this.labeled("Damage ×", dmg), this.labeled("Reload ×", rel), this.labeled("Mag ×", mag));
-      card.append(head, fields);
-      this.weaponRowsHost.append(card);
-    }
+      },
+      onChange: () => this.markAttrDirty(),
+    });
   }
 
   private addTeamRow(): void {
@@ -694,72 +642,16 @@ export class DataTab {
   }
 
   private syncTeamsVisual(): void {
-    this.teamRowsHost.replaceChildren();
-    if (this.teamsModel.length === 0) {
-      this.teamRowsHost.append(el("p", "st-empty-note", "No team overrides configured. Default mode teams will be used."));
-      return;
-    }
-    for (let i = 0; i < this.teamsModel.length; i++) {
-      const t = this.teamsModel[i]!;
-      const row = el("div", "st-override-row");
-      const head = el("div", "st-override-head");
-      head.append(el("span", "st-override-name", `Team Slot #${t.index ?? i}`));
-      const del = el("button", "ed-btn ed-btn--danger ed-btn--compact", "Remove");
-      del.type = "button";
-      del.addEventListener("click", () => {
+    renderTeamOverrideRows(this.teamRowsHost, this.teamsModel, {
+      el,
+      labeled: (label, control) => this.labeled(label, control),
+      onRemove: (i) => {
         this.teamsModel.splice(i, 1);
         this.syncTeamsVisual();
         this.markTeamsDirty();
-      });
-      head.append(del);
-
-      const fields = el("div", "st-team-grid");
-      const nameInp = el("input", "st-input");
-      nameInp.type = "text";
-      nameInp.maxLength = 32;
-      nameInp.value = t.name ?? "";
-      nameInp.placeholder = "Team Name";
-
-      const shortInp = el("input", "st-input");
-      shortInp.type = "text";
-      shortInp.maxLength = 8;
-      shortInp.value = t.shortName ?? "";
-      shortInp.placeholder = "Tag";
-
-      const colorWrap = el("div", "st-color-pair");
-      const picker = el("input", "st-color-swatch");
-      picker.type = "color";
-      picker.value = /^#[0-9a-fA-F]{6}$/.test(t.color ?? "") ? t.color! : "#fcc137";
-      const hexInp = el("input", "st-input st-input--hex");
-      hexInp.type = "text";
-      hexInp.maxLength = 7;
-      hexInp.value = t.color ?? "#fcc137";
-      colorWrap.append(picker, hexInp);
-
-      const update = (): void => {
-        this.teamsModel[i] = {
-          index: t.index ?? i,
-          ...(nameInp.value.trim() ? { name: nameInp.value.trim() } : {}),
-          ...(shortInp.value.trim() ? { shortName: shortInp.value.trim() } : {}),
-          ...(hexInp.value.trim() ? { color: hexInp.value.trim().toLowerCase() } : {}),
-        };
-        this.markTeamsDirty();
-      };
-      nameInp.addEventListener("input", update);
-      shortInp.addEventListener("input", update);
-      picker.addEventListener("input", () => {
-        hexInp.value = picker.value;
-        update();
-      });
-      hexInp.addEventListener("input", () => {
-        if (/^#[0-9a-fA-F]{6}$/.test(hexInp.value)) picker.value = hexInp.value;
-        update();
-      });
-
-      fields.append(this.labeled("Name", nameInp), this.labeled("Short", shortInp), this.labeled("Hex Color", colorWrap));
-      row.append(head, fields);
-      this.teamRowsHost.append(row);
-    }
+      },
+      onChange: () => this.markTeamsDirty(),
+    });
   }
 
   private addItemRow(): void {
@@ -784,99 +676,18 @@ export class DataTab {
   }
 
   private syncItemsVisual(): void {
-    this.itemRowsHost.replaceChildren();
-    if (this.itemsModel.length === 0) {
-      this.itemRowsHost.append(
-        el("p", "st-empty-note", "No custom items yet. Pick a base weapon above to clone & tune damage, fire rate, magazine, tint, and sound recipe."),
-      );
-      return;
-    }
-    for (let i = 0; i < this.itemsModel.length; i++) {
-      const it = this.itemsModel[i]!;
-      const card = el("div", "st-override-row");
-      const head = el("div", "st-override-head");
-      head.append(el("span", "st-override-name", `${it.name || it.id} (${it.id}) · base: ${it.base}`));
-      const del = el("button", "ed-btn ed-btn--danger ed-btn--compact", "Remove");
-      del.type = "button";
-      del.addEventListener("click", () => {
+    renderCustomItemRows(this.itemRowsHost, this.itemsModel, {
+      el,
+      numField: (p, min, max, step, val) => this.numField(p, min, max, step, val),
+      labeled: (label, control) => this.labeled(label, control),
+      optNum,
+      onRemove: (i) => {
         this.itemsModel.splice(i, 1);
         this.syncItemsVisual();
         this.markItemsDirty();
-      });
-      head.append(del);
-
-      const idInp = el("input", "st-input");
-      idInp.type = "text";
-      idInp.maxLength = 48;
-      idInp.value = it.id;
-
-      const nameInp = el("input", "st-input");
-      nameInp.type = "text";
-      nameInp.maxLength = 48;
-      nameInp.value = it.name;
-
-      const soundSel = el("select", "st-select");
-      for (const r of CUSTOM_SOUND_RECIPES) {
-        const opt = el("option", "", r);
-        opt.value = r;
-        opt.selected = (it.sound ?? "default") === r;
-        soundSel.append(opt);
-      }
-
-      const dmg = this.numField("base", 0, 5000, 1, it.damage);
-      const rpm = this.numField("base", 1, 3000, 10, it.fireRate);
-      const mag = this.numField("base", 1, 1000, 1, it.magSize);
-      const spr = this.numField("base", 0, 0.5, 0.005, it.spread);
-      const rng = this.numField("base", 0.5, 500, 1, it.range);
-      const wt = this.numField("base", 0, 100, 0.1, it.weight);
-
-      const colorWrap = el("div", "st-color-pair");
-      const picker = el("input", "st-color-swatch");
-      picker.type = "color";
-      picker.value = /^#[0-9a-fA-F]{6}$/.test(it.tint ?? "") ? it.tint! : "#fcc137";
-      const hexInp = el("input", "st-input st-input--hex");
-      hexInp.type = "text";
-      hexInp.maxLength = 7;
-      hexInp.value = it.tint ?? "";
-      hexInp.placeholder = "#fcc137";
-      colorWrap.append(picker, hexInp);
-
-      const sync = (): void => {
-        it.id = idInp.value.trim().toLowerCase();
-        it.name = nameInp.value;
-        it.damage = optNum(dmg.value);
-        it.fireRate = optNum(rpm.value);
-        it.magSize = optNum(mag.value);
-        it.spread = optNum(spr.value);
-        it.range = optNum(rng.value);
-        it.weight = optNum(wt.value);
-        it.tint = hexInp.value.trim() || undefined;
-        it.sound = soundSel.value;
-        this.markItemsDirty();
-      };
-      for (const inp of [idInp, nameInp, dmg, rpm, mag, spr, rng, wt]) inp.addEventListener("input", sync);
-      soundSel.addEventListener("change", sync);
-      picker.addEventListener("input", () => {
-        hexInp.value = picker.value;
-        sync();
-      });
-      hexInp.addEventListener("input", () => {
-        if (/^#[0-9a-fA-F]{6}$/.test(hexInp.value)) picker.value = hexInp.value;
-        sync();
-      });
-
-      const metaRow = el("div", "st-three-col");
-      metaRow.append(this.labeled("Item ID", idInp), this.labeled("Display Name", nameInp), this.labeled("Sound Recipe", soundSel));
-      const statRow1 = el("div", "st-three-col");
-      statRow1.append(this.labeled("Damage", dmg), this.labeled("Fire Rate (RPM)", rpm), this.labeled("Mag Size", mag));
-      const statRow2 = el("div", "st-three-col");
-      statRow2.append(this.labeled("Spread (rad)", spr), this.labeled("Range (m)", rng), this.labeled("Weight (kg)", wt));
-      const tintRow = el("div", "st-two-col");
-      tintRow.append(this.labeled("Tint (#RRGGBB)", colorWrap));
-
-      card.append(head, metaRow, statRow1, statRow2, tintRow);
-      this.itemRowsHost.append(card);
-    }
+      },
+      onChange: () => this.markItemsDirty(),
+    });
   }
 
   private currentAttrJson(): { readonly ok: true; readonly json: string } | { readonly ok: false; readonly error: string } {

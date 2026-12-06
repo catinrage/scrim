@@ -5,17 +5,12 @@
  * v2 import/export, live map validation, and safe preview MapDef building.
  */
 import {
-  buildMapDefFromLayers,
-  encodeRle,
   extractMapLayers,
-  isLampKind,
-  JSON_MAP_VERSION,
   parseJsonMap,
   validateMapDef,
   type JsonLamp,
   type JsonMapV2,
   type JsonSpawn,
-  type LampKind,
   type MapValidationResult,
 } from "../maps/json-map";
 import { FIGHT_MODES } from "../maps/modes";
@@ -30,7 +25,6 @@ import {
   type FloorMaterial,
   type Lookout,
   type MapDef,
-  type PropKind,
   type PropSpec,
   type SolidKind,
   type WallMaterial,
@@ -66,6 +60,14 @@ import {
   nextSymmetryMode,
   type SymmetryMode,
 } from "./symmetry";
+import {
+  buildEditorMapDef,
+  cloneEditorSnapshot,
+  collectFloodCoords,
+  placeSingleEntity,
+  removeSingleEntityAt,
+  serializeEditorJsonMap,
+} from "./state-objects";
 
 export type { ClipboardItem, SelectedObjectPatch, SelectedObjectView, SelectionKind, SelectionRef } from "./selection";
 export type { SymmetryMode } from "./symmetry";
@@ -251,39 +253,11 @@ export class EditorState {
 
   /** Capture a deep snapshot of tile arrays and placements. */
   snapshot(): EditorSnapshot {
-    return {
-      w: this.w,
-      h: this.h,
-      solid: new Uint8Array(this.solid),
-      floor: new Uint8Array(this.floor),
-      wall: new Uint8Array(this.wall),
-      flags: new Uint8Array(this.flags),
-      spawns: this.spawns.map((s) => ({ ...s })),
-      lamps: this.lamps.map((l) => ({ ...l })),
-      props: this.props.map((p) => ({ ...p })),
-      dummies: this.dummies.map((d) => ({ ...d })),
-      entities: this.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) })),
-      waypoints: this.waypoints.map((wp) => ({ ...wp })),
-      lookouts: this.lookouts.map((lk) => ({ ...lk })),
-      roads: { nodes: this.roads.nodes.map((n) => ({ ...n })), edges: this.roads.edges.map((e) => ({ ...e })) },
-    };
+    return cloneEditorSnapshot(this);
   }
 
   private restore(snap: EditorSnapshot): void {
-    this.w = snap.w;
-    this.h = snap.h;
-    this.solid = new Uint8Array(snap.solid);
-    this.floor = new Uint8Array(snap.floor);
-    this.wall = new Uint8Array(snap.wall);
-    this.flags = new Uint8Array(snap.flags);
-    this.spawns = snap.spawns.map((s) => ({ ...s }));
-    this.lamps = snap.lamps.map((l) => ({ ...l }));
-    this.props = snap.props.map((p) => ({ ...p }));
-    this.dummies = snap.dummies.map((d) => ({ ...d }));
-    this.entities = snap.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) }));
-    this.waypoints = snap.waypoints.map((wp) => ({ ...wp }));
-    this.lookouts = snap.lookouts.map((lk) => ({ ...lk }));
-    this.roads = { nodes: snap.roads.nodes.map((n) => ({ ...n })), edges: snap.roads.edges.map((e) => ({ ...e })) };
+    Object.assign(this, cloneEditorSnapshot(snap));
     this.selection = this.selection.filter((ref) => isSelectionValid(this, ref));
     this.touch();
   }
@@ -483,9 +457,8 @@ export class EditorState {
     return this.symmetry;
   }
 
-  /** Paint with the current brush size centered on `(tx, ty)`, applying active symmetry, returning every changed tile. */
-  paintAtCollect(tx: number, ty: number): EditorTileUpdate[] {
-    const start = -Math.floor((this.brushSize - 1) / 2);
+  /** Collect tile updates while painting `coords` (plus mirrored coords under symmetry). */
+  private paintCoordsWithSymmetry(coords: Iterable<readonly [number, number]>): EditorTileUpdate[] {
     const out: EditorTileUpdate[] = [];
     const seen = new Set<number>();
     const paintOne = (cx: number, cy: number): void => {
@@ -495,15 +468,22 @@ export class EditorState {
       seen.add(idx);
       if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
     };
-    for (let dy = 0; dy < this.brushSize; dy++) {
-      for (let dx = 0; dx < this.brushSize; dx++) {
-        const cx = tx + start + dx;
-        const cy = ty + start + dy;
-        paintOne(cx, cy);
-        const mirrored = mirrorTile(cx, cy, this.w, this.h, this.symmetry);
-        if (mirrored) paintOne(mirrored.tx, mirrored.ty);
-      }
+    for (const [cx, cy] of coords) {
+      paintOne(cx, cy);
+      const mirrored = mirrorTile(cx, cy, this.w, this.h, this.symmetry);
+      if (mirrored) paintOne(mirrored.tx, mirrored.ty);
     }
+    return out;
+  }
+
+  /** Paint with the current brush size centered on `(tx, ty)`, applying active symmetry, returning every changed tile. */
+  paintAtCollect(tx: number, ty: number): EditorTileUpdate[] {
+    const start = -Math.floor((this.brushSize - 1) / 2);
+    const coords: [number, number][] = [];
+    for (let dy = 0; dy < this.brushSize; dy++) {
+      for (let dx = 0; dx < this.brushSize; dx++) coords.push([tx + start + dx, ty + start + dy]);
+    }
+    const out = this.paintCoordsWithSymmetry(coords);
     if (out.length > 0) this.touch();
     return out;
   }
@@ -521,22 +501,11 @@ export class EditorState {
     const maxY = Math.min(this.h - 1, Math.max(y0, y1));
     if (minX > maxX || minY > maxY) return [];
     if (recordUndo) this.pushUndo();
-    const out: EditorTileUpdate[] = [];
-    const seen = new Set<number>();
-    const paintOne = (cx: number, cy: number): void => {
-      if (!this.inside(cx, cy)) return;
-      const idx = this.index(cx, cy);
-      if (seen.has(idx)) return;
-      seen.add(idx);
-      if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
-    };
+    const coords: [number, number][] = [];
     for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        paintOne(x, y);
-        const mirrored = mirrorTile(x, y, this.w, this.h, this.symmetry);
-        if (mirrored) paintOne(mirrored.tx, mirrored.ty);
-      }
+      for (let x = minX; x <= maxX; x++) coords.push([x, y]);
     }
+    const out = this.paintCoordsWithSymmetry(coords);
     if (out.length === 0 && recordUndo) this.undoStack.pop();
     if (out.length > 0) this.touch();
     return out;
@@ -569,53 +538,9 @@ export class EditorState {
               : 0;
     const seedKey = keyOf(startIdx);
     if (seedKey === targetVal) return [];
-
     if (recordUndo) this.pushUndo();
-    const visited = new Uint8Array(this.w * this.h);
-    const queue = new Int32Array(this.w * this.h);
-    let head = 0;
-    let tail = 0;
-    visited[startIdx] = 1;
-    queue[tail++] = startIdx;
-    const filledCoords: { x: number; y: number }[] = [];
-
-    while (head < tail) {
-      const idx = queue[head++]!;
-      const x = idx % this.w;
-      const y = (idx - x) / this.w;
-      filledCoords.push({ x, y });
-      if (x > 0 && !visited[idx - 1] && keyOf(idx - 1) === seedKey) {
-        visited[idx - 1] = 1;
-        queue[tail++] = idx - 1;
-      }
-      if (x + 1 < this.w && !visited[idx + 1] && keyOf(idx + 1) === seedKey) {
-        visited[idx + 1] = 1;
-        queue[tail++] = idx + 1;
-      }
-      if (y > 0 && !visited[idx - this.w] && keyOf(idx - this.w) === seedKey) {
-        visited[idx - this.w] = 1;
-        queue[tail++] = idx - this.w;
-      }
-      if (y + 1 < this.h && !visited[idx + this.w] && keyOf(idx + this.w) === seedKey) {
-        visited[idx + this.w] = 1;
-        queue[tail++] = idx + this.w;
-      }
-    }
-
-    const out: EditorTileUpdate[] = [];
-    const seen = new Set<number>();
-    const paintOne = (cx: number, cy: number): void => {
-      if (!this.inside(cx, cy)) return;
-      const i = this.index(cx, cy);
-      if (seen.has(i)) return;
-      seen.add(i);
-      if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
-    };
-    for (const c of filledCoords) {
-      paintOne(c.x, c.y);
-      const mirrored = mirrorTile(c.x, c.y, this.w, this.h, this.symmetry);
-      if (mirrored) paintOne(mirrored.tx, mirrored.ty);
-    }
+    const filledCoords = collectFloodCoords(this.w, this.h, startIdx, seedKey, keyOf);
+    const out = this.paintCoordsWithSymmetry(filledCoords.map((c) => [c.x, c.y] as const));
     if (out.length === 0 && recordUndo) this.undoStack.pop();
     if (out.length > 0) this.touch();
     return out;
@@ -796,108 +721,13 @@ export class EditorState {
 
   // ----------------------------------------------------- entity operations ---
 
-  private placeSingleEntity(
-    tx: number,
-    ty: number,
-    kind: EntityBrushKind,
-    angle: number,
-    teamOverride: Team | null,
-    labelOverride: string | null,
-  ): SelectionRef | null {
-    const x = tx + 0.5;
-    const y = ty + 0.5;
-
-    if (kind === "spawn-a" || kind === "spawn-b") {
-      const team: Team = teamOverride ?? (kind === "spawn-a" ? 0 : 1);
-      this.spawns = this.spawns.filter((s) => Math.floor(s.x) !== tx || Math.floor(s.y) !== ty);
-      this.spawns.push({ x, y, team, ...(angle !== 0 ? { angle } : {}) });
-      return { kind: "spawn", index: this.spawns.length - 1 };
-    }
-    if (kind === "waypoint") {
-      this.waypoints = this.waypoints.filter((wp) => Math.floor(wp.x) !== tx || Math.floor(wp.y) !== ty);
-      this.waypoints.push({ x, y, route: "" });
-      return { kind: "waypoint", index: this.waypoints.length - 1 };
-    }
-    if (isLampKind(kind)) {
-      this.lamps = this.lamps.filter((l) => Math.floor(l.x) !== tx || Math.floor(l.y) !== ty);
-      this.lamps.push({ kind: kind as LampKind, x, y, ...(angle !== 0 ? { rot: angle } : {}) });
-      return { kind: "lamp", index: this.lamps.length - 1 };
-    }
-    if (kind === "pickup" || kind === "humvee" || kind === "quad") {
-      this.entities = this.entities.filter((e) => !(e.kind === kind && Math.floor(e.x) === tx && Math.floor(e.y) === ty));
-      this.entities.push({ kind, x, y, angle });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "rack") {
-      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
-      this.props.push({ prop: "rack", x, y, rot: angle, weapon: this.entityWeapon });
-      return { kind: "prop", index: this.props.length - 1 };
-    }
-    if (kind === "barrel" || kind === "palm" || kind === "well" || kind === "awning" || kind === "vent" || kind === "dome") {
-      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
-      this.props.push({ prop: kind as PropKind, x, y, rot: angle });
-      return { kind: "prop", index: this.props.length - 1 };
-    }
-    if (kind === "sign") {
-      const label = (labelOverride ?? this.entityLabel).trim() || "25";
-      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
-      this.props.push({ prop: "sign", x, y, rot: angle, label });
-      return { kind: "prop", index: this.props.length - 1 };
-    }
-    if (kind === "crate") {
-      const i = this.index(tx, ty);
-      this.solid[i] = SOLID.Low;
-      this.wall[i] = WALL.crate;
-      return null;
-    }
-    if (kind === "sandbag") {
-      const i = this.index(tx, ty);
-      this.solid[i] = SOLID.Low;
-      this.wall[i] = WALL.sandbag;
-      return null;
-    }
-    if (kind === "door") {
-      this.solid[this.index(tx, ty)] = SOLID.Floor;
-      this.entities = this.entities.filter((e) => !(e.kind === "door" && Math.floor(e.x) === tx && Math.floor(e.y) === ty));
-      this.entities.push({ kind: "door", x, y, angle, params: { def: this.entityDoorDef } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "site") {
-      const label = (labelOverride ?? this.entityLabel).trim() || "A";
-      this.entities.push({ kind: "site", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "callout") {
-      const label = (labelOverride ?? this.entityLabel).trim() || "Mid";
-      this.entities.push({ kind: "callout", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "buy-zone") {
-      const team = teamOverride ?? this.entityTeam;
-      this.entities.push({ kind: "buy-zone", x, y, angle: 0, params: { team, w: this.entityRegionW, h: this.entityRegionH } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "flag") {
-      const team = teamOverride ?? this.entityTeam;
-      this.entities = this.entities.filter((e) => !(e.kind === "flag" && e.params?.team === team));
-      this.entities.push({ kind: "flag", x, y, angle, params: { team } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    if (kind === "beacon") {
-      const label = (labelOverride ?? this.entityLabel).trim() || "Beacon";
-      this.entities.push({ kind: "beacon", x, y, angle: 0, params: { name: label } });
-      return { kind: "entity", index: this.entities.length - 1 };
-    }
-    return null;
-  }
-
   /** Place the active entity brush at tile `(tx, ty)` (and its mirrored counterpart when symmetry is active). */
   placeEntity(tx: number, ty: number, recordUndo = true): boolean {
     if (!this.inside(tx, ty)) return false;
     if (recordUndo) this.pushUndo();
     const kind = this.entityKind;
 
-    const primaryRef = this.placeSingleEntity(tx, ty, kind, this.entityAngle, null, null);
+    const primaryRef = placeSingleEntity(this, tx, ty, kind, this.entityAngle, null, null);
     const mirrored = mirrorTile(tx, ty, this.w, this.h, this.symmetry);
     let mirroredRef: SelectionRef | null = null;
     if (mirrored) {
@@ -912,11 +742,10 @@ export class EditorState {
               : null;
       const mTeam = baseTeam !== null ? mirrorTeam(baseTeam, this.symmetry) : null;
       const mLabel = kind === "site" ? mirrorSiteLabel(this.entityLabel.trim() || "A", this.symmetry) : null;
-      mirroredRef = this.placeSingleEntity(mirrored.tx, mirrored.ty, kind, mAngle, mTeam, mLabel);
+      mirroredRef = placeSingleEntity(this, mirrored.tx, mirrored.ty, kind, mAngle, mTeam, mLabel);
     }
 
     if (primaryRef) {
-      // Keep primary selected (and mirrored if placed); if primary was shifted by a filter, re-resolve cleanly.
       this.selection = mirroredRef ? [primaryRef, mirroredRef] : [primaryRef];
       this.selection = this.selection.filter((r) => isSelectionValid(this, r));
     }
@@ -925,32 +754,12 @@ export class EditorState {
     return true;
   }
 
-  private removeSingleEntityAt(wx: number, wy: number, radius: number): boolean {
-    type Hit = { dist: number; remove: () => void };
-    let best: Hit | null = null;
-    const consider = (x: number, y: number, remove: () => void, maxR = radius): void => {
-      const d = Math.hypot(x - wx, y - wy);
-      if (d <= maxR && (!best || d < best.dist)) best = { dist: d, remove };
-    };
-
-    this.spawns.forEach((s, idx) => consider(s.x, s.y, () => this.spawns.splice(idx, 1)));
-    this.lamps.forEach((l, idx) => consider(l.x, l.y, () => this.lamps.splice(idx, 1)));
-    this.props.forEach((p, idx) => consider(p.x, p.y, () => this.props.splice(idx, 1)));
-    this.dummies.forEach((d, idx) => consider(d.x, d.y, () => this.dummies.splice(idx, 1)));
-    this.waypoints.forEach((wp, idx) => consider(wp.x, wp.y, () => this.waypoints.splice(idx, 1)));
-    this.entities.forEach((e, idx) => consider(e.x, e.y, () => this.entities.splice(idx, 1), Math.max(radius, 1.1)));
-
-    if (!best) return false;
-    (best as Hit).remove();
-    return true;
-  }
-
   /** Remove the closest entity/spawn/lamp/prop/waypoint/dummy within `radius` m of `(wx, wy)` (and mirrored counterpart). */
   removeEntityAt(wx: number, wy: number, radius = 0.85, recordUndo = true): boolean {
     const snapBefore = recordUndo ? this.snapshot() : null;
-    const removedPrimary = this.removeSingleEntityAt(wx, wy, radius);
+    const removedPrimary = removeSingleEntityAt(this, wx, wy, radius);
     const mirrored = mirrorPoint(wx, wy, this.w, this.h, this.symmetry);
-    const removedMirrored = mirrored ? this.removeSingleEntityAt(mirrored.x, mirrored.y, radius) : false;
+    const removedMirrored = mirrored ? removeSingleEntityAt(this, mirrored.x, mirrored.y, radius) : false;
 
     if (!removedPrimary && !removedMirrored) return false;
     if (snapBefore) {
@@ -966,34 +775,11 @@ export class EditorState {
   // ------------------------------------------------------- export & check ---
 
   toJsonMap(): JsonMapV2 {
-    return {
-      version: JSON_MAP_VERSION,
-      id: this.id.trim() || "custom-map",
-      name: this.name.trim() || "Custom Map",
-      w: this.w,
-      h: this.h,
-      seed: this.seed,
-      ...(this.modes.length > 0 ? { modes: [...this.modes] } : {}),
-      ...(this.radarRange !== undefined ? { radarRange: this.radarRange } : {}),
-      tiles: {
-        solid: encodeRle(this.solid),
-        floor: encodeRle(this.floor),
-        wall: encodeRle(this.wall),
-        flags: encodeRle(this.flags),
-      },
-      spawns: this.spawns.map((s) => ({ ...s })),
-      lamps: this.lamps.map((l) => ({ ...l })),
-      ...(this.props.length > 0 ? { props: this.props.map((p) => ({ ...p })) } : {}),
-      ...(this.dummies.length > 0 ? { dummies: this.dummies.map((d) => ({ ...d })) } : {}),
-      entities: this.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) })),
-      waypoints: this.waypoints.map((wp) => ({ ...wp })),
-      ...(this.lookouts.length > 0 ? { lookouts: this.lookouts.map((l) => ({ ...l })) } : {}),
-      ...(this.roads.nodes.length > 0 || this.roads.edges.length > 0 ? { roads: this.roads } : {}),
-    };
+    return serializeEditorJsonMap(this);
   }
 
   toMapDef(): MapDef {
-    return this.buildMapDef(false);
+    return buildEditorMapDef(this, false);
   }
 
   /**
@@ -1001,48 +787,7 @@ export class EditorState {
    * the user temporarily removed all spawns while editing.
    */
   toPreviewMapDef(): MapDef {
-    return this.buildMapDef(true);
-  }
-
-  private buildMapDef(preview: boolean): MapDef {
-    const clampX = (x: number): number => Math.max(0.05, Math.min(this.w - 0.05, x));
-    const clampY = (y: number): number => Math.max(0.05, Math.min(this.h - 0.05, y));
-    const props: PropSpec[] = [
-      ...this.lamps.map((l) => ({
-        prop: l.kind as PropKind,
-        x: preview ? clampX(l.x) : l.x,
-        y: preview ? clampY(l.y) : l.y,
-        ...(l.rot !== undefined ? { rot: l.rot } : {}),
-        ...(l.scale !== undefined ? { scale: l.scale } : {}),
-        ...(l.circuit !== undefined ? { circuit: l.circuit } : {}),
-      })),
-      ...this.props.map((p) => (preview ? { ...p, x: clampX(p.x), y: clampY(p.y) } : p)),
-    ];
-    const spawns: readonly JsonSpawn[] =
-      preview && this.spawns.length === 0
-        ? [{ x: Math.floor(this.w / 2) + 0.5, y: Math.floor(this.h / 2) + 0.5, team: 0 }]
-        : this.spawns;
-    const entities = preview ? this.entities.map((e) => ({ ...e, x: clampX(e.x), y: clampY(e.y) })) : this.entities;
-    return buildMapDefFromLayers({
-      id: this.id.trim() || "custom-map",
-      name: this.name.trim() || "Custom Map",
-      w: this.w,
-      h: this.h,
-      solid: this.solid,
-      floor: this.floor,
-      wall: this.wall,
-      flags: this.flags,
-      spawns,
-      props,
-      dummies: this.dummies,
-      waypoints: this.waypoints,
-      entities,
-      seed: this.seed,
-      ...(this.modes.length > 0 ? { modes: this.modes } : {}),
-      ...(this.radarRange !== undefined ? { radarRange: this.radarRange } : {}),
-      ...(this.lookouts.length > 0 ? { lookouts: this.lookouts } : {}),
-      ...(this.roads.nodes.length > 0 || this.roads.edges.length > 0 ? { roads: this.roads } : {}),
-    });
+    return buildEditorMapDef(this, true);
   }
 
   validate(): MapValidationResult {

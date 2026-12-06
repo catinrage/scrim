@@ -20,7 +20,7 @@ import { of } from "./sim-fixtures";
 
 describe("the brains", () => {
   test("a registry by name: the soldier's, and the guard's — which a heist names for its guards", () => {
-    expect(Object.keys(brains())).toEqual(["soldier", "guard", "hunter", "strike", "beacon", "nightfall", "ctf"]);
+    expect(Object.keys(brains())).toEqual(["soldier", "guard", "hunter", "strike", "beacon", "nightfall", "ctf", "br"]);
     const { sim, thief, guard } = depot();
     const g = guard(DEPOT_SPOTS.idlePost);
     expect([brainOf(sim, g).id, brainOf(sim, thief).id]).toEqual(["guard", "soldier"]);

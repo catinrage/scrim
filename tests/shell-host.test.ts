@@ -44,11 +44,11 @@ describe("Host a game, in the menu", () => {
   });
 
   test("the games that can be played over a link — a heist is not one of them yet", () => {
-    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "beacon", "nightfall", "ctf", "deadwatch", "wildcard", "shardfall"]);
+    expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "beacon", "nightfall", "ctf", "deadwatch", "wildcard", "shardfall", "battle-royale"]);
     expect(menuGames().find((g) => g.id === "heist")!.link).toBe(false);
     const s = atHosts();
-    // Modes tab is open first (6 core modes); Scenarios & Custom tabs hold the rest.
-    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 6, { mark: "04", title: "Host a game", trail: ["Main"] }]);
+    // Modes tab is open first (7 core modes); Scenarios & Custom tabs hold the rest.
+    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 7, { mark: "04", title: "Host a game", trail: ["Main"] }]);
   });
 
   test("Strike: its forms first — the match, the short one, practice —, then Dust Strike and five seats a side; each form hosted as itself", () => {

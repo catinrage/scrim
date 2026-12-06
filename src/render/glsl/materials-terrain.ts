@@ -144,34 +144,36 @@ Mat brickMat(vec2 p) {
 
 // ------------------------------------------------------------------ water ---
 
-Mat waterFloorMat(vec2 p, ivec2 t, bool deep) {
-  vec2 flow = vec2(TIME * 0.24, TIME * 0.38);
-  vec3 w1 = vnoiseD(p * 0.9 + flow * 0.6);
-  vec3 w2 = vnoiseD(p * 2.4 - flow * 0.9 + vec2(w1.x * 1.1, -w1.x * 0.8));
-  float wave = w1.x * 0.55 + w2.x * 0.45;
-  vec2 grad = w1.yz * 0.14 + w2.yz * 0.22;
-  // Translucent riverbed and caustics in shallow water; rich deep river channel in deep water.
+Mat deepWaterMat(vec2 p) {
+  vec3 w = vnoiseD(p * 1.15 + vec2(TIME * 0.16, TIME * 0.25));
+  float ph = p.x * 2.1 - p.y * 1.6 + TIME * 1.8 + w.x * 3.0;
+  float wave = w.x * 0.6 + (0.5 + 0.5 * sin(ph)) * 0.4;
+  Mat m = matBase(mix(vec3(0.035, 0.11, 0.17), vec3(0.075, 0.22, 0.29), wave));
+  m.n = normalize(vec3(-(w.yz * 0.22 + vec2(0.08, -0.06) * cos(ph)), 1.0));
+  m.spec = 0.92;
+  m.gloss = 210.0;
+  m.ao = 1.0;
+  return m;
+}
+
+Mat shallowWaterMat(vec2 p, ivec2 t) {
+  vec3 w = vnoiseD(p * 1.45 - vec2(TIME * 0.18, TIME * 0.28));
+  float ph = p.x * 3.4 + p.y * 2.7 - TIME * 2.4 + w.x * 4.0;
+  float ripple = 0.5 + 0.5 * sin(ph);
+  float wave = w.x * 0.6 + ripple * 0.4;
   vec3 bed = mix(vec3(0.32, 0.3, 0.21), vec3(0.18, 0.36, 0.34), smoothstep(0.25, 0.85, wave));
-  vec3 deepCol = mix(vec3(0.035, 0.11, 0.17), vec3(0.075, 0.22, 0.29), wave);
-  vec3 c = deep ? deepCol : mix(bed, vec3(0.11, 0.32, 0.38), 0.52);
-  // Subtle sunlit caustic shimmer on shallow riverbeds.
-  if (!deep) {
-    float caustic = smoothstep(0.62, 0.92, w2.x) * (1.0 - smoothstep(0.92, 1.0, w2.x));
-    c += vec3(0.09, 0.14, 0.13) * caustic;
-    // Gentle shoreline foam against non-water land edges.
-    vec2 f = p - vec2(t);
-    float edge = 1.0;
-    if (openFloorAt(t + ivec2(-1, 0)) < FLOOR_SHALLOW) edge = min(edge, f.x);
-    if (openFloorAt(t + ivec2(1, 0)) < FLOOR_SHALLOW) edge = min(edge, 1.0 - f.x);
-    if (openFloorAt(t + ivec2(0, -1)) < FLOOR_SHALLOW) edge = min(edge, f.y);
-    if (openFloorAt(t + ivec2(0, 1)) < FLOOR_SHALLOW) edge = min(edge, 1.0 - f.y);
-    float foam = (1.0 - smoothstep(0.04, 0.32 + w2.x * 0.14, edge)) * (0.55 + 0.45 * sin(TIME * 2.2 + wave * 6.0));
-    c = mix(c, vec3(0.74, 0.82, 0.85), clamp(foam, 0.0, 0.72));
-  }
+  vec3 c = mix(bed, vec3(0.11, 0.32, 0.38), 0.52) + vec3(0.1, 0.15, 0.14) * smoothstep(0.66, 0.94, ripple) * w.x;
+  vec2 f = p - vec2(t);
+  float dx = min(f.x, 1.0 - f.x);
+  float dy = min(f.y, 1.0 - f.y);
+  ivec2 nb = dx < dy ? ivec2(f.x < 0.5 ? -1 : 1, 0) : ivec2(0, f.y < 0.5 ? -1 : 1);
+  float edge = openFloorAt(t + nb) < FLOOR_SHALLOW ? min(dx, dy) : 1.0;
+  float foam = (1.0 - smoothstep(0.04, 0.32 + w.x * 0.14, edge)) * (0.55 + 0.45 * ripple);
+  c = mix(c, vec3(0.74, 0.82, 0.85), clamp(foam, 0.0, 0.72));
   Mat m = matBase(c);
-  m.n = normalize(vec3(-grad, 1.0));
-  m.spec = deep ? 0.92 : 0.68;
-  m.gloss = deep ? 210.0 : 120.0;
+  m.n = normalize(vec3(-(w.yz * 0.2 + vec2(0.07, 0.06) * cos(ph)), 1.0));
+  m.spec = 0.68;
+  m.gloss = 120.0;
   m.ao = 1.0;
   return m;
 }

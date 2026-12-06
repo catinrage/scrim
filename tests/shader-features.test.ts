@@ -66,7 +66,7 @@ describe("a program's features (render/shader-features.ts)", () => {
   test("a program's features are the switches that decide something in it: its own part's, its own pass's", () => {
     const [ground, paved, masonry, works] = SCENE_PART_FS.map(featuresRead);
     expect(ground).toEqual(["FLOOR_EARTH", "FLOOR_PLANKS", "FLOOR_CONCRETE", "FLOOR_GRAVEL", "FLOOR_GRASS", "FLOOR_MUD", "TILE_PAINT", "STAMPS"]);
-    expect(paved).toEqual(["FLOOR_PAVING", "FLOOR_STONE", "FLOOR_ASPHALT", "FLOOR_METAL", "FLOOR_BRICK", "TILE_PAINT", "STAMPS"]);
+    expect(paved).toEqual(["FLOOR_PAVING", "FLOOR_STONE", "FLOOR_ASPHALT", "FLOOR_METAL", "FLOOR_BRICK", "FLOOR_SHALLOW", "FLOOR_DEEP", "TILE_PAINT", "STAMPS"]);
     expect(masonry).toEqual(["WALL_PLASTER", "STAMPS"]);
     expect(works).toEqual(["WALL_CRATE", "WALL_SANDBAG", "WALL_METAL", "WALL_ROCK", "WALL_CONCRETE", "WALL_HEDGE", "LOW_RUBBLE", "STAMPS"]);
     // (What an area leaves on the ground lies in the weather's layers: the weather-free copies have none of it.)
@@ -120,8 +120,8 @@ describe("a program's variants", () => {
     for (const [k, fs] of SCENE_PART_FS.entries()) {
       const whole = glslCost(fs).weighted;
       for (const f of featuresRead(fs)) {
-        // (A floor of setts and one of slabs share a call: only without both is it gone.)
-        if (f === "FLOOR_PAVING" || f === "FLOOR_STONE") continue;
+        // (Setts/slabs share slabMat, and shallow/deep water share waterFloorMat: only without both is the helper gone.)
+        if (f === "FLOOR_PAVING" || f === "FLOOR_STONE" || f === "FLOOR_SHALLOW" || f === "FLOOR_DEEP") continue;
         expect({ part: k, f, lighter: glslCost(withoutFeatures(fs, [f])).weighted < whole }).toEqual({ part: k, f, lighter: true });
       }
     }

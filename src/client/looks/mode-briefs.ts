@@ -214,6 +214,19 @@ const BASEWAR: ModeBrief = {
   ],
 };
 
+const BATTLE_ROYALE: ModeBrief = {
+  id: "battle-royale",
+  title: "Battle Royale",
+  kind: "Solo · 64 players · shrinking zone",
+  about: "Drop from the plane over Riverbend, scavenge weapons, armour and medkits across desert, forest, city and farms, and stay inside the safe zone.",
+  goal: "Be the last survivor standing. No respawns once you hit the ground.",
+  notes: [
+    { keys: ["use"], text: "Jump from the plane when you choose, then steer your glide to land." },
+    { keys: ["M"], text: "Toggle the full Riverbend map to plan rotations, bridges and safe zones." },
+    { text: "Deep water slows you to a swim with your hands away; bridges and fords keep your gun up." },
+  ],
+};
+
 /** Every game's brief, by mode id (a game in more than one form: each form's id, one brief). */
 export const MODE_BRIEFS: Readonly<Record<string, ModeBrief>> = {
   sandbox: SANDBOX,
@@ -231,6 +244,7 @@ export const MODE_BRIEFS: Readonly<Record<string, ModeBrief>> = {
   shardfall: SHARDFALL,
   "shardfall-demo": SHARDFALL,
   basewar: BASEWAR,
+  "battle-royale": BATTLE_ROYALE,
 };
 
 /** The brief of mode `id`; null: it has none. */

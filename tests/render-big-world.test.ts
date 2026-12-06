@@ -113,7 +113,7 @@ describe("big-world 768×768 VRAM caps and GL_MAX_TEXTURE_SIZE guards", () => {
     }
   });
 
-  test("all shipped maps preserve exact full DECAL_RES=16, MELT_RES=16, WALLDIST_RES=8", () => {
+  test("all standard shipped maps preserve exact full DECAL_RES=16, MELT_RES=16, WALLDIST_RES=8 and oversized worlds scale within budget", () => {
     const fake = fakeGl({ maxTextureSize: 8192 });
     const { gl } = fake;
     const programs = fakePrograms(gl);
@@ -124,8 +124,16 @@ describe("big-world 768×768 VRAM caps and GL_MAX_TEXTURE_SIZE guards", () => {
       const w = m.map[0]!.length;
       decals.resize(w, h);
       melt.resize(w, h);
-      expect({ map: m.id, decalRes: decals.res, meltRes: melt.res }).toEqual({ map: m.id, decalRes: DECAL_RES, meltRes: MELT_RES });
-      expect(fitMapRes(w, h, WALLDIST_RES, 2048, 4 * 1024 * 1024)).toBe(WALLDIST_RES);
+      if (w <= 256 && h <= 256) {
+        expect({ map: m.id, decalRes: decals.res, meltRes: melt.res }).toEqual({ map: m.id, decalRes: DECAL_RES, meltRes: MELT_RES });
+        expect(fitMapRes(w, h, WALLDIST_RES, 2048, 4 * 1024 * 1024)).toBe(WALLDIST_RES);
+      } else {
+        expect(decals.res).toBeGreaterThanOrEqual(1);
+        expect(decals.res).toBeLessThan(DECAL_RES);
+        expect(melt.res).toBeGreaterThanOrEqual(1);
+        expect(melt.res).toBeLessThan(MELT_RES);
+        expect(fitMapRes(w, h, WALLDIST_RES, 2048, 4 * 1024 * 1024)).toBeLessThan(WALLDIST_RES);
+      }
     }
   });
 
