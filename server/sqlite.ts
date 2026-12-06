@@ -107,10 +107,10 @@ self.onmessage = async (e) => {
         Atomics.notify(ctrl, 0, 1);
         return;
       }
-      if (Atomics.compareExchange(ctrl, 0, 0, ${READY}) !== 0) return;
-      Atomics.notify(ctrl, 0, 1);
       proc.stdin.write(JSON.stringify({ file: m.file, request: m.request }) + "\\n");
       proc.stdin.flush();
+      if (Atomics.compareExchange(ctrl, 0, 0, ${READY}) !== 0) return;
+      Atomics.notify(ctrl, 0, 1);
       const line = await readLine();
       if (Atomics.load(ctrl, 3) === m.seq || Atomics.load(ctrl, 0) === ${CANCELLING}) return;
       if (line === null) {

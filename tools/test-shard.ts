@@ -14,14 +14,34 @@ const ROOT = resolve(import.meta.dir, "..");
 const DEFAULT_WIN_BATCH = 32;
 const STDERR_TAIL_BYTES = 16 * 1024;
 
-/** Split `files` into contiguous batches of at most `batchSize` (0 or less = single batch). */
-export function chunkFiles(files: readonly string[], batchSize: number): string[][] {
+/** Test files that bind real OS UDP sockets (`node:dgram` / `Bun.udpSocket`): isolated on Windows so Bun 1.4.2's UDP teardown cannot wedge or crash later files in the same process. */
+export const WIN_ISOLATED_FILES: ReadonlySet<string> = new Set([
+  "tests/desktop-lane.test.ts",
+  "tests/net-udp.test.ts",
+  "tests/server-udp-hardening.test.ts",
+]);
+
+/** Split `files` into contiguous batches of at most `batchSize` (0 or less = single batch), placing any `isolated` files in their own single-file batches. */
+export function chunkFiles(files: readonly string[], batchSize: number, isolated?: ReadonlySet<string>): string[][] {
   if (files.length === 0) return [];
-  if (batchSize <= 0 || batchSize >= files.length) return [[...files]];
   const batches: string[][] = [];
-  for (let i = 0; i < files.length; i += batchSize) {
-    batches.push(files.slice(i, i + batchSize));
+  let current: string[] = [];
+  const flush = (): void => {
+    if (current.length > 0) {
+      batches.push(current);
+      current = [];
+    }
+  };
+  for (const file of files) {
+    if (isolated?.has(file)) {
+      flush();
+      batches.push([file]);
+      continue;
+    }
+    current.push(file);
+    if (batchSize > 0 && current.length >= batchSize) flush();
   }
+  flush();
   return batches;
 }
 
@@ -120,8 +140,8 @@ async function main(): Promise<void> {
     .map((p) => p.replaceAll("\\", "/"))
     .sort();
   const slice = all.filter((_, i) => i % total === shard - 1);
-  const batches = chunkFiles(slice, batchSize);
-  const watchdogMs = batchSize > 0 ? Math.max(timeout * 8, 600_000) : 0;
+  const batches = chunkFiles(slice, batchSize, process.platform === "win32" ? WIN_ISOLATED_FILES : undefined);
+  const watchdogMs = batchSize > 0 ? Math.max(timeout * 5, 300_000) : 0;
 
   console.log(
     `Running test shard ${shard}/${total}: ${slice.length} of ${all.length} files` +

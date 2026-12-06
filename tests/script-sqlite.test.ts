@@ -11,7 +11,13 @@ import { encodeReplay, parseReplay, playReplay, ReplayRecorder, type ReplayRecip
 import { example, hostedMatch, NONE, source } from "./script-host-fixtures";
 const dirs: string[] = [];
 const hosts: ScriptHost[] = [];
-afterEach(() => { for (const h of hosts.splice(0)) h.close(); for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); });
+const dbs: ReturnType<typeof sqliteDatabases>[] = [];
+afterEach(() => {
+  for (const h of hosts.splice(0)) h.close();
+  for (const d of dbs.splice(0)) d.close?.();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+});
+const openDb = (dir: string) => { const db = sqliteDatabases(dir); dbs.push(db); return db; };
 const directory = () => { const d = mkdtempSync(join(tmpdir(), "scrim-sqlite-")); dirs.push(d); return d; };
 const recipe: ReplayRecipe = { mode: "dm", map: "dust-yard", bots: [2], seed: 157 };
 const SCHEMA = "CREATE TABLE IF NOT EXISTS players (name TEXT PRIMARY KEY, visits INTEGER NOT NULL)";
@@ -35,14 +41,14 @@ describe("built-in SQLite", () => {
    const b = createMatch({ ...recipe, map: mapById(recipe.map) });
    second.attachSet(b.sim, await second.prepare(), true); b.sim.step(NONE);
    expect(b.sim.state.scripts!.bags.visits!.data.visits).toBe(2);
-   const db = sqliteDatabases(join(root, "script-data/sqlite"));
+   const db = openDb(join(root, "script-data/sqlite"));
    expect(query(db, "other", "SELECT * FROM players").error).toBeDefined();
    const tricky = "Robert'); DROP TABLE players; --";
    expect(query(db, "visits", "INSERT INTO players VALUES ($name, $count) RETURNING name, visits", { $name: tricky, $count: 9 }).results[0].rows).toEqual([{ name: tricky, visits: 9 }]);
    expect(query(db, "visits", "SELECT count(*) AS n FROM players").results[0].rows).toEqual([{ n: 2 }]);
  });
  test("atomic batches roll back SQL failures and result overflow, and connections close", () => {
-   const db = sqliteDatabases(directory());
+   const db = openDb(directory());
    query(db, "game", SCHEMA);
    const result = JSON.parse(db.execute("game", JSON.stringify([{ sql: "INSERT INTO players VALUES (?,?)", params: ["a", 1] }, { sql: "INSERT INTO players VALUES (?,?)", params: ["a", 2] }])));
    expect(result.error).toBeDefined();
@@ -57,11 +63,11 @@ describe("built-in SQLite", () => {
    }
    const dir = directory(); const target = join(directory(), "untouched");
    symlinkSync(target, join(dir, "game.sqlite"));
-   expect(query(sqliteDatabases(dir), "game", "SELECT 1").error).toBeDefined();
-   expect(query(sqliteDatabases(dir), "../escape", "SELECT 1").error).toBeDefined();
+   expect(query(openDb(dir), "game", "SELECT 1").error).toBeDefined();
+   expect(query(openDb(dir), "../escape", "SELECT 1").error).toBeDefined();
  });
  test("expensive SQL is killed, heap allocation bounded, next operation works", () => {
-   const db = sqliteDatabases(directory());
+   const db = openDb(directory());
    query(db, "game", SCHEMA);
    expect(JSON.parse(db.execute("game",JSON.stringify([{sql:"INSERT INTO players VALUES ('rolled-back',1)"},{sql:"WITH RECURSIVE x(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM x) SELECT sum(n) FROM x"}]))).error).toBeDefined();
    expect(query(db,"game","SELECT * FROM players").results[0].rows).toEqual([]);
@@ -69,7 +75,7 @@ describe("built-in SQLite", () => {
    expect(query(db, "game", "SELECT ? AS x", [null]).results[0].rows).toEqual([{ x: null }]);
  });
  test("recorded results replay after live database deletion, even with a hostile supplied executor; snapshots resume", async () => {
-   const dir = directory(); const database = sqliteDatabases(dir);
+   const dir = directory(); const database = openDb(dir);
    const h = await hostedMatch(recipe, [source("visits", code)], { database }); hosts.push(h.host);
    const recorder = new ReplayRecorder(h.sim, recipe);
    for (let i=0;i<5;i++) { h.sim.step(NONE); recorder.record(NONE); }
@@ -88,7 +94,7 @@ describe("built-in SQLite", () => {
    }
  });
  test("completed batches survive subsequent script throws; SQL failures caught by script leave match running", async () => {
-   const database = sqliteDatabases(directory());
+   const database = openDb(directory());
    const h = await hostedMatch(recipe, [source("failure", `import {database,hook,store} from "scrim";
     database.execute(${JSON.stringify(SCHEMA)});
     hook("postStep",()=>{ database.execute("INSERT INTO players VALUES ('a',1)"); throw Error("later script failure"); });`)], { database }); hosts.push(h.host);
@@ -110,7 +116,7 @@ describe("built-in SQLite", () => {
    expect(h.host.status()[0]).toMatchObject({running:true,errors:0});
  });
  test("the shipped example runs its command, persists rewards, and replays", async () => {
-   const database = sqliteDatabases(directory());
+   const database = openDb(directory());
    const h = await hostedMatch(recipe, [example("sqlite-player-data.ts")], { database }); hosts.push(h.host);
    const recorder = new ReplayRecorder(h.sim, recipe);
    const id = h.sim.state.soldiers[0]!.id;
@@ -121,7 +127,7 @@ describe("built-in SQLite", () => {
    expect(playReplay(tape,mapById,undefined,await ScriptHost.resolver(tape.scripts!))).toMatchObject({ok:true});
  });
  test("query errors and deterministic call limits replay unchanged, missing results diverge", async () => {
-   const database = sqliteDatabases(directory());
+   const database = openDb(directory());
    const h = await hostedMatch(recipe,[source("limits",`import {database,hook,store} from "scrim";
      hook("postStep",()=>{let errors=[]; for(let i=0;i<5;i++) try {database.query("SELECT * FROM missing");} catch(e){errors.push(e.message);} store.set("errors",errors);});`)],{database}); hosts.push(h.host);
    const recorder = new ReplayRecorder(h.sim,recipe); h.sim.step(NONE); recorder.record(NONE);
@@ -133,7 +139,7 @@ describe("built-in SQLite", () => {
  });
  test("a snapshot between commands preserves the same-tick SQL budget", async () => {
    const h = await hostedMatch(recipe,[source("budget",`import {database,command,store} from "scrim";
-     database.query("SELECT 1"); command("dbprobe",()=>{try {database.query("SELECT 1");} catch(e) {store.set("error",e.message);}});`)],{database:sqliteDatabases(directory())}); hosts.push(h.host);
+     database.query("SELECT 1"); command("dbprobe",()=>{try {database.query("SELECT 1");} catch(e) {store.set("error",e.message);}});`)],{database:openDb(directory())}); hosts.push(h.host);
    for(let i=0;i<3;i++) h.host.runCommand("dbprobe",[]);
    const recorder = new ReplayRecorder(h.sim,recipe,undefined,true);
    h.host.runCommand("dbprobe",[]); h.sim.step(NONE); recorder.record(NONE);

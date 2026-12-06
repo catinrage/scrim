@@ -13,9 +13,9 @@ export interface SqlJournal { entries: { tick: number; request: string; reply: s
 export const SQL_INPUT_LIMIT = 900_000;
 export const SQL_REPLY_LIMIT = 65_536;
 /** Per-query SQL execution timeout (ms). */
-export const SQL_TIMEOUT_MS = 100;
+export const SQL_TIMEOUT_MS = 150;
 /** Total wall-clock SQL wait allowed per script per tick (ms). */
-export const SQL_TICK_MS = 150;
+export const SQL_TICK_MS = 250;
 
 export function sqlNative(hs: HostedScript, executor: SqlExecutor | undefined, playback: boolean): (request: import("../engine/quickjs").GuestValue) => string {
   let waitTick = Number.NaN;

@@ -52,14 +52,22 @@ function runSafely(raw: string): string {
 
 export async function sqliteWorker(): Promise<never> {
   if (process.argv.includes("--persistent")) {
-    // Warm up bun:sqlite native bindings and transaction/prepare JIT during startupMs, before signaling READY.
+    // Warm up bun:sqlite native bindings, DDL/DML prepare JIT, and stdin stream during startupMs, before signaling READY.
     try {
-      executeSqlite(":memory:", JSON.stringify([{ sql: "SELECT 1" }]));
+      executeSqlite(
+        ":memory:",
+        JSON.stringify([
+          { sql: "CREATE TABLE _w (x INTEGER)" },
+          { sql: "INSERT INTO _w VALUES (?)", params: [1] },
+          { sql: "SELECT x FROM _w" },
+        ]),
+      );
     } catch {}
-    process.stdout.write("READY\n");
     const decoder = new TextDecoder();
+    const stdin = Bun.stdin.stream();
+    process.stdout.write("READY\n");
     let buffer = "";
-    for await (const chunk of Bun.stdin.stream()) {
+    for await (const chunk of stdin) {
       buffer += decoder.decode(chunk, { stream: true });
       let nl = buffer.indexOf("\n");
       while (nl >= 0) {
