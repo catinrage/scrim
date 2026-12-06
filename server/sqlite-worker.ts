@@ -8,7 +8,7 @@ export function executeSqlite(file: string, request: string): string {
   const statements = statementsOf(request);
   const db = new Database(file, { create: true, strict: true });
   try {
-    db.exec("PRAGMA hard_heap_limit=16777216; PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=50; PRAGMA max_page_count=16384; PRAGMA cache_size=-1024");
+    db.exec("PRAGMA hard_heap_limit=16777216; PRAGMA temp_store=MEMORY; PRAGMA synchronous=NORMAL; PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=50; PRAGMA max_page_count=16384; PRAGMA cache_size=-1024");
     return db.transaction(() => {
       const results: SqlResult[] = [];
       for (const { sql, params } of statements) {
@@ -52,6 +52,10 @@ function runSafely(raw: string): string {
 
 export async function sqliteWorker(): Promise<never> {
   if (process.argv.includes("--persistent")) {
+    // Warm up bun:sqlite native bindings and transaction/prepare JIT during startupMs, before signaling READY.
+    try {
+      executeSqlite(":memory:", JSON.stringify([{ sql: "SELECT 1" }]));
+    } catch {}
     process.stdout.write("READY\n");
     const decoder = new TextDecoder();
     let buffer = "";
