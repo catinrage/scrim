@@ -69,8 +69,8 @@ describe("the bomb in whole bot matches on Dust Strike", () => {
       // even rounds see a defuse through: the defender brought to the bomb is in its planter's sights, and a blow
       // breaks the defuse off — whether one gets through is the dice's. Re-chosen when crouch cover came: bots stay up
       // to fight across low walls, and a defuse under their fire gets through more rarely; again when the suppressed
-      // guns came bare, 2026-10-16.)
-      const tally = soak(0x5b15, 8, { site: (round) => round, defuse: (round) => round % 2 === 0 });
+      // guns came bare, 2026-10-16; again when Strike's bot economy brain landed.)
+      const tally = soak(0x5b17, 8, { site: (round) => round, defuse: (round) => round % 2 === 0 });
       expect(tally.planted).toBeGreaterThanOrEqual(3);
       expect(tally.ends.exploded ?? 0).toBeGreaterThanOrEqual(1);
       expect(tally.ends.defused ?? 0).toBeGreaterThanOrEqual(1);

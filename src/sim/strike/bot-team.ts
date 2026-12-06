@@ -21,7 +21,7 @@ import { bombCarriers, bombsIn } from "./bomb-issue";
 import { attacks, bombCarried } from "./bomb-read";
 import { BOMB_STATE, type BombEntity } from "./bomb-types";
 import { mapPlan, nearestSite, wayTo, type MapPlan } from "./bot-spots";
-import { createStrikeMind, ROLE, STRIKE_BOTS, type StrikeMind } from "./bot-types";
+import { createStrikeMind, ROLE, STRIKE_BOTS, TACTIC, type StrikeMind } from "./bot-types";
 import { inRegion, type Region } from "../map-regions";
 import { phaseLeft, sideOf } from "./state";
 import type { StrikeState } from "./types";
@@ -58,29 +58,51 @@ export function mindOf(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, b
   const side = sideOf(ctx.state, s.team);
   const mates = livingOf(ctx, side).filter((o) => o.bot !== null);
   const planned = mates.find((o) => o.bot!.strike?.round === st.round)?.bot!.strike;
-  if (planned) b.strike = createStrikeMind(st.round, attacks(ctx, s) ? ROLE.Escort : ROLE.Rotator, planned.goal, attacks(ctx, s) ? planned.goal : -1, mates.length);
+  if (planned) b.strike = createStrikeMind(st.round, attacks(ctx, s) ? ROLE.Support : ROLE.Rotator, planned.goal, attacks(ctx, s) ? planned.goal : -1, mates.length, planned.tactic);
   else if (attacks(ctx, s)) planAttack(ctx, st, mates, difficultyOf(ctx.state.rules, s));
   else planDefence(ctx, st, mates);
   return b.strike;
 }
 
-/** The attack (see the header): every attacking bot's mind. */
+/** The attack (see the header): coordinated entry fragger, support/utility, and lurker on an execute or split. */
 function planAttack(ctx: SimContext, st: Readonly<StrikeState>, mates: readonly Soldier[], d: BotDifficultyDef): void {
   const plan = mapPlan(ctx.map);
   const goal = drawSite(ctx, plan, d);
   const n = plan.sites.length;
   const free = mates.filter((o) => !bombCarried(o));
-  const r = botRandom(ctx.state);
-  const lurker = n > 1 && free.length > 0 && mates.length >= STRIKE_BOTS.lurk.from && r < STRIKE_BOTS.lurk.chance ? free[Math.floor(botRandom(ctx.state) * free.length)]! : null;
+  const tactic = n > 1 && mates.length >= 3 && plan.mid !== null && botRandom(ctx.state) < STRIKE_BOTS.splitChance ? TACTIC.Split : TACTIC.Execute;
+  // Pick entry fragger first (non-carrier) so the bomb carrier doesn't die first at the doorway.
+  const entry = free.length > 0 ? free[Math.floor(botRandom(ctx.state) * free.length)]! : mates[0] ?? null;
+  const restFree = free.filter((o) => o !== entry);
+  const lurkRoll = botRandom(ctx.state);
+  const lurker =
+    n > 1 && restFree.length > 0 && mates.length >= STRIKE_BOTS.lurk.from && lurkRoll < STRIKE_BOTS.lurk.chance
+      ? restFree[Math.floor(botRandom(ctx.state) * restFree.length)]!
+      : null;
   const lurkAt = lurker ? (goal + 1 + Math.floor(botRandom(ctx.state) * (n - 1))) % n : -1;
-  let rank = 0;
+  // On a split, one non-entry/non-lurker/non-carrier support pinches through mid.
+  const splitCandidates = restFree.filter((o) => o !== lurker);
+  const splitWing = tactic === TACTIC.Split && splitCandidates.length > 0 ? splitCandidates[0]! : null;
+  let rank = 1;
+  const liveAt = st.phaseAt;
   for (const o of mates) {
-    if (o === lurker) o.bot!.strike = createStrikeMind(st.round, ROLE.Lurker, goal, lurkAt, 0);
-    else o.bot!.strike = createStrikeMind(st.round, ROLE.Escort, goal, goal, rank++);
+    if (o === entry) {
+      o.bot!.strike = createStrikeMind(st.round, ROLE.Entry, goal, goal, 0, tactic, 0, false);
+    } else if (o === lurker) {
+      o.bot!.strike = createStrikeMind(st.round, ROLE.Lurker, goal, lurkAt, 0, tactic, 0, false);
+    } else if (bombCarried(o)) {
+      // Carrier paces briefly behind the entry fragger when teammates live.
+      const delay = mates.length >= 3 ? liveAt + STRIKE_BOTS.carrierDelay : 0;
+      o.bot!.strike = createStrikeMind(st.round, ROLE.Support, goal, goal, rank++, tactic, delay, false);
+    } else {
+      const viaMid = o === splitWing;
+      const delay = viaMid ? 0 : liveAt + STRIKE_BOTS.supportDelay;
+      o.bot!.strike = createStrikeMind(st.round, ROLE.Support, goal, goal, rank++, tactic, delay, viaMid);
+    }
   }
 }
 
-/** The site the attack goes for: a draw over the sites, leaning to those the attackers reach well ahead of the defenders. */
+/** The site the attack goes for: a draw over the sites, leaning gently to those the attackers reach well ahead of the defenders. */
 function drawSite(ctx: SimContext, plan: MapPlan, d: BotDifficultyDef): number {
   const sites = plan.sites;
   if (sites.length === 0) return -1;
@@ -97,7 +119,7 @@ function drawSite(ctx: SimContext, plan: MapPlan, d: BotDifficultyDef): number {
 }
 
 /** Metres of the attackers' lead on a site that make it e (2.7) times as likely, at a `siteSense` of 1. */
-const SITE_LEAD = 12;
+const SITE_LEAD = 20;
 
 /** The defence (see the header): every defending bot's mind. */
 function planDefence(ctx: SimContext, st: Readonly<StrikeState>, mates: readonly Soldier[]): void {
@@ -126,17 +148,24 @@ export function takeNews(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier,
   if (call < 0 || call === m.next || (call === current && m.next < 0)) return;
   const o = difficultyOf(ctx.state.rules, s).objective;
   m.next = call;
-  m.nextAt = now + botRange(ctx.state, o.decide[0], o.decide[1]) + (attacks(ctx, s) ? 0 : botRange(ctx.state, o.rotate[0], o.rotate[1]));
+  // Decisive rotations: the mid rotator, anyone hearing a bomb plant, or an anchor reinforcing confirmed contact/bomb reacts cleanly.
+  const planted = !attacks(ctx, s) && bombIn(ctx, BOMB_STATE.Planted) !== null;
+  const urgentDef = !attacks(ctx, s) && (planted || m.role === ROLE.Rotator || bombSeen(ctx, s) >= 0);
+  const decide = botRange(ctx.state, o.decide[0], o.decide[1]) * (urgentDef ? 0.45 : 1);
+  const extra = attacks(ctx, s) || urgentDef ? 0 : botRange(ctx.state, o.rotate[0], o.rotate[1]) * 0.5;
+  m.nextAt = now + decide + extra;
 }
 
 /** The news it waited on is its plan now. */
 function arrive(m: StrikeMind): void {
   if (m.goal >= 0) {
-    // (The attack turned: whoever goes with the bomb goes to the new site; a lurker already there joins it.)
+    // (The attack turned: everyone pushing the objective pivots to the new site; a lurker already there joins it.)
     m.switched = true;
-    if (m.role === ROLE.Escort || m.site === m.next) {
-      m.role = ROLE.Escort;
+    const pushing = m.role === ROLE.Entry || m.role === ROLE.Support || m.role === ROLE.Escort;
+    if (pushing || m.site === m.next) {
+      if (m.role === ROLE.Lurker) m.role = ROLE.Support;
       m.site = m.next;
+      m.viaMid = false;
     }
     m.goal = m.next;
   } else m.site = m.next;
@@ -164,7 +193,8 @@ function attackCall(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, m: S
 
 /**
  * Where defender `s` is called (-1: nowhere new): a planted bomb calls everyone to it; the bomb seen on its way to a
- * site, or attackers massing at one, calls the free one and the second of each other site's.
+ * site, or attackers massing at one, calls the mid rotator and the second anchor of each other site; teammate contact
+ * (even one attacker sighted or a fallen anchor near a site) calls the mid rotator immediately.
  */
 function defenceCall(ctx: SimContext, s: Soldier, m: StrikeMind): number {
   const planted = bombIn(ctx, BOMB_STATE.Planted);
@@ -173,8 +203,27 @@ function defenceCall(ctx: SimContext, s: Soldier, m: StrikeMind): number {
   const seen = bombSeen(ctx, s);
   if (seen >= 0) return called(seen);
   const plan = mapPlan(ctx.map);
-  for (let i = 0; i < plan.sites.length; i++) if (foesSeenAt(ctx, s, plan.sites[i]!.region, STRIKE_BOTS.massNear, STRIKE_BOTS.massFresh) >= STRIKE_BOTS.mass) return called(i);
+  for (let i = 0; i < plan.sites.length; i++) {
+    if (foesSeenAt(ctx, s, plan.sites[i]!.region, STRIKE_BOTS.massNear, STRIKE_BOTS.massFresh) >= STRIKE_BOTS.mass) return called(i);
+  }
+  // Teammate contact or fallen defenders at a site: rotator reinforces immediately on 1+ contact/death; off-site anchor only on 2+ fallen or mass.
+  for (let i = 0; i < plan.sites.length; i++) {
+    const r = plan.sites[i]!.region;
+    const fallen = fallenDefendersAt(ctx, s, r, STRIKE_BOTS.contactNear);
+    if (fallen >= 2) return i;
+    if (m.role === ROLE.Rotator && (fallen >= 1 || foesSeenAt(ctx, s, r, STRIKE_BOTS.contactNear, STRIKE_BOTS.contactFresh) >= 1)) return i;
+  }
   return -1;
+}
+
+/** How many dead teammates of defender `s` fell within `near` m of region `r` this round (teammate contact on a site). */
+function fallenDefendersAt(ctx: SimContext, s: Soldier, r: Region, near: number): number {
+  let n = 0;
+  for (const o of ctx.state.soldiers) {
+    if (o.alive || o.summon !== null || o.team !== s.team) continue;
+    if (inRegion(r, o.x, o.y) || smath.hypot(o.x - r.x, o.y - r.y) <= near) n++;
+  }
+  return n;
 }
 
 /** The site the bomb is seen heading to by defender `s`'s side: its carrier in the team's sight, or the bomb lying in its own (-1: none, or near none). */

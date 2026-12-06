@@ -353,15 +353,15 @@ describe("people come and go", () => {
     expect(sim.dispatch({ type: "away", id: a!.id })).toBe(true);
     expect([a!.isBot, a!.away]).toEqual([true, true]);
     runTicks(sim, ticks(2));
-    // The bots' rule with $5,000: the dearest rifle that leaves kevlar and a helmet. (The bomb is his: the one attacker.)
-    expect([a!.items.map((it) => it.def), a!.armour, a!.helmet, a!.money]).toEqual([["sg553", "glock-18", "knife", "flashlight", "c4"], 100, true, 1000]);
+    // Full-buy rule with $5,000: kevlar + helmet ($1,000), AK-47 ($2,700), and utility (smoke, flash, HE = $800). (The bomb is his: the one attacker.)
+    expect([a!.items.map((it) => it.def), a!.armour, a!.helmet, a!.money]).toEqual([["ak47", "glock-18", "knife", "smoke", "flash", "he", "flashlight", "c4"], 100, true, 500]);
     // It stood through the freeze, as every bot does; the one who never left bought nothing.
     expect([a!.x, a!.y, b!.bought]).toEqual([3.5, 2.5, []]);
     expect(sim.dispatch({ type: "back", id: a!.id })).toBe(true);
-    expect([a!.isBot, a!.away, a!.money, a!.bought.map((p) => p.buy)]).toEqual([false, undefined, 1000, ["kevlar-helmet", "sg553"]]);
+    expect([a!.isBot, a!.away, a!.money, a!.bought.map((p) => p.buy)]).toEqual([false, undefined, 500, ["kevlar-helmet", "ak47", "smoke", "flash", "he"]]);
     // Its own again: it may give the rifle back while buying lasts.
-    expect(sim.dispatch({ type: "refund", id: a!.id, item: "sg553" })).toBe("");
-    expect(a!.money).toBe(4000);
+    expect(sim.dispatch({ type: "refund", id: a!.id, item: "ak47" })).toBe("");
+    expect(a!.money).toBe(3200);
   });
 
   test("gone for good in a round: its body is a bot's, and the round is still judged by who lives", () => {

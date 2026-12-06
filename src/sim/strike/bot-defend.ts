@@ -32,7 +32,7 @@ export function defendErrand(ctx: SimContext, s: Soldier, b: BotBrain, m: Strike
   // (The news of it taken in: an easy bot leaves its post later.)
   if (planted && !pending(m)) return retake(ctx, s, b, m, d, planted);
   const site = plan.sites[m.site];
-  if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, rankAt(ctx, s, m.site)));
+  if (site) return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, rankAt(ctx, s, m.site), undefined, true));
   if (!plan.mid) return null;
   return loose(hold(ctx, s, b, m, d, { ...plan.mid, face: plan.midFace }));
 }
@@ -71,7 +71,8 @@ function retake(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: BotD
   }
   const site = mapPlan(ctx.map).sites[bombSite(ctx, bomb)]!;
   const rank = livingOf(ctx, STRIKE_SIDE.Defenders).filter((o) => o.bot && o.id !== who.id).findIndex((o) => o.id === s.id);
-  return firm(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Defenders, Math.max(0, rank) + (m.role === ROLE.Rotator ? 1 : 0), bomb));
+  // Retaking teammates push inside the site to clear post-plant angles and cover the defuser rather than watching outside lanes.
+  return firm(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, Math.max(0, rank) + (m.role === ROLE.Rotator ? 1 : 0), bomb));
 }
 
 /** Nobody can finish a defuse before the blast: out of its reach (and, out of it, staying out). */
@@ -95,5 +96,9 @@ function regroup(ctx: SimContext, s: Soldier, bomb: Readonly<BombEntity>): boole
   const spare = left - (defuseTime(s, bomb) + STRIKE_BOTS.defuseMargin + timeTo(s, bomb.x, bomb.y));
   if (spare < STRIKE_BOTS.regroupSlack || smath.hypot(s.x - bomb.x, s.y - bomb.y) > STRIKE_BOTS.regroupStage) return false;
   const others = livingOf(ctx, STRIKE_SIDE.Defenders).filter((o) => o.id !== s.id);
-  return others.length > 0 && !others.some((o) => smath.hypot(o.x - bomb.x, o.y - bomb.y) <= STRIKE_BOTS.regroupNear);
+  if (others.length === 0) return false;
+  // Wait briefly only if a teammate is actively arriving nearby (not already on site, and not stuck across the map).
+  const alreadyNear = others.some((o) => smath.hypot(o.x - bomb.x, o.y - bomb.y) <= STRIKE_BOTS.regroupNear);
+  const incoming = others.some((o) => smath.hypot(o.x - bomb.x, o.y - bomb.y) <= STRIKE_BOTS.regroupIncoming);
+  return !alreadyNear && incoming;
 }
