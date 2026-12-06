@@ -22,10 +22,11 @@ import { KitInput } from "../kit/input";
 import { KitList } from "../kit/list";
 import { focusQuietly, type NavDevice } from "../kit/nav";
 import { KitOption } from "../kit/option";
+import { KitTabs } from "../kit/tabs";
 import { swapPanels, type Direction } from "../kit/transitions";
 import { skyText } from "../weather-format";
 import type { BackdropReadout } from "../../client/backdrop/director";
-import type { GameEntry } from "./games";
+import { PLAY_TABS, type GameCategory, type GameEntry } from "./games";
 import { ADDRESS_MAX, shownAddress } from "../../net/address";
 import { PLAYER_NAME_MAX } from "../../net/protocol";
 
@@ -35,7 +36,7 @@ import { discordLink } from "./discord";
 import { HostPanel } from "./host-view";
 import { RULES_FIELD } from "./rules";
 import { RulesColumn } from "./rules-view";
-import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostsOf, JOIN_ROW, joinHelp, joinName, LEVELS, recentOf, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
+import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostTabOf, JOIN_ROW, joinHelp, joinName, LEVELS, playTabOf, recentOf, rowsOf, sectionOf, visibleGames, visibleHosts, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
 
 export interface ViewHandlers {
   /** The pointer did something to the menu. */
@@ -49,9 +50,6 @@ export interface ViewOptions {
   readonly logo: string | null;
   /** The version line. */
   readonly version: string;
-  // appended (the itch.io demo: core/demo-gate.ts)
-  /** The demo: its banner beside the wordmark. */
-  readonly demo?: boolean;
 }
 
 /** Which camera of the stage the feed shows. */
@@ -67,7 +65,10 @@ export class ShellView {
   readonly root: HTMLElement;
   private readonly panels: Record<Level, HTMLElement>;
   private readonly main: KitList;
+  private readonly playTabs: KitTabs;
   private readonly games: KitList;
+  private readonly customBar: HTMLElement;
+  private gamesKey = "";
   private readonly rows: HTMLElement;
   /** The setup's rules, open: a column of their own in the margin (rules-view.ts). */
   private readonly rules = new RulesColumn();
@@ -79,7 +80,10 @@ export class ShellView {
   private readonly title: HTMLElement;
   private readonly blurbs: Record<"main" | "games" | "join" | "hosts", HTMLElement>;
   /** Host a game: the games that can be hosted, and the setup of the one picked (host-view.ts). */
+  private readonly hostTabs: KitTabs;
   private readonly hosts: KitList;
+  private readonly hostCustomBar: HTMLElement;
+  private hostsKey = "";
   private readonly host: HostPanel;
   /** Join a server: the two lines to type on, Connect, and the addresses remembered. */
   private readonly address: KitInput;
@@ -98,7 +102,7 @@ export class ShellView {
 
   constructor(
     parent: HTMLElement,
-    private readonly data: ShellData,
+    private data: ShellData,
     opts: ViewOptions,
     private readonly handlers: ViewHandlers,
   ) {
@@ -125,12 +129,6 @@ export class ShellView {
       brand.append(logo);
     }
     brand.append(el("h1", "shell-wordmark", "Scrim"));
-    // The demo's banner: a gold stamp, and what it is a demo of under it.
-    if (opts.demo) {
-      const banner = el("div", "shell-demo");
-      banner.append(el("span", "shell-demo-stamp", "Demo"), el("span", "shell-demo-note k-label", "The full game is in the works"));
-      brand.append(banner);
-    }
 
     // Where the player is: the way back, the level's number and name, on a rule.
     const section = el("div", "shell-section shell-rise");
@@ -142,13 +140,36 @@ export class ShellView {
     section.append(this.back, this.mark, this.title, el("i", "shell-rule shell-draw"));
 
     const act = (action: ShellAction): void => this.handlers.act(action);
+    const tabItems = PLAY_TABS.map((t, i) => ({ index: two(i + 1), label: t.label }));
+    const makeTabs = (): KitTabs => {
+      const tabs = new KitTabs({ press: (i) => { const t = PLAY_TABS[i]; if (t) act({ type: "tab", tab: t.id }); } });
+      tabs.root.classList.add("shell-tabs");
+      tabs.setTabs(tabItems);
+      return tabs;
+    };
+    const makeCustomBar = (): HTMLElement => {
+      const bar = el("div", "shell-custom-bar");
+      bar.hidden = true;
+      if (data.canOpenAddons) {
+        const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");
+        openBtn.type = "button";
+        openBtn.addEventListener("click", () => act({ type: "openAddons" }));
+        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop .ts / .js scripts here"));
+      } else {
+        bar.append(el("span", "shell-addons-note k-label k-label--dim", "Desktop app loads custom scripts from your addons folder"));
+      }
+      return bar;
+    };
+
     this.main = new KitList("shell-list shell-list--main", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
+    this.playTabs = makeTabs();
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.games.setItems(data.games.map((g, i) => ({ index: two(i + 1), label: g.title, ...(g.mark ? { mark: g.mark } : {}) })));
+    this.customBar = makeCustomBar();
     this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join"), hosts: el("p", "shell-blurb") };
+    this.hostTabs = makeTabs();
     this.hosts = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.hosts.setItems(hostsOf(data).map((g, i) => ({ index: two(i + 1), label: g.title })));
+    this.hostCustomBar = makeCustomBar();
     this.host = new HostPanel({
       point: (row) => act({ type: "point", row }),
       step: (row, dir) => act({ type: "step", row, dir }),
@@ -200,10 +221,10 @@ export class ShellView {
     };
     this.panels = {
       main: panel("main", this.main.root, this.blurbs.main),
-      games: panel("games", this.games.root, this.blurbs.games, this.facts.games),
+      games: panel("games", this.playTabs.root, this.games.root, this.blurbs.games, this.facts.games, this.customBar),
       setup: panel("setup", this.rows, this.start, this.facts.setup, this.rules.root),
       join: panel("join", lines, this.connect, this.blurbs.join, recent, ...(help !== "" ? [margin] : [])),
-      hosts: panel("hosts", this.hosts.root, this.blurbs.hosts, this.facts.hosts),
+      hosts: panel("hosts", this.hostTabs.root, this.hosts.root, this.blurbs.hosts, this.facts.hosts, this.hostCustomBar),
       host: panel("host", ...this.host.parts),
     };
     const stage = el("div", "shell-stage shell-rise");
@@ -226,6 +247,13 @@ export class ShellView {
     parent.append(root);
   }
 
+  /** Replace menu data (e.g. after refreshing local custom addons from disk) and force list re-sync. */
+  setData(data: ShellData): void {
+    this.data = data;
+    this.gamesKey = "";
+    this.hostsKey = "";
+  }
+
   /**
    * Print `state`. `stepped`: the way a setup's value was just stepped (it slides in from there). A level change swaps
    * the panels; `grab`: the control in focus takes the keyboard's focus too (not while the pointer leads).
@@ -234,18 +262,35 @@ export class ShellView {
     const level = state.level;
     const row = focusOf(state);
     const grab = this.device !== "pointer";
+    const tabKeys: [string, string] = this.device === "pad" ? ["LB", "RB"] : ["Q", "E"];
     if (level === "main") this.main.setFocus(row, grab);
     if (level === "games") {
-      this.games.setFocus(row, grab);
-      this.printFacts(this.facts.games, this.data.games[row]);
+      const tab = playTabOf(state);
+      const list = visibleGames(state, this.data);
+      this.syncList(this.games, list, "games");
+      this.playTabs.setKeys(...tabKeys);
+      this.playTabs.setActive(tabIndex(tab), false);
+      this.customBar.hidden = tab !== "custom";
+      if (list.length > 0) this.games.setFocus(Math.min(row, list.length - 1), grab);
+      this.printFacts(this.facts.games, list[row]);
     }
     if (level === "hosts") {
-      this.hosts.setFocus(row, grab);
-      this.printFacts(this.facts.hosts, hostsOf(this.data)[row]);
+      const tab = hostTabOf(state);
+      const list = visibleHosts(state, this.data);
+      this.syncList(this.hosts, list, "hosts");
+      this.hostTabs.setKeys(...tabKeys);
+      this.hostTabs.setActive(tabIndex(tab), false);
+      this.hostCustomBar.hidden = tab !== "custom";
+      if (list.length > 0) this.hosts.setFocus(Math.min(row, list.length - 1), grab);
+      this.printFacts(this.facts.hosts, list[row]);
     }
     if (level === "setup") this.printSetup(state, stepped, grab);
     if (level !== "setup" && level !== "host") this.writer.text(this.blurbs[level], blurbOf(state, this.data));
-    if (level !== this.level) this.swap(state, level);
+    if (level !== this.level) {
+      this.swap(state, level);
+      if (level === "games") this.playTabs.place();
+      if (level === "hosts") this.hostTabs.place();
+    }
     // (Once its panel is the one shown: a line of it takes the keyboard with the focus, and only while it is up.)
     if (level === "join") this.printJoin(state, row, grab);
     else this.letGo();
@@ -364,17 +409,33 @@ export class ShellView {
     node.replaceChildren(...(game?.facts ?? []).map((f) => el("span", "k-label", f)));
   }
 
+  private syncList(list: KitList, items: readonly GameEntry[], which: "games" | "hosts"): void {
+    const key = items.map((g) => `${g.id}:${g.title}:${g.mark ?? ""}`).join("|");
+    if (which === "games") {
+      if (key === this.gamesKey) return;
+      this.gamesKey = key;
+    } else {
+      if (key === this.hostsKey) return;
+      this.hostsKey = key;
+    }
+    list.setItems(items.map((g, i) => ({ index: two(i + 1), label: g.title, ...(g.mark ? { mark: g.mark } : {}) })));
+  }
+
   /** The keys of the device in hand, for the level shown. */
   private printHints(): void {
     const setup = this.level === "setup" || this.level === "host";
+    const tabbed = this.level === "games" || this.level === "hosts";
     const key = `${this.device}:${this.level}`;
     if (key === this.hinted) return;
     this.hinted = key;
     const pad = this.device === "pad";
     const hints = [keyHint(pad ? ["D-pad"] : ["up", "down"], "Select")];
+    if (tabbed) hints.push(keyHint(pad ? ["LB", "RB"] : ["Q", "E"], "Tab"));
     if (setup) hints.push(keyHint(["left", "right"], "Change"));
     hints.push(keyHint([pad ? "A" : "Enter"], this.level === "join" ? "Connect" : "Confirm"));
     if (this.level !== "main") hints.push(keyHint([pad ? "B" : "Esc"], "Back"));
     this.hints.replaceChildren(...hints);
   }
 }
+
+const tabIndex = (tab: GameCategory): number => Math.max(0, PLAY_TABS.findIndex((t) => t.id === tab));

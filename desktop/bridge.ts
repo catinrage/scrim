@@ -81,8 +81,8 @@ export interface BridgeOptions {
   /** The datagram socket of the page's link to a server (desktop/lane.ts). Absent: this app has none. */
   readonly lane?: LaneKeeper;
   // appended (M10 SC3: scripts)
-  /** The profile's addons/ folder (desktop/addons.ts): its scripts by name. Absent: this app has none. */
-  readonly addons?: Pick<AddonFolder, "list" | "read">;
+  /** The profile's addons/ folder (desktop/addons.ts): its scripts by name, plus optional folder reveal. Absent: this app has none. */
+  readonly addons?: Pick<AddonFolder, "list" | "read"> & { reveal?(): Promise<boolean> | boolean };
 }
 
 /** The page's datagram socket, as the bridge asks it (desktop/lane.ts `LaneRelay`): every datagram it is handed has been held to a datagram's shape. */
@@ -232,6 +232,15 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   const addons = o.addons;
   ipc.handle(CHANNEL.addons, (sender): readonly string[] => (trusted(sender, CHANNEL.addons) && addons ? quietly("addons", [], () => addons.list()) : []));
   ipc.handle(CHANNEL.addonRead, (sender, name): string | null => (trusted(sender, CHANNEL.addonRead) && addons && isAddonName(name) ? quietly("addon", null, () => addons.read(name)) : null));
+  ipc.handle(CHANNEL.addonReveal, async (sender): Promise<boolean> => {
+    if (!trusted(sender, CHANNEL.addonReveal) || !addons?.reveal) return false;
+    try {
+      return (await addons.reveal()) === true;
+    } catch (err) {
+      log("addons reveal", `bridge: addons: reveal failed (${err instanceof Error ? err.name : typeof err})`);
+      return false;
+    }
+  });
   ipc.handle(CHANNEL.replays, (sender): readonly ReplayFileInfo[] => (trusted(sender, CHANNEL.replays) && replays ? quietly("list", [], () => replays.list()) : []));
   ipc.handle(CHANNEL.replayRead, (sender, name): Uint8Array | null => (trusted(sender, CHANNEL.replayRead) && replays && isTapeName(name) ? quietly("read", null, () => replays.read(name)) : null));
   ipc.handle(CHANNEL.replaySave, (sender, bytes): string | null => {
@@ -290,6 +299,6 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   });
   return () => {
     lane?.close();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReveal]) ipc.remove(channel);
   };
 }

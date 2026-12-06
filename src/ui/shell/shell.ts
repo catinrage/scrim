@@ -34,10 +34,11 @@
  * on that page again. Quit asks first (ui/quit-ask.ts): the question over the
  * menu holds its devices until it is answered.
  */
+import type { AddonMeta } from "../../client/addon-meta";
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
-import { DEMO } from "../../core/demo-gate";
+import { DEV } from "../../core/dev-gate";
 import type { Game } from "../../client/game";
 import type { MenuHandle } from "../../client/session/session";
 import type { MatchPlan } from "../../client/session/spec";
@@ -56,7 +57,7 @@ import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
 import { FeedSwitch } from "./feed";
-import { focusOf, gameOf, hostGameOf, hostsOf, initialState, reduce, rowCount, shellData, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
+import { focusOf, gameOf, hostGameOf, hostTabOf, initialState, playTabOf, reduce, rowCount, shellData, visibleGames, visibleHosts, type JoinMemory, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "./model";
 import { QuitConfirm } from "../quit-ask";
 import { ShellPages } from "./pages";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
@@ -103,13 +104,22 @@ export interface ShellOptions {
   readonly named?: (name: string) => void;
   /** The page can host a game (inside the desktop app, which starts the server for it: client/desktop-bridge.ts `canHost`): Host a game is offered. */
   readonly hosting?: boolean;
-  // appended (M10 SC3: scripts)
+  // appended (M10 SC3: scripts & Custom tab)
   /** The scripts there are to play with (the desktop app's addons/: client/addons.ts): the setups' Scripts row; absent or none: no row. */
   readonly scripts?: readonly string[];
+  /** Parsed metadata for local custom game scripts in `%APPDATA%\Scrim\addons\`. */
+  readonly addons?: readonly AddonMeta[];
+  /** True when the desktop app can open `%APPDATA%\Scrim\addons\` in the OS file manager. */
+  readonly canOpenAddons?: boolean;
+  /** Open the addons folder in the OS file manager. */
+  readonly openAddons?: () => Promise<boolean>;
+  /** Re-read `%APPDATA%\Scrim\addons\` and return refreshed script names and parsed metadata. */
+  readonly refreshAddons?: () => Promise<{ readonly scripts: readonly string[]; readonly addons: readonly AddonMeta[] }>;
 }
 
-/** The version line: the name and the build's number (core/build-info.ts), the stage of the work, where it runs — and on the dev server, which has no number, the content it holds. One line beside the widest row of key hints: 58 characters at most. */
-export const versionLine = (desktop: boolean, build = BUILD, demo = DEMO): string => `Scrim ${buildLabel(build)} · ${demo ? "Demo" : "Pre-alpha"}${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
+/** The version line: the name and build number, Dev tag on dev builds, content hash on dev server, and platform. */
+export const versionLine = (desktop: boolean, build = BUILD, dev = DEV): string =>
+  `Scrim ${buildLabel(build)}${dev ? " · Dev" : ""}${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
 
 export class Shell implements MenuHandle {
   private state: ShellState;
@@ -126,7 +136,9 @@ export class Shell implements MenuHandle {
   private readonly offProfile: () => void;
   /** Gives the game's input its keys back (what is typed on a line of Join a server is not the game's). */
   private readonly offClaim: () => void;
-  private readonly data: ShellData;
+  private data: ShellData;
+  private scripts: readonly string[];
+  private addons: readonly AddonMeta[];
   private readonly view: ShellView;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
@@ -161,9 +173,12 @@ export class Shell implements MenuHandle {
     this.stageDef = opts.stage;
     this.sounds = new UiSounds(() => this.audio ?? null);
     this.previews = new Previews(() => this.audio ?? null);
-    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined, opts.scripts ?? []);
+    this.scripts = opts.scripts ?? [];
+    this.addons = opts.addons ?? [];
+    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined, this.scripts, this.addons, opts.canOpenAddons === true);
     this.feed = new FeedSwitch(opts.stage.backdrop);
-    this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop), demo: DEMO }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
+    this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
+    if (opts.refreshAddons) window.addEventListener("focus", this.onWindowFocus);
     document.body.classList.add("shell-on");
     this.view.render(this.state);
     this.quitting = new QuitConfirm({
@@ -348,6 +363,7 @@ export class Shell implements MenuHandle {
     this.offClaim();
     this.nav.dispose();
     window.removeEventListener("pointermove", this.onPointer);
+    if (this.opts.refreshAddons) window.removeEventListener("focus", this.onWindowFocus);
     this.pages.dispose();
     this.view.dispose();
     document.body.classList.remove("shell-on");
@@ -381,11 +397,38 @@ export class Shell implements MenuHandle {
     for (const effect of step.effects) this.carryOut(effect);
   }
 
+  /** When returning from the OS file manager on the Custom tab, re-scan addons/ automatically. */
+  private onWindowFocus = (): void => {
+    if (this.disposed || this.leaving || !this.atMenu) return;
+    if ((this.state.level === "games" && playTabOf(this.state) === "custom") || (this.state.level === "hosts" && hostTabOf(this.state) === "custom")) {
+      this.reloadAddons();
+    }
+  };
+
+  /** Re-read `%APPDATA%\Scrim\addons\` and update the Custom tab + Scripts choices in place. */
+  private reloadAddons(): void {
+    const refresh = this.opts.refreshAddons;
+    if (!refresh) return;
+    void refresh().then(({ scripts, addons }) => {
+      if (this.disposed) return;
+      this.scripts = scripts;
+      this.addons = addons;
+      this.data = shellData(this.opts.desktop, baselineOf(this.opts.user), this.opts.join, this.opts.hosting === true, this.opts.replays !== undefined, scripts, addons, this.opts.canOpenAddons === true);
+      this.view.setData(this.data);
+      const count = rowCount(this.state, this.data);
+      const focused = focusOf(this.state);
+      if (count > 0 && focused >= count) {
+        this.state = { ...this.state, focus: { ...this.state.focus, [this.state.level]: count - 1 } };
+      }
+      this.view.render(this.state);
+    }).catch(() => undefined);
+  }
+
   /** The camera the menu wants now: the main menu's own, or the one of the game in focus or being set up. */
   private wantedBackdrop(): string {
     const s = this.state;
     if (s.level === "main" || s.level === "join") return this.opts.stage.backdrop;
-    const game = s.level === "games" ? this.data.games[focusOf(s)] : s.level === "hosts" ? hostsOf(this.data)[focusOf(s)] : s.level === "host" ? hostGameOf(s, this.data) : gameOf(s, this.data);
+    const game = s.level === "games" ? visibleGames(s, this.data)[focusOf(s)] : s.level === "hosts" ? visibleHosts(s, this.data)[focusOf(s)] : s.level === "host" ? hostGameOf(s, this.data) : gameOf(s, this.data);
     return game?.backdrop ?? this.opts.stage.backdrop;
   }
 
@@ -425,6 +468,12 @@ export class Shell implements MenuHandle {
       case "quit":
         // Asked first: the app closes on its answer.
         this.quitting.show();
+        return;
+      case "openAddons":
+        void this.opts.openAddons?.().then(() => this.reloadAddons());
+        return;
+      case "refreshAddons":
+        this.reloadAddons();
         return;
       case "start":
         // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.

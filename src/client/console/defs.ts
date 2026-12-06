@@ -21,7 +21,6 @@
  * The console's **variables** are not here: they are the registry of
  * settings, each by its id (client/console/variables.ts).
  */
-import { DEMO } from "../../core/demo-gate";
 import type { ActionResult, SimAction } from "../../sim/actions";
 import { Registry } from "../../sim/registry";
 import type { ConsoleEnv, ConsoleWorld, Standing } from "./env";
@@ -83,7 +82,7 @@ export interface CommandDef {
   // appended (connect's admin token)
   /** The arguments from this one on (0: the first) are a secret where they are given: echoed as dots, and the line never kept in the history. */
   readonly secretFrom?: number;
-  // appended (the itch.io demo: core/demo-gate.ts)
+  // appended (kept for backward compatibility on command defs; all commands are enabled in Main & Dev builds)
   /** It reaches what the demo leaves out (other modes and maps, servers, replays): the demo build has no such command. */
   readonly full?: boolean;
 }
@@ -148,9 +147,8 @@ export function define(def: CommandDef, run?: CommandRun): DefinedCommand {
   return run ? { def, run } : { def };
 }
 
-/** Register `list` in order: each definition, and its behaviour under its name. */
-/** The commands of `list` this build has: all of them; the demo's, none marked `full`. */
-export const inBuild = (list: readonly DefinedCommand[], demo = DEMO): readonly DefinedCommand[] => (demo ? list.filter((c) => c.def.full !== true) : list);
+/** The commands of `list` available in this build: all console commands ship in Main and Dev (like CS). */
+export const inBuild = (list: readonly DefinedCommand[]): readonly DefinedCommand[] => list;
 
 export function registerCommands(list: readonly DefinedCommand[]): void {
   for (const { def, run } of list) if (run) COMMAND_RUNS[def.does ?? def.id] = run;

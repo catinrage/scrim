@@ -21,9 +21,8 @@
  * Linux wants a setuid-root helper, which no zip carries, or user namespaces some distributions forbid — without
  * either it will not start; the page is the app's own bundle (the GPU sandbox's reasoning: desktop/gpu-config.ts).
  *
- * `--demo` (`bun run desktop:build:demo`, `bun run desktop:build:demo:linux`): the itch.io demo (src/core/demo-gate.ts)
- * omits Host a game and Join a server, so it packages no standalone server binary (omitted from `extraResource`,
- * Linux `chmod`, and the shipped-file lists).
+ * `--dev` (`bun run desktop:build:dev`, `bun run desktop:build:dev:linux`): a Dev build (src/core/dev-gate.ts) with
+ * experimental modes enabled for developers; Main releases omit `--dev`. Both include the standalone server binary.
  *
  * `bun run desktop:install` then puts it on Windows (desktop/install.ts); `SCRIM_BOOT_APP_DIR=release/Scrim-win32-x64
  * bun run desktop:check` boots it without installing it (desktop/boot-check.ts).
@@ -59,8 +58,8 @@ export interface PackagePlan {
    */
   readonly checks: boolean;
   readonly linux: boolean;
-  /** `--demo`: package the itch.io demo (`bun run desktop:build:demo`) without the standalone server binary (src/core/demo-gate.ts). */
-  readonly demo: boolean;
+  /** `--dev`: package a Dev build (`bun run desktop:build:dev`) with experimental modes enabled (src/core/dev-gate.ts). */
+  readonly dev: boolean;
   readonly dist: string;
   readonly stage: string;
   readonly out: string;
@@ -74,26 +73,24 @@ export interface PackagePlan {
   readonly requiredFiles: readonly string[];
 }
 
-/** Build the packaging plan from CLI arguments (`--checks`, `--linux`, `--demo`). */
+/** Build the packaging plan from CLI arguments (`--checks`, `--linux`, `--dev`). */
 export function packagePlan(argv: readonly string[]): PackagePlan {
   const checks = argv.includes("--checks");
   const linux = argv.includes("--linux");
-  const demo = argv.includes("--demo");
+  const dev = argv.includes("--dev");
   const dist = checks ? "dist-check" : "dist";
   const stage = checks ? "release/stage-check" : "release/stage";
   const out = checks ? "release/check" : "release";
   const packaged = linux ? `${out}/${APP_NAME}-linux-x64` : checks ? CHECK_PACKAGED_DIR : PACKAGED_DIR;
   const icon = `${ICON_DIR}/${linux ? LINUX_ICON_FILE : ICON_FILE}`;
-  const serverFile = demo ? null : linux ? SERVER_BIN : SERVER_EXE;
-  const server = serverFile ? `${SERVER_DIR}/${serverFile}` : null;
-  const extraResource = [icon, `${dist}/${NOTICES_FILE}`, ...(server ? [server] : [])];
-  const chmodFiles = linux
-    ? [`${packaged}/${APP_NAME}`, `${packaged}/${LINUX_BINARY}`, ...(serverFile ? [`${packaged}/resources/${serverFile}`] : [])]
-    : [];
+  const serverFile = linux ? SERVER_BIN : SERVER_EXE;
+  const server = `${SERVER_DIR}/${serverFile}`;
+  const extraResource = [icon, `${dist}/${NOTICES_FILE}`, server];
+  const chmodFiles = linux ? [`${packaged}/${APP_NAME}`, `${packaged}/${LINUX_BINARY}`, `${packaged}/resources/${serverFile}`] : [];
   return {
     checks,
     linux,
-    demo,
+    dev,
     dist,
     stage,
     out,
@@ -103,8 +100,8 @@ export function packagePlan(argv: readonly string[]): PackagePlan {
     server,
     extraResource,
     chmodFiles,
-    allowedFiles: packageFiles({ linux, demo }),
-    requiredFiles: packageRequired({ linux, demo }),
+    allowedFiles: packageFiles({ linux }),
+    requiredFiles: packageRequired({ linux }),
   };
 }
 
@@ -116,11 +113,11 @@ function giveUp(why: string): never {
 
 async function main(): Promise<void> {
   const plan = packagePlan(process.argv.slice(2));
-  const { checks, linux, demo, dist: DIST, stage: STAGE, out: OUT, packaged: PACKAGED, icon: ICON } = plan;
+  const { checks, linux, dev, dist: DIST, stage: STAGE, out: OUT, packaged: PACKAGED, icon: ICON } = plan;
 
   // The game's build, by its number: what the app is stamped with.
   const build = parseBuild(await Bun.file(`${DIST}/${BUILD_FILE}`).text().catch(() => null));
-  if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build${demo ? ":demo" : ""}\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : demo ? ":demo" : ""}\` does both)`);
+  if (!build) giveUp(`no ${DIST}/${BUILD_FILE}: bundle the game first (\`bun run build${dev ? ":dev" : ""}\`${checks ? " --checks" : ""}; \`bun run desktop:build${checks ? ":check" : dev ? ":dev" : ""}\` does both)`);
   if (plan.server && !(await Bun.file(plan.server).exists())) giveUp(`no ${plan.server}: build the server program first (\`bun run server:build\`; \`bun run desktop:build\` does all of it)`);
   const electronVersion = ((await Bun.file("node_modules/electron/package.json").json()) as { version: string }).version;
   const { author } = await readPackage();
@@ -165,10 +162,10 @@ async function main(): Promise<void> {
   if (lacks.length > 0) giveUp(`${PACKAGED} lacks ${lacks.join(", ")}: the app, the notices, and the licences of what it is built on must be in it`);
   const size = Math.round(packaged.reduce((n, f) => n + Bun.file(`${PACKAGED}/${f}`).size, 0) / 1048576);
   const asar = Bun.file(`${PACKAGED}/resources/app.asar`).size;
-  const kindNote = checks ? " — a check app (the debug harness in its page): the desktop checks run it" : demo ? " — the demo" : "";
+  const kindNote = checks ? " — a check app (the debug harness in its page): the desktop checks run it" : dev ? " — dev build" : "";
   const serverNote = plan.serverFile
     ? `; the server it hosts with, resources/${plan.serverFile}: ${(Bun.file(`${PACKAGED}/resources/${plan.serverFile}`).size / 1048576).toFixed(1)} MB`
-    : "; demo build (no server program)";
+    : "";
   console.log(`\n  packaged ${PACKAGED}/${kindNote} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB${serverNote}`);
 }
 

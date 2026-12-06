@@ -176,9 +176,12 @@ export interface ModeMenu {
   // appended (Strike: a game played in more than one form)
   /** The forms its setup offers, the first its own (ui/shell/setup.ts: the "Match" row); absent: it has one form. */
   readonly variants?: readonly ModeVariant[];
-  // appended (the itch.io demo: core/demo-gate.ts)
-  /** Its place in the demo's list of games (ui/shell/games.ts), the first 1; absent: the demo does not offer it. */
-  readonly demo?: number;
+  /** Which Play tab lists this entry: `"mode"` (core tactical modes, default) or `"scenario"` (shipped official scenarios). */
+  readonly category?: "mode" | "scenario";
+  /** Experimental dev-only game (core/dev-gate.ts): hidden in Main public releases, shown in Dev builds. */
+  readonly devOnly?: true;
+  /** Shown as a top-level Main Menu entry instead of inside Play's mode/scenario tabs (Tutorial). */
+  readonly mainMenu?: true;
   // appended (the Tutorial: where a new player begins)
   /** A short word beside its title in the list ("Start here"); absent: none. */
   readonly mark?: string;
@@ -237,7 +240,7 @@ export interface ModeHud {
 const SANDBOX_HUD: ModeHud = {
   id: DEFAULT_MODE,
   bots: [0, 1],
-  menu: { title: "Sandbox", blurb: "Every weapon, vehicle and tool, and a panel to bend the rules. No clock, no score.", backdrop: "yard-square", demo: 1 },
+  menu: { title: "Sandbox", blurb: "Every weapon, vehicle and tool, and a panel to bend the rules. No clock, no score.", backdrop: "yard-square", category: "mode" },
   model: () => null,
 };
 
@@ -248,7 +251,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
     id: "tdm",
     bots: [2, 3],
     map: "dust-yard",
-    menu: { title: "Team Deathmatch", blurb: "Two sides and one yard. Every kill scores for your team; the first to the limit takes it.", backdrop: "yard-east", demo: 2 },
+    menu: { title: "Team Deathmatch", blurb: "Two sides and one yard. Every kill scores for your team; the first to the limit takes it.", backdrop: "yard-east", category: "mode" },
     model: tdmHud,
   },
   dm: {
@@ -289,7 +292,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
       blurb: "A depot at night, nine guards, a safe that moves each run. Sap them from behind, get out before the police.",
       backdrop: "depot-yard",
       facts: ["Stealth", "Takedowns"],
-      demo: 4,
+      category: "scenario",
     },
     nightEye: HEIST_NIGHT_EYE,
     remembers: HEIST_REMEMBERS,
@@ -313,7 +316,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
         { id: "short", name: "Short · first to 7", options: STRIKE_SHORT },
         { id: "practice", name: "Practice · tools, free money, no clock", mode: STRIKE_PRACTICE_MODE },
       ],
-      demo: 3,
+      category: "mode",
     },
     model: strikeHud,
   },
@@ -343,17 +346,19 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   deadwatch: {
     id: "deadwatch", bots: [0, 0], map: "quarantine", model: () => null,
-    menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"], demo: 5 },
+    menu: { title: "Deadwatch", blurb: "Endless infected waves. Scavenge, earn salvage and build your arsenal between breaches.", backdrop: "yard-square", facts: ["Solo survival", "Endless waves", "Salvage shop"], category: "scenario" },
   },
   wildcard: {
     id: "wildcard", bots: [7, 8], map: "wildcard", model: wildcardHud,
-    menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"], demo: 6 },
+    menu: { title: "Wildcard", blurb: "A new game every round. Twelve kits, twelve arenas. Your team gets one life each.", backdrop: "yard-square", facts: ["8v8 teams", "12 games", "Random rotation"], category: "scenario" },
   },
   // appended (Shardfall, sim/teams/mode-shardfall.ts, played by examples/shardfall): ten heroes, a shop, rounds over a
   // falling shard on Meridian. The round bar is Elimination's; the heroes' own instruments are client/systems/shardfall.
   shardfall: {
     id: "shardfall", bots: [4, 5], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall"),
     menu: { title: "Shardfall", blurb: "Ten heroes, each a kit of their own. Buy between rounds, fight over the shard when it falls.", backdrop: "yard-square", facts: ["5 v 5 heroes", "Abilities · items", "First to 7"],
+      category: "scenario",
+      devOnly: true,
       variants: [
         { id: "match", name: "Match · 5 v 5 · first to 7" },
         { id: "demo", name: "Demo · any hero, bots on call, no cooldowns", mode: "shardfall-demo" },
@@ -362,8 +367,8 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
   },
   // Its demo: a mode of its own (the script's panel; listed here so a page can open it), not in the menu's games.
   "shardfall-demo": { id: "shardfall-demo", bots: [0, 0], map: "meridian", model: (v, id) => roundsHud(v, id, "Shardfall · Demo") },
-  // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD. First
-  // in the demo's list, before the sandbox, and marked for a new player: picked, it starts at once.
+  // appended (the Tutorial, sim/teams/mode-tutorial.ts): a course of lessons on Dust Yard, the step card its HUD.
+  // Lives on the Main Menu directly (not inside Play's mode tabs) and starts at once when picked.
   [TUTORIAL_MODE]: {
     id: TUTORIAL_MODE, bots: [0, 0], map: "dust-yard", model: (v) => tutorialHud(v),
     menu: {
@@ -371,7 +376,7 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
       blurb: "Learn the game a step at a time, then try a portal gun and a few stranger things.",
       backdrop: "yard-square",
       facts: ["Solo", "14 lessons", "About 10 min"],
-      demo: 0.5,
+      mainMenu: true,
       mark: "Start here",
       direct: true,
     },
@@ -385,6 +390,8 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
       blurb: "Build spawners, send squads down three lanes, take the pads and break the enemy HQ's shield.",
       backdrop: "yard-square",
       facts: ["You vs a bot commander", "200 units a side", "Old Town"],
+      category: "scenario",
+      devOnly: true,
     },
   },
 

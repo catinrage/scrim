@@ -106,8 +106,8 @@ The **Electron desktop app** (`desktop/`) is the primary client. It runs on **AN
 bun run desktop:build             # Build game + server + package Windows x64 (release/Scrim-win32-x64/)
 bun run desktop:install           # Install to %USERPROFILE%\Scrim\ with desktop shortcuts (Windows / WSL)
 bun run desktop:build:linux       # Package Linux x64 release (release/Scrim-linux-x64/Scrim)
-bun run desktop:build:demo        # Package Windows demo build (omits standalone server binary)
-bun run desktop:build:demo:linux  # Package Linux demo build
+bun run desktop:build:dev         # Package Windows dev build (includes experimental modes)
+bun run desktop:build:dev:linux   # Package Linux dev build
 ```
 
 > **Tip:** Launch the desktop app with `--dev` to connect it to your live `bun run dev` server on Vulkan, or pass `--query=mode=strike&map=dust-strike` to jump straight into a match.

@@ -99,6 +99,11 @@ export class AddonFolder {
     private readonly strip: Strip | null = nodeStrip(),
   ) {}
 
+  /** The folder path on disk (for the app to create and reveal in the file manager). */
+  get folder(): string {
+    return this.dir;
+  }
+
   /** The scripts there, by name, sorted (a `.ts` one only where it can be stripped). */
   list(): string[] {
     if (!this.fs.exists(this.dir)) return [];

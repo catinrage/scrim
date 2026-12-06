@@ -1,42 +1,23 @@
 /**
- * The main menu's model (shell.md SH.2): where the player is — the main
- * list, the games, a game's setup — which row has the focus at each level,
- * and the match being set up; and what each input does to it. Pure and
- * immutable: `reduce(state, action, data)` returns the next state and the
- * effects to carry out (a sound, the settings page, quitting, starting the
- * match). No DOM: the view prints a state (view.ts), the shell carries the
- * effects out (shell.ts).
+ * The main menu's state machine (docs/plan/milestones/shell.md SH.2): pure and
+ * immutable, so tests drive every click and key without a browser.
  *
- *   main ──Play──► games ──a game──► setup ──Start──► (the match's address)
- *     ▲               │                │
- *     ├────back───────┴─────back───────┘
- *     ├──Join a server──► join ──Connect──► (a server's match)
- *     ├──Replays──► (the Replays page, over the menu: ui/replays)
- *     └──Host a game──► hosts ──a game──► host ──Host──► (a game of this machine's, joined as its host)
+ * Seven levels:
+ *   main   — Play, Tutorial, Join a server, Host a game, Replays, Settings, Quit
+ *   games  — Play: three tabs (Modes · Scenarios · Custom), blurb and facts
+ *   setup  — the picked game's options (map, bots, difficulty, time, weather, rules) and Start
+ *   join   — Join a server: address, name, password, Connect, and last joined addresses
+ *   hosts  — Host a game: the same three tabs, filtered to linkable (multiplayer) games
+ *   host   — the picked game's host options (map, seats, difficulty, time, weather, players, port) and Host
  *
- * What it lists is data handed in (`ShellData`): the main entries, the games
- * from the mode registry (games.ts), a setup's rows from the maps, the
- * difficulties and the weathers (setup.ts), and for Join a server the last
- * few addresses the page connected to and the name the player goes by
- * (client/join/recent.ts).
- *
- * **Join a server** (docs/plan M8a): two lines to type on — the server's
- * address, the player's name —, Connect, and under it the addresses
- * remembered, each a row that connects at once. What is typed is checked
- * before anything is asked of the session: an address that is none is said
- * under the lines, and nothing starts.
- *
- * **Host a game** (docs/plan D2, M9; host.ts has its draft and its rows):
- * only where the page can host — inside the desktop app —, the games that
- * can be played over a link, then Play's own setup with the most players
- * and the port, a line to type on.
+ * Settings and Replays are pages over the menu (pages.ts); Tutorial launches directly.
  */
+import type { AddonMeta } from "../../client/addon-meta";
+import type { HostSetup } from "../../client/desktop-api";
 import { serverUrl, shownAddress } from "../../net/address";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
-import type { HostSetup } from "../../client/desktop-api";
-import { DEMO } from "../../core/demo-gate";
-import { menuGames, type GameEntry } from "./games";
+import { menuGames, PLAY_TABS, tutorialGame, type GameCategory, type GameEntry } from "./games";
 import { adjustHost, defaultHost, hostGames, hostRows, hostSetup, typePort, type HostDraft, type HostRow } from "./host";
 import { adjustSetup, baselineOf, defaultSetup, setupChoices, setupRows, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupRow } from "./setup";
 
@@ -44,7 +25,7 @@ export type Level = "main" | "games" | "setup" | "join" | "hosts" | "host";
 export const LEVELS: readonly Level[] = ["main", "games", "setup", "join", "hosts", "host"];
 
 /** What an entry of the main list does. */
-export type MainAction = "play" | "join" | "host" | "replays" | "settings" | "quit";
+export type MainAction = "play" | "tutorial" | "join" | "host" | "replays" | "settings" | "quit";
 
 export interface MainEntry {
   readonly id: MainAction;
@@ -57,29 +38,31 @@ export interface MainEntry {
   readonly hostOnly?: boolean;
   /** Only where the page keeps the player's replays (client/replays). */
   readonly replaysOnly?: boolean;
-  // appended (the itch.io demo: core/demo-gate.ts)
-  /** Not in the demo, which is played alone against bots. */
-  readonly fullOnly?: boolean;
+  /** Only when the Tutorial mode is registered. */
+  readonly tutorialOnly?: boolean;
 }
 
-/** The main list. Later entries come as they exist (shell.md: "Replays"). */
+/** The main list. */
 export const MAIN_ENTRIES: readonly MainEntry[] = [
-  { id: "play", label: "Play", blurb: "Pick a game, set the ground and go." },
-  { id: "join", label: "Join a server", blurb: "Play on a server, by its address.", fullOnly: true },
-  { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true, fullOnly: true },
-  { id: "replays", label: "Replays", blurb: "Watch a match again: every one you play is kept.", replaysOnly: true, fullOnly: true },
+  { id: "play", label: "Play", blurb: "Pick a game mode, scenario, or custom game." },
+  { id: "tutorial", label: "Tutorial", blurb: "Learn the game step by step across 14 guided lessons.", tutorialOnly: true },
+  { id: "join", label: "Join a server", blurb: "Play on a server, by its address." },
+  { id: "host", label: "Host a game", blurb: "Start a game on this PC and give friends your address.", hostOnly: true },
+  { id: "replays", label: "Replays", blurb: "Watch a match again: every one you play is kept.", replaysOnly: true },
   { id: "settings", label: "Settings", blurb: "Sound, sight, the camera and your kit." },
   { id: "quit", label: "Quit", blurb: "Close Scrim.", desktopOnly: true },
 ];
 
-/** The main list on this page: Quit only inside the desktop app, Host a game only where the page can host one, Replays only where it keeps them; in the demo, none of the three nor Join. */
-export const mainEntries = (desktop: boolean, host = false, replays = false, demo = DEMO): MainEntry[] =>
-  MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly) && (replays || !e.replaysOnly) && (!demo || !e.fullOnly));
+/** The main list on this page: Quit only in desktop app, Host only where hosting is available, Replays only where kept, Tutorial when registered. */
+export const mainEntries = (desktop: boolean, host = false, replays = false, tutorial = true): MainEntry[] =>
+  MAIN_ENTRIES.filter((e) => (desktop || !e.desktopOnly) && (host || !e.hostOnly) && (replays || !e.replaysOnly) && (tutorial || !e.tutorialOnly));
 
 /** What the menu lists. */
 export interface ShellData {
   readonly main: readonly MainEntry[];
   readonly games: readonly GameEntry[];
+  /** Direct-launch Tutorial entry shown on the Main Menu; absent if unregistered. */
+  readonly tutorial?: GameEntry;
   readonly choices: SetupChoices;
   /** What a match opens with by itself: where a setup starts. */
   readonly baseline: SetupBaseline;
@@ -89,6 +72,8 @@ export interface ShellData {
   readonly name?: string;
   /** The games that can be hosted (those of `games` whose mode can be played over a link); absent or empty: this page hosts none. */
   readonly hosts?: readonly GameEntry[];
+  /** True inside the desktop app when the `addons/` folder can be opened in the OS file manager. */
+  readonly canOpenAddons?: boolean;
 }
 
 /**
@@ -103,20 +88,32 @@ export interface JoinMemory {
 
 /**
  * The game's own data: the registries', for a page inside the desktop app or not; `join`: what the page remembers of
- * servers; `host`: the page can host a game (the desktop app starts the server for it); `replays`: it keeps the
- * player's replays.
+ * servers; `host`: the page can host a game; `replays`: it keeps the player's replays; `scripts`/`addons`: user scripts
+ * in `%APPDATA%\Scrim\addons\`.
  */
-export function shellData(desktop: boolean, baseline: SetupBaseline = baselineOf(), join?: JoinMemory, host = false, replays = false, scripts: readonly string[] = []): ShellData {
-  const games = menuGames();
+export function shellData(
+  desktop: boolean,
+  baseline: SetupBaseline = baselineOf(),
+  join?: JoinMemory,
+  host = false,
+  replays = false,
+  scripts: readonly string[] = [],
+  addons: readonly AddonMeta[] = [],
+  canOpenAddons = false,
+): ShellData {
+  const games = menuGames(undefined, undefined, addons);
+  const tutorial = tutorialGame();
   const hosts = host ? hostGames(games) : [];
   const data: ShellData = {
-    main: mainEntries(desktop, hosts.length > 0, replays),
+    main: mainEntries(desktop, hosts.length > 0, replays, tutorial !== undefined),
     games,
+    ...(tutorial ? { tutorial } : {}),
     // (The scripts there are to play with: the desktop app's addons/ — client/addons.ts; none, no Scripts row.)
     choices: scripts.length > 0 ? { ...setupChoices(), scripts: [...scripts] } : setupChoices(),
     baseline,
     ...(join ? { recent: join.recent } : {}),
     ...(hosts.length > 0 ? { hosts } : {}),
+    ...(canOpenAddons ? { canOpenAddons: true } : {}),
   };
   // (The name as it is when it is asked for, not as it was when the menu opened.)
   if (join) Object.defineProperty(data, "name", { get: () => join.name, enumerable: true });
@@ -161,9 +158,13 @@ export interface ShellState {
   readonly join?: JoinDraft;
   /** The game being set up to host (absent: none yet). */
   readonly host?: HostDraft;
+  /** Active Play tab (`Modes`, `Scenarios`, `Custom`); defaults to `"mode"`. */
+  readonly playTab?: GameCategory;
+  /** Active Host tab (`Modes`, `Scenarios`, `Custom`); defaults to `"mode"`. */
+  readonly hostTab?: GameCategory;
 }
 
-export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0, hosts: 0, host: 0 }, setup: null });
+export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0, hosts: 0, host: 0 }, setup: null, playTab: "mode", hostTab: "mode" });
 
 const NO_DRAFT: JoinDraft = { address: "", name: null, error: "" };
 /** What is typed under Join a server (nothing, before anything was). */
@@ -174,6 +175,20 @@ export const joinName = (state: ShellState, data: ShellData): string => draftOf(
 export const recentOf = (data: ShellData): readonly string[] => data.recent ?? [];
 /** The games that can be hosted on this page (none: it hosts none). */
 export const hostsOf = (data: ShellData): readonly GameEntry[] => data.hosts ?? [];
+/** The active Play tab. */
+export const playTabOf = (state: ShellState): GameCategory => state.playTab ?? "mode";
+/** The active Host tab. */
+export const hostTabOf = (state: ShellState): GameCategory => state.hostTab ?? "mode";
+/** The Play games visible in the active tab (falls back to all games if none carry categories). */
+export function visibleGames(state: ShellState, data: ShellData): readonly GameEntry[] {
+  const tab = playTabOf(state);
+  return data.games.filter((g) => (g.category ?? "mode") === tab);
+}
+/** The Host games visible in the active tab. */
+export function visibleHosts(state: ShellState, data: ShellData): readonly GameEntry[] {
+  const tab = hostTabOf(state);
+  return hostsOf(data).filter((g) => (g.category ?? "mode") === tab);
+}
 /** The game being set up to host (the draft's mode), or undefined. */
 export const hostGameOf = (state: ShellState, data: ShellData): GameEntry | undefined => (state.host ? hostsOf(data).find((g) => g.id === state.host!.setup.mode) : undefined);
 /** The rows of the game being set up to host (empty before one is picked): the port's line and Host come after them. */
@@ -191,6 +206,10 @@ export type ShellAction =
   | { readonly type: "press"; readonly row: number }
   /** A click on a setup row's step back (−1) or on (1). */
   | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
+  /** Switch tab in Play (`games`) or Host (`hosts`). */
+  | { readonly type: "tab"; readonly tab: GameCategory }
+  /** Open the profile's `addons/` folder in the OS file manager. */
+  | { readonly type: "openAddons" }
   /** Something was typed on a line — Join a server's address, name or password, Host a game's port: the line's text as it stands. */
   | { readonly type: "type"; readonly field: "address" | "name" | "password" | "port"; readonly text: string };
 
@@ -202,6 +221,10 @@ export type ShellEffect =
   | { readonly type: "replays" }
   /** Close the app. */
   | { readonly type: "quit" }
+  /** Open the profile's `addons/` folder in the OS file manager. */
+  | { readonly type: "openAddons" }
+  /** Refresh local custom scripts from the profile's `addons/` folder. */
+  | { readonly type: "refreshAddons" }
   /** Start the match `setup` describes, of game `game`. */
   | { readonly type: "start"; readonly setup: MatchSetup; readonly game: GameEntry }
   /** Join the server at `address` (a socket's address: net/address.ts) as `name` — with `password`, when one was typed. */
@@ -223,12 +246,12 @@ export function rowsOf(state: ShellState, data: ShellData): SetupRow[] {
   return state.setup && game ? setupRows(state.setup, game, data.choices, data.baseline) : [];
 }
 
-/** Rows that can take the focus at the state's level: the entries, the games, or the setup's rows and Start after them. */
+/** Rows that can take the focus at the state's level: the entries, the visible tab's games, or the setup's rows and Start after them. */
 export function rowCount(state: ShellState, data: ShellData): number {
   if (state.level === "main") return data.main.length;
-  if (state.level === "games") return data.games.length;
+  if (state.level === "games") return visibleGames(state, data).length;
   if (state.level === "join") return JOIN_ROW.recent + recentOf(data).length;
-  if (state.level === "hosts") return hostsOf(data).length;
+  if (state.level === "hosts") return visibleHosts(state, data).length;
   // (Host a game: its rows, the port's line, then Host.)
   if (state.level === "host") return hostRowsOf(state, data).length + 2;
   return rowsOf(state, data).length + 1;
@@ -253,15 +276,39 @@ export function sectionOf(state: ShellState, data: ShellData): { readonly mark: 
 /** The one line under the list for what is in focus: an entry's or a game's blurb (none in a setup). */
 export function blurbOf(state: ShellState, data: ShellData): string {
   if (state.level === "main") return data.main[focusOf(state)]?.blurb ?? "";
-  if (state.level === "games") return data.games[focusOf(state)]?.blurb ?? "";
+  if (state.level === "games") return visibleGames(state, data)[focusOf(state)]?.blurb ?? "Drop .ts or .js scripts into your addons folder to play community games.";
   if (state.level === "join") return draftOf(state).error || JOIN_HINT;
-  if (state.level === "hosts") return hostsOf(data)[focusOf(state)]?.blurb ?? "";
+  if (state.level === "hosts") return visibleHosts(state, data)[focusOf(state)]?.blurb ?? "Drop .ts or .js scripts into your addons folder to host community games.";
   return "";
 }
 
 const sound = (s: UiSound): ShellEffect => ({ type: "sound", sound: s });
 const same = (state: ShellState, ...effects: ShellEffect[]): Step => ({ state, effects });
-const withFocus = (state: ShellState, row: number): ShellState => ({ ...state, focus: { ...state.focus, [state.level]: row } });
+const withFocus = (state: ShellState, row: number): Step["state"] => ({ ...state, focus: { ...state.focus, [state.level]: row } });
+
+/** Switch active tab in `games` or `hosts` (`tab`). */
+function selectTab(state: ShellState, tab: GameCategory): Step {
+  if (state.level === "games") {
+    if (playTabOf(state) === tab) return same(state);
+    const next: ShellState = { ...state, playTab: tab, focus: { ...state.focus, games: 0 } };
+    return { state: next, effects: [sound("move"), ...(tab === "custom" ? [{ type: "refreshAddons" } as const] : [])] };
+  }
+  if (state.level === "hosts") {
+    if (hostTabOf(state) === tab) return same(state);
+    const next: ShellState = { ...state, hostTab: tab, focus: { ...state.focus, hosts: 0 } };
+    return { state: next, effects: [sound("move"), ...(tab === "custom" ? [{ type: "refreshAddons" } as const] : [])] };
+  }
+  return same(state);
+}
+
+/** Cycle the active tab in `games` or `hosts` by `dir` (−1 or +1). */
+function stepTab(state: ShellState, dir: 1 | -1): Step {
+  if (state.level !== "games" && state.level !== "hosts") return same(state);
+  const current = state.level === "games" ? playTabOf(state) : hostTabOf(state);
+  const at = PLAY_TABS.findIndex((t) => t.id === current);
+  const next = PLAY_TABS[((at < 0 ? 0 : at) + dir + PLAY_TABS.length) % PLAY_TABS.length]!.id;
+  return selectTab(state, next);
+}
 
 /** Move the focus by `dir`, round the level's rows. */
 function move(state: ShellState, dir: 1 | -1, data: ShellData): Step {
@@ -291,8 +338,9 @@ function host(state: ShellState, data: ShellData): Step {
   return { state: { ...state, host: { ...state.host, error: "" } }, effects: [sound("start"), { type: "host", setup: made.setup, game, draft: state.host }] };
 }
 
-/** Step the setup row in focus back or on. */
+/** Step the setup row in focus back or on (or switch tabs on `games`/`hosts`). */
 function adjust(state: ShellState, dir: 1 | -1, data: ShellData): Step {
+  if (state.level === "games" || state.level === "hosts") return stepTab(state, dir);
   if (state.level === "host") return adjustHosted(state, dir, data);
   if (state.level !== "setup" || !state.setup) return same(state);
   const row = rowsOf(state, data)[focusOf(state)];
@@ -322,13 +370,27 @@ function accept(state: ShellState, data: ShellData): Step {
   if (state.level === "main") {
     const entry = data.main[row];
     if (!entry) return same(state);
-    if (entry.id === "play") return data.games.length > 0 ? { state: { ...state, level: "games" }, effects: [sound("confirm")] } : same(state, sound("deny"));
+    if (entry.id === "play") {
+      if (data.games.length === 0) return same(state, sound("deny"));
+      const next: ShellState = { ...state, level: "games" };
+      const effects: ShellEffect[] = [sound("confirm"), ...(playTabOf(next) === "custom" ? [{ type: "refreshAddons" } as const] : [])];
+      return { state: next, effects };
+    }
+    if (entry.id === "tutorial") {
+      if (!data.tutorial) return same(state, sound("deny"));
+      return same(state, sound("start"), { type: "start", setup: defaultSetup(data.tutorial, data.baseline), game: data.tutorial });
+    }
     if (entry.id === "join") return { state: { ...state, level: "join" }, effects: [sound("confirm")] };
-    if (entry.id === "host") return hostsOf(data).length > 0 ? { state: { ...state, level: "hosts" }, effects: [sound("confirm")] } : same(state, sound("deny"));
+    if (entry.id === "host") {
+      if (hostsOf(data).length === 0) return same(state, sound("deny"));
+      const next: ShellState = { ...state, level: "hosts" };
+      const effects: ShellEffect[] = [sound("confirm"), ...(hostTabOf(next) === "custom" ? [{ type: "refreshAddons" } as const] : [])];
+      return { state: next, effects };
+    }
     return same(state, sound("confirm"), { type: entry.id });
   }
   if (state.level === "hosts") {
-    const game = hostsOf(data)[row];
+    const game = visibleHosts(state, data)[row];
     if (!game) return same(state);
     // The same game again: its draft as the player left it. Another: its own, with Host in focus (Enter again hosts).
     const kept = state.host?.setup.mode === game.id;
@@ -346,9 +408,9 @@ function accept(state: ShellState, data: ShellData): Step {
     return connect(state, data, recent);
   }
   if (state.level === "games") {
-    const game = data.games[row];
+    const game = visibleGames(state, data)[row];
     if (!game) return same(state);
-    // A game with nothing to set up (the Tutorial) starts at once.
+    // A game with nothing to set up starts at once.
     if (game.direct) return same(state, sound("start"), { type: "start", setup: defaultSetup(game, data.baseline), game });
     // The same game again: its setup as the player left it. Another: its own, with Start in focus (Enter again plays).
     const kept = state.setup?.mode === game.id;
@@ -390,6 +452,8 @@ function point(state: ShellState, row: number, data: ShellData): Step {
 
 /** The next state and what to carry out, for an action. */
 export function reduce(state: ShellState, action: ShellAction, data: ShellData): Step {
+  if (action.type === "tab") return selectTab(state, action.tab);
+  if (action.type === "openAddons") return same(state, sound("confirm"), { type: "openAddons" });
   if (action.type === "nav") {
     switch (action.action) {
       case "up":
@@ -400,12 +464,15 @@ export function reduce(state: ShellState, action: ShellAction, data: ShellData):
         return adjust(state, -1, data);
       case "right":
         return adjust(state, 1, data);
+      case "prev":
+        return stepTab(state, -1);
+      case "next":
+        return stepTab(state, 1);
       case "accept":
         return accept(state, data);
       case "back":
         return back(state);
       default:
-        // (The tabs' and the values' own actions: nothing here has either.)
         return same(state);
     }
   }

@@ -1,4 +1,9 @@
 /**
+ * @title One in the Chamber
+ * @blurb One Deagle round, one knife, three lives — every bullet kills and earns a round back.
+ * @mode dm
+ * @map dust-yard
+ *
  * One in the chamber: a Desert Eagle with one round and a knife. Any round kills; a kill gives you a round back. Each
  * player has three lives — the last one standing wins.
  *

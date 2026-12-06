@@ -184,9 +184,11 @@ describe("the menu asks for its stage", () => {
       for (let i = 0; i < n; i++) session.game.advance(1 / 30);
     };
     const rest = Math.ceil(STAGE_REST * 30) + 2;
-    const heist = menuGames().findIndex((g) => g.id === "heist");
+    const scenarios = menuGames().filter((g) => g.category === "scenario");
+    const heist = scenarios.findIndex((g) => g.id === "heist");
     act("accept");
-    for (let i = 0; i < menuGames().length && state().focus !== heist; i++) act("down");
+    act("right");
+    for (let i = 0; i < scenarios.length && state().focus !== heist; i++) act("down");
     frames(rest);
     expect([asked, state().stage]).toEqual([["depot"], "dust-yard"]);
     frames(rest);

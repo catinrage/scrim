@@ -14,10 +14,12 @@ import { DEFAULT_MAP_ID, MAPS } from "../src/maps";
 import { BOT_DIFFICULTIES, TEAMS } from "../src/sim/content";
 import { rulesOf } from "../src/sim/match-rules";
 import { modeById, modes } from "../src/sim/teams/modes";
+import { parseAddonMeta } from "../src/client/addon-meta";
 import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
-import { gameSources, goalFacts, menuGames, type GameSources } from "../src/ui/shell/games";
+import { customGames, gameSources, goalFacts, mainPlay, menuGames, modeOf, tutorialGame, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
-import { blurbOf, focusOf, gameOf, initialState, mainEntries, reduce, rowCount, rowsOf, sectionOf, shellData, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { hostSetup, defaultHost } from "../src/ui/shell/host";
+import { blurbOf, focusOf, gameOf, hostTabOf, initialState, mainEntries, playTabOf, reduce, rowCount, rowsOf, sectionOf, shellData, visibleGames, visibleHosts, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { prepareShell, userSettings } from "../src/ui/shell/open";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore, V1_KEY } from "../src/client/config/store";
@@ -82,7 +84,7 @@ describe("the gate", () => {
 
   test("the version line says where the page runs: the desktop app (its bridge is there: tests/desktop-page.test.ts), or the web", () => {
     expect([versionLine(true).endsWith("· Desktop"), versionLine(false).endsWith("· Web")]).toEqual([true, true]);
-    expect(versionLine(true)).toMatch(/^Scrim dev · Pre-alpha · Content [0-9A-F]{8} · Desktop$/);
+    expect(versionLine(true)).toMatch(/^Scrim dev · Dev · Content [0-9A-F]{8} · Desktop$/);
   });
 
   test("the menu's option changes nothing of a match's options: an address without it reads as before", () => {
@@ -93,18 +95,20 @@ describe("the gate", () => {
   });
 });
 
-/** The game's own modes that say how the menu lists them (`ModeHud.menu`), in the registry's order. */
-const listed = (): string[] => modeChoices().map((m) => m.id).filter((id) => MODE_HUDS[id]!.menu !== undefined);
+/** The game's own modes listed inside Play (`ModeHud.menu`, excluding main-menu-only entries like Tutorial), in registry order. */
+const listed = (): string[] => modeChoices().map((m) => m.id).filter((id) => MODE_HUDS[id]!.menu !== undefined && !MODE_HUDS[id]!.menu!.mainMenu);
 
 describe("the games", () => {
   test("the list is the mode registry's: every mode a page can play that says how the menu lists it, in its order, with its own title, blurb and backdrop", () => {
     const games = menuGames();
     expect(games.map((g) => g.id)).toEqual(listed());
     // Every mode a page can play is in the menu now (Heist joined once it had its level and its guards' brain): as a
-    // game of its own, or as a form of one (Strike's practice is offered in Strike's setup, not as a second card; so is
-    // Shardfall's demo in Shardfall's).
+    // game of its own, on the main menu (Tutorial), or as a form of one (Strike's practice is offered in Strike's setup,
+    // not as a second card; so is Shardfall's demo in Shardfall's).
     const forms = games.flatMap((g) => (g.variants ?? []).map((f) => f.mode ?? g.id));
-    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id) && !forms.includes(id))).toEqual([]);
+    const onMain = modeChoices().map((m) => m.id).filter((id) => MODE_HUDS[id]!.menu?.mainMenu);
+    expect(onMain).toEqual(["tutorial"]);
+    expect(modeChoices().map((m) => m.id).filter((id) => !listed().includes(id) && !forms.includes(id) && !onMain.includes(id))).toEqual([]);
     expect(forms.filter((id) => !listed().includes(id))).toEqual(["strike-practice", "shardfall-demo"]);
     for (const g of games) {
       const menu = MODE_HUDS[g.id]!.menu!;
@@ -117,14 +121,16 @@ describe("the games", () => {
       expect(g.bots).toHaveLength(g.teams.length);
     }
     const limit = (id: string): string => `First to ${modeById(id).options!.scoreLimit}`;
-    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
-    expect(games.find((g) => g.id === "dm")).toMatchObject({ facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
-    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
+    expect(games.find((g) => g.id === "tdm")).toMatchObject({ title: "Team Deathmatch", category: "mode", facts: ["2 teams", limit("tdm"), "10 min", "Dust Yard"], teams: [{ name: "Raiders" }, { name: "Task Force" }], bots: [2, 3] });
+    expect(games.find((g) => g.id === "dm")).toMatchObject({ category: "mode", facts: ["Free-for-all", limit("dm"), "10 min", "Dust Yard"], bots: [5] });
+    expect(games.find((g) => g.id === "sandbox")).toMatchObject({ category: "mode", facts: ["2 teams", "Open-ended", "Dust Valley"], bots: [0, 1], map: DEFAULT_MAP_ID });
     // Heist: its own facts (it is not two sides playing to a score), its level, its roster, its night's hour.
     const heist = games.find((g) => g.id === "heist")!;
-    expect(heist).toMatchObject({ title: "Heist", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 9], map: "depot", hour: modeById("heist").env!.hour });
+    expect(heist).toMatchObject({ title: "Heist", category: "scenario", backdrop: "depot-yard", facts: ["Stealth", "Takedowns", "Depot"], teams: [{ name: "Thieves" }, { name: "Guards" }], bots: [0, 9], map: "depot", hour: modeById("heist").env!.hour });
     // Only a mode with an hour of its own names one.
-    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "tutorial"]);
+    expect(games.filter((g) => g.hour !== undefined).map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch"]);
+    // Tutorial is exposed separately via `tutorialGame()` for the Main Menu.
+    expect(tutorialGame()).toMatchObject({ id: "tutorial", mark: "Start here", direct: true, map: "dust-yard", scriptedRoster: true });
   });
 
   describe("a new mode", () => {
@@ -331,7 +337,7 @@ describe("a match's setup", () => {
 
 describe("the menu's navigation", () => {
   const data: ShellData = shellData(true);
-  const nav = (action: "up" | "down" | "left" | "right" | "accept" | "back"): ShellAction => ({ type: "nav", action });
+  const nav = (action: "up" | "down" | "left" | "right" | "prev" | "next" | "accept" | "back"): ShellAction => ({ type: "nav", action });
   /** Run actions in turn; the last state and every effect. */
   function run(state: ShellState, actions: readonly ShellAction[], d: ShellData = data): { state: ShellState; effects: ShellEffect[] } {
     const effects: ShellEffect[] = [];
@@ -344,11 +350,11 @@ describe("the menu's navigation", () => {
   }
   const sounds = (effects: readonly ShellEffect[]): string[] => effects.flatMap((e) => (e.type === "sound" ? [e.sound] : []));
 
-  test("the main list: Play, Join a server, Settings, and Quit only inside the desktop app", () => {
-    expect(mainEntries(true).map((e) => e.label)).toEqual(["Play", "Join a server", "Settings", "Quit"]);
-    expect(mainEntries(false).map((e) => e.label)).toEqual(["Play", "Join a server", "Settings"]);
-    expect(rowCount(initialState(), shellData(false))).toBe(3);
-    expect(rowCount(initialState(), data)).toBe(4);
+  test("the main list: Play, Tutorial, Join a server, Settings, and Quit only inside the desktop app", () => {
+    expect(mainEntries(true).map((e) => e.label)).toEqual(["Play", "Tutorial", "Join a server", "Settings", "Quit"]);
+    expect(mainEntries(false).map((e) => e.label)).toEqual(["Play", "Tutorial", "Join a server", "Settings"]);
+    expect(rowCount(initialState(), shellData(false))).toBe(4);
+    expect(rowCount(initialState(), data)).toBe(5);
     expect(sectionOf(initialState(), data)).toEqual({ mark: "00", title: "Main", trail: [] });
     expect(blurbOf(initialState(), data)).toBe(data.main[0]!.blurb);
   });
@@ -358,36 +364,40 @@ describe("the menu's navigation", () => {
     const down = run(s0, [nav("down")]);
     expect(focusOf(down.state)).toBe(1);
     expect(sounds(down.effects)).toEqual(["move"]);
-    expect(focusOf(run(s0, [nav("up")]).state)).toBe(3);
-    expect(focusOf(run(s0, [nav("down"), nav("down"), nav("down"), nav("down")]).state)).toBe(0);
+    expect(focusOf(run(s0, [nav("up")]).state)).toBe(4);
+    expect(focusOf(run(s0, [nav("down"), nav("down"), nav("down"), nav("down"), nav("down")]).state)).toBe(0);
     expect(run(s0, [nav("left"), nav("right"), nav("back")])).toEqual({ state: s0, effects: [] });
     expect(s0).toEqual(initialState());
   });
 
   test("Settings and Quit are effects for the shell to carry out", () => {
-    expect(run(initialState(), [nav("down"), nav("down"), nav("accept")]).effects.slice(2)).toEqual([{ type: "sound", sound: "confirm" }, { type: "settings" }]);
+    const settingsIdx = data.main.findIndex((e) => e.id === "settings");
+    expect(run(initialState(), [...Array.from({ length: settingsIdx }, () => nav("down")), nav("accept")]).effects.slice(settingsIdx)).toEqual([{ type: "sound", sound: "confirm" }, { type: "settings" }]);
     expect(run(initialState(), [nav("up"), nav("accept")]).effects.slice(1)).toEqual([{ type: "sound", sound: "confirm" }, { type: "quit" }]);
   });
 
   test("Replays is listed where the page keeps the player's replays — after the ways into a match, before Settings — and opening it is the shell's to carry out", () => {
-    expect(mainEntries(true, false, true).map((e) => e.label)).toEqual(["Play", "Join a server", "Replays", "Settings", "Quit"]);
-    expect(mainEntries(true, true, true).map((e) => e.label)).toEqual(["Play", "Join a server", "Host a game", "Replays", "Settings", "Quit"]);
-    expect(mainEntries(false, false, true).map((e) => e.id)).toEqual(["play", "join", "replays", "settings"]);
+    expect(mainEntries(true, false, true).map((e) => e.label)).toEqual(["Play", "Tutorial", "Join a server", "Replays", "Settings", "Quit"]);
+    expect(mainEntries(true, true, true).map((e) => e.label)).toEqual(["Play", "Tutorial", "Join a server", "Host a game", "Replays", "Settings", "Quit"]);
+    expect(mainEntries(false, false, true).map((e) => e.id)).toEqual(["play", "tutorial", "join", "replays", "settings"]);
     // (A page that keeps none has no such entry, and the list is what it was.)
     expect(mainEntries(true).some((e) => e.id === "replays")).toBe(false);
     const kept = shellData(true, undefined, undefined, false, true);
-    expect([kept.main.map((e) => e.id), kept.main[2]!.blurb]).toEqual([["play", "join", "replays", "settings", "quit"], "Watch a match again: every one you play is kept."]);
-    const opened = run(initialState(), [nav("down"), nav("down"), nav("accept")], kept);
-    expect([opened.effects.slice(2), opened.state.level]).toEqual([[{ type: "sound", sound: "confirm" }, { type: "replays" }], "main"]);
+    const replaysIdx = kept.main.findIndex((e) => e.id === "replays");
+    expect([kept.main.map((e) => e.id), kept.main[replaysIdx]!.blurb]).toEqual([["play", "tutorial", "join", "replays", "settings", "quit"], "Watch a match again: every one you play is kept."]);
+    const opened = run(initialState(), [...Array.from({ length: replaysIdx }, () => nav("down")), nav("accept")], kept);
+    expect([opened.effects.slice(replaysIdx), opened.state.level]).toEqual([[{ type: "sound", sound: "confirm" }, { type: "replays" }], "main"]);
   });
 
-  test("Play → the games → a game's setup with Start in focus → Start; back goes the way it came and keeps each level's focus", () => {
+  test("Play → the games (Modes tab) → a game's setup with Start in focus → Start; back goes the way it came and keeps each level's focus", () => {
     const games = run(initialState(), [nav("accept")]);
     expect(games.state.level).toBe("games");
+    expect(playTabOf(games.state)).toBe("mode");
     expect(sounds(games.effects)).toEqual(["confirm"]);
     expect(sectionOf(games.state, data)).toEqual({ mark: "01", title: "Play", trail: ["Main"] });
-    expect(rowCount(games.state, data)).toBe(data.games.length);
-    const at = data.games.findIndex((g) => g.id === "tdm");
+    const modeList = visibleGames(games.state, data);
+    expect(rowCount(games.state, data)).toBe(modeList.length);
+    const at = modeList.findIndex((g) => g.id === "tdm");
     const picked = run(games.state, [...Array.from({ length: at }, () => nav("down")), nav("accept")]);
     expect(picked.state.level).toBe("setup");
     expect(picked.state.setup).toEqual(defaultSetup(tdm()));
@@ -407,20 +417,19 @@ describe("the menu's navigation", () => {
     expect(run(home.state, [nav("back")]).effects).toEqual([]);
   });
 
-  test("the Tutorial is marked for a new player, and starts at once: it has nothing to set up", () => {
-    const at = data.games.findIndex((g) => g.id === "tutorial");
-    const game = data.games[at]!;
+  test("the Tutorial lives on the Main Menu and starts at once: it has nothing to set up", () => {
+    const game = data.tutorial!;
     expect([game.mark, game.direct, game.map, game.scriptedRoster]).toEqual(["Start here", true, "dust-yard", true]);
-    // (Only it: every other game opens its setup.)
-    expect(data.games.filter((g) => g.direct || g.mark).map((g) => g.id)).toEqual(["tutorial"]);
-    const games = run(initialState(), [nav("accept")]);
-    const started = run(games.state, [...Array.from({ length: at }, () => nav("down")), nav("accept")]);
-    expect(started.state.level).toBe("games");
+    expect(data.games.some((g) => g.id === "tutorial")).toBe(false);
+    const at = data.main.findIndex((e) => e.id === "tutorial");
+    const started = run(initialState(), [...Array.from({ length: at }, () => nav("down")), nav("accept")]);
+    expect(started.state.level).toBe("main");
     expect(started.effects.slice(-2)).toEqual([{ type: "sound", sound: "start" }, { type: "start", setup: defaultSetup(game), game }]);
   });
 
   test("in a setup, left and right step the row in focus; Enter steps it on; at an end there is a knock, not a change", () => {
-    const at = data.games.findIndex((g) => g.id === "tdm");
+    const modeList = visibleGames(initialState(), data);
+    const at = modeList.findIndex((g) => g.id === "tdm");
     const setup = run(initialState(), [nav("accept"), ...Array.from({ length: at }, () => nav("down")), nav("accept")]).state;
     const rows = rowsOf(setup, data);
     const row = (field: string): number => rows.findIndex((r) => r.field === field);
@@ -441,7 +450,7 @@ describe("the menu's navigation", () => {
     expect(again.state.setup?.weather).toBe("rain");
     expect(focusOf(again.state)).toBe(row("weather"));
     const other = run(rain.state, [nav("back"), nav("up"), nav("accept")]);
-    expect(other.state.setup).toEqual(defaultSetup(data.games[(at - 1 + data.games.length) % data.games.length]!));
+    expect(other.state.setup).toEqual(defaultSetup(modeList[(at - 1 + modeList.length) % modeList.length]!));
   });
 
   test("the pointer: a row under it takes the focus, a click acts on it, a click on a row's arrow steps it", () => {
@@ -452,7 +461,8 @@ describe("the menu's navigation", () => {
     expect(run(pointed.state, [{ type: "point", row: 1 }, { type: "point", row: 9 }, { type: "point", row: -1 }, { type: "press", row: 9 }]).effects).toEqual([]);
     const games = run(s0, [{ type: "press", row: 0 }]);
     expect(games.state.level).toBe("games");
-    const setup = run(games.state, [{ type: "press", row: data.games.findIndex((g) => g.id === "tdm") }]).state;
+    const modeList = visibleGames(games.state, data);
+    const setup = run(games.state, [{ type: "press", row: modeList.findIndex((g) => g.id === "tdm") }]).state;
     const map = rowsOf(setup, data).findIndex((r) => r.field === "map");
     const stepped = run(setup, [{ type: "step", row: map, dir: 1 }]);
     expect([focusOf(stepped.state), stepped.state.setup?.map, sounds(stepped.effects)]).toEqual([map, "dust-valley", ["adjust"]]);
@@ -498,30 +508,90 @@ describe("the feed's camera", () => {
   });
 });
 
-describe("the demo (core/demo-gate.ts)", () => {
-  test("it lists only the games marked for it, in the order they are marked with, each on its own map", () => {
-    const demo = menuGames(gameSources(), true);
-    expect(demo.map((g) => g.id)).toEqual(["tutorial", "sandbox", "tdm", "strike", "heist", "deadwatch", "wildcard"]);
-    expect(demo.map((g) => g.map)).toEqual(["dust-yard", DEFAULT_MAP_ID, "dust-yard", "dust-strike", "depot", "quarantine", "wildcard"]);
-    // Every mark is a place of its own: two games never share one.
-    const marks = Object.values(MODE_HUDS).flatMap((h) => (h.menu?.demo !== undefined ? [h.menu.demo] : []));
-    expect(new Set(marks).size).toBe(marks.length);
+describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", () => {
+  test("Main hides devOnly experimental modes (Base War, Shardfall) while keeping all Modes, polished Scenarios, and multiplayer", () => {
+    const main = menuGames(gameSources(), false);
+    const dev = menuGames(gameSources(), true);
+    expect(main.filter((g) => g.category === "mode").map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf"]);
+    expect(main.filter((g) => g.category === "scenario").map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "wildcard"]);
+    expect(dev.filter((g) => g.category === "scenario").map((g) => g.id)).toEqual(["heist", "beacon", "nightfall", "deadwatch", "wildcard", "shardfall", "basewar"]);
+    const play = mainPlay();
+    expect(play.modes.has("tdm")).toBe(true);
+    expect(play.modes.has("deadwatch")).toBe(true);
+    expect(play.modes.has("basewar")).toBe(false);
+    expect(play.modes.has("shardfall")).toBe(false);
+    expect(play.modes.has("shardfall-demo")).toBe(false);
+    expect(mainEntries(true, true, true).map((e) => e.id)).toEqual(["play", "tutorial", "join", "host", "replays", "settings", "quit"]);
   });
 
-  test("the whole game is untouched: every game in the registry's order", () => {
-    expect(menuGames(gameSources(), false).map((g) => g.id)).toEqual(menuGames(gameSources()).map((g) => g.id));
-    expect(menuGames(gameSources(), false).length).toBeGreaterThan(menuGames(gameSources(), true).length);
-  });
-
-  test("it is played alone: no Join a server, Host a game or Replays, wherever it runs", () => {
-    expect(mainEntries(true, true, true, true).map((e) => e.id)).toEqual(["play", "settings", "quit"]);
-    expect(mainEntries(false, false, false, true).map((e) => e.id)).toEqual(["play", "settings"]);
-    expect(mainEntries(true, true, true, false).map((e) => e.id)).toEqual(["play", "join", "host", "replays", "settings", "quit"]);
-  });
-
-  test("its version line says so", () => {
+  test("versionLine marks Dev builds and stays clean on Main releases", () => {
     const build = { version: "0.1.0", commit: "4a1f0aa", built: "2026-10-24T11:14:00Z" };
-    expect(versionLine(true, build, true)).toContain("· Demo ·");
-    expect(versionLine(true, build, false)).toContain("· Pre-alpha ·");
+    expect(versionLine(true, build, false)).toBe("Scrim 0.1.0 (4a1f0aa, 2026-10-24) · Desktop");
+    expect(versionLine(false, build, false)).toBe("Scrim 0.1.0 (4a1f0aa, 2026-10-24) · Web");
+    expect(versionLine(true, build, true)).toBe("Scrim 0.1.0 (4a1f0aa, 2026-10-24) · Dev · Desktop");
+  });
+
+  test("Play and Host switch between Modes, Scenarios, and Custom tabs with clicks, Left/Right, and Q/E", () => {
+    const data = shellData(true, undefined, undefined, true, false, ["my-mode.ts"], [{ file: "my-mode.ts", title: "My Mode", blurb: "Custom test script.", mode: "tdm", map: "old-town" }], true);
+    const games = reduce(initialState(), { type: "nav", action: "accept" }, data).state;
+    expect(playTabOf(games)).toBe("mode");
+    expect(visibleGames(games, data).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "ctf"]);
+    // Right / E switches to Scenarios, then Custom (which triggers refreshAddons).
+    const scen = reduce(games, { type: "nav", action: "right" }, data);
+    expect(playTabOf(scen.state)).toBe("scenario");
+    expect(visibleGames(scen.state, data).map((g) => g.id)).toContain("deadwatch");
+    const custom = reduce(scen.state, { type: "nav", action: "next" }, data);
+    expect(playTabOf(custom.state)).toBe("custom");
+    expect(custom.effects).toContainEqual({ type: "refreshAddons" });
+    expect(visibleGames(custom.state, data).map((g) => g.id)).toEqual(["custom:my-mode.ts", "custom:gun-game.ts", "custom:one-in-the-chamber.ts"]);
+    // Open addons folder effect.
+    const opened = reduce(custom.state, { type: "openAddons" }, data);
+    expect(opened.effects).toContainEqual({ type: "openAddons" });
+    // Host a game uses the same 3 tabs filtered to linkable games.
+    const hostIdx = data.main.findIndex((e) => e.id === "host");
+    let st = initialState();
+    for (let i = 0; i < hostIdx; i++) st = reduce(st, { type: "nav", action: "down" }, data).state;
+    const hosts = reduce(st, { type: "nav", action: "accept" }, data).state;
+    expect(hosts.level).toBe("hosts");
+    expect(hostTabOf(hosts)).toBe("mode");
+    const hostCustom = reduce(hosts, { type: "tab", tab: "custom" }, data);
+    expect(hostTabOf(hostCustom.state)).toBe("custom");
+    expect(hostCustom.effects).toContainEqual({ type: "refreshAddons" });
+    expect(visibleHosts(hostCustom.state, data).map((g) => g.id)).toContain("custom:gun-game.ts");
+  });
+
+  test("parseAddonMeta reads optional header tags and customGames wires starter & user scripts into Play and Host plans", () => {
+    const parsed = parseAddonMeta("zombie-tag.ts", [
+      "/**",
+      " * @title Zombie Tag",
+      " * @blurb Infected players spread the plague on every elimination.",
+      " * @mode tdm",
+      " * @map old-town",
+      " */",
+      "export default {};",
+    ].join("\n"));
+    expect(parsed).toEqual({
+      file: "zombie-tag.ts",
+      title: "Zombie Tag",
+      blurb: "Infected players spread the plague on every elimination.",
+      mode: "tdm",
+      map: "old-town",
+    });
+    const fallback = parseAddonMeta("low_gravity_arena.ts", "export default {};");
+    expect(fallback).toMatchObject({ file: "low_gravity_arena.ts", title: "Low Gravity Arena", mode: "dm" });
+    // User addon with same filename overrides the shipped starter example rather than duplicating it.
+    const list = customGames([{ file: "gun-game.ts", title: "My Gun Game", blurb: "Edited locally.", mode: "dm", map: "dust-yard" }]);
+    expect(list.map((g) => [g.id, g.title, g.mark])).toEqual([
+      ["custom:gun-game.ts", "My Gun Game", "Addon"],
+      ["custom:one-in-the-chamber.ts", "One in the Chamber", "Example"],
+    ]);
+    const gg = list[0]!;
+    expect(modeOf(gg)).toBe("dm");
+    const soloSetup = defaultSetup(gg);
+    expect(soloSetup).toMatchObject({ mode: "custom:gun-game.ts", map: "dust-yard", scripts: ["gun-game.ts"] });
+    const soloPlan = setupPlan(soloSetup, gg);
+    expect(soloPlan).toMatchObject({ mode: "dm", scripts: ["gun-game.ts"] });
+    const hosted = hostSetup(defaultHost(gg), "Player", gg);
+    expect(hosted.setup).toMatchObject({ mode: "dm", map: "dust-yard", scripts: ["gun-game.ts"] });
   });
 });

@@ -1,22 +1,31 @@
 /**
- * The games the main menu offers (shell.md SH.2: "Play → the games, from the
- * mode registry"): one entry per game mode that declares how the menu lists
- * it (client/looks/mode-huds.ts `ModeMenu`: its title, a one-line blurb, the
- * backdrop), in the registry's order — never a list kept here. What the entry
- * says beyond that is read off the mode itself: its teams (and their names),
- * what wins it, the map and the bots a match of it opens with, the hour when
- * it has one of its own.
+ * The games the main menu offers (Play & Host a game):
+ * - **Modes** (`"mode"`): core Scrim tactical shooter modes from `MODE_HUDS`
+ * - **Scenarios** (`"scenario"`): shipped first-party experiences (`Deadwatch`, `Wildcard`, `Heist`, `Nightfall`, `Beacon`,
+ *   plus experimental `Shardfall` and `Base War` in Dev builds: `core/dev-gate.ts`)
+ * - **Custom** (`"custom"`): community `.ts`/`.js` scripts from `%APPDATA%\Scrim\addons\` alongside shipped starter
+ *   examples (`Gun Game`, `One in the Chamber`: `custom-games/catalog.ts`)
  *
- * Pure: the registries are arguments (the game's by default), so tests hand
- * in their own. The demo (core/demo-gate.ts) lists only the games marked for
- * it, in the order they are marked with.
+ * Tutorial (`mainMenu: true`) is exposed via `tutorialGame()` directly on the Main Menu instead of inside Play's tabs.
  */
+import type { AddonMeta } from "../../client/addon-meta";
 import { MODE_HUDS, type ModeHud, type ModeVariant } from "../../client/looks/mode-huds";
-import { DEMO } from "../../core/demo-gate";
+import { DEV } from "../../core/dev-gate";
+import { STARTER_CUSTOM_GAMES } from "../../custom-games/catalog";
 import { DEFAULT_MAP_ID, MAPS } from "../../maps";
 import { TEAMS } from "../../sim/content";
 import type { MapDef } from "../../sim/map-types";
 import { modes, type GameModeDef } from "../../sim/teams/modes";
+import { TUTORIAL_MODE } from "../../sim/tutorial/types";
+
+/** The three Play / Host tabs. */
+export type GameCategory = "mode" | "scenario" | "custom";
+
+export const PLAY_TABS: readonly { readonly id: GameCategory; readonly label: string }[] = [
+  { id: "mode", label: "Modes" },
+  { id: "scenario", label: "Scenarios" },
+  { id: "custom", label: "Custom" },
+];
 
 /** A team in play in a game: its id (TEAMS) and the name the menu prints. */
 export interface GameTeam {
@@ -26,8 +35,14 @@ export interface GameTeam {
 
 /** A game in the menu's list. */
 export interface GameEntry {
-  /** Its mode (the sim's MODES id: what `?mode=` takes). */
+  /** Unique entry id in the menu: the sim mode id for modes/scenarios, or `"custom:<file>"` for custom script games. */
   readonly id: string;
+  /** Underlying sim mode id (when `id` is a custom game wrapper such as `"custom:gun-game.ts"`). */
+  readonly baseMode?: string;
+  /** Which Play / Host tab lists this entry. */
+  readonly category: GameCategory;
+  /** Script filename automatically hosted when this custom game starts (e.g. `"gun-game.ts"`). */
+  readonly script?: string;
   readonly title: string;
   readonly blurb: string;
   /** The view behind the menu while it is picked (a BACKDROPS id). */
@@ -48,12 +63,15 @@ export interface GameEntry {
   /** The forms its setup offers, the first its own; absent: it has one. */
   readonly variants?: readonly ModeVariant[];
   readonly scriptedRoster?: boolean;
-  // appended (the Tutorial: where a new player begins)
-  /** A short word beside its title ("Start here"); absent: none. */
+  // appended (badges & direct-start entries)
+  /** A short word beside its title ("Start here", "Example", "Addon"); absent: none. */
   readonly mark?: string;
   /** Picked, it starts at once with its default setup (no setup screen). */
   readonly direct?: boolean;
 }
+
+/** The sim mode id that runs for `game` (`baseMode` for custom script games, `id` for modes & scenarios). */
+export const modeOf = (game: Pick<GameEntry, "id" | "baseMode">): string => game.baseMode ?? game.id;
 
 /** What the list is read from. */
 export interface GameSources {
@@ -92,47 +110,122 @@ export function goalFacts(mode: Pick<GameModeDef, "options">): string[] {
 /** The bots per team a mode opens with, one count per team in play (none where its roster names none). */
 const rosterOf = (hud: ModeHud, teams: number): number[] => Array.from({ length: teams }, (_, t) => Math.max(0, Math.floor(hud.bots[t] ?? 0)));
 
-/** A mode's menu entries in the order the menu lists them: the registry's; in the demo, those marked for it, by their mark. */
-function listed(huds: Readonly<Record<string, ModeHud>>, demo: boolean): [string, ModeHud][] {
-  const all = Object.entries(huds);
-  if (!demo) return all;
-  return all.filter(([, hud]) => hud.menu?.demo !== undefined).sort(([, a], [, b]) => a.menu!.demo! - b.menu!.demo!);
+/** Build one `GameEntry` from a mode registry entry and its `ModeHud`. */
+function buildEntry(id: string, hud: ModeHud, mode: GameModeDef, src: GameSources): GameEntry {
+  const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
+  const map = hud.map ?? src.defaultMap;
+  const bots = rosterOf(hud, teams.length);
+  const facts = hud.menu!.facts ?? [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode)];
+  return {
+    id,
+    category: hud.menu!.category ?? "mode",
+    title: hud.menu!.title,
+    blurb: hud.menu!.blurb,
+    backdrop: hud.menu!.backdrop,
+    facts: [...facts, src.maps.find((m) => m.id === map)?.name ?? map],
+    teams,
+    map,
+    bots,
+    ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
+    link: mode.link === true,
+    ...(mode.scriptedRoster ? { scriptedRoster: true } : {}),
+    ...(hud.menu!.mark ? { mark: hud.menu!.mark } : {}),
+    ...(hud.menu!.direct ? { direct: true } : {}),
+    ...(hud.menu!.variants ? { variants: hud.menu!.variants.filter((f) => f.mode === undefined || src.modes[f.mode] !== undefined) } : {}),
+  };
 }
 
-/** The games the menu lists: every mode with a menu entry that the sim knows, in the registry's order (`demo`: see `listed`). */
-export function menuGames(src: GameSources = gameSources(), demo = DEMO): GameEntry[] {
+/** Build one `"custom"` tab `GameEntry` backed by a script file and a base sim mode. */
+function buildCustomEntry(file: string, title: string, blurb: string, rawMode: string, rawMap: string | undefined, mark: string, src: GameSources): GameEntry | null {
+  const modeId = src.modes[rawMode] ? rawMode : src.modes.dm ? "dm" : Object.keys(src.modes)[0];
+  if (!modeId) return null;
+  const mode = src.modes[modeId]!;
+  const hud = src.huds[modeId] ?? Object.values(src.huds)[0];
+  if (!hud) return null;
+  const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
+  const map = rawMap && src.maps.some((m) => m.id === rawMap) ? rawMap : hud.map ?? src.defaultMap;
+  const bots = rosterOf(hud, teams.length);
+  const mapName = src.maps.find((m) => m.id === map)?.name ?? map;
+  const modeLabel = hud.menu?.title ?? modeId;
+  return {
+    id: `custom:${file}`,
+    baseMode: modeId,
+    category: "custom",
+    script: file,
+    title,
+    blurb,
+    backdrop: hud.menu?.backdrop ?? "yard-square",
+    facts: [modeLabel, file, mapName],
+    teams,
+    map,
+    bots,
+    ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
+    link: mode.link === true,
+    mark,
+  };
+}
+
+/** The Tutorial entry (shown directly on the Main Menu rather than inside Play's mode/scenario tabs). */
+export function tutorialGame(src: GameSources = gameSources()): GameEntry | undefined {
+  const hud = src.huds[TUTORIAL_MODE];
+  const mode = src.modes[TUTORIAL_MODE];
+  if (!hud?.menu || !mode) return undefined;
+  return buildEntry(TUTORIAL_MODE, hud, mode, src);
+}
+
+/** Community addons (`%APPDATA%\Scrim\addons\`) plus shipped starter examples for the Custom tab. */
+export function customGames(addons: readonly AddonMeta[] = [], src: GameSources = gameSources()): GameEntry[] {
   const out: GameEntry[] = [];
-  for (const [id, hud] of listed(src.huds, demo)) {
-    const mode = src.modes[id];
-    if (!mode || !hud.menu) continue;
-    const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
-    const map = hud.map ?? src.defaultMap;
-    const bots = rosterOf(hud, teams.length);
-    // Its facts: its own where it says them (a game that is not sides playing to a score), else read off the mode — and the map.
-    const facts = hud.menu.facts ?? [teams.length === 1 ? teams[0]!.name : plural(teams.length, "team"), ...goalFacts(mode)];
-    out.push({
-      id,
-      title: hud.menu.title,
-      blurb: hud.menu.blurb,
-      backdrop: hud.menu.backdrop,
-      facts: [...facts, src.maps.find((m) => m.id === map)?.name ?? map],
-      teams,
-      map,
-      bots,
-      ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
-      link: mode.link === true,
-      ...(mode.scriptedRoster ? { scriptedRoster: true } : {}),
-      ...(hud.menu.mark ? { mark: hud.menu.mark } : {}),
-      ...(hud.menu.direct ? { direct: true } : {}),
-      // (A form that names a mode the sim does not know is not offered.)
-      ...(hud.menu.variants ? { variants: hud.menu.variants.filter((f) => f.mode === undefined || src.modes[f.mode] !== undefined) } : {}),
-    });
+  const seen = new Set<string>();
+  for (const a of addons) {
+    if (seen.has(a.file)) continue;
+    seen.add(a.file);
+    const entry = buildCustomEntry(a.file, a.title, a.blurb, a.mode, a.map, "Addon", src);
+    if (entry) out.push(entry);
+  }
+  for (const s of STARTER_CUSTOM_GAMES) {
+    if (seen.has(s.file)) continue;
+    seen.add(s.file);
+    const entry = buildCustomEntry(s.file, s.title, s.blurb, s.mode, s.map, "Example", src);
+    if (entry) out.push(entry);
   }
   return out;
 }
 
-/** What the demo lets a page start besides the menu (the sandbox panel's Mode and Map groups): its games' modes, and the maps they open on. */
-export function demoPlay(src: GameSources = gameSources()): { readonly modes: ReadonlySet<string>; readonly maps: ReadonlySet<string> } {
-  const games = menuGames(src, true);
-  return { modes: new Set(games.map((g) => g.id)), maps: new Set(games.map((g) => g.map)) };
+/**
+ * The Modes & Scenarios the Play menu lists (excluding Tutorial, which lives on the Main Menu, and excluding `devOnly`
+ * experimental games in Main releases). Pass `addons` to include the Custom tab entries too.
+ */
+export function menuGames(src: GameSources = gameSources(), dev = DEV, addons?: readonly AddonMeta[]): GameEntry[] {
+  const out: GameEntry[] = [];
+  for (const [id, hud] of Object.entries(src.huds)) {
+    const mode = src.modes[id];
+    if (!mode || !hud.menu) continue;
+    if (hud.menu.mainMenu) continue;
+    if (hud.menu.devOnly && !dev) continue;
+    out.push(buildEntry(id, hud, mode, src));
+  }
+  if (addons !== undefined) out.push(...customGames(addons, src));
+  return out;
+}
+
+/** What Main public releases allow in the sandbox panel's Mode and Map pickers (everything except `devOnly` experimental modes). */
+export function mainPlay(src: GameSources = gameSources()): { readonly modes: ReadonlySet<string>; readonly maps: ReadonlySet<string> } {
+  const allowedModes = new Set<string>();
+  const allowedMaps = new Set<string>();
+  for (const [id, hud] of Object.entries(src.huds)) {
+    if (!src.modes[id]) continue;
+    if (hud.menu?.devOnly) continue;
+    // Also exclude variant-only modes owned by a devOnly parent (e.g. shardfall-demo).
+    const devParent = Object.values(src.huds).some((parent) => parent.menu?.devOnly && parent.menu.variants?.some((v) => v.mode === id));
+    if (devParent) continue;
+    allowedModes.add(id);
+    if (hud.map) allowedMaps.add(hud.map);
+    else allowedMaps.add(src.defaultMap);
+  }
+  // Include any map that suits at least one Main mode.
+  for (const m of src.maps) {
+    if (!m.modes || m.modes.some((id) => allowedModes.has(id))) allowedMaps.add(m.id);
+  }
+  return { modes: allowedModes, maps: allowedMaps };
 }

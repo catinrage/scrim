@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameS
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileHttp } from "./script-http";
 import { sqliteDatabases } from "./sqlite";
+import { starterCustomScript } from "../src/custom-games/catalog";
 import { ScriptHost, scriptIdOf, type ScriptSource } from "../src/script/host/host";
 import type { SavedStores, ScriptReport } from "../src/script/host/options";
 import type { Json } from "../src/sim/scripts/types";
@@ -130,7 +131,8 @@ export async function hostScripts(names: readonly string[], log: (line: string) 
   const sources: ScriptSource[] = [...builtins];
   for (const name of names) {
     try {
-      const s = readScript(scriptPath(root, name, { allowOutside: true }));
+      const p = scriptPath(root, name, { allowOutside: true });
+      const s = !existsSync(p) && basename(name) === name ? (starterCustomScript(name) ?? readScript(p)) : readScript(p);
       if (sources.some((o) => o.id === s.id)) log(`script ${name}: another script is called ${s.id} — left out`);
       else sources.push(s);
     } catch (e) {

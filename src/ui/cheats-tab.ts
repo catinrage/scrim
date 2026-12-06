@@ -1,11 +1,10 @@
 /**
  * The sandbox panel's way in, as the HUD shows it: its key on the reminder ("F1 sandbox"), only where the panel is the
  * player's to open — not for a guest of a server, a viewer, or a mode without the sandbox's tools (Strike's match:
- * docs/plan D22) — and in the demo (core/demo-gate.ts) a handle on the right edge, where the panel's drawer comes out,
+ * docs/plan D22) — and optionally a handle on the right edge, where the panel's drawer comes out,
  * that says what it is and which key opens it ("F1 Cheats") and opens it when clicked. The handle shows while nothing
  * is up over the match; its key cap follows the bindings as every cap of the HUD does (ui/key-labels.ts).
  */
-import { DEMO } from "../core/demo-gate";
 import { el } from "./dom";
 import type { HudView } from "./hud-view";
 import type { Layer } from "./layers";
@@ -17,8 +16,8 @@ export class PanelHandle {
   private tools = true;
   private clear = true;
 
-  constructor(parent: HTMLElement, private readonly hud: HudView, open: () => void, demo = DEMO) {
-    this.root = demo ? el("button", "kit cheats-tab") : null;
+  constructor(parent: HTMLElement, private readonly hud: HudView, open: () => void, show = false) {
+    this.root = show ? el("button", "kit cheats-tab") : null;
     if (!this.root) return;
     this.root.type = "button";
     this.root.tabIndex = -1;

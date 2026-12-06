@@ -30,15 +30,17 @@ describe("a build's number", () => {
 
   test("nothing is written in here, nor on the dev server: the menu's version line says dev, and names the content instead", () => {
     expect(BUILD).toBeNull();
-    expect(versionLine(false)).toMatch(/^Scrim dev · Pre-alpha · Content [0-9A-F]{8} · Web$/);
+    expect(versionLine(false)).toMatch(/^Scrim dev · Dev · Content [0-9A-F]{8} · Web$/);
   });
 
-  test("a build's version line is its number, the stage and where it runs — short enough for one line beside the widest key hints", () => {
-    expect(versionLine(true, SAMPLE)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Pre-alpha · Desktop");
-    expect(versionLine(false, SAMPLE)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Pre-alpha · Web");
+  test("a build's version line is its number, Dev tag on dev builds, and where it runs — short enough for one line beside the widest key hints", () => {
+    expect(versionLine(true, SAMPLE, false)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Desktop");
+    expect(versionLine(false, SAMPLE, false)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Web");
+    expect(versionLine(true, SAMPLE, true)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Dev · Desktop");
+    expect(versionLine(false, SAMPLE, true)).toBe("Scrim 0.1.0 (2bbbe544, 2026-10-02) · Dev · Web");
     // The menu's foot holds 58 characters of it beside the setup level's four hints (measured at 1280 px: 523 px of
     // 9 px letters); a longer line wraps there. The longest: the desktop app's, built from a tree with changes.
-    for (const line of [versionLine(true, { ...SAMPLE, commit: "2bbbe544+" }), versionLine(true)]) expect({ line, fits: line.length <= 58 }).toEqual({ line, fits: true });
+    for (const line of [versionLine(true, { ...SAMPLE, commit: "2bbbe544+" }, true), versionLine(true, { ...SAMPLE, commit: "2bbbe544+" }, false), versionLine(true)]) expect({ line, fits: line.length <= 58 }).toEqual({ line, fits: true });
   });
 });
 

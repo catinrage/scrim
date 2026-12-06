@@ -18,7 +18,7 @@
 import { HOST_LIMITS, HOST_PORT, type HostSetup } from "../../client/desktop-api";
 import { clockText, dayPart } from "../format";
 import { flagOf, ruleById } from "../../sim/match-rules";
-import type { GameEntry } from "./games";
+import { modeOf, type GameEntry } from "./games";
 import { changedOf, ruleRows } from "./rules";
 import { adjustSetup, baselineOf, defaultSetup, mapsOf, scriptsRows, setupChoices, totalRoom, variantOf, type MatchSetup, type SetupBaseline, type SetupChoices, type SetupField } from "./setup";
 
@@ -75,7 +75,7 @@ const nameOf = (list: readonly { readonly id: string; readonly name: string }[],
 export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoices = setupChoices()): HostRow[] {
   const { setup } = draft;
   const c = hostChoices(choices);
-  const maps = mapsOf(c, game.id);
+  const maps = mapsOf(c, modeOf(game));
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
   const single = game.teams.length === 1;
   const forms = game.variants ?? [];
@@ -90,13 +90,13 @@ export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoice
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
     { field: "players", label: "Players", note: "at most", value: String(draft.players), less: draft.players > 1, more: draft.players < HOST_LIMITS.players },
-    ...scriptsRows(setup, c),
+    ...(game.script ? [] : scriptsRows(setup, c)),
     ...ruleRows(setup, game, true),
   ];
 }
 
 /** `draft` with row `field` stepped by `dir`; the same object when the step changes nothing. `game`: the game being hosted — its forms are what the "Match" row steps through. */
-export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants">): HostDraft {
+export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants" | "baseMode">): HostDraft {
   if (field === "players") {
     const players = Math.min(HOST_LIMITS.players, Math.max(1, draft.players + dir));
     return players === draft.players ? draft : { ...draft, players, error: "" };
@@ -127,7 +127,7 @@ export const hostName = (player: string): string => {
  * from the game's own (its form's) go as the server's flags' names, those its mode offers alone (competitive Strike's
  * limits: sim/match-rules/).
  */
-export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
+export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants" | "baseMode">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
   const port = /^\d{1,5}$/.test(draft.port) ? Number(draft.port) : Number.NaN;
   if (!(port >= HOST_LIMITS.portMin && port <= HOST_LIMITS.portMax)) return { error: PORT_ERROR };
   const { setup } = draft;
@@ -136,7 +136,7 @@ export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntr
   const rules = Object.entries(changedOf(setup, game ?? {})).map(([id, v]) => [flagOf(ruleById(id)!), v] as const);
   return {
     setup: {
-      mode: form?.mode ?? setup.mode,
+      mode: form?.mode ?? game?.baseMode ?? setup.mode,
       map: setup.map,
       bots: [...setup.bots],
       difficulty: setup.difficulty,

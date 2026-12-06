@@ -25,7 +25,7 @@ import { BOT_DIFFICULTIES } from "../../sim/content";
 import { TEST_PREFIX } from "../../sim/registry";
 import { clockText, dayPart } from "../format";
 import { WEATHER_NAME } from "../weather-format";
-import type { GameEntry } from "./games";
+import { modeOf, type GameEntry } from "./games";
 import { MENU_OPTION } from "./gate";
 import { adjustRule, changedOf, ruleRows, RULES_FIELD, type RuleField } from "./rules";
 import { fieldSetting } from "../../client/config";
@@ -154,7 +154,16 @@ export const ownHour = (game: Pick<GameEntry, "hour">, base: SetupBaseline): num
  */
 export function defaultSetup(game: GameEntry, base: SetupBaseline = baselineOf()): MatchSetup {
   const first = game.variants?.[0];
-  return { mode: game.id, map: game.map, bots: [...game.bots], difficulty: base.difficulty, hour: ownHour(game, base), weather: base.weather, ...(first ? { variant: first.id } : {}) };
+  return {
+    mode: game.id,
+    map: game.map,
+    bots: [...game.bots],
+    difficulty: base.difficulty,
+    hour: ownHour(game, base),
+    weather: base.weather,
+    ...(first ? { variant: first.id } : {}),
+    ...(game.script ? { scripts: [game.script] } : {}),
+  };
 }
 
 /** The form `setup` is played in: the one it names among the game's, else the game's first (none: a game of one form). */
@@ -174,7 +183,7 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
   const teams = game.teams;
   const difficulty = c.difficulties.findIndex((d) => d.id === setup.difficulty);
   // The maps this game is played on: one alone has nothing to step to.
-  const maps = mapsOf(c, game.id);
+  const maps = mapsOf(c, modeOf(game));
   // The game's forms, where it has several (a match, a short one, practice): the first row.
   const forms = game.variants ?? [];
   const form: SetupRow[] = forms.length > 1 ? [{ field: "variant", label: "Match", note: "", value: variantOf(setup, game)?.name ?? "", less: true, more: true }] : [];
@@ -190,7 +199,7 @@ export function setupRows(setup: MatchSetup, game: GameEntry, c: SetupChoices = 
     { field: "difficulty", label: "Difficulty", note: "", value: nameOf(c.difficulties, setup.difficulty), less: difficulty > 0, more: difficulty >= 0 && difficulty < c.difficulties.length - 1 },
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
-    ...scriptsRows(setup, c),
+    ...(game.script ? [] : scriptsRows(setup, c)),
     ...ruleRows(setup, game, false, base),
   ];
 }
@@ -237,7 +246,7 @@ function stepIn<T extends string>(list: readonly Named<T>[], id: string, dir: 1 
  * `setup` with row `field` stepped by `dir` (back or on). The same object when the step changes nothing (a count at its
  * end). `game`: the game being set up — its forms are what the `variant` row steps through (without it, that row stays).
  */
-export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants">, base?: SetupBaseline): MatchSetup {
+export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c: SetupChoices = setupChoices(), game?: Pick<GameEntry, "variants" | "baseMode">, base?: SetupBaseline): MatchSetup {
   if (field === RULES_FIELD || field.startsWith("rule:")) return adjustRule(setup, field, dir, game ?? {}, base);
   if (field === "scripts") return stepScripts(setup, dir, c);
   if (field === "variant") {
@@ -248,7 +257,7 @@ export function adjustSetup(setup: MatchSetup, field: SetupField, dir: 1 | -1, c
   }
   if (field === "map") {
     // Round the maps the setup's game is played on.
-    const map = stepIn(mapsOf(c, setup.mode), setup.map, dir, true);
+    const map = stepIn(mapsOf(c, game?.baseMode ?? setup.mode), setup.map, dir, true);
     return map === null || map === setup.map ? setup : { ...setup, map };
   }
   if (field === "difficulty") {
@@ -289,10 +298,10 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   for (const key of SETUP_OPTIONS) q.delete(key);
   // The form it is played in: another mode of the registry in the game's place, or the game's own with other knobs.
   const form = variantOf(setup, game);
-  q.set("mode", form?.mode ?? setup.mode);
+  q.set("mode", form?.mode ?? modeOf(game));
   if (form?.options?.scoreLimit !== undefined) q.set("limit", String(form.options.scoreLimit));
   if (form?.options?.timeLimit !== undefined) q.set("minutes", String(form.options.timeLimit / 60));
-  if (setup.map !== game.map) q.set("map", setup.map);
+  if (setup.map !== game.map || game.baseMode !== undefined) q.set("map", setup.map);
   if (!sameRoster(setup.bots, game.bots)) q.set("bots", setup.bots.join("v"));
   if (setup.difficulty !== base.difficulty) q.set("difficulty", setup.difficulty);
   if (setup.hour !== ownHour(game, base)) q.set("time", String(setup.hour));
@@ -335,9 +344,9 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
   return {
     ...page,
     ...(Object.keys(ruled.rules).length > 0 ? { rules: { ...page.rules, ...ruled.rules } } : {}),
-    mode: form?.mode ?? setup.mode,
+    mode: form?.mode ?? modeOf(game),
     ...(form?.options ? { modeOptions: { ...form.options } } : {}),
-    ...(setup.map !== game.map ? { map: mapById(setup.map) } : {}),
+    ...(setup.map !== game.map || game.baseMode !== undefined ? { map: mapById(setup.map) } : {}),
     ...(!sameRoster(setup.bots, game.bots) ? { bots: capRoster(setup.bots) } : {}),
     ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts] } : {}),
     settings,

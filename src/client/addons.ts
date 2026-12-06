@@ -8,28 +8,57 @@
  * down meanwhile), else by a `script` action, which its tape records. Their saved stores are the page's storage's.
  * What a script says and what goes wrong with one go to the page's console (its log); the match goes on.
  */
-import { customGameScripts } from "../custom-games/catalog";
+import { customGameScripts, starterCustomScript } from "../custom-games/catalog";
 import type { MatchServer } from "../server/match-server";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
 import type { Json } from "../sim/scripts/types";
+import { parseAddonMeta, type AddonMeta } from "./addon-meta";
 import { GAME_LOG } from "./console/log";
 import { isAddonName } from "./desktop-api";
 import { desktopBridge, type DesktopBridge } from "./desktop-bridge";
 
 /** The addons the folder had when it was last read. */
 let known: readonly string[] = [];
+/** Parsed metadata of each local addon file (title, blurb, preferred mode/map). */
+let metas: readonly AddonMeta[] = [];
 
 /** The addons' names, as last read (`refreshAddons`). */
 export const addonNames = (): readonly string[] => known;
 
-/** Read the folder's list again (the page's boot does; nothing without the bridge's folder). */
+/** Parsed metadata for every addon file found in `%APPDATA%\Scrim\addons\`. */
+export const addonMetas = (): readonly AddonMeta[] => metas;
+
+/** Whether the host desktop app exposes the `addons/` folder to open in the file manager. */
+export const canOpenAddonsFolder = (bridge: DesktopBridge | null = desktopBridge()): boolean => typeof bridge?.addons?.reveal === "function";
+
+/** Open the profile's `addons/` folder in the OS file manager (desktop app only). */
+export async function openAddonsFolder(bridge: DesktopBridge | null = desktopBridge()): Promise<boolean> {
+  try {
+    return bridge?.addons?.reveal ? (await bridge.addons.reveal()) === true : false;
+  } catch {
+    return false;
+  }
+}
+
+/** Read the folder's list and script headers again (the page's boot and Custom tab do; nothing without the bridge's folder). */
 export async function refreshAddons(bridge: DesktopBridge | null = desktopBridge()): Promise<readonly string[]> {
   try {
     const list = bridge?.addons ? await bridge.addons.list() : [];
     known = (Array.isArray(list) ? list : []).filter(isAddonName).slice(0, 64);
+    if (bridge?.addons && known.length > 0) {
+      const parsed: AddonMeta[] = [];
+      for (const name of known) {
+        const code = await bridge.addons.read(name).catch(() => null);
+        parsed.push(parseAddonMeta(name, code ?? ""));
+      }
+      metas = parsed;
+    } else {
+      metas = [];
+    }
   } catch {
     known = [];
+    metas = [];
   }
   return known;
 }
@@ -83,21 +112,30 @@ export function closeAddons(server: object): void {
   host.close();
 }
 
-/** The sources of `names`, read from the folder (one that cannot be read is said, and left out). */
-async function sourcesOf(bridge: DesktopBridge, names: readonly string[], idOf: (file: string) => string): Promise<ScriptSource[]> {
+/** The sources of `names`, read from the folder first and falling back to shipped starter custom games. */
+async function sourcesOf(bridge: DesktopBridge | null, names: readonly string[], idOf: (file: string) => string): Promise<ScriptSource[]> {
   const out: ScriptSource[] = [];
   for (const name of names) {
-    const code = isAddonName(name) ? await bridge.addons!.read(name) : null;
-    if (code === null) GAME_LOG.warn(`script ${name} could not be read from the addons folder: it is left out`, "Script");
-    else if (!out.some((s) => s.id === idOf(name))) out.push({ id: idOf(name), file: name, code });
+    const code = bridge?.addons && isAddonName(name) ? await bridge.addons.read(name) : null;
+    if (code !== null) {
+      if (!out.some((s) => s.id === idOf(name))) out.push({ id: idOf(name), file: name, code });
+      continue;
+    }
+    const starter = starterCustomScript(name);
+    if (starter) {
+      if (!out.some((s) => s.id === starter.id)) out.push(starter);
+      continue;
+    }
+    GAME_LOG.warn(`script ${name} could not be read from the addons folder: it is left out`, "Script");
   }
   return out;
 }
 
-/** Host the mode's bundled game and selected folder addons on the page's own authoritative server. */
+/** Host the mode's bundled game and selected folder/starter scripts on the page's own authoritative server. */
 export function hostAddons(server: MatchServer, names: readonly string[], bridge: DesktopBridge | null = desktopBridge()): void {
   const builtins = customGameScripts(server.sim.state.mode.id);
-  if (builtins.length === 0 && (!bridge?.addons || names.length === 0)) return;
+  const hasRequested = names.length > 0 && (Boolean(bridge?.addons) || names.some((n) => starterCustomScript(n) !== null));
+  if (builtins.length === 0 && !hasRequested) return;
   const key = [server.sim.state.mode.id, ...names].join("\n");
   const turn = ++nextTurn;
   pending = { server, turn };
@@ -105,7 +143,7 @@ export function hostAddons(server: MatchServer, names: readonly string[], bridge
   void (async () => {
     const { ScriptHost, scriptIdOf } = await import("../script/host/host");
     if (!current()) return;
-    const extra = bridge?.addons ? await sourcesOf(bridge, names, scriptIdOf) : [];
+    const extra = await sourcesOf(bridge, names, scriptIdOf);
     if (!current()) return;
     page?.host.close();
     const host = new ScriptHost([...builtins, ...extra.filter((s) => !builtins.some((b) => b.id === s.id))], {

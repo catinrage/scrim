@@ -21,7 +21,6 @@
  * The page's console (ui/console) is this plus a view and the devices; a
  * test drives it as it is.
  */
-import { DEMO } from "../../core/demo-gate";
 import { settingById } from "../config";
 import { aliasedSetting } from "../config/defs-rules";
 import { commandCandidates, kindOf, variableCandidates, type ArgScope } from "./args";
@@ -131,7 +130,7 @@ export class ConsoleCore {
       if (command) return this.command(c, scope, command, rest);
       // (A rule answers to CS's own name too: mp_forcecamera is mp.spectate.)
       const variable = first.quoted ? undefined : (settingById(name) ?? aliasedSetting(name));
-      if (!variable) return c.fail(!first.quoted && !DEMO && lookup(name) ? noServer(name) : this.unknown(first.text, scope));
+      if (!variable) return c.fail(!first.quoted && lookup(name) ? noServer(name) : this.unknown(first.text, scope));
       if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);
       else setVariable(c, variable, rest.map((w) => w.text).join(" "));

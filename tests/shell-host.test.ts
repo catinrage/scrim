@@ -29,15 +29,15 @@ function run(state: ShellState, actions: readonly ShellAction[], d: ShellData = 
   return { state, effects };
 }
 /** The menu on the list of games that can be hosted, and on the setup of Team Deathmatch to host. */
-const atHosts = (): ShellState => run(initialState(), [nav("down"), nav("down"), nav("accept")]).state;
+const atHosts = (): ShellState => run(initialState(), [{ type: "press", row: data.main.findIndex((e) => e.id === "host") }]).state;
 const atHost = (): ShellState => run(atHosts(), [nav("down"), nav("accept")]).state;
 const TDM = menuGames().find((g) => g.id === "tdm")!;
 
 describe("Host a game, in the menu", () => {
   test("it is offered only where the page can host: inside the desktop app, beside Join a server", () => {
-    expect(data.main.map((e) => e.id)).toEqual(["play", "join", "host", "settings", "quit"]);
-    expect(mainEntries(true).map((e) => e.id)).toEqual(["play", "join", "settings", "quit"]);
-    expect(shellData(false).main.map((e) => e.id)).toEqual(["play", "join", "settings"]);
+    expect(data.main.map((e) => e.id)).toEqual(["play", "tutorial", "join", "host", "settings", "quit"]);
+    expect(mainEntries(true).map((e) => e.id)).toEqual(["play", "tutorial", "join", "settings", "quit"]);
+    expect(shellData(false).main.map((e) => e.id)).toEqual(["play", "tutorial", "join", "settings"]);
     // A browser's page says how a server is started by hand instead; a page that can host needs no telling.
     expect([joinHelp(shellData(false)), joinHelp(data)]).toEqual([JOIN_HOST_HELP, ""]);
     expect(JOIN_HOST_HELP).toContain("scrim-server");
@@ -47,7 +47,8 @@ describe("Host a game, in the menu", () => {
     expect(hostGames(menuGames()).map((g) => g.id)).toEqual(["sandbox", "tdm", "dm", "elimination", "strike", "beacon", "nightfall", "ctf", "deadwatch", "wildcard", "shardfall"]);
     expect(menuGames().find((g) => g.id === "heist")!.link).toBe(false);
     const s = atHosts();
-    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 11, { mark: "03", title: "Host a game", trail: ["Main"] }]);
+    // Modes tab is open first (6 core modes); Scenarios & Custom tabs hold the rest.
+    expect([s.level, rowCount(s, data), sectionOf(s, data)]).toEqual(["hosts", 6, { mark: "04", title: "Host a game", trail: ["Main"] }]);
   });
 
   test("Strike: its forms first — the match, the short one, practice —, then Dust Strike and five seats a side; each form hosted as itself", () => {
@@ -77,7 +78,7 @@ describe("Host a game, in the menu", () => {
 
   test("a game picked: Play's own rows as seats, the most players, the port's line — and Host in focus", () => {
     const s = atHost();
-    expect([s.level, hostGameOf(s, data)?.id, sectionOf(s, data)]).toEqual(["host", "tdm", { mark: "03", title: "Host · Team Deathmatch", trail: ["Main", "Host a game"] }]);
+    expect([s.level, hostGameOf(s, data)?.id, sectionOf(s, data)]).toEqual(["host", "tdm", { mark: "04", title: "Host · Team Deathmatch", trail: ["Main", "Host a game"] }]);
     // (Play opens it with two bots on the player's side: hosted, that side has three seats — the host's own among them.)
     expect([TDM.bots, hostSeats(TDM), s.host]).toEqual([[2, 3], [3, 3], { ...defaultHost(TDM, data.baseline) }]);
     expect(s.host).toMatchObject({ players: HOST_PLAYERS, port: String(HOST_PORT), error: "" });

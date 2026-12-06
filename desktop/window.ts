@@ -9,6 +9,7 @@
  * server (lane.ts) — which goes to the server the page's own WebSocket went to: the window watches its requests for
  * that, so the page never says.
  */
+import { mkdirSync } from "node:fs";
 import { app, dialog, screen, shell, type BaseWindow, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
@@ -279,7 +280,19 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
     ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
     ...(o.replays ? { replays: replayKeeper(win, o.replays, o) } : {}),
     ...(relay ? { lane: relay } : {}),
-    ...(o.addons ? { addons: o.addons } : {}),
+    ...(o.addons
+      ? {
+          addons: {
+            list: () => o.addons!.list(),
+            read: (name: string) => o.addons!.read(name),
+            async reveal() {
+              if (o.testRun !== false) return false;
+              mkdirSync(o.addons!.folder, { recursive: true });
+              return (await shell.openPath(o.addons!.folder)) === "";
+            },
+          },
+        }
+      : {}),
   });
   win.window.on("close", release);
   if (host) {

@@ -78,6 +78,7 @@ const bridge: DesktopBridge = {
   addons: {
     list: () => ipcRenderer.invoke(CHANNEL.addons) as Promise<readonly string[]>,
     read: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonRead, name) as Promise<string | null>) : Promise.resolve(null)),
+    reveal: () => ipcRenderer.invoke(CHANNEL.addonReveal) as Promise<boolean>,
   },
 };
 

@@ -1,4 +1,9 @@
 /**
+ * @title Gun Game
+ * @blurb Climb through every weapon — one kill per tier, finish with the knife.
+ * @mode dm
+ * @map dust-yard
+ *
  * Gun game: every kill moves you up a ladder of weapons; the first to make a kill with the last one wins the match.
  * A knife kill takes a level off its victim. Nothing else is picked up or dropped: you fight with what the ladder gives.
  *

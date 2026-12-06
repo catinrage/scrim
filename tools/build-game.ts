@@ -15,7 +15,7 @@ import { rm } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { CONTENT_SECURITY_POLICY } from "../src/client/page-policy";
 import type { BuildInfo } from "../src/core/build-info";
-import { BUILD_FILE, buildDefine, demoDefine, harnessDefine, readBuildInfo, ROOT } from "./build-info";
+import { BUILD_FILE, buildDefine, devDefine, harnessDefine, readBuildInfo, ROOT } from "./build-info";
 import { glslStrip } from "./glsl-strip";
 import { NOTICES_FILE, shippedNotices } from "./notices";
 import { filesUnder, GAME_FILES, refuseStrangers } from "./shipped";
@@ -64,8 +64,8 @@ export interface GameBuildOptions {
    * `window.__scrim`, which the checks drive the page by (src/core/debug-gate.ts). Default: a release, with none.
    */
   readonly checks?: boolean;
-  /** The demo (`bun run build:demo`: src/core/demo-gate.ts): the games marked for it and no more. Default: the whole game. */
-  readonly demo?: boolean;
+  /** Dev build (`bun run build:dev`: src/core/dev-gate.ts): enables experimental modes alongside Main. Default: Main release (`false`). */
+  readonly dev?: boolean;
 }
 
 /** Build the page into `outDir` (emptied first), as build `info` (default: the tree's, now). */
@@ -73,7 +73,7 @@ export async function buildGame(outDir: string, info?: BuildInfo, o: GameBuildOp
   const out = resolve(outDir);
   const build = info ?? (await readBuildInfo());
   await rm(out, { recursive: true, force: true });
-  const define = { ...buildDefine(build), ...harnessDefine(o.checks === true), ...demoDefine(o.demo === true) };
+  const define = { ...buildDefine(build), ...harnessDefine(o.checks === true), ...devDefine(o.dev === true || o.checks === true) };
   const result = await Bun.build({ entrypoints: [`${ROOT}/src/index.html`], outdir: out, ...productionBundle(), define });
   if (!result.success) throw new AggregateError(result.logs, "the game's bundle failed");
   const page = withPolicy(withoutComments(await Bun.file(`${out}/${PAGE_FILE}`).text()));

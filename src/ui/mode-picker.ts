@@ -8,17 +8,17 @@
  * reload, nothing rebuilt); a page without one reopens at the address that
  * names it (`modeUrl`, `mapUrl`), as before — on the same map and with the
  * same options but the roster's (`bots`, `teams`, `ffa`: the new mode brings
- * its own). The demo (core/demo-gate.ts) offers only its own games and the
- * maps they open on (ui/shell/games.ts `demoPlay`).
+ * its own). Main releases (core/dev-gate.ts) hide dev-only experimental modes
+ * and maps exclusive to them (ui/shell/games.ts `mainPlay`).
  */
 import { modeChoices } from "../client/looks/mode-huds";
 import type { MatchChange } from "../client/system";
-import { DEMO } from "../core/demo-gate";
+import { DEV } from "../core/dev-gate";
 import { MAPS, mapSuits } from "../maps";
 import { TEST_PREFIX } from "../sim/registry";
 import { DEFAULT_MODE } from "../sim/teams/modes";
 import { choice, group } from "./form";
-import { demoPlay } from "./shell/games";
+import { mainPlay } from "./shell/games";
 
 /** The query options a mode change drops: the roster of the mode left behind. */
 const ROSTER_OPTIONS = ["bots", "teams", "ffa", "limit", "minutes"] as const;
@@ -46,16 +46,16 @@ export function mapUrl(href: string, map: string): string {
 
 /**
  * The maps the Map group offers in game mode `mode`: the game's own (a test's are left out) that suit it
- * (`MapDef.modes`), in the registry's order; every one of them when no mode is named. The demo: those its games open on.
+ * (`MapDef.modes`), in the registry's order; every one of them when no mode is named. Main builds hide maps exclusive to dev-only modes.
  */
-export const mapChoices = (mode?: string, demo = DEMO): { id: string; name: string }[] => {
-  const only = demo ? demoPlay().maps : null;
+export const mapChoices = (mode?: string, dev = DEV): { id: string; name: string }[] => {
+  const only = dev ? null : mainPlay().maps;
   return MAPS.filter((m) => !m.id.startsWith(TEST_PREFIX) && (mode === undefined || mapSuits(m, mode)) && (!only || only.has(m.id))).map((m) => ({ id: m.id, name: m.name }));
 };
 
-/** The modes the Mode group offers: every one a page can play (`modeChoices`); the demo: its games'. */
-export const modePicks = (demo = DEMO): { id: string; name: string }[] => {
-  const only = demo ? demoPlay().modes : null;
+/** The modes the Mode group offers: every one a page can play (`modeChoices`); Main builds hide dev-only experimental modes. */
+export const modePicks = (dev = DEV): { id: string; name: string }[] => {
+  const only = dev ? null : mainPlay().modes;
   return modeChoices()
     .filter((m) => !only || only.has(m.id))
     .map((m) => ({ id: m.id, name: m.name }));

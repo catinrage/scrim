@@ -10,7 +10,7 @@ import { menuClock, stageAt } from "../../client/backdrop/clock";
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
 import { canHost, canQuit, quitApp } from "../../client/desktop-bridge";
-import { addonNames } from "../../client/addons";
+import { addonMetas, addonNames, canOpenAddonsFolder, openAddonsFolder, refreshAddons } from "../../client/addons";
 import { MENU_STAGE, STAGES } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
 import { DEFAULT_SETTINGS, type SandboxSettings } from "../../client/settings";
@@ -100,6 +100,17 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         hosting: canHost(),
         // (The addons the app's folder had as the page booted, or since: client/addons.ts.)
         scripts: addonNames(),
+        addons: addonMetas(),
+        ...(canOpenAddonsFolder()
+          ? {
+              canOpenAddons: true,
+              openAddons: () => openAddonsFolder(),
+              refreshAddons: async () => {
+                await refreshAddons();
+                return { scripts: addonNames(), addons: addonMetas() };
+              },
+            }
+          : {}),
         ...(restage ? { restage } : {}),
       });
     },

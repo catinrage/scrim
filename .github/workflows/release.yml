@@ -116,15 +116,6 @@ jobs:
           cp dist/THIRD-PARTY-NOTICES.md "$SERVER_STAGE/THIRD-PARTY-NOTICES.md"
           tar -C release -czf "artifacts/scrim-server-${VERSION}-linux-x64.tar.gz" "scrim-server-${VERSION}-linux-x64"
 
-      - name: Build and archive Linux demo app
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf release/Scrim-linux-x64 release/Scrim-demo-linux-x64
-          bun run desktop:build:demo:linux
-          mv release/Scrim-linux-x64 release/Scrim-demo-linux-x64
-          tar -C release -czf "artifacts/Scrim-${VERSION}-demo-linux-x64.tar.gz" Scrim-demo-linux-x64
-
       - name: Upload Linux release artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -168,14 +159,6 @@ jobs:
           cp release/server/scrim-server.exe "$SERVER_STAGE/scrim-server.exe"
           cp dist/THIRD-PARTY-NOTICES.md "$SERVER_STAGE/THIRD-PARTY-NOTICES.md"
           pwsh -NoProfile -Command "Compress-Archive -Path '${SERVER_STAGE}' -DestinationPath 'artifacts/scrim-server-${VERSION}-win32-x64.zip' -Force"
-
-      - name: Build and archive Windows demo app
-        run: |
-          set -euo pipefail
-          rm -rf release/Scrim-win32-x64 release/Scrim-demo-win32-x64
-          bun run desktop:build:demo
-          mv release/Scrim-win32-x64 release/Scrim-demo-win32-x64
-          pwsh -NoProfile -Command "Compress-Archive -Path 'release/Scrim-demo-win32-x64' -DestinationPath 'artifacts/Scrim-${VERSION}-demo-win32-x64.zip' -Force"
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v7
@@ -253,3 +236,47 @@ jobs:
               gh release create "$TAG" dist-release/* "${CREATE_ARGS[@]}" --generate-notes
             fi
           fi
+
+          if [[ -s "$NOTES_FILE" ]]; then
+            {
+              echo "## Scrim ${TAG} — Release Notes (ready to copy to itch.io Devlog)"
+              echo ""
+              cat "$NOTES_FILE"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Push Main & Server builds to itch.io via butler
+        if: needs.verify.outputs.prerelease == 'false'
+        shell: bash
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: catinrage/scrim
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${BUTLER_API_KEY}" ]]; then
+            echo "::notice::BUTLER_API_KEY secret is not configured; skipping itch.io upload."
+            exit 0
+          fi
+
+          BUTLER_DIR="$(mktemp -d)"
+          STAGE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$BUTLER_DIR" "$STAGE_DIR"' EXIT
+
+          curl -fsSL "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default" -o "$BUTLER_DIR/butler.zip"
+          unzip -q "$BUTLER_DIR/butler.zip" -d "$BUTLER_DIR"
+          chmod +x "$BUTLER_DIR/butler"
+          "$BUTLER_DIR/butler" -V
+
+          # Extract archives so Scrim.exe / Scrim sit at the channel root (enables itch app auto-launch and binary delta patching).
+          unzip -q "dist-release/Scrim-${VERSION}-win32-x64.zip" -d "$STAGE_DIR/win-app"
+          tar -xzf "dist-release/Scrim-${VERSION}-linux-x64.tar.gz" -C "$STAGE_DIR"
+          unzip -q "dist-release/scrim-server-${VERSION}-win32-x64.zip" -d "$STAGE_DIR/win-srv"
+          tar -xzf "dist-release/scrim-server-${VERSION}-linux-x64.tar.gz" -C "$STAGE_DIR"
+
+          "$BUTLER_DIR/butler" push "$STAGE_DIR/win-app/Scrim-win32-x64" "${ITCH_TARGET}:windows" --userversion "$VERSION"
+          "$BUTLER_DIR/butler" push "$STAGE_DIR/Scrim-linux-x64" "${ITCH_TARGET}:linux" --userversion "$VERSION"
+          "$BUTLER_DIR/butler" push "$STAGE_DIR/win-srv/scrim-server-${VERSION}-win32-x64" "${ITCH_TARGET}:server-windows" --userversion "$VERSION"
+          "$BUTLER_DIR/butler" push "$STAGE_DIR/scrim-server-${VERSION}-linux-x64" "${ITCH_TARGET}:server-linux" --userversion "$VERSION"
+
+          "$BUTLER_DIR/butler" status "${ITCH_TARGET}"

@@ -255,12 +255,12 @@ function restage(p: Page): void {
   const root = p.d.document.getElementById("shell");
   const rest = Math.ceil(STAGE_REST * 30) + 2;
   const yard = p.session.game;
-  const games = menuGames();
-  const heist = games.findIndex((g) => g.id === "heist");
+  const scenarios = menuGames().filter((g) => g.category === "scenario");
+  const heist = scenarios.findIndex((g) => g.id === "heist");
   act("accept");
-  // (The list is where it was last left: down to Heist from there, and back to there afterwards.)
-  const from = state().focus;
-  for (let i = 0; i < games.length && state().focus !== heist; i++) act("down");
+  act("right");
+  // (Switch to the Scenarios tab, move to Heist, restage Depot, then return to Modes and back to Main.)
+  for (let i = 0; i < scenarios.length && state().focus !== heist; i++) act("down");
   expect(state().focus).toBe(heist);
   // Running down the list changes nothing: the stage waits for the focus to rest.
   frames(p, 3);
@@ -270,7 +270,7 @@ function restage(p: Page): void {
   expect([yard.disposed, depot.backdrop, depot.sim.map.data.def.id, depot.sim.state.mode.id, stage(), p.session.screen]).toEqual([true, true, "depot", "heist", "depot", "menu"]);
   expect(depot.sim.state.soldiers.filter((s) => s.isBot && s.team === 1).length).toBe(9);
   frames(p, 6);
-  for (let i = 0; i < games.length && state().focus !== from; i++) act("up");
+  act("left");
   act("back");
   frames(p, rest);
   expect([depot.disposed, p.session.game.sim.map.data.def.id, stage(), p.d.document.getElementById("shell") === root, p.fatal]).toEqual([true, "dust-yard", "dust-yard", true, []]);
@@ -534,7 +534,7 @@ describe("no leaks", () => {
         }
         // Different maps and modes, and every way out, were exercised.
         expect(new Set(worlds).size).toBeGreaterThanOrEqual(8);
-        expect([...new Set(worlds.map((w) => w.split("@")[1]))].sort()).toEqual(["depot", "dust-strike", "dust-valley", "dust-yard", "test-annex", "test-yard"]);
+        expect([...new Set(worlds.map((w) => w.split("@")[1]))].sort()).toEqual(["depot", "dust-valley", "dust-yard", "old-town", "test-annex", "test-yard"]);
         // (Four modes at the least: which the menu's keys land on moves with the length of its list of games.)
         expect(new Set(worlds.map((w) => w.split("@")[0])).size).toBeGreaterThanOrEqual(4);
         // Twenty matches and their backdrops, and those made by a restart or a change of mode or map on the way.

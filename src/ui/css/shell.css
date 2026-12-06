@@ -161,31 +161,41 @@ body.shell-on #view {
   color: var(--k-bone);
 }
 
-/* The demo's banner (core/demo-gate.ts): a gold stamp cut at two corners, as the facts' ticks are, and a line under it. */
-.shell-demo {
+/* Play / Host category tabs (Modes · Scenarios · Custom) and Custom addons bar. */
+.shell-tabs {
+  margin: -0.45em 0 0.85em 0.15em;
+  width: fit-content;
+}
+
+.shell-custom-bar {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.7em;
-  margin-left: 0.6em;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9em;
+  margin: 0.9em 0 0 0.3em;
 }
 
-.shell-demo-stamp {
-  padding: 0.34em 0.62em 0.3em 0.84em;
-  font-family: var(--k-display);
-  font-stretch: 75%;
-  font-size: 1.5em;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--k-ink);
-  background: var(--k-gold);
-  clip-path: polygon(0 0, calc(100% - 0.45em) 0, 100% 0.45em, 100% 100%, 0.45em 100%, 0 calc(100% - 0.45em));
+.shell-addons-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.42em 0.85em;
+  border: var(--k-hair) solid var(--k-line-gold);
+  color: var(--k-gold);
+  background: rgba(var(--k-ink-rgb), 0.55);
+  cursor: pointer;
+  transition: background var(--k-fast) ease, border-color var(--k-fast) ease, color var(--k-fast) ease;
 }
 
-.shell-demo-note {
-  color: var(--k-bone-soft);
+.shell-addons-btn:hover,
+.shell-addons-btn:focus-visible {
+  background: rgba(255, 179, 92, 0.14);
+  border-color: var(--k-gold);
+  color: var(--k-bone);
+  outline: none;
+}
+
+.shell-addons-note {
+  color: var(--k-bone-dim);
 }
 
 /* ---------------------------------------------------------------- column */
@@ -238,15 +248,15 @@ body.shell-on #view {
 }
 
 /*
- * The games: as large as the list's length allows (five at this size; a longer list keeps to 18 units, so a two-line
- * blurb and its facts stay clear of the foot's version line).
+ * The games: sized to fit cleanly below `.shell-tabs` with room for a two-line blurb, facts, and the Custom addons bar
+ * well clear of the foot's version line (even on Dev Scenarios with 7 entries).
  */
 .shell-list--games {
-  font-size: min(3.25em, calc(17.5em / var(--k-n, 3)));
+  font-size: min(2.35em, calc(12.2em / var(--k-n, 3)));
 }
 
 .shell-blurb {
-  max-width: 21em;
+  max-width: 24em;
   min-height: 2.9em;
   margin: 1.5em 0 0 0.3em;
   font-size: 1em;
@@ -256,12 +266,24 @@ body.shell-on #view {
   color: var(--k-bone-soft);
 }
 
+.shell-panel[data-level="games"] .shell-blurb,
+.shell-panel[data-level="hosts"] .shell-blurb {
+  max-width: 27em;
+  min-height: 2.6em;
+  margin-top: 1.05em;
+}
+
 /* A game's facts, as a line of print: each after a small gold tick. */
 .shell-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5em 1.3em;
   margin: 0.9em 0 0 0.3em;
+}
+
+.shell-panel[data-level="games"] .shell-facts,
+.shell-panel[data-level="hosts"] .shell-facts {
+  margin-top: 0.65em;
 }
 
 .shell-facts > span {

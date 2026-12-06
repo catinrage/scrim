@@ -264,6 +264,8 @@ export interface AddonBridge {
   list(): Promise<readonly string[]>;
   /** A script's code as JS; null: there is none of that name, or it could not be read. */
   read(name: string): Promise<string | null>;
+  /** Create (if missing) and open the profile's `addons/` folder in the OS file manager. */
+  reveal?(): Promise<boolean>;
 }
 
 export interface DesktopBridge {

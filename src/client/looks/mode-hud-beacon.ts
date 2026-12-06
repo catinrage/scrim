@@ -128,6 +128,7 @@ export const BEACON_HUD: ModeHud = {
     blurb: "A strong light moves through the dusk. Stand in its pool to score, and be seen from afar.",
     backdrop: "yard-square",
     facts: ["5 v 5", "First to 200", "The light moves each minute"],
+    category: "scenario",
     variants: [
       { id: "standard", name: "Standard · 200, 10 min" },
       { id: "quick", name: "Quick · 100, 5 min", options: BEACON_QUICK },

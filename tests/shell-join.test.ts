@@ -37,19 +37,22 @@ function run(state: ShellState, actions: readonly ShellAction[], d: ShellData = 
 }
 const joins = (effects: readonly ShellEffect[]): ShellEffect[] => effects.filter((e) => e.type === "join");
 /** The menu on Join a server. */
-const atJoin = (d: ShellData = data): ShellState => run(initialState(), [nav("down"), nav("accept")], d).state;
+const atJoin = (d: ShellData = data): ShellState => {
+  const row = d.main.findIndex((e) => e.id === "join");
+  return run(initialState(), [{ type: "press", row }], d).state;
+};
 
 describe("Join a server, in the menu", () => {
   test("its level: the address line in focus, the name the page remembers, the password, Connect, then the addresses remembered", () => {
     const s = atJoin();
     expect([s.level, focusOf(s), rowCount(s, data)]).toEqual(["join", JOIN_ROW.address, 6]);
-    expect(sectionOf(s, data)).toEqual({ mark: "02", title: "Join a server", trail: ["Main"] });
+    expect(sectionOf(s, data)).toEqual({ mark: "03", title: "Join a server", trail: ["Main"] });
     expect([draftOf(s), joinName(s, data), blurbOf(s, data)]).toEqual([{ address: "", name: null, error: "" }, "Ada", JOIN_HINT]);
     // With nothing remembered: the three lines and Connect.
     expect(rowCount(atJoin(shellData(false)), shellData(false))).toBe(4);
     // Back is the main list, where it was left; in again, what was typed is still on its line.
     const typed = run(s, [type("address", "my-host"), nav("back")]);
-    expect([typed.state.level, focusOf(typed.state)]).toEqual(["main", 1]);
+    expect([typed.state.level, focusOf(typed.state)]).toEqual(["main", 2]);
     expect(draftOf(run(typed.state, [nav("accept")]).state).address).toBe("my-host");
   });
 

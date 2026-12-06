@@ -20,6 +20,7 @@ export const NIGHTFALL_HUD: ModeHud = {
     blurb: "Survive until dawn. At the first minute's end one of you turns; whoever falls to the Hollow rises as one.",
     backdrop: "depot-yard",
     facts: ["Survive until dawn", "One in eight turns"],
+    category: "scenario",
     variants: [
       { id: "night", name: `A night · ${minutes(NIGHT_LENGTHS.usual)}` },
       { id: "short", name: `A short night · ${minutes(NIGHT_LENGTHS.short)}`, options: { timeLimit: NIGHT_LENGTHS.short } },

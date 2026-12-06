@@ -138,7 +138,8 @@ describe("Strike's setup", () => {
       }
       return { state, effects };
     };
-    const at = data.games.findIndex((x) => x.id === STRIKE_MODE);
+    const modes = data.games.filter((x) => x.category === "mode");
+    const at = modes.findIndex((x) => x.id === STRIKE_MODE);
     expect(at).toBeGreaterThanOrEqual(0);
     const setup = run(initialState(), [nav("accept"), ...Array.from({ length: at }, () => nav("down")), nav("accept")]).state;
     const rows = rowsOf(setup, data);
