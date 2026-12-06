@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
+### Added
+
+- **Scrim Tools & Scrim Hammer**: Split creator tools into a standalone **Scrim Tools** app (`--tools`, with its own Windows taskbar identity, window state, `Scrim Tools` shortcuts on the Desktop and in the install folder, and `Scrim-Tools.cmd` / `Scrim-Tools` launchers) sharing `%APPDATA%\Scrim\addons\` with **Scrim**. Includes a Workshop Project Launcher, the embedded live WebGL2 **Scrim Hammer** map editor (JSON Map Schema v2, real-time tile/prop/lighting edits, CAD gizmos, Inspector, and validator), Manifest & Rules editor, Attributes & Teams editor, `.scrimpack` builder/inspector, and side-by-side **Test Play** launching a local `scrim-server` and live `Scrim.exe` window.
+- **Custom Game Packages & `.scrimpack` Auto-Download**: Added self-contained folder addon packages (`addons/<id>/scrim.json` v2) bundling custom maps, `data/attributes.json`, `data/teams.json`, and server-only TypeScript scripts. Hosted and dedicated servers automatically bundle client-safe assets into compressed, SHA-256-verified `.scrimpack` archives (strictly excluding server scripts) that joining players download with progress and IndexedDB LRU caching (`PROTOCOL = 16`). Added live `script.reload`, four new starter modes (**Knife Arena**, **Zombie Infection**, **VIP Escort**, **Low Gravity**), and the `examples/packages/arena-duel` reference package.
+- **Two New Maps**: Added **Night Harbor** (`harbor` — twilight rain-slick shipping docks with floodlit containers and moored barges) and **Frostpeak** (`frostpeak` — high-altitude alpine radar outpost with snowfields, ice corridors, and heated research interior).
+- **LAN Discovery, Host Pause & Update Check**: Added zero-config UDP LAN server discovery in **Join a server**, a live host status & **Restart match** panel in the pause menu, and a cached non-blocking update check on the main menu.
+- **Strike Competitive Polish**: Added full Strike bot buy economy, tactical bomb/retake roles, buy-menu kill rewards and team economy summary, and HUD round-history indicators.
+- **Intel & Stealth Buildings**: Added **Generator**, **Camera Post**, **Listening Post**, and **Decoy Projector** buildables with models, looks, and audio.
+
+### Changed
+
+- Streamlined `Scrim.exe` (`Play → Custom`) into a pure player client by moving map editing and custom-game creation into **Scrim Tools**.
+
+### Fixed
+
+- Preserved scoreboard rows across Strike team switches and enforced freeze-time bomb invariants.
+- Dimmed enemy floating nametags in unlit dark rooms to match visibility rules.
+- Locked Scrim Hammer's CSS grid column width (`minmax(0, 1fr)`) so hovering tiles never pushes the right Inspector panel off-screen.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
@@ -75,7 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/catinrage/scrim/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/catinrage/scrim/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/catinrage/scrim/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/catinrage/scrim/releases/tag/v0.1.0
