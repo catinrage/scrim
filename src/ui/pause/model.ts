@@ -44,11 +44,16 @@ export interface PauseEnv {
   // appended (the team menu: ui/team-menu.ts)
   /** The player may ask the match's server to put it elsewhere — another side, or watching (absent: it may not: a replay). */
   readonly team?: boolean;
+  // appended (M9: hosted / live multiplayer pause menu polish)
+  /** The match runs live on a server (hosted or remote) and does not freeze while the menu is open. */
+  readonly live?: boolean;
 }
 
-/** The menu's entries here: Team where the player may change sides, Restart where the match is the page's own, Main menu where the page has one, Quit where it can close the app. */
+/** The menu's entries here: Team where the player may change sides, Restart where the match is the page's own (or host/operator), Main menu where the page has one, Quit where it can close the app. */
 export const pauseEntries = (env: PauseEnv): PauseEntry[] =>
-  ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit) && (e.id !== "restart" || env.restart !== false) && (e.id !== "team" || env.team === true));
+  ENTRIES.filter((e) => (e.id !== "leave" || env.menu) && (e.id !== "quit" || env.quit) && (e.id !== "restart" || env.restart !== false) && (e.id !== "team" || env.team === true)).map((e) =>
+    e.id === "restart" && env.live === true ? { id: "restart", label: "Restart match", blurb: "Restart the live match for everyone on the server." } : e,
+  );
 
 export interface PauseState {
   /** The entry in focus. */

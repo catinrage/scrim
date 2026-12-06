@@ -516,8 +516,14 @@ export class GameUi {
     this.played = 0;
   }
 
-  /** The match again (the pause menu's Restart, the results' Play again): a new one in its place, through the page's session — in place where there is none. */
+  /** The match again (the pause menu's Restart / Restart match, the results' Play again): on a hosted/remote server as operator, runs `mp.restartgame`; otherwise a new match through the session. */
   private restartMatch(): void {
+    if (this.ctx.remote && !this.ctx.guest) {
+      this.setLayer("none");
+      if (this.ctx.admin) this.ctx.admin.run("mp.restartgame", () => {});
+      else this.ctx.restart();
+      return;
+    }
     const host = this.ctx.host;
     if (!host) return this.restart();
     this.setLayer("none");

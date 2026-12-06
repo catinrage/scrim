@@ -13,10 +13,10 @@
  * anything.
  */
 import type { DatagramSocket } from "../net/lane";
-import { BRIDGE_GLOBAL, cleanHostAnswer, isLaneDatagram, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type WindowMode } from "./desktop-api";
+import { BRIDGE_GLOBAL, cleanHostAnswer, cleanLanServers, isLaneDatagram, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type LanBridge, type LanServerInfo, type WindowMode } from "./desktop-api";
 import type { WindowPort } from "./config/apply";
 
-export { BRIDGE_GLOBAL, type DesktopBridge, type WindowMode };
+export { BRIDGE_GLOBAL, type DesktopBridge, type LanBridge, type LanServerInfo, type WindowMode };
 
 /** The bridge, when the page runs inside the desktop app and what is exposed has the shape this reads; else null. */
 export function desktopBridge(host: object = globalThis): DesktopBridge | null {
@@ -56,6 +56,44 @@ export function stopHosting(bridge: DesktopBridge | null = desktopBridge()): voi
   } catch {
     // (An app that is going has nobody to stop.)
   }
+}
+
+/** Can this page discover LAN servers over UDP? Only inside the desktop app with its LAN bridge. */
+export const canDiscoverLan = (bridge: DesktopBridge | null = desktopBridge()): boolean => {
+  const lan = bridge?.lan;
+  return lan !== undefined && typeof lan.start === "function" && typeof lan.stop === "function" && typeof lan.onServers === "function";
+};
+
+/**
+ * The app's UDP LAN server discovery bridge (desktop/lan-discover.ts), with sanitized payloads and error guards;
+ * null in browser builds where UDP is unavailable.
+ */
+export function lanDiscovery(bridge: DesktopBridge | null = desktopBridge()): LanBridge | null {
+  if (!canDiscoverLan(bridge)) return null;
+  const lan = bridge!.lan!;
+  return {
+    async start(): Promise<readonly LanServerInfo[]> {
+      try {
+        return cleanLanServers(await lan.start());
+      } catch {
+        return [];
+      }
+    },
+    stop(): void {
+      try {
+        lan.stop();
+      } catch {
+        // Ignore if app is closing.
+      }
+    },
+    onServers(listener: (servers: readonly LanServerInfo[]) => void): () => void {
+      try {
+        return lan.onServers((raw) => listener(cleanLanServers(raw)));
+      } catch {
+        return () => {};
+      }
+    },
+  };
 }
 
 /** Datagrams kept while the app opens its socket (the lane's first probes). */

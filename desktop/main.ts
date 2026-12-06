@@ -36,6 +36,7 @@ import { GameHost } from "./host";
 import { startChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LaneRelay } from "./lane";
+import { LanDiscover } from "./lan-discover";
 import { askUdpPort, connectUdp, resolveHost } from "./lane-socket";
 import { LEGACY_HOST } from "./legacy";
 import { fileLog } from "./log";
@@ -176,6 +177,8 @@ function start(): void {
     addons: new AddonFolder(join(userData, "addons"), nodeAddonFs(nodeFs), join),
     // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
     lane: (deliver) => new LaneRelay({ resolve: resolveHost, connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
+    // On-demand UDP LAN server discovery (lan-discover.ts): binds only while the Join screen is open.
+    lan: (deliver) => new LanDiscover({ deliver, log }),
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {

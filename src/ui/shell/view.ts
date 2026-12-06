@@ -26,6 +26,7 @@ import { KitTabs } from "../kit/tabs";
 import { swapPanels, type Direction } from "../kit/transitions";
 import { skyText } from "../weather-format";
 import type { BackdropReadout } from "../../client/backdrop/director";
+import type { UpdateNotice } from "../../client/update-check";
 import { PLAY_TABS, type GameCategory, type GameEntry } from "./games";
 import { ADDRESS_MAX, shownAddress } from "../../net/address";
 import { PLAYER_NAME_MAX } from "../../net/protocol";
@@ -34,9 +35,10 @@ import { PLAYER_NAME_MAX } from "../../net/protocol";
 const PASSWORD_MAX = 64;
 import { discordLink } from "./discord";
 import { HostPanel } from "./host-view";
+import { LanServerList } from "./lan-view";
 import { RULES_FIELD } from "./rules";
 import { RulesColumn } from "./rules-view";
-import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostTabOf, JOIN_ROW, joinHelp, joinName, LEVELS, playTabOf, recentOf, rowsOf, sectionOf, visibleGames, visibleHosts, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
+import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostTabOf, JOIN_ROW, joinHelp, joinName, lanOf, LEVELS, playTabOf, recentOf, rowsOf, sectionOf, visibleGames, visibleHosts, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
 
 export interface ViewHandlers {
   /** The pointer did something to the menu. */
@@ -92,8 +94,11 @@ export class ShellView {
   private readonly password: KitInput;
   private readonly connect: HTMLButtonElement;
   private readonly recents: HTMLButtonElement[];
+  /** Discovered LAN servers shown below recent servers inside the desktop app. */
+  private readonly lanList: LanServerList;
   private readonly facts: Record<"games" | "setup" | "hosts", HTMLElement>;
   private readonly feed: { cam: HTMLElement; place: HTMLElement; data: HTMLElement };
+  private readonly updateBadge: HTMLAnchorElement;
   private readonly hints: HTMLElement;
   private readonly writer = new Writer();
   private level: Level | null = null;
@@ -200,6 +205,11 @@ export class ShellView {
       return b;
     });
     if (this.recents.length > 0) recent.append(el("p", "shell-recents-title k-label k-label--dim", "Last joined"), ...this.recents);
+    this.lanList = new LanServerList({
+      point: (i) => act({ type: "point", row: JOIN_ROW.recent + this.recents.length + i }),
+      press: (i) => act({ type: "press", row: JOIN_ROW.recent + this.recents.length + i }),
+    });
+    this.lanList.render(data.canLan === true, lanOf(data));
     // (A page that cannot host says how a server is started by hand — a browser's tab cannot accept connections —, in
     // the margin, as Host a game's own notes stand.)
     const help = joinHelp(data);
@@ -223,7 +233,7 @@ export class ShellView {
       main: panel("main", this.main.root, this.blurbs.main),
       games: panel("games", this.playTabs.root, this.games.root, this.blurbs.games, this.facts.games, this.customBar),
       setup: panel("setup", this.rows, this.start, this.facts.setup, this.rules.root),
-      join: panel("join", lines, this.connect, this.blurbs.join, recent, ...(help !== "" ? [margin] : [])),
+      join: panel("join", lines, this.connect, this.blurbs.join, recent, this.lanList.root, ...(help !== "" ? [margin] : [])),
       hosts: panel("hosts", this.hostTabs.root, this.hosts.root, this.blurbs.hosts, this.facts.hosts, this.hostCustomBar),
       host: panel("host", ...this.host.parts),
     };
@@ -240,8 +250,17 @@ export class ShellView {
     feed.append(live, this.feed.place, this.feed.data);
 
     const foot = el("footer", "shell-foot shell-rise");
+    const footLeft = el("div", "shell-foot-left");
+    this.updateBadge = el("a", "shell-update k-label");
+    this.updateBadge.hidden = true;
+    this.updateBadge.target = "_blank";
+    this.updateBadge.rel = "noopener noreferrer";
+    this.updateBadge.tabIndex = -1;
+    this.updateBadge.draggable = false;
+    this.updateBadge.addEventListener("click", () => this.updateBadge.blur());
+    footLeft.append(el("p", "shell-version k-label k-label--dim", opts.version), this.updateBadge);
     this.hints = el("p", "shell-hints");
-    foot.append(el("p", "shell-version k-label k-label--dim", opts.version), this.hints);
+    foot.append(footLeft, this.hints);
 
     root.append(brand, column, feed, discordLink(), foot);
     parent.append(root);
@@ -297,6 +316,19 @@ export class ShellView {
     if (level === "host" && state.host) this.host.render(state.host, hostRowsOf(state, this.data), row, stepped, grab);
     else this.host.letGo();
     this.printHints();
+  }
+
+  /** Show or hide the subtle footer update badge when a newer release is available. */
+  setUpdate(notice: UpdateNotice | null): void {
+    if (!notice) {
+      this.updateBadge.hidden = true;
+      return;
+    }
+    const label = `v${notice.version} available`;
+    this.updateBadge.href = notice.url;
+    this.updateBadge.textContent = label;
+    this.updateBadge.setAttribute("aria-label", `Update ${label} — open releases page`);
+    this.updateBadge.hidden = false;
   }
 
   /** The device in hand: its ring and its keys. */
@@ -391,7 +423,10 @@ export class ShellView {
     this.password.setFocus(row === JOIN_ROW.password, true);
     setFocusMark(this.connect, row === JOIN_ROW.connect);
     this.recents.forEach((b, i) => setFocusMark(b, row === JOIN_ROW.recent + i));
-    if (grab && row >= JOIN_ROW.connect) focusQuietly(row === JOIN_ROW.connect ? this.connect : this.recents[row - JOIN_ROW.recent]);
+    const lanBase = JOIN_ROW.recent + this.recents.length;
+    this.lanList.render(this.data.canLan === true, lanOf(this.data));
+    this.lanList.setFocus(row >= lanBase ? row - lanBase : -1, grab && row >= lanBase);
+    if (grab && row >= JOIN_ROW.connect && row < lanBase) focusQuietly(row === JOIN_ROW.connect ? this.connect : this.recents[row - JOIN_ROW.recent]);
     this.blurbs.join.classList.toggle("is-alarm", draft.error !== "");
   }
 

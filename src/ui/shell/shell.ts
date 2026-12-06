@@ -35,6 +35,8 @@
  * menu holds its devices until it is answered.
  */
 import type { AddonMeta } from "../../client/addon-meta";
+import type { LanBridge, LanServerInfo } from "../../client/desktop-api";
+import { checkForUpdate, type UpdateNotice } from "../../client/update-check";
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
@@ -115,6 +117,10 @@ export interface ShellOptions {
   readonly openAddons?: () => Promise<boolean>;
   /** Re-read `%APPDATA%\Scrim\addons\` and return refreshed script names and parsed metadata. */
   readonly refreshAddons?: () => Promise<{ readonly scripts: readonly string[]; readonly addons: readonly AddonMeta[] }>;
+  /** Desktop UDP LAN server discovery bridge; absent in browser builds. */
+  readonly lan?: LanBridge;
+  /** Optional update check override (defaults to `checkForUpdate`). */
+  readonly checkUpdate?: () => Promise<UpdateNotice | null>;
 }
 
 /** The version line: the name and build number, Dev tag on dev builds, content hash on dev server, and platform. */
@@ -139,6 +145,9 @@ export class Shell implements MenuHandle {
   private data: ShellData;
   private scripts: readonly string[];
   private addons: readonly AddonMeta[];
+  private lanServers: readonly LanServerInfo[] = [];
+  private lanActive = false;
+  private offLan: (() => void) | null = null;
   private readonly view: ShellView;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
@@ -175,9 +184,15 @@ export class Shell implements MenuHandle {
     this.previews = new Previews(() => this.audio ?? null);
     this.scripts = opts.scripts ?? [];
     this.addons = opts.addons ?? [];
-    this.data = shellData(opts.desktop, baselineOf(opts.user), opts.join, opts.hosting === true, opts.replays !== undefined, this.scripts, this.addons, opts.canOpenAddons === true);
+    this.data = this.buildData();
     this.feed = new FeedSwitch(opts.stage.backdrop);
     this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
+    if (!opts.still) {
+      const check = opts.checkUpdate ?? (() => checkForUpdate({ still: opts.still }));
+      void check().then((notice) => {
+        if (!this.disposed && notice) this.view.setUpdate(notice);
+      }).catch(() => undefined);
+    }
     if (opts.refreshAddons) window.addEventListener("focus", this.onWindowFocus);
     document.body.classList.add("shell-on");
     this.view.render(this.state);
@@ -301,6 +316,7 @@ export class Shell implements MenuHandle {
   leave(): void {
     if (this.disposed) return;
     this.leaving = true;
+    this.stopLan();
     stopThemeMusic();
     this.view.leave();
   }
@@ -356,6 +372,7 @@ export class Shell implements MenuHandle {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stopLan();
     stopThemeMusic();
     this.opts.keep?.(this.state, this.watched);
     this.offDebug();
@@ -393,6 +410,7 @@ export class Shell implements MenuHandle {
     if (step.state !== before) {
       this.view.render(step.state, step.state.setup !== before.setup || step.state.host !== before.host ? stepped : 0);
       this.direct(before);
+      if (step.state.level !== before.level) this.syncLan();
     }
     for (const effect of step.effects) this.carryOut(effect);
   }
@@ -405,6 +423,50 @@ export class Shell implements MenuHandle {
     }
   };
 
+  /** Build current ShellData snapshot including addons and discovered LAN servers. */
+  private buildData(): ShellData {
+    const base = shellData(this.opts.desktop, baselineOf(this.opts.user), this.opts.join, this.opts.hosting === true, this.opts.replays !== undefined, this.scripts, this.addons, this.opts.canOpenAddons === true);
+    if (!this.opts.lan) return base;
+    return Object.assign(base, { canLan: true, lan: this.lanServers });
+  }
+
+  /** Start UDP LAN discovery while the Join screen is open; stop it when leaving Join. */
+  private syncLan(): void {
+    if (this.state.level === "join" && !this.leaving && !this.disposed && this.opts.lan) this.startLan();
+    else this.stopLan();
+  }
+
+  private startLan(): void {
+    const lan = this.opts.lan;
+    if (!lan || this.lanActive) return;
+    this.lanActive = true;
+    this.offLan = lan.onServers((servers) => this.updateLanServers(servers));
+    void lan.start().then((servers) => {
+      if (this.lanActive && !this.disposed) this.updateLanServers(servers);
+    });
+  }
+
+  private stopLan(): void {
+    if (!this.lanActive) return;
+    this.lanActive = false;
+    this.offLan?.();
+    this.offLan = null;
+    this.opts.lan?.stop();
+  }
+
+  private updateLanServers(servers: readonly LanServerInfo[]): void {
+    if (this.disposed) return;
+    this.lanServers = servers;
+    this.data = this.buildData();
+    this.view.setData(this.data);
+    const count = rowCount(this.state, this.data);
+    const focused = focusOf(this.state);
+    if (count > 0 && focused >= count) {
+      this.state = { ...this.state, focus: { ...this.state.focus, [this.state.level]: count - 1 } };
+    }
+    this.view.render(this.state);
+  }
+
   /** Re-read `%APPDATA%\Scrim\addons\` and update the Custom tab + Scripts choices in place. */
   private reloadAddons(): void {
     const refresh = this.opts.refreshAddons;
@@ -413,7 +475,7 @@ export class Shell implements MenuHandle {
       if (this.disposed) return;
       this.scripts = scripts;
       this.addons = addons;
-      this.data = shellData(this.opts.desktop, baselineOf(this.opts.user), this.opts.join, this.opts.hosting === true, this.opts.replays !== undefined, scripts, addons, this.opts.canOpenAddons === true);
+      this.data = this.buildData();
       this.view.setData(this.data);
       const count = rowCount(this.state, this.data);
       const focused = focusOf(this.state);

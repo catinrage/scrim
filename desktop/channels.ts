@@ -32,6 +32,10 @@ export const CHANNEL = {
   addons: "scrim:addons",
   addonRead: "scrim:addon-read",
   addonReveal: "scrim:addon-reveal",
+  /** UDP LAN server discovery (desktop/lan-discover.ts): start listening (invoke: current list), stop listening, live server list push. */
+  lanStart: "scrim:lan-start",
+  lanStop: "scrim:lan-stop",
+  lanServers: "scrim:lan-servers",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

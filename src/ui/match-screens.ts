@@ -84,6 +84,8 @@ export class MatchScreens {
   private readonly quitting: QuitConfirm;
   /** The addresses to give, in a game the page hosts (each with its port; none: it hosts none). */
   private readonly addresses: readonly string[];
+  /** True when the match runs live on a server (hosted or remote) and does not pause behind the overlay. */
+  private readonly live: boolean;
   /** The settings page: built when first asked for. */
   private settings: SettingsScreen | null = null;
   /** The team menu (null: the player has no server to ask — a replay). */
@@ -118,9 +120,13 @@ export class MatchScreens {
     const session = ctx.host;
     this.sounds = new UiSounds(() => ctx.audio ?? null);
     this.previews = new Previews(() => ctx.audio ?? null);
-    // Team where the player may change sides, Restart where the match is the page's own, Main menu where the page has one to go back to, Quit where it can close the app.
+    // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
+    const hosted = session?.hosting ?? null;
+    this.live = ctx.remote === true || hosted !== null;
+    // Team where the player may change sides, Restart where the match is the page's own or this client is host/operator, Main menu where the page has one to go back to, Quit where it can close the app.
     const team = ctx.team && !ctx.watch ? ctx.team : null;
-    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: ctx.remote !== true, team: team !== null });
+    const canRestart = ctx.remote !== true || (ctx.guest !== true && (hosted !== null || ctx.admin != null));
+    this.entries = pauseEntries({ menu: session?.menu === true, quit: canQuit(), restart: canRestart, team: team !== null, live: this.live });
     this.team = team
       ? new TeamMenu(root, ctx, {
           back: () => host.setLayer(this.teamFrom === "pause" ? "pause" : "none"),
@@ -139,10 +145,8 @@ export class MatchScreens {
         host.setLayer(next);
       },
     });
-    // A game the page hosts: the addresses to give stand beside the pause menu's list (ui/pause/hosting.ts).
-    const hosted = session?.hosting ?? null;
     this.addresses = hosted ? giveAddresses(hosted) : [];
-    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
+    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, live: this.live, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
     this.quitting = new QuitConfirm({
       quit: quitApp,
       sound: (sound) => this.sounds.play(sound),
@@ -345,7 +349,7 @@ export class MatchScreens {
     return new SettingsScreen(this.root, {
       profile: this.o.profile,
       sounds: this.sounds,
-      back: "Paused",
+      back: this.live ? "Match live" : "Paused",
       mark: `§ ${String(this.entries.findIndex((e) => e.id === "settings") + 1).padStart(2, "0")}`,
       desktop: desktopBridge() !== null,
       still: this.o.still,

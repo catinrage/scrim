@@ -14,9 +14,10 @@ import { app, dialog, screen, shell, type BaseWindow, type IpcMainEvent, type Ip
 import { APP_NAME } from "./args";
 import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
 import type { LaneRelay } from "./lane";
+import type { LanDiscover } from "./lan-discover";
 import type { ReplayFolder } from "./replays";
 import type { AddonFolder } from "./addons";
-import type { HostAnswer, HostSetup } from "../src/client/desktop-api";
+import type { HostAnswer, HostSetup, LanServerInfo } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
 import { WindowModes, type ModeWindow } from "./window-mode";
@@ -74,6 +75,9 @@ export interface GameWindowOptions {
    * WebSocket.
    */
   readonly lane?: (deliver: (bytes: Uint8Array) => void) => LaneRelay;
+  // appended (UDP LAN server discovery — desktop/lan-discover.ts)
+  /** On-demand UDP LAN server listener for this window (inactive during test runs). */
+  readonly lan?: (deliver: (servers: readonly LanServerInfo[]) => void) => LanDiscover;
 }
 
 /** The game's window: the window itself, and the game's page in it (its title bar is the window's own: title-bar.ts). */
@@ -257,6 +261,22 @@ function laneRelay(win: GameWindow, o: GameWindowOptions): LaneRelay | null {
   return relay;
 }
 
+/** On-demand UDP LAN server discovery for this window (inactive during automated test runs). */
+function lanListener(win: GameWindow, o: GameWindowOptions): LanDiscover | null {
+  if (!o.lan || o.testRun !== false) return null;
+  const contents = win.webContents;
+  const discover = o.lan((servers) => {
+    if (win.isDestroyed() || contents.isDestroyed()) return;
+    if (originOf(contents.mainFrame.url) === originOf(o.url)) contents.send(CHANNEL.lanServers, servers);
+  });
+  contents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) discover.stop();
+  });
+  contents.on("render-process-gone", () => discover.stop());
+  win.window.on("close", () => discover.stop());
+  return discover;
+}
+
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
 function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOptions, state: WindowState): WindowModes {
   const modes = new WindowModes(modeWindow, {
@@ -271,6 +291,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
   });
   const host = o.host;
   const relay = laneRelay(win, o);
+  const lan = lanListener(win, o);
   const release = serveBridge(bridgeIpc(win), {
     origin: o.url,
     mode: () => modes.mode,
@@ -280,6 +301,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
     ...(host ? { host: (setup: HostSetup) => host.start(setup), stopHost: () => void host.stop() } : {}),
     ...(o.replays ? { replays: replayKeeper(win, o.replays, o) } : {}),
     ...(relay ? { lane: relay } : {}),
+    ...(lan ? { lan } : {}),
     ...(o.addons
       ? {
           addons: {

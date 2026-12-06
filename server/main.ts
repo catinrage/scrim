@@ -50,7 +50,7 @@ import { customGameScripts } from "../src/custom-games/catalog";
  * maps, the net and the server modules.
  */
 import { networkInterfaces } from "node:os";
-import { BUILD, buildLabel } from "../src/core/build-info";
+import { APP_VERSION, BUILD, buildLabel } from "../src/core/build-info";
 import type { Closing } from "../src/net/link";
 import { CLOSE } from "../src/net/ws-link";
 import type { DoorEnd } from "../src/server/door";
@@ -65,6 +65,7 @@ import { readCommandFile } from "./command-file";
 import { hostScripts, readScript, scriptPath } from "./scripts";
 import { lookup } from "../src/server/admin/defs";
 import { replayDisk } from "./replay-disk";
+import { startLanBeacon, type LanBeaconHandle } from "./lan-beacon";
 import { listenUdp, type UdpHost } from "./udp-host";
 import { isLoopbackRequest, listenWs, type WsHost } from "./ws-host";
 
@@ -226,6 +227,25 @@ log(`players join it at ${addresses.map((a) => withPort(a, host.port)).join(", "
 // For whoever started it (server/announce.ts): one line that is read, not looked for.
 console.log(listeningLine({ port: host.port, addresses, ...(udp ? { udp: udp.port } : {}) }));
 
+// UDP LAN discovery beacon (server/lan-beacon.ts): lets players on the same local network see this server automatically.
+const lanBeacon: LanBeaconHandle | null = config.lan
+  ? startLanBeacon({
+      snapshot: () => {
+        const s = dedicated.status();
+        return {
+          name: s.name,
+          mode: s.mode,
+          map: s.map,
+          players: s.players,
+          maxPlayers: s.maxPlayers,
+          port: host.port,
+          version: APP_VERSION,
+          passworded: dedicated.settings.password !== "",
+        };
+      },
+    })
+  : null;
+
 const loop = startLoop({ advance: (seconds) => void dedicated.advance(seconds), timed: (took, late, cpu) => times.add(took, late, cpu) });
 
 // Every `logEvery` seconds: what the ticks took, and what went over the sockets since the last line.
@@ -261,6 +281,7 @@ function stop(why: string): void {
   dedicated.close(BYE);
   host.stop(BYE);
   udp?.stop();
+  lanBeacon?.stop();
   // (The close frames go out before the process does — and the last replay is on the disk: a few seconds at most.)
   void Promise.race([dedicated.replays.settled(), Bun.sleep(3000)]).finally(() => setTimeout(() => process.exit(0), 100));
 }

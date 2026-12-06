@@ -37,6 +37,9 @@ export function parseBuild(text: string | null | undefined): BuildInfo | null {
 /** This build; null where none was defined (the dev server, the tests). */
 export const BUILD: BuildInfo | null = parseBuild(typeof SCRIM_BUILD === "string" ? SCRIM_BUILD : null);
 
+/** This build's semver version (stamped from package.json in packaged builds; falls back to package.json's current version). */
+export const APP_VERSION: string = BUILD?.version ?? "0.3.0";
+
 /**
  * A build's number as it is shown: "0.1.0 (2bbbe544, 2026-10-02)" — the version, the commit, the day; with `time`
  * the minute too ("… 2026-10-02 11:08 UTC": what tells two builds of a day apart). "dev" for none.

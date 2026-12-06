@@ -211,4 +211,26 @@ describe("the pause menu's view", () => {
     // (Nothing moved by itself: the focus is the model's.)
     expect(list.map((e) => e.classList.contains("is-focus"))).toEqual([true, false, false, false]);
   });
+
+  test("a hosted / live multiplayer match shows 'Match live' heading and 'Restart match' for the host", () => {
+    const hostEntries = pauseEntries({ menu: true, quit: true, restart: true, team: true, live: true });
+    expect(hostEntries.find((e) => e.id === "restart")?.label).toBe("Restart match");
+
+    dom = installFakeDom();
+    const heard: PauseAction[] = [];
+    const parent = dom.document.createElement("div");
+    const view = new PauseView(
+      parent as unknown as HTMLElement,
+      hostEntries,
+      { place: "Dust Yard", game: "Team Deathmatch", live: true, hosting: { addresses: ["192.168.1.50:4477"], port: 4477 } },
+      (a) => heard.push(a),
+    );
+    const root = view.root as unknown as FakeElement;
+    expect(root.getAttribute("aria-label")).toBe("Match live");
+    expect(root.querySelector('[data-ui="pause-heading"]')!.textContent).toBe("Match live");
+    const restartBtn = entries(root).find((e) => e.dataset.action === "restart")!;
+    expect(restartBtn.textContent).toContain("Restart match");
+    restartBtn.dispatchEvent(fakeEvent("click", { target: restartBtn }));
+    expect(heard.at(-1)).toEqual({ type: "press", row: hostEntries.findIndex((e) => e.id === "restart") });
+  });
 });

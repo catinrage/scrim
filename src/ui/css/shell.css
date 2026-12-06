@@ -390,6 +390,134 @@ body.shell-on #view {
   color: var(--k-gold-hot);
 }
 
+/* Local Network (LAN) discovered servers (ui/shell/lan-view.ts): right below Last joined, desktop only. */
+.shell-lan {
+  margin: 1.4em 0 0 0.3em;
+  text-shadow: var(--k-legible);
+}
+
+.shell-lan[hidden],
+.shell-lan-empty[hidden] {
+  display: none;
+}
+
+.shell-lan-title {
+  margin: 0 0 0.5em;
+}
+
+.shell-lan-empty {
+  margin: 0;
+  opacity: 0.72;
+}
+
+.shell-lan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  max-height: 9.2em;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.shell-lan-list::-webkit-scrollbar {
+  display: none;
+}
+
+.shell-lan-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14em;
+  width: 100%;
+  margin: 0;
+  padding: 0.42em 0.65em 0.42em 0.7em;
+  border: 0;
+  border-left: 2px solid var(--k-rule);
+  background: rgba(var(--k-ink-rgb), 0.42);
+  cursor: pointer;
+  text-align: left;
+  color: var(--k-bone);
+  opacity: 0.8;
+  outline: none;
+  transition:
+    opacity var(--k-fast) ease,
+    color var(--k-fast) ease,
+    border-color var(--k-fast) ease,
+    background var(--k-fast) ease,
+    transform var(--k-mid) var(--k-ease);
+}
+
+.shell-lan-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+  width: 100%;
+}
+
+.shell-lan-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55em;
+  min-width: 0;
+}
+
+.shell-lan-name {
+  overflow: hidden;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.16em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shell-lan-lock {
+  flex: none;
+  color: var(--k-gold);
+  opacity: 0.85;
+}
+
+.shell-lan-right {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.75em;
+}
+
+.shell-lan-players {
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.shell-lan-join {
+  opacity: 0.72;
+  transition: opacity var(--k-fast) ease;
+}
+
+.shell-lan-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-lan-row.is-focus {
+  opacity: 1;
+  color: var(--k-gold);
+  border-left-color: var(--k-gold);
+  background: rgba(255, 179, 92, 0.1);
+  transform: translateX(0.3em);
+}
+
+.shell-lan-row.is-focus .shell-lan-join {
+  opacity: 1;
+}
+
+.shell-lan-row:active {
+  color: var(--k-gold-hot);
+}
+
 /* The join screen (ui/shell/join-screen.ts): the kit's confirm over the whole page — the menu, a match, the page's own
    loading screen — while a server is asked for its match, and when it would not answer. */
 .join-screen {
@@ -493,6 +621,50 @@ body.shell-on #view {
 
 .shell-foot p {
   margin: 0;
+}
+
+.shell-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+
+/* Subtle release update badge beside the version line (client/update-check.ts). */
+.shell-update {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.24em 0.65em;
+  color: var(--k-gold);
+  text-decoration: none;
+  border: var(--k-hair) solid var(--k-line-gold);
+  background: rgba(var(--k-ink-rgb), 0.52);
+  cursor: pointer;
+  pointer-events: auto;
+  outline: none;
+  transition:
+    background var(--k-fast) ease,
+    border-color var(--k-fast) ease,
+    color var(--k-fast) ease;
+}
+
+.shell-update[hidden] {
+  display: none;
+}
+
+.shell-update::before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: var(--k-gold);
+}
+
+.shell-update:hover,
+.shell-update:focus-visible {
+  color: var(--k-bone);
+  border-color: var(--k-gold);
+  background: rgba(255, 179, 92, 0.16);
 }
 
 .shell-hints {

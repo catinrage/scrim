@@ -13,7 +13,7 @@
  * Settings and Replays are pages over the menu (pages.ts); Tutorial launches directly.
  */
 import type { AddonMeta } from "../../client/addon-meta";
-import type { HostSetup } from "../../client/desktop-api";
+import type { HostSetup, LanServerInfo } from "../../client/desktop-api";
 import { serverUrl, shownAddress } from "../../net/address";
 import type { NavAction } from "../kit/nav";
 import type { UiSound } from "../kit/sounds";
@@ -74,6 +74,10 @@ export interface ShellData {
   readonly hosts?: readonly GameEntry[];
   /** True inside the desktop app when the `addons/` folder can be opened in the OS file manager. */
   readonly canOpenAddons?: boolean;
+  /** True when UDP LAN server discovery is available (desktop app); false/absent in browsers. */
+  readonly canLan?: boolean;
+  /** Live Scrim servers discovered over UDP on the local network; absent: none. */
+  readonly lan?: readonly LanServerInfo[];
 }
 
 /**
@@ -173,6 +177,11 @@ export const draftOf = (state: ShellState): JoinDraft => state.join ?? NO_DRAFT;
 export const joinName = (state: ShellState, data: ShellData): string => draftOf(state).name ?? data.name ?? "";
 /** The addresses remembered, as they are shown and connected to. */
 export const recentOf = (data: ShellData): readonly string[] => data.recent ?? [];
+/** Discovered LAN servers currently listed under Join a server. */
+export const lanOf = (data: ShellData): readonly LanServerInfo[] => data.lan ?? [];
+/** WebSocket URL for a discovered LAN server. */
+export const lanServerAddress = (server: Pick<LanServerInfo, "address" | "port">): string =>
+  `ws://${server.address.includes(":") ? `[${server.address}]` : server.address}:${server.port}`;
 /** The games that can be hosted on this page (none: it hosts none). */
 export const hostsOf = (data: ShellData): readonly GameEntry[] => data.hosts ?? [];
 /** The active Play tab. */
@@ -250,7 +259,7 @@ export function rowsOf(state: ShellState, data: ShellData): SetupRow[] {
 export function rowCount(state: ShellState, data: ShellData): number {
   if (state.level === "main") return data.main.length;
   if (state.level === "games") return visibleGames(state, data).length;
-  if (state.level === "join") return JOIN_ROW.recent + recentOf(data).length;
+  if (state.level === "join") return JOIN_ROW.recent + recentOf(data).length + lanOf(data).length;
   if (state.level === "hosts") return visibleHosts(state, data).length;
   // (Host a game: its rows, the port's line, then Host.)
   if (state.level === "host") return hostRowsOf(state, data).length + 2;
@@ -403,9 +412,12 @@ function accept(state: ShellState, data: ShellData): Step {
     return row < hostRowsOf(state, data).length ? adjustHosted(state, 1, data) : host(state, data);
   }
   if (state.level === "join") {
-    // A remembered address connects at once; the lines and Connect, to what is typed.
-    const recent = recentOf(data)[row - JOIN_ROW.recent];
-    return connect(state, data, recent);
+    // A remembered address or discovered LAN server connects at once; the lines and Connect, to what is typed.
+    const recents = recentOf(data);
+    if (row >= JOIN_ROW.recent && row < JOIN_ROW.recent + recents.length) return connect(state, data, recents[row - JOIN_ROW.recent]);
+    const lanIdx = row - JOIN_ROW.recent - recents.length;
+    const lan = lanIdx >= 0 ? lanOf(data)[lanIdx] : undefined;
+    return connect(state, data, lan ? lanServerAddress(lan) : undefined);
   }
   if (state.level === "games") {
     const game = visibleGames(state, data)[row];

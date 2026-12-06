@@ -9,7 +9,7 @@
 import { menuClock, stageAt } from "../../client/backdrop/clock";
 import { backdropOptions } from "../../client/backdrop/director";
 import type { MenuPort } from "../../client/session/session";
-import { canHost, canQuit, quitApp } from "../../client/desktop-bridge";
+import { canHost, canQuit, lanDiscovery, quitApp } from "../../client/desktop-bridge";
 import { addonMetas, addonNames, canOpenAddonsFolder, openAddonsFolder, refreshAddons } from "../../client/addons";
 import { MENU_STAGE, STAGES } from "../../client/looks/backdrops";
 import { optionsFromQuery } from "../../client/url-options";
@@ -98,6 +98,8 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
         named: (name) => host.set(NAME_SETTING, cleanName(name)),
         // (Where the desktop app starts the server for it: a browser's page hosts nothing.)
         hosting: canHost(),
+        // (UDP LAN server discovery: desktop app only; absent in browser builds and manual shot harness.)
+        ...(!manual && lanDiscovery() ? { lan: lanDiscovery()! } : {}),
         // (The addons the app's folder had as the page booted, or since: client/addons.ts.)
         scripts: addonNames(),
         addons: addonMetas(),

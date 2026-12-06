@@ -268,6 +268,83 @@ export interface AddonBridge {
   reveal?(): Promise<boolean>;
 }
 
+/** A live Scrim server discovered over UDP on the local network (desktop/lan-discover.ts). */
+export interface LanServerInfo {
+  /** Stable identifier (`${address}:${port}`). */
+  readonly id: string;
+  /** Sender IP address on the LAN. */
+  readonly address: string;
+  /** Server WebSocket port. */
+  readonly port: number;
+  readonly name: string;
+  readonly mode: string;
+  readonly map: string;
+  readonly players: number;
+  readonly maxPlayers: number;
+  readonly version: string;
+  readonly passworded: boolean;
+}
+
+/** Most discovered LAN servers forwarded across the bridge at once. */
+export const LAN_SERVERS_MAX = 32;
+
+const LAN_ADDR = /^[0-9a-fA-F:.]{2,45}$/;
+const LAN_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/;
+
+/** Validate and sanitize one `LanServerInfo` object crossing the bridge; null if malformed. */
+export function cleanLanServer(raw: unknown): LanServerInfo | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<Record<keyof LanServerInfo, unknown>>;
+  if (typeof r.address !== "string" || !LAN_ADDR.test(r.address)) return null;
+  if (!whole(r.port, 1, 65535)) return null;
+  if (!whole(r.maxPlayers, 1, HOST_LIMITS.players)) return null;
+  if (!whole(r.players, 0, HOST_LIMITS.players)) return null;
+  if (typeof r.mode !== "string" || !LAN_ID.test(r.mode)) return null;
+  if (typeof r.map !== "string" || !LAN_ID.test(r.map)) return null;
+  if (typeof r.version !== "string") return null;
+  if (typeof r.passworded !== "boolean") return null;
+  const name = cleanHostName(r.name) || "Scrim server";
+  const version = cleanHostName(r.version).slice(0, 32) || "0.0.0";
+  const id = `${r.address}:${r.port}`;
+  return {
+    id,
+    address: r.address,
+    port: r.port,
+    name,
+    mode: r.mode,
+    map: r.map,
+    players: r.players,
+    maxPlayers: r.maxPlayers,
+    version,
+    passworded: r.passworded,
+  };
+}
+
+/** Validate an array of LAN server entries crossing the bridge, dropping invalid entries and capping length. */
+export function cleanLanServers(raw: unknown): LanServerInfo[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LanServerInfo[] = [];
+  for (const item of raw) {
+    const clean = cleanLanServer(item);
+    if (clean) out.push(clean);
+    if (out.length >= LAN_SERVERS_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * UDP LAN server discovery (desktop/lan-discover.ts), as the page reaches it: starts listening on demand while the
+ * Join screen is open, stops when it closes, and pushes live server updates. Absent in browser builds.
+ */
+export interface LanBridge {
+  /** Start listening for LAN beacons and return currently known servers. */
+  start(): Promise<readonly LanServerInfo[]>;
+  /** Stop listening and release the UDP socket. */
+  stop(): void;
+  /** Subscribe to live LAN server list updates; returns an unsubscribe callback. */
+  onServers(listener: (servers: readonly LanServerInfo[]) => void): () => void;
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -291,4 +368,9 @@ export interface DesktopBridge {
   // appended (M10 SC3: scripts — an app without the folder has none)
   /** The profile's addons/ folder. */
   readonly addons?: AddonBridge;
+  // appended (UDP LAN server discovery — desktop/lan-discover.ts)
+  /** Local-network UDP server discovery bridge; absent in browsers. */
+  readonly lan?: LanBridge;
+  /** Subscribe to live LAN server updates (shorthand for `lan.onServers`). */
+  onLanServers?(listener: (servers: readonly LanServerInfo[]) => void): () => void;
 }
