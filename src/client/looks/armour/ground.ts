@@ -18,6 +18,12 @@ export const FLOOR_TINT: Readonly<Record<number, Rgb>> = {
   [FLOOR.asphalt]: [0.14, 0.13, 0.12],
   [FLOOR.concrete]: [0.6, 0.58, 0.54],
   [FLOOR.gravel]: [0.64, 0.58, 0.5],
+  [FLOOR.grass]: [0.24, 0.34, 0.1],
+  [FLOOR.mud]: [0.2, 0.14, 0.08],
+  [FLOOR.metal]: [0.34, 0.38, 0.4],
+  [FLOOR.brick]: [0.48, 0.26, 0.15],
+  [FLOOR.shallow]: [0.22, 0.42, 0.46],
+  [FLOOR.deep]: [0.08, 0.22, 0.3],
 };
 
 /** Each wall's top (a body standing on a low solid), by WALL's numbers: the hedge's leaves, the rock's, the sandbags' burlap. */

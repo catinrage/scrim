@@ -352,6 +352,9 @@ export interface PostParams {
    * the whole frame then, not its bright parts, and the composite shows that instead of the sharp scene.
    */
   hold?: number;
+  // appended (Battle Royale shrinking zone, M17: glsl/post.ts uZone)
+  /** Active Battle Royale safe zone circle (world metres): shaded haze outside and glowing boundary ring. */
+  zone?: { readonly x: number; readonly y: number; readonly radius: number };
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */

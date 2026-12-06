@@ -22,6 +22,8 @@ import { tileRange, type CircleObstacle } from "./collision";
 import { hazardGrid } from "./bot-hazards";
 import { doorGrid, KEYS, keysOf } from "./bot-doors";
 import { buildingGrid, buildingsClear, pathBlocked, tilesBlock } from "./bot-buildings";
+import { crossesDeepWater, waterGrid } from "./bot-water";
+import { findHpaPath, needsHpa } from "./br/hpa";
 import type { BotBrain, Soldier } from "./state";
 import { SOLDIER_RADIUS } from "./types";
 
@@ -158,6 +160,38 @@ function takePlanSlot(s: Soldier): boolean {
 const pointCache = new WeakMap<GameMap, readonly Vec2[]>();
 const gridCache = new WeakMap<GameMap, WalkGrid>();
 const obstacleCache = new WeakMap<GameMap, readonly CircleObstacle[]>();
+const OBS_CELL = 16;
+const obsHashCache = new WeakMap<GameMap, { cw: number; ch: number; cells: Map<number, CircleObstacle[]> }>();
+
+/** Spatial bucket lookup for static nav obstacles on maps with many props. */
+function obstacleBuckets(map: GameMap): { cw: number; ch: number; cells: Map<number, CircleObstacle[]> } | null {
+  const list = navObstacles(map);
+  if (list.length <= 64) return null;
+  let cached = obsHashCache.get(map);
+  if (!cached) {
+    const cw = Math.ceil(map.w / OBS_CELL);
+    const ch = Math.ceil(map.h / OBS_CELL);
+    const cells = new Map<number, CircleObstacle[]>();
+    for (const o of list) {
+      const r = o.r + CLEARANCE;
+      const x0 = Math.max(0, Math.floor((o.x - r) / OBS_CELL));
+      const x1 = Math.min(cw - 1, Math.floor((o.x + r) / OBS_CELL));
+      const y0 = Math.max(0, Math.floor((o.y - r) / OBS_CELL));
+      const y1 = Math.min(ch - 1, Math.floor((o.y + r) / OBS_CELL));
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const k = cy * cw + cx;
+          let bucket = cells.get(k);
+          if (!bucket) { bucket = []; cells.set(k, bucket); }
+          bucket.push(o);
+        }
+      }
+    }
+    cached = { cw, ch, cells };
+    obsHashCache.set(map, cached);
+  }
+  return cached;
+}
 
 /** What never moves and blocks a body: blocking props, and training dummies (they stand back up where they fell). */
 export function navObstacles(map: GameMap): readonly CircleObstacle[] {
@@ -241,11 +275,17 @@ export function navigate(ctx: SimContext, s: Soldier, b: BotBrain, gx: number, g
     if (!takePlanSlot(s)) return WAITING;
     if (!plan(ctx, s, b)) return FAILED;
   }
+  // On large maps (HPA*), a coarse portal waypoint beyond local refinement may have walls in between: refine locally when reached.
+  const portalAhead = b.path[b.pathIndex];
+  if (portalAhead && needsHpa(ctx.map) && dist(s, portalAhead) > 4 && !walkClear(ctx.map, s.x, s.y, portalAhead.x, portalAhead.y)) {
+    if (!takePlanSlot(s)) return WAITING;
+    if (!plan(ctx, s, b)) return FAILED;
+  }
   const path = b.path;
   while (b.pathIndex < path.length - 1 && dist(s, path[b.pathIndex]!) <= NAV.reach) b.pathIndex++;
   for (let k = 0; k < NAV.shortcuts && b.pathIndex < path.length - 1; k++) {
     const p = path[b.pathIndex + 1]!;
-    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y) || !buildingsClear(ctx, s.x, s.y, p.x, p.y)) break;
+    if (dist(s, p) > NAV.lookAhead || !walkClear(ctx.map, s.x, s.y, p.x, p.y) || !buildingsClear(ctx, s.x, s.y, p.x, p.y) || crossesDeepWater(ctx.map, s.x, s.y, p.x, p.y)) break;
     b.pathIndex++;
   }
   const p = path[b.pathIndex]!;
@@ -258,8 +298,8 @@ const dist = (s: Soldier, p: Vec2): number => smath.hypot(p.x - s.x, p.y - s.y);
 
 /** Plan an A* path to the brain's goal (or the nearest tile a bot can stand on), round what would hurt it (sim/bot-hazards.ts). */
 function plan(ctx: SimContext, s: Soldier, b: BotBrain): boolean {
-  // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is).
-  const base = buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)), s);
+  // Round what is built, too (sim/bot-buildings.ts: the grid itself where nothing is), and water traversal costs.
+  const base = waterGrid(ctx.map, buildingGrid(ctx, hazardGrid(ctx, s, botGrid(ctx.map)), s));
   // Through the shut doors it can open, at a cost (sim/bot-doors.ts: the grid itself on a map without doors). A guard
   // on its rounds keeps its keys for where there is no other way: the way without unlocking anything first.
   if (keysOf(s) === KEYS.LastResort && planOn(ctx, s, b, doorGrid(ctx, s, base, false))) return true;
@@ -272,7 +312,9 @@ function planOn(ctx: SimContext, s: Soldier, b: BotBrain, grid: WalkGrid): boole
   const start = nearestWalkable(grid, Math.floor(s.x), Math.floor(s.y));
   const end = nearestWalkable(grid, Math.floor(b.goalX), Math.floor(b.goalY));
   if (!start || !end) return false;
-  const tiles = findPath(grid, start.x, start.y, end.x, end.y, Math.max(NAV.searchNodes, (map.w * map.h) >> 2));
+  const tiles = needsHpa(map)
+    ? findHpaPath(map, grid, start.x, start.y, end.x, end.y)
+    : findPath(grid, start.x, start.y, end.x, end.y, Math.max(NAV.searchNodes, (map.w * map.h) >> 2));
   if (budget.active) budget.nodesLeft -= lastPathExpanded();
   if (!tiles) return false;
   const inTile = Math.floor(b.goalX) === end.x && Math.floor(b.goalY) === end.y;
@@ -291,9 +333,27 @@ export function walkClear(map: GameMap, ax: number, ay: number, bx: number, by: 
   for (const off of [-CLEARANCE, 0, CLEARANCE]) {
     if (traceTiles(map, ax - uy * off, ay + ux * off, ux, uy, len)) return false;
   }
-  for (const o of navObstacles(map)) {
-    const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
-    if (smath.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
+  const hash = obstacleBuckets(map);
+  if (!hash) {
+    for (const o of navObstacles(map)) {
+      const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
+      if (smath.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
+    }
+    return true;
+  }
+  const minX = Math.max(0, Math.floor((Math.min(ax, bx) - CLEARANCE) / OBS_CELL));
+  const maxX = Math.min(hash.cw - 1, Math.floor((Math.max(ax, bx) + CLEARANCE) / OBS_CELL));
+  const minY = Math.max(0, Math.floor((Math.min(ay, by) - CLEARANCE) / OBS_CELL));
+  const maxY = Math.min(hash.ch - 1, Math.floor((Math.max(ay, by) + CLEARANCE) / OBS_CELL));
+  for (let cy = minY; cy <= maxY; cy++) {
+    for (let cx = minX; cx <= maxX; cx++) {
+      const bucket = hash.cells.get(cy * hash.cw + cx);
+      if (!bucket) continue;
+      for (const o of bucket) {
+        const along = Math.max(0, Math.min(len, (o.x - ax) * ux + (o.y - ay) * uy));
+        if (smath.hypot(ax + ux * along - o.x, ay + uy * along - o.y) < o.r + CLEARANCE) return false;
+      }
+    }
   }
   return true;
 }
@@ -315,6 +375,16 @@ export function roomFor(map: GameMap, x: number, y: number): boolean {
       if (smath.hypot(x - cx, y - cy) < r) return false;
     }
   }
-  for (const o of navObstacles(map)) if (smath.hypot(x - o.x, y - o.y) < o.r + r) return false;
+  const hash = obstacleBuckets(map);
+  if (!hash) {
+    for (const o of navObstacles(map)) if (smath.hypot(x - o.x, y - o.y) < o.r + r) return false;
+    return true;
+  }
+  const cx = Math.max(0, Math.min(hash.cw - 1, Math.floor(x / OBS_CELL)));
+  const cy = Math.max(0, Math.min(hash.ch - 1, Math.floor(y / OBS_CELL)));
+  const bucket = hash.cells.get(cy * hash.cw + cx);
+  if (bucket) {
+    for (const o of bucket) if (smath.hypot(x - o.x, y - o.y) < o.r + r) return false;
+  }
   return true;
 }

@@ -54,6 +54,8 @@ export const MATERIAL_IDS = /* glsl */ `
 #define FLOOR_MUD ${FLOOR.mud}
 #define FLOOR_METAL ${FLOOR.metal}
 #define FLOOR_BRICK ${FLOOR.brick}
+#define FLOOR_SHALLOW ${FLOOR.shallow}
+#define FLOOR_DEEP ${FLOOR.deep}
 #define FLAG_COVERED ${TILE_FLAG.Covered}
 #define FLAG_CRACKS ${TILE_FLAG.Cracks}
 #define FLAG_TRIM ${TILE_FLAG.Trim}
@@ -185,6 +187,10 @@ Mat floorMat(vec2 p, ivec2 t, Tile ti) {
     } else if (mat == FLOOR_BRICK) {
 #if HAS_PART(PART_PAVED) && !defined(NO_FLOOR_BRICK)
       m = brickMat(p);
+#endif
+    } else if (mat == FLOOR_SHALLOW || mat == FLOOR_DEEP) {
+#if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_SHALLOW) || !defined(NO_FLOOR_DEEP))
+      return waterFloorMat(p, t, mat == FLOOR_DEEP);
 #endif
     } else {
 #if HAS_PART(PART_PAVED) && (!defined(NO_FLOOR_PAVING) || !defined(NO_FLOOR_STONE))

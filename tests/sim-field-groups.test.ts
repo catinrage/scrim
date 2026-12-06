@@ -202,7 +202,7 @@ describe("a state projected to what a set of groups may know", () => {
 
   test("with presence: where a body is, how it aims, how hurt it is and what it carries — each item by what it is, the one in hand by how it is set, none by what is in it", () => {
     const seen = projectSoldier(me, PUBLIC | PRESENCE);
-    expect(sorted(Object.keys(seen))).toEqual(sorted([...of(SOLDIER_GROUPS, "public"), ...of(SOLDIER_GROUPS, "presence")]).filter((k) => k !== "away" && k !== "tune" && k !== "offField"));
+    expect(sorted(Object.keys(seen))).toEqual(sorted([...of(SOLDIER_GROUPS, "public"), ...of(SOLDIER_GROUPS, "presence")]).filter((k) => k !== "away" && k !== "tune" && k !== "offField" && k !== "water"));
     expect([seen.x, seen.y, seen.aim, seen.hand, seen.hp]).toEqual([me.x, me.y, me.aim, me.hand, me.hp]);
     expect([seen.armour, seen.bot, seen.shotCount, seen.reloadTimer]).toEqual([undefined, undefined, undefined, undefined]);
     // It carries a rifle, a sidearm, a knife and grenades: its kit shows on it, and how the one in its hand is set.

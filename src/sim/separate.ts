@@ -36,6 +36,7 @@ import type { KnownSoldier } from "./known";
 import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
 import type { Obb } from "./world/obb";
+import { isAirborne } from "./br/types";
 
 export const SEPARATE = {
   /** Most one soldier is moved apart from another in a tick (m): 2.56 m/s, two on one spot (0.8 m) in ten or so ticks. */
@@ -84,14 +85,14 @@ export function separateSoldiers(ctx: SimContext, fixed: FixedBodies): void {
   if (maxCrowd <= 0) return;
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
-    // Those riding inside a hull (Phase 8) are out of everyone's way.
-    if (!a.alive || a.hidden) continue;
+    // Those riding inside a hull (Phase 8) or airborne (BR plane/glide) are out of everyone's way.
+    if (!a.alive || a.hidden || isAirborne(a)) continue;
     const reach = crowdOf(a) + maxCrowd + SEPARATE.step * 4;
     for (const id of ctx.world.near(a.x, a.y, reach, LAYER.Body, sepNear)) {
       if (id <= a.id) continue;
       const b = ctx.world.soldier(id);
       // (Two of one crew out in the open — a quad's rider and pillion — sit where their seats put them.)
-      if (!b || !b.alive || b.hidden || (a.seat >= 0 && a.seat === b.seat)) continue;
+      if (!b || !b.alive || b.hidden || isAirborne(b) || (a.seat >= 0 && a.seat === b.seat)) continue;
       const min = spacing(a, b);
       const dx = b.x - a.x;
       const dy = b.y - a.y;

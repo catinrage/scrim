@@ -36,6 +36,8 @@ export const ROOF_OF_FLOOR: Readonly<Record<FloorName, RoofMaterialName>> = {
   mud: "canvas",
   metal: "tin",
   brick: "tiles",
+  shallow: "canvas",
+  deep: "canvas",
 };
 
 const FLOOR_NAMES = Object.keys(FLOOR) as FloorName[];

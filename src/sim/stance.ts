@@ -42,6 +42,7 @@ import { SOLDIER_STANCE, stanceOf, type HasActor } from "./teams/actors";
 import type { StanceDef } from "./teams/types";
 import { TICK_DT } from "./types";
 import type { KnownSoldier } from "./known";
+import { swimming, WATER_RULES } from "./water";
 
 /**
  * The soldier's crouch (its actor's `stance.crouch`): seconds to go all the way down or up (0.18); how far each
@@ -59,7 +60,7 @@ export const BODY_TOP = SOLDIER_STANCE.top;
  * Anything with a stance: how far down it is, the actor it stands as (absent: a soldier) — and how high its feet are
  * (`Soldier.lift`: on a platform's deck, up in a hull's ring; absent: on the floor).
  */
-export type Stanced = Readonly<Pick<KnownSoldier, "crouch">> & HasActor & { readonly lift?: number };
+export type Stanced = Readonly<Pick<KnownSoldier, "crouch">> & HasActor & { readonly lift?: number; readonly water?: number };
 
 /** How far down a soldier is: 0 standing .. 1 crouched. */
 export const crouchOf = (s: Readonly<Pick<KnownSoldier, "crouch">>): number => s.crouch;
@@ -81,11 +82,11 @@ export const heldDropAt = (c: number, st: StanceDef = SOLDIER_STANCE): number =>
  * up looks from 2.8 m, over a 2.2 m wall, and is looked at there (the one line rule, both ways). On the floor a lift
  * of 0 is added: exactly its stance's.
  */
-export const eyeHeight = (s: Stanced): number => eyeAt(s.crouch, stanceOf(s)) + (s.lift ?? 0);
-/** How high its chest is over the floor (m): where its rounds leave from, from where its feet are (as `eyeHeight`). */
-export const chestHeight = (s: Stanced): number => chestAt(s.crouch, stanceOf(s)) + (s.lift ?? 0);
-/** How tall its body stands from its feet (m): its stance's alone — what reads it adds where its feet are. */
-export const bodyTop = (s: Stanced): number => topAt(s.crouch, stanceOf(s));
+export const eyeHeight = (s: Stanced): number => (swimming(s) ? WATER_RULES.swimEye : eyeAt(s.crouch, stanceOf(s)) + (s.lift ?? 0));
+/** How high its chest is over the floor (m): where its rounds leave from, from where its feet are (as `eyeHeight`). A swimmer's shoulders. */
+export const chestHeight = (s: Stanced): number => (swimming(s) ? WATER_RULES.swimChest : chestAt(s.crouch, stanceOf(s)) + (s.lift ?? 0));
+/** How tall its body stands from its feet (m): its stance's alone — what reads it adds where its feet are. A swimmer's head. */
+export const bodyTop = (s: Stanced): number => (swimming(s) ? WATER_RULES.swimTop : topAt(s.crouch, stanceOf(s)));
 export const heldDrop = (s: Stanced): number => heldDropAt(s.crouch, stanceOf(s));
 
 /**

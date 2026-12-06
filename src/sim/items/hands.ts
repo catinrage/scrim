@@ -29,7 +29,7 @@ import { settlePunch } from "../punch";
 import { canReload, startReload, stepReload } from "./reload";
 import { recoverAccuracy } from "./spread";
 import type { Soldier } from "../state";
-import { handleSwitching } from "./switching";
+import { handleSwitching, holster, equip } from "./switching";
 import { TICK_DT } from "../types";
 import { behaviourOf, behaviourOfKind, type ButtonState } from "./behaviours";
 import { carryItems } from "./carry";
@@ -42,9 +42,10 @@ import { toggleWorn } from "./toggle";
 import { pressGadget } from "./gadget";
 import { spinFed, spinHeld, spinStep } from "./spin";
 import { pairCommand, pairMask, useShield } from "../melee/shield-hands";
-import { HANDS, held, heldDef, pairOf, type ItemInstance } from "./inventory";
+import { carried, HANDS, held, heldDef, itemOf, NO_ITEM, pairOf, type ItemInstance } from "./inventory";
 import type { ItemDef } from "./types";
 import { wielderOf, type HandState, type Wielder } from "./wielder";
+import { swimming } from "../water";
 
 /**
  * One tick of a living soldier's hands. `cmd` is sanitised; `s.buttons` still holds last tick's buttons. `riding`: it
@@ -60,6 +61,25 @@ export function stepHands(ctx: SimContext, s: Soldier, cmd: Command, riding = fa
   s.actionTimer = Math.max(0, s.actionTimer - TICK_DT);
   // A hit's jolt to the aim eases back (sim/punch.ts): the hands below use what is left of it.
   settlePunch(s, TICK_DT);
+
+  // Swimming (deep water, sim/water.ts): hands are swimming — no shot, throw, item use, pickup or drop.
+  if (swimming(s)) {
+    if (s.hand !== NO_ITEM) {
+      const uid = s.hand;
+      holster(ctx, s, true);
+      s.putAway = uid;
+    }
+    s.fireCooldown = Math.max(0, s.fireCooldown);
+    recoverAccuracy(s, HANDS, TICK_DT, false, null);
+    carryItems(ctx, s, null, false);
+    return;
+  }
+  // Out of deep water: raise what was put away to swim, if still carried.
+  if (s.seat < 0 && s.hand === NO_ITEM && s.putAway !== NO_ITEM) {
+    const back = itemOf(s, s.putAway);
+    s.putAway = NO_ITEM;
+    if (back && carried(back, ctx.state.rules)) equip(ctx, s, back, null, true);
+  }
 
   handleSwitching(ctx, s, cmd);
   if (!riding) {

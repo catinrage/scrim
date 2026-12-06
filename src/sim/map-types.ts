@@ -39,9 +39,19 @@ export const HEIGHT_UNITS_PER_METRE = 80;
  * asphalt (roads, with painted lines), concrete (aprons, pads), gravel.
  * Appended for terrain variety: grass, damp mud, steel tread plate and reclaimed brick.
  */
-export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4, asphalt: 5, concrete: 6, gravel: 7, grass: 8, mud: 9, metal: 10, brick: 11 } as const;
+export const FLOOR = { sand: 0, earth: 1, paving: 2, stone: 3, planks: 4, asphalt: 5, concrete: 6, gravel: 7, grass: 8, mud: 9, metal: 10, brick: 11, shallow: 12, deep: 13 } as const;
 export type FloorName = keyof typeof FLOOR;
 export type FloorMaterial = (typeof FLOOR)[FloorName];
+
+/** Water depth of an open tile (sim/water.ts). Append-only. */
+export const WATER = { None: 0, Shallow: 1, Deep: 2 } as const;
+export type WaterDepth = (typeof WATER)[keyof typeof WATER];
+
+/** Floor materials that carry standing or flowing water. */
+export const FLOOR_WATER: Readonly<Partial<Record<FloorName, WaterDepth>>> = {
+  shallow: WATER.Shallow,
+  deep: WATER.Deep,
+};
 
 /**
  * Wall materials (solid tiles). Append-only (four bits in the tile texture).
@@ -75,7 +85,7 @@ export const TILE_FLAG = {
  * What something is made of, for impacts, footsteps and grenade bounces
  * (sound, sparks, decals). Derived from the tile materials.
  */
-export type Surface = "sand" | "earth" | "stone" | "wood" | "metal" | "cloth" | "flesh";
+export type Surface = "sand" | "earth" | "stone" | "wood" | "metal" | "cloth" | "flesh" | "water";
 
 export const FLOOR_SURFACE: Readonly<Record<FloorName, Surface>> = {
   sand: "sand",
@@ -90,6 +100,8 @@ export const FLOOR_SURFACE: Readonly<Record<FloorName, Surface>> = {
   mud: "earth",
   metal: "metal",
   brick: "stone",
+  shallow: "water",
+  deep: "water",
 };
 
 export const WALL_SURFACE: Readonly<Record<WallName, Surface>> = {

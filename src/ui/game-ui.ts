@@ -77,6 +77,9 @@ import { ownSoldier } from "../sim/view";
 import { ChatBox } from "./chat/chat-box";
 import { GroundItemTooltip } from "./ground-item-tip";
 import { cursorClaimsFor, type CursorClaims } from "./cursor-claim";
+import { BrHud } from "./br-hud";
+import { FullMapView } from "./full-map";
+import { BR_MODE, brStateOf } from "../sim/br/types";
 
 /** Seconds of play before the key reminder fades. */
 const KEYS_FADE_AFTER = 14;
@@ -101,6 +104,9 @@ export class GameUi {
   readonly scoreboard: Scoreboard;
   /** The game mode's bar and banner (ui/mode-hud.ts; nothing in the sandbox). */
   readonly mode: ModeHudView;
+  /** Battle Royale in-match HUD & toggleable full-map overview (`M`). */
+  readonly brHud: BrHud;
+  readonly fullMap: FullMapView;
   /** A mode's stealth instruments (Heist): on the screen (ui/stealth-hud.ts) and in the world (ui/watch-marks.ts). */
   readonly stealth: StealthHud;
   readonly watch: WatchMarks;
@@ -191,6 +197,8 @@ export class GameUi {
     this.watch = new WatchMarks(root);
     this.stealth = new StealthHud(root);
     this.mode = new ModeHudView(root);
+    this.brHud = new BrHud(root);
+    this.fullMap = new FullMapView(root);
     this.offReset = ctx.sim.events.on("reset", () => this.seen.clear());
     this.crosshair = new Crosshair(root);
     this.spectatorCursor = new SpectatorCursor(root);
@@ -278,7 +286,10 @@ export class GameUi {
 
   update(ctx: ClientContext, frame: FrameInfo): void {
     const input = ctx.input;
-    if (input.pressed("pause")) this.key("pause");
+    if (input.pressed("pause")) {
+      if (this.fullMap.open) this.fullMap.setOpen(false);
+      else this.key("pause");
+    }
     // (The sandbox's panel is its match's operator's — a guest of a server has it only while the server's cheats are
     // on, its tools taken of its own soldier there: server/policy.ts — and no part of a mode without the sandbox's
     // tools: docs/plan D22.)
@@ -292,7 +303,11 @@ export class GameUi {
     const over = ctx.host?.menu === true && ctx.host.screen === "results";
     if (over && this.layer === "none") this.setLayer("results");
     else if (!over && this.layer === "results") this.setLayer("none");
-    if (input.pressed("radar") && this.layer === "none") this.radar.cycleZoom();
+    if (input.pressed("radar") && this.layer === "none") {
+      if (ctx.sim.state.mode.id === BR_MODE || ctx.sim.map.w > 256 || ctx.sim.map.h > 256) this.fullMap.toggle();
+      else this.radar.cycleZoom();
+    }
+    if (this.layer !== "none" && this.fullMap.open) this.fullMap.setOpen(false);
     // Chat (CS's: I to everyone, U to the side) while no menu is up; a menu that comes up lets the line go.
     if (this.chat) {
       if (this.layer !== "none") this.chat.cancel();
@@ -372,6 +387,10 @@ export class GameUi {
     const mode = hud.model(st, ctx.localId, this.seen);
     this.mode.render(mode);
     this.stealth.render(mode);
+    this.brHud.render(ctx.sim, me, this.fullMap.open);
+    this.fullMap.render(ctx.sim, me);
+    const br = brStateOf(st);
+    if (br) out.post.zone = { x: br.zone.x, y: br.zone.y, radius: br.zone.radius };
     // Its marks in the world: over the guards the local eye sees, on the job's thing, where a lesson is done.
     const marks = !!mode?.watch?.length || !!mode?.objective?.marker || !!mode?.lesson?.marker;
     this.watch.render(marks ? mode : null, marks ? this.watchFrames.of(ctx, frame, me, proj, w, h, glare) : IDLE_WATCH);
@@ -479,6 +498,8 @@ export class GameUi {
     this.offKeys();
     this.watch.dispose();
     this.stealth.dispose();
+    this.brHud.dispose();
+    this.fullMap.dispose();
     window.removeEventListener("keydown", this.onKey);
     this.chat?.dispose();
     window.removeEventListener("blur", this.onBlur);

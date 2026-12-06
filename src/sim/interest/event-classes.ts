@@ -472,6 +472,9 @@ export const EVENT_RULES: Rules = {
   // (Never seen nor heard: words have no place and make no sound — `at` and `sound` are there for the rule's shape.)
   scriptMedia: { to: e => e.to>=0?"owner":e.team>=0?"team":"public", of:e=>[e.to], side:e=>({id:NOBODY,team:e.team}), at:(e,o)=>put(o,e.x,e.y,e.z), sound:0 },
   scriptSay: { to: (e) => (e.to >= 0 ? "owner" : e.team >= 0 ? "team" : "public"), of: (e) => [e.to], side: (e) => ({ id: NOBODY, team: e.team }), at: (_e, o) => put(o, 0, 0, 0), sound: 0 },
+  // The river (sim/water.ts): a thing sinking in deep water, a vehicle stalled and lost.
+  sink: { to: "heard", at: (e, o) => put(o, e.x, e.y, 0.2), sound: 25 },
+  vehicleSunk: { to: "heard", at: (e, o) => put(o, e.x, e.y, 0.6), sound: 44 },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

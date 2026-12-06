@@ -1,0 +1,133 @@
+/* Battle Royale HUD & full-map screen (M17 / R7) */
+
+.br-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.br-stats {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.br-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 11px;
+  background: rgba(14, 16, 20, 0.78);
+  border: 1px solid rgba(255, 214, 150, 0.24);
+  border-radius: 3px;
+  backdrop-filter: blur(4px);
+  font-family: "Jost", sans-serif;
+}
+
+.br-pill.is-urgent {
+  border-color: rgba(110, 196, 255, 0.85);
+  background: rgba(16, 32, 58, 0.84);
+}
+
+.br-pill--key {
+  border-color: rgba(255, 214, 150, 0.36);
+}
+
+.br-k {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(235, 224, 204, 0.72);
+  font-weight: 500;
+}
+
+.br-v {
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff3dc;
+  font-variant-numeric: tabular-nums;
+}
+
+.br-v--gold {
+  color: #ffd06a;
+}
+
+.br-sub {
+  font-size: 11px;
+  color: rgba(235, 224, 204, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+.br-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  background: rgba(12, 15, 20, 0.84);
+  border: 1px solid rgba(255, 210, 128, 0.45);
+  border-radius: 3px;
+  color: #fff2d6;
+  font-family: "Jost", sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.br-prompt b {
+  color: #ffd06a;
+  font-weight: 600;
+}
+
+.br-prompt[data-tone="danger"] {
+  border-color: rgba(110, 196, 255, 0.9);
+  background: rgba(18, 36, 68, 0.88);
+  color: #cfeaff;
+}
+
+/* Full-map tactical overview (M) */
+.full-map {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+}
+
+.full-map[hidden] {
+  display: none;
+}
+
+.full-map-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(14, 17, 22, 0.92);
+  border: 1px solid rgba(255, 214, 150, 0.35);
+  border-radius: 4px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+}
+
+.full-map-canvas {
+  width: min(76vh, 76vw, 720px);
+  height: min(76vh, 76vw, 720px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: block;
+}
+
+.full-map-foot {
+  font-family: "Jost", sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 228, 180, 0.78);
+}

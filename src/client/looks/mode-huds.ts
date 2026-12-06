@@ -31,6 +31,8 @@ import { strikeHud } from "./mode-hud-strike";
 import { BEACON_HUD } from "./mode-hud-beacon";
 import { NIGHTFALL_HUD } from "./nightfall/hud";
 import { ctfHud } from "./mode-hud-ctf";
+import { brHud } from "./mode-hud-br";
+import { BR_MODE } from "../../sim/br/types";
 import { CTF_LONG, CTF_QUICK } from "../../sim/content/ctf";
 import { CTF_MODE } from "../../sim/ctf/types";
 import type { ModeAlert, ModeCameraLock, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
@@ -412,6 +414,24 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
       category: "scenario",
       devOnly: true,
     },
+  },
+  // appended (Battle Royale, sim/teams/mode-br.ts): 64-player drop on Riverbend (768 × 768 m).
+  [BR_MODE]: {
+    id: BR_MODE,
+    bots: [23],
+    map: "riverbend",
+    menu: {
+      title: "Battle Royale",
+      blurb: "Drop over Riverbend, scavenge weapons and armour, outrun the closing storm, last survivor wins.",
+      backdrop: "yard-square",
+      facts: ["Solo FFA", "Plane drop", "Shrinking zone"],
+      category: "mode",
+      variants: [
+        { id: "standard", name: "Standard · normal zone" },
+        { id: "blitz", name: "Blitz · 2× faster zone", options: { pace: 2 } },
+      ],
+    },
+    model: brHud,
   },
 
 };

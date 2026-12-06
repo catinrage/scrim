@@ -15,7 +15,7 @@ describe("surface selection", () => {
   });
 
   test("every floor material of the map vocabulary has a footstep sound", () => {
-    for (const surface of Object.values(FLOOR_SURFACE)) expect(["sand", "earth", "stone", "wood", "metal"]).toContain(stepSound(surface));
+    for (const surface of Object.values(FLOOR_SURFACE)) expect(["sand", "earth", "stone", "wood", "metal", "water"]).toContain(stepSound(surface));
   });
 
   test("casings tinkle on stone and metal, tick on wood, thud in sand", () => {

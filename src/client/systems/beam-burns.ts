@@ -39,7 +39,7 @@ const DWELL = 0.4;
 const SCORCH_EVERY = 0.22;
 const MAX_SCORCH = 4;
 /** Sparks a second by surface (× the look's `sparks`); a body's are few. */
-const SPARK_SHARE: Readonly<Record<Surface, number>> = { stone: 1, metal: 1.4, wood: 0.35, sand: 0.25, earth: 0.3, cloth: 0.2, flesh: 0.15 };
+const SPARK_SHARE: Readonly<Record<Surface, number>> = { stone: 1, metal: 1.4, wood: 0.35, sand: 0.25, earth: 0.3, cloth: 0.2, flesh: 0.15, water: 0 };
 const SPARK: RGB = [6.5, 3.6, 1.2];
 export { heatColor } from "./beam-heat";
 /** Slag drips a second off a white-hot face (× the surface's share), and its glow. */

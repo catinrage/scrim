@@ -117,6 +117,7 @@ export const ROLL_FRICTION: Readonly<Record<Surface, number>> = {
   metal: 3.5,
   cloth: 7,
   flesh: 7,
+  water: 16,
 };
 
 export interface GrenadeBody {

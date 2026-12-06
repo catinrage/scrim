@@ -184,4 +184,7 @@ export interface SoldierExtras {
    * Down in the state's terms, never back on its own, and drawn nowhere — not as a corpse either. Absent: as anyone.
    */
   offField?: true;
+  // appended (the river, M16: sim/water.ts)
+  /** Wading (1) or swimming (2) when in water; absent on dry land. */
+  water?: number;
 }

@@ -36,6 +36,7 @@ import { collide, hullOf } from "./collide";
 import { releaseDrive } from "./drive-control";
 import { DRIVES, FIRM } from "./drive";
 import { burn, crashHarm, damageVehicle } from "./harm";
+import { overDeep, sinkInDeep, wadeUnder } from "./sink";
 import { headlampOf } from "./switches";
 import { VEHICLE_LIGHTS, VEHICLE_STATE, type GroundShare, type VehicleDef, type VehicleEntity } from "./types";
 import type { Known, KnownSoldier } from "../known";
@@ -167,6 +168,8 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
   e.throttle = asked;
   if (e.dead) return;
   e.crash = hardest;
+  // Into deep water: it stalls and is lost, its crew bailing out (sim/vehicles/sink.ts).
+  if (sinkInDeep(ctx, e, def)) return;
   burn(ctx, e, def);
   if (e.dead) return;
   // Its crew go where their seats went.
@@ -180,6 +183,8 @@ function stepVehicle(ctx: SimContext, e: VehicleEntity): void {
 
 /** What the floor under the middle of `e` does to its drive (`WheeledDrive.ground`: firm where it names nothing). */
 function groundUnder(ctx: SimRead, e: VehicleEntity, def: VehicleDef): GroundShare {
+  const wading = wadeUnder(ctx, e);
+  if (wading) return wading;
   const ground = def.drive.ground;
   return ground ? (ground[ctx.map.floorSurface(Math.floor(e.x), Math.floor(e.y))] ?? FIRM) : FIRM;
 }
@@ -271,6 +276,8 @@ export function roomForHull(ctx: SimRead, def: VehicleDef, x: number, y: number,
   const ty1 = Math.floor(y + reach);
   // No hull fits at a place, or at a heading, that is none (sim/collision.ts `tileRange`: its tile loop would never end).
   if (!tileRange(tx0, tx1, ty0, ty1) || !Number.isFinite(angle)) return false;
+  // Not afloat: a hull put down over deep water would only sink (sim/vehicles/sink.ts).
+  if (overDeep(ctx, { x, y })) return false;
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       if (ctx.map.heightAt(tx, ty) > def.hull.clearance && tileOut(room, tx, ty, 15, push)) return false;

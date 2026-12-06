@@ -42,14 +42,15 @@ import type { ArmourEvents } from "./events-armour";
 import type { ScriptEvents } from "./events-scripts";
 import type { UnitEvents } from "./events-units";
 import type { BaseWarEvents } from "./events-basewar";
+import type { WaterEvents } from "./events-water";
 
 export type BodyKind = "soldier" | "dummy" | "drone" | "unit";
 
-export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents, ArmourEvents, ScriptEvents, UnitEvents, BaseWarEvents {
+export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, AirEvents, InterestEvents, PresenceEvents, StrikeEvents, RoundEvents, BuildEvents, BeaconEvents, NightfallEvents, CtfEvents, ArmourEvents, ScriptEvents, UnitEvents, BaseWarEvents, WaterEvents {
   /** A soldier (re)appeared. */
   spawn: { soldierId: number; team: Team; x: number; y: number; angle: number };
-  /** A footstep landed. `loud` is false while walking (silent, no ping). */
-  step: { soldierId: number; x: number; y: number; foot: 0 | 1; surface: Surface; speed: number; loud: boolean; far?: number };
+  /** A footstep landed. `loud` is false while walking (silent, no ping). `swim` (appended: sim/water.ts): a swimmer's stroke. */
+  step: { soldierId: number; x: number; y: number; foot: 0 | 1; surface: Surface; speed: number; loud: boolean; far?: number; swim?: boolean };
   /** A trigger pull (once per shot, even for 12 pellets): muzzle flash, sound, casing, kick. */
   shot: {
     soldierId: number;
