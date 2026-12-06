@@ -331,6 +331,8 @@ export interface AddonBridge {
   packageData?(name: string): Promise<AddonPackagePayload | null>;
   /** Scaffold a new Dota-style Custom Game folder package inside `addons/<id>/`. */
   createPackage?(req: CreateAddonPackageRequest): Promise<CreateAddonPackageResult>;
+  /** Write a validated `.scrimmap.json` directly into an existing folder package's `maps/` file. */
+  writePackageMap?(name: string, json: string): Promise<boolean>;
   /** Create (if missing) and open the profile's `addons/` folder in the OS file manager. */
   reveal?(): Promise<boolean>;
 }

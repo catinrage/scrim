@@ -65,6 +65,18 @@ export async function createNewAddonPackage(
   return res;
 }
 
+/** Save a validated `.scrimmap.json` directly into an existing folder package and refresh cached addon data. */
+export async function saveAddonPackageMap(
+  name: string,
+  json: string,
+  bridge: DesktopBridge | null = desktopBridge(),
+): Promise<boolean> {
+  if (!bridge?.addons?.writePackageMap) return false;
+  const ok = await bridge.addons.writePackageMap(name, json);
+  if (ok) await refreshAddons(bridge);
+  return ok;
+}
+
 /** Parse raw JSON strings returned by `bridge.addons.packageData(name)` into validated `MapDef` and `PackageDataBundle`. */
 export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAddonPackageData {
   let customMap: MapDef | undefined;

@@ -88,6 +88,7 @@ export interface BridgeOptions {
     meta?(name: string): AddonMeta | null;
     packageData?(name: string): AddonPackagePayload | null;
     createPackage?(req: CreateAddonPackageRequest): CreateAddonPackageResult;
+    writePackageMap?(name: string, json: string): boolean;
     reveal?(): Promise<boolean> | boolean;
   };
   // appended (UDP LAN server discovery — desktop/lan-discover.ts)
@@ -257,6 +258,10 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
     if (!clean) return { ok: false, error: "Invalid package options." };
     return quietly("addonCreatePackage", { ok: false, error: "Could not create package." }, () => addons.createPackage!(clean));
   });
+  ipc.handle(CHANNEL.addonWriteMap, (sender, name, json): boolean => {
+    if (!trusted(sender, CHANNEL.addonWriteMap) || !addons?.writePackageMap || !isAddonName(name) || typeof json !== "string" || json.length > 4_000_000) return false;
+    return quietly("addonWriteMap", false, () => addons.writePackageMap!(name, json));
+  });
   ipc.handle(CHANNEL.addonReveal, async (sender): Promise<boolean> => {
     if (!trusted(sender, CHANNEL.addonReveal) || !addons?.reveal) return false;
     try {
@@ -339,6 +344,6 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   return () => {
     lane?.close();
     lan?.stop();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReadScripts, CHANNEL.addonMeta, CHANNEL.addonPackageData, CHANNEL.addonCreatePackage, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReadScripts, CHANNEL.addonMeta, CHANNEL.addonPackageData, CHANNEL.addonCreatePackage, CHANNEL.addonWriteMap, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
   };
 }

@@ -241,7 +241,7 @@ async function bootSession(
     renderer: r,
     input,
     audio,
-    menu: prepareShell(params, profile, servers, replays.store, () => editorHost?.open()),
+    menu: prepareShell(params, profile, servers, replays.store, (target) => editorHost?.open(target)),
     // (Inside the desktop app a game can be hosted too: the app starts its server — client/desktop-bridge.ts.)
     // (In the desktop app a link to a server gets the app's datagram socket for what may be lost: net/lane.ts.)
     join: joinPort(joinScreen, servers, { datagrams: () => laneSocket() }, canHost() ? { start: hostGame, stop: stopHosting } : undefined),

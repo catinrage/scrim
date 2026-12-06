@@ -12,6 +12,8 @@ import type { KitToasts } from "../ui/kit/toast";
 import { MapEditor } from "./editor";
 import { resolveEditorMap } from "./palette";
 
+/** Optional target passed when opening Scrim Hammer (a built-in map id, or a Custom Game package + its map). */
+export type EditorOpenTarget = string | null | undefined | { readonly pkgName?: string | null; readonly map?: MapDef; readonly mapId?: string | null };
 export class EditorHost {
   private editor: MapEditor | null = null;
   private session: Session | null = null;
@@ -60,9 +62,15 @@ export class EditorHost {
   }
 
   /** Open Scrim Hammer over the live WebGL2 session (e.g. from Main Menu -> Custom -> Map Editor). */
-  open(mapId?: string | null): void {
+  open(target?: EditorOpenTarget): void {
+    const isObj = target !== null && typeof target === "object";
+    const mapId = isObj ? target.mapId : target;
+    const mapDef = isObj ? target.map : undefined;
+    const pkgName = isObj ? (target.pkgName ?? null) : null;
     const ed = this.ensureEditor(mapId);
-    if (mapId) ed.loadMapDef(resolveEditorMap(mapId));
+    ed.bindPackage(pkgName);
+    if (mapDef) ed.loadMapDef(mapDef);
+    else if (mapId) ed.loadMapDef(resolveEditorMap(mapId));
     ed.show(true);
   }
 

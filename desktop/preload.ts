@@ -86,6 +86,7 @@ const bridge: DesktopBridge = {
       if (!clean) return Promise.resolve<CreateAddonPackageResult>({ ok: false, error: "Invalid package options." });
       return ipcRenderer.invoke(CHANNEL.addonCreatePackage, clean) as Promise<CreateAddonPackageResult>;
     },
+    writePackageMap: (name, json) => (isAddonName(name) && typeof json === "string" && json.length <= 4_000_000 ? (ipcRenderer.invoke(CHANNEL.addonWriteMap, name, json) as Promise<boolean>) : Promise.resolve(false)),
     reveal: () => ipcRenderer.invoke(CHANNEL.addonReveal) as Promise<boolean>,
   },
   // UDP LAN server discovery (desktop/lan-discover.ts): started on demand while the Join screen is open.

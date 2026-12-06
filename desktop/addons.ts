@@ -22,7 +22,7 @@ import {
   type CreateAddonPackageResult,
 } from "../src/client/desktop-api";
 import { MAPS } from "../src/maps";
-import { serializeMapDef } from "../src/maps/json-map";
+import { parseJsonMap, serializeMapDef } from "../src/maps/json-map";
 import { MAP_BYTES_MOST } from "../src/maps/transfer";
 import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, type PackageManifest } from "../src/packages";
 import { modes } from "../src/sim/teams/modes";
@@ -430,5 +430,21 @@ export class AddonFolder {
   /** Scaffold a new Dota-style Custom Game package inside this `addons/` folder. */
   createPackage(req: CreateAddonPackageRequest): CreateAddonPackageResult {
     return createAddonPackage(this.dir, req, this.fs, this.join);
+  }
+
+  /** Write a validated JSON v2 map directly back into an existing folder package's custom map file. */
+  writePackageMap(name: string, json: string): boolean {
+    if (!this.fs.write || !isAddonPackageName(name) || typeof json !== "string" || json.length === 0 || json.length > MAP_BYTES_MOST) return false;
+    if (!this.list().includes(name)) return false;
+    const pkg = this.resolvePackage(name);
+    if (!pkg?.customMapFile) return false;
+    try {
+      // Strictly validate JSON Map Schema v2 before writing to disk.
+      parseJsonMap(json);
+      this.fs.write(pkg.customMapFile, json.endsWith("\n") ? json : `${json}\n`);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

@@ -221,6 +221,8 @@ export type ShellAction =
   | { readonly type: "openAddons" }
   /** Open the in-game visual Map Editor (M12). */
   | { readonly type: "openEditor" }
+  /** Scaffold a new Dota-style Custom Game package and open its map in Scrim Hammer. */
+  | { readonly type: "newCustomGame" }
   /** Something was typed on a line — Join a server's address, name or password, Host a game's port: the line's text as it stands. */
   | { readonly type: "type"; readonly field: "address" | "name" | "password" | "port"; readonly text: string };
 
@@ -236,6 +238,8 @@ export type ShellEffect =
   | { readonly type: "openAddons" }
   /** Open the in-game visual Map Editor (M12). */
   | { readonly type: "openEditor" }
+  /** Scaffold a new Dota-style Custom Game package and open its map in Scrim Hammer. */
+  | { readonly type: "newCustomGame" }
   /** Refresh local custom scripts from the profile's `addons/` folder. */
   | { readonly type: "refreshAddons" }
   /** Start the match `setup` describes, of game `game`. */
@@ -471,6 +475,7 @@ export function reduce(state: ShellState, action: ShellAction, data: ShellData):
   if (action.type === "tab") return selectTab(state, action.tab);
   if (action.type === "openAddons") return same(state, sound("confirm"), { type: "openAddons" });
   if (action.type === "openEditor") return same(state, sound("confirm"), { type: "openEditor" });
+  if (action.type === "newCustomGame") return same(state, sound("confirm"), { type: "newCustomGame" });
   if (action.type === "nav") {
     switch (action.action) {
       case "up":

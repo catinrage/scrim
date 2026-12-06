@@ -35,6 +35,7 @@ export const CHANNEL = {
   addonMeta: "scrim:addon-meta",
   addonPackageData: "scrim:addon-package-data",
   addonCreatePackage: "scrim:addon-create-package",
+  addonWriteMap: "scrim:addon-write-map",
   addonReveal: "scrim:addon-reveal",
   /** UDP LAN server discovery (desktop/lan-discover.ts): start listening (invoke: current list), stop listening, live server list push. */
   lanStart: "scrim:lan-start",

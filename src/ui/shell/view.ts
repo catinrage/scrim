@@ -160,6 +160,12 @@ export class ShellView {
         editorBtn.type = "button";
         editorBtn.addEventListener("click", () => act({ type: "openEditor" }));
         bar.append(editorBtn);
+        if (data.canOpenAddons) {
+          const newGameBtn = el("button", "shell-addons-btn k-label", "New Custom Game");
+          newGameBtn.type = "button";
+          newGameBtn.addEventListener("click", () => act({ type: "newCustomGame" }));
+          bar.append(newGameBtn);
+        }
       }
       if (data.canOpenAddons) {
         const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");

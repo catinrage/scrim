@@ -6,6 +6,7 @@
  * Day & Weather controls, 100-step undo/redo, JSON v2 import/export, live
  * validation, and one-click F5 Test Play.
  */
+import { canCreateAddonPackage, createNewAddonPackage, saveAddonPackageMap } from "../client/addons";
 import type { Game, GameOptions } from "../client/game";
 import type { Session } from "../client/session/session";
 import type { WeatherKind } from "../client/weather";
@@ -75,7 +76,9 @@ export class MapEditor {
   private readonly statusTile: HTMLElement;
   private readonly statusZoom: HTMLElement;
   private readonly fileInput: HTMLInputElement;
+  private readonly savePkgBtn: HTMLButtonElement;
 
+  private boundPackage: string | null = null;
   private isOpen = false;
   private testing = false;
   private hasFitted = false;
@@ -145,6 +148,11 @@ export class MapEditor {
     exportBtn.type = "button";
     exportBtn.addEventListener("click", () => this.exportJson());
 
+    this.savePkgBtn = el("button", "ed-btn ed-btn--gold", "Save as Game");
+    this.savePkgBtn.type = "button";
+    this.savePkgBtn.hidden = !canCreateAddonPackage();
+    this.savePkgBtn.addEventListener("click", () => void this.saveToPackage());
+
     this.undoBtn = el("button", "ed-btn", "Undo");
     this.undoBtn.type = "button";
     this.undoBtn.title = "Undo (Ctrl+Z)";
@@ -155,7 +163,7 @@ export class MapEditor {
     this.redoBtn.title = "Redo (Ctrl+Y)";
     this.redoBtn.addEventListener("click", () => this.performRedo());
 
-    fileGroup.append(newBtn, this.templateSelect, importBtn, exportBtn, this.undoBtn, this.redoBtn, this.fileInput);
+    fileGroup.append(newBtn, this.templateSelect, importBtn, exportBtn, this.savePkgBtn, this.undoBtn, this.redoBtn, this.fileInput);
 
     // Real-time environment controls: Time of Day slider + Weather selector.
     const envGroup = el("div", "ed-top-group ed-env-group");
@@ -573,6 +581,49 @@ export class MapEditor {
     this.live.syncAfterHistory(this.state, this.camera);
     this.syncHeader();
     this.inspector.refresh();
+  }
+
+  /** Bind or clear the active Dota-style Custom Game folder package for direct Save support. */
+  bindPackage(pkgName: string | null): void {
+    this.boundPackage = pkgName;
+    this.syncPackageButton();
+  }
+
+  private syncPackageButton(): void {
+    const canSave = canCreateAddonPackage();
+    this.savePkgBtn.hidden = !canSave && !this.boundPackage;
+    this.savePkgBtn.textContent = this.boundPackage ? `Save · ${this.boundPackage}` : "Save as Game";
+    this.savePkgBtn.title = this.boundPackage
+      ? `Write edited map directly into addons/${this.boundPackage}/maps/`
+      : "Save this tweaked map as a new Dota-style Custom Game package in addons/";
+  }
+
+  private async saveToPackage(): Promise<void> {
+    const json = JSON.stringify(this.state.toJsonMap(), null, 2);
+    if (this.boundPackage) {
+      const ok = await saveAddonPackageMap(this.boundPackage, json);
+      this.opts.onToast?.(ok ? "Package Map Saved" : "Save Failed", ok ? `Updated addons/${this.boundPackage}/maps/` : `Could not write map for ${this.boundPackage}.`);
+      return;
+    }
+    const baseId = (this.state.id || "custom-game").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "custom-game";
+    const id = `${baseId}-${Math.floor(Date.now() / 1000) % 10000}`;
+    const modeInfo = TEST_MODES.find((m) => m.id === this.modeSelect.value) ?? TEST_MODES[0]!;
+    const created = await createNewAddonPackage({
+      id,
+      title: this.state.name || "Custom Game",
+      baseMode: modeInfo.id === "sandbox" ? "tdm" : modeInfo.id,
+      baseMap: "dust-yard",
+    });
+    if (!created.ok) {
+      this.opts.onToast?.("Could Not Create Package", created.error);
+      return;
+    }
+    const saved = await saveAddonPackageMap(created.id, json);
+    this.bindPackage(created.id);
+    this.opts.onToast?.(
+      saved ? "Custom Game Created" : "Package Created",
+      saved ? `Saved to addons/${created.id}/ — ready to Play or Host under Custom.` : `Created addons/${created.id}/`,
+    );
   }
 
   private exportJson(): void {

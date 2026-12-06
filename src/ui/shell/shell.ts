@@ -34,6 +34,8 @@
  * on that page again. Quit asks first (ui/quit-ask.ts): the question over the
  * menu holds its devices until it is answered.
  */
+import { addonNames, addonPackageBundle, createNewAddonPackage } from "../../client/addons";
+import type { EditorOpenTarget } from "../../editor/host";
 import type { AddonMeta } from "../../client/addon-meta";
 import type { LanBridge, LanServerInfo } from "../../client/desktop-api";
 import { checkForUpdate, type UpdateNotice } from "../../client/update-check";
@@ -121,8 +123,8 @@ export interface ShellOptions {
   readonly lan?: LanBridge;
   /** Optional update check override (defaults to `checkForUpdate`). */
   readonly checkUpdate?: () => Promise<UpdateNotice | null>;
-  /** Open the in-game visual Map Editor (M12). */
-  readonly openEditor?: () => void;
+  /** Open the in-game visual Map Editor (M12), optionally targeting a map or Custom Game package. */
+  readonly openEditor?: (target?: EditorOpenTarget) => void;
 }
 
 /** The version line: the name and build number, Dev tag on dev builds, content hash on dev server, and platform. */
@@ -536,9 +538,17 @@ export class Shell implements MenuHandle {
       case "openAddons":
         void this.opts.openAddons?.().then(() => this.reloadAddons());
         return;
-      case "openEditor":
-        this.opts.openEditor?.();
+      case "openEditor": {
+        const focused = this.focusedCustomGame();
+        const pkgName = focused?.script && addonPackageBundle(focused.script)?.customMap ? focused.script : null;
+        const customMap = pkgName ? addonPackageBundle(pkgName)?.customMap : undefined;
+        this.opts.openEditor?.(customMap ? { pkgName, map: customMap } : focused?.map ? { mapId: focused.map } : undefined);
         return;
+      }
+      case "newCustomGame": {
+        void this.createAndEditCustomGame();
+        return;
+      }
       case "refreshAddons":
         this.reloadAddons();
         return;
@@ -562,6 +572,33 @@ export class Shell implements MenuHandle {
         return;
       }
     }
+  }
+
+  private focusedCustomGame() {
+    if (this.state.level !== "games" || playTabOf(this.state) !== "custom") return undefined;
+    const list = visibleGames(this.state, this.data);
+    return list[focusOf(this.state)];
+  }
+
+  private async createAndEditCustomGame(): Promise<void> {
+    const focused = this.focusedCustomGame();
+    const baseMap = focused?.map && !focused.map.startsWith("pkg:") ? focused.map : "dust-yard";
+    const baseMode = focused?.baseMode ?? "tdm";
+    let n = 1;
+    const taken = new Set(addonNames());
+    while (taken.has(`custom-game-${n}`) && n < 999) n++;
+    const id = `custom-game-${n}`;
+    const res = await createNewAddonPackage({
+      id,
+      title: `Custom Game ${n}`,
+      baseMode,
+      baseMap,
+      ...(this.data.name ? { author: this.data.name } : {}),
+    });
+    if (!res.ok) return;
+    this.reloadAddons();
+    const bundle = addonPackageBundle(res.id);
+    this.opts.openEditor?.(bundle?.customMap ? { pkgName: res.id, map: bundle.customMap } : { pkgName: res.id, mapId: baseMap });
   }
 
   private startUrl(): string | null {
