@@ -1,8 +1,11 @@
 /**
- * Visual palette, material swatches, tool metadata, and entity catalog for
- * Scrim's In-Game Map Editor. Data-driven tables shared by the UI and 2D canvas.
+ * Visual palette, material swatches, tool metadata, weather/time presets, and
+ * entity catalog for Scrim Hammer (Live WebGL2 Map Editor).
+ * Data-driven tables shared by the UI, inspector, and transparent CAD overlay.
  */
+import { WEATHER_KINDS, type WeatherKind } from "../client/weather";
 import { MAPS } from "../maps";
+import type { LampKind } from "../maps/json-map";
 import { ITEMS } from "../sim/content";
 import { RACK_DEFAULTS } from "../sim/content/kits";
 import { FLOOR, SOLID, WALL, type FloorMaterial, type MapDef, type SolidKind, type WallMaterial } from "../sim/map-types";
@@ -55,11 +58,12 @@ export const WALL_NAME: Readonly<Record<number, string>> = Object.fromEntries(WA
 export const SOLID_NAME: Readonly<Record<number, string>> = Object.fromEntries(SOLID_SWATCHES.map((s) => [s.id, `${s.name} (${s.height})`]));
 
 export const TOOLS: readonly { readonly id: EditorTool; readonly label: string; readonly key: string; readonly tip: string }[] = [
-  { id: "brush", label: "Brush", key: "B", tip: "Paint tiles on active layer" },
-  { id: "rect", label: "Rect", key: "R", tip: "Drag rectangle on active layer" },
-  { id: "fill", label: "Fill", key: "G", tip: "Flood fill contiguous tiles" },
+  { id: "select", label: "Select", key: "V", tip: "Select, move, rotate & inspect objects" },
+  { id: "brush", label: "Brush", key: "B", tip: "Paint live 2.5D tiles on active layer" },
+  { id: "rect", label: "Rect", key: "M", tip: "Drag rectangle on active layer" },
+  { id: "fill", label: "Fill", key: "K", tip: "Flood fill contiguous tiles" },
   { id: "eyedropper", label: "Dropper", key: "I", tip: "Sample tile under cursor" },
-  { id: "entity", label: "Entity", key: "E", tip: "Place spawns, lamps, props & regions" },
+  { id: "entity", label: "Place", key: "E", tip: "Place spawns, lamps, props & regions" },
   { id: "erase", label: "Erase", key: "X", tip: "Remove entities or clear tiles" },
 ];
 
@@ -68,6 +72,30 @@ export const LAYERS: readonly { readonly id: PaintLayer; readonly label: string 
   { id: "floor", label: "Floor" },
   { id: "wall", label: "Wall" },
   { id: "covered", label: "Roof" },
+];
+
+export const LAMP_OPTIONS: readonly { readonly id: LampKind; readonly label: string }[] = [
+  { id: "lantern", label: "Hanging Lamp" },
+  { id: "floodlight", label: "Floodlight" },
+  { id: "streetlight", label: "Street Lamp" },
+  { id: "bulkhead", label: "Wall Bulkhead" },
+];
+
+export const DOOR_OPTIONS: readonly { readonly id: string; readonly label: string }[] = [
+  { id: "wooden-door", label: "Wooden Door" },
+  { id: "steel-door", label: "Steel Door" },
+];
+
+export const WEATHER_OPTIONS: readonly { readonly id: WeatherKind; readonly label: string }[] = WEATHER_KINDS.map((id) => ({
+  id,
+  label: `${id[0]!.toUpperCase()}${id.slice(1)}`,
+}));
+
+export const TIME_PRESETS_UI: readonly { readonly label: string; readonly hour: number }[] = [
+  { label: "Night", hour: 0.5 },
+  { label: "Dawn", hour: 6.5 },
+  { label: "Noon", hour: 12 },
+  { label: "Golden", hour: 18 },
 ];
 
 export interface EntityPaletteItem {
@@ -130,7 +158,19 @@ export const TEST_MODES: readonly { readonly id: string; readonly label: string;
   { id: "ctf", label: "CTF", bots: [2, 3] },
 ];
 
-/** Shipped maps offered as editable templates (excludes tiny internal test-only maps unless user loads via query). */
+/** Default shipped map opened when launching Scrim Hammer without a specific `?editor=<id>`. */
+export const DEFAULT_EDITOR_MAP_ID = "dust-yard";
+
+/** Shipped maps offered as editable templates (excludes internal test-only maps). */
 export function templateMaps(): readonly MapDef[] {
   return MAPS.filter((m) => !m.id.startsWith("test-") && m.id !== "heist-test");
+}
+
+/** Resolve a shipped map by id for opening in Scrim Hammer, defaulting to Dust Yard. */
+export function resolveEditorMap(mapId?: string | null): MapDef {
+  if (mapId) {
+    const exact = MAPS.find((m) => m.id === mapId);
+    if (exact) return exact;
+  }
+  return MAPS.find((m) => m.id === DEFAULT_EDITOR_MAP_ID) ?? templateMaps()[0] ?? MAPS[0]!;
 }

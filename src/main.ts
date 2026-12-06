@@ -91,17 +91,16 @@ const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimation
 
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
-  editorHost = new EditorHost({ bootSession: (plan) => bootSession(params, plan) });
-  // `?editor` (or `?editor=<map-id>`): open the visual Map Editor immediately; WebGL boots on Test Play or Main Menu.
-  if (params.has("editor")) {
-    document.getElementById("loading")?.setAttribute("hidden", "");
-    editorHost.open(params.get("editor"));
-    return;
-  }
-  await bootSession(params);
+  editorHost = new EditorHost();
+  const editorFirst = params.has("editor") ? editorHost.prepareBoot(params.get("editor")) : undefined;
+  await bootSession(params, undefined, editorFirst);
 }
 
-async function bootSession(params: URLSearchParams, overridePlan?: MatchPlan | null): Promise<void> {
+async function bootSession(
+  params: URLSearchParams,
+  overridePlan?: MatchPlan | null,
+  editorFirst?: ReturnType<EditorHost["prepareBoot"]>,
+): Promise<void> {
   const canvas = document.getElementById("view") as HTMLCanvasElement | null;
   if (!canvas) throw new Error("Missing #view canvas");
   const manual = params.has("manual");
@@ -150,7 +149,7 @@ async function bootSession(params: URLSearchParams, overridePlan?: MatchPlan | n
   // The first loading screen's: the mode the address names — none for the menu, a replay, or a server (its mode is
   // not known until it answers).
   const loadingTip = new TipLine(document.getElementById("loading") ?? document.body, { ...tips, still: manual });
-  const openMenuFirst = overridePlan !== undefined ? overridePlan === null : menuRequested(params);
+  const openMenuFirst = editorFirst ? true : overridePlan !== undefined ? overridePlan === null : menuRequested(params);
   const firstMode = openMenuFirst || params.has("join") || params.has("replay") ? null : (overridePlan?.mode ?? params.get("mode") ?? DEFAULT_MODE);
   loadingTip.start(firstMode);
   await nextFrame();
@@ -252,6 +251,7 @@ async function bootSession(params: URLSearchParams, overridePlan?: MatchPlan | n
       GAME_LOG.note("net", `${what.title}. ${what.message}`);
     },
     menuFirst: openMenuFirst,
+    ...(editorFirst ? { editorFirst } : {}),
     firstShaders: () => shaders.firstTime,
     profile,
     first: overridePlan ?? (replay ? replayOptions(replay.replay, replay.marks) : optionsFromQuery(params)),
@@ -273,6 +273,7 @@ async function bootSession(params: URLSearchParams, overridePlan?: MatchPlan | n
       loadingBuild.stop();
       loadingTip.stop();
       announceSkipped();
+      editorHost?.onSessionReady(first);
       // Every program built (or given up on): this machine has prepared them, and the next start is not a first one.
       const settle = (): void => {
         if (r.programTimings().every((t) => t.readyAt >= 0 || (t.failedAt ?? -1) >= 0)) shaders.done();

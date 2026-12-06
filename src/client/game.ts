@@ -26,6 +26,7 @@ import type { Renderer } from "../render/renderer";
 import { requestBy, type ActionResult, type Answer, type SimAction } from "../sim/actions";
 import type { BuildOrder, Command, PingCommand } from "../sim/command";
 import { parseMap } from "../sim/map-parser";
+import { applyLiveTiles, moveLivePropOn, syncLiveTileGrid, type LiveTileGrid, type LiveTilePatch } from "./live-edit";
 import { addBots, MAX_BOTS_PER_TEAM, type BotRoster } from "../sim/recipe";
 import type { TapeStatus } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
@@ -740,5 +741,23 @@ export class Game implements ClientContext {
   /** How far the level is built while the match loads, 0..1 (a big map's distance field takes a moment: `loadFrame`). */
   get levelBuilt(): number {
     return this.textures.built;
+  }
+
+  /** Live Map Editor: batch-update tiles and sync GPU level textures without rebuilding the match. */
+  liveEditTiles(tiles: readonly LiveTilePatch[]): number {
+    if (this.disposedFlag) return 0;
+    return applyLiveTiles({ map: this.sim.map, ...(this.debug ? { authorityMap: this.debug.sim().map } : {}), textures: this.textures, clearDecals: () => this.builder.clearDecals() }, tiles);
+  }
+
+  /** Live Map Editor: synchronize whole same-size tile grids (e.g. tile-only undo/redo). */
+  liveSyncAllTiles(layers: LiveTileGrid): boolean {
+    if (this.disposedFlag) return false;
+    return syncLiveTileGrid({ map: this.sim.map, ...(this.debug ? { authorityMap: this.debug.sim().map } : {}), textures: this.textures, clearDecals: () => this.builder.clearDecals() }, layers);
+  }
+
+  /** Live Map Editor: move/rotate a prop or lamp in place so models and shadows sweep at 60+ FPS. */
+  liveMoveProp(propIndex: number, x: number, y: number, rot?: number): boolean {
+    if (this.disposedFlag) return false;
+    return moveLivePropOn({ map: this.sim.map, ...(this.debug ? { authorityMap: this.debug.sim().map } : {}) }, propIndex, x, y, rot);
   }
 }

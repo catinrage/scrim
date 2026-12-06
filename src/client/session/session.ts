@@ -53,6 +53,7 @@
  * conductor: what the page asks of it, and the machine's effects carried out.
  */
 import type { Game } from "../game";
+import type { GameOptions } from "../game-options";
 import type { Hosted } from "../join/host";
 import type { JoinFailure, JoinRequest } from "../join/join";
 import type { MatchChange, MatchHost } from "../system";
@@ -63,7 +64,7 @@ import type { PickView } from "./pick";
 import type { LoadProgress, MenuHandle, SessionOptions } from "./ports";
 import { SessionReplays } from "./replays";
 import { changedSpec, matchLabel, restartSpec, specOf, type MatchPlan, type MatchSpec, type WorldLabel } from "./spec";
-import { MATCH_FADE_IN, messageOf, Worlds } from "./worlds";
+import { MATCH_FADE_IN, STAGE_FADE_IN, messageOf, Worlds } from "./worlds";
 
 export type { CurtainPort, FencePort, JoinPort, JoinView, LoadProgress, MenuHandle, MenuPort, SessionInput, SessionOptions } from "./ports";
 export { FENCE_PATIENCE, MATCH_FADE_IN, STAGE_FADE_IN } from "./worlds";
@@ -91,11 +92,14 @@ export class Session implements MatchHost {
   private graphicsLost = false;
   /** True while the player is choosing a side on the team-pick overlay. */
   private pickingSide = false;
+  /** Pending live Map Editor world to build instead of the menu backdrop (`?editor` or returning from Test Play). */
+  private editorPending: { readonly options: GameOptions; readonly prepare?: (game: Game) => void } | null = null;
   /** The match's tape kept, the match watched again, a tape of the player's store watched (replays.ts). */
   readonly replays: SessionReplays;
 
   constructor(private readonly o: SessionOptions) {
     this.state = initialSession(o.menu !== null, o.menuFirst === false ? "playing" : "menu");
+    this.editorPending = o.editorFirst ?? null;
     o.input.enabled = false;
     this.joiner = new Joiner(o.join, { first: () => this.first, send: (event) => void this.send(event), leave: () => void this.leave() });
     this.replays = new SessionReplays(o.tapes, { game: () => this.worlds.current, plan: () => this.plan, play: (plan) => this.play(plan) });
@@ -254,6 +258,63 @@ export class Session implements MatchHost {
   }
 
   /**
+   * Live Map Editor: replace the backdrop world on the existing renderer with
+   * the edited map (no curtain, no shader recompiles, LevelTextures adopted
+   * when tiles are unchanged). Disposes the menu shell while editing.
+   */
+  enterEditor(options: GameOptions, prepare?: (game: Game) => void): Game | null {
+    if (this.state.screen !== "menu") return null;
+    this.editorPending = null;
+    this.handle?.leave();
+    this.handle = null;
+    const game = this.worlds.make({ ...options, backdrop: true, bots: [], spawnProtection: 0, record: false, deferLevel: false }, false);
+    if (!game) return null;
+    prepare?.(game);
+    game.onReady = () => {
+      if (this.first) this.worlds.ready(game);
+    };
+    this.o.onMatch?.(game);
+    if (this.o.manual) this.worlds.drawStill(game, () => { if (this.first) this.worlds.ready(game); });
+    else game.start();
+    return game;
+  }
+
+  /**
+   * Live Map Editor: leave a Test Play match directly back into the editor's
+   * live WebGL2 backdrop world (skipping a wasted menu backdrop build).
+   */
+  leaveToEditor(options: GameOptions, prepare?: (game: Game) => void): boolean {
+    this.editorPending = { options, ...(prepare ? { prepare } : {}) };
+    if (this.leave()) return true;
+    this.editorPending = null;
+    return false;
+  }
+
+  /**
+   * Live Map Editor: exit the editor and restore the main menu over its live
+   * backdrop.
+   */
+  exitEditor(): boolean {
+    if (this.state.screen !== "menu" || !this.o.menu) return false;
+    this.editorPending = null;
+    const o = this.o;
+    const menu = o.menu;
+    if (!menu) return false;
+    const game = this.worlds.make({ ...menu.backdrop(), backdrop: true }, false);
+    if (!game) return false;
+    this.handle = menu.open(game, (plan) => this.play(plan), (stage) => this.restage(stage));
+    game.onReady = () => {
+      if (!o.manual) game.fade.cut(STAGE_FADE_IN);
+      game.fade.update(0, game.post);
+      this.handle?.enter();
+    };
+    o.onMatch?.(game);
+    if (o.manual) this.worlds.drawStill(game, () => this.handle?.enter());
+    else game.start();
+    return true;
+  }
+
+  /**
    * The menu's backdrop on another stage (`stage`: a map's id; the menu asks when the game in focus has its scene on
    * another ground): the match behind the menu ends and that stage's is made on the same renderer — no curtain, the
    * menu staying up, through a dip to black (worlds.ts `restage`). False unless the menu shows over a backdrop.
@@ -356,12 +417,18 @@ export class Session implements MatchHost {
   /** End the world that runs and build the next on the same renderer: a match (`spec`), or the menu's backdrop (null). */
   private build(spec: MatchSpec | null): void {
     const o = this.o;
-    const game = this.worlds.make(spec ? spec.options : { ...o.menu!.backdrop(), backdrop: true }, spec !== null);
+    const ed = spec === null ? this.editorPending : null;
+    if (ed) this.editorPending = null;
+    const game = this.worlds.make(
+      spec ? spec.options : ed ? { ...ed.options, backdrop: true, bots: [], spawnProtection: 0, record: false, deferLevel: false } : { ...o.menu!.backdrop(), backdrop: true },
+      spec !== null,
+    );
     if (!game) return;
+    if (ed) ed.prepare?.(game);
     this.plan = spec ? spec.plan : this.plan;
     this.replays.made(game, spec?.plan ?? null);
     game.onReady = () => this.worlds.ready(game);
-    if (!spec) this.handle = o.menu!.open(game, (plan) => this.play(plan), (stage) => this.restage(stage));
+    if (!spec && !ed) this.handle = o.menu!.open(game, (plan) => this.play(plan), (stage) => this.restage(stage));
     o.onMatch?.(game);
     if (o.manual) this.worlds.drawStill(game, () => this.worlds.ready(game));
     else game.start();

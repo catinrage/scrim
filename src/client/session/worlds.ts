@@ -105,7 +105,7 @@ export class Worlds {
     if (played) o.renderer.requireAll();
     let game: Game;
     try {
-      game = new Game(o.renderer, o.input, { ...options, host: this.host.match, audio: o.audio, deferLevel: !o.manual, ...(o.profile ? { profile: o.profile } : {}), ...(this.host.first() && o.timeline ? { timeline: o.timeline } : {}) });
+      game = new Game(o.renderer, o.input, { ...options, host: this.host.match, audio: o.audio, deferLevel: options.deferLevel ?? !o.manual, ...(o.profile ? { profile: o.profile } : {}), ...(this.host.first() && o.timeline ? { timeline: o.timeline } : {}) });
     } catch (err) {
       this.host.fatal(messageOf(err), err);
       return null;

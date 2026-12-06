@@ -138,4 +138,6 @@ export interface SessionOptions {
    * (docs/plan D23). Absent: this page keeps none — a match can still be watched again while it runs.
    */
   readonly tapes?: TapeKeeper;
+  /** Live Map Editor: open directly into an editor backdrop world on boot (`?editor`). */
+  readonly editorFirst?: { readonly options: GameOptions; readonly prepare?: (game: Game) => void };
 }

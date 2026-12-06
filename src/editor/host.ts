@@ -1,61 +1,83 @@
 /**
- * Bridges Scrim's In-Game Map Editor with the page's Session (src/main.ts):
- * supports opening instantly via `?editor` (lazy-booting WebGL on Test Play or
- * Main Menu) as well as opening over the Main Menu from Play -> Custom.
+ * Bridges Scrim Hammer (Live WebGL2 Map Editor) with the page's `Session`
+ * (`src/main.ts`): supports booting directly into a live lit WebGL2 map via
+ * `?editor` or `?editor=<mapId>`, opening from Main Menu, launching one-click
+ * `F5` Test Play, and returning seamlessly (`F9`) to the exact Hammer state.
  */
-import type { Game } from "../client/game";
+import type { Game, GameOptions } from "../client/game";
 import type { Session } from "../client/session/session";
 import type { MatchPlan } from "../client/session/spec";
-import { MAPS } from "../maps";
 import type { MapDef } from "../sim/map-types";
 import type { KitToasts } from "../ui/kit/toast";
 import { MapEditor } from "./editor";
-
-export interface EditorHostOptions {
-  /** Boot the WebGL renderer and Session on demand (used when launched directly via `?editor`). */
-  bootSession(plan: MatchPlan | null): Promise<void>;
-}
+import { resolveEditorMap } from "./palette";
 
 export class EditorHost {
   private editor: MapEditor | null = null;
   private session: Session | null = null;
   private toasts: KitToasts | null = null;
-  private booting = false;
-
-  constructor(private readonly opts: EditorHostOptions) {}
+  private pendingShowAfterReady = false;
+  private reopeningFromTestPlay = false;
 
   get isOpen(): boolean {
     return this.editor?.open === true;
   }
 
-  /** Attach the live Session and Toasts once booted. */
+  /**
+   * Prepare the editor before `Session.boot()` when launched via `?editor` or
+   * `?editor=<mapId>`. Returns the initial editor backdrop spec for `Session`.
+   */
+  prepareBoot(mapId?: string | null): { readonly options: GameOptions; readonly prepare: (game: Game) => void } {
+    const ed = this.ensureEditor(mapId);
+    this.pendingShowAfterReady = true;
+    return ed.bootWorldSpec();
+  }
+
+  /** Attach the live Session and Toasts once created. */
   attach(session: Session, toasts: KitToasts): void {
     this.session = session;
     this.toasts = toasts;
+    this.editor?.attachSession(session);
   }
 
-  /** Notify when a new world starts (clears Test Play return bar if player returned to menu via pause). */
+  /** Called by `Session.onReady(first)` once the first WebGL2 frame has landed. */
+  onSessionReady(first: boolean): void {
+    if (!first || !this.pendingShowAfterReady || !this.editor) return;
+    this.pendingShowAfterReady = false;
+    this.editor.show(false);
+  }
+
+  /** Notify when a new world starts (clears Test Play bar or reopens Hammer seamlessly after `F9`). */
   onMatch(game: Game): void {
-    if (game.backdrop && this.editor?.inTestPlay) this.editor.clearTestPlay();
+    if (game.backdrop && this.reopeningFromTestPlay && this.editor) {
+      this.reopeningFromTestPlay = false;
+      this.editor.show(false);
+      return;
+    }
+    if (game.backdrop && this.editor?.inTestPlay) {
+      this.editor.clearTestPlay();
+    }
   }
 
-  /** Open the editor overlay, optionally loading a shipped map by id (`?editor=dust-yard`). */
+  /** Open Scrim Hammer over the live WebGL2 session (e.g. from Main Menu -> Custom -> Map Editor). */
   open(mapId?: string | null): void {
-    const initialMap: MapDef | undefined = mapId ? MAPS.find((m) => m.id === mapId) : undefined;
-    if (!this.editor) {
-      this.editor = new MapEditor({
-        ...(initialMap ? { initialMap } : {}),
-        onTestPlay: (def, mode, bots) => this.launchTestPlay(def, mode, bots),
-        onReturnFromTestPlay: () => {
-          this.session?.leave();
-        },
-        onExitToMenu: () => this.exitToMenu(),
-        onToast: (title, text) => this.toasts?.show({ title, text, seconds: 4 }),
-      });
-    } else if (initialMap) {
-      this.editor.state.loadFromMapDef(initialMap);
-    }
-    this.editor.show();
+    const ed = this.ensureEditor(mapId);
+    if (mapId) ed.loadMapDef(resolveEditorMap(mapId));
+    ed.show(true);
+  }
+
+  private ensureEditor(mapId?: string | null): MapEditor {
+    if (this.editor) return this.editor;
+    const initialMap: MapDef = resolveEditorMap(mapId);
+    this.editor = new MapEditor({
+      initialMap,
+      onTestPlay: (def, mode, bots) => this.launchTestPlay(def, mode, bots),
+      onReturnFromTestPlay: (options, prepare) => this.returnFromTestPlay(options, prepare),
+      onExitToMenu: () => this.exitToMenu(),
+      onToast: (title, text) => this.toasts?.show({ title, text, seconds: 4 }),
+    });
+    if (this.session) this.editor.attachSession(this.session);
+    return this.editor;
   }
 
   private launchTestPlay(def: MapDef, mode: string, bots: readonly number[]): void {
@@ -66,28 +88,24 @@ export class EditorHost {
       settings: { botsAi: true },
       record: false,
     };
-    if (this.session) {
-      this.session.play(plan);
-      return;
+    this.session?.play(plan);
+  }
+
+  private returnFromTestPlay(options: GameOptions, prepare: (game: Game) => void): void {
+    if (!this.session) return;
+    this.reopeningFromTestPlay = true;
+    if (!this.session.leaveToEditor(options, prepare)) {
+      this.reopeningFromTestPlay = false;
+      this.editor?.show(true);
     }
-    if (this.booting) return;
-    this.booting = true;
-    document.getElementById("loading")?.removeAttribute("hidden");
-    void this.opts.bootSession(plan).finally(() => {
-      this.booting = false;
-    });
   }
 
   private exitToMenu(): void {
-    if (this.session) {
-      if (this.session.screen !== "menu") this.session.leave();
+    if (!this.session) return;
+    if (this.session.screen !== "menu") {
+      this.session.leave();
       return;
     }
-    if (this.booting) return;
-    this.booting = true;
-    document.getElementById("loading")?.removeAttribute("hidden");
-    void this.opts.bootSession(null).finally(() => {
-      this.booting = false;
-    });
+    this.session.exitEditor();
   }
 }

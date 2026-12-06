@@ -1,48 +1,69 @@
 /**
- * Viewport pointer and keyboard interaction controller for Scrim's Map Editor:
- * pan (middle/right drag, Space+drag, WASD/arrows), zoom (wheel), tool painting,
- * rectangle drag, flood fill, eyedropper, entity placement/removal, and hotkeys.
+ * Viewport pointer and keyboard controller for Scrim Hammer:
+ * - Smooth pan (middle/right drag, Space+drag, WASD/Arrows) & mouse-wheel zoom
+ * - Select/Move/Rotate/Delete (`V`, drag, Shift snap, `R` rotate, `Del` delete)
+ * - Live tile painting (`B` brush, `M` rect, `K` flood fill, `I` dropper, `X` erase)
+ * - Entity placement (`E`), Grid toggle (`G`), Test Play (`F5`), Return (`F9`).
  */
+import type { Camera } from "../client/camera";
 import { SOLID } from "../sim/map-types";
-import type { EditorCanvas } from "./canvas";
-import type { EditorState, EditorTool } from "./state";
+import type { EditorCamera } from "./camera-controller";
+import { sameSelection, type SelectionRef } from "./selection";
+import type { EditorState, EditorTileUpdate, EditorTool } from "./state";
 
 export interface EditorInputHooks {
   readonly isOpen: () => boolean;
   readonly inTestPlay: () => boolean;
-  onDirty(): void;
+  readonly liveCamera: () => Camera | undefined;
+  onTilesEdited(updates: readonly EditorTileUpdate[]): void;
+  onPropDragged(ref: SelectionRef): void;
+  onSceneChanged(): void;
+  onSelectionChanged(): void;
   onSyncHeader(): void;
   onSyncRail(): void;
   onSyncStatus(): void;
+  onToggleGrid(): void;
   onUndo(): void;
   onRedo(): void;
+  onTestPlay(): void;
   onReturnFromTestPlay(): void;
   onEscape(): void;
+  onFit(): void;
 }
 
 export class EditorInput {
   hoverTx = -1;
   hoverTy = -1;
+  hoverWx = 0;
+  hoverWy = 0;
+  hoverRef: SelectionRef | null = null;
   rectStart: { x: number; y: number } | null = null;
 
   private spaceHeld = false;
+  private shiftHeld = false;
   private readonly panKeys = new Set<string>();
   private panning = false;
   private panButton = -1;
+  private panLastX = 0;
+  private panLastY = 0;
   private panStartX = 0;
   private panStartY = 0;
   private panMoved = false;
-  private panCamX = 0;
-  private panCamY = 0;
   private painting = false;
   private lastPaintKey = "";
+  private draggingSel = false;
+  private dragOffsetX = 0;
+  private dragOffsetY = 0;
+  private dragMoved = false;
+  private dragUndoPushed = false;
 
   constructor(
     private readonly state: EditorState,
-    private readonly canvasView: EditorCanvas,
+    private readonly camera: EditorCamera,
+    private readonly canvas: HTMLCanvasElement,
     private readonly hooks: EditorInputHooks,
   ) {
-    this.bindCanvas(canvasView.canvas);
+    this.bindCanvas(canvas);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
   }
@@ -50,8 +71,12 @@ export class EditorInput {
   reset(): void {
     this.panKeys.clear();
     this.spaceHeld = false;
+    this.shiftHeld = false;
     this.panning = false;
     this.painting = false;
+    this.draggingSel = false;
+    this.dragMoved = false;
+    this.dragUndoPushed = false;
     this.rectStart = null;
     this.lastPaintKey = "";
   }
@@ -62,7 +87,7 @@ export class EditorInput {
     window.removeEventListener("keyup", this.onKeyUp);
   }
 
-  /** Apply smooth WASD / Arrow panning for the current animation frame. Returns true if camera moved. */
+  /** Apply smooth WASD / Arrow panning for the current animation frame. Returns true if target moved. */
   stepPan(dt: number): boolean {
     let vx = 0;
     let vy = 0;
@@ -70,11 +95,15 @@ export class EditorInput {
     if (this.panKeys.has("KeyS") || this.panKeys.has("ArrowDown")) vy += 1;
     if (this.panKeys.has("KeyA") || this.panKeys.has("ArrowLeft")) vx -= 1;
     if (this.panKeys.has("KeyD") || this.panKeys.has("ArrowRight")) vx += 1;
-    if (vx === 0 && vy === 0) return false;
-    const speed = 380 / this.canvasView.view.zoom;
-    this.canvasView.view.camX += vx * speed * dt;
-    this.canvasView.view.camY += vy * speed * dt;
-    return true;
+    return this.camera.panByKeys(vx, vy, dt, this.shiftHeld);
+  }
+
+  private worldAt(clientX: number, clientY: number): { x: number; y: number; sx: number; sy: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const w = this.camera.overlayToWorld(sx, sy, 0, this.hooks.liveCamera());
+    return { x: w.x, y: w.y, sx, sy };
   }
 
   private bindCanvas(canvas: HTMLCanvasElement): void {
@@ -85,87 +114,154 @@ export class EditorInput {
       (e) => {
         e.preventDefault();
         const rect = canvas.getBoundingClientRect();
-        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-        this.canvasView.zoomAt(e.clientX - rect.left, e.clientY - rect.top, factor);
+        const notches = Math.sign(e.deltaY) * Math.min(3, Math.max(0.65, Math.abs(e.deltaY) / 100));
+        this.camera.zoomBy(notches, e.clientX - rect.left, e.clientY - rect.top);
         this.hooks.onSyncStatus();
-        this.hooks.onDirty();
       },
       { passive: false },
     );
 
     canvas.addEventListener("pointerdown", (e) => {
       canvas.setPointerCapture(e.pointerId);
-      const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      const world = this.canvasView.screenToWorld(sx, sy);
-      const tx = Math.floor(world.x);
-      const ty = Math.floor(world.y);
+      const pt = this.worldAt(e.clientX, e.clientY);
+      const tx = Math.floor(pt.x);
+      const ty = Math.floor(pt.y);
+      this.hoverWx = pt.x;
+      this.hoverWy = pt.y;
       this.hoverTx = tx;
       this.hoverTy = ty;
 
       if (e.button === 1 || e.button === 2 || (e.button === 0 && this.spaceHeld)) {
         this.panning = true;
         this.panButton = e.button;
-        this.panStartX = sx;
-        this.panStartY = sy;
+        this.panStartX = this.panLastX = pt.sx;
+        this.panStartY = this.panLastY = pt.sy;
         this.panMoved = false;
-        this.panCamX = this.canvasView.view.camX;
-        this.panCamY = this.canvasView.view.camY;
+        this.updateCursor();
         return;
       }
 
-      if (e.button !== 0 || !this.state.inside(tx, ty)) return;
+      if (e.button !== 0) return;
       const tool = this.state.tool;
+
+      if (tool === "select") {
+        const hitRadius = Math.max(0.65, 16 / Math.max(6, this.camera.pixelsPerMetre()));
+        const hit = this.state.pickAt(pt.x, pt.y, hitRadius);
+        const changed = !sameSelection(this.state.selected, hit);
+        this.state.selected = hit;
+        if (hit) {
+          const info = this.state.inspectSelected();
+          if (info) {
+            this.draggingSel = true;
+            this.dragMoved = false;
+            this.dragUndoPushed = false;
+            this.dragOffsetX = info.x - pt.x;
+            this.dragOffsetY = info.y - pt.y;
+          }
+        }
+        if (changed) this.hooks.onSelectionChanged();
+        this.hooks.onSyncStatus();
+        return;
+      }
+
+      if (!this.state.inside(tx, ty)) return;
+
       if (tool === "brush") {
         this.state.pushUndo();
         this.painting = true;
         this.lastPaintKey = `${tx},${ty}`;
-        this.state.paintAt(tx, ty);
+        const updates = this.state.paintAtCollect(tx, ty);
+        if (updates.length > 0) this.hooks.onTilesEdited(updates);
         this.hooks.onSyncHeader();
       } else if (tool === "rect") {
         this.rectStart = { x: tx, y: ty };
       } else if (tool === "fill") {
-        if (this.state.floodFill(tx, ty) > 0) this.hooks.onSyncHeader();
+        const updates = this.state.floodFillCollect(tx, ty);
+        if (updates.length > 0) {
+          this.hooks.onTilesEdited(updates);
+          this.hooks.onSyncHeader();
+        }
       } else if (tool === "eyedropper") {
         if (this.state.eyedrop(tx, ty)) this.hooks.onSyncRail();
       } else if (tool === "entity") {
-        if (this.state.placeEntity(tx, ty)) this.hooks.onSyncHeader();
+        const isCrate = this.state.entityKind === "crate";
+        if (this.state.placeEntity(tx, ty)) {
+          if (isCrate) {
+            const sample = this.state.sampleTile(tx, ty);
+            if (sample) this.hooks.onTilesEdited([{ tx, ty, solid: sample.solid, floor: sample.floor, wall: sample.wall, flags: sample.flags }]);
+          } else {
+            this.hooks.onSceneChanged();
+          }
+          this.hooks.onSelectionChanged();
+          this.hooks.onSyncHeader();
+        }
       } else if (tool === "erase") {
-        if (!this.state.removeEntityAt(world.x, world.y)) {
+        const hitRadius = Math.max(0.75, 16 / Math.max(6, this.camera.pixelsPerMetre()));
+        if (this.state.removeEntityAt(pt.x, pt.y, hitRadius)) {
+          this.hooks.onSceneChanged();
+          this.hooks.onSelectionChanged();
+        } else {
           const prevLayer = this.state.layer;
           const prevSolid = this.state.solidValue;
           this.state.layer = "solid";
           this.state.solidValue = SOLID.Floor;
           this.state.pushUndo();
-          this.state.paintAt(tx, ty);
+          const updates = this.state.paintAtCollect(tx, ty);
           this.state.layer = prevLayer;
           this.state.solidValue = prevSolid;
+          if (updates.length > 0) this.hooks.onTilesEdited(updates);
         }
         this.hooks.onSyncHeader();
       }
       this.hooks.onSyncStatus();
-      this.hooks.onDirty();
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
+      const pt = this.worldAt(e.clientX, e.clientY);
 
       if (this.panning) {
-        const dx = sx - this.panStartX;
-        const dy = sy - this.panStartY;
-        if (Math.hypot(dx, dy) > 5) this.panMoved = true;
-        this.canvasView.view.camX = this.panCamX - dx / this.canvasView.view.zoom;
-        this.canvasView.view.camY = this.panCamY - dy / this.canvasView.view.zoom;
-        this.hooks.onDirty();
+        const dx = pt.sx - this.panLastX;
+        const dy = pt.sy - this.panLastY;
+        this.panLastX = pt.sx;
+        this.panLastY = pt.sy;
+        if (Math.hypot(pt.sx - this.panStartX, pt.sy - this.panStartY) > 5) this.panMoved = true;
+        this.camera.dragByPixels(dx, dy);
         return;
       }
 
-      const world = this.canvasView.screenToWorld(sx, sy);
-      const tx = Math.floor(world.x);
-      const ty = Math.floor(world.y);
+      this.hoverWx = pt.x;
+      this.hoverWy = pt.y;
+      const tx = Math.floor(pt.x);
+      const ty = Math.floor(pt.y);
+
+      if (this.draggingSel && this.state.selected) {
+        if (!this.dragUndoPushed) {
+          this.state.pushUndo();
+          this.dragUndoPushed = true;
+        }
+        const snap = this.state.gridSnap !== e.shiftKey;
+        const targetX = pt.x + this.dragOffsetX;
+        const targetY = pt.y + this.dragOffsetY;
+        if (this.state.moveSelected(targetX, targetY, snap, false)) {
+          this.dragMoved = true;
+          this.hooks.onPropDragged(this.state.selected);
+          this.hooks.onSelectionChanged();
+          this.hooks.onSyncHeader();
+        }
+        this.hoverTx = tx;
+        this.hoverTy = ty;
+        this.hooks.onSyncStatus();
+        return;
+      }
+
+      if (this.state.tool === "select") {
+        const hitRadius = Math.max(0.65, 16 / Math.max(6, this.camera.pixelsPerMetre()));
+        this.hoverRef = this.state.pickAt(pt.x, pt.y, hitRadius);
+        this.updateCursor();
+      } else {
+        this.hoverRef = null;
+      }
+
       if (tx !== this.hoverTx || ty !== this.hoverTy) {
         this.hoverTx = tx;
         this.hoverTy = ty;
@@ -173,24 +269,44 @@ export class EditorInput {
           const key = `${tx},${ty}`;
           if (key !== this.lastPaintKey) {
             this.lastPaintKey = key;
-            if (this.state.paintAt(tx, ty)) this.hooks.onSyncHeader();
+            const updates = this.state.paintAtCollect(tx, ty);
+            if (updates.length > 0) {
+              this.hooks.onTilesEdited(updates);
+              this.hooks.onSyncHeader();
+            }
           }
         }
         this.hooks.onSyncStatus();
-        this.hooks.onDirty();
       }
     });
 
     const finish = (e: PointerEvent): void => {
-      const rect = canvas.getBoundingClientRect();
-      const world = this.canvasView.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      const pt = this.worldAt(e.clientX, e.clientY);
       if (this.panning) {
         const shortRightClick = this.panButton === 2 && !this.panMoved;
         this.panning = false;
         this.panButton = -1;
-        if (shortRightClick && this.state.removeEntityAt(world.x, world.y)) {
-          this.hooks.onSyncHeader();
-          this.hooks.onDirty();
+        this.updateCursor();
+        if (shortRightClick) {
+          const hitRadius = Math.max(0.75, 16 / Math.max(6, this.camera.pixelsPerMetre()));
+          if (this.state.removeEntityAt(pt.x, pt.y, hitRadius)) {
+            this.hooks.onSceneChanged();
+            this.hooks.onSelectionChanged();
+            this.hooks.onSyncHeader();
+          }
+        }
+        return;
+      }
+      if (this.draggingSel) {
+        const moved = this.dragMoved;
+        const sel = this.state.selected;
+        this.draggingSel = false;
+        this.dragMoved = false;
+        this.dragUndoPushed = false;
+        if (moved && sel) {
+          // Doors, weapon racks, and non-lamp props refresh world sim physics/pickups cleanly on drop.
+          const needsReload = sel.kind === "entity" || (sel.kind === "prop" && this.state.props[sel.index]?.prop === "rack") || sel.kind === "dummy";
+          if (needsReload) this.hooks.onSceneChanged();
         }
         return;
       }
@@ -199,11 +315,12 @@ export class EditorInput {
         this.lastPaintKey = "";
       }
       if (this.rectStart) {
-        if (this.state.paintRect(this.rectStart.x, this.rectStart.y, Math.floor(world.x), Math.floor(world.y))) {
+        const updates = this.state.paintRectCollect(this.rectStart.x, this.rectStart.y, Math.floor(pt.x), Math.floor(pt.y));
+        if (updates.length > 0) {
+          this.hooks.onTilesEdited(updates);
           this.hooks.onSyncHeader();
         }
         this.rectStart = null;
-        this.hooks.onDirty();
       }
     };
 
@@ -211,10 +328,17 @@ export class EditorInput {
     canvas.addEventListener("pointercancel", finish);
   }
 
+  private updateCursor(): void {
+    if (this.panning || this.spaceHeld) this.canvas.style.cursor = "grabbing";
+    else if (this.state.tool === "select") this.canvas.style.cursor = this.hoverRef ? "move" : "default";
+    else this.canvas.style.cursor = "crosshair";
+  }
+
   private selectTool(tool: EditorTool): void {
     this.state.tool = tool;
+    this.hoverRef = null;
+    this.updateCursor();
     this.hooks.onSyncRail();
-    this.hooks.onDirty();
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -224,6 +348,14 @@ export class EditorInput {
       return;
     }
     if (!this.hooks.isOpen()) return;
+
+    if (e.code === "F5") {
+      e.preventDefault();
+      this.hooks.onTestPlay();
+      return;
+    }
+
+    if (e.key === "Shift") this.shiftHeld = true;
 
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
@@ -245,6 +377,7 @@ export class EditorInput {
     if (e.code === "Space") {
       e.preventDefault();
       this.spaceHeld = true;
+      this.updateCursor();
       return;
     }
 
@@ -253,30 +386,59 @@ export class EditorInput {
       this.panKeys.add(e.code);
       return;
     }
-    if (k === "b") this.selectTool("brush");
-    else if (k === "r") this.selectTool("rect");
-    else if (k === "g") this.selectTool("fill");
+
+    if (k === "v") this.selectTool("select");
+    else if (k === "b") this.selectTool("brush");
+    else if (k === "m") this.selectTool("rect");
+    else if (k === "k") this.selectTool("fill");
     else if (k === "i") this.selectTool("eyedropper");
     else if (k === "e") this.selectTool("entity");
     else if (k === "x") this.selectTool("erase");
-    else if (k === "1" || k === "2" || k === "3") {
+    else if (k === "g") {
+      this.state.showGrid = !this.state.showGrid;
+      this.hooks.onToggleGrid();
+    } else if (k === "r") {
+      if (this.state.selected) {
+        const step = e.shiftKey ? Math.PI / 12 : Math.PI / 2;
+        if (this.state.rotateSelected(step)) {
+          if (!this.hooks.liveCamera() || this.state.selected.kind === "entity") {
+            this.hooks.onSceneChanged();
+          } else {
+            this.hooks.onPropDragged(this.state.selected);
+          }
+          this.hooks.onSelectionChanged();
+          this.hooks.onSyncHeader();
+        }
+      } else {
+        this.state.entityAngle = (this.state.entityAngle + Math.PI / 2) % (Math.PI * 2);
+      }
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      if (this.state.selected && this.state.deleteSelected()) {
+        e.preventDefault();
+        this.hooks.onSceneChanged();
+        this.hooks.onSelectionChanged();
+        this.hooks.onSyncHeader();
+      }
+    } else if (k === "1" || k === "2" || k === "3") {
       this.state.brushSize = Number(k) as 1 | 2 | 3;
       this.hooks.onSyncRail();
-      this.hooks.onDirty();
-    } else if (k === "q" && this.state.tool === "entity") {
-      this.state.entityAngle = (this.state.entityAngle + Math.PI / 2) % (Math.PI * 2);
-      this.hooks.onDirty();
-    } else if (k === "f" || k === "0") {
-      this.canvasView.fitMap(this.state.w, this.state.h);
-      this.hooks.onSyncStatus();
-      this.hooks.onDirty();
+    } else if (k === "0" || e.code === "Home") {
+      this.hooks.onFit();
     } else if (e.key === "Escape") {
+      if (this.state.selected) {
+        this.state.selected = null;
+        this.hooks.onSelectionChanged();
+      }
       this.hooks.onEscape();
     }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    if (e.code === "Space") this.spaceHeld = false;
+    if (e.code === "Space") {
+      this.spaceHeld = false;
+      this.updateCursor();
+    }
+    if (e.key === "Shift") this.shiftHeld = false;
     this.panKeys.delete(e.code);
   };
 }

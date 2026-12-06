@@ -1,10 +1,10 @@
 /**
- * Left tool/layer/entity rail and New Map modal for Scrim's Map Editor.
+ * Slim left tool/layer/entity rail and New Blank Map modal for Scrim Hammer.
  * Pure DOM builders using Scrim's ui/dom helpers and .kit design tokens.
  */
 import { FLOOR, type FloorMaterial } from "../sim/map-types";
 import { el } from "../ui/dom";
-import { ENTITY_PALETTE, FLOOR_SWATCHES, LAYERS, RACK_WEAPONS, SOLID_SWATCHES, TOOLS, WALL_SWATCHES } from "./palette";
+import { DOOR_OPTIONS, ENTITY_PALETTE, FLOOR_SWATCHES, LAYERS, RACK_WEAPONS, SOLID_SWATCHES, TOOLS, WALL_SWATCHES } from "./palette";
 import { MAX_MAP_SIZE, MIN_MAP_SIZE, type BrushSize, type EditorState } from "./state";
 
 export interface RailCallbacks {
@@ -66,14 +66,14 @@ export class EditorRail {
 
     // Paint layer tabs.
     this.layerSection = el("div", "ed-sec");
-    this.layerSection.append(el("div", "ed-sec-title k-label", "Layer"));
+    this.layerSection.append(el("div", "ed-sec-title k-label", "Paint Layer"));
     const layerRow = el("div", "ed-seg-row");
     for (const l of LAYERS) {
       const btn = el("button", "ed-btn ed-seg-btn", l.label);
       btn.type = "button";
       btn.addEventListener("click", () => {
         this.state.layer = l.id;
-        if (this.state.tool === "entity") this.state.tool = "brush";
+        if (this.state.tool === "entity" || this.state.tool === "select") this.state.tool = "brush";
         this.refresh();
         this.cb.onChange();
       });
@@ -106,20 +106,30 @@ export class EditorRail {
     const s = this.state;
     this.paletteBody.replaceChildren();
 
+    if (s.tool === "select") {
+      this.paletteBody.append(
+        el("div", "ed-sec-title k-label", "Select & Move [V]"),
+        el("p", "ed-note", "Click any spawn, lamp, door, rack, prop, waypoint, or region on the live 3D map."),
+        el("p", "ed-note", "Drag to move (hold Shift to snap) · R rotates · Del removes · Edit details in the right Inspector."),
+      );
+      return;
+    }
+
     if (s.tool === "entity") {
       this.renderEntityPalette();
       return;
     }
+
     if (s.tool === "erase") {
       this.paletteBody.append(
-        el("div", "ed-sec-title k-label", "Eraser"),
-        el("p", "ed-note", "Left-click removes the nearest entity/spawn, or clears a solid tile back to floor."),
+        el("div", "ed-sec-title k-label", "Eraser [X]"),
+        el("p", "ed-note", "Click removes the nearest object/spawn/lamp, or lowers a solid wall tile back to open floor live."),
       );
       return;
     }
 
     if (s.layer === "solid") {
-      this.paletteBody.append(el("div", "ed-sec-title k-label", "Tile Height"));
+      this.paletteBody.append(el("div", "ed-sec-title k-label", "2.5D Wall Height"));
       const list = el("div", "ed-swatch-col");
       for (const item of SOLID_SWATCHES) {
         const btn = el("button", "ed-btn ed-swatch-row");
@@ -181,7 +191,6 @@ export class EditorRail {
       return;
     }
 
-    // Covered roof layer.
     this.paletteBody.append(el("div", "ed-sec-title k-label", "Covered Roof Flag"));
     const row = el("div", "ed-seg-row");
     for (const val of [true, false]) {
@@ -195,7 +204,7 @@ export class EditorRail {
       });
       row.append(btn);
     }
-    this.paletteBody.append(row, el("p", "ed-note", "Covered tiles block sunlight and cast indoor shade while remaining visible top-down."));
+    this.paletteBody.append(row, el("p", "ed-note", "Covered tiles cast indoor shade and block rain & sunlight while staying visible top-down."));
   }
 
   private renderEntityPalette(): void {
@@ -240,10 +249,10 @@ export class EditorRail {
     }
     if (active.hasDoor) {
       const sel = el("select", "ed-select");
-      for (const [id, lbl] of [["wooden-door", "Wooden Door"], ["steel-door", "Steel Door"]] as const) {
-        const opt = el("option", "", lbl);
-        opt.value = id;
-        opt.selected = s.entityDoorDef === id;
+      for (const d of DOOR_OPTIONS) {
+        const opt = el("option", "", d.label);
+        opt.value = d.id;
+        opt.selected = s.entityDoorDef === d.id;
         sel.append(opt);
       }
       sel.addEventListener("change", () => {
@@ -298,7 +307,7 @@ export class EditorRail {
     }
 
     if (propsBox.childElementCount > 0) this.paletteBody.append(propsBox);
-    this.paletteBody.append(el("p", "ed-note", "Click to place · Right-click to remove · Q rotates 90°."));
+    this.paletteBody.append(el("p", "ed-note", "Click to place · Right-click to remove · R rotates 90°."));
   }
 }
 
