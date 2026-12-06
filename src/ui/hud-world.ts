@@ -15,6 +15,7 @@ import type { ClientContext, FrameInfo } from "../client/system";
 import { shownPings } from "../client/systems/pings";
 import { eyeSight } from "../client/visibility";
 import { sightScale } from "../sim/bot-blind";
+import { seesInDark } from "../sim/dark-sight";
 import { blindness } from "../sim/damage/status";
 import type { KnownSoldier } from "../sim/known";
 import { eyeHeight } from "../sim/stance";
@@ -25,7 +26,7 @@ import { friendly } from "../sim/teams/teams";
 import { AIM_HEIGHT } from "../sim/types";
 import { ownSoldier } from "../sim/view";
 import { bodiesOf, type DebugFlags, type DebugFrame, type DebugOverlay } from "./debug-overlay";
-import { type Floaters, tagOver, type Projector } from "./floaters";
+import { type Floaters, tagLightFade, tagOver, type Projector } from "./floaters";
 import type { GpuReadout } from "./gpu-readout";
 import { absentRows, type RadarContacts, radarLineClear } from "./radar-contacts";
 import type { Radar } from "./radar";
@@ -172,12 +173,18 @@ export function drawFloaters(
     const p = ctx.camera.worldToScreen(x, y, aspect, AIM_HEIGHT);
     return scopeShows(out.post, p.x, p.y, aspect);
   };
+  const nightSight = (me !== undefined && seesInDark(me)) || ctx.visibility.heat === true;
+  const gloom = st.rules.gloom ?? 0;
   floaters.renderTags(
     ctx.sim.state.soldiers,
     (s) => tagOver({ own: s.id === ctx.localId, friend: tagged(s), foes, seen: () => ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id) }),
     (s) => frame.interp.pose(s.id, s.x, s.y, 0, s.aim, frame.alpha, scratch.tagPose),
     proj,
-    (s, p) => (seen(p.x, p.y) ? hudSmokeVeil(ctx, friend(s), p.x, p.y) * glare : 0),
+    (s, p) => {
+      if (!seen(p.x, p.y)) return 0;
+      const isFriend = friend(s);
+      return hudSmokeVeil(ctx, isFriend, p.x, p.y) * tagLightFade({ friend: isFriend, lit: s.lit, exposure: s.exposure, gloom, nightSight }) * glare;
+    },
     events.vitals,
     (s) => teamCss(st, s.team),
   );

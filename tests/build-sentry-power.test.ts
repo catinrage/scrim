@@ -25,11 +25,12 @@ const gun = (e: BuildingEntity) => e.mounts[0]!;
 const GENERATOR: BuildingDef = { ...BUILDINGS.get("supply-depot"), id: "test-sentry-generator", name: "Test generator", geometry: { kind: "object", length: 0.9, width: 0.9, height: 1 }, cap: 0, power: { gives: 6 }, works: [] };
 
 describe("the shipped game", () => {
-  test("every sentry declares its need, and nothing shipped gives power yet: the need is held against none", () => {
+  test("every sentry declares its need, and the shipped Generator supplies power within its range", () => {
     const sentries = shipped(BUILDINGS.all).filter((d) => d.works.some((w) => w.kind === "sentry"));
     expect(sentries.length).toBeGreaterThan(0);
     for (const d of sentries) expect({ id: d.id, needs: d.power?.needs === true }).toEqual({ id: d.id, needs: true });
-    expect(shipped(BUILDINGS.all).filter((d) => (d.power?.gives ?? 0) > 0)).toEqual([]);
+    const givers = shipped(BUILDINGS.all).filter((d) => (d.power?.gives ?? 0) > 0);
+    expect(givers.map((d) => ({ id: d.id, gives: d.power?.gives }))).toEqual([{ id: "generator", gives: 10 }]);
   });
 });
 

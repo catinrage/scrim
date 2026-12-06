@@ -13,6 +13,7 @@ import { plantedRound } from "./strike-bomb-fixtures";
 
 test("sentry target selection can refuse or redirect only to another eligible target", () => {
   const sim=buildSim(); const owner=addAt(sim,4.5,21.5,{team:0});
+  putUp(sim,"generator",owner,4.5,14.5);
   const turret=putUp(sim,"sentry-turret",owner,8.5,14.5);
   const near=addAt(sim,13.5,14.5,{team:1}); const far=addAt(sim,16.5,15.5,{team:1});
   const state=turret.work[0] as SentryState;

@@ -35,6 +35,7 @@ const move = (sim: Sim, s: Soldier, x: number, y: number): unknown => sim.dispat
 function scene(rules: Parameters<typeof buildSim>[0] = {}) {
   const sim = buildSim(rules);
   const owner = addAt(sim, 2.5, 6.5, { team: 0 });
+  putUp(sim, "generator", owner, 7.5, 4.5);
   const mortar = putUp(sim, "spotter-mortar", owner, 4.5, 4.5);
   const spotter = addAt(sim, 30.5, 16.5, { team: 0 });
   const foe = addAt(sim, 40.5, 16.5, { team: 1 });
@@ -118,6 +119,7 @@ describe("it shells what its team has spotted", () => {
     const sim = buildSim();
     const owner = addAt(sim, 40.5, 2.5, { team: 0 });
     // Facing east at (30.5, 16.5); the enemy 12 m to its west, the spotter 10 m west of the enemy.
+    putUp(sim, "generator", owner, 34.5, 16.5);
     const mortar = putUp(sim, "spotter-mortar", owner, 30.5, 16.5);
     addAt(sim, 8.5, 12.5, { team: 0 });
     addAt(sim, 18.5, 12.5, { team: 1 });
@@ -179,6 +181,7 @@ describe("it never fires onto its own, under a roof, or out of its reach", () =>
   test("an enemy under a roof is left alone, however well it is seen: a shell would burst on the roof", () => {
     const sim = buildSim();
     const owner = addAt(sim, 40.5, 2.5, { team: 0 });
+    putUp(sim, "generator", owner, 24.5, 14.5);
     const mortar = putUp(sim, "spotter-mortar", owner, 20.5, 14.5);
     // The yard's roofed strip (x 4–11, y 16–19); the spotter south-east of it, looking in.
     addAt(sim, 17.5, 21.5, { team: 0, aim: Math.PI });

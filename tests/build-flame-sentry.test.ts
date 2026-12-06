@@ -30,6 +30,7 @@ const patches = (sim: Sim) => sim.world.all(AREA).filter((a) => a.def === STREAM
 function scene(rules: Partial<SimRules> = {}, x = 20.5, y = 14.5) {
   const sim = buildSim({ rules });
   const owner = addAt(sim, 4.5, 23.5, { team: 0 });
+  putUp(sim, "generator", owner, x - 3, y);
   const sentry = putUp(sim, "flame-sentry", owner, x, y);
   return { sim, owner, sentry };
 }

@@ -25,6 +25,7 @@ const gun = (e: BuildingEntity) => e.mounts[0]!;
 function scene(rules: Parameters<typeof buildSim>[0] = {}) {
   const sim = buildSim(rules);
   const owner = addAt(sim, 4.5, 21.5, { team: 0 });
+  putUp(sim, "generator", owner, 4.5, 14.5);
   const turret = putUp(sim, "sentry-turret", owner, 8.5, 14.5);
   return { sim, owner, turret };
 }
@@ -87,6 +88,7 @@ describe("its arc", () => {
     const sim = buildSim();
     const owner = addAt(sim, 4.5, 21.5, { team: 0 });
     // Four steps: facing south (+y).
+    putUp(sim, "generator", owner, 4.5, 14.5);
     const turret = putUp(sim, "sentry-turret", owner, 8.5, 14.5, 4);
     expect(turret.angle).toBeCloseTo(Math.PI / 2, 9);
     const south = addAt(sim, 8.5, 20.5, { team: 1 });
@@ -227,6 +229,7 @@ describe("acquire, track, burst, lose, back to rest", () => {
     const sim = buildSim();
     const owner = addAt(sim, 4.5, 21.5, { team: 0 });
     // North of the wall's end, facing east along y 6.5: the tall wall down x 24 hides what is past it.
+    putUp(sim, "generator", owner, 10.5, 6.5);
     const turret = putUp(sim, "sentry-turret", owner, 14.5, 6.5);
     const foe = addAt(sim, 20.5, 6.5, { team: 1 });
     runTicks(sim, ticks(0.4));
@@ -260,6 +263,7 @@ describe("acquire, track, burst, lose, back to rest", () => {
   test("one it lost and sees again within its hold is fired at straight away; a new one makes it react anew", () => {
     const sim = buildSim({ rules: { godMode: true } });
     const owner = addAt(sim, 4.5, 21.5, { team: 0 });
+    putUp(sim, "generator", owner, 10.5, 6.5);
     const turret = putUp(sim, "sentry-turret", owner, 14.5, 6.5);
     const foe = addAt(sim, 20.5, 6.5, { team: 1 });
     foe.isBot = false;

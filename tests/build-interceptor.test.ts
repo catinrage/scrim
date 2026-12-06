@@ -32,6 +32,7 @@ const inFlight = (sim: Sim): readonly ProjectileEntity[] => sim.world.all(PROJEC
 function scene(rules: Parameters<typeof buildSim>[0] = {}) {
   const sim = buildSim(rules);
   const owner = addAt(sim, 4.5, 21.5, { team: 0 });
+  putUp(sim, "generator", owner, AT.x - 4, AT.y);
   const it = putUp(sim, "interceptor", owner, AT.x, AT.y);
   const friend = addAt(sim, AT.x - 1.5, AT.y - 1.5, { team: 0 });
   const foe = addAt(sim, 40.5, 14.5, { team: 1, aim: Math.PI });
@@ -135,6 +136,7 @@ describe("what flies within its reach is shot out of the air", () => {
   test("a drone flying over it is shot down: its rounds are its owner's", () => {
     const sim = droneSim({ rules: { godMode: false, botsAi: false } });
     const owner = addAt(sim, 30.5, 30.5, { team: 0 });
+    putUp(sim, "generator", owner, 36.5, 20.5);
     const it = putUp(sim, "interceptor", owner, 40.5, 20.5);
     const pilot = pilotAt(sim, 20.5, 8.5, 0, 1);
     const e = launchKit(sim, pilot);
@@ -176,6 +178,7 @@ describe("what it leaves alone", () => {
   test("a drone flying further off than its reach", () => {
     const sim = droneSim({ rules: { godMode: false, botsAi: false } });
     const owner = addAt(sim, 30.5, 30.5, { team: 0 });
+    putUp(sim, "generator", owner, 36.5, 20.5);
     const it = putUp(sim, "interceptor", owner, 40.5, 20.5);
     const pilot = pilotAt(sim, 20.5, 8.5, 0, 1);
     const e = launchKit(sim, pilot);
@@ -206,6 +209,7 @@ describe("what it leaves alone", () => {
     const sim = buildSim();
     const owner = addAt(sim, 4.5, 21.5, { team: 0 });
     // West of the yard's wall (x 24, y 3–10); the grenade flies north along its east face.
+    putUp(sim, "generator", owner, 16.5, 6.5);
     const it = putUp(sim, "interceptor", owner, 20.5, 6.5);
     const foe = addAt(sim, 40.5, 20.5, { team: 1 });
     fling(sim, "he", foe, 26.5, 9.5, 1.2, 0, -6, 2.5);

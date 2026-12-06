@@ -15,6 +15,7 @@ import { BASE } from "./base";
 import { SENTRIES } from "./sentries";
 import { GROUND } from "./ground";
 import { BASEWAR } from "./basewar";
+import { INTEL } from "./intel";
 
 /** What a batch adds to the content registries, each list in its registry's order. A registry it adds nothing to is left out. */
 export interface BuildingBatch {
@@ -34,6 +35,7 @@ export const BUILDING_BATCHES: readonly BuildingBatch[] = [
   SENTRIES, // batch 2: guns that think for themselves
   GROUND, // batch 3: walls and ground — the Sandbag Line, the Blast Wall, the Team Gate, Barbed Wire, the Watchtower, the Teleporter Pads
   BASEWAR, // base war: the HQ and the spawners (sim/basewar/)
+  INTEL, // batch 4: intel, power and stealth — the Generator, Camera Post, Listening Post, Decoy Projector
 ];
 
 const all = <T>(pick: (b: BuildingBatch) => readonly T[] | undefined): readonly T[] => BUILDING_BATCHES.flatMap((b) => pick(b) ?? []);

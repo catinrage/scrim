@@ -49,6 +49,12 @@ function workOf<K extends WorkKind>(def: string, kind: K): Extract<WorkDef, { ki
 const SAID: Readonly<Record<string, string>> = { site: "site", built: "built", repaired: "repaired", dismantled: "dismantled", fitted: "fitted", staked: "staked" };
 /** What a sentry says of itself (appended, batch 2: sim/build/sentry-brain.ts), as a `build` cue's variant (audio/synth-sentry.ts), and the height it sounds at (m: its head). */
 const SENTRY_SAID: Readonly<Record<string, string>> = { alert: "sentry-alert", empty: "sentry-empty", loaded: "sentry-loaded" };
+/** What batch 4's intel & power buildings say (sim/build/work-power.ts, work-camera.ts, work-listener.ts). */
+const INTEL_SAID: Readonly<Record<string, { readonly variant: string; readonly z: number }>> = {
+  "gen-on": { variant: "gen-on", z: 0.7 },
+  spot: { variant: "camera-spot", z: 2.4 },
+  hear: { variant: "listener-ping", z: 1.4 },
+};
 const HEAD_Z = 1.1;
 /** A round on a building this hard (hit points) rings at full. */
 const HARD_HIT = 14;
@@ -148,6 +154,11 @@ export function buildingCues(e: SimEventMap["building"], w: CueWorld, out: Cue[]
   const sentry = SENTRY_SAID[e.what];
   if (sentry) {
     out.push(cue("build", e.x, e.y, { z: HEAD_Z, variant: sentry, surface }));
+    return;
+  }
+  const intel = INTEL_SAID[e.what];
+  if (intel) {
+    out.push(cue("build", e.x, e.y, { z: intel.z, variant: intel.variant, surface }));
     return;
   }
   if (groundCues(e, w, surface, out)) return;
