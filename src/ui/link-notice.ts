@@ -14,10 +14,11 @@ export class LinkNoticeView {
   private readonly root: HTMLElement;
   private readonly title: HTMLElement;
   private readonly detail: HTMLElement;
+  private readonly action: HTMLButtonElement;
   /** What it last printed ("": nothing — it is away). */
   private said = "";
 
-  constructor(mount: HTMLElement) {
+  constructor(mount: HTMLElement, onReconnect?: () => void) {
     this.root = el("div", "link-notice");
     this.root.setAttribute("role", "status");
     this.root.setAttribute("data-ui", "link-notice");
@@ -25,14 +26,20 @@ export class LinkNoticeView {
     this.root.append(el("span", "link-notice-dot"));
     this.title = el("span", "link-notice-title");
     this.detail = el("span", "link-notice-detail");
-    this.root.append(this.title, this.detail);
+    this.action = el("button", "link-notice-btn", "Reconnect now");
+    this.action.type = "button";
+    this.action.dataset.action = "reconnect";
+    this.action.hidden = true;
+    if (onReconnect) this.action.addEventListener("click", () => onReconnect());
+    this.root.append(this.title, this.detail, this.action);
     mount.append(this.root);
   }
 
   /** Show `t` (null: the link is up, and the notice goes). The page is written only when what it says changes. */
-  render(t: LinkTrouble | null): void {
+  render(t: LinkTrouble | null, canReconnect = false): void {
     const line = t ? linkLine(t) : null;
-    const said = t && line ? `${t.phase}|${line.title}|${line.detail}` : "";
+    const showBtn = t?.phase === "lost" && canReconnect;
+    const said = t && line ? `${t.phase}|${line.title}|${line.detail}|${showBtn ? 1 : 0}` : "";
     if (said === this.said) return;
     this.said = said;
     show(this.root, line !== null);
@@ -40,6 +47,7 @@ export class LinkNoticeView {
     this.root.dataset.phase = t.phase;
     this.title.textContent = line.title;
     this.detail.textContent = line.detail;
+    show(this.action, showBtn);
   }
 
   dispose(): void {

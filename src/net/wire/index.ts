@@ -44,7 +44,7 @@
 import { Reader, WireFault, Writer } from "./bytes";
 import { dictionary, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
 import { packCommands, unpackCommands } from "./commands";
-import { FRAME, packHello, packState, seed, unpackHelloHead, unpackState, type Session } from "./messages";
+import { FRAME, packHello, packState, packVoteCast, packVoteStart, packVoteState, seed, unpackHelloHead, unpackState, unpackVoteCast, unpackVoteStart, unpackVoteState, type Session } from "./messages";
 import { Packer, Unpacker } from "./values";
 
 export { dictionary, dictionaryOf, FORMAT, NO_WORDS, type Dictionary } from "./dictionary";
@@ -87,7 +87,16 @@ export function packInto(p: Packer, bare: Packer, dictionary: Dictionary, messag
       if (packCommands(p, m)) return;
       w.rewind(start);
     } else if (t === "hello") return packHello(p, m, dictionary, session);
-    else if (t === "refused") {
+    else if (t === "voteStart") {
+      if (packVoteStart(p, m)) return;
+      w.rewind(start);
+    } else if (t === "voteCast") {
+      if (packVoteCast(p, m)) return;
+      w.rewind(start);
+    } else if (t === "voteState") {
+      if (packVoteState(p, m)) return;
+      w.rewind(start);
+    } else if (t === "refused") {
       w.u8(FRAME.Plain);
       return bare.value(m, 0);
     }
@@ -138,6 +147,9 @@ export class Wire {
         if (!session) return { bad: "Bytes that are no message (a state that stands to one before it, on no link).", why: "malformed" };
         message = unpackState(u, flags, session, kind);
       } else if (kind === FRAME.Commands || kind === FRAME.CommandsHeld) message = unpackCommands(u, flags, kind === FRAME.CommandsHeld);
+      else if (kind === FRAME.VoteStart) message = unpackVoteStart(u);
+      else if (kind === FRAME.VoteCast) message = unpackVoteCast(u);
+      else if (kind === FRAME.VoteState) message = unpackVoteState(u, flags);
       else if (kind === FRAME.Hello) {
         const theirs = unpackHelloHead(u);
         if (theirs.format !== FORMAT) return { bad: otherBuild(`wire format ${theirs.format}`, `format ${FORMAT}`), why: "build" };

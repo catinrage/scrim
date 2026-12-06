@@ -43,8 +43,10 @@ export function joinView(view: JoinView | null, focus: number): ModalView | null
   if (view.kind === "starting") return { note: "Host a game", title: "Starting", text: "Starting the server for your game.", answers: [{ id: "cancel", label: "Cancel" }], focus: 0 };
   // (The pick has tiles of its own: this is what it says, for whoever reads the screen and not the page.)
   if (view.kind === "pick") return pickModal(view, focus);
-  const answers = [{ id: "retry", label: "Try again" }, ...(view.leave ? [{ id: "leave", label: "Main menu" }] : [])];
-  return { note: view.hosting ? "Host a game" : `Join a server · ${view.address}`, title: view.failure.title, text: view.failure.message, answers, focus: Math.min(answers.length - 1, Math.max(0, focus)), alarm: true };
+  const retryLabel = view.canReconnect ? "Reconnect" : "Try again";
+  const answers = [{ id: "retry", label: retryLabel }, ...(view.leave ? [{ id: "leave", label: "Main menu" }] : [])];
+  const text = view.canReconnect ? `${view.failure.message} Your seat is held on the server — click Reconnect to reclaim it.` : view.failure.message;
+  return { note: view.hosting ? "Host a game" : `Join a server · ${view.address}`, title: view.failure.title, text, answers, focus: Math.min(answers.length - 1, Math.max(0, focus)), alarm: true };
 }
 
 /** A gamepad's d-pad, A and B as a menu's buttons, read off the pad itself (the standard mapping): each as it goes down. */

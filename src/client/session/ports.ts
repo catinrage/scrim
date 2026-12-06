@@ -63,7 +63,17 @@ export type JoinView =
   | { readonly kind: "connecting"; readonly address: string; readonly message?: string; cancel(): void }
   /** A game this page hosts is being started (client/join/host.ts). */
   | { readonly kind: "starting"; cancel(): void }
-  | { readonly kind: "failed"; readonly address: string; readonly failure: JoinFailure; retry(): void; readonly leave: (() => void) | null; /** The game was this page's own to host. */ readonly hosting?: boolean }
+  | {
+      readonly kind: "failed";
+      readonly address: string;
+      readonly failure: JoinFailure;
+      retry(): void;
+      readonly leave: (() => void) | null;
+      /** The game was this page's own to host. */
+      readonly hosting?: boolean;
+      /** True when a valid seat-hold reconnect token is still held in memory for this server. */
+      readonly canReconnect?: boolean;
+    }
   | PickView;
 
 /** How the session joins a server elsewhere, and says how that goes (ui/shell/join-port.ts: the page's; a test's own). */

@@ -176,9 +176,10 @@ import type { StatePatch } from "./delta";
  * watchers: a `ready` that watches, `watch`. 13: the team menu — a seated client's `team`, a refusal's `sides` to it
  * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.
  * 15: hash-addressed map downloads advertised in the server's hello.
- * 16: compressed `.scrimpack` custom game addon bundles advertised in `ServerInfo.pack`.)
+ * 16: compressed `.scrimpack` custom game addon bundles advertised in `ServerInfo.pack`.
+ * 17: end-of-match map & mode vote — `voteStart`, `voteCast`, `voteState`.)
  */
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -309,7 +310,18 @@ export interface ChatRequest {
 /** The most characters a line of chat keeps (CS's 127, near enough): the rest is cut off. */
 export const CHAT_TEXT_MOST = 128;
 
-export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest | TeamMessage | ChatRequest;
+// appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+/** Most candidates offered in one end-of-match map/mode vote. */
+export const VOTE_CANDIDATES_MAX = 4;
+
+/** Client → server: cast or change vote for candidate `choice` in vote round `id`. */
+export interface VoteCastMessage {
+  readonly t: "voteCast";
+  readonly id: number;
+  readonly choice: number;
+}
+
+export type ClientMessage = CommandsMessage | ActionMessage | ClockRequest | ReadyMessage | EchoedMessage | WatchMessage | ConsoleRequest | TeamMessage | ChatRequest | VoteCastMessage;
 
 /** The longest name a player joins under (characters). */
 export const PLAYER_NAME_MAX = 24;
@@ -619,4 +631,59 @@ export interface ChatMessage {
   readonly spec?: true;
 }
 
-export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage | TapeMessage | ChatMessage;
+// appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+/** One map/mode option in an end-of-match vote. */
+export interface VoteCandidate {
+  readonly id: number;
+  readonly map: string;
+  readonly mapName: string;
+  readonly mode: string;
+  readonly modeName: string;
+  /** True when this option replays the map & mode just played. */
+  readonly replay?: true;
+}
+
+/** Server → client: end-of-match map & mode vote opened (public to active seats). */
+export interface VoteStartMessage {
+  readonly t: "voteStart";
+  readonly n: number;
+  readonly id: number;
+  readonly seconds: number;
+  readonly candidates: readonly VoteCandidate[];
+}
+
+/** Server → client: live vote tallies, countdown, per-client own pick, and winner once finalized (owner-filtered). */
+export interface VoteStateMessage {
+  readonly t: "voteState";
+  readonly n: number;
+  readonly id: number;
+  readonly tallies: readonly number[];
+  readonly left: number;
+  /** This client's own current choice (-1 if not yet voted). */
+  readonly yours: number;
+  /** Total eligible connected human voters. */
+  readonly voters: number;
+  /** Winning candidate index once finalized; absent while vote is open. */
+  readonly winner?: number;
+}
+
+export type ServerMessage = HelloMessage | StateMessage | ClockMessage | SidesMessage | EchoMessage | LatencyMessage | ConsoleMessage | SayMessage | InfoMessage | TapeMessage | ChatMessage | VoteStartMessage | VoteStateMessage;
+
+/** Per-client delivery classification for server protocol messages (public broadcast vs owner-specific projection). */
+export type MessageFilterClass = "public" | "owner";
+
+export const SERVER_MESSAGE_CLASS: Readonly<Record<ServerMessage["t"], MessageFilterClass>> = {
+  hello: "owner",
+  state: "owner",
+  clock: "public",
+  sides: "owner",
+  echo: "owner",
+  latency: "public",
+  console: "owner",
+  say: "public",
+  server: "public",
+  tape: "owner",
+  chat: "owner",
+  voteStart: "public",
+  voteState: "owner",
+};

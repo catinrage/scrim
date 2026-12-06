@@ -77,6 +77,33 @@
   color: var(--text-soft);
 }
 
+.link-notice-btn {
+  pointer-events: auto;
+  margin-left: 0.5rem;
+  padding: 0.22rem 0.65rem;
+  border: 1px solid rgba(255, 193, 94, 0.55);
+  background: rgba(18, 12, 6, 0.78);
+  color: var(--amber);
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.link-notice-btn:hover,
+.link-notice-btn:focus-visible {
+  border-color: var(--amber);
+  background: rgba(255, 180, 70, 0.18);
+  color: #fff6e5;
+  outline: none;
+}
+
+.link-notice-btn[hidden] {
+  display: none;
+}
+
 @keyframes link-beat {
   0%,
   100% {

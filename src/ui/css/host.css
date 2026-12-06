@@ -178,6 +178,29 @@
   user-select: text;
 }
 
+.pause-host-row--public {
+  height: auto;
+  min-height: 3.2em;
+  padding: 0.4em 0;
+  align-items: center;
+}
+
+.pause-host-public {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-width: 0;
+}
+
+.pause-host-badge {
+  font-size: 0.68em;
+  letter-spacing: 0.2em;
+}
+
+.pause-host-row--public .pause-host-address {
+  font-size: 1.45em;
+}
+
 .pause-host-copy {
   flex: none;
   color: var(--k-bone-dim);

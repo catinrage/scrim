@@ -30,6 +30,7 @@ import type { AheadPose } from "./net/prediction-stand-ins";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
 import type { ChatInbox } from "./net/chat-inbox";
+import type { VoteInbox } from "./net/vote-inbox";
 import type { TapeFetches } from "./net/tape-fetch";
 
 export interface SimDriver {
@@ -155,6 +156,8 @@ export interface SimDriver {
   readonly watcher?: { readonly side: number; readonly waits: boolean } | null;
   /** How the match's link stands where it can drop and be come back on (client/net/link-trouble.ts); null or absent: it is up. */
   trouble?(): LinkTrouble | null;
+  /** Trigger an immediate reconnect attempt while the link is dropped and a hold token is present. */
+  reconnectNow?(): void;
   // appended (replays fetched from the server: client/net/tape-fetch.ts)
   /** The replay files the match's server sends this client, as they come. Absent: none come (a sim stepped in the page). */
   readonly fetches?: TapeFetches;
@@ -171,6 +174,9 @@ export interface SimDriver {
   // appended (chat: client/net/chat-inbox.ts, server/chat.ts)
   /** Chat with the match's server: what the player says, the lines it may read. Absent: nobody to talk to (a sim stepped in the page, a replay). */
   readonly chat?: ChatInbox;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — client/net/vote-inbox.ts)
+  /** End-of-match map & mode vote inbox for a server match. Absent on local-only / replay drivers. */
+  readonly vote?: VoteInbox;
 }
 
 /** How a player's ask to be elsewhere in the match stands (`SimDriver.team`). */

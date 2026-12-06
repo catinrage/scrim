@@ -171,6 +171,9 @@ export interface ServerConfig {
   // appended (LAN discovery beacon — server/lan-beacon.ts)
   /** Broadcast UDP LAN discovery beacons on the local network (default true; `--no-lan` disables). */
   readonly lan: boolean;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+  /** End-of-match map & mode vote (`sv.map_vote`): true on, false off, null auto (on for multi-match servers, off in unit tests). */
+  readonly mapVote: boolean | null;
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -214,6 +217,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   scripts: [],
   addon: "",
   lan: true,
+  mapVote: null,
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -256,9 +260,11 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--addon": "addon",
   "--lan": "lan",
   "--no-lan": "noLan",
+  "--map-vote": "mapVote",
+  "--no-map-vote": "noMapVote",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan", "--map-vote", "--no-map-vote"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
@@ -528,6 +534,14 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   // (A competitive game has no sandbox tools, for anyone: docs/plan D22.)
   const cheats = flag("cheats");
   if (cheats && def.tools === false) errors.push(`cheats: ${def.name} has no sandbox tools`);
+  let mapVote: boolean | null = d.mapVote;
+  if (from.noMapVote !== undefined && (from.noMapVote === true || from.noMapVote === "true" || from.noMapVote === "1")) {
+    mapVote = false;
+  } else if (from.mapVote !== undefined && from.mapVote !== null) {
+    if (from.mapVote === true || from.mapVote === "true" || from.mapVote === "on" || from.mapVote === "1") mapVote = true;
+    else if (from.mapVote === false || from.mapVote === "false" || from.mapVote === "off" || from.mapVote === "0") mapVote = false;
+    else bad("mapVote", 'true or false ("on" or "off")');
+  }
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -566,6 +580,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     scripts,
     addon,
     lan,
+    mapVote,
   };
   return { config, errors };
 }

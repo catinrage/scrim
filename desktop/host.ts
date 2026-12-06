@@ -45,6 +45,7 @@ import { HOST_RULE_FLAGS, type HostAnswer, type HostSetup } from "../src/client/
 import { readAnnounce } from "../server/announce";
 import { oneLine } from "../server/log-line";
 import type { Log } from "./log";
+import type { HostUpnp } from "./upnp";
 
 /** A started child, as far as the host reads it and speaks to it. */
 export interface HostChild {
@@ -75,6 +76,8 @@ export interface HostOptions {
   /** How long a child has to say that it listens (ms; default START_WAIT_MS), and to end once asked (default STOP_WAIT_MS). */
   readonly startWaitMs?: number;
   readonly stopWaitMs?: number;
+  /** Optional UPnP IGD port-forwarding adapter (desktop/upnp.ts); absent in tests and loopback-bound runs. */
+  readonly upnp?: HostUpnp;
 }
 
 /** How long the server has to say that it listens (ms): it starts in well under a second; a machine that is busy, or scanning the program, takes longer. */
@@ -133,6 +136,7 @@ type Phase = "idle" | "starting" | "up" | "stopping";
 interface Run {
   readonly child: HostChild;
   readonly token: string;
+  readonly upnpWanted: boolean;
   /** Answers the page that asked for this run (once). */
   answer: ((answer: HostAnswer) => void) | null;
   /** Calls off the wait for it to listen, or to end. */
@@ -142,6 +146,8 @@ interface Run {
   /** The last line of its error output: why it stopped, when it says. */
   lastError: string;
   logged: number;
+  /** Removes any UPnP port mappings created for this run (idempotent). */
+  releaseUpnp: (() => Promise<void>) | null;
 }
 
 export class GameHost {
@@ -198,7 +204,7 @@ export class GameHost {
         this.log(`host: the server could not be started: ${oneLine(err instanceof Error ? err.message : String(err), LOG_LINE_MOST)}`);
         return resolve({ ok: false, reason: "start", message: "The server could not be started. Windows, or a security program, may be keeping it from running." });
       }
-      const run: Run = { child, token, answer: resolve, cancel: () => {}, gone: [], lastError: "", logged: 0 };
+      const run: Run = { child, token, upnpWanted: setup.upnp !== false, answer: resolve, cancel: () => {}, gone: [], lastError: "", logged: 0, releaseUpnp: null };
       this.run = run;
       run.cancel = o.later(() => this.fail(run, { ok: false, reason: "start", message: "The server did not say it was ready in time. Try again; if it keeps failing, a security program may be keeping it from starting." }, "it said nothing in time"), o.startWaitMs ?? START_WAIT_MS);
       const rest = { out: "", err: "" };
@@ -211,11 +217,12 @@ export class GameHost {
     });
   }
 
-  /** Stop the game that is up or starting (nothing when there is none): asked to end, and ended if it has not gone in time. Resolves once it is gone. */
+  /** Stop the game that is up or starting (nothing when there is none): asked to end, and ended if it has not gone in time. Resolves once it is gone and UPnP mappings are cleaned up. */
   stop(): Promise<void> {
     const run = this.run;
     if (!run || this.phase === "idle") return Promise.resolve();
-    return new Promise<void>((resolve) => {
+    const cleanup = this.clearUpnp(run);
+    const childGone = new Promise<void>((resolve) => {
       run.gone.push(resolve);
       if (this.phase === "stopping") return;
       // (One that was still starting: whoever asked for it is told it will not come.)
@@ -223,6 +230,7 @@ export class GameHost {
       this.log("host: stopping the server");
       this.end(run, this.o.stopWaitMs ?? STOP_WAIT_MS);
     });
+    return Promise.all([childGone, cleanup]).then(() => undefined);
   }
 
   /**
@@ -261,7 +269,34 @@ export class GameHost {
     if (said.listening) {
       run.cancel();
       this.phase = "up";
-      this.answer(run, { ok: true, port: said.listening.port, addresses: said.listening.addresses, token: run.token });
+      const { port, addresses, udp } = said.listening;
+      if (!this.o.upnp) {
+        this.answer(run, { ok: true, port, addresses, token: run.token, ...(run.upnpWanted ? {} : { upnp: "off" as const }) });
+        return;
+      }
+      if (!run.upnpWanted) {
+        this.answer(run, { ok: true, port, addresses, token: run.token, upnp: "off" });
+        return;
+      }
+      void this.o.upnp
+        .map(port, udp, addresses)
+        .then((mapped) => {
+          if (this.run !== run || this.phase !== "up") {
+            void mapped.release().catch(() => undefined);
+            return;
+          }
+          if (mapped.ok && mapped.externalAddress) {
+            run.releaseUpnp = mapped.release;
+            this.answer(run, { ok: true, port, addresses, token: run.token, externalAddress: mapped.externalAddress, upnp: "mapped" });
+          } else {
+            void mapped.release().catch(() => undefined);
+            this.answer(run, { ok: true, port, addresses, token: run.token, upnp: "unavailable" });
+          }
+        })
+        .catch(() => {
+          if (this.run !== run || this.phase !== "up") return;
+          this.answer(run, { ok: true, port, addresses, token: run.token, upnp: "unavailable" });
+        });
       return;
     }
     // It could not start, and said why: the port is taken, or what it was asked for is not a game it has.
@@ -273,6 +308,7 @@ export class GameHost {
   private ended(run: Run, code: number | null, error?: { readonly code?: string; readonly message: string }): void {
     if (this.run !== run) return;
     run.cancel();
+    void this.clearUpnp(run);
     this.run = null;
     const was = this.phase;
     this.phase = "idle";
@@ -297,6 +333,12 @@ export class GameHost {
     this.answer(run, answer);
     // (One that said why is on its way out by itself; one that said nothing is given no time.)
     this.end(run, 0);
+  }
+
+  private clearUpnp(run: Run): Promise<void> {
+    const release = run.releaseUpnp;
+    run.releaseUpnp = null;
+    return release ? release().catch(() => undefined) : Promise.resolve();
   }
 
   private answer(run: Run, answer: HostAnswer): void {

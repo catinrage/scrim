@@ -10,7 +10,7 @@
  * which is shown nowhere — and stops it when the match is left
  * (client/session/session.ts).
  */
-import type { HostAnswer, HostFailure, HostSetup } from "../desktop-api";
+import type { HostAnswer, HostFailure, HostSetup, UpnpStatus } from "../desktop-api";
 import type { JoinFailure } from "./join";
 
 /** A game to host and to play in as its host. */
@@ -33,6 +33,10 @@ export interface Hosted {
   readonly port: number;
   /** This machine's addresses on its networks, the likeliest first, without the port (server/announce.ts). */
   readonly addresses: readonly string[];
+  /** Public IP mapped via UPnP IGD when auto port-forwarding succeeded. */
+  readonly externalAddress?: string;
+  /** Outcome of UPnP auto port-forwarding for this hosted game. */
+  readonly upnp?: UpnpStatus;
 }
 
 /** The address a page joins the game it hosts by: this machine's own. */
@@ -40,6 +44,10 @@ export const ownAddress = (port: number): string => `127.0.0.1:${port}`;
 
 /** The addresses to give for a hosted game: each with its port, as a friend types it. */
 export const giveAddresses = (hosted: Hosted): string[] => hosted.addresses.map((a) => (a.includes(":") ? `[${a}]:${hosted.port}` : `${a}:${hosted.port}`));
+
+/** Public `ws://<external-ip>:<port>` address when UPnP mapped the hosted port; null otherwise. */
+export const publicAddress = (hosted: Hosted): string | null =>
+  hosted.externalAddress ? `ws://${hosted.externalAddress.includes(":") ? `[${hosted.externalAddress}]` : hosted.externalAddress}:${hosted.port}` : null;
 
 const TITLES: Readonly<Record<HostFailure, string>> = {
   setup: "Could not host",

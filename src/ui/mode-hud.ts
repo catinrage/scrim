@@ -21,10 +21,12 @@
  * banner's body, which is rewritten as its countdown runs.
  */
 import type { ModeBanner, ModeDeal, ModeHudModel, ModeRoundMark, ModeScore } from "../client/looks/mode-huds";
+import type { MapVoteState } from "../client/net/vote-inbox";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
 import { setFocusMark } from "./kit/button";
 import { LessonCard } from "./lesson-card";
 import type { KeyLabels } from "./key-labels";
+import { MapVoteView } from "./results/map-vote";
 
 /** m:ss, counting up to the next whole second (the clock reads 0:00 only when time is up). */
 export function clockText(seconds: number): string {
@@ -157,6 +159,8 @@ export class ModeHudView {
   readonly banner: HTMLElement;
   /** The way on from the match's end, under the banner (empty unless `offer` was given some). */
   readonly actions: HTMLElement;
+  /** End-of-match map & mode vote widget mounted inside the banner above the actions. */
+  readonly mapVote: MapVoteView;
   private offered: readonly ModeAction[] = [];
   private handlers: ModeActionHandlers | null = null;
   /** The action in focus, and whether it waits for the keyboard's focus (asked for before the banner was up: nothing hidden takes it). */
@@ -177,6 +181,8 @@ export class ModeHudView {
       `<section class="mode-banner" data-ui="mode-banner" aria-live="polite" hidden><div class="mode-banner-body" data-ui="mode-banner-body"></div><nav class="mode-actions" data-ui="mode-actions" aria-label="What next" hidden></nav></section>`,
     );
     this.actions = part(this.banner, "mode-actions");
+    this.mapVote = new MapVoteView(this.banner);
+    this.banner.insertBefore(this.mapVote.root, this.actions);
     const at = (target: EventTarget | null): number => {
       const id = (target as HTMLElement | null)?.closest<HTMLElement>("[data-action]")?.dataset.action;
       return this.offered.findIndex((a) => a.id === id);
@@ -221,6 +227,11 @@ export class ModeHudView {
     if (!this.focusDue || this.banner.hidden || this.actions.hidden) return;
     this.focusDue = false;
     this.actions.querySelectorAll<HTMLElement>(".mode-action")[this.focus]?.focus({ preventScroll: true });
+  }
+
+  /** Render the end-of-match map & mode vote panel (null hides it). */
+  renderVote(state: MapVoteState | null, onCast?: (choice: number) => void): void {
+    this.mapVote.render(state, onCast);
   }
 
   /** What was rebound: the keys a lesson's card prints go through it (ui/key-labels.ts). */

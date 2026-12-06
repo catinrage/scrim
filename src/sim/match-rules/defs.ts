@@ -284,4 +284,21 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
     alias: "mp_autoteambalance",
     host: true,
   },
+  // ---- appended (Zero-VPS Networking: dropped-player seat hold window — server/seat-hold.ts)
+  {
+    id: "seatHoldS",
+    name: "Seat hold time",
+    help: "Seconds a dropped player's seat, score and loadout are held while a bot guards their soldier (0: off).",
+    group: "Match",
+    type: "number",
+    format: "seconds",
+    min: 0,
+    max: 600,
+    step: 15,
+    stops: [0, 30, 60, 90, 120, 180, 300],
+    zero: "Off",
+    alias: "mp_seat_hold_s",
+    rule: "seatHoldS",
+    host: true,
+  },
 ];

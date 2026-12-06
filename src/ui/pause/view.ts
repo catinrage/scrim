@@ -79,7 +79,7 @@ export class PauseView {
     col.append(section, where, this.list.root, this.blurb);
 
     const n = entries.length;
-    this.hosting = opts.hosting && opts.hosting.addresses.length > 0 ? new HostingBlock(opts.hosting, { point: (i) => act({ type: "point", row: n + i }), press: (i) => act({ type: "press", row: n + i }) }) : null;
+    this.hosting = opts.hosting && (opts.hosting.addresses.length > 0 || opts.hosting.publicAddress !== undefined) ? new HostingBlock(opts.hosting, { point: (i) => act({ type: "point", row: n + i }), press: (i) => act({ type: "press", row: n + i }) }) : null;
     const foot = el("footer", "pause-foot pause-rise");
     this.hints = el("p", "pause-hints");
     foot.append(this.hints);

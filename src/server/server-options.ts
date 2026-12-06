@@ -2,7 +2,7 @@
  * What a match's server is made with (server/match-server.ts `MatchServer`): what each client is sent and how, what
  * happens as one comes in or leaves, a replay recorded or played, the host's clock, lag compensation.
  */
-import type { ChatMessage, ConsoleRequest, ServerInfo, SidesInfo } from "../net/protocol";
+import type { ChatMessage, ConsoleRequest, ServerInfo, SidesInfo, VoteCastMessage } from "../net/protocol";
 import type { TapeLimits } from "../replay/recorder";
 import type { Tape } from "../replay/tape";
 import type { TapeEnd } from "./match-tapes";
@@ -149,4 +149,7 @@ export interface ServerOptions {
   // appended (chat: server/chat.ts)
   /** A client's line of chat was relayed, as it went (a host's log). */
   readonly chatted?: (seat: SeatView, line: Omit<ChatMessage, "n">) => void;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+  /** A connected human client cast or changed its vote during an active end-of-match map vote. */
+  readonly voted?: (seat: SeatView, vote: VoteCastMessage) => void;
 }

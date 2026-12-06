@@ -6,6 +6,8 @@ export interface MatchFlowRules {
   playAfterEnd: boolean;
   /** Seek better, sufficiently loaded loose weapons when safe. */
   botsScavenge: boolean;
+  /** Seconds a dropped human player's seat, score and Strike economy are held (mp.seat_hold_s; 0: off). */
+  seatHoldS: number;
 }
 
-export const DEFAULT_MATCH_FLOW: MatchFlowRules = { joinInProgress: true, playAfterEnd: false, botsScavenge: false };
+export const DEFAULT_MATCH_FLOW: MatchFlowRules = { joinInProgress: true, playAfterEnd: false, botsScavenge: false, seatHoldS: 90 };
