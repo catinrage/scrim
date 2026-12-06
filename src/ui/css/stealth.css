@@ -409,3 +409,39 @@
   font-size: 0.72em;
   color: var(--k-bone-dim);
 }
+
+/* ---------------------------------------------------------- camera-lock warning (M14) */
+
+.st-cam-warn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + 5.2em);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  margin: 0;
+  padding: 0.25em 0.7em;
+  background: rgba(var(--k-ink-rgb), 0.78);
+  border: 1px solid rgba(242, 186, 64, 0.55);
+  color: var(--k-gold);
+  text-shadow: var(--k-legible);
+}
+
+.st-cam-warn[data-state="spotted"] {
+  border-color: rgba(var(--st-alarm-rgb), 0.85);
+  color: #ff6e5a;
+}
+
+.st-cam-dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.st-cam-pct {
+  font-family: var(--k-display);
+  font-size: 0.85em;
+  letter-spacing: 0.04em;
+}

@@ -10,6 +10,7 @@ import { supplyDrawer } from "./draw-supply";
 import { gateDrawer } from "./draw-gate";
 import { padDrawer } from "./draw-pad";
 import { cameraDrawer, decoyDrawer, listenerDrawer, powerDrawer } from "./draw-intel";
+import { mirrorDrawer, obeliskDrawer, respawnDrawer, smokeStackDrawer, wardDrawer } from "./draw-support-arcane";
 import type { WorkDrawerFactory } from "./view";
 
 export const WORK_DRAWERS: readonly WorkDrawerFactory[] = [
@@ -25,4 +26,10 @@ export const WORK_DRAWERS: readonly WorkDrawerFactory[] = [
   cameraDrawer as WorkDrawerFactory,
   listenerDrawer as WorkDrawerFactory,
   decoyDrawer as WorkDrawerFactory,
+  // appended (batch 4 remainder & batch 5: support & arcane)
+  smokeStackDrawer as WorkDrawerFactory,
+  respawnDrawer as WorkDrawerFactory,
+  wardDrawer as WorkDrawerFactory,
+  mirrorDrawer as WorkDrawerFactory,
+  obeliskDrawer as WorkDrawerFactory,
 ];

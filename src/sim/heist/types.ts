@@ -114,6 +114,40 @@ export type HeistState = {
   policeTime: number;
   /** The doors the alarm locks down (entity ids) that are not locked yet; each is locked once, and a pick may open it again. */
   lockdown: number[];
+  // appended (Heist security pass, M14: sweeping security cameras — sim/heist/security.ts)
+  /** Mounted security cameras covering key corridors and approaches; power down when the fuse box is pulled. */
+  cameras: SecurityCamera[];
+};
+
+/** A mounted security camera in Heist (`HeistState.cameras`, sim/heist/security.ts). */
+export type SecurityCamera = {
+  /** Camera index (1..n, in placement order). */
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Base mount facing (rad). */
+  angle: number;
+  /** Current sweeping yaw (rad). */
+  yaw: number;
+  /** Half-angle of the vision cone (rad). */
+  arc: number;
+  /** Detection reach (m). */
+  range: number;
+  /** Sweep half-amplitude (rad). */
+  sweep: number;
+  /** Full sweep period (s). */
+  period: number;
+  /** Current sweep oscillator phase (rad, 0..2π). */
+  phase: number;
+  /** False when the fuse box has cut power (`LAMP.Cut`). */
+  powered: boolean;
+  /** Current lock-on progress (0..1) while a thief lingers in the beam. */
+  lock: number;
+  /** Thief soldier id currently in the beam (-1: none). */
+  target: number;
+  /** Whether a suspicion warning was already sent in this detection cycle. */
+  warned: boolean;
 };
 
 // ------------------------------------------------------------------ definitions (content/heist.ts)
@@ -196,4 +230,17 @@ export interface CuffsEntity extends Entity {
    */
   on: number;
   holds: StatusId;
+}
+
+/** A breakable glass window on a sill tile (the `window` kind, sim/heist/security.ts). */
+export interface WindowEntity extends Entity {
+  /** The tile coordinates of its sill. */
+  tx: number;
+  ty: number;
+  /** True once shattered (its tile becomes open floor strewn with rubble). */
+  broken: boolean;
+  /** Remaining glass hit points (0 once broken). */
+  hp: number;
+  /** Who broke it (soldier id; -1 while intact). */
+  by: number;
 }

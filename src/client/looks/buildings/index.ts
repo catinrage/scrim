@@ -20,6 +20,8 @@ import { SENTRY_LOOKS } from "./sentries";
 import { GROUND_LOOKS } from "./ground";
 import { BASEWAR_LOOKS } from "./basewar";
 import { INTEL_LOOKS } from "./intel";
+import { SUPPORT_LOOKS } from "./support";
+import { ARCANE_LOOKS } from "./arcane";
 import type { BuildingLook } from "./types";
 
 /** What a batch adds to the presentation registries, each list in its registry's order. A registry it adds nothing to is left out. */
@@ -46,6 +48,8 @@ export const BUILDING_LOOK_BATCHES: readonly BuildingLooksBatch[] = [
   GROUND_LOOKS, // batch 3: walls and ground
   BASEWAR_LOOKS, // base war: the HQ and the spawners
   INTEL_LOOKS, // batch 4: intel, power and stealth
+  SUPPORT_LOOKS, // batch 4 remainder: Smoke Stack, Respawn Beacon
+  ARCANE_LOOKS, // batch 5: Rune Ward, Sun Mirror, Bone Obelisk
 ];
 
 const all = <T>(pick: (b: BuildingLooksBatch) => readonly T[] | undefined): readonly T[] => BUILDING_LOOK_BATCHES.flatMap((b) => pick(b) ?? []);
