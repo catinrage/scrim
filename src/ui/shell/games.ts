@@ -68,6 +68,8 @@ export interface GameEntry {
   readonly mark?: string;
   /** Picked, it starts at once with its default setup (no setup screen). */
   readonly direct?: boolean;
+  /** True when a custom addon manifest explicitly specified its default bot counts. */
+  readonly customBots?: boolean;
 }
 
 /** The sim mode id that runs for `game` (`baseMode` for custom script games, `id` for modes & scenarios). */
@@ -135,8 +137,17 @@ function buildEntry(id: string, hud: ModeHud, mode: GameModeDef, src: GameSource
   };
 }
 
-/** Build one `"custom"` tab `GameEntry` backed by a script file and a base sim mode. */
-function buildCustomEntry(file: string, title: string, blurb: string, rawMode: string, rawMap: string | undefined, mark: string, src: GameSources): GameEntry | null {
+/** Build one `"custom"` tab `GameEntry` backed by a script file or folder package and a base sim mode. */
+function buildCustomEntry(
+  file: string,
+  title: string,
+  blurb: string,
+  rawMode: string,
+  rawMap: string | undefined,
+  mark: string,
+  src: GameSources,
+  extra?: { readonly bots?: readonly number[]; readonly version?: string },
+): GameEntry | null {
   const modeId = src.modes[rawMode] ? rawMode : src.modes.dm ? "dm" : Object.keys(src.modes)[0];
   if (!modeId) return null;
   const mode = src.modes[modeId]!;
@@ -144,7 +155,10 @@ function buildCustomEntry(file: string, title: string, blurb: string, rawMode: s
   if (!hud) return null;
   const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
   const map = rawMap && src.maps.some((m) => m.id === rawMap) ? rawMap : hud.map ?? src.defaultMap;
-  const bots = rosterOf(hud, teams.length);
+  const hasCustomBots = Array.isArray(extra?.bots) && extra.bots.length > 0;
+  const bots = hasCustomBots
+    ? Array.from({ length: teams.length }, (_, t) => Math.max(0, Math.floor(extra!.bots![t] ?? extra!.bots![extra!.bots!.length - 1] ?? 0)))
+    : rosterOf(hud, teams.length);
   const mapName = src.maps.find((m) => m.id === map)?.name ?? map;
   const modeLabel = hud.menu?.title ?? modeId;
   return {
@@ -155,13 +169,14 @@ function buildCustomEntry(file: string, title: string, blurb: string, rawMode: s
     title,
     blurb,
     backdrop: hud.menu?.backdrop ?? "yard-square",
-    facts: [modeLabel, file, mapName],
+    facts: [modeLabel, ...(extra?.version ? [`v${extra.version}`] : []), file, mapName],
     teams,
     map,
     bots,
     ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
     link: mode.link === true,
     mark,
+    ...(hasCustomBots ? { customBots: true } : {}),
   };
 }
 
@@ -180,7 +195,7 @@ export function customGames(addons: readonly AddonMeta[] = [], src: GameSources 
   for (const a of addons) {
     if (seen.has(a.file)) continue;
     seen.add(a.file);
-    const entry = buildCustomEntry(a.file, a.title, a.blurb, a.mode, a.map, "Addon", src);
+    const entry = buildCustomEntry(a.file, a.title, a.blurb, a.mode, a.map, a.isPackage ? "Package" : "Addon", src, { bots: a.bots, version: a.version });
     if (entry) out.push(entry);
   }
   for (const s of STARTER_CUSTOM_GAMES) {

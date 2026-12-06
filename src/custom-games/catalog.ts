@@ -1,6 +1,16 @@
 /** Shipped scenarios and starter custom game scripts run in the same isolated SDK sandbox as community scripts. Source is embedded in replays. */
 import type { ScriptSource } from "../script/host/host";
-import { DEADWATCH_SCRIPT, GUN_GAME_SCRIPT, ONE_IN_THE_CHAMBER_SCRIPT, SHARDFALL_SCRIPT, WILDCARD_SCRIPT } from "./scripts.gen";
+import {
+  DEADWATCH_SCRIPT,
+  GUN_GAME_SCRIPT,
+  KNIFE_ARENA_SCRIPT,
+  LOW_GRAVITY_SCRIPT,
+  ONE_IN_THE_CHAMBER_SCRIPT,
+  SHARDFALL_SCRIPT,
+  VIP_ESCORT_SCRIPT,
+  WILDCARD_SCRIPT,
+  ZOMBIE_INFECTION_SCRIPT,
+} from "./scripts.gen";
 
 /** Bundled scenarios bound directly to their own mode ids. */
 export const CUSTOM_GAMES: Readonly<Record<string, readonly ScriptSource[]>> = {
@@ -44,10 +54,46 @@ export const STARTER_CUSTOM_GAMES: readonly StarterCustomGame[] = [
     map: "dust-yard",
     code: ONE_IN_THE_CHAMBER_SCRIPT,
   },
+  {
+    id: "knife-arena",
+    file: "knife-arena.ts",
+    title: "Knife Arena",
+    blurb: "Knives and flashbangs only — boosted movement speed, fast respawns, and kill-streak callouts.",
+    mode: "dm",
+    map: "dust-yard",
+    code: KNIFE_ARENA_SCRIPT,
+  },
+  {
+    id: "zombie-infection",
+    file: "zombie-infection.ts",
+    title: "Infection",
+    blurb: "One patient zero with claws and high HP hunts survivors — every kill spreads the infection.",
+    mode: "tdm",
+    map: "dust-yard",
+    code: ZOMBIE_INFECTION_SCRIPT,
+  },
+  {
+    id: "vip-escort",
+    file: "vip-escort.ts",
+    title: "VIP Escort",
+    blurb: "Team 0 protects a heavily armoured VIP to extraction or timeout while Team 1 hunts them down.",
+    mode: "tdm",
+    map: "dust-yard",
+    code: VIP_ESCORT_SCRIPT,
+  },
+  {
+    id: "low-gravity",
+    file: "low-gravity.ts",
+    title: "Hyper Arena",
+    blurb: "Fast-paced low-gravity chaos — boosted speed, rapid reloads, soaring grenades, leap dashes, and streak bonuses.",
+    mode: "dm",
+    map: "dust-yard",
+    code: LOW_GRAVITY_SCRIPT,
+  },
 ];
 
-/** Resolve a shipped starter custom game script by its bare filename (or null if none matches). */
+/** Resolve a shipped starter custom game script by its bare filename or id (or null if none matches). */
 export function starterCustomScript(name: string): ScriptSource | null {
-  const hit = STARTER_CUSTOM_GAMES.find((g) => g.file === name);
+  const hit = STARTER_CUSTOM_GAMES.find((g) => g.file === name || g.id === name);
   return hit ? { id: hit.id, file: hit.file, code: hit.code } : null;
 }

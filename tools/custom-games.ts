@@ -3,6 +3,10 @@ const root = `${import.meta.dir}/..`;
 const STARTER_SCRIPTS: readonly [name: string, file: string][] = [
   ["GUN_GAME_SCRIPT", "examples/scripts/gun-game.ts"],
   ["ONE_IN_THE_CHAMBER_SCRIPT", "examples/scripts/one-in-the-chamber.ts"],
+  ["KNIFE_ARENA_SCRIPT", "examples/scripts/knife-arena.ts"],
+  ["ZOMBIE_INFECTION_SCRIPT", "examples/scripts/zombie-infection.ts"],
+  ["VIP_ESCORT_SCRIPT", "examples/scripts/vip-escort.ts"],
+  ["LOW_GRAVITY_SCRIPT", "examples/scripts/low-gravity.ts"],
 ];
 export async function makeCustomGames(): Promise<string> {
   const sources: string[] = [];

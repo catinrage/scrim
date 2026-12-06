@@ -21,6 +21,8 @@
  * the preload stays self-contained and requires only `electron`.
  */
 import { RULE_DEFS } from "../sim/match-rules/defs";
+import type { AddonMeta } from "./addon-meta";
+export type { AddonMeta };
 
 /** The window's modes: a framed window; the whole screen without a frame; the screen as the game's own. */
 export const WINDOW_MODES = ["windowed", "borderless", "fullscreen"] as const;
@@ -248,22 +250,29 @@ export interface LaneBridge {
 }
 
 /**
- * A file of the profile's addons/ folder, as it crosses the bridge (M10 SC3: scripts): a bare name of letters, digits,
- * `.`, `_`, `-` (no separator, no leading dot) ending in a script's extension — and its text no larger than a script is.
+ * An entry of the profile's addons/ folder, as it crosses the bridge (M10 SC3/SC6): either a single-file script
+ * (bare name ending in `.js`/`.mjs`/`.ts`/`.mts`) or a folder package (`addons/<name>/scrim.json`, bare folder name
+ * without dots or separators) — never a path, never `..`, and its text no larger than a script is.
  */
-export const ADDON_NAME = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts)$/;
+export const ADDON_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts)$/;
+export const ADDON_PACKAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9 _-]{0,62}$/;
+export const ADDON_NAME = /^(?:[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts)|[A-Za-z0-9_][A-Za-z0-9 _-]{0,62})$/;
 export const ADDON_BYTES_MOST = 4_000_000;
-export const isAddonName = (v: unknown): v is string => typeof v === "string" && ADDON_NAME.test(v) && !v.includes("..");
+export const isAddonFileName = (v: unknown): v is string => typeof v === "string" && ADDON_FILE_NAME.test(v) && !v.includes("..");
+export const isAddonPackageName = (v: unknown): v is string => typeof v === "string" && ADDON_PACKAGE_NAME.test(v) && v === v.trim();
+export const isAddonName = (v: unknown): v is string => isAddonFileName(v) || isAddonPackageName(v);
 
 /**
- * The profile's addons/ folder (desktop/addons.ts), as the page reaches it: its scripts by name — what single player
- * hosts in the page (a TypeScript one comes with its types stripped) and the host setup's Scripts row lists.
+ * The profile's addons/ folder (desktop/addons.ts), as the page reaches it: its scripts and folder packages by name —
+ * what single player hosts in the page (a TypeScript one comes with its types stripped) and the host setup's Scripts row lists.
  */
 export interface AddonBridge {
-  /** The scripts there, by name. */
+  /** The scripts and folder packages there, by name. */
   list(): Promise<readonly string[]>;
-  /** A script's code as JS; null: there is none of that name, or it could not be read. */
+  /** A script's or folder package entry's code as JS; null: there is none of that name, or it could not be read. */
   read(name: string): Promise<string | null>;
+  /** Parsed metadata for an addon (from `scrim.json` for folder packages, or header comments for single files). */
+  meta?(name: string): Promise<AddonMeta | null>;
   /** Create (if missing) and open the profile's `addons/` folder in the OS file manager. */
   reveal?(): Promise<boolean>;
 }

@@ -103,6 +103,8 @@ export interface AdminHost {
   readonly scripts?: ScriptHost;
   /** Load the script file `name` (a bare name: from addons/ first) into the match that runs and the next: what happened, in a sentence. */
   loadScript?(name: string): Promise<string>;
+  /** Reload the script `name` (by id, file, or folder package name) from disk into the match that runs and the next. */
+  reloadScript?(name: string): Promise<string>;
 }
 
 /** A line of output. */

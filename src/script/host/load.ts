@@ -76,10 +76,16 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const modules = (name: string): string | null => (name === "scrim" ? scrim : (code.modules?.(name) ?? null));
   const setup = (api: ScriptApi, input: ScriptInput | undefined): void => {
     const bag = api.sim.state.scripts?.bags[hs.id];
-    // A fresh host part, its saved store as the server kept it (a part there already — a restart's — keeps its own).
+    // A fresh host part, its saved store as the server kept it (a part there already — a restart's — keeps its own;
+    // one that was detached/reloaded resets its stopped state, error count and stale timers so the new engine runs clean).
     if (bag && !bag.host) {
       const part = hs.part();
       part.saved = JSON.parse(JSON.stringify(input?.saved ?? {})) as Record<string, Json>;
+    } else if (bag?.host && bag.host.off !== "") {
+      bag.host.off = "";
+      bag.host.errors = 0;
+      bag.host.timers = [];
+      bag.host.saved = JSON.parse(JSON.stringify(input?.saved ?? {})) as Record<string, Json>;
     }
     hs.input = input ?? {};
     api.hook("preStep", () => void hs.flushPendingStop(), -1e9 - 1);

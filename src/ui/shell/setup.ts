@@ -302,7 +302,7 @@ export function matchUrl(href: string, setup: MatchSetup, game: GameEntry, base:
   if (form?.options?.scoreLimit !== undefined) q.set("limit", String(form.options.scoreLimit));
   if (form?.options?.timeLimit !== undefined) q.set("minutes", String(form.options.timeLimit / 60));
   if (setup.map !== game.map || game.baseMode !== undefined) q.set("map", setup.map);
-  if (!sameRoster(setup.bots, game.bots)) q.set("bots", setup.bots.join("v"));
+  if (!sameRoster(setup.bots, game.bots) || game.customBots === true) q.set("bots", setup.bots.join("v"));
   if (setup.difficulty !== base.difficulty) q.set("difficulty", setup.difficulty);
   if (setup.hour !== ownHour(game, base)) q.set("time", String(setup.hour));
   if (setup.weather !== base.weather) q.set("weather", setup.weather);
@@ -347,7 +347,7 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
     mode: form?.mode ?? modeOf(game),
     ...(form?.options ? { modeOptions: { ...form.options } } : {}),
     ...(setup.map !== game.map || game.baseMode !== undefined ? { map: mapById(setup.map) } : {}),
-    ...(!sameRoster(setup.bots, game.bots) ? { bots: capRoster(setup.bots) } : {}),
+    ...(!sameRoster(setup.bots, game.bots) || game.customBots === true ? { bots: capRoster(setup.bots) } : {}),
     ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts] } : {}),
     settings,
   };

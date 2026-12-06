@@ -545,7 +545,15 @@ describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", (
     const custom = reduce(scen.state, { type: "nav", action: "next" }, data);
     expect(playTabOf(custom.state)).toBe("custom");
     expect(custom.effects).toContainEqual({ type: "refreshAddons" });
-    expect(visibleGames(custom.state, data).map((g) => g.id)).toEqual(["custom:my-mode.ts", "custom:gun-game.ts", "custom:one-in-the-chamber.ts"]);
+    expect(visibleGames(custom.state, data).map((g) => g.id)).toEqual([
+      "custom:my-mode.ts",
+      "custom:gun-game.ts",
+      "custom:one-in-the-chamber.ts",
+      "custom:knife-arena.ts",
+      "custom:zombie-infection.ts",
+      "custom:vip-escort.ts",
+      "custom:low-gravity.ts",
+    ]);
     // Open addons folder effect.
     const opened = reduce(custom.state, { type: "openAddons" }, data);
     expect(opened.effects).toContainEqual({ type: "openAddons" });
@@ -586,6 +594,10 @@ describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", (
     expect(list.map((g) => [g.id, g.title, g.mark])).toEqual([
       ["custom:gun-game.ts", "My Gun Game", "Addon"],
       ["custom:one-in-the-chamber.ts", "One in the Chamber", "Example"],
+      ["custom:knife-arena.ts", "Knife Arena", "Example"],
+      ["custom:zombie-infection.ts", "Infection", "Example"],
+      ["custom:vip-escort.ts", "VIP Escort", "Example"],
+      ["custom:low-gravity.ts", "Hyper Arena", "Example"],
     ]);
     const gg = list[0]!;
     expect(modeOf(gg)).toBe("dm");
