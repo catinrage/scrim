@@ -139,7 +139,7 @@ function putBack(ctx: SimContext, s: Soldier): void {
  * place it had taken. False for nobody, and for a body that is no player's — a bot's own, a summon — unless a bot
  * has it for a player who was away.
  */
-export function quit(ctx: SimContext, id: number, as?: string): boolean {
+export function quit(ctx: SimContext, id: number, as?: string, clearScore = false): boolean {
   const on = benched(ctx, id);
   if (on >= 0) {
     // It never came back: its body left the roster when it was taken out; what it owned follows now.
@@ -156,6 +156,12 @@ export function quit(ctx: SimContext, id: number, as?: string): boolean {
     delete s.away;
     if (!s.isBot) botTakes(s);
     s.name = as;
+    // When the player switched sides (carrying their own score row to the new side), clear the inherited bot's row.
+    if (clearScore) {
+      s.kills = 0;
+      s.deaths = 0;
+      s.assists = 0;
+    }
     return true;
   }
   return strike(ctx, id);

@@ -126,8 +126,12 @@ export function changeTeam(host: TeamHost, seat: SeatView, sim: Sim, side: unkno
 function giveUp(host: TeamHost, seat: SeatView, sim: Sim, own: Readonly<Soldier>, fall: boolean): void {
   const fell = fall && sim.dispatch({ type: "leaveSide", id: own.id }) === true;
   // The bot it took the place of keeps it, or is back (server/seating.ts); a player with no place kept is gone as one.
+  // Keep the player's K/D/A score row across the team/spectate switch (and clear it on the inherited bot).
   let back: string | null = null;
-  if (host.seating.has(seat.id)) back = host.seating.leave(sim, seat.id, own.id);
-  else sim.dispatch({ type: "quit", id: own.id });
+  if (host.seating.has(seat.id)) back = host.seating.leave(sim, seat.id, own.id, true);
+  else {
+    host.seating.rememberScore(seat.id, own);
+    sim.dispatch({ type: "quit", id: own.id, clearScore: true });
+  }
   host.gaveUp?.(seat, back, fell);
 }

@@ -100,6 +100,8 @@ export function joinStrike(ctx: SimContext, s: Soldier, st: Readonly<StrikeState
   s.money = 0;
   startMoney(ctx, st, s);
   standBy(ctx, st, s);
+  // If a mid-match freeze-time join/team-switch replaced the bot carrying the bomb, re-issue immediately so the 1-bomb invariant holds.
+  if (ctx.state.tick > 0 && st.phase === STRIKE_PHASE.Freeze) issueBomb(ctx);
 }
 
 /** A live round as the tick left it: who is dead, what the clock says (see the header). */
