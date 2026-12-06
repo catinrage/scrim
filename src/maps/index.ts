@@ -25,8 +25,10 @@ import { DOGHOUSE } from "./doghouse";
 import { WILDCARD } from "./wildcard";
 import { MERIDIAN_MAP } from "./meridian";
 import { OLD_TOWN } from "./old-town";
+import { HARBOR } from "./harbor";
+import { FROSTPEAK } from "./frostpeak";
 
-export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP, OLD_TOWN];
+export const MAPS: readonly MapDef[] = [TEST_YARD, DUST_YARD, DUST_VALLEY, TEST_ANNEX, HEIST_TEST, DEPOT, DUST_STRIKE, DOGHOUSE, QUARANTINE, WILDCARD, MERIDIAN_MAP, OLD_TOWN, HARBOR, FROSTPEAK];
 
 export const DEFAULT_MAP_ID = DUST_VALLEY.id;
 
