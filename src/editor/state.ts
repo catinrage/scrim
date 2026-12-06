@@ -19,6 +19,7 @@ import {
   type MapValidationResult,
 } from "../maps/json-map";
 import { FIGHT_MODES } from "../maps/modes";
+import { RACK_DEFAULTS } from "../sim/content/kits";
 import { NO_ROADS, type EntityPlacement, type RoadGraph } from "../sim/map-placements";
 import {
   FLOOR,
@@ -134,7 +135,7 @@ export class EditorState {
   // Entity placement settings.
   entityKind: EntityBrushKind = "spawn-a";
   entityTeam: Team = 0;
-  entityWeapon = "carbine";
+  entityWeapon: string = RACK_DEFAULTS[RACK_DEFAULTS.length - 1] ?? RACK_DEFAULTS[0]!;
   entityDoorDef = "wooden-door";
   entityLabel = "A";
   entityRegionW = 8;

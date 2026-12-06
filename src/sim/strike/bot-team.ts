@@ -23,6 +23,7 @@ import { BOMB_STATE, type BombEntity } from "./bomb-types";
 import { mapPlan, nearestSite, wayTo, type MapPlan } from "./bot-spots";
 import { createStrikeMind, ROLE, STRIKE_BOTS, TACTIC, type StrikeMind } from "./bot-types";
 import { inRegion, type Region } from "../map-regions";
+import { friendly } from "../teams/teams";
 import { phaseLeft, sideOf } from "./state";
 import type { StrikeState } from "./types";
 
@@ -220,7 +221,7 @@ function defenceCall(ctx: SimContext, s: Soldier, m: StrikeMind): number {
 function fallenDefendersAt(ctx: SimContext, s: Soldier, r: Region, near: number): number {
   let n = 0;
   for (const o of ctx.state.soldiers) {
-    if (o.alive || o.summon !== null || o.team !== s.team) continue;
+    if (o.alive || o.summon !== null || !friendly(ctx.state, s, o)) continue;
     if (inRegion(r, o.x, o.y) || smath.hypot(o.x - r.x, o.y - r.y) <= near) n++;
   }
   return n;

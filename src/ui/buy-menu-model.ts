@@ -6,6 +6,7 @@
  * `buyRefusal`) — and how many of it were bought this round (what a refund
  * may give back).
  */
+import { STRIKE_BOT_LOADOUTS } from "../sim/content/strike-bots";
 import { BUYS, ITEMS } from "../sim/content";
 import { DEFUSE_KIT } from "../sim/content/strike-bomb";
 import type { BuyClass, BuyDef } from "../sim/content/strike-catalogue";
@@ -125,7 +126,7 @@ export const priceText = (price: number): string => `$${Math.max(0, Math.round(p
 /** Kill reward bonus for catalogue entry `id` (null for non-damaging gear/utility). */
 export function killRewardFor(id: string): number | null {
   const def = BUYS.find(id);
-  if (!def || def.class === "gear" || def.id === "flash" || def.id === "smoke") return null;
+  if (!def || def.class === "gear" || STRIKE_BOT_LOADOUTS.nonLethalUtility.has(def.id)) return null;
   const reward = killPay(def.item ?? def.id);
   return reward > 0 ? reward : null;
 }

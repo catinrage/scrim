@@ -3,6 +3,8 @@
  * Scrim's In-Game Map Editor. Data-driven tables shared by the UI and 2D canvas.
  */
 import { MAPS } from "../maps";
+import { ITEMS } from "../sim/content";
+import { RACK_DEFAULTS } from "../sim/content/kits";
 import { FLOOR, SOLID, WALL, type FloorMaterial, type MapDef, type SolidKind, type WallMaterial } from "../sim/map-types";
 import type { EditorTool, EntityBrushKind, PaintLayer } from "./state";
 
@@ -101,14 +103,24 @@ export const ENTITY_PALETTE: readonly EntityPaletteItem[] = [
   { id: "callout", label: "Callout Area", group: "Regions", color: "#9db4c9", hasLabel: true, hasSize: true },
 ];
 
-export const RACK_WEAPONS: readonly { readonly id: string; readonly label: string }[] = [
-  { id: "carbine", label: "Carbine" },
-  { id: "longshot", label: "Longshot" },
-  { id: "scattergun", label: "Scattergun" },
-  { id: "smg", label: "SMG" },
-  { id: "pistol", label: "Pistol" },
-  { id: "garand", label: "M1 Garand" },
-];
+export const RACK_WEAPONS: readonly { readonly id: string; readonly label: string }[] = (() => {
+  const seen = new Set<string>();
+  const out: { id: string; label: string }[] = [];
+  for (const id of RACK_DEFAULTS) {
+    const def = ITEMS.find(id);
+    if (def && !seen.has(def.id)) {
+      seen.add(def.id);
+      out.push({ id: def.id, label: def.name });
+    }
+  }
+  for (const def of ITEMS.all) {
+    if ((def.category === "primary" || def.category === "secondary" || def.category === "heavy") && !def.id.startsWith("test-") && !seen.has(def.id)) {
+      seen.add(def.id);
+      out.push({ id: def.id, label: def.name });
+    }
+  }
+  return out;
+})();
 
 export const TEST_MODES: readonly { readonly id: string; readonly label: string; readonly bots: readonly number[] }[] = [
   { id: "sandbox", label: "Sandbox", bots: [0, 1] },

@@ -382,13 +382,10 @@ export class MapEditor {
 
   private exportJson(): void {
     const json = JSON.stringify(this.state.toJsonMap(), null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
+    a.href = `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
     a.download = `${this.state.id || "custom-map"}.scrimmap.json`;
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.opts.onToast?.("Map Exported", a.download);
   }
 

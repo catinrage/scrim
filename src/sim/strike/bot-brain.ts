@@ -32,6 +32,7 @@ import { attackErrand } from "./bot-attack";
 import { defendErrand } from "./bot-defend";
 import { bombIn, mindOf, takeNews } from "./bot-team";
 import { ROLE, STRIKE_BOTS } from "./bot-types";
+import { STRIKE_BOT_LOADOUTS } from "../content/strike-bots";
 import { siteAt } from "./map";
 import { roundLive, strikeOf } from "./state";
 import { TICK_DT } from "../types";
@@ -39,7 +40,7 @@ import { TICK_DT } from "../types";
 export { STRIKE_BRAIN_ID } from "./bot-types";
 
 /** Strike tactical utility order (smoke, flash, HE, molotov) for bots that bought grenades. */
-const STRIKE_GRENADES: readonly string[] = ["he", "flash", "smoke", "molotov"];
+const STRIKE_GRENADES: readonly string[] = STRIKE_BOT_LOADOUTS.throwableOrder;
 const STRIKE_GRENADE_CD = 16;
 
 /** Difficulty view with Strike utility enabled (keeps base `NORMAL` untouched for the golden master). */

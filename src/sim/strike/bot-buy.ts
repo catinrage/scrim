@@ -19,6 +19,7 @@
  */
 import { BUYS, ITEMS } from "../content";
 import { DEFUSE_KIT } from "../content/strike-bomb";
+import { STRIKE_BOT_LOADOUTS } from "../content/strike-bots";
 import type { BuyDef } from "../content/strike-catalogue";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
@@ -61,17 +62,17 @@ const ECON = {
   kitsRichAt: 5000,
 } as const;
 
-/** Preferred weapon buy orders per side (checked against `buysFor(side)`). */
-const ATTACKER_RIFLES = ["ak47", "galil"] as const;
-const ATTACKER_SCOPED = ["ak47", "sg553", "galil"] as const;
-const DEFENDER_RIFLES = ["m4a1s", "m4a4", "famas"] as const;
-const DEFENDER_SCOPED = ["m4a1s", "m4a4", "aug", "famas"] as const;
-const FORCE_SMGS_ATT = ["mac10", "ump45", "mp7", "bizon"] as const;
-const FORCE_SMGS_DEF = ["mp9", "ump45", "mp7", "mag7", "nova"] as const;
-const ECO_PISTOLS_ATT = ["tec-9", "p250", "deagle"] as const;
-const ECO_PISTOLS_DEF = ["five-seven", "p250", "deagle"] as const;
-const FORCE_PISTOLS_ATT = ["deagle", "tec-9", "p250"] as const;
-const FORCE_PISTOLS_DEF = ["deagle", "five-seven", "p250"] as const;
+/** Preferred weapon buy orders per side (data in `sim/content/strike-bots.ts`, checked against `buysFor(side)`). */
+const ATTACKER_RIFLES = STRIKE_BOT_LOADOUTS.attackerRifles;
+const ATTACKER_SCOPED = STRIKE_BOT_LOADOUTS.attackerScoped;
+const DEFENDER_RIFLES = STRIKE_BOT_LOADOUTS.defenderRifles;
+const DEFENDER_SCOPED = STRIKE_BOT_LOADOUTS.defenderScoped;
+const FORCE_SMGS_ATT = STRIKE_BOT_LOADOUTS.forceSmgsAtt;
+const FORCE_SMGS_DEF = STRIKE_BOT_LOADOUTS.forceSmgsDef;
+const ECO_PISTOLS_ATT = STRIKE_BOT_LOADOUTS.ecoPistolsAtt;
+const ECO_PISTOLS_DEF = STRIKE_BOT_LOADOUTS.ecoPistolsDef;
+const FORCE_PISTOLS_ATT = STRIKE_BOT_LOADOUTS.forcePistolsAtt;
+const FORCE_PISTOLS_DEF = STRIKE_BOT_LOADOUTS.forcePistolsDef;
 
 /** Living non-summon soldiers on `team`, in roster order. */
 function teamLiving(ctx: SimContext, team: number): Soldier[] {
@@ -206,8 +207,7 @@ function maybeBuyKit(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, tar
 /** Buy tactical grenades up to `maxNades` while staying above `reserve`. */
 function buyUtility(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, maxNades: number, reserve = 0): void {
   const side = sideOf(ctx.state, s.team);
-  const fire = side === STRIKE_SIDE.Attackers ? "molotov" : "incendiary";
-  const order = ["smoke", "flash", "he", fire, "flash"] as const;
+  const order = side === STRIKE_SIDE.Attackers ? STRIKE_BOT_LOADOUTS.utilityAtt : STRIKE_BOT_LOADOUTS.utilityDef;
   let bought = 0;
   for (const id of order) {
     if (bought >= maxNades) break;
@@ -219,30 +219,31 @@ function buyUtility(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, maxN
 function buyPistol(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, index: number): void {
   const side = sideOf(ctx.state, s.team);
   const squad = teamLiving(ctx, s.team).length;
+  const L = STRIKE_BOT_LOADOUTS;
   if (side === STRIKE_SIDE.Defenders) {
     // In a 3+ defender squad, one defender buys a defuse kit + utility; solo/duo defenders prioritize kevlar.
     if (squad >= 3 && teamKits(ctx, s.team) === 0 && tryBuy(ctx, st, s, DEFUSE_KIT.id)) {
-      if (!tryBuy(ctx, st, s, "smoke")) tryBuy(ctx, st, s, "flash");
+      if (!tryBuy(ctx, st, s, L.smoke)) tryBuy(ctx, st, s, L.flash);
       return;
     }
     if (squad >= 3 && index % 3 === 2) {
-      tryBuy(ctx, st, s, "p250");
-      tryBuy(ctx, st, s, "smoke") || tryBuy(ctx, st, s, "flash");
+      tryBuy(ctx, st, s, L.pistolRoundUpgrade);
+      tryBuy(ctx, st, s, L.smoke) || tryBuy(ctx, st, s, L.flash);
       return;
     }
-    tryBuy(ctx, st, s, "kevlar");
+    tryBuy(ctx, st, s, L.kevlar);
     return;
   }
   // Attackers: one utility buyer (smoke + flash + p250) in squads, kevlar for the rest.
   if (squad >= 3 && index % 4 === 1) {
-    tryBuy(ctx, st, s, "smoke");
-    tryBuy(ctx, st, s, "flash");
-    tryBuy(ctx, st, s, "p250");
+    tryBuy(ctx, st, s, L.smoke);
+    tryBuy(ctx, st, s, L.flash);
+    tryBuy(ctx, st, s, L.pistolRoundUpgrade);
     return;
   }
-  if (!tryBuy(ctx, st, s, "kevlar")) {
-    tryBuy(ctx, st, s, "p250");
-    tryBuy(ctx, st, s, "flash");
+  if (!tryBuy(ctx, st, s, L.kevlar)) {
+    tryBuy(ctx, st, s, L.pistolRoundUpgrade);
+    tryBuy(ctx, st, s, L.flash);
   }
 }
 
@@ -310,7 +311,7 @@ function buyFull(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, index: 
   } else {
     // At most one sniper per team when rich (never on index 0, who leads entry/anchor).
     const wantAwp = index > 0 && (st.freeMoney !== 0 || s.money >= ECON.awpAt) && !mates.some(hasSniper);
-    const primaryOrder: readonly string[] = wantAwp ? ["awp", ...rifles, ...smgs] : [...rifles, ...smgs];
+    const primaryOrder: readonly string[] = wantAwp ? [STRIKE_BOT_LOADOUTS.sniper, ...rifles, ...smgs] : [...rifles, ...smgs];
     if (!buyGunAndArmour(ctx, st, s, primaryOrder, true)) {
       // Fallback: best affordable rifle/SMG from catalogue + armour if possible, else armour alone.
       const fallback = buysFor(side)

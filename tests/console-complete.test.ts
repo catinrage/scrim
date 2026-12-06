@@ -73,7 +73,7 @@ describe("an argument", () => {
     expect(c.core.complete("give ", 5).candidates.some((x) => x.value.startsWith("test-"))).toBe(false);
     expect(values(c.core.complete("spawn ", 6))).toEqual(["pickup", "humvee", "quad"]);
     // The grounds the match's mode is played on; the modes a page can play; no test's own.
-    expect(values(c.core.complete("map ", 4))).toEqual(["dust-yard", "dust-valley", "old-town"]);
+    expect(values(c.core.complete("map ", 4))).toEqual(["dust-yard", "dust-valley", "old-town", "harbor", "frostpeak"]);
     expect(values(c.core.complete("mode ", 5))).toEqual(["sandbox", "tdm", "dm", "elimination", "heist", "strike", "strike-practice", "beacon", "nightfall", "ctf", "deadwatch", "wildcard", "shardfall", "shardfall-demo", "tutorial", "basewar"]);
     expect(values(c.core.complete("weather ", 8))).toEqual(["clear", "windy", "mist", "rain", "storm", "snow", "blizzard"]);
     expect(values(c.core.complete("weather r", 9))).toEqual(["rain"]);

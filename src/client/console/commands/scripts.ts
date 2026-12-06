@@ -12,7 +12,7 @@ export function runLocalScriptReload(c: ConsoleContext, words: readonly Word[]):
   if (!c.standing.match) return c.fail("script.reload needs a match: none is being played.");
   if (!c.standing.operator) return c.fail("script.reload is for whoever runs the match: you are a guest in it.");
   if (c.standing.replaying) return c.fail("script.reload changes the match: a replay only plays what was recorded.");
-  if (words.length !== 1) return c.fail("script.reload needs a script: script.reload <script>");
+  if (words.length !== 1) return c.fail("script.reload needs a script: script.reload <name>");
   const name = words[0]!.text;
   void reloadAddon(name).then(
     (said) => c.say(said),
