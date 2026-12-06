@@ -48,7 +48,9 @@ import { serverUrl, shownAddress } from "../../net/address";
 import type { DatagramSocket } from "../../net/lane";
 import type { Closing, Lane } from "../../net/link";
 import { PROTOCOL, type HelloMessage, type RefusedMessage, type ServerInfo } from "../../net/protocol";
+import { cleanServerPack } from "../../net/wire/messages";
 import { CLOSE, dropped } from "../../net/ws-link";
+import type { UnpackedPackage } from "../../packages/pack";
 import { contentHash } from "../../sim/content";
 import { hashValue } from "../../sim/hash";
 import { parseMap } from "../../sim/map-parser";
@@ -59,6 +61,8 @@ import { ReplicaDriver } from "../replica-driver";
 import { serverLink, Tap, type JoinLink } from "./link";
 import type { MapCache } from "./map-cache";
 import { serverMap, type MapFetch } from "./map-download";
+import type { PackCache } from "./pack-cache";
+import { serverPack, type PackFetch } from "./pack-download";
 
 /** What kind of thing went wrong (the failure screen's mark; a test's handle). */
 export type JoinFailureKind =
@@ -85,7 +89,9 @@ export type JoinFailureKind =
   /** The match's link dropped and its seat could not be had again — the time ran out, or the server did not keep it. */
   | "dropped"
   /** The server's map could not be downloaded or validated. */
-  | "map";
+  | "map"
+  /** The server's compressed `.scrimpack` addon bundle could not be downloaded or validated. */
+  | "pack";
 
 /** Why a join failed, or a joined match was lost, as the player is told. */
 export interface JoinFailure {
@@ -134,6 +140,8 @@ export interface JoinedMatch {
   readonly mode: string;
   /** How a game opens it (`GameOptions.open`). */
   readonly open: MatchOpener;
+  /** Validated `.scrimpack` client bundle downloaded for this match, if the server runs an addon package. */
+  readonly pack?: UnpackedPackage;
 }
 
 export interface JoinHearers {
@@ -177,6 +185,10 @@ export interface JoinEnv {
   readonly mapCache?: MapCache;
   readonly fetchMap?: MapFetch;
   readonly mapWaitMs?: number;
+  /** Downloaded `.scrimpack` storage and HTTP transport; tests can supply an isolated cache and server. */
+  readonly packCache?: PackCache;
+  readonly fetchPack?: PackFetch;
+  readonly packWaitMs?: number;
 }
 
 
@@ -349,7 +361,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   };
 
   /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
-  const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef): void => {
+  const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef, pack?: UnpackedPackage): void => {
     if (over || current !== end) return;
     parsed = parseMap(map);
     tap.handler?.(message, lane);
@@ -367,15 +379,72 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     }
     joined = true;
     for (const held of buffered.splice(0)) tap.handler?.(held.message, held.lane);
-    hear.joined({ url, server: message.server ?? null, map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }) });
+    hear.joined({ url, server: message.server ?? null, map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }), ...(pack ? { pack } : {}) });
     listen();
   };
 
-  /** A bundled map is immediate. A missing/different one is resolved before the replica or player is made. */
+  /** A bundled map is immediate. An advertised `.scrimpack` or missing/different map is resolved before seating. */
   const greeted = (end: JoinLink, message: HelloMessage, lane: Lane): void => {
+    if (message.protocol !== PROTOCOL) {
+      const judged = judgeServer(message, maps);
+      fail(judged.failed ?? { kind: "version", title: "Different version", message: `The server speaks protocol ${message.protocol}, this game ${PROTOCOL}.` });
+      end.close();
+      return;
+    }
+    if (message.server?.pack !== undefined) {
+      const packInfo = cleanServerPack(message.server.pack);
+      if (!packInfo) {
+        fail({ kind: "pack", title: "Addon pack invalid", message: "The server advertised malformed addon pack metadata." });
+        end.close();
+        return;
+      }
+      const controller = new AbortController();
+      download = controller;
+      const off = later(() => {
+        if (over || current !== end) return;
+        fail({ kind: "pack", title: "Addon download timed out", message: "The server's addon pack did not arrive in time. Join again to retry." });
+        end.close();
+      }, env.packWaitMs ?? env.mapWaitMs ?? MAP_WAIT_MS);
+      void (async () => {
+        const pkg = await serverPack(url, packInfo, controller.signal, {
+          cache: env.packCache,
+          fetch: env.fetchPack,
+          progress: (text) => { if (!over) hear.progress?.(text); },
+        });
+        let map: MapDef | null = null;
+        if (pkg.customMap && pkg.customMap.id === message.snapshot.map) {
+          if (message.server?.mapHash !== undefined && hashValue(pkg.customMap) !== message.server.mapHash) {
+            throw new Error("The addon pack's map does not match the server's map hash.");
+          }
+          map = pkg.customMap;
+        } else {
+          const judged = judgeServer(message, maps);
+          if (!judged.failed) map = judged.map;
+          else if (message.server?.mapDownload === true) {
+            map = await serverMap(url, message.snapshot.map, message.server.mapHash, controller.signal, {
+              cache: env.mapCache,
+              fetch: env.fetchMap,
+              progress: (text) => { if (!over) hear.progress?.(text); },
+            });
+          } else {
+            throw new Error(judged.failed.message);
+          }
+        }
+        return { pkg, map };
+      })().then(({ pkg, map }) => {
+        off();
+        loaded(end, message, lane, map, pkg);
+      }).catch((error: unknown) => {
+        off();
+        if (over || current !== end) return;
+        fail({ kind: "pack", title: "Addon download failed", message: error instanceof Error ? error.message : "The server's addon pack could not be loaded. Join again to retry." });
+        end.close();
+      });
+      return;
+    }
     const judged = judgeServer(message, maps);
     if (!judged.failed) return loaded(end, message, lane, judged.map);
-    if (message.protocol !== PROTOCOL || message.server?.mapDownload !== true) {
+    if (message.server?.mapDownload !== true) {
       fail(judged.failed);
       end.close();
       return;

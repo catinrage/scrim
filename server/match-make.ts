@@ -6,6 +6,7 @@
  * and mode. Pure.
  */
 import { mapById } from "../src/maps";
+import type { MapDef } from "../src/sim/map-types";
 import { ruleParts, type RuleValue } from "../src/sim/match-rules";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { SimRules } from "../src/sim/state";
@@ -23,6 +24,8 @@ export interface MatchMaking {
   /** How well the bots fight (a BOT_DIFFICULTIES id). */
   readonly difficulty: string;
   readonly seed: number | undefined;
+  /** Optional custom map definition loaded from an addon package (overrides built-in map lookup). */
+  readonly customMap?: MapDef;
 }
 
 /** The keys of `o` that mode `mode` has among its knobs. */
@@ -39,7 +42,7 @@ export function recipeOf(config: ServerConfig, m: MatchMaking): MatchRecipe {
   const modeOptions = { ...knobsOf(m.mode, config.modeOptions), ...parts.modeOptions };
   return {
     mode: m.mode,
-    map: mapById(m.map),
+    map: m.customMap ?? mapById(m.map),
     bots: m.seats,
     difficulty: m.difficulty,
     ...(m.seed !== undefined ? { seed: m.seed } : {}),

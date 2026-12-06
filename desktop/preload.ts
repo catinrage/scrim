@@ -12,7 +12,7 @@
  * on the page's command line: desktop/window.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { BRIDGE_GLOBAL, cleanHostSetup, cleanLanServers, isAddonName, isLaneDatagram, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type AddonMeta, type DesktopBridge, type HostAnswer, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { BRIDGE_GLOBAL, cleanCreateAddonPackage, cleanHostSetup, cleanLanServers, isAddonName, isLaneDatagram, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type AddonMeta, type AddonPackagePayload, type AddonScriptEntry, type CreateAddonPackageResult, type DesktopBridge, type HostAnswer, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, ORIGIN_ARG } from "./channels";
 
 /** The origin of the game's own page, as the app says it on this page's command line (`ORIGIN_ARG`); "": not said. */
@@ -78,7 +78,14 @@ const bridge: DesktopBridge = {
   addons: {
     list: () => ipcRenderer.invoke(CHANNEL.addons) as Promise<readonly string[]>,
     read: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonRead, name) as Promise<string | null>) : Promise.resolve(null)),
+    readScripts: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonReadScripts, name) as Promise<readonly AddonScriptEntry[] | null>) : Promise.resolve(null)),
     meta: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonMeta, name) as Promise<AddonMeta | null>) : Promise.resolve(null)),
+    packageData: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonPackageData, name) as Promise<AddonPackagePayload | null>) : Promise.resolve(null)),
+    createPackage: (req) => {
+      const clean = cleanCreateAddonPackage(req);
+      if (!clean) return Promise.resolve<CreateAddonPackageResult>({ ok: false, error: "Invalid package options." });
+      return ipcRenderer.invoke(CHANNEL.addonCreatePackage, clean) as Promise<CreateAddonPackageResult>;
+    },
     reveal: () => ipcRenderer.invoke(CHANNEL.addonReveal) as Promise<boolean>,
   },
   // UDP LAN server discovery (desktop/lan-discover.ts): started on demand while the Join screen is open.

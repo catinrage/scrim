@@ -48,7 +48,7 @@ export const hostChoices = (c: SetupChoices): SetupChoices => ({ ...c, maxBots: 
 
 /** A game's draft as the page would host it by itself. */
 export function defaultHost(game: GameEntry, base: SetupBaseline = baselineOf()): HostDraft {
-  return { setup: { ...defaultSetup(game, base), bots: hostSeats(game) }, players: HOST_PLAYERS, port: String(HOST_PORT), error: "" };
+  return { setup: { ...defaultSetup(game, base), bots: hostSeats(game) }, players: game.maxPlayers ?? HOST_PLAYERS, port: String(HOST_PORT), error: "" };
 }
 
 /** A row of the host's setup: one of Play's, or the most players. */
@@ -127,13 +127,14 @@ export const hostName = (player: string): string => {
  * from the game's own (its form's) go as the server's flags' names, those its mode offers alone (competitive Strike's
  * limits: sim/match-rules/).
  */
-export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants" | "baseMode">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
+export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntry, "variants" | "baseMode" | "isPackage" | "hasCustomMap" | "script">): { readonly setup: HostSetup; readonly error?: undefined } | { readonly error: string; readonly setup?: undefined } {
   const port = /^\d{1,5}$/.test(draft.port) ? Number(draft.port) : Number.NaN;
   if (!(port >= HOST_LIMITS.portMin && port <= HOST_LIMITS.portMax)) return { error: PORT_ERROR };
   const { setup } = draft;
   const form = game ? variantOf(setup, game) : undefined;
   const limits = { ...(form?.options?.scoreLimit !== undefined ? { limit: form.options.scoreLimit } : {}), ...(form?.options?.timeLimit !== undefined ? { minutes: form.options.timeLimit / 60 } : {}) };
   const rules = Object.entries(changedOf(setup, game ?? {})).map(([id, v]) => [flagOf(ruleById(id)!), v] as const);
+  const addon = game?.isPackage && game.script ? game.script : undefined;
   return {
     setup: {
       mode: form?.mode ?? game?.baseMode ?? setup.mode,
@@ -149,6 +150,8 @@ export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntr
       ...(rules.length > 0 ? { rules: Object.fromEntries(rules) } : {}),
       // (Its scripts: the server finds them by name in the profile's addons/ — desktop/host.ts `hostArgs`.)
       ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts].slice(0, HOST_LIMITS.scripts) } : {}),
+      ...(addon ? { addon } : {}),
+      ...(addon && game?.hasCustomMap ? { customMap: true } : {}),
     },
   };
 }

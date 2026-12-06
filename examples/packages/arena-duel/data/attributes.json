@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "damageScale": 1.15,
+    "regenDelay": 4,
+    "regenRate": 15,
+    "regenCap": 0.75
+  },
+  "modeOptions": {
+    "scoreLimit": 20,
+    "timeLimit": 480
+  },
+  "player": {
+    "maxHp": 120,
+    "armour": 50
+  },
+  "weapons": {}
+}

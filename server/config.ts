@@ -165,6 +165,9 @@ export interface ServerConfig {
   // appended (M10 SC3: scripts — server/scripts.ts)
   /** The scripts it hosts (files: a bare name is looked for in addons/ beside it first), in their order. */
   readonly scripts: readonly string[];
+  // appended (Dota-style self-contained Custom Game addon package — server/packages.ts)
+  /** Folder addon package name or path (`--addon=NAME`, `"addon"` in server.json); "": none. */
+  readonly addon: string;
   // appended (LAN discovery beacon — server/lan-beacon.ts)
   /** Broadcast UDP LAN discovery beacons on the local network (default true; `--no-lan` disables). */
   readonly lan: boolean;
@@ -209,6 +212,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   replaysKeep: 20,
   replaysPublic: false,
   scripts: [],
+  addon: "",
   lan: true,
 };
 
@@ -249,6 +253,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--replays-keep": "replaysKeep",
   "--replays-public": "replaysPublic",
   "--script": "script",
+  "--addon": "addon",
   "--lan": "lan",
   "--no-lan": "noLan",
 };
@@ -259,7 +264,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -386,13 +391,21 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     else bad("mode", `a game mode (${Object.keys(modes()).join(", ")})`);
   }
   const def = modes()[mode]!;
+  let addon = d.addon;
+  if (from.addon !== undefined && from.addon !== null) {
+    if (typeof from.addon === "string" && from.addon.trim() !== "" && from.addon.length <= 512 && !from.addon.includes("\0")) {
+      addon = from.addon.trim();
+    } else {
+      bad("addon", "an addon package name or folder path");
+    }
+  }
   const scripts = scriptsOf(from.scripts, args.script, bad);
   let map: MapDef = mapForMode(mode);
   if (from.map !== undefined) {
     const named = typeof from.map === "string" ? MAPS.find((m) => m.id === from.map) : undefined;
     if (!named) bad("map", `a map (${MAPS.map((m) => m.id).join(", ")})`);
     // A scripted-only map (modes: []) is selected explicitly by a custom game's server preset.
-    else if (!mapSuits(named, mode, scripts.length > 0)) errors.push(`map: ${def.name} is not played on "${named.id}"`);
+    else if (!mapSuits(named, mode, scripts.length > 0 || addon !== "")) errors.push(`map: ${def.name} is not played on "${named.id}"`);
     else map = mapById(named.id);
   }
   // Seats a side: one count a team in play (a count for every side, or one for all of them). Nobody saying: the
@@ -551,6 +564,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     ...replaysOf(from, bad),
     replaysPublic: flag("replaysPublic"),
     scripts,
+    addon,
     lan,
   };
   return { config, errors };

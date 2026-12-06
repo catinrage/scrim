@@ -102,7 +102,7 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     `--port=${setup.port}`,
     ...(bind ? [`--host=${bind}`] : []),
     `--mode=${setup.mode}`,
-    `--map=${setup.map}`,
+    ...(setup.customMap === true && setup.addon ? [] : [`--map=${setup.map}`]),
     `--bots=${setup.bots.join("v")}`,
     `--difficulty=${setup.difficulty}`,
     `--max-players=${setup.maxPlayers}`,
@@ -116,8 +116,10 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     ...Object.entries(setup.rules ?? {})
       .filter(([flag, v]) => HOST_RULE_FLAGS.has(flag) && (typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))))
       .map(([flag, v]) => `--${flag}=${typeof v === "boolean" ? (v ? 1 : 0) : v}`),
+    // Dota-style folder addon package: boots custom map, static data, server scripts, and `.scrimpack` download.
+    ...(setup.addon ? [`--addon=${setup.addon}`] : []),
     // Its scripts: bare names the server finds in addons/ beside it — the profile's, where it runs (server/scripts.ts).
-    ...(setup.scripts ?? []).map((name) => `--script=${name}`),
+    ...(setup.scripts ?? []).filter((name) => name !== setup.addon).map((name) => `--script=${name}`),
     // (Its periodic line on its ticks is a dedicated server's operator's to read: nobody reads this one's.)
     "--log-every=0",
     // Its matches' replays: a folder of the profile's of their own (it runs in the profile's folder), apart from the

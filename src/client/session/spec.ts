@@ -32,7 +32,10 @@ export const specOf = (plan: MatchPlan): MatchSpec => ({ options: plan, plan });
  * A server's match, joined (client/join/join.ts): the game is built on the server's own map and mode, opened by the
  * way the join hands over; the plan — whom to join — is what a retry starts from.
  */
-export const joinedSpec = (plan: MatchPlan, match: Pick<JoinedMatch, "map" | "mode" | "open">): MatchSpec => ({ options: { ...plan, map: match.map, mode: match.mode, open: match.open }, plan });
+export const joinedSpec = (plan: MatchPlan, match: Pick<JoinedMatch, "map" | "mode" | "open" | "pack">): MatchSpec => ({
+  options: { ...plan, map: match.map, mode: match.mode, open: match.open, ...(match.pack ? { pack: match.pack, ...(match.pack.data ? { packageData: match.pack.data } : {}) } : {}) },
+  plan,
+});
 
 /** A match as it stands, for the one that takes its place on a restart. */
 export interface MatchNow {

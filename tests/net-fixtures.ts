@@ -5,7 +5,7 @@
  * turn of the event loop, never a fixed sleep.
  */
 import { configOf } from "../server/config";
-import { Dedicated } from "../server/dedicated";
+import { Dedicated, type DedicatedOptions } from "../server/dedicated";
 import { listenWs, type Peer, type WsHost, type WsHostOptions, type WsServerEnd } from "../server/ws-host";
 import { DEFAULT_ORIGINS, type DoorEnd } from "../src/server/door";
 import type { SeatView } from "../src/server/seat";
@@ -86,12 +86,12 @@ const NO_LIMIT = { perSecond: 1e9, burst: 1e9 } as const;
  * A server as `bun run server` makes one (server/dedicated.ts behind server/ws-host.ts): its configuration is the
  * defaults under `config`, a configuration file's content (`{ bots: "3v3", maxPlayers: 4 }`).
  */
-export function testServer(config: Readonly<Record<string, unknown>> = {}, host: Partial<WsHostOptions> = {}): TestServer {
+export function testServer(config: Readonly<Record<string, unknown>> = {}, host: Partial<WsHostOptions> = {}, dedicatedOpts: Partial<DedicatedOptions> = {}): TestServer {
   const made = configOf({ port: 0, host: "127.0.0.1", logEvery: 0, seed: 7, ...config });
   if (made.errors.length > 0) throw new Error(made.errors.join("; "));
   const log: string[] = [];
-  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line) });
-  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, fetch: (req) => dedicated.downloadMap(req), ...host, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
+  const dedicated = new Dedicated(made.config, { log: (line) => void log.push(line), ...dedicatedOpts });
+  const h = testHost({ origins: made.config.origins, rate: NO_LIMIT, fetch: (req) => dedicated.downloadPack(req) ?? dedicated.downloadMap(req), ...host, onLink: (end, peer) => dedicated.open(end as unknown as DoorEnd, peer.address) });
   return {
     dedicated,
     host: h.host,

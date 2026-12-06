@@ -1,0 +1,26 @@
+{
+  "id": "arena-duel",
+  "title": "Arena Duel",
+  "blurb": "High-stakes dusk arena skirmish with custom map, tuned attributes, and server-side streak tracking.",
+  "version": "1.0.0",
+  "author": "Scrim Team",
+  "baseMode": "tdm",
+  "map": "maps/arena.scrimmap.json",
+  "defaultHour": 18.5,
+  "defaultWeather": "clear",
+  "bots": [3, 3],
+  "maxPlayers": 8,
+  "rules": {
+    "respawnDelay": 2.5,
+    "friendlyFire": false
+  },
+  "modeOptions": {
+    "scoreLimit": 20,
+    "timeLimit": 480
+  },
+  "scripts": ["scripts/main.ts"],
+  "data": {
+    "attributes": "data/attributes.json",
+    "teams": "data/teams.json"
+  }
+}

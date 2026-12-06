@@ -307,7 +307,10 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
           addons: {
             list: () => o.addons!.list(),
             read: (name: string) => o.addons!.read(name),
+            readScripts: (name: string) => o.addons!.readScripts(name),
             meta: (name: string) => o.addons!.meta(name),
+            packageData: (name: string) => o.addons!.packageData(name),
+            createPackage: (req) => o.addons!.createPackage(req),
             async reveal() {
               if (o.testRun !== false) return false;
               mkdirSync(o.addons!.folder, { recursive: true });

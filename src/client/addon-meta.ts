@@ -8,15 +8,28 @@
  *      // @mode dm
  *      // @map dust-yard
  *
- * 2. **Folder addon packages** (`addons/<folder>/scrim.json`): a validated JSON manifest declaring
- *    `{ id?, title, blurb?, version?, entry, mode?, map?, bots? }` where `entry` must be a safe relative `.ts`/`.js`
- *    path inside the package directory (never `..`, absolute paths, drive letters, backslashes, or hidden segments).
+ * 2. **Dota-style folder addon packages** (`addons/<folder>/scrim.json`): a validated v2 (or v1) JSON manifest
+ *    declaring title, blurb, version, author, baseMode/mode, built-in or package map (`maps/*.scrimmap.json`),
+ *    defaultHour, defaultWeather, bots, maxPlayers, rules, modeOptions, server-only scripts/entry, data, and assets.
  */
+import {
+  isPackageMapPath,
+  normalizeScriptPath,
+  PACKAGE_MANIFEST,
+  PACKAGE_MANIFEST_BYTES_MOST,
+  parsePackageManifest,
+  parseSafeJson,
+  type PackageAssetRefs,
+  type PackageDataRefs,
+  type PackageManifest,
+} from "../packages/manifest";
+import type { SimRules } from "../sim/state";
+import type { WeatherKind } from "../sim/weather-mix";
 
 /** Manifest filename inside a folder addon package (`addons/<folder>/scrim.json`). */
-export const ADDON_MANIFEST = "scrim.json";
+export const ADDON_MANIFEST = PACKAGE_MANIFEST;
 /** Largest manifest file accepted (bytes). */
-export const ADDON_MANIFEST_BYTES_MOST = 64 * 1024;
+export const ADDON_MANIFEST_BYTES_MOST = PACKAGE_MANIFEST_BYTES_MOST;
 
 export interface AddonMeta {
   /** Bare filename (`"gun-game.ts"`) or folder package name (`"my-mod"`) in `addons/`. */
@@ -25,53 +38,70 @@ export interface AddonMeta {
   readonly blurb: string;
   /** Preferred base mode id (validated against registered modes by callers; default `"dm"`). */
   readonly mode: string;
-  /** Preferred map id (validated against registered maps by callers; absent: base mode's default). */
+  /** Preferred built-in map id (or custom package map path `maps/*.scrimmap.json`); absent: base mode's default. */
   readonly map?: string;
-  /** Optional explicit script id declared by `scrim.json`. */
+  /** Optional explicit package/script id declared by `scrim.json`. */
   readonly id?: string;
   /** Optional package version string declared by `scrim.json`. */
   readonly version?: string;
+  /** Optional author string declared by `scrim.json`. */
+  readonly author?: string;
   /** Optional default bots per team declared by `scrim.json` (e.g. `[4, 4]` or `[6]`). */
   readonly bots?: readonly number[];
+  /** Optional max players declared by `scrim.json`. */
+  readonly maxPlayers?: number;
+  /** Optional default opening hour (0..24) declared by `scrim.json`. */
+  readonly defaultHour?: number;
+  /** Optional default weather preset declared by `scrim.json`. */
+  readonly defaultWeather?: WeatherKind;
+  /** Optional sim rule overrides declared by `scrim.json`. */
+  readonly rules?: Partial<SimRules>;
+  /** Optional mode option overrides declared by `scrim.json`. */
+  readonly modeOptions?: Readonly<Record<string, number>>;
+  /** True when the package includes a custom `.scrimmap.json` map file. */
+  readonly hasCustomMap?: boolean;
+  /** Safe relative path to the package's custom map (`maps/*.scrimmap.json`), when present. */
+  readonly customMapPath?: string;
   /** True when loaded from a folder package (`addons/<folder>/scrim.json`). */
   readonly isPackage?: boolean;
+  /** Optional data file references declared by `scrim.json`. */
+  readonly data?: PackageDataRefs;
+  /** Optional client-safe asset references declared by `scrim.json`. */
+  readonly assets?: PackageAssetRefs;
 }
 
-/** Validated `scrim.json` package manifest. */
+/** Validated `scrim.json` package manifest (v2, backwards-compatible with v1 `entry` + `mode`). */
 export interface AddonManifest {
   readonly id?: string;
   readonly title: string;
   readonly blurb?: string;
   readonly version?: string;
-  /** Normalized safe relative path inside the package directory (e.g. `"index.ts"` or `"src/main.ts"`). */
+  readonly author?: string;
+  /** Normalized safe relative path of primary script (v1 `entry` or first of `scripts`; empty for scriptless packages). */
   readonly entry: string;
+  /** All server-only script paths declared in v2 `scripts` (omitted for pure v1 manifests). */
+  readonly scripts?: readonly string[];
   readonly mode?: string;
+  readonly baseMode?: string;
   readonly map?: string;
+  readonly defaultHour?: number;
+  readonly defaultWeather?: WeatherKind;
   readonly bots?: readonly number[];
+  readonly maxPlayers?: number;
+  readonly rules?: Partial<SimRules>;
+  readonly modeOptions?: Readonly<Record<string, number>>;
+  readonly data?: PackageDataRefs;
+  readonly assets?: PackageAssetRefs;
 }
 
 export type AddonManifestResult =
-  | { readonly ok: true; readonly manifest: AddonManifest; readonly meta: AddonMeta }
+  | { readonly ok: true; readonly manifest: AddonManifest; readonly packageManifest: PackageManifest; readonly meta: AddonMeta }
   | { readonly ok: false; readonly error: string };
 
 const DEFAULT_BLURB = "Community custom script from your addons folder.";
 const DEFAULT_BASE_MODE = "dm";
 const HEADER_LINES = 40;
 const TAG_RE = /(?:^|\s)@(title|blurb|mode|map)\s+([^\r\n*]+)/i;
-const MANIFEST_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-const ENTRY_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
-const ENTRY_EXT_RE = /\.(?:m?js|m?ts)$/i;
-const MODE_OR_MAP_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const MAX_ENTRY_DEPTH = 8;
-const MAX_BOT_TEAMS = 8;
-const MAX_BOTS_TOTAL = 64;
-
-/** Strip control characters, collapse whitespace, and cap length. */
-function cleanText(raw: string, maxLen: number): string {
-  let out = "";
-  for (const ch of raw) out += ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch;
-  return out.replace(/\s+/g, " ").trim().slice(0, maxLen).trim();
-}
 
 /** Turn `"gun-game.ts"`, `"zombie_siege.js"`, or `"my-mod"` into `"Gun Game"` / `"Zombie Siege"` / `"My Mod"`. */
 export function titleFromFile(file: string): string {
@@ -81,135 +111,76 @@ export function titleFromFile(file: string): string {
 }
 
 /**
- * Validate and normalize a `scrim.json` `entry` path so it can never escape its package folder.
+ * Validate and normalize a `scrim.json` script `entry` path so it can never escape its package folder.
  * Rejects `..`, absolute paths, Windows drive letters, backslashes, null bytes, control chars, hidden segments,
  * and non-script extensions. Allows an optional leading `./` (stripped).
  */
 export function normalizeManifestEntry(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  if (raw === "" || raw !== raw.trim()) return null;
-  if (raw.includes("\0") || raw.includes("\\") || raw.startsWith("/") || /^[a-zA-Z]:/.test(raw)) return null;
-  for (const ch of raw) {
-    const code = ch.charCodeAt(0);
-    if (code < 0x20 || code === 0x7f) return null;
-  }
-  const stripped = raw.startsWith("./") ? raw.slice(2) : raw;
-  if (stripped === "" || stripped.startsWith("/")) return null;
-  const parts = stripped.split("/");
-  if (parts.length < 1 || parts.length > MAX_ENTRY_DEPTH) return null;
-  for (const seg of parts) {
-    if (seg === "" || seg === "." || seg === ".." || seg.includes("..") || !ENTRY_SEGMENT_RE.test(seg)) return null;
-  }
-  if (!ENTRY_EXT_RE.test(parts[parts.length - 1]!)) return null;
-  return parts.join("/");
+  return normalizeScriptPath(raw);
 }
 
-/** Validate optional `bots` array from `scrim.json` (1..8 non-negative integers, sum <= 64). */
-function parseManifestBots(raw: unknown): readonly number[] | null {
-  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_BOT_TEAMS) return null;
-  const out: number[] = [];
-  let sum = 0;
-  for (const item of raw) {
-    if (typeof item !== "number" || !Number.isInteger(item) || item < 0 || item > MAX_BOTS_TOTAL) return null;
-    sum += item;
-    if (sum > MAX_BOTS_TOTAL) return null;
-    out.push(item);
-  }
-  return out;
-}
-
-/** Parse and strictly validate a folder addon package's `scrim.json`. */
+/** Parse and strictly validate a folder addon package's `scrim.json` (v2 and backwards-compatible v1). */
 export function parseAddonManifest(folderName: string, rawJson: string): AddonManifestResult {
-  if (typeof rawJson !== "string" || rawJson.length === 0 || rawJson.length > ADDON_MANIFEST_BYTES_MOST) {
-    return { ok: false, error: `${ADDON_MANIFEST} is empty or exceeds size limit` };
-  }
-  let parsed: unknown;
+  const res = parsePackageManifest(folderName, rawJson);
+  if (!res.ok) return res;
+  const pkg = res.manifest;
+
+  let rawObj: Record<string, unknown> = {};
   try {
-    parsed = JSON.parse(rawJson) as unknown;
-  } catch (e) {
-    return { ok: false, error: `${ADDON_MANIFEST} is not valid JSON (${e instanceof Error ? e.message : String(e)})` };
-  }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { ok: false, error: `${ADDON_MANIFEST} must be a JSON object` };
-  }
-  const r = parsed as Record<string, unknown>;
-
-  if (typeof r.title !== "string") return { ok: false, error: `${ADDON_MANIFEST} requires a "title" string` };
-  const title = cleanText(r.title, 48);
-  if (!title) return { ok: false, error: `${ADDON_MANIFEST} "title" must not be empty` };
-
-  const entry = normalizeManifestEntry(r.entry);
-  if (!entry) return { ok: false, error: `${ADDON_MANIFEST} "entry" must be a safe relative .ts/.js path inside the package folder` };
-
-  let id: string | undefined;
-  if (r.id !== undefined) {
-    if (typeof r.id !== "string" || !MANIFEST_ID_RE.test(r.id)) {
-      return { ok: false, error: `${ADDON_MANIFEST} "id" must match ${MANIFEST_ID_RE.source}` };
-    }
-    id = r.id;
+    const parsed = parseSafeJson(rawJson);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) rawObj = parsed as Record<string, unknown>;
+  } catch {
+    // Already validated by parsePackageManifest.
   }
 
-  let blurb: string | undefined;
-  if (r.blurb !== undefined) {
-    if (typeof r.blurb !== "string") return { ok: false, error: `${ADDON_MANIFEST} "blurb" must be a string` };
-    const cleaned = cleanText(r.blurb, 120);
-    if (cleaned) blurb = cleaned;
-  }
-
-  let version: string | undefined;
-  if (r.version !== undefined) {
-    if (typeof r.version !== "string") return { ok: false, error: `${ADDON_MANIFEST} "version" must be a string` };
-    const cleaned = cleanText(r.version, 24);
-    if (cleaned) version = cleaned;
-  }
-
-  let mode: string | undefined;
-  if (r.mode !== undefined) {
-    if (typeof r.mode !== "string") return { ok: false, error: `${ADDON_MANIFEST} "mode" must be a string` };
-    const cleaned = r.mode.trim().toLowerCase();
-    if (!MODE_OR_MAP_RE.test(cleaned)) return { ok: false, error: `${ADDON_MANIFEST} "mode" is invalid` };
-    mode = cleaned;
-  }
-
-  let map: string | undefined;
-  if (r.map !== undefined) {
-    if (typeof r.map !== "string") return { ok: false, error: `${ADDON_MANIFEST} "map" must be a string` };
-    const cleaned = r.map.trim().toLowerCase();
-    if (!MODE_OR_MAP_RE.test(cleaned)) return { ok: false, error: `${ADDON_MANIFEST} "map" is invalid` };
-    map = cleaned;
-  }
-
-  let bots: readonly number[] | undefined;
-  if (r.bots !== undefined) {
-    const parsedBots = parseManifestBots(r.bots);
-    if (!parsedBots) return { ok: false, error: `${ADDON_MANIFEST} "bots" must be an array of 1..8 non-negative integers summing to at most 64` };
-    bots = parsedBots;
-  }
+  const hasExplicitId = rawObj.id !== undefined;
+  const hasExplicitVersion = rawObj.version !== undefined;
+  const hasV2Scripts = rawObj.scripts !== undefined;
+  const hasV2BaseMode = rawObj.baseMode !== undefined;
+  const customMap = isPackageMapPath(pkg.map);
 
   const manifest: AddonManifest = {
-    ...(id ? { id } : {}),
-    title,
-    ...(blurb ? { blurb } : {}),
-    ...(version ? { version } : {}),
-    entry,
-    ...(mode ? { mode } : {}),
-    ...(map ? { map } : {}),
-    ...(bots ? { bots } : {}),
+    ...(hasExplicitId ? { id: pkg.id } : {}),
+    title: pkg.title,
+    ...(pkg.blurb ? { blurb: pkg.blurb } : {}),
+    ...(hasExplicitVersion ? { version: pkg.version } : {}),
+    ...(pkg.author ? { author: pkg.author } : {}),
+    entry: pkg.scripts[0] ?? "",
+    ...(hasV2Scripts ? { scripts: pkg.scripts } : {}),
+    ...(pkg.baseMode ? (hasV2BaseMode ? { baseMode: pkg.baseMode, mode: pkg.baseMode } : { mode: pkg.baseMode }) : {}),
+    ...(pkg.map ? { map: pkg.map } : {}),
+    ...(pkg.defaultHour !== undefined ? { defaultHour: pkg.defaultHour } : {}),
+    ...(pkg.defaultWeather ? { defaultWeather: pkg.defaultWeather } : {}),
+    ...(pkg.bots ? { bots: pkg.bots } : {}),
+    ...(pkg.maxPlayers !== undefined ? { maxPlayers: pkg.maxPlayers } : {}),
+    ...(pkg.rules ? { rules: pkg.rules } : {}),
+    ...(pkg.modeOptions ? { modeOptions: pkg.modeOptions } : {}),
+    ...(pkg.data ? { data: pkg.data } : {}),
+    ...(pkg.assets ? { assets: pkg.assets } : {}),
   };
 
   const meta: AddonMeta = {
     file: folderName,
-    title,
-    blurb: blurb ?? DEFAULT_BLURB,
-    mode: mode ?? DEFAULT_BASE_MODE,
-    ...(map ? { map } : {}),
-    ...(id ? { id } : {}),
-    ...(version ? { version } : {}),
-    ...(bots ? { bots } : {}),
+    title: pkg.title,
+    blurb: pkg.blurb ?? DEFAULT_BLURB,
+    mode: pkg.baseMode ?? DEFAULT_BASE_MODE,
+    ...(pkg.map ? { map: pkg.map } : {}),
+    ...(hasExplicitId ? { id: pkg.id } : {}),
+    ...(hasExplicitVersion ? { version: pkg.version } : {}),
+    ...(pkg.author ? { author: pkg.author } : {}),
+    ...(pkg.bots ? { bots: pkg.bots } : {}),
+    ...(pkg.maxPlayers !== undefined ? { maxPlayers: pkg.maxPlayers } : {}),
+    ...(pkg.defaultHour !== undefined ? { defaultHour: pkg.defaultHour } : {}),
+    ...(pkg.defaultWeather ? { defaultWeather: pkg.defaultWeather } : {}),
+    ...(pkg.rules ? { rules: pkg.rules } : {}),
+    ...(pkg.modeOptions ? { modeOptions: pkg.modeOptions } : {}),
+    ...(customMap ? { hasCustomMap: true, customMapPath: pkg.map } : {}),
+    ...(pkg.data ? { data: pkg.data } : {}),
+    ...(pkg.assets ? { assets: pkg.assets } : {}),
     isPackage: true,
   };
 
-  return { ok: true, manifest, meta };
+  return { ok: true, manifest, packageManifest: pkg, meta };
 }
 
 /** Extract optional `@title`, `@blurb`, `@mode`, `@map` tags from the top of `code`. */

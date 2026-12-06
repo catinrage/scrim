@@ -1,21 +1,33 @@
 /**
- * The profile's addons/ folder (M10 SC3/SC6: scripts & folder packages; %APPDATA%\Scrim\addons): what single player
- * hosts in the page and the host setup's Scripts row lists — a hosted game's server finds the same files/packages by
- * name, running in the profile (server/scripts.ts). The page reaches it by the bridge (desktop/bridge.ts), by an
- * addon's bare name alone (src/client/desktop-api.ts `isAddonName`): never a path.
+ * The profile's addons/ folder (M10 SC3/SC6 + Dota-style Custom Game packages; %APPDATA%\Scrim\addons):
+ * what single player hosts in the page and the host setup's Custom tab / Scripts row list — a hosted game's server
+ * finds the same files/packages by name, running in the profile (server/scripts.ts, server/packages.ts).
  *
- * Supports both:
+ * Supports:
  * - Single-file scripts: `addons/foo.ts` / `addons/foo.js`
- * - Folder addon packages: `addons/my-mod/scrim.json` -> entry script strictly confined inside `addons/my-mod/`
- *
- * A TypeScript file is handed over with its types stripped (Node's own `stripTypeScriptTypes`: the types go, the code
- * and its places stay — what a modder writes against scrim.d.ts needs nothing more); where this Node has none, a
- * `.ts` file is not listed.
+ * - Dota-style folder addon packages: `addons/<pkg-id>/scrim.json` with custom maps (`maps/*.scrimmap.json`),
+ *   static data (`data/*.json`), client-safe assets (`assets/*`), and server-only scripts (`scripts/*.ts|js`).
+ * - Scaffolding new folder packages via `createAddonPackage({ id, title, baseMode, baseMap })`.
  */
 import { ADDON_MANIFEST, ADDON_MANIFEST_BYTES_MOST, parseAddonManifest, parseAddonMeta, type AddonManifest, type AddonMeta } from "../src/client/addon-meta";
-import { ADDON_BYTES_MOST, isAddonFileName, isAddonName, isAddonPackageName } from "../src/client/desktop-api";
+import {
+  ADDON_BYTES_MOST,
+  cleanCreateAddonPackage,
+  isAddonFileName,
+  isAddonName,
+  isAddonPackageName,
+  type AddonPackagePayload,
+  type AddonScriptEntry,
+  type CreateAddonPackageRequest,
+  type CreateAddonPackageResult,
+} from "../src/client/desktop-api";
+import { MAPS } from "../src/maps";
+import { serializeMapDef } from "../src/maps/json-map";
+import { MAP_BYTES_MOST } from "../src/maps/transfer";
+import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, type PackageManifest } from "../src/packages";
+import { modes } from "../src/sim/teams/modes";
 
-/** What the folder is read through (the app's: Node's; a test's: its own). */
+/** What the folder is read/written through (the app's: Node's; a test's: its own). */
 export interface AddonFs {
   exists(dir: string): boolean;
   /** The plain files in `dir`, by name. */
@@ -27,6 +39,10 @@ export interface AddonFs {
   size(path: string): number;
   /** Read a plain file's UTF-8 text (bounded by `maxBytes` when supported; null if missing, symlink, non-file, or too large). */
   read(path: string, maxBytes?: number): string | null;
+  /** Optional: create directory recursively (required for `createAddonPackage`). */
+  mkdir?(path: string): void;
+  /** Optional: write UTF-8 file text (required for `createAddonPackage`). */
+  write?(path: string, text: string): void;
 }
 
 const CHUNK_BYTES = 64 * 1024;
@@ -95,6 +111,8 @@ export function nodeAddonFs(fs: typeof import("node:fs")): AddonFs {
       return stat.isFile() ? stat.size : Number.POSITIVE_INFINITY;
     },
     read: (path, maxBytes = ADDON_BYTES_MOST) => readBoundedText(fs, path, maxBytes),
+    mkdir: (path) => void fs.mkdirSync(path, { recursive: true }),
+    write: (path, text) => void fs.writeFileSync(path, text, "utf8"),
   };
 }
 
@@ -108,10 +126,104 @@ export function nodeStrip(): Strip | null {
   return strip ? (code) => strip(code, { mode: "strip" }) : null;
 }
 
+/** Scaffold a new Dota-style Custom Game package in `addonsDir/<id>/` with map, data, and starter script. */
+export function createAddonPackage(
+  addonsDir: string,
+  req: CreateAddonPackageRequest,
+  fs: AddonFs,
+  join: (...parts: string[]) => string,
+): CreateAddonPackageResult {
+  if (!fs.mkdir || !fs.write) return { ok: false, error: "File creation is unavailable." };
+  const clean = cleanCreateAddonPackage(req);
+  if (!clean) return { ok: false, error: "Invalid package id, title, baseMode, or baseMap." };
+  const modeDef = modes()[clean.baseMode];
+  if (!modeDef) return { ok: false, error: `Unknown base mode "${clean.baseMode}".` };
+  const mapDef = MAPS.find((m) => m.id === clean.baseMap);
+  if (!mapDef) return { ok: false, error: `Unknown base map "${clean.baseMap}".` };
+
+  const pkgDir = join(addonsDir, clean.id);
+  if (fs.exists(pkgDir)) return { ok: false, error: `An addon named "${clean.id}" already exists.` };
+
+  const bots = modeDef.teams.map((_, idx) => modeDef.bots?.[idx] ?? 2);
+  const serialized = serializeMapDef(mapDef);
+  const customMap = {
+    ...serialized,
+    id: `${clean.id}-map`,
+    name: `${clean.title} Map`,
+  };
+
+  const manifest = {
+    id: clean.id,
+    title: clean.title,
+    blurb: `Custom ${modeDef.name} game built on ${mapDef.name}.`,
+    version: "1.0.0",
+    ...(clean.author ? { author: clean.author } : {}),
+    baseMode: clean.baseMode,
+    map: "maps/main.scrimmap.json",
+    defaultHour: 16.5,
+    defaultWeather: "clear",
+    bots,
+    maxPlayers: 10,
+    rules: {},
+    modeOptions: {},
+    scripts: ["scripts/main.ts"],
+    data: {
+      attributes: "data/attributes.json",
+    },
+  };
+
+  const attributes = {
+    rules: {
+      respawnDelay: 3,
+      damageScale: 1,
+    },
+    modeOptions: {
+      scoreLimit: 25,
+      timeLimit: 600,
+    },
+    player: {
+      maxHp: 100,
+    },
+    weapons: {},
+  };
+
+  const starterScript = [
+    `// ${clean.title} — server-only game logic (never sent to clients).`,
+    `import { on, store } from "scrim";`,
+    ``,
+    `store.set("title", ${JSON.stringify(clean.title)});`,
+    `store.set("kills", 0);`,
+    ``,
+    `on("death", () => {`,
+    `  const prev = Number(store.get("kills") ?? 0);`,
+    `  store.set("kills", prev + 1);`,
+    `});`,
+    ``,
+  ].join("\n");
+
+  try {
+    fs.mkdir(join(pkgDir, "maps"));
+    fs.mkdir(join(pkgDir, "data"));
+    fs.mkdir(join(pkgDir, "scripts"));
+    fs.write(join(pkgDir, ADDON_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+    fs.write(join(pkgDir, "maps", "main.scrimmap.json"), `${JSON.stringify(customMap, null, 2)}\n`);
+    fs.write(join(pkgDir, "data", "attributes.json"), `${JSON.stringify(attributes, null, 2)}\n`);
+    fs.write(join(pkgDir, "scripts", "main.ts"), starterScript);
+    return { ok: true, id: clean.id, dir: pkgDir };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Could not scaffold package files." };
+  }
+}
+
 interface ResolvedPackage {
+  readonly pkgDir: string;
   readonly manifest: AddonManifest;
+  readonly packageManifest: PackageManifest;
   readonly meta: AddonMeta;
-  readonly entryPath: string;
+  readonly scriptPaths: readonly { readonly rel: string; readonly full: string }[];
+  readonly customMapFile?: string;
+  readonly attributesFile?: string;
+  readonly teamsFile?: string;
 }
 
 export class AddonFolder {
@@ -127,7 +239,20 @@ export class AddonFolder {
     return this.dir;
   }
 
-  /** Validate and resolve a folder package `addons/<name>/scrim.json` -> entry path, refusing symlinks & traversal. */
+  /** Verify every intermediate directory for `rel` inside `pkgDir` is a real (non-symlink) directory. */
+  private resolveSafeSubpath(pkgDir: string, rel: string): string | null {
+    const segments = rel.split("/");
+    if (this.fs.isDir) {
+      let cur = pkgDir;
+      for (let i = 0; i < segments.length - 1; i++) {
+        cur = this.join(cur, segments[i]!);
+        if (!this.fs.isDir(cur)) return null;
+      }
+    }
+    return this.join(pkgDir, ...segments);
+  }
+
+  /** Validate and resolve a folder package `addons/<name>/scrim.json`, refusing symlinks & traversal. */
   private resolvePackage(name: string): ResolvedPackage | null {
     if (!isAddonPackageName(name)) return null;
     const pkgDir = this.join(this.dir, name);
@@ -142,18 +267,46 @@ export class AddonFolder {
     if (raw === null) return null;
     const parsed = parseAddonManifest(name, raw);
     if (!parsed.ok) return null;
-    if (this.strip === null && /\.m?ts$/i.test(parsed.manifest.entry)) return null;
-    // Verify every intermediate directory inside the package is a real (non-symlink) directory.
-    const segments = parsed.manifest.entry.split("/");
-    if (this.fs.isDir) {
-      let cur = pkgDir;
-      for (let i = 0; i < segments.length - 1; i++) {
-        cur = this.join(cur, segments[i]!);
-        if (!this.fs.isDir(cur)) return null;
-      }
+
+    const scriptPaths: { readonly rel: string; readonly full: string }[] = [];
+    for (const rel of parsed.packageManifest.scripts) {
+      if (this.strip === null && /\.m?ts$/i.test(rel)) return null;
+      const full = this.resolveSafeSubpath(pkgDir, rel);
+      if (!full) return null;
+      scriptPaths.push({ rel, full });
     }
-    const entryPath = this.join(pkgDir, ...segments);
-    return { manifest: parsed.manifest, meta: parsed.meta, entryPath };
+
+    let customMapFile: string | undefined;
+    if (isPackageMapPath(parsed.packageManifest.map)) {
+      const full = this.resolveSafeSubpath(pkgDir, parsed.packageManifest.map!);
+      if (!full) return null;
+      customMapFile = full;
+    }
+
+    let attributesFile: string | undefined;
+    if (parsed.packageManifest.data?.attributes) {
+      const full = this.resolveSafeSubpath(pkgDir, parsed.packageManifest.data.attributes);
+      if (!full) return null;
+      attributesFile = full;
+    }
+
+    let teamsFile: string | undefined;
+    if (parsed.packageManifest.data?.teams) {
+      const full = this.resolveSafeSubpath(pkgDir, parsed.packageManifest.data.teams);
+      if (!full) return null;
+      teamsFile = full;
+    }
+
+    return {
+      pkgDir,
+      manifest: parsed.manifest,
+      packageManifest: parsed.packageManifest,
+      meta: parsed.meta,
+      scriptPaths,
+      ...(customMapFile ? { customMapFile } : {}),
+      ...(attributesFile ? { attributesFile } : {}),
+      ...(teamsFile ? { teamsFile } : {}),
+    };
   }
 
   /** The scripts and folder packages there, by name, sorted (a `.ts` one only where it can be stripped). */
@@ -166,7 +319,11 @@ export class AddonFolder {
       const pkg = this.resolvePackage(d);
       if (!pkg) return false;
       try {
-        return Number.isFinite(this.fs.size(pkg.entryPath));
+        for (const s of pkg.scriptPaths) {
+          if (!Number.isFinite(this.fs.size(s.full))) return false;
+        }
+        if (pkg.customMapFile && !Number.isFinite(this.fs.size(pkg.customMapFile))) return false;
+        return true;
       } catch {
         return false;
       }
@@ -189,24 +346,8 @@ export class AddonFolder {
     return raw === null ? null : parseAddonMeta(name, raw);
   }
 
-  /** Script `name`'s code as JS, or null: none of that name, too large, invalid manifest, or a TypeScript one this runtime cannot strip. */
-  read(name: string): string | null {
-    if (!isAddonName(name) || !this.list().includes(name)) return null;
-    if (isAddonPackageName(name)) {
-      const pkg = this.resolvePackage(name);
-      if (!pkg) return null;
-      let text: string | null;
-      try {
-        if (this.fs.size(pkg.entryPath) > ADDON_BYTES_MOST) return null;
-        text = this.fs.read(pkg.entryPath, ADDON_BYTES_MOST);
-      } catch {
-        return null;
-      }
-      if (text === null) return null;
-      if (!/\.m?ts$/i.test(pkg.manifest.entry)) return text;
-      return this.strip ? this.strip(text) : null;
-    }
-    const path = this.join(this.dir, name);
+  /** Read and compile one script file from disk (bounded, non-symlink, TS-stripped). */
+  private readScriptFile(path: string, rel: string): string | null {
     let text: string | null;
     try {
       if (this.fs.size(path) > ADDON_BYTES_MOST) return null;
@@ -215,7 +356,79 @@ export class AddonFolder {
       return null;
     }
     if (text === null) return null;
-    if (!/\.m?ts$/i.test(name)) return text;
+    if (!/\.m?ts$/i.test(rel)) return text;
     return this.strip ? this.strip(text) : null;
+  }
+
+  /** Primary script `name`'s code as JS, or null: none of that name, too large, invalid manifest, or unstrippable TS. */
+  read(name: string): string | null {
+    if (!isAddonName(name) || !this.list().includes(name)) return null;
+    if (isAddonPackageName(name)) {
+      const pkg = this.resolvePackage(name);
+      const first = pkg?.scriptPaths[0];
+      if (!first) return null;
+      return this.readScriptFile(first.full, first.rel);
+    }
+    return this.readScriptFile(this.join(this.dir, name), name);
+  }
+
+  /** All compiled server scripts declared by a folder package (or the single script for a plain file). */
+  readScripts(name: string): AddonScriptEntry[] | null {
+    if (!isAddonName(name) || !this.list().includes(name)) return null;
+    if (!isAddonPackageName(name)) {
+      const code = this.readScriptFile(this.join(this.dir, name), name);
+      return code === null ? null : [{ file: name, code }];
+    }
+    const pkg = this.resolvePackage(name);
+    if (!pkg) return null;
+    const out: AddonScriptEntry[] = [];
+    for (const s of pkg.scriptPaths) {
+      const code = this.readScriptFile(s.full, s.rel);
+      if (code === null) return null;
+      out.push({ file: `${name}/${s.rel}`, code });
+    }
+    return out;
+  }
+
+  /** Read a folder package's custom map (`maps/*.scrimmap.json`) and `data/*.json` files for local play. */
+  packageData(name: string): AddonPackagePayload | null {
+    if (!isAddonPackageName(name) || !this.list().includes(name)) return null;
+    const pkg = this.resolvePackage(name);
+    if (!pkg) return null;
+    let mapJson: string | undefined;
+    let attributesJson: string | undefined;
+    let teamsJson: string | undefined;
+    try {
+      if (pkg.customMapFile) {
+        if (this.fs.size(pkg.customMapFile) > MAP_BYTES_MOST) return null;
+        const text = this.fs.read(pkg.customMapFile, MAP_BYTES_MOST);
+        if (text === null) return null;
+        mapJson = text;
+      }
+      if (pkg.attributesFile) {
+        if (this.fs.size(pkg.attributesFile) > PACKAGE_DATA_BYTES_MOST) return null;
+        const text = this.fs.read(pkg.attributesFile, PACKAGE_DATA_BYTES_MOST);
+        if (text === null) return null;
+        attributesJson = text;
+      }
+      if (pkg.teamsFile) {
+        if (this.fs.size(pkg.teamsFile) > PACKAGE_DATA_BYTES_MOST) return null;
+        const text = this.fs.read(pkg.teamsFile, PACKAGE_DATA_BYTES_MOST);
+        if (text === null) return null;
+        teamsJson = text;
+      }
+    } catch {
+      return null;
+    }
+    return {
+      ...(mapJson !== undefined ? { mapJson } : {}),
+      ...(attributesJson !== undefined ? { attributesJson } : {}),
+      ...(teamsJson !== undefined ? { teamsJson } : {}),
+    };
+  }
+
+  /** Scaffold a new Dota-style Custom Game package inside this `addons/` folder. */
+  createPackage(req: CreateAddonPackageRequest): CreateAddonPackageResult {
+    return createAddonPackage(this.dir, req, this.fs, this.join);
   }
 }

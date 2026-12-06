@@ -42,7 +42,7 @@ export function recipeOf(opts: GameOptions, mode: string, map: MapData, settings
     seed: opts.seed,
     options: {
       ...fromSettings,
-      rules: { ...fromSettings.rules, ...ruled.rules },
+      rules: { ...fromSettings.rules, ...(opts.packageRules ?? {}), ...ruled.rules },
       ...(opts.teams ? { teams: opts.teams } : {}),
       ...(opts.freeForAll ? { freeForAll: true } : {}),
       ...(Object.keys(modeOptions).length > 0 ? { modeOptions } : {}),
