@@ -30,6 +30,7 @@ const stuns = (log: readonly Logged[], id: number) => of(log, "status").filter((
 function scene(rules: Parameters<typeof buildSim>[0] = {}) {
   const sim = buildSim(rules);
   const owner = addAt(sim, 4.5, 21.5, { team: 0 });
+  putUp(sim, "generator", owner, AT.x - 4, AT.y);
   const coil = putUp(sim, "tesla-coil", owner, AT.x, AT.y);
   return { sim, owner, coil };
 }
@@ -129,6 +130,7 @@ describe("its chain", () => {
     // The yard's wall (x 24, y 3–10): one each side of it, 2 m apart.
     const walled = buildSim();
     const owner = addAt(walled, 4.5, 21.5, { team: 0 });
+    putUp(walled, "generator", owner, 15.5, 6.5);
     putUp(walled, "tesla-coil", owner, 19.5, 6.5);
     const seen = addAt(walled, 23.3, 6.5, { team: 1 });
     const hidden = addAt(walled, 25.7, 6.5, { team: 1 });
@@ -175,6 +177,7 @@ describe("wet ground carries it further", () => {
     const sim = buildSim({ rules: { rain: 1 } });
     const owner = addAt(sim, 30.5, 21.5, { team: 0 });
     // The yard's roofed strip (x 4–11, y 16–19).
+    putUp(sim, "generator", owner, 5.5, 14.5);
     const coil = putUp(sim, "tesla-coil", owner, 5.5, 17.5);
     const foe = addAt(sim, 5.5 + 4.5, 17.5, { team: 1 });
     const out = addAt(sim, 5.5 + 3, 17.5 - 6.5, { team: 1 });
@@ -199,6 +202,7 @@ describe("what hides from it", () => {
   test("a wall does; its own side and its owner are never struck", () => {
     const sim = buildSim();
     const owner = addAt(sim, 18.5, 5.5, { team: 0 });
+    putUp(sim, "generator", owner, 17.5, 6.5);
     const coil = putUp(sim, "tesla-coil", owner, 21.5, 6.5);
     const friend = addAt(sim, 20.5, 8.5, { team: 0 });
     // An enemy 4 m off, behind the yard's wall (x 24).

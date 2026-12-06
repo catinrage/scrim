@@ -29,6 +29,7 @@ const LOOK = BUILDING_LOOKS.get("sentry-turret");
 
 /** A turret put up by hand, the local player's (or `owner`'s): whole, or `progress` built. */
 function put(h: Harness, x: number, y: number, turn = 0, progress = 1, owner = h.ctx.localId): BuildingEntity {
+  h.ctx.sim.dispatch(debugAction("build.place", "generator", owner, x - 4, y, 0, 1));
   const id = h.ctx.sim.dispatch(debugAction("build.place", "sentry-turret", owner, x, y, turn, progress)) as number;
   return h.ctx.sim.world.get(id) as BuildingEntity;
 }

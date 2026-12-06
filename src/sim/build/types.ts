@@ -199,11 +199,81 @@ export interface ShieldWork {
   readonly kind: "shield";
 }
 
+// appended (batch 4: intel, power and stealth)
+
+/**
+ * A generator's power plant (WORKS "power": sim/build/work-power.ts): supplies power to friendly buildings within
+ * `radius` m (`BuildingDef.power.gives`). Runs while standing whole; hums softly and explodes on destruction.
+ */
+export interface PowerWork {
+  readonly kind: "power";
+  /** Power radius (m; matches `BuildingDef.power.gives`, drawn on the plan ghost). */
+  readonly radius: number;
+}
+
+/**
+ * A sweeping surveillance camera (WORKS "camera": sim/build/work-camera.ts): sweeps ±`sweep` rad around its facing
+ * over `period` s, looking down a vision cone (`range` m, half-angle `arc` rad, eye height `z` m) through the shared
+ * perception service (`viewerFoes`: walls, smoke and darkness blind it). Every `every` s visible hostile soldiers are
+ * spotted for its team (`spotted` status for `hold` s).
+ */
+export interface CameraWork {
+  readonly kind: "camera";
+  readonly range: number;
+  readonly arc: number;
+  readonly z: number;
+  readonly sweep: number;
+  readonly period: number;
+  readonly every: number;
+  readonly hold: number;
+}
+
+/**
+ * An acoustic listening post (WORKS "listener": sim/build/work-listener.ts): detects hostile running footsteps and
+ * unsuppressed gunfire within `range` m — even through walls — and spots those enemies for its team (`hold` s),
+ * emitting a periodic acoustic chime (`chime` s cooldown).
+ */
+export interface ListenerWork {
+  readonly kind: "listener";
+  readonly range: number;
+  readonly hold: number;
+  readonly chime: number;
+}
+
+/**
+ * A decoy projector (WORKS "decoy": sim/build/work-decoy.ts): periodically emits fake running footsteps and gunfire
+ * sound impulses (`sim/sounds.ts` `sound`, preceded by `decoy` "sound" for its own side) around the projector
+ * (`range` m) to lure enemy bots and place false sound rings on enemy screens.
+ */
+export interface DecoyWork {
+  readonly kind: "decoy";
+  /** Seconds between fake burst cycles. */
+  readonly every: number;
+  /** How far around the projector its phantom steps and fires (m). */
+  readonly range: number;
+  /** Default gun id to mimic when its owner carries no hitscan weapon. */
+  readonly gun: string;
+}
+
 /**
  * What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member.
  * (`SentryWork`, batch 2: a gun that thinks for itself — sim/build/sentry-types.ts.)
  */
-export type WorkDef = LightWork | SupplyWork | ShelterWork | SentryWork | GateWork | SnareWork | PlatformWork | PadWork | SpawnerWork | ShieldWork;
+export type WorkDef =
+  | LightWork
+  | SupplyWork
+  | ShelterWork
+  | SentryWork
+  | GateWork
+  | SnareWork
+  | PlatformWork
+  | PadWork
+  | SpawnerWork
+  | ShieldWork
+  | PowerWork
+  | CameraWork
+  | ListenerWork
+  | DecoyWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */

@@ -34,6 +34,7 @@ const gun = (e: BuildingEntity) => e.mounts[0]!;
 function scene(rules: Partial<SimRules> = {}) {
   const sim = buildSim({ rules });
   const owner = addAt(sim, 4.5, 21.5, { team: 0 });
+  putUp(sim, "generator", owner, 4.5, 14.5);
   const turret = putUp(sim, "sentry-turret", owner, 8.5, 14.5);
   const fit = (n = 1) => sim.dispatch(debugAction("build.fit", turret.id, n)) as number;
   return { sim, owner, turret, fit };
@@ -274,6 +275,7 @@ describe("bots take it for a threat", () => {
   test("a bot it hurts holds it against it and shoots back at it", () => {
     const sim = buildSim();
     const owner = addAt(sim, 30.5, 6.5, { team: 0 });
+    putUp(sim, "generator", owner, 4.5, 14.5);
     const turret = putUp(sim, "sentry-turret", owner, 8.5, 14.5);
     const b = addAt(sim, 17.5, 14.5, { team: 1, isBot: true, primary: "carbine", aim: Math.PI });
     // (Tough enough to outlast its bursts: what it does about them is the question.)

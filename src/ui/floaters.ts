@@ -26,6 +26,32 @@ import type { KnownSoldier } from "../sim/known";
 export const tagOver = (o: { readonly own: boolean; readonly friend: boolean; readonly foes: boolean; readonly seen: () => boolean }): boolean =>
   !o.own && (o.friend || o.foes) && o.seen();
 
+/** Darkness thresholds for dimming enemy name tags: hidden at or below `hide`, full at or above `full`. */
+export const TAG_LIGHT = { hide: 0.12, full: 0.85 } as const;
+
+/**
+ * How plainly a soldier's floating name tag shows in the dark (0..1):
+ * - Friends (and own) stay comfortably readable (1) regardless of darkness.
+ * - Viewers seeing in the dark or heat (night vision / thermal) read tags at full (1).
+ * - Lit enemies (`s.lit`) show at full (1); unlit enemies in dim/pitch-black areas fade with their `exposure`
+ *   (and the night's `gloom`), disappearing completely in pitch black so a glowing label never betrays a hidden foe.
+ */
+export function tagLightFade(o: {
+  readonly friend: boolean;
+  readonly lit: boolean;
+  readonly exposure: number;
+  readonly gloom: number;
+  readonly nightSight?: boolean;
+}): number {
+  if (o.friend || o.nightSight || o.lit) return 1;
+  const exp = Math.min(1, Math.max(0, o.exposure));
+  const gloom = Math.min(1, Math.max(0, o.gloom));
+  const light = Math.min(exp, 1 - gloom * (1 - exp));
+  if (light <= TAG_LIGHT.hide) return 0;
+  if (light >= TAG_LIGHT.full) return 1;
+  return (light - TAG_LIGHT.hide) / (TAG_LIGHT.full - TAG_LIGHT.hide);
+}
+
 /**
  * Where a tag sits: just north ("up the screen": the camera looks straight
  * down) of whichever reaches further up the screen, the soldier's team ring

@@ -41,6 +41,7 @@ function scene(progress = 1): { h: Harness; e: BuildingEntity; foe: number } {
   const h = harness({ entities: true });
   const sim = h.ctx.sim;
   for (const s of sim.state.soldiers) sim.dispatch({ type: "teleport", id: s.id, x: s.id === h.ctx.localId ? 4.5 : 2.5, y: 18.5 });
+  sim.dispatch(debugAction("build.place", "generator", h.ctx.localId, 15.5, 12.5, 0, 1));
   const id = sim.dispatch(debugAction("build.place", "tesla-coil", h.ctx.localId, 24.5, 12.5, 0, progress)) as number;
   return { h, e: sim.world.get(id) as BuildingEntity, foe: sim.state.soldiers.find((s) => s.id !== h.ctx.localId)!.id };
 }

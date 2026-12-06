@@ -170,4 +170,7 @@ export interface BuildingLook {
   readonly yaw?: number;
   /** Its steel is plate, not sheet (appended): a round on it clangs, low and long, where sheet pings (audio/cues-build.ts). */
   readonly plate?: boolean;
+  // appended (batch 4: intel, power and stealth)
+  /** A steady running hum while standing whole (a generator's diesel/mains hum: audio/build-loops.ts). */
+  readonly hum?: { readonly near: number; readonly far: number; readonly gain: number; readonly pitch?: number };
 }

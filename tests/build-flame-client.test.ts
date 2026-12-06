@@ -35,6 +35,7 @@ function scene(): { h: Harness; e: BuildingEntity; nozzle: { x: number; y: numbe
   const h = harness({ entities: true });
   const sim = h.ctx.sim;
   for (const s of sim.state.soldiers) sim.dispatch({ type: "teleport", id: s.id, x: s.id === h.ctx.localId ? 4.5 : 2.5, y: 18.5 });
+  sim.dispatch(debugAction("build.place", "generator", h.ctx.localId, 20.5, 12.5, 0, 1));
   const id = sim.dispatch(debugAction("build.place", "flame-sentry", h.ctx.localId, 24.5, 12.5, 0, 1)) as number;
   const e = sim.world.get(id) as BuildingEntity;
   return { h, e, nozzle: { x: e.x + WORK.mount.at.x + FLAME_MUZZLE, y: e.y } };

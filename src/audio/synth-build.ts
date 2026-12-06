@@ -23,6 +23,7 @@ import type { Recipe } from "./synth-kit";
 import { between, wobble } from "./synth-kit";
 import { MASONRY } from "./synth-masonry";
 import { SENTRY_SOUNDS } from "./synth-sentry";
+import { INTEL_SOUNDS } from "./synth-intel";
 
 type Made = "metal" | "wood" | "cloth" | "sand" | "stone";
 const madeOf = (surface: string | null): Made => (surface === "metal" || surface === "cloth" || surface === "sand" || surface === "stone" ? surface : "wood");
@@ -69,7 +70,7 @@ function tool(c: AudioCore, out: AudioNode, t: number, g: number, made: Made, n:
 export const build: Recipe = (c, out, t, cue) => {
   // What a sentry says of itself (appended, batch 2: audio/synth-sentry.ts), and what a gate, wire, a ladder and a
   // pad do (batch 3: audio/synth-ground.ts).
-  const said = SENTRY_SOUNDS[cue.variant] ?? GROUND_SOUNDS[cue.variant];
+  const said = SENTRY_SOUNDS[cue.variant] ?? GROUND_SOUNDS[cue.variant] ?? INTEL_SOUNDS[cue.variant];
   if (said) return said(c, out, t, cue);
   const g = cue.gain;
   const made = madeOf(cue.surface);

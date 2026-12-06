@@ -5,7 +5,7 @@
  * directly.
  */
 import type { AreaEntity } from "./areas/types";
-import type { SimEventMap } from "./events";
+import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import type { SimHooks } from "./hooks";
 import type { Known, KnownEntity, KnownSoldier, KnownState } from "./known";
@@ -86,6 +86,9 @@ export interface SimContext {
    * context that has none to give (a prediction's).
    */
   readonly modeOptions?: ModeOptions;
+  // appended (Buildings batch 4: acoustic sensors read the tick's emitted sounds)
+  /** Events emitted so far in the current tick, in emission order (Sim.log; absent on prediction contexts). */
+  readonly log?: readonly SimEvent[];
 }
 
 /** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */

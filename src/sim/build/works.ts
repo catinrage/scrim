@@ -35,6 +35,10 @@ import { SNARE } from "./work-snare";
 import { STORE } from "./work-supply";
 import { SPAWNER } from "./work-spawner";
 import { SHIELD } from "./work-shield";
+import { POWER } from "./work-power";
+import { CAMERA } from "./work-camera";
+import { LISTENER } from "./work-listener";
+import { DECOY_WORK } from "./work-decoy";
 import type { Known, KnownSoldier } from "../known";
 
 /** What a wrench would fit to a work next: what the HUD calls it, and how long the work takes (s). */
@@ -108,6 +112,10 @@ function works(): { readonly [K in WorkKind]: BehaviourFor<K> } {
     pad: PAD as unknown as BehaviourFor<"pad">,
     spawner: SPAWNER as unknown as BehaviourFor<"spawner">,
     shield: SHIELD as unknown as BehaviourFor<"shield">,
+    power: POWER as unknown as BehaviourFor<"power">,
+    camera: CAMERA as unknown as BehaviourFor<"camera">,
+    listener: LISTENER as unknown as BehaviourFor<"listener">,
+    decoy: DECOY_WORK as unknown as BehaviourFor<"decoy">,
   };
   return registry;
 }
