@@ -1,7 +1,9 @@
 /**
- * The player's scripts in the page (M10 SC3): the desktop app's addons/ folder (client/desktop-api.ts `AddonBridge`)
- * — what the menu's Scripts row lists (`addonNames`, read as the page boots: `refreshAddons`) and what single player
- * hosts on the page's own server (`hostAddons`: client/listen.ts). A browser lists no folder addons; bundled custom games are available in both clients.
+ * The player's scripts in the page (M10 SC3/SC6): the desktop app's addons/ folder (client/desktop-api.ts `AddonBridge`)
+ * — what the menu's Scripts row and Custom tab list (`addonNames`, `addonMetas`, read as the page boots: `refreshAddons`),
+ * what single player hosts on the page's own server (`hostAddons`: client/listen.ts), and live script hot-reloading
+ * (`reloadAddon`: `script.reload <name>` in the in-game console). A browser lists no folder addons; bundled custom games
+ * are available in both clients.
  *
  * The scripts run in the page's V8 as they run on a server — QuickJS in WebAssembly (src/script/), loaded only when a
  * match has scripts —, attached before the match's first tick where their engines are made by then (the curtain is
@@ -20,13 +22,13 @@ import { desktopBridge, type DesktopBridge } from "./desktop-bridge";
 
 /** The addons the folder had when it was last read. */
 let known: readonly string[] = [];
-/** Parsed metadata of each local addon file (title, blurb, preferred mode/map). */
+/** Parsed metadata of each local addon file or folder package (title, blurb, preferred mode/map/bots). */
 let metas: readonly AddonMeta[] = [];
 
 /** The addons' names, as last read (`refreshAddons`). */
 export const addonNames = (): readonly string[] => known;
 
-/** Parsed metadata for every addon file found in `%APPDATA%\Scrim\addons\`. */
+/** Parsed metadata for every addon file or folder package found in `%APPDATA%\Scrim\addons\`. */
 export const addonMetas = (): readonly AddonMeta[] => metas;
 
 /** Whether the host desktop app exposes the `addons/` folder to open in the file manager. */
@@ -41,7 +43,7 @@ export async function openAddonsFolder(bridge: DesktopBridge | null = desktopBri
   }
 }
 
-/** Read the folder's list and script headers again (the page's boot and Custom tab do; nothing without the bridge's folder). */
+/** Read the folder's list and script/manifest metadata again (the page's boot and Custom tab do; nothing without the bridge's folder). */
 export async function refreshAddons(bridge: DesktopBridge | null = desktopBridge()): Promise<readonly string[]> {
   try {
     const list = bridge?.addons ? await bridge.addons.list() : [];
@@ -49,6 +51,11 @@ export async function refreshAddons(bridge: DesktopBridge | null = desktopBridge
     if (bridge?.addons && known.length > 0) {
       const parsed: AddonMeta[] = [];
       for (const name of known) {
+        const meta = bridge.addons.meta ? await bridge.addons.meta(name).catch(() => null) : null;
+        if (meta) {
+          parsed.push(meta);
+          continue;
+        }
         const code = await bridge.addons.read(name).catch(() => null);
         parsed.push(parseAddonMeta(name, code ?? ""));
       }
@@ -99,12 +106,14 @@ function pageStores(): SavedStores {
 
 /** The page's host, and the scripts it hosts (one at a time: a new match takes it over, the last one's engines let go). */
 let page: { readonly names: string; readonly host: ScriptHost; readonly server: MatchServer } | null = null;
+let activeServer: MatchServer | null = null;
 let pending: { readonly server: MatchServer; readonly turn: number } | null = null;
 let nextTurn = 0;
 let stores: SavedStores | null = null;
 
 /** The owning replica is closing: flush saves and release every engine and server reference. */
 export function closeAddons(server: object): void {
+  if (activeServer === server) activeServer = null;
   if (pending?.server === server) pending = null;
   if (page?.server !== server) return;
   const host = page.host;
@@ -112,18 +121,31 @@ export function closeAddons(server: object): void {
   host.close();
 }
 
+/** Read one addon (single file, folder package, or shipped starter fallback) as a `ScriptSource`. */
+async function readAddonSource(
+  bridge: DesktopBridge | null,
+  name: string,
+  idOf: (file: string) => string,
+  validId: RegExp,
+): Promise<ScriptSource | null> {
+  if (bridge?.addons && isAddonName(name)) {
+    const code = await bridge.addons.read(name);
+    if (code !== null) {
+      const meta = bridge.addons.meta ? await bridge.addons.meta(name).catch(() => null) : null;
+      const id = meta?.id && validId.test(meta.id) ? meta.id : idOf(name);
+      return { id, file: name, code };
+    }
+  }
+  return starterCustomScript(name);
+}
+
 /** The sources of `names`, read from the folder first and falling back to shipped starter custom games. */
-async function sourcesOf(bridge: DesktopBridge | null, names: readonly string[], idOf: (file: string) => string): Promise<ScriptSource[]> {
+async function sourcesOf(bridge: DesktopBridge | null, names: readonly string[], idOf: (file: string) => string, validId: RegExp): Promise<ScriptSource[]> {
   const out: ScriptSource[] = [];
   for (const name of names) {
-    const code = bridge?.addons && isAddonName(name) ? await bridge.addons.read(name) : null;
-    if (code !== null) {
-      if (!out.some((s) => s.id === idOf(name))) out.push({ id: idOf(name), file: name, code });
-      continue;
-    }
-    const starter = starterCustomScript(name);
-    if (starter) {
-      if (!out.some((s) => s.id === starter.id)) out.push(starter);
+    const src = await readAddonSource(bridge, name, idOf, validId);
+    if (src) {
+      if (!out.some((s) => s.id === src.id)) out.push(src);
       continue;
     }
     GAME_LOG.warn(`script ${name} could not be read from the addons folder: it is left out`, "Script");
@@ -131,8 +153,18 @@ async function sourcesOf(bridge: DesktopBridge | null, names: readonly string[],
   return out;
 }
 
+function pageHostOptions() {
+  return {
+    report: (r: { readonly script: string; readonly level: "info" | "warn" | "error"; readonly text: string }) =>
+      r.level === "info" ? GAME_LOG.note("Script", `${r.script}: ${r.text}`) : GAME_LOG[r.level](`script ${r.script}: ${r.text}`, "Script"),
+    saved: (stores ??= pageStores()),
+    clock: () => performance.now(),
+  };
+}
+
 /** Host the mode's bundled game and selected folder/starter scripts on the page's own authoritative server. */
 export function hostAddons(server: MatchServer, names: readonly string[], bridge: DesktopBridge | null = desktopBridge()): void {
+  activeServer = server;
   const builtins = customGameScripts(server.sim.state.mode.id);
   const hasRequested = names.length > 0 && (Boolean(bridge?.addons) || names.some((n) => starterCustomScript(n) !== null));
   if (builtins.length === 0 && !hasRequested) return;
@@ -141,19 +173,46 @@ export function hostAddons(server: MatchServer, names: readonly string[], bridge
   pending = { server, turn };
   const current = (): boolean => pending?.turn === turn && !server.ended;
   void (async () => {
-    const { ScriptHost, scriptIdOf } = await import("../script/host/host");
+    const { ScriptHost, SCRIPT_ID, scriptIdOf } = await import("../script/host/host");
     if (!current()) return;
-    const extra = await sourcesOf(bridge, names, scriptIdOf);
+    const extra = await sourcesOf(bridge, names, scriptIdOf, SCRIPT_ID);
     if (!current()) return;
     page?.host.close();
-    const host = new ScriptHost([...builtins, ...extra.filter((s) => !builtins.some((b) => b.id === s.id))], {
-      report: (r) => (r.level === "info" ? GAME_LOG.note("Script", `${r.script}: ${r.text}`) : GAME_LOG[r.level](`script ${r.script}: ${r.text}`, "Script")),
-      saved: stores ??= pageStores(),
-      clock: () => performance.now(),
-    });
+    const host = new ScriptHost([...builtins, ...extra.filter((s) => !builtins.some((b) => b.id === s.id))], pageHostOptions());
     page = { names: key, host, server };
     await host.attachTo(server);
   })().catch((err: unknown) => {
     if (!server.ended) GAME_LOG.error(`the match's scripts could not be hosted: ${err instanceof Error ? err.message : String(err)}`, "Script");
   }).finally(() => { if (pending?.turn === turn) pending = null; });
+}
+
+/**
+ * Reload an addon script or folder package live into the running single-player loopback match without restarting Scrim.
+ * Accepts either the script's id (`"my-mod"`, `"gun-game"`) or its bare addon name (`"gun-game.ts"`, `"my-mod"`).
+ */
+export async function reloadAddon(name: string, bridge: DesktopBridge | null = desktopBridge()): Promise<string> {
+  const server = page?.server ?? activeServer;
+  if (!server || server.ended) throw new Error("No local match is running.");
+  const trimmed = name.trim();
+  if (trimmed === "") throw new Error("Provide a script or package name to reload.");
+
+  const { ScriptHost, SCRIPT_ID, scriptIdOf } = await import("../script/host/host");
+  const existing = page?.server === server
+    ? page.host.sources.find((s) => s.id === trimmed || s.file === trimmed || s.file.replace(/\.m?[jt]s$/i, "") === trimmed)
+    : undefined;
+  const target = existing?.file ?? trimmed;
+  if (!isAddonName(target) && !starterCustomScript(target)) {
+    throw new Error(`"${trimmed}" is not a valid addon name.`);
+  }
+  const source = await readAddonSource(bridge, target, scriptIdOf, SCRIPT_ID);
+  if (!source) throw new Error(`"${target}" could not be read from the addons folder.`);
+
+  if (page && page.server === server) {
+    const ok = await page.host.reload(source, existing?.id);
+    return ok ? `${source.id} (${source.file}) is reloaded.` : `${source.id} did not reload into this match (check the console log).`;
+  }
+  const host = new ScriptHost([source], pageHostOptions());
+  page = { names: source.file, host, server };
+  await host.attachTo(server);
+  return `${source.id} (${source.file}) is loaded.`;
 }

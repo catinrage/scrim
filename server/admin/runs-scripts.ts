@@ -56,6 +56,19 @@ const load: AdminRun = (c, [file]) => {
   );
 };
 
+const reload: AdminRun = (c, [file]) => {
+  if (!c.host.reloadScript) return c.fail("This server reloads no script.");
+  const name = String(file);
+  if (escapesFolder(name)) return c.fail(`script.reload ${name}: script path must stay inside the server's folder.`);
+  void c.host.reloadScript(name).then(
+    (said) => {
+      c.say(said);
+      c.changed(`script.reload ${name}: ${said}`);
+    },
+    (e: unknown) => c.fail(`script.reload ${name}: ${e instanceof Error ? e.message : String(e)}`),
+  );
+};
+
 const unload: AdminRun = (c, [id]) => {
   const host = c.host.scripts;
   if (!host?.remove(String(id))) return c.fail(`"${id}" is no script of this server (scripts lists them).`);
@@ -63,7 +76,7 @@ const unload: AdminRun = (c, [id]) => {
   c.say(`${id} is off the match, and out of the matches after.`);
 };
 
-export const SCRIPT_RUNS: Readonly<Record<string, AdminRun>> = { scripts, "script.load": load, "script.unload": unload };
+export const SCRIPT_RUNS: Readonly<Record<string, AdminRun>> = { scripts, "script.load": load, "script.reload": reload, "script.unload": unload };
 
 /**
  * A script's own command or rule called `name` (a script host's: src/script/host/book.ts), run with the words after

@@ -132,7 +132,8 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
 // its own, found where no built-in one is: server/admin/runs-scripts.ts)
 ADMIN_COMMANDS.add(
   cmd({ id: "scripts", group: "scripts", may: OPERATOR, args: [], help: "The scripts this server runs: whether each runs (or why it stopped), its failures, its commands and its rules." }),
-  cmd({ id: "script.load", group: "scripts", may: OPERATOR, args: [{ name: "file", type: "text" }], help: "Load a script (a .ts or .js file; a bare name is looked for in addons/ first) into the match that runs, and every match after.", aliases: ["script_load", "sm_load"] }),
+  cmd({ id: "script.load", group: "scripts", may: OPERATOR, args: [{ name: "file", type: "text" }], help: "Load a script (a .ts or .js file, or folder package; a bare name is looked for in addons/ first) into the match that runs, and every match after.", aliases: ["script_load", "sm_load"] }),
+  cmd({ id: "script.reload", group: "scripts", may: OPERATOR, args: [{ name: "script", type: "text" }], help: "Reload a script from disk (by id, file, or folder package name) live into the match that runs, and every match after.", aliases: ["script_reload", "sm_reload"] }),
   cmd({ id: "script.unload", group: "scripts", may: OPERATOR, args: [{ name: "script", type: "text" }], help: "Take a script off the match that runs, and out of the matches after.", aliases: ["script_unload", "sm_unload"] }),
 );
 

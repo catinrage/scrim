@@ -12,7 +12,7 @@
  * on the page's command line: desktop/window.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { BRIDGE_GLOBAL, cleanHostSetup, isAddonName, isLaneDatagram, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type DesktopBridge, type HostAnswer, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { BRIDGE_GLOBAL, cleanHostSetup, isAddonName, isLaneDatagram, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type AddonMeta, type DesktopBridge, type HostAnswer, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import { CHANNEL, ORIGIN_ARG } from "./channels";
 
 /** The origin of the game's own page, as the app says it on this page's command line (`ORIGIN_ARG`); "": not said. */
@@ -78,6 +78,7 @@ const bridge: DesktopBridge = {
   addons: {
     list: () => ipcRenderer.invoke(CHANNEL.addons) as Promise<readonly string[]>,
     read: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonRead, name) as Promise<string | null>) : Promise.resolve(null)),
+    meta: (name) => (isAddonName(name) ? (ipcRenderer.invoke(CHANNEL.addonMeta, name) as Promise<AddonMeta | null>) : Promise.resolve(null)),
     reveal: () => ipcRenderer.invoke(CHANNEL.addonReveal) as Promise<boolean>,
   },
 };

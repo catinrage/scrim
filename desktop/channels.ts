@@ -28,9 +28,10 @@ export const CHANNEL = {
   laneSend: "scrim:lane-send",
   laneClose: "scrim:lane-close",
   laneData: "scrim:lane-data",
-  /** The profile's addons/ folder (desktop/addons.ts; each an invoke): its scripts' names; one's code; open folder in file manager. */
+  /** The profile's addons/ folder (desktop/addons.ts; each an invoke): its scripts' names; one's code; one's metadata; open folder in file manager. */
   addons: "scrim:addons",
   addonRead: "scrim:addon-read",
+  addonMeta: "scrim:addon-meta",
   addonReveal: "scrim:addon-reveal",
 } as const;
 

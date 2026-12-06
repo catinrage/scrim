@@ -145,6 +145,55 @@ export class ScriptHost {
     return true;
   }
 
+  /**
+   * Reload `source` live in the match that runs (and every match after): prepares the fresh engine first so a broken
+   * edit leaves the previous script untouched, then detaches the old instance (if any) and attaches the new one by
+   * recorded `script` actions.
+   */
+  async reload(source: ScriptSource, existingId?: string): Promise<boolean> {
+    if (!SCRIPT_ID.test(source.id)) throw new Error(`"${source.id}" is no script's id (lower case letters, digits, . _ -)`);
+    const replaceId = existingId ?? source.id;
+    if (this.list.some((o) => o.id === source.id && o.id !== replaceId)) {
+      throw new Error(`two scripts are called "${source.id}"`);
+    }
+    const existingIndex = this.list.findIndex((o) => o.id === replaceId);
+    const index = existingIndex >= 0 ? existingIndex : this.list.length;
+    const sim = this.sim;
+    if (!sim) {
+      const next = this.list.filter((o) => o.id !== replaceId);
+      next.splice(Math.min(index, next.length), 0, source);
+      this.list = next;
+      this.stale();
+      return false;
+    }
+    let prepared: Prepared;
+    try {
+      prepared = await prepare(source, this.o, index, this.book);
+    } catch (e) {
+      this.say(source.id, "error", `could not be made ready: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
+    }
+    if (this.sim !== sim) {
+      prepared.hs.dispose();
+      return false;
+    }
+    const oldLive = this.live.find((p) => p.hs.id === replaceId || p.hs.id === source.id);
+    if (oldLive) {
+      this.flush();
+      sim.dispatch({ type: "script", op: "detach", id: oldLive.hs.id, note: "reloaded" });
+      oldLive.hs.off = "reloaded";
+      oldLive.hs.dispose();
+      this.live = this.live.filter((p) => p !== oldLive);
+    }
+    const next = this.list.filter((o) => o.id !== replaceId && o.id !== source.id);
+    next.splice(Math.min(index, next.length), 0, source);
+    this.list = next;
+    this.stale();
+    const ok = this.attachOne(sim, prepared, false);
+    this.server?.sync();
+    return ok;
+  }
+
   /** The runtime its scripts run in (a replay holds them to it). */
   get runtime(): string {
     return SCRIPT_RUNTIME;

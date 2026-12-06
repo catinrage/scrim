@@ -33,6 +33,7 @@ import { parseLine, type Word } from "./parse";
 import { splitCommands } from "./split";
 import { printVariable, setVariable, variableOffered } from "./variables";
 import { goesToServer, noServer } from "./server-lines";
+import { runLocalScriptReload } from "./commands/scripts";
 import { lookup } from "../../server/admin/defs";
 
 export interface CoreOptions {
@@ -130,7 +131,11 @@ export class ConsoleCore {
       if (command) return this.command(c, scope, command, rest);
       // (A rule answers to CS's own name too: mp_forcecamera is mp.spectate.)
       const variable = first.quoted ? undefined : (settingById(name) ?? aliasedSetting(name));
-      if (!variable) return c.fail(!first.quoted && lookup(name) ? noServer(name) : this.unknown(first.text, scope));
+      if (!variable) {
+        const srv = !first.quoted ? lookup(name) : null;
+        if (srv?.command?.id === "script.reload") return runLocalScriptReload(c, rest);
+        return c.fail(srv ? noServer(name) : this.unknown(first.text, scope));
+      }
       if (!variableOffered(variable, scope.standing)) return c.fail(variable.rule !== undefined ? `${variable.id} is not a rule of ${scope.standing.mode}.` : `${variable.id} is not part of ${scope.standing.mode}: it has no sandbox tools.`);
       if (rest.length === 0) printVariable(c, variable);
       else setVariable(c, variable, rest.map((w) => w.text).join(" "));

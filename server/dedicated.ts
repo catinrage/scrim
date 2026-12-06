@@ -748,4 +748,17 @@ export class Dedicated implements AdminHost {
     const loaded = await host.add(source);
     return loaded ? `${source.id} (${source.file}) is loaded.` : `${source.id} is hosted from the next match on: it did not load into this one (the log says why).`;
   }
+
+  /** `script.reload`: re-read and re-compile an addon script (by id, filename, or package folder) live in the running match. */
+  async reloadScript(name: string): Promise<string> {
+    const host = this.o.scripts;
+    if (!host || !this.o.readScript) return "This server reloads no script.";
+    const existing = host.sources.find((s) => s.id === name || s.file === name || s.file.split("/")[0] === name);
+    const target = existing && name === existing.id && existing.file !== name
+      ? (existing.file.includes("/") ? existing.file.split("/")[0]! : existing.file)
+      : name;
+    const source = this.o.readScript(target);
+    const reloaded = await host.reload(source, existing?.id);
+    return reloaded ? `${source.id} (${source.file}) is reloaded.` : `${source.id} will reload from the next match on: it did not load into this one (the log says why).`;
+  }
 }
