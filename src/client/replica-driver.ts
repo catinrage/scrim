@@ -89,6 +89,7 @@ import { Asks } from "./replica-asks";
 import { PREDICTED } from "./net/prediction-events";
 import { ServerConsole } from "./net/server-console";
 import { ChatInbox } from "./net/chat-inbox";
+import { VoteInbox } from "./net/vote-inbox";
 import { TapeFetches } from "./net/tape-fetch";
 import type { ListenServer, ReplicaOptions } from "./replica-options";
 
@@ -139,6 +140,8 @@ export class ReplicaDriver implements SimDriver {
    * driver's clock), and how long the server holds the seat (s). Null: the link is up.
    */
   reconnecting: { readonly since: number; readonly hold: number } | null = null;
+  /** Optional immediate-retry hook wired by `joinServer` when auto-reconnecting with a hold token. */
+  onReconnectNow: (() => void) | null = null;
   /** The player asked to watch (`enter`): told that it watches all the same, it watches by its own wish — not one who came late. */
   private askedToWatch = false;
   /** The team menu's asks (`change`), as the server answered them (`SimDriver.team`). */
@@ -154,6 +157,8 @@ export class ReplicaDriver implements SimDriver {
   readonly admin: ServerConsole;
   /** Chat with the server (`SimDriver.chat`: client/net/chat-inbox.ts): what the player says, the lines it may read. */
   readonly chat: ChatInbox;
+  /** End-of-match map & mode vote (`SimDriver.vote`: client/net/vote-inbox.ts). */
+  readonly vote: VoteInbox;
   /** The replay files the server sends this client, put together as they come (`SimDriver.fetches`: client/net/tape-fetch.ts). */
   readonly fetches = new TapeFetches();
   /** The tick of its last commands a server tick took (net/protocol.ts `StateMessage.ack`). */
@@ -231,6 +236,7 @@ export class ReplicaDriver implements SimDriver {
     };
     this.admin = new ServerConsole((message) => this.link.send(message));
     this.chat = new ChatInbox((message) => this.link.send(message));
+    this.vote = new VoteInbox((message) => this.link.send(message));
     link.receive((message, lane) => this.take(message, lane));
   }
 
@@ -265,6 +271,11 @@ export class ReplicaDriver implements SimDriver {
     return linkTrouble(this.quiet, r ? { ms: this.now() - r.since, holdS: r.hold } : null);
   }
 
+  /** Immediately attempt reconnect when auto-reconnecting with a hold token (`SimDriver.reconnectNow`). */
+  reconnectNow(): void {
+    if (!this.ended && this.reconnecting) this.onReconnectNow?.();
+  }
+
   /** It watches, by the server's word (`SimDriver.watcher`): with which side, and whether it came late and plays once its mode lets it in. */
   get watcher(): { readonly side: number; readonly waits: boolean } | null {
     return this.watch === undefined ? null : { side: this.watch, waits: !this.askedToWatch };
@@ -283,6 +294,7 @@ export class ReplicaDriver implements SimDriver {
     this.asks.clear();
     this.heardAt = this.now();
     this.reconnecting = null;
+    this.vote.clear();
   }
 
   get view(): SimView {
@@ -617,6 +629,8 @@ export class ReplicaDriver implements SimDriver {
     if (message.t === "console" || message.t === "say" || message.t === "server") return this.admin.take(message);
     // A line of chat (client/net/chat-inbox.ts).
     if (message.t === "chat") return this.chat.take(message);
+    // End-of-match map & mode vote (client/net/vote-inbox.ts).
+    if (message.t === "voteStart" || message.t === "voteState") return this.vote.take(message);
     // A piece of a replay file it asked for (client/net/tape-fetch.ts).
     if (message.t === "tape") return this.fetches.take(message);
     if (message.t === "sides") {

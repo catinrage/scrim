@@ -65,6 +65,9 @@ export interface HostSetup {
   readonly addon?: string;
   /** True when `addon` supplies its own custom `.scrimmap.json` map (server uses the package map instead of `--map`). */
   readonly customMap?: boolean;
+  // appended (Zero-VPS Networking: desktop UPnP IGD auto port-forwarding — desktop/upnp.ts)
+  /** Attempt automatic UPnP port forwarding on the router when hosting (default true in UI). */
+  readonly upnp?: boolean;
 }
 
 /** What a setup's values are held to. */
@@ -129,6 +132,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   if (!Array.isArray(scripts) || scripts.length > HOST_LIMITS.scripts || !scripts.every(isAddonName)) return null;
   if (r.addon !== undefined && !isAddonPackageName(r.addon)) return null;
   if (r.customMap !== undefined && typeof r.customMap !== "boolean") return null;
+  if (r.upnp !== undefined && typeof r.upnp !== "boolean") return null;
   return {
     mode: r.mode,
     map: r.map,
@@ -144,6 +148,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
     ...(scripts.length > 0 ? { scripts: [...new Set(scripts as string[])] } : {}),
     ...(r.addon !== undefined ? { addon: r.addon } : {}),
     ...(r.customMap === true ? { customMap: true } : {}),
+    ...(r.upnp !== undefined ? { upnp: r.upnp } : {}),
   };
 }
 
@@ -176,9 +181,24 @@ export type HostFailure =
   /** A game is being started already. */
   | "busy";
 
+/** Outcome of automatic UPnP port forwarding when hosting a desktop game (`desktop/upnp.ts`). */
+export type UpnpStatus = "mapped" | "unavailable" | "off";
+
+const UPNP_STATUSES: readonly UpnpStatus[] = ["mapped", "unavailable", "off"];
+const HOST_EXTERNAL_ADDR = /^[0-9a-fA-F:.]{2,45}$/;
+
 /** The app's answer to "host this": the game is up — its port, the addresses to give, the word that makes this page its operator — or why not, in words the player can read. */
 export type HostAnswer =
-  | { readonly ok: true; readonly port: number; readonly addresses: readonly string[]; readonly token: string }
+  | {
+      readonly ok: true;
+      readonly port: number;
+      readonly addresses: readonly string[];
+      readonly token: string;
+      /** Public IP reported by UPnP IGD when port forwarding succeeded. */
+      readonly externalAddress?: string;
+      /** UPnP auto port-forwarding status for this hosted run. */
+      readonly upnp?: UpnpStatus;
+    }
   | { readonly ok: false; readonly reason: HostFailure; readonly message: string };
 
 /** `raw` as an answer (what crossed from the app is plain data: held to its shape all the same); null: it is none. */
@@ -187,7 +207,24 @@ export function cleanHostAnswer(raw: unknown): HostAnswer | null {
   const r = raw as Record<string, unknown>;
   if (r.ok === true) {
     if (!whole(r.port, 1, 65535) || !Array.isArray(r.addresses) || typeof r.token !== "string" || r.token === "") return null;
-    return { ok: true, port: r.port, addresses: r.addresses.filter((a): a is string => typeof a === "string" && a !== "").slice(0, 16), token: r.token };
+    let externalAddress: string | undefined;
+    if (r.externalAddress !== undefined) {
+      if (typeof r.externalAddress !== "string" || !HOST_EXTERNAL_ADDR.test(r.externalAddress)) return null;
+      externalAddress = r.externalAddress;
+    }
+    let upnp: UpnpStatus | undefined;
+    if (r.upnp !== undefined) {
+      if (typeof r.upnp !== "string" || !(UPNP_STATUSES as readonly string[]).includes(r.upnp)) return null;
+      upnp = r.upnp as UpnpStatus;
+    }
+    return {
+      ok: true,
+      port: r.port,
+      addresses: r.addresses.filter((a): a is string => typeof a === "string" && a !== "").slice(0, 16),
+      token: r.token,
+      ...(externalAddress !== undefined ? { externalAddress } : {}),
+      ...(upnp !== undefined ? { upnp } : {}),
+    };
   }
   if (r.ok !== false || typeof r.reason !== "string" || typeof r.message !== "string") return null;
   const reason = (["setup", "missing", "port", "start", "busy"] as const).find((x) => x === r.reason);

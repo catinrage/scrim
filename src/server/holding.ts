@@ -22,12 +22,13 @@
  * where the host says so (`operators` false: a game hosted from the app goes with its host) — the match's operator.
  */
 import { sameWord } from "./door";
+import { DEFAULT_SEAT_HOLD_S, generateReconnectToken, RECONNECT_TOKEN_LENGTH } from "./seat-hold";
 import type { Seat } from "./seat";
 
 /** How a server holds seats. */
 export interface HoldOptions {
-  /** How long a seat is held for a client whose link dropped (s); read whenever it is asked (0 or less: none is). */
-  readonly seconds: number;
+  /** How long a seat is held for a client whose link dropped (s); read whenever it is asked (0 or less: none is; absent: `mp.seat_hold_s` / 90s). */
+  readonly seconds?: number;
   /** The most seats held at once (default: as many as there are). */
   readonly most?: number;
   /** The most seats held for clients of one address (default `PER_ADDRESS`); an address nobody named counts for itself alone. */
@@ -46,10 +47,8 @@ export interface HoldOptions {
 export const HOLD_S = 120;
 /** The most seats held for one address unless the server says otherwise. */
 export const PER_ADDRESS = 2;
-/** A word is this many draws of the host's dice, 32 bits each. */
-const DRAWS = 6;
 /** A word's length (hex digits). */
-export const TOKEN_LENGTH = DRAWS * 8;
+export const TOKEN_LENGTH = RECONNECT_TOKEN_LENGTH;
 
 export class Holding {
   /** Each seat's word, by the server's number for its client. */
@@ -59,11 +58,13 @@ export class Holding {
     private readonly o: HoldOptions,
     /** The host's dice: a number nobody outside can foresee, 0 .. 2³² − 1. */
     private readonly random: () => number,
+    /** Fallback hold seconds from match rules (`mp.seat_hold_s`) when `o.seconds` is omitted. */
+    private readonly fallbackSeconds: () => number = () => DEFAULT_SEAT_HOLD_S,
   ) {}
 
   /** How long a seat is held now (s). */
   get seconds(): number {
-    const s = this.o.seconds;
+    const s = this.o.seconds ?? this.fallbackSeconds();
     return Number.isFinite(s) ? Math.max(0, s) : 0;
   }
 
@@ -76,8 +77,7 @@ export class Holding {
   wordOf(id: number): string {
     const had = this.words.get(id);
     if (had !== undefined) return had;
-    let word = "";
-    for (let i = 0; i < DRAWS; i++) word += (this.random() >>> 0).toString(16).padStart(8, "0");
+    const word = generateReconnectToken(this.random);
     this.words.set(id, word);
     return word;
   }

@@ -12,12 +12,12 @@ export function linkNoticeSystem(): ClientSystem {
   let view: LinkNoticeView | null = null;
   return {
     name: "link-notice",
-    attach() {
+    attach(ctx) {
       const root = matchLayer();
-      if (root) view = new LinkNoticeView(root);
+      if (root) view = new LinkNoticeView(root, () => ctx.reconnectNow?.());
     },
     update(ctx) {
-      view?.render(ctx.backdrop ? null : (ctx.trouble?.() ?? null));
+      view?.render(ctx.backdrop ? null : (ctx.trouble?.() ?? null), ctx.reconnectNow !== undefined);
     },
     dispose() {
       view?.dispose();

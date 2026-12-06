@@ -64,6 +64,7 @@ import type { MapCache } from "./map-cache";
 import { serverMap, type MapFetch } from "./map-download";
 import type { PackCache } from "./pack-cache";
 import { serverPack, type PackFetch } from "./pack-download";
+import { forgetReconnectToken, rememberReconnectToken } from "./reconnect-tokens";
 
 /** What kind of thing went wrong (the failure screen's mark; a test's handle). */
 export type JoinFailureKind =
@@ -128,6 +129,9 @@ export interface JoinRequest {
   // appended (M9: a server's password — `sv.password`)
   /** The server's password, where it has one (never remembered). */
   readonly password?: string;
+  // appended (Zero-VPS Networking: dropped-player seat hold reconnect token)
+  /** Explicit reconnect token to reclaim a held seat on this server. */
+  readonly resume?: string;
 }
 
 /** A server's match, joined: what a game is opened on. */
@@ -330,11 +334,17 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   let current: JoinLink | null = null;
   /** The link dropped, and the client is coming back (see the header): since when (ms), and how long its seat is held (s). */
   let away: { readonly since: number; readonly hold: number } | null = null;
+  /** Cancels the currently scheduled reconnect backoff wait when the player clicks "Reconnect now". */
+  let retryOff: (() => void) | null = null;
   const first = serverLink(url, request.net, env, later);
   const tap = new Tap(first, () => {
     over = true;
+    retryOff?.();
+    retryOff = null;
     download?.abort();
     releaseItems();
+    // Explicit close/leave invalidates any remembered token for this address.
+    forgetReconnectToken(url);
     // (A try under way to come back is given up with the game.)
     if (current && current !== first) current.close();
   });
@@ -353,19 +363,41 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     if (over || away) return;
     current = null;
     // (One that still waits to be let in has no seat to come back to: the server holds none for it.)
-    if (driver.word === null || driver.hold <= 0 || driver.waiting || !dropped(why.code)) return fail(closedFailure(why, true));
+    if (driver.word === null || driver.hold <= 0 || driver.waiting || !dropped(why.code)) {
+      if (why.code === CLOSE.HostEnded || why.code === CLOSE.Kicked || why.code === CLOSE.Changing || why.code === CLOSE.Away) forgetReconnectToken(url);
+      return fail(closedFailure(why, true));
+    }
+    rememberReconnectToken(url, driver.word, driver.hold, now());
     away = { since: now(), hold: driver.hold };
     driver.reconnecting = { since: now(), hold: driver.hold };
     again(0);
   };
   /** Try once more in `ms` — or give up: the seat's time is over. */
   const again = (ms: number): void => {
-    later(() => {
+    retryOff?.();
+    retryOff = later(() => {
+      retryOff = null;
       if (over || !away || current) return;
-      if (now() - away.since >= away.hold * 1000) return fail(GAVE_UP);
+      if (now() - away.since >= away.hold * 1000) {
+        forgetReconnectToken(url);
+        return fail(GAVE_UP);
+      }
       // (The word of the seat, as the server last gave it: never shown, never logged.)
       open(serverLink(url, request.net, env, later), driver.word);
     }, ms);
+  };
+  driver.onReconnectNow = () => {
+    if (over || !away) return;
+    if (now() - away.since >= away.hold * 1000) {
+      forgetReconnectToken(url);
+      return fail(GAVE_UP);
+    }
+    if (current) {
+      const stale = current;
+      current = null;
+      stale.close({ code: CLOSE.Stale, reason: "Manual reconnect retry" });
+    }
+    again(0);
   };
 
   /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
@@ -391,6 +423,9 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     }
     joined = true;
     for (const held of buffered.splice(0)) tap.handler?.(held.message, held.lane);
+    if (message.resume !== undefined && (message.hold ?? 0) > 0) {
+      rememberReconnectToken(url, message.resume, message.hold!, now());
+    }
     hear.joined({ url, server: message.server ?? null, map, mode: driver.sim.state.mode.id, open: () => ({ sim: driver.sim, driver, you: driver.you }), ...(pack ? { pack } : {}) });
     listen();
   };
@@ -523,8 +558,19 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       current = null;
       if (word !== null) {
         const said = refused ?? refusedBy(why);
-        if (said) return fail(said.reason === "resume" ? { kind: "dropped", title: REFUSAL_TITLE.resume, message: said.message } : refusalFailure(said));
-        return again(env.retryMs ?? RETRY_MS);
+        if (said) {
+          if (said.reason === "resume") {
+            forgetReconnectToken(url);
+            // If this was an initial join using an expired/stale remembered token, fall back cleanly to a fresh join.
+            if (!joined && request.resume === undefined) {
+              open(serverLink(url, request.net, env, later), null);
+              return;
+            }
+          }
+          return fail(said.reason === "resume" ? { kind: "dropped", title: REFUSAL_TITLE.resume, message: said.message } : refusalFailure(said));
+        }
+        if (away) return again(env.retryMs ?? RETRY_MS);
+        return fail(end.connected === false ? unreachable(url) : closedFailure(why, false));
       }
       // Refused: the server's own words. Never answered: nobody is there. Else the link was lost.
       fail(refused ? refusalFailure(refused) : end.connected === false ? unreachable(url) : closedFailure(why, false));
@@ -549,6 +595,11 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       if (!joined) return greeted(end, message, lane);
       // Back, on another link: the driver takes the match whole again, into the replica its game shows.
       away = null;
+      retryOff?.();
+      retryOff = null;
+      if (message.resume !== undefined && (message.hold ?? 0) > 0) {
+        rememberReconnectToken(url, message.resume, message.hold!, now());
+      }
       tap.swap(end);
       driver.relink();
       tap.handler?.(message, lane);
@@ -585,14 +636,17 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
     }, LISTEN_EVERY_MS);
   };
 
-  open(first, null);
+  open(first, request.resume ?? null);
   return {
     url,
     cancel: () => {
       if (over && !joined) return;
       over = true;
+      retryOff?.();
+      retryOff = null;
       download?.abort();
       releaseItems();
+      forgetReconnectToken(url);
       // (A game that was opened on it closes its driver, and with it the link; an attempt given up has no game.)
       current?.close();
       if (current !== first) first.close();

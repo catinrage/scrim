@@ -1,75 +1,25 @@
 import { refuseConnection } from "./script-connections";
 import { control } from "../sim/hooks/control";
 /**
- * A match's server (docs/plan principle 1, D1, D2): it owns the authoritative
- * sim — built by the match recipe (sim/recipe.ts) — and is the only thing
- * that steps it. Plain TypeScript: no DOM, no clock of its own, nothing of the
- * client. Single player runs one inside the page, behind a loopback link
- * (client/listen.ts); a headless process runs the same class (server/main.ts).
+ * Authoritative match server (`docs/plan` principle 1, D1, D2): owns and steps the sim (`sim/recipe.ts`) with no DOM
+ * or clock of its own. Single player runs one over loopback (`client/listen.ts`); headless hosts use `server/main.ts`.
  *
- * - **Clients** join by a link's server end (`connect`: net/link.ts) and are
- *   sent the match whole (`hello`). Each sends its player's commands, every
- *   one stamped with the tick it is for, and actions (net/protocol.ts). One
- *   let in to **wait** (a server elsewhere: its client is still loading its
- *   map and its programs) is sent the match as anyone may know it and no
- *   soldier, and nothing more — but how the sides stand, as that changes
- *   (`ServerOptions.sides`: the team pick) — until it says it is ready: then
- *   its player is put in the match (`ServerOptions.seated`: on the side it
- *   asked for, or told why not — it waits on) and it is sent the match whole
- *   again, as that player may know it — or it watches (server/people.ts). A
- *   client that leaves is taken out between two ticks (`ServerOptions.left`).
- *   One whose link **drops** keeps its seat a while where the host says so
- *   (`ServerOptions.hold`: server/holding.ts): its body is its mode's
- *   meanwhile (sim/presence.ts), nothing is sent to it, and it has the seat
- *   again when it comes back with the word its hello gave it (`resume`) —
- *   else, its time up, it leaves as anyone does.
- * - **Ticks** are made at 64 Hz from the real time whoever hosts it feeds in
- *   (`advance`: sim/fixed-step.ts), and counted (`steps`: the clock both ends
- *   speak of). A tick takes, of every client, the commands stamped for it
- *   (server/command-buffer.ts: each tick's once, in order, however the
- *   messages came; none in time: the sim holds that soldier's last command a
- *   while — `rules.commandHold`), steps the sim, and sends.
- * - **After every tick**, and after anything else that changed the match (an
- *   action taken between two ticks), each client is sent the state it may
- *   have and the events since its last message, each with its stamp
- *   (`{tick, seq}`), in order. What a client may have is `stateFor(client)`:
- *   the one seam the per-client filter sits in (server/seat.ts `ShareFilter`;
- *   today everything). The state travels as a patch against what that client
- *   was last sent (net/delta.ts), or whole.
- * - **Actions** are taken as they arrive, between two ticks — where they take
- *   effect as the next tick starts, which is the same thing (sim/actions.ts) —
- *   from an operator alone: single player's one client runs its match (the
- *   sandbox panel, the debug harness), a guest does not — but for what is its
- *   own and harms nobody (the kit its soldier wears). The answer goes back
- *   with the state that shows it.
- * - **The clock** is the server's: slow motion and pause are requests it
- *   honours from an operator.
- * - **The team menu**: a client that has its seat may ask for its player to
- *   be elsewhere — to watch, or to play for a side (`team`: server/people.ts
- *   `change`, as the host says — server/team-change.ts).
- * - **Replays**: it records the match it steps (`record`: the tape, from its
- *   first tick — src/replay/recorder.ts), or plays one back (`playback`: the
- *   ticks take the replay's inputs, and clients only watch) — with a head
- *   that can be put anywhere (`seek`: sim/replay-seek.ts): the sim jumps, and
- *   every client is sent the world afresh, whole, with a `reset` to say so.
- *   A replay file a client asked for is sent to it a piece at a time
- *   (`files`: src/server/match-files.ts), between two ticks, within a share
- *   of the link.
- *
- * - **The server's console** (server/admin/): a client's line is handed to
- *   whoever hosts the console (`ServerOptions.console`), which judges it; its
- *   output goes back to that client (`print`), and what the server says to
- *   everyone goes to every client (`say`, `inform`). A client may be put out
- *   (`drop`: a kick).
- *
- * A message that arrives while a tick is made or a state is being sent waits
- * for that to end (a loopback's client answers inside the server's own send):
- * nothing nests, and every client hears every event in the order it happened.
+ * - **Clients** connect via `connect` (`net/link.ts`), receive `hello`, and send tick-stamped commands and actions.
+ *   Waiting clients see public match state + side counts (`ServerOptions.sides`) until `ready` seats them
+ *   (`ServerOptions.seated`, `server/people.ts`). Dropped clients keep their seat while held (`server/holding.ts`,
+ *   `server/seat-hold.ts`) and can `resume` with their reconnect token before expiry.
+ * - **Ticks** step at 64 Hz (`advance`: `sim/fixed-step.ts`), consuming buffered client commands (`command-buffer.ts`)
+ *   and sending delta/full state + stamped events through `stateFor(client)` (`ShareFilter`, `net/delta.ts`).
+ * - **Actions, clock & team menu**: operators may dispatch actions and clock changes; seated clients may request kit
+ *   or team changes (`server/acting.ts`, `server/team-change.ts`).
+ * - **Replays, files, console & votes**: records/plays back replays (`replay-seek.ts`), streams replay files
+ *   (`match-files.ts`), routes console/chat (`hearing.ts`, `chat.ts`), and relays end-of-match votes (`map-vote.ts`).
+ * - Messages arriving mid-tick/mid-send queue and drain after the current step so events stay ordered.
  */
 import { plainOf } from "../net/delta";
 import type { LinkEnd } from "../net/link";
 import { GOODBYE, type Closing } from "../net/link";
-import { PROTOCOL, type ClientMessage, type ClockRequest, type ConsoleLine, type ServerMessage, type WireEvent } from "../net/protocol";
+import { PROTOCOL, type ClientMessage, type ClockRequest, type ConsoleLine, type ServerMessage, type VoteStartMessage, type VoteStateMessage, type WireEvent } from "../net/protocol";
 import { dropped } from "../net/ws-link";
 import { REWIND_MOST, type Command } from "../sim/command";
 import { FixedStep } from "../sim/fixed-step";
@@ -88,6 +38,7 @@ import type { Judging } from "./policy";
 import { ANSWERS_MOST, isRecord } from "./checks";
 import { consoleLine, queue, watchAs } from "./hearing";
 import { consoleChat, relay } from "./chat";
+import { broadcastVote, sendVotePair, takeVoteCast } from "./map-vote";
 import type { ServerHooks } from "./hooks";
 import { stepsTaken } from "./command-buffer";
 import { Latency, usualKeys } from "./latency";
@@ -146,6 +97,7 @@ export class MatchServer {
   private readonly sides: ServerOptions["sides"];
   private readonly consoled: ServerOptions["console"];
   private readonly chatted: ServerOptions["chatted"];
+  private readonly voted: ServerOptions["voted"];
   private readonly cheats: ServerOptions["cheats"];
   /** Its operator is the debug harness of the page it is stepped in (`ServerOptions.harness`). */
   private readonly harness: boolean;
@@ -208,6 +160,7 @@ export class MatchServer {
     this.sides = options.sides;
     this.consoled = options.console;
     this.chatted = options.chatted;
+    this.voted = options.voted;
     this.cheats = options.cheats;
     this.harness = options.harness === true;
     this.out = new Sending(this.sim, options);
@@ -287,7 +240,7 @@ export class MatchServer {
     const old = this.people.claimed(word);
     if (!old) return null;
     // Its body is its player's again: the others hear it; the client itself is sent the match whole.
-    if (old.away && old.soldier >= 0) this.sim.dispatch({ type: "back", id: old.soldier });
+    this.people.bringBack(old);
     this.sync();
     const fresh = this.people.renew(old, end, from);
     // (What was on its way to the old link stops there: it asks again on this one.)
@@ -300,6 +253,11 @@ export class MatchServer {
   /** How many seats are held for clients whose links dropped. */
   get held(): number {
     return this.people.held;
+  }
+
+  /** Preserved score & Strike economy snapshots for currently held seats (server/seat-hold.ts). */
+  get seatHold() {
+    return this.people.seatHold;
   }
 
   /** How a client's commands have been arriving (server/command-buffer.ts: tests, a net graph on the server's side); undefined: no such client. */
@@ -643,7 +601,7 @@ export class MatchServer {
     else if (message.t === "chat" && this.playing === null) {
       const said = relay(seat, message, { seats: this.seats, state: this.sim.state, now: this.clockMs, send: (to, line) => to.end.send({ ...line, n: ++to.sent }), sim: this.sim, hooks: this.hooks });
       if (said) this.chatted?.(seat, said);
-    }
+    } else if (message.t === "voteCast" && this.playing === null) takeVoteCast(seat, message, this.clockMs, this.voted);
     return false;
   }
 
@@ -669,6 +627,11 @@ export class MatchServer {
     for (const seat of this.seats) if (!seat.waiting && !seat.away) seat.end.send({ ...line, n: ++seat.sent });
   }
 
+  sendVoteStart(message: Omit<VoteStartMessage, "n">): void { if (!this.closed) broadcastVote(this.seats, () => message); }
+  sendVoteState(forSeat: (seat: SeatView) => Omit<VoteStateMessage, "n">): void { if (!this.closed) broadcastVote(this.seats, forSeat); }
+  sendVoteTo(seat: SeatView, start: Omit<VoteStartMessage, "n">, state: Omit<VoteStateMessage, "n">): void {
+    if (!this.closed) sendVotePair(this.own(seat), start, state);
+  }
   /** What the server says of itself changed (its name, its cheats): every client is told it anew. */
   inform(): void {
     const server = this.info?.();

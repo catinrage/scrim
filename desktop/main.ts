@@ -33,6 +33,7 @@ import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
 import { GameHost } from "./host";
+import { createUpnpForwarder } from "./upnp";
 import { startChild, startGuiChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LaneRelay } from "./lane";
@@ -132,6 +133,7 @@ const gameHost = new GameHost({
   },
   log,
   ...(opts.hostBind ? { bind: opts.hostBind } : {}),
+  ...(!opts.bootReport && !opts.hostBind ? { upnp: createUpnpForwarder(log) } : {}),
 });
 let activeToolsLauncher: ToolsLauncher | null = null;
 // (The app going is the game going: its server is asked to end — and ends by itself when the app's end of its input closes.)

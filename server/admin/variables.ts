@@ -135,6 +135,15 @@ const OWN: Readonly<Record<string, Own>> = {
       settled(c, "sv.replays_public", onOff(on), on ? "anyone may fetch any replay" : "a player may fetch only those it played in");
     },
   },
+  "sv.map_vote": {
+    get: (h) => onOff(h.settings.mapVote),
+    set(c, text) {
+      const on = switchOf(text);
+      if (on === undefined) return c.fail(`sv.map_vote is on or off, not "${text}".`);
+      c.host.settings.mapVote = on;
+      settled(c, "sv.map_vote", onOff(on), on ? "an end-of-match map & mode vote opens when a match ends" : "matches continue without a map vote");
+    },
+  },
   "sv.admin_token": startup((h) => (h.config.adminToken === "" ? "none (nobody is the operator; no rcon)" : "set")),
   "sv.port": startup((h) => String(h.config.port)),
   "sv.udp": startup((h) => (h.config.udp === null ? "off" : h.config.udp === 0 ? `${h.config.port} (as sv.port)` : String(h.config.udp))),

@@ -72,10 +72,11 @@ import { BUILD, buildLabel } from "../src/core/build-info";
 import { dictionary } from "../src/net/wire/dictionary";
 import { mapById, mapSuits, MAPS } from "../src/maps";
 import type { Closing, LinkEnd } from "../src/net/link";
-import { PROTOCOL, type ClientMessage, type RefusedMessage, type ServerInfo, type ServerMessage } from "../src/net/protocol";
+import { PROTOCOL, type ClientMessage, type RefusedMessage, type ServerInfo, type ServerMessage, type VoteCastMessage } from "../src/net/protocol";
 import { CLOSE } from "../src/net/ws-link";
 import { knock, NOT_KEPT, type DoorEnd } from "../src/server/door";
 import { PER_ADDRESS } from "../src/server/holding";
+import { MAP_VOTE_SECONDS, MapVoteSession, pickVoteCandidates } from "../src/server/map-vote";
 import { MatchServer } from "../src/server/match-server";
 import type { SeatView } from "../src/server/seat";
 import { Seating } from "../src/server/seating";
@@ -142,6 +143,11 @@ export interface DedicatedOptions {
   // appended (Dota-style self-contained Custom Game addon package — server/packages.ts)
   /** Loaded addon package providing custom map, static data tuning, and client `.scrimpack` download. */
   readonly addonPackage?: LoadedServerPackage;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+  /** Default value for `sv.map_vote` when config does not specify one (true in server/main.ts; false in unit tests). */
+  readonly defaultMapVote?: boolean;
+  /** Override vote duration in seconds (default MAP_VOTE_SECONDS = 15). */
+  readonly mapVoteSeconds?: number;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -224,12 +230,20 @@ export class Dedicated implements AdminHost {
   /** The replays it keeps (its folder), and the tape of the match that runs (server/replays.ts, server/taping.ts). */
   readonly replays: ServerReplays;
   private taping!: Sitting;
+  /** Active end-of-match map & mode vote (server/map-vote.ts), when one is open. */
+  private mapVote: MapVoteSession | null = null;
+  /** True when the current match just emitted `mode: end` and a map vote should open after the tick's state is sent. */
+  private votePending = false;
+  /** Monotonic vote id across this server's life. */
+  private nextVoteId = 1;
 
   constructor(
     readonly config: ServerConfig,
     private readonly o: DedicatedOptions,
   ) {
-    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime: config.reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic };
+    const reconnectTime = config.matchRules.seatHoldS !== undefined ? Number(config.matchRules.seatHoldS) : config.reconnectTime;
+    const mapVote = config.mapVote ?? (o.defaultMapVote === true);
+    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic, mapVote };
     this.replays = new ServerReplays(config.replays !== "" && o.replayDisk ? o.replayDisk(config.replays) : null, { keep: () => this.settings.replaysKeep, log: (line) => this.o.log(line) });
     this.guard = new RconGuard(o.now ?? (() => this.elapsed));
     this.remote = new RemoteConsole(this.guard);
@@ -318,6 +332,7 @@ export class Dedicated implements AdminHost {
       console: (seat, request) => this.remote.push(match, seat, request),
       // (Chat, as CS's log has it: who, to whom, what — on one line whatever it held.)
       chatted: (seat, line) => this.o.log(`chat${line.team ? " (team)" : ""}: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}): ${oneLine(line.text, 200)}`),
+      voted: (seat, vote) => this.handleVoteCast(seat, vote),
       cheats: () => this.settings.cheats,
       // Recorded from its first tick (docs/plan D23): the recipe, its map by id (server/taping.ts makes the file).
       record: { ...recipe, map: this.map },
@@ -329,7 +344,13 @@ export class Dedicated implements AdminHost {
       // are the host's dice, else the system's: never the match's own — a test's match stays a test's.)
       hold: { get seconds() { return d.settings.reconnectTime; }, perAddress: PER_ADDRESS, operators: !this.config.hosted, dice: this.o.random ?? systemDice },
       dropped: (seat) => this.dropped(seat),
-      resumed: (_seat, was) => this.links.delete(was),
+      resumed: (seat, was) => {
+        this.links.delete(was);
+        if (this.mapVote?.active) {
+          const voters = this.eligibleVoterIds().size;
+          match.sendVoteTo(seat, this.mapVote.startMessage(), this.mapVote.stateMessageFor(seat.id, voters));
+        }
+      },
     });
     sitting = new Sitting(match, {
       replays: this.replays,
@@ -343,7 +364,12 @@ export class Dedicated implements AdminHost {
     if (this.packageData) applyPackageDataToSim(match.sim, this.packageData);
     // Its scripts, attached as it is made — before its first tick, where they are ready (server/main.ts sees to it).
     void this.o.scripts?.attachTo(match);
-    match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
+    match.sim.events.on("mode", (e) => {
+      this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`);
+      if (e.what === "end" && this.settings.mapVote && !this.mapVote && !this.closing) {
+        this.votePending = true;
+      }
+    });
     this.seating = seating;
     return match;
   }
@@ -400,6 +426,7 @@ export class Dedicated implements AdminHost {
     const said = why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
     const body = seat.soldier >= 0 ? `; ${this.awayRule()}` : "";
     this.o.log(`away: ${JSON.stringify(seat.name ?? "")} (client ${seat.id}) lost its link${said}; its seat is held for ${this.settings.reconnectTime} s${body}; ${this.present} here`);
+    this.voterLeft(seat.id);
     // (The last one there: the match waits.)
     this.settle();
   }
@@ -524,6 +551,7 @@ export class Dedicated implements AdminHost {
     // (A seat that was held: its time ran out, or the match started again — no word of the link's is news now.)
     const said = seat.away ? " (away: its seat is let go)" : why ? ` (${why.code}${why.reason ? `: ${oneLine(why.reason)}` : ""})` : "";
     this.o.log(`leave: ${JSON.stringify(seat.name ?? "")} (client ${seat.id})${seat.watcher ? ", who watched" : ""}${said}${back ? (stays ? `; ${back} has its body` : `; ${back} is back`) : ""}; ${seating.count} playing`);
+    this.voterLeft(seat.id);
     // (The last player: the match waits.)
     this.settle();
     // A hosted game goes with its host.
@@ -591,12 +619,13 @@ export class Dedicated implements AdminHost {
    */
   private settle(): void {
     const idle = this.paused;
-    const held = idle || this.clock.paused;
+    const voting = this.mapVote?.active === true;
+    const held = idle || this.clock.paused || voting;
     if (held === this.held || this.current.ended) return;
     this.held = held;
     this.current.pace(held ? 0 : 1);
     // (A server that starts empty says nothing: it has not begun.)
-    if (this.current.steps > 0 && !this.clock.paused) this.o.log(idle ? "nobody is playing: the match waits" : "the match goes on");
+    if (this.current.steps > 0 && !this.clock.paused && !voting) this.o.log(idle ? "nobody is playing: the match waits" : "the match goes on");
   }
 
   /**
@@ -613,12 +642,21 @@ export class Dedicated implements AdminHost {
       // (Its clock stands — pace 0: no tick is made —, and who came and went is tended all the same: a seat is held on
       // real time, never the longer for a match that waits; the replays on their way go on with it.)
       this.current.advance(realSeconds);
+      this.stepMapVote(realSeconds);
       this.settle();
       return 0;
     }
     const made = this.current.advance(realSeconds);
     // A match that ended has its replay written, once its turn is over (server/taping.ts).
     this.taping.settle();
+    if (this.votePending) {
+      this.votePending = false;
+      this.openMapVote();
+    }
+    if (this.mapVote?.active) {
+      this.stepMapVote(realSeconds);
+      return made;
+    }
     const sim = this.current.sim;
     // A pause asked for in a round of Strike begins as the next freeze does (CS2's mp_pause_match).
     if (strikeOf(sim.state)?.phase === "freeze") {
@@ -660,6 +698,9 @@ export class Dedicated implements AdminHost {
 
   ruleSet(id: string, value: RuleValue): void {
     this.rules[id] = value;
+    if (id === "seatHoldS" && typeof value === "number" && Number.isFinite(value)) {
+      this.settings.reconnectTime = Math.max(0, value);
+    }
   }
 
   say(text: string): void {
@@ -716,6 +757,8 @@ export class Dedicated implements AdminHost {
     this.seatCounts = seatsFor(mode, sameSides ? this.seatCounts : []);
     this.clock.changed(sides, this.config.hosted);
     this.stood = 0;
+    this.mapVote = null;
+    this.votePending = false;
     // (The sitting that ends is written as it stands.)
     this.taping.close();
     this.current = this.makeMatch((this.config.seed ?? this.o.seed ?? 0) + ++this.levels);
@@ -756,10 +799,100 @@ export class Dedicated implements AdminHost {
     return name ? `: ${name} won` : "";
   }
 
+  /** Currently active end-of-match map vote session, if any (for status/tests). */
+  get vote(): MapVoteSession | null {
+    return this.mapVote;
+  }
+
+  /** Connected, non-waiting, non-away human seat ids eligible to vote. */
+  private eligibleVoterIds(): Set<number> {
+    const ids = new Set<number>();
+    for (const seat of this.current.joined) {
+      if (!seat.waiting && !seat.away) ids.add(seat.id);
+    }
+    return ids;
+  }
+
+  /** Open an end-of-match map & mode vote when `sv.map_vote` is enabled and at least one human is connected. */
+  private openMapVote(): void {
+    if (!this.settings.mapVote || this.mapVote || this.closing || this.current.ended) return;
+    const eligible = this.eligibleVoterIds();
+    if (eligible.size === 0) return;
+    const candidates = pickVoteCandidates(this.map, this.mode, {
+      maps: MAPS,
+      suits: mapSuits,
+      random: this.o.random,
+      allowCustom: (this.o.scripts?.sources.length ?? 0) > 0 || this.packFile !== null,
+      currentMapDef: this.packageMap,
+    });
+    if (candidates.length < 2) return;
+    const vote = new MapVoteSession(this.nextVoteId++, candidates, this.o.mapVoteSeconds ?? MAP_VOTE_SECONDS);
+    this.mapVote = vote;
+    this.settle();
+    this.o.log(`vote: opened #${vote.id} (${vote.left} s): ${candidates.map((c, i) => `[${i + 1}] ${c.mapName} (${c.modeName})${c.replay ? " [replay]" : ""}`).join(", ")}`);
+    this.current.sendVoteStart(vote.startMessage());
+    this.broadcastVoteState(vote, eligible.size);
+  }
+
+  private broadcastVoteState(vote: MapVoteSession, voters: number): void {
+    this.current.sendVoteState((seat) => vote.stateMessageFor(seat.id, voters));
+  }
+
+  private handleVoteCast(seat: SeatView, msg: VoteCastMessage): void {
+    const vote = this.mapVote;
+    if (!vote || !vote.active) return;
+    const eligible = this.eligibleVoterIds();
+    if (!vote.cast(seat.id, msg.id, msg.choice, eligible)) return;
+    if (vote.allVoted(eligible)) {
+      this.finishMapVote(vote, eligible.size);
+    } else {
+      this.broadcastVoteState(vote, eligible.size);
+    }
+  }
+
+  private voterLeft(seatId: number): void {
+    const vote = this.mapVote;
+    if (!vote || !vote.active) return;
+    vote.removeVoter(seatId);
+    const eligible = this.eligibleVoterIds();
+    if (eligible.size > 0 && vote.allVoted(eligible)) {
+      this.finishMapVote(vote, eligible.size);
+    } else {
+      this.broadcastVoteState(vote, eligible.size);
+    }
+  }
+
+  private stepMapVote(realSeconds: number): void {
+    const vote = this.mapVote;
+    if (!vote || !vote.active) return;
+    const eligible = this.eligibleVoterIds();
+    const res = vote.step(realSeconds, eligible);
+    if (res.finished) {
+      this.finishMapVote(vote, eligible.size);
+    } else if (res.tickChanged) {
+      this.broadcastVoteState(vote, eligible.size);
+    }
+  }
+
+  private finishMapVote(vote: MapVoteSession, voters: number): void {
+    const winner = vote.finalize();
+    this.broadcastVoteState(vote, voters);
+    this.mapVote = null;
+    this.o.log(`vote: #${vote.id} won by ${winner.mapName} (${winner.modeName})${winner.replay ? " [replay]" : ""}`);
+    const err = this.changeLevel(winner.map, winner.mode);
+    if (err) {
+      this.o.log(`vote: changelevel failed (${err}); restarting current match`);
+      this.settle();
+      this.current.restart();
+    }
+  }
+
   /** The server is closing: nobody is let in from now on, and every client is told why as its link closes. */
   close(why: Closing): void {
     if (this.closing) return;
     this.closing = true;
+    this.mapVote = null;
+    this.votePending = false;
     this.o.log(`closing: ${why.reason || "the match has ended"}`);
     this.taping.close();
     this.current.close(why);

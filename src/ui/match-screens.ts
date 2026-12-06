@@ -26,7 +26,7 @@
 import { levelsOf, Previews } from "../audio/previews";
 import type { SettingsHost } from "../client/config/host";
 import { canQuit, desktopBridge, quitApp } from "../client/desktop-bridge";
-import { giveAddresses } from "../client/join/host";
+import { giveAddresses, publicAddress } from "../client/join/host";
 import type { ClientContext } from "../client/system";
 import type { InputSource } from "../core/input";
 import { modeById } from "../sim/teams/modes";
@@ -41,6 +41,7 @@ import { copyText } from "./pause/hosting";
 import { PauseView } from "./pause/view";
 import { QuitConfirm } from "./quit-ask";
 import { initialResults, reduceResults, resultOptions, sameOptions, type ResultChoice, type ResultOption, type ResultsAction, type ResultsState } from "./results";
+import { voteHotkeyIndex } from "./results/map-vote";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
 import { TeamMenu } from "./team-menu";
@@ -145,8 +146,20 @@ export class MatchScreens {
         host.setLayer(next);
       },
     });
-    this.addresses = hosted ? giveAddresses(hosted) : [];
-    this.pauseView = new PauseView(root, this.entries, { place: ctx.sim.map.data.def.name, game: modeById(ctx.sim.state.mode.id).name, live: this.live, ...(hosted ? { hosting: { addresses: this.addresses, port: hosted.port } } : {}) }, (a) => this.pauseAct(a));
+    const pubAddr = hosted && hosted.upnp === "mapped" ? publicAddress(hosted) : null;
+    const lanAddresses = hosted ? giveAddresses(hosted) : [];
+    this.addresses = pubAddr ? [pubAddr, ...lanAddresses] : lanAddresses;
+    this.pauseView = new PauseView(
+      root,
+      this.entries,
+      {
+        place: ctx.sim.map.data.def.name,
+        game: modeById(ctx.sim.state.mode.id).name,
+        live: this.live,
+        ...(hosted ? { hosting: { addresses: lanAddresses, port: hosted.port, ...(pubAddr ? { publicAddress: pubAddr } : {}), ...(hosted.upnp ? { upnp: hosted.upnp } : {}) } } : {}),
+      },
+      (a) => this.pauseAct(a),
+    );
     this.quitting = new QuitConfirm({
       quit: quitApp,
       sound: (sound) => this.sounds.play(sound),
@@ -166,7 +179,20 @@ export class MatchScreens {
       takes: (action, device) => !(host.layer() === "results" && action === "back" && device === "keys") && !(device === "keys" && this.settings?.typing === true),
     });
     // A screen's key — and every key while one is waited for to be bound, or typed on a line — is not the game's, however it reached the page.
-    this.offClaim = ctx.input.claimKeys?.((e) => (isKitLayer(host.layer()) && (this.settings?.capturing === true || this.settings?.typing === true)) || this.nav.claims(e)) ?? (() => {});
+    this.offClaim =
+      ctx.input.claimKeys?.((e) => {
+        if (host.layer() === "results") {
+          const vote = ctx.vote?.current;
+          if (vote && vote.winner === undefined) {
+            const idx = voteHotkeyIndex(e, vote.candidates.length);
+            if (idx >= 0) {
+              if (ctx.vote?.cast(idx)) this.sounds.play("confirm");
+              return true;
+            }
+          }
+        }
+        return (isKitLayer(host.layer()) && (this.settings?.capturing === true || this.settings?.typing === true)) || this.nav.claims(e);
+      }) ?? (() => {});
   }
 
   /** "Quit Scrim?" is asked over the pause menu (tests). */
@@ -225,8 +251,16 @@ export class MatchScreens {
     this.nav.update(input, realDt);
     this.settings?.update();
     this.team?.update();
-    // (A download under way says how far it is.)
-    if (this.host.layer() === "results") this.offer();
+    // (A download under way says how far it is; an active end-of-match map vote updates live on the Results banner.)
+    if (this.host.layer() === "results") {
+      this.offer();
+      const vote = this.ctx.vote;
+      this.o.mode.renderVote(vote?.current ?? null, (choice) => {
+        if (vote?.cast(choice)) this.sounds.play("confirm");
+      });
+    } else {
+      this.o.mode.renderVote(null);
+    }
     const to = this.holdFor(this.host.layer());
     this.held = this.o.still ? to : this.held + (to - this.held) * Math.min(1, realDt * HOLD.rate);
     if (Math.abs(to - this.held) < 0.004) this.held = to;

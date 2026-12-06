@@ -171,6 +171,7 @@ const dedicated = new Dedicated(config, {
   // Its scripts, and the way its console loads another (`script.load`).
   scripts,
   readScript: (name) => readScript(scriptPath(process.cwd(), name)),
+  defaultMapVote: true,
   ...(addonPackage ? { addonPackage } : {}),
 });
 const times = new TickTimes();

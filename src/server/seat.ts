@@ -41,6 +41,9 @@ export const CONSOLE_BURST = 8;
 /** Lines of chat a client may send, a second and at once (CS's flood guard: a few in a breath, then one a second or so). */
 export const CHAT_PER_SECOND = 1;
 export const CHAT_BURST = 4;
+/** Map-vote updates a client may send, a second and at once (anti-flood guard). */
+export const VOTE_PER_SECOND = 4;
+export const VOTE_BURST = 8;
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -187,6 +190,8 @@ export class Seat implements SeatView {
   linesDropped = false;
   /** What it may say in chat (server/chat.ts): its lines past it are dropped, and it is told so once. */
   readonly chat = new Budget(CHAT_PER_SECOND, CHAT_BURST);
+  /** Map-vote cast/change budget (server/map-vote.ts). */
+  readonly votes = new Budget(VOTE_PER_SECOND, VOTE_BURST);
   /** Lines of its chat were dropped, and it was told so (it is told again only after one has passed). */
   chatDropped = false;
   /** While it is away: how long its seat is held yet (s of the host's real time). */

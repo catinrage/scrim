@@ -62,6 +62,7 @@ import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
 import type { ChatInbox } from "./net/chat-inbox";
+import type { VoteInbox } from "./net/vote-inbox";
 import { clearMatchLayer } from "./match-layer";
 import { Particles } from "./particles";
 import { AdaptiveResolution } from "./perf";
@@ -400,6 +401,11 @@ export class Game implements ClientContext {
     return this.driver.chat ?? null;
   }
 
+  /** End-of-match map & mode vote inbox (`ClientContext.vote`); null: none. */
+  get vote(): VoteInbox | null {
+    return this.driver.vote ?? null;
+  }
+
   /** It watches by its server's word (`ClientContext.watcher`): with which side, and whether it plays once its mode lets it in; null: it plays. */
   get watcher(): { readonly side: number; readonly waits: boolean } | null {
     return this.driver.watcher ?? null;
@@ -408,6 +414,11 @@ export class Game implements ClientContext {
   /** How the match's link stands (`ClientContext.trouble`: client/net/link-trouble.ts); null: it is up. */
   trouble(): LinkTrouble | null {
     return this.driver.trouble?.() ?? null;
+  }
+
+  /** Trigger an immediate reconnect retry when auto-reconnecting with a hold token (`ClientContext.reconnectNow`). */
+  reconnectNow(): void {
+    this.driver.reconnectNow?.();
   }
 
   /** An action for the sim (ClientContext.dispatch; sim/actions.ts): everything the game, its systems and the UI change in it. */

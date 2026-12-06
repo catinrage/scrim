@@ -40,7 +40,7 @@ import { folds, WireFault } from "./bytes";
 import { FORMAT, type Dictionary } from "./dictionary";
 import { fieldsOf, type Packer, type Unpacker } from "./values";
 
-export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4, StateNext: 5, StateNumbered: 6, CommandsHeld: 7 } as const;
+export const FRAME = { Value: 0, Hello: 1, Plain: 2, State: 3, Commands: 4, StateNext: 5, StateNumbered: 6, CommandsHeld: 7, VoteStart: 8, VoteCast: 9, VoteState: 10 } as const;
 
 /**
  * What the states of one way of a link stand to (see the header: "a state"): the step and the number of the last one
@@ -419,4 +419,132 @@ export function unpackServerPack(u: Unpacker): WireServerPack {
   const clean = cleanServerPack({ id, title, version, hash, size });
   if (!clean) throw new WireFault("invalid server pack metadata");
   return clean;
+}
+
+// ---------------------------------------------------------------- map & mode vote
+
+const VOTE_START_KEYS = ["t", "n", "id", "seconds", "candidates"] as const;
+const VOTE_CAST_KEYS = ["t", "id", "choice"] as const;
+const VOTE_STATE_KEYS = ["t", "n", "id", "tallies", "left", "yours", "voters", "winner"] as const;
+const VOTE_CANDIDATE_KEYS = ["id", "map", "mapName", "mode", "modeName", "replay"] as const;
+const VOTE_CANDIDATES_MOST = 4;
+
+/** Compact positional encoder for `VoteStartMessage`; false if keys/types don't match canonical shape. */
+export function packVoteStart(p: Packer, m: Rec): boolean {
+  const f = fit(m, VOTE_START_KEYS);
+  if (!f || f.extras || f.mask !== 0x1f || m.t !== "voteStart") return false;
+  if (!count(m.n) || !count(m.id) || !count(m.seconds) || !Array.isArray(m.candidates)) return false;
+  const list = m.candidates;
+  if (list.length === 0 || list.length > VOTE_CANDIDATES_MOST) return false;
+  for (const item of list) {
+    if (!plain(item)) return false;
+    const cf = fit(item, VOTE_CANDIDATE_KEYS);
+    if (!cf || cf.extras || (cf.mask & 0x1f) !== 0x1f) return false;
+    if (!count(item.id) || typeof item.map !== "string" || typeof item.mapName !== "string" || typeof item.mode !== "string" || typeof item.modeName !== "string") return false;
+    if ((cf.mask & 0x20) !== 0 && item.replay !== true) return false;
+  }
+  const w = p.w;
+  w.u8(FRAME.VoteStart);
+  w.varuint(m.n);
+  w.varuint(m.id);
+  w.varuint(m.seconds);
+  w.u8(list.length);
+  for (const item of list as readonly Rec[]) {
+    w.u8(item.replay === true ? 1 : 0);
+    w.varuint(item.id as number);
+    p.value(item.map, 1);
+    p.value(item.mapName, 1);
+    p.value(item.mode, 1);
+    p.value(item.modeName, 1);
+  }
+  return true;
+}
+
+/** Compact positional decoder for `VoteStartMessage`. */
+export function unpackVoteStart(u: Unpacker): Rec {
+  const r = u.r;
+  const n = r.varuint();
+  const id = r.varuint();
+  const seconds = r.varuint();
+  const len = r.u8();
+  if (len === 0 || len > VOTE_CANDIDATES_MOST) throw new WireFault("invalid vote candidate count");
+  const candidates: Rec[] = new Array(len);
+  for (let i = 0; i < len; i++) {
+    const flags = r.u8();
+    if (flags > 1) throw new WireFault("invalid vote candidate flags");
+    const cid = r.varuint();
+    const map = u.value(1);
+    const mapName = u.value(1);
+    const mode = u.value(1);
+    const modeName = u.value(1);
+    if (typeof map !== "string" || typeof mapName !== "string" || typeof mode !== "string" || typeof modeName !== "string") {
+      throw new WireFault("invalid vote candidate fields");
+    }
+    candidates[i] = flags === 1 ? { id: cid, map, mapName, mode, modeName, replay: true } : { id: cid, map, mapName, mode, modeName };
+  }
+  return { t: "voteStart", n, id, seconds, candidates };
+}
+
+/** Compact positional encoder for `VoteCastMessage`. */
+export function packVoteCast(p: Packer, m: Rec): boolean {
+  const f = fit(m, VOTE_CAST_KEYS);
+  if (!f || f.extras || f.mask !== 0x07 || m.t !== "voteCast") return false;
+  if (!count(m.id) || !count(m.choice) || m.choice >= VOTE_CANDIDATES_MOST) return false;
+  const w = p.w;
+  w.u8(FRAME.VoteCast);
+  w.varuint(m.id);
+  w.u8(m.choice);
+  return true;
+}
+
+/** Compact positional decoder for `VoteCastMessage`. */
+export function unpackVoteCast(u: Unpacker): Rec {
+  const r = u.r;
+  const id = r.varuint();
+  const choice = r.u8();
+  if (choice >= VOTE_CANDIDATES_MOST) throw new WireFault("invalid vote choice");
+  return { t: "voteCast", id, choice };
+}
+
+/** Compact positional encoder for `VoteStateMessage`. */
+export function packVoteState(p: Packer, m: Rec): boolean {
+  const f = fit(m, VOTE_STATE_KEYS);
+  if (!f || f.extras || (f.mask & 0x7f) !== 0x7f || m.t !== "voteState") return false;
+  if (!count(m.n) || !count(m.id) || !Array.isArray(m.tallies) || !count(m.left) || !whole(m.yours) || !count(m.voters)) return false;
+  const hasWinner = (f.mask & 0x80) !== 0;
+  if (hasWinner && !count(m.winner)) return false;
+  const tallies = m.tallies;
+  if (tallies.length === 0 || tallies.length > VOTE_CANDIDATES_MOST || !tallies.every((v) => count(v))) return false;
+  const w = p.w;
+  w.u8(FRAME.VoteState | ((hasWinner ? 1 : 0) << 4));
+  w.varuint(m.n);
+  w.varuint(m.id);
+  w.u8(tallies.length);
+  for (const v of tallies as readonly number[]) w.varuint(v);
+  w.varuint(m.left);
+  w.fold(m.yours);
+  w.varuint(m.voters);
+  if (hasWinner) w.varuint(m.winner as number);
+  return true;
+}
+
+/** Compact positional decoder for `VoteStateMessage`. */
+export function unpackVoteState(u: Unpacker, flags: number): Rec {
+  if (flags > 1) throw new WireFault("invalid vote state flags");
+  const r = u.r;
+  const n = r.varuint();
+  const id = r.varuint();
+  const len = r.u8();
+  if (len === 0 || len > VOTE_CANDIDATES_MOST) throw new WireFault("invalid vote tallies length");
+  const tallies: number[] = new Array(len);
+  for (let i = 0; i < len; i++) tallies[i] = r.varuint();
+  const left = r.varuint();
+  const yours = r.fold();
+  const voters = r.varuint();
+  if (flags === 1) {
+    const winner = r.varuint();
+    if (winner >= len) throw new WireFault("invalid vote winner index");
+    return { t: "voteState", n, id, tallies, left, yours, voters, winner };
+  }
+  return { t: "voteState", n, id, tallies, left, yours, voters };
 }

@@ -542,3 +542,174 @@
   opacity: 0;
   transition: opacity 0.6s ease-out;
 }
+
+/* End-of-match map & mode vote panel (ui/results/map-vote.ts). */
+.map-vote {
+  margin: 1.5em auto 0;
+  width: min(32em, 90vw);
+  pointer-events: auto;
+  text-align: left;
+  text-shadow: var(--k-legible);
+}
+
+.map-vote[hidden] {
+  display: none;
+}
+
+.map-vote-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  margin-bottom: 0.65em;
+  padding-bottom: 0.4em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.map-vote-title {
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+.map-vote-meta {
+  font-family: var(--k-text);
+  font-size: 0.76em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.map-vote-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55em;
+}
+
+.map-vote-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.65em 0.85em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(var(--k-ink-rgb), 0.72);
+  color: var(--k-bone);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--k-fast) ease,
+    color var(--k-fast) ease,
+    opacity var(--k-fast) ease;
+}
+
+.map-vote-card:hover:not(:disabled),
+.map-vote-card.is-mine {
+  border-color: var(--k-gold);
+}
+
+.map-vote-card.is-winner {
+  border-color: var(--k-gold);
+  box-shadow: 0 0 0.8em rgba(252, 193, 55, 0.28);
+}
+
+.map-vote-card.is-muted {
+  opacity: 0.45;
+}
+
+.map-vote-card:disabled {
+  cursor: default;
+}
+
+.map-vote-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(252, 193, 55, 0.16);
+  pointer-events: none;
+  transition: width 180ms ease-out;
+}
+
+.map-vote-key {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border: var(--k-hair) solid rgba(252, 193, 55, 0.45);
+  font-family: var(--k-display);
+  font-size: 0.86em;
+  font-weight: 700;
+  color: var(--k-gold);
+}
+
+.map-vote-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-width: 0;
+  flex: 1;
+}
+
+.map-vote-map {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: var(--k-display);
+  font-stretch: 75%;
+  font-size: 1.05em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--k-bone);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-vote-tag {
+  flex: none;
+  padding: 0.1em 0.4em;
+  border: var(--k-hair) solid rgba(252, 193, 55, 0.45);
+  font-family: var(--k-text);
+  font-size: 0.6em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--k-gold);
+}
+
+.map-vote-mode {
+  font-family: var(--k-text);
+  font-size: 0.72em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--k-bone-dim);
+}
+
+.map-vote-count {
+  position: relative;
+  flex: none;
+  font-family: var(--k-display);
+  font-size: 1.25em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold);
+}
+
+.map-vote-hint {
+  margin: 0.55em 0 0;
+  font-family: var(--k-text);
+  font-size: 0.7em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--k-bone-dim);
+}

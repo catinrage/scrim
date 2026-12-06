@@ -32,6 +32,7 @@ import type { Sim } from "../sim/sim";
 import { Holding } from "./holding";
 import type { Latency } from "./latency";
 import { Seat, watcherId } from "./seat";
+import { SeatHoldLedger, resolveSeatHoldSeconds } from "./seat-hold";
 import type { Seated, ServerOptions } from "./server-options";
 import { askTeamChange, createServerHooks, type ServerHooks } from "./hooks";
 import { balanceMove } from "./team-balance";
@@ -58,6 +59,8 @@ export class People {
   readonly seats = new Set<Seat>();
   /** The seats that outlive their links: their words and their bounds (null: a link that closes is gone at once). */
   readonly holding: Holding | null;
+  /** Preserved score rows & Strike economy/inventory snapshots for currently held seats (server/seat-hold.ts). */
+  readonly seatHold = new SeatHoldLedger();
   /** Real time since those who watch until they may play were last asked for (s). */
   private asked = 0;
   /** The server's own hook points (server/hooks.ts): a chat line, a command, a team change. */
@@ -73,7 +76,7 @@ export class People {
     if (o.hold) {
       // (A word a client could work out is no word: there is no holding without dice.)
       if (!dice) throw new Error("MatchServer: a seat is held by a word nobody can guess — hand in dice (`random`, or `hold.dice`) with `hold`");
-      this.holding = new Holding(o.hold, dice);
+      this.holding = new Holding(o.hold, dice, () => resolveSeatHoldSeconds(this.sim.state.rules));
     } else this.holding = null;
   }
 
@@ -102,6 +105,18 @@ export class People {
     return fresh;
   }
 
+  /** Put an away seat's soldier back under human control and restore any benched/wiped score & Strike state. */
+  bringBack(seat: Seat): void {
+    const benched = seat.away && seat.soldier >= 0 && (this.sim.state.bench?.some((s) => s.id === seat.soldier) ?? false);
+    if (seat.away && seat.soldier >= 0) {
+      this.sim.dispatch({ type: "back", id: seat.soldier });
+      const soldier = this.sim.soldier(seat.soldier);
+      if (soldier) this.seatHold.restore(seat.id, soldier, benched);
+    } else {
+      this.seatHold.drop(seat.id);
+    }
+  }
+
   /** How many seats are held for clients whose links dropped. */
   get held(): number {
     let n = 0;
@@ -118,6 +133,10 @@ export class People {
     if (!lost || !this.holding?.room(this.seats, seat)) return this.release(seat);
     seat.away = true;
     seat.held = this.holding.seconds;
+    if (seat.soldier >= 0) {
+      const soldier = this.sim.soldier(seat.soldier);
+      if (soldier) this.seatHold.capture(seat.id, soldier);
+    }
     this.o.dropped?.(seat, this.sim);
     if (seat.soldier >= 0) this.sim.dispatch({ type: "away", id: seat.soldier });
     return this.dirty();
@@ -127,6 +146,7 @@ export class People {
   release(seat: Seat): boolean {
     if (!this.seats.delete(seat)) return false;
     this.holding?.drop(seat.id);
+    this.seatHold.drop(seat.id);
     if (seat.watcher) this.sim.dispatch({ type: "unwatch", id: watcherId(seat.id) });
     this.o.left?.(seat, this.sim);
     return this.dirty();

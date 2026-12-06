@@ -28,6 +28,9 @@ export interface ServerSettings {
   replaysKeep: number;
   /** A guest may fetch any of them (`sv.replays_public`), not only those it played in. */
   replaysPublic: boolean;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
+  /** Open a 15-second map & mode vote when a match ends (`sv.map_vote`). */
+  mapVote: boolean;
 }
 
 /** Who runs a line: what the log calls it, whether it runs the server, and — a client's — its seat. */

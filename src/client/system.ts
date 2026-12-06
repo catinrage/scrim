@@ -45,6 +45,7 @@ import type { LinkTrouble } from "./net/link-trouble";
 import type { NetStats } from "./net/timeline";
 import type { ServerConsole } from "./net/server-console";
 import type { ChatInbox } from "./net/chat-inbox";
+import type { VoteInbox } from "./net/vote-inbox";
 import type { DebugFacts } from "./debug-channel";
 import type { SpectatePort } from "./spectate";
 import type { DeadWatch } from "./dead-watch";
@@ -230,6 +231,8 @@ export interface ClientContext {
   readonly watcher?: { readonly side: number; readonly waits: boolean } | null;
   /** How the match's link stands (client/net/link-trouble.ts: quiet, or lost and being come back on); null or absent: it is up. */
   trouble?(): LinkTrouble | null;
+  /** Immediately attempt reconnect while a hold token is active on an unexpected drop. */
+  reconnectNow?(): void;
   // appended (the team menu: CS's jointeam and spectate — client/team-port.ts, server/team-change.ts)
   /**
    * Where the player asks to be in the match — watching, or playing for a side — and its server's word on it (the
@@ -240,6 +243,9 @@ export interface ClientContext {
   // appended (chat: client/net/chat-inbox.ts, ui/chat/)
   /** Chat with the match's server: what the player says (Y, U), the lines it may read. Null or absent: nobody to talk to (a replay, a sim stepped in the page). */
   readonly chat?: ChatInbox | null;
+  // appended (Zero-VPS Networking: end-of-match map & mode vote — client/net/vote-inbox.ts)
+  /** End-of-match map & mode vote inbox. Null or absent in single player or replays. */
+  readonly vote?: VoteInbox | null;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

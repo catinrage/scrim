@@ -33,6 +33,7 @@
 import { serverUrl, shownAddress } from "../../net/address";
 import { hostFailure, NO_HOST, ownAddress, type Hosted, type HostRequest } from "../join/host";
 import type { JoinFailure, JoinRequest, JoinedMatch, Joining } from "../join/join";
+import { getReconnectToken } from "../join/reconnect-tokens";
 import type { SessionEvent } from "./machine";
 import { SidePick, type PickedGame, type PickView } from "./pick";
 import type { JoinPort, JoinView } from "./ports";
@@ -156,7 +157,12 @@ export class Joiner {
         this.failure = hostFailure(answer);
         return void this.host.send({ type: "lost" });
       }
-      attempt.hosted = { port: answer.port, addresses: answer.addresses };
+      attempt.hosted = {
+        port: answer.port,
+        addresses: answer.addresses,
+        ...(answer.externalAddress !== undefined ? { externalAddress: answer.externalAddress } : {}),
+        ...(answer.upnp !== undefined ? { upnp: answer.upnp } : {}),
+      };
       // Its host: the word the app made for this run is the page's to say, and nobody's to see.
       attempt.request = { address: ownAddress(answer.port), ...(hosting.name ? { name: hosting.name } : {}), token: answer.token, own: true };
       this.ask(attempt, port);
@@ -209,13 +215,16 @@ export class Joiner {
     const attempt = this.attempt;
     const request = attempt?.request ?? { address: "" };
     const plan = attempt?.spec.plan ?? { join: request };
+    const heldToken = request.address && !attempt?.hosting ? getReconnectToken(request.address) : null;
+    const retryPlan: MatchPlan = heldToken && plan.join ? { ...plan, join: { ...plan.join, resume: heldToken.token } } : plan;
     this.port?.show({
       kind: "failed",
       address: addressOf(request),
       failure: this.failure ?? NO_JOIN,
-      retry: () => retry(plan),
+      retry: () => retry(retryPlan),
       leave,
       ...(attempt?.hosting ? { hosting: true } : {}),
+      ...(heldToken ? { canReconnect: true } : {}),
     });
   }
 

@@ -28,6 +28,8 @@ export interface HostDraft {
   readonly setup: MatchSetup;
   /** The most players at once. */
   readonly players: number;
+  /** Automatic UPnP port forwarding on the router (default true). */
+  readonly upnp?: boolean;
   /** The port, as typed. */
   readonly port: string;
   /** What was wrong with it when Host was last pressed ("": nothing). */
@@ -48,11 +50,11 @@ export const hostChoices = (c: SetupChoices): SetupChoices => ({ ...c, maxBots: 
 
 /** A game's draft as the page would host it by itself. */
 export function defaultHost(game: GameEntry, base: SetupBaseline = baselineOf()): HostDraft {
-  return { setup: { ...defaultSetup(game, base), bots: hostSeats(game) }, players: game.maxPlayers ?? HOST_PLAYERS, port: String(HOST_PORT), error: "" };
+  return { setup: { ...defaultSetup(game, base), bots: hostSeats(game) }, players: game.maxPlayers ?? HOST_PLAYERS, upnp: true, port: String(HOST_PORT), error: "" };
 }
 
-/** A row of the host's setup: one of Play's, or the most players. */
-export type HostField = SetupField | "players";
+/** A row of the host's setup: one of Play's, the most players, or UPnP port forwarding. */
+export type HostField = SetupField | "players" | "upnp";
 
 export interface HostRow {
   readonly field: HostField;
@@ -90,6 +92,7 @@ export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoice
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
     { field: "players", label: "Players", note: "at most", value: String(draft.players), less: draft.players > 1, more: draft.players < HOST_LIMITS.players },
+    { field: "upnp", label: "Auto port-forward (UPnP)", note: "", value: draft.upnp !== false ? "On" : "Off", less: true, more: true },
     ...(game.script ? [] : scriptsRows(setup, c)),
     ...ruleRows(setup, game, true),
   ];
@@ -100,6 +103,9 @@ export function adjustHost(draft: HostDraft, field: HostField, dir: 1 | -1, c: S
   if (field === "players") {
     const players = Math.min(HOST_LIMITS.players, Math.max(1, draft.players + dir));
     return players === draft.players ? draft : { ...draft, players, error: "" };
+  }
+  if (field === "upnp") {
+    return { ...draft, upnp: !(draft.upnp !== false), error: "" };
   }
   const setup = adjustSetup(draft.setup, field, dir, hostChoices(c), game);
   return setup === draft.setup ? draft : { ...draft, setup, error: "" };
@@ -152,6 +158,7 @@ export function hostSetup(draft: HostDraft, player: string, game?: Pick<GameEntr
       ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts].slice(0, HOST_LIMITS.scripts) } : {}),
       ...(addon ? { addon } : {}),
       ...(addon && game?.hasCustomMap ? { customMap: true } : {}),
+      upnp: draft.upnp !== false,
     },
   };
 }
