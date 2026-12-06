@@ -18,7 +18,7 @@ import { encodeMap, MapBuilder } from "../builder";
 import { NIGHT_MODES } from "../modes";
 import { doorways, hut, office, warehouse } from "./buildings";
 import { bank, booth, eastCover, eastLamps, eastObjectives, eastSurfaces, eastSwitches, garage } from "./east";
-import { doors, lamps, objectives, switches } from "./fixtures";
+import { doors, lamps, objectives, security, switches } from "./fixtures";
 import { DEPOT_SIZE } from "./layout";
 import { guards } from "./routes";
 import { cover, perimeter, plants, surfaces, surroundings } from "./yard";
@@ -58,6 +58,7 @@ export function buildDepot(): MapDef {
   eastSwitches(b);
   objectives(b);
   eastObjectives(b);
+  security(b);
   guards(b);
   for (const [x, y] of THIEVES) b.spawn(0, x, y, 0);
   for (const [x, y] of SPARE_GUARDS) b.spawn(1, x, y, Math.PI / 2);

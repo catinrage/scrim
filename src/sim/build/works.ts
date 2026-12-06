@@ -39,6 +39,11 @@ import { POWER } from "./work-power";
 import { CAMERA } from "./work-camera";
 import { LISTENER } from "./work-listener";
 import { DECOY_WORK } from "./work-decoy";
+import { SMOKESTACK } from "./work-smokestack";
+import { RESPAWN_WORK } from "./work-respawn";
+import { WARD } from "./work-ward";
+import { MIRROR } from "./work-mirror";
+import { OBELISK } from "./work-obelisk";
 import type { Known, KnownSoldier } from "../known";
 
 /** What a wrench would fit to a work next: what the HUD calls it, and how long the work takes (s). */
@@ -116,6 +121,11 @@ function works(): { readonly [K in WorkKind]: BehaviourFor<K> } {
     camera: CAMERA as unknown as BehaviourFor<"camera">,
     listener: LISTENER as unknown as BehaviourFor<"listener">,
     decoy: DECOY_WORK as unknown as BehaviourFor<"decoy">,
+    smokestack: SMOKESTACK as unknown as BehaviourFor<"smokestack">,
+    respawn: RESPAWN_WORK as unknown as BehaviourFor<"respawn">,
+    ward: WARD as unknown as BehaviourFor<"ward">,
+    mirror: MIRROR as unknown as BehaviourFor<"mirror">,
+    obelisk: OBELISK as unknown as BehaviourFor<"obelisk">,
   };
   return registry;
 }

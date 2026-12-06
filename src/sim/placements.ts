@@ -27,6 +27,7 @@ import { placeVehicle, vehicleFor } from "./vehicles/vehicle";
 import { placeSwitch } from "./lamps/switch";
 import { placeDoor } from "./doors/door";
 import { placeSafe } from "./heist/safe";
+import { placeWindow } from "./heist/security";
 
 /** What makes a placement's entities. */
 export type Spawner = (ctx: SimContext, p: EntityPlacement) => void;
@@ -82,6 +83,8 @@ export const SPAWNERS: Readonly<Partial<Record<PlacementKind, Spawner>>> = {
   safe: (ctx, p) => void placeSafe(ctx, p),
   // appended (the quad, sim/content/vehicles.ts)
   quad: spawnVehicle,
+  // appended (Heist security pass, M14: breakable glass windows)
+  window: (ctx, p) => void placeWindow(ctx, p),
 };
 
 /** Every placement of the map that has a spawner, in the map's order. */

@@ -170,6 +170,18 @@ export const PLACEMENT_KINDS = {
    * order are its route. Nothing stands there.
    */
   lane: disc("fixture", 0),
+  // appended (Heist security pass, M14: sweeping cameras and breakable glass windows)
+  /**
+   * A wall-mounted sweeping security camera (Heist: sim/heist/security.ts): pans deterministically (`smath`), detects
+   * thieves through the shared visibility & light rules, raises suspicion and alarm if a thief lingers, and powers down
+   * when the fuse box is pulled.
+   */
+  "security-camera": disc("fixture", 0),
+  /**
+   * A breakable glass window sitting on a window sill tile (Heist: sim/heist/security.ts): pressing E or striking it
+   * shatters the pane into passable floor strewn with glass rubble and emits a loud sound ring drawing nearby guards.
+   */
+  window: disc("fixture", 0),
 } as const satisfies Readonly<Record<string, PlacementKindDef>>;
 
 export type PlacementKind = keyof typeof PLACEMENT_KINDS;

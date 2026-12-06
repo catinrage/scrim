@@ -26,6 +26,7 @@ import { spawnGroupOf } from "./teams/teams";
 import { TICK_DT, type TeamId } from "./types";
 import { restartHistory } from "./history";
 import { applySpawn, askRespawn } from "./hooks/life";
+import { beaconSpawnFor } from "./build/work-respawn";
 
 /** Seconds a soldier stays down before Space can bring them back. */
 export const MIN_DEAD_TIME = 0.5;
@@ -149,7 +150,7 @@ export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
 
 /** Back where its mode puts it (dead or not: a new match brings everyone back), healed and re-armed with the mode's loadout. */
 export function respawn(ctx: SimContext, s: Soldier): void {
-  const spot = spawnFor(ctx, s, false);
+  const spot = (!s.alive && respawnDelayOf(ctx, s) !== null ? beaconSpawnFor(ctx, s) : null) ?? spawnFor(ctx, s, false);
   if (!spot) return;
   // The spawn's hooks (sim/hooks/life.ts): one of the dead may be kept down, any spawn put elsewhere, armed otherwise.
   const kit = ctx.hooks.spawn.size > 0 ? loadoutFor(ctx, s) : null;

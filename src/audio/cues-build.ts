@@ -54,6 +54,12 @@ const INTEL_SAID: Readonly<Record<string, { readonly variant: string; readonly z
   "gen-on": { variant: "gen-on", z: 0.7 },
   spot: { variant: "camera-spot", z: 2.4 },
   hear: { variant: "listener-ping", z: 1.4 },
+  // appended (batch 4 remainder & batch 5: support & arcane)
+  "stack-puff": { variant: "stack-puff", z: 1.9 },
+  "beacon-spawn": { variant: "beacon-spawn", z: 1.0 },
+  "ward-pulse": { variant: "ward-pulse", z: 0.8 },
+  "mirror-beam": { variant: "mirror-beam", z: 1.6 },
+  "obelisk-pulse": { variant: "obelisk-pulse", z: 1.6 },
 };
 const HEAD_Z = 1.1;
 /** A round on a building this hard (hit points) rings at full. */

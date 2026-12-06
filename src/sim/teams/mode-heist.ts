@@ -52,6 +52,7 @@ import type { SimContext } from "../context";
 import { GUARD_BRAIN_ID } from "../guards/types";
 import { stepAlarm } from "../heist/alarm";
 import { stepPolice } from "../heist/police";
+import { placeSecurityCameras, stepSecurityCameras } from "../heist/security";
 import { countHeist, stepResult } from "../heist/score";
 import { spawnLoot } from "../heist/loot";
 import { keepSafe, lootSpots } from "../heist/shuffle";
@@ -131,6 +132,7 @@ function startHeist(ctx: SimContext, o: ModeOptions): HeistState {
     policeAt: -1,
     policeTime: Math.max(0, o.policeTime ?? HEIST_OPTIONS.policeTime),
     lockdown: [],
+    cameras: placeSecurityCameras(ctx),
   };
 }
 
@@ -168,6 +170,7 @@ export const HEIST: GameModeDef<HeistState> = {
   tick: (ctx, st) => {
     if (!heistOn(st)) return;
     countHeist(ctx, st);
+    stepSecurityCameras(ctx, st);
     stepAlarm(ctx, st);
     stepResult(ctx, st);
     stepPolice(ctx, st);

@@ -33,7 +33,7 @@ import { NIGHTFALL_HUD } from "./nightfall/hud";
 import { ctfHud } from "./mode-hud-ctf";
 import { CTF_LONG, CTF_QUICK } from "../../sim/content/ctf";
 import { CTF_MODE } from "../../sim/ctf/types";
-import type { ModeAlert, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
+import type { ModeAlert, ModeCameraLock, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
 import type { KnownState } from "../../sim/known";
 
 /**
@@ -134,6 +134,8 @@ export interface ModeHudModel {
   readonly carry?: ModeCarry;
   /** The guards' attention: a mark for each the local eye sees that has one. */
   readonly watch?: readonly ModeWatcher[];
+  /** Compact security camera lock / spotted warning while a thief stands in a live beam. Absent: clear. */
+  readonly cameraLock?: ModeCameraLock;
   // appended (Wildcard: a new game dealt every round, ui/mode-hud.ts `dealHtml`)
   /** The game in play, as a card dealt under the bar. Absent: none. */
   readonly deal?: ModeDeal;

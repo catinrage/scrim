@@ -28,6 +28,7 @@ import { DOOR } from "../doors/door";
 import { LOOT } from "../heist/loot";
 import { SAFE } from "../heist/safe";
 import { CUFFS } from "../heist/cuffs";
+import { WINDOW } from "../heist/security";
 import { BUILDING } from "../build/building";
 import { RUIN } from "../build/ruin";
 import { PULSE_KIND } from "../pulse";
@@ -99,6 +100,8 @@ function fill(): void {
   // appended (the base-war mode: units fighting by themselves, stepping in the control phase; the lanes they walk)
   add(UNIT);
   add(LANE);
+  // appended (Heist security pass, M14: breakable glass windows on sill tiles)
+  add(WINDOW);
 }
 
 /** ENTITY_KINDS: every entity kind by id (a record: iterate it in registration order). */

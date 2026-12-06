@@ -54,7 +54,7 @@ import type { DoorEntity } from "./doors/types";
 import type { DroneEntity, StationEntity } from "./drone/types";
 import type { PickupEntity, RackEntity } from "./drops";
 import type { DummyEntity } from "./dummies";
-import type { CuffsEntity, LootEntity, SafeEntity } from "./heist/types";
+import type { CuffsEntity, LootEntity, SafeEntity, WindowEntity } from "./heist/types";
 import { pairOf, type ItemInstance } from "./items/inventory";
 import type { SwitchEntity } from "./lamps/types";
 import type { PortalEntity } from "./portals/types";
@@ -389,6 +389,7 @@ const DOOR = { def: B, tx: B, ty: B, open: B, swing: B, locked: B, loud: B, by: 
 const LOOT = { def: B, carrier: B, safe: B, taken: B, foot: B, dropHeld: S, quietUntil: S } as const satisfies Own<LootEntity>;
 const SAFE = { def: B, open: B, by: B, openedAt: B } as const satisfies Own<SafeEntity>;
 const CUFFS = { item: B, on: B, holds: B } as const satisfies Own<CuffsEntity>;
+const WINDOW = { tx: B, ty: B, broken: B, hp: B, by: S } as const satisfies Own<WindowEntity>;
 // A building shows how far it is built, how hurt it is and what its works are doing (a lamp's switch and warmth); who
 // last hurt it is for the credit of its end.
 // (Its guns, batch 2: where each points and what is left in it show on it, as an emplacement's do.)
@@ -449,6 +450,7 @@ export interface KindRecords {
   flag: FlagEntity;
   unit: UnitEntity;
   lane: LaneEntity;
+  window: WindowEntity;
 }
 
 /** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
@@ -481,6 +483,7 @@ export const KIND_TABLES = {
   flag: FLAG,
   unit: UNIT,
   lane: LANE,
+  window: WINDOW,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

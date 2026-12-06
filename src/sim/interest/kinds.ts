@@ -43,7 +43,8 @@ import { PICKUP, RACK, type PickupEntity } from "../drops";
 import { CUFFS } from "../heist/cuffs";
 import { LOOT } from "../heist/loot";
 import { SAFE } from "../heist/safe";
-import type { CuffsEntity, LootEntity } from "../heist/types";
+import { WINDOW } from "../heist/security";
+import type { CuffsEntity, LootEntity, WindowEntity } from "../heist/types";
 import { DECOY_KIND } from "../decoys/decoy";
 import { FORCE_KIND, type ForceEntity } from "../forces/held";
 import { SWITCH } from "../lamps/switch";
@@ -325,6 +326,7 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
     keeps: (e) => e.carrier < 0,
   }),
   [SAFE.id]: { keeps: always, sees: (at, e) => point(at, e.x, e.y, 0.6) },
+  [WINDOW.id]: kind<WindowEntity>({ keeps: always, sees: (at, e) => tileSeen(at.ctx, at.view, e.tx, e.ty) }),
   [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
   // Lying, it is seen where it lies, and nobody keeps what it saw: it may be picked up out of sight (its own side knows
   // it wherever it is: a side always knows its things). Planted or defused, it is everyone's — wherever it is. (Carried,

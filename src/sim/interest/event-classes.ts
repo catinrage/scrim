@@ -151,7 +151,7 @@ const BOMB_Z = 0.2;
 
 const HEIST_GUARDS = HEIST_SIDE.Guards;
 /** How far a heist's doings are heard (m): a safe's bolts and door, a bag, cuffs. */
-const HEIST_SOUND: Readonly<Record<string, number>> = { safe: 34, loot: 22, lootDropped: 22, cuffing: 18, caught: 18, freed: 18 };
+const HEIST_SOUND: Readonly<Record<string, number>> = { safe: 34, loot: 22, lootDropped: 22, cuffing: 18, caught: 18, freed: 18, window: 36 };
 
 export const EVENT_RULES: Rules = {
   spawn: { to: "seen", of: (e) => [e.soldierId], at: (e, o) => put(o, e.x, e.y, EYE_HEIGHT) },

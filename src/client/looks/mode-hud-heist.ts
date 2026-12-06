@@ -23,13 +23,14 @@
 import { CUFFS } from "../../sim/heist/cuffs";
 import { LOOT, lootDef } from "../../sim/heist/loot";
 import { SAFE } from "../../sim/heist/safe";
+import { CAMERA, cameraLockOf } from "../../sim/heist/security";
 import { policeLeft } from "../../sim/heist/police";
 import { alarmLeft, alarmOn, heistOf, heistOn, heistTime, thiefInPlay } from "../../sim/heist/state";
 import { HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type CuffsEntity, type HeistState, type LootEntity, type SafeEntity } from "../../sim/heist/types";
 import { rosterRow } from "../../sim/interest/roster";
 import { isOwn } from "../../sim/view";
 import type { ModeBanner, ModeFact, ModeHudModel, ModeView } from "./mode-huds";
-import { BLIND_EYE, type ModeAlert, type ModeCarry, type ModeEye, type ModeGem, type ModeMarker, type ModeObjective, type ModeStep, type ModeWatcher } from "./mode-stealth";
+import { BLIND_EYE, type ModeAlert, type ModeCameraLock, type ModeCarry, type ModeEye, type ModeGem, type ModeMarker, type ModeObjective, type ModeStep, type ModeWatcher } from "./mode-stealth";
 import { teamCss } from "./team-looks";
 import type { Known, KnownEntity, KnownSoldier, OwnSoldier } from "../../sim/known";
 
@@ -180,14 +181,26 @@ function objectiveOf(v: ModeView, st: Readonly<HeistState>, me: Readonly<KnownSo
  * The strip across the top: once the police are called, their clock — the alarm up or run out, what counts is how long
  * until they come —; before, the alarm and its clock, then caution; nothing in stealth, nor once it is over.
  */
-function alertOf(now: number, st: Readonly<HeistState>, team: number): ModeAlert | undefined {
+function alertOf(now: number, st: Readonly<HeistState>, team: number, camLock = 0): ModeAlert | undefined {
   if (!heistOn(st)) return undefined;
   const thief = team === HEIST_SIDE.Thieves;
   const police = policeLeft(now, st);
   if (police !== null) return { tone: "alarm", title: "Police", line: thief ? "Get out before they come" : "Hold them till the police come", seconds: police };
   if (alarmOn(st)) return { tone: "alarm", title: "Alarm", line: thief ? "They know you are here" : "A thief has been seen", seconds: alarmLeft(now, st) };
+  if (thief && camLock > 0) {
+    const spotted = camLock >= CAMERA.warnAt;
+    return { tone: spotted ? "alarm" : "caution", title: "Camera", line: spotted ? "Spotted — break line of sight" : "In camera beam", seconds: null };
+  }
   if (st.phase === HEIST_PHASE.Caution) return { tone: "caution", title: "Caution", line: thief ? "The guards are wary" : "Stay wary", seconds: null };
   return undefined;
+}
+
+/** Compact camera-lock indicator model when a thief is tracked by a live security camera. */
+function cameraWarnOf(camLock: number): ModeCameraLock | undefined {
+  if (camLock <= 0) return undefined;
+  const level = Math.min(1, Math.max(0, camLock));
+  const spotted = level >= CAMERA.warnAt;
+  return { level, spotted, label: spotted ? "Camera spotted" : "Camera lock" };
 }
 
 /** The loot on soldier `id`'s back: what it is (the safe's bag: "Loot"; a gold crate …) and how many bags' worth; nothing when it carries none. */
@@ -276,7 +289,9 @@ export function heistHud(v: ModeView, localId: number, eye: ModeEye = BLIND_EYE)
   const caught = st.caught.includes(localId);
   const on = heistOn(st);
   const sneaking = on && !!me && thiefInPlay(st, me);
-  const alert = alertOf(v.time, st, team);
+  const camLock = sneaking ? cameraLockOf(st, localId) : 0;
+  const cameraLock = sneaking ? cameraWarnOf(camLock) : undefined;
+  const alert = alertOf(v.time, st, team, camLock);
   const carry = on ? carryOf(v, localId) : undefined;
   return {
     title: "Heist",
@@ -289,5 +304,6 @@ export function heistHud(v: ModeView, localId: number, eye: ModeEye = BLIND_EYE)
     ...(alert ? { alert } : {}),
     ...(sneaking ? { gem: gemOf(me.exposure), watch: watchOf(v, st, me, eye) } : {}),
     ...(carry ? { carry } : {}),
+    ...(cameraLock ? { cameraLock } : {}),
   };
 }

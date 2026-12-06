@@ -113,3 +113,25 @@ export function objectives(b: MapBuilder): void {
   b.entity("extraction", DEPOT_SPOTS.street.x, DEPOT_SPOTS.street.y, 0, { radius: DEPOT_SPOTS.street.radius });
   for (const l of LOOT_SPOTS) b.entity("loot", l.x, l.y, l.angle, l.def ? { def: l.def } : undefined);
 }
+
+/**
+ * Depot security cameras & breakable side-room glass windows (Heist Security Pass, M14).
+ *
+ * - 4 mounted sweeping cameras covering the Forecourt, Warehouse Dock Apron, East Garage Apron,
+ *   and East Counting House Vault corridor (power down when the fuse box is pulled).
+ * - 4 breakable glass windows over the Office and Counting House side-room sills so thieves can
+ *   smash through for alternate entry/escape routes (emitting a loud sound ring).
+ */
+export function security(b: MapBuilder): void {
+  // Mounted sweeping security cameras (wall-mounted, high enough to scan over low cover).
+  b.entity("security-camera", 47.5, 18.2, SOUTH, { range: 11, sweep: 0.65, period: 9.0, phase: 0.0 });
+  b.entity("security-camera", 17.5, 24.2, SOUTH, { range: 11, sweep: 0.6, period: 8.5, phase: 1.5 });
+  b.entity("security-camera", 75.5, 25.2, SOUTH, { range: 12, sweep: 0.65, period: 9.5, phase: 3.1 });
+  b.entity("security-camera", 118.4, 11.0, WEST, { range: 12, sweep: 0.32, period: 7.5, phase: 0.7 });
+
+  // Breakable glass windows sitting on side-room sill tiles (SOLID.Low until smashed).
+  b.entity("window", 43.5, 17.5, SOUTH); // Office A onto Forecourt
+  b.entity("window", 50.5, 17.5, SOUTH); // Office B onto Forecourt
+  b.entity("window", 101.5, 22.5, SOUTH); // Counting House Lobby onto Front
+  b.entity("window", 106.5, 22.5, SOUTH); // Counting Room onto Front
+}

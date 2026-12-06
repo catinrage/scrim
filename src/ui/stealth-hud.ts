@@ -15,7 +15,7 @@
  * Markup comes from pure functions (tested); the DOM is written only when a value changes.
  */
 import type { ModeHudModel } from "../client/looks/mode-huds";
-import type { ModeAlert, ModeCarry, ModeGem, ModeObjective } from "../client/looks/mode-stealth";
+import type { ModeAlert, ModeCameraLock, ModeCarry, ModeGem, ModeObjective } from "../client/looks/mode-stealth";
 import { escapeHtml, fromHtml, part, replay, show, Writer } from "./dom";
 import { clockText } from "./mode-hud";
 
@@ -54,6 +54,7 @@ const MARKUP = /* html */ `
     <p class="k-label st-gem-word" data-ui="st-gem-word"></p>
   </section>
   <p class="st-carry" data-ui="st-carry" hidden></p>
+  <p class="st-cam-warn" data-ui="st-cam-warn" role="status" hidden></p>
 </div>`;
 
 const two = (n: number): string => String(n).padStart(2, "0");
@@ -79,6 +80,12 @@ export function carryHtml(c: ModeCarry): string {
   return `${BAG_SVG}<span class="st-carry-count">${c.count}</span><span class="k-label st-carry-label">${escapeHtml(c.label)}</span>`;
 }
 
+/** Compact camera-lock / spotted warning indicator markup. */
+export function cameraWarnHtml(c: ModeCameraLock): string {
+  const pct = Math.round(Math.min(1, Math.max(0, c.level)) * 100);
+  return `<span class="st-cam-dot" aria-hidden="true"></span><span class="k-label st-cam-label">${escapeHtml(c.label)}</span><span class="st-cam-pct">${pct}%</span>`;
+}
+
 /** The gem's light as it is drawn: in steps (0..1). */
 export const gemLit = (g: ModeGem): number => Math.round(Math.min(1, Math.max(0, g.light)) * GEM_STEPS) / GEM_STEPS;
 
@@ -93,7 +100,7 @@ export class StealthHud {
   constructor(private readonly mount: HTMLElement) {
     this.root = fromHtml(MARKUP);
     mount.append(this.root);
-    for (const name of ["st-alert", "st-job", "st-gem", "st-gem-stone", "st-gem-word", "st-carry"]) this.p[name] = part(this.root, name);
+    for (const name of ["st-alert", "st-job", "st-gem", "st-gem-stone", "st-gem-word", "st-carry", "st-cam-warn"]) this.p[name] = part(this.root, name);
   }
 
   /** Show the mode's instruments now (a mode without them, or none: nothing). */
@@ -102,6 +109,7 @@ export class StealthHud {
     this.alert(m?.alert);
     this.gem(m?.gem);
     this.carry(m?.carry);
+    this.cameraWarn(m?.cameraLock);
   }
 
   dispose(): void {
@@ -160,5 +168,13 @@ export class StealthHud {
     const node = this.p["st-carry"]!;
     show(node, !!c);
     if (c) this.w.html(node, carryHtml(c));
+  }
+
+  private cameraWarn(c: ModeCameraLock | undefined): void {
+    const node = this.p["st-cam-warn"]!;
+    show(node, !!c);
+    if (!c) return;
+    this.w.data(node, "state", c.spotted ? "spotted" : "lock");
+    this.w.html(node, cameraWarnHtml(c));
   }
 }

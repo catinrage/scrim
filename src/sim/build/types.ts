@@ -255,6 +255,101 @@ export interface DecoyWork {
   readonly gun: string;
 }
 
+// appended (batch 4/5: support & arcane buildings)
+
+/**
+ * A smoke chimney (WORKS "smokestack": sim/build/work-smokestack.ts): periodically emits lingering billowing
+ * smoke clouds (`area`: AREAS id) that block sight and thermal/camera beams while standing whole and powered.
+ */
+export interface SmokeStackWork {
+  readonly kind: "smokestack";
+  /** Area definition id to emit (AREAS). */
+  readonly area: string;
+  /** Seconds between fresh cloud emissions / renewals. */
+  readonly every: number;
+  /** Radius of each emitted cloud (m). */
+  readonly radius: number;
+  /** Lifetime of each emitted cloud (s). */
+  readonly duration: number;
+  /** Forward offset from the chimney centre along its facing (m). */
+  readonly offset: number;
+}
+
+/**
+ * A forward team respawn anchor (WORKS "respawn": sim/build/work-respawn.ts): lets dead teammates respawn near
+ * the beacon when `cooldown` has elapsed and no living hostile stands within `danger` m.
+ */
+export interface RespawnWork {
+  readonly kind: "respawn";
+  /** Seconds before another teammate may respawn at this beacon. */
+  readonly cooldown: number;
+  /** Enemy proximity safety radius (m): enemies inside block spawns at this beacon. */
+  readonly danger: number;
+  /** Ring radius around the beacon where respawning teammates are placed (m). */
+  readonly radius: number;
+}
+
+/**
+ * An arcane protective ward (WORKS "ward": sim/build/work-ward.ts): grants living allies within `radius` m
+ * damage reduction / partial projectile mitigation (`status`, held for `hold` s, refreshed every `every` s).
+ */
+export interface WardWork {
+  readonly kind: "ward";
+  /** Protective aura radius (m). */
+  readonly radius: number;
+  /** Damage-mitigating status id applied to friendly soldiers inside the ward. */
+  readonly status: string;
+  /** Hold duration per pulse (s). */
+  readonly hold: number;
+  /** Pulse cadence (s). */
+  readonly every: number;
+}
+
+/**
+ * A focused daylight beam projector (WORKS "mirror": sim/build/work-mirror.ts): projects a real light cone
+ * (`builtLamps`: illuminates dark zones and triggers Nightfall glare), reveals stealth/ghillie enemies inside its
+ * cone (`status`), and slows Hollow enemies (`slowStatus`).
+ */
+export interface MirrorWork {
+  readonly kind: "mirror";
+  /** Daylight beam reach (m). */
+  readonly range: number;
+  /** Beam half-angle (rad). */
+  readonly arc: number;
+  /** Mirror emitter height (m). */
+  readonly z: number;
+  /** Scan cadence (s). */
+  readonly every: number;
+  /** Hold time for reveal & slow statuses (s). */
+  readonly hold: number;
+  /** Reveal status id applied to enemies in the beam (e.g. "spotted"). */
+  readonly status: string;
+  /** Slow status id applied to Hollow enemies in the beam (e.g. "chilled"). */
+  readonly slowStatus: string;
+}
+
+/**
+ * An arcane spire (WORKS "obelisk": sim/build/work-obelisk.ts): pulses on a deterministic cadence (`every` s) to
+ * drain nearby enemies' health & stamina (`drain`, `drainStatus`) and bolster nearby allies (`heal`, `buffStatus`).
+ */
+export interface ObeliskWork {
+  readonly kind: "obelisk";
+  /** Aura radius (m). */
+  readonly radius: number;
+  /** Seconds between pulses. */
+  readonly every: number;
+  /** Health drained from hostile soldiers per pulse. */
+  readonly drain: number;
+  /** Health restored to injured friendly soldiers per pulse. */
+  readonly heal: number;
+  /** Debuff status id applied to drained enemies. */
+  readonly drainStatus: string;
+  /** Bolster status id applied to nearby allies. */
+  readonly buffStatus: string;
+  /** Hold duration for both statuses (s). */
+  readonly hold: number;
+}
+
 /**
  * What a building does once it stands: one of the mechanics of WORKS, by `kind`. APPEND ONLY: a new mechanic, a new member.
  * (`SentryWork`, batch 2: a gun that thinks for itself — sim/build/sentry-types.ts.)
@@ -273,7 +368,12 @@ export type WorkDef =
   | PowerWork
   | CameraWork
   | ListenerWork
-  | DecoyWork;
+  | DecoyWork
+  | SmokeStackWork
+  | RespawnWork
+  | WardWork
+  | MirrorWork
+  | ObeliskWork;
 export type WorkKind = WorkDef["kind"];
 
 /** A work's own state in the building's record (plain data: numbers and switches), made by its mechanic (`WorkBehaviour.init`). */

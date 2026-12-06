@@ -94,3 +94,13 @@ export interface ModeWatcher {
   /** 0..1: how far its notice of the local player has filled; 0: it is not noticing it. */
   readonly notice: number;
 }
+
+/** Compact camera-lock / spotted warning for the local player in a security camera's beam (Heist M14). */
+export interface ModeCameraLock {
+  /** Lock progress (0..1). */
+  readonly level: number;
+  /** True once suspicion/spotted threshold is crossed. */
+  readonly spotted: boolean;
+  /** Short HUD warning text ("Camera lock", "Spotted"). */
+  readonly label: string;
+}

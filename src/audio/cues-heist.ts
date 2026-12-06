@@ -77,6 +77,10 @@ export function heistCues(e: SimEventMap["heist"], w: CueWorld, out: Cue[]): voi
       if (look) out.push(cue("door", e.x, e.y, { z: 1, variant: "unlock", surface: look.sound === "steel" ? "metal" : "wood" }));
       return;
     }
+    case "window":
+      // Breakable window shattered: crisp glass burst carrying across the yard.
+      out.push(cue("build", e.x, e.y, { z: 1.1, variant: "glass", gain: 1.4, echo: true, local: mine, source: e.by }));
+      return;
     case "police":
       // The police called: the alarm's own sting says it. Come, the loss's notes are the `lost` that follows.
       return;

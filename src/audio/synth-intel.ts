@@ -32,4 +32,39 @@ export const INTEL_SOUNDS: Readonly<Record<string, Recipe>> = {
     c.tone(out, t, { type: "sine", f0: 940 * w, f1: 880 * w, glide: 0.12, attack: 0.004, decay: 0.22, gain: 0.16 * g });
     c.tone(out, t, { type: "triangle", f0: 1880 * w, f1: 1840 * w, attack: 0.002, decay: 0.08, gain: 0.06 * g });
   },
+  "stack-puff": (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.05);
+    // Pressurised chimney hiss as a fresh smoke billow vents.
+    c.burst(out, t, { freq: 620 * w, freq1: 240 * w, q: 0.9, attack: 0.04, decay: 0.42, gain: 0.22 * g });
+    c.tone(out, t, { type: "sine", f0: 120 * w, f1: 72 * w, glide: 0.18, attack: 0.01, decay: 0.18, gain: 0.12 * g });
+  },
+  "beacon-spawn": (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.02);
+    // Rising harmonic respawn chime.
+    c.tone(out, t, { type: "triangle", f0: 440 * w, f1: 660 * w, glide: 0.12, attack: 0.005, decay: 0.24, gain: 0.2 * g });
+    c.tone(out, t + 0.08, { type: "sine", f0: 880 * w, f1: 1320 * w, glide: 0.14, attack: 0.005, decay: 0.28, gain: 0.16 * g });
+  },
+  "ward-pulse": (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.02);
+    // Crystalline runic shimmer chord.
+    c.ring(out, t, 520 * w, [1, 1.5, 2.0], 0.35, 0.14 * g);
+    c.tone(out, t, { type: "sine", f0: 780 * w, f1: 790 * w, attack: 0.02, decay: 0.3, gain: 0.1 * g });
+  },
+  "mirror-beam": (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.03);
+    // Focused solar lens flare chime.
+    c.tone(out, t, { type: "sine", f0: 1120 * w, f1: 1480 * w, glide: 0.1, attack: 0.005, decay: 0.22, gain: 0.15 * g });
+    c.ring(out, t + 0.02, 1680 * w, [1, 1.25], 0.24, 0.08 * g);
+  },
+  "obelisk-pulse": (c, out, t, cue) => {
+    const g = cue.gain;
+    const w = wobble(0.04);
+    // Deep resonant ossuary thrum + eerie overtone.
+    c.tone(out, t, { type: "sawtooth", f0: 86 * w, f1: 58 * w, glide: 0.28, attack: 0.02, decay: 0.42, gain: 0.18 * g });
+    c.ring(out, t + 0.02, 240 * w, [1, 2.1, 3.3], 0.4, 0.1 * g);
+  },
 };
