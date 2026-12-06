@@ -116,20 +116,22 @@ export function validateMapDef(def: MapDef): MapValidationResult {
 
   const anchor = standableSpawns.find((s) => s.team === 0) ?? standableSpawns[0];
   if (anchor && standableSpawns.length > 1) {
+    const anchorGroup = anchor.team;
     const visited = floodOpen(m.solid, m.w, m.h, Math.min(m.w - 1, Math.floor(anchor.x)), Math.min(m.h - 1, Math.floor(anchor.y)));
     const unreachableTeams = new Set<number>();
     for (const s of standableSpawns) {
       const tx = Math.min(m.w - 1, Math.floor(s.x));
       const ty = Math.min(m.h - 1, Math.floor(s.y));
       if (!visited[ty * m.w + tx]) {
-        if (s.team !== anchor.team) unreachableTeams.add(s.team);
-        add("error", "spawn-unreachable", `Team ${teamLabel(s.team)} spawn at (${tx}, ${ty}) cannot reach Team ${teamLabel(anchor.team)} spawns`, s.x, s.y);
+        const group = s.team;
+        if (group !== anchorGroup) unreachableTeams.add(group);
+        add("error", "spawn-unreachable", `Team ${teamLabel(group)} spawn at (${tx}, ${ty}) cannot reach Team ${teamLabel(anchorGroup)} spawns`, s.x, s.y);
       }
     }
     for (const t of unreachableTeams) {
       const anyReachable = standableSpawns.some((s) => s.team === t && visited[Math.min(m.h - 1, Math.floor(s.y)) * m.w + Math.min(m.w - 1, Math.floor(s.x))]);
       if (!anyReachable) {
-        add("error", "teams-unreachable", `Team ${teamLabel(t)} spawns are completely unreachable from Team ${teamLabel(anchor.team)}`);
+        add("error", "teams-unreachable", `Team ${teamLabel(t)} spawns are completely unreachable from Team ${teamLabel(anchorGroup)}`);
       }
     }
   }
