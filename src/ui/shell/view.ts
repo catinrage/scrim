@@ -152,26 +152,14 @@ export class ShellView {
       tabs.setTabs(tabItems);
       return tabs;
     };
-    const makeCustomBar = (withEditor: boolean): HTMLElement => {
+    const makeCustomBar = (): HTMLElement => {
       const bar = el("div", "shell-custom-bar");
       bar.hidden = true;
-      if (withEditor) {
-        const editorBtn = el("button", "shell-addons-btn k-label", "Map Editor");
-        editorBtn.type = "button";
-        editorBtn.addEventListener("click", () => act({ type: "openEditor" }));
-        bar.append(editorBtn);
-        if (data.canOpenAddons) {
-          const newGameBtn = el("button", "shell-addons-btn k-label", "New Custom Game");
-          newGameBtn.type = "button";
-          newGameBtn.addEventListener("click", () => act({ type: "newCustomGame" }));
-          bar.append(newGameBtn);
-        }
-      }
       if (data.canOpenAddons) {
         const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");
         openBtn.type = "button";
         openBtn.addEventListener("click", () => act({ type: "openAddons" }));
-        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop addon packages or .ts / .js scripts here"));
+        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop addon packages or .ts / .js scripts here, or build them in Scrim Tools"));
       } else {
         bar.append(el("span", "shell-addons-note k-label k-label--dim", "Desktop app loads custom scripts from your addons folder"));
       }
@@ -182,11 +170,11 @@ export class ShellView {
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
     this.playTabs = makeTabs();
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.customBar = makeCustomBar(true);
+    this.customBar = makeCustomBar();
     this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join"), hosts: el("p", "shell-blurb") };
     this.hostTabs = makeTabs();
     this.hosts = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
-    this.hostCustomBar = makeCustomBar(false);
+    this.hostCustomBar = makeCustomBar();
     this.host = new HostPanel({
       point: (row) => act({ type: "point", row }),
       step: (row, dir) => act({ type: "step", row, dir }),

@@ -12,11 +12,70 @@
  * on the page's command line: desktop/window.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
-import { BRIDGE_GLOBAL, cleanCreateAddonPackage, cleanHostSetup, cleanLanServers, isAddonName, isLaneDatagram, isReplayName, isWindowMode, REPLAY_BYTES_MOST, type AddonMeta, type AddonPackagePayload, type AddonScriptEntry, type CreateAddonPackageResult, type DesktopBridge, type HostAnswer, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
-import { CHANNEL, ORIGIN_ARG } from "./channels";
+import {
+  BRIDGE_GLOBAL,
+  cleanCreateAddonPackage,
+  cleanHostSetup,
+  cleanLanServers,
+  cleanLaunchTestRequest,
+  cleanTestGameStatus,
+  cleanToolsProjectPath,
+  isAddonName,
+  isAddonPackageName,
+  isLaneDatagram,
+  isReplayName,
+  isWindowMode,
+  REPLAY_BYTES_MOST,
+  TOOLS_FILE_BYTES_MOST,
+  type AddonMeta,
+  type AddonPackagePayload,
+  type AddonScriptEntry,
+  type CreateAddonPackageResult,
+  type DesktopBridge,
+  type HostAnswer,
+  type LanServerInfo,
+  type LaunchTestResult,
+  type ReplayFileInfo,
+  type ReplayPicked,
+  type ToolsBridge,
+  type ToolsPackageFiles,
+  type WindowMode,
+  type WriteProjectFileResult,
+} from "../src/client/desktop-api";
+import { CHANNEL, ORIGIN_ARG, TOOLS_ARG } from "./channels";
 
 /** The origin of the game's own page, as the app says it on this page's command line (`ORIGIN_ARG`); "": not said. */
 const gameOrigin = process.argv.find((a) => a.startsWith(ORIGIN_ARG))?.slice(ORIGIN_ARG.length) ?? "";
+/** True only when this Electron window was launched in Scrim Tools mode (`--tools`). */
+const toolsMode = process.argv.includes(TOOLS_ARG);
+
+const toolsBridgeApi: ToolsBridge = {
+  readProject: (name) => (isAddonPackageName(name) ? (ipcRenderer.invoke(CHANNEL.toolsReadProject, name) as Promise<ToolsPackageFiles | null>) : Promise.resolve(null)),
+  writeProjectFile: (name, relPath, content) => {
+    const cleanRel = cleanToolsProjectPath(relPath);
+    if (!isAddonPackageName(name) || !cleanRel || typeof content !== "string" || content.length > TOOLS_FILE_BYTES_MOST) {
+      return Promise.resolve<WriteProjectFileResult>({ ok: false, error: "Invalid project file request." });
+    }
+    return ipcRenderer.invoke(CHANNEL.toolsWriteFile, name, cleanRel, content) as Promise<WriteProjectFileResult>;
+  },
+  revealProject: (name) => (isAddonPackageName(name) ? (ipcRenderer.invoke(CHANNEL.toolsRevealProject, name) as Promise<boolean>) : Promise.resolve(false)),
+  launchTestGame: (req) => {
+    const clean = cleanLaunchTestRequest(req);
+    if (!clean) return Promise.resolve<LaunchTestResult>({ ok: false, error: "Invalid test launch options." });
+    return ipcRenderer.invoke(CHANNEL.toolsLaunchTest, clean) as Promise<LaunchTestResult>;
+  },
+  stopTestGame: () => (ipcRenderer.invoke(CHANNEL.toolsStopTest) as Promise<unknown>).then(() => undefined),
+  onTestStatus(listener) {
+    const heard = (_event: unknown, status: unknown): void => {
+      const clean = cleanTestGameStatus(status);
+      if (clean) listener(clean);
+    };
+    ipcRenderer.on(CHANNEL.toolsTestStatus, heard);
+    return () => {
+      ipcRenderer.removeListener(CHANNEL.toolsTestStatus, heard);
+    };
+  },
+};
 
 const bridge: DesktopBridge = {
   quit: () => {
@@ -114,6 +173,7 @@ const bridge: DesktopBridge = {
       ipcRenderer.removeListener(CHANNEL.lanServers, heard);
     };
   },
+  ...(toolsMode ? { tools: toolsBridgeApi } : {}),
 };
 
 // Only the game's own page gets the bridge: a page the window shows meanwhile (a message when a load failed, the old

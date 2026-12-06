@@ -8,8 +8,8 @@ import { packagePlan } from "../desktop/build";
 import { SERVER_BIN, SERVER_DIR, SERVER_EXE } from "../server/program";
 import { lacking, LINUX_PACKAGE_FILES, LINUX_PACKAGE_REQUIRED, PACKAGE_FILES, PACKAGE_REQUIRED, packageFiles, packageRequired, strangers } from "../tools/shipped";
 
-const WIN_BASE = ["LICENSE", "LICENSES.chromium.html", "Scrim.exe", "resources/app.asar", "resources/scrim.ico", "resources/THIRD-PARTY-NOTICES.md"];
-const LINUX_BASE = ["Scrim", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/scrim.png", "resources/THIRD-PARTY-NOTICES.md"];
+const WIN_BASE = ["LICENSE", "LICENSES.chromium.html", "Scrim.exe", "Scrim-Tools.cmd", "resources/app.asar", "resources/scrim.ico", "resources/THIRD-PARTY-NOTICES.md"];
+const LINUX_BASE = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/scrim.png", "resources/THIRD-PARTY-NOTICES.md"];
 
 describe("desktop packaging plan (desktop/build.ts)", () => {
   test("Main Windows and Linux builds include and require the server binary", () => {
@@ -47,7 +47,7 @@ describe("desktop packaging plan (desktop/build.ts)", () => {
     expect(linuxDev.dev).toBe(true);
     expect(linuxDev.serverFile).toBe(SERVER_BIN);
     expect(linuxDev.extraResource).toContain(`${SERVER_DIR}/${SERVER_BIN}`);
-    expect(linuxDev.chmodFiles).toEqual([`${linuxDev.packaged}/Scrim`, `${linuxDev.packaged}/scrim-app`, `${linuxDev.packaged}/resources/${SERVER_BIN}`]);
+    expect(linuxDev.chmodFiles).toEqual([`${linuxDev.packaged}/Scrim`, `${linuxDev.packaged}/Scrim-Tools`, `${linuxDev.packaged}/scrim-app`, `${linuxDev.packaged}/resources/${SERVER_BIN}`]);
     expect(strangers([...LINUX_BASE, `resources/${SERVER_BIN}`], linuxDev.allowedFiles)).toEqual([]);
   });
 

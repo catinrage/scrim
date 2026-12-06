@@ -131,8 +131,8 @@ describe("2. F12 DevTools & --dev / --boot-report hardening", () => {
     expect(report.bootReport).toBeNull();
     expect(report.errors.length).toBe(1);
     expect(report.errors[0]).toContain("--boot-report");
-    const ok = parseArgs(["--query=map=dust-yard", "--profile=/tmp/p", "--gpu=default", "--host-bind=127.0.0.1"], { debug: false });
-    expect(ok).toMatchObject({ dev: null, bootReport: null, query: "map=dust-yard", profile: "/tmp/p", gpu: "default", hostBind: "127.0.0.1", errors: [] });
+    const ok = parseArgs(["--query=map=dust-yard", "--profile=/tmp/p", "--gpu=default", "--host-bind=127.0.0.1", "--tools"], { debug: false });
+    expect(ok).toMatchObject({ dev: null, bootReport: null, query: "map=dust-yard", profile: "/tmp/p", gpu: "default", hostBind: "127.0.0.1", tools: true, errors: [] });
   });
 
   test("F12 DevTools is gated behind dev || DEBUG_API in desktop/window.ts and desktop/main.ts", async () => {

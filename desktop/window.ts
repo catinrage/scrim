@@ -17,7 +17,8 @@ import type { LaneRelay } from "./lane";
 import type { LanDiscover } from "./lan-discover";
 import type { ReplayFolder } from "./replays";
 import type { AddonFolder } from "./addons";
-import type { HostAnswer, HostSetup, LanServerInfo } from "../src/client/desktop-api";
+import type { ToolsLauncher } from "./tools-launch";
+import type { HostAnswer, HostSetup, LanServerInfo, TestGameStatus } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
 import { WindowModes, type ModeWindow } from "./window-mode";
@@ -78,6 +79,11 @@ export interface GameWindowOptions {
   // appended (UDP LAN server discovery — desktop/lan-discover.ts)
   /** On-demand UDP LAN server listener for this window (inactive during test runs). */
   readonly lan?: (deliver: (servers: readonly LanServerInfo[]) => void) => LanDiscover;
+  // appended (Scrim Tools desktop split — `--tools` mode only)
+  /** True when this window runs in Scrim Tools mode (`--tools`), enabling `scrimDesktop.tools` in preload. */
+  readonly toolsMode?: boolean;
+  /** Local Custom Game test-session spawner for Scrim Tools (`--tools` mode only). */
+  readonly toolsLauncher?: (deliver: (status: TestGameStatus) => void) => ToolsLauncher;
 }
 
 /** The game's window: the window itself, and the game's page in it (its title bar is the window's own: title-bar.ts). */
@@ -277,6 +283,22 @@ function lanListener(win: GameWindow, o: GameWindowOptions): LanDiscover | null 
   return discover;
 }
 
+/** Scrim Tools local test-game spawner for this window (active only in `--tools` mode). */
+function toolsSpawner(win: GameWindow, o: GameWindowOptions): ToolsLauncher | null {
+  if (!o.toolsMode || !o.toolsLauncher) return null;
+  const contents = win.webContents;
+  const launcher = o.toolsLauncher((status) => {
+    if (win.isDestroyed() || contents.isDestroyed()) return;
+    if (originOf(contents.mainFrame.url) === originOf(o.url)) contents.send(CHANNEL.toolsTestStatus, status);
+  });
+  contents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) void launcher.stop();
+  });
+  contents.on("render-process-gone", () => void launcher.stop());
+  win.window.on("close", () => void launcher.stop());
+  return launcher;
+}
+
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
 function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOptions, state: WindowState): WindowModes {
   const modes = new WindowModes(modeWindow, {
@@ -292,6 +314,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
   const host = o.host;
   const relay = laneRelay(win, o);
   const lan = lanListener(win, o);
+  const launcher = toolsSpawner(win, o);
   const release = serveBridge(bridgeIpc(win), {
     origin: o.url,
     mode: () => modes.mode,
@@ -317,6 +340,22 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
               mkdirSync(o.addons!.folder, { recursive: true });
               return (await shell.openPath(o.addons!.folder)) === "";
             },
+          },
+        }
+      : {}),
+    ...(o.toolsMode && o.addons && launcher
+      ? {
+          tools: {
+            readProject: (name) => o.addons!.readProject(name),
+            writeProjectFile: (name, relPath, content) => o.addons!.writeProjectFile(name, relPath, content),
+            async revealProject(name) {
+              if (o.testRun !== false) return false;
+              const dir = o.addons!.projectDir(name);
+              if (!dir) return false;
+              return (await shell.openPath(dir)) === "";
+            },
+            launchTestGame: (req) => launcher.launch(req),
+            stopTestGame: () => launcher.stop(),
           },
         }
       : {}),

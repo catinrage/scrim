@@ -6,6 +6,7 @@
  */
 import { spawn } from "node:child_process";
 import type { HostChild } from "./host";
+import type { ToolsClientChild } from "./tools-launch";
 
 /** Start `program` with `args`, `env` over the app's own environment, in folder `cwd`. */
 export function startChild(program: string, args: readonly string[], env: Readonly<Record<string, string>>, cwd: string): HostChild {
@@ -35,6 +36,30 @@ export function startChild(program: string, args: readonly string[], env: Readon
     },
     say(text) {
       if (child.stdin.writable) child.stdin.write(text);
+    },
+    kill() {
+      child.kill();
+    },
+  };
+}
+
+/** Start a visible GUI child process (e.g. `Scrim.exe` spawned from Scrim Tools to test a Custom Game). */
+export function startGuiChild(program: string, args: readonly string[], env: Readonly<Record<string, string>>, cwd: string): ToolsClientChild {
+  const child = spawn(program, [...args], { stdio: "ignore", windowsHide: false, shell: false, cwd, env: { ...process.env, ...env } });
+  let told = false;
+  return {
+    pid: child.pid ?? 0,
+    onExit(listener) {
+      child.once("error", (err: NodeJS.ErrnoException) => {
+        if (told) return;
+        told = true;
+        listener(null, { ...(err.code ? { code: err.code } : {}), message: err.message });
+      });
+      child.once("exit", (code) => {
+        if (told) return;
+        told = true;
+        listener(code);
+      });
     },
     kill() {
       child.kill();
