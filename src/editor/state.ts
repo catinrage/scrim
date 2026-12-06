@@ -1,0 +1,629 @@
+/**
+ * Pure, DOM-free state and editing operations for Scrim's In-Game Map Editor.
+ * Supports brush (1x1, 2x2, 3x3), rectangle, flood fill, eyedropper, entity
+ * placement/removal, undo/redo up to 100 steps, JSON v2 import/export, and
+ * live map validation.
+ */
+import {
+  buildMapDefFromLayers,
+  encodeRle,
+  extractMapLayers,
+  isLampKind,
+  JSON_MAP_VERSION,
+  parseJsonMap,
+  validateMapDef,
+  type JsonLamp,
+  type JsonMapV2,
+  type JsonSpawn,
+  type LampKind,
+  type MapValidationResult,
+} from "../maps/json-map";
+import { FIGHT_MODES } from "../maps/modes";
+import { NO_ROADS, type EntityPlacement, type RoadGraph } from "../sim/map-placements";
+import {
+  FLOOR,
+  SOLID,
+  TILE_FLAG,
+  WALL,
+  type DummyPlacement,
+  type FloorMaterial,
+  type Lookout,
+  type MapDef,
+  type PropKind,
+  type PropSpec,
+  type SolidKind,
+  type WallMaterial,
+  type Waypoint,
+} from "../sim/map-types";
+import type { Team } from "../sim/types";
+
+export const MAX_UNDO = 100;
+export const MIN_MAP_SIZE = 8;
+export const MAX_MAP_SIZE = 256;
+
+export type EditorTool = "brush" | "rect" | "fill" | "eyedropper" | "entity" | "erase";
+export type PaintLayer = "solid" | "floor" | "wall" | "covered";
+export type BrushSize = 1 | 2 | 3;
+
+export type EntityBrushKind =
+  | "spawn-a"
+  | "spawn-b"
+  | "lantern"
+  | "floodlight"
+  | "streetlight"
+  | "bulkhead"
+  | "rack"
+  | "door"
+  | "barrel"
+  | "palm"
+  | "well"
+  | "crate"
+  | "waypoint"
+  | "site"
+  | "flag"
+  | "buy-zone"
+  | "beacon"
+  | "callout";
+
+export interface EditorSnapshot {
+  readonly w: number;
+  readonly h: number;
+  readonly solid: Uint8Array;
+  readonly floor: Uint8Array;
+  readonly wall: Uint8Array;
+  readonly flags: Uint8Array;
+  readonly spawns: readonly JsonSpawn[];
+  readonly lamps: readonly JsonLamp[];
+  readonly props: readonly PropSpec[];
+  readonly dummies: readonly DummyPlacement[];
+  readonly entities: readonly EntityPlacement[];
+  readonly waypoints: readonly Waypoint[];
+  readonly lookouts: readonly Lookout[];
+  readonly roads: RoadGraph;
+}
+
+export interface TileSample {
+  readonly solid: SolidKind;
+  readonly floor: FloorMaterial;
+  readonly wall: WallMaterial;
+  readonly covered: boolean;
+  readonly flags: number;
+}
+
+function slugifyId(name: string): string {
+  const s = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+  return s || "custom-map";
+}
+
+export class EditorState {
+  id = "custom-arena";
+  name = "Custom Arena";
+  w = 32;
+  h = 24;
+  seed = 1337;
+  modes: string[] = [...FIGHT_MODES];
+  radarRange?: number;
+
+  solid: Uint8Array = new Uint8Array(0);
+  floor: Uint8Array = new Uint8Array(0);
+  wall: Uint8Array = new Uint8Array(0);
+  flags: Uint8Array = new Uint8Array(0);
+
+  spawns: JsonSpawn[] = [];
+  lamps: JsonLamp[] = [];
+  props: PropSpec[] = [];
+  dummies: DummyPlacement[] = [];
+  entities: EntityPlacement[] = [];
+  waypoints: Waypoint[] = [];
+  lookouts: Lookout[] = [];
+  roads: RoadGraph = NO_ROADS;
+
+  // Active tool & brush settings.
+  tool: EditorTool = "brush";
+  layer: PaintLayer = "solid";
+  brushSize: BrushSize = 1;
+  solidValue: SolidKind = SOLID.Wall;
+  floorValue: FloorMaterial = FLOOR.sand;
+  wallValue: WallMaterial = WALL.sandstone;
+  coveredValue = true;
+
+  // Entity placement settings.
+  entityKind: EntityBrushKind = "spawn-a";
+  entityTeam: Team = 0;
+  entityWeapon = "carbine";
+  entityDoorDef = "wooden-door";
+  entityLabel = "A";
+  entityRegionW = 8;
+  entityRegionH = 6;
+  entityAngle = 0;
+
+  private undoStack: EditorSnapshot[] = [];
+  private redoStack: EditorSnapshot[] = [];
+  private cachedValidation: MapValidationResult | null = null;
+  revision = 0;
+
+  constructor(w = 32, h = 24, name = "Custom Arena") {
+    this.resetBlank(w, h, name);
+  }
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  get undoCount(): number {
+    return this.undoStack.length;
+  }
+
+  get redoCount(): number {
+    return this.redoStack.length;
+  }
+
+  inside(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x < this.w && y < this.h;
+  }
+
+  index(x: number, y: number): number {
+    return y * this.w + x;
+  }
+
+  /** Capture a deep snapshot of tile arrays and placements. */
+  snapshot(): EditorSnapshot {
+    return {
+      w: this.w,
+      h: this.h,
+      solid: new Uint8Array(this.solid),
+      floor: new Uint8Array(this.floor),
+      wall: new Uint8Array(this.wall),
+      flags: new Uint8Array(this.flags),
+      spawns: this.spawns.map((s) => ({ ...s })),
+      lamps: this.lamps.map((l) => ({ ...l })),
+      props: this.props.map((p) => ({ ...p })),
+      dummies: this.dummies.map((d) => ({ ...d })),
+      entities: this.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) })),
+      waypoints: this.waypoints.map((wp) => ({ ...wp })),
+      lookouts: this.lookouts.map((lk) => ({ ...lk })),
+      roads: { nodes: this.roads.nodes.map((n) => ({ ...n })), edges: this.roads.edges.map((e) => ({ ...e })) },
+    };
+  }
+
+  private restore(snap: EditorSnapshot): void {
+    this.w = snap.w;
+    this.h = snap.h;
+    this.solid = new Uint8Array(snap.solid);
+    this.floor = new Uint8Array(snap.floor);
+    this.wall = new Uint8Array(snap.wall);
+    this.flags = new Uint8Array(snap.flags);
+    this.spawns = snap.spawns.map((s) => ({ ...s }));
+    this.lamps = snap.lamps.map((l) => ({ ...l }));
+    this.props = snap.props.map((p) => ({ ...p }));
+    this.dummies = snap.dummies.map((d) => ({ ...d }));
+    this.entities = snap.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) }));
+    this.waypoints = snap.waypoints.map((wp) => ({ ...wp }));
+    this.lookouts = snap.lookouts.map((lk) => ({ ...lk }));
+    this.roads = { nodes: snap.roads.nodes.map((n) => ({ ...n })), edges: snap.roads.edges.map((e) => ({ ...e })) };
+    this.touch();
+  }
+
+  /** Record current state before starting a user edit stroke/action. */
+  pushUndo(): void {
+    this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
+    this.redoStack.length = 0;
+  }
+
+  undo(): boolean {
+    const prev = this.undoStack.pop();
+    if (!prev) return false;
+    this.redoStack.push(this.snapshot());
+    if (this.redoStack.length > MAX_UNDO) this.redoStack.shift();
+    this.restore(prev);
+    return true;
+  }
+
+  redo(): boolean {
+    const next = this.redoStack.pop();
+    if (!next) return false;
+    this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
+    this.restore(next);
+    return true;
+  }
+
+  private touch(): void {
+    this.revision++;
+    this.cachedValidation = null;
+  }
+
+  /** Create a clean blank walled arena with default Team A (west) and Team B (east) spawns. */
+  resetBlank(w: number, h: number, name = "Custom Arena", fill: FloorMaterial = FLOOR.sand): void {
+    const cw = Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, Math.round(w)));
+    const ch = Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, Math.round(h)));
+    this.w = cw;
+    this.h = ch;
+    this.name = name.trim() || "Custom Arena";
+    this.id = slugifyId(this.name);
+    this.seed = 1337;
+    this.modes = [...FIGHT_MODES];
+    this.radarRange = undefined;
+
+    const n = cw * ch;
+    this.solid = new Uint8Array(n);
+    this.floor = new Uint8Array(n).fill(fill);
+    this.wall = new Uint8Array(n).fill(WALL.sandstone);
+    this.flags = new Uint8Array(n);
+
+    // Tall perimeter wall so the map is immediately enclosed and playable.
+    for (let x = 0; x < cw; x++) {
+      this.setBorderTile(x, 0);
+      this.setBorderTile(x, ch - 1);
+    }
+    for (let y = 0; y < ch; y++) {
+      this.setBorderTile(0, y);
+      this.setBorderTile(cw - 1, y);
+    }
+
+    const midY = Math.floor(ch / 2);
+    const leftX = Math.min(cw - 2, 3);
+    const rightX = Math.max(1, cw - 4);
+    this.spawns = [
+      { x: leftX + 0.5, y: Math.max(1, midY - 1) + 0.5, team: 0 },
+      { x: leftX + 0.5, y: Math.min(ch - 2, midY + 1) + 0.5, team: 0 },
+      { x: rightX + 0.5, y: Math.max(1, midY - 1) + 0.5, team: 1 },
+      { x: rightX + 0.5, y: Math.min(ch - 2, midY + 1) + 0.5, team: 1 },
+    ];
+    this.lamps = [];
+    this.props = [];
+    this.dummies = [];
+    this.entities = [];
+    this.waypoints = [{ x: Math.floor(cw / 2) + 0.5, y: midY + 0.5, route: "" }];
+    this.lookouts = [];
+    this.roads = NO_ROADS;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.touch();
+  }
+
+  private setBorderTile(x: number, y: number): void {
+    const i = this.index(x, y);
+    this.solid[i] = SOLID.Tall;
+    this.wall[i] = WALL.sandstone;
+    this.floor[i] = FLOOR.paving;
+    this.flags[i] = TILE_FLAG.Trim;
+  }
+
+  /** Load an existing MapDef (e.g. a shipped map template) into the editor. */
+  loadFromMapDef(def: MapDef): void {
+    const m = extractMapLayers(def);
+    this.id = def.id;
+    this.name = def.name;
+    this.w = m.w;
+    this.h = m.h;
+    this.seed = m.seed;
+    this.modes = def.modes ? [...def.modes] : [...FIGHT_MODES];
+    this.radarRange = def.radarRange;
+    this.solid = m.solid;
+    this.floor = m.floor;
+    this.wall = m.wall;
+    this.flags = m.flags;
+    this.spawns = m.spawns;
+    this.lamps = m.lamps;
+    this.props = m.props;
+    this.dummies = m.dummies;
+    this.entities = m.entities;
+    this.waypoints = m.waypoints;
+    this.lookouts = m.lookouts;
+    this.roads = m.roads;
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.touch();
+  }
+
+  /** Parse a JSON Map Schema v2 string or object and load it into the editor. */
+  loadFromJson(raw: unknown): void {
+    const def = parseJsonMap(raw);
+    this.loadFromMapDef(def);
+  }
+
+  // ------------------------------------------------------- tile operations ---
+
+  sampleTile(tx: number, ty: number): TileSample | null {
+    if (!this.inside(tx, ty)) return null;
+    const i = this.index(tx, ty);
+    const f = this.flags[i]!;
+    return {
+      solid: this.solid[i] as SolidKind,
+      floor: this.floor[i] as FloorMaterial,
+      wall: this.wall[i] as WallMaterial,
+      covered: (f & TILE_FLAG.Covered) !== 0,
+      flags: f,
+    };
+  }
+
+  /** Copy tile properties at (tx, ty) into the active brush settings. */
+  eyedrop(tx: number, ty: number): TileSample | null {
+    const s = this.sampleTile(tx, ty);
+    if (!s) return null;
+    this.solidValue = s.solid;
+    this.floorValue = s.floor;
+    this.wallValue = s.wall;
+    this.coveredValue = s.covered;
+    return s;
+  }
+
+  private applyLayerAt(tx: number, ty: number): boolean {
+    if (!this.inside(tx, ty)) return false;
+    const i = this.index(tx, ty);
+    if (this.layer === "solid") {
+      const nextWall = this.solidValue > SOLID.Floor ? this.wallValue : this.wall[i]!;
+      const nextFlags = this.solidValue >= SOLID.Wall ? this.flags[i]! | TILE_FLAG.Trim : this.flags[i]! & ~TILE_FLAG.Trim;
+      if (this.solid[i] === this.solidValue && this.wall[i] === nextWall && this.flags[i] === nextFlags) return false;
+      this.solid[i] = this.solidValue;
+      this.wall[i] = nextWall;
+      this.flags[i] = nextFlags;
+      return true;
+    }
+    if (this.layer === "floor") {
+      if (this.floor[i] === this.floorValue) return false;
+      this.floor[i] = this.floorValue;
+      return true;
+    }
+    if (this.layer === "wall") {
+      const nextSolid = this.solid[i] === SOLID.Floor ? SOLID.Wall : this.solid[i]!;
+      if (this.wall[i] === this.wallValue && this.solid[i] === nextSolid) return false;
+      this.wall[i] = this.wallValue;
+      this.solid[i] = nextSolid;
+      return true;
+    }
+    // covered roof layer
+    const cur = (this.flags[i]! & TILE_FLAG.Covered) !== 0;
+    if (cur === this.coveredValue) return false;
+    this.flags[i] = this.coveredValue ? this.flags[i]! | TILE_FLAG.Covered : this.flags[i]! & ~TILE_FLAG.Covered;
+    return true;
+  }
+
+  /** Paint with the current brush size centered on `(tx, ty)`. */
+  paintAt(tx: number, ty: number): boolean {
+    const start = -Math.floor((this.brushSize - 1) / 2);
+    let changed = false;
+    for (let dy = 0; dy < this.brushSize; dy++) {
+      for (let dx = 0; dx < this.brushSize; dx++) {
+        if (this.applyLayerAt(tx + start + dx, ty + start + dy)) changed = true;
+      }
+    }
+    if (changed) this.touch();
+    return changed;
+  }
+
+  /** Fill an inclusive rectangle `(x0, y0)..(x1, y1)` with the active layer/value. */
+  paintRect(x0: number, y0: number, x1: number, y1: number, recordUndo = true): boolean {
+    const minX = Math.max(0, Math.min(x0, x1));
+    const maxX = Math.min(this.w - 1, Math.max(x0, x1));
+    const minY = Math.max(0, Math.min(y0, y1));
+    const maxY = Math.min(this.h - 1, Math.max(y0, y1));
+    if (minX > maxX || minY > maxY) return false;
+    if (recordUndo) this.pushUndo();
+    let changed = false;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (this.applyLayerAt(x, y)) changed = true;
+      }
+    }
+    if (!changed && recordUndo) this.undoStack.pop();
+    if (changed) this.touch();
+    return changed;
+  }
+
+  /** Flood-fill contiguous tiles matching the seed tile on the active layer. */
+  floodFill(tx: number, ty: number, recordUndo = true): number {
+    if (!this.inside(tx, ty)) return 0;
+    const startIdx = this.index(tx, ty);
+    const keyOf = (idx: number): number => {
+      if (this.layer === "solid") return this.solid[idx]!;
+      if (this.layer === "floor") return this.solid[idx] === SOLID.Floor ? this.floor[idx]! : 100 + this.floor[idx]!;
+      if (this.layer === "wall") return this.solid[idx] === SOLID.Floor ? -1 : this.wall[idx]!;
+      return (this.flags[idx]! & TILE_FLAG.Covered) !== 0 ? 1 : 0;
+    };
+    const targetVal =
+      this.layer === "solid"
+        ? this.solidValue
+        : this.layer === "floor"
+          ? (this.solid[startIdx] === SOLID.Floor ? this.floorValue : 100 + this.floorValue)
+          : this.layer === "wall"
+            ? this.wallValue
+            : this.coveredValue
+              ? 1
+              : 0;
+    const seedKey = keyOf(startIdx);
+    if (seedKey === targetVal) return 0;
+
+    if (recordUndo) this.pushUndo();
+    const visited = new Uint8Array(this.w * this.h);
+    const queue = new Int32Array(this.w * this.h);
+    let head = 0;
+    let tail = 0;
+    visited[startIdx] = 1;
+    queue[tail++] = startIdx;
+    let filled = 0;
+
+    while (head < tail) {
+      const idx = queue[head++]!;
+      const x = idx % this.w;
+      const y = (idx - x) / this.w;
+      if (this.applyLayerAt(x, y)) filled++;
+      if (x > 0 && !visited[idx - 1] && keyOf(idx - 1) === seedKey) {
+        visited[idx - 1] = 1;
+        queue[tail++] = idx - 1;
+      }
+      if (x + 1 < this.w && !visited[idx + 1] && keyOf(idx + 1) === seedKey) {
+        visited[idx + 1] = 1;
+        queue[tail++] = idx + 1;
+      }
+      if (y > 0 && !visited[idx - this.w] && keyOf(idx - this.w) === seedKey) {
+        visited[idx - this.w] = 1;
+        queue[tail++] = idx - this.w;
+      }
+      if (y + 1 < this.h && !visited[idx + this.w] && keyOf(idx + this.w) === seedKey) {
+        visited[idx + this.w] = 1;
+        queue[tail++] = idx + this.w;
+      }
+    }
+    if (filled === 0 && recordUndo) this.undoStack.pop();
+    if (filled > 0) this.touch();
+    return filled;
+  }
+
+  // ----------------------------------------------------- entity operations ---
+
+  /** Place the active entity brush at tile `(tx, ty)` (centered at `tx + 0.5, ty + 0.5`). */
+  placeEntity(tx: number, ty: number, recordUndo = true): boolean {
+    if (!this.inside(tx, ty)) return false;
+    const x = tx + 0.5;
+    const y = ty + 0.5;
+    if (recordUndo) this.pushUndo();
+    const kind = this.entityKind;
+
+    if (kind === "spawn-a" || kind === "spawn-b") {
+      const team: Team = kind === "spawn-a" ? 0 : 1;
+      this.spawns = this.spawns.filter((s) => Math.floor(s.x) !== tx || Math.floor(s.y) !== ty);
+      this.spawns.push({ x, y, team });
+    } else if (kind === "waypoint") {
+      this.waypoints = this.waypoints.filter((wp) => Math.floor(wp.x) !== tx || Math.floor(wp.y) !== ty);
+      this.waypoints.push({ x, y, route: "" });
+    } else if (isLampKind(kind)) {
+      this.lamps = this.lamps.filter((l) => Math.floor(l.x) !== tx || Math.floor(l.y) !== ty);
+      this.lamps.push({ kind: kind as LampKind, x, y, ...(this.entityAngle !== 0 ? { rot: this.entityAngle } : {}) });
+    } else if (kind === "rack") {
+      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
+      this.props.push({ prop: "rack", x, y, rot: this.entityAngle, weapon: this.entityWeapon });
+    } else if (kind === "barrel" || kind === "palm" || kind === "well") {
+      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
+      this.props.push({ prop: kind as PropKind, x, y, rot: this.entityAngle });
+    } else if (kind === "crate") {
+      // Quick crate obstacle: low wooden crate solid tile.
+      const i = this.index(tx, ty);
+      this.solid[i] = SOLID.Low;
+      this.wall[i] = WALL.crate;
+    } else if (kind === "door") {
+      // Ensure doorway tile is open floor (door turns it solid at runtime).
+      this.solid[this.index(tx, ty)] = SOLID.Floor;
+      this.entities = this.entities.filter((e) => !(e.kind === "door" && Math.floor(e.x) === tx && Math.floor(e.y) === ty));
+      this.entities.push({ kind: "door", x, y, angle: this.entityAngle, params: { def: this.entityDoorDef } });
+    } else if (kind === "site") {
+      const label = this.entityLabel.trim() || "A";
+      this.entities.push({ kind: "site", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
+    } else if (kind === "callout") {
+      const label = this.entityLabel.trim() || "Mid";
+      this.entities.push({ kind: "callout", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
+    } else if (kind === "buy-zone") {
+      this.entities.push({ kind: "buy-zone", x, y, angle: 0, params: { team: this.entityTeam, w: this.entityRegionW, h: this.entityRegionH } });
+    } else if (kind === "flag") {
+      this.entities = this.entities.filter((e) => !(e.kind === "flag" && e.params?.team === this.entityTeam));
+      this.entities.push({ kind: "flag", x, y, angle: this.entityAngle, params: { team: this.entityTeam } });
+    } else if (kind === "beacon") {
+      const label = this.entityLabel.trim() || "Beacon";
+      this.entities.push({ kind: "beacon", x, y, angle: 0, params: { name: label } });
+    }
+
+    this.touch();
+    return true;
+  }
+
+  /** Remove the closest entity/spawn/lamp/prop/waypoint/dummy within `radius` m of `(wx, wy)`. */
+  removeEntityAt(wx: number, wy: number, radius = 0.85, recordUndo = true): boolean {
+    type Hit = { dist: number; remove: () => void };
+    let best: Hit | null = null;
+    const consider = (x: number, y: number, remove: () => void, maxR = radius): void => {
+      const d = Math.hypot(x - wx, y - wy);
+      if (d <= maxR && (!best || d < best.dist)) best = { dist: d, remove };
+    };
+
+    this.spawns.forEach((s, idx) => consider(s.x, s.y, () => this.spawns.splice(idx, 1)));
+    this.lamps.forEach((l, idx) => consider(l.x, l.y, () => this.lamps.splice(idx, 1)));
+    this.props.forEach((p, idx) => consider(p.x, p.y, () => this.props.splice(idx, 1)));
+    this.dummies.forEach((d, idx) => consider(d.x, d.y, () => this.dummies.splice(idx, 1)));
+    this.waypoints.forEach((wp, idx) => consider(wp.x, wp.y, () => this.waypoints.splice(idx, 1)));
+    this.entities.forEach((e, idx) => consider(e.x, e.y, () => this.entities.splice(idx, 1), 1.1));
+
+    if (!best) return false;
+    if (recordUndo) this.pushUndo();
+    (best as Hit).remove();
+    this.touch();
+    return true;
+  }
+
+  // ------------------------------------------------------- export & check ---
+
+  toJsonMap(): JsonMapV2 {
+    return {
+      version: JSON_MAP_VERSION,
+      id: this.id.trim() || "custom-map",
+      name: this.name.trim() || "Custom Map",
+      w: this.w,
+      h: this.h,
+      seed: this.seed,
+      ...(this.modes.length > 0 ? { modes: [...this.modes] } : {}),
+      ...(this.radarRange !== undefined ? { radarRange: this.radarRange } : {}),
+      tiles: {
+        solid: encodeRle(this.solid),
+        floor: encodeRle(this.floor),
+        wall: encodeRle(this.wall),
+        flags: encodeRle(this.flags),
+      },
+      spawns: this.spawns.map((s) => ({ ...s })),
+      lamps: this.lamps.map((l) => ({ ...l })),
+      ...(this.props.length > 0 ? { props: this.props.map((p) => ({ ...p })) } : {}),
+      ...(this.dummies.length > 0 ? { dummies: this.dummies.map((d) => ({ ...d })) } : {}),
+      entities: this.entities.map((e) => ({ ...e, ...(e.params ? { params: { ...e.params } } : {}) })),
+      waypoints: this.waypoints.map((wp) => ({ ...wp })),
+      ...(this.lookouts.length > 0 ? { lookouts: this.lookouts.map((l) => ({ ...l })) } : {}),
+      ...(this.roads.nodes.length > 0 || this.roads.edges.length > 0 ? { roads: this.roads } : {}),
+    };
+  }
+
+  toMapDef(): MapDef {
+    const props: PropSpec[] = [
+      ...this.lamps.map((l) => ({
+        prop: l.kind as PropKind,
+        x: l.x,
+        y: l.y,
+        ...(l.rot !== undefined ? { rot: l.rot } : {}),
+        ...(l.scale !== undefined ? { scale: l.scale } : {}),
+        ...(l.circuit !== undefined ? { circuit: l.circuit } : {}),
+      })),
+      ...this.props,
+    ];
+    return buildMapDefFromLayers({
+      id: this.id.trim() || "custom-map",
+      name: this.name.trim() || "Custom Map",
+      w: this.w,
+      h: this.h,
+      solid: this.solid,
+      floor: this.floor,
+      wall: this.wall,
+      flags: this.flags,
+      spawns: this.spawns,
+      props,
+      dummies: this.dummies,
+      waypoints: this.waypoints,
+      entities: this.entities,
+      seed: this.seed,
+      ...(this.modes.length > 0 ? { modes: this.modes } : {}),
+      ...(this.radarRange !== undefined ? { radarRange: this.radarRange } : {}),
+      ...(this.lookouts.length > 0 ? { lookouts: this.lookouts } : {}),
+      ...(this.roads.nodes.length > 0 || this.roads.edges.length > 0 ? { roads: this.roads } : {}),
+    });
+  }
+
+  validate(): MapValidationResult {
+    if (!this.cachedValidation) this.cachedValidation = validateMapDef(this.toMapDef());
+    return this.cachedValidation;
+  }
+}

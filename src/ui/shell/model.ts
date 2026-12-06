@@ -219,6 +219,8 @@ export type ShellAction =
   | { readonly type: "tab"; readonly tab: GameCategory }
   /** Open the profile's `addons/` folder in the OS file manager. */
   | { readonly type: "openAddons" }
+  /** Open the in-game visual Map Editor (M12). */
+  | { readonly type: "openEditor" }
   /** Something was typed on a line — Join a server's address, name or password, Host a game's port: the line's text as it stands. */
   | { readonly type: "type"; readonly field: "address" | "name" | "password" | "port"; readonly text: string };
 
@@ -232,6 +234,8 @@ export type ShellEffect =
   | { readonly type: "quit" }
   /** Open the profile's `addons/` folder in the OS file manager. */
   | { readonly type: "openAddons" }
+  /** Open the in-game visual Map Editor (M12). */
+  | { readonly type: "openEditor" }
   /** Refresh local custom scripts from the profile's `addons/` folder. */
   | { readonly type: "refreshAddons" }
   /** Start the match `setup` describes, of game `game`. */
@@ -466,6 +470,7 @@ function point(state: ShellState, row: number, data: ShellData): Step {
 export function reduce(state: ShellState, action: ShellAction, data: ShellData): Step {
   if (action.type === "tab") return selectTab(state, action.tab);
   if (action.type === "openAddons") return same(state, sound("confirm"), { type: "openAddons" });
+  if (action.type === "openEditor") return same(state, sound("confirm"), { type: "openEditor" });
   if (action.type === "nav") {
     switch (action.action) {
       case "up":

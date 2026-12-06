@@ -44,7 +44,7 @@ const pageLogo = (): string | null => document.querySelector<HTMLImageElement>("
  * (the menu's Join lists it); absent, the page's storage is asked. `replays`: the player's replays (the menu's
  * Replays lists them); absent, the menu has no such entry.
  */
-export function prepareShell(params: URLSearchParams, profile?: SettingsHost, servers?: RecentServers, replays?: ReplayStore): MenuPort {
+export function prepareShell(params: URLSearchParams, profile?: SettingsHost, servers?: RecentServers, replays?: ReplayStore, openEditor?: () => void): MenuPort {
   // The shot harness's page (`?manual`) remembers nothing and animates nothing, as its HUD does.
   const manual = params.has("manual");
   const host = profile ?? new SettingsHost(new SettingsStore(manual ? null : browserStorage()));
@@ -114,6 +114,7 @@ export function prepareShell(params: URLSearchParams, profile?: SettingsHost, se
             }
           : {}),
         ...(restage ? { restage } : {}),
+        ...(openEditor ? { openEditor } : {}),
       });
     },
   };

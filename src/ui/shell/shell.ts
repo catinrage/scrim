@@ -121,6 +121,8 @@ export interface ShellOptions {
   readonly lan?: LanBridge;
   /** Optional update check override (defaults to `checkForUpdate`). */
   readonly checkUpdate?: () => Promise<UpdateNotice | null>;
+  /** Open the in-game visual Map Editor (M12). */
+  readonly openEditor?: () => void;
 }
 
 /** The version line: the name and build number, Dev tag on dev builds, content hash on dev server, and platform. */
@@ -232,11 +234,11 @@ export class Shell implements MenuHandle {
     this.nav = new NavDevices({
       act: (a) => this.act(a),
       device: (d) => this.setDevice(d),
-      live: () => !this.leaving && !this.disposed && this.atMenu && !this.pages.capturing,
+      live: () => !this.leaving && !this.disposed && this.atMenu && !this.pages.capturing && !document.body.classList.contains("editor-on"),
       takes: (_action, device) => !(device === "keys" && (this.view.typing || this.pages.typing)),
     });
     // (The devices are the page's: the same for every stage's game.)
-    this.offClaim = game.input.claimKeys?.(() => !this.disposed && (this.view.typing || this.pages.typing)) ?? (() => {});
+    this.offClaim = game.input.claimKeys?.(() => !this.disposed && (this.view.typing || this.pages.typing || document.body.classList.contains("editor-on"))) ?? (() => {});
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     // Reduce motion, set on the settings page over this very menu: the camera stands still at once (and travels again).
     this.offProfile = opts.profile.on((def) => {
@@ -533,6 +535,9 @@ export class Shell implements MenuHandle {
         return;
       case "openAddons":
         void this.opts.openAddons?.().then(() => this.reloadAddons());
+        return;
+      case "openEditor":
+        this.opts.openEditor?.();
         return;
       case "refreshAddons":
         this.reloadAddons();
