@@ -226,8 +226,8 @@ describe("the page and the Game in a mode", () => {
     expect(mapChoices().map((m) => m.id)).toEqual(MAPS.filter((m) => !m.id.startsWith("test-")).map((m) => m.id));
     expect(mapChoices().find((m) => m.id === "dust-yard")?.name).toBe("Dust Yard");
     // In a mode: the maps that suit it — the yards for a fight, the Depot for a heist.
-    expect(mapChoices("tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town"]);
-    expect(mapChoices("sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "old-town"]);
+    expect(mapChoices("tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town", "harbor", "frostpeak"]);
+    expect(mapChoices("sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "old-town", "harbor", "frostpeak"]);
     expect(mapChoices("heist").map((m) => m.id)).toEqual(["depot"]);
     expect(mapUrl("http://x/?mode=dm&bots=4", "dust-valley")).toBe("http://x/?mode=dm&bots=4&map=dust-valley");
     expect(mapUrl("http://x/?map=dust-yard&manual", "dust-valley")).toBe("http://x/?map=dust-valley&manual=");

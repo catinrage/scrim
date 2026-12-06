@@ -190,12 +190,14 @@ describe("a match's setup", () => {
 
   test("a row steps: lists go round, counts and the difficulty stop at their ends, the hour goes round the clock by half hours", () => {
     const s = defaultSetup(tdm());
-    // Round the maps the game is played on: the two yards, Dust Strike and Old Town — not the Depot, which is a heist's.
+    // Round the maps the game is played on: the yards, Dust Strike, Old Town, Night Harbor and Frostpeak — not the Depot, which is a heist's.
     expect(adjustSetup(s, "map", 1).map).toBe("dust-valley");
     expect(adjustSetup(adjustSetup(s, "map", 1), "map", 1).map).toBe("dust-strike");
     expect(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1).map).toBe("old-town");
-    expect(adjustSetup(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1), "map", 1).map).toBe("dust-yard");
-    expect(adjustSetup(s, "map", -1).map).toBe("old-town");
+    expect(adjustSetup(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1), "map", 1).map).toBe("harbor");
+    expect(adjustSetup(adjustSetup(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1), "map", 1), "map", 1).map).toBe("frostpeak");
+    expect(adjustSetup(adjustSetup(adjustSetup(adjustSetup(adjustSetup(adjustSetup(s, "map", 1), "map", 1), "map", 1), "map", 1), "map", 1), "map", 1).map).toBe("dust-yard");
+    expect(adjustSetup(s, "map", -1).map).toBe("frostpeak");
     expect(adjustSetup(s, "weather", -1).weather).toBe("blizzard");
     expect(adjustSetup(s, "difficulty", -1).difficulty).toBe("easy");
     const easy = adjustSetup(s, "difficulty", -1);
@@ -228,9 +230,9 @@ describe("a match's setup", () => {
 
   test("a game is offered the maps that suit it: the yards for a fight, the Depot for a heist — one map alone has nothing to step to", () => {
     const c = setupChoices();
-    expect(mapsOf(c, "tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town"]);
-    expect(mapsOf(c, "dm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town"]);
-    expect(mapsOf(c, "sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "old-town"]);
+    expect(mapsOf(c, "tdm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town", "harbor", "frostpeak"]);
+    expect(mapsOf(c, "dm").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "dust-strike", "old-town", "harbor", "frostpeak"]);
+    expect(mapsOf(c, "sandbox").map((m) => m.id)).toEqual(["dust-yard", "dust-valley", "old-town", "harbor", "frostpeak"]);
     expect(mapsOf(c, "heist").map((m) => m.id)).toEqual(["depot"]);
     // Every game the menu lists opens on a map it is offered, and no map is left without a game.
     for (const g of menuGames()) expect({ game: g.id, own: mapsOf(c, g.id).some((m) => m.id === g.map) }).toEqual({ game: g.id, own: true });

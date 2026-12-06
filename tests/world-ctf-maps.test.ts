@@ -17,7 +17,7 @@ const OFFERED = MAPS.filter((m) => !m.id.startsWith("test-") && mapSuits(m, CTF_
 describe("the maps of Capture the Flag", () => {
   test("Dust Yard, Dust Valley and Dust Strike offer it — and every map that offers it is sound for it", () => {
     expect(CTF_MODES).toEqual([CTF_MODE]);
-    expect(OFFERED.map((m) => m.id).sort()).toEqual(["dust-strike", "dust-valley", "dust-yard"]);
+    expect(OFFERED.map((m) => m.id).sort()).toEqual(["dust-strike", "dust-valley", "dust-yard", "frostpeak", "harbor"]);
     for (const def of OFFERED) expect({ map: def.id, problems: ctfMapProblems(parseMap(def)) }).toEqual({ map: def.id, problems: [] });
   });
 
