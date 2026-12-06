@@ -94,8 +94,8 @@ function packageModules(realPkgDir: string): (name: string) => string | null {
   };
 }
 
-/** Read and validate a folder addon package (`<pkgDir>/scrim.json` -> entry script), strictly confined inside `pkgDir`. */
-function readPackageScript(pkgDir: string): ScriptSource {
+/** Read and compile all server-only scripts declared by a folder addon package (`<pkgDir>/scrim.json`). */
+export function readPackageScripts(pkgDir: string): ScriptSource[] {
   const realPkgDir = realpathSync(pkgDir);
   const folderName = basename(pkgDir);
   const manifestPath = join(realPkgDir, ADDON_MANIFEST);
@@ -107,27 +107,41 @@ function readPackageScript(pkgDir: string): ScriptSource {
   const parsed = parseAddonManifest(folderName, readFileSync(realManifest, "utf8"));
   if (!parsed.ok) throw new Error(`${manifestPath}: ${parsed.error}`);
 
-  const entryCandidate = resolve(realPkgDir, parsed.manifest.entry);
-  if (!isInside(realPkgDir, entryCandidate)) {
-    throw new Error(`${manifestPath}: entry "${parsed.manifest.entry}" must stay inside its package folder`);
-  }
-  if (!existsSync(entryCandidate)) throw new Error(`${manifestPath}: entry "${parsed.manifest.entry}" not found`);
-  const realEntry = realpathSync(entryCandidate);
-  if (!isInside(realPkgDir, realEntry)) {
-    throw new Error(`${manifestPath}: entry "${parsed.manifest.entry}" escapes its package folder`);
-  }
-  const eStat = statSync(realEntry);
-  if (!eStat.isFile()) throw new Error(`${realEntry}: not a file`);
-  if (eStat.size > SCRIPT_BYTES_MOST) throw new Error(`${realEntry}: larger than a script may be`);
+  const scriptEntries = parsed.packageManifest.scripts;
+  const out: ScriptSource[] = [];
+  const mods = packageModules(realPkgDir);
+  const baseId = parsed.manifest.id ?? scriptIdOf(folderName);
 
-  const id = parsed.manifest.id ?? scriptIdOf(folderName);
-  const file = `${folderName}/${parsed.manifest.entry}`;
-  return {
-    id,
-    file,
-    code: scriptCode(parsed.manifest.entry, readFileSync(realEntry, "utf8")),
-    modules: packageModules(realPkgDir),
-  };
+  for (let i = 0; i < scriptEntries.length; i++) {
+    const entry = scriptEntries[i]!;
+    const entryCandidate = resolve(realPkgDir, entry);
+    if (!isInside(realPkgDir, entryCandidate)) {
+      throw new Error(`${manifestPath}: script "${entry}" must stay inside its package folder`);
+    }
+    if (!existsSync(entryCandidate)) throw new Error(`${manifestPath}: script "${entry}" not found`);
+    const realEntry = realpathSync(entryCandidate);
+    if (!isInside(realPkgDir, realEntry)) {
+      throw new Error(`${manifestPath}: script "${entry}" escapes its package folder`);
+    }
+    const eStat = statSync(realEntry);
+    if (!eStat.isFile()) throw new Error(`${realEntry}: not a file`);
+    if (eStat.size > SCRIPT_BYTES_MOST) throw new Error(`${realEntry}: larger than a script may be`);
+    const id = i === 0 ? baseId : `${baseId}-${scriptIdOf(basename(entry))}`;
+    out.push({
+      id,
+      file: `${folderName}/${entry}`,
+      code: scriptCode(entry, readFileSync(realEntry, "utf8")),
+      modules: mods,
+    });
+  }
+  return out;
+}
+
+/** Read and validate a folder addon package (`<pkgDir>/scrim.json` -> primary entry script), strictly confined inside `pkgDir`. */
+function readPackageScript(pkgDir: string): ScriptSource {
+  const all = readPackageScripts(pkgDir);
+  if (all.length === 0) throw new Error(`${pkgDir}: package declares no server scripts`);
+  return all[0]!;
 }
 
 /** The script in file or folder package `path`: its source. Throws, saying why, for anything invalid. */
@@ -157,7 +171,7 @@ export function addonScripts(root: string): string[] {
     if (entry.isDirectory() && isAddonPackageName(entry.name)) {
       try {
         if (lstatSync(full).isSymbolicLink()) continue;
-        readPackageScript(full);
+        readPackageScripts(full);
         out.push(entry.name);
       } catch {
         // Invalid or incomplete package folders are skipped during discovery.
@@ -210,9 +224,19 @@ export async function hostScripts(names: readonly string[], log: (line: string) 
   for (const name of names) {
     try {
       const p = scriptPath(root, name, { allowOutside: true });
-      const s = !existsSync(p) && basename(name) === name ? (starterCustomScript(name) ?? readScript(p)) : readScript(p);
-      if (sources.some((o) => o.id === s.id)) log(`script ${name}: another script is called ${s.id} — left out`);
-      else sources.push(s);
+      const loaded: ScriptSource[] =
+        !existsSync(p) && basename(name) === name
+          ? (() => {
+              const starter = starterCustomScript(name);
+              return starter ? [starter] : [readScript(p)];
+            })()
+          : statSync(p).isDirectory()
+            ? readPackageScripts(p)
+            : [readScript(p)];
+      for (const s of loaded) {
+        if (sources.some((o) => o.id === s.id)) log(`script ${name}: another script is called ${s.id} — left out`);
+        else sources.push(s);
+      }
     } catch (e) {
       log(`script ${name}: ${e instanceof Error ? e.message : String(e)} — left out`);
     }

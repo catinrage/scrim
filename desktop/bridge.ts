@@ -17,7 +17,7 @@
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type HostAnswer, type HostSetup, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import { cleanCreateAddonPackage, cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type AddonPackagePayload, type AddonScriptEntry, type CreateAddonPackageRequest, type CreateAddonPackageResult, type HostAnswer, type HostSetup, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
 import type { AddonMeta } from "../src/client/addon-meta";
 import type { AddonFolder } from "./addons";
 import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
@@ -82,8 +82,14 @@ export interface BridgeOptions {
   /** The datagram socket of the page's link to a server (desktop/lane.ts). Absent: this app has none. */
   readonly lane?: LaneKeeper;
   // appended (M10 SC3: scripts)
-  /** The profile's addons/ folder (desktop/addons.ts): its scripts by name, plus optional metadata and folder reveal. Absent: this app has none. */
-  readonly addons?: Pick<AddonFolder, "list" | "read"> & { meta?(name: string): AddonMeta | null; reveal?(): Promise<boolean> | boolean };
+  /** The profile's addons/ folder (desktop/addons.ts): scripts, full Dota-style packages, metadata, scaffolder, reveal. Absent: this app has none. */
+  readonly addons?: Pick<AddonFolder, "list" | "read"> & {
+    readScripts?(name: string): readonly AddonScriptEntry[] | null;
+    meta?(name: string): AddonMeta | null;
+    packageData?(name: string): AddonPackagePayload | null;
+    createPackage?(req: CreateAddonPackageRequest): CreateAddonPackageResult;
+    reveal?(): Promise<boolean> | boolean;
+  };
   // appended (UDP LAN server discovery — desktop/lan-discover.ts)
   /** Local-network UDP server discovery listener. Absent: this app discovers none. */
   readonly lan?: LanKeeper;
@@ -242,7 +248,15 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   const addons = o.addons;
   ipc.handle(CHANNEL.addons, (sender): readonly string[] => (trusted(sender, CHANNEL.addons) && addons ? quietly("addons", [], () => addons.list()) : []));
   ipc.handle(CHANNEL.addonRead, (sender, name): string | null => (trusted(sender, CHANNEL.addonRead) && addons && isAddonName(name) ? quietly("addon", null, () => addons.read(name)) : null));
+  ipc.handle(CHANNEL.addonReadScripts, (sender, name): readonly AddonScriptEntry[] | null => (trusted(sender, CHANNEL.addonReadScripts) && addons?.readScripts && isAddonName(name) ? quietly("addonReadScripts", null, () => addons.readScripts!(name)) : null));
   ipc.handle(CHANNEL.addonMeta, (sender, name): AddonMeta | null => (trusted(sender, CHANNEL.addonMeta) && addons?.meta && isAddonName(name) ? quietly("addonMeta", null, () => addons.meta!(name)) : null));
+  ipc.handle(CHANNEL.addonPackageData, (sender, name): AddonPackagePayload | null => (trusted(sender, CHANNEL.addonPackageData) && addons?.packageData && isAddonName(name) ? quietly("addonPackageData", null, () => addons.packageData!(name)) : null));
+  ipc.handle(CHANNEL.addonCreatePackage, (sender, raw): CreateAddonPackageResult => {
+    if (!trusted(sender, CHANNEL.addonCreatePackage) || !addons?.createPackage) return { ok: false, error: "Package creation is unavailable." };
+    const clean = cleanCreateAddonPackage(raw);
+    if (!clean) return { ok: false, error: "Invalid package options." };
+    return quietly("addonCreatePackage", { ok: false, error: "Could not create package." }, () => addons.createPackage!(clean));
+  });
   ipc.handle(CHANNEL.addonReveal, async (sender): Promise<boolean> => {
     if (!trusted(sender, CHANNEL.addonReveal) || !addons?.reveal) return false;
     try {
@@ -325,6 +339,6 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   return () => {
     lane?.close();
     lan?.stop();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonMeta, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
+    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReadScripts, CHANNEL.addonMeta, CHANNEL.addonPackageData, CHANNEL.addonCreatePackage, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
   };
 }

@@ -82,6 +82,8 @@ import { Seating } from "../src/server/seating";
 import type { Seated } from "../src/server/server-options";
 import { contentHash } from "../src/sim/content";
 import { interestFilter } from "../src/sim/interest";
+import { applyPackageDataToSim } from "../src/packages/data";
+import type { MapDef } from "../src/sim/map-types";
 import type { RuleValue } from "../src/sim/match-rules";
 import type { Sim } from "../src/sim/sim";
 import { strikeOf } from "../src/sim/strike/state";
@@ -94,6 +96,8 @@ import { RemoteConsole } from "./admin/remote";
 import type { ServerConfig } from "./config";
 import { oneLine } from "./log-line";
 import { MapDownload } from "./map-download";
+import type { PackDownload } from "./pack-download";
+import type { LoadedServerPackage } from "./packages";
 import { HOST_BACK_S, MatchClock } from "./match-clock";
 import { recipeOf, seatsFor } from "./match-make";
 import { ServerReplays, type ReplayDisk } from "./replays";
@@ -135,6 +139,9 @@ export interface DedicatedOptions {
   readonly scripts?: ScriptHost;
   /** The script file `name` (a bare name: from addons/ first), read and compiled (`script.load`). Absent: none is loaded so. */
   readonly readScript?: (name: string) => ScriptSource;
+  // appended (Dota-style self-contained Custom Game addon package — server/packages.ts)
+  /** Loaded addon package providing custom map, static data tuning, and client `.scrimpack` download. */
+  readonly addonPackage?: LoadedServerPackage;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -186,6 +193,9 @@ export class Dedicated implements AdminHost {
   private readonly content = contentHash();
   private mapHash = 0;
   private mapFile!: MapDownload;
+  private readonly packFile: PackDownload | null;
+  private readonly packageMap: MapDef | null;
+  private readonly packageData: LoadedServerPackage["data"];
   /** Each client's link, by its seat. */
   private readonly links = new Map<SeatView, Link>();
   readonly settings: ServerSettings;
@@ -236,11 +246,16 @@ export class Dedicated implements AdminHost {
     });
     this.mode = config.mode;
     this.map = config.map;
+    this.packFile = o.addonPackage?.download ?? null;
+    this.packageMap = o.addonPackage?.customMap ?? null;
+    this.packageData = o.addonPackage?.data;
     this.seatCounts = [...config.bots];
     this.rules = { ...config.matchRules };
     this.seating = new Seating();
     this.current = this.makeMatch(config.seed ?? o.seed);
-    this.o.log(`${JSON.stringify(config.name)}: ${modeById(config.mode).name} on ${mapById(config.map).name}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, dictionary ${(dictionary().hash >>> 0).toString(16).padStart(8, "0")}, content ${hex(this.content)}`);
+    const mapName = this.packageMap && this.packageMap.id === config.map ? this.packageMap.name : mapById(config.map).name;
+    const packNote = this.packFile ? `; pack ${this.packFile.info.id} v${this.packFile.info.version} (${this.packFile.size} B)` : "";
+    this.o.log(`${JSON.stringify(config.name)}: ${modeById(config.mode).name} on ${mapName}, ${config.bots.join("v")} seats, ${config.maxPlayers} players at most${config.idle === "pause" ? ", waiting while nobody plays" : ""}; protocol ${PROTOCOL}, dictionary ${(dictionary().hash >>> 0).toString(16).padStart(8, "0")}, content ${hex(this.content)}${packNote}`);
     const rules = Object.entries(config.matchRules);
     if (rules.length > 0) this.o.log(`rules: ${rules.map(([id, v]) => `${id} ${typeof v === "boolean" ? (v ? "on" : "off") : v}`).join(", ")}`);
     // (Nobody plays yet: a server that waits starts with its clock standing.)
@@ -269,7 +284,8 @@ export class Dedicated implements AdminHost {
 
   /** A match of the mode, map, seats and rules as they stand, with its own seating; it is the match from now on. */
   private makeMatch(seed: number | undefined): MatchServer {
-    const recipe = recipeOf(this.config, { mode: this.mode, map: this.map, seats: this.seatCounts, rules: this.rules, difficulty: this.current?.sim.rules.botDifficulty ?? this.config.difficulty, seed });
+    const customMap = this.packageMap && this.packageMap.id === this.map ? this.packageMap : undefined;
+    const recipe = recipeOf(this.config, { mode: this.mode, map: this.map, seats: this.seatCounts, rules: this.rules, difficulty: this.current?.sim.rules.botDifficulty ?? this.config.difficulty, seed, ...(customMap ? { customMap } : {}) });
     this.mapFile = new MapDownload("def" in recipe.map ? recipe.map.def : recipe.map);
     this.mapHash = this.mapFile.hash;
     // (The seats and the most players as they stand, whenever the seating asks.)
@@ -323,6 +339,8 @@ export class Dedicated implements AdminHost {
       seated: () => match.joined.filter((s) => !s.waiting && s.soldier >= 0).map((s) => this.playerKey(s)),
     });
     this.taping = sitting;
+    // Apply static package tuning (data/attributes.json) deterministically before scripts and first tick.
+    if (this.packageData) applyPackageDataToSim(match.sim, this.packageData);
     // Its scripts, attached as it is made — before its first tick, where they are ready (server/main.ts sees to it).
     void this.o.scripts?.attachTo(match);
     match.sim.events.on("mode", (e) => this.o.log(e.what === "end" ? `match ${e.match} is over${this.winner(e.winner)}` : `match ${e.match} begins`));
@@ -519,12 +537,26 @@ export class Dedicated implements AdminHost {
 
   private info(): ServerInfo {
     // (It records every match: a player may fetch the one it plays — `replays`.)
-    return { name: this.settings.name, mapHash: this.mapHash, mapDownload: true, players: this.seating.count, maxPlayers: this.settings.maxPlayers, ...(this.settings.cheats ? { cheats: true } : {}), replays: true };
+    return {
+      name: this.settings.name,
+      mapHash: this.mapHash,
+      mapDownload: true,
+      players: this.seating.count,
+      maxPlayers: this.settings.maxPlayers,
+      ...(this.settings.cheats ? { cheats: true } : {}),
+      replays: true,
+      ...(this.packFile ? { pack: this.packFile.info } : {}),
+    };
   }
 
   /** Map data for clients missing this exact version; served beside the socket, outside the sim tick. */
   downloadMap(request: Request): Response | undefined {
     return this.mapFile.answer(request, this.config.origins);
+  }
+
+  /** Compressed `.scrimpack` client bundle for an addon server; served beside the socket, outside the sim tick. */
+  downloadPack(request: Request): Response | undefined {
+    return this.packFile?.answer(request, this.config.origins);
   }
 
   // ------------------------------------------------------------------ time
@@ -671,9 +703,9 @@ export class Dedicated implements AdminHost {
     const m = modes()[mode];
     if (!m) return `"${mode}" is no game mode.`;
     if (this.config.hosted && m.link !== true) return `${m.name} cannot be hosted yet: it is not made for more than one player.`;
-    const def = MAPS.find((x) => x.id === map);
+    const def = this.packageMap && this.packageMap.id === map ? this.packageMap : MAPS.find((x) => x.id === map);
     if (!def) return `"${map}" is no map.`;
-    if (!mapSuits(def, mode, (this.o.scripts?.sources.length ?? 0) > 0)) return `${m.name} is not played on ${def.name}.`;
+    if (!mapSuits(def, mode, (this.o.scripts?.sources.length ?? 0) > 0 || this.packFile !== null)) return `${m.name} is not played on ${def.name}.`;
     const old = this.current;
     if (old.sim.hooks.mapChange.size && !control(old.sim, "mapChange", { from: this.map, to: map, mode })) return "Map change refused by game script.";
     // Who was on which side: each player joins again, and is put back there (a while: server/match-clock.ts CARRY_S).

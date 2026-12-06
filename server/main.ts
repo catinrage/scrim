@@ -63,6 +63,7 @@ import { watchParent } from "./parent";
 import { watchTerminal } from "./terminal";
 import { readCommandFile } from "./command-file";
 import { hostScripts, readScript, scriptPath } from "./scripts";
+import { applyAddonToConfig, loadAddonPackage, type LoadedServerPackage } from "./packages";
 import { lookup } from "../src/server/admin/defs";
 import { replayDisk } from "./replay-disk";
 import { startLanBeacon, type LanBeaconHandle } from "./lan-beacon";
@@ -98,7 +99,7 @@ function giveUp(reason: FailedReason, lines: readonly string[], code: number, us
 }
 
 /** The configuration: the file named (or `server.json` here, when there is one) under the command line — and, for the log, where it came from. Exits on what is wrong with either. */
-async function readConfig(argv: readonly string[]): Promise<{ readonly config: ServerConfig; readonly from: string }> {
+async function readConfig(argv: readonly string[]): Promise<{ readonly config: ServerConfig; readonly from: string; readonly explicit: ReadonlySet<string> }> {
   const args = parseArgs(argv);
   if (args.help) {
     console.log(USAGE);
@@ -121,17 +122,32 @@ async function readConfig(argv: readonly string[]): Promise<{ readonly config: S
   const made = configOf(content, token && args.values.adminToken === undefined ? { ...args.values, adminToken: token } : args.values);
   errors.push(...made.errors);
   if (errors.length > 0) giveUp("config", errors, 2, true);
+  const explicit = new Set<string>([
+    ...(content !== null && typeof content === "object" && !Array.isArray(content) ? Object.keys(content) : []),
+    ...Object.keys(args.values),
+  ]);
   // (What was read, and whose admin token wins: a server that refuses the token its file names says why.)
   const where = file === null ? "none (a hosted game)" : content !== undefined ? (named ?? `server.json in ${process.cwd()}`) : `none (no server.json in ${process.cwd()})`;
   const tokenFrom = args.values.adminToken !== undefined ? "the command line" : token ? "SCRIM_ADMIN_TOKEN" : made.config.adminToken ? "the configuration file" : "";
-  return { config: made.config, from: `configuration file: ${where}${tokenFrom ? `; the admin token is the one from ${tokenFrom}` : "; no admin token"}` };
+  return { config: made.config, from: `configuration file: ${where}${tokenFrom ? `; the admin token is the one from ${tokenFrom}` : "; no admin token"}`, explicit };
 }
 
-const { config, from: configFrom } = await readConfig(process.argv.slice(2));
+const { config: rawConfig, from: configFrom, explicit } = await readConfig(process.argv.slice(2));
+let addonPackage: LoadedServerPackage | undefined;
+let config: ServerConfig = rawConfig;
+if (rawConfig.addon !== "") {
+  try {
+    addonPackage = await loadAddonPackage(process.cwd(), rawConfig.addon);
+    config = applyAddonToConfig(rawConfig, addonPackage, explicit);
+  } catch (err) {
+    giveUp("config", [err instanceof Error ? err.message : String(err)], 2);
+  }
+}
 log(`Scrim server ${buildLabel(BUILD, true)}`);
 log(configFrom);
 // Its scripts (server/scripts.ts): read, compiled and made ready before its first match, which has them from its first tick.
-const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null, process.cwd(), customGameScripts(config.mode));
+const pkgScripts = addonPackage?.scripts ?? [];
+const scripts = await hostScripts(config.scripts, log, (name) => lookup(name) !== null, process.cwd(), [...customGameScripts(config.mode), ...pkgScripts]);
 /** A hosted game's clients are told its host ended it; a server's, that it is shutting down. */
 const BYE: Closing = config.hosted ? { code: CLOSE.HostEnded, reason: "The host ended the game" } : { code: CLOSE.Away, reason: "The server is shutting down" };
 const dedicated = new Dedicated(config, {
@@ -155,6 +171,7 @@ const dedicated = new Dedicated(config, {
   // Its scripts, and the way its console loads another (`script.load`).
   scripts,
   readScript: (name) => readScript(scriptPath(process.cwd(), name)),
+  ...(addonPackage ? { addonPackage } : {}),
 });
 const times = new TickTimes();
 const started = performance.now();
@@ -180,6 +197,8 @@ function listen(): WsHost {
       // (Its link is closed and the match goes on: the log says what it was, for whoever maintains the server.)
       onFault: (error, peer) => log(`fault: a message from ${peer.address} could not be taken (${error instanceof Error ? error.message : String(error)})`),
       fetch: (req, address) => {
+        const pack = dedicated.downloadPack(req);
+        if (pack) return pack;
         const map = dedicated.downloadMap(req);
         if (map) return map;
         const path = new URL(req.url).pathname;

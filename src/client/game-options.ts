@@ -8,10 +8,13 @@
  */
 import type { AudioCore } from "../audio/engine";
 import type { InputSource } from "../core/input";
+import type { PackageDataBundle } from "../packages/data";
+import type { UnpackedPackage } from "../packages/pack";
 import type { MapDef } from "../sim/map-types";
 import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
 import type { RuleValues } from "../sim/match-rules";
+import type { SimRules } from "../sim/state";
 import type { ModeOptions } from "../sim/teams/modes";
 import type { DriverFactory } from "./driver";
 import type { HostRequest } from "./join/host";
@@ -164,4 +167,11 @@ export interface GameOptions {
   // appended (M10 SC3: scripts — client/addons.ts)
   /** The scripts single player hosts on the page's server: files of the desktop app's addons/ folder (`?scripts=`, the menu's Scripts row). */
   scripts?: readonly string[];
+  // appended (Dota-style Custom Game addon packages — src/packages/)
+  /** Direct sim rules overrides from a local custom game package manifest / `data/attributes.json`. */
+  packageRules?: Partial<SimRules>;
+  /** Static package data (`data/attributes.json`, `data/teams.json`) applied per-match without touching global registries. */
+  packageData?: PackageDataBundle;
+  /** Validated `.scrimpack` client bundle downloaded from a server for this match alone. */
+  pack?: UnpackedPackage;
 }

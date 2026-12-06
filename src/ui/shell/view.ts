@@ -165,7 +165,7 @@ export class ShellView {
         const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");
         openBtn.type = "button";
         openBtn.addEventListener("click", () => act({ type: "openAddons" }));
-        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop .ts / .js scripts here"));
+        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop addon packages or .ts / .js scripts here"));
       } else {
         bar.append(el("span", "shell-addons-note k-label k-label--dim", "Desktop app loads custom scripts from your addons folder"));
       }

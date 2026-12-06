@@ -9,12 +9,16 @@
  * Tutorial (`mainMenu: true`) is exposed via `tutorialGame()` directly on the Main Menu instead of inside Play's tabs.
  */
 import type { AddonMeta } from "../../client/addon-meta";
+import { addonPackageBundle, type LocalAddonPackageData } from "../../client/addons";
 import { MODE_HUDS, type ModeHud, type ModeVariant } from "../../client/looks/mode-huds";
+import type { WeatherKind } from "../../client/weather";
 import { DEV } from "../../core/dev-gate";
 import { STARTER_CUSTOM_GAMES } from "../../custom-games/catalog";
 import { DEFAULT_MAP_ID, MAPS } from "../../maps";
+import type { PackageDataBundle } from "../../packages/data";
 import { TEAMS } from "../../sim/content";
 import type { MapDef } from "../../sim/map-types";
+import type { SimRules } from "../../sim/state";
 import { modes, type GameModeDef } from "../../sim/teams/modes";
 import { TUTORIAL_MODE } from "../../sim/tutorial/types";
 
@@ -70,6 +74,25 @@ export interface GameEntry {
   readonly direct?: boolean;
   /** True when a custom addon manifest explicitly specified its default bot counts. */
   readonly customBots?: boolean;
+  // appended (Dota-style self-contained Custom Game addon packages)
+  /** True when backed by a folder package (`addons/<folder>/scrim.json`). */
+  readonly isPackage?: boolean;
+  /** True when the folder package includes its own `.scrimmap.json` custom map. */
+  readonly hasCustomMap?: boolean;
+  /** Parsed custom `MapDef` from a local folder package (for single-player local Play). */
+  readonly customMapDef?: MapDef;
+  /** Package author declared in `scrim.json`. */
+  readonly author?: string;
+  /** Default weather preset declared in `scrim.json`. */
+  readonly defaultWeather?: WeatherKind;
+  /** Default max players declared in `scrim.json`. */
+  readonly maxPlayers?: number;
+  /** Direct sim rule overrides declared in `scrim.json`. */
+  readonly packageRules?: Partial<SimRules>;
+  /** Mode option overrides declared in `scrim.json`. */
+  readonly packageModeOptions?: Readonly<Record<string, number>>;
+  /** Parsed static package data (`data/attributes.json`, `data/teams.json`). */
+  readonly packageData?: PackageDataBundle;
 }
 
 /** The sim mode id that runs for `game` (`baseMode` for custom script games, `id` for modes & scenarios). */
@@ -146,7 +169,19 @@ function buildCustomEntry(
   rawMap: string | undefined,
   mark: string,
   src: GameSources,
-  extra?: { readonly bots?: readonly number[]; readonly version?: string },
+  extra?: {
+    readonly bots?: readonly number[];
+    readonly version?: string;
+    readonly author?: string;
+    readonly isPackage?: boolean;
+    readonly hasCustomMap?: boolean;
+    readonly defaultHour?: number;
+    readonly defaultWeather?: WeatherKind;
+    readonly maxPlayers?: number;
+    readonly rules?: Partial<SimRules>;
+    readonly modeOptions?: Readonly<Record<string, number>>;
+    readonly pkgBundle?: LocalAddonPackageData | null;
+  },
 ): GameEntry | null {
   const modeId = src.modes[rawMode] ? rawMode : src.modes.dm ? "dm" : Object.keys(src.modes)[0];
   if (!modeId) return null;
@@ -154,13 +189,15 @@ function buildCustomEntry(
   const hud = src.huds[modeId] ?? Object.values(src.huds)[0];
   if (!hud) return null;
   const teams = mode.teams.map((t) => ({ id: t, name: src.teamName(t) ?? t }));
+  const customMapDef = extra?.pkgBundle?.customMap;
   const map = rawMap && src.maps.some((m) => m.id === rawMap) ? rawMap : hud.map ?? src.defaultMap;
   const hasCustomBots = Array.isArray(extra?.bots) && extra.bots.length > 0;
   const bots = hasCustomBots
     ? Array.from({ length: teams.length }, (_, t) => Math.max(0, Math.floor(extra!.bots![t] ?? extra!.bots![extra!.bots!.length - 1] ?? 0)))
     : rosterOf(hud, teams.length);
-  const mapName = src.maps.find((m) => m.id === map)?.name ?? map;
+  const mapName = customMapDef ? customMapDef.name : (src.maps.find((m) => m.id === map)?.name ?? map);
   const modeLabel = hud.menu?.title ?? modeId;
+  const hour = extra?.defaultHour ?? mode.env?.hour;
   return {
     id: `custom:${file}`,
     baseMode: modeId,
@@ -169,14 +206,29 @@ function buildCustomEntry(
     title,
     blurb,
     backdrop: hud.menu?.backdrop ?? "yard-square",
-    facts: [modeLabel, ...(extra?.version ? [`v${extra.version}`] : []), file, mapName],
+    facts: [
+      modeLabel,
+      ...(extra?.version ? [`v${extra.version}`] : []),
+      ...(extra?.author ? [`by ${extra.author}`] : []),
+      ...(extra?.hasCustomMap ? ["Custom Map"] : []),
+      mapName,
+    ],
     teams,
     map,
     bots,
-    ...(mode.env?.hour !== undefined ? { hour: mode.env.hour } : {}),
+    ...(hour !== undefined ? { hour } : {}),
     link: mode.link === true,
     mark,
     ...(hasCustomBots ? { customBots: true } : {}),
+    ...(extra?.isPackage ? { isPackage: true } : {}),
+    ...(extra?.hasCustomMap ? { hasCustomMap: true } : {}),
+    ...(customMapDef ? { customMapDef } : {}),
+    ...(extra?.author ? { author: extra.author } : {}),
+    ...(extra?.defaultWeather ? { defaultWeather: extra.defaultWeather } : {}),
+    ...(extra?.maxPlayers !== undefined ? { maxPlayers: extra.maxPlayers } : {}),
+    ...(extra?.rules ? { packageRules: extra.rules } : {}),
+    ...(extra?.modeOptions ? { packageModeOptions: extra.modeOptions } : {}),
+    ...(extra?.pkgBundle?.data ? { packageData: extra.pkgBundle.data } : {}),
   };
 }
 
@@ -189,13 +241,29 @@ export function tutorialGame(src: GameSources = gameSources()): GameEntry | unde
 }
 
 /** Community addons (`%APPDATA%\Scrim\addons\`) plus shipped starter examples for the Custom tab. */
-export function customGames(addons: readonly AddonMeta[] = [], src: GameSources = gameSources()): GameEntry[] {
+export function customGames(
+  addons: readonly AddonMeta[] = [],
+  src: GameSources = gameSources(),
+  pkgLookup: (name: string) => LocalAddonPackageData | null = addonPackageBundle,
+): GameEntry[] {
   const out: GameEntry[] = [];
   const seen = new Set<string>();
   for (const a of addons) {
     if (seen.has(a.file)) continue;
     seen.add(a.file);
-    const entry = buildCustomEntry(a.file, a.title, a.blurb, a.mode, a.map, a.isPackage ? "Package" : "Addon", src, { bots: a.bots, version: a.version });
+    const entry = buildCustomEntry(a.file, a.title, a.blurb, a.mode, a.map, a.isPackage ? "Package" : "Addon", src, {
+      bots: a.bots,
+      version: a.version,
+      author: a.author,
+      isPackage: a.isPackage,
+      hasCustomMap: a.hasCustomMap,
+      defaultHour: a.defaultHour,
+      defaultWeather: a.defaultWeather,
+      maxPlayers: a.maxPlayers,
+      rules: a.rules,
+      modeOptions: a.modeOptions,
+      pkgBundle: a.isPackage ? pkgLookup(a.file) : null,
+    });
     if (entry) out.push(entry);
   }
   for (const s of STARTER_CUSTOM_GAMES) {

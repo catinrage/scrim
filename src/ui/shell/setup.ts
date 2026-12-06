@@ -160,7 +160,7 @@ export function defaultSetup(game: GameEntry, base: SetupBaseline = baselineOf()
     bots: [...game.bots],
     difficulty: base.difficulty,
     hour: ownHour(game, base),
-    weather: base.weather,
+    weather: game.defaultWeather ?? base.weather,
     ...(first ? { variant: first.id } : {}),
     ...(game.script ? { scripts: [game.script] } : {}),
   };
@@ -331,7 +331,7 @@ export function withoutSetup(params: URLSearchParams): URLSearchParams {
 export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaseline = baselineOf(), page: MatchPlan = {}): MatchPlan {
   const settings: Partial<SandboxSettings> = { ...page.settings };
   if (setup.difficulty !== base.difficulty && BOT_DIFFICULTIES.has(setup.difficulty)) settings.botDifficulty = setup.difficulty;
-  if (setup.hour !== ownHour(game, base)) settings.timeOfDay = setup.hour;
+  if (setup.hour !== ownHour(game, base) || (game.baseMode !== undefined && game.hour !== undefined)) settings.timeOfDay = setup.hour;
   if (setup.weather !== base.weather) {
     // A preset brings its own wind, as picking it in the sandbox panel does.
     settings.weather = setup.weather;
@@ -341,12 +341,17 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
   // The match rules that differ from the game's own: those that are settings too into its settings, the rest its rules.
   const ruled = rulesPlan(changedOf(setup, game, base));
   Object.assign(settings, ruled.settings);
+  const pkgRules = { ...(game.packageData?.attributes?.rules ?? {}), ...(game.packageRules ?? {}) };
+  const pkgModeOptions = { ...(game.packageData?.attributes?.modeOptions ?? {}), ...(game.packageModeOptions ?? {}), ...(form?.options ?? {}) };
+  const useCustomMap = game.customMapDef !== undefined && setup.map === game.map;
   return {
     ...page,
     ...(Object.keys(ruled.rules).length > 0 ? { rules: { ...page.rules, ...ruled.rules } } : {}),
+    ...(Object.keys(pkgRules).length > 0 ? { packageRules: pkgRules } : {}),
+    ...(game.packageData ? { packageData: game.packageData } : {}),
     mode: form?.mode ?? modeOf(game),
-    ...(form?.options ? { modeOptions: { ...form.options } } : {}),
-    ...(setup.map !== game.map || game.baseMode !== undefined ? { map: mapById(setup.map) } : {}),
+    ...(Object.keys(pkgModeOptions).length > 0 ? { modeOptions: pkgModeOptions } : {}),
+    ...(useCustomMap ? { map: game.customMapDef } : setup.map !== game.map || game.baseMode !== undefined ? { map: mapById(setup.map) } : {}),
     ...(!sameRoster(setup.bots, game.bots) || game.customBots === true ? { bots: capRoster(setup.bots) } : {}),
     ...(setup.scripts && setup.scripts.length > 0 ? { scripts: [...setup.scripts] } : {}),
     settings,

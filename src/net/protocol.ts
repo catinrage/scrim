@@ -175,9 +175,10 @@ import type { StatePatch } from "./delta";
  * `replays`. 12: a seat that outlives its link — a hello's `resume`, `hold` and `resumed`, a client's `resume` — and
  * watchers: a `ready` that watches, `watch`. 13: the team menu — a seated client's `team`, a refusal's `sides` to it
  * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.
- * 15: hash-addressed map downloads advertised in the server's hello.)
+ * 15: hash-addressed map downloads advertised in the server's hello.
+ * 16: compressed `.scrimpack` custom game addon bundles advertised in `ServerInfo.pack`.)
  */
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -362,6 +363,17 @@ export interface RefusedMessage {
   readonly message: string;
 }
 
+/** Compressed client-safe addon package advertised by a server running a Custom Game package. */
+export interface ServerPackInfo {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  /** Lowercase 64-char SHA-256 hex digest of the compressed `.scrimpack` served at `/packs/<hash>.scrimpack`. */
+  readonly hash: string;
+  /** Compressed byte length of the `.scrimpack` archive. */
+  readonly size: number;
+}
+
 /** What a server says of itself as it lets a client in. */
 export interface ServerInfo {
   /** Its name, as its operator gave it. */
@@ -379,6 +391,9 @@ export interface ServerInfo {
   // appended (replays fetched from the server — see the header)
   /** It records its matches: a player may fetch the one it plays (`replay_get`). Absent: it keeps no replays. */
   readonly replays?: boolean;
+  // appended (Dota-style Custom Game addon packages — `/packs/<hash>.scrimpack`)
+  /** Compressed client-safe `.scrimpack` bundle served on this server's HTTP(S) origin; absent for non-addon matches. */
+  readonly pack?: ServerPackInfo;
 }
 
 /** How a side of a match stands, as a client that waits is told it (the team pick: see the header). */

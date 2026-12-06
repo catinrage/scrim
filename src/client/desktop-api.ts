@@ -60,6 +60,11 @@ export interface HostSetup {
   // appended (M10 SC3: scripts — the setup's Scripts row; each the server's `--script=<name>`, found in the profile's addons/)
   /** The scripts it runs: files of the profile's addons/ folder, by name; absent: none. */
   readonly scripts?: readonly string[];
+  // appended (Dota-style Custom Game addon package — server's `--addon=<name>`)
+  /** Folder addon package name in `addons/` to boot as a self-contained Custom Game; absent: none. */
+  readonly addon?: string;
+  /** True when `addon` supplies its own custom `.scrimmap.json` map (server uses the package map instead of `--map`). */
+  readonly customMap?: boolean;
 }
 
 /** What a setup's values are held to. */
@@ -122,6 +127,8 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   // (Each a file's bare name, of a script's kind: nothing that leaves the addons/ folder, nothing read as an option.)
   const scripts = r.scripts === undefined ? [] : r.scripts;
   if (!Array.isArray(scripts) || scripts.length > HOST_LIMITS.scripts || !scripts.every(isAddonName)) return null;
+  if (r.addon !== undefined && !isAddonPackageName(r.addon)) return null;
+  if (r.customMap !== undefined && typeof r.customMap !== "boolean") return null;
   return {
     mode: r.mode,
     map: r.map,
@@ -135,6 +142,8 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
     ...limits,
     ...(Object.keys(rules).length > 0 ? { rules } : {}),
     ...(scripts.length > 0 ? { scripts: [...new Set(scripts as string[])] } : {}),
+    ...(r.addon !== undefined ? { addon: r.addon } : {}),
+    ...(r.customMap === true ? { customMap: true } : {}),
   };
 }
 
@@ -262,6 +271,49 @@ export const isAddonFileName = (v: unknown): v is string => typeof v === "string
 export const isAddonPackageName = (v: unknown): v is string => typeof v === "string" && ADDON_PACKAGE_NAME.test(v) && v === v.trim();
 export const isAddonName = (v: unknown): v is string => isAddonFileName(v) || isAddonPackageName(v);
 
+/** One compiled server script from a local folder addon package. */
+export interface AddonScriptEntry {
+  readonly file: string;
+  readonly code: string;
+}
+
+/** Raw client-safe JSON payloads read from a local folder addon package (`maps/*.scrimmap.json`, `data/*.json`). */
+export interface AddonPackagePayload {
+  readonly mapJson?: string;
+  readonly attributesJson?: string;
+  readonly teamsJson?: string;
+}
+
+/** Request to scaffold a new Dota-style Custom Game folder inside `%APPDATA%\Scrim\addons\`. */
+export interface CreateAddonPackageRequest {
+  readonly id: string;
+  readonly title: string;
+  readonly baseMode: string;
+  readonly baseMap: string;
+  readonly author?: string;
+}
+
+export type CreateAddonPackageResult =
+  | { readonly ok: true; readonly id: string; readonly dir: string }
+  | { readonly ok: false; readonly error: string };
+
+/** Validate and sanitize a `CreateAddonPackageRequest` crossing the IPC bridge; null if malformed. */
+export function cleanCreateAddonPackage(raw: unknown): CreateAddonPackageRequest | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<Record<keyof CreateAddonPackageRequest, unknown>>;
+  if (!idOf(r.id) || !idOf(r.baseMode) || !idOf(r.baseMap)) return null;
+  const title = cleanHostName(r.title);
+  if (title === "") return null;
+  const author = r.author !== undefined ? cleanHostName(r.author) : undefined;
+  return {
+    id: r.id,
+    title,
+    baseMode: r.baseMode,
+    baseMap: r.baseMap,
+    ...(author ? { author } : {}),
+  };
+}
+
 /**
  * The profile's addons/ folder (desktop/addons.ts), as the page reaches it: its scripts and folder packages by name —
  * what single player hosts in the page (a TypeScript one comes with its types stripped) and the host setup's Scripts row lists.
@@ -271,8 +323,14 @@ export interface AddonBridge {
   list(): Promise<readonly string[]>;
   /** A script's or folder package entry's code as JS; null: there is none of that name, or it could not be read. */
   read(name: string): Promise<string | null>;
+  /** All server scripts declared by a folder package (with TypeScript stripped); null if unavailable. */
+  readScripts?(name: string): Promise<readonly AddonScriptEntry[] | null>;
   /** Parsed metadata for an addon (from `scrim.json` for folder packages, or header comments for single files). */
   meta?(name: string): Promise<AddonMeta | null>;
+  /** Read a folder package's custom map and `data/*.json` payloads for local single-player hosting. */
+  packageData?(name: string): Promise<AddonPackagePayload | null>;
+  /** Scaffold a new Dota-style Custom Game folder package inside `addons/<id>/`. */
+  createPackage?(req: CreateAddonPackageRequest): Promise<CreateAddonPackageResult>;
   /** Create (if missing) and open the profile's `addons/` folder in the OS file manager. */
   reveal?(): Promise<boolean>;
 }

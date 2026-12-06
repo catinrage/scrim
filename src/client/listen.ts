@@ -46,6 +46,7 @@ import { OwnSeats } from "../server/own-seats";
 import type { SeatView } from "../server/seat";
 import { interestFilter } from "../sim/interest";
 import type { MapData } from "../sim/map-types";
+import { applyPackageDataToSim, type PackageDataBundle } from "../packages/data";
 import { TapeRecorder } from "../replay/recorder";
 import { createMatch, type MatchRecipe } from "../sim/recipe";
 import type { Replay, ReplayRecipe } from "../sim/replay";
@@ -83,6 +84,8 @@ export interface OpenOptions {
   readonly net?: LagOptions;
   /** Extra folder addons its server hosts (client/addons.ts). Bundled custom games load automatically; replays use their recorded source. */
   readonly scripts?: readonly string[];
+  /** Optional static package data (`data/attributes.json`, `data/teams.json`) applied deterministically to the local loopback server. */
+  readonly packageData?: PackageDataBundle;
 }
 
 /**
@@ -148,8 +151,10 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   const player = server.players[0] ?? -1;
   const seat = server.connect(link.server, { soldier: player, operator: true, name: server.sim.soldier(player)?.name ?? "" });
   seats?.took(server.sim, seat.id, player);
+  // Apply static package data tuning (data/attributes.json) on the local loopback server before scripts attach.
+  if (!o.replay && o.packageData) applyPackageDataToSim(server.sim, o.packageData);
   // Its scripts (client/addons.ts): their engines made meanwhile, attached as soon as they are — a replay has its own.
-  if (!o.replay) hostAddons(server, o.scripts ?? []);
+  if (!o.replay) hostAddons(server, o.scripts ?? [], undefined, { applyPackageData: !o.packageData });
   // (The hello is here at once, however long the link takes: a game is made on the match it brings.)
   if (lag) link.flush();
   return { sim: driver.sim, driver, you: driver.you };

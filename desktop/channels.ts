@@ -28,10 +28,13 @@ export const CHANNEL = {
   laneSend: "scrim:lane-send",
   laneClose: "scrim:lane-close",
   laneData: "scrim:lane-data",
-  /** The profile's addons/ folder (desktop/addons.ts; each an invoke): its scripts' names; one's code; one's metadata; open folder in file manager. */
+  /** The profile's addons/ folder (desktop/addons.ts; each an invoke): scripts, packages, metadata, package data, scaffolder, reveal. */
   addons: "scrim:addons",
   addonRead: "scrim:addon-read",
+  addonReadScripts: "scrim:addon-read-scripts",
   addonMeta: "scrim:addon-meta",
+  addonPackageData: "scrim:addon-package-data",
+  addonCreatePackage: "scrim:addon-create-package",
   addonReveal: "scrim:addon-reveal",
   /** UDP LAN server discovery (desktop/lan-discover.ts): start listening (invoke: current list), stop listening, live server list push. */
   lanStart: "scrim:lan-start",

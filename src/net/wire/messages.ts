@@ -372,3 +372,51 @@ export function unpackHelloHead(u: Unpacker): HelloHead {
   const r = u.r;
   return { format: r.u8(), hash: r.u32(), protocol: r.fold() };
 }
+
+// ---------------------------------------------------------------- a server pack descriptor
+
+const PACK_HASH_RE = /^[0-9a-f]{64}$/;
+const PACK_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const PACK_SIZE_MAX = 16 * 1024 * 1024;
+
+/** Validated `ServerInfo.pack` metadata carried in `HelloMessage` / `InfoMessage`. */
+export interface WireServerPack {
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  readonly hash: string;
+  readonly size: number;
+}
+
+/** Validate a decoded `ServerInfo.pack` object from the wire; returns null if malformed. */
+export function cleanServerPack(raw: unknown): WireServerPack | null {
+  if (!plain(raw)) return null;
+  const { id, title, version, hash, size } = raw;
+  if (typeof id !== "string" || !PACK_ID_RE.test(id)) return null;
+  if (typeof title !== "string" || title.length === 0 || title.length > 64) return null;
+  if (typeof version !== "string" || version.length === 0 || version.length > 32) return null;
+  if (typeof hash !== "string" || !PACK_HASH_RE.test(hash)) return null;
+  if (!count(size) || size < 1 || size > PACK_SIZE_MAX) return null;
+  return { id, title, version, hash, size };
+}
+
+/** Compact positional encoder for `ServerInfo.pack` metadata. */
+export function packServerPack(p: Packer, pack: WireServerPack): void {
+  p.value(pack.id, 1);
+  p.value(pack.title, 1);
+  p.value(pack.version, 1);
+  p.value(pack.hash, 1);
+  p.w.varuint(pack.size);
+}
+
+/** Compact positional decoder for `ServerInfo.pack` metadata (validates all fields strictly). */
+export function unpackServerPack(u: Unpacker): WireServerPack {
+  const id = u.value(1);
+  const title = u.value(1);
+  const version = u.value(1);
+  const hash = u.value(1);
+  const size = u.r.varuint();
+  const clean = cleanServerPack({ id, title, version, hash, size });
+  if (!clean) throw new WireFault("invalid server pack metadata");
+  return clean;
+}
