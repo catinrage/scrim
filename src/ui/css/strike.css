@@ -44,12 +44,17 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 1rem;
+  padding: 0.24rem 0.6rem;
+  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+  border-radius: 3px;
+  background: rgba(16, 10, 5, 0.74);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--amber-hot);
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, currentColor 65%, transparent);
 }
 
 .strike-bomb[hidden] {
@@ -73,6 +78,12 @@
 .strike-bomb[data-tone="planted"],
 .strike-bomb[data-tone="urgent"] {
   color: #ff5a4d;
+  background: rgba(40, 10, 8, 0.84);
+}
+
+.strike-bomb[data-tone="urgent"] {
+  border-color: rgba(255, 90, 77, 0.85);
+  box-shadow: 0 0 18px -4px rgba(255, 68, 56, 0.7);
 }
 
 .strike-bomb[data-tone="planted"]::before {
@@ -85,6 +96,20 @@
 
 .strike-bomb[data-tone="safe"] {
   color: #5fe28a;
+  background: rgba(8, 28, 16, 0.82);
+}
+
+/* Mode bar phase cues for Strike: crisp highlight when bomb is planted, round is won, or freeze/buy is active. */
+.mode-bar[data-dress="planted"] .mode-goal {
+  color: #ff8f84;
+}
+
+.mode-bar[data-dress="round-over"] .mode-goal {
+  color: var(--amber-hot);
+}
+
+.mode-bar[data-dress="freeze"] .mode-goal {
+  color: var(--text);
 }
 
 @keyframes strike-bomb-blink {
@@ -248,7 +273,9 @@
 }
 
 .buymenu-price,
-.buymenu-bought {
+.buymenu-bought,
+.buymenu-owned,
+.buymenu-reward {
   align-self: center;
   font-family: var(--k-text);
   font-stretch: 100%;
@@ -262,20 +289,38 @@
 
 .buymenu-price {
   margin-left: auto;
-  padding-left: 1.2em;
-  min-width: 4.6em;
+  padding-left: 0.8em;
+  min-width: 4.4em;
   text-align: right;
 }
 
 /* (Small print: never under the kit's smallest.) */
-.buymenu-bought {
-  margin-left: 1.2em;
-  font-size: max(0.38em, calc(var(--k-u) * 0.72));
-  letter-spacing: 0.2em;
+.buymenu-bought,
+.buymenu-owned {
+  margin-left: 0.9em;
+  font-size: max(0.36em, calc(var(--k-u) * 0.72));
+  letter-spacing: 0.18em;
   color: var(--k-gold);
 }
 
-.buymenu-bought + .buymenu-price {
+.buymenu-owned {
+  color: #7cd4a6;
+}
+
+.buymenu-reward {
+  margin-left: auto;
+  padding-left: 0.8em;
+  font-size: max(0.36em, calc(var(--k-u) * 0.72));
+  letter-spacing: 0.08em;
+  color: rgba(236, 212, 162, 0.72);
+}
+
+.buymenu-reward + .buymenu-price {
+  margin-left: 0.2em;
+}
+
+.buymenu-bought + .buymenu-price,
+.buymenu-owned + .buymenu-price {
   margin-left: auto;
 }
 
@@ -319,22 +364,28 @@
   color: var(--k-alarm);
 }
 
-/* Under the list: one line of what the entry in focus says, and the way to give it back. */
+/* Under the list: one line of what the entry in focus says, its kill reward bonus, and the way to give it back. */
 .buymenu-foot {
   display: flex;
   align-items: center;
-  gap: 1.6em;
+  gap: 1.4em;
   width: 27.4em;
   min-height: 2.6em;
-  margin: 1.1em 0 0 0.8em;
-  padding-top: 0.9em;
+  margin: 1em 0 0 0.8em;
+  padding-top: 0.85em;
   border-top: var(--k-hair) solid var(--k-rule);
 }
 
-.buymenu-note {
+.buymenu-meta {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22em;
+}
+
+.buymenu-note {
   margin: 0;
-  font-size: 0.98em;
+  font-size: 0.96em;
   line-height: 1.3;
   color: var(--k-bone-soft);
   text-shadow: var(--k-legible);
@@ -344,12 +395,113 @@
   color: var(--k-alarm);
 }
 
+.buymenu-reward-line {
+  margin: 0;
+  font-size: 0.76em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-gold);
+  opacity: 0.88;
+}
+
+.buymenu-reward-line[hidden] {
+  display: none;
+}
+
 .buymenu-refund {
   min-width: 7.6em;
 }
 
 .buymenu-refund[hidden] {
   display: none;
+}
+
+/* Team economy summary: side bank, next-round loss bonus, and teammates' live loadouts. */
+.buymenu-team {
+  width: 27.4em;
+  margin: 0.9em 0 0 0.8em;
+  padding: 0.75em 0.9em;
+  border: var(--k-hair) solid var(--k-rule);
+  background: rgba(var(--k-ink-rgb), 0.56);
+}
+
+.buymenu-team[hidden] {
+  display: none;
+}
+
+.buymenu-team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  margin-bottom: 0.55em;
+  padding-bottom: 0.45em;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+  font-size: 0.76em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.buymenu-team-stat strong {
+  font-weight: 600;
+  color: var(--k-gold);
+}
+
+.buymenu-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buymenu-team-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65em;
+  font-size: 0.78em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-bone-soft);
+}
+
+.buymenu-team-row.is-mine {
+  color: var(--k-bone);
+}
+
+.buymenu-team-row.is-dead {
+  opacity: 0.48;
+}
+
+.buymenu-team-name {
+  min-width: 5.5em;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buymenu-team-gun {
+  flex: 1;
+  color: var(--k-bone);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buymenu-team-gear {
+  font-size: 0.88em;
+  letter-spacing: 0.1em;
+  color: #7cd4a6;
+}
+
+.buymenu-team-cash {
+  min-width: 4em;
+  text-align: right;
+  color: var(--k-gold);
 }
 
 .buymenu-hints {

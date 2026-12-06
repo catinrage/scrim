@@ -142,6 +142,23 @@ export interface ModeHudModel {
   // appended (the Tutorial: ui/lesson-card.ts)
   /** The lesson in hand, as the step card prints it (the bar is not shown while this is). Absent: none. */
   readonly lesson?: ModeLesson;
+  // appended (Strike polish: round history / win-reason strip under the score tiles)
+  /** Played rounds in order, each with winning team colour and win-reason mark. Absent: none. */
+  readonly history?: readonly ModeRoundMark[];
+}
+
+/** One played round on the mode bar's round-history strip (Strike). */
+export interface ModeRoundMark {
+  readonly round: number;
+  readonly color: string | null;
+  readonly mine: boolean;
+  readonly reason: string;
+  /** Compact cue for why the round ended ("×" eliminated, "◷" time, "✹" exploded, "✓" defused). */
+  readonly mark: string;
+  /** Readable label for tooltips and assistive tech. */
+  readonly label: string;
+  /** True after the last round of the first half (renders a halftime divider). */
+  readonly halfBreak?: boolean;
 }
 
 /** A game dealt for a round (Wildcard's): a card under the bar, and a line under it while it matters. */
