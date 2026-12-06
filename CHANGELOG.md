@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- Organized **Play** and **Host a game** into three tabs (**Modes**, **Scenarios**, and **Custom**) with `Q`/`E` and arrow-key tab switching.
+- Added the **Custom** games tab with automatic loading of community `.ts`/`.js` scripts from the `addons/` folder (supporting optional `@title`, `@blurb`, `@mode`, and `@map` header comments), a desktop **Open addons folder** button with live refresh on tab switch and window focus, and shipped starter examples (**Gun Game** and **One in the Chamber**) playable solo or hosted.
+- Added automated itch.io publishing via `butler` to `.github/workflows/release.yml` for Windows, Linux, Windows Server, and Linux Server channels (`catinrage/scrim`), alongside formatted release notes in the workflow summary.
+
+### Changed
+
+- Replaced the Demo / Full split with **Main** and **Dev** builds: public Main releases include multiplayer hosting and joining, Replays, the full CS-style developer console, and all polished Modes & Scenarios, while gating experimental modes (`Base War`, `Shardfall`) to Dev builds (`build:dev`, `desktop:build:dev`).
+- Moved **Tutorial** directly onto the Main Menu as a one-click direct launch.
+- Replaced ragged scoreboard `BOT` / `DOWN` text pills with aligned icon columns.
+- Updated desktop runtime and tooling dependencies (`electron` 45.6.0, `@electron/packager` 20.3.1, `playwright-core` 1.65.2).
+
+### Fixed
+
+- Pre-warmed the persistent SQLite worker (`bun:sqlite`) before signaling readiness and enabled `PRAGMA synchronous=NORMAL` to prevent cold-start query timeouts on Windows.
+
 ## [0.2.0] - 2026-12-05
 
 ### Security
@@ -56,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/catinrage/scrim/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/catinrage/scrim/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/catinrage/scrim/releases/tag/v0.1.0
