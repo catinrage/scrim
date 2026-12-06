@@ -10,6 +10,7 @@ import { cleanRules } from "../sim/rules-check";
 import type { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import type { WeatherKind } from "../sim/weather-mix";
+import { installCustomItems, type CustomItemSpec } from "./items";
 import { cleanManifestText, parseSafeJson, type ClientPackageManifest, type PackageManifest } from "./manifest";
 
 export const PACKAGE_DATA_BYTES_MOST = 512 * 1024;
@@ -58,6 +59,7 @@ export interface TeamDisplayOverride {
 export interface PackageDataBundle {
   readonly attributes?: PackageAttributesData;
   readonly teams?: readonly TeamDisplayOverride[];
+  readonly items?: readonly CustomItemSpec[];
 }
 
 /** Effective match setup merged from a package manifest and its `data/*` files. */
@@ -241,13 +243,24 @@ export function mergePackageMatchConfig(
 }
 
 /**
- * Apply package static data (`data/attributes.json` weapon & player tuning) deterministically to an authoritative `Sim`
- * using `sim.hooks`. Returns a cleanup function that detaches the hooks. Never mutates global content registries.
+ * Apply package static data (`data/attributes.json` weapon & player tuning, `data/items.json` custom items)
+ * deterministically to an authoritative `Sim`. Returns a cleanup function that detaches hooks and restores
+ * custom package items cleanly on match end. Never mutates built-in content registries or `contentHash()`.
  */
 export function applyPackageDataToSim(sim: Sim, data: PackageDataBundle | undefined): () => void {
-  const attrs = data?.attributes;
-  if (!attrs) return () => {};
+  if (!data) return () => {};
   const offs: (() => void)[] = [];
+
+  if (data.items && data.items.length > 0) {
+    offs.push(installCustomItems(data.items));
+  }
+
+  const attrs = data.attributes;
+  if (!attrs) {
+    return () => {
+      for (const off of offs) off();
+    };
+  }
 
   const weapons = attrs.weapons;
   if (weapons && Object.keys(weapons).length > 0) {

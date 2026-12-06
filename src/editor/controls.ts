@@ -109,8 +109,8 @@ export class EditorRail {
     if (s.tool === "select") {
       this.paletteBody.append(
         el("div", "ed-sec-title k-label", "Select & Move [V]"),
-        el("p", "ed-note", "Click any spawn, lamp, door, rack, prop, waypoint, or region on the live 3D map."),
-        el("p", "ed-note", "Drag to move (hold Shift to snap) · R rotates · Del removes · Edit details in the right Inspector."),
+        el("p", "ed-note", "Click any spawn, lamp, vehicle, door, rack, prop, waypoint, or region on the live 3D map."),
+        el("p", "ed-note", "Shift+Click multi-selects · Shift+Drag marquee selects · Ctrl+C/V/D copies, pastes & duplicates · R rotates · Del removes."),
       );
       return;
     }
@@ -209,7 +209,7 @@ export class EditorRail {
 
   private renderEntityPalette(): void {
     const s = this.state;
-    const groups = ["Spawns", "Lights", "Objects", "Regions"] as const;
+    const groups = ["Spawns", "Lights", "Vehicles", "Objects", "Regions"] as const;
     for (const group of groups) {
       this.paletteBody.append(el("div", "ed-sec-title k-label", group));
       const grid = el("div", "ed-swatch-grid");

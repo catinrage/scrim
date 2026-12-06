@@ -7,6 +7,7 @@
 import { customGameScripts, starterCustomScript } from "../custom-games/catalog";
 import { parseJsonMap } from "../maps/json-map";
 import { applyPackageDataToSim, parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "../packages/data";
+import { parseItemsData, type CustomItemSpec } from "../packages/items";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
 import type { MatchServer } from "../server/match-server";
@@ -85,7 +86,12 @@ export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAdd
   if (payload.attributesJson !== undefined) attributes = parseAttributesData(payload.attributesJson);
   let teams: readonly TeamDisplayOverride[] | undefined;
   if (payload.teamsJson !== undefined) teams = parseTeamsData(payload.teamsJson);
-  const data: PackageDataBundle | undefined = attributes || teams ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}) } : undefined;
+  let items: readonly CustomItemSpec[] | undefined;
+  if (payload.itemsJson !== undefined) items = parseItemsData(payload.itemsJson);
+  const data: PackageDataBundle | undefined =
+    attributes || teams || items
+      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+      : undefined;
   return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}) };
 }
 
@@ -168,9 +174,25 @@ let activeServer: MatchServer | null = null;
 let pending: { readonly server: MatchServer; readonly turn: number } | null = null;
 let nextTurn = 0;
 let stores: SavedStores | null = null;
+const packageCleanups = new WeakMap<object, (() => void)[]>();
 
-/** The owning replica is closing: flush saves and release every engine and server reference. */
+/** Register a match-scoped package cleanup callback (custom items / hooks) released when `closeAddons(server)` runs. */
+export function registerPackageCleanup(server: object, cleanup: () => void): void {
+  let list = packageCleanups.get(server);
+  if (!list) {
+    list = [];
+    packageCleanups.set(server, list);
+  }
+  list.push(cleanup);
+}
+
+/** The owning replica is closing: flush saves and release every engine, package item, and server reference. */
 export function closeAddons(server: object): void {
+  const cleanups = packageCleanups.get(server);
+  if (cleanups) {
+    packageCleanups.delete(server);
+    for (let i = cleanups.length - 1; i >= 0; i--) cleanups[i]!();
+  }
   if (activeServer === server) activeServer = null;
   if (pending?.server === server) pending = null;
   if (page?.server !== server) return;
@@ -246,7 +268,7 @@ export function hostAddons(
   if (options.applyPackageData !== false) {
     for (const name of names) {
       const pkg = localPackages.get(name);
-      if (pkg?.data) applyPackageDataToSim(server.sim, pkg.data);
+      if (pkg?.data) registerPackageCleanup(server, applyPackageDataToSim(server.sim, pkg.data));
     }
   }
   const builtins = customGameScripts(server.sim.state.mode.id);

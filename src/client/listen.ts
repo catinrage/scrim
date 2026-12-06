@@ -55,7 +55,7 @@ import { LocalDriver, type DriverFactory, type SimDriver } from "./driver";
 import { LagHost, lagLink, type LagOptions } from "./net/lag";
 import { ReplayDriver } from "./replay-driver";
 import { ReplicaDriver } from "./replica-driver";
-import { hostAddons } from "./addons";
+import { hostAddons, registerPackageCleanup } from "./addons";
 
 /** How a match is opened: what of `GameOptions` decides it. */
 export interface OpenOptions {
@@ -151,8 +151,8 @@ export function openMatch(recipe: MatchRecipe & { readonly map: MapData }, o: Op
   const player = server.players[0] ?? -1;
   const seat = server.connect(link.server, { soldier: player, operator: true, name: server.sim.soldier(player)?.name ?? "" });
   seats?.took(server.sim, seat.id, player);
-  // Apply static package data tuning (data/attributes.json) on the local loopback server before scripts attach.
-  if (!o.replay && o.packageData) applyPackageDataToSim(server.sim, o.packageData);
+  // Apply static package data tuning (data/attributes.json, data/items.json) on the local loopback server before scripts attach.
+  if (!o.replay && o.packageData) registerPackageCleanup(server, applyPackageDataToSim(server.sim, o.packageData));
   // Its scripts (client/addons.ts): their engines made meanwhile, attached as soon as they are — a replay has its own.
   if (!o.replay) hostAddons(server, o.scripts ?? [], undefined, { applyPackageData: !o.packageData });
   // (The hello is here at once, however long the link takes: a game is made on the match it brings.)

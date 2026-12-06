@@ -30,6 +30,7 @@ import {
 } from "./palette";
 import type { SelectedObjectPatch } from "./selection";
 import { EditorState } from "./state";
+import { symmetryLabel, symmetryTitle } from "./symmetry";
 
 export interface MapEditorOptions {
   /** Optional map to load on open (defaults to Dust Yard if omitted). */
@@ -75,6 +76,7 @@ export class MapEditor {
   private readonly timeSlider: HTMLInputElement;
   private readonly timeReadout: HTMLElement;
   private readonly weatherSelect: HTMLSelectElement;
+  private readonly symBtn: HTMLButtonElement;
   private readonly gridBtn: HTMLButtonElement;
   private readonly inspectorBtn: HTMLButtonElement;
   private readonly validBadge: HTMLButtonElement;
@@ -205,6 +207,15 @@ export class MapEditor {
       this.live.setWeather(this.weatherSelect.value as WeatherKind);
     });
 
+    this.symBtn = el("button", "ed-btn ed-btn--compact", symmetryLabel(this.state.symmetry));
+    this.symBtn.type = "button";
+    this.symBtn.title = "Cycle symmetry mode: Off → Mirror X → Mirror Y → Point 180° (Y)";
+    this.symBtn.addEventListener("click", () => {
+      const mode = this.state.cycleSymmetry();
+      this.syncToolbarToggles();
+      this.opts.onToast?.("Symmetry Mode", symmetryTitle(mode));
+    });
+
     this.gridBtn = el("button", "ed-btn ed-btn--compact", "Grid");
     this.gridBtn.type = "button";
     this.gridBtn.title = "Toggle tile grid (G)";
@@ -224,7 +235,7 @@ export class MapEditor {
       this.measureViewport();
     });
 
-    envGroup.append(timeWrap, this.weatherSelect, this.gridBtn, this.inspectorBtn);
+    envGroup.append(timeWrap, this.weatherSelect, this.symBtn, this.gridBtn, this.inspectorBtn);
 
     const rightGroup = el("div", "ed-top-group ed-top-right");
     this.validBadge = el("button", "ed-valid-badge");
@@ -300,6 +311,7 @@ export class MapEditor {
       onPatch: (patch, structural) => this.applyInspectorPatch(patch, structural),
       onRotate: (deltaRad) => this.rotateSelectedObject(deltaRad),
       onDelete: () => this.deleteSelectedObject(),
+      onDuplicate: () => this.duplicateSelectedObjects(),
       onToggleView: () => this.syncToolbarToggles(),
       onTimePreset: (hour) => this.setTimeOfDay(hour),
     });
@@ -314,7 +326,7 @@ export class MapEditor {
     const hints = el(
       "span",
       "ed-hints k-label k-label--dim",
-      "V: Select · B: Brush · E: Place · R: Rotate · G: Grid · Mid/Right-Drag or WASD: Pan · Wheel: Zoom · F5: Test Play",
+      "V: Select · B: Brush · E: Place · Y: Symmetry · Ctrl+C/V/D: Copy/Paste/Dup · R: Rotate · G: Grid · F5: Test Play",
     );
     foot.append(this.statusCoords, this.statusTile, this.statusZoom, hints);
 
@@ -364,6 +376,14 @@ export class MapEditor {
       onToggleGrid: () => {
         this.syncToolbarToggles();
         this.inspector.refresh();
+      },
+      onToggleSymmetry: () => {
+        this.syncToolbarToggles();
+        this.opts.onToast?.("Symmetry Mode", symmetryTitle(this.state.symmetry));
+      },
+      onClipboard: (action, count) => {
+        const label = action === "copy" ? "Copied" : action === "paste" ? "Pasted" : "Duplicated";
+        this.opts.onToast?.(label, `${count} object${count === 1 ? "" : "s"}`);
       },
       onUndo: () => this.performUndo(),
       onRedo: () => this.performRedo(),
@@ -524,6 +544,8 @@ export class MapEditor {
   }
 
   private syncToolbarToggles(): void {
+    this.symBtn.textContent = symmetryLabel(this.state.symmetry);
+    this.symBtn.classList.toggle("is-active", this.state.symmetry !== "off");
     this.gridBtn.classList.toggle("is-active", this.state.showGrid);
     this.inspectorBtn.classList.toggle("is-active", this.inspectorVisible);
   }
@@ -555,6 +577,16 @@ export class MapEditor {
     this.opts.onDirty?.();
     this.syncHeader();
     this.inspector.refresh();
+  }
+
+  private duplicateSelectedObjects(): void {
+    const duped = this.state.duplicateSelected();
+    if (duped.length === 0) return;
+    this.live.reloadWorld(this.state, this.camera, true);
+    this.opts.onDirty?.();
+    this.syncHeader();
+    this.inspector.refresh();
+    this.opts.onToast?.("Duplicated", `${duped.length} object${duped.length === 1 ? "" : "s"}`);
   }
 
   private syncHeader(): void {
@@ -770,6 +802,7 @@ export class MapEditor {
       hoverWy: this.input.hoverWy,
       hoverRef: this.input.hoverRef,
       rectStart: this.input.rectStart,
+      marquee: this.input.marquee,
       validation: this.state.validate(),
       liveCam: this.live.liveGame?.camera,
       time: now * 0.001,

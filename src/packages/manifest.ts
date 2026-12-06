@@ -43,6 +43,7 @@ export const CLIENT_SAFE_EXT_RE = /\.(?:json|png|webp|jpg|mp3|ogg|wav)$/i;
 export interface PackageDataRefs {
   readonly attributes?: string;
   readonly teams?: string;
+  readonly items?: string;
 }
 
 /** Optional client-safe package asset references (`assets/*`). */
@@ -199,6 +200,7 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
   if (!isRecord(raw)) return null;
   let attributes: string | undefined;
   let teams: string | undefined;
+  let items: string | undefined;
   for (const [key, val] of Object.entries(raw)) {
     if (key === "attributes") {
       const p = normalizeDataPath(val);
@@ -208,11 +210,15 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
       const p = normalizeDataPath(val);
       if (!p || isServerScriptPath(p)) return null;
       teams = p;
+    } else if (key === "items") {
+      const p = normalizeDataPath(val);
+      if (!p || isServerScriptPath(p)) return null;
+      items = p;
     } else {
       return null;
     }
   }
-  return { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}) };
+  return { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) };
 }
 
 function parseAssetRefs(raw: unknown): PackageAssetRefs | null {
@@ -378,8 +384,8 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
   let data: PackageDataRefs | undefined;
   if (r.data !== undefined) {
     const parsedData = parseDataRefs(r.data);
-    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams` };
-    if (parsedData.attributes || parsedData.teams) data = parsedData;
+    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams/items` };
+    if (parsedData.attributes || parsedData.teams || parsedData.items) data = parsedData;
   }
 
   let assets: PackageAssetRefs | undefined;

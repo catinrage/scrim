@@ -8,6 +8,7 @@
  */
 import { createMemory, type BotMemory } from "./bot-memory";
 import type { BotOrder } from "./bot-orders";
+import type { BotRole, BotScriptOrder } from "./ai/script-orders";
 import type { GuardMind } from "./guards/types";
 import type { StrikeMind } from "./strike/bot-types";
 import type { BeaconMind } from "./beacon/bot-types";
@@ -149,6 +150,11 @@ export interface BotBrain {
   // appended (Capture the Flag: the bots play the flags, sim/ctf/bot-brain.ts)
   /** Its mind for the flags this life (its role, what it is doing for them); null until the ctf brain first thinks for it — and for every other brain. */
   ctf: CtfMind | null;
+  // appended (M11: deterministic server-script bot orders & roles — server field group under Soldier.bot)
+  /** Active script-issued tactical order (`moveTo`, `attack`, `hold`, `follow`), omitted unless set by a script. */
+  scriptOrder?: BotScriptOrder | null;
+  /** Active script-issued tactical role (`assault`, `defend`, `flank`, `support`, `wander`), omitted unless set by a script. */
+  scriptRole?: BotRole;
 }
 
 export function createBotBrain(): BotBrain {

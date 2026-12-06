@@ -65,9 +65,26 @@ export interface SelectedObjectPatch {
 }
 
 export const REGION_ENTITY_KINDS: ReadonlySet<string> = new Set(["site", "buy-zone", "callout", "base"]);
+export const VEHICLE_ENTITY_KINDS: ReadonlySet<string> = new Set(["pickup", "humvee", "quad", "car", "tank"]);
+
+export type ClipboardItem =
+  | { readonly kind: "spawn"; readonly data: JsonSpawn }
+  | { readonly kind: "lamp"; readonly data: JsonLamp }
+  | { readonly kind: "prop"; readonly data: PropSpec }
+  | { readonly kind: "dummy"; readonly data: DummyPlacement }
+  | { readonly kind: "waypoint"; readonly data: Waypoint }
+  | { readonly kind: "entity"; readonly data: EntityPlacement };
 
 export function sameSelection(a: SelectionRef | null, b: SelectionRef | null): boolean {
   return a !== null && b !== null && a.kind === b.kind && a.index === b.index;
+}
+
+export function selectionKey(ref: SelectionRef): string {
+  return `${ref.kind}:${ref.index}`;
+}
+
+export function hasSelection(list: readonly SelectionRef[], ref: SelectionRef | null): boolean {
+  return ref !== null && list.some((r) => r.kind === ref.kind && r.index === ref.index);
 }
 
 export function isSelectionValid(col: SelectableCollections, ref: SelectionRef | null): ref is SelectionRef {
@@ -139,7 +156,10 @@ export function pickObjectAt(col: SelectableCollections, wx: number, wy: number,
   col.dummies.forEach((d, index) => checkPoint({ kind: "dummy", index }, d.x, d.y));
   col.waypoints.forEach((wp, index) => checkPoint({ kind: "waypoint", index }, wp.x, wp.y));
   col.entities.forEach((e, index) => {
-    if (!REGION_ENTITY_KINDS.has(e.kind)) checkPoint({ kind: "entity", index }, e.x, e.y, Math.max(radius, 0.95));
+    if (!REGION_ENTITY_KINDS.has(e.kind)) {
+      const r = VEHICLE_ENTITY_KINDS.has(e.kind) ? Math.max(radius, 1.65) : Math.max(radius, 0.95);
+      checkPoint({ kind: "entity", index }, e.x, e.y, r);
+    }
   });
   if (bestPoint) return (bestPoint as { ref: SelectionRef; dist: number }).ref;
 
@@ -205,7 +225,7 @@ export function inspectObject(col: SelectableCollections, ref: SelectionRef | nu
         propKind: p.prop,
         scale: p.scale ?? 1,
         ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
-        ...(p.label !== undefined ? { label: p.label } : {}),
+        ...(p.prop === "sign" ? { label: p.label ?? "" } : p.label !== undefined ? { label: p.label } : {}),
       };
     }
     case "dummy": {
@@ -235,10 +255,14 @@ export function inspectObject(col: SelectableCollections, ref: SelectionRef | nu
       const e = col.entities[ref.index]!;
       const p = e.params ?? {};
       const isRegion = REGION_ENTITY_KINDS.has(e.kind);
+      const isVehicle = VEHICLE_ENTITY_KINDS.has(e.kind);
       const { w, h } = isRegion ? regionSizeOf(e) : { w: 0, h: 0 };
+      const title = isVehicle
+        ? `Vehicle · ${e.kind[0]!.toUpperCase()}${e.kind.slice(1)}`
+        : `Entity · ${e.kind}`;
       return {
         ref,
-        title: `Entity · ${e.kind}`,
+        title,
         x: e.x,
         y: e.y,
         angle: e.angle,
@@ -246,6 +270,7 @@ export function inspectObject(col: SelectableCollections, ref: SelectionRef | nu
         entityKind: e.kind,
         ...(e.kind === "door" ? { doorDef: typeof p.def === "string" ? p.def : "wooden-door" } : {}),
         ...(e.kind === "flag" || e.kind === "buy-zone" ? { team: (typeof p.team === "number" ? p.team : 0) as Team } : {}),
+        ...(isVehicle && typeof p.team === "number" ? { team: p.team as Team } : {}),
         ...(e.kind === "site" || e.kind === "callout" || e.kind === "beacon" ? { label: typeof p.name === "string" ? p.name : "" } : {}),
         ...(isRegion ? { w, h } : {}),
       };
@@ -377,7 +402,7 @@ export function updateObject(col: SelectableCollections, ref: SelectionRef, patc
       const cur = col.entities[ref.index]!;
       const params: Record<string, number | string | boolean> = { ...(cur.params ?? {}) };
       if (patch.doorDef !== undefined && cur.kind === "door") params.def = patch.doorDef;
-      if (patch.team !== undefined && (cur.kind === "flag" || cur.kind === "buy-zone")) params.team = patch.team;
+      if (patch.team !== undefined && (cur.kind === "flag" || cur.kind === "buy-zone" || VEHICLE_ENTITY_KINDS.has(cur.kind))) params.team = patch.team;
       if (patch.label !== undefined && (cur.kind === "site" || cur.kind === "callout" || cur.kind === "beacon")) params.name = patch.label;
       if (patch.w !== undefined && REGION_ENTITY_KINDS.has(cur.kind)) params.w = Math.max(1, Math.min(128, round(patch.w)));
       if (patch.h !== undefined && REGION_ENTITY_KINDS.has(cur.kind)) params.h = Math.max(1, Math.min(128, round(patch.h)));
@@ -416,4 +441,148 @@ export function deleteObject(col: SelectableCollections, ref: SelectionRef): boo
       col.entities.splice(ref.index, 1);
       return true;
   }
+}
+
+/** Return the world `(x, y)` coordinates of a valid `SelectionRef`, or null. */
+export function objectPosition(col: SelectableCollections, ref: SelectionRef): { readonly x: number; readonly y: number } | null {
+  if (!isSelectionValid(col, ref)) return null;
+  switch (ref.kind) {
+    case "spawn":
+      return { x: col.spawns[ref.index]!.x, y: col.spawns[ref.index]!.y };
+    case "lamp":
+      return { x: col.lamps[ref.index]!.x, y: col.lamps[ref.index]!.y };
+    case "prop":
+      return { x: col.props[ref.index]!.x, y: col.props[ref.index]!.y };
+    case "dummy":
+      return { x: col.dummies[ref.index]!.x, y: col.dummies[ref.index]!.y };
+    case "waypoint":
+      return { x: col.waypoints[ref.index]!.x, y: col.waypoints[ref.index]!.y };
+    case "entity":
+      return { x: col.entities[ref.index]!.x, y: col.entities[ref.index]!.y };
+  }
+}
+
+/** Pick every object whose center lies inside the world-space marquee rectangle `(x0, y0)..(x1, y1)`. */
+export function pickObjectsInBox(col: SelectableCollections, x0: number, y0: number, x1: number, y1: number): SelectionRef[] {
+  const minX = Math.min(x0, x1);
+  const maxX = Math.max(x0, x1);
+  const minY = Math.min(y0, y1);
+  const maxY = Math.max(y0, y1);
+  const inside = (x: number, y: number): boolean => x >= minX && x <= maxX && y >= minY && y <= maxY;
+  const out: SelectionRef[] = [];
+  col.spawns.forEach((s, index) => {
+    if (inside(s.x, s.y)) out.push({ kind: "spawn", index });
+  });
+  col.lamps.forEach((l, index) => {
+    if (inside(l.x, l.y)) out.push({ kind: "lamp", index });
+  });
+  col.props.forEach((p, index) => {
+    if (inside(p.x, p.y)) out.push({ kind: "prop", index });
+  });
+  col.dummies.forEach((d, index) => {
+    if (inside(d.x, d.y)) out.push({ kind: "dummy", index });
+  });
+  col.waypoints.forEach((wp, index) => {
+    if (inside(wp.x, wp.y)) out.push({ kind: "waypoint", index });
+  });
+  col.entities.forEach((e, index) => {
+    if (inside(e.x, e.y)) out.push({ kind: "entity", index });
+  });
+  return out;
+}
+
+/** Delete multiple objects safely by removing highest indices first within each collection. */
+export function deleteObjects(col: SelectableCollections, refs: readonly SelectionRef[]): number {
+  const unique = new Map<string, SelectionRef>();
+  for (const r of refs) {
+    if (isSelectionValid(col, r)) unique.set(selectionKey(r), r);
+  }
+  const ordered = [...unique.values()].sort((a, b) => b.index - a.index);
+  let removed = 0;
+  for (const r of ordered) {
+    if (deleteObject(col, r)) removed++;
+  }
+  return removed;
+}
+
+/** Deep-clone the selected objects into a portable clipboard payload. */
+export function cloneSelection(col: SelectableCollections, refs: readonly SelectionRef[]): ClipboardItem[] {
+  const seen = new Set<string>();
+  const out: ClipboardItem[] = [];
+  for (const ref of refs) {
+    const key = selectionKey(ref);
+    if (seen.has(key) || !isSelectionValid(col, ref)) continue;
+    seen.add(key);
+    switch (ref.kind) {
+      case "spawn":
+        out.push({ kind: "spawn", data: { ...col.spawns[ref.index]! } });
+        break;
+      case "lamp":
+        out.push({ kind: "lamp", data: { ...col.lamps[ref.index]! } });
+        break;
+      case "prop":
+        out.push({ kind: "prop", data: { ...col.props[ref.index]! } });
+        break;
+      case "dummy":
+        out.push({ kind: "dummy", data: { ...col.dummies[ref.index]! } });
+        break;
+      case "waypoint":
+        out.push({ kind: "waypoint", data: { ...col.waypoints[ref.index]! } });
+        break;
+      case "entity": {
+        const e = col.entities[ref.index]!;
+        out.push({ kind: "entity", data: { ...e, ...(e.params ? { params: { ...e.params } } : {}) } });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Paste clipboard items into `col`, offset by `(offsetX, offsetY)` and cleanly clamped inside map bounds. */
+export function pasteClipboard(
+  col: SelectableCollections,
+  items: readonly ClipboardItem[],
+  offsetX = 1,
+  offsetY = 1,
+): SelectionRef[] {
+  const round = (v: number): number => Math.round(v * 100) / 100;
+  const placeX = (x: number): number => round(clampCoord(x + offsetX, col.w));
+  const placeY = (y: number): number => round(clampCoord(y + offsetY, col.h));
+  const pasted: SelectionRef[] = [];
+
+  for (const item of items) {
+    switch (item.kind) {
+      case "spawn":
+        col.spawns.push({ ...item.data, x: placeX(item.data.x), y: placeY(item.data.y) });
+        pasted.push({ kind: "spawn", index: col.spawns.length - 1 });
+        break;
+      case "lamp":
+        col.lamps.push({ ...item.data, x: placeX(item.data.x), y: placeY(item.data.y) });
+        pasted.push({ kind: "lamp", index: col.lamps.length - 1 });
+        break;
+      case "prop":
+        col.props.push({ ...item.data, x: placeX(item.data.x), y: placeY(item.data.y) });
+        pasted.push({ kind: "prop", index: col.props.length - 1 });
+        break;
+      case "dummy":
+        col.dummies.push({ ...item.data, x: placeX(item.data.x), y: placeY(item.data.y) });
+        pasted.push({ kind: "dummy", index: col.dummies.length - 1 });
+        break;
+      case "waypoint":
+        col.waypoints.push({ ...item.data, x: placeX(item.data.x), y: placeY(item.data.y) });
+        pasted.push({ kind: "waypoint", index: col.waypoints.length - 1 });
+        break;
+      case "entity":
+        col.entities.push({
+          ...item.data,
+          x: placeX(item.data.x),
+          y: placeY(item.data.y),
+          ...(item.data.params ? { params: { ...item.data.params } } : {}),
+        });
+        pasted.push({ kind: "entity", index: col.entities.length - 1 });
+        break;
+    }
+  }
+  return pasted;
 }

@@ -145,12 +145,20 @@ ITEM_LOOKS.add(SAP_LOOK);
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
 
+/** Clear cached per-mode derived looks for an item (used when a package item is unloaded on match end). */
+export function clearItemLookCache(itemId: string): void {
+  const prefix = `${itemId}#`;
+  for (const key of [...IN_MODE.keys()]) {
+    if (key.startsWith(prefix)) IN_MODE.delete(key);
+  }
+}
+
 /**
  * The look of item `item` (undefined: none, or no item) — in mode `mode` (`ItemDef.modes`' index, as a shot or an
  * item instance says) its look with what that mode changes (`ItemLook.modes`), made once.
  */
 export function lookOf(item: string | null | undefined, mode?: number): ItemLook | undefined {
-  const look = item ? ITEM_LOOKS.find(ITEMS.find(item)?.look ?? item) : undefined;
+  const look = item ? (ITEM_LOOKS.find(item) ?? ITEM_LOOKS.find(ITEMS.find(item)?.look ?? "")) : undefined;
   if (!look?.modes || mode === undefined) return look;
   const key = `${look.id}#${mode}`;
   let made = IN_MODE.get(key);

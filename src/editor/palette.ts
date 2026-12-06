@@ -101,7 +101,7 @@ export const TIME_PRESETS_UI: readonly { readonly label: string; readonly hour: 
 export interface EntityPaletteItem {
   readonly id: EntityBrushKind;
   readonly label: string;
-  readonly group: "Spawns" | "Lights" | "Objects" | "Regions";
+  readonly group: "Spawns" | "Lights" | "Vehicles" | "Objects" | "Regions";
   readonly color: string;
   readonly hasTeam?: boolean;
   readonly hasLabel?: boolean;
@@ -118,12 +118,20 @@ export const ENTITY_PALETTE: readonly EntityPaletteItem[] = [
   { id: "floodlight", label: "Floodlight", group: "Lights", color: "#ffe5a8" },
   { id: "streetlight", label: "Street Lamp", group: "Lights", color: "#ffbd70" },
   { id: "bulkhead", label: "Wall Bulkhead", group: "Lights", color: "#ffd099" },
+  { id: "pickup", label: "Pickup Truck", group: "Vehicles", color: "#d99252" },
+  { id: "humvee", label: "Humvee", group: "Vehicles", color: "#7f9968" },
+  { id: "quad", label: "Quad Bike", group: "Vehicles", color: "#e3b859" },
   { id: "rack", label: "Weapon Rack", group: "Objects", color: "#fcc137", hasWeapon: true },
   { id: "door", label: "Door", group: "Objects", color: "#d49b57", hasDoor: true },
   { id: "crate", label: "Crate Cover", group: "Objects", color: "#9b6b3e" },
+  { id: "sandbag", label: "Sandbag Cover", group: "Objects", color: "#9d8d6b" },
   { id: "barrel", label: "Barrel", group: "Objects", color: "#a65a44" },
   { id: "palm", label: "Palm Tree", group: "Objects", color: "#68a357" },
   { id: "well", label: "Stone Well", group: "Objects", color: "#98a4ad" },
+  { id: "awning", label: "Awning", group: "Objects", color: "#c9835b" },
+  { id: "sign", label: "Range Sign", group: "Objects", color: "#c2c7cc", hasLabel: true },
+  { id: "vent", label: "Roof Vent", group: "Objects", color: "#7c8894" },
+  { id: "dome", label: "Roof Dome", group: "Objects", color: "#ccb68e" },
   { id: "site", label: "Bomb Site", group: "Regions", color: "#ff5b47", hasLabel: true, hasSize: true },
   { id: "flag", label: "CTF Flag", group: "Regions", color: "#fcc137", hasTeam: true },
   { id: "buy-zone", label: "Buy Zone", group: "Regions", color: "#66d19e", hasTeam: true, hasSize: true },

@@ -54,6 +54,18 @@ export {
 } from "./data";
 
 export {
+  buildCustomItemDef,
+  buildCustomItemLook,
+  CUSTOM_SOUND_RECIPES,
+  installCustomItems,
+  MAX_CUSTOM_ITEMS,
+  PACKAGE_ITEMS_BYTES_MOST,
+  parseItemsData,
+  type CustomItemSpec,
+  type CustomSoundRecipe,
+} from "./items";
+
+export {
   decodePackArchive,
   encodePackArchive,
   gunzipBounded,

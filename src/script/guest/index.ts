@@ -67,3 +67,4 @@ export { audio, effects, type SoundId, type EffectId, type MediaOptions } from "
 export type { PanelSpec, MenuSpec, DialogSpec, WidgetBar, WidgetButton } from "./widgets";
 
 export { actors, type ActorSpec, type ItemSpec } from "./content";
+export { bot, type BotApi, type BotMoveOptions, type BotRole, type BotScriptOrder } from "./bot";

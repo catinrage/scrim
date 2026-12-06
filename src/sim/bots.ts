@@ -73,6 +73,7 @@ import { structureIntent, structureThreat } from "./bot-buildings";
 import { siegeTarget } from "./bot-siege";
 import { FIGHT, ride, rideIntent } from "./bot-vehicles";
 import { orderIntent, orderFeet } from "./bot-orders";
+import { scriptOrderFeet, scriptOrderIntent, scriptPreferredTarget, scriptRolePatrolIntent } from "./ai/script-orders";
 import type { BotPlan, Errand } from "./bot-plan";
 import { BUTTON, idleCommand, type Command } from "./command";
 import type { SimContext } from "./context";
@@ -226,7 +227,7 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   // Flashed past the limit: blind panic. Once it wears off, a fresh start (sim/bot-blind.ts).
   if (isBlinded(s)) return command(ctx, s, b, panic(ctx, s, b), null, arms, d);
   if (b.mode === "blind") recover(ctx, b);
-  const target = visibleEnemy(ctx, s);
+  const target = scriptPreferredTarget(ctx, s, b, visibleEnemy(ctx, s));
   const siege = !saddled ? siegeTarget(ctx,s,target) : null;
   if(siege){
     const aimed=structureIntent(ctx,s,b,siege.entity,d,arms);
@@ -266,8 +267,8 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   const thrown = urgent ? null : (kit ?? lobStep(ctx, s, b, d, target, noRanged(arms)) ?? throwStep(ctx, s, b, d, target));
   // On patrol in a choke point: a mine laid there (sim/bot-mines.ts: nothing without one) — never off a saddle.
   const planted = urgent ? null : (thrown ?? (saddled ? null : plantStep(ctx, s, b, target)));
-  // Out of a fight: a player's ping it answers — go there, check it, hold it (sim/bot-orders.ts: nothing without one).
-  const ordered = urgent || planted || target ? null : orderIntent(ctx, s, b);
+  // Out of a fight: a server script's tactical order (M11: sim/ai/script-orders.ts) or a player's ping order.
+  const ordered = urgent || planted || target ? null : (scriptOrderIntent(ctx, s, b) ?? orderIntent(ctx, s, b));
   // Out of a fight: the plan's errand (sim/bot-plan.ts) — a firm one (the bomb carried, a light raced to) comes before
   // a gun to man or a seat to take.
   const errand = urgent || planted || target || ordered || !plan ? null : plan.errand(ctx, s, b, d);
@@ -276,7 +277,12 @@ function onFoot(ctx: SimContext, s: Soldier, b: BotBrain, plan: BotPlan | null):
   const man = urgent || planted || target || ordered || errand?.firm ? null : (manIntent(ctx, s, b) ?? rideIntent(ctx, s, b));
   const manned = man ? { ...man, fire: false, exact: s.aim, tolerance: 0 } : null;
   const loot = urgent || planted || target || ordered || errand?.firm ? null : scavengeStep(ctx, s, b, target);
-  const planned = orderFeet(ctx,s,b,urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? loot ?? manned ?? roam(ctx, s, b, d, errand))));
+  const planned = scriptOrderFeet(
+    ctx,
+    s,
+    b,
+    orderFeet(ctx, s, b, urgent ?? planted ?? (target ? fight(ctx, s, b, target, arms, d, plan) : (ordered ?? loot ?? manned ?? roam(ctx, s, b, d, errand)))),
+  );
   // A known enemy mine in its way: shot clear (sim/bot-mines.ts).
   const intent = (planted || urgent ? null : mineInWay(ctx, s, planned, target)) ?? planned;
   const out = command(ctx, s, b, intent, target, arms, d);
@@ -578,6 +584,8 @@ function prespin(s: Soldier, b: BotBrain, target: Soldier | null): number {
 
 function patrol(ctx: SimContext, s: Soldier, b: BotBrain, d: BotDifficultyDef): Intent {
   b.mode = "patrol";
+  const roleIntent = scriptRolePatrolIntent(ctx, s, b);
+  if (roleIntent) return roleIntent;
   if (b.goalX < 0) pickPatrolPoint(ctx, s, b);
   const nav = navigate(ctx, s, b, b.goalX, b.goalY);
   if (nav.arrived || nav.failed) {

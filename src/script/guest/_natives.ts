@@ -71,6 +71,9 @@ export interface Natives {
   // ---- the match
   mGet(field: string): Plain;
   mDo(op: string, a?: Plain, b?: Plain): Plain;
+  // ---- bot AI orders (M11)
+  botDo(op: string, soldierId: number, json: string): boolean;
+  botGet(op: string, soldierId: number): string;
   // ---- words to players
   say(kind: string, to: number, team: number, text: string): void;
 }

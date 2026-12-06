@@ -109,6 +109,10 @@ export class MemoryProjectStore {
       this.projects.set(id, { ...existing, teamsJson: content });
       return { ok: true };
     }
+    if (norm === "data/items.json") {
+      this.projects.set(id, { ...existing, itemsJson: content });
+      return { ok: true };
+    }
     if (norm.startsWith("scripts/")) {
       const m = this.scriptSources.get(id) ?? new Map<string, string>();
       m.set(norm, content);

@@ -151,6 +151,15 @@ export class EditorLiveBridge {
     return g.liveMoveProp(idx, p.x, p.y, p.rot ?? 0);
   }
 
+  /** Move or rotate all selected lamps/props in place at 60+ FPS so real WebGL2 shadows sweep live. */
+  moveSelectionLive(state: EditorState, refs: readonly SelectionRef[]): boolean {
+    let any = false;
+    for (const ref of refs) {
+      if (this.moveSelectedLive(state, ref)) any = true;
+    }
+    return any;
+  }
+
   /** Update live Time of Day (`0..24`) directly on the running WebGL2 world. */
   setTimeOfDay(hours: number): void {
     const h = Math.max(0, Math.min(24, hours));
@@ -182,8 +191,8 @@ export class EditorLiveBridge {
   }
 
   private signatureOf(state: EditorState): string {
-    // Only elements drawn by the 3D world (lamps, props, doors, dummies) require a backdrop reload.
-    const doors = state.entities.filter((e) => e.kind === "door");
-    return JSON.stringify([state.w, state.h, state.lamps, state.props, doors, state.dummies]);
+    // Elements drawn by the 3D world (lamps, props, doors, vehicles, dummies) require a backdrop reload.
+    const worldEnts = state.entities.filter((e) => e.kind === "door" || e.kind === "pickup" || e.kind === "humvee" || e.kind === "quad");
+    return JSON.stringify([state.w, state.h, state.lamps, state.props, worldEnts, state.dummies]);
   }
 }

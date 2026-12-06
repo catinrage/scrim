@@ -11,10 +11,12 @@ import type { Camera } from "../client/camera";
 import type { MapValidationResult } from "../maps/json-map";
 import { isLampKind } from "../maps/json-map";
 import { FLOOD_CONE } from "../sim/lamps/lamps";
+import { PLACEMENT_KINDS, type PlacementKind } from "../sim/map-placements";
 import { PROP_INFO, SOLID, SOLID_HEIGHT, STREET_ARM, TILE_FLAG } from "../sim/map-types";
 import type { EditorCamera } from "./camera-controller";
-import { REGION_ENTITY_KINDS, regionSizeOf, sameSelection, type SelectionRef } from "./selection";
+import { REGION_ENTITY_KINDS, regionSizeOf, sameSelection, VEHICLE_ENTITY_KINDS, type SelectionRef } from "./selection";
 import type { EditorState } from "./state";
+import { mirrorTile } from "./symmetry";
 
 export interface HammerOverlayState {
   readonly hoverTx: number;
@@ -23,6 +25,7 @@ export interface HammerOverlayState {
   readonly hoverWy: number;
   readonly hoverRef: SelectionRef | null;
   readonly rectStart: { readonly x: number; readonly y: number } | null;
+  readonly marquee?: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } | null;
   readonly validation: MapValidationResult;
   readonly liveCam?: Camera;
   readonly time: number;
@@ -62,9 +65,10 @@ export class EditorOverlay {
     const ppm = camera.pixelsPerMetre();
     const proj = (wx: number, wy: number, z = 0) => camera.worldToOverlay(wx, wy, z, overlay.liveCam);
 
-    // 1. Optional subtle tile grid + crisp map boundary frame.
+    // 1. Optional subtle tile grid + crisp map boundary frame + symmetry axis line.
     if (state.showGrid) this.drawGrid(ctx, state, camera, ppm, proj);
     this.drawMapFrame(ctx, state, proj);
+    if (state.symmetry !== "off") this.drawSymmetryAxis(ctx, state, proj);
 
     // 2. Covered roof tint when editing roof layer so indoor zones are unmistakable.
     if (state.layer === "covered" && (state.tool === "brush" || state.tool === "rect" || state.tool === "fill")) {
@@ -78,9 +82,75 @@ export class EditorOverlay {
     if (state.gizmos.waypoints) this.drawWaypoints(ctx, state, proj, overlay.hoverRef);
     if (state.gizmos.spawns) this.drawSpawns(ctx, state, ppm, proj, overlay.hoverRef);
 
-    // 4. Validation markers & active selection highlight.
+    // 4. Validation markers, marquee box & active selection highlight.
     this.drawValidation(ctx, overlay.validation, ppm, proj, overlay.time);
+    if (overlay.marquee) this.drawMarquee(ctx, overlay.marquee, proj);
     this.drawToolPreview(ctx, state, ppm, proj, overlay);
+  }
+
+  private drawSymmetryAxis(
+    ctx: CanvasRenderingContext2D,
+    state: EditorState,
+    proj: (wx: number, wy: number) => { x: number; y: number },
+  ): void {
+    const cx = state.w / 2;
+    const cy = state.h / 2;
+    ctx.save();
+    ctx.strokeStyle = "rgba(252, 193, 55, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    if (state.symmetry === "x" || state.symmetry === "point180") {
+      const top = proj(cx, 0);
+      const bot = proj(cx, state.h);
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bot.x, bot.y);
+      ctx.stroke();
+    }
+    if (state.symmetry === "y" || state.symmetry === "point180") {
+      const left = proj(0, cy);
+      const right = proj(state.w, cy);
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    if (state.symmetry === "point180") {
+      const c = proj(cx, cy);
+      ctx.fillStyle = "rgba(252, 193, 55, 0.2)";
+      ctx.strokeStyle = "#fcc137";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(c.x - 5, c.y);
+      ctx.lineTo(c.x + 5, c.y);
+      ctx.moveTo(c.x, c.y - 5);
+      ctx.lineTo(c.x, c.y + 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawMarquee(
+    ctx: CanvasRenderingContext2D,
+    marquee: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number },
+    proj: (wx: number, wy: number) => { x: number; y: number },
+  ): void {
+    const a = proj(Math.min(marquee.x0, marquee.x1), Math.min(marquee.y0, marquee.y1));
+    const b = proj(Math.max(marquee.x0, marquee.x1), Math.max(marquee.y0, marquee.y1));
+    ctx.save();
+    ctx.fillStyle = "rgba(252, 193, 55, 0.12)";
+    ctx.strokeStyle = "#fcc137";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   private drawGrid(
@@ -192,7 +262,7 @@ export class EditorOverlay {
   ): void {
     state.entities.forEach((e, index) => {
       const ref: SelectionRef = { kind: "entity", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
       const p = proj(e.x, e.y);
       const params = e.params ?? {};
@@ -280,39 +350,66 @@ export class EditorOverlay {
     proj: (wx: number, wy: number) => { x: number; y: number },
     hoverRef: SelectionRef | null,
   ): void {
-    // Doors
+    // Doors & Vehicles
     state.entities.forEach((e, index) => {
-      if (e.kind !== "door") return;
       const ref: SelectionRef = { kind: "entity", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
-      const p = proj(e.x, e.y);
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(e.angle);
-      const len = Math.max(14, ppm * 0.96);
-      const thick = Math.max(4, ppm * 0.22);
-      ctx.strokeStyle = selected ? "#fcc137" : hovered ? "#ffffff" : "rgba(235, 228, 211, 0.72)";
-      ctx.fillStyle = e.params?.def === "steel-door" ? "rgba(122, 140, 156, 0.55)" : "rgba(184, 122, 66, 0.55)";
-      ctx.lineWidth = selected ? 2 : 1.2;
-      ctx.fillRect(-thick / 2, -len / 2, thick, len);
-      ctx.strokeRect(-thick / 2, -len / 2, thick, len);
-      // Swing arc indicator.
-      if (selected || hovered) {
-        ctx.strokeStyle = "rgba(252, 193, 55, 0.55)";
-        ctx.setLineDash([3, 3]);
+      if (e.kind === "door") {
+        const p = proj(e.x, e.y);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(e.angle);
+        const len = Math.max(14, ppm * 0.96);
+        const thick = Math.max(4, ppm * 0.22);
+        ctx.strokeStyle = selected ? "#fcc137" : hovered ? "#ffffff" : "rgba(235, 228, 211, 0.72)";
+        ctx.fillStyle = e.params?.def === "steel-door" ? "rgba(122, 140, 156, 0.55)" : "rgba(184, 122, 66, 0.55)";
+        ctx.lineWidth = selected ? 2 : 1.2;
+        ctx.fillRect(-thick / 2, -len / 2, thick, len);
+        ctx.strokeRect(-thick / 2, -len / 2, thick, len);
+        // Swing arc indicator.
+        if (selected || hovered) {
+          ctx.strokeStyle = "rgba(252, 193, 55, 0.55)";
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(0, -len / 2, len, Math.PI / 2, 0, true);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      } else if (VEHICLE_ENTITY_KINDS.has(e.kind)) {
+        const def = PLACEMENT_KINDS[e.kind as PlacementKind];
+        const len = Math.max(18, (def?.length || 4.5) * ppm);
+        const wid = Math.max(10, (def?.width || 2.0) * ppm);
+        const p = proj(e.x, e.y);
+        const col = e.kind === "humvee" ? "#7f9968" : e.kind === "quad" ? "#e3b859" : "#d99252";
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(e.angle);
+        ctx.fillStyle = selected ? "rgba(252, 193, 55, 0.22)" : `${col}2e`;
+        ctx.strokeStyle = selected ? "#fcc137" : hovered ? "#ffffff" : col;
+        ctx.lineWidth = selected ? 2.4 : 1.5;
+        ctx.fillRect(-len / 2, -wid / 2, len, wid);
+        ctx.strokeRect(-len / 2, -wid / 2, len, wid);
+        // Forward nose chevron.
+        ctx.fillStyle = selected ? "#fcc137" : col;
         ctx.beginPath();
-        ctx.arc(0, -len / 2, len, Math.PI / 2, 0, true);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.moveTo(len / 2 - 2, 0);
+        ctx.lineTo(len / 2 - 9, -wid * 0.28);
+        ctx.lineTo(len / 2 - 9, wid * 0.28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        if (selected || hovered || ppm >= 16) {
+          this.drawPillLabel(ctx, p.x, p.y - Math.max(14, wid * 0.65), e.kind.toUpperCase(), selected ? "#fcc137" : col);
+        }
       }
-      ctx.restore();
     });
 
     // Props (subtle CAD handles so the real 3D WebGL2 prop stays the hero!)
     state.props.forEach((prop, index) => {
       const ref: SelectionRef = { kind: "prop", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
       const showDetail = selected || hovered || state.tool === "select" || state.tool === "entity";
       if (!showDetail) return;
@@ -352,7 +449,7 @@ export class EditorOverlay {
   ): void {
     state.lamps.forEach((l, index) => {
       const ref: SelectionRef = { kind: "lamp", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
       const p = proj(l.x, l.y);
       const info = PROP_INFO[l.kind].light;
@@ -427,7 +524,7 @@ export class EditorOverlay {
   ): void {
     state.waypoints.forEach((wp, index) => {
       const ref: SelectionRef = { kind: "waypoint", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
       const p = proj(wp.x, wp.y);
       const r = selected ? 7 : hovered ? 6 : 4.5;
@@ -456,7 +553,7 @@ export class EditorOverlay {
   ): void {
     state.spawns.forEach((s, index) => {
       const ref: SelectionRef = { kind: "spawn", index };
-      const selected = sameSelection(state.selected, ref);
+      const selected = state.isSelected(ref);
       const hovered = sameSelection(hoverRef, ref);
       const p = proj(s.x, s.y);
       const col = s.team === 0 ? "#ff7556" : s.team === 1 ? "#7eaaff" : "#fcc137";
@@ -542,6 +639,17 @@ export class EditorOverlay {
       const y1 = Math.max(rectStart.y, hoverTy) + 1;
       const z = state.layer === "solid" ? (SOLID_HEIGHT[state.solidValue] ?? 0) : state.layer === "wall" ? SOLID_HEIGHT[SOLID.Wall]! : 0;
       this.drawBox3D(ctx, x0, y0, x1, y1, z, "#fcc137", proj);
+      if (state.symmetry !== "off") {
+        const m0 = mirrorTile(x0, y0, state.w, state.h, state.symmetry);
+        const m1 = mirrorTile(x1 - 1, y1 - 1, state.w, state.h, state.symmetry);
+        if (m0 && m1) {
+          const mx0 = Math.min(m0.tx, m1.tx);
+          const my0 = Math.min(m0.ty, m1.ty);
+          const mx1 = Math.max(m0.tx, m1.tx) + 1;
+          const my1 = Math.max(m0.ty, m1.ty) + 1;
+          this.drawBox3D(ctx, mx0, my0, mx1, my1, z, "rgba(252, 193, 55, 0.65)", proj);
+        }
+      }
       const labelPos = proj(x0, y0, z);
       this.drawPillLabel(ctx, labelPos.x + 28, labelPos.y + 12, `${x1 - x0}×${y1 - y0} m`, "#fcc137");
       return;
@@ -553,6 +661,22 @@ export class EditorOverlay {
       const y0 = hoverTy + start;
       const z = state.layer === "solid" ? (SOLID_HEIGHT[state.solidValue] ?? 0) : state.layer === "wall" ? SOLID_HEIGHT[SOLID.Wall]! : 0;
       this.drawBox3D(ctx, x0, y0, x0 + state.brushSize, y0 + state.brushSize, z, "#fcc137", proj);
+      if (state.symmetry !== "off") {
+        const m0 = mirrorTile(x0, y0, state.w, state.h, state.symmetry);
+        const m1 = mirrorTile(x0 + state.brushSize - 1, y0 + state.brushSize - 1, state.w, state.h, state.symmetry);
+        if (m0 && m1) {
+          this.drawBox3D(
+            ctx,
+            Math.min(m0.tx, m1.tx),
+            Math.min(m0.ty, m1.ty),
+            Math.max(m0.tx, m1.tx) + 1,
+            Math.max(m0.ty, m1.ty) + 1,
+            z,
+            "rgba(252, 193, 55, 0.65)",
+            proj,
+          );
+        }
+      }
       return;
     }
 
@@ -585,12 +709,27 @@ export class EditorOverlay {
       const a = proj(hoverTx, hoverTy);
       const b = proj(hoverTx + 1, hoverTy + 1);
       ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      const mirrored = mirrorTile(hoverTx, hoverTy, state.w, state.h, state.symmetry);
+      if (mirrored) {
+        const ma = proj(mirrored.tx, mirrored.ty);
+        const mb = proj(mirrored.tx + 1, mirrored.ty + 1);
+        ctx.strokeStyle = "rgba(252, 193, 55, 0.65)";
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(ma.x, ma.y, mb.x - ma.x, mb.y - ma.y);
+        ctx.setLineDash([]);
+      }
       ctx.restore();
       return;
     }
 
     // Fill, eyedropper, erase single-tile cursor.
     this.drawBox3D(ctx, hoverTx, hoverTy, hoverTx + 1, hoverTy + 1, 0, state.tool === "erase" ? "#ff5b47" : "#fcc137", proj);
+    if (state.symmetry !== "off" && (state.tool === "erase" || state.tool === "fill")) {
+      const mirrored = mirrorTile(hoverTx, hoverTy, state.w, state.h, state.symmetry);
+      if (mirrored) {
+        this.drawBox3D(ctx, mirrored.tx, mirrored.ty, mirrored.tx + 1, mirrored.ty + 1, 0, state.tool === "erase" ? "rgba(255, 91, 71, 0.65)" : "rgba(252, 193, 55, 0.65)", proj);
+      }
+    }
   }
 
   /** Draw a 2.5D perspective-projected wireframe block aligned to Scrim's raycast wall height `z`. */

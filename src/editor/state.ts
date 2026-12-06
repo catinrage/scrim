@@ -38,19 +38,37 @@ import {
 } from "../sim/map-types";
 import type { Team } from "../sim/types";
 import {
-  deleteObject,
+  cloneSelection,
+  deleteObjects,
+  hasSelection,
   inspectObject,
   isSelectionValid,
   moveObject,
+  objectPosition,
+  pasteClipboard,
   pickObjectAt,
+  pickObjectsInBox,
   rotateObject,
+  sameSelection,
+  selectionKey,
   updateObject,
+  type ClipboardItem,
   type SelectedObjectPatch,
   type SelectedObjectView,
   type SelectionRef,
 } from "./selection";
+import {
+  mirrorAngle,
+  mirrorPoint,
+  mirrorSiteLabel,
+  mirrorTeam,
+  mirrorTile,
+  nextSymmetryMode,
+  type SymmetryMode,
+} from "./symmetry";
 
-export type { SelectedObjectPatch, SelectedObjectView, SelectionKind, SelectionRef } from "./selection";
+export type { ClipboardItem, SelectedObjectPatch, SelectedObjectView, SelectionKind, SelectionRef } from "./selection";
+export type { SymmetryMode } from "./symmetry";
 
 export const MAX_UNDO = 100;
 export const MIN_MAP_SIZE = 8;
@@ -67,12 +85,20 @@ export type EntityBrushKind =
   | "floodlight"
   | "streetlight"
   | "bulkhead"
+  | "pickup"
+  | "humvee"
+  | "quad"
   | "rack"
   | "door"
   | "barrel"
   | "palm"
   | "well"
+  | "awning"
+  | "sign"
+  | "vent"
+  | "dome"
   | "crate"
+  | "sandbag"
   | "waypoint"
   | "site"
   | "flag"
@@ -164,10 +190,21 @@ export class EditorState {
   coveredValue = true;
   showGrid = true;
   gridSnap = false;
+  symmetry: SymmetryMode = "off";
   readonly gizmos: GizmoVisibility = { spawns: true, lights: true, objects: true, regions: true, waypoints: true };
 
-  // Active selection for Select/Move/Rotate/Inspector tool.
-  selected: SelectionRef | null = null;
+  // Active selection (single or multi-select) & clipboard for Copy/Paste/Duplicate.
+  selection: SelectionRef[] = [];
+  clipboard: ClipboardItem[] = [];
+  private pasteCount = 0;
+
+  get selected(): SelectionRef | null {
+    return this.selection.length > 0 ? this.selection[this.selection.length - 1]! : null;
+  }
+
+  set selected(ref: SelectionRef | null) {
+    this.selection = ref ? [ref] : [];
+  }
 
   // Entity placement settings.
   entityKind: EntityBrushKind = "spawn-a";
@@ -247,7 +284,7 @@ export class EditorState {
     this.waypoints = snap.waypoints.map((wp) => ({ ...wp }));
     this.lookouts = snap.lookouts.map((lk) => ({ ...lk }));
     this.roads = { nodes: snap.roads.nodes.map((n) => ({ ...n })), edges: snap.roads.edges.map((e) => ({ ...e })) };
-    if (!isSelectionValid(this, this.selected)) this.selected = null;
+    this.selection = this.selection.filter((ref) => isSelectionValid(this, ref));
     this.touch();
   }
 
@@ -440,15 +477,31 @@ export class EditorState {
     return true;
   }
 
-  /** Paint with the current brush size centered on `(tx, ty)`, returning every changed tile. */
+  /** Cycle symmetry editing mode: off → x → y → point180 → off. */
+  cycleSymmetry(): SymmetryMode {
+    this.symmetry = nextSymmetryMode(this.symmetry);
+    return this.symmetry;
+  }
+
+  /** Paint with the current brush size centered on `(tx, ty)`, applying active symmetry, returning every changed tile. */
   paintAtCollect(tx: number, ty: number): EditorTileUpdate[] {
     const start = -Math.floor((this.brushSize - 1) / 2);
     const out: EditorTileUpdate[] = [];
+    const seen = new Set<number>();
+    const paintOne = (cx: number, cy: number): void => {
+      if (!this.inside(cx, cy)) return;
+      const idx = this.index(cx, cy);
+      if (seen.has(idx)) return;
+      seen.add(idx);
+      if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
+    };
     for (let dy = 0; dy < this.brushSize; dy++) {
       for (let dx = 0; dx < this.brushSize; dx++) {
         const cx = tx + start + dx;
         const cy = ty + start + dy;
-        if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
+        paintOne(cx, cy);
+        const mirrored = mirrorTile(cx, cy, this.w, this.h, this.symmetry);
+        if (mirrored) paintOne(mirrored.tx, mirrored.ty);
       }
     }
     if (out.length > 0) this.touch();
@@ -460,7 +513,7 @@ export class EditorState {
     return this.paintAtCollect(tx, ty).length > 0;
   }
 
-  /** Fill an inclusive rectangle `(x0, y0)..(x1, y1)` and return every changed tile. */
+  /** Fill an inclusive rectangle `(x0, y0)..(x1, y1)` (with active symmetry) and return every changed tile. */
   paintRectCollect(x0: number, y0: number, x1: number, y1: number, recordUndo = true): EditorTileUpdate[] {
     const minX = Math.max(0, Math.min(x0, x1));
     const maxX = Math.min(this.w - 1, Math.max(x0, x1));
@@ -469,9 +522,19 @@ export class EditorState {
     if (minX > maxX || minY > maxY) return [];
     if (recordUndo) this.pushUndo();
     const out: EditorTileUpdate[] = [];
+    const seen = new Set<number>();
+    const paintOne = (cx: number, cy: number): void => {
+      if (!this.inside(cx, cy)) return;
+      const idx = this.index(cx, cy);
+      if (seen.has(idx)) return;
+      seen.add(idx);
+      if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
+    };
     for (let y = minY; y <= maxY; y++) {
       for (let x = minX; x <= maxX; x++) {
-        if (this.applyLayerAt(x, y)) out.push(this.tileUpdateAt(x, y));
+        paintOne(x, y);
+        const mirrored = mirrorTile(x, y, this.w, this.h, this.symmetry);
+        if (mirrored) paintOne(mirrored.tx, mirrored.ty);
       }
     }
     if (out.length === 0 && recordUndo) this.undoStack.pop();
@@ -484,7 +547,7 @@ export class EditorState {
     return this.paintRectCollect(x0, y0, x1, y1, recordUndo).length > 0;
   }
 
-  /** Flood-fill contiguous tiles matching the seed tile and return every changed tile. */
+  /** Flood-fill contiguous tiles matching the seed tile (plus mirrored tiles when symmetry is active). */
   floodFillCollect(tx: number, ty: number, recordUndo = true): EditorTileUpdate[] {
     if (!this.inside(tx, ty)) return [];
     const startIdx = this.index(tx, ty);
@@ -514,13 +577,13 @@ export class EditorState {
     let tail = 0;
     visited[startIdx] = 1;
     queue[tail++] = startIdx;
-    const out: EditorTileUpdate[] = [];
+    const filledCoords: { x: number; y: number }[] = [];
 
     while (head < tail) {
       const idx = queue[head++]!;
       const x = idx % this.w;
       const y = (idx - x) / this.w;
-      if (this.applyLayerAt(x, y)) out.push(this.tileUpdateAt(x, y));
+      filledCoords.push({ x, y });
       if (x > 0 && !visited[idx - 1] && keyOf(idx - 1) === seedKey) {
         visited[idx - 1] = 1;
         queue[tail++] = idx - 1;
@@ -538,6 +601,21 @@ export class EditorState {
         queue[tail++] = idx + this.w;
       }
     }
+
+    const out: EditorTileUpdate[] = [];
+    const seen = new Set<number>();
+    const paintOne = (cx: number, cy: number): void => {
+      if (!this.inside(cx, cy)) return;
+      const i = this.index(cx, cy);
+      if (seen.has(i)) return;
+      seen.add(i);
+      if (this.applyLayerAt(cx, cy)) out.push(this.tileUpdateAt(cx, cy));
+    };
+    for (const c of filledCoords) {
+      paintOne(c.x, c.y);
+      const mirrored = mirrorTile(c.x, c.y, this.w, this.h, this.symmetry);
+      if (mirrored) paintOne(mirrored.tx, mirrored.ty);
+    }
     if (out.length === 0 && recordUndo) this.undoStack.pop();
     if (out.length > 0) this.touch();
     return out;
@@ -554,9 +632,45 @@ export class EditorState {
     return pickObjectAt(this, wx, wy, radius);
   }
 
+  isSelected(ref: SelectionRef | null): boolean {
+    return hasSelection(this.selection, ref);
+  }
+
   selectAt(wx: number, wy: number, radius = 0.85): SelectionRef | null {
-    this.selected = pickObjectAt(this, wx, wy, radius);
-    return this.selected;
+    const hit = pickObjectAt(this, wx, wy, radius);
+    this.selected = hit;
+    return hit;
+  }
+
+  /** Shift+Click toggle: add `hit` to `selection` if absent, or remove it if already selected. */
+  toggleSelectAt(wx: number, wy: number, radius = 0.85): SelectionRef | null {
+    const hit = pickObjectAt(this, wx, wy, radius);
+    if (!hit) return null;
+    const idx = this.selection.findIndex((r) => sameSelection(r, hit));
+    if (idx >= 0) {
+      this.selection.splice(idx, 1);
+    } else {
+      this.selection.push(hit);
+    }
+    return hit;
+  }
+
+  /** Marquee box selection: selects every object whose center lies in `(x0, y0)..(x1, y1)`. */
+  selectInBox(x0: number, y0: number, x1: number, y1: number, additive = false): SelectionRef[] {
+    const picked = pickObjectsInBox(this, x0, y0, x1, y1);
+    if (!additive) {
+      this.selection = picked;
+    } else {
+      const seen = new Set(this.selection.map(selectionKey));
+      for (const ref of picked) {
+        const key = selectionKey(ref);
+        if (!seen.has(key)) {
+          seen.add(key);
+          this.selection.push(ref);
+        }
+      }
+    }
+    return [...this.selection];
   }
 
   inspectSelected(): SelectedObjectView | null {
@@ -572,13 +686,49 @@ export class EditorState {
     return moved;
   }
 
-  rotateSelected(deltaRad = Math.PI / 2, recordUndo = true): boolean {
-    if (!this.selected) return false;
+  /** Move all currently selected objects together by `(dx, dy)` (preserving relative layout). */
+  moveSelectionBy(dx: number, dy: number, snap = this.gridSnap, recordUndo = false): boolean {
+    if (this.selection.length === 0) return false;
     if (recordUndo) this.pushUndo();
-    const rotated = rotateObject(this, this.selected, deltaRad);
-    if (!rotated && recordUndo) this.undoStack.pop();
-    if (rotated) this.touch();
-    return rotated;
+    let any = false;
+    for (const ref of this.selection) {
+      const pos = objectPosition(this, ref);
+      if (!pos) continue;
+      if (moveObject(this, ref, pos.x + dx, pos.y + dy, snap)) any = true;
+    }
+    if (!any && recordUndo) this.undoStack.pop();
+    if (any) this.touch();
+    return any;
+  }
+
+  /** Move all currently selected objects relative to captured drag start positions. */
+  moveSelectionFromAnchors(
+    anchors: ReadonlyMap<string, { readonly x: number; readonly y: number }>,
+    dx: number,
+    dy: number,
+    snap = this.gridSnap,
+  ): boolean {
+    if (this.selection.length === 0) return false;
+    let any = false;
+    for (const ref of this.selection) {
+      const base = anchors.get(selectionKey(ref));
+      if (!base) continue;
+      if (moveObject(this, ref, base.x + dx, base.y + dy, snap)) any = true;
+    }
+    if (any) this.touch();
+    return any;
+  }
+
+  rotateSelected(deltaRad = Math.PI / 2, recordUndo = true): boolean {
+    if (this.selection.length === 0) return false;
+    if (recordUndo) this.pushUndo();
+    let any = false;
+    for (const ref of this.selection) {
+      if (rotateObject(this, ref, deltaRad)) any = true;
+    }
+    if (!any && recordUndo) this.undoStack.pop();
+    if (any) this.touch();
+    return any;
   }
 
   updateSelected(patch: SelectedObjectPatch, recordUndo = true): boolean {
@@ -591,85 +741,191 @@ export class EditorState {
   }
 
   deleteSelected(recordUndo = true): boolean {
-    if (!this.selected) return false;
+    if (this.selection.length === 0) return false;
     if (recordUndo) this.pushUndo();
-    const removed = deleteObject(this, this.selected);
-    if (!removed && recordUndo) {
-      this.undoStack.pop();
+    const removed = deleteObjects(this, this.selection);
+    if (removed === 0) {
+      if (recordUndo) this.undoStack.pop();
       return false;
     }
-    this.selected = null;
+    this.selection = [];
     this.touch();
     return true;
+  }
+
+  /** Copy all currently selected objects into the internal clipboard. Returns copied item count. */
+  copySelected(): number {
+    const items = cloneSelection(this, this.selection);
+    if (items.length === 0) return 0;
+    this.clipboard = items;
+    this.pasteCount = 0;
+    return items.length;
+  }
+
+  /** Paste clipboard objects cleanly inside map bounds, selecting the newly pasted objects. */
+  pasteClipboard(offsetX?: number, offsetY?: number, recordUndo = true): SelectionRef[] {
+    if (this.clipboard.length === 0) return [];
+    if (recordUndo) this.pushUndo();
+    this.pasteCount++;
+    const ox = offsetX ?? this.pasteCount;
+    const oy = offsetY ?? this.pasteCount;
+    const pasted = pasteClipboard(this, this.clipboard, ox, oy);
+    if (pasted.length === 0) {
+      if (recordUndo) this.undoStack.pop();
+      return [];
+    }
+    this.selection = pasted;
+    this.touch();
+    return pasted;
+  }
+
+  /** Duplicate all currently selected objects in one undoable step, selecting the new copies. */
+  duplicateSelected(offsetX = 1, offsetY = 1, recordUndo = true): SelectionRef[] {
+    const items = cloneSelection(this, this.selection);
+    if (items.length === 0) return [];
+    if (recordUndo) this.pushUndo();
+    const pasted = pasteClipboard(this, items, offsetX, offsetY);
+    if (pasted.length === 0) {
+      if (recordUndo) this.undoStack.pop();
+      return [];
+    }
+    this.selection = pasted;
+    this.touch();
+    return pasted;
   }
 
   // ----------------------------------------------------- entity operations ---
 
-  /** Place the active entity brush at tile `(tx, ty)` (centered at `tx + 0.5, ty + 0.5`). */
-  placeEntity(tx: number, ty: number, recordUndo = true): boolean {
-    if (!this.inside(tx, ty)) return false;
+  private placeSingleEntity(
+    tx: number,
+    ty: number,
+    kind: EntityBrushKind,
+    angle: number,
+    teamOverride: Team | null,
+    labelOverride: string | null,
+  ): SelectionRef | null {
     const x = tx + 0.5;
     const y = ty + 0.5;
-    if (recordUndo) this.pushUndo();
-    const kind = this.entityKind;
 
     if (kind === "spawn-a" || kind === "spawn-b") {
-      const team: Team = kind === "spawn-a" ? 0 : 1;
+      const team: Team = teamOverride ?? (kind === "spawn-a" ? 0 : 1);
       this.spawns = this.spawns.filter((s) => Math.floor(s.x) !== tx || Math.floor(s.y) !== ty);
-      this.spawns.push({ x, y, team, ...(this.entityAngle !== 0 ? { angle: this.entityAngle } : {}) });
-      this.selected = { kind: "spawn", index: this.spawns.length - 1 };
-    } else if (kind === "waypoint") {
+      this.spawns.push({ x, y, team, ...(angle !== 0 ? { angle } : {}) });
+      return { kind: "spawn", index: this.spawns.length - 1 };
+    }
+    if (kind === "waypoint") {
       this.waypoints = this.waypoints.filter((wp) => Math.floor(wp.x) !== tx || Math.floor(wp.y) !== ty);
       this.waypoints.push({ x, y, route: "" });
-      this.selected = { kind: "waypoint", index: this.waypoints.length - 1 };
-    } else if (isLampKind(kind)) {
+      return { kind: "waypoint", index: this.waypoints.length - 1 };
+    }
+    if (isLampKind(kind)) {
       this.lamps = this.lamps.filter((l) => Math.floor(l.x) !== tx || Math.floor(l.y) !== ty);
-      this.lamps.push({ kind: kind as LampKind, x, y, ...(this.entityAngle !== 0 ? { rot: this.entityAngle } : {}) });
-      this.selected = { kind: "lamp", index: this.lamps.length - 1 };
-    } else if (kind === "rack") {
+      this.lamps.push({ kind: kind as LampKind, x, y, ...(angle !== 0 ? { rot: angle } : {}) });
+      return { kind: "lamp", index: this.lamps.length - 1 };
+    }
+    if (kind === "pickup" || kind === "humvee" || kind === "quad") {
+      this.entities = this.entities.filter((e) => !(e.kind === kind && Math.floor(e.x) === tx && Math.floor(e.y) === ty));
+      this.entities.push({ kind, x, y, angle });
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "rack") {
       this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
-      this.props.push({ prop: "rack", x, y, rot: this.entityAngle, weapon: this.entityWeapon });
-      this.selected = { kind: "prop", index: this.props.length - 1 };
-    } else if (kind === "barrel" || kind === "palm" || kind === "well") {
+      this.props.push({ prop: "rack", x, y, rot: angle, weapon: this.entityWeapon });
+      return { kind: "prop", index: this.props.length - 1 };
+    }
+    if (kind === "barrel" || kind === "palm" || kind === "well" || kind === "awning" || kind === "vent" || kind === "dome") {
       this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
-      this.props.push({ prop: kind as PropKind, x, y, rot: this.entityAngle });
-      this.selected = { kind: "prop", index: this.props.length - 1 };
-    } else if (kind === "crate") {
+      this.props.push({ prop: kind as PropKind, x, y, rot: angle });
+      return { kind: "prop", index: this.props.length - 1 };
+    }
+    if (kind === "sign") {
+      const label = (labelOverride ?? this.entityLabel).trim() || "25";
+      this.props = this.props.filter((p) => Math.floor(p.x) !== tx || Math.floor(p.y) !== ty);
+      this.props.push({ prop: "sign", x, y, rot: angle, label });
+      return { kind: "prop", index: this.props.length - 1 };
+    }
+    if (kind === "crate") {
       const i = this.index(tx, ty);
       this.solid[i] = SOLID.Low;
       this.wall[i] = WALL.crate;
-    } else if (kind === "door") {
+      return null;
+    }
+    if (kind === "sandbag") {
+      const i = this.index(tx, ty);
+      this.solid[i] = SOLID.Low;
+      this.wall[i] = WALL.sandbag;
+      return null;
+    }
+    if (kind === "door") {
       this.solid[this.index(tx, ty)] = SOLID.Floor;
       this.entities = this.entities.filter((e) => !(e.kind === "door" && Math.floor(e.x) === tx && Math.floor(e.y) === ty));
-      this.entities.push({ kind: "door", x, y, angle: this.entityAngle, params: { def: this.entityDoorDef } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
-    } else if (kind === "site") {
-      const label = this.entityLabel.trim() || "A";
+      this.entities.push({ kind: "door", x, y, angle, params: { def: this.entityDoorDef } });
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "site") {
+      const label = (labelOverride ?? this.entityLabel).trim() || "A";
       this.entities.push({ kind: "site", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
-    } else if (kind === "callout") {
-      const label = this.entityLabel.trim() || "Mid";
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "callout") {
+      const label = (labelOverride ?? this.entityLabel).trim() || "Mid";
       this.entities.push({ kind: "callout", x, y, angle: 0, params: { name: label, w: this.entityRegionW, h: this.entityRegionH } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
-    } else if (kind === "buy-zone") {
-      this.entities.push({ kind: "buy-zone", x, y, angle: 0, params: { team: this.entityTeam, w: this.entityRegionW, h: this.entityRegionH } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
-    } else if (kind === "flag") {
-      this.entities = this.entities.filter((e) => !(e.kind === "flag" && e.params?.team === this.entityTeam));
-      this.entities.push({ kind: "flag", x, y, angle: this.entityAngle, params: { team: this.entityTeam } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
-    } else if (kind === "beacon") {
-      const label = this.entityLabel.trim() || "Beacon";
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "buy-zone") {
+      const team = teamOverride ?? this.entityTeam;
+      this.entities.push({ kind: "buy-zone", x, y, angle: 0, params: { team, w: this.entityRegionW, h: this.entityRegionH } });
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "flag") {
+      const team = teamOverride ?? this.entityTeam;
+      this.entities = this.entities.filter((e) => !(e.kind === "flag" && e.params?.team === team));
+      this.entities.push({ kind: "flag", x, y, angle, params: { team } });
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    if (kind === "beacon") {
+      const label = (labelOverride ?? this.entityLabel).trim() || "Beacon";
       this.entities.push({ kind: "beacon", x, y, angle: 0, params: { name: label } });
-      this.selected = { kind: "entity", index: this.entities.length - 1 };
+      return { kind: "entity", index: this.entities.length - 1 };
+    }
+    return null;
+  }
+
+  /** Place the active entity brush at tile `(tx, ty)` (and its mirrored counterpart when symmetry is active). */
+  placeEntity(tx: number, ty: number, recordUndo = true): boolean {
+    if (!this.inside(tx, ty)) return false;
+    if (recordUndo) this.pushUndo();
+    const kind = this.entityKind;
+
+    const primaryRef = this.placeSingleEntity(tx, ty, kind, this.entityAngle, null, null);
+    const mirrored = mirrorTile(tx, ty, this.w, this.h, this.symmetry);
+    let mirroredRef: SelectionRef | null = null;
+    if (mirrored) {
+      const mAngle = mirrorAngle(this.entityAngle, this.symmetry);
+      const baseTeam: Team | null =
+        kind === "spawn-a"
+          ? 0
+          : kind === "spawn-b"
+            ? 1
+            : kind === "flag" || kind === "buy-zone"
+              ? this.entityTeam
+              : null;
+      const mTeam = baseTeam !== null ? mirrorTeam(baseTeam, this.symmetry) : null;
+      const mLabel = kind === "site" ? mirrorSiteLabel(this.entityLabel.trim() || "A", this.symmetry) : null;
+      mirroredRef = this.placeSingleEntity(mirrored.tx, mirrored.ty, kind, mAngle, mTeam, mLabel);
+    }
+
+    if (primaryRef) {
+      // Keep primary selected (and mirrored if placed); if primary was shifted by a filter, re-resolve cleanly.
+      this.selection = mirroredRef ? [primaryRef, mirroredRef] : [primaryRef];
+      this.selection = this.selection.filter((r) => isSelectionValid(this, r));
     }
 
     this.touch();
     return true;
   }
 
-  /** Remove the closest entity/spawn/lamp/prop/waypoint/dummy within `radius` m of `(wx, wy)`. */
-  removeEntityAt(wx: number, wy: number, radius = 0.85, recordUndo = true): boolean {
+  private removeSingleEntityAt(wx: number, wy: number, radius: number): boolean {
     type Hit = { dist: number; remove: () => void };
     let best: Hit | null = null;
     const consider = (x: number, y: number, remove: () => void, maxR = radius): void => {
@@ -682,12 +938,27 @@ export class EditorState {
     this.props.forEach((p, idx) => consider(p.x, p.y, () => this.props.splice(idx, 1)));
     this.dummies.forEach((d, idx) => consider(d.x, d.y, () => this.dummies.splice(idx, 1)));
     this.waypoints.forEach((wp, idx) => consider(wp.x, wp.y, () => this.waypoints.splice(idx, 1)));
-    this.entities.forEach((e, idx) => consider(e.x, e.y, () => this.entities.splice(idx, 1), 1.1));
+    this.entities.forEach((e, idx) => consider(e.x, e.y, () => this.entities.splice(idx, 1), Math.max(radius, 1.1)));
 
     if (!best) return false;
-    if (recordUndo) this.pushUndo();
     (best as Hit).remove();
-    if (!isSelectionValid(this, this.selected)) this.selected = null;
+    return true;
+  }
+
+  /** Remove the closest entity/spawn/lamp/prop/waypoint/dummy within `radius` m of `(wx, wy)` (and mirrored counterpart). */
+  removeEntityAt(wx: number, wy: number, radius = 0.85, recordUndo = true): boolean {
+    const snapBefore = recordUndo ? this.snapshot() : null;
+    const removedPrimary = this.removeSingleEntityAt(wx, wy, radius);
+    const mirrored = mirrorPoint(wx, wy, this.w, this.h, this.symmetry);
+    const removedMirrored = mirrored ? this.removeSingleEntityAt(mirrored.x, mirrored.y, radius) : false;
+
+    if (!removedPrimary && !removedMirrored) return false;
+    if (snapBefore) {
+      this.undoStack.push(snapBefore);
+      if (this.undoStack.length > MAX_UNDO) this.undoStack.shift();
+      this.redoStack.length = 0;
+    }
+    this.selection = this.selection.filter((r) => isSelectionValid(this, r));
     this.touch();
     return true;
   }

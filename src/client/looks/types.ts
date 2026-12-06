@@ -602,6 +602,8 @@ export interface ItemLook {
   readonly sound: SoundLook;
   /** Kill feed, HUD, pickup hint, loadout picker. */
   readonly icon: IconId;
+  /** Optional hex tint (`#RRGGBB`) for data-driven custom package items (`data/items.json`). */
+  readonly tint?: string;
   /** A short label for a belt's chip on the HUD ("HE"); its name when absent. */
   readonly short?: string;
   // appended (Phase 3: guns with modes)

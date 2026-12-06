@@ -50,6 +50,7 @@ import type { Closing, Lane } from "../../net/link";
 import { PROTOCOL, type HelloMessage, type RefusedMessage, type ServerInfo } from "../../net/protocol";
 import { cleanServerPack } from "../../net/wire/messages";
 import { CLOSE, dropped } from "../../net/ws-link";
+import { installCustomItems } from "../../packages/items";
 import type { UnpackedPackage } from "../../packages/pack";
 import { contentHash } from "../../sim/content";
 import { hashValue } from "../../sim/hash";
@@ -305,10 +306,16 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   let over = false;
   let download: AbortController | null = null;
   /** One word to whoever asked, once; `after`: what to do once it is said. */
+  let cleanupItems: (() => void) | null = null;
+  const releaseItems = (): void => {
+    cleanupItems?.();
+    cleanupItems = null;
+  };
   const fail = (why: JoinFailure): void => {
     if (over) return;
     over = true;
     download?.abort();
+    releaseItems();
     hear.failed(why);
   };
   if (!url) {
@@ -327,6 +334,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   const tap = new Tap(first, () => {
     over = true;
     download?.abort();
+    releaseItems();
     // (A try under way to come back is given up with the game.)
     if (current && current !== first) current.close();
   });
@@ -363,6 +371,10 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
   const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef, pack?: UnpackedPackage): void => {
     if (over || current !== end) return;
+    if (pack?.data?.items && pack.data.items.length > 0) {
+      releaseItems();
+      cleanupItems = installCustomItems(pack.data.items);
+    }
     parsed = parseMap(map);
     tap.handler?.(message, lane);
     if (!driver.joined) {
@@ -580,6 +592,7 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       if (over && !joined) return;
       over = true;
       download?.abort();
+      releaseItems();
       // (A game that was opened on it closes its driver, and with it the link; an attempt given up has no game.)
       current?.close();
       if (current !== first) first.close();

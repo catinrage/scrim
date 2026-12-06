@@ -16,6 +16,7 @@ export interface InspectorCallbacks {
   onPatch(patch: SelectedObjectPatch, structural: boolean): void;
   onRotate(deltaRad: number): void;
   onDelete(): void;
+  onDuplicate?(): void;
   onToggleView(): void;
   onTimePreset(hour: number): void;
 }
@@ -49,6 +50,28 @@ export class EditorInspector {
 
   private renderSelection(): void {
     this.selBody.replaceChildren();
+    const count = this.state.selection.length;
+    if (count > 1) {
+      const head = el("div", "ed-sec-head");
+      head.append(el("span", "ed-sec-title k-label k-label--gold", `${count} Objects Selected`));
+      this.selBody.append(head);
+
+      const actions = el("div", "ed-seg-row");
+      const dupBtn = el("button", "ed-btn ed-seg-btn", "Dup [Ctrl+D]");
+      dupBtn.type = "button";
+      dupBtn.addEventListener("click", () => this.cb.onDuplicate?.());
+      const delBtn = el("button", "ed-btn ed-seg-btn ed-btn--danger", "Delete All [Del]");
+      delBtn.type = "button";
+      delBtn.addEventListener("click", () => this.cb.onDelete());
+      actions.append(dupBtn, delBtn);
+      this.selBody.append(actions);
+
+      this.selBody.append(
+        el("p", "ed-note", "Drag any selected item to move the group together · R rotates all · Ctrl+C / Ctrl+V copies & pastes."),
+      );
+      return;
+    }
+
     const info = this.state.inspectSelected();
     const head = el("div", "ed-sec-head");
     head.append(el("span", "ed-sec-title k-label k-label--gold", info ? info.title : "Inspector"));
@@ -56,7 +79,7 @@ export class EditorInspector {
 
     if (!info) {
       this.selBody.append(
-        el("p", "ed-note", "Select [V] any spawn, lamp, door, rack, prop, waypoint, or region on the live map to move, rotate [R], or edit its properties."),
+        el("p", "ed-note", "Select [V] any spawn, lamp, vehicle, door, rack, prop, waypoint, or region on the live map. Shift+Click or Shift+Drag for multi-select."),
       );
       return;
     }
@@ -246,15 +269,16 @@ export class EditorInspector {
     this.statsBody.replaceChildren();
     const s = this.state;
     const doors = s.entities.filter((e) => e.kind === "door").length;
-    const regions = s.entities.length - doors;
+    const vehicles = s.entities.filter((e) => e.kind === "pickup" || e.kind === "humvee" || e.kind === "quad" || e.kind === "car" || e.kind === "tank").length;
+    const regions = s.entities.length - doors - vehicles;
     const grid = el("div", "ed-stat-grid");
     grid.append(
       statItem("Spawns", String(s.spawns.length)),
       statItem("Lamps", String(s.lamps.length)),
       statItem("Props", String(s.props.length)),
+      statItem("Vehicles", String(vehicles)),
       statItem("Doors", String(doors)),
       statItem("Regions", String(regions)),
-      statItem("Waypts", String(s.waypoints.length)),
     );
     this.statsBody.append(el("div", "ed-sec-title k-label", "Scene Summary"), grid);
   }

@@ -8,8 +8,9 @@
 import type { Camera } from "../client/camera";
 import { SOLID } from "../sim/map-types";
 import type { EditorCamera } from "./camera-controller";
-import { sameSelection, type SelectionRef } from "./selection";
+import { objectPosition, selectionKey, type SelectionRef } from "./selection";
 import type { EditorState, EditorTileUpdate, EditorTool } from "./state";
+import { symmetryTiles } from "./symmetry";
 
 export interface EditorInputHooks {
   readonly isOpen: () => boolean;
@@ -23,6 +24,8 @@ export interface EditorInputHooks {
   onSyncRail(): void;
   onSyncStatus(): void;
   onToggleGrid(): void;
+  onToggleSymmetry(): void;
+  onClipboard?(action: "copy" | "paste" | "duplicate", count: number): void;
   onUndo(): void;
   onRedo(): void;
   onSave?(): void;
@@ -39,6 +42,7 @@ export class EditorInput {
   hoverWy = 0;
   hoverRef: SelectionRef | null = null;
   rectStart: { x: number; y: number } | null = null;
+  marquee: { x0: number; y0: number; x1: number; y1: number } | null = null;
 
   private spaceHeld = false;
   private shiftHeld = false;
@@ -53,8 +57,9 @@ export class EditorInput {
   private painting = false;
   private lastPaintKey = "";
   private draggingSel = false;
-  private dragOffsetX = 0;
-  private dragOffsetY = 0;
+  private dragStartWx = 0;
+  private dragStartWy = 0;
+  private dragAnchors = new Map<string, { readonly x: number; readonly y: number }>();
   private dragMoved = false;
   private dragUndoPushed = false;
 
@@ -76,9 +81,11 @@ export class EditorInput {
     this.panning = false;
     this.painting = false;
     this.draggingSel = false;
+    this.dragAnchors.clear();
     this.dragMoved = false;
     this.dragUndoPushed = false;
     this.rectStart = null;
+    this.marquee = null;
     this.lastPaintKey = "";
   }
 
@@ -148,19 +155,38 @@ export class EditorInput {
       if (tool === "select") {
         const hitRadius = Math.max(0.65, 16 / Math.max(6, this.camera.pixelsPerMetre()));
         const hit = this.state.pickAt(pt.x, pt.y, hitRadius);
-        const changed = !sameSelection(this.state.selected, hit);
-        this.state.selected = hit;
+        if (e.shiftKey) {
+          if (hit) {
+            this.state.toggleSelectAt(pt.x, pt.y, hitRadius);
+            this.hooks.onSelectionChanged();
+          } else {
+            this.marquee = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+          }
+          this.hooks.onSyncStatus();
+          return;
+        }
         if (hit) {
-          const info = this.state.inspectSelected();
-          if (info) {
+          const already = this.state.isSelected(hit);
+          if (!already) {
+            this.state.selected = hit;
+            this.hooks.onSelectionChanged();
+          }
+          this.dragAnchors.clear();
+          for (const ref of this.state.selection) {
+            const pos = objectPosition(this.state, ref);
+            if (pos) this.dragAnchors.set(selectionKey(ref), pos);
+          }
+          if (this.dragAnchors.size > 0) {
             this.draggingSel = true;
             this.dragMoved = false;
             this.dragUndoPushed = false;
-            this.dragOffsetX = info.x - pt.x;
-            this.dragOffsetY = info.y - pt.y;
+            this.dragStartWx = pt.x;
+            this.dragStartWy = pt.y;
           }
+        } else if (this.state.selection.length > 0) {
+          this.state.selected = null;
+          this.hooks.onSelectionChanged();
         }
-        if (changed) this.hooks.onSelectionChanged();
         this.hooks.onSyncStatus();
         return;
       }
@@ -185,11 +211,15 @@ export class EditorInput {
       } else if (tool === "eyedropper") {
         if (this.state.eyedrop(tx, ty)) this.hooks.onSyncRail();
       } else if (tool === "entity") {
-        const isCrate = this.state.entityKind === "crate";
+        const isTileCover = this.state.entityKind === "crate" || this.state.entityKind === "sandbag";
         if (this.state.placeEntity(tx, ty)) {
-          if (isCrate) {
-            const sample = this.state.sampleTile(tx, ty);
-            if (sample) this.hooks.onTilesEdited([{ tx, ty, solid: sample.solid, floor: sample.floor, wall: sample.wall, flags: sample.flags }]);
+          if (isTileCover) {
+            const updates: EditorTileUpdate[] = [];
+            for (const c of symmetryTiles(tx, ty, this.state.w, this.state.h, this.state.symmetry)) {
+              const sample = this.state.sampleTile(c.tx, c.ty);
+              if (sample) updates.push({ tx: c.tx, ty: c.ty, solid: sample.solid, floor: sample.floor, wall: sample.wall, flags: sample.flags });
+            }
+            if (updates.length > 0) this.hooks.onTilesEdited(updates);
           } else {
             this.hooks.onSceneChanged();
           }
@@ -235,17 +265,26 @@ export class EditorInput {
       const tx = Math.floor(pt.x);
       const ty = Math.floor(pt.y);
 
-      if (this.draggingSel && this.state.selected) {
+      if (this.marquee) {
+        this.marquee.x1 = pt.x;
+        this.marquee.y1 = pt.y;
+        this.hoverTx = tx;
+        this.hoverTy = ty;
+        this.hooks.onSyncStatus();
+        return;
+      }
+
+      if (this.draggingSel && this.state.selection.length > 0) {
         if (!this.dragUndoPushed) {
           this.state.pushUndo();
           this.dragUndoPushed = true;
         }
         const snap = this.state.gridSnap !== e.shiftKey;
-        const targetX = pt.x + this.dragOffsetX;
-        const targetY = pt.y + this.dragOffsetY;
-        if (this.state.moveSelected(targetX, targetY, snap, false)) {
+        const dx = pt.x - this.dragStartWx;
+        const dy = pt.y - this.dragStartWy;
+        if (this.state.moveSelectionFromAnchors(this.dragAnchors, dx, dy, snap)) {
           this.dragMoved = true;
-          this.hooks.onPropDragged(this.state.selected);
+          for (const ref of this.state.selection) this.hooks.onPropDragged(ref);
           this.hooks.onSelectionChanged();
           this.hooks.onSyncHeader();
         }
@@ -298,15 +337,25 @@ export class EditorInput {
         }
         return;
       }
+      if (this.marquee) {
+        const m = this.marquee;
+        this.marquee = null;
+        this.state.selectInBox(m.x0, m.y0, m.x1, m.y1, true);
+        this.hooks.onSelectionChanged();
+        return;
+      }
       if (this.draggingSel) {
         const moved = this.dragMoved;
-        const sel = this.state.selected;
+        const refs = [...this.state.selection];
         this.draggingSel = false;
+        this.dragAnchors.clear();
         this.dragMoved = false;
         this.dragUndoPushed = false;
-        if (moved && sel) {
-          // Doors, weapon racks, and non-lamp props refresh world sim physics/pickups cleanly on drop.
-          const needsReload = sel.kind === "entity" || (sel.kind === "prop" && this.state.props[sel.index]?.prop === "rack") || sel.kind === "dummy";
+        if (moved && refs.length > 0) {
+          // Doors, vehicles, weapon racks, and non-lamp props refresh world sim physics/pickups cleanly on drop.
+          const needsReload = refs.some(
+            (sel) => sel.kind === "entity" || (sel.kind === "prop" && this.state.props[sel.index]?.prop === "rack") || sel.kind === "dummy",
+          );
           if (needsReload) this.hooks.onSceneChanged();
         }
         return;
@@ -381,6 +430,36 @@ export class EditorInput {
       this.hooks.onRedo();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+      const count = this.state.copySelected();
+      if (count > 0) {
+        e.preventDefault();
+        this.hooks.onClipboard?.("copy", count);
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+      const pasted = this.state.pasteClipboard();
+      if (pasted.length > 0) {
+        e.preventDefault();
+        this.hooks.onSceneChanged();
+        this.hooks.onSelectionChanged();
+        this.hooks.onSyncHeader();
+        this.hooks.onClipboard?.("paste", pasted.length);
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+      e.preventDefault();
+      const duped = this.state.duplicateSelected();
+      if (duped.length > 0) {
+        this.hooks.onSceneChanged();
+        this.hooks.onSelectionChanged();
+        this.hooks.onSyncHeader();
+        this.hooks.onClipboard?.("duplicate", duped.length);
+      }
+      return;
+    }
     if (e.code === "Space") {
       e.preventDefault();
       this.spaceHeld = true;
@@ -404,14 +483,18 @@ export class EditorInput {
     else if (k === "g") {
       this.state.showGrid = !this.state.showGrid;
       this.hooks.onToggleGrid();
+    } else if (k === "y") {
+      this.state.cycleSymmetry();
+      this.hooks.onToggleSymmetry();
     } else if (k === "r") {
-      if (this.state.selected) {
+      if (this.state.selection.length > 0) {
         const step = e.shiftKey ? Math.PI / 12 : Math.PI / 2;
         if (this.state.rotateSelected(step)) {
-          if (!this.hooks.liveCamera() || this.state.selected.kind === "entity") {
+          const hasEntity = this.state.selection.some((ref) => ref.kind === "entity");
+          if (!this.hooks.liveCamera() || hasEntity) {
             this.hooks.onSceneChanged();
           } else {
-            this.hooks.onPropDragged(this.state.selected);
+            for (const ref of this.state.selection) this.hooks.onPropDragged(ref);
           }
           this.hooks.onSelectionChanged();
           this.hooks.onSyncHeader();
@@ -420,7 +503,7 @@ export class EditorInput {
         this.state.entityAngle = (this.state.entityAngle + Math.PI / 2) % (Math.PI * 2);
       }
     } else if (e.key === "Delete" || e.key === "Backspace") {
-      if (this.state.selected && this.state.deleteSelected()) {
+      if (this.state.selection.length > 0 && this.state.deleteSelected()) {
         e.preventDefault();
         this.hooks.onSceneChanged();
         this.hooks.onSelectionChanged();

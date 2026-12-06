@@ -114,6 +114,14 @@ function enemyScore(ctx: SimContext, st: SimState, s: Soldier, eye: Eye, o: Sold
   return score;
 }
 
+/** Whether bot `s` currently perceives hostile soldier `target` under the exact same sight/LOS rules as `visibleEnemy`. */
+export function canBotSee(ctx: SimContext, s: Soldier, target: Soldier): boolean {
+  const eye = eyeOf(ctx, s);
+  if (eye.scale <= 0) return false;
+  const hookOn = ctx.hooks.visibilityCheck.size > 0;
+  return enemyScore(ctx, ctx.state, s, eye, target, target.id, Infinity, hookOn) < Infinity;
+}
+
 export function visibleEnemy(ctx: SimContext, s: Soldier): Soldier | null {
   // Its eyes this look: a whiteout shrinks its screen, down to nothing at the blind limit.
   const eye = eyeOf(ctx, s);

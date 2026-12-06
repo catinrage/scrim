@@ -14,6 +14,11 @@ import {
   type TeamDisplayOverride,
   type WeaponAttributeOverride,
 } from "../packages/data";
+import {
+  CUSTOM_SOUND_RECIPES,
+  parseItemsData,
+  type CustomItemSpec,
+} from "../packages/items";
 import { ITEMS } from "../sim/content";
 import type { SimRules } from "../sim/state";
 import { el } from "../ui/dom";
@@ -77,6 +82,63 @@ export function validateTeamsJson(
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+export function validateItemsJson(
+  rawJson: string,
+): { readonly ok: true; readonly data: readonly CustomItemSpec[] } | { readonly ok: false; readonly error: string } {
+  try {
+    return { ok: true, data: parseItemsData(rawJson) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export interface CustomItemFormRow {
+  id: string;
+  base: string;
+  name: string;
+  damage?: number;
+  fireRate?: number;
+  magSize?: number;
+  spread?: number;
+  range?: number;
+  weight?: number;
+  tint?: string;
+  sound?: string;
+}
+
+export function itemsToModel(
+  rawJson?: string,
+): { readonly ok: true; readonly items: CustomItemFormRow[] } | { readonly ok: false; readonly error: string } {
+  if (!rawJson || !rawJson.trim()) {
+    return { ok: true, items: [] };
+  }
+  const checked = validateItemsJson(rawJson);
+  if (!checked.ok) return checked;
+  return { ok: true, items: checked.data.map((it) => ({ ...it })) };
+}
+
+export function modelToItemsJson(
+  items: readonly CustomItemFormRow[],
+): { readonly ok: true; readonly json: string; readonly data: readonly CustomItemSpec[] } | { readonly ok: false; readonly error: string } {
+  const cleaned = items.map((it) => ({
+    id: it.id.trim().toLowerCase(),
+    base: it.base.trim(),
+    name: it.name.trim(),
+    ...(it.damage !== undefined ? { damage: it.damage } : {}),
+    ...(it.fireRate !== undefined ? { fireRate: it.fireRate } : {}),
+    ...(it.magSize !== undefined ? { magSize: Math.round(it.magSize) } : {}),
+    ...(it.spread !== undefined ? { spread: it.spread } : {}),
+    ...(it.range !== undefined ? { range: it.range } : {}),
+    ...(it.weight !== undefined ? { weight: it.weight } : {}),
+    ...(it.tint?.trim() ? { tint: it.tint.trim().toLowerCase() } : {}),
+    ...(it.sound?.trim() && it.sound.trim() !== "default" ? { sound: it.sound.trim() } : {}),
+  }));
+  const json = `${JSON.stringify(cleaned, null, 2)}\n`;
+  const check = validateItemsJson(json);
+  if (!check.ok) return check;
+  return { ok: true, json, data: check.data };
 }
 
 export function attributesToModel(
@@ -180,6 +242,7 @@ export function modelToTeamsJson(
 export interface DataTabHooks {
   onSaveAttributes(json: string): Promise<boolean>;
   onSaveTeams(json: string): Promise<boolean>;
+  onSaveItems?(json: string): Promise<boolean>;
   onDirtyChange(dirty: boolean): void;
 }
 
@@ -194,10 +257,13 @@ export class DataTab {
   readonly root: HTMLElement;
   private attrModel: AttributesFormModel = { player: {}, weapons: [] };
   private teamsModel: TeamDisplayOverride[] = [];
+  private itemsModel: CustomItemFormRow[] = [];
   private attrRawMode = false;
   private teamsRawMode = false;
+  private itemsRawMode = false;
   private attrDirty = false;
   private teamsDirty = false;
+  private itemsDirty = false;
 
   private readonly weaponsCatalog = availableWeaponsCatalog();
   private readonly attrStatus: HTMLElement;
@@ -219,6 +285,14 @@ export class DataTab {
   private readonly teamsRawArea: HTMLTextAreaElement;
   private readonly teamRowsHost: HTMLElement;
 
+  private readonly itemsStatus: HTMLElement;
+  private readonly itemsSaveBtn: HTMLButtonElement;
+  private readonly itemsModeBtn: HTMLButtonElement;
+  private readonly itemsVisualWrap: HTMLElement;
+  private readonly itemsRawArea: HTMLTextAreaElement;
+  private readonly itemBaseSelect: HTMLSelectElement;
+  private readonly itemRowsHost: HTMLElement;
+
   constructor(private readonly hooks: DataTabHooks) {
     this.root = el("div", "st-panel st-data-tab");
 
@@ -226,7 +300,7 @@ export class DataTab {
     const heading = el("div", "st-panel-title-wrap");
     heading.append(
       el("span", "k-label k-label--gold", "STATIC PACKAGE DATA"),
-      el("h2", "st-panel-title", "Attributes & Teams"),
+      el("h2", "st-panel-title", "Attributes, Teams & Custom Items"),
     );
     topBar.append(heading);
 
@@ -317,13 +391,50 @@ export class DataTab {
 
     teamsCard.append(teamsHead, this.teamsVisualWrap, this.teamsRawArea);
 
-    columns.append(attrCard, teamsCard);
+    // --------------------------------------------------- Custom Items Card
+    const itemsCard = el("section", "st-card st-data-card");
+    const itemsHead = el("div", "st-card-head");
+    itemsHead.append(el("h3", "st-card-title k-label k-label--gold", "data/items.json"));
+    const itemsBtns = el("div", "st-card-actions");
+    this.itemsStatus = el("span", "st-valid-pill is-ok", "VALID");
+    this.itemsModeBtn = el("button", "ed-btn", "Raw JSON");
+    this.itemsModeBtn.type = "button";
+    this.itemsSaveBtn = el("button", "ed-btn ed-btn--gold", "Save Items");
+    this.itemsSaveBtn.type = "button";
+    itemsBtns.append(this.itemsStatus, this.itemsModeBtn, this.itemsSaveBtn);
+    itemsHead.append(itemsBtns);
+
+    this.itemsVisualWrap = el("div", "st-data-visual");
+    const itemsBar = el("div", "st-subsec-head");
+    itemsBar.append(el("span", "st-subsec-lbl k-label k-label--dim", "Data-Driven Custom Items"));
+    const itemAddBar = el("div", "st-add-bar");
+    this.itemBaseSelect = el("select", "st-select st-select--sm");
+    for (const w of this.weaponsCatalog) {
+      const opt = el("option", "", `${w.name} (${w.id})`);
+      opt.value = w.id;
+      this.itemBaseSelect.append(opt);
+    }
+    const addItemBtn = el("button", "ed-btn", "+ New Item");
+    addItemBtn.type = "button";
+    addItemBtn.addEventListener("click", () => this.addItemRow());
+    itemAddBar.append(this.itemBaseSelect, addItemBtn);
+    itemsBar.append(itemAddBar);
+    this.itemRowsHost = el("div", "st-override-list");
+    this.itemsVisualWrap.append(itemsBar, this.itemRowsHost);
+
+    this.itemsRawArea = el("textarea", "st-json-editor");
+    this.itemsRawArea.spellcheck = false;
+    this.itemsRawArea.hidden = true;
+
+    itemsCard.append(itemsHead, this.itemsVisualWrap, this.itemsRawArea);
+
+    columns.append(attrCard, teamsCard, itemsCard);
     this.root.append(topBar, columns);
     this.bindEvents();
   }
 
   get dirty(): boolean {
-    return this.attrDirty || this.teamsDirty;
+    return this.attrDirty || this.teamsDirty || this.itemsDirty;
   }
 
   load(project: ToolsPackageFiles): void {
@@ -343,17 +454,25 @@ export class DataTab {
         : "[]\n";
     this.syncTeamsVisual();
 
+    const it = itemsToModel(project.itemsJson);
+    this.itemsModel = it.ok ? it.items : [];
+    this.itemsRawArea.value = project.itemsJson?.trim() ? project.itemsJson : "[]\n";
+    this.syncItemsVisual();
+
     this.attrDirty = false;
     this.teamsDirty = false;
+    this.itemsDirty = false;
     this.hooks.onDirtyChange(false);
     this.revalidateAttr();
     this.revalidateTeams();
+    this.revalidateItems();
   }
 
   async saveAll(): Promise<boolean> {
     let ok = true;
     if (this.attrDirty) ok = (await this.saveAttributes()) && ok;
     if (this.teamsDirty) ok = (await this.saveTeams()) && ok;
+    if (this.itemsDirty) ok = (await this.saveItems()) && ok;
     return ok;
   }
 
@@ -389,6 +508,22 @@ export class DataTab {
     return saved;
   }
 
+  async saveItems(): Promise<boolean> {
+    const json = this.currentItemsJson();
+    if (!json.ok) {
+      this.setPill(this.itemsStatus, false, json.error);
+      return false;
+    }
+    const saved = this.hooks.onSaveItems ? await this.hooks.onSaveItems(json.json) : true;
+    if (saved) {
+      this.itemsRawArea.value = json.json;
+      this.itemsDirty = false;
+      this.hooks.onDirtyChange(this.dirty);
+      this.setPill(this.itemsStatus, true, "Saved items.json");
+    }
+    return saved;
+  }
+
   private bindEvents(): void {
     const onPlayerEdit = (): void => {
       this.attrModel.player = {
@@ -415,10 +550,18 @@ export class DataTab {
       this.revalidateTeams();
     });
 
+    this.itemsRawArea.addEventListener("input", () => {
+      this.itemsDirty = true;
+      this.hooks.onDirtyChange(true);
+      this.revalidateItems();
+    });
+
     this.attrModeBtn.addEventListener("click", () => this.toggleAttrRawMode());
     this.teamsModeBtn.addEventListener("click", () => this.toggleTeamsRawMode());
+    this.itemsModeBtn.addEventListener("click", () => this.toggleItemsRawMode());
     this.attrSaveBtn.addEventListener("click", () => void this.saveAttributes());
     this.teamsSaveBtn.addEventListener("click", () => void this.saveTeams());
+    this.itemsSaveBtn.addEventListener("click", () => void this.saveItems());
   }
 
   private toggleAttrRawMode(): void {
@@ -461,6 +604,27 @@ export class DataTab {
     this.teamsRawArea.hidden = !this.teamsRawMode;
     this.teamsModeBtn.textContent = this.teamsRawMode ? "Visual Editor" : "Raw JSON";
     this.revalidateTeams();
+  }
+
+  private toggleItemsRawMode(): void {
+    if (!this.itemsRawMode) {
+      const res = modelToItemsJson(this.itemsModel);
+      if (res.ok) this.itemsRawArea.value = res.json;
+      this.itemsRawMode = true;
+    } else {
+      const parsed = itemsToModel(this.itemsRawArea.value);
+      if (!parsed.ok) {
+        this.setPill(this.itemsStatus, false, parsed.error);
+        return;
+      }
+      this.itemsModel = parsed.items;
+      this.syncItemsVisual();
+      this.itemsRawMode = false;
+    }
+    this.itemsVisualWrap.hidden = this.itemsRawMode;
+    this.itemsRawArea.hidden = !this.itemsRawMode;
+    this.itemsModeBtn.textContent = this.itemsRawMode ? "Visual Editor" : "Raw JSON";
+    this.revalidateItems();
   }
 
   private syncAttrVisual(): void {
@@ -598,6 +762,123 @@ export class DataTab {
     }
   }
 
+  private addItemRow(): void {
+    const base = this.itemBaseSelect.value || this.weaponsCatalog[0]?.id;
+    if (!base) return;
+    const baseDef = this.weaponsCatalog.find((c) => c.id === base);
+    let idx = this.itemsModel.length + 1;
+    let id = `custom-${base}-${idx}`;
+    while (this.itemsModel.some((it) => it.id === id)) {
+      idx++;
+      id = `custom-${base}-${idx}`;
+    }
+    this.itemsModel.push({
+      id,
+      base,
+      name: `${baseDef?.name ?? base} Mk.${idx}`,
+      tint: "#fcc137",
+      sound: "default",
+    });
+    this.syncItemsVisual();
+    this.markItemsDirty();
+  }
+
+  private syncItemsVisual(): void {
+    this.itemRowsHost.replaceChildren();
+    if (this.itemsModel.length === 0) {
+      this.itemRowsHost.append(
+        el("p", "st-empty-note", "No custom items yet. Pick a base weapon above to clone & tune damage, fire rate, magazine, tint, and sound recipe."),
+      );
+      return;
+    }
+    for (let i = 0; i < this.itemsModel.length; i++) {
+      const it = this.itemsModel[i]!;
+      const card = el("div", "st-override-row");
+      const head = el("div", "st-override-head");
+      head.append(el("span", "st-override-name", `${it.name || it.id} (${it.id}) · base: ${it.base}`));
+      const del = el("button", "ed-btn ed-btn--danger ed-btn--compact", "Remove");
+      del.type = "button";
+      del.addEventListener("click", () => {
+        this.itemsModel.splice(i, 1);
+        this.syncItemsVisual();
+        this.markItemsDirty();
+      });
+      head.append(del);
+
+      const idInp = el("input", "st-input");
+      idInp.type = "text";
+      idInp.maxLength = 48;
+      idInp.value = it.id;
+
+      const nameInp = el("input", "st-input");
+      nameInp.type = "text";
+      nameInp.maxLength = 48;
+      nameInp.value = it.name;
+
+      const soundSel = el("select", "st-select");
+      for (const r of CUSTOM_SOUND_RECIPES) {
+        const opt = el("option", "", r);
+        opt.value = r;
+        opt.selected = (it.sound ?? "default") === r;
+        soundSel.append(opt);
+      }
+
+      const dmg = this.numField("base", 0, 5000, 1, it.damage);
+      const rpm = this.numField("base", 1, 3000, 10, it.fireRate);
+      const mag = this.numField("base", 1, 1000, 1, it.magSize);
+      const spr = this.numField("base", 0, 0.5, 0.005, it.spread);
+      const rng = this.numField("base", 0.5, 500, 1, it.range);
+      const wt = this.numField("base", 0, 100, 0.1, it.weight);
+
+      const colorWrap = el("div", "st-color-pair");
+      const picker = el("input", "st-color-swatch");
+      picker.type = "color";
+      picker.value = /^#[0-9a-fA-F]{6}$/.test(it.tint ?? "") ? it.tint! : "#fcc137";
+      const hexInp = el("input", "st-input st-input--hex");
+      hexInp.type = "text";
+      hexInp.maxLength = 7;
+      hexInp.value = it.tint ?? "";
+      hexInp.placeholder = "#fcc137";
+      colorWrap.append(picker, hexInp);
+
+      const sync = (): void => {
+        it.id = idInp.value.trim().toLowerCase();
+        it.name = nameInp.value;
+        it.damage = optNum(dmg.value);
+        it.fireRate = optNum(rpm.value);
+        it.magSize = optNum(mag.value);
+        it.spread = optNum(spr.value);
+        it.range = optNum(rng.value);
+        it.weight = optNum(wt.value);
+        it.tint = hexInp.value.trim() || undefined;
+        it.sound = soundSel.value;
+        this.markItemsDirty();
+      };
+      for (const inp of [idInp, nameInp, dmg, rpm, mag, spr, rng, wt]) inp.addEventListener("input", sync);
+      soundSel.addEventListener("change", sync);
+      picker.addEventListener("input", () => {
+        hexInp.value = picker.value;
+        sync();
+      });
+      hexInp.addEventListener("input", () => {
+        if (/^#[0-9a-fA-F]{6}$/.test(hexInp.value)) picker.value = hexInp.value;
+        sync();
+      });
+
+      const metaRow = el("div", "st-three-col");
+      metaRow.append(this.labeled("Item ID", idInp), this.labeled("Display Name", nameInp), this.labeled("Sound Recipe", soundSel));
+      const statRow1 = el("div", "st-three-col");
+      statRow1.append(this.labeled("Damage", dmg), this.labeled("Fire Rate (RPM)", rpm), this.labeled("Mag Size", mag));
+      const statRow2 = el("div", "st-three-col");
+      statRow2.append(this.labeled("Spread (rad)", spr), this.labeled("Range (m)", rng), this.labeled("Weight (kg)", wt));
+      const tintRow = el("div", "st-two-col");
+      tintRow.append(this.labeled("Tint (#RRGGBB)", colorWrap));
+
+      card.append(head, metaRow, statRow1, statRow2, tintRow);
+      this.itemRowsHost.append(card);
+    }
+  }
+
   private currentAttrJson(): { readonly ok: true; readonly json: string } | { readonly ok: false; readonly error: string } {
     if (this.attrRawMode) {
       const checked = validateAttributesJson(this.attrRawArea.value);
@@ -613,6 +894,15 @@ export class DataTab {
       return checked.ok ? { ok: true, json: this.teamsRawArea.value } : checked;
     }
     const res = modelToTeamsJson(this.teamsModel);
+    return res.ok ? { ok: true, json: res.json } : res;
+  }
+
+  private currentItemsJson(): { readonly ok: true; readonly json: string } | { readonly ok: false; readonly error: string } {
+    if (this.itemsRawMode) {
+      const checked = validateItemsJson(this.itemsRawArea.value);
+      return checked.ok ? { ok: true, json: this.itemsRawArea.value } : checked;
+    }
+    const res = modelToItemsJson(this.itemsModel);
     return res.ok ? { ok: true, json: res.json } : res;
   }
 
@@ -632,6 +922,14 @@ export class DataTab {
     this.revalidateTeams();
   }
 
+  private markItemsDirty(): void {
+    this.itemsDirty = true;
+    const res = modelToItemsJson(this.itemsModel);
+    if (res.ok) this.itemsRawArea.value = res.json;
+    this.hooks.onDirtyChange(true);
+    this.revalidateItems();
+  }
+
   private revalidateAttr(): void {
     const res = this.currentAttrJson();
     this.setPill(this.attrStatus, res.ok, res.ok ? (this.attrDirty ? "VALID · UNSAVED" : "VALID") : res.error);
@@ -642,6 +940,12 @@ export class DataTab {
     const res = this.currentTeamsJson();
     this.setPill(this.teamsStatus, res.ok, res.ok ? (this.teamsDirty ? "VALID · UNSAVED" : "VALID") : res.error);
     this.teamsSaveBtn.disabled = !res.ok;
+  }
+
+  private revalidateItems(): void {
+    const res = this.currentItemsJson();
+    this.setPill(this.itemsStatus, res.ok, res.ok ? (this.itemsDirty ? "VALID · UNSAVED" : "VALID") : res.error);
+    this.itemsSaveBtn.disabled = !res.ok;
   }
 
   private setPill(pill: HTMLElement, ok: boolean, text: string): void {

@@ -25,6 +25,7 @@
 import { parseJsonMap } from "../maps/json-map";
 import type { MapDef } from "../sim/map-types";
 import { parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "./data";
+import { parseItemsData, type CustomItemSpec } from "./items";
 import {
   isPackageMapPath,
   normalizeClientPackPath,
@@ -341,7 +342,17 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
     teams = parseTeamsData(dec.decode(teamBytes));
   }
 
-  const data: PackageDataBundle | undefined = attributes || teams ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}) } : undefined;
+  let items: readonly CustomItemSpec[] | undefined;
+  if (manifest.data?.items) {
+    const itemBytes = files.get(manifest.data.items);
+    if (!itemBytes) badPack(`declared items data "${manifest.data.items}" is missing from pack`);
+    items = parseItemsData(dec.decode(itemBytes));
+  }
+
+  const data: PackageDataBundle | undefined =
+    attributes || teams || items
+      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+      : undefined;
 
   const assets = new Map<string, Uint8Array>();
   for (const [path, bytes] of files) {

@@ -27,6 +27,7 @@ import { MapEditor } from "../editor/editor";
 import { resolveEditorMap } from "../editor/palette";
 import { parseJsonMap } from "../maps/json-map";
 import { parseAttributesData, parseTeamsData, type PackageDataBundle } from "../packages/data";
+import { parseItemsData } from "../packages/items";
 import { isPackageMapPath, parsePackageManifest, parseSafeJson, type PackageManifest } from "../packages/manifest";
 import type { MapDef } from "../sim/map-types";
 import { el } from "../ui/dom";
@@ -196,6 +197,7 @@ export class ToolsStudio {
     this.dataTab = new DataTab({
       onSaveAttributes: (json) => this.saveDataFile("attributes", "data/attributes.json", json),
       onSaveTeams: (json) => this.saveDataFile("teams", "data/teams.json", json),
+      onSaveItems: (json) => this.saveDataFile("items", "data/items.json", json),
       onDirtyChange: (d) => {
         this.dataDirty = d;
         this.syncDirtyIndicator();
@@ -420,6 +422,7 @@ export class ToolsStudio {
       ...(bundle?.customMap ? { mapJson: `${JSON.stringify(bundle.customMap, null, 2)}\n` } : {}),
       ...(bundle?.data?.attributes ? { attributesJson: `${JSON.stringify(bundle.data.attributes, null, 2)}\n` } : {}),
       ...(bundle?.data?.teams ? { teamsJson: `${JSON.stringify(bundle.data.teams, null, 2)}\n` } : {}),
+      ...(bundle?.data?.items ? { itemsJson: `${JSON.stringify(bundle.data.items, null, 2)}\n` } : {}),
       scripts: ["scripts/main.ts"],
     };
   }
@@ -486,7 +489,7 @@ export class ToolsStudio {
     return true;
   }
 
-  private async saveDataFile(kind: "attributes" | "teams", relPath: string, json: string): Promise<boolean> {
+  private async saveDataFile(kind: "attributes" | "teams" | "items", relPath: string, json: string): Promise<boolean> {
     if (!this.project) return false;
     const res = await this.writeFile(this.project.id, relPath, json);
     if (!res.ok) {
@@ -496,13 +499,15 @@ export class ToolsStudio {
     this.project =
       kind === "attributes"
         ? { ...this.project, attributesJson: json }
-        : { ...this.project, teamsJson: json };
+        : kind === "teams"
+          ? { ...this.project, teamsJson: json }
+          : { ...this.project, itemsJson: json };
     await this.ensureManifestDataRef(kind, relPath);
     this.opts.onToast?.("Data Saved", `${this.project.id}/${relPath}`);
     return true;
   }
 
-  private async ensureManifestDataRef(kind: "attributes" | "teams", relPath: string): Promise<void> {
+  private async ensureManifestDataRef(kind: "attributes" | "teams" | "items", relPath: string): Promise<void> {
     if (!this.project) return;
     try {
       const obj = parseSafeJson(this.project.manifestJson) as Record<string, unknown>;
@@ -677,6 +682,7 @@ export class ToolsStudio {
       }
       let attributes;
       let teams;
+      let items;
       try {
         if (this.project.attributesJson) attributes = parseAttributesData(this.project.attributesJson);
       } catch {
@@ -687,8 +693,17 @@ export class ToolsStudio {
       } catch {
         // Already validated on save.
       }
-      if (attributes || teams) {
-        packageData = { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}) };
+      try {
+        if (this.project.itemsJson) items = parseItemsData(this.project.itemsJson);
+      } catch {
+        // Already validated on save.
+      }
+      if (attributes || teams || items) {
+        packageData = {
+          ...(attributes ? { attributes } : {}),
+          ...(teams ? { teams } : {}),
+          ...(items ? { items } : {}),
+        };
       }
     }
 

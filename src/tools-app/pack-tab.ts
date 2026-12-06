@@ -43,6 +43,22 @@ export type StudioPackPreview =
 
 const enc = new TextEncoder();
 
+/** Encode raw binary bytes to base64 in chunks (safe for large Uint8Arrays, zero blob:/ObjectURL usage). */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const CHUNK = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const slice = bytes.subarray(i, Math.min(bytes.length, i + CHUNK));
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+/** Build a CSP-safe `data:application/octet-stream;base64,...` URI for downloading a `.scrimpack` bundle. */
+export function buildScrimpackDataUri(bytes: Uint8Array): string {
+  return `data:application/octet-stream;base64,${bytesToBase64(bytes)}`;
+}
+
 function classifyPackPath(path: string): PackedFileEntry["category"] {
   if (path === PACKAGE_MANIFEST) return "Manifest";
   if (isPackageMapPath(path)) return "Map";
@@ -74,6 +90,10 @@ export async function packAddonClientBundle(
   if (files.teamsJson !== undefined) {
     const teamsPath = manifest.data?.teams ?? "data/teams.json";
     packageFiles.set(teamsPath, enc.encode(files.teamsJson));
+  }
+  if (files.itemsJson !== undefined) {
+    const itemsPath = manifest.data?.items ?? "data/items.json";
+    packageFiles.set(itemsPath, enc.encode(files.itemsJson));
   }
   if (extraFiles) {
     for (const [k, v] of extraFiles) packageFiles.set(k, v);
@@ -127,7 +147,9 @@ export class PackTab {
   private readonly folderPathLabel: HTMLElement;
   private readonly revealBtn: HTMLButtonElement;
   private readonly buildBtn: HTMLButtonElement;
+  private readonly exportBtn: HTMLButtonElement;
   private readonly packResultHost: HTMLElement;
+  private lastPreview: StudioPackPreview | null = null;
 
   constructor(private readonly hooks: PackTabHooks) {
     this.root = el("div", "st-panel st-pack-tab");
@@ -138,10 +160,16 @@ export class PackTab {
       el("span", "k-label k-label--gold", "SERVER SCRIPTS & CLIENT DISTRIBUTION"),
       el("h2", "st-panel-title", "Scripts & .scrimpack Inspector"),
     );
+    const headActions = el("div", "st-card-actions");
     this.buildBtn = el("button", "ed-btn ed-btn--gold", "Build & Inspect .scrimpack");
     this.buildBtn.type = "button";
     this.buildBtn.addEventListener("click", () => void this.runBuild());
-    topBar.append(heading, this.buildBtn);
+    this.exportBtn = el("button", "ed-btn", "Export .scrimpack");
+    this.exportBtn.type = "button";
+    this.exportBtn.title = "Download the client-safe .scrimpack bundle directly";
+    this.exportBtn.addEventListener("click", () => void this.exportScrimpack());
+    headActions.append(this.buildBtn, this.exportBtn);
+    topBar.append(heading, headActions);
 
     const cols = el("div", "st-pack-columns");
 
@@ -196,6 +224,7 @@ export class PackTab {
       }
     }
 
+    this.lastPreview = null;
     this.packResultHost.replaceChildren(
       el("p", "st-empty-note", 'Click "Build & Inspect .scrimpack" to compress client-safe files and verify SHA-256 & script exclusion.'),
     );
@@ -208,12 +237,26 @@ export class PackTab {
     this.buildBtn.textContent = "Packing…";
     try {
       const preview = await packAddonClientBundle(proj);
+      this.lastPreview = preview;
       this.renderPreview(preview);
       return preview;
     } finally {
       this.buildBtn.disabled = false;
       this.buildBtn.textContent = "Build & Inspect .scrimpack";
     }
+  }
+
+  /** One-click CSP-safe download of the packed `.scrimpack` client bundle (`data:application/octet-stream;base64,...`). */
+  async exportScrimpack(): Promise<boolean> {
+    const proj = this.hooks.getLatestProject();
+    if (!proj) return false;
+    const preview = this.lastPreview?.ok ? this.lastPreview : await this.runBuild();
+    if (!preview || !preview.ok) return false;
+    const a = document.createElement("a");
+    a.href = buildScrimpackDataUri(preview.bundle.bytes);
+    a.download = `${proj.id || "custom-game"}.scrimpack`;
+    a.click();
+    return true;
   }
 
   private renderPreview(preview: StudioPackPreview): void {

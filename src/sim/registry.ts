@@ -79,6 +79,8 @@ export const DERIVED_CAP = 4096;
 export class Registry<T extends Def> {
   /** Content-addressed script variants. They never change base enumeration, indices, or the built-in content hash. */
   private readonly derived = new Map<string, T>();
+  /** Match-scoped package definitions (`data/items.json`). Stacked per id so cleanup always restores prior state; never affects `all` or `contentHash`. */
+  private readonly packageDefs = new Map<string, T[]>();
   private readonly byId = new Map<string, T>();
   private readonly order = new Map<string, number>();
   private readonly list: T[] = [];
@@ -132,11 +134,48 @@ export class Registry<T extends Def> {
   }
 
   find(id: string): T | undefined {
-    return this.byId.get(id) ?? this.derived.get(id);
+    const pkgStack = this.packageDefs.get(id);
+    return this.byId.get(id) ?? this.derived.get(id) ?? (pkgStack && pkgStack.length > 0 ? pkgStack[pkgStack.length - 1] : undefined);
   }
 
   has(id: string): boolean {
-    return this.byId.has(id) || this.derived.has(id);
+    const pkgStack = this.packageDefs.get(id);
+    return this.byId.has(id) || this.derived.has(id) || (pkgStack !== undefined && pkgStack.length > 0);
+  }
+
+  /**
+   * Install a validated, match-scoped package definition (`data/items.json`).
+   * Never replaces built-in definitions and never changes `all`, `size`, `index()`, or `contentHash()`.
+   * Returns an idempotent cleanup function that removes this registration on match end.
+   */
+  installPackage(def: T): () => void {
+    if (!/^[a-z][a-z0-9._-]{1,47}$/.test(def.id) || def.id.startsWith(TEST_PREFIX) || this.byId.has(def.id)) {
+      throw new Error(`Invalid package ${this.what} id "${def.id}"`);
+    }
+    const bad = notPlainData(def);
+    if (bad) throw new Error(`${this.what} "${def.id}": ${bad} (definitions are plain data)`);
+    const frozen = deepFreeze(def);
+    let stack = this.packageDefs.get(def.id);
+    if (!stack) {
+      stack = [];
+      this.packageDefs.set(def.id, stack);
+    }
+    stack.push(frozen);
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      const cur = this.packageDefs.get(def.id);
+      if (!cur) return;
+      const idx = cur.lastIndexOf(frozen);
+      if (idx >= 0) cur.splice(idx, 1);
+      if (cur.length === 0) this.packageDefs.delete(def.id);
+    };
+  }
+
+  /** Number of unique package-scoped definition ids currently active in this registry. */
+  get packageCount(): number {
+    return this.packageDefs.size;
   }
 
   /** Install immutable, validated script data under a content-derived id. Base definitions cannot be replaced. */

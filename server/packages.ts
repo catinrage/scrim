@@ -22,8 +22,10 @@ import {
   PACKAGE_MANIFEST_BYTES_MOST,
   packClientBundle,
   parseAttributesData,
+  parseItemsData,
   parsePackageManifest,
   parseTeamsData,
+  type CustomItemSpec,
   type PackageAttributesData,
   type PackageDataBundle,
   type PackageManifest,
@@ -151,7 +153,17 @@ export async function loadAddonPackage(root: string, name: string): Promise<Load
     teams = parseTeamsData(new TextDecoder("utf-8", { fatal: true }).decode(teamBytes));
   }
 
-  const data: PackageDataBundle | undefined = attributes || teams ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}) } : undefined;
+  let items: readonly CustomItemSpec[] | undefined;
+  if (manifest.data?.items) {
+    const itemBytes = clientFiles.get(manifest.data.items);
+    if (!itemBytes) throw new Error(`addon "${name}": declared data "${manifest.data.items}" not found inside package`);
+    items = parseItemsData(new TextDecoder("utf-8", { fatal: true }).decode(itemBytes));
+  }
+
+  const data: PackageDataBundle | undefined =
+    attributes || teams || items
+      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+      : undefined;
   const matchConfig = mergePackageMatchConfig(manifest, data);
   const scripts = manifest.scripts.length > 0 ? readPackageScripts(realPkgDir) : [];
   const pack = await packClientBundle(manifest, clientFiles);
