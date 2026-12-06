@@ -12,8 +12,8 @@
  * with its pictures and its wheel, is another track's). A DOM element built
  * once; `render` fills it only when what it shows has changed.
  */
-import { el, show } from "./dom";
-import { BUY_GROUPS, priceText, refusalText, type BuyListModel, type BuyRow } from "./buy-menu-model";
+import { el, escapeHtml, show } from "./dom";
+import { BUY_GROUPS, killRewardFor, priceText, refusalText, rewardText, rowState, type BuyListModel, type BuyRow, type TeamEconomyModel } from "./buy-menu-model";
 import { keyHint } from "./kit/button";
 import { KitList, type ListHandlers } from "./kit/list";
 import type { NavDevice } from "./kit/nav";
@@ -55,6 +55,32 @@ export function noteText(model: BuyListModel, row: BuyRow | undefined, said: str
 export const noteWarns = (model: BuyListModel, row: BuyRow | undefined, said: string): boolean =>
   said !== "" || model.shut !== "" || (row !== undefined && row.refused !== "" && !(row.bought > 0 && row.refused === "room"));
 
+/** Team economy summary markup rendered inside the buy menu during freeze/buy time. */
+export function teamEconomyHtml(team: TeamEconomyModel): string {
+  const head =
+    `<div class="buymenu-team-head">` +
+    `<span class="buymenu-team-stat">Team bank <strong>${escapeHtml(priceText(team.bank))}</strong></span>` +
+    `<span class="buymenu-team-stat">Next loss <strong>+${escapeHtml(priceText(team.nextLoss))}</strong></span>` +
+    `</div>`;
+  const rows = team.mates
+    .map((m) => {
+      const gear: string[] = [];
+      if (m.armour > 0) gear.push(m.helmet ? "K+H" : "K");
+      if (m.kit) gear.push("KIT");
+      if (m.bomb) gear.push("C4");
+      const tags = gear.length > 0 ? `<span class="buymenu-team-gear">${escapeHtml(gear.join(" · "))}</span>` : "";
+      const cash = m.money !== null ? `<span class="buymenu-team-cash">${escapeHtml(priceText(m.money))}</span>` : "";
+      return (
+        `<li class="buymenu-team-row${m.mine ? " is-mine" : ""}${m.alive ? "" : " is-dead"}">` +
+        `<span class="buymenu-team-name">${escapeHtml(m.name)}</span>` +
+        `<span class="buymenu-team-gun">${escapeHtml(m.weapon || "—")}</span>` +
+        `${tags}${cash}</li>`
+      );
+    })
+    .join("");
+  return `${head}<ul class="buymenu-team-list">${rows}</ul>`;
+}
+
 export class BuyMenuView {
   readonly root: HTMLElement;
   private readonly tabs: KitTabs;
@@ -62,9 +88,12 @@ export class BuyMenuView {
   private readonly money: HTMLElement;
   private readonly time: HTMLElement;
   private readonly note: HTMLElement;
+  private readonly reward: HTMLElement;
   private readonly refund: HTMLButtonElement;
-  /** What the list was last filled with, and the group whose tab is open. */
+  private readonly teamPanel: HTMLElement;
+  /** What the list was last filled with, the team summary key, and the group whose tab is open. */
   private filled = "";
+  private teamFilled = "";
   private group = -1;
 
   constructor(mount: HTMLElement, handlers: BuyMenuHandlers) {
@@ -81,16 +110,22 @@ export class BuyMenuView {
     this.tabs.setKeys("Q", "E");
     this.list = new KitList("buymenu-list", handlers);
     const foot = el("div", "buymenu-foot");
+    const meta = el("div", "buymenu-meta");
     this.note = el("p", "buymenu-note");
     this.note.setAttribute("aria-live", "polite");
+    this.reward = el("p", "buymenu-reward-line");
+    meta.append(this.note, this.reward);
     this.refund = el("button", "k-plate buymenu-refund", "Refund");
     this.refund.type = "button";
     this.refund.tabIndex = -1;
     this.refund.addEventListener("click", () => handlers.refund());
-    foot.append(this.note, this.refund);
+    foot.append(meta, this.refund);
+    this.teamPanel = el("section", "buymenu-team");
+    this.teamPanel.setAttribute("aria-label", "Team economy");
+    this.teamPanel.hidden = true;
     const hints = el("div", "buymenu-hints");
     hints.append(keyHint(["up", "down"], "Select"), keyHint(["Enter"], "Buy"), keyHint(["R"], "Rebuy"), keyHint(["Del"], "Refund"), keyHint(["B"], "Close"));
-    this.root.append(head, this.tabs.root, this.list.root, foot, hints);
+    this.root.append(head, this.tabs.root, this.list.root, foot, this.teamPanel, hints);
     mount.append(this.root);
   }
 
@@ -105,6 +140,7 @@ export class BuyMenuView {
     if (layer && layer.classList.contains("has-buymenu") !== (model !== null)) layer.classList.toggle("has-buymenu", model !== null);
     if (!model) {
       this.filled = "";
+      this.teamFilled = "";
       this.group = -1;
       return;
     }
@@ -122,10 +158,16 @@ export class BuyMenuView {
       this.list.setItems(rows.map((r, i) => ({ index: String(i + 1), label: r.name })));
       this.list.root.querySelectorAll<HTMLButtonElement>(".k-entry").forEach((b, i) => {
         const r = rows[i]!;
+        const state = rowState(r);
         if (r.bought > 0) b.append(el("span", "buymenu-bought", r.bought > 1 ? `× ${r.bought}` : "bought"));
+        else if (state === "owned") b.append(el("span", "buymenu-owned", "owned"));
+        const bonus = !model.free ? rewardText(killRewardFor(r.id), true) : "";
+        if (bonus !== "") b.append(el("span", "buymenu-reward", bonus));
         b.append(el("span", "buymenu-price", rowPrice(r, model.free)));
         b.classList.toggle("is-off", r.refused !== "");
-        b.classList.toggle("is-dear", r.refused === "money");
+        b.classList.toggle("is-dear", state === "dear");
+        b.classList.toggle("is-owned", state === "owned");
+        b.classList.toggle("is-ok", state === "ok");
       });
     }
     this.list.setFocus(Math.min(focus, Math.max(0, rows.length - 1)), false);
@@ -133,7 +175,20 @@ export class BuyMenuView {
     const note = noteText(model, row, said);
     this.setText(this.note, note);
     this.note.classList.toggle("is-warn", noteWarns(model, row, said));
+    const reward = row && !model.free ? rewardText(killRewardFor(row.id)) : "";
+    show(this.reward, reward !== "");
+    this.setText(this.reward, reward !== "" ? `Kill reward ${reward}` : "");
     show(this.refund, (row?.bought ?? 0) > 0 && model.shut === "");
+    const showTeam = !model.free && !!model.team && model.team.mates.length > 0;
+    show(this.teamPanel, showTeam);
+    if (showTeam && model.team) {
+      const t = model.team;
+      const tKey = `${t.bank}|${t.nextLoss}|${t.mates.map((m) => `${m.id}:${m.alive}:${m.weapon}:${m.armour}:${m.helmet}:${m.kit}:${m.bomb}:${m.money}`).join("|")}`;
+      if (tKey !== this.teamFilled) {
+        this.teamFilled = tKey;
+        this.teamPanel.innerHTML = teamEconomyHtml(t);
+      }
+    }
   }
 
   dispose(): void {

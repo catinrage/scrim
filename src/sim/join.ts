@@ -20,6 +20,9 @@ export function joinSoldier(ctx: SimContext & { readonly seed: number }, init: J
   const mates = ctx.state.soldiers.filter((s) => s.team === team);
   // Made bare in its team's body, then dressed in its mode's loadout and put where its mode says (sim/teams/modes.ts).
   const s = createSoldier(ctx.state.nextId++, { ...init, team, x: init.x ?? 0, y: init.y ?? 0, actor: init.actor ?? teamDef(ctx.state, team).actor }, ctx.state, []);
+  if (init.kills !== undefined) s.kills = init.kills;
+  if (init.deaths !== undefined) s.deaths = init.deaths;
+  if (init.assists !== undefined) s.assists = init.assists;
   resetLoadout(ctx.state, s, loadoutFor(ctx, s));
   const spot = spawnFor(ctx, s, true) ?? { index: 0, spawn: ctx.map.data.spawns[0]! };
   s.x = init.x ?? spot.spawn.x;

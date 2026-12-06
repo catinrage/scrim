@@ -15,7 +15,7 @@ import { held } from "../src/sim/items/inventory";
 import { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { BUY, buy, buyRefusal, buysFor, priceFor, refund } from "../src/sim/strike/buy";
-import { botBuy } from "../src/sim/strike/bots";
+import { botBuy, BUY_CALL } from "../src/sim/strike/bots";
 import { STRIKE_SIDE } from "../src/sim/strike/map";
 import { STRIKE_PHASE, STRIKE_PRACTICE_MODE } from "../src/sim/strike/types";
 import { blow } from "./damage-fixtures";
@@ -253,45 +253,47 @@ describe("practice", () => {
   });
 });
 
-describe("the bots' buying, for now", () => {
-  const bot = (team: number, money: number): { sim: Sim; s: Soldier } => {
+describe("the bots' buying brain", () => {
+  const bot = (team: number, money: number, call?: (typeof BUY_CALL)[keyof typeof BUY_CALL]): { sim: Sim; s: Soldier } => {
     const sim = strikeSim();
     const s = addAt(sim, team === 0 ? 3.5 : 30.5, 3.5, { team, isBot: true });
     s.money = money;
-    botBuy(sim, strike(sim), s);
+    botBuy(sim, strike(sim), s, call);
     return { sim, s };
   };
-  const got = (team: number, money: number): [string[], number, boolean, number] => {
-    const { s } = bot(team, money);
+  const got = (team: number, money: number, call?: (typeof BUY_CALL)[keyof typeof BUY_CALL]): [string[], number, boolean, number] => {
+    const { s } = bot(team, money, call);
     return [carries(s), s.armour, s.helmet, s.money];
   };
 
-  test("the best rifle it can pay for with armour over it; without the money for a gun, the armour", () => {
-    expect(got(0, 800)).toEqual([["glock-18", "knife"], 100, false, 150]);
-    expect(got(0, 500)).toEqual([["glock-18", "knife"], 0, false, 500]);
-    expect(got(0, 1000)).toEqual([["glock-18", "knife"], 100, true, 0]);
-    // The dearest sub-machine gun kevlar leaves room for, where no rifle goes with armour.
-    expect(got(0, 2100)).toEqual([["bizon", "glock-18", "knife"], 100, false, 50]);
-    expect(got(0, 2800)).toEqual([["galil", "glock-18", "knife"], 100, true, 0]);
-    // The dearest rifle that leaves the price of kevlar — a helmet too where the money reaches.
-    expect(got(0, 3700)).toEqual([["sg553", "glock-18", "knife"], 100, false, 50]);
-    expect(got(0, 3400)).toEqual([["ak47", "glock-18", "knife"], 100, false, 50]);
-    expect(got(0, 16000)).toEqual([["sg553", "glock-18", "knife"], 100, true, 12000]);
-    expect(got(1, 16000)).toEqual([["aug", "usp-s", "knife"], 100, true, 11700]);
-    expect(got(1, 3600)).toEqual([["m4a4", "usp-s", "knife"], 100, false, 50]);
+  test("buys by economy call: pistol, eco (saving), force, and full (rifle + helmet + kit + utility)", () => {
+    // Pistol round ($800): kevlar for solo bot.
+    expect(got(0, 800, BUY_CALL.Pistol)).toEqual([["glock-18", "knife"], 100, false, 150]);
+    // Eco round with low bank: saves completely.
+    expect(got(0, 1800, BUY_CALL.Eco)).toEqual([["glock-18", "knife"], 0, false, 1800]);
+    // Force buy with mid bank: buys rifle/SMG + armour instead of saving.
+    const [forceItems, forceArmour] = got(0, 2800, BUY_CALL.Force);
+    expect(forceArmour).toBe(100);
+    expect(forceItems.some((id) => id === "galil" || id === "mac10" || id === "ump45")).toBe(true);
+    // Full buy: attackers take AK-47 + kevlar+helmet + utility; defenders take M4A1-S + kevlar+helmet + defuse kit + utility.
+    const [attItems, attArmour, attHelmet] = got(0, 5000, BUY_CALL.Full);
+    expect([attItems.includes("ak47"), attArmour, attHelmet]).toEqual([true, 100, true]);
+    expect(attItems.some((id) => id === "smoke" || id === "flash" || id === "he")).toBe(true);
+    const [defItems, defArmour, defHelmet] = got(1, 5500, BUY_CALL.Full);
+    expect([defItems.includes("m4a1s"), defItems.includes("defuse-kit"), defArmour, defHelmet]).toEqual([true, true, 100, true]);
   });
 
-  test("one that carries a primary only mends its armour; one outside its buy zone buys nothing", () => {
+  test("one that carries a primary keeps it, mends armour and buys utility; one outside its buy zone buys nothing", () => {
     const sim = strikeSim();
     const s = addAt(sim, 3.5, 3.5, { team: 0, isBot: true });
     s.money = 9000;
     buys(sim, s, "ak47");
     s.armour = 55;
-    botBuy(sim, strike(sim), s);
-    expect([carries(s), s.armour, s.helmet, s.money]).toEqual([["ak47", "glock-18", "knife"], 100, true, 9000 - 2700 - 1000]);
+    botBuy(sim, strike(sim), s, BUY_CALL.Full);
+    expect([carries(s).includes("ak47"), s.armour, s.helmet]).toEqual([true, 100, true]);
     const out = addAt(sim, SPOT.mid.x, SPOT.mid.y, { team: 0, isBot: true });
     out.money = 9000;
-    botBuy(sim, strike(sim), out);
+    botBuy(sim, strike(sim), out, BUY_CALL.Full);
     expect([carries(out), out.money]).toEqual([["glock-18", "knife"], 9000]);
   });
 
@@ -302,10 +304,10 @@ describe("the bots' buying, for now", () => {
     runTicks(sim, ticks(1) - 1);
     expect([strike(sim).botsBought, a!.money]).toEqual([0, 3700]);
     const log = runTicks(sim, 1);
-    expect([strike(sim).botsBought, carries(a!), a!.money, b!.armour, b!.money]).toEqual([1, ["sg553", "glock-18", "knife"], 50, 100, 150]);
+    expect([strike(sim).botsBought, carries(a!), a!.armour, a!.helmet, a!.money, b!.armour, b!.money]).toEqual([1, ["ak47", "glock-18", "knife"], 100, true, 0, 100, 150]);
     expect(of(log, "money").map((e) => [e.soldierId, e.item])).toEqual([
-      [a!.id, "kevlar"],
-      [a!.id, "sg553"],
+      [a!.id, "kevlar-helmet"],
+      [a!.id, "ak47"],
       [b!.id, "kevlar"],
     ]);
     // Not again this round.

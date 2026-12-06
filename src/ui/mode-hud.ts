@@ -20,7 +20,7 @@
  * focus) — the kit's plates, the one in focus in gold. They stand outside the
  * banner's body, which is rewritten as its countdown runs.
  */
-import type { ModeBanner, ModeDeal, ModeHudModel, ModeScore } from "../client/looks/mode-huds";
+import type { ModeBanner, ModeDeal, ModeHudModel, ModeRoundMark, ModeScore } from "../client/looks/mode-huds";
 import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
 import { setFocusMark } from "./kit/button";
 import { LessonCard } from "./lesson-card";
@@ -77,7 +77,18 @@ function place(s: ModeScore): string {
   return `<li class="mode-place${s.mine ? " is-mine" : ""}"${team(s.color)}><span class="mode-rank">${s.rank}</span><span class="mode-place-name">${escapeHtml(s.label)}</span><span class="mode-place-score">${s.value}</span></li>`;
 }
 
-/** The bar's markup: caption, the tiles with the clock in their middle, the leaderboard. */
+/** Round-history / win-reason strip under the score tiles (Strike). */
+export function historyHtml(history: readonly ModeRoundMark[]): string {
+  const items = history
+    .map((r) => {
+      const pip = `<li class="mode-history-pip${r.mine ? " is-mine" : ""}" data-reason="${escapeHtml(r.reason)}"${team(r.color)} title="${escapeHtml(r.label)}" aria-label="${escapeHtml(r.label)}">${escapeHtml(r.mark)}</li>`;
+      return r.halfBreak ? `${pip}<li class="mode-history-half" aria-hidden="true"></li>` : pip;
+    })
+    .join("");
+  return `<ol class="mode-history" aria-label="Round history">${items}</ol>`;
+}
+
+/** The bar's markup: caption, the tiles with the clock in their middle, round history, the leaderboard. */
 export function barHtml(m: ModeHudModel): string {
   const half = Math.ceil(m.scores.length / 2);
   const clock = !m.clock
@@ -87,8 +98,9 @@ export function barHtml(m: ModeHudModel): string {
       : // A clock that never runs out (no time limit): ∞.
         `<span class="mode-clock mode-clock--endless" title="No time limit" aria-label="No time limit">∞</span>`;
   const tiles = [...m.scores.slice(0, half).map(tile), clock, ...m.scores.slice(half).map(tile)].join("");
+  const history = m.history && m.history.length > 0 ? historyHtml(m.history) : "";
   const board = m.board.length > 0 ? `<ol class="mode-board">${m.board.map(place).join("")}</ol>` : "";
-  return `<p class="mode-caption">${escapeHtml(m.title)}<span class="mode-goal">${escapeHtml(m.goal)}</span></p><div class="mode-scores">${tiles}</div>${board}`;
+  return `<p class="mode-caption">${escapeHtml(m.title)}<span class="mode-goal">${escapeHtml(m.goal)}</span></p><div class="mode-scores">${tiles}</div>${history}${board}`;
 }
 
 /** A five-pointed star in a 24 × 24 box (the rating's: filled when earned, an outline when not). */

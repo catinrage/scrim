@@ -18,8 +18,24 @@ import { halfRounds, phaseLeft, sideOf, strikeOf } from "../../sim/strike/state"
 import { STRIKE_END, STRIKE_PHASE, STRIKE_REASON, type StrikeState } from "../../sim/strike/types";
 import { teamDef } from "../../sim/teams/teams";
 import { PODIUM, ranks } from "./mode-hud-match";
-import type { ModeBanner, ModeHudModel, ModeScore, ModeView } from "./mode-huds";
+import type { ModeBanner, ModeHudModel, ModeRoundMark, ModeScore, ModeView } from "./mode-huds";
 import { teamCss } from "./team-looks";
+
+/** Compact win-reason cue for a round-history pip. */
+export function roundMark(reason: string): string {
+  switch (reason) {
+    case STRIKE_REASON.Eliminated:
+      return "×";
+    case STRIKE_REASON.Time:
+      return "◷";
+    case "exploded":
+      return "✹";
+    case "defused":
+      return "✓";
+    default:
+      return "•";
+  }
+}
 
 /** The round's clock turns urgent in its last seconds. */
 export const ROUND_URGENT = 10;
@@ -109,5 +125,32 @@ export function strikeHud(v: ModeView, localId: number): ModeHudModel | null {
       look: "kit",
     };
   }
-  return { title: st.freeMoney !== 0 ? "Strike · Practice" : "Strike", goal: phaseLine(v, st), clock: clockOf(v, st), scores, board: [], banner };
+  const half = halfRounds(st);
+  const history: ModeRoundMark[] = st.history.map((r, i) => ({
+    round: i + 1,
+    color: teamCss(v, r.team),
+    mine: me?.team === r.team,
+    reason: r.reason,
+    mark: roundMark(r.reason),
+    label: `Round ${i + 1} · ${teamDef(v, r.team).name} · ${reasonWords(r.reason)}`,
+    ...(half > 0 && i + 1 === half ? { halfBreak: true } : {}),
+  }));
+  const dress =
+    st.phase === STRIKE_PHASE.Live && st.objective.side >= 0
+      ? "planted"
+      : st.phase === STRIKE_PHASE.Over
+        ? "round-over"
+        : st.phase === STRIKE_PHASE.Freeze
+          ? "freeze"
+          : undefined;
+  return {
+    title: st.freeMoney !== 0 ? "Strike · Practice" : "Strike",
+    goal: phaseLine(v, st),
+    clock: clockOf(v, st),
+    scores,
+    board: [],
+    banner,
+    ...(history.length > 0 ? { history } : {}),
+    ...(dress ? { dress } : {}),
+  };
 }

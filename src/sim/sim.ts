@@ -401,7 +401,7 @@ export class Sim implements SimContext {
       case "back":
         return comeBack(this, a.id);
       case "quit":
-        return quit(this, a.id, a.as);
+        return quit(this, a.id, a.as, a.clearScore);
       case "watch":
         return watch(this, a);
       case "unwatch":

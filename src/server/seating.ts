@@ -143,9 +143,16 @@ const seatsItself = (sim: Sim): boolean => modeOf(sim).seat !== undefined;
 export class Seating {
   /** The bot each client's player took the place of, by the server's number for the client (null: nobody's). */
   private readonly places = new Map<number, JoinInit | null>();
+  /** Preserved score rows for clients switching sides or temporarily spectating (cleared on permanent disconnect). */
+  private readonly scores = new Map<number, { kills: number; deaths: number; assists: number }>();
 
   /** `room`: how many people the sides take; absent: as many as come (a test's server). */
   constructor(private readonly room?: SeatRoom) {}
+
+  /** Remember client `client`'s score row so re-joining on another side preserves their K/D/A. */
+  rememberScore(client: number, s: Readonly<Pick<Soldier, "kills" | "deaths" | "assists">>): void {
+    this.scores.set(client, { kills: s.kills, deaths: s.deaths, assists: s.assists });
+  }
 
   /** Players in the match. */
   get count(): number {
@@ -214,12 +221,23 @@ export class Seating {
     if (bot) sim.dispatch({ type: "removeSoldier", id: bot.id });
     const taken = new Set(players(sim.state).map((s) => s.name));
     const joined = freeName(cleanName(name), taken);
-    const soldier = sim.dispatch({ type: "addSoldier", init: { name: joined, team, ...(waitForRound ? { waitForRound: true } : {}) } }) ?? -1;
+    const saved = this.scores.get(client);
+    const soldier =
+      sim.dispatch({
+        type: "addSoldier",
+        init: {
+          name: joined,
+          team,
+          ...(waitForRound ? { waitForRound: true } : {}),
+          ...(saved ? { kills: saved.kills, deaths: saved.deaths, assists: saved.assists } : {}),
+        },
+      }) ?? -1;
     if (soldier < 0) {
       // (Not taken after all: the bot stays.)
       if (back) sim.dispatch({ type: "addSoldier", init: back });
       return null;
     }
+    this.scores.delete(client);
     this.places.set(client, back);
     return { soldier, team, name: joined, replaced: back?.name ?? null };
   }
@@ -227,14 +245,21 @@ export class Seating {
   /**
    * Client `client`'s player, soldier `soldier`, leaves the match (see the header): a bot has its body from now on, or
    * the body goes and the bot whose place it took is back. Call it between two ticks. Returns that bot's name (null:
-   * there was none).
+   * there was none). `keepScore`: true on a team switch / spectate so the player's K/D/A row carries over and is not
+   * duplicated onto the bot that inherits the old body.
    */
-  leave(sim: Sim, client: number, soldier: number): string | null {
+  leave(sim: Sim, client: number, soldier: number, keepScore = false): string | null {
+    if (keepScore && soldier >= 0) {
+      const own = sim.soldier(soldier);
+      if (own) this.rememberScore(client, own);
+    } else if (!keepScore) {
+      this.scores.delete(client);
+    }
     if (!this.places.has(client)) return null;
     const back = this.places.get(client) ?? null;
     this.places.delete(client);
     // Where a bot takes it, the body stays: the bot whose place its player took has it, under its own name.
-    if (soldier >= 0 && back !== null && goneRule(sim) === "bot" && sim.dispatch({ type: "quit", id: soldier, as: back.name }) === true) return back.name;
+    if (soldier >= 0 && back !== null && goneRule(sim) === "bot" && sim.dispatch({ type: "quit", id: soldier, as: back.name, ...(keepScore ? { clearScore: true } : {}) }) === true) return back.name;
     if (soldier >= 0) sim.dispatch({ type: "removeSoldier", id: soldier });
     if (!back) return null;
     return (sim.dispatch({ type: "addSoldier", init: back }) ?? -1) >= 0 ? back.name : null;

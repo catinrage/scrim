@@ -91,16 +91,21 @@ const APART = 1.5;
  * A watch spot of `site` for side `side`'s `rank`th watcher there: the ways in by its order, in turn, each watcher at
  * a spot of its way apart from those taken by the watchers before it — and from `avoid` (the bomb) —, or, every spot
  * taken, sharing one (null: the site has none).
+ *
+ * When `crossfire` is true (site anchors holding pre-plant), the first two watchers double up on the primary attacker
+ * entrance (`order[0]`) from two spaced angles so they trade together instead of dying 1v4 one by one; rank 2+ covers
+ * the secondary entrances.
  */
-export function watchSpot(site: SitePlan, side: number, rank: number, avoid?: Point): Spot | null {
+export function watchSpot(site: SitePlan, side: number, rank: number, avoid?: Point, crossfire = false): Spot | null {
   const { order, spots } = site.holds[side === STRIKE_SIDE.Attackers ? 0 : 1];
   const n = order.length;
   const taken: Point[] = avoid ? [avoid] : [];
   let spot: Spot | null = null;
   for (let r = 0; r <= rank; r++) {
+    const start = crossfire && r === 1 ? 0 : r;
     spot = null;
-    for (let k = 0; k < n && !spot; k++) spot = spots[order[(r + k) % n]!]!.find((p) => taken.every((q) => smath.hypot(q.x - p.x, q.y - p.y) >= APART)) ?? null;
-    for (let k = 0; k < n && !spot; k++) spot = spots[order[(r + k) % n]!]![0] ?? null;
+    for (let k = 0; k < n && !spot; k++) spot = spots[order[(start + k) % n]!]!.find((p) => taken.every((q) => smath.hypot(q.x - p.x, q.y - p.y) >= APART)) ?? null;
+    for (let k = 0; k < n && !spot; k++) spot = spots[order[(start + k) % n]!]![0] ?? null;
     if (spot) taken.push(spot);
   }
   return spot;
@@ -162,7 +167,7 @@ function makePlan(map: GameMap): MapPlan {
     ];
     return { region, dist, ways, holds, plants: plantSpots(map, grid, region) };
   });
-  const mid = midPost(map, grid, sites);
+  const mid = midPost(map, grid, sites, fromA, fromD);
   const midFace = mid ? smath.atan2(attackers.y - mid.y, attackers.x - mid.x) : 0;
   return { sites, mid, midFace, attackers, defenders };
 }
@@ -248,12 +253,16 @@ function plantSpots(map: GameMap, grid: WalkGrid, r: Region): Point[] {
   return out.length > 0 ? out : [{ x: r.x, y: r.y }];
 }
 
-/** The rotator's post: the tile whose farthest site is nearest by the way there (the least of all the ways among equals). */
-function midPost(map: GameMap, grid: WalkGrid, sites: readonly SitePlan[]): Point | null {
+/**
+ * The rotator's post: a covered tile on the defenders' half of the map whose farthest site is nearest by the way there,
+ * so the mid rotator holds safely from CT-side cover instead of standing exposed in the middle of an open lane.
+ */
+function midPost(map: GameMap, grid: WalkGrid, sites: readonly SitePlan[], fromA: Float64Array, fromD: Float64Array): Point | null {
   if (sites.length === 0) return null;
   let best: Point | null = null;
-  let bestWorst = Number.POSITIVE_INFINITY;
-  let bestSum = Number.POSITIVE_INFINITY;
+  let bestScore = Number.POSITIVE_INFINITY;
+  let fallback: Point | null = null;
+  let fallbackScore = Number.POSITIVE_INFINITY;
   forTiles(grid, (tx, ty, i) => {
     let worst = 0;
     let sum = 0;
@@ -263,11 +272,23 @@ function midPost(map: GameMap, grid: WalkGrid, sites: readonly SitePlan[]): Poin
       worst = Math.max(worst, d);
       sum += d;
     }
-    const better = worst < bestWorst - 1e-6 || (worst < bestWorst + 1e-6 && sum < bestSum - 1e-6);
-    if (!better || !roomFor(map, tx + 0.5, ty + 0.5)) return;
-    best = { x: tx + 0.5, y: ty + 0.5 };
-    bestWorst = worst;
-    bestSum = sum;
+    const x = tx + 0.5;
+    const y = ty + 0.5;
+    if (!roomFor(map, x, y)) return;
+    const cov = cover(map, tx, ty);
+    const score = worst + sum * 0.15 - cov * 1.6;
+    if (score < fallbackScore - 1e-6) {
+      fallback = { x, y };
+      fallbackScore = score;
+    }
+    const dA = fromA[i]!;
+    const dD = fromD[i]!;
+    // Prefer a defender-side covered post so the rotator holds mid safely and rotates through defender territory.
+    if (dD < 0 || (dA >= 0 && dD > dA - 6) || cov < 1) return;
+    if (score < bestScore - 1e-6) {
+      best = { x, y };
+      bestScore = score;
+    }
   });
-  return best;
+  return best ?? fallback;
 }

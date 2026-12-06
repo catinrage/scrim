@@ -13,6 +13,7 @@ import * as smath from "../../core/smath";
 import type { BotBrain } from "../bot-brain";
 import type { BotDifficultyDef } from "../bot-difficulty";
 import { firm, loose, type Errand } from "../bot-plan";
+import { BUTTON } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { inRegion, type Region } from "../map-regions";
@@ -44,12 +45,40 @@ export function attackErrand(ctx: SimContext, st: Readonly<StrikeState>, s: Sold
   const index = m.site >= 0 ? m.site : m.goal;
   const site = plan.sites[index];
   if (!site) return null;
-  return loose(holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, rankAt(ctx, s, index)));
+  // Split-wing support pinches through mid first, then pivots into the target site.
+  if (m.viaMid && plan.mid) {
+    if (smath.hypot(plan.mid.x - s.x, plan.mid.y - s.y) <= STRIKE_BOTS.midPivot) {
+      m.viaMid = false;
+    } else {
+      m.x = plan.mid.x;
+      m.y = plan.mid.y;
+      const go = goTo(ctx, s, b, d, plan.mid.x, plan.mid.y);
+      if (go.failed) m.viaMid = false;
+      else return loose(go.intent);
+    }
+  }
+  const intent = holdWay(ctx, s, b, m, d, site, STRIKE_SIDE.Attackers, rankAt(ctx, s, index));
+  // Support spacing behind entry: walk briefly at round start so entry hits the angle first.
+  if (m.stageUntil > ctx.state.time && (intent.move.x !== 0 || intent.move.y !== 0)) {
+    return loose({ ...intent, buttons: intent.buttons | BUTTON.Walk });
+  }
+  return loose(intent);
 }
 
 /** Holding side `side`'s `rank`th watch on `site` (away from `avoid`; the site's middle where it has none). */
-export function holdWay(ctx: SimContext, s: Soldier, b: BotBrain, m: StrikeMind, d: BotDifficultyDef, site: SitePlan, side: number, rank: number, avoid?: Point): ReturnType<typeof hold> {
-  return hold(ctx, s, b, m, d, watchSpot(site, side, rank + m.skip, avoid) ?? { x: site.region.x, y: site.region.y, face: m.face });
+export function holdWay(
+  ctx: SimContext,
+  s: Soldier,
+  b: BotBrain,
+  m: StrikeMind,
+  d: BotDifficultyDef,
+  site: SitePlan,
+  side: number,
+  rank: number,
+  avoid?: Point,
+  crossfire = false,
+): ReturnType<typeof hold> {
+  return hold(ctx, s, b, m, d, watchSpot(site, side, rank + m.skip, avoid, crossfire) ?? { x: site.region.x, y: site.region.y, face: m.face });
 }
 
 /** The living attacking bot nearest the bomb lying (by id among equals): it fetches it (-1: none). */
@@ -103,6 +132,10 @@ function carry(ctx: SimContext, st: Readonly<StrikeState>, s: Soldier, b: BotBra
   }
   const go = goTo(ctx, s, b, d, spot.x, spot.y);
   if (go.failed) m.plant++;
+  // Pace quietly behind the entry fragger during initial staging when teammates are alive and clock is safe.
+  if (!hurry && m.stageUntil > ctx.state.time && livingOf(ctx, STRIKE_SIDE.Attackers).length > 1 && (go.intent.move.x !== 0 || go.intent.move.y !== 0)) {
+    return { ...go.intent, buttons: go.intent.buttons | BUTTON.Walk };
+  }
   return go.intent;
 }
 

@@ -30,7 +30,15 @@ import { cleanRules } from "./rules-check";
 import type { JsonValue } from "./teams/modes";
 
 /** A soldier joining: `Sim.addSoldier`'s (where it stands is its mode's unless given). */
-export type JoinInit = Omit<SoldierInit, "x" | "y"> & { x?: number; y?: number; waitForRound?: boolean };
+export type JoinInit = Omit<SoldierInit, "x" | "y"> & {
+  x?: number;
+  y?: number;
+  waitForRound?: boolean;
+  /** Preserved score row when switching sides without resetting the player's match stats. */
+  kills?: number;
+  deaths?: number;
+  assists?: number;
+};
 
 export type SimAction =
   /** Change rules: the keys given, each checked and held to its range (sim/rules-check.ts). */
@@ -74,7 +82,7 @@ export type SimAction =
    * The player of soldier `id` has left for good: its body is a bot's — under the name `as`, the bot whose place it
    * had taken — or it goes, as its mode says (`GameModeDef.gone`); what it owned follows each thing's own rule.
    */
-  | { readonly type: "quit"; readonly id: number; readonly as?: string }
+  | { readonly type: "quit"; readonly id: number; readonly as?: string; readonly clearScore?: boolean }
   /** A watcher comes: a row on the roster (`id` below 0: a watcher is no soldier), of side `team` (-1: none). */
   | { readonly type: "watch"; readonly id: number; readonly name: string; readonly team: number }
   /** Watcher `id` goes. */
@@ -301,6 +309,9 @@ function cleanScript(a: Extract<SimAction, { type: "script" }>): SimAction | nul
   return { type: "script", op: a.op, id: a.id, ...(a.hash !== undefined ? { hash: a.hash } : {}), ...(a.op === "call" ? { name: a.name!, args: jsonCopy(a.args ?? []) as JsonValue[] } : {}), ...(note !== undefined ? { note } : {}) };
 }
 
+/** Non-negative integer within scoreboard bounds (for carried-over score rows). */
+const scoreCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 1_000_000;
+
 /** A joining soldier's fields, checked (null: not a soldier that can join). */
 function cleanJoin(raw: unknown): JoinInit | null {
   if (!raw || typeof raw !== "object") return null;
@@ -312,6 +323,9 @@ function cleanJoin(raw: unknown): JoinInit | null {
   if (r.primary !== undefined && r.primary !== null && (typeof r.primary !== "string" || !ITEMS.has(r.primary))) return null;
   if (r.actor !== undefined && (typeof r.actor !== "string" || !ACTORS.has(r.actor))) return null;
   if (r.skin !== undefined && !finite(r.skin)) return null;
+  if (r.kills !== undefined && !scoreCount(r.kills)) return null;
+  if (r.deaths !== undefined && !scoreCount(r.deaths)) return null;
+  if (r.assists !== undefined && !scoreCount(r.assists)) return null;
   return {
     name: r.name.slice(0, NAME_MAX),
     team: r.team,
@@ -323,6 +337,9 @@ function cleanJoin(raw: unknown): JoinInit | null {
     ...(r.skin !== undefined ? { skin: r.skin } : {}),
     ...(r.actor !== undefined ? { actor: r.actor } : {}),
     ...(r.waitForRound === true ? { waitForRound: true } : {}),
+    ...(r.kills !== undefined && r.kills > 0 ? { kills: r.kills } : {}),
+    ...(r.deaths !== undefined && r.deaths > 0 ? { deaths: r.deaths } : {}),
+    ...(r.assists !== undefined && r.assists > 0 ? { assists: r.assists } : {}),
   };
 }
 
@@ -387,8 +404,8 @@ export function cleanAction(raw: SimAction): SimAction | null {
     case "suicide":
       return id(a.id) ? { type: a.type, id: a.id } : null;
     case "quit":
-      if (!id(a.id) || (a.as !== undefined && typeof a.as !== "string")) return null;
-      return { type: a.type, id: a.id, ...(a.as !== undefined ? { as: a.as.slice(0, NAME_MAX) } : {}) };
+      if (!id(a.id) || (a.as !== undefined && typeof a.as !== "string") || (a.clearScore !== undefined && typeof a.clearScore !== "boolean")) return null;
+      return { type: a.type, id: a.id, ...(a.as !== undefined ? { as: a.as.slice(0, NAME_MAX) } : {}), ...(a.clearScore === true ? { clearScore: true } : {}) };
     case "watch":
       if (!watcherId(a.id) || typeof a.name !== "string" || !Number.isInteger(a.team) || a.team < -1) return null;
       return { type: a.type, id: a.id, name: a.name.slice(0, NAME_MAX), team: a.team };

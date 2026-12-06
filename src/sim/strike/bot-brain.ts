@@ -16,6 +16,8 @@
  */
 import * as smath from "../../core/smath";
 import type { BotBrain } from "../bot-brain";
+import type { BotDifficultyDef } from "../bot-difficulty";
+import { throwStep, THROW_STAGE } from "../bot-grenades";
 import { lastHeard } from "../bot-memory";
 import { firm, type BotPlan } from "../bot-plan";
 import { investigate } from "../bot-senses";
@@ -36,15 +38,35 @@ import { TICK_DT } from "../types";
 
 export { STRIKE_BRAIN_ID } from "./bot-types";
 
+/** Strike tactical utility order (smoke, flash, HE, molotov) for bots that bought grenades. */
+const STRIKE_GRENADES: readonly string[] = ["he", "flash", "smoke", "molotov"];
+const STRIKE_GRENADE_CD = 16;
+
+/** Difficulty view with Strike utility enabled (keeps base `NORMAL` untouched for the golden master). */
+function withStrikeUtility(d: BotDifficultyDef): BotDifficultyDef {
+  return {
+    ...d,
+    grenades: STRIKE_GRENADES,
+    grenadeCooldown: d.grenadeCooldown > 0 ? Math.min(d.grenadeCooldown, STRIKE_GRENADE_CD) : STRIKE_GRENADE_CD,
+  };
+}
+
 /** Strike's plan over the soldier brain (see the header). */
 export const STRIKE_PLAN: BotPlan = {
-  first(ctx, s, b, target) {
+  first(ctx, s, b, target, d) {
     const st = strikeOf(ctx.state);
     if (!st || !roundLive(st)) return null;
     const m = mindOf(ctx, st, s, b);
     if (!m) return null;
     takeNews(ctx, st, s, m);
-    return finishing(s, target);
+    const keep = finishing(s, target);
+    if (keep) return keep;
+    // Allow non-easy Strike bots to throw bought HE/flash/smoke/molotov when out of sight of a recently seen enemy.
+    if (d.id !== "easy" && !s.busy && (b.throwStage !== THROW_STAGE.None || !target)) {
+      const nade = throwStep(ctx, s, b, withStrikeUtility(d), target);
+      if (nade) return nade;
+    }
+    return null;
   },
   errand(ctx, s, b, d) {
     const st = strikeOf(ctx.state);
@@ -96,7 +118,7 @@ export function strikeHeard(ctx: SimContext, _s: Soldier, b: BotBrain): void {
   if (st && roundLive(st) && m && m.round === st.round && h) {
     const planted = bombIn(ctx, BOMB_STATE.Planted);
     if (planted && smath.hypot(h.x - planted.x, h.y - planted.y) <= h.r + BEEP_NEAR) return;
-    const leash = m.role === ROLE.Escort || m.role === ROLE.Lurker ? STRIKE_BOTS.leashGo : STRIKE_BOTS.leash;
+    const leash = m.role === ROLE.Anchor ? STRIKE_BOTS.leash : STRIKE_BOTS.leashGo;
     if (m.x >= 0 && smath.hypot(h.x - m.x, h.y - m.y) > leash) return;
   }
   investigate(b);
