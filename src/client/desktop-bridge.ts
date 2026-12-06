@@ -13,10 +13,40 @@
  * anything.
  */
 import type { DatagramSocket } from "../net/lane";
-import { BRIDGE_GLOBAL, cleanHostAnswer, cleanLanServers, isLaneDatagram, isWindowMode, type DesktopBridge, type HostAnswer, type HostSetup, type LanBridge, type LanServerInfo, type WindowMode } from "./desktop-api";
+import {
+  BRIDGE_GLOBAL,
+  cleanHostAnswer,
+  cleanLanServers,
+  cleanLaunchTestResult,
+  cleanTestGameStatus,
+  isLaneDatagram,
+  isWindowMode,
+  type DesktopBridge,
+  type HostAnswer,
+  type HostSetup,
+  type LanBridge,
+  type LanServerInfo,
+  type LaunchTestRequest,
+  type LaunchTestResult,
+  type TestGameStatus,
+  type ToolsBridge,
+  type ToolsPackageFiles,
+  type WindowMode,
+} from "./desktop-api";
 import type { WindowPort } from "./config/apply";
 
-export { BRIDGE_GLOBAL, type DesktopBridge, type LanBridge, type LanServerInfo, type WindowMode };
+export {
+  BRIDGE_GLOBAL,
+  type DesktopBridge,
+  type LanBridge,
+  type LanServerInfo,
+  type LaunchTestRequest,
+  type LaunchTestResult,
+  type TestGameStatus,
+  type ToolsBridge,
+  type ToolsPackageFiles,
+  type WindowMode,
+};
 
 /** The bridge, when the page runs inside the desktop app and what is exposed has the shape this reads; else null. */
 export function desktopBridge(host: object = globalThis): DesktopBridge | null {
@@ -89,6 +119,77 @@ export function lanDiscovery(bridge: DesktopBridge | null = desktopBridge()): La
     onServers(listener: (servers: readonly LanServerInfo[]) => void): () => void {
       try {
         return lan.onServers((raw) => listener(cleanLanServers(raw)));
+      } catch {
+        return () => {};
+      }
+    },
+  };
+}
+
+/** Can this page use Scrim Tools desktop APIs (project I/O & test game spawner)? Only in `--tools` mode. */
+export const canUseTools = (bridge: DesktopBridge | null = desktopBridge()): boolean => {
+  const t = bridge?.tools;
+  return (
+    t !== undefined &&
+    typeof t.readProject === "function" &&
+    typeof t.writeProjectFile === "function" &&
+    typeof t.revealProject === "function" &&
+    typeof t.launchTestGame === "function" &&
+    typeof t.stopTestGame === "function" &&
+    typeof t.onTestStatus === "function"
+  );
+};
+
+/**
+ * The Scrim Tools bridge (`desktop/tools-launch.ts`, `desktop/addons.ts`) with sanitized results and error guards;
+ * null in the player `Scrim.exe` client and browser builds.
+ */
+export function toolsBridge(bridge: DesktopBridge | null = desktopBridge()): ToolsBridge | null {
+  if (!canUseTools(bridge)) return null;
+  const tools = bridge!.tools!;
+  return {
+    async readProject(name: string): Promise<ToolsPackageFiles | null> {
+      try {
+        return await tools.readProject(name);
+      } catch {
+        return null;
+      }
+    },
+    async writeProjectFile(name: string, relPath: string, content: string): Promise<{ readonly ok: boolean; readonly error?: string }> {
+      try {
+        const res = await tools.writeProjectFile(name, relPath, content);
+        return res && typeof res.ok === "boolean" ? res : { ok: false, error: "Could not write project file." };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    },
+    async revealProject(name: string): Promise<boolean> {
+      try {
+        return (await tools.revealProject(name)) === true;
+      } catch {
+        return false;
+      }
+    },
+    async launchTestGame(req: LaunchTestRequest): Promise<LaunchTestResult> {
+      try {
+        return cleanLaunchTestResult(await tools.launchTestGame(req)) ?? { ok: false, error: "Could not launch test game." };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    },
+    async stopTestGame(): Promise<void> {
+      try {
+        await tools.stopTestGame();
+      } catch {
+        // Ignore if app is closing.
+      }
+    },
+    onTestStatus(listener: (status: TestGameStatus) => void): () => void {
+      try {
+        return tools.onTestStatus((raw) => {
+          const clean = cleanTestGameStatus(raw);
+          if (clean) listener(clean);
+        });
       } catch {
         return () => {};
       }

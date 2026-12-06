@@ -39,7 +39,7 @@ import { BUILD_FILE, readPackage } from "../tools/build-info";
 import { NOTICES_FILE } from "../tools/notices";
 import { filesUnder, lacking, packageFiles, packageRequired, refuseStrangers } from "../tools/shipped";
 import { decodePng } from "../tools/png";
-import { APP_NAME, ICON_FILE, LINUX_ICON_FILE } from "./args";
+import { APP_NAME, ICON_FILE, LINUX_ICON_FILE, TOOLS_LINUX_LAUNCHER, TOOLS_NAME, TOOLS_WIN_LAUNCHER } from "./args";
 import { ICON_SOURCE, iconIco, iconPng } from "./icon";
 import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { exeDetails, stageApp } from "./stage";
@@ -86,7 +86,7 @@ export function packagePlan(argv: readonly string[]): PackagePlan {
   const serverFile = linux ? SERVER_BIN : SERVER_EXE;
   const server = `${SERVER_DIR}/${serverFile}`;
   const extraResource = [icon, `${dist}/${NOTICES_FILE}`, server];
-  const chmodFiles = linux ? [`${packaged}/${APP_NAME}`, `${packaged}/${LINUX_BINARY}`, `${packaged}/resources/${serverFile}`] : [];
+  const chmodFiles = linux ? [`${packaged}/${APP_NAME}`, `${packaged}/${TOOLS_LINUX_LAUNCHER}`, `${packaged}/${LINUX_BINARY}`, `${packaged}/resources/${serverFile}`] : [];
   return {
     checks,
     linux,
@@ -149,8 +149,13 @@ async function main(): Promise<void> {
   });
   if (linux) {
     const launcher = `${PACKAGED}/${APP_NAME}`;
+    const toolsLauncher = `${PACKAGED}/${TOOLS_LINUX_LAUNCHER}`;
     await Bun.write(launcher, `#!/bin/sh\n# ${APP_NAME}: the app, without Chromium's sandbox (desktop/build.ts says why).\nexec "$(dirname "$(readlink -f "$0")")/${LINUX_BINARY}" --no-sandbox "$@"\n`);
+    await Bun.write(toolsLauncher, `#!/bin/sh\n# ${TOOLS_NAME}: the studio app, without Chromium's sandbox (desktop/build.ts says why).\nexec "$(dirname "$(readlink -f "$0")")/${LINUX_BINARY}" --no-sandbox --tools "$@"\n`);
     await Bun.$`chmod 755 ${plan.chmodFiles}`.quiet();
+  } else {
+    const toolsLauncher = `${PACKAGED}/${TOOLS_WIN_LAUNCHER}`;
+    await Bun.write(toolsLauncher, `@echo off\r\nstart "" "%~dp0${APP_NAME}.exe" --tools %*\r\n`);
   }
   const packaged = await filesUnder(PACKAGED);
   try {

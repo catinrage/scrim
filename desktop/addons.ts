@@ -13,18 +13,22 @@ import { ADDON_MANIFEST, ADDON_MANIFEST_BYTES_MOST, parseAddonManifest, parseAdd
 import {
   ADDON_BYTES_MOST,
   cleanCreateAddonPackage,
+  cleanToolsProjectPath,
   isAddonFileName,
   isAddonName,
   isAddonPackageName,
+  TOOLS_FILE_BYTES_MOST,
   type AddonPackagePayload,
   type AddonScriptEntry,
   type CreateAddonPackageRequest,
   type CreateAddonPackageResult,
+  type ToolsPackageFiles,
+  type WriteProjectFileResult,
 } from "../src/client/desktop-api";
 import { MAPS } from "../src/maps";
 import { parseJsonMap, serializeMapDef } from "../src/maps/json-map";
 import { MAP_BYTES_MOST } from "../src/maps/transfer";
-import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, type PackageManifest } from "../src/packages";
+import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, parseAttributesData, parseTeamsData, type PackageManifest } from "../src/packages";
 import { modes } from "../src/sim/teams/modes";
 
 /** What the folder is read/written through (the app's: Node's; a test's: its own). */
@@ -36,6 +40,8 @@ export interface AddonFs {
   dirs?(dir: string): string[];
   /** Optional: whether `path` is a real non-symlink directory. */
   isDir?(path: string): boolean;
+  /** Optional: whether `path` is a symbolic link (even if dangling). */
+  isSymlink?(path: string): boolean;
   size(path: string): number;
   /** Read a plain file's UTF-8 text (bounded by `maxBytes` when supported; null if missing, symlink, non-file, or too large). */
   read(path: string, maxBytes?: number): string | null;
@@ -93,6 +99,33 @@ function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: n
   }
 }
 
+/** Write UTF-8 text to `path` without following symlinks (refuses symlinks and directories). */
+function writeSafeText(fs: typeof import("node:fs"), path: string, text: string): void {
+  try {
+    const st = fs.lstatSync(path);
+    if (st.isSymbolicLink() || !st.isFile()) throw new Error("Target path is a symlink or not a regular file.");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
+  }
+  const nofollow = fs.constants.O_NOFOLLOW ?? 0;
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | nofollow;
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(path, flags, 0o644);
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) throw new Error("Target path is not a regular file.");
+    fs.writeFileSync(fd, text, "utf8");
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Already closed.
+      }
+    }
+  }
+}
+
 /** Node's: the app's. */
 export function nodeAddonFs(fs: typeof import("node:fs")): AddonFs {
   return {
@@ -106,13 +139,20 @@ export function nodeAddonFs(fs: typeof import("node:fs")): AddonFs {
         return false;
       }
     },
+    isSymlink: (path) => {
+      try {
+        return fs.lstatSync(path).isSymbolicLink();
+      } catch {
+        return false;
+      }
+    },
     size: (path) => {
       const stat = fs.lstatSync(path);
       return stat.isFile() ? stat.size : Number.POSITIVE_INFINITY;
     },
     read: (path, maxBytes = ADDON_BYTES_MOST) => readBoundedText(fs, path, maxBytes),
     mkdir: (path) => void fs.mkdirSync(path, { recursive: true }),
-    write: (path, text) => void fs.writeFileSync(path, text, "utf8"),
+    write: (path, text) => writeSafeText(fs, path, text),
   };
 }
 
@@ -125,6 +165,38 @@ export function nodeStrip(): Strip | null {
   const strip = m?.stripTypeScriptTypes;
   return strip ? (code) => strip(code, { mode: "strip" }) : null;
 }
+
+/** Compact ambient type reference written alongside new Custom Game packages for IDE autocomplete. */
+const STARTER_SCRIM_DTS = [
+  `// Scrim Script API starter type definitions (never shipped to clients).`,
+  `declare module "scrim" {`,
+  `  export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };`,
+  `  export type Off = () => void;`,
+  `  export type Visibility = "public" | "team" | "owner" | "presence" | "server";`,
+  `  export interface Stamp { readonly tick: number; readonly seq: number; }`,
+  `  export const TICK_RATE: number;`,
+  `  export function tick(): number;`,
+  `  export function seconds(): number;`,
+  `  export function scriptId(): string;`,
+  `  export function on(event: string, handler: (payload: Record<string, unknown>, stamp: Stamp) => void): Off;`,
+  `  export function after(seconds: number, fn: () => void): Off;`,
+  `  export function every(seconds: number, fn: () => void): Off;`,
+  `  export const store: {`,
+  `    get(key: string): Json | undefined;`,
+  `    set(key: string, value: Json, visibility?: Visibility): void;`,
+  `    delete(key: string): void;`,
+  `  };`,
+  `  export function say(message: string): void;`,
+  `  export const dice: {`,
+  `    random(): number;`,
+  `    range(min: number, max: number): number;`,
+  `    int(min: number, max: number): number;`,
+  `    chance(p: number): boolean;`,
+  `    pick<T>(list: readonly T[]): T | undefined;`,
+  `  };`,
+  `}`,
+  ``,
+].join("\n");
 
 /** Scaffold a new Dota-style Custom Game package in `addonsDir/<id>/` with map, data, and starter script. */
 export function createAddonPackage(
@@ -209,6 +281,7 @@ export function createAddonPackage(
     fs.write(join(pkgDir, "maps", "main.scrimmap.json"), `${JSON.stringify(customMap, null, 2)}\n`);
     fs.write(join(pkgDir, "data", "attributes.json"), `${JSON.stringify(attributes, null, 2)}\n`);
     fs.write(join(pkgDir, "scripts", "main.ts"), starterScript);
+    fs.write(join(pkgDir, "scrim.d.ts"), STARTER_SCRIM_DTS);
     return { ok: true, id: clean.id, dir: pkgDir };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Could not scaffold package files." };
@@ -445,6 +518,157 @@ export class AddonFolder {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Resolve an existing package's directory on disk for `revealProject` (zero traversal, non-symlink dir with `scrim.json`).
+   * Returns null if `name` is invalid, a symlink, or not a package folder.
+   */
+  projectDir(name: string): string | null {
+    if (!isAddonPackageName(name)) return null;
+    const pkgDir = this.join(this.dir, name);
+    if (this.fs.isSymlink?.(pkgDir)) return null;
+    if (this.fs.isDir ? !this.fs.isDir(pkgDir) : !this.fs.exists(pkgDir)) return null;
+    const manifestPath = this.join(pkgDir, ADDON_MANIFEST);
+    if (this.fs.isSymlink?.(manifestPath) || !this.fs.exists(manifestPath)) return null;
+    return pkgDir;
+  }
+
+  /**
+   * Read a Custom Game package's editable project files (`scrim.json`, `maps/*.scrimmap.json`,
+   * `data/attributes.json`, `data/teams.json`, and script list) for Scrim Tools, refusing traversal and symlinks.
+   */
+  readProject(name: string): ToolsPackageFiles | null {
+    const pkgDir = this.projectDir(name);
+    if (!pkgDir) return null;
+    const manifestPath = this.join(pkgDir, ADDON_MANIFEST);
+    let manifestJson: string | null;
+    try {
+      manifestJson = this.fs.read(manifestPath, ADDON_MANIFEST_BYTES_MOST);
+    } catch {
+      return null;
+    }
+    if (manifestJson === null) return null;
+    const parsed = parseAddonManifest(name, manifestJson);
+    if (!parsed.ok) return null;
+
+    let mapPath: string | undefined;
+    let mapJson: string | undefined;
+    if (isPackageMapPath(parsed.packageManifest.map)) {
+      mapPath = parsed.packageManifest.map!;
+      const full = this.resolveSafeSubpath(pkgDir, mapPath);
+      if (full && !this.fs.isSymlink?.(full)) {
+        try {
+          const text = this.fs.read(full, MAP_BYTES_MOST);
+          if (text !== null) mapJson = text;
+        } catch {
+          // Map file missing or unreadable; keep mapPath so Tools can show or recreate it.
+        }
+      }
+    }
+
+    const readOptionalJson = (rel: string): string | undefined => {
+      const full = this.resolveSafeSubpath(pkgDir, rel);
+      if (!full || this.fs.isSymlink?.(full)) return undefined;
+      try {
+        const text = this.fs.read(full, PACKAGE_DATA_BYTES_MOST);
+        return text ?? undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    const attributesJson = readOptionalJson(parsed.packageManifest.data?.attributes ?? "data/attributes.json");
+    const teamsJson = readOptionalJson(parsed.packageManifest.data?.teams ?? "data/teams.json");
+
+    const scriptSet = new Set<string>(parsed.packageManifest.scripts);
+    const scriptsDir = this.join(pkgDir, "scripts");
+    if (!this.fs.isSymlink?.(scriptsDir) && (this.fs.isDir ? this.fs.isDir(scriptsDir) : this.fs.exists(scriptsDir))) {
+      try {
+        for (const file of this.fs.files(scriptsDir)) {
+          if (isAddonFileName(file)) scriptSet.add(`scripts/${file}`);
+        }
+      } catch {
+        // Ignore unreadable scripts directory.
+      }
+    }
+
+    return {
+      id: parsed.packageManifest.id,
+      dir: pkgDir,
+      manifestJson,
+      ...(mapPath ? { mapPath } : {}),
+      ...(mapJson !== undefined ? { mapJson } : {}),
+      ...(attributesJson !== undefined ? { attributesJson } : {}),
+      ...(teamsJson !== undefined ? { teamsJson } : {}),
+      scripts: [...scriptSet].sort(),
+    };
+  }
+
+  /**
+   * Safely write an allowlisted project file inside `addons/<name>/` (`scrim.json`, `maps/*.scrimmap.json`,
+   * `data/attributes.json`, `data/teams.json`, `scripts/*.ts|js`). Rejects traversal, absolute paths, symlinks,
+   * payloads over 4 MB, and invalid JSON schemas before touching disk.
+   */
+  writeProjectFile(name: string, relPath: string, content: string): WriteProjectFileResult {
+    if (!this.fs.write) return { ok: false, error: "File writing is unavailable." };
+    if (!isAddonPackageName(name)) return { ok: false, error: "Invalid project name." };
+    const cleanRel = cleanToolsProjectPath(relPath);
+    if (!cleanRel) return { ok: false, error: "Path is not an allowlisted project file." };
+    if (typeof content !== "string") return { ok: false, error: "File content must be a string." };
+    const byteLen = Buffer.byteLength(content, "utf8");
+    if (byteLen > TOOLS_FILE_BYTES_MOST) return { ok: false, error: "File content exceeds the 4 MB limit." };
+
+    const pkgDir = this.projectDir(name);
+    if (!pkgDir) return { ok: false, error: `Project "${name}" was not found.` };
+
+    // Validate structured JSON files before writing anything to disk.
+    try {
+      if (cleanRel === ADDON_MANIFEST) {
+        if (byteLen > ADDON_MANIFEST_BYTES_MOST) return { ok: false, error: "scrim.json exceeds size limit." };
+        const parsed = parseAddonManifest(name, content);
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+      } else if (cleanRel.startsWith("maps/")) {
+        if (byteLen > MAP_BYTES_MOST) return { ok: false, error: "Map file exceeds size limit." };
+        parseJsonMap(content);
+      } else if (cleanRel === "data/attributes.json") {
+        if (byteLen > PACKAGE_DATA_BYTES_MOST) return { ok: false, error: "attributes.json exceeds size limit." };
+        parseAttributesData(content);
+      } else if (cleanRel === "data/teams.json") {
+        if (byteLen > PACKAGE_DATA_BYTES_MOST) return { ok: false, error: "teams.json exceeds size limit." };
+        parseTeamsData(content);
+      }
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Invalid file content." };
+    }
+
+    // Verify every intermediate directory is real (no symlinks), creating missing allowed subdirs safely.
+    const segments = cleanRel.split("/");
+    let cur = pkgDir;
+    for (let i = 0; i < segments.length - 1; i++) {
+      cur = this.join(cur, segments[i]!);
+      if (this.fs.isSymlink?.(cur)) return { ok: false, error: "Symlinks are not allowed in project paths." };
+      if (!this.fs.exists(cur)) {
+        if (!this.fs.mkdir) return { ok: false, error: "Cannot create project subdirectory." };
+        try {
+          this.fs.mkdir(cur);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : "Could not create project subdirectory." };
+        }
+      }
+      if (this.fs.isDir && !this.fs.isDir(cur)) return { ok: false, error: "Target parent path is not a directory." };
+    }
+
+    const target = this.join(cur, segments[segments.length - 1]!);
+    if (this.fs.isSymlink?.(target)) return { ok: false, error: "Refusing to write through a symlink." };
+    if (this.fs.isDir?.(target)) return { ok: false, error: "Target path is a directory." };
+
+    try {
+      this.fs.write(target, content);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Could not write project file." };
     }
   }
 }

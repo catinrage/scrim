@@ -4,7 +4,7 @@
  * its own bounds (screen-fill.ts), never by Windows' fullscreen: that leaves ghosts in Alt+Tab on Vulkan.
  */
 import { BaseWindow, screen, WebContentsView } from "electron";
-import { ORIGIN_ARG } from "./channels";
+import { ORIGIN_ARG, TOOLS_ARG } from "./channels";
 import { originOf } from "./bridge";
 import { ScreenFill } from "./screen-fill";
 import { titleBar } from "./title-bar";
@@ -48,7 +48,7 @@ export function frame(o: GameWindowOptions, state: WindowState): { readonly wind
       webviewTag: false,
       // The bridge (preload.ts), given to the game's own page alone: the preload is told that page's origin.
       preload: o.preload,
-      additionalArguments: [`${ORIGIN_ARG}${originOf(o.url)}`],
+      additionalArguments: [`${ORIGIN_ARG}${originOf(o.url)}`, ...(o.toolsMode ? [TOOLS_ARG] : [])],
       spellcheck: false,
       backgroundThrottling: o.testRun === false,
     },

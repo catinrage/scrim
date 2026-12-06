@@ -41,7 +41,16 @@ export const CHANNEL = {
   lanStart: "scrim:lan-start",
   lanStop: "scrim:lan-stop",
   lanServers: "scrim:lan-servers",
+  /** Scrim Tools studio project I/O and local test-game spawner (active only in `--tools` mode). */
+  toolsReadProject: "scrim:tools-read-project",
+  toolsWriteFile: "scrim:tools-write-file",
+  toolsRevealProject: "scrim:tools-reveal-project",
+  toolsLaunchTest: "scrim:tools-launch-test",
+  toolsStopTest: "scrim:tools-stop-test",
+  toolsTestStatus: "scrim:tools-test-status",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */
 export const ORIGIN_ARG = "--scrim-origin=";
+/** How the app tells the preload this window is running in Scrim Tools mode (`--tools`), so only Tools gets `scrimDesktop.tools`. */
+export const TOOLS_ARG = "--scrim-tools";

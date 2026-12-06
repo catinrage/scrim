@@ -414,6 +414,158 @@ export interface LanBridge {
   onServers(listener: (servers: readonly LanServerInfo[]) => void): () => void;
 }
 
+/** Maximum file payload size accepted by `ToolsBridge.writeProjectFile` (4 MB). */
+export const TOOLS_FILE_BYTES_MOST = ADDON_BYTES_MOST;
+
+const TOOLS_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
+const TOOLS_MAP_FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.scrimmap\.json$/i;
+const TOOLS_SCRIPT_FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?ts|m?js)$/i;
+const TOOLS_BOTS_RE = /^\d{1,2}(?:v\d{1,2}){0,7}$/;
+
+/** Project files snapshot read for a Custom Game package in Scrim Tools (`--tools`). */
+export interface ToolsPackageFiles {
+  readonly id: string;
+  readonly dir: string;
+  readonly manifestJson: string;
+  readonly mapPath?: string;
+  readonly mapJson?: string;
+  readonly attributesJson?: string;
+  readonly teamsJson?: string;
+  readonly scripts: readonly string[];
+}
+
+/** Request to boot a local test server + separate Scrim client window for a Custom Game package. */
+export interface LaunchTestRequest {
+  readonly addon: string;
+  readonly mode?: string;
+  readonly bots?: string;
+}
+
+export type LaunchTestResult =
+  | { readonly ok: true; readonly port: number; readonly pid: number }
+  | { readonly ok: false; readonly error: string };
+
+/** Live status of the local test game launched from Scrim Tools. */
+export interface TestGameStatus {
+  readonly running: boolean;
+  readonly addon?: string;
+  readonly port?: number;
+  readonly message?: string;
+}
+
+/** Result of writing an allowlisted project file via `ToolsBridge.writeProjectFile`. */
+export interface WriteProjectFileResult {
+  readonly ok: boolean;
+  readonly error?: string;
+}
+
+/**
+ * Scrim Tools desktop bridge (only exposed when running in `--tools` mode):
+ * safe project file I/O inside `%APPDATA%\Scrim\addons\<name>\` and spawning a local test server + `Scrim.exe` window.
+ */
+export interface ToolsBridge {
+  readProject(name: string): Promise<ToolsPackageFiles | null>;
+  writeProjectFile(name: string, relPath: string, content: string): Promise<WriteProjectFileResult>;
+  revealProject(name: string): Promise<boolean>;
+  launchTestGame(req: LaunchTestRequest): Promise<LaunchTestResult>;
+  stopTestGame(): Promise<void>;
+  onTestStatus(listener: (status: TestGameStatus) => void): () => void;
+}
+
+/**
+ * Validate and normalize a relative project file path for `ToolsBridge.writeProjectFile`.
+ * Strictly allowlists ONLY: `scrim.json`, `maps/*.scrimmap.json`, `data/attributes.json`, `data/teams.json`,
+ * and `scripts/*.ts|js` (up to depth 4 under `scripts/`). Rejects `..`, absolute paths, drive letters, backslashes,
+ * null bytes, and control characters.
+ */
+export function cleanToolsProjectPath(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw === "" || raw !== raw.trim()) return null;
+  if (raw.includes("\0") || raw.includes("\\") || raw.includes("..") || raw.startsWith("/") || /^[A-Za-z]:/.test(raw)) return null;
+  for (const ch of raw) {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
+  if (raw === "scrim.json" || raw === "data/attributes.json" || raw === "data/teams.json") return raw;
+  const parts = raw.split("/");
+  if (parts.some((seg) => seg === "" || seg === "." || seg === ".." || seg.includes(".."))) return null;
+  if (parts.length === 2 && parts[0] === "maps" && TOOLS_MAP_FILE_RE.test(parts[1]!)) return raw;
+  if (parts.length >= 2 && parts.length <= 4 && parts[0] === "scripts") {
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (!TOOLS_SEGMENT_RE.test(parts[i]!)) return null;
+    }
+    if (TOOLS_SCRIPT_FILE_RE.test(parts[parts.length - 1]!)) return raw;
+  }
+  return null;
+}
+
+/** Validate and sanitize a `LaunchTestRequest` crossing the IPC bridge; null if invalid. */
+export function cleanLaunchTestRequest(raw: unknown): LaunchTestRequest | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<Record<keyof LaunchTestRequest, unknown>>;
+  if (!isAddonPackageName(r.addon)) return null;
+  let mode: string | undefined;
+  if (r.mode !== undefined && r.mode !== "") {
+    if (!idOf(r.mode)) return null;
+    mode = r.mode;
+  }
+  let bots: string | undefined;
+  if (r.bots !== undefined && r.bots !== "") {
+    if (typeof r.bots !== "string" || !TOOLS_BOTS_RE.test(r.bots)) return null;
+    const nums = r.bots.split("v").map(Number);
+    if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > HOST_LIMITS.seats)) return null;
+    if (nums.reduce((a, n) => a + n, 0) > HOST_LIMITS.players) return null;
+    bots = r.bots;
+  }
+  return {
+    addon: r.addon,
+    ...(mode !== undefined ? { mode } : {}),
+    ...(bots !== undefined ? { bots } : {}),
+  };
+}
+
+/** Validate and sanitize a `TestGameStatus` payload crossing from main to renderer; null if malformed. */
+export function cleanTestGameStatus(raw: unknown): TestGameStatus | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<Record<keyof TestGameStatus, unknown>>;
+  if (typeof r.running !== "boolean") return null;
+  let addon: string | undefined;
+  if (r.addon !== undefined) {
+    if (!isAddonPackageName(r.addon)) return null;
+    addon = r.addon;
+  }
+  let port: number | undefined;
+  if (r.port !== undefined) {
+    if (!whole(r.port, 1, 65535)) return null;
+    port = r.port;
+  }
+  let message: string | undefined;
+  if (r.message !== undefined) {
+    if (typeof r.message !== "string") return null;
+    let out = "";
+    for (const ch of r.message) out += ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch;
+    const cleaned = out.replace(/\s+/g, " ").trim().slice(0, 300).trim();
+    if (cleaned !== "") message = cleaned;
+  }
+  return {
+    running: r.running,
+    ...(addon !== undefined ? { addon } : {}),
+    ...(port !== undefined ? { port } : {}),
+    ...(message !== undefined ? { message } : {}),
+  };
+}
+
+/** Validate and sanitize a `LaunchTestResult` crossing the bridge; null if malformed. */
+export function cleanLaunchTestResult(raw: unknown): LaunchTestResult | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.ok === true) {
+    if (!whole(r.port, 1, 65535) || typeof r.pid !== "number" || !Number.isInteger(r.pid) || r.pid < 0) return null;
+    return { ok: true, port: r.port, pid: r.pid };
+  }
+  if (r.ok === false && typeof r.error === "string") return { ok: false, error: r.error.slice(0, 300) };
+  return null;
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -442,4 +594,7 @@ export interface DesktopBridge {
   readonly lan?: LanBridge;
   /** Subscribe to live LAN server updates (shorthand for `lan.onServers`). */
   onLanServers?(listener: (servers: readonly LanServerInfo[]) => void): () => void;
+  // appended (Scrim Tools desktop split — only exposed in `--tools` mode)
+  /** Custom Game Studio project I/O and local test-game spawner; absent in player `Scrim.exe` and browser builds. */
+  readonly tools?: ToolsBridge;
 }

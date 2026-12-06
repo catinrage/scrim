@@ -27,6 +27,8 @@
  *    sound, muted, and what its meter kept of the buses and the master chain is posted (desktop/sound-report.ts;
  *    desktop/sound-check.ts runs one and judges it); `old-rain`: with the rain's texture at its first length, the
  *    fault that once silenced the app;
+ *  - `--tools` — start Scrim Tools (the Custom Game Studio & Hammer Map Editor) in its own taskbar app,
+ *    appending `tools=1` to the page URL, using `window-state-tools.json`, and sharing `%APPDATA%\Scrim\addons\`;
  *  - `--host-bind=ADDRESS` — a game hosted from the app (desktop/host.ts) listens on that address alone instead of
  *    every interface: `127.0.0.1` for a check on one machine (nothing else reaches it, and Windows' firewall does
  *    not ask about it).
@@ -39,6 +41,12 @@ import { soundOptions, type SoundOptions } from "./sound-report";
 
 /** The app's name: its window, its exe and install folder (windows.ts), its shortcut, its profile folder. */
 export const APP_NAME = "Scrim";
+/** Scrim Tools studio app name, window title, Windows AUMID, and launcher filenames. */
+export const TOOLS_NAME = `${APP_NAME} Tools`;
+export const TOOLS_TITLE = `${TOOLS_NAME} · Hammer`;
+export const TOOLS_APP_ID = "scrim.tools";
+export const TOOLS_WIN_LAUNCHER = `${APP_NAME}-Tools.cmd`;
+export const TOOLS_LINUX_LAUNCHER = `${APP_NAME}-Tools`;
 /** What follows the name for the dev build: its window, its shortcut, its profile folder. */
 export const DEV_SUFFIX = " (dev)";
 /**
@@ -90,6 +98,8 @@ export interface DesktopOptions {
   readonly gpu: string | null;
   /** `--host-bind=ADDRESS`: the address a hosted game listens on, or null for every interface. */
   readonly hostBind: string | null;
+  /** `--tools`: start Scrim Tools (Custom Game Studio & Hammer) in its own taskbar app and window state. */
+  readonly tools: boolean;
   /** What was wrong with the options (the app says so and quits). */
   readonly errors: readonly string[];
 }
@@ -130,6 +140,7 @@ export function parseArgs(argv: readonly string[], options?: ParseArgsOptions): 
   let bootSound: SoundOptions | null = null;
   let gpu: string | null = null;
   let hostBind: string | null = null;
+  let tools = false;
   const errors: string[] = [];
   for (const arg of argv) {
     const eq = arg.indexOf("=");
@@ -179,16 +190,24 @@ export function parseArgs(argv: readonly string[], options?: ParseArgsOptions): 
     } else if (name === "--boot-sound") {
       bootSound = soundOptions(value);
       if (bootSound === null) errors.push(`--boot-sound: "${value ?? ""}" is not old-rain (or nothing)`);
+    } else if (name === "--tools") {
+      if (value === null || value === "" || value === "1" || value === "true") tools = true;
+      else if (value === "0" || value === "false") tools = false;
+      else errors.push(`--tools: "${value}" is not true or false (or nothing)`);
     }
   }
-  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, bootNet, bootSound, gpu, hostBind, errors };
+  return { dev, query, profile, bootReport, bootTimeoutS, bootOffscreen, bootTrace, bootNet, bootSound, gpu, hostBind, tools, errors };
 }
 
 /** The page the window opens: the dev server or the bundled build, with the game's URL options. */
-export function startUrl(opts: Pick<DesktopOptions, "dev" | "query">): string {
-  const base = opts.dev ?? `${APP_ORIGIN}/`;
-  if (!opts.query) return base;
-  return `${base}${base.includes("?") ? "&" : "?"}${opts.query}`;
+export function startUrl(opts: Pick<DesktopOptions, "dev" | "query"> & { readonly tools?: boolean }): string {
+  let url = opts.dev ?? `${APP_ORIGIN}/`;
+  const append = (part: string): void => {
+    url = `${url}${url.includes("?") ? "&" : "?"}${part}`;
+  };
+  if (opts.query) append(opts.query);
+  if (opts.tools && !/[?&]tools(?:=|&|$)/.test(url)) append("tools=1");
+  return url;
 }
 
 /** Where the app keeps its data, and where the same data was kept before the app was renamed. */

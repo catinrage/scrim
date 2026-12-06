@@ -1,8 +1,9 @@
 /**
  * Install the packaged desktop app on Windows, from WSL (`bun run desktop:install`, after `bun run desktop:build`):
  * release/Scrim-win32-x64/ becomes %USERPROFILE%\Scrim\ (that folder, and only it, is replaced — and only when it is
- * an install of the app, or empty), and two shortcuts go on the Windows desktop — "Scrim" (the bundled build) and
- * "Scrim (dev)" (`--dev`: the dev server, `PORT=4433 bun run dev` in WSL).
+ * an install of the app, or empty), and three shortcuts go on the Windows desktop — "Scrim" (the bundled game),
+ * "Scrim Tools" (`--tools`: Custom Game Studio & Hammer), and "Scrim (dev)" (`--dev`: the dev server,
+ * `PORT=4433 bun run dev` in WSL).
  *
  * Then the app under its old name (legacy.ts) is cleared away: its install folder, if it is one (the old exe is in
  * it), and its two shortcuts, if they start that exe. Its profile is not the installer's business: the app moves it
@@ -13,7 +14,7 @@
  */
 import { existsSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
-import { APP_NAME, DEV_SUFFIX, ICON_FILE } from "./args";
+import { APP_NAME, DEV_SUFFIX, ICON_FILE, TOOLS_NAME } from "./args";
 import { installable, refusal, removeInstall, removeShortcuts } from "./install-steps";
 import { LEGACY_APP_NAME, LEGACY_EXE_NAME, LEGACY_INSTALL_FOLDER } from "./legacy";
 import { appProcesses, bothPaths, EXE_NAME, installDir, PACKAGED_DIR, powershell, psString } from "./windows";
@@ -49,6 +50,7 @@ await cp(PACKAGED_DIR, dir.wsl, { recursive: true });
 
 const shortcuts = [
   { name: APP_NAME, args: "", description: `${APP_NAME} (the build packaged in the app)` },
+  { name: TOOLS_NAME, args: "--tools", description: `${TOOLS_NAME} — Custom Game Studio & Hammer Map Editor` },
   { name: `${APP_NAME}${DEV_SUFFIX}`, args: "--dev", description: `${APP_NAME} on the dev server (PORT=4433 bun run dev in WSL)` },
 ];
 const desktop = (

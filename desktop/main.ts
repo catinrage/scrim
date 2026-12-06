@@ -28,12 +28,12 @@ import { join } from "node:path";
 import { serverProgramFor } from "../server/program";
 import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { DEBUG_API } from "../src/core/debug-gate";
-import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, iconFileFor, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TRACE_FILE } from "./args";
+import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, iconFileFor, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TOOLS_APP_ID, TOOLS_TITLE, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
 import { GameHost } from "./host";
-import { startChild } from "./host-child";
+import { startChild, startGuiChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LaneRelay } from "./lane";
 import { LanDiscover } from "./lan-discover";
@@ -47,6 +47,7 @@ import { AddonFolder, nodeAddonFs } from "./addons";
 import * as nodeFs from "node:fs";
 import { ReplayFolder, REPLAYS_DIR } from "./replays";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
+import { ToolsLauncher } from "./tools-launch";
 import { BACKGROUND, bringOnScreen, createGameWindow, type GameWindow } from "./window";
 
 /** Which build this is: the number of the game's build it was packaged round (core/build-info.ts; desktop/stage.ts stamps it in). */
@@ -65,23 +66,28 @@ function readText(file: string): string | null {
 
 const opts = parseArgs(process.argv.slice(1), { debug: DEBUG_API });
 const dev = opts.dev !== null;
+const tools = opts.tools;
+if (tools && process.platform === "win32") app.setAppUserModelId(TOOLS_APP_ID);
 // The profile, brought from the folder it had under the app's old name the first time — before anything creates or
 // opens it: the log just below is the first to, Electron the next.
 const plan = profilePlan(opts, app.getPath("appData"), join);
 const moved = plan.legacy ? moveProfile(plan.legacy, plan.dir, NODE_FS) : null;
-const userData = moved?.dir ?? plan.dir;
+const profileDir = moved?.dir ?? plan.dir;
+// Scrim Tools keeps its own Chromium userData folder (`tools-profile`) so Scrim and Scrim Tools can run
+// side-by-side without colliding on single-instance or GPU-cache locks, while sharing `%APPDATA%\Scrim\addons\`.
+const userData = tools && !opts.profile ? join(profileDir, "tools-profile") : profileDir;
 // Whether the bundled build's settings are still to be looked for on its old origin (the dev server's origin never
 // changed): asked now, while the profile holds only what earlier runs left in it.
-const carry = dev ? "done" : carryState(userData, existsSync, join);
+const carry = dev || tools ? "done" : carryState(userData, existsSync, join);
 app.setPath("userData", userData);
 const log = fileLog(join(userData, "main.log"));
 const url = startUrl(opts);
-log(`start ${APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${urlForLog(url)}; profile ${userData}`);
+log(`start ${tools ? TOOLS_TITLE : APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${urlForLog(url)}; profile ${userData}`);
 if (moved?.note) log(moved.note);
 
 // The GPU backend (gpu-config.ts): Vulkan, unless the profile remembers that it did not work on this machine, or the
 // command line asks for another. A test run starts on what a fresh profile would.
-const fallbackFile = join(userData, GPU_FALLBACK_FILE);
+const fallbackFile = join(profileDir, GPU_FALLBACK_FILE);
 const gpu = gpuPlan({
   override: opts.gpu,
   commandLine: { has: (name) => app.commandLine.hasSwitch(name), value: (name) => app.commandLine.getSwitchValue(name) },
@@ -114,10 +120,11 @@ const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? 
  * resources/scrim-server on Linux: desktop/build.ts puts it there), started as a child with a fresh admin token for each run — made here, handed to
  * the page that hosts, and written nowhere.
  */
+const serverProgram = join(process.resourcesPath, serverProgramFor(process.platform));
 const gameHost = new GameHost({
-  program: join(process.resourcesPath, serverProgramFor(process.platform)),
+  program: serverProgram,
   exists: existsSync,
-  spawn: (program, args, env) => startChild(program, args, env, userData),
+  spawn: (program, args, env) => startChild(program, args, env, profileDir),
   token: () => randomBytes(24).toString("base64url"),
   later: (fn, ms) => {
     const timer = setTimeout(fn, ms);
@@ -126,8 +133,12 @@ const gameHost = new GameHost({
   log,
   ...(opts.hostBind ? { bind: opts.hostBind } : {}),
 });
+let activeToolsLauncher: ToolsLauncher | null = null;
 // (The app going is the game going: its server is asked to end — and ends by itself when the app's end of its input closes.)
-app.on("before-quit", () => void gameHost.stop());
+app.on("before-quit", () => {
+  void gameHost.stop();
+  void activeToolsLauncher?.stop();
+});
 
 /** Write down in the profile that the old origin's settings were looked for: it is done once (settings-carry.ts). */
 function recordCarried(what: string): void {
@@ -159,12 +170,12 @@ function start(): void {
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
   let carried: Promise<void> = Promise.resolve();
   const win = createGameWindow({
-    title: dev ? `${APP_NAME}${DEV_SUFFIX}` : APP_NAME,
+    title: tools ? TOOLS_TITLE : dev ? `${APP_NAME}${DEV_SUFFIX}` : APP_NAME,
     icon: existsSync(icon) ? icon : undefined,
     url,
     // (Beside this file in the packaged app: desktop/build.ts bundles both.)
     preload: join(app.getAppPath(), PRELOAD_FILE),
-    stateFile: join(userData, "window-state.json"),
+    stateFile: join(profileDir, tools ? "window-state-tools.json" : "window-state.json"),
     log,
     retry: dev,
     devTools: dev || DEBUG_API,
@@ -172,13 +183,40 @@ function start(): void {
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
     host: gameHost,
     // The player's replays: files in the profile, beside its settings (replays.ts).
-    replays: new ReplayFolder(join(userData, REPLAYS_DIR), NODE_REPLAY_FS, join),
-    // The scripts the player keeps: the profile's addons/ (addons.ts) — single player hosts them, a hosted game too.
-    addons: new AddonFolder(join(userData, "addons"), nodeAddonFs(nodeFs), join),
+    replays: new ReplayFolder(join(profileDir, REPLAYS_DIR), NODE_REPLAY_FS, join),
+    // The scripts & custom game packages: shared `%APPDATA%\Scrim\addons\` so Scrim Tools edits appear immediately in Scrim.
+    addons: new AddonFolder(join(profileDir, "addons"), nodeAddonFs(nodeFs), join),
     // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
     lane: (deliver) => new LaneRelay({ resolve: resolveHost, connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
     // On-demand UDP LAN server discovery (lan-discover.ts): binds only while the Join screen is open.
     lan: (deliver) => new LanDiscover({ deliver, log }),
+    // Scrim Tools studio mode (`--tools`): project I/O and local test-game spawner (server + live Scrim.exe window).
+    ...(tools
+      ? {
+          toolsMode: true,
+          toolsLauncher: (deliver) => {
+            const launcher = new ToolsLauncher({
+              serverProgram,
+              ...(dev ? { devServer: { program: "bun", args: ["run", join(process.cwd(), "server", "main.ts")] } } : {}),
+              clientProgram: process.execPath,
+              devUrl: opts.dev,
+              ...(!app.isPackaged ? { clientPrefixArgs: [app.getAppPath()] } : {}),
+              exists: existsSync,
+              spawnServer: (program, args, env) => startChild(program, args, env, profileDir),
+              spawnClient: (program, args, env) => startGuiChild(program, args, env, profileDir),
+              token: () => randomBytes(24).toString("base64url"),
+              later: (fn, ms) => {
+                const timer = setTimeout(fn, ms);
+                return () => clearTimeout(timer);
+              },
+              onStatus: deliver,
+              log,
+            });
+            activeToolsLauncher = launcher;
+            return launcher;
+          },
+        }
+      : {}),
   });
   watchGpu({ plan: gpu, fallbackFile, build: BUILD, testRun: opts.bootReport !== null, startedAt: launchedAt(), log });
   app.on("second-instance", () => {
@@ -215,8 +253,8 @@ function fail(what: string): void {
 
 if (opts.errors.length > 0) {
   const options = DEBUG_API
-    ? "--dev[=URL|PORT], --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS, --boot-report=URL"
-    : "--query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS";
+    ? "--dev[=URL|PORT], --tools, --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS, --boot-report=URL"
+    : "--tools, --query=…, --profile=DIR, --gpu=vulkan|default, --host-bind=ADDRESS";
   void app.whenReady().then(() => fail(`${opts.errors.join("\n")}\n\nOptions: ${options}`));
 } else if (!app.requestSingleInstanceLock()) {
   // This profile's app is already open (the shortcut clicked twice): that window comes to the front instead.

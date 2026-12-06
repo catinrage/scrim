@@ -17,7 +17,31 @@
  * No Electron in here: the IPC, an event's sender and the window are what this needs of them (`BridgeIpc`,
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
-import { cleanCreateAddonPackage, cleanHostSetup, isAddonName, isLaneDatagram, isWindowMode, type AddonPackagePayload, type AddonScriptEntry, type CreateAddonPackageRequest, type CreateAddonPackageResult, type HostAnswer, type HostSetup, type LanServerInfo, type ReplayFileInfo, type ReplayPicked, type WindowMode } from "../src/client/desktop-api";
+import {
+  cleanCreateAddonPackage,
+  cleanHostSetup,
+  cleanLaunchTestRequest,
+  cleanToolsProjectPath,
+  isAddonName,
+  isAddonPackageName,
+  isLaneDatagram,
+  isWindowMode,
+  TOOLS_FILE_BYTES_MOST,
+  type AddonPackagePayload,
+  type AddonScriptEntry,
+  type CreateAddonPackageRequest,
+  type CreateAddonPackageResult,
+  type HostAnswer,
+  type HostSetup,
+  type LanServerInfo,
+  type LaunchTestRequest,
+  type LaunchTestResult,
+  type ReplayFileInfo,
+  type ReplayPicked,
+  type ToolsPackageFiles,
+  type WindowMode,
+  type WriteProjectFileResult,
+} from "../src/client/desktop-api";
 import type { AddonMeta } from "../src/client/addon-meta";
 import type { AddonFolder } from "./addons";
 import { isTapeName, TAPE_FILE_MOST } from "../src/replay/header";
@@ -94,6 +118,18 @@ export interface BridgeOptions {
   // appended (UDP LAN server discovery — desktop/lan-discover.ts)
   /** Local-network UDP server discovery listener. Absent: this app discovers none. */
   readonly lan?: LanKeeper;
+  // appended (Scrim Tools desktop split — active only in `--tools` mode)
+  /** Custom Game Studio project I/O and local test-game spawner. Absent in player `Scrim.exe`. */
+  readonly tools?: ToolsKeeper;
+}
+
+/** Scrim Tools project I/O & local test-game spawner, as the bridge asks it (only wired in `--tools` mode). */
+export interface ToolsKeeper {
+  readProject(name: string): ToolsPackageFiles | null | Promise<ToolsPackageFiles | null>;
+  writeProjectFile(name: string, relPath: string, content: string): WriteProjectFileResult | Promise<WriteProjectFileResult>;
+  revealProject(name: string): boolean | Promise<boolean>;
+  launchTestGame(req: LaunchTestRequest): Promise<LaunchTestResult>;
+  stopTestGame(): Promise<void> | void;
 }
 
 /** On-demand UDP LAN server discovery, as the bridge asks it (desktop/lan-discover.ts). */
@@ -129,6 +165,8 @@ export const HOST_GAP_MS = 1000;
 export const PICK_GAP_MS = 1000;
 /** The datagram socket is asked for at most this often (ms): each asking asks the server for its port. */
 export const LANE_GAP_MS = 500;
+/** Minimum gap between local test-game launches from Scrim Tools (ms). */
+export const TOOLS_LAUNCH_GAP_MS = 500;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
@@ -341,9 +379,101 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   ipc.on(CHANNEL.lanStop, (sender) => {
     if (lan && ours(sender)) lan.stop();
   });
+  // Scrim Tools project I/O & local test-game spawner (only wired in `--tools` mode; refused in player Scrim.exe).
+  const tools = o.tools;
+  let launchedTestAt = Number.NEGATIVE_INFINITY;
+  ipc.handle(CHANNEL.toolsReadProject, async (sender, name): Promise<ToolsPackageFiles | null> => {
+    if (!trusted(sender, CHANNEL.toolsReadProject) || !tools || !isAddonPackageName(name)) return null;
+    try {
+      return await tools.readProject(name);
+    } catch (err) {
+      log("tools readProject", `bridge: tools: readProject failed (${err instanceof Error ? err.name : typeof err})`);
+      return null;
+    }
+  });
+  ipc.handle(CHANNEL.toolsWriteFile, async (sender, name, relPath, content): Promise<WriteProjectFileResult> => {
+    if (!trusted(sender, CHANNEL.toolsWriteFile) || !tools) return { ok: false, error: "Scrim Tools file writing is unavailable." };
+    const cleanRel = cleanToolsProjectPath(relPath);
+    if (!isAddonPackageName(name) || !cleanRel || typeof content !== "string" || content.length > TOOLS_FILE_BYTES_MOST) {
+      return { ok: false, error: "Invalid project file request." };
+    }
+    try {
+      return await tools.writeProjectFile(name, cleanRel, content);
+    } catch (err) {
+      log("tools writeProjectFile", `bridge: tools: writeProjectFile failed (${err instanceof Error ? err.name : typeof err})`);
+      return { ok: false, error: "Could not write project file." };
+    }
+  });
+  ipc.handle(CHANNEL.toolsRevealProject, async (sender, name): Promise<boolean> => {
+    if (!trusted(sender, CHANNEL.toolsRevealProject) || !tools || !isAddonPackageName(name)) return false;
+    try {
+      return (await tools.revealProject(name)) === true;
+    } catch (err) {
+      log("tools revealProject", `bridge: tools: revealProject failed (${err instanceof Error ? err.name : typeof err})`);
+      return false;
+    }
+  });
+  ipc.handle(CHANNEL.toolsLaunchTest, async (sender, raw): Promise<LaunchTestResult> => {
+    if (!trusted(sender, CHANNEL.toolsLaunchTest) || !tools) return { ok: false, error: "Test game launching is only available in Scrim Tools." };
+    const clean = cleanLaunchTestRequest(raw);
+    if (!clean) {
+      log("bad toolsLaunch", `bridge: the page asked to launch a test game with invalid options (a ${raw === null ? "null" : typeof raw})`);
+      return { ok: false, error: "Invalid test launch options." };
+    }
+    const at = now();
+    if (at - launchedTestAt < TOOLS_LAUNCH_GAP_MS) return { ok: false, error: "A test game was launched a moment ago: wait a second." };
+    launchedTestAt = at;
+    log("tools launch", `bridge: tools launching test game for ${clean.addon}`);
+    try {
+      return await tools.launchTestGame(clean);
+    } catch (err) {
+      log("tools launch err", `bridge: tools: launchTestGame failed (${err instanceof Error ? err.name : typeof err})`);
+      return { ok: false, error: "Could not launch test game." };
+    }
+  });
+  ipc.handle(CHANNEL.toolsStopTest, async (sender): Promise<void> => {
+    if (!trusted(sender, CHANNEL.toolsStopTest) || !tools) return;
+    try {
+      await tools.stopTestGame();
+    } catch (err) {
+      log("tools stop err", `bridge: tools: stopTestGame failed (${err instanceof Error ? err.name : typeof err})`);
+    }
+  });
   return () => {
     lane?.close();
     lan?.stop();
-    for (const channel of [CHANNEL.hello, CHANNEL.quit, CHANNEL.mode, CHANNEL.setMode, CHANNEL.host, CHANNEL.stopHost, CHANNEL.replays, CHANNEL.replayRead, CHANNEL.replaySave, CHANNEL.replayRemove, CHANNEL.replayReveal, CHANNEL.replayPick, CHANNEL.laneOpen, CHANNEL.laneSend, CHANNEL.laneClose, CHANNEL.addons, CHANNEL.addonRead, CHANNEL.addonReadScripts, CHANNEL.addonMeta, CHANNEL.addonPackageData, CHANNEL.addonCreatePackage, CHANNEL.addonWriteMap, CHANNEL.addonReveal, CHANNEL.lanStart, CHANNEL.lanStop]) ipc.remove(channel);
+    void tools?.stopTestGame();
+    for (const channel of [
+      CHANNEL.hello,
+      CHANNEL.quit,
+      CHANNEL.mode,
+      CHANNEL.setMode,
+      CHANNEL.host,
+      CHANNEL.stopHost,
+      CHANNEL.replays,
+      CHANNEL.replayRead,
+      CHANNEL.replaySave,
+      CHANNEL.replayRemove,
+      CHANNEL.replayReveal,
+      CHANNEL.replayPick,
+      CHANNEL.laneOpen,
+      CHANNEL.laneSend,
+      CHANNEL.laneClose,
+      CHANNEL.addons,
+      CHANNEL.addonRead,
+      CHANNEL.addonReadScripts,
+      CHANNEL.addonMeta,
+      CHANNEL.addonPackageData,
+      CHANNEL.addonCreatePackage,
+      CHANNEL.addonWriteMap,
+      CHANNEL.addonReveal,
+      CHANNEL.lanStart,
+      CHANNEL.lanStop,
+      CHANNEL.toolsReadProject,
+      CHANNEL.toolsWriteFile,
+      CHANNEL.toolsRevealProject,
+      CHANNEL.toolsLaunchTest,
+      CHANNEL.toolsStopTest,
+    ]) ipc.remove(channel);
   };
 }

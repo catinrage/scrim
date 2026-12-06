@@ -34,6 +34,7 @@ export const APP_FILES: readonly RegExp[] = [/^main\.js$/, /^preload\.js$/, /^pa
 /** The packaged folder (release/Scrim-win32-x64): Electron for Windows as it is downloaded, the app in its resources. */
 export const PACKAGE_FILES: readonly RegExp[] = [
   /^Scrim\.exe$/,
+  /^Scrim-Tools\.cmd$/,
   // Electron's and Chromium's licences (THIRD-PARTY-NOTICES.md says where they are), and Electron's version.
   /^LICENSE$/,
   /^LICENSES\.chromium\.html$/,
@@ -55,16 +56,17 @@ export const PACKAGE_FILES: readonly RegExp[] = [
   /^resources\/scrim-server\.exe$/,
 ];
 
-/** What the packaged folder cannot go without: the app, the server it hosts with, and the licences of what it is built on. */
-export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
+/** What the packaged folder cannot go without: the app, its Tools launcher, the server it hosts with, and the licences of what it is built on. */
+export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "Scrim-Tools.cmd", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
 
 /**
- * What the Linux app may hold (desktop/build.ts `--linux`): the same parts, as Linux has them — the launcher script
- * (Scrim) and the Electron binary it starts (scrim-app), Electron's shared libraries and helpers, the window's PNG icon,
+ * What the Linux app may hold (desktop/build.ts `--linux`): the same parts, as Linux has them — the launcher scripts
+ * (Scrim, Scrim-Tools) and the Electron binary they start (scrim-app), Electron's shared libraries and helpers, the window's PNG icon,
  * the Linux server program.
  */
 export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
   /^Scrim$/,
+  /^Scrim-Tools$/,
   /^scrim-app$/,
   /^LICENSE$/,
   /^LICENSES\.chromium\.html$/,
@@ -86,7 +88,7 @@ export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
 ];
 
 /** What the Linux app cannot go without. */
-export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
+export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
 
 /** Options selecting the shipped-file allowlist and required list for a desktop package. */
 export interface PackageListOptions {
