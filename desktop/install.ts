@@ -53,28 +53,30 @@ const shortcuts = [
   { name: TOOLS_NAME, args: "--tools", description: `${TOOLS_NAME} — Custom Game Studio & Hammer Map Editor` },
   { name: `${APP_NAME}${DEV_SUFFIX}`, args: "--dev", description: `${APP_NAME} on the dev server (PORT=4433 bun run dev in WSL)` },
 ];
+const toolsShortcut = shortcuts[1]!;
+const makeShortcut = (folderExpr: string, s: (typeof shortcuts)[number]): string =>
+  [
+    `$lnk = $shell.CreateShortcut((Join-Path ${folderExpr} ${psString(`${s.name}.lnk`)}))`,
+    `$lnk.TargetPath = ${psString(exe)}`,
+    `$lnk.Arguments = ${psString(s.args)}`,
+    `$lnk.WorkingDirectory = ${psString(dir.win)}`,
+    `$lnk.IconLocation = ${psString(`${dir.win}\\resources\\${ICON_FILE},0`)}`,
+    `$lnk.Description = ${psString(s.description)}`,
+    "$lnk.Save()",
+  ].join("\n");
 const desktop = (
   await powershell(
     [
       "$desktop = [Environment]::GetFolderPath('Desktop')",
       "$shell = New-Object -ComObject WScript.Shell",
-      ...shortcuts.map((s) =>
-        [
-          `$lnk = $shell.CreateShortcut((Join-Path $desktop ${psString(`${s.name}.lnk`)}))`,
-          `$lnk.TargetPath = ${psString(exe)}`,
-          `$lnk.Arguments = ${psString(s.args)}`,
-          `$lnk.WorkingDirectory = ${psString(dir.win)}`,
-          `$lnk.IconLocation = ${psString(`${dir.win}\\resources\\${ICON_FILE},0`)}`,
-          `$lnk.Description = ${psString(s.description)}`,
-          "$lnk.Save()",
-        ].join("\n"),
-      ),
+      ...shortcuts.map((s) => makeShortcut("$desktop", s)),
+      makeShortcut(psString(dir.win), toolsShortcut),
       "Write-Output $desktop",
     ].join("\n"),
   )
 ).trim();
 const quoted = (names: readonly string[]): string => names.map((n) => `"${n}"`).join(", ");
-console.log(`\n  installed ${dir.win}\\${replaced ? ` (in place of the ${APP_NAME} that was there)` : ""}\n  shortcuts on ${desktop}: ${quoted(shortcuts.map((s) => s.name))}`);
+console.log(`\n  installed ${dir.win}\\${replaced ? ` (in place of the ${APP_NAME} that was there)` : ""}\n  shortcut in ${dir.win}\\: "${toolsShortcut.name}"\n  shortcuts on ${desktop}: ${quoted(shortcuts.map((s) => s.name))}`);
 
 // The app under its old name, now that the new one is in place: its shortcuts, then its folder.
 const desktopWsl = (await bothPaths(desktop)).wsl;
