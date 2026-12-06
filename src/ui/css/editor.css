@@ -17,9 +17,15 @@ body.editor-on .shell {
 .editor {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100vw;
+  max-height: 100vh;
   z-index: 65;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
   background: transparent;
   color: var(--k-bone);
   user-select: none;
@@ -32,8 +38,11 @@ body.editor-on .shell {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.45em;
-  padding: 0.34em 0.65em;
+  gap: 0.35em;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.32em 0.6em;
   background: rgba(10, 11, 14, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: var(--k-hair) solid var(--k-rule);
@@ -58,7 +67,7 @@ body.editor-on .shell {
 }
 
 .ed-name-input {
-  width: 9.5em;
+  width: 8.2em;
 }
 
 .ed-size-tag {
@@ -97,7 +106,7 @@ body.editor-on .shell {
 }
 
 .ed-slider {
-  width: 6.2em;
+  width: 5.2em;
   height: 0.35em;
   accent-color: var(--k-gold);
   cursor: pointer;
@@ -324,6 +333,8 @@ body.editor-on .shell {
   display: flex;
   min-height: 0;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .ed-rail {
@@ -570,7 +581,10 @@ body.editor-on .shell {
 .ed-foot {
   display: flex;
   align-items: center;
-  gap: 1em;
+  gap: 0.85em;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 0.28em 0.75em;
   background: rgba(10, 11, 14, 0.92);
   backdrop-filter: blur(8px);
@@ -579,12 +593,19 @@ body.editor-on .shell {
 }
 
 .ed-stat {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 0.64em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ed-hints {
+  flex: 1 1 8em;
+  min-width: 0;
   margin-left: auto;
+  text-align: right;
   font-size: 0.6em;
   letter-spacing: 0.1em;
   overflow: hidden;
