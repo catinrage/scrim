@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>PRISM Surface HUD</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 3D World-Space Projected Overlay (floating enemy/ally tags, Dust Yard beacons, animated damage numbers) -->
+  <div id="world-layer" aria-hidden="true"></div>
+
+  <!-- Top Tactical Bar -->
+  <header class="top-bar">
+    <div class="brand-chip" data-interactive>
+      <img id="brand-icon" class="brand-icon" alt="" />
+      <div>
+        <div class="brand-title">PRISM // SURFACE</div>
+        <div class="brand-sub" id="arena-meta">DUST YARD · NEON TWILIGHT</div>
+      </div>
+    </div>
+
+    <div class="score-dock">
+      <div class="team-pill team-a">
+        <span class="team-label">PRISM</span>
+        <span class="team-score" id="score-a">0</span>
+      </div>
+      <div class="clock-pill">
+        <div class="clock-time" id="match-clock">00:00</div>
+        <div class="vision-badge" id="vision-badge">CYBERPUNK</div>
+      </div>
+      <div class="team-pill team-b">
+        <span class="team-score" id="score-b">0</span>
+        <span class="team-label">OBSIDIAN</span>
+      </div>
+    </div>
+
+    <div class="top-right" data-interactive>
+      <canvas id="sparkline" width="110" height="30" title="Live UI Frame Rhythm"></canvas>
+      <button id="btn-toggle-deck" class="deck-toggle active" type="button">
+        <span class="dot"></span> DIRECTOR DECK
+      </button>
+    </div>
+  </header>
+
+  <!-- Center Dynamic Callout Banner -->
+  <div id="callout-banner" class="callout-banner hidden">
+    <div class="callout-kicker" id="callout-kicker">ELIMINATION</div>
+    <div class="callout-main" id="callout-main">PRISM OVERDRIVE</div>
+  </div>
+
+  <!-- Bottom-Left Live Canvas2D Tactical Radar + Energy Spectrum -->
+  <section class="radar-card" data-interactive>
+    <div class="card-head">
+      <span>TACTICAL RADAR // 64×48</span>
+      <span class="mono-dim" id="radar-coords">00.0, 00.0</span>
+    </div>
+    <canvas id="radar-canvas" width="212" height="162"></canvas>
+    <div class="radar-foot">
+      <span class="legend"><i class="lg-c"></i>YOU</span>
+      <span class="legend"><i class="lg-p"></i>PYLONS</span>
+      <span class="legend"><i class="lg-e"></i>CONTACTS</span>
+      <span class="mono-dim" id="radar-bots">BOTS: FREE ROAM</span>
+    </div>
+  </section>
+
+  <!-- Bottom-Center Custom Sci-Fi Vitals + Quick-Cast Hotbar -->
+  <section class="bottom-dock">
+    <div class="quick-bar" data-interactive>
+      <button class="q-btn cyan" data-vfx="prism-nova" type="button"><kbd>V</kbd> NOVA</button>
+      <button class="q-btn gold" data-vfx="orbital-beam" type="button">ORBITAL</button>
+      <button class="q-btn violet" data-vfx="void-lightning" type="button">LIGHTNING</button>
+      <button class="q-btn mint" id="q-drop-light" type="button">+3D LIGHT</button>
+      <button class="q-btn magenta" id="q-cycle-vision" type="button"><kbd>H</kbd> SHADER</button>
+    </div>
+
+    <div class="vitals-strip">
+      <div class="vital-block">
+        <div class="vital-row">
+          <span class="vital-lbl">INTEGRITY</span>
+          <span class="vital-num" id="hp-val">150</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill hp-fill" id="hp-bar"></div></div>
+        <div class="bar-track thin"><div class="bar-fill ar-fill" id="ar-bar"></div></div>
+      </div>
+
+      <div class="weapon-block">
+        <div class="weapon-name" id="held-name">SOLAR PRISM CANNON</div>
+        <div class="weapon-sub">
+          <span id="ammo-val">40 / ∞</span>
+          <span class="combo-pill" id="combo-pill">COMBO ×0</span>
+        </div>
+      </div>
+
+      <div class="stat-block">
+        <div><span class="mono-dim">K/D</span> <strong id="kd-val">0 / 0</strong></div>
+        <div><span class="mono-dim">CASTS</span> <strong id="casts-val">0</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right-Side Collapsible PRISM DIRECTOR DECK -->
+  <aside id="director-deck" class="director-deck" data-interactive>
+    <div class="deck-header">
+      <div>
+        <div class="deck-title">PRISM DIRECTOR</div>
+        <div class="deck-sub">ALL 4 GRAPHICS TIERS · LIVE CONTROL</div>
+      </div>
+      <div class="deck-actions">
+        <button id="btn-focus-lock" class="mini-pill" type="button" title="Lock pointer/keys for slider tweaking">CURSOR: AUTO</button>
+        <button id="btn-close-deck" class="mini-pill" type="button">HIDE</button>
+      </div>
+    </div>
+
+    <nav class="deck-tabs">
+      <button class="tab-btn active" data-tab="vision" type="button">VISION</button>
+      <button class="tab-btn" data-tab="vfx" type="button">VFX &amp; ARENA</button>
+      <button class="tab-btn" data-tab="armory" type="button">3D ARMORY</button>
+      <button class="tab-btn" data-tab="telemetry" type="button">TELEMETRY</button>
+    </nav>
+
+    <div class="deck-body">
+      <!-- TAB 1: VISION & CUSTOM GLSL SHADERS -->
+      <div class="tab-pane active" data-pane="vision">
+        <div class="sec-label">TIER 1 &amp; TIER 4 PRESETS (PER-PLAYER)</div>
+        <div class="preset-grid" id="preset-grid">
+          <button class="preset-card active" data-preset="cyberpunk" type="button">
+            <strong>Cyberpunk</strong><span>Split-Tone + Bloom</span>
+          </button>
+          <button class="preset-card" data-preset="noir" type="button">
+            <strong>Sin City Noir</strong><span>Pure Grayscale</span>
+          </button>
+          <button class="preset-card shader-tag" data-preset="shader:cel-noir" type="button">
+            <strong>GLSL Cel-Noir</strong><span>Sobel Ink + Red Pop</span>
+          </button>
+          <button class="preset-card shader-tag" data-preset="shader:sonar-pulse" type="button">
+            <strong>GLSL Sonar</strong><span>Radial Edge Sweep</span>
+          </button>
+          <button class="preset-card shader-tag" data-preset="shader:vhs-crt" type="button">
+            <strong>GLSL VHS CRT</strong><span>Curved Glitch Tube</span>
+          </button>
+          <button class="preset-card" data-preset="ps1" type="button">
+            <strong>PS1 Retro</strong><span>Pixelate + Posterize</span>
+          </button>
+          <button class="preset-card" data-preset="acid" type="button">
+            <strong>Prism Acid</strong><span>Hue Shift + CA</span>
+          </button>
+          <button class="preset-card" data-preset="sepia" type="button">
+            <strong>1940s Reel</strong><span>Sepia + Film Grain</span>
+          </button>
+          <button class="preset-card" data-preset="normal" type="button">
+            <strong>Raw Default</strong><span>Reset All FX</span>
+          </button>
+        </div>
+
+        <div class="sec-label">ATMOSPHERE &amp; TIME OF DAY (MATCH-WIDE)</div>
+        <div class="pill-row">
+          <button class="chip-btn active" data-atmo="twilight" type="button">Twilight</button>
+          <button class="chip-btn" data-atmo="midnight" type="button">Midnight</button>
+          <button class="chip-btn" data-atmo="golden" type="button">Golden</button>
+          <button class="chip-btn" data-atmo="noon" type="button">Noon</button>
+        </div>
+
+        <div class="sec-label">LIVE POST-PROCESS, SHADER &amp; CAMERA MIXER</div>
+        <div class="slider-list" id="slider-list"></div>
+      </div>
+
+      <!-- TAB 2: TIER 2 VFX & ARENA DIRECTOR -->
+      <div class="tab-pane" data-pane="vfx">
+        <div class="sec-label">MULTI-LAYER CUSTOM VFX (data/vfx.json)</div>
+        <div class="action-grid">
+          <button class="act-card cyan" data-vfx="prism-nova" type="button">
+            <strong>Prism Nova</strong><span>84 particles · Shock · Light · Rune</span>
+          </button>
+          <button class="act-card gold" data-vfx="orbital-beam" type="button">
+            <strong>Orbital Beam</strong><span>Sky Beam · Shards · 11m Shock</span>
+          </button>
+          <button class="act-card violet" data-vfx="void-lightning" type="button">
+            <strong>Void Lightning</strong><span>Arc Beam · Sparks · UV Flash</span>
+          </button>
+          <button class="act-card mint" data-vfx="cyber-ring" type="button">
+            <strong>Cyber Ring</strong><span>Rings · Ground Decal · Glow</span>
+          </button>
+        </div>
+
+        <div class="sec-label">DUST YARD PERSISTENT LIGHTS, BEAMS &amp; RUNES</div>
+        <div class="pill-row">
+          <button class="chip-btn active" data-arena="neon-grid" type="button">Neon Grid</button>
+          <button class="chip-btn" data-arena="ritual-storm" type="button">Storm</button>
+          <button class="chip-btn" data-arena="blackout" type="button">Blackout</button>
+          <button class="chip-btn" data-arena="clear" type="button">Clear</button>
+        </div>
+
+        <div class="sec-label">WORLD SPAWNER AT YOUR POSITION</div>
+        <div class="swatch-row" id="swatch-row">
+          <button class="swatch active" data-color="#22e6ff" style="--sw:#22e6ff" type="button"></button>
+          <button class="swatch" data-color="#ff2e93" style="--sw:#ff2e93" type="button"></button>
+          <button class="swatch" data-color="#ffb72b" style="--sw:#ffb72b" type="button"></button>
+          <button class="swatch" data-color="#9b5cff" style="--sw:#9b5cff" type="button"></button>
+          <button class="swatch" data-color="#38f5b8" style="--sw:#38f5b8" type="button"></button>
+        </div>
+        <div class="pill-row">
+          <button class="chip-btn" id="btn-drop-light" type="button">+ Drop 3D Light</button>
+          <button class="chip-btn" id="btn-drop-rune" type="button">+ Inscribe Rune</button>
+        </div>
+
+        <div class="sec-label">CAMERA JUICE</div>
+        <div class="pill-row">
+          <button class="chip-btn" data-juice="shake" type="button">Earthquake Shake</button>
+          <button class="chip-btn" data-juice="flash" type="button">Prism Flash</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: TIER 3 CUSTOM 3D SDF ARMORY + BOT COMMANDER -->
+      <div class="tab-pane" data-pane="armory">
+        <div class="sec-label">CUSTOM 3D SDF WEAPONS (data/models.json)</div>
+        <div class="armory-list">
+          <div class="armory-card">
+            <div class="armory-top">
+              <strong>Solar Prism Cannon</strong>
+              <span class="tag gold">7 SDF PARTS · SPIN HALO</span>
+            </div>
+            <p>Custom rotating golden energy ring, pulsing core crystal, and vented cobalt shroud.</p>
+            <button class="equip-btn" data-equip="solar-cannon" type="button">EQUIP SOLAR CANNON</button>
+          </div>
+          <div class="armory-card">
+            <div class="armory-top">
+              <strong>Void Railgun</strong>
+              <span class="tag violet">10 SDF PARTS · DUAL RAILS</span>
+            </div>
+            <p>Twin magnetized side rails, dual counter-spinning containment rings, and recoiling breach.</p>
+            <button class="equip-btn" data-equip="void-railgun" type="button">EQUIP VOID RAILGUN</button>
+          </div>
+          <div class="armory-card">
+            <div class="armory-top">
+              <strong>Prism Katana</strong>
+              <span class="tag magenta">7 SDF PARTS · ENERGY BLADE</span>
+            </div>
+            <p>Tapered emissive magenta-cyan SDF blade with smooth-blended core spine and ribbed grip.</p>
+            <button class="equip-btn" data-equip="prism-katana" type="button">EQUIP PRISM KATANA</button>
+          </div>
+          <button class="equip-btn all-btn" data-equip="all" type="button">EQUIP ALL 3 CUSTOM 3D WEAPONS</button>
+        </div>
+
+        <div class="sec-label">BOT AI SQUAD COMMANDER (import { bot })</div>
+        <div class="pill-row">
+          <button class="chip-btn" data-bots="follow" type="button">Escort Me</button>
+          <button class="chip-btn" data-bots="rush" type="button">Rush Core</button>
+          <button class="chip-btn" data-bots="hold" type="button">Hold Here</button>
+          <button class="chip-btn" data-bots="free" type="button">Free Roam</button>
+        </div>
+      </div>
+
+      <!-- TAB 4: LIVE TELEMETRY & SYNC TABLES INSPECTOR -->
+      <div class="tab-pane" data-pane="telemetry">
+        <div class="sec-label">LIVE EVENT STREAM</div>
+        <div class="feed-box" id="feed-box"></div>
+
+        <div class="sec-label">ACTIVE ROSTER (REPLICA-SAFE)</div>
+        <div class="roster-box" id="roster-box"></div>
+
+        <div class="sec-label">LIVE SYNC TABLES SNAPSHOT (ScrimUI.tables)</div>
+        <pre class="json-box" id="synctable-json">{}</pre>
+      </div>
+    </div>
+  </aside>
+
+  <script src="main.js"></script>
+</body>
+</html>

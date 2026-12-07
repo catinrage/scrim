@@ -1,0 +1,18 @@
+{
+  "teams": [
+    {
+      "index": 0,
+      "id": "prism",
+      "name": "PRISM",
+      "shortName": "PRM",
+      "color": "#22e6ff"
+    },
+    {
+      "index": 1,
+      "id": "obsidian",
+      "name": "OBSIDIAN",
+      "shortName": "OBS",
+      "color": "#ff3b7f"
+    }
+  ]
+}

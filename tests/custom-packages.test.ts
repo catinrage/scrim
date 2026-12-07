@@ -48,6 +48,8 @@ import {
   sha256Hex,
   unpackClientBundle,
 } from "../src/packages";
+import { ScriptHost } from "../src/script/host/host";
+import { MatchServer } from "../src/server/match-server";
 import { lookup } from "../src/server/admin/defs";
 import { contentHash } from "../src/sim/content";
 import { parseMap } from "../src/sim/map-parser";
@@ -58,6 +60,7 @@ import { HeadlessClient } from "../tools/net-client";
 import { stopHosts, testServer, until } from "./net-fixtures";
 
 const ARENA_DUEL_DIR = join(import.meta.dir, "..", "examples", "packages", "arena-duel");
+const PRISM_SHOWCASE_DIR = join(import.meta.dir, "..", "examples", "packages", "prism-showcase");
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const tempDirs: string[] = [];
@@ -616,5 +619,47 @@ describe("Dota-style package scaffolder, desktop AddonFolder, single-player Play
     const raw = readFileSync(join(ARENA_DUEL_DIR, "scrim.json"), "utf8");
     const parsed = parsePackageManifest("arena-duel", raw);
     expect(parsed.ok).toBe(true);
+  });
+
+  test("reference prism-showcase package packs, validates shaders/models/vfx/items/surface UI, and boots cleanly", async () => {
+    const raw = readFileSync(join(PRISM_SHOWCASE_DIR, "scrim.json"), "utf8");
+    const parsed = parsePackageManifest("prism-showcase", raw);
+    expect(parsed.ok).toBe(true);
+
+    const loaded = await loadAddonPackage(process.cwd(), PRISM_SHOWCASE_DIR);
+    expect(loaded.manifest.id).toBe("prism-showcase");
+    expect(loaded.scripts.length).toBe(1);
+    expect(loaded.pack.bytes.byteLength).toBeGreaterThan(0);
+
+    const unpacked = await unpackClientBundle(loaded.pack.bytes, loaded.pack.hash);
+
+    // Client bundle has transpiled Surface UI, 3 custom models, 4 custom VFX, 3 custom items, 3 validated shaders, and ZERO scripts.
+    expect(unpacked.uiEntry).toBe("ui/index.html");
+    expect(unpacked.uiFiles?.has("ui/main.js")).toBe(true);
+    expect(unpacked.uiFiles?.has("ui/main.ts")).toBe(false);
+    expect(Object.keys(unpacked.data?.models?.models ?? {}).length).toBe(3);
+    expect(unpacked.data?.vfx?.length).toBe(4);
+    expect(unpacked.data?.items?.length).toBe(3);
+    expect(unpacked.shaders?.size).toBe(3);
+    for (const [id, shader] of unpacked.shaders!) {
+      expect({ id, ok: shader.wrappedSource.length > 0 }).toEqual({ id, ok: true });
+    }
+    for (const path of unpacked.files.keys()) {
+      expect(path.startsWith("scripts/")).toBe(false);
+    }
+
+    // Server script boots cleanly on Dust Yard with zero runtime errors.
+    const server = new MatchServer({ mode: "tdm", map: DUST_YARD, bots: [2, 2], seed: 77 });
+    const errors: unknown[] = [];
+    const host = new ScriptHost(loaded.scripts, { report: (r) => { if (r.level === "error") errors.push(r); } });
+    await host.attachTo(server);
+    try {
+      server.step();
+      expect(errors).toEqual([]);
+      expect(server.sim.scripts.has("prism-showcase")).toBe(true);
+    } finally {
+      host.close();
+      server.close();
+    }
   });
 });

@@ -249,10 +249,37 @@ body.shell-on #view {
 
 /*
  * The games: sized to fit cleanly below `.shell-tabs` with room for a two-line blurb, facts, and the Custom addons bar
- * well clear of the foot's version line (even on Dev Scenarios with 7 entries).
+ * well clear of the foot's version line. Long Custom lists stay readable and scroll cleanly with aligned badges.
  */
 .shell-list--games {
-  font-size: min(2.35em, calc(12.2em / var(--k-n, 3)));
+  --k-row: 1.24em;
+  font-size: clamp(1.36em, calc(12.2em / var(--k-n, 3)), 2.25em);
+  max-height: calc(var(--k-u) * 17.6);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0.25em 0.15em 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(252, 193, 55, 0.38) transparent;
+}
+
+.shell-list--games > li {
+  width: 100%;
+}
+
+.shell-list--games .k-entry {
+  width: calc(100% - 0.14em);
+  gap: 0.35em;
+  padding-right: 0.25em;
+}
+
+.shell-list--games .k-entry-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-list--games .k-entry-mark {
+  margin-left: auto;
 }
 
 .shell-blurb {

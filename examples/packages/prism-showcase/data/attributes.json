@@ -1,0 +1,8 @@
+{
+  "player": {
+    "maxHp": 150,
+    "armour": 75,
+    "speedScale": 1.12,
+    "reloadScale": 1.2
+  }
+}

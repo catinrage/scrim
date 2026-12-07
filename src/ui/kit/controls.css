@@ -55,7 +55,7 @@
 .k-entry {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   height: var(--k-row);
   margin: 0;
   padding: 0 0.3em 0 0.34em;
@@ -66,7 +66,7 @@
   font-stretch: 75%;
   font-size: 1em;
   font-weight: 700;
-  line-height: var(--k-row);
+  line-height: 1;
   letter-spacing: 0.012em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -79,11 +79,10 @@
     transform var(--k-mid) var(--k-ease);
 }
 
-/* Its number, as a manual numbers its sections: small, at the cap line. */
+/* Its number, as a manual numbers its sections: small, centered beside the title. */
 .k-entry-index {
   flex: none;
-  width: 2.5em;
-  margin-top: 0.92em;
+  width: 2.4em;
   /* (A share of the entry's size, but never under the kit's smallest print: a short list's entries are small.) */
   font-size: max(0.19em, calc(var(--k-u) * 0.72));
   font-weight: 500;
@@ -98,19 +97,19 @@
   padding: 0 0.08em;
 }
 
-/* A short word after its label ("Start here"): small print in a gold hairline frame, at the cap line. */
+/* A short word after its label ("Start here", "Package", "Example"): compact hairline pill, vertically centered. */
 .k-entry-mark {
   flex: none;
-  align-self: flex-start;
-  margin: 0.86em 0 0 0.7em;
-  padding: 0.42em 0.6em 0.36em 0.72em;
-  border: var(--k-hair) solid rgba(252, 193, 55, 0.55);
+  align-self: center;
+  margin: 0 0 0 0.7em;
+  padding: 0.24em 0.54em 0.22em 0.62em;
+  border: var(--k-hair) solid rgba(252, 193, 55, 0.5);
   font-family: var(--k-text);
   font-stretch: 100%;
-  font-size: max(0.17em, calc(var(--k-u) * 0.66));
+  font-size: clamp(9px, 0.22em, calc(var(--k-u) * 0.62));
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   color: var(--k-gold);
 }
 

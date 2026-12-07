@@ -77,6 +77,7 @@ export class KitList {
       });
       this.root.style.setProperty("--k-at", String(Math.max(0, row)));
       this.at = row;
+      this.buttons[row]?.scrollIntoView?.({ block: "nearest" });
     }
     if (grab) focusQuietly(this.buttons[row]);
   }

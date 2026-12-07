@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "id": "prism-katana",
+      "base": "knife",
+      "name": "Prism Katana",
+      "look": "prism-katana",
+      "damage": 85,
+      "fireRate": 110,
+      "range": 2.4,
+      "tint": "#ff2e93",
+      "sound": "crisp"
+    },
+    {
+      "id": "void-railgun",
+      "base": "longshot",
+      "name": "Void Railgun",
+      "look": "void-railgun",
+      "damage": 125,
+      "fireRate": 95,
+      "magSize": 8,
+      "spread": 0.004,
+      "tint": "#9b5cff",
+      "sound": "cannon"
+    },
+    {
+      "id": "solar-cannon",
+      "base": "carbine",
+      "name": "Solar Prism Cannon",
+      "look": "solar-cannon",
+      "damage": 38,
+      "fireRate": 760,
+      "magSize": 40,
+      "spread": 0.018,
+      "tint": "#ffb72b",
+      "sound": "heavy"
+    }
+  ]
+}

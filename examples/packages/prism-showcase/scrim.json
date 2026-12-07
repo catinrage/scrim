@@ -1,0 +1,30 @@
+{
+  "id": "prism-showcase",
+  "title": "PRISM // Visual & Surface Showcase",
+  "blurb": "Dust Yard showcase flexing all 4 3D Graphics & VFX tiers plus a full Scrim Surface tactical HUD, live shaders, custom 3D SDF weapons, dynamic lights, and bot squad command.",
+  "author": "Scrim",
+  "version": "1.0.0",
+  "baseMode": "tdm",
+  "map": "dust-yard",
+  "bots": [4, 4],
+  "maxPlayers": 16,
+  "defaultHour": 21.5,
+  "defaultWeather": "clear",
+  "rules": {
+    "infiniteAmmo": true,
+    "fogOfWar": false
+  },
+  "data": {
+    "attributes": "data/attributes.json",
+    "teams": "data/teams.json",
+    "items": "data/items.json",
+    "models": "data/models.json",
+    "vfx": "data/vfx.json"
+  },
+  "ui": {
+    "entry": "ui/index.html"
+  },
+  "scripts": [
+    "scripts/main.ts"
+  ]
+}
