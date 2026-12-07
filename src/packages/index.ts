@@ -68,6 +68,31 @@ export {
 } from "./items";
 
 export {
+  compileCustomModels,
+  CUSTOM_MATERIAL_PATTERNS,
+  CUSTOM_MODEL_KINDS,
+  CUSTOM_PART_OPS,
+  CUSTOM_PART_SHAPES,
+  hexToLinearRgb,
+  MAX_CUSTOM_ITEM_PARTS,
+  MAX_CUSTOM_MATERIALS,
+  MAX_CUSTOM_MODEL_PARTS,
+  MAX_CUSTOM_MODELS,
+  PACKAGE_MODELS_BYTES_MOST,
+  parseModelsData,
+  resolveCustomAnim,
+  type CompiledCustomModels,
+  type CustomMaterialPattern,
+  type CustomMaterialSpec,
+  type CustomModelKind,
+  type CustomModelSpec,
+  type CustomPartOp,
+  type CustomPartShape,
+  type CustomPartSpec,
+  type PackageModelsData,
+} from "./models";
+
+export {
   decodePackArchive,
   encodePackArchive,
   gunzipBounded,

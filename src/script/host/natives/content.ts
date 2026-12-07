@@ -1,5 +1,6 @@
 /** Scripts declare data variants; a public match manifest brings exactly those to clients and snapshots. */
 import { ACTORS } from "../../../sim/content";
+import { hasCustomModelId, listCustomModelIds } from "../../../sim/custom-models";
 import { contentEntries, contentEntry, installEntry } from "../../../sim/script-content";
 import type { NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
@@ -17,5 +18,10 @@ export function contentNatives(hs:HostedScript):Record<string,NativeFn>{return {
     hs.api.env.show("$content","public");hs.api.env.set("$content",[...own,entry]);
     return entry.id;
   },
-  contentQuery:(op)=>op==="actors"?JSON.stringify([...ACTORS.all.map(a=>a.id),...contentEntries(hs.api.sim.state).filter(e=>e.kind==="actor").map(e=>e.id)]):"[]",
+  contentQuery:(op,id)=>{
+    if(op==="actors")return JSON.stringify([...ACTORS.all.map(a=>a.id),...contentEntries(hs.api.sim.state).filter(e=>e.kind==="actor").map(e=>e.id)]);
+    if(op==="models")return JSON.stringify(listCustomModelIds());
+    if(op==="modelExists")return JSON.stringify(hasCustomModelId(String(id)));
+    return "[]";
+  },
 };}

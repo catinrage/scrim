@@ -5,6 +5,7 @@ export interface CustomItemFormRow {
   id: string;
   base: string;
   name: string;
+  look?: string;
   damage?: number;
   fireRate?: number;
   magSize?: number;
@@ -82,9 +83,16 @@ export function renderCustomItemRows(
     hexInp.placeholder = "#fcc137";
     colorWrap.append(picker, hexInp);
 
+    const lookInp = h.el("input", "st-input");
+    lookInp.type = "text";
+    lookInp.maxLength = 48;
+    lookInp.value = it.look ?? "";
+    lookInp.placeholder = "base or custom 3D model id";
+
     const sync = (): void => {
       it.id = idInp.value.trim().toLowerCase();
       it.name = nameInp.value;
+      it.look = lookInp.value.trim().toLowerCase() || undefined;
       it.damage = h.optNum(dmg.value);
       it.fireRate = h.optNum(rpm.value);
       it.magSize = h.optNum(mag.value);
@@ -95,7 +103,7 @@ export function renderCustomItemRows(
       it.sound = soundSel.value;
       h.onChange();
     };
-    for (const inp of [idInp, nameInp, dmg, rpm, mag, spr, rng, wt]) inp.addEventListener("input", sync);
+    for (const inp of [idInp, nameInp, lookInp, dmg, rpm, mag, spr, rng, wt]) inp.addEventListener("input", sync);
     soundSel.addEventListener("change", sync);
     picker.addEventListener("input", () => {
       hexInp.value = picker.value;
@@ -113,7 +121,7 @@ export function renderCustomItemRows(
     const statRow2 = h.el("div", "st-three-col");
     statRow2.append(h.labeled("Spread (rad)", spr), h.labeled("Range (m)", rng), h.labeled("Weight (kg)", wt));
     const tintRow = h.el("div", "st-two-col");
-    tintRow.append(h.labeled("Tint (#RRGGBB)", colorWrap));
+    tintRow.append(h.labeled("3D Model Look ID", lookInp), h.labeled("Tint (#RRGGBB)", colorWrap));
 
     card.append(head, metaRow, statRow1, statRow2, tintRow);
     host.append(card);

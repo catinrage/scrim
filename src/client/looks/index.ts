@@ -16,7 +16,7 @@ import { ARSENAL_ICONS, ARSENAL_LOOKS, LAUNCHERS_PROJECTILE_LOOKS } from "./arse
 import { FIRE_STYLES, type FireStyle } from "./fire-styles";
 import { ICON_DEFS, WORLD_ICON } from "./icons";
 import { LEGACY_LOOKS } from "./item-looks-legacy";
-import { MODELS } from "./models";
+import { modelAtlasVersion, MODELS } from "./models";
 import { PORTAL_ICONS, PORTAL_LOOKS } from "./portal/looks";
 import { BLAST_EXTRAS as BLAST_EXTRA_DEFS, BURN_LOOKS as BURN_LOOK_DEFS, DEPLOYABLE_ICONS, DEPLOYABLE_LOOKS, MINE_LOOKS as MINE_LOOK_DEFS, type BlastExtra, type BurnLook, type MineLook } from "./deployables/looks";
 import { EMPLACEMENT_ICONS, EMPLACEMENT_ITEM_LOOKS, EMPLACEMENT_PROJECTILE_LOOKS } from "./emplacements/looks";
@@ -144,6 +144,9 @@ ITEM_LOOKS.add(SAP_LOOK);
 
 /** Looks made for an item in a mode (its look with what the mode changes), by `item#mode`: derived, made once. */
 const IN_MODE = new Map<string, ItemLook>();
+/** Synthetic looks built when an item's `look` points directly to a custom 3D model id in `MODELS`. */
+const CUSTOM_MODEL_LOOKS = new Map<string, ItemLook>();
+let customLooksVersion = -1;
 
 /** Clear cached per-mode derived looks for an item (used when a package item is unloaded on match end). */
 export function clearItemLookCache(itemId: string): void {
@@ -151,6 +154,7 @@ export function clearItemLookCache(itemId: string): void {
   for (const key of [...IN_MODE.keys()]) {
     if (key.startsWith(prefix)) IN_MODE.delete(key);
   }
+  CUSTOM_MODEL_LOOKS.delete(itemId);
 }
 
 /**
@@ -158,7 +162,32 @@ export function clearItemLookCache(itemId: string): void {
  * item instance says) its look with what that mode changes (`ItemLook.modes`), made once.
  */
 export function lookOf(item: string | null | undefined, mode?: number): ItemLook | undefined {
-  const look = item ? (ITEM_LOOKS.find(item) ?? ITEM_LOOKS.find(ITEMS.find(item)?.look ?? "")) : undefined;
+  const v = modelAtlasVersion();
+  if (customLooksVersion !== v) {
+    CUSTOM_MODEL_LOOKS.clear();
+    customLooksVersion = v;
+  }
+  let look: ItemLook | undefined;
+  if (item) {
+    look = ITEM_LOOKS.find(item);
+    if (!look) {
+      const def = ITEMS.find(item);
+      const lookRef = def?.look ?? "";
+      look = ITEM_LOOKS.find(lookRef);
+      if (!look && lookRef && MODELS.has(lookRef)) {
+        let synthetic = CUSTOM_MODEL_LOOKS.get(item);
+        if (!synthetic) {
+          const fallbackId = def?.fire?.kind === "melee" ? "knife" : FALLBACK_ITEM;
+          const base = ITEM_LOOKS.find(fallbackId);
+          if (base) {
+            synthetic = deepFreeze({ ...base, id: item, model: lookRef });
+            CUSTOM_MODEL_LOOKS.set(item, synthetic);
+          }
+        }
+        look = synthetic;
+      }
+    }
+  }
   if (!look?.modes || mode === undefined) return look;
   const key = `${look.id}#${mode}`;
   let made = IN_MODE.get(key);

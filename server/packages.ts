@@ -23,6 +23,7 @@ import {
   packClientBundle,
   parseAttributesData,
   parseItemsData,
+  parseModelsData,
   parsePackageManifest,
   parseTeamsData,
   type CustomItemSpec,
@@ -30,6 +31,7 @@ import {
   type PackageDataBundle,
   type PackageManifest,
   type PackageMatchConfig,
+  type PackageModelsData,
   type PackedBundle,
   type TeamDisplayOverride,
 } from "../src/packages";
@@ -160,9 +162,21 @@ export async function loadAddonPackage(root: string, name: string): Promise<Load
     items = parseItemsData(new TextDecoder("utf-8", { fatal: true }).decode(itemBytes));
   }
 
+  let models: PackageModelsData | undefined;
+  if (manifest.data?.models) {
+    const modelBytes = clientFiles.get(manifest.data.models);
+    if (!modelBytes) throw new Error(`addon "${name}": declared data "${manifest.data.models}" not found inside package`);
+    models = parseModelsData(new TextDecoder("utf-8", { fatal: true }).decode(modelBytes));
+  }
+
   const data: PackageDataBundle | undefined =
-    attributes || teams || items
-      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+    attributes || teams || items || models
+      ? {
+          ...(attributes ? { attributes } : {}),
+          ...(teams ? { teams } : {}),
+          ...(items ? { items } : {}),
+          ...(models ? { models } : {}),
+        }
       : undefined;
   const matchConfig = mergePackageMatchConfig(manifest, data);
   const scripts = manifest.scripts.length > 0 ? readPackageScripts(realPkgDir) : [];

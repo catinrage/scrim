@@ -289,33 +289,42 @@ export function atlasUse(models: readonly ModelDef[], materials: readonly Materi
  */
 export class ModelAtlas {
   readonly texture: WebGLTexture;
-  /** How many models and materials the texture holds. */
-  private packed: readonly [number, number];
+  /** How many models and materials the texture holds, plus its custom-layer generation. */
+  private packed: readonly [number, number, number];
 
   constructor(
     private readonly gl: GL,
     models: readonly ModelDef[],
     materials: readonly MaterialDef[],
+    version = 0,
   ) {
     const atlas = packAtlas(models, materials);
-    this.packed = [models.length, materials.length];
+    this.packed = [models.length, materials.length, version];
     this.texture = createTexture(gl, { width: atlas.width, height: atlas.height, internalFormat: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, filter: gl.NEAREST, data: atlas.data });
   }
 
   /**
-   * Pack the lists again if either has grown since the texture was filled (they are append-only: their lengths say
-   * what they hold) — a scenario's own models, added as the page runs (client/systems/looks.ts `add`). Leaves the
-   * texture bound on its unit.
+   * Upload a pre-packed `AtlasData` directly into the WebGL2 model atlas texture (used when
+   * custom package 3D models are registered or cleared). Leaves the texture bound on its unit.
    */
-  sync(models: readonly ModelDef[], materials: readonly MaterialDef[]): void {
-    if (models.length === this.packed[0] && materials.length === this.packed[1]) return;
-    // (A list that does not pack throws here every frame until it is put right: never a frame drawn from a stale atlas.)
-    const atlas = packAtlas(models, materials);
+  upload(atlas: AtlasData, modelCount: number, materialCount: number, version = this.packed[2]): void {
     const { gl } = this;
+    if (gl.isContextLost()) return;
     gl.activeTexture(gl.TEXTURE0 + TEX_UNIT.models);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, atlas.width, atlas.height, 0, gl.RGBA, gl.FLOAT, atlas.data);
-    this.packed = [models.length, materials.length];
+    this.packed = [modelCount, materialCount, version];
+  }
+
+  /**
+   * Pack the lists again if either changed in length or custom-layer generation since the texture
+   * was filled. Leaves the texture bound on its unit.
+   */
+  sync(models: readonly ModelDef[], materials: readonly MaterialDef[], version = 0): void {
+    if (models.length === this.packed[0] && materials.length === this.packed[1] && version === this.packed[2]) return;
+    // (A list that does not pack throws here every frame until it is put right: never a frame drawn from a stale atlas.)
+    const atlas = packAtlas(models, materials);
+    this.upload(atlas, models.length, materials.length, version);
   }
 }

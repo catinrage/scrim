@@ -95,6 +95,10 @@ export async function packAddonClientBundle(
     const itemsPath = manifest.data?.items ?? "data/items.json";
     packageFiles.set(itemsPath, enc.encode(files.itemsJson));
   }
+  if (files.modelsJson !== undefined) {
+    const modelsPath = manifest.data?.models ?? "data/models.json";
+    packageFiles.set(modelsPath, enc.encode(files.modelsJson));
+  }
   if (extraFiles) {
     for (const [k, v] of extraFiles) packageFiles.set(k, v);
   }

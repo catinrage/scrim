@@ -30,7 +30,7 @@ import {
 import { MAPS } from "../src/maps";
 import { parseJsonMap, serializeMapDef } from "../src/maps/json-map";
 import { MAP_BYTES_MOST } from "../src/maps/transfer";
-import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, parseAttributesData, parseItemsData, parseTeamsData, type PackageManifest } from "../src/packages";
+import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, parseAttributesData, parseItemsData, parseModelsData, parseTeamsData, type PackageManifest } from "../src/packages";
 import { modes } from "../src/sim/teams/modes";
 
 /** What the folder is read/written through (the app's: Node's; a test's: its own). */
@@ -337,6 +337,7 @@ interface ResolvedPackage {
   readonly attributesFile?: string;
   readonly teamsFile?: string;
   readonly itemsFile?: string;
+  readonly modelsFile?: string;
 }
 
 export class AddonFolder {
@@ -417,6 +418,13 @@ export class AddonFolder {
       itemsFile = full;
     }
 
+    let modelsFile: string | undefined;
+    if (parsed.packageManifest.data?.models) {
+      const full = this.resolveSafeSubpath(pkgDir, parsed.packageManifest.data.models);
+      if (!full) return null;
+      modelsFile = full;
+    }
+
     return {
       pkgDir,
       manifest: parsed.manifest,
@@ -427,6 +435,7 @@ export class AddonFolder {
       ...(attributesFile ? { attributesFile } : {}),
       ...(teamsFile ? { teamsFile } : {}),
       ...(itemsFile ? { itemsFile } : {}),
+      ...(modelsFile ? { modelsFile } : {}),
     };
   }
 
@@ -520,6 +529,7 @@ export class AddonFolder {
     let attributesJson: string | undefined;
     let teamsJson: string | undefined;
     let itemsJson: string | undefined;
+    let modelsJson: string | undefined;
     try {
       if (pkg.customMapFile) {
         if (this.fs.size(pkg.customMapFile) > MAP_BYTES_MOST) return null;
@@ -545,6 +555,12 @@ export class AddonFolder {
         if (text === null) return null;
         itemsJson = text;
       }
+      if (pkg.modelsFile) {
+        if (this.fs.size(pkg.modelsFile) > PACKAGE_DATA_BYTES_MOST) return null;
+        const text = this.fs.read(pkg.modelsFile, PACKAGE_DATA_BYTES_MOST);
+        if (text === null) return null;
+        modelsJson = text;
+      }
     } catch {
       return null;
     }
@@ -553,6 +569,7 @@ export class AddonFolder {
       ...(attributesJson !== undefined ? { attributesJson } : {}),
       ...(teamsJson !== undefined ? { teamsJson } : {}),
       ...(itemsJson !== undefined ? { itemsJson } : {}),
+      ...(modelsJson !== undefined ? { modelsJson } : {}),
     };
   }
 
@@ -639,6 +656,7 @@ export class AddonFolder {
     const attributesJson = readOptionalJson(parsed.packageManifest.data?.attributes ?? "data/attributes.json");
     const teamsJson = readOptionalJson(parsed.packageManifest.data?.teams ?? "data/teams.json");
     const itemsJson = readOptionalJson(parsed.packageManifest.data?.items ?? "data/items.json");
+    const modelsJson = readOptionalJson(parsed.packageManifest.data?.models ?? "data/models.json");
 
     const scriptSet = new Set<string>(parsed.packageManifest.scripts);
     const scriptsDir = this.join(pkgDir, "scripts");
@@ -661,6 +679,7 @@ export class AddonFolder {
       ...(attributesJson !== undefined ? { attributesJson } : {}),
       ...(teamsJson !== undefined ? { teamsJson } : {}),
       ...(itemsJson !== undefined ? { itemsJson } : {}),
+      ...(modelsJson !== undefined ? { modelsJson } : {}),
       scripts: [...scriptSet].sort(),
     };
   }
@@ -700,6 +719,9 @@ export class AddonFolder {
       } else if (cleanRel === "data/items.json") {
         if (byteLen > PACKAGE_DATA_BYTES_MOST) return { ok: false, error: "items.json exceeds size limit." };
         parseItemsData(content);
+      } else if (cleanRel === "data/models.json") {
+        if (byteLen > PACKAGE_DATA_BYTES_MOST) return { ok: false, error: "models.json exceeds size limit." };
+        parseModelsData(content);
       }
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Invalid file content." };

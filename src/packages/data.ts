@@ -6,12 +6,14 @@
  * - Weapon and player tuning knobs apply per-match on the authoritative `Sim` via deterministic `sim.hooks`.
  * - Team display overrides (custom names/colors) apply per-match without mutating `TEAMS`.
  */
+import { registerCustomModels } from "../client/looks/custom-models";
 import { cleanRules } from "../sim/rules-check";
 import type { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import type { WeatherKind } from "../sim/weather-mix";
 import { installCustomItems, type CustomItemSpec } from "./items";
 import { cleanManifestText, parseSafeJson, type ClientPackageManifest, type PackageManifest } from "./manifest";
+import type { PackageModelsData } from "./models";
 
 export const PACKAGE_DATA_BYTES_MOST = 512 * 1024;
 const MAX_WEAPON_OVERRIDES = 128;
@@ -60,6 +62,7 @@ export interface PackageDataBundle {
   readonly attributes?: PackageAttributesData;
   readonly teams?: readonly TeamDisplayOverride[];
   readonly items?: readonly CustomItemSpec[];
+  readonly models?: PackageModelsData;
 }
 
 /** Effective match setup merged from a package manifest and its `data/*` files. */
@@ -251,16 +254,25 @@ export function applyPackageDataToSim(sim: Sim, data: PackageDataBundle | undefi
   if (!data) return () => {};
   const offs: (() => void)[] = [];
 
-  if (data.items && data.items.length > 0) {
-    offs.push(installCustomItems(data.items));
+  try {
+    // Register custom 3D models BEFORE custom items so `data/items.json` `look` references resolve immediately.
+    if (data.models) {
+      offs.push(registerCustomModels(data.models));
+    }
+    if (data.items && data.items.length > 0) {
+      offs.push(installCustomItems(data.items));
+    }
+  } catch (err) {
+    for (let i = offs.length - 1; i >= 0; i--) offs[i]!();
+    throw err;
   }
 
+  const releaseAll = (): void => {
+    for (let i = offs.length - 1; i >= 0; i--) offs[i]!();
+  };
+
   const attrs = data.attributes;
-  if (!attrs) {
-    return () => {
-      for (const off of offs) off();
-    };
-  }
+  if (!attrs) return releaseAll;
 
   const weapons = attrs.weapons;
   if (weapons && Object.keys(weapons).length > 0) {
@@ -303,7 +315,5 @@ export function applyPackageDataToSim(sim: Sim, data: PackageDataBundle | undefi
     );
   }
 
-  return () => {
-    for (const off of offs) off();
-  };
+  return releaseAll;
 }

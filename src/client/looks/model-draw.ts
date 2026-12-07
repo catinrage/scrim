@@ -9,7 +9,7 @@ import { modelBounds } from "../../render/model-atlas";
 import type { DrawLists } from "../frame-builder";
 import { QuadCover } from "../rig/pack";
 import { DRAW_SCALE } from "../rig/space";
-import { modelAt } from "./models";
+import { modelAt, modelAtlasVersion } from "./models";
 import { modelShader } from "./model-custom";
 
 /** Where and how a model is drawn: origin (world, its grip), turn, scale (< 0: the soldiers' draw scale). */
@@ -55,11 +55,17 @@ const P1 = [0, 0, 0, 0];
 const P2 = [0, 0, 0, 0];
 const P3 = [0, 0, 0, 0];
 const quad = new QuadCover();
-/** Bounds of each row, computed once (model frame, body units for items). */
+/** Bounds of each row, computed once per atlas version (model frame, body units for items). */
 const bounds = new Map<number, { min: [number, number, number]; max: [number, number, number] }>();
+let boundsVersion = -1;
 
 /** Model `row`'s bounds in its frame (body units for items), computed once; null for no model. */
 export function boundsOf(row: number): { min: [number, number, number]; max: [number, number, number] } | null {
+  const v = modelAtlasVersion();
+  if (boundsVersion !== v) {
+    bounds.clear();
+    boundsVersion = v;
+  }
   let b = bounds.get(row);
   if (!b) {
     const m = modelAt(row);
