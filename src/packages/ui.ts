@@ -1,5 +1,5 @@
 /**
- * Sandboxed Custom UI ("Scrim Panorama") package support (`ui/` inside `.scrimpack`).
+ * Sandboxed Custom UI ("Scrim Surface") package support (`ui/` inside `.scrimpack`).
  *
  * Packages may include a client-side `ui/` directory rendered inside a strictly sandboxed
  * `<iframe sandbox="allow-scripts">` with a locked-down Content Security Policy (`connect-src 'none'`).
@@ -15,7 +15,7 @@ import { MAX_PACKAGE_PATH_DEPTH } from "./manifest";
 
 /** Default HTML entry point when a package ships `ui/` without specifying `ui.entry`. */
 export const DEFAULT_UI_ENTRY = "ui/index.html";
-/** Normalized directory prefix for all Panorama custom UI assets. */
+/** Normalized directory prefix for all Surface custom UI assets. */
 export const UI_DIR_PREFIX = "ui/";
 /** Maximum individual UI file byte length (2 MB). */
 export const UI_FILE_BYTES_MOST = 2 * 1024 * 1024;
@@ -173,7 +173,7 @@ export function defaultUiTsTranspiler(): UiTsTranspiler | null {
  * Full TypeScript declarations for `scrim-ui.d.ts` scaffolded into custom game packages with `ui/`.
  * Declares both the global `ScrimUI` runtime inside the sandboxed iframe and `declare module "scrim/ui"` types.
  */
-export const SCRIM_UI_DTS = `// Scrim Panorama — Sandboxed Custom UI Client SDK type definitions (never shipped to clients).
+export const SCRIM_UI_DTS = `// Scrim Surface — Sandboxed Custom UI Client SDK type definitions (never shipped to clients).
 // Place this file beside your package's ui/ folder for full TypeScript autocomplete.
 
 declare module "scrim/ui" {
@@ -236,17 +236,17 @@ declare module "scrim/ui" {
     readonly visible: boolean;
   }
 
-  export interface NetTablesClient {
-    /** Read a single key from a replicated NetTable (owner > team > public). */
+  export interface SyncTablesClient {
+    /** Read a single key from a replicated SyncTable (owner > team > public). */
     get<T extends Json = Json>(table: string, key: string): T | undefined;
-    /** Read a shallow copy of all visible keys in a replicated NetTable. */
+    /** Read a shallow copy of all visible keys in a replicated SyncTable. */
     all(table: string): Readonly<Record<string, Json>>;
-    /** Subscribe to updates on a NetTable; invoked immediately if data exists and on every change. */
+    /** Subscribe to updates on a SyncTable; invoked immediately if data exists and on every change. */
     subscribe(table: string, fn: (table: string, data: Readonly<Record<string, Json>>) => void): Unsubscribe;
   }
 
   export interface ScrimUIApi {
-    readonly tables: NetTablesClient;
+    readonly tables: SyncTablesClient;
     /** Send a typed event to the authoritative server script (payload <= 4 KB JSON, rate-limited). */
     send(event: string, payload?: Json): void;
     /** Listen for typed server -> client events sent via \`ui.send\`, \`ui.sendTeam\`, or \`ui.broadcast\`. */

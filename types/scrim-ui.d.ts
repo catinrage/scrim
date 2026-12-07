@@ -1,4 +1,4 @@
-// Scrim Panorama — Sandboxed Custom UI Client SDK type definitions (never shipped to clients).
+// Scrim Surface — Sandboxed Custom UI Client SDK type definitions (never shipped to clients).
 // Place this file beside your package's ui/ folder for full TypeScript autocomplete.
 
 declare module "scrim/ui" {
@@ -61,17 +61,17 @@ declare module "scrim/ui" {
     readonly visible: boolean;
   }
 
-  export interface NetTablesClient {
-    /** Read a single key from a replicated NetTable (owner > team > public). */
+  export interface SyncTablesClient {
+    /** Read a single key from a replicated SyncTable (owner > team > public). */
     get<T extends Json = Json>(table: string, key: string): T | undefined;
-    /** Read a shallow copy of all visible keys in a replicated NetTable. */
+    /** Read a shallow copy of all visible keys in a replicated SyncTable. */
     all(table: string): Readonly<Record<string, Json>>;
-    /** Subscribe to updates on a NetTable; invoked immediately if data exists and on every change. */
+    /** Subscribe to updates on a SyncTable; invoked immediately if data exists and on every change. */
     subscribe(table: string, fn: (table: string, data: Readonly<Record<string, Json>>) => void): Unsubscribe;
   }
 
   export interface ScrimUIApi {
-    readonly tables: NetTablesClient;
+    readonly tables: SyncTablesClient;
     /** Send a typed event to the authoritative server script (payload <= 4 KB JSON, rate-limited). */
     send(event: string, payload?: Json): void;
     /** Listen for typed server -> client events sent via `ui.send`, `ui.sendTeam`, or `ui.broadcast`. */

@@ -248,7 +248,7 @@ export interface ClientContext {
   // appended (Zero-VPS Networking: end-of-match map & mode vote — client/net/vote-inbox.ts)
   /** End-of-match map & mode vote inbox. Null or absent in single player or replays. */
   readonly vote?: VoteInbox | null;
-  // appended (Scrim Panorama: sandboxed custom UI from `.scrimpack` or local folder package)
+  // appended (Scrim Surface: sandboxed custom UI from `.scrimpack` or local folder package)
   /** Validated `.scrimpack` downloaded for this match, if any. */
   readonly pack?: UnpackedPackage;
   /** Optional local folder package custom UI bundle (`ui/`) for single-player play. */

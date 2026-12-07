@@ -309,7 +309,7 @@ describe("sandbox status chips", () => {
     const base = { slowMotion: 1, godMode: false, fogOfWar: true, botsAi: true, botsFire: true, infiniteAmmo: true };
     expect(sandboxStatus(base)).toEqual([]);
     expect(sandboxStatus({ ...base, slowMotion: 0.25, godMode: true })).toEqual(["¼× time", "God mode"]);
-    expect(sandboxStatus({ ...base, slowMotion: 0.5, fogOfWar: false, infiniteAmmo: false })).toEqual(["½× time", "Counted ammo", "No fog of war"]);
+    expect(sandboxStatus({ ...base, slowMotion: 0.5, fogOfWar: false, infiniteAmmo: false })).toEqual(["½× time", "Counted ammo"]);
     expect(sandboxStatus({ ...base, botsFire: false })).toEqual(["Bots hold fire"]);
     expect(sandboxStatus({ ...base, botsAi: false, botsFire: false })).toEqual(["Bots idle"]);
   });

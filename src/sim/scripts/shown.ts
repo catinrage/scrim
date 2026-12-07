@@ -16,13 +16,13 @@ import type { ScriptBag, ScriptShown, ScriptsState, ScriptValues } from "./types
 export interface ScriptsLooking {
   soldierGroups(id: number): number;
   knowsEntity(id: number): boolean;
-  /** The viewer's team index (-1: none / spectator). Used for team-scoped NetTables and UI event streams. */
+  /** The viewer's team index (-1: none / spectator). Used for team-scoped SyncTables and UI event streams. */
   readonly team?: number;
   /** True for a spectator with no side (may observe every side's team-scoped script state). */
   readonly all?: boolean;
 }
 
-const TEAM_DATA_KEY_RE = /^\$(?:nt_t|ui_ev_t):(\d+)(?::|$)/;
+const TEAM_DATA_KEY_RE = /^\$(?:st_t|ui_ev_t):(\d+)(?::|$)/;
 
 /** May a key shown `shown` of a record the player knows by `groups` be sent? */
 function mayKnow(shown: ScriptShown | undefined, groups: number): boolean {
@@ -31,7 +31,7 @@ function mayKnow(shown: ScriptShown | undefined, groups: number): boolean {
   return (groups & GROUPS[shown]) !== 0;
 }
 
-/** `bag.data` cut to public keys plus team-scoped NetTable/UI keys belonging to `looking.team`. */
+/** `bag.data` cut to public keys plus team-scoped SyncTable/UI keys belonging to `looking.team`. */
 function cutMatchData(values: ScriptValues, shown: Readonly<Record<string, ScriptShown>>, looking: ScriptsLooking): ScriptValues {
   const out: ScriptValues = {};
   for (const key in values) {

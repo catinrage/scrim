@@ -1,9 +1,9 @@
 /**
- * Client system hosting Scrim Panorama (`src/ui/panorama/host.ts`) for custom game packages
+ * Client system hosting Scrim Surface (`src/ui/surface/host.ts`) for custom game packages
  * that ship a `ui/` directory (via downloaded `.scrimpack` or local single-player folder package).
  *
  * - Mounts ONLY when a package supplies `uiFiles` + `uiEntry` (zero cost for stock modes).
- * - Syncs replica-safe self/match/roster snapshots, camera projection, NetTables, and UI events.
+ * - Syncs replica-safe self/match/roster snapshots, camera projection, SyncTables, and UI events.
  * - Enforces Shift+F8 emergency toggle, `settings.customUi`, pause/console menu priority, and
  *   complete teardown (iframe removal, MessageChannel close, `blob:` URL revocation) on match end.
  */
@@ -13,10 +13,10 @@ import {
   buildMatchSnapshot,
   buildRosterSnapshot,
   buildSelfSnapshot,
-  extractNetTables,
+  extractSyncTables,
   extractUiEvents,
-} from "../../ui/panorama/bridge";
-import { PanoramaHost } from "../../ui/panorama/host";
+} from "../../ui/surface/bridge";
+import { SurfaceHost } from "../../ui/surface/host";
 import { GAME_LOG } from "../console/log";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
@@ -31,15 +31,15 @@ function resolvePackageUi(ctx: ClientContext): PackageUiBundle | null {
   return null;
 }
 
-export function panoramaSystem(): ClientSystem {
-  let host: PanoramaHost | null = null;
+export function surfaceSystem(): ClientSystem {
+  let host: SurfaceHost | null = null;
   let emergencyHidden = false;
   let interactiveCapture = false;
   const seenEvents = new Map<string, number>();
   const claimOwner = {};
 
   return {
-    name: "panorama",
+    name: "surface",
     attach(ctx) {
       if (ctx.backdrop) return;
       const uiBundle = resolvePackageUi(ctx);
@@ -50,7 +50,7 @@ export function panoramaSystem(): ClientSystem {
       const claims = cursorClaimsFor(ctx);
       const offKeys = ctx.input.claimKeys?.((e) => interactiveCapture && e.code !== "Escape") ?? (() => {});
 
-      host = new PanoramaHost(mount, uiBundle, {
+      host = new SurfaceHost(mount, uiBundle, {
         onSendToServer: (event, payloadJson) => {
           ctx.chat?.sendUi(event, payloadJson);
         },
@@ -64,7 +64,7 @@ export function panoramaSystem(): ClientSystem {
           // Re-dispatch Escape so the pause menu opens cleanly if nothing else took it.
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
         },
-        onWarn: (msg) => GAME_LOG.warn(msg, "Panorama"),
+        onWarn: (msg) => GAME_LOG.warn(msg, "Surface"),
       });
 
       const onKeyDown = (e: KeyboardEvent): void => {
@@ -76,7 +76,7 @@ export function panoramaSystem(): ClientSystem {
             emergencyHidden || ctx.settings.customUi === false,
             emergencyHidden ? "Custom UI hidden (Shift+F8 to show)" : undefined,
           );
-          GAME_LOG.note("Panorama", emergencyHidden ? "Custom UI hidden (Shift+F8 to restore)." : "Custom UI shown.");
+          GAME_LOG.note("Surface", emergencyHidden ? "Custom UI hidden (Shift+F8 to restore)." : "Custom UI shown.");
         }
       };
       window.addEventListener("keydown", onKeyDown);
@@ -130,7 +130,7 @@ export function panoramaSystem(): ClientSystem {
             viewportWidth,
             viewportHeight,
           },
-          tables: extractNetTables(ctx.sim, who),
+          tables: extractSyncTables(ctx.sim, who),
           events: extractUiEvents(ctx.sim, who, seenEvents),
         },
         typeof performance !== "undefined" ? performance.now() : 0,

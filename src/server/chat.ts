@@ -24,7 +24,7 @@ import type { Seat } from "./seat";
 import type { Sim } from "../sim/sim";
 import { askChat, askCommand, askUiCommand, type ServerHooks } from "./hooks";
 
-/** Reserved internal chat-command prefix for Panorama custom UI client -> server events. */
+/** Reserved internal chat-command prefix for Surface custom UI client -> server events. */
 export const UI_EVENT_PREFIX = "!__ui ";
 /** Maximum UTF-8 byte length of a client -> server custom UI event JSON payload (4 KB). */
 export const UI_CLIENT_PAYLOAD_MAX = 4096;

@@ -178,7 +178,7 @@ export class Game implements ClientContext {
   readonly profile: SettingsHost | undefined;
   /** The page asks for the net graph (`ClientContext.netGraph`): said outright, or a link that takes time was asked for; undefined: with the frame stats. */
   readonly netGraph: boolean | undefined;
-  /** Validated `.scrimpack` / local `ui/` custom UI bundle for this match (Scrim Panorama). */
+  /** Validated `.scrimpack` / local `ui/` custom UI bundle for this match (Scrim Surface). */
   readonly pack: UnpackedPackage | undefined;
   readonly packageUi: PackageUiBundle | undefined;
   /**

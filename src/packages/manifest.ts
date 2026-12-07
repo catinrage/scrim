@@ -78,7 +78,7 @@ export interface PackageManifest {
   readonly scripts: readonly string[];
   readonly data?: PackageDataRefs;
   readonly assets?: PackageAssetRefs;
-  /** Optional sandboxed client custom UI (`ui/` directory, Panorama runtime). */
+  /** Optional sandboxed client custom UI (`ui/` directory, Surface runtime). */
   readonly ui?: PackageUiRefs;
 }
 

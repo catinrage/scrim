@@ -44,7 +44,7 @@ export const CHAT_BURST = 4;
 /** Map-vote updates a client may send, a second and at once (anti-flood guard). */
 export const VOTE_PER_SECOND = 4;
 export const VOTE_BURST = 8;
-/** Panorama custom UI events a client may send to server scripts (`!__ui`), a second and at once. */
+/** Surface custom UI events a client may send to server scripts (`!__ui`), a second and at once. */
 export const UI_EVENTS_PER_SECOND = 15;
 export const UI_EVENTS_BURST = 30;
 

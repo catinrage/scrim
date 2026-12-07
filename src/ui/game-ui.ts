@@ -33,10 +33,10 @@ import { SpectatorCursor } from "./spectator-cursor";
 import { DebugOverlay } from "./debug-overlay";
 import { Floaters, glareFade, type Projector } from "./floaters";
 import { GpuReadout } from "./gpu-readout";
-import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, isMoonLabel, type HudModel } from "./format";
+import { heldWhileDown, hipRingPixels, showsHipRing, hudModel, killedBy, respawnModel, sandboxStatus, shownVitals, spreadPixels, statusBeyond, type HudModel } from "./format";
 import { startingSettings } from "../client/match-settings";
 import { modeHudOf } from "../client/looks/mode-huds";
-import { modeById, modeHurries, respawnDelayOf, toolsOn } from "../sim/teams/modes";
+import { modeHurries, respawnDelayOf, toolsOn } from "../sim/teams/modes";
 import { ModeHudView } from "./mode-hud";
 import { SeenThings } from "../client/seen-things";
 import { StealthHud } from "./stealth-hud";
@@ -332,7 +332,7 @@ export class GameUi {
     this.channel.update(dt);
     this.hud.keysVisible = this.played < KEYS_FADE_AFTER;
     const status = statusBeyond(sandboxStatus(ctx.settings), this.modeStatus(ctx.sim.state.mode.id));
-    this.hud.status = [...(this.statusMoves ? status.filter((l) => !isMoonLabel(l)) : status), ...this.controlStatus(ctx)];
+    this.hud.status = [...status, ...this.controlStatus(ctx)];
     this.scoreboard.show(input.isDown("scoreboard") && !isPausedLayer(this.layer));
     const solid = this.events.solid;
     const marker = this.events.takeMarker();
@@ -471,15 +471,12 @@ export class GameUi {
     if (mode !== this.statusFor) {
       this.statusFor = mode;
       this.statusOwn = sandboxStatus(startingSettings(mode, {}));
-      this.statusMoves = modeById(mode).env?.moves === true;
     }
     return this.statusOwn;
   }
 
   private statusFor = "";
   private statusOwn: readonly string[] = [];
-  /** The mode in play moves the moon itself (Nightfall): no moon label is the sandbox's. */
-  private statusMoves = false;
 
   /** "As Viper" in the sandbox status while the player controls a soldier not its own. */
   private controlStatus(ctx: ClientContext): string[] {
@@ -581,6 +578,8 @@ export class GameUi {
    * match on a server, goes on in view (ui/layers.ts `layerOnBlur`).
    */
   private onBlur = (): void => {
+    // Focus moving into an embedded custom UI iframe stays inside this window; never auto-pause for it.
+    if (typeof document !== "undefined" && (document.hasFocus() || document.activeElement instanceof HTMLIFrameElement)) return;
     const layer = layerOnBlur(this.layer, { remote: this.ctx.remote === true, filled: this.fillsScreen() });
     if (layer !== this.layer) this.setLayer(layer);
   };

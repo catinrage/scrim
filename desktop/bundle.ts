@@ -9,17 +9,17 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PAGE_HEADERS } from "../src/client/page-policy";
-import { PANORAMA_CSP } from "../src/ui/panorama/bridge";
+import { SURFACE_CSP } from "../src/ui/surface/bridge";
 
 /**
- * Sandboxed Panorama iframe bootstrap path (`src/ui/panorama/host.ts`).
- * Served over the app/web protocol with its OWN locked-down `PANORAMA_CSP` header so `<iframe sandbox="allow-scripts">`
+ * Sandboxed Surface iframe bootstrap path (`src/ui/surface/host.ts`).
+ * Served over the app/web protocol with its OWN locked-down `SURFACE_CSP` header so `<iframe sandbox="allow-scripts">`
  * does not inherit the parent page's `script-src 'self'; style-src 'self'` while remaining in an opaque `null` origin
  * with zero network access (`connect-src 'none'`) and zero access to `window.parent` or Electron preload.
  */
-export const PANORAMA_FRAME_PATH = "/__panorama";
+export const SURFACE_FRAME_PATH = "/__surface";
 
-const PANORAMA_SHELL_HTML = `<!doctype html>
+const SURFACE_SHELL_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><style>html,body{background:transparent!important;margin:0;padding:0;width:100%;height:100%;overflow:hidden;}</style></head>
 <body><script>
 (function(){
@@ -27,10 +27,10 @@ const PANORAMA_SHELL_HTML = `<!doctype html>
   window.addEventListener("message", function onBoot(ev) {
     if (booted) return;
     var d = ev && ev.data;
-    if (!d || d.t !== "panorama:boot" || typeof d.html !== "string") return;
+    if (!d || d.t !== "surface:boot" || typeof d.html !== "string") return;
     booted = true;
     window.removeEventListener("message", onBoot);
-    if (ev.ports && ev.ports[0]) window.__PANORAMA_PORT__ = ev.ports[0];
+    if (ev.ports && ev.ports[0]) window.__SURFACE_PORT__ = ev.ports[0];
     document.open();
     document.write(d.html);
     document.close();
@@ -38,14 +38,14 @@ const PANORAMA_SHELL_HTML = `<!doctype html>
 })();
 </script></body></html>`;
 
-/** Build the sandboxed Panorama bootstrap response carrying its own locked-down `PANORAMA_CSP`. */
-export function panoramaFrameResponse(method = "GET"): Response {
-  return new Response(method === "HEAD" ? null : PANORAMA_SHELL_HTML, {
+/** Build the sandboxed Surface bootstrap response carrying its own locked-down `SURFACE_CSP`. */
+export function surfaceFrameResponse(method = "GET"): Response {
+  return new Response(method === "HEAD" ? null : SURFACE_SHELL_HTML, {
     status: 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
-      "content-security-policy": PANORAMA_CSP,
+      "content-security-policy": SURFACE_CSP,
       "x-content-type-options": "nosniff",
     },
   });
@@ -132,8 +132,8 @@ export function bundleHandler(root: string, host: string | null, onMiss: (messag
   return async (req) => {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "Method not allowed");
-    if ((host === null || url.host === host) && url.pathname === PANORAMA_FRAME_PATH) {
-      return panoramaFrameResponse(req.method);
+    if ((host === null || url.host === host) && url.pathname === SURFACE_FRAME_PATH) {
+      return surfaceFrameResponse(req.method);
     }
     const file = host === null || url.host === host ? resolveBundleFile(root, url.pathname) : null;
     if (!file) {

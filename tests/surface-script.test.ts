@@ -1,6 +1,6 @@
 /**
- * Tests for Scrim Panorama server scripting API:
- * - NetTables (`tables.set / setFor / setTeam / get / delete / keys / clear`) + strict interest scoping.
+ * Tests for Scrim Surface server scripting API:
+ * - SyncTables (`tables.set / setFor / setTeam / get / delete / keys / clear`) + strict interest scoping.
  * - Server -> Client typed UI events (`ui.send / sendTeam / broadcast`) + ring buffer + interest scoping.
  * - Client -> Server typed UI events (`ui.on` via authenticated `!__ui`) + 4 KB payload cap + rate limiting.
  */
@@ -16,7 +16,7 @@ import { createKnowledge } from "../src/sim/interest/knowledge";
 import { stateFor } from "../src/sim/interest/state-for";
 import { playerView } from "../src/sim/perception/player";
 import type { SimView } from "../src/sim/view";
-import { extractNetTables, extractUiEvents } from "../src/ui/panorama/bridge";
+import { extractSyncTables, extractUiEvents } from "../src/ui/surface/bridge";
 import { hostedMatch, run, source } from "./script-host-fixtures";
 
 function filteredView(sim: MatchServer["sim"], soldierId: number): SimView {
@@ -29,7 +29,7 @@ function filteredView(sim: MatchServer["sim"], soldierId: number): SimView {
   } as unknown as SimView;
 }
 
-describe("Panorama NetTables (tables.*) & interest-filter scoping", () => {
+describe("Surface SyncTables (tables.*) & interest-filter scoping", () => {
   test("set/setFor/setTeam/get/delete/keys/clear replicate strictly by scope (public, team, owner)", async () => {
     const code = `import { tables, players, store } from "scrim";
       const all = players.all();
@@ -81,26 +81,26 @@ describe("Panorama NetTables (tables.*) & interest-filter scoping", () => {
 
       // Verify wire-level interest filtering: p0b NEVER receives p0a's owner table or Team 1's table.
       const raw0b = view0b.state.scripts!.bags["nt-test"]!;
-      expect(raw0b.data["$nt_t:1:hud"]).toBeUndefined();
-      expect(raw0b.soldiers[String(p0a)]?.["$nt_o:hud"]).toBeUndefined();
+      expect(raw0b.data["$st_t:1:hud"]).toBeUndefined();
+      expect(raw0b.soldiers[String(p0a)]?.["$st_o:hud"]).toBeUndefined();
 
       const raw1a = view1a.state.scripts!.bags["nt-test"]!;
-      expect(raw1a.data["$nt_t:0:hud"]).toBeUndefined();
-      expect(raw1a.soldiers[String(p0a)]?.["$nt_o:hud"]).toBeUndefined();
+      expect(raw1a.data["$st_t:0:hud"]).toBeUndefined();
+      expect(raw1a.soldiers[String(p0a)]?.["$st_o:hud"]).toBeUndefined();
 
-      // Verify merged client NetTables (`public < team < owner` precedence).
-      expect(extractNetTables(view0a, p0a).hud).toEqual({
+      // Verify merged client SyncTables (`public < team < owner` precedence).
+      expect(extractSyncTables(view0a, p0a).hud).toEqual({
         banner: "Match Live",
         shared: 100,
         teamSecret: "alpha-code",
         privateGold: 999,
       });
-      expect(extractNetTables(view0b, p0b).hud).toEqual({
+      expect(extractSyncTables(view0b, p0b).hud).toEqual({
         banner: "Match Live",
         shared: 10,
         teamSecret: "alpha-code",
       });
-      expect(extractNetTables(view1a, p1a).hud).toEqual({
+      expect(extractSyncTables(view1a, p1a).hud).toEqual({
         banner: "Match Live",
         shared: 1,
         teamSecret: "bravo-code",
@@ -112,7 +112,7 @@ describe("Panorama NetTables (tables.*) & interest-filter scoping", () => {
   });
 });
 
-describe("Panorama Typed UI Events (ui.send / sendTeam / broadcast / on)", () => {
+describe("Surface Typed UI Events (ui.send / sendTeam / broadcast / on)", () => {
   test("server -> client events respect owner, team, and broadcast scoping and deliver incrementally", async () => {
     const code = `import { ui, players } from "scrim";
       const t0 = players.ofTeam(0);

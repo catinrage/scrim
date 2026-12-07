@@ -67,7 +67,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const http = new ScriptFetch(hs, o.http, o.playback === true);
   hs.onDispose = () => http.dispose();
   const natives = { http: (value: import("../engine/quickjs").GuestValue) => http.request(value), httpCancel: (value: import("../engine/quickjs").GuestValue) => http.cancel(value), sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...botNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...worldToolNatives(hs), ...presentationNatives(hs), ...graphicsNatives(hs), ...vfxNatives(hs), ...uiNatives(hs, reg), ...contentNatives(hs), ...matchNatives(hs, bridge) };
-  const reads = new Set(["contentQuery", "wQuery", "botGet", "id", "log", "tick", "time", "dGet", "dKeys", "ntGet", "ntKeys", "sIds", "sNear", "sGet", "sees", "los", "eIds", "eNear", "eGet", "map", "mGet", "rGet", "rAll", "ruleOwn", "iDef", "iList", "iTuned"]);
+  const reads = new Set(["contentQuery", "wQuery", "botGet", "id", "log", "tick", "time", "dGet", "dKeys", "stGet", "stKeys", "sIds", "sNear", "sGet", "sees", "los", "eIds", "eNear", "eGet", "map", "mGet", "rGet", "rAll", "ruleOwn", "iDef", "iList", "iTuned"]);
   for (const [name, fn] of Object.entries(natives)) engine.native(name, (...args) => {
     const queryOperation = name === "mDo" ? ["score", "enemies", "option"].includes(String(args[0])) : name === "sDo" && ["items", "has", "tuning"].includes(String(args[1]));
     if (hs.queryDepth > 0 && !reads.has(name) && !queryOperation) throw new Error(`${name} is not allowed inside visibilityCheck`);

@@ -1,5 +1,5 @@
 /**
- * Tests for Scrim Panorama sandboxed iframe host, CSP injection, blob asset lifecycle,
+ * Tests for Scrim Surface sandboxed iframe host, CSP injection, blob asset lifecycle,
  * replica-only fog-of-war safety, `worldToScreen` projection math, hit regions, and rate limits.
  */
 import { describe, expect, test } from "bun:test";
@@ -9,31 +9,31 @@ import { createMatch } from "../src/sim/recipe";
 import { parseMap } from "../src/sim/map-parser";
 import {
   buildMatchSnapshot,
-  buildPanoramaDocument,
+  buildSurfaceDocument,
   buildRosterSnapshot,
   buildSelfSnapshot,
   cleanHitRegions,
   hitRegionContains,
-  PANORAMA_CSP,
-  PANORAMA_HIT_REGIONS_MAX,
-  PANORAMA_OUT_BURST,
-  PANORAMA_OUT_PAYLOAD_MAX,
+  SURFACE_CSP,
+  SURFACE_HIT_REGIONS_MAX,
+  SURFACE_OUT_BURST,
+  SURFACE_OUT_PAYLOAD_MAX,
   rewriteCssUrls,
   UiClientRateLimiter,
   worldToScreenPx,
-} from "../src/ui/panorama/bridge";
-import { buildClientSdkScript } from "../src/ui/panorama/client-sdk";
-import { createPanoramaAssets, type BlobUrlApi } from "../src/ui/panorama/host";
+} from "../src/ui/surface/bridge";
+import { buildClientSdkScript } from "../src/ui/surface/client-sdk";
+import { createSurfaceAssets, type BlobUrlApi } from "../src/ui/surface/host";
 
 const enc = new TextEncoder();
 
-describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
+describe("Surface CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
   test("injects locked-down CSP, strips author CSP/<base>, rewrites local assets, and neutralizes external URLs", () => {
-    expect(PANORAMA_CSP).toContain("default-src 'none'");
-    expect(PANORAMA_CSP).toContain("connect-src 'none'");
-    expect(PANORAMA_CSP).toContain("object-src 'none'");
-    expect(PANORAMA_CSP).toContain("base-uri 'none'");
-    expect(PANORAMA_CSP).toContain("form-action 'none'");
+    expect(SURFACE_CSP).toContain("default-src 'none'");
+    expect(SURFACE_CSP).toContain("connect-src 'none'");
+    expect(SURFACE_CSP).toContain("object-src 'none'");
+    expect(SURFACE_CSP).toContain("base-uri 'none'");
+    expect(SURFACE_CSP).toContain("form-action 'none'");
 
     const assets = new Map<string, string>([
       ["ui/style.css", "blob:scrim/1"],
@@ -57,13 +57,13 @@ describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
   </body>
 </html>`;
 
-    const doc = buildPanoramaDocument(rawHtml, "ui/index.html", assets, "window.__SDK=1;");
+    const doc = buildSurfaceDocument(rawHtml, "ui/index.html", assets, "window.__SDK=1;");
 
-    // Author CSP & <base> stripped; strict PANORAMA_CSP injected before anything else.
+    // Author CSP & <base> stripped; strict SURFACE_CSP injected before anything else.
     expect(doc).not.toContain("default-src *");
     expect(doc).not.toContain("<base");
-    expect(doc).toContain(`<meta http-equiv="Content-Security-Policy" content="${PANORAMA_CSP}">`);
-    expect(doc.indexOf(PANORAMA_CSP)).toBeLessThan(doc.indexOf("window.__SDK=1;"));
+    expect(doc).toContain(`<meta http-equiv="Content-Security-Policy" content="${SURFACE_CSP}">`);
+    expect(doc.indexOf(SURFACE_CSP)).toBeLessThan(doc.indexOf("window.__SDK=1;"));
     expect(doc.indexOf("window.__SDK=1;")).toBeLessThan(doc.indexOf('href="blob:scrim/1"'));
 
     // Local assets (including main.ts -> ui/main.js) mapped to blob URLs; external & traversal URLs neutralized.
@@ -94,7 +94,7 @@ describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
     expect(out).not.toContain("secret.ts");
   });
 
-  test("createPanoramaAssets allocates blob URLs and revokeAll() revokes every single one cleanly", async () => {
+  test("createSurfaceAssets allocates blob URLs and revokeAll() revokes every single one cleanly", async () => {
     const created: { url: string; blob: Blob }[] = [];
     const revoked: string[] = [];
     const fakeUrlApi: BlobUrlApi = {
@@ -118,7 +118,7 @@ describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
       ]),
     };
 
-    const reg = createPanoramaAssets(bundle, "/* sdk */", fakeUrlApi);
+    const reg = createSurfaceAssets(bundle, "/* sdk */", fakeUrlApi);
     expect(created.length).toBe(3);
     expect(reg.assetUrls.get("ui/icon.png")).toStartWith("data:image/png;base64,");
     expect(reg.assetUrls.get("ui/main.js")).toBe("blob:test/1");
@@ -129,7 +129,7 @@ describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
     expect(reg.entryHtml).toContain("<style>");
     expect(reg.entryHtml).toContain('url("data:image/png;base64,');
     expect(reg.entryHtml).toContain("<script>ScrimUI.setInteractive(false);</script>");
-    expect(reg.entryHtml).toContain(PANORAMA_CSP);
+    expect(reg.entryHtml).toContain(SURFACE_CSP);
 
     // Revoking releases all created blob URLs with zero leaks.
     reg.revokeAll();
@@ -233,16 +233,16 @@ describe("Replica-safe snapshots, fog-of-war isolation, worldToScreen, hit regio
     expect(hitRegionContains(rects, 5, 35)).toBe(false);
 
     const many = Array.from({ length: 100 }, (_, i) => ({ x: i, y: 0, w: 5, h: 5 }));
-    expect(cleanHitRegions(many).length).toBe(PANORAMA_HIT_REGIONS_MAX);
+    expect(cleanHitRegions(many).length).toBe(SURFACE_HIT_REGIONS_MAX);
 
     const limiter = new UiClientRateLimiter();
     expect(limiter.take("bad/name", {}, 1000)).toBeNull();
-    expect(limiter.take("ok", { pad: "a".repeat(PANORAMA_OUT_PAYLOAD_MAX + 1) }, 1000)).toBeNull();
+    expect(limiter.take("ok", { pad: "a".repeat(SURFACE_OUT_PAYLOAD_MAX + 1) }, 1000)).toBeNull();
     let okCount = 0;
-    for (let i = 0; i < PANORAMA_OUT_BURST + 5; i++) {
+    for (let i = 0; i < SURFACE_OUT_BURST + 5; i++) {
       if (limiter.take("click", { i }, 1000) !== null) okCount++;
     }
-    expect(okCount).toBe(PANORAMA_OUT_BURST);
+    expect(okCount).toBe(SURFACE_OUT_BURST);
     // Tokens refill over time.
     expect(limiter.take("click", { i: 99 }, 2000)).toBe('{"i":99}');
   });

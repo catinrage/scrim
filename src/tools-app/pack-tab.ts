@@ -17,7 +17,7 @@ import {
 import { packClientBundle, unpackClientBundle, type PackedBundle } from "../packages/pack";
 import { DEFAULT_UI_ENTRY, isUiPath } from "../packages/ui";
 import { el } from "../ui/dom";
-import { buildStarterUiFiles } from "../ui/panorama/starter";
+import { buildStarterUiFiles } from "../ui/surface/starter";
 import type { ToolsPackageFiles } from "./bridge";
 
 export interface PackedFileEntry {
@@ -70,7 +70,7 @@ function classifyPackPath(path: string): PackedFileEntry["category"] {
 }
 
 /**
- * Scaffold a starter Scrim Panorama Custom UI (`ui/index.html`, `ui/style.css`, `ui/main.ts`)
+ * Scaffold a starter Scrim Surface Custom UI (`ui/index.html`, `ui/style.css`, `ui/main.ts`)
  * and update `scrim.json` with `"ui": { "entry": "ui/index.html" }`.
  */
 export async function scaffoldCustomUi(
@@ -291,11 +291,11 @@ export class PackTab {
     this.createUiBtn.hidden = hasUiEntry || !this.hooks.onCreateCustomUi;
     this.uiList.replaceChildren();
     if (uiFiles.length === 0) {
-      this.uiList.append(el("li", "st-empty-note", "No custom UI yet. Click \"Create Custom UI (ui/)\" to scaffold a Panorama HTML/CSS/TS HUD and scrim-ui.d.ts."));
+      this.uiList.append(el("li", "st-empty-note", "No custom UI yet. Click \"Create Custom UI (ui/)\" to scaffold a Surface HTML/CSS/TS HUD and scrim-ui.d.ts."));
     } else {
       for (const f of uiFiles) {
         const li = el("li", "st-script-item");
-        li.append(el("span", "st-script-path", f), el("span", "st-tag", "PANORAMA UI"));
+        li.append(el("span", "st-script-path", f), el("span", "st-tag", "SURFACE UI"));
         this.uiList.append(li);
       }
     }

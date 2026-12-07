@@ -1,5 +1,5 @@
 /**
- * Tests for Scrim Panorama package & manifest support (`ui/` in `.scrimpack`, TS transpilation,
+ * Tests for Scrim Surface package & manifest support (`ui/` in `.scrimpack`, TS transpilation,
  * desktop `AddonFolder`, `scrim-ui.d.ts` scaffolding, and Scrim Tools `scaffoldCustomUi`).
  */
 import { afterEach, describe, expect, test } from "bun:test";
@@ -28,7 +28,7 @@ import {
 import { MemoryProjectStore } from "../src/tools-app/bridge";
 import { packAddonClientBundle, scaffoldCustomUi } from "../src/tools-app/pack-tab";
 import { buildNewProjectFiles } from "../src/tools-app/project-factory";
-import { buildStarterUiFiles } from "../src/ui/panorama/starter";
+import { buildStarterUiFiles } from "../src/ui/surface/starter";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -66,7 +66,7 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("Scrim Panorama manifest & ui/ path allowlist", () => {
+describe("Scrim Surface manifest & ui/ path allowlist", () => {
   test("parses optional ui manifest section, defaults entry to ui/index.html, and rejects invalid ui entries", () => {
     const defUi = parsePackageManifest("hud-mod", JSON.stringify({ title: "HUD Mod", ui: {} }));
     expect(defUi.ok).toBe(true);
@@ -148,7 +148,7 @@ describe(".scrimpack UI bundling, TS transpilation, and unpacker security", () =
       "pano-demo",
       JSON.stringify({
         id: "pano-demo",
-        title: "Panorama Demo",
+        title: "Surface Demo",
         baseMode: "tdm",
         scripts: ["scripts/server.ts"],
         ui: { entry: "ui/index.html" },
@@ -161,7 +161,7 @@ describe(".scrimpack UI bundling, TS transpilation, and unpacker security", () =
       ["scripts/server.ts", enc.encode("export const SECRET = 'server-only';")],
       ["ui/index.html", enc.encode('<!doctype html><html><head><link rel="stylesheet" href="./style.css"></head><body><script src="./main.js"></script></body></html>')],
       ["ui/style.css", enc.encode("body { color: gold; }")],
-      ["ui/main.ts", enc.encode("const label: string = 'Hello Panorama';\nScrimUI.send('ready', { label });")],
+      ["ui/main.ts", enc.encode("const label: string = 'Hello Surface';\nScrimUI.send('ready', { label });")],
       ["ui/icon.svg", enc.encode("<svg xmlns='http://www.w3.org/2000/svg'/>")],
       ["ui/font.woff2", new Uint8Array([0x77, 0x4f, 0x46, 0x32])],
       ["ui/evil.wasm", new Uint8Array([0, 97, 115, 109])],
@@ -183,7 +183,7 @@ describe(".scrimpack UI bundling, TS transpilation, and unpacker security", () =
     const unpacked = await unpackClientBundle(packed.bytes, packed.hash);
     expect(unpacked.uiEntry).toBe("ui/index.html");
     expect(unpacked.uiFiles?.size).toBe(5);
-    expect(dec.decode(unpacked.uiFiles!.get("ui/main.js")!)).toContain("Hello Panorama");
+    expect(dec.decode(unpacked.uiFiles!.get("ui/main.js")!)).toContain("Hello Surface");
     expect(dec.decode(unpacked.uiFiles!.get("ui/main.js")!)).not.toContain(": string");
     expect(unpacked.assets.size).toBe(0);
   });

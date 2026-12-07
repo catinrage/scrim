@@ -79,12 +79,12 @@ export interface Natives {
   botGet(op: string, soldierId: number): string;
   // ---- words to players
   say(kind: string, to: number, team: number, text: string): void;
-  // ---- Panorama NetTables & custom UI events
-  ntSet(scope: string, target: number, table: string, key: string, json: string): void;
-  ntGet(scope: string, target: number, table: string, key: string): string | undefined;
-  ntDel(scope: string, target: number, table: string, key: string): void;
-  ntKeys(scope: string, target: number, table: string): string;
-  ntClear(scope: string, target: number, table: string): void;
+  // ---- Surface SyncTables & custom UI events
+  stSet(scope: string, target: number, table: string, key: string, json: string): void;
+  stGet(scope: string, target: number, table: string, key: string): string | undefined;
+  stDel(scope: string, target: number, table: string, key: string): void;
+  stKeys(scope: string, target: number, table: string): string;
+  stClear(scope: string, target: number, table: string): void;
   uiSend(scope: string, target: number, event: string, json: string): void;
   uiOn(event: string): void;
 }

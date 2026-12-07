@@ -65,8 +65,12 @@ export function scriptToolsSystem():ClientSystem{
       return()=>{offPress();offClaim();if(typeof window!=="undefined")window.removeEventListener("keydown",key,true);view?.dispose();view=null;focus(false);};
     },
     update(context){ctx=context;if(ctx.backdrop)return;const parent=matchLayer();if(!parent)return;
-      const widgets=widgetsFor(ctx.sim.state,ctx.homeId??ctx.localId),actions=actionsFor(ctx.sim.state);
-      if(!widgets.length&&!actions.length){waiting=null;view?.dispose();view=null;return;}
+      const customSurfaceOn = ctx.settings.customUi !== false && Boolean((ctx.pack?.uiEntry && ctx.pack.uiFiles?.size) || (ctx.packageUi && ctx.packageUi.files.size > 0 && ctx.packageUi.files.has(ctx.packageUi.entry)));
+      const widgets=widgetsFor(ctx.sim.state,ctx.homeId??ctx.localId);
+      const actions=actionsFor(ctx.sim.state);
+      // When a custom game ships its own Surface UI (`ui/`), don't float the top-right "Game actions" box over it.
+      const shownActions=customSurfaceOn?[]:actions;
+      if(!widgets.length&&!shownActions.length){waiting=null;view?.dispose();view=null;return;}
       view??=new ScriptWidgets(parent,send,bind,focus);
       // An unlisted action has no row to rebind it: a binding a player once made of it (in the panel it had) goes.
       let currentBinds=binds();
@@ -76,7 +80,7 @@ export function scriptToolsSystem():ClientSystem{
         if(stale.length){let text=String(ctx.profile.get(BINDS_ID));for(const b of stale)text=withoutBind(text,b.token);ctx.profile.set(BINDS_ID,text);currentBinds=binds();}
       }
       const bound=new Map<string,string>();for(const b of currentBinds)if(b.line.startsWith("say !"))bound.set(b.line.slice(4),b.token);
-      view.render(widgets,actions,bound);
+      view.render(widgets,shownActions,bound);
     },
     clearRound(){waiting=null;view?.dispose();view=null;focus(false);},
   };

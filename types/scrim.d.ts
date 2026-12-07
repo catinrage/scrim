@@ -2090,8 +2090,8 @@ declare module "scrim" {
 
   /** Callback invoked when a client's custom UI sends an event via `ScrimUI.send(event, payload)`. */
   export type UiEventFn = (who: Player, payload: Json) => void;
-  /** Replicated key-value NetTables pushed to clients' sandboxed Panorama UIs. */
-  export interface NetTables {
+  /** Replicated key-value SyncTables pushed to clients' sandboxed Surface UIs. */
+  export interface SyncTables {
       /** Set a public key replicated to all clients. */
       set(table: string, key: string, value: Json): void;
       /** Set an owner-private key replicated ONLY to `who`'s client. */
@@ -2119,7 +2119,7 @@ declare module "scrim" {
       /** Clear all team-scoped keys for `team` in `table`. */
       clearTeam(team: number, table: string): void;
   }
-  /** Bidirectional typed event channel between server scripts and sandboxed Panorama UIs. */
+  /** Bidirectional typed event channel between server scripts and sandboxed Surface UIs. */
   export interface UiApi {
       /** Send a typed event to one player's custom UI. */
       send(who: Player, event: string, payload?: Json): void;
@@ -2130,8 +2130,8 @@ declare module "scrim" {
       /** Listen for authenticated events sent from a player's custom UI via `ScrimUI.send(event, payload)`. */
       on(event: string, fn: UiEventFn): Off;
   }
-  /** Replicated NetTables API (`tables.set`, `setFor`, `setTeam`, `get`, `delete`, `keys`, `clear`). */
-  export const tables: NetTables;
+  /** Replicated SyncTables API (`tables.set`, `setFor`, `setTeam`, `get`, `delete`, `keys`, `clear`). */
+  export const tables: SyncTables;
   /** Bidirectional custom UI events API (`ui.send`, `sendTeam`, `broadcast`, `on`). */
   export const ui: UiApi;
 }

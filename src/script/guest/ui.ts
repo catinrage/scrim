@@ -1,7 +1,7 @@
 /**
- * Scrim Panorama — NetTables (`tables`) and Typed Bidirectional Custom UI Events (`ui`).
+ * Scrim Surface — SyncTables (`tables`) and Typed Bidirectional Custom UI Events (`ui`).
  *
- * - `tables`: Dota 2 `CustomNetTables`-style replicated key-value tables with public, team, and
+ * - `tables`: replicated key-value tables with public, team, and
  *   owner-private visibility scoping. Clients read them via `ScrimUI.tables` inside their sandboxed UI.
  * - `ui`: typed server -> client events (`send`, `sendTeam`, `broadcast`) and authenticated
  *   client -> server events (`on`), rate-limited and capped at 4 KB JSON per client event.
@@ -14,8 +14,8 @@ import type { Json, Off } from "./types";
 /** Callback invoked when a client's custom UI sends an event via `ScrimUI.send(event, payload)`. */
 export type UiEventFn = (who: Player, payload: Json) => void;
 
-/** Replicated key-value NetTables pushed to clients' sandboxed Panorama UIs. */
-export interface NetTables {
+/** Replicated key-value SyncTables pushed to clients' sandboxed Surface UIs. */
+export interface SyncTables {
   /** Set a public key replicated to all clients. */
   set(table: string, key: string, value: Json): void;
   /** Set an owner-private key replicated ONLY to `who`'s client. */
@@ -44,7 +44,7 @@ export interface NetTables {
   clearTeam(team: number, table: string): void;
 }
 
-/** Bidirectional typed event channel between server scripts and sandboxed Panorama UIs. */
+/** Bidirectional typed event channel between server scripts and sandboxed Surface UIs. */
 export interface UiApi {
   /** Send a typed event to one player's custom UI. */
   send(who: Player, event: string, payload?: Json): void;
@@ -58,46 +58,46 @@ export interface UiApi {
 
 const uiListeners = new Map<string, UiEventFn[]>();
 
-/** Replicated NetTables API (`tables.set`, `setFor`, `setTeam`, `get`, `delete`, `keys`, `clear`). */
-export const tables: NetTables = Object.freeze({
+/** Replicated SyncTables API (`tables.set`, `setFor`, `setTeam`, `get`, `delete`, `keys`, `clear`). */
+export const tables: SyncTables = Object.freeze({
   set(table: string, key: string, value: Json): void {
-    N.ntSet("public", -1, table, key, JSON.stringify(value));
+    N.stSet("public", -1, table, key, JSON.stringify(value));
   },
   setFor(who: Player, table: string, key: string, value: Json): void {
-    N.ntSet("owner", who.id, table, key, JSON.stringify(value));
+    N.stSet("owner", who.id, table, key, JSON.stringify(value));
   },
   setTeam(team: number, table: string, key: string, value: Json): void {
-    N.ntSet("team", team, table, key, JSON.stringify(value));
+    N.stSet("team", team, table, key, JSON.stringify(value));
   },
   get(table: string, key: string): Json | undefined {
-    return parsed<Json | undefined>(N.ntGet("public", -1, table, key), undefined);
+    return parsed<Json | undefined>(N.stGet("public", -1, table, key), undefined);
   },
   getFor(who: Player, table: string, key: string): Json | undefined {
-    return parsed<Json | undefined>(N.ntGet("owner", who.id, table, key), undefined);
+    return parsed<Json | undefined>(N.stGet("owner", who.id, table, key), undefined);
   },
   getTeam(team: number, table: string, key: string): Json | undefined {
-    return parsed<Json | undefined>(N.ntGet("team", team, table, key), undefined);
+    return parsed<Json | undefined>(N.stGet("team", team, table, key), undefined);
   },
   delete(table: string, key: string): void {
-    N.ntDel("public", -1, table, key);
+    N.stDel("public", -1, table, key);
   },
   deleteFor(who: Player, table: string, key: string): void {
-    N.ntDel("owner", who.id, table, key);
+    N.stDel("owner", who.id, table, key);
   },
   deleteTeam(team: number, table: string, key: string): void {
-    N.ntDel("team", team, table, key);
+    N.stDel("team", team, table, key);
   },
   keys(table: string): string[] {
-    return parsed<string[]>(N.ntKeys("public", -1, table), []);
+    return parsed<string[]>(N.stKeys("public", -1, table), []);
   },
   clear(table: string): void {
-    N.ntClear("public", -1, table);
+    N.stClear("public", -1, table);
   },
   clearFor(who: Player, table: string): void {
-    N.ntClear("owner", who.id, table);
+    N.stClear("owner", who.id, table);
   },
   clearTeam(team: number, table: string): void {
-    N.ntClear("team", team, table);
+    N.stClear("team", team, table);
   },
 });
 

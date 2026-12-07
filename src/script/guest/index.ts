@@ -85,4 +85,4 @@ export type { PanelSpec, MenuSpec, DialogSpec, WidgetBar, WidgetButton } from ".
 export { actors, models, type ActorSpec, type ItemSpec } from "./content";
 export { bot, type BotApi, type BotMoveOptions, type BotRole, type BotScriptOrder } from "./bot";
 export { graphics, type PostOverride, type AtmosphereOverride, type CameraOverride, type ShaderUniformValue, type ShaderUniforms } from "./graphics";
-export { tables, ui, type NetTables, type UiApi, type UiEventFn } from "./ui";
+export { tables, ui, type SyncTables, type UiApi, type UiEventFn } from "./ui";

@@ -22,7 +22,7 @@ import { GAME_LOG } from "./console/log";
 import { isAddonName, isAddonPackageName, type AddonPackagePayload, type CreateAddonPackageRequest, type CreateAddonPackageResult } from "./desktop-api";
 import { desktopBridge, type DesktopBridge } from "./desktop-bridge";
 
-/** Parsed custom map, static data bundle, and optional Panorama UI for a local folder addon package. */
+/** Parsed custom map, static data bundle, and optional Surface UI for a local folder addon package. */
 export interface LocalAddonPackageData {
   readonly customMap?: MapDef;
   readonly data?: PackageDataBundle;

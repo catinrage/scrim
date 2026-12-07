@@ -8,7 +8,7 @@
  *    files the same way on app://scrim).
  */
 import { resolve } from "node:path";
-import { bundleHandler, PANORAMA_FRAME_PATH, panoramaFrameResponse, withPageHeaders } from "./desktop/bundle";
+import { bundleHandler, SURFACE_FRAME_PATH, surfaceFrameResponse, withPageHeaders } from "./desktop/bundle";
 import { benchRoute } from "./tools/bench-route";
 
 const isProduction = process.env.NODE_ENV === "production";
@@ -35,7 +35,7 @@ async function serveDev(): Promise<ReturnType<typeof Bun.serve>> {
     // (src/sim/replay.ts; `bun tools/replay.ts record` writes one there).
     routes: {
       "/": index,
-      [PANORAMA_FRAME_PATH]: (req) => panoramaFrameResponse(req.method),
+      [SURFACE_FRAME_PATH]: (req) => surfaceFrameResponse(req.method),
       "/__bench": { POST: benchRoute },
       "/replays/:name": async (req) => {
         const file = /^[\w.-]+\.json$/.test(req.params.name) ? Bun.file(`replays/${req.params.name}`) : null;

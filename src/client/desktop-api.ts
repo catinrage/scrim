@@ -322,7 +322,7 @@ export interface AddonPackagePayload {
   readonly itemsJson?: string;
   readonly modelsJson?: string;
   readonly vfxJson?: string;
-  /** Resolved Panorama UI entry path (e.g. `"ui/index.html"`), when present. */
+  /** Resolved Surface UI entry path (e.g. `"ui/index.html"`), when present. */
   readonly uiEntry?: string;
   /** Base64-encoded client-safe `ui/` files (TS already stripped to JS), keyed by normalized path. */
   readonly uiFiles?: Readonly<Record<string, string>>;

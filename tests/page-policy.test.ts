@@ -38,8 +38,8 @@ describe("the page's content security policy", () => {
       for (const source of sources) {
         const wasm = directive === "script-src" && source === "'wasm-unsafe-eval'";
         const mapData = directive === "connect-src" && (source === "http:" || source === "https:");
-        const panoramaFrame = directive === "frame-src" && source === "blob:";
-        expect({ directive, source, ok: wasm || mapData || panoramaFrame || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
+        const surfaceFrame = directive === "frame-src" && source === "blob:";
+        expect({ directive, source, ok: wasm || mapData || surfaceFrame || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
         // Inline is granted to one thing: a `style` attribute an element of the HUD is born with.
         if (source === "'unsafe-inline'") expect(directive).toBe("style-src-attr");
         if (source === "ws:" || source === "wss:") expect(directive).toBe("connect-src");
@@ -113,9 +113,9 @@ describe("the page asks for nothing its policy refuses", () => {
     let files = 0;
     for await (const path of new Glob("**/*.{ts,css,html}").scan(SRC)) {
       files++;
-      // Sandboxed Panorama UI runtime (`src/ui/panorama/`) builds isolated `blob:` documents & starter HTML for `sandbox="allow-scripts"` iframes.
+      // Sandboxed Surface UI runtime (`src/ui/surface/`) builds isolated `blob:` documents & starter HTML for `sandbox="allow-scripts"` iframes.
       const norm = path.replaceAll("\\", "/");
-      if (norm.startsWith("ui/panorama/")) continue;
+      if (norm.startsWith("ui/surface/")) continue;
       const text = await Bun.file(join(SRC, path)).text();
       text.split("\n").forEach((line, i) => {
         const code = line.trim();

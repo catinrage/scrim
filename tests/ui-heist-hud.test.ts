@@ -255,9 +255,9 @@ describe("the page ?mode=heist opens", () => {
 
   test("its own rules are not said on the sandbox's status line; a rule the player changed is — and the other modes' lines are as they were", () => {
     const own = sandboxStatus(startingSettings("heist", {}));
-    expect(own).toEqual(["Counted ammo", "Moonlight 15 %"]);
+    expect(own).toEqual(["Counted ammo"]);
     expect(statusBeyond(sandboxStatus(startingSettings("heist", {})), own)).toEqual([]);
-    expect(statusBeyond(sandboxStatus({ ...startingSettings("heist", {}), godMode: true, moonlight: 0.4, botsAi: false }), own)).toEqual(["God mode", "Bots idle", "Moonlight 40 %"]);
+    expect(statusBeyond(sandboxStatus({ ...startingSettings("heist", {}), godMode: true, moonlight: 0.4, botsAi: false }), own)).toEqual(["God mode", "Bots idle"]);
     // The sandbox says nothing; a match's counted ammunition is its own baseline, which play leaves out (statusBeyond).
     expect(sandboxStatus(startingSettings("sandbox", {}))).toEqual([]);
     for (const mode of ["tdm", "dm"]) expect(sandboxStatus(startingSettings(mode, {}))).toEqual(["Counted ammo"]);

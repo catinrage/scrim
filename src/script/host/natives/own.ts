@@ -16,7 +16,7 @@ export interface Registrar {
   rule(hs: HostedScript, name: string, spec: RuleSpecOf): Json;
   /** A rule of the script's own set (held to its kind and range): the value kept, or undefined — not that kind. */
   setRule(hs: HostedScript, name: string, value: unknown): Json | undefined;
-  /** Register a script to receive authenticated Panorama custom UI client -> server events (`ui.on`). */
+  /** Register a script to receive authenticated Surface custom UI client -> server events (`ui.on`). */
   uiEvent(hs: HostedScript, event: string): void;
 }
 

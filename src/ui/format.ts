@@ -7,7 +7,6 @@
  */
 import { lookOf, type IconId } from "../client/looks";
 import type { ArmourOf, VitalsView } from "../client/shown-vitals";
-import { FULL_MOON } from "../client/sky";
 import { CATEGORIES, ITEMS } from "../sim/content";
 import { categoryAt, HANDS, handCategory, held, heldDef, inCategory, owns, wieldedDef, type Holding } from "../sim/items/inventory";
 import type { ItemDef } from "../sim/items/types";
@@ -417,11 +416,9 @@ export function sandboxStatus(s: {
   if (!s.infiniteAmmo) out.push("Counted ammo");
   if (s.noReloads) out.push("No reloads");
   if (s.buildCaps === false) out.push("No building caps");
-  if (!s.fogOfWar) out.push("No fog of war");
   if (!s.botsAi) out.push("Bots idle");
   else if (!s.botsFire) out.push("Bots hold fire");
   if (s.botDifficulty !== undefined && s.botDifficulty !== DEFAULT_DIFFICULTY) out.push(`${difficultyById(s.botDifficulty).name} bots`);
-  if (s.moonlight !== undefined && s.moonlight < FULL_MOON) out.push(`Moonlight ${Math.round(s.moonlight * 100)} %`);
   return out;
 }
 
@@ -430,9 +427,6 @@ export function sandboxStatus(s: {
  * counted ammunition, its dark moon: `sandboxStatus` of the settings the mode starts from) — does not already say.
  */
 export const statusBeyond = (now: readonly string[], own: readonly string[]): string[] => now.filter((label) => !own.includes(label));
-
-/** A label of the moon's (`sandboxStatus`): one a mode that moves the moon itself (`EnvSetup.moves`: Nightfall's night) never shows. */
-export const isMoonLabel = (label: string): boolean => label.startsWith("Moonlight ");
 
 // ---------------------------------------------------------- time of day
 

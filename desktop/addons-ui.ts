@@ -28,7 +28,7 @@ declare const __SCRIM_UI_DTS__: string | undefined;
 
 let cachedScrimUiDts: string | null = null;
 
-/** Full Scrim Panorama UI SDK declarations (`types/scrim-ui.d.ts`) for IDE autocomplete. */
+/** Full Scrim Surface UI SDK declarations (`types/scrim-ui.d.ts`) for IDE autocomplete. */
 export function scrimUiDts(): string {
   if (cachedScrimUiDts !== null) return cachedScrimUiDts;
   if (typeof __SCRIM_UI_DTS__ === "string" && __SCRIM_UI_DTS__.length > 0) {

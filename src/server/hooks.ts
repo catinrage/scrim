@@ -95,7 +95,7 @@ export function askCommand(sim: Sim, hooks: ServerHooks, who: Pick<ChatProposal,
   return p ? { reply: p.reply, show: p.show } : { reply: "", show: false };
 }
 
-/** An authenticated Panorama custom UI event (`!__ui`) routed through the command hook without mangling JSON whitespace. */
+/** An authenticated Surface custom UI event (`!__ui`) routed through the command hook without mangling JSON whitespace. */
 export function askUiCommand(
   sim: Sim,
   hooks: ServerHooks,

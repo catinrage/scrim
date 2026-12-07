@@ -1,5 +1,5 @@
 /**
- * Starter Scrim Panorama Custom UI templates scaffolded by Scrim Tools ("Create Custom UI (ui/)").
+ * Starter Scrim Surface Custom UI templates scaffolded by Scrim Tools ("Create Custom UI (ui/)").
  */
 
 function escapeHtml(text: string): string {
@@ -34,7 +34,7 @@ export function buildStarterUiFiles(title: string): Readonly<Record<string, stri
   ].join("\n");
 
   const styleCss = [
-    `/* Scrim Panorama Starter HUD Styles */`,
+    `/* Scrim Surface Starter HUD Styles */`,
     `:root {`,
     `  --gold: #fcc137;`,
     `  --ink: rgba(18, 13, 8, 0.84);`,
@@ -105,7 +105,7 @@ export function buildStarterUiFiles(title: string): Readonly<Record<string, stri
   ].join("\n");
 
   const mainTs = [
-    `// Scrim Panorama Starter Client UI (transpiled to ui/main.js when packed).`,
+    `// Scrim Surface Starter Client UI (transpiled to ui/main.js when packed).`,
     `// Full ScrimUI IntelliSense is provided by ../scrim-ui.d.ts.`,
     ``,
     `const hpEl = document.getElementById("hud-hp");`,
@@ -122,7 +122,7 @@ export function buildStarterUiFiles(title: string): Readonly<Record<string, stri
     `  toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 2500);`,
     `}`,
     ``,
-    `// Listen to server -> client NetTable updates (set via tables.set("hud", ...)).`,
+    `// Listen to server -> client SyncTable updates (set via tables.set("hud", ...)).`,
     `ScrimUI.tables.subscribe("hud", (_table, data) => {`,
     `  if (typeof data.banner === "string" && data.banner) showToast(data.banner);`,
     `});`,

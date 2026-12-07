@@ -1,28 +1,28 @@
 /**
- * Sandboxed Scrim Panorama iframe host (`src/ui/panorama/host.ts`).
+ * Sandboxed Scrim Surface iframe host (`src/ui/surface/host.ts`).
  *
  * Mounts `<iframe sandbox="allow-scripts">` over the WebGL2 canvas (z-index 15: above base HUD,
  * below pause/settings/console), manages sandboxed `blob:` URLs for `ui/` assets (revoked on
- * teardown), bridges NetTables + typed events + replica snapshots over a dedicated `MessageChannel`,
+ * teardown), bridges SyncTables + typed events + replica snapshots over a dedicated `MessageChannel`,
  * handles transparent pass-through + interactive hit regions + Escape guard, and runs a
  * heartbeat/error watchdog with emergency `Shift+F8` hide/show.
  */
 import { mimeForUiPath, type PackageUiBundle } from "../../packages/ui";
 import type { Json } from "../../sim/scripts/types";
 import {
-  buildPanoramaDocument,
+  buildSurfaceDocument,
   cleanHitRegions,
   hitRegionContains,
   rewriteCssUrls,
   UiClientRateLimiter,
   type FrameToHostMessage,
   type HostToFrameMessage,
-  type PanoramaCameraState,
-  type PanoramaHitRegion,
-  type PanoramaMatchSnapshot,
-  type PanoramaRosterEntry,
-  type PanoramaSelfSnapshot,
-  type PanoramaUiEvent,
+  type SurfaceCameraState,
+  type SurfaceHitRegion,
+  type SurfaceMatchSnapshot,
+  type SurfaceRosterEntry,
+  type SurfaceSelfSnapshot,
+  type SurfaceUiEvent,
 } from "./bridge";
 import { buildClientSdkScript } from "./client-sdk";
 
@@ -33,7 +33,7 @@ export interface BlobUrlApi {
 }
 
 /** Built sandboxed asset registry ready to load into `<iframe sandbox="allow-scripts">`. */
-export interface PanoramaAssetRegistry {
+export interface SurfaceAssetRegistry {
   /** Self-contained HTML document (with local CSS/JS inlined for opaque-origin `sandbox="allow-scripts"`). */
   readonly entryHtml: string;
   /** Blob URL of the entry HTML document. */
@@ -59,13 +59,13 @@ function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
  * Create safe URLs & inline text assets for all files in a `PackageUiBundle`, rewrite CSS `url(...)`
  * references and HTML `src`/`href` attributes, inline local stylesheets/scripts so opaque-origin
  * `<iframe sandbox="allow-scripts">` works seamlessly in Electron & browsers, inject strict CSP + client SDK,
- * and return a `PanoramaAssetRegistry` whose `revokeAll()` releases every created blob URL.
+ * and return a `SurfaceAssetRegistry` whose `revokeAll()` releases every created blob URL.
  */
-export function createPanoramaAssets(
+export function createSurfaceAssets(
   bundle: PackageUiBundle,
   sdkSource: string = buildClientSdkScript(),
   urlApi: BlobUrlApi = URL,
-): PanoramaAssetRegistry {
+): SurfaceAssetRegistry {
   const created: string[] = [];
   const assetUrls = new Map<string, string>();
   const inlineAssets = new Map<string, string>();
@@ -107,7 +107,7 @@ export function createPanoramaAssets(
   // Pass 3: Entry HTML document with strict CSP + injected `window.ScrimUI` runtime + inlined CSS/JS.
   const entryBytes = bundle.files.get(bundle.entry);
   const rawHtml = entryBytes ? dec.decode(entryBytes) : "";
-  const entryHtml = buildPanoramaDocument(rawHtml, bundle.entry, assetUrls, sdkSource, inlineAssets);
+  const entryHtml = buildSurfaceDocument(rawHtml, bundle.entry, assetUrls, sdkSource, inlineAssets);
   const entryUrl = makeBlobUrl(entryHtml, "text/html; charset=utf-8");
 
   return {
@@ -127,7 +127,7 @@ export function createPanoramaAssets(
   };
 }
 
-export interface PanoramaHostCallbacks {
+export interface SurfaceHostCallbacks {
   /** Forward a validated, rate-limited UI event (`event`, `payloadJson`) to the authoritative server. */
   readonly onSendToServer: (event: string, payloadJson: string) => void;
   /** Called whenever interactive pointer/keyboard capture state changes (`full` = modal capture, `hit` = hover hit region). */
@@ -138,13 +138,13 @@ export interface PanoramaHostCallbacks {
   readonly onWarn?: (message: string) => void;
 }
 
-export interface PanoramaFrameSync {
-  readonly self: PanoramaSelfSnapshot | null;
-  readonly match: PanoramaMatchSnapshot;
-  readonly roster: readonly PanoramaRosterEntry[];
-  readonly camera: PanoramaCameraState;
+export interface SurfaceFrameSync {
+  readonly self: SurfaceSelfSnapshot | null;
+  readonly match: SurfaceMatchSnapshot;
+  readonly roster: readonly SurfaceRosterEntry[];
+  readonly camera: SurfaceCameraState;
   readonly tables: Readonly<Record<string, Readonly<Record<string, Json>>>>;
-  readonly events: readonly PanoramaUiEvent[];
+  readonly events: readonly SurfaceUiEvent[];
 }
 
 const HEARTBEAT_MS = 3000;
@@ -152,28 +152,29 @@ const HEARTBEAT_MISS_LIMIT = 2;
 const ERROR_WINDOW_MS = 5000;
 const ERROR_BURST_LIMIT = 20;
 
-export class PanoramaHost {
+export class SurfaceHost {
   readonly root: HTMLElement;
   readonly iframe: HTMLIFrameElement;
   private readonly badge: HTMLElement;
-  private readonly assets: PanoramaAssetRegistry;
+  private readonly assets: SurfaceAssetRegistry;
   private readonly limiter = new UiClientRateLimiter();
   private port: MessagePort | null = null;
   private ready = false;
   private disposed = false;
 
   private interactive = false;
-  private hitHovered = false;
+  private reportedInteractive = false;
+  private reportedHit = false;
   private menuSuppressed = false;
   private userHidden = false;
   private watchdogTripped = false;
-  private hitRegions: readonly PanoramaHitRegion[] = [];
+  private hitRegions: readonly SurfaceHitRegion[] = [];
   private lastPointerX = -1;
   private lastPointerY = -1;
 
   private lastTablesJson = new Map<string, string>();
   private lastFrameSentMs = 0;
-  private pendingInit: PanoramaFrameSync | null = null;
+  private pendingInit: SurfaceFrameSync | null = null;
 
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private pingSeq = 0;
@@ -185,25 +186,25 @@ export class PanoramaHost {
   constructor(
     mount: HTMLElement,
     bundle: PackageUiBundle,
-    private readonly cb: PanoramaHostCallbacks,
+    private readonly cb: SurfaceHostCallbacks,
     urlApi: BlobUrlApi = URL,
   ) {
-    this.assets = createPanoramaAssets(bundle, buildClientSdkScript(), urlApi);
+    this.assets = createSurfaceAssets(bundle, buildClientSdkScript(), urlApi);
 
     this.root = document.createElement("div");
-    this.root.className = "panorama-host";
+    this.root.className = "surface-host";
 
     this.iframe = document.createElement("iframe");
-    this.iframe.className = "panorama-frame";
+    this.iframe.className = "surface-frame";
     this.iframe.setAttribute("sandbox", "allow-scripts");
     this.iframe.setAttribute("referrerpolicy", "no-referrer");
     this.iframe.setAttribute("title", "Scrim Custom UI");
     this.iframe.src = typeof window !== "undefined" && window.location && /^https?:|^app:/i.test(window.location.protocol)
-      ? new URL("./__panorama", window.location.href).href
+      ? new URL("./__surface", window.location.href).href
       : this.assets.entryUrl;
 
     this.badge = document.createElement("div");
-    this.badge.className = "panorama-badge";
+    this.badge.className = "surface-badge";
     this.badge.hidden = true;
 
     this.root.append(this.iframe, this.badge);
@@ -247,15 +248,15 @@ export class PanoramaHost {
     this.syncPointerCapture();
   }
 
-  /** Push replica snapshots, NetTable diffs, and server -> client events to the sandboxed iframe. */
-  sync(snap: PanoramaFrameSync, nowMs: number): void {
+  /** Push replica snapshots, SyncTable diffs, and server -> client events to the sandboxed iframe. */
+  sync(snap: SurfaceFrameSync, nowMs: number): void {
     if (this.disposed) return;
     if (!this.ready || !this.port) {
       this.pendingInit = snap;
       return;
     }
 
-    // 1. NetTables diff (only push changed/removed tables).
+    // 1. SyncTables diff (only push changed/removed tables).
     const seenTables = new Set<string>();
     for (const [table, data] of Object.entries(snap.tables)) {
       seenTables.add(table);
@@ -292,9 +293,9 @@ export class PanoramaHost {
     this.port.onmessage = (ev: MessageEvent<FrameToHostMessage>) => this.onFrameMessage(ev.data);
     this.port.start();
     try {
-      this.iframe.contentWindow.postMessage({ t: "panorama:boot", html: this.assets.entryHtml }, "*", [ch.port2]);
+      this.iframe.contentWindow.postMessage({ t: "surface:boot", html: this.assets.entryHtml }, "*", [ch.port2]);
     } catch (err) {
-      this.cb.onWarn?.(`Panorama bridge handshake failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.cb.onWarn?.(`Surface bridge handshake failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -337,7 +338,7 @@ export class PanoramaHost {
           this.interactive = want;
           this.syncPointerCapture();
           if (want) this.iframe.focus();
-          else this.iframe.blur();
+          else this.returnFocusToWindow();
         }
         break;
       }
@@ -346,8 +347,24 @@ export class PanoramaHost {
         this.syncPointerCapture();
         break;
       }
+      case "pointerOut": {
+        if (!this.interactive) {
+          this.lastPointerX = -1;
+          this.lastPointerY = -1;
+          this.syncPointerCapture();
+          this.returnFocusToWindow();
+        }
+        break;
+      }
+      case "releaseFocus": {
+        if (!this.interactive) {
+          this.returnFocusToWindow();
+        }
+        break;
+      }
       case "escape": {
         this.releaseInteractive();
+        this.returnFocusToWindow();
         this.cb.onEscape();
         break;
       }
@@ -396,10 +413,17 @@ export class PanoramaHost {
     this.syncVisibility(reason, true);
   }
 
+  private returnFocusToWindow(): void {
+    if (typeof document !== "undefined" && document.activeElement === this.iframe) {
+      this.iframe.blur();
+      if (typeof window !== "undefined") window.focus();
+    }
+  }
+
   private releaseInteractive(): void {
     if (!this.interactive) return;
     this.interactive = false;
-    this.iframe.blur();
+    this.returnFocusToWindow();
     this.syncPointerCapture();
   }
 
@@ -422,12 +446,10 @@ export class PanoramaHost {
     const hitOn = !blocked && !interactiveOn && this.lastPointerX >= 0 && hitRegionContains(this.hitRegions, this.lastPointerX, this.lastPointerY);
     this.iframe.classList.toggle("is-interactive", interactiveOn);
     this.iframe.classList.toggle("is-hit", hitOn);
-    if (hitOn !== this.hitHovered || interactiveOn !== this.interactive) {
-      this.hitHovered = hitOn;
+    if (interactiveOn !== this.reportedInteractive || hitOn !== this.reportedHit) {
+      this.reportedInteractive = interactiveOn;
+      this.reportedHit = hitOn;
       this.cb.onInputCaptureChange({ interactive: interactiveOn, hit: hitOn });
-    } else if (blocked && (this.hitHovered || this.interactive)) {
-      this.hitHovered = false;
-      this.cb.onInputCaptureChange({ interactive: false, hit: false });
     }
   }
 

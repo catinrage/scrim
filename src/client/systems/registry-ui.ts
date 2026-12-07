@@ -1,6 +1,6 @@
 import { scriptToolsSystem } from "./script-tools";
 import { scriptScreenSystem } from "./script-screen";
-import { panoramaSystem } from "./panorama";
+import { surfaceSystem } from "./surface";
 /**
  * ui track systems (own file: edit freely): the HUD (crosshair, ammo,
  * health, hit markers, kill feed, radar, name tags, damage numbers, hints,
@@ -27,4 +27,4 @@ import { tutorialGoalSystem } from "./tutorial-goal";
  * The team pings (systems/pings.ts) after the HUD: its markers and wheel go over the HUD's tags and numbers. The
  * game's log (systems/console-log.ts) draws nothing: the console prints it.
  */
-export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, netInfoSystem, linkNoticeSystem, consoleLogSystem, scriptScreenSystem, scriptToolsSystem, panoramaSystem, tutorialGoalSystem];
+export const UI_SYSTEMS: readonly SystemFactory[] = [hudSystem, pingsSystem, netGraphSystem, netInfoSystem, linkNoticeSystem, consoleLogSystem, scriptScreenSystem, scriptToolsSystem, surfaceSystem, tutorialGoalSystem];

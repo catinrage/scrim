@@ -1,5 +1,5 @@
 /**
- * Self-contained browser runtime injected into every sandboxed Scrim Panorama `<iframe>`.
+ * Self-contained browser runtime injected into every sandboxed Scrim Surface `<iframe>`.
  *
  * Exposes frozen `window.ScrimUI` communicating strictly over the transferred `MessagePort`:
  * - `ScrimUI.tables.get / all / subscribe`
@@ -29,6 +29,32 @@ var camSnap = { x: 0, y: 0, viewHeight: 15, height: 20.4, aspect: 16 / 9, viewpo
 var manualRegions = [];
 var domRegions = [];
 var regionTimer = 0;
+var interactiveLocked = false;
+var pointerWasInHit = false;
+
+function pointInHitRegions(x, y) {
+  for (var i = 0; i < manualRegions.length; i++) {
+    var r = manualRegions[i];
+    if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return true;
+  }
+  for (var j = 0; j < domRegions.length; j++) {
+    var d = domRegions[j];
+    if (x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) return true;
+  }
+  return false;
+}
+
+function isTextInputEl(el) {
+  if (!el || !el.tagName) return false;
+  if (el.isContentEditable) return true;
+  var tag = el.tagName.toUpperCase();
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    var type = String(el.type || "text").toLowerCase();
+    return type !== "range" && type !== "button" && type !== "submit" && type !== "reset" && type !== "checkbox" && type !== "radio" && type !== "color";
+  }
+  return false;
+}
 
 function post(msg) {
   if (port) {
@@ -143,24 +169,58 @@ function bindPort(p) {
   while (outQueue.length > 0) post(outQueue.shift());
 }
 
-if (window.__PANORAMA_PORT__) {
-  var initialPort = window.__PANORAMA_PORT__;
-  try { delete window.__PANORAMA_PORT__; } catch (_) { window.__PANORAMA_PORT__ = null; }
+if (window.__SURFACE_PORT__) {
+  var initialPort = window.__SURFACE_PORT__;
+  try { delete window.__SURFACE_PORT__; } catch (_) { window.__SURFACE_PORT__ = null; }
   bindPort(initialPort);
 }
 
 window.addEventListener("message", function(ev) {
   if (port) return;
   var d = ev && ev.data;
-  if (!d || d.t !== "panorama:connect" || !ev.ports || !ev.ports[0]) return;
+  if (!d || d.t !== "surface:connect" || !ev.ports || !ev.ports[0]) return;
   bindPort(ev.ports[0]);
 });
 
 window.addEventListener("keydown", function(e) {
   if (e.key === "Escape" || e.code === "Escape") {
+    interactiveLocked = false;
     post({ t: "escape" });
   }
 }, true);
+
+window.addEventListener("pointermove", function(e) {
+  if (interactiveLocked || e.buttons !== 0) return;
+  var inside = pointInHitRegions(e.clientX, e.clientY);
+  if (!inside) {
+    pointerWasInHit = false;
+    post({ t: "pointerOut" });
+  } else {
+    pointerWasInHit = true;
+  }
+}, { passive: true });
+
+window.addEventListener("pointerup", function(e) {
+  if (interactiveLocked) return;
+  if (!pointInHitRegions(e.clientX, e.clientY)) {
+    pointerWasInHit = false;
+    post({ t: "pointerOut" });
+    return;
+  }
+  var active = document.activeElement;
+  if (!isTextInputEl(active)) {
+    if (active && typeof active.blur === "function") {
+      try { active.blur(); } catch (_) {}
+    }
+    post({ t: "releaseFocus" });
+  }
+}, { passive: true });
+
+document.addEventListener("pointerleave", function() {
+  if (interactiveLocked || !pointerWasInHit) return;
+  pointerWasInHit = false;
+  post({ t: "pointerOut" });
+}, { passive: true });
 
 window.addEventListener("error", function(e) {
   reportError(e && (e.error || e.message));
@@ -240,7 +300,8 @@ var api = Object.freeze({
     return Object.prototype.hasOwnProperty.call(assets, key) ? assets[key] : null;
   },
   setInteractive: function(on) {
-    post({ t: "interactive", on: Boolean(on) });
+    interactiveLocked = Boolean(on);
+    post({ t: "interactive", on: interactiveLocked });
   },
   setHitRegions: function(rects) {
     manualRegions = Array.isArray(rects) ? rects.slice(0, 64) : [];
