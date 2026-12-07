@@ -32,11 +32,13 @@ export interface BlobUrlApi {
   revokeObjectURL(url: string): void;
 }
 
-/** Built sandboxed `blob:` asset registry ready to load into `<iframe sandbox="allow-scripts">`. */
+/** Built sandboxed asset registry ready to load into `<iframe sandbox="allow-scripts">`. */
 export interface PanoramaAssetRegistry {
-  /** `blob:` URL of the assembled HTML entry document. */
+  /** Self-contained HTML document (with local CSS/JS inlined for opaque-origin `sandbox="allow-scripts"`). */
+  readonly entryHtml: string;
+  /** Blob URL of the entry HTML document. */
   readonly entryUrl: string;
-  /** Map of normalized `ui/...` path -> `blob:` URL for `ScrimUI.assetUrl(path)`. */
+  /** Map of normalized `ui/` path -> safe URL (`data:` for media so opaque-origin iframes can render them). */
   readonly assetUrls: ReadonlyMap<string, string>;
   /** Revoke every `blob:` URL allocated for this match. */
   revokeAll(): void;
@@ -44,10 +46,20 @@ export interface PanoramaAssetRegistry {
 
 const dec = new TextDecoder("utf-8");
 
+function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + chunk)));
+  }
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
 /**
- * Create sandboxed `blob:` URLs for all files in a `PackageUiBundle`, rewrite CSS `url(...)`
- * references and HTML `src`/`href` attributes, inject the strict CSP + client SDK, and return
- * a `PanoramaAssetRegistry` whose `revokeAll()` releases every created URL.
+ * Create safe URLs & inline text assets for all files in a `PackageUiBundle`, rewrite CSS `url(...)`
+ * references and HTML `src`/`href` attributes, inline local stylesheets/scripts so opaque-origin
+ * `<iframe sandbox="allow-scripts">` works seamlessly in Electron & browsers, inject strict CSP + client SDK,
+ * and return a `PanoramaAssetRegistry` whose `revokeAll()` releases every created blob URL.
  */
 export function createPanoramaAssets(
   bundle: PackageUiBundle,
@@ -56,6 +68,7 @@ export function createPanoramaAssets(
 ): PanoramaAssetRegistry {
   const created: string[] = [];
   const assetUrls = new Map<string, string>();
+  const inlineAssets = new Map<string, string>();
   const makeBlobUrl = (data: Uint8Array | string, type: string): string => {
     const part = typeof data === "string" ? data : new Uint8Array(data);
     const url = urlApi.createObjectURL(new Blob([part], { type }));
@@ -63,30 +76,42 @@ export function createPanoramaAssets(
     return url;
   };
 
-  // Pass 1: all non-CSS, non-entry assets (images, fonts, SVG, JSON, JS).
+  // Pass 1: media/fonts/SVG/JSON/JS. Images/SVG/fonts use `data:` URLs so opaque-origin iframes can load them;
+  // JS files are recorded in `inlineAssets` for direct `<script>` inlining.
   const cssEntries: [string, Uint8Array][] = [];
   for (const [path, bytes] of bundle.files) {
     if (path === bundle.entry) continue;
-    if (path.toLowerCase().endsWith(".css")) {
+    const lower = path.toLowerCase();
+    if (lower.endsWith(".css")) {
       cssEntries.push([path, bytes]);
       continue;
     }
-    assetUrls.set(path, makeBlobUrl(bytes, mimeForUiPath(path)));
+    const mime = mimeForUiPath(path);
+    if (lower.endsWith(".js")) {
+      inlineAssets.set(path, dec.decode(bytes));
+      assetUrls.set(path, makeBlobUrl(bytes, mime));
+    } else if (/\.(?:svg|png|webp|jpg|woff2)$/i.test(lower)) {
+      assetUrls.set(path, bytesToDataUrl(bytes, mime));
+    } else {
+      assetUrls.set(path, makeBlobUrl(bytes, mime));
+    }
   }
 
-  // Pass 2: CSS files (rewrite relative `url(...)` to Pass 1 blob URLs).
+  // Pass 2: CSS files (rewrite relative `url(...)` to Pass 1 data/blob URLs, store for `<style>` inlining).
   for (const [path, bytes] of cssEntries) {
     const rewritten = rewriteCssUrls(dec.decode(bytes), path, assetUrls);
+    inlineAssets.set(path, rewritten);
     assetUrls.set(path, makeBlobUrl(rewritten, mimeForUiPath(path)));
   }
 
-  // Pass 3: Entry HTML document with strict CSP + injected `window.ScrimUI` runtime.
+  // Pass 3: Entry HTML document with strict CSP + injected `window.ScrimUI` runtime + inlined CSS/JS.
   const entryBytes = bundle.files.get(bundle.entry);
   const rawHtml = entryBytes ? dec.decode(entryBytes) : "";
-  const docHtml = buildPanoramaDocument(rawHtml, bundle.entry, assetUrls, sdkSource);
-  const entryUrl = makeBlobUrl(docHtml, "text/html; charset=utf-8");
+  const entryHtml = buildPanoramaDocument(rawHtml, bundle.entry, assetUrls, sdkSource, inlineAssets);
+  const entryUrl = makeBlobUrl(entryHtml, "text/html; charset=utf-8");
 
   return {
+    entryHtml,
     entryUrl,
     assetUrls,
     revokeAll(): void {
@@ -173,7 +198,7 @@ export class PanoramaHost {
     this.iframe.setAttribute("sandbox", "allow-scripts");
     this.iframe.setAttribute("referrerpolicy", "no-referrer");
     this.iframe.setAttribute("title", "Scrim Custom UI");
-    this.iframe.src = this.assets.entryUrl;
+    this.iframe.srcdoc = this.assets.entryHtml;
 
     this.badge = document.createElement("div");
     this.badge.className = "panorama-badge";

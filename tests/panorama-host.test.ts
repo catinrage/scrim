@@ -119,23 +119,21 @@ describe("Panorama CSP, HTML/CSS rewriting, and blob: asset lifecycle", () => {
     };
 
     const reg = createPanoramaAssets(bundle, "/* sdk */", fakeUrlApi);
-    expect(created.length).toBe(4);
-    expect(reg.assetUrls.get("ui/icon.png")).toBe("blob:test/1");
-    expect(reg.assetUrls.get("ui/main.js")).toBe("blob:test/2");
-    expect(reg.assetUrls.get("ui/style.css")).toBe("blob:test/3");
-    expect(reg.entryUrl).toBe("blob:test/4");
+    expect(created.length).toBe(3);
+    expect(reg.assetUrls.get("ui/icon.png")).toStartWith("data:image/png;base64,");
+    expect(reg.assetUrls.get("ui/main.js")).toBe("blob:test/1");
+    expect(reg.assetUrls.get("ui/style.css")).toBe("blob:test/2");
+    expect(reg.entryUrl).toBe("blob:test/3");
 
-    // Verify CSS blob had its icon URL rewritten and HTML blob had CSS/JS rewritten.
-    const cssText = await created[2]!.blob.text();
-    expect(cssText).toContain('url("blob:test/1")');
-    const htmlText = await created[3]!.blob.text();
-    expect(htmlText).toContain('href="blob:test/3"');
-    expect(htmlText).toContain('src="blob:test/2"');
-    expect(htmlText).toContain(PANORAMA_CSP);
+    // Verify opaque-origin safe self-contained HTML: CSS & JS inlined directly, image rewritten to data: URI.
+    expect(reg.entryHtml).toContain("<style>");
+    expect(reg.entryHtml).toContain('url("data:image/png;base64,');
+    expect(reg.entryHtml).toContain("<script>ScrimUI.setInteractive(false);</script>");
+    expect(reg.entryHtml).toContain(PANORAMA_CSP);
 
-    // Revoking releases all 4 URLs with zero leaks.
+    // Revoking releases all created blob URLs with zero leaks.
     reg.revokeAll();
-    expect(revoked).toEqual(["blob:test/1", "blob:test/2", "blob:test/3", "blob:test/4"]);
+    expect(revoked).toEqual(["blob:test/1", "blob:test/2", "blob:test/3"]);
     expect(reg.assetUrls.size).toBe(0);
   });
 

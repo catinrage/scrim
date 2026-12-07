@@ -320,15 +320,22 @@ export function rewriteCssUrls(css: string, cssPath: string, assetUrls: Readonly
   });
 }
 
-function resolveAttrUrl(entryPath: string, rawVal: string, assetUrls: ReadonlyMap<string, string>): string | null {
+function resolveLocalAssetPath(entryPath: string, rawVal: string): string | null {
   const trimmed = rawVal.trim();
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
-  if (trimmed.startsWith("#")) return trimmed;
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:") || trimmed.startsWith("#")) return null;
   let resolved = resolveUiRelativePath(entryPath, trimmed);
   if (!resolved && /\.ts(?:[?#].*)?$/i.test(trimmed)) {
     // Allow `<script src="main.ts">` to resolve seamlessly to transpiled `ui/main.js`.
     resolved = resolveUiRelativePath(entryPath, trimmed.replace(/\.ts(?=[?#]|$)/i, ".js"));
   }
+  return resolved;
+}
+
+function resolveAttrUrl(entryPath: string, rawVal: string, assetUrls: ReadonlyMap<string, string>): string | null {
+  const trimmed = rawVal.trim();
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (trimmed.startsWith("#")) return trimmed;
+  const resolved = resolveLocalAssetPath(entryPath, trimmed);
   if (!resolved) return null;
   return assetUrls.get(resolved) ?? null;
 }
@@ -336,7 +343,10 @@ function resolveAttrUrl(entryPath: string, rawVal: string, assetUrls: ReadonlyMa
 /**
  * Prepare a modder's `ui/index.html` for mounting inside `<iframe sandbox="allow-scripts">`:
  * - Strips any existing CSP `<meta>` or `<base>` tags.
- * - Rewrites relative `src` / `href` attributes to sandboxed `blob:` URLs (neutralizing external URLs).
+ * - When `inlineAssets` is provided (opaque-origin `sandbox="allow-scripts"` iframes cannot fetch parent-origin
+ *   `blob:` subresources in Chromium/Electron), inlines local `<link rel="stylesheet">` and `<script src="...">`
+ *   directly into `<style>` / `<script>` blocks.
+ * - Rewrites remaining relative `src` / `href` attributes to safe asset URLs (neutralizing external URLs).
  * - Injects the locked-down `PANORAMA_CSP` meta tag, transparent base CSS, and `window.ScrimUI` runtime first.
  */
 export function buildPanoramaDocument(
@@ -344,13 +354,35 @@ export function buildPanoramaDocument(
   entryPath: string,
   assetUrls: ReadonlyMap<string, string>,
   sdkSource: string,
+  inlineAssets?: ReadonlyMap<string, string>,
 ): string {
   // Remove author-supplied CSP or <base> tags so our strict CSP is authoritative.
   let html = entryHtml
     .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "")
     .replace(/<base\b[^>]*>/gi, "");
 
-  // Rewrite `src="..."` and `href="..."` attributes on elements to sandboxed blob URLs.
+  if (inlineAssets && inlineAssets.size > 0) {
+    // Inline local `<link rel="stylesheet" href="...">` tags (neutralize non-local stylesheets).
+    html = html.replace(/<link\b([^>]*)\/?>/gi, (full, attrs: string) => {
+      if (!/\brel\s*=\s*(?:"[^"]*\bstylesheet\b[^"]*"|'[^']*\bstylesheet\b[^']*'|stylesheet\b)/i.test(attrs)) return full;
+      const hrefMatch = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+      if (!hrefMatch) return "";
+      const resolved = resolveLocalAssetPath(entryPath, hrefMatch[1] ?? hrefMatch[2] ?? "");
+      const css = resolved ? inlineAssets.get(resolved) : undefined;
+      if (css === undefined) return "";
+      return `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`;
+    });
+
+    // Inline local `<script src="..."></script>` tags (neutralize external/traversal scripts).
+    html = html.replace(/<script\b([^>]*)\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')([^>]*)>\s*<\/script>/gi, (_full, _pre: string, dq?: string, sq?: string) => {
+      const resolved = resolveLocalAssetPath(entryPath, dq ?? sq ?? "");
+      const js = resolved ? inlineAssets.get(resolved) : undefined;
+      if (js === undefined) return "";
+      return `<script>${js.replace(/<\/script/gi, "<\\/script")}</script>`;
+    });
+  }
+
+  // Rewrite remaining `src="..."` and `href="..."` attributes on elements to safe asset URLs.
   html = html.replace(/\b(src|href)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (_full, attr: string, dq?: string, sq?: string) => {
     const rawVal = dq ?? sq ?? "";
     const mapped = resolveAttrUrl(entryPath, rawVal, assetUrls);
