@@ -56,11 +56,16 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo, ch
     define: { ...buildDefine(build), ...harnessDefine(checks), __SCRIM_API_DTS__: JSON.stringify(scrimApiDts) },
   });
   if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");
+  // Main and preload are CommonJS bundles: any leftover `import.meta` triggers Node 22+'s ESM detector and breaks `require()`.
+  for (const file of [MAIN_FILE, PRELOAD_FILE]) {
+    const code = await Bun.file(`${out}/${file}`).text();
+    if (/\bimport\.meta\b/.test(code)) throw new Error(`${file} contains import.meta inside a CommonJS bundle`);
+  }
   // A sandboxed preload may require `electron` and nothing else: anything more would stop it, and the page would have no bridge.
   const preload = await Bun.file(`${out}/${PRELOAD_FILE}`).text();
   const requires = [...preload.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]!).filter((name) => name !== "electron");
   if (requires.length > 0) throw new Error(`${PRELOAD_FILE} requires ${requires.join(", ")}: a sandboxed preload may require only electron`);
   await cp(dist, `${out}/${GAME_DIR}`, { recursive: true });
-  await Bun.write(`${out}/package.json`, `${JSON.stringify({ name: APP_NAME.toLowerCase(), productName: APP_NAME, version: build.version, private: true, main: MAIN_FILE }, null, 2)}\n`);
+  await Bun.write(`${out}/package.json`, `${JSON.stringify({ name: APP_NAME.toLowerCase(), productName: APP_NAME, version: build.version, private: true, type: "commonjs", main: MAIN_FILE }, null, 2)}\n`);
   refuseStrangers(stage, await filesUnder(out), APP_FILES);
 }

@@ -10,7 +10,7 @@
  * - Scaffolding new folder packages via `createAddonPackage({ id, title, baseMode, baseMap })`.
  */
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { ADDON_MANIFEST, ADDON_MANIFEST_BYTES_MOST, parseAddonManifest, parseAddonMeta, type AddonManifest, type AddonMeta } from "../src/client/addon-meta";
 import {
   ADDON_BYTES_MOST,
@@ -186,13 +186,12 @@ let cachedScrimDts: string | null = null;
 
 /** Full generated Scrim Script SDK declarations (`types/scrim.d.ts`) for IDE autocomplete. */
 export function scrimApiDts(): string {
-  if (cachedScrimDts !== null) return cachedScrimDts;
   if (typeof __SCRIM_API_DTS__ === "string" && __SCRIM_API_DTS__.length > 0) {
-    cachedScrimDts = __SCRIM_API_DTS__;
-    return cachedScrimDts;
+    return __SCRIM_API_DTS__;
   }
+  if (cachedScrimDts !== null) return cachedScrimDts;
   try {
-    const dtsPath = resolve(dirname(import.meta.filename), "..", "types", "scrim.d.ts");
+    const dtsPath = resolve(process.cwd(), "types", "scrim.d.ts");
     cachedScrimDts = readFileSync(dtsPath, "utf8");
     return cachedScrimDts;
   } catch {
