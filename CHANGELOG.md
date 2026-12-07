@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- **Scrim Surface (Full Sandboxed Custom UI)**: Custom game packages can now ship a full HTML/CSS/TypeScript UI under `ui/` inside `.scrimpack` (with automatic `ui/*.ts` → `ui/*.js` transpilation and `scrim-ui.d.ts` IntelliSense). Runs inside a strict CSP transparent `<iframe>` (`/__surface`, `sandbox="allow-scripts"`, `connect-src 'none'`) with pointer pass-through, `Shift+F8` toggle, `game.custom_ui` setting, heartbeat watchdog, **SyncTables** (`tables.set` / `setFor` / `setTeam` with strict interest scoping), bidirectional typed events (`ui.send` / `ui.on`), and the `ScrimUI` client SDK (`tables`, `self`, `match`, `roster`, `worldToScreen`, `assetUrl`).
+- **4-Tier 3D Graphics, VFX, Shaders & Custom 3D Models Modding**:
+  - **Post-Processing, Atmosphere & Camera API (`graphics.*`)**: Per-match and per-player color grading (grayscale/noir, contrast, bloom, tint, split-tone, hue shift, sepia, invert, posterize, pixelate, scanlines, vignette, grain, chromatic aberration, blur), fog/sun/ambient atmosphere overrides, and camera zoom/offset/roll/shake/flash.
+  - **Validated Custom GLSL Post Shaders (`shaders/*.frag`)**: Ship custom fragment shaders with static GLSL safety validation (no `while` loops, bounded iterations & texture taps), runtime GPU watchdog, and a `video.custom_shaders` Settings toggle.
+  - **Custom VFX, Dynamic 3D Lights, Beams & Decals (`data/vfx.json`, `vfx.*`)**: Multi-layer particle/shockwave/flash/decal recipes plus persistent dynamic 3D point/spot lights, 3D beams, and world decals wired directly into Scrim's WebGL2 pipeline.
+  - **Custom 3D SDF Models (`data/models.json`, `models.*`)**: Author brand-new 3D weapons, props, actors, and buildings from SDF primitives and PBR/emissive materials packed dynamically into the WebGL2 model atlas, with a **3D Models** editor in **Scrim Tools**.
+- **PRISM Reference Example Package**: Added `examples/packages/prism-showcase` demonstrating all 4 3D graphics/VFX tiers, 3 custom GLSL shaders, 3 custom 3D SDF weapons, persistent arena lights/beams, bot squad command, and a full Scrim Surface tactical HUD on Dust Yard.
+- **Battle Royale (`Riverbend`, 768×768 m)**: Added shallow/deep water, swimming and vehicle sinking, the 768×768 `riverbend` map with 32×32 HPA* routing, plane drop, shrinking storm zone + post shader, seeded loot & airdrops, 64-bot BR AI, BR HUD, and `M` full-map overlay.
+- **Harbor Strike, Heist Security & 5 New Buildings**: Added the `harbor-strike` 5v5 competitive bomb-defusal map, Heist sweeping security cameras (fuse-box power-down, LOS/smoke/darkness-aware), breakable windows, extraction beacon, and 5 new buildings (**Smoke Stack**, **Respawn Beacon**, **Rune Ward**, **Sun Mirror**, **Bone Obelisk**).
+- **Zero-VPS Networking**: Added desktop **UPnP auto port-forwarding** when hosting, **Reconnect & Seat Hold** (`mp.seat_hold_s`) with reconnect tokens, and an **End-of-Match Map/Mode Vote** (`sv.map_vote`).
+- **Scrim Tools, Hammer Power Tools, Custom Items & Bot AI API**: Added Hammer symmetry/mirror editing, multi-select copy/paste/duplicate, vehicle placement, one-click `.scrimpack` export, zero-code **Custom Items (`data/items.json`)** editor, the **Bot AI scripting API** (`bot.moveTo` / `attack` / `hold` / `follow` / `setRole`), and automatic `scrim.d.ts` + `scrim-ui.d.ts` + `tsconfig.json` scaffolding.
+- **Client Install Integrity & `sv.pure` (`PROTOCOL = 18`)**: Enabled native Electron FuseV1 hardening (`EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar`, disabled `RunAsNode` / `NODE_OPTIONS` / `--inspect`), build-time `resources/integrity.json` SHA-256 verification on boot with shell warning badge, and opt-in `sv.pure` / `sv.pure_hash` server door enforcement (`--pure`, `--pure-hash`).
+- **Custom Games Search & Pagination**: Added live search and 10-per-page pagination to **Play → Custom** and **Host → Custom**.
+
+### Changed
+
+- Removed the `NO FOG OF WAR` and `MOONLIGHT XX %` clutter pills from the top-center match HUD across all modes.
+- Aligned Custom games menu badges (`PACKAGE` / `EXAMPLE`) into a clean right column with ellipsis truncation and clear spacing above the footer.
+- Suppressed the top-right `Game actions` overlay when a custom game ships its own active Surface UI.
+
+### Fixed
+
+- Fixed clicking or dragging controls inside a custom Surface UI iframe triggering auto-pause in fullscreen solo play, and ensured pointer exit / button release returns keyboard focus to the game.
+- Fixed CommonJS bundling in Electron main (`import.meta` guard + `"type": "commonjs"`) and anchored Scrim Tools/Hammer status toasts cleanly at the bottom-right.
+- Hardened Windows CI test sharding, UDP socket test isolation, and SQLite cold-DDL timeouts.
+
 ## [0.3.1] - 2026-12-06
 
 ### Added
@@ -96,7 +126,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/catinrage/scrim/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/catinrage/scrim/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/catinrage/scrim/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/catinrage/scrim/compare/v0.1.0...v0.2.0
