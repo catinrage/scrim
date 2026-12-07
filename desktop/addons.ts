@@ -32,6 +32,7 @@ import { parseJsonMap, serializeMapDef } from "../src/maps/json-map";
 import { MAP_BYTES_MOST } from "../src/maps/transfer";
 import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, parseAttributesData, parseItemsData, parseTeamsData, type PackageManifest } from "../src/packages";
 import { modes } from "../src/sim/teams/modes";
+import { ensureAddonUiTypeSupport, readPackageUiPayload, readToolsUiSnapshot } from "./addons-ui";
 
 /** What the folder is read/written through (the app's: Node's; a test's: its own). */
 export interface AddonFs {
@@ -47,6 +48,8 @@ export interface AddonFs {
   size(path: string): number;
   /** Read a plain file's UTF-8 text (bounded by `maxBytes` when supported; null if missing, symlink, non-file, or too large). */
   read(path: string, maxBytes?: number): string | null;
+  /** Optional: read raw bounded bytes without following symlinks (for binary `ui/` assets). */
+  readBytes?(path: string, maxBytes?: number): Uint8Array | null;
   /** Optional: create directory recursively (required for `createAddonPackage`). */
   mkdir?(path: string): void;
   /** Optional: write UTF-8 file text (required for `createAddonPackage`). */
@@ -56,7 +59,7 @@ export interface AddonFs {
 const CHUNK_BYTES = 64 * 1024;
 
 /** Open `path` without following symlinks, verify `fstatSync(fd).isFile()` and `size <= maxBytes`, and read bounded bytes directly from `fd`. */
-function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: number): string | null {
+function readBoundedBytes(fs: typeof import("node:fs"), path: string, maxBytes: number): Uint8Array | null {
   if (!Number.isFinite(maxBytes) || maxBytes < 0) return null;
   const nofollow = fs.constants.O_NOFOLLOW ?? 0;
   const flags = fs.constants.O_RDONLY | nofollow | (fs.constants.O_NONBLOCK ?? 0);
@@ -78,7 +81,7 @@ function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: n
       if (total > maxBytes) return null;
       chunks.push(n === want ? buf : buf.subarray(0, n));
     }
-    if (chunks.length === 0) return "";
+    if (chunks.length === 0) return new Uint8Array(0);
     const out = chunks.length === 1 ? chunks[0]! : new Uint8Array(total);
     if (chunks.length > 1) {
       let at = 0;
@@ -87,7 +90,7 @@ function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: n
         at += chunk.length;
       }
     }
-    return new TextDecoder().decode(out);
+    return out;
   } catch {
     return null;
   } finally {
@@ -99,6 +102,11 @@ function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: n
       }
     }
   }
+}
+
+function readBoundedText(fs: typeof import("node:fs"), path: string, maxBytes: number): string | null {
+  const out = readBoundedBytes(fs, path, maxBytes);
+  return out === null ? null : new TextDecoder().decode(out);
 }
 
 /** Write UTF-8 text to `path` without following symlinks (refuses symlinks and directories). */
@@ -153,6 +161,7 @@ export function nodeAddonFs(fs: typeof import("node:fs")): AddonFs {
       return stat.isFile() ? stat.size : Number.POSITIVE_INFINITY;
     },
     read: (path, maxBytes = ADDON_BYTES_MOST) => readBoundedText(fs, path, maxBytes),
+    readBytes: (path, maxBytes = ADDON_BYTES_MOST) => readBoundedBytes(fs, path, maxBytes),
     mkdir: (path) => void fs.mkdirSync(path, { recursive: true }),
     write: (path, text) => writeSafeText(fs, path, text),
   };
@@ -232,6 +241,7 @@ export function ensureAddonTypeSupport(pkgDir: string, fs: AddonFs, join: (...pa
     if (!fs.exists(tsconfigPath) && !fs.isSymlink?.(tsconfigPath) && !fs.isDir?.(tsconfigPath)) {
       fs.write(tsconfigPath, ADDON_TSCONFIG_JSON);
     }
+    ensureAddonUiTypeSupport(pkgDir, fs, join);
   } catch {
     // Non-fatal: type-helper refresh must never block opening a project.
   }
@@ -548,11 +558,13 @@ export class AddonFolder {
     } catch {
       return null;
     }
+    const uiPayload = readPackageUiPayload(pkg.pkgDir, pkg.packageManifest, this.fs, this.join, this.strip);
     return {
       ...(mapJson !== undefined ? { mapJson } : {}),
       ...(attributesJson !== undefined ? { attributesJson } : {}),
       ...(teamsJson !== undefined ? { teamsJson } : {}),
       ...(itemsJson !== undefined ? { itemsJson } : {}),
+      ...(uiPayload ? { uiEntry: uiPayload.uiEntry, uiFiles: uiPayload.uiFiles } : {}),
     };
   }
 
@@ -652,6 +664,8 @@ export class AddonFolder {
       }
     }
 
+    const uiSnap = readToolsUiSnapshot(pkgDir, this.fs, this.join);
+
     return {
       id: parsed.packageManifest.id,
       dir: pkgDir,
@@ -662,6 +676,7 @@ export class AddonFolder {
       ...(teamsJson !== undefined ? { teamsJson } : {}),
       ...(itemsJson !== undefined ? { itemsJson } : {}),
       scripts: [...scriptSet].sort(),
+      ...uiSnap,
     };
   }
 
@@ -728,6 +743,7 @@ export class AddonFolder {
 
     try {
       this.fs.write(target, content);
+      if (cleanRel.startsWith("ui/")) ensureAddonUiTypeSupport(pkgDir, this.fs, this.join);
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Could not write project file." };

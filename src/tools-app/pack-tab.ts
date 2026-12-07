@@ -12,15 +12,17 @@ import {
   isServerScriptPath,
   PACKAGE_MANIFEST,
   parsePackageManifest,
-  SCRIPT_EXT_RE,
+  parseSafeJson,
 } from "../packages/manifest";
 import { packClientBundle, unpackClientBundle, type PackedBundle } from "../packages/pack";
+import { DEFAULT_UI_ENTRY, isUiPath } from "../packages/ui";
 import { el } from "../ui/dom";
+import { buildStarterUiFiles } from "../ui/panorama/starter";
 import type { ToolsPackageFiles } from "./bridge";
 
 export interface PackedFileEntry {
   readonly path: string;
-  readonly category: "Manifest" | "Map" | "Data" | "Asset";
+  readonly category: "Manifest" | "Map" | "Data" | "UI" | "Asset";
   readonly bytes: number;
 }
 
@@ -62,8 +64,45 @@ export function buildScrimpackDataUri(bytes: Uint8Array): string {
 function classifyPackPath(path: string): PackedFileEntry["category"] {
   if (path === PACKAGE_MANIFEST) return "Manifest";
   if (isPackageMapPath(path)) return "Map";
+  if (isUiPath(path)) return "UI";
   if (path.endsWith(".json")) return "Data";
   return "Asset";
+}
+
+/**
+ * Scaffold a starter Scrim Panorama Custom UI (`ui/index.html`, `ui/style.css`, `ui/main.ts`)
+ * and update `scrim.json` with `"ui": { "entry": "ui/index.html" }`.
+ */
+export async function scaffoldCustomUi(
+  project: ToolsPackageFiles,
+  writeFile: (id: string, relPath: string, content: string) => Promise<{ readonly ok: boolean; readonly error?: string }>,
+): Promise<{ readonly ok: true; readonly project: ToolsPackageFiles } | { readonly ok: false; readonly error: string }> {
+  const parsed = parsePackageManifest(project.id, project.manifestJson);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const starter = buildStarterUiFiles(parsed.manifest.title);
+  for (const [rel, content] of Object.entries(starter)) {
+    const res = await writeFile(project.id, rel, content);
+    if (!res.ok) return { ok: false, error: res.error ?? `Could not write ${rel}.` };
+  }
+  let nextManifestJson = project.manifestJson;
+  try {
+    const raw = parseSafeJson(project.manifestJson);
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      const obj = raw as Record<string, unknown>;
+      const uiObj = obj.ui && typeof obj.ui === "object" && !Array.isArray(obj.ui) ? { ...(obj.ui as Record<string, unknown>) } : {};
+      if (!uiObj.entry) uiObj.entry = DEFAULT_UI_ENTRY;
+      nextManifestJson = `${JSON.stringify({ ...obj, ui: uiObj }, null, 2)}\n`;
+      const check = parsePackageManifest(project.id, nextManifestJson);
+      if (!check.ok) return { ok: false, error: check.error };
+      const mRes = await writeFile(project.id, PACKAGE_MANIFEST, nextManifestJson);
+      if (!mRes.ok) return { ok: false, error: mRes.error ?? "Could not update scrim.json." };
+    }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Could not update scrim.json." };
+  }
+  const uiFiles = [...new Set([...(project.uiFiles ?? []), ...Object.keys(starter)])].sort();
+  const uiSources = { ...(project.uiSources ?? {}), ...starter };
+  return { ok: true, project: { ...project, manifestJson: nextManifestJson, uiFiles, uiSources } };
 }
 
 /**
@@ -95,6 +134,9 @@ export async function packAddonClientBundle(
     const itemsPath = manifest.data?.items ?? "data/items.json";
     packageFiles.set(itemsPath, enc.encode(files.itemsJson));
   }
+  if (files.uiSources) {
+    for (const [k, v] of Object.entries(files.uiSources)) packageFiles.set(k, enc.encode(v));
+  }
   if (extraFiles) {
     for (const [k, v] of extraFiles) packageFiles.set(k, v);
   }
@@ -107,7 +149,7 @@ export async function packAddonClientBundle(
       category: classifyPackPath(path),
       bytes: unpacked.files.get(path)?.byteLength ?? 0,
     }));
-    const packedScriptFiles = bundle.files.filter((p) => isServerScriptPath(p) || SCRIPT_EXT_RE.test(p));
+    const packedScriptFiles = bundle.files.filter((p) => isServerScriptPath(p));
     const manifestHasScripts = "scripts" in (bundle.manifest as Record<string, unknown>);
     const scriptsExcludedConfirmed = packedScriptFiles.length === 0 && !manifestHasScripts;
     const ratioPercent =
@@ -139,11 +181,14 @@ export interface PackTabHooks {
   getLatestProject(): ToolsPackageFiles | null;
   onRevealFolder(): Promise<void>;
   canRevealFolder(): boolean;
+  onCreateCustomUi?(): Promise<void>;
 }
 
 export class PackTab {
   readonly root: HTMLElement;
   private readonly scriptList: HTMLElement;
+  private readonly uiList: HTMLElement;
+  private readonly createUiBtn: HTMLButtonElement;
   private readonly folderPathLabel: HTMLElement;
   private readonly revealBtn: HTMLButtonElement;
   private readonly buildBtn: HTMLButtonElement;
@@ -189,7 +234,16 @@ export class PackTab {
       "TypeScript scripts run exclusively on the authoritative game server inside Scrim's sandbox. Open the project folder in VS Code to edit scripts — they are never sent to clients.",
     );
     this.scriptList = el("ul", "st-script-list");
-    scriptCard.append(scriptHead, this.folderPathLabel, note, this.scriptList);
+
+    const uiHead = el("div", "st-card-head");
+    uiHead.append(el("h3", "st-card-title k-label k-label--gold", "Sandboxed Custom UI (ui/)"));
+    this.createUiBtn = el("button", "ed-btn ed-btn--gold", "Create Custom UI (ui/)");
+    this.createUiBtn.type = "button";
+    this.createUiBtn.addEventListener("click", () => void this.handleCreateUi());
+    uiHead.append(this.createUiBtn);
+    this.uiList = el("ul", "st-script-list");
+
+    scriptCard.append(scriptHead, this.folderPathLabel, note, this.scriptList, uiHead, this.uiList);
 
     // Right: Pack inspector
     const packCard = el("section", "st-card");
@@ -224,10 +278,34 @@ export class PackTab {
       }
     }
 
+    const uiFiles = project.uiFiles ?? [];
+    const hasUiEntry = uiFiles.includes(DEFAULT_UI_ENTRY) || Boolean(parsed.ok && parsed.manifest.ui?.entry && uiFiles.includes(parsed.manifest.ui.entry));
+    this.createUiBtn.hidden = hasUiEntry || !this.hooks.onCreateCustomUi;
+    this.uiList.replaceChildren();
+    if (uiFiles.length === 0) {
+      this.uiList.append(el("li", "st-empty-note", "No custom UI yet. Click \"Create Custom UI (ui/)\" to scaffold a Panorama HTML/CSS/TS HUD and scrim-ui.d.ts."));
+    } else {
+      for (const f of uiFiles) {
+        const li = el("li", "st-script-item");
+        li.append(el("span", "st-script-path", f), el("span", "st-tag", "PANORAMA UI"));
+        this.uiList.append(li);
+      }
+    }
+
     this.lastPreview = null;
     this.packResultHost.replaceChildren(
       el("p", "st-empty-note", 'Click "Build & Inspect .scrimpack" to compress client-safe files and verify SHA-256 & script exclusion.'),
     );
+  }
+
+  private async handleCreateUi(): Promise<void> {
+    if (!this.hooks.onCreateCustomUi) return;
+    this.createUiBtn.disabled = true;
+    try {
+      await this.hooks.onCreateCustomUi();
+    } finally {
+      this.createUiBtn.disabled = false;
+    }
   }
 
   async runBuild(): Promise<StudioPackPreview | null> {

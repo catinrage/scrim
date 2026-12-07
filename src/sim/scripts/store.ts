@@ -179,6 +179,11 @@ export function restartScripts(state: SimState): void {
     resetScriptDice(bag, state.rng, id);
     delete bag.data.$mediaQuota;
     delete bag.data.$actors;
+    delete bag.data.$ui_seq;
+    delete bag.data.$ui_ev;
+    for (const k of Object.keys(bag.data)) {
+      if (k.startsWith("$ui_ev_t:")) delete bag.data[k];
+    }
     const host = bag.host;
     if (host) {
       if (host.off === "") {

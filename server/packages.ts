@@ -16,6 +16,7 @@ import {
   MAX_PACKAGE_PATH_DEPTH,
   mergePackageMatchConfig,
   normalizeClientPackPath,
+  normalizeUiTsPath,
   PACK_FILES_MAX,
   PACK_UNCOMPRESSED_MAX,
   PACKAGE_MANIFEST,
@@ -89,7 +90,7 @@ function collectClientFiles(realPkgDir: string): Map<string, Uint8Array> {
         continue;
       }
       if (!lstat.isFile()) continue;
-      const norm = normalizeClientPackPath(rel);
+      const norm = normalizeClientPackPath(rel) ?? normalizeUiTsPath(rel);
       if (!norm || norm === PACKAGE_MANIFEST) continue;
       if (files.size >= PACK_FILES_MAX - 1) {
         throw new Error(`${realPkgDir}: too many client files (max ${PACK_FILES_MAX})`);

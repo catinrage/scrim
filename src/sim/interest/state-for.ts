@@ -193,7 +193,9 @@ export function stateFor(ctx: SimWhole, view: Readonly<PlayerView>, k: Knowledge
         break;
       case "scripts":
         // Key by key, as the scripts showed them (sim/scripts/shown.ts): of a soldier, by the groups it is known by here.
-        out[key] = st.scripts ? scriptsFor(st.scripts, { soldierGroups: (id) => seen?.get(id) ?? 0, knowsEntity: (id) => things.has(id) }) : from[key];
+        out[key] = st.scripts
+          ? scriptsFor(st.scripts, { soldierGroups: (id) => seen?.get(id) ?? 0, knowsEntity: (id) => things.has(id), team: spectator ? -1 : team, all: spectator })
+          : from[key];
         break;
       default:
         out[key] = groups[key] === "public" ? from[key] : nothing(from[key]);

@@ -108,6 +108,7 @@ export const GAME_SETTINGS: readonly SettingDef[] = [
   toggle("damageNumbers", { id: "game.damage_numbers", tab: "game", group: "HUD", label: "Damage numbers", help: "What a hit took, over the body it took it from." }),
   toggle("hitFlash", { id: "game.hit_flash", tab: "game", group: "HUD", label: "Hit flash", help: "The crosshair lights on a hit." }),
   toggle("netInfo", { id: "game.net_info", tab: "game", group: "HUD", label: "Network information", help: "Frames a second, the ping, and what is lost on the way in and out: small, in a corner." }),
+  toggle("customUi", { id: "game.custom_ui", tab: "game", group: "HUD", label: "Custom game UI", help: "Show sandboxed custom game HUD panels shipped in custom packages (Shift+F8 toggles in-match)." }),
   toggle("fogOfWar", { id: "rules.fog", tab: "game", group: "Match", label: "Fog of war", help: "Walls hide what you cannot see. A rule of the match.", scope: "match", remembered: true }),
   toggle("soundPings", { id: "rules.sound_pings", tab: "game", group: "Match", label: "Sound pings", help: "Rings where unseen shots ring out. A rule of the match.", scope: "match", remembered: true }),
   range("replaysKept", { id: "game.replays_kept", tab: "game", group: "Replays", label: "Replays kept", help: "How many of your last matches are kept as replays; the oldest go. One you keep by hand stays.", min: 0, max: 100, step: 5, format: "number" }),

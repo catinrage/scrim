@@ -8,6 +8,7 @@ import { customGameScripts, starterCustomScript } from "../custom-games/catalog"
 import { parseJsonMap } from "../maps/json-map";
 import { applyPackageDataToSim, parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "../packages/data";
 import { parseItemsData, type CustomItemSpec } from "../packages/items";
+import { normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiBundle } from "../packages/ui";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
 import type { MatchServer } from "../server/match-server";
@@ -18,10 +19,11 @@ import { GAME_LOG } from "./console/log";
 import { isAddonName, isAddonPackageName, type AddonPackagePayload, type CreateAddonPackageRequest, type CreateAddonPackageResult } from "./desktop-api";
 import { desktopBridge, type DesktopBridge } from "./desktop-bridge";
 
-/** Parsed custom map and static data bundle for a local folder addon package. */
+/** Parsed custom map, static data bundle, and optional Panorama UI for a local folder addon package. */
 export interface LocalAddonPackageData {
   readonly customMap?: MapDef;
   readonly data?: PackageDataBundle;
+  readonly ui?: PackageUiBundle;
 }
 
 /** The addons the folder had when it was last read. */
@@ -78,7 +80,14 @@ export async function saveAddonPackageMap(
   return ok;
 }
 
-/** Parse raw JSON strings returned by `bridge.addons.packageData(name)` into validated `MapDef` and `PackageDataBundle`. */
+function decodeBase64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Parse raw JSON/UI payloads returned by `bridge.addons.packageData(name)` into validated `MapDef`, `PackageDataBundle`, and `PackageUiBundle`. */
 export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAddonPackageData {
   let customMap: MapDef | undefined;
   if (payload.mapJson !== undefined) customMap = parseJsonMap(payload.mapJson);
@@ -92,7 +101,19 @@ export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAdd
     attributes || teams || items
       ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
       : undefined;
-  return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}) };
+  let ui: PackageUiBundle | undefined;
+  if (payload.uiEntry && payload.uiFiles) {
+    const entry = normalizeUiEntryPath(payload.uiEntry);
+    if (entry) {
+      const files = new Map<string, Uint8Array>();
+      for (const [k, b64] of Object.entries(payload.uiFiles)) {
+        const norm = normalizeUiAssetPath(k);
+        if (norm && typeof b64 === "string") files.set(norm, decodeBase64Bytes(b64));
+      }
+      if (files.has(entry)) ui = { entry, files };
+    }
+  }
+  return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}), ...(ui ? { ui } : {}) };
 }
 
 /** Read the folder's list, metadata, and package maps/data again (page boot and Custom tab). */

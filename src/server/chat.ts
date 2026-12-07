@@ -16,12 +16,63 @@
  * — and the marks that turn text around or hide it — are out and its ends are trimmed; nothing left, nothing said.
  */
 import { CHAT_TEXT_MOST, type ChatMessage, type ChatRequest } from "../net/protocol";
+import { cleanJson } from "../sim/scripts/store";
 import type { SimState } from "../sim/state";
 import { teamRelation } from "../sim/teams/teams";
 import { REL } from "../sim/teams/types";
 import type { Seat } from "./seat";
 import type { Sim } from "../sim/sim";
-import { askChat, askCommand, type ServerHooks } from "./hooks";
+import { askChat, askCommand, askUiCommand, type ServerHooks } from "./hooks";
+
+/** Reserved internal chat-command prefix for Panorama custom UI client -> server events. */
+export const UI_EVENT_PREFIX = "!__ui ";
+/** Maximum UTF-8 byte length of a client -> server custom UI event JSON payload (4 KB). */
+export const UI_CLIENT_PAYLOAD_MAX = 4096;
+/** Valid custom UI event name shape. */
+export const UI_EVENT_NAME_RE = /^[a-zA-Z0-9_.:-]{1,64}$/;
+
+/** Pure UTF-8 byte length of a string (no Node/Bun globals — `src/server/` stays runtime-agnostic). */
+function utf8Length(s: string): number {
+  let bytes = 0;
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff && i + 1 < s.length) {
+      const next = s.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        i++;
+      } else bytes += 3;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+/** Parse and strictly validate an internal `!__ui <event> <payloadJson>` message (4 KB cap, safe JSON). */
+export function parseUiCommandLine(raw: unknown): { readonly event: string; readonly payloadJson: string } | null {
+  if (typeof raw !== "string" || !raw.startsWith(UI_EVENT_PREFIX)) return null;
+  if (raw.length > UI_EVENT_PREFIX.length + 65 + UI_CLIENT_PAYLOAD_MAX * 2) return null;
+  const rest = raw.slice(UI_EVENT_PREFIX.length);
+  const space = rest.indexOf(" ");
+  const event = space < 0 ? rest : rest.slice(0, space);
+  if (!UI_EVENT_NAME_RE.test(event)) return null;
+  const payloadRaw = space < 0 ? "null" : rest.slice(space + 1).trim();
+  const body = payloadRaw === "" ? "null" : payloadRaw;
+  if (utf8Length(body) > UI_CLIENT_PAYLOAD_MAX) return null;
+  try {
+    const parsed = JSON.parse(body, (key, value) => {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") throw new Error("reserved key");
+      return value;
+    }) as unknown;
+    const cleaned = cleanJson(parsed);
+    const canonical = JSON.stringify(cleaned);
+    if (utf8Length(canonical) > UI_CLIENT_PAYLOAD_MAX) return null;
+    return { event, payloadJson: canonical };
+  } catch {
+    return null;
+  }
+}
 
 /** The longest text a client's line may come with (characters): more is no line of chat at all, not one cut short. */
 export const CHAT_RAW_MOST = CHAT_TEXT_MOST * 4;
@@ -129,6 +180,15 @@ function hooked(seat: Seat, text: string, team: boolean, o: Relaying): { readonl
  * is told once, alone — and sent to whoever hears it. The line as it was relayed, or null: nothing was.
  */
 export function relay(seat: Seat, message: ChatRequest, o: Relaying): Omit<ChatMessage, "n"> | null {
+  if (typeof message.text === "string" && message.text.startsWith(UI_EVENT_PREFIX)) {
+    if (seat.waiting || !seat.uiEvents.take(o.now)) return null;
+    const parsed = parseUiCommandLine(message.text);
+    if (!parsed) return null;
+    if (o.sim && o.hooks) {
+      askUiCommand(o.sim, o.hooks, { seatId: seat.id, soldierId: seat.soldier, name: nameOf(seat, o.state) }, parsed.event, parsed.payloadJson);
+    }
+    return null;
+  }
   const text = cleanChat(message.text);
   if (text === null || seat.waiting) return null;
   if (!seat.chat.take(o.now)) {

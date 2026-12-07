@@ -10,6 +10,7 @@ import type { AudioCore } from "../audio/engine";
 import type { InputSource } from "../core/input";
 import type { PackageDataBundle } from "../packages/data";
 import type { UnpackedPackage } from "../packages/pack";
+import type { PackageUiBundle } from "../packages/ui";
 import type { MapDef } from "../sim/map-types";
 import type { BotRoster, MatchRecipe } from "../sim/recipe";
 import type { Replay } from "../sim/replay";
@@ -174,4 +175,6 @@ export interface GameOptions {
   packageData?: PackageDataBundle;
   /** Validated `.scrimpack` client bundle downloaded from a server for this match alone. */
   pack?: UnpackedPackage;
+  /** Optional local folder package custom UI bundle (`ui/`) for single-player play. */
+  packageUi?: PackageUiBundle;
 }

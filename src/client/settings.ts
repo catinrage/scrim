@@ -116,6 +116,8 @@ export interface SandboxSettings {
   holdToFire: boolean;
   /** Game: frames a second, the ping and what is lost on the way in and out, small, in the HUD's corner (ui/net-info.ts). */
   netInfo: boolean;
+  /** Game: show sandboxed custom game UI overlays (`ui/` in `.scrimpack`, Scrim Panorama). */
+  customUi: boolean;
   // appended (replays: client/replays/store.ts)
   /** Game: how many of the last matches are kept as replays by themselves (0: none); the oldest go, one kept by hand stays. */
   replaysKept: number;
@@ -194,6 +196,7 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   teamColours: "standard",
   holdToFire: false,
   netInfo: false,
+  customUi: true,
   replaysKept: 20,
   playerName: "Player",
   showFoeTags: false,

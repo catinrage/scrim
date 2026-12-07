@@ -314,12 +314,16 @@ export interface AddonScriptEntry {
   readonly code: string;
 }
 
-/** Raw client-safe JSON payloads read from a local folder addon package (`maps/*.scrimmap.json`, `data/*.json`). */
+/** Raw client-safe payloads read from a local folder addon package (`maps/*.scrimmap.json`, `data/*.json`, `ui/*`). */
 export interface AddonPackagePayload {
   readonly mapJson?: string;
   readonly attributesJson?: string;
   readonly teamsJson?: string;
   readonly itemsJson?: string;
+  /** Resolved Panorama UI entry path (e.g. `"ui/index.html"`), when present. */
+  readonly uiEntry?: string;
+  /** Base64-encoded client-safe `ui/` files (TS already stripped to JS), keyed by normalized path. */
+  readonly uiFiles?: Readonly<Record<string, string>>;
 }
 
 /** Request to scaffold a new Dota-style Custom Game folder inside `%APPDATA%\Scrim\addons\`. */
@@ -458,6 +462,7 @@ export const TOOLS_FILE_BYTES_MOST = ADDON_BYTES_MOST;
 const TOOLS_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
 const TOOLS_MAP_FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.scrimmap\.json$/i;
 const TOOLS_SCRIPT_FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?ts|m?js)$/i;
+const TOOLS_UI_TEXT_FILE_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:html|css|ts|js|svg|json)$/i;
 const TOOLS_BOTS_RE = /^\d{1,2}(?:v\d{1,2}){0,7}$/;
 
 /** Project files snapshot read for a Custom Game package in Scrim Tools (`--tools`). */
@@ -471,6 +476,10 @@ export interface ToolsPackageFiles {
   readonly teamsJson?: string;
   readonly itemsJson?: string;
   readonly scripts: readonly string[];
+  /** Relative paths under `ui/` discovered in the package (e.g. `ui/index.html`, `ui/main.ts`). */
+  readonly uiFiles?: readonly string[];
+  /** UTF-8 text contents of editable `ui/` files for studio packing & inspection. */
+  readonly uiSources?: Readonly<Record<string, string>>;
 }
 
 /** Request to boot a local test server + separate Scrim client window for a Custom Game package. */
@@ -533,6 +542,13 @@ export function cleanToolsProjectPath(raw: unknown): string | null {
       if (!TOOLS_SEGMENT_RE.test(parts[i]!)) return null;
     }
     if (TOOLS_SCRIPT_FILE_RE.test(parts[parts.length - 1]!)) return raw;
+  }
+  if (parts.length >= 2 && parts.length <= 4 && parts[0] === "ui") {
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (!TOOLS_SEGMENT_RE.test(parts[i]!)) return null;
+    }
+    const leaf = parts[parts.length - 1]!;
+    if (!leaf.toLowerCase().endsWith(".d.ts") && TOOLS_UI_TEXT_FILE_RE.test(leaf)) return raw;
   }
   return null;
 }

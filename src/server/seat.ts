@@ -44,6 +44,9 @@ export const CHAT_BURST = 4;
 /** Map-vote updates a client may send, a second and at once (anti-flood guard). */
 export const VOTE_PER_SECOND = 4;
 export const VOTE_BURST = 8;
+/** Panorama custom UI events a client may send to server scripts (`!__ui`), a second and at once. */
+export const UI_EVENTS_PER_SECOND = 15;
+export const UI_EVENTS_BURST = 30;
 
 /** A client as the filter sees it: whose eyes it has. */
 export interface SeatView {
@@ -192,6 +195,8 @@ export class Seat implements SeatView {
   readonly chat = new Budget(CHAT_PER_SECOND, CHAT_BURST);
   /** Map-vote cast/change budget (server/map-vote.ts). */
   readonly votes = new Budget(VOTE_PER_SECOND, VOTE_BURST);
+  /** Custom UI client -> server event budget (`!__ui`, server/chat.ts). */
+  readonly uiEvents = new Budget(UI_EVENTS_PER_SECOND, UI_EVENTS_BURST);
   /** Lines of its chat were dropped, and it was told so (it is told again only after one has passed). */
   chatDropped = false;
   /** While it is away: how long its seat is held yet (s of the host's real time). */

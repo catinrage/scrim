@@ -35,6 +35,7 @@ import {
   type ClientPackageManifest,
   type PackageManifest,
 } from "./manifest";
+import { defaultUiTsTranspiler, isUiPath, normalizeUiTsPath, resolveUiEntry, type UiTsTranspiler } from "./ui";
 
 export const PACK_MAGIC = "SCRIMPK1";
 export const PACK_COMPRESSED_MAX = 16 * 1024 * 1024;
@@ -74,6 +75,15 @@ export interface UnpackedPackage {
   readonly data?: PackageDataBundle;
   /** Client-safe media assets (`.png`, `.webp`, `.jpg`, `.mp3`, `.ogg`, `.wav`) by normalized path. */
   readonly assets: ReadonlyMap<string, Uint8Array>;
+  /** Sandboxed custom UI files under `ui/` (by normalized path), when present. */
+  readonly uiFiles?: ReadonlyMap<string, Uint8Array>;
+  /** Resolved HTML entry path inside `uiFiles` (e.g. `"ui/index.html"`), when present. */
+  readonly uiEntry?: string;
+}
+
+/** Optional packing hooks (e.g. custom TypeScript stripper in Electron main process). */
+export interface PackClientOptions {
+  readonly transpileUiTs?: UiTsTranspiler | null;
 }
 
 const enc = new TextEncoder();
@@ -261,18 +271,36 @@ export function decodePackArchive(raw: Uint8Array): Map<string, Uint8Array> {
 
 /**
  * Pack ONLY client-safe files from an addon package into a gzip-compressed `.scrimpack` bundle.
- * Server-only `scripts/**` and disallowed extensions (`.ts`, `.js`, `.mjs`, `.cjs`, `.wasm`, `.html`, `.svg`, ...)
- * are strictly excluded; `scrim.json` is sanitized with `scripts` stripped.
+ * Server-only `scripts/**` and disallowed extensions outside `ui/` are strictly excluded; `scrim.json`
+ * is sanitized with `scripts` stripped. Safe `ui/*.ts` sources are transpiled to `ui/*.js` automatically
+ * when a transpiler is available.
  */
 export async function packClientBundle(
   manifest: PackageManifest,
   packageFiles: ReadonlyMap<string, Uint8Array>,
+  options: PackClientOptions = {},
 ): Promise<PackedBundle> {
   const clientManifest = sanitizeManifestForClient(manifest);
   const entries = new Map<string, Uint8Array>();
   entries.set(PACKAGE_MANIFEST, enc.encode(`${JSON.stringify(clientManifest, null, 2)}\n`));
 
+  const transpiler = options.transpileUiTs !== undefined ? options.transpileUiTs : defaultUiTsTranspiler();
+  const explicitJs = new Set<string>();
+  for (const rawPath of packageFiles.keys()) {
+    const norm = normalizeClientPackPath(rawPath);
+    if (norm && isUiPath(norm) && norm.endsWith(".js")) explicitJs.add(norm);
+  }
+
   for (const [rawPath, bytes] of packageFiles) {
+    const uiTs = normalizeUiTsPath(rawPath);
+    if (uiTs) {
+      if (!transpiler) continue;
+      const jsPath = uiTs.replace(/\.ts$/i, ".js");
+      if (explicitJs.has(jsPath)) continue;
+      const compiled = transpiler(dec.decode(bytes), uiTs);
+      entries.set(jsPath, enc.encode(compiled));
+      continue;
+    }
     const norm = normalizeClientPackPath(rawPath);
     // Strictly exclude server scripts, disallowed extensions, hidden files, and raw unsanitized scrim.json.
     if (!norm || norm === PACKAGE_MANIFEST) continue;
@@ -355,9 +383,19 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
       : undefined;
 
   const assets = new Map<string, Uint8Array>();
+  const uiFiles = new Map<string, Uint8Array>();
   for (const [path, bytes] of files) {
-    if (!path.endsWith(".json")) assets.set(path, bytes);
+    if (isUiPath(path)) {
+      uiFiles.set(path, bytes);
+    } else if (!path.endsWith(".json")) {
+      assets.set(path, bytes);
+    }
   }
+
+  if (manifest.ui?.entry && !uiFiles.has(manifest.ui.entry)) {
+    badPack(`declared ui entry "${manifest.ui.entry}" is missing from pack`);
+  }
+  const uiEntry = resolveUiEntry(manifest, uiFiles);
 
   return {
     hash: actualHash,
@@ -367,5 +405,7 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
     ...(customMap ? { customMap } : {}),
     ...(data ? { data } : {}),
     assets,
+    ...(uiFiles.size > 0 ? { uiFiles } : {}),
+    ...(uiEntry ? { uiEntry } : {}),
   };
 }
