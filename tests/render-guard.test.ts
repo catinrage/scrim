@@ -128,6 +128,7 @@ describe("which programs the game cannot go on without (E2)", () => {
     "grass",
     "frost",
     "heat",
+    "custom-grade",
   ];
 
   test("required: the composite, the scene, the occlusion rows, and every look that shows gameplay information", () => {

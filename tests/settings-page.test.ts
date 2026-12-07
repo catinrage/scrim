@@ -66,7 +66,7 @@ const sounds = (effects: readonly SettingsEffect[]): string[] => effects.flatMap
 describe("what the page lists", () => {
   test("a tab's rows are its settings in the registry's order, then its reset; the window's row only inside the desktop app", () => {
     const video = rowsOf("video", { desktop: false });
-    expect(video.map((r) => (r.kind === "reset" ? r.label : r.def.id))).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.fps", "Reset video"]);
+    expect(video.map((r) => (r.kind === "reset" ? r.label : r.def.id))).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.custom_shaders", "video.fps", "Reset video"]);
     expect(rowsOf("video", { desktop: true }).map((r) => (r.kind === "reset" ? "" : r.def.id))).toContain("video.window");
     expect(rowsOf("audio", { desktop: false }).map((r) => (r.kind === "reset" ? r.label : r.def.label))).toEqual(["Master", "Effects", "Ambience", "Interface", "Reset audio"]);
     // Controls: how the stance keys work, then every action a player may bind — each a row of keys.
@@ -367,7 +367,7 @@ describe("the page, over a world", () => {
   test("prints the open tab's rows at the settings' values, and a change is the world's at once", () => {
     const { screen, host, world, d } = open();
     expect(d.document.querySelectorAll<FakeElement>(".k-tab-label").map((n) => n.textContent)).toEqual(["Video", "Audio", "Controls", "Game", "Accessibility"]);
-    expect(rows(d).map((r) => r.dataset.setting)).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.fps"]);
+    expect(rows(d).map((r) => r.dataset.setting)).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.custom_shaders", "video.fps"]);
     expect([valueOf(d, "video.quality"), valueOf(d, "video.scale"), valueOf(d, "video.adaptive"), valueOf(d, "video.fps")]).toEqual(["High", "100 %", "On", "Display"]);
     expect(d.document.querySelectorAll<FakeElement>(".settings-group").map((n) => n.textContent)).toEqual(["Quality", "Display"]);
     expect(d.document.querySelectorAll<FakeElement>(".settings-facts span").map((n) => n.textContent)).toEqual(["Test GPU", "Vulkan · 1280 × 720"]);

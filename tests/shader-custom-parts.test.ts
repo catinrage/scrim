@@ -75,7 +75,7 @@ describe("the model atlas's custom parts live in their own programs (load perfor
     // The renderer builds that pass alone for them (the others are the soldier's, built once), and no whole body.
     const specs = rendererPrograms(D3D11_RENDERER);
     const labels = specs.map((s) => s.label);
-    expect(labels.filter((l) => l.includes("custom")).sort()).toEqual(["entity:model-custom#0", "entity:soldier-custom#1"]);
+    expect(labels.filter((l) => l.startsWith("entity:") && l.includes("custom")).sort()).toEqual(["entity:model-custom#0", "entity:soldier-custom#1"]);
     expect(specs.find((s) => s.label === "entity:soldier-custom#1")?.fs).toBe(SOLDIER_CUSTOM_PASS_FS[SOLDIER_CARRY_PASS]!);
     expect(specs.find((s) => s.label === "entity:model-custom#0")?.fs).toBe(MODEL_CUSTOM_SURFACE_FS);
     expect(specs.filter((s) => SOLDIER_PASS_FS.includes(s.fs)).map((s) => s.label)).toEqual(["entity:soldier#0", "entity:soldier#1", "entity:soldier#2"]);
