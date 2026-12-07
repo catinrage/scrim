@@ -254,6 +254,38 @@ body:has(#ui.has-screen) .k-toast::before {
   }
 }
 
+/*
+ * Over Scrim Tools and Hammer (`z-index: 65–66`, with opaque side rails):
+ * lift toasts above the studio chrome and anchor cleanly at bottom-right above the status bar.
+ */
+body.tools-on .k-toasts,
+body.editor-on .k-toasts {
+  left: auto;
+  right: 1.4em;
+  top: auto;
+  bottom: 2.8em;
+  z-index: 90;
+  align-items: flex-end;
+}
+
+body.tools-on .k-toast,
+body.editor-on .k-toast {
+  width: auto;
+  min-width: 18em;
+  max-width: min(28em, 44vw);
+  padding: 0.6em 1.2em 0.65em 1.25em;
+  background: rgba(10, 11, 14, 0.94);
+  border: var(--k-hair) solid var(--k-rule);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  animation-name: k-toast-in-right;
+}
+
+body.tools-on .k-toast::before,
+body.editor-on .k-toast::before {
+  left: 0;
+  right: auto;
+}
+
 /* ---------------------------------------------------------------- tooltip */
 
 .k-tip {
