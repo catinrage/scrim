@@ -49,6 +49,7 @@ export class ViewerBar {
   /** What is watched plays in rounds (more than one begins in it). */
   private rounds = false;
   private readonly offClaim: () => void;
+  private readonly offDebug: () => void;
   private disposed = false;
 
   constructor(
@@ -66,7 +67,7 @@ export class ViewerBar {
     window.addEventListener("pointerdown", this.onPress, true);
     // The bar's key is not the game's, however it reached the page.
     this.offClaim = ctx.input.claimKeys?.((e) => this.intentOf(e) !== null) ?? (() => {});
-    registerDebug("viewer", {
+    this.offDebug = registerDebug("viewer", {
       /** How what is watched stands, and the bar over it. */
       state: () => ({ ...factsOf(this.port), players: this.port.players().map((p) => p.id), list: listShown(this.state), pinned: this.state.pinned, live: this.live, differsAt: this.port.differsAt }),
       /** An intent, as a control of the bar would report it. */
@@ -108,6 +109,7 @@ export class ViewerBar {
     window.removeEventListener("keydown", this.onKey, true);
     window.removeEventListener("pointerdown", this.onPress, true);
     this.offClaim();
+    this.offDebug();
     this.view.dispose();
   }
 

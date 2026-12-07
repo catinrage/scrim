@@ -7,6 +7,7 @@
  * timeline at all.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { DEBUG_EXT } from "../src/client/debug-ext";
 import { FREE_CAMERA, SPEEDS, type SpectateMark, type SpectatePort } from "../src/client/spectate";
 import type { ClientContext } from "../src/client/system";
 import type { RosterRow } from "../src/sim/state";
@@ -397,7 +398,7 @@ describe("the bar over a match", () => {
     const esc = press("Escape");
     expect([esc.stopped, document.querySelector(".spectate-list")?.hasAttribute("hidden")]).toEqual([1, true]);
     watch.dispose();
-    expect([claims.length, press("Space").stopped, document.querySelector(".spectate")]).toEqual([0, 0, null]);
+    expect([claims.length, press("Space").stopped, document.querySelector(".spectate"), DEBUG_EXT.viewer]).toEqual([0, 0, null, undefined]);
   });
 
   test("the pointer on the timeline holds the match while it drags, and lets it run again as it lets go", () => {
