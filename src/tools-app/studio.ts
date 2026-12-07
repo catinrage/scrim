@@ -28,6 +28,7 @@ import { resolveEditorMap } from "../editor/palette";
 import { parseJsonMap } from "../maps/json-map";
 import { parseAttributesData, parseTeamsData, type PackageDataBundle } from "../packages/data";
 import { parseItemsData } from "../packages/items";
+import { parseModelsData } from "../packages/models";
 import { isPackageMapPath, parsePackageManifest, parseSafeJson, type PackageManifest } from "../packages/manifest";
 import type { MapDef } from "../sim/map-types";
 import { el } from "../ui/dom";
@@ -198,6 +199,7 @@ export class ToolsStudio {
       onSaveAttributes: (json) => this.saveDataFile("attributes", "data/attributes.json", json),
       onSaveTeams: (json) => this.saveDataFile("teams", "data/teams.json", json),
       onSaveItems: (json) => this.saveDataFile("items", "data/items.json", json),
+      onSaveModels: (json) => this.saveDataFile("models", "data/models.json", json),
       onDirtyChange: (d) => {
         this.dataDirty = d;
         this.syncDirtyIndicator();
@@ -423,6 +425,7 @@ export class ToolsStudio {
       ...(bundle?.data?.attributes ? { attributesJson: `${JSON.stringify(bundle.data.attributes, null, 2)}\n` } : {}),
       ...(bundle?.data?.teams ? { teamsJson: `${JSON.stringify(bundle.data.teams, null, 2)}\n` } : {}),
       ...(bundle?.data?.items ? { itemsJson: `${JSON.stringify(bundle.data.items, null, 2)}\n` } : {}),
+      ...(bundle?.data?.models ? { modelsJson: `${JSON.stringify(bundle.data.models, null, 2)}\n` } : {}),
       scripts: ["scripts/main.ts"],
     };
   }
@@ -489,25 +492,21 @@ export class ToolsStudio {
     return true;
   }
 
-  private async saveDataFile(kind: "attributes" | "teams" | "items", relPath: string, json: string): Promise<boolean> {
+  private async saveDataFile(kind: "attributes" | "teams" | "items" | "models", relPath: string, json: string): Promise<boolean> {
     if (!this.project) return false;
     const res = await this.writeFile(this.project.id, relPath, json);
     if (!res.ok) {
       this.opts.onToast?.("Save Failed", res.error ?? `Could not write ${relPath}.`);
       return false;
     }
-    this.project =
-      kind === "attributes"
-        ? { ...this.project, attributesJson: json }
-        : kind === "teams"
-          ? { ...this.project, teamsJson: json }
-          : { ...this.project, itemsJson: json };
+    const field = ({ attributes: "attributesJson", teams: "teamsJson", items: "itemsJson", models: "modelsJson" } as const)[kind];
+    this.project = { ...this.project, [field]: json };
     await this.ensureManifestDataRef(kind, relPath);
     this.opts.onToast?.("Data Saved", `${this.project.id}/${relPath}`);
     return true;
   }
 
-  private async ensureManifestDataRef(kind: "attributes" | "teams" | "items", relPath: string): Promise<void> {
+  private async ensureManifestDataRef(kind: "attributes" | "teams" | "items" | "models", relPath: string): Promise<void> {
     if (!this.project) return;
     try {
       const obj = parseSafeJson(this.project.manifestJson) as Record<string, unknown>;
@@ -680,29 +679,20 @@ export class ToolsStudio {
         packageRules = m.rules;
         modeOptions = m.modeOptions;
       }
-      let attributes;
-      let teams;
-      let items;
-      try {
-        if (this.project.attributesJson) attributes = parseAttributesData(this.project.attributesJson);
-      } catch {
-        // Already validated on save.
-      }
-      try {
-        if (this.project.teamsJson) teams = parseTeamsData(this.project.teamsJson);
-      } catch {
-        // Already validated on save.
-      }
-      try {
-        if (this.project.itemsJson) items = parseItemsData(this.project.itemsJson);
-      } catch {
-        // Already validated on save.
-      }
-      if (attributes || teams || items) {
+      const tryParse = <T>(raw: string | undefined, fn: (s: string) => T): T | undefined => {
+        if (!raw) return undefined;
+        try { return fn(raw); } catch { return undefined; }
+      };
+      const attributes = tryParse(this.project.attributesJson, parseAttributesData);
+      const teams = tryParse(this.project.teamsJson, parseTeamsData);
+      const items = tryParse(this.project.itemsJson, parseItemsData);
+      const models = tryParse(this.project.modelsJson, parseModelsData);
+      if (attributes || teams || items || models) {
         packageData = {
           ...(attributes ? { attributes } : {}),
           ...(teams ? { teams } : {}),
           ...(items ? { items } : {}),
+          ...(models ? { models } : {}),
         };
       }
     }

@@ -131,10 +131,43 @@ MODELS.add(...SAP_MODELS);
 // appended (Heist: the loot about the depot, client/looks/heist/loot-models.ts)
 MODELS.add(...LOOT_MODELS);
 
-/** The atlas row of model `id` (row 0 is "none"). */
-export const modelRow = (id: ModelId): number => MODELS.index(id) + 1;
+let customModels: readonly ModelDef[] = [];
+let customMaterials: readonly MaterialDef[] = [];
+let customModelIndex = new Map<string, number>();
+let customAtlasVersion = 0;
+
+/**
+ * Swap the active match-scoped custom model layer (called by `client/looks/custom-models.ts`).
+ * Built-in `MODELS.all` and `MATERIALS.all` are never mutated; custom rows follow `MODELS.size`.
+ */
+export function setCustomModelLayer(models: readonly ModelDef[], materials: readonly MaterialDef[]): number {
+  customModels = models;
+  customMaterials = materials;
+  customModelIndex = new Map(models.map((m, i) => [m.id, i] as const));
+  return ++customAtlasVersion;
+}
+
+/** Monotonic generation counter bumped whenever match-scoped custom models are registered or cleared. */
+export const modelAtlasVersion = (): number => customAtlasVersion;
+
+/** All active models in atlas order (built-in models followed by any active match-scoped custom models). */
+export const activeModels = (): readonly ModelDef[] => (customModels.length === 0 ? MODELS.all : [...MODELS.all, ...customModels]);
+
+/** All active materials in atlas order (built-in materials followed by any active match-scoped custom materials). */
+export const activeMaterials = (): readonly MaterialDef[] => (customMaterials.length === 0 ? MATERIALS.all : [...MATERIALS.all, ...customMaterials]);
+
+/** The atlas row of model `id` (row 0 is "none"). Built-in models stay at 1..MODELS.size; custom models follow. */
+export function modelRow(id: ModelId): number {
+  const customIdx = customModelIndex.get(id);
+  if (customIdx !== undefined) return MODELS.size + customIdx + 1;
+  return MODELS.index(id) + 1;
+}
 
 /** The model drawn at atlas row `row`, or undefined for row 0 and rows past the end. */
-export const modelAt = (row: number): ModelDef | undefined => MODELS.all[row - 1];
+export function modelAt(row: number): ModelDef | undefined {
+  if (row <= 0) return undefined;
+  if (row <= MODELS.size) return MODELS.all[row - 1];
+  return customModels[row - 1 - MODELS.size];
+}
 
 export type { MaterialDef, ModelDef, ModelId, PartDef } from "./model-types";

@@ -8,6 +8,7 @@ import { customGameScripts, starterCustomScript } from "../custom-games/catalog"
 import { parseJsonMap } from "../maps/json-map";
 import { applyPackageDataToSim, parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "../packages/data";
 import { parseItemsData, type CustomItemSpec } from "../packages/items";
+import { parseModelsData, type PackageModelsData } from "../packages/models";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
 import type { MatchServer } from "../server/match-server";
@@ -88,9 +89,16 @@ export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAdd
   if (payload.teamsJson !== undefined) teams = parseTeamsData(payload.teamsJson);
   let items: readonly CustomItemSpec[] | undefined;
   if (payload.itemsJson !== undefined) items = parseItemsData(payload.itemsJson);
+  let models: PackageModelsData | undefined;
+  if (payload.modelsJson !== undefined) models = parseModelsData(payload.modelsJson);
   const data: PackageDataBundle | undefined =
-    attributes || teams || items
-      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+    attributes || teams || items || models
+      ? {
+          ...(attributes ? { attributes } : {}),
+          ...(teams ? { teams } : {}),
+          ...(items ? { items } : {}),
+          ...(models ? { models } : {}),
+        }
       : undefined;
   return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}) };
 }

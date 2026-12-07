@@ -22,7 +22,9 @@ import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import type { RendererOptions } from "./renderer-programs";
 import type { BuildFailure } from "./program-builds";
 import type { GpuPass, GpuTimer } from "./gpu-timer";
-import { MATERIALS, MODELS } from "../client/looks/models";
+import { activeMaterials, activeModels, modelAtlasVersion } from "../client/looks/models";
+import { attachModelAtlasTarget } from "../client/looks/custom-models";
+import type { AtlasData } from "./model-atlas";
 import { ENTITY_GROUP } from "./entity-list";
 import { ElementSize } from "../core/element-size";
 import { GpuMemory, trackGpuMemory } from "./gpu-memory";
@@ -124,6 +126,7 @@ export class Renderer {
     this.gpuMemory = globalThis.SCRIM_DEBUG_API !== false ? trackGpuMemory(gl) : new GpuMemory();
     this.gl = gl;
     this.gpu = createRendererGpu(gl, options, this.uboData.byteLength, (p) => this.bindWorldSamplers(p));
+    attachModelAtlasTarget(this);
     this.entityEnv = {
       gl,
       quadVao: this.gpu.quadVao,
@@ -383,6 +386,12 @@ export class Renderer {
     return this.gpu.programs.timings();
   }
 
+  /** Upload a freshly packed custom/base model atlas texture directly (no-op if context is lost). */
+  updateModelAtlas(atlasData: AtlasData): void {
+    if (this.contextLostFlag || this.gl.isContextLost()) return;
+    this.gpu.models.upload(atlasData, activeModels().length, activeMaterials().length, modelAtlasVersion());
+  }
+
   render(view: FrameView): void {
     const level = this.level;
     this.frameWhole = false;
@@ -394,8 +403,8 @@ export class Renderer {
     if (!level) return;
     const gpu = this.gpu;
     const decals = gpu.decals;
-    // (A model added since the last frame — a scenario's own — is in the atlas before anything draws it.)
-    gpu.models.sync(MODELS.all, MATERIALS.all);
+    // (A model added or custom package swapped since the last frame is in the atlas before anything draws it.)
+    gpu.models.sync(activeModels(), activeMaterials(), modelAtlasVersion());
     const programs = gpu.programs;
     const misses = programs.misses;
     // Nothing is drawn until the frame's core programs (the post chain, the hooks' passes) and a scene are built.

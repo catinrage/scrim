@@ -50,6 +50,7 @@ import type { Closing, Lane } from "../../net/link";
 import { PROTOCOL, type HelloMessage, type RefusedMessage, type ServerInfo } from "../../net/protocol";
 import { cleanServerPack } from "../../net/wire/messages";
 import { CLOSE, dropped } from "../../net/ws-link";
+import { registerCustomModels } from "../looks/custom-models";
 import { installCustomItems } from "../../packages/items";
 import type { UnpackedPackage } from "../../packages/pack";
 import { contentHash } from "../../sim/content";
@@ -311,9 +312,12 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   let download: AbortController | null = null;
   /** One word to whoever asked, once; `after`: what to do once it is said. */
   let cleanupItems: (() => void) | null = null;
+  let cleanupModels: (() => void) | null = null;
   const releaseItems = (): void => {
     cleanupItems?.();
     cleanupItems = null;
+    cleanupModels?.();
+    cleanupModels = null;
   };
   const fail = (why: JoinFailure): void => {
     if (over) return;
@@ -403,9 +407,10 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   /** The server's hello came on the first link: the match this game is to show, or why it cannot. */
   const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef, pack?: UnpackedPackage): void => {
     if (over || current !== end) return;
-    if (pack?.data?.items && pack.data.items.length > 0) {
+    if (pack?.data?.models || (pack?.data?.items && pack.data.items.length > 0)) {
       releaseItems();
-      cleanupItems = installCustomItems(pack.data.items);
+      if (pack.data.models) cleanupModels = registerCustomModels(pack.data.models);
+      if (pack.data.items && pack.data.items.length > 0) cleanupItems = installCustomItems(pack.data.items);
     }
     parsed = parseMap(map);
     tap.handler?.(message, lane);

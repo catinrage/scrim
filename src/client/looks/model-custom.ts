@@ -11,19 +11,23 @@
  * hand holds a model of one page (the soldiers' programs: the atlas refuses an item's model with more).
  */
 import { PAGE_PARTS } from "../../render/model-atlas";
-import { MODELS } from "./models";
+import { activeModels, modelAtlasVersion } from "./models";
 
 let rows: ReadonlySet<number> | null = null;
 let paged: ReadonlySet<number> | null = null;
-/** How many models `rows` and `paged` were found among (the registry grows: a scenario's own models). */
+/** How many models and which custom-atlas version `rows` and `paged` were found among. */
 let among = -1;
+let version = -1;
 
 /** The atlas rows (index + 1) of the models with a custom part, and of those of more than a page. */
 function found(): { rows: ReadonlySet<number>; paged: ReadonlySet<number> } {
-  if (!rows || !paged || among !== MODELS.size) {
-    rows = new Set(MODELS.all.flatMap((m, i) => (m.parts.some((p) => p.shape === "custom") ? [i + 1] : [])));
-    paged = new Set(MODELS.all.flatMap((m, i) => (m.parts.length > PAGE_PARTS ? [i + 1] : [])));
-    among = MODELS.size;
+  const list = activeModels();
+  const v = modelAtlasVersion();
+  if (!rows || !paged || among !== list.length || version !== v) {
+    rows = new Set(list.flatMap((m, i) => (m.parts.some((p) => p.shape === "custom") ? [i + 1] : [])));
+    paged = new Set(list.flatMap((m, i) => (m.parts.length > PAGE_PARTS ? [i + 1] : [])));
+    among = list.length;
+    version = v;
   }
   return { rows, paged };
 }

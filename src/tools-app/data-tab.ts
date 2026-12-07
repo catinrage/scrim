@@ -6,28 +6,14 @@
  * before saving. Weapon selection is 100% data-driven from `ITEMS.all` (zero
  * hardcoded weapon IDs).
  */
-import {
-  parseAttributesData,
-  parseTeamsData,
-  type PackageAttributesData,
-  type PlayerAttributeOverride,
-  type TeamDisplayOverride,
-  type WeaponAttributeOverride,
-} from "../packages/data";
-import {
-  parseItemsData,
-  type CustomItemSpec,
-} from "../packages/items";
+import { parseAttributesData, parseTeamsData, type PackageAttributesData, type PlayerAttributeOverride, type TeamDisplayOverride, type WeaponAttributeOverride } from "../packages/data";
+import { parseItemsData, type CustomItemSpec } from "../packages/items";
 import { ITEMS } from "../sim/content";
 import type { SimRules } from "../sim/state";
 import { el } from "../ui/dom";
 import type { ToolsPackageFiles } from "./bridge";
-import {
-  renderCustomItemRows,
-  renderTeamOverrideRows,
-  renderWeaponOverrideRows,
-  type CustomItemFormRow,
-} from "./items-view";
+import { renderCustomItemRows, renderTeamOverrideRows, renderWeaponOverrideRows, type CustomItemFormRow } from "./items-view";
+import { ModelsCard } from "./models-view";
 export type { CustomItemFormRow };
 
 export interface WeaponCatalogEntry {
@@ -100,6 +86,7 @@ export function modelToItemsJson(
     id: it.id.trim().toLowerCase(),
     base: it.base.trim(),
     name: it.name.trim(),
+    ...(it.look?.trim() ? { look: it.look.trim().toLowerCase() } : {}),
     ...(it.damage !== undefined ? { damage: it.damage } : {}),
     ...(it.fireRate !== undefined ? { fireRate: it.fireRate } : {}),
     ...(it.magSize !== undefined ? { magSize: Math.round(it.magSize) } : {}),
@@ -217,6 +204,7 @@ export interface DataTabHooks {
   onSaveAttributes(json: string): Promise<boolean>;
   onSaveTeams(json: string): Promise<boolean>;
   onSaveItems?(json: string): Promise<boolean>;
+  onSaveModels?(json: string): Promise<boolean>;
   onDirtyChange(dirty: boolean): void;
 }
 
@@ -266,6 +254,7 @@ export class DataTab {
   private readonly itemsRawArea: HTMLTextAreaElement;
   private readonly itemBaseSelect: HTMLSelectElement;
   private readonly itemRowsHost: HTMLElement;
+  private readonly modelsCard: ModelsCard;
 
   constructor(private readonly hooks: DataTabHooks) {
     this.root = el("div", "st-panel st-data-tab");
@@ -274,7 +263,7 @@ export class DataTab {
     const heading = el("div", "st-panel-title-wrap");
     heading.append(
       el("span", "k-label k-label--gold", "STATIC PACKAGE DATA"),
-      el("h2", "st-panel-title", "Attributes, Teams & Custom Items"),
+      el("h2", "st-panel-title", "Attributes, Teams, Items & 3D Models"),
     );
     topBar.append(heading);
 
@@ -402,13 +391,18 @@ export class DataTab {
 
     itemsCard.append(itemsHead, this.itemsVisualWrap, this.itemsRawArea);
 
-    columns.append(attrCard, teamsCard, itemsCard);
+    this.modelsCard = new ModelsCard({
+      onSave: (json) => (this.hooks.onSaveModels ? this.hooks.onSaveModels(json) : Promise.resolve(true)),
+      onDirtyChange: () => this.hooks.onDirtyChange(this.dirty),
+    });
+
+    columns.append(attrCard, teamsCard, itemsCard, this.modelsCard.root);
     this.root.append(topBar, columns);
     this.bindEvents();
   }
 
   get dirty(): boolean {
-    return this.attrDirty || this.teamsDirty || this.itemsDirty;
+    return this.attrDirty || this.teamsDirty || this.itemsDirty || this.modelsCard.dirty;
   }
 
   load(project: ToolsPackageFiles): void {
@@ -432,6 +426,7 @@ export class DataTab {
     this.itemsModel = it.ok ? it.items : [];
     this.itemsRawArea.value = project.itemsJson?.trim() ? project.itemsJson : "[]\n";
     this.syncItemsVisual();
+    this.modelsCard.load(project.modelsJson);
 
     this.attrDirty = false;
     this.teamsDirty = false;
@@ -447,6 +442,7 @@ export class DataTab {
     if (this.attrDirty) ok = (await this.saveAttributes()) && ok;
     if (this.teamsDirty) ok = (await this.saveTeams()) && ok;
     if (this.itemsDirty) ok = (await this.saveItems()) && ok;
+    if (this.modelsCard.dirty) ok = (await this.modelsCard.save()) && ok;
     return ok;
   }
 

@@ -13,7 +13,7 @@
 import { PAGE_PARTS } from "../../render/model-atlas";
 import { TEST_PREFIX } from "../../sim/registry";
 import { ITEM_LOOKS, lookOf } from "./index";
-import { modelRow, MODELS } from "./models";
+import { modelAtlasVersion, modelRow, MODELS } from "./models";
 import type { ModelId } from "./model-types";
 
 /** Item id → model id, as shipped: each item's look's (a test's own items left out). */
@@ -23,8 +23,9 @@ export const ITEM_MODELS: Readonly<Record<string, ModelId>> = Object.freeze(
 
 /** Run-time choices (`useModel`), item → model, over the looks'. */
 const chosen = new Map<string, ModelId>();
-/** Atlas rows found so far, by item (only rows found: an item's look may come later — a test's). */
+/** Atlas rows found so far, by item (invalidated whenever the custom model atlas changes). */
 const rows = new Map<string, number>();
+let rowsVersion = -1;
 /** Soldier id → the atlas row its hands draw instead of its item's model. */
 const wielded = new Map<number, number>();
 
@@ -35,6 +36,11 @@ export function itemModel(item: string, mode?: number): ModelId | null {
 
 /** The atlas row item `item` is drawn with, in mode `mode` if given (0: nothing — no look, or its model is not in the atlas). */
 export function itemModelRow(item: string, mode?: number): number {
+  const v = modelAtlasVersion();
+  if (rowsVersion !== v) {
+    rows.clear();
+    rowsVersion = v;
+  }
   const key = mode ? `${item}#${mode}` : item;
   const known = rows.get(key);
   if (known !== undefined) return known;

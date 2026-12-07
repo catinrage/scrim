@@ -1,5 +1,6 @@
 /** Match manifests, shared immutable registry variants. No match changes the built-in catalogues or another manifest. */
 import { ACTORS, ITEMS } from "./content";
+import { hasCustomModelId } from "./custom-models";
 import { contentHash, DERIVED_CAP } from "./registry";
 import type { ActorSpec, ItemSpec } from "./script-content-spec";
 import type { ItemDef } from "./items/types";
@@ -32,7 +33,8 @@ function checked(kind:ContentEntry["kind"],raw:unknown):Data{
     result[key]=value;
   }
   const registry=kind==="item"?ITEMS:ACTORS;
-  if(!registry.has(raw.extends)||!registry.has(String(raw.look??raw.extends))||String(raw.look??"").startsWith("mod-"))throw Error("Unknown shipped definition/look");
+  const lookId=String(raw.look??raw.extends);
+  if(!registry.has(raw.extends)||(!registry.has(lookId)&&!hasCustomModelId(lookId))||String(raw.look??"").startsWith("mod-"))throw Error("Unknown shipped definition/look");
   return result;
 }
 export function contentEntry(script:string,kind:ContentEntry["kind"],name:string,raw:unknown):ContentEntry{

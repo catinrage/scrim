@@ -1299,6 +1299,11 @@ declare module "scrim" {
       define(name: string, spec: ActorSpec): string;
       list(): string[];
   }>;
+  /** Read-only query API for custom 3D SDF models declared by the package (`data/models.json`). */
+  export const models: Readonly<{
+      list(): string[];
+      exists(id: string): boolean;
+  }>;
 
   export interface ActionSpec {
       readonly label: string;

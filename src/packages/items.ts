@@ -8,6 +8,7 @@
  * `contentHash()`), and cleanly removed on match teardown.
  */
 import { clearItemLookCache, ITEM_LOOKS, type ItemLook, type ShotVoice } from "../client/looks";
+import { MODELS } from "../client/looks/models";
 import { ITEMS } from "../sim/content";
 import type { ItemDef } from "../sim/items/types";
 import { TEST_PREFIX } from "../sim/registry";
@@ -30,6 +31,8 @@ export interface CustomItemSpec {
   readonly base: string;
   /** Human display name (HUD, kill feed, pickup hint). */
   readonly name: string;
+  /** Optional custom 3D model id (from `data/models.json`) or shipped model/item look id. */
+  readonly look?: string;
   readonly damage?: number;
   /** Rounds / swings per minute (RPM). */
   readonly fireRate?: number;
@@ -57,6 +60,7 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "id",
   "base",
   "name",
+  "look",
   "damage",
   "fireRate",
   "magSize",
@@ -123,6 +127,17 @@ export function parseItemsData(rawJson: string): readonly CustomItemSpec[] {
     const name = cleanManifestText(entry.name, 48);
     if (!name) throw new Error(`Invalid package items: items[${idx}].name must not be empty`);
 
+    let look: string | undefined;
+    if (entry.look !== undefined) {
+      if (typeof entry.look !== "string" || !CUSTOM_ITEM_ID_RE.test(entry.look)) {
+        throw new Error(`Invalid package items: items[${idx}].look must match ${CUSTOM_ITEM_ID_RE.source}`);
+      }
+      if (entry.look.startsWith(TEST_PREFIX) || entry.look.startsWith("mod-")) {
+        throw new Error(`Invalid package items: items[${idx}].look "${entry.look}" uses a reserved prefix`);
+      }
+      look = entry.look;
+    }
+
     let damage: number | undefined;
     if (entry.damage !== undefined) {
       const n = bounded(entry.damage, 0, 5000);
@@ -187,6 +202,7 @@ export function parseItemsData(rawJson: string): readonly CustomItemSpec[] {
       id: entry.id,
       base: entry.base,
       name,
+      ...(look !== undefined ? { look } : {}),
       ...(damage !== undefined ? { damage } : {}),
       ...(fireRate !== undefined ? { fireRate } : {}),
       ...(magSize !== undefined ? { magSize } : {}),
@@ -207,7 +223,7 @@ export function buildCustomItemDef(spec: CustomItemSpec): ItemDef {
   const def = JSON.parse(JSON.stringify(base)) as Mutable<ItemDef>;
   def.id = spec.id;
   def.name = spec.name;
-  def.look = spec.base;
+  def.look = spec.look ?? spec.base;
 
   if (spec.weight !== undefined) def.weight = spec.weight;
 
@@ -282,6 +298,10 @@ export function buildCustomItemLook(spec: CustomItemSpec): ItemLook | null {
   if (!baseLook) return null;
   const look = JSON.parse(JSON.stringify(baseLook)) as Mutable<ItemLook>;
   look.id = spec.id;
+  if (spec.look) {
+    const donorLook = ITEM_LOOKS.find(spec.look);
+    look.model = MODELS.has(spec.look) ? spec.look : (donorLook?.model ?? spec.look);
+  }
   if (spec.tint) look.tint = spec.tint;
   if (spec.sound && spec.sound !== "default") {
     if (isCustomSoundRecipe(spec.sound) && spec.sound !== "default") {

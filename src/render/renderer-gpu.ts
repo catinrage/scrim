@@ -4,7 +4,7 @@
  * is rebuilt cleanly with zero stale handles.
  */
 import { type GL, type Program, RenderTarget, setGlDebug } from "./gl";
-import { MATERIALS, MODELS } from "../client/looks/models";
+import { activeMaterials, activeModels, modelAtlasVersion } from "../client/looks/models";
 import { compilesWithFxc } from "./backend";
 import { BloomChain } from "./bloom";
 import { BodyScratch } from "./body-scratch";
@@ -140,7 +140,7 @@ export function createRendererGpu(
   const column = new ColumnPass(gl, registry);
   const frost = new FrostPass(gl, registry);
   const heat = new HeatMap(gl, registry);
-  const models = new ModelAtlas(gl, MODELS.all, MATERIALS.all);
+  const models = new ModelAtlas(gl, activeModels(), activeMaterials(), modelAtlasVersion());
   const bodyScratch = new BodyScratch(gl);
   const sceneVariants = new SceneVariants(gl, bindWorldSamplers);
   const sceneTrace = new SceneTrace(gl);

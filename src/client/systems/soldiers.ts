@@ -84,6 +84,7 @@ import { addLampLight, lampGlare } from "../rig/lamp-light";
 import { SoldierRig, type RigInput } from "../rig/rig";
 import { BONE_THIN, type Rgb } from "../rig/skins";
 import { actorLookOf } from "../looks/actor-looks";
+import { drawCustomActorModel } from "../looks/custom-models";
 import { DRAW_SCALE, toBody } from "../rig/space";
 import { veiledAlpha, veiledRim, veilLookOf } from "../veil-body";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
@@ -755,7 +756,10 @@ export function soldierSystem(): ClientSystem {
       }
       const local = s.id === ctx.localId;
       const first = out.entities.items.length;
-      drawSoldier(out, cam, b.shown, lookFor(ctx, s, b), b.buf, frame.time, local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse);
+      const order = local ? ORDER.local : s.alive || !b.rig.dead ? ORDER.soldier : ORDER.corpse;
+      if (!s.alive || !drawCustomActorModel(out, cam, s.actor, b.shown.pelvis.x * DRAW_SCALE.xy, b.shown.pelvis.y * DRAW_SCALE.xy, 0, b.shown.aim, order)) {
+        drawSoldier(out, cam, b.shown, lookFor(ctx, s, b), b.buf, frame.time, order);
+      }
       if (!s.alive && b.rig.dead) markCorpse(out, fallenKey(s.id, s.deaths), b, s.id, s.team, first);
       stats.drawn++;
     }
