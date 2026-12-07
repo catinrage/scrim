@@ -803,6 +803,13 @@ body.shell-on #view {
 }
 
 /* Subtle release update badge beside the version line (client/update-check.ts). */
+.shell-integrity-warn {
+  padding: 0.2em 0.55em;
+  border: var(--k-hair) solid rgba(var(--k-alarm-rgb), 0.72);
+  color: var(--k-alarm);
+  background: rgba(var(--k-alarm-rgb), 0.12);
+}
+
 .shell-update {
   display: inline-flex;
   align-items: center;

@@ -61,6 +61,7 @@
  * Pure: the file's text and the arguments in, the configuration or the
  * errors out.
  */
+import { isSha256Hex } from "../src/core/integrity";
 import { mapById, mapForMode, mapSuits, MAPS } from "../src/maps";
 import { DEFAULT_PORT } from "../src/net/address";
 import { DEFAULT_ORIGINS } from "../src/server/door";
@@ -174,6 +175,11 @@ export interface ServerConfig {
   // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
   /** End-of-match map & mode vote (`sv.map_vote`): true on, false off, null auto (on for multi-match servers, off in unit tests). */
   readonly mapVote: boolean | null;
+  // appended (client install integrity check — `sv.pure`)
+  /** Require joining clients to carry a verified desktop install claim (`sv.pure`, default false). */
+  readonly pure: boolean;
+  /** Optional 64-char SHA-256 bundle hash required when `sv.pure` is enabled (`sv.pure_hash`). */
+  readonly pureHash: string;
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -218,6 +224,8 @@ export const DEFAULT_CONFIG: ServerConfig = {
   addon: "",
   lan: true,
   mapVote: null,
+  pure: false,
+  pureHash: "",
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -262,9 +270,11 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--no-lan": "noLan",
   "--map-vote": "mapVote",
   "--no-map-vote": "noMapVote",
+  "--pure": "pure",
+  "--pure-hash": "pureHash",
 };
 /** Those that are said without a value. */
-const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan", "--map-vote", "--no-map-vote"]);
+const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan", "--map-vote", "--no-map-vote", "--pure"]);
 
 export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--mode=tdm] [--map=dust-yard] [--bots=5v5] [--max-players=10] [--name="Scrim server"]
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
@@ -372,7 +382,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   for (const [key, value] of Object.entries(args)) if (key !== "config" && key !== "origin" && key !== "script") from[key] = value;
   const bad = (key: string, what: string): void => void errors.push(`${key}: ${JSON.stringify(from[key])} is not ${what}`);
   const d = DEFAULT_CONFIG;
-  const text = (key: "name" | "host" | "adminToken" | "password" | "trustedProxy"): string => {
+  const text = (key: "name" | "host" | "adminToken" | "password" | "trustedProxy" | "pureHash"): string => {
     if (from[key] === undefined) return d[key];
     if (typeof from[key] === "string") return from[key] as string;
     bad(key, "text");
@@ -466,7 +476,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   }
   const more = args.origin;
   if (Array.isArray(more)) origins = [...new Set([...origins, ...more])];
-  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats" | "replaysPublic" | "lan"): boolean => {
+  const flag = (key: "compress" | "exact" | "hosted" | "stopWithParent" | "cheats" | "replaysPublic" | "lan" | "pure"): boolean => {
     const given = from[key];
     if (given === undefined || typeof given === "boolean") return given ?? d[key];
     if (given === "true" || given === "false") return given === "true";
@@ -542,6 +552,9 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     else if (from.mapVote === false || from.mapVote === "false" || from.mapVote === "off" || from.mapVote === "0") mapVote = false;
     else bad("mapVote", 'true or false ("on" or "off")');
   }
+  const pure = flag("pure");
+  const pureHashRaw = text("pureHash").trim().toLowerCase();
+  if (pureHashRaw !== "" && !isSha256Hex(pureHashRaw)) bad("pureHash", "a 64-char SHA-256 hex digest or empty");
   const config: ServerConfig = {
     name: text("name").trim().slice(0, 64) || d.name,
     port: count("port", 0, 65535),
@@ -581,6 +594,8 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     addon,
     lan,
     mapVote,
+    pure,
+    pureHash: isSha256Hex(pureHashRaw) ? pureHashRaw : "",
   };
   return { config, errors };
 }

@@ -159,6 +159,8 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
   sv({ id: "sv.replays_keep", help: "How many replays of its matches the server keeps in its folder, the newest (0: none are written).", takes: "0 to 1000" }),
   sv({ id: "sv.replays_public", help: "Anyone may fetch any of the server's replays (off: a player, only those it played in).", takes: "on or off" }),
   sv({ id: "sv.map_vote", help: "Open a 15-second end-of-match map & mode vote when a match ends.", takes: "on or off", aliases: [{ name: "sv_map_vote" }] }),
+  sv({ id: "sv.pure", help: "Require joining clients to have a verified Scrim desktop install (off: allow browser & unverified clients).", takes: "on or off", aliases: [{ name: "sv_pure" }] }),
+  sv({ id: "sv.pure_hash", help: "Optional 64-character SHA-256 bundle hash required when sv.pure is on (empty: any verified official install).", takes: "64-hex SHA-256 or \"\"", aliases: [{ name: "sv_pure_hash" }] }),
   { id: "bot.quota", group: "bot", help: "How many soldiers the match keeps, people and bots, shared among the sides: bots come and go to make it so.", takes: "0 to 64", aliases: [{ name: "bot_quota" }] },
   { id: "bot.difficulty", group: "bot", help: "How well the bots fight (CS2's 0 to 3 too).", takes: "easy, normal, hard or expert (0 to 3)", aliases: [{ name: "bot_difficulty" }, { name: "bots.difficulty" }] },
 );

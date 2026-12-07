@@ -33,6 +33,7 @@ import {
   type CreateAddonPackageResult,
   type HostAnswer,
   type HostSetup,
+  type IntegrityReport,
   type LanServerInfo,
   type LaunchTestRequest,
   type LaunchTestResult,
@@ -118,6 +119,9 @@ export interface BridgeOptions {
   // appended (UDP LAN server discovery — desktop/lan-discover.ts)
   /** Local-network UDP server discovery listener. Absent: this app discovers none. */
   readonly lan?: LanKeeper;
+  // appended (client install integrity check — desktop/integrity.ts)
+  /** Verify installed files against `resources/integrity.json`. Absent: unverified. */
+  verifyIntegrity?(): Promise<IntegrityReport>;
   // appended (Scrim Tools desktop split — active only in `--tools` mode)
   /** Custom Game Studio project I/O and local test-game spawner. Absent in player `Scrim.exe`. */
   readonly tools?: ToolsKeeper;
@@ -439,6 +443,15 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       log("tools stop err", `bridge: tools: stopTestGame failed (${err instanceof Error ? err.name : typeof err})`);
     }
   });
+  ipc.handle(CHANNEL.verifyIntegrity, async (sender): Promise<IntegrityReport | null> => {
+    if (!trusted(sender, CHANNEL.verifyIntegrity) || !o.verifyIntegrity) return null;
+    try {
+      return await o.verifyIntegrity();
+    } catch (err) {
+      log("integrity err", `bridge: verifyIntegrity failed (${err instanceof Error ? err.name : typeof err})`);
+      return null;
+    }
+  });
   return () => {
     lane?.close();
     lan?.stop();
@@ -474,6 +487,7 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       CHANNEL.toolsRevealProject,
       CHANNEL.toolsLaunchTest,
       CHANNEL.toolsStopTest,
+      CHANNEL.verifyIntegrity,
     ]) ipc.remove(channel);
   };
 }

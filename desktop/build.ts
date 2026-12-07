@@ -40,7 +40,9 @@ import { NOTICES_FILE } from "../tools/notices";
 import { filesUnder, lacking, packageFiles, packageRequired, refuseStrangers } from "../tools/shipped";
 import { decodePng } from "../tools/png";
 import { APP_NAME, ICON_FILE, LINUX_ICON_FILE, TOOLS_LINUX_LAUNCHER, TOOLS_NAME, TOOLS_WIN_LAUNCHER } from "./args";
+import { hardenElectronBinary } from "./fuses";
 import { ICON_SOURCE, iconIco, iconPng } from "./icon";
+import { writeInstallIntegrityManifest } from "./integrity";
 import { LEGACY_PACKAGED_DIR } from "./legacy";
 import { exeDetails, stageApp } from "./stage";
 import { CHECK_PACKAGED_DIR, PACKAGED_DIR } from "./windows";
@@ -147,6 +149,9 @@ async function main(): Promise<void> {
     ...exeDetails(build, author),
     quiet: true,
   });
+  const binaryPath = `${PACKAGED}/${linux ? LINUX_BINARY : `${APP_NAME}.exe`}`;
+  await hardenElectronBinary(binaryPath, { linux });
+  const integrity = await writeInstallIntegrityManifest(PACKAGED, DIST, buildLabel(build, false), plan.serverFile);
   if (linux) {
     const launcher = `${PACKAGED}/${APP_NAME}`;
     const toolsLauncher = `${PACKAGED}/${TOOLS_LINUX_LAUNCHER}`;
@@ -171,7 +176,7 @@ async function main(): Promise<void> {
   const serverNote = plan.serverFile
     ? `; the server it hosts with, resources/${plan.serverFile}: ${(Bun.file(`${PACKAGED}/resources/${plan.serverFile}`).size / 1048576).toFixed(1)} MB`
     : "";
-  console.log(`\n  packaged ${PACKAGED}/${kindNote} (Electron ${electronVersion}, build ${buildLabel(build, true)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB${serverNote}`);
+  console.log(`\n  packaged ${PACKAGED}/${kindNote} (Electron ${electronVersion}, build ${buildLabel(build, true)}, fuses hardened, bundle ${integrity.bundleHash.slice(0, 12)}): ${packaged.length} files, ${size} MB; the app's own code and the game in it, resources/app.asar: ${(asar / 1024).toFixed(0)} KB${serverNote}`);
 }
 
 if (import.meta.main) await main();

@@ -16,7 +16,7 @@ async function sources(pattern: string): Promise<{ path: string; text: string }[
 const importsOf = (text: string): string[] => [...text.matchAll(/(?:import|export)[^;]*?from\s+"([^"]+)"/g)].map((m) => m[1]!);
 
 /** The core modules the sim may use: pure, no DOM, no clock, no Math.random (checked below). */
-const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math", "src/core/smath", "src/core/light-cone"]);
+const PURE_CORE = new Set(["src/core/events", "src/core/rng", "src/core/math", "src/core/smath", "src/core/light-cone", "src/core/integrity"]);
 
 /**
  * Where an import of `spec` from the file at `from` (a path from the project root) leads, without its `.ts`

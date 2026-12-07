@@ -158,6 +158,7 @@
  * what became of a line it sent (`from` "notice"). Real time, beside the
  * match: never the sim's, never in a state, a replay or a hash.
  */
+import type { ClientIntegrityClaim } from "../core/integrity";
 import type { ActionResult, SimAction } from "../sim/actions";
 import type { Command } from "../sim/command";
 import type { SimEventMap, SimEventType } from "../sim/events";
@@ -177,9 +178,10 @@ import type { StatePatch } from "./delta";
  * — and a spectator with no side sent the whole match in every mode. 14: chat — `chat` both ways.
  * 15: hash-addressed map downloads advertised in the server's hello.
  * 16: compressed `.scrimpack` custom game addon bundles advertised in `ServerInfo.pack`.
- * 17: end-of-match map & mode vote — `voteStart`, `voteCast`, `voteState`.)
+ * 17: end-of-match map & mode vote — `voteStart`, `voteCast`, `voteState`.
+ * 18: client install integrity claim in `JoinMessage.integrity` and `"integrity"` refusal for `sv.pure`.)
  */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 
 /** An event as it travels: its type, its fields as they were emitted, and its stamp — the tick it happened in and its number within it (core/events.ts `EventStamp`: an event on the wire is its own stamp). */
 export interface WireEvent<K extends SimEventType = SimEventType> {
@@ -343,6 +345,9 @@ export interface JoinMessage {
   // appended (M8b: a seat that outlives its link — see the header)
   /** The word the server's hello gave it (`HelloMessage.resume`): it asks for the seat it had, not for a new one. */
   readonly resume?: string;
+  // appended (client install integrity check — `sv.pure`)
+  /** Verified desktop install claim (verified flag + bundle SHA-256) checked when `sv.pure` is enabled. */
+  readonly integrity?: ClientIntegrityClaim;
 }
 
 /** Why a server would not let a client in. */
@@ -366,7 +371,10 @@ export type RefusalReason =
   | "locked"
   // appended (M8b: a seat that outlives its link)
   /** The seat it asks for again was not kept: its time ran out, the match started again, or the word is nobody's. */
-  | "resume";
+  | "resume"
+  // appended (client install integrity check — `sv.pure`)
+  /** Server enforces `sv.pure` and client files are unverified or do not match the expected build hash. */
+  | "integrity";
 
 /** A server's door would not let the client in: why, in words the player can read. The link closes after it. */
 export interface RefusedMessage {

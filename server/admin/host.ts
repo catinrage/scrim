@@ -31,6 +31,11 @@ export interface ServerSettings {
   // appended (Zero-VPS Networking: end-of-match map & mode vote — server/map-vote.ts)
   /** Open a 15-second map & mode vote when a match ends (`sv.map_vote`). */
   mapVote: boolean;
+  // appended (client install integrity check — `sv.pure`)
+  /** Require a verified Scrim desktop install on join (`sv.pure`). */
+  pure: boolean;
+  /** Optional 64-char SHA-256 bundle hash required when `sv.pure` is on (`sv.pure_hash`). */
+  pureHash: string;
 }
 
 /** Who runs a line: what the log calls it, whether it runs the server, and — a client's — its seat. */

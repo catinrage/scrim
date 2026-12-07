@@ -16,8 +16,8 @@ import { fakeEvent, installFakeDom, type FakeDom, type FakeElement } from "./fak
 import { held, testDice } from "./holding-fixtures";
 
 describe("Map vote protocol, binary wire framing, and client filter classification", () => {
-  test("PROTOCOL is bumped to 17 and vote messages are classified for client filtering", () => {
-    expect(PROTOCOL).toBe(17);
+  test("PROTOCOL is at least 17 and vote messages are classified for client filtering", () => {
+    expect(PROTOCOL).toBeGreaterThanOrEqual(17);
     expect(SERVER_MESSAGE_CLASS.voteStart).toBe("public");
     expect(SERVER_MESSAGE_CLASS.voteState).toBe("owner");
   });

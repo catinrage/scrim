@@ -243,7 +243,7 @@ export class Dedicated implements AdminHost {
   ) {
     const reconnectTime = config.matchRules.seatHoldS !== undefined ? Number(config.matchRules.seatHoldS) : config.reconnectTime;
     const mapVote = config.mapVote ?? (o.defaultMapVote === true);
-    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic, mapVote };
+    this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic, mapVote, pure: config.pure, pureHash: config.pureHash };
     this.replays = new ServerReplays(config.replays !== "" && o.replayDisk ? o.replayDisk(config.replays) : null, { keep: () => this.settings.replaysKeep, log: (line) => this.o.log(line) });
     this.guard = new RconGuard(o.now ?? (() => this.elapsed));
     this.remote = new RemoteConsole(this.guard);
@@ -387,6 +387,8 @@ export class Dedicated implements AdminHost {
         closing: () => this.closing || this.current.ended,
         password: () => this.settings.password,
         banned: () => this.bans.has(address),
+        pure: () => this.settings.pure,
+        pureHash: () => this.settings.pureHash,
         guesses: { locked: () => this.guard.locked(address), wrong: () => void this.guard.wrong(address) },
         ...(this.o.later ? { later: this.o.later } : {}),
       },

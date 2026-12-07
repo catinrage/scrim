@@ -33,6 +33,7 @@
  * (the tests knock over a loopback); whoever hosts it hands in the timer a
  * hello is waited for with (`later`).
  */
+import { cleanClientIntegrityClaim } from "../core/integrity";
 import type { LinkEnd } from "../net/link";
 import { PROTOCOL, type ClientMessage, type JoinMessage, type RefusalReason, type RefusedMessage, type ServerMessage } from "../net/protocol";
 import { CLOSE } from "../net/ws-link";
@@ -81,6 +82,11 @@ export interface DoorOptions {
   readonly banned?: () => boolean;
   /** The guesses of this link's address at the secret words (see the header): seconds it is still refused for, and one more wrong one. */
   readonly guesses?: { locked(): number; wrong(): void };
+  // appended (client install integrity check — `sv.pure`)
+  /** Require a verified Scrim desktop install on join (`sv.pure`). Operators are exempt. */
+  readonly pure?: () => boolean;
+  /** Optional 64-char SHA-256 bundle hash required when `sv.pure` is enabled (`sv.pure_hash`). */
+  readonly pureHash?: () => string;
 }
 
 /** A client let in: its player's name, and whether it runs the match. */
@@ -118,7 +124,7 @@ export function sameWord(a: string, b: string): boolean {
 const guessing = (m: Partial<JoinMessage> | null): boolean => !!m && ((typeof m.token === "string" && m.token !== "") || (typeof m.password === "string" && m.password !== ""));
 
 /** What a server makes of a client's first message (see the header). */
-export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing" | "password" | "banned">): Verdict {
+export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing" | "password" | "banned" | "pure" | "pureHash">): Verdict {
   const m = message as Partial<JoinMessage> | null;
   if (!m || typeof m !== "object" || m.t !== "hello" || typeof m.protocol !== "number") return refuse("hello", "The server did not understand this game: it is not a version it knows.");
   if (o.closing?.()) return refuse("closing", "The server is shutting down.");
@@ -136,6 +142,16 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
   const password = o.password?.() ?? "";
   if (!operator && password !== "" && !(typeof m.password === "string" && sameWord(m.password, password))) {
     return refuse("password", typeof m.password === "string" && m.password !== "" ? "The password is wrong." : "This server asks for a password.");
+  }
+  if (!operator && o.pure?.()) {
+    const claim = cleanClientIntegrityClaim(m.integrity);
+    if (!claim || !claim.verified) {
+      return refuse("integrity", "This server requires a verified Scrim desktop install (sv.pure).");
+    }
+    const wantHash = (o.pureHash?.() ?? "").trim().toLowerCase();
+    if (wantHash !== "" && !sameWord(claim.hash, wantHash)) {
+      return refuse("integrity", "Your game files do not match this server's verified build (sv.pure).");
+    }
   }
   // One that comes back for its seat has its place already: the room is not asked.
   if (m.resume !== undefined) return typeof m.resume === "string" ? { admitted: { name: cleanName(m.name), operator, resume: m.resume } } : refuse("resume", NOT_KEPT);

@@ -16,6 +16,7 @@
  * What changes the match is an action on the server's sim (tick-stamped, logged: a replay plays it); what changes the
  * server is said in its log, with who changed it. A secret's value (the password, the token) is never printed.
  */
+import { isSha256Hex } from "../../src/core/integrity";
 import type { AdminAlias, AdminVarDef } from "../../src/server/admin/defs";
 import { numberOf } from "../../src/server/admin/words";
 import { BOT_DIFFICULTIES } from "../../src/sim/content";
@@ -142,6 +143,24 @@ const OWN: Readonly<Record<string, Own>> = {
       if (on === undefined) return c.fail(`sv.map_vote is on or off, not "${text}".`);
       c.host.settings.mapVote = on;
       settled(c, "sv.map_vote", onOff(on), on ? "an end-of-match map & mode vote opens when a match ends" : "matches continue without a map vote");
+    },
+  },
+  "sv.pure": {
+    get: (h) => onOff(h.settings.pure),
+    set(c, text) {
+      const on = switchOf(text);
+      if (on === undefined) return c.fail(`sv.pure is on or off, not "${text}".`);
+      c.host.settings.pure = on;
+      settled(c, "sv.pure", onOff(on), on ? "joining clients must have a verified Scrim desktop install" : "any client (desktop or browser) may join");
+    },
+  },
+  "sv.pure_hash": {
+    get: (h) => (h.settings.pureHash === "" ? "any verified build" : h.settings.pureHash),
+    set(c, text) {
+      const clean = text.trim().toLowerCase();
+      if (clean !== "" && !isSha256Hex(clean)) return c.fail(`sv.pure_hash takes a 64-char SHA-256 hex digest or "" (empty).`);
+      c.host.settings.pureHash = clean;
+      settled(c, "sv.pure_hash", clean === "" ? "any verified build" : clean, clean === "" ? "any verified desktop install passes sv.pure" : "only clients matching this exact bundle hash pass sv.pure");
     },
   },
   "sv.admin_token": startup((h) => (h.config.adminToken === "" ? "none (nobody is the operator; no rcon)" : "set")),

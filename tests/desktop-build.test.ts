@@ -8,8 +8,8 @@ import { packagePlan } from "../desktop/build";
 import { SERVER_BIN, SERVER_DIR, SERVER_EXE } from "../server/program";
 import { lacking, LINUX_PACKAGE_FILES, LINUX_PACKAGE_REQUIRED, PACKAGE_FILES, PACKAGE_REQUIRED, packageFiles, packageRequired, strangers } from "../tools/shipped";
 
-const WIN_BASE = ["LICENSE", "LICENSES.chromium.html", "Scrim.exe", "Scrim-Tools.cmd", "resources/app.asar", "resources/scrim.ico", "resources/THIRD-PARTY-NOTICES.md"];
-const LINUX_BASE = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/scrim.png", "resources/THIRD-PARTY-NOTICES.md"];
+const WIN_BASE = ["LICENSE", "LICENSES.chromium.html", "Scrim.exe", "Scrim-Tools.cmd", "resources/app.asar", "resources/integrity.json", "resources/scrim.ico", "resources/THIRD-PARTY-NOTICES.md"];
+const LINUX_BASE = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/integrity.json", "resources/scrim.png", "resources/THIRD-PARTY-NOTICES.md"];
 
 describe("desktop packaging plan (desktop/build.ts)", () => {
   test("Main Windows and Linux builds include and require the server binary", () => {

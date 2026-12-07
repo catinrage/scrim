@@ -22,6 +22,8 @@
  */
 import { RULE_DEFS } from "../sim/match-rules/defs";
 import type { AddonMeta } from "./addon-meta";
+import { cleanIntegrityReport, type IntegrityReport } from "../core/integrity";
+export { cleanIntegrityReport, type IntegrityReport };
 export type { AddonMeta };
 
 /** The window's modes: a framed window; the whole screen without a frame; the screen as the game's own. */
@@ -658,4 +660,7 @@ export interface DesktopBridge {
   // appended (Scrim Tools desktop split — only exposed in `--tools` mode)
   /** Custom Game Studio project I/O and local test-game spawner; absent in player `Scrim.exe` and browser builds. */
   readonly tools?: ToolsBridge;
+  // appended (client install integrity check — `resources/integrity.json`)
+  /** Verify installed desktop files against `resources/integrity.json` (cached from boot). */
+  verifyIntegrity?(): Promise<IntegrityReport | null>;
 }

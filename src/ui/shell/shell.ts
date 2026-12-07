@@ -38,6 +38,8 @@ import { addonNames, addonPackageBundle, createNewAddonPackage } from "../../cli
 import type { EditorOpenTarget } from "../../editor/host";
 import type { AddonMeta } from "../../client/addon-meta";
 import type { LanBridge, LanServerInfo } from "../../client/desktop-api";
+import { desktopBridge } from "../../client/desktop-bridge";
+import { setDesktopIntegrityClaim } from "../../client/join/join";
 import { checkForUpdate, type UpdateNotice } from "../../client/update-check";
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
@@ -196,6 +198,17 @@ export class Shell implements MenuHandle {
       void check().then((notice) => {
         if (!this.disposed && notice) this.view.setUpdate(notice);
       }).catch(() => undefined);
+      const bridge = desktopBridge();
+      if (bridge?.verifyIntegrity) {
+        void bridge.verifyIntegrity().then((report) => {
+          if (report && report.verified) {
+            setDesktopIntegrityClaim({ verified: report.ok, hash: report.bundleHash });
+          }
+          if (!this.disposed && report && report.verified && !report.ok) {
+            this.view.setIntegrityWarning(report.reason ?? "Installed game files failed integrity verification.");
+          }
+        }).catch(() => undefined);
+      }
     }
     if (opts.refreshAddons) window.addEventListener("focus", this.onWindowFocus);
     document.body.classList.add("shell-on");

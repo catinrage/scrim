@@ -52,6 +52,8 @@ import { cleanServerPack } from "../../net/wire/messages";
 import { CLOSE, dropped } from "../../net/ws-link";
 import { registerCustomModels } from "../looks/custom-models";
 import { installCustomItems } from "../../packages/items";
+import type { ClientIntegrityClaim } from "../../core/integrity";
+import { desktopBridge } from "../desktop-bridge";
 import { installCustomVfx } from "../../packages/vfx";
 import type { UnpackedPackage } from "../../packages/pack";
 import { contentHash } from "../../sim/content";
@@ -114,6 +116,8 @@ export interface JoinRequest {
   readonly name?: string;
   /** The server's admin token, for whoever runs it. */
   readonly token?: string;
+  /** Explicit desktop integrity claim (defaults to the cached boot verification result in Electron). */
+  readonly integrity?: ClientIntegrityClaim;
   // appended (M9: the team pick)
   /**
    * The side to play for, where the server's match has sides (a team in play, by its index; "auto": wherever the
@@ -241,6 +245,7 @@ const REFUSAL_TITLE: Readonly<Record<RefusedMessage["reason"], string>> = {
   banned: "Banned",
   locked: "Too many tries",
   resume: "Your place was not kept",
+  integrity: "Integrity check required",
 };
 
 /** What a refusal means when the server's own words did not arrive (its close says which it was: server/door.ts). */
@@ -254,7 +259,15 @@ const REFUSAL_WORDS: Readonly<Record<RefusedMessage["reason"], string>> = {
   banned: "This address is banned from the server.",
   locked: "Too many wrong passwords from here: try again in a few minutes.",
   resume: "The server did not keep your place in the match: you were away too long, or the match started again.",
+  integrity: "This server requires a verified Scrim desktop install (sv.pure).",
 };
+
+let cachedDesktopIntegrity: ClientIntegrityClaim | null = null;
+
+/** Cache the desktop app's boot-verified integrity claim so `joinServer` sends it synchronously in `hello`. */
+export function setDesktopIntegrityClaim(claim: ClientIntegrityClaim | null): void {
+  cachedDesktopIntegrity = claim;
+}
 
 /** A refusal as the player is told it: the server's own words. */
 export function refusalFailure(refused: RefusedMessage): JoinFailure {
@@ -612,7 +625,25 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
       driver.relink();
       tap.handler?.(message, lane);
     });
-    end.send({ t: "hello", protocol: PROTOCOL, content: contentHash(), name: request.name ?? "Player", ...(request.token ? { token: request.token } : {}), ...(request.password ? { password: request.password } : {}), ...(word !== null ? { resume: word } : {}) });
+    const integrity = request.integrity ?? cachedDesktopIntegrity ?? undefined;
+    if (!integrity) {
+      const bridge = desktopBridge();
+      if (bridge?.verifyIntegrity) {
+        void bridge.verifyIntegrity().then((r) => {
+          if (r && r.verified) cachedDesktopIntegrity = { verified: r.ok, hash: r.bundleHash };
+        }).catch(() => undefined);
+      }
+    }
+    end.send({
+      t: "hello",
+      protocol: PROTOCOL,
+      content: contentHash(),
+      name: request.name ?? "Player",
+      ...(request.token ? { token: request.token } : {}),
+      ...(request.password ? { password: request.password } : {}),
+      ...(word !== null ? { resume: word } : {}),
+      ...(integrity ? { integrity } : {}),
+    });
   };
 
   /**

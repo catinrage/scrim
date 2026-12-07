@@ -102,6 +102,7 @@ export class ShellView {
   private readonly facts: Record<"games" | "setup" | "hosts", HTMLElement>;
   private readonly feed: { cam: HTMLElement; place: HTMLElement; data: HTMLElement };
   private readonly updateBadge: HTMLAnchorElement;
+  private readonly integrityBadge: HTMLElement;
   private readonly hints: HTMLElement;
   private readonly writer = new Writer();
   private level: Level | null = null;
@@ -263,7 +264,9 @@ export class ShellView {
     this.updateBadge.tabIndex = -1;
     this.updateBadge.draggable = false;
     this.updateBadge.addEventListener("click", () => this.updateBadge.blur());
-    footLeft.append(el("p", "shell-version k-label k-label--dim", opts.version), this.updateBadge);
+    this.integrityBadge = el("span", "shell-integrity-warn k-label");
+    this.integrityBadge.hidden = true;
+    footLeft.append(el("p", "shell-version k-label k-label--dim", opts.version), this.updateBadge, this.integrityBadge);
     this.hints = el("p", "shell-hints");
     foot.append(footLeft, this.hints);
 
@@ -348,6 +351,18 @@ export class ShellView {
     this.updateBadge.textContent = label;
     this.updateBadge.setAttribute("aria-label", `Update ${label} — open releases page`);
     this.updateBadge.hidden = false;
+  }
+
+  /** Show or hide an install integrity warning badge when local files fail verification. */
+  setIntegrityWarning(reason: string | null): void {
+    if (!reason) {
+      this.integrityBadge.hidden = true;
+      return;
+    }
+    this.integrityBadge.textContent = "Integrity warning";
+    this.integrityBadge.title = reason;
+    this.integrityBadge.setAttribute("aria-label", reason);
+    this.integrityBadge.hidden = false;
   }
 
   /** The device in hand: its ring and its keys. */

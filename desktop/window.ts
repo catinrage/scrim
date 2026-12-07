@@ -18,7 +18,7 @@ import type { LanDiscover } from "./lan-discover";
 import type { ReplayFolder } from "./replays";
 import type { AddonFolder } from "./addons";
 import type { ToolsLauncher } from "./tools-launch";
-import type { HostAnswer, HostSetup, LanServerInfo, TestGameStatus } from "../src/client/desktop-api";
+import type { HostAnswer, HostSetup, IntegrityReport, LanServerInfo, TestGameStatus } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
 import { WindowModes, type ModeWindow } from "./window-mode";
@@ -84,6 +84,8 @@ export interface GameWindowOptions {
   readonly toolsMode?: boolean;
   /** Local Custom Game test-session spawner for Scrim Tools (`--tools` mode only). */
   readonly toolsLauncher?: (deliver: (status: TestGameStatus) => void) => ToolsLauncher;
+  /** Verify packaged install files against `resources/integrity.json`. */
+  readonly verifyIntegrity?: () => Promise<IntegrityReport>;
 }
 
 /** The game's window: the window itself, and the game's page in it (its title bar is the window's own: title-bar.ts). */
@@ -359,6 +361,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
           },
         }
       : {}),
+    ...(o.verifyIntegrity ? { verifyIntegrity: o.verifyIntegrity } : {}),
   });
   win.window.on("close", release);
   if (host) {

@@ -47,8 +47,9 @@ export const PACKAGE_FILES: readonly RegExp[] = [
   /^(?:snapshot_blob|v8_context_snapshot)\.bin$/,
   /^icudtl\.dat$/,
   /^vk_swiftshader_icd\.json$/,
-  // The app: its asar, its icon (the window's and the shortcuts'), the notices.
+  // The app: its asar, its integrity manifest, its icon (the window's and the shortcuts'), the notices.
   /^resources\/app\.asar$/,
+  /^resources\/integrity\.json$/,
   /^resources\/scrim\.ico$/,
   /^resources\/THIRD-PARTY-NOTICES\.md$/,
   // The server program (tools/server-build.ts; server/program.ts SERVER_EXE): what the app hosts a game with — the
@@ -57,7 +58,7 @@ export const PACKAGE_FILES: readonly RegExp[] = [
 ];
 
 /** What the packaged folder cannot go without: the app, its Tools launcher, the server it hosts with, and the licences of what it is built on. */
-export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "Scrim-Tools.cmd", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
+export const PACKAGE_REQUIRED: readonly string[] = ["Scrim.exe", "Scrim-Tools.cmd", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/integrity.json", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server.exe"];
 
 /**
  * What the Linux app may hold (desktop/build.ts `--linux`): the same parts, as Linux has them — the launcher scripts
@@ -82,13 +83,14 @@ export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
   /^icudtl\.dat$/,
   /^vk_swiftshader_icd\.json$/,
   /^resources\/app\.asar$/,
+  /^resources\/integrity\.json$/,
   /^resources\/scrim\.png$/,
   /^resources\/THIRD-PARTY-NOTICES\.md$/,
   /^resources\/scrim-server$/,
 ];
 
 /** What the Linux app cannot go without. */
-export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
+export const LINUX_PACKAGE_REQUIRED: readonly string[] = ["Scrim", "Scrim-Tools", "scrim-app", "LICENSE", "LICENSES.chromium.html", "resources/app.asar", "resources/integrity.json", "resources/THIRD-PARTY-NOTICES.md", "resources/scrim-server"];
 
 /** Options selecting the shipped-file allowlist and required list for a desktop package. */
 export interface PackageListOptions {

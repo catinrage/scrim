@@ -37,6 +37,7 @@ import { createUpnpForwarder } from "./upnp";
 import { startChild, startGuiChild } from "./host-child";
 import { watchGpu } from "./gpu-watch";
 import { LaneRelay } from "./lane";
+import { verifyInstallIntegrity } from "./integrity";
 import { LanDiscover } from "./lan-discover";
 import { askUdpPort, connectUdp, resolveHost } from "./lane-socket";
 import { LEGACY_HOST } from "./legacy";
@@ -169,6 +170,14 @@ function start(): void {
   protocol.handle(APP_SCHEME, withPageHeaders(carry === "due" ? withSettingsPage(BACKGROUND, bundle) : bundle));
   if (carry === "none") recordCarried("a new profile: no settings to carry over");
   const icon = join(process.resourcesPath, iconFileFor(process.platform));
+  // Verify packaged install files (`resources/integrity.json`) once asynchronously at startup; log any mismatch.
+  const integrityPromise = app.isPackaged
+    ? verifyInstallIntegrity(process.resourcesPath).then((report) => {
+        if (report.ok) log(`integrity verified (${report.build}, bundle ${report.bundleHash.slice(0, 12)})`);
+        else log(`WARNING: ${report.reason ?? "install integrity verification failed"}`);
+        return report;
+      })
+    : Promise.resolve({ ok: false, verified: false, build: BUILD, bundleHash: "", missing: [], mismatched: [], reason: "Unpackaged dev session." });
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
   let carried: Promise<void> = Promise.resolve();
   const win = createGameWindow({
@@ -192,6 +201,7 @@ function start(): void {
     lane: (deliver) => new LaneRelay({ resolve: resolveHost, connect: connectUdp, udpPort: askUdpPort, deliver, now: () => performance.now(), log }),
     // On-demand UDP LAN server discovery (lan-discover.ts): binds only while the Join screen is open.
     lan: (deliver) => new LanDiscover({ deliver, log }),
+    verifyIntegrity: () => integrityPromise,
     // Scrim Tools studio mode (`--tools`): project I/O and local test-game spawner (server + live Scrim.exe window).
     ...(tools
       ? {

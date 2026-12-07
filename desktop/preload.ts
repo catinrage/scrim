@@ -16,6 +16,7 @@ import {
   BRIDGE_GLOBAL,
   cleanCreateAddonPackage,
   cleanHostSetup,
+  cleanIntegrityReport,
   cleanLanServers,
   cleanLaunchTestRequest,
   cleanTestGameStatus,
@@ -174,6 +175,7 @@ const bridge: DesktopBridge = {
     };
   },
   ...(toolsMode ? { tools: toolsBridgeApi } : {}),
+  verifyIntegrity: () => (ipcRenderer.invoke(CHANNEL.verifyIntegrity) as Promise<unknown>).then(cleanIntegrityReport),
 };
 
 // Only the game's own page gets the bridge: a page the window shows meanwhile (a message when a load failed, the old
