@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Stripped 54 unused Chromium browser-chrome locale `.pak` files from desktop packages (keeping `en-US.pak` and full Unicode `icudtl.dat`), shrinking desktop installs by ~48 MB.
 - Removed the `NO FOG OF WAR` and `MOONLIGHT XX %` clutter pills from the top-center match HUD across all modes.
 - Aligned Custom games menu badges (`PACKAGE` / `EXAMPLE`) into a clean right column with ellipsis truncation and clear spacing above the footer.
 - Suppressed the top-right `Game actions` overlay when a custom game ships its own active Surface UI.

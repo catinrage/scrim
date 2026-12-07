@@ -5,8 +5,8 @@
  * runs quickly without spiking memory.
  */
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { closeSync, createReadStream, fstatSync, openSync } from "node:fs";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   INTEGRITY_FILE,
@@ -16,11 +16,44 @@ import {
   type IntegrityReport,
 } from "../src/core/integrity";
 
-/** Stream-compute the lowercase SHA-256 hex digest of a file on disk. */
+/** Open a raw OS file descriptor bypassing Electron's virtual `.asar` filesystem interception. */
+function openRawFile(filePath: string): number {
+  const proc = process as { noAsar?: boolean };
+  const prev = proc.noAsar;
+  proc.noAsar = true;
+  try {
+    const fd = openSync(filePath, "r");
+    try {
+      if (!fstatSync(fd).isFile()) {
+        closeSync(fd);
+        throw new Error(`Not a regular file: ${filePath}`);
+      }
+      return fd;
+    } catch (err) {
+      try {
+        closeSync(fd);
+      } catch {
+        // Already closed.
+      }
+      throw err;
+    }
+  } finally {
+    proc.noAsar = prev;
+  }
+}
+
+/** Stream-compute the lowercase SHA-256 hex digest of a file on disk (safe on `.asar` files inside Electron). */
 export function sha256File(filePath: string): Promise<string> {
   return new Promise((resolveHash, rejectHash) => {
+    let fd: number;
+    try {
+      fd = openRawFile(filePath);
+    } catch (err) {
+      rejectHash(err);
+      return;
+    }
     const hash = createHash("sha256");
-    const stream = createReadStream(filePath);
+    const stream = createReadStream("", { fd, autoClose: true });
     stream.on("data", (chunk) => hash.update(chunk));
     stream.on("error", rejectHash);
     stream.on("end", () => resolveHash(hash.digest("hex")));
@@ -101,11 +134,6 @@ export async function verifyInstallIntegrity(resourcesDir: string): Promise<Inte
   for (const [name, expected] of Object.entries(manifest.files)) {
     const target = join(resourcesDir, name);
     try {
-      const st = await stat(target);
-      if (!st.isFile()) {
-        missing.push(name);
-        continue;
-      }
       const actual = await sha256File(target);
       if (actual !== expected) mismatched.push(name);
     } catch {

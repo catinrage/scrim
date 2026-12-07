@@ -43,7 +43,7 @@ export const PACKAGE_FILES: readonly RegExp[] = [
   // resources and locales, V8's snapshots, ICU's data.
   /^[\w.-]+\.dll$/,
   /^(?:chrome_100_percent|chrome_200_percent|resources)\.pak$/,
-  /^locales\/[\w-]+\.pak$/,
+  /^locales\/en-US\.pak$/,
   /^(?:snapshot_blob|v8_context_snapshot)\.bin$/,
   /^icudtl\.dat$/,
   /^vk_swiftshader_icd\.json$/,
@@ -78,7 +78,7 @@ export const LINUX_PACKAGE_FILES: readonly RegExp[] = [
   /^lib[\w.-]+\.so(?:\.\d+)*$/,
   /^(?:chrome-sandbox|chrome_crashpad_handler)$/,
   /^(?:chrome_100_percent|chrome_200_percent|resources)\.pak$/,
-  /^locales\/[\w-]+\.pak$/,
+  /^locales\/en-US\.pak$/,
   /^(?:snapshot_blob|v8_context_snapshot)\.bin$/,
   /^icudtl\.dat$/,
   /^vk_swiftshader_icd\.json$/,

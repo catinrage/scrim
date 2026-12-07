@@ -32,7 +32,7 @@
  * Whose it is — the exe's company name and its copyright line — is package.json's `author` (tools/copyright.ts).
  */
 import { packager } from "@electron/packager";
-import { rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { SERVER_BIN, SERVER_DIR, SERVER_EXE } from "../server/program";
 import { buildLabel, parseBuild } from "../src/core/build-info";
 import { BUILD_FILE, readPackage } from "../tools/build-info";
@@ -149,6 +149,11 @@ async function main(): Promise<void> {
     ...exeDetails(build, author),
     quiet: true,
   });
+  // Strip unused Chromium browser-chrome locale packs (~48 MB); keep en-US.pak (icudtl.dat handles all Unicode/i18n).
+  const localesDir = `${PACKAGED}/locales`;
+  for (const file of await readdir(localesDir)) {
+    if (file !== "en-US.pak") await rm(`${localesDir}/${file}`, { force: true });
+  }
   const binaryPath = `${PACKAGED}/${linux ? LINUX_BINARY : `${APP_NAME}.exe`}`;
   await hardenElectronBinary(binaryPath, { linux });
   const integrity = await writeInstallIntegrityManifest(PACKAGED, DIST, buildLabel(build, false), plan.serverFile);

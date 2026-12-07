@@ -155,8 +155,8 @@ describe("the lists of what ships (tools/shipped.ts)", () => {
     expect(strangers(["chunk-abcd1234.js", "game/main.js"], APP_FILES)).toEqual(["chunk-abcd1234.js", "game/main.js"]);
   });
 
-  /** The packaged folder as Electron 44 for Windows and the app's packaging make it. */
-  const LOCALES = "af am ar bg bn ca cs da de el en-GB en-US es-419 es et fa fi fil fr gu he hi hr hu id it ja kn ko lt lv ml mr ms nb nl pl pt-BR pt-PT ro ru sk sl sr sv sw ta te th tr uk ur vi zh-CN zh-TW".split(" ");
+  /** The packaged folder as Electron for Windows and the app's packaging make it (unused Chromium locales stripped, en-US kept). */
+  const LOCALES = ["en-US"];
   const PACKAGED = [
     "LICENSE",
     "LICENSES.chromium.html",
@@ -184,10 +184,10 @@ describe("the lists of what ships (tools/shipped.ts)", () => {
     "vulkan-1.dll",
   ];
 
-  test("the packaged folder: Electron's files, the app's asar, its integrity manifest, its icon, the notices, the Tools launcher, and the server it hosts with — 78 files, none else", () => {
-    expect(PACKAGED.length).toBe(78);
+  test("the packaged folder: Electron's files, the app's asar, its integrity manifest, its icon, the notices, the Tools launcher, and the server it hosts with — 24 files, none else", () => {
+    expect(PACKAGED.length).toBe(24);
     expect(strangers(PACKAGED, PACKAGE_FILES)).toEqual([]);
-    const never = ["resources/app/main.js", "resources/app/src/main.ts", "resources/default_app.asar", "resources/app.asar.unpacked/x.node", "resources/app.asar.map", "Scrim.exe.map", "debug.log", ".env", "locales/readme.txt", "src/main.ts", "resources/scrim-server", "resources/server.json", "scrim-server.exe"];
+    const never = ["resources/app/main.js", "resources/app/src/main.ts", "resources/default_app.asar", "resources/app.asar.unpacked/x.node", "resources/app.asar.map", "Scrim.exe.map", "debug.log", ".env", "locales/readme.txt", "locales/fr.pak", "src/main.ts", "resources/scrim-server", "resources/server.json", "scrim-server.exe"];
     expect(strangers([...PACKAGED, ...never], PACKAGE_FILES)).toEqual(never);
   });
 
