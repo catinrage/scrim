@@ -46,6 +46,7 @@ export interface PackageDataRefs {
   readonly teams?: string;
   readonly items?: string;
   readonly models?: string;
+  readonly vfx?: string;
 }
 
 /** Optional client-safe package asset references (`assets/*`). */
@@ -216,6 +217,7 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
   let teams: string | undefined;
   let items: string | undefined;
   let models: string | undefined;
+  let vfx: string | undefined;
   for (const [key, val] of Object.entries(raw)) {
     if (key === "attributes") {
       const p = normalizeDataPath(val);
@@ -233,6 +235,10 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
       const p = normalizeDataPath(val);
       if (!p || isServerScriptPath(p)) return null;
       models = p;
+    } else if (key === "vfx") {
+      const p = normalizeDataPath(val);
+      if (!p || isServerScriptPath(p)) return null;
+      vfx = p;
     } else {
       return null;
     }
@@ -242,6 +248,7 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
     ...(teams ? { teams } : {}),
     ...(items ? { items } : {}),
     ...(models ? { models } : {}),
+    ...(vfx ? { vfx } : {}),
   };
 }
 
@@ -408,8 +415,8 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
   let data: PackageDataRefs | undefined;
   if (r.data !== undefined) {
     const parsedData = parseDataRefs(r.data);
-    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams/items/models` };
-    if (parsedData.attributes || parsedData.teams || parsedData.items || parsedData.models) data = parsedData;
+    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams/items/models/vfx` };
+    if (parsedData.attributes || parsedData.teams || parsedData.items || parsedData.models || parsedData.vfx) data = parsedData;
   }
 
   let assets: PackageAssetRefs | undefined;

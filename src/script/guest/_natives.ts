@@ -15,6 +15,7 @@ export interface Natives {
   media(kind:string,id:string,json:string):boolean;
   gfx(op: string, who: number, team: number, json: string): void;
   gfxEvent(id: string, to: number, team: number, json: string): boolean;
+  vfxDo(op:string,id:string,json:string):boolean;
   wQuery(op: string, json: string): string;
   wDo(op: string, json: string): string;
   sql(request: string): string;

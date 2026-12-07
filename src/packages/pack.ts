@@ -28,6 +28,7 @@ import { parseAttributesData, parseTeamsData, type PackageAttributesData, type P
 import { parseItemsData, type CustomItemSpec } from "./items";
 import { parsePackageShaders, type ValidatedPackageShader } from "./shaders";
 import { parseModelsData, type PackageModelsData } from "./models";
+import { parseVfxData, type VfxRecipe } from "./vfx";
 import {
   isPackageMapPath,
   normalizeClientPackPath,
@@ -361,13 +362,21 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
     models = parseModelsData(dec.decode(modelBytes));
   }
 
+  let vfx: readonly VfxRecipe[] | undefined;
+  if (manifest.data?.vfx) {
+    const vfxBytes = files.get(manifest.data.vfx);
+    if (!vfxBytes) badPack(`declared vfx data "${manifest.data.vfx}" is missing from pack`);
+    vfx = parseVfxData(dec.decode(vfxBytes));
+  }
+
   const data: PackageDataBundle | undefined =
-    attributes || teams || items || models
+    attributes || teams || items || models || vfx
       ? {
           ...(attributes ? { attributes } : {}),
           ...(teams ? { teams } : {}),
           ...(items ? { items } : {}),
           ...(models ? { models } : {}),
+          ...(vfx ? { vfx } : {}),
         }
       : undefined;
 

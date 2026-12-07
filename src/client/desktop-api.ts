@@ -321,6 +321,7 @@ export interface AddonPackagePayload {
   readonly teamsJson?: string;
   readonly itemsJson?: string;
   readonly modelsJson?: string;
+  readonly vfxJson?: string;
 }
 
 /** Request to scaffold a new Dota-style Custom Game folder inside `%APPDATA%\Scrim\addons\`. */
@@ -472,6 +473,7 @@ export interface ToolsPackageFiles {
   readonly teamsJson?: string;
   readonly itemsJson?: string;
   readonly modelsJson?: string;
+  readonly vfxJson?: string;
   readonly scripts: readonly string[];
 }
 
@@ -526,7 +528,7 @@ export function cleanToolsProjectPath(raw: unknown): string | null {
     const code = ch.charCodeAt(0);
     if (code < 0x20 || code === 0x7f) return null;
   }
-  if (raw === "scrim.json" || raw === "data/attributes.json" || raw === "data/teams.json" || raw === "data/items.json" || raw === "data/models.json") return raw;
+  if (raw === "scrim.json" || raw === "data/attributes.json" || raw === "data/teams.json" || raw === "data/items.json" || raw === "data/models.json" || raw === "data/vfx.json") return raw;
   const parts = raw.split("/");
   if (parts.some((seg) => seg === "" || seg === "." || seg === ".." || seg.includes(".."))) return null;
   if (parts.length === 2 && parts[0] === "maps" && TOOLS_MAP_FILE_RE.test(parts[1]!)) return raw;

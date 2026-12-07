@@ -12,6 +12,7 @@ import type { Sim } from "../sim/sim";
 import type { SimRules } from "../sim/state";
 import type { WeatherKind } from "../sim/weather-mix";
 import { installCustomItems, type CustomItemSpec } from "./items";
+import { installCustomVfx, type VfxRecipe } from "./vfx";
 import { cleanManifestText, parseSafeJson, type ClientPackageManifest, type PackageManifest } from "./manifest";
 import type { PackageModelsData } from "./models";
 
@@ -63,6 +64,7 @@ export interface PackageDataBundle {
   readonly teams?: readonly TeamDisplayOverride[];
   readonly items?: readonly CustomItemSpec[];
   readonly models?: PackageModelsData;
+  readonly vfx?: readonly VfxRecipe[];
 }
 
 /** Effective match setup merged from a package manifest and its `data/*` files. */
@@ -265,6 +267,9 @@ export function applyPackageDataToSim(sim: Sim, data: PackageDataBundle | undefi
   } catch (err) {
     for (let i = offs.length - 1; i >= 0; i--) offs[i]!();
     throw err;
+  }
+  if (data.vfx && data.vfx.length > 0) {
+    offs.push(installCustomVfx(data.vfx));
   }
 
   const releaseAll = (): void => {
