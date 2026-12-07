@@ -32,9 +32,9 @@ export class CustomToolsBar {
     this.input.setAttribute("aria-label", "Search custom games");
     this.input.addEventListener("input", () => this.handlers.search(this.input.value));
     this.input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
       if (e.code === "Escape") {
         e.preventDefault();
-        e.stopPropagation();
         if (this.input.value !== "") this.handlers.search("");
         else this.input.blur();
       } else if (e.code === "ArrowDown" || e.code === "ArrowUp" || e.code === "Enter") {
@@ -42,6 +42,7 @@ export class CustomToolsBar {
         this.input.blur();
       }
     });
+    this.input.addEventListener("keyup", (e) => e.stopPropagation());
 
     this.clearBtn = el("button", "shell-search-clear", "×");
     this.clearBtn.type = "button";
