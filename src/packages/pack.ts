@@ -26,6 +26,7 @@ import { parseJsonMap } from "../maps/json-map";
 import type { MapDef } from "../sim/map-types";
 import { parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "./data";
 import { parseItemsData, type CustomItemSpec } from "./items";
+import { parsePackageShaders, type ValidatedPackageShader } from "./shaders";
 import {
   isPackageMapPath,
   normalizeClientPackPath,
@@ -74,6 +75,8 @@ export interface UnpackedPackage {
   readonly data?: PackageDataBundle;
   /** Client-safe media assets (`.png`, `.webp`, `.jpg`, `.mp3`, `.ogg`, `.wav`) by normalized path. */
   readonly assets: ReadonlyMap<string, Uint8Array>;
+  /** Statically validated custom GLSL post shaders from `shaders/*.frag`, keyed by shader id. */
+  readonly shaders?: ReadonlyMap<string, ValidatedPackageShader>;
 }
 
 const enc = new TextEncoder();
@@ -278,6 +281,7 @@ export async function packClientBundle(
     if (!norm || norm === PACKAGE_MANIFEST) continue;
     entries.set(norm, bytes);
   }
+  parsePackageShaders(entries);
 
   const uncompressed = encodePackArchive(entries);
   const compressed = await gzipBytes(uncompressed);
@@ -354,9 +358,11 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
       ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
       : undefined;
 
+  const shaders = parsePackageShaders(files);
+
   const assets = new Map<string, Uint8Array>();
   for (const [path, bytes] of files) {
-    if (!path.endsWith(".json")) assets.set(path, bytes);
+    if (!path.endsWith(".json") && !path.toLowerCase().endsWith(".frag")) assets.set(path, bytes);
   }
 
   return {
@@ -366,6 +372,7 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
     files,
     ...(customMap ? { customMap } : {}),
     ...(data ? { data } : {}),
+    ...(shaders.size > 0 ? { shaders } : {}),
     assets,
   };
 }

@@ -123,6 +123,8 @@ export interface SandboxSettings {
   playerName: string;
   /** Debug view (the sandbox's): a name and a health bar over enemies in sight too (ui/floaters.ts `tagOver`). */
   showFoeTags: boolean;
+  /** Video: allow custom game packages to run statically validated Tier 4 post-processing shaders. */
+  customShaders: boolean;
 }
 
 /** A detail level of one part of the picture. */
@@ -197,4 +199,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   replaysKept: 20,
   playerName: "Player",
   showFoeTags: false,
+  customShaders: true,
 };

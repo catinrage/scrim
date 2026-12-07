@@ -13,6 +13,8 @@ export interface Natives {
   actionDef(name:string,json:string):string;
   actionUse(name:string,who:number):boolean;
   media(kind:string,id:string,json:string):boolean;
+  gfx(op: string, who: number, team: number, json: string): void;
+  gfxEvent(id: string, to: number, team: number, json: string): boolean;
   wQuery(op: string, json: string): string;
   wDo(op: string, json: string): string;
   sql(request: string): string;

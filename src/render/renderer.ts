@@ -509,8 +509,12 @@ export class Renderer {
     const p = view.post;
     const thermal = (p.thermal ?? 0) > 0.001 && gpu.heat.draw(view.heat ?? NO_HEAT, this.width, this.height) ? p.thermal! : 0;
     gl.bindVertexArray(gpu.emptyVao);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.width, this.height);
+    const customTarget = gpu.customPost.beginComposite(view, this.width, this.height);
+    if (customTarget) customTarget.bind();
+    else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.width, this.height);
+    }
     this.bindTex(TEX_UNIT.scene, gpu.hdr.texture);
     this.bindTex(TEX_UNIT.bloom, gpu.bloom.texture);
     this.bindTex(TEX_UNIT.shock, gpu.shockTarget.texture);
@@ -531,6 +535,10 @@ export class Renderer {
       .f4("uZone", p.zone?.x ?? 0, p.zone?.y ?? 0, p.zone?.radius ?? 0, p.zone ? 1 : 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (customTarget) {
+      this.pass("customPost");
+      gpu.customPost.finish(view, gpu.emptyVao, gpu.bloom.texture, this.width, this.height);
+    }
     timer.endFrame();
     gpu.bodyScratch.endFrame();
     gpu.passErrors.end();
@@ -670,6 +678,11 @@ export class Renderer {
   /** Debug (perf experiments): draw the scene with this fragment shader instead, or null for the real one again (render/scene-variants.ts). */
   sceneVariant(fs: string | null): void {
     this.sceneOverride = fs === null ? null : this.gpu.sceneVariants.get(fs);
+  }
+
+  /** Access the optional Tier 1 / Tier 4 custom post-processing pass (shader registration, watchdog status). */
+  get customPost(): RendererGpu["customPost"] {
+    return this.gpu.customPost;
   }
 
   /**

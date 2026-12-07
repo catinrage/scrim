@@ -50,6 +50,7 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
   choice("weatherDetail", { id: "video.weather", tab: "video", group: "Quality", label: "Weather", help: "How dense the rain and the snow fall.", choices: named(DETAILS) }),
   choice("bloomQuality", { id: "video.bloom", tab: "video", group: "Quality", label: "Bloom", help: "The glow round lamps, fires and muzzle flashes, and how wide it reaches.", choices: named(["off", ...DETAILS]) }),
   toggle("filmGrain", { id: "video.grain", tab: "video", group: "Quality", label: "Film grain", help: "A fine grain over the picture." }),
+  toggle("customShaders", { id: "video.custom_shaders", tab: "video", group: "Quality", label: "Custom shaders", help: "Allows custom game packages to run validated post-processing shaders." }),
   choice("fpsCap", {
     id: "video.fps",
     tab: "video",

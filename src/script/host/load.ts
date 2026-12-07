@@ -27,6 +27,8 @@ import { actorNatives } from "./natives/actors";
 import { worldNatives } from "./natives/world";
 import { contentNatives } from "./natives/content";
 import { presentationNatives } from "./natives/presentation";
+import { graphicsNatives } from "./natives/graphics";
+import { GFX_KEYS } from "../graphics-protocol";
 import { worldToolNatives } from "./natives/world-tools";
 import { budgetsOf, DEFAULT_MEMORY, DEFAULT_STACK, type HostOptions } from "./options";
 import { HostedScript, type ScriptCode } from "./script";
@@ -62,7 +64,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const bridge = new Bridge(hs);
   const http = new ScriptFetch(hs, o.http, o.playback === true);
   hs.onDispose = () => http.dispose();
-  const natives = { http: (value: import("../engine/quickjs").GuestValue) => http.request(value), httpCancel: (value: import("../engine/quickjs").GuestValue) => http.cancel(value), sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...botNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...worldToolNatives(hs), ...presentationNatives(hs), ...contentNatives(hs), ...matchNatives(hs, bridge) };
+  const natives = { http: (value: import("../engine/quickjs").GuestValue) => http.request(value), httpCancel: (value: import("../engine/quickjs").GuestValue) => http.cancel(value), sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...botNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...worldToolNatives(hs), ...presentationNatives(hs), ...graphicsNatives(hs), ...contentNatives(hs), ...matchNatives(hs, bridge) };
   const reads = new Set(["contentQuery", "wQuery", "botGet", "id", "log", "tick", "time", "dGet", "dKeys", "sIds", "sNear", "sGet", "sees", "los", "eIds", "eNear", "eGet", "map", "mGet", "rGet", "rAll", "ruleOwn", "iDef", "iList", "iTuned"]);
   for (const [name, fn] of Object.entries(natives)) engine.native(name, (...args) => {
     const queryOperation = name === "mDo" ? ["score", "enemies", "option"].includes(String(args[0])) : name === "sDo" && ["items", "has", "tuning"].includes(String(args[1]));
@@ -98,7 +100,18 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
       for (const id of ids ?? []) if (api.sim.state.soldiers.find((s) => s.id === id)?.isBot) strike(api.sim, id);
       api.env.set("$actors", undefined);
       api.env.set("$actions", undefined);
-      for (const s of api.sim.state.soldiers) { api.env.soldierSet(s.id, "$screen", undefined); api.env.soldierSet(s.id, "$widgets", undefined); }
+      api.env.set(GFX_KEYS.post, undefined);
+      api.env.set(GFX_KEYS.postTeam, undefined);
+      api.env.set(GFX_KEYS.atmo, undefined);
+      api.env.set(GFX_KEYS.cam, undefined);
+      api.env.set(GFX_KEYS.shader, undefined);
+      for (const s of api.sim.state.soldiers) {
+        api.env.soldierSet(s.id, "$screen", undefined);
+        api.env.soldierSet(s.id, "$widgets", undefined);
+        api.env.soldierSet(s.id, GFX_KEYS.postOwn, undefined);
+        api.env.soldierSet(s.id, GFX_KEYS.camOwn, undefined);
+        api.env.soldierSet(s.id, GFX_KEYS.shaderOwn, undefined);
+      }
     });
     try {
       hs.load(modules);

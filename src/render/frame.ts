@@ -557,6 +557,13 @@ export interface FrameView {
   // appended (grass that grows: client/systems/grass.ts, render/grass.ts)
   /** The blades on the grass tiles in view and what bends them; absent or no tiles: none drawn. */
   grass?: GrassView;
+  // appended (scriptable Tier 1 & Tier 4 post-processing: render/custom-post.ts, client/systems/script-graphics.ts)
+  /** Script-driven colour grade, screen effects, roll, and fog tint; absent when inactive. */
+  customPost?: CustomPostView;
+  /** Script-driven atmospheric override snapshot for inspection/rendering; absent when inactive. */
+  customAtmosphere?: CustomAtmosphereView;
+  /** Validated Tier 4 custom fragment shader pass; absent when inactive. */
+  customShader?: CustomShaderView;
 }
 
 /**
@@ -722,4 +729,50 @@ export interface WindowView {
   shows: number;
   /** Its swirl's own phase. */
   seed: number;
+}
+
+/** Tier 1 scriptable post-processing colour grade, screen effects, roll, and fog veil (render/custom-post.ts). */
+export interface CustomPostView {
+  saturation: number;
+  contrast: number;
+  brightness: number;
+  exposure: number;
+  tint: RGB;
+  tintStrength: number;
+  shadowTint: RGB;
+  highlightTint: RGB;
+  splitToneStrength: number;
+  hueShift: number;
+  sepia: number;
+  invert: number;
+  posterize: number;
+  pixelate: number;
+  scanlines: number;
+  vignette: number;
+  grain: number;
+  chromaticAberration: number;
+  blur: number;
+  bloom: number;
+  /** Camera roll in radians. */
+  roll: number;
+  fogColor: RGB;
+  fogDensity: number;
+}
+
+/** Tier 1 scriptable atmosphere override applied to sky/weather/fog (client/systems/script-graphics.ts). */
+export interface CustomAtmosphereView {
+  fogColor?: RGB;
+  fogDensity?: number;
+  sunTint?: RGB;
+  ambientTint?: RGB;
+  heat?: number;
+  windX?: number;
+  windY?: number;
+}
+
+/** Tier 4 validated custom fragment shader pass descriptor (render/custom-post.ts). */
+export interface CustomShaderView {
+  readonly id: string;
+  readonly uniforms: Readonly<Record<string, number | readonly number[]>>;
+  readonly enabled: boolean;
 }
