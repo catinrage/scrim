@@ -37,6 +37,14 @@ export class ChatInbox {
     return true;
   }
 
+  /** Send an authenticated Panorama custom UI event (`!__ui <event> <payloadJson>`) over the server link. */
+  sendUi(event: string, payloadJson: string): boolean {
+    if (!/^[a-zA-Z0-9_.:-]{1,64}$/.test(event)) return false;
+    if (payloadJson.length > 4096) return false;
+    this.send({ t: "chat", text: `!__ui ${event} ${payloadJson}` });
+    return true;
+  }
+
   /** A line from the server (its shape held to: a server is another build's, or worse). */
   take(message: ChatMessage): void {
     const from = message.from === "console" || message.from === "notice" ? message.from : "player";

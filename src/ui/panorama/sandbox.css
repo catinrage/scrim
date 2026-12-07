@@ -1,0 +1,51 @@
+/* Scrim Panorama — sandboxed custom UI overlay layer (above base HUD, below pause/settings/console). */
+.panorama-host {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.panorama-host.is-hidden .panorama-frame {
+  visibility: hidden;
+  pointer-events: none !important;
+}
+
+.panorama-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: block;
+  background: transparent;
+  pointer-events: none;
+}
+
+.panorama-frame.is-interactive,
+.panorama-frame.is-hit {
+  pointer-events: auto;
+}
+
+.panorama-badge {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 16;
+  pointer-events: none;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgba(252, 193, 55, 0.55);
+  background: rgba(18, 13, 8, 0.86);
+  color: #f4ebd0;
+  font-family: var(--k-text, system-ui, sans-serif);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.panorama-badge.is-error {
+  border-color: rgba(235, 87, 87, 0.8);
+  color: #ffd5d5;
+}

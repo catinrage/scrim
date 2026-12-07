@@ -23,6 +23,7 @@ import {
   type PackageDataRefs,
   type PackageManifest,
 } from "../packages/manifest";
+import type { PackageUiRefs } from "../packages/ui";
 import type { SimRules } from "../sim/state";
 import type { WeatherKind } from "../sim/weather-mix";
 
@@ -68,6 +69,8 @@ export interface AddonMeta {
   readonly data?: PackageDataRefs;
   /** Optional client-safe asset references declared by `scrim.json`. */
   readonly assets?: PackageAssetRefs;
+  /** Optional sandboxed custom UI entry (`ui/`). */
+  readonly ui?: PackageUiRefs;
 }
 
 /** Validated `scrim.json` package manifest (v2, backwards-compatible with v1 `entry` + `mode`). */
@@ -92,6 +95,7 @@ export interface AddonManifest {
   readonly modeOptions?: Readonly<Record<string, number>>;
   readonly data?: PackageDataRefs;
   readonly assets?: PackageAssetRefs;
+  readonly ui?: PackageUiRefs;
 }
 
 export type AddonManifestResult =
@@ -157,6 +161,7 @@ export function parseAddonManifest(folderName: string, rawJson: string): AddonMa
     ...(pkg.modeOptions ? { modeOptions: pkg.modeOptions } : {}),
     ...(pkg.data ? { data: pkg.data } : {}),
     ...(pkg.assets ? { assets: pkg.assets } : {}),
+    ...(pkg.ui ? { ui: pkg.ui } : {}),
   };
 
   const meta: AddonMeta = {
@@ -177,6 +182,7 @@ export function parseAddonManifest(folderName: string, rawJson: string): AddonMa
     ...(customMap ? { hasCustomMap: true, customMapPath: pkg.map } : {}),
     ...(pkg.data ? { data: pkg.data } : {}),
     ...(pkg.assets ? { assets: pkg.assets } : {}),
+    ...(pkg.ui ? { ui: pkg.ui } : {}),
     isPackage: true,
   };
 

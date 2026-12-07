@@ -41,7 +41,7 @@ import {
 import { DataTab } from "./data-tab";
 import { WorkshopLauncher } from "./launcher";
 import { ManifestTab } from "./manifest-tab";
-import { PackTab } from "./pack-tab";
+import { PackTab, scaffoldCustomUi } from "./pack-tab";
 import {
   cloneStarterWorkflow,
   createProjectWorkflow,
@@ -211,6 +211,7 @@ export class ToolsStudio {
       getLatestProject: () => this.snapshotCurrentProject(),
       onRevealFolder: () => (this.project ? this.revealProject(this.project.id) : Promise.resolve()),
       canRevealFolder: () => Boolean(toolsBridge()?.revealProject) || canOpenAddonsFolder(),
+      onCreateCustomUi: () => this.createCustomUi(),
     });
     this.packTab.root.hidden = true;
 
@@ -526,24 +527,26 @@ export class ToolsStudio {
     }
   }
 
-  private async createProject(spec: NewProjectSpec): Promise<string | null> {
-    const res = await createProjectWorkflow(spec, this.memory);
-    if (!res.ok) return res.error;
-    await this.refreshProjects();
-    this.project = res.files;
+  private openFreshProject(files: ToolsPackageFiles): void {
+    this.project = files;
     this.quickHammerMode = false;
-    this.hammerDirty = false;
-    this.manifestDirty = false;
-    this.dataDirty = false;
-    this.hammer.bindPackage(res.files.id);
-    this.hammer.loadMapDef(this.resolveProjectMapDef(res.files));
-    this.manifestTab.load(res.files);
-    this.dataTab.load(res.files);
-    this.packTab.load(res.files);
+    this.hammerDirty = this.manifestDirty = this.dataDirty = false;
+    this.hammer.bindPackage(files.id);
+    this.hammer.loadMapDef(this.resolveProjectMapDef(files));
+    this.manifestTab.load(files);
+    this.dataTab.load(files);
+    this.packTab.load(files);
     this.syncProjectHeader();
     this.syncDirtyIndicator();
     this.enterStudioView(true);
     this.selectTab("hammer");
+  }
+
+  private async createProject(spec: NewProjectSpec): Promise<string | null> {
+    const res = await createProjectWorkflow(spec, this.memory);
+    if (!res.ok) return res.error;
+    await this.refreshProjects();
+    this.openFreshProject(res.files);
     this.opts.onToast?.("Custom Game Created", `${res.files.id} is ready in Scrim Tools.`);
     return null;
   }
@@ -555,21 +558,18 @@ export class ToolsStudio {
       return;
     }
     await this.refreshProjects();
-    this.project = res.files;
-    this.quickHammerMode = false;
-    this.hammerDirty = false;
-    this.manifestDirty = false;
-    this.dataDirty = false;
-    this.hammer.bindPackage(res.files.id);
-    this.hammer.loadMapDef(this.resolveProjectMapDef(res.files));
-    this.manifestTab.load(res.files);
-    this.dataTab.load(res.files);
-    this.packTab.load(res.files);
-    this.syncProjectHeader();
-    this.syncDirtyIndicator();
-    this.enterStudioView(true);
-    this.selectTab("hammer");
+    this.openFreshProject(res.files);
     this.opts.onToast?.("Starter Cloned", `Created addons/${res.files.id}/ from ${starter.title}.`);
+  }
+
+  private async createCustomUi(): Promise<void> {
+    if (!this.project) return;
+    const res = await scaffoldCustomUi(this.project, (id, rel, text) => this.writeFile(id, rel, text));
+    if (!res.ok) { this.opts.onToast?.("Custom UI Failed", res.error); return; }
+    this.project = res.project;
+    this.manifestTab.load(res.project);
+    this.packTab.load(res.project);
+    this.opts.onToast?.("Custom UI Created", "Scaffolded ui/index.html, ui/style.css, ui/main.ts, and scrim-ui.d.ts.");
   }
 
   private async revealProject(id: string): Promise<void> {

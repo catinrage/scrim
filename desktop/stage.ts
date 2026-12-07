@@ -44,6 +44,7 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo, ch
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   const scrimApiDts = await Bun.file(resolve(HERE, "../types/scrim.d.ts")).text();
+  const scrimUiDts = await Bun.file(resolve(HERE, "../types/scrim-ui.d.ts")).text();
   const bundled = await Bun.build({
     entrypoints: [`${HERE}/main.ts`, `${HERE}/preload.ts`],
     outdir: out,
@@ -53,7 +54,12 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo, ch
     external: ["electron"],
     minify: true,
     env: "disable",
-    define: { ...buildDefine(build), ...harnessDefine(checks), __SCRIM_API_DTS__: JSON.stringify(scrimApiDts) },
+    define: {
+      ...buildDefine(build),
+      ...harnessDefine(checks),
+      __SCRIM_API_DTS__: JSON.stringify(scrimApiDts),
+      __SCRIM_UI_DTS__: JSON.stringify(scrimUiDts),
+    },
   });
   if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");
   // Main and preload are CommonJS bundles: any leftover `import.meta` triggers Node 22+'s ESM detector and breaks `require()`.

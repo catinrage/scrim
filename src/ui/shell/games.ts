@@ -16,6 +16,7 @@ import { DEV } from "../../core/dev-gate";
 import { STARTER_CUSTOM_GAMES } from "../../custom-games/catalog";
 import { DEFAULT_MAP_ID, MAPS } from "../../maps";
 import type { PackageDataBundle } from "../../packages/data";
+import type { PackageUiBundle } from "../../packages/ui";
 import { TEAMS } from "../../sim/content";
 import type { MapDef } from "../../sim/map-types";
 import type { SimRules } from "../../sim/state";
@@ -93,6 +94,7 @@ export interface GameEntry {
   readonly packageModeOptions?: Readonly<Record<string, number>>;
   /** Parsed static package data (`data/attributes.json`, `data/teams.json`). */
   readonly packageData?: PackageDataBundle;
+  readonly packageUi?: PackageUiBundle;
 }
 
 /** The sim mode id that runs for `game` (`baseMode` for custom script games, `id` for modes & scenarios). */
@@ -229,6 +231,7 @@ function buildCustomEntry(
     ...(extra?.rules ? { packageRules: extra.rules } : {}),
     ...(extra?.modeOptions ? { packageModeOptions: extra.modeOptions } : {}),
     ...(extra?.pkgBundle?.data ? { packageData: extra.pkgBundle.data } : {}),
+    ...(extra?.pkgBundle?.ui ? { packageUi: extra.pkgBundle.ui } : {}),
   };
 }
 

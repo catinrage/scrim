@@ -95,6 +95,18 @@ export function askCommand(sim: Sim, hooks: ServerHooks, who: Pick<ChatProposal,
   return p ? { reply: p.reply, show: p.show } : { reply: "", show: false };
 }
 
+/** An authenticated Panorama custom UI event (`!__ui`) routed through the command hook without mangling JSON whitespace. */
+export function askUiCommand(
+  sim: Sim,
+  hooks: ServerHooks,
+  who: Pick<ChatProposal, "seatId" | "soldierId" | "name">,
+  event: string,
+  payloadJson: string,
+): void {
+  if (hooks.command.size === 0) return;
+  propose(sim, hooks.command, { ...who, command: "__ui", args: [event, payloadJson], reply: "", show: false }, COMMAND_CHANGES);
+}
+
 /** A line about to be relayed, as the chat hooks leave it, or null: nobody hears it. */
 export function askChat(sim: Sim, hooks: ServerHooks, p: ChatProposal): Readonly<ChatProposal> | null {
   return hooks.chat.size === 0 ? p : propose(sim, hooks.chat, p, CHAT_CHANGES);

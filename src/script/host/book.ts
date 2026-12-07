@@ -54,6 +54,7 @@ export function ruleValue(spec: RuleSpecOf, v: unknown): Json | undefined {
 export class ScriptBook implements Registrar {
   readonly commands = new Map<string, ScriptCommand>();
   readonly rules = new Map<string, ScriptRuleDef>();
+  readonly uiEvents = new Map<string, Set<HostedScript>>();
   /** The rules' values as the server set them, by name: what a script is handed at its next attach. */
   readonly values = new Map<string, Json>();
 
@@ -76,6 +77,26 @@ export class ScriptBook implements Registrar {
     });
     hs.api.onDetach(() => {
       if (this.commands.get(key)?.script === hs) this.commands.delete(key);
+    });
+  }
+
+  uiEvent(hs: HostedScript, event: string): void {
+    let set = this.uiEvents.get(event);
+    if (!set) {
+      set = new Set();
+      this.uiEvents.set(event, set);
+    }
+    if (set.has(hs)) return;
+    set.add(hs);
+    const handlerName = `ui:${event}`;
+    hs.api.handle(handlerName, (args) => {
+      hs.failures(hs.call("call", [handlerName, JSON.stringify(args)]));
+    });
+    hs.api.onDetach(() => {
+      const cur = this.uiEvents.get(event);
+      if (!cur) return;
+      cur.delete(hs);
+      if (cur.size === 0) this.uiEvents.delete(event);
     });
   }
 
@@ -123,6 +144,7 @@ export class ScriptBook implements Registrar {
   clear(): void {
     this.commands.clear();
     this.rules.clear();
+    this.uiEvents.clear();
   }
 
   /** What a script is handed of its rules as it is attached: the values the server set of those it has defined before. */

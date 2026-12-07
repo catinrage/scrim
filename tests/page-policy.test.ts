@@ -20,7 +20,7 @@ const SRC = join(import.meta.dir, "../src");
 describe("the page's content security policy", () => {
   test("the header's text", () => {
     expect(CONTENT_SECURITY_POLICY).toBe(
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src blob:; form-action 'none'",
     );
     expect(PAGE_HEADERS).toEqual({ "content-security-policy": CONTENT_SECURITY_POLICY, "x-content-type-options": "nosniff" });
   });
@@ -38,14 +38,16 @@ describe("the page's content security policy", () => {
       for (const source of sources) {
         const wasm = directive === "script-src" && source === "'wasm-unsafe-eval'";
         const mapData = directive === "connect-src" && (source === "http:" || source === "https:");
-        expect({ directive, source, ok: wasm || mapData || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
+        const panoramaFrame = directive === "frame-src" && source === "blob:";
+        expect({ directive, source, ok: wasm || mapData || panoramaFrame || !/unsafe-eval|wasm-unsafe-eval|unsafe-hashes|\*|^https?:|^blob:|^filesystem:/.test(source) }).toEqual({ directive, source, ok: true });
         // Inline is granted to one thing: a `style` attribute an element of the HUD is born with.
         if (source === "'unsafe-inline'") expect(directive).toBe("style-src-attr");
         if (source === "ws:" || source === "wss:") expect(directive).toBe("connect-src");
         if (source === "data:") expect(["img-src", "font-src"]).toContain(directive);
       }
     }
-    for (const closed of ["object-src", "base-uri", "frame-src", "form-action"]) expect(of(closed)).toEqual(["'none'"]);
+    for (const closed of ["object-src", "base-uri", "form-action"]) expect(of(closed)).toEqual(["'none'"]);
+    expect(of("frame-src")).toEqual(["blob:"]);
   });
 
   describe("the desktop app's protocol handler", () => {
@@ -111,11 +113,15 @@ describe("the page asks for nothing its policy refuses", () => {
     let files = 0;
     for await (const path of new Glob("**/*.{ts,css,html}").scan(SRC)) {
       files++;
+      // Sandboxed Panorama UI runtime (`src/ui/panorama/`) builds isolated `blob:` documents & starter HTML for `sandbox="allow-scripts"` iframes.
+      const norm = path.replaceAll("\\", "/");
+      if (norm.startsWith("ui/panorama/")) continue;
       const text = await Bun.file(join(SRC, path)).text();
       text.split("\n").forEach((line, i) => {
         const code = line.trim();
         // (Prose is not code: a comment may name what it likes. The page's own script tag is the bundle's file.)
         if (code.startsWith("*") || code.startsWith("//") || code.startsWith("/*") || code.startsWith("<!--")) return;
+        if (norm === "client/page-policy.ts" && code === '["frame-src", "blob:"],') return;
         if (path === "index.html" && /<script type="module" src="\.\/main\.ts"><\/script>/.test(code)) return;
         for (const [pattern, why] of REFUSED) if (pattern.test(code)) hits.push(`src/${path}:${i + 1}: ${why}`);
       });

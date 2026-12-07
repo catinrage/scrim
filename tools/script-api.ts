@@ -20,7 +20,7 @@ export const LIBRARY_FILE = join(GUEST, "library.gen.ts");
 export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
-const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "bot", "world-tools", "widgets", "content", "input", "media", "graphics", "vfx", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen"];
+const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "bot", "world-tools", "widgets", "content", "input", "media", "graphics", "vfx", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen", "ui"];
 
 const SHARED = ["sim/script-content-spec", "sim/content/vfx-shapes"];
 

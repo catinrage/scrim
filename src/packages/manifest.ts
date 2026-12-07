@@ -13,6 +13,7 @@
 import { cleanRules } from "../sim/rules-check";
 import type { SimRules } from "../sim/state";
 import { WEATHER_KINDS, type WeatherKind } from "../sim/weather-mix";
+import { DEFAULT_UI_ENTRY, isUiPath, normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiRefs } from "./ui";
 
 /** Manifest filename at the root of every addon package folder. */
 export const PACKAGE_MANIFEST = "scrim.json";
@@ -77,6 +78,8 @@ export interface PackageManifest {
   readonly scripts: readonly string[];
   readonly data?: PackageDataRefs;
   readonly assets?: PackageAssetRefs;
+  /** Optional sandboxed client custom UI (`ui/` directory, Panorama runtime). */
+  readonly ui?: PackageUiRefs;
 }
 
 /** Client-safe manifest carried inside `.scrimpack` (strictly omits server scripts). */
@@ -144,19 +147,30 @@ export function normalizeShaderPath(raw: unknown): string | null {
   return parts.length === 2 && parts[0] === "shaders" ? normalized : null;
 }
 
-/** True if a normalized path points into the server-only `scripts/` tree. */
+/** True if a normalized path points into the server-only `scripts/` tree or is a non-`ui/` script file. */
 export function isServerScriptPath(relPath: string): boolean {
   const parts = relPath.split("/");
-  return parts[0]?.toLowerCase() === "scripts" || SCRIPT_EXT_RE.test(relPath);
+  const first = parts[0]?.toLowerCase();
+  if (first === "scripts") return true;
+  if (first === "ui") return false;
+  return SCRIPT_EXT_RE.test(relPath);
 }
 
 /** Local IDE / TypeScript config files kept beside server scripts, never shipped in `.scrimpack`. */
-const DEV_CONFIG_FILES = new Set(["tsconfig.json", "jsconfig.json"]);
+const DEV_CONFIG_FILES = new Set(["tsconfig.json", "jsconfig.json", "scrim.d.ts", "scrim-ui.d.ts"]);
 
-/** Validate a client-safe relative path inside `.scrimpack` (strict allowlist, never `scripts/**`; `.frag` only under `shaders/`). */
+/** Validate a client-safe relative path inside `.scrimpack` (strict allowlist, never `scripts/**`; `.frag` only under `shaders/`, safe UI assets ONLY under `ui/`). */
 export function normalizeClientPackPath(raw: unknown): string | null {
   const shaderPath = normalizeShaderPath(raw);
   if (shaderPath) return shaderPath;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.startsWith("./") ? raw.slice(2) : raw;
+  if (isUiPath(trimmed)) {
+    const uiPath = normalizeUiAssetPath(raw);
+    if (!uiPath) return null;
+    if (DEV_CONFIG_FILES.has(uiPath.split("/").pop()!.toLowerCase())) return null;
+    return uiPath;
+  }
   const normalized = normalizePackagePath(raw, CLIENT_SAFE_EXT_RE);
   if (!normalized) return null;
   if (isServerScriptPath(normalized)) return null;
@@ -286,6 +300,21 @@ function parseAssetRefs(raw: unknown): PackageAssetRefs | null {
     ...(cover ? { cover } : {}),
     ...(sounds && Object.keys(sounds).length > 0 ? { sounds } : {}),
   };
+}
+
+function parseUiRefs(raw: unknown): PackageUiRefs | null {
+  if (!isRecord(raw)) return null;
+  let entry: string | undefined;
+  for (const [key, val] of Object.entries(raw)) {
+    if (key === "entry") {
+      const p = normalizeUiEntryPath(val);
+      if (!p) return null;
+      entry = p;
+    } else {
+      return null;
+    }
+  }
+  return { entry: entry ?? DEFAULT_UI_ENTRY };
 }
 
 /** Derive a canonical lowercase package id from a folder name. */
@@ -426,9 +455,16 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
     if (parsedAssets.icon || parsedAssets.cover || parsedAssets.sounds) assets = parsedAssets;
   }
 
-  // A package must supply at least one gameplay component (script, custom map, baseMode, data, or rules).
-  if (!allowClientOnly && scripts.length === 0 && !baseMode && !isPackageMapPath(map) && !data && !rules) {
-    return { ok: false, error: `${PACKAGE_MANIFEST} must declare "scripts"/"entry", "baseMode", a custom "map", "data", or "rules"` };
+  let ui: PackageUiRefs | undefined;
+  if (r.ui !== undefined) {
+    const parsedUi = parseUiRefs(r.ui);
+    if (!parsedUi) return { ok: false, error: `${PACKAGE_MANIFEST} "ui" must be an object with an optional safe "entry" HTML path under ui/` };
+    ui = parsedUi;
+  }
+
+  // A package must supply at least one gameplay or UI component (script, custom map, baseMode, data, rules, or ui).
+  if (!allowClientOnly && scripts.length === 0 && !baseMode && !isPackageMapPath(map) && !data && !rules && !ui) {
+    return { ok: false, error: `${PACKAGE_MANIFEST} must declare "scripts"/"entry", "baseMode", a custom "map", "data", "rules", or "ui"` };
   }
 
   const manifest: PackageManifest = {
@@ -448,6 +484,7 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
     scripts,
     ...(data ? { data } : {}),
     ...(assets ? { assets } : {}),
+    ...(ui ? { ui } : {}),
   };
 
   return { ok: true, manifest };

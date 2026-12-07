@@ -125,6 +125,13 @@ export class MemoryProjectStore {
       this.projects.set(id, { ...existing, scripts });
       return { ok: true };
     }
+    if (norm.startsWith("ui/")) {
+      const prevFiles = existing.uiFiles ?? [];
+      const uiFiles = prevFiles.includes(norm) ? prevFiles : [...prevFiles, norm].sort();
+      const uiSources = { ...(existing.uiSources ?? {}), [norm]: content };
+      this.projects.set(id, { ...existing, uiFiles, uiSources });
+      return { ok: true };
+    }
     return { ok: true };
   }
 }

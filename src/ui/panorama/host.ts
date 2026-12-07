@@ -1,0 +1,440 @@
+/**
+ * Sandboxed Scrim Panorama iframe host (`src/ui/panorama/host.ts`).
+ *
+ * Mounts `<iframe sandbox="allow-scripts">` over the WebGL2 canvas (z-index 15: above base HUD,
+ * below pause/settings/console), manages sandboxed `blob:` URLs for `ui/` assets (revoked on
+ * teardown), bridges NetTables + typed events + replica snapshots over a dedicated `MessageChannel`,
+ * handles transparent pass-through + interactive hit regions + Escape guard, and runs a
+ * heartbeat/error watchdog with emergency `Shift+F8` hide/show.
+ */
+import { mimeForUiPath, type PackageUiBundle } from "../../packages/ui";
+import type { Json } from "../../sim/scripts/types";
+import {
+  buildPanoramaDocument,
+  cleanHitRegions,
+  hitRegionContains,
+  rewriteCssUrls,
+  UiClientRateLimiter,
+  type FrameToHostMessage,
+  type HostToFrameMessage,
+  type PanoramaCameraState,
+  type PanoramaHitRegion,
+  type PanoramaMatchSnapshot,
+  type PanoramaRosterEntry,
+  type PanoramaSelfSnapshot,
+  type PanoramaUiEvent,
+} from "./bridge";
+import { buildClientSdkScript } from "./client-sdk";
+
+/** Minimal URL object-URL API (injectable for headless unit tests). */
+export interface BlobUrlApi {
+  createObjectURL(blob: Blob): string;
+  revokeObjectURL(url: string): void;
+}
+
+/** Built sandboxed `blob:` asset registry ready to load into `<iframe sandbox="allow-scripts">`. */
+export interface PanoramaAssetRegistry {
+  /** `blob:` URL of the assembled HTML entry document. */
+  readonly entryUrl: string;
+  /** Map of normalized `ui/...` path -> `blob:` URL for `ScrimUI.assetUrl(path)`. */
+  readonly assetUrls: ReadonlyMap<string, string>;
+  /** Revoke every `blob:` URL allocated for this match. */
+  revokeAll(): void;
+}
+
+const dec = new TextDecoder("utf-8");
+
+/**
+ * Create sandboxed `blob:` URLs for all files in a `PackageUiBundle`, rewrite CSS `url(...)`
+ * references and HTML `src`/`href` attributes, inject the strict CSP + client SDK, and return
+ * a `PanoramaAssetRegistry` whose `revokeAll()` releases every created URL.
+ */
+export function createPanoramaAssets(
+  bundle: PackageUiBundle,
+  sdkSource: string = buildClientSdkScript(),
+  urlApi: BlobUrlApi = URL,
+): PanoramaAssetRegistry {
+  const created: string[] = [];
+  const assetUrls = new Map<string, string>();
+  const makeBlobUrl = (data: Uint8Array | string, type: string): string => {
+    const part = typeof data === "string" ? data : new Uint8Array(data);
+    const url = urlApi.createObjectURL(new Blob([part], { type }));
+    created.push(url);
+    return url;
+  };
+
+  // Pass 1: all non-CSS, non-entry assets (images, fonts, SVG, JSON, JS).
+  const cssEntries: [string, Uint8Array][] = [];
+  for (const [path, bytes] of bundle.files) {
+    if (path === bundle.entry) continue;
+    if (path.toLowerCase().endsWith(".css")) {
+      cssEntries.push([path, bytes]);
+      continue;
+    }
+    assetUrls.set(path, makeBlobUrl(bytes, mimeForUiPath(path)));
+  }
+
+  // Pass 2: CSS files (rewrite relative `url(...)` to Pass 1 blob URLs).
+  for (const [path, bytes] of cssEntries) {
+    const rewritten = rewriteCssUrls(dec.decode(bytes), path, assetUrls);
+    assetUrls.set(path, makeBlobUrl(rewritten, mimeForUiPath(path)));
+  }
+
+  // Pass 3: Entry HTML document with strict CSP + injected `window.ScrimUI` runtime.
+  const entryBytes = bundle.files.get(bundle.entry);
+  const rawHtml = entryBytes ? dec.decode(entryBytes) : "";
+  const docHtml = buildPanoramaDocument(rawHtml, bundle.entry, assetUrls, sdkSource);
+  const entryUrl = makeBlobUrl(docHtml, "text/html; charset=utf-8");
+
+  return {
+    entryUrl,
+    assetUrls,
+    revokeAll(): void {
+      for (const u of created.splice(0)) {
+        try {
+          urlApi.revokeObjectURL(u);
+        } catch {
+          // Already revoked.
+        }
+      }
+      assetUrls.clear();
+    },
+  };
+}
+
+export interface PanoramaHostCallbacks {
+  /** Forward a validated, rate-limited UI event (`event`, `payloadJson`) to the authoritative server. */
+  readonly onSendToServer: (event: string, payloadJson: string) => void;
+  /** Called whenever interactive pointer/keyboard capture state changes (`full` = modal capture, `hit` = hover hit region). */
+  readonly onInputCaptureChange: (state: { readonly interactive: boolean; readonly hit: boolean }) => void;
+  /** Called when the user presses Escape inside the iframe (guarantees Escape always exits modal / opens pause). */
+  readonly onEscape: () => void;
+  /** Diagnostic warning callback routed to the game log. */
+  readonly onWarn?: (message: string) => void;
+}
+
+export interface PanoramaFrameSync {
+  readonly self: PanoramaSelfSnapshot | null;
+  readonly match: PanoramaMatchSnapshot;
+  readonly roster: readonly PanoramaRosterEntry[];
+  readonly camera: PanoramaCameraState;
+  readonly tables: Readonly<Record<string, Readonly<Record<string, Json>>>>;
+  readonly events: readonly PanoramaUiEvent[];
+}
+
+const HEARTBEAT_MS = 3000;
+const HEARTBEAT_MISS_LIMIT = 2;
+const ERROR_WINDOW_MS = 5000;
+const ERROR_BURST_LIMIT = 20;
+
+export class PanoramaHost {
+  readonly root: HTMLElement;
+  readonly iframe: HTMLIFrameElement;
+  private readonly badge: HTMLElement;
+  private readonly assets: PanoramaAssetRegistry;
+  private readonly limiter = new UiClientRateLimiter();
+  private port: MessagePort | null = null;
+  private ready = false;
+  private disposed = false;
+
+  private interactive = false;
+  private hitHovered = false;
+  private menuSuppressed = false;
+  private userHidden = false;
+  private watchdogTripped = false;
+  private hitRegions: readonly PanoramaHitRegion[] = [];
+  private lastPointerX = -1;
+  private lastPointerY = -1;
+
+  private lastTablesJson = new Map<string, string>();
+  private lastFrameSentMs = 0;
+  private pendingInit: PanoramaFrameSync | null = null;
+
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private pingSeq = 0;
+  private missedPings = 0;
+  private errorTimestamps: number[] = [];
+
+  private readonly onPointerMove: (e: PointerEvent) => void;
+
+  constructor(
+    mount: HTMLElement,
+    bundle: PackageUiBundle,
+    private readonly cb: PanoramaHostCallbacks,
+    urlApi: BlobUrlApi = URL,
+  ) {
+    this.assets = createPanoramaAssets(bundle, buildClientSdkScript(), urlApi);
+
+    this.root = document.createElement("div");
+    this.root.className = "panorama-host";
+
+    this.iframe = document.createElement("iframe");
+    this.iframe.className = "panorama-frame";
+    this.iframe.setAttribute("sandbox", "allow-scripts");
+    this.iframe.setAttribute("referrerpolicy", "no-referrer");
+    this.iframe.setAttribute("title", "Scrim Custom UI");
+    this.iframe.src = this.assets.entryUrl;
+
+    this.badge = document.createElement("div");
+    this.badge.className = "panorama-badge";
+    this.badge.hidden = true;
+
+    this.root.append(this.iframe, this.badge);
+    mount.append(this.root);
+
+    this.iframe.addEventListener("load", this.onFrameLoad);
+    this.onPointerMove = (e: PointerEvent) => {
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      this.syncPointerCapture();
+    };
+    window.addEventListener("pointermove", this.onPointerMove, { passive: true });
+  }
+
+  get isInteractive(): boolean {
+    return this.interactive && !this.menuSuppressed && !this.isHidden;
+  }
+
+  get isHidden(): boolean {
+    return this.userHidden || this.watchdogTripped;
+  }
+
+  /** Toggle emergency / settings hide state (shows subtle indicator when manually hidden or tripped). */
+  setHidden(hidden: boolean, badgeText?: string): void {
+    this.userHidden = hidden;
+    if (!hidden && this.watchdogTripped) {
+      // Allow the player to unhide manually if they want to retry viewing after a watchdog trip.
+      this.watchdogTripped = false;
+      this.missedPings = 0;
+      this.errorTimestamps.length = 0;
+    }
+    this.syncVisibility(badgeText);
+    if (this.isHidden) this.releaseInteractive();
+  }
+
+  /** Suppress iframe pointer/keyboard capture while pause, settings, panel, or console overlays are open. */
+  setMenuSuppressed(suppressed: boolean): void {
+    if (this.menuSuppressed === suppressed) return;
+    this.menuSuppressed = suppressed;
+    if (suppressed && this.interactive) this.releaseInteractive();
+    this.syncPointerCapture();
+  }
+
+  /** Push replica snapshots, NetTable diffs, and server -> client events to the sandboxed iframe. */
+  sync(snap: PanoramaFrameSync, nowMs: number): void {
+    if (this.disposed) return;
+    if (!this.ready || !this.port) {
+      this.pendingInit = snap;
+      return;
+    }
+
+    // 1. NetTables diff (only push changed/removed tables).
+    const seenTables = new Set<string>();
+    for (const [table, data] of Object.entries(snap.tables)) {
+      seenTables.add(table);
+      const serialized = JSON.stringify(data);
+      if (this.lastTablesJson.get(table) !== serialized) {
+        this.lastTablesJson.set(table, serialized);
+        this.post({ t: "table", table, data });
+      }
+    }
+    for (const prev of [...this.lastTablesJson.keys()]) {
+      if (!seenTables.has(prev)) {
+        this.lastTablesJson.delete(prev);
+        this.post({ t: "table", table: prev, data: null });
+      }
+    }
+
+    // 2. Server -> client typed events (delivered immediately).
+    for (const ev of snap.events) {
+      this.post({ t: "event", event: ev.event, payload: ev.payload });
+    }
+
+    // 3. Frame snapshot (capped at ~30 Hz to keep structured-clone overhead negligible).
+    if (nowMs - this.lastFrameSentMs >= 32) {
+      this.lastFrameSentMs = nowMs;
+      this.post({ t: "frame", self: snap.self, match: snap.match, roster: snap.roster, camera: snap.camera });
+    }
+  }
+
+  private readonly onFrameLoad = (): void => {
+    if (this.disposed || !this.iframe.contentWindow) return;
+    this.closePort();
+    const ch = new MessageChannel();
+    this.port = ch.port1;
+    this.port.onmessage = (ev: MessageEvent<FrameToHostMessage>) => this.onFrameMessage(ev.data);
+    this.port.start();
+    try {
+      this.iframe.contentWindow.postMessage({ t: "__scrim_connect" }, "*", [ch.port2]);
+    } catch (err) {
+      this.cb.onWarn?.(`Panorama bridge handshake failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  private onFrameMessage(msg: FrameToHostMessage): void {
+    if (this.disposed || !msg || typeof msg !== "object") return;
+    switch (msg.t) {
+      case "ready": {
+        this.ready = true;
+        this.missedPings = 0;
+        const assetMap: Record<string, string> = {};
+        for (const [k, v] of this.assets.assetUrls) assetMap[k] = v;
+        const initSnap = this.pendingInit;
+        this.pendingInit = null;
+        this.lastTablesJson.clear();
+        const tablesObj = initSnap?.tables ?? {};
+        for (const [k, v] of Object.entries(tablesObj)) this.lastTablesJson.set(k, JSON.stringify(v));
+        this.post({
+          t: "init",
+          assets: assetMap,
+          tables: tablesObj,
+          self: initSnap?.self ?? null,
+          match: initSnap?.match ?? { mode: "", map: "", phase: "live", round: 1, time: 0, scores: [] },
+          roster: initSnap?.roster ?? [],
+          camera: initSnap?.camera ?? { x: 0, y: 0, viewHeight: 15, height: 20.4, aspect: 16 / 9, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight },
+        });
+        if (initSnap) {
+          for (const ev of initSnap.events) this.post({ t: "event", event: ev.event, payload: ev.payload });
+        }
+        this.startWatchdog();
+        break;
+      }
+      case "send": {
+        const json = this.limiter.take(msg.event, msg.payload, performance.now());
+        if (json !== null) this.cb.onSendToServer(msg.event, json);
+        break;
+      }
+      case "interactive": {
+        const want = msg.on === true && !this.menuSuppressed && !this.isHidden;
+        if (want !== this.interactive) {
+          this.interactive = want;
+          this.syncPointerCapture();
+          if (want) this.iframe.focus();
+          else this.iframe.blur();
+        }
+        break;
+      }
+      case "hitRegions": {
+        this.hitRegions = cleanHitRegions(msg.rects);
+        this.syncPointerCapture();
+        break;
+      }
+      case "escape": {
+        this.releaseInteractive();
+        this.cb.onEscape();
+        break;
+      }
+      case "pong": {
+        if (msg.id === this.pingSeq) this.missedPings = 0;
+        break;
+      }
+      case "error": {
+        this.noteFrameError(typeof msg.message === "string" ? msg.message.slice(0, 240) : "Unknown UI error");
+        break;
+      }
+    }
+  }
+
+  private noteFrameError(message: string): void {
+    const now = performance.now();
+    this.errorTimestamps.push(now);
+    while (this.errorTimestamps.length > 0 && now - this.errorTimestamps[0]! > ERROR_WINDOW_MS) {
+      this.errorTimestamps.shift();
+    }
+    if (this.errorTimestamps.length <= 3) {
+      this.cb.onWarn?.(`Custom UI error: ${message}`);
+    }
+    if (this.errorTimestamps.length >= ERROR_BURST_LIMIT && !this.watchdogTripped) {
+      this.tripWatchdog("Custom UI paused (excessive errors — Shift+F8 to retry)");
+    }
+  }
+
+  private startWatchdog(): void {
+    if (this.heartbeatTimer !== null) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = setInterval(() => {
+      if (this.disposed || !this.ready || this.isHidden) return;
+      if (this.missedPings >= HEARTBEAT_MISS_LIMIT) {
+        this.tripWatchdog("Custom UI paused (unresponsive — Shift+F8 to retry)");
+        return;
+      }
+      this.missedPings++;
+      this.post({ t: "ping", id: ++this.pingSeq });
+    }, HEARTBEAT_MS);
+  }
+
+  private tripWatchdog(reason: string): void {
+    this.watchdogTripped = true;
+    this.releaseInteractive();
+    this.cb.onWarn?.(reason);
+    this.syncVisibility(reason, true);
+  }
+
+  private releaseInteractive(): void {
+    if (!this.interactive) return;
+    this.interactive = false;
+    this.iframe.blur();
+    this.syncPointerCapture();
+  }
+
+  private syncVisibility(badgeText?: string, isError = false): void {
+    const hidden = this.isHidden;
+    this.root.classList.toggle("is-hidden", hidden);
+    if (hidden && badgeText) {
+      this.badge.textContent = badgeText;
+      this.badge.classList.toggle("is-error", isError);
+      this.badge.hidden = false;
+    } else if (!hidden) {
+      this.badge.hidden = true;
+    }
+    this.syncPointerCapture();
+  }
+
+  private syncPointerCapture(): void {
+    const blocked = this.menuSuppressed || this.isHidden;
+    const interactiveOn = !blocked && this.interactive;
+    const hitOn = !blocked && !interactiveOn && this.lastPointerX >= 0 && hitRegionContains(this.hitRegions, this.lastPointerX, this.lastPointerY);
+    this.iframe.classList.toggle("is-interactive", interactiveOn);
+    this.iframe.classList.toggle("is-hit", hitOn);
+    if (hitOn !== this.hitHovered || interactiveOn !== this.interactive) {
+      this.hitHovered = hitOn;
+      this.cb.onInputCaptureChange({ interactive: interactiveOn, hit: hitOn });
+    } else if (blocked && (this.hitHovered || this.interactive)) {
+      this.hitHovered = false;
+      this.cb.onInputCaptureChange({ interactive: false, hit: false });
+    }
+  }
+
+  private post(msg: HostToFrameMessage): void {
+    if (!this.port || this.disposed) return;
+    try {
+      this.port.postMessage(msg);
+    } catch {
+      // Frame unloaded or detached.
+    }
+  }
+
+  private closePort(): void {
+    if (this.port) {
+      this.port.onmessage = null;
+      this.port.close();
+      this.port = null;
+    }
+    this.ready = false;
+  }
+
+  /** Remove the iframe, detach listeners, close the MessageChannel, and revoke every `blob:` URL. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    window.removeEventListener("pointermove", this.onPointerMove);
+    this.iframe.removeEventListener("load", this.onFrameLoad);
+    this.closePort();
+    this.assets.revokeAll();
+    this.root.remove();
+    this.cb.onInputCaptureChange({ interactive: false, hit: false });
+  }
+}

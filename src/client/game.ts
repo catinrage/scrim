@@ -48,6 +48,8 @@ import { FrameLoop } from "./frame-loop";
 import { SubViews } from "./sub-views";
 import { FrameBuilder } from "./frame-builder";
 import type { GameInput, GameOptions, StepTimer } from "./game-options";
+import type { UnpackedPackage } from "../packages/pack";
+import type { PackageUiBundle } from "../packages/ui";
 import { ShaderNeeds } from "./shader-needs";
 import { Interpolator, type Pose } from "./interpolate";
 import { DeadWatch, respawnReady } from "./dead-watch";
@@ -176,6 +178,9 @@ export class Game implements ClientContext {
   readonly profile: SettingsHost | undefined;
   /** The page asks for the net graph (`ClientContext.netGraph`): said outright, or a link that takes time was asked for; undefined: with the frame stats. */
   readonly netGraph: boolean | undefined;
+  /** Validated `.scrimpack` / local `ui/` custom UI bundle for this match (Scrim Panorama). */
+  readonly pack: UnpackedPackage | undefined;
+  readonly packageUi: PackageUiBundle | undefined;
   /**
    * The debug channel (client/debug-channel.ts): what reads the sim that is stepped — the debug API, the tests
    * (`authority`), the debug views' facts (`ClientContext.debug`). There when the match is stepped in this page for
@@ -223,6 +228,8 @@ export class Game implements ClientContext {
     this.audio = opts.audio;
     this.profile = opts.profile;
     this.netGraph = opts.netGraph ?? (opts.net ? true : undefined);
+    this.pack = opts.pack;
+    this.packageUi = opts.packageUi;
     const def = timed.run("map", () => opts.map ?? mapById(modeHudOf(mode).map ?? DEFAULT_MAP_ID));
     // A backdrop has no player: the camera is the shell's (ui/shell/backdrop.ts), and it starts where the map's middle is.
     this.backdrop = opts.backdrop === true;

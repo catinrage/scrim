@@ -296,6 +296,21 @@ export class ScriptHost {
   private listenToCommands(server: MatchServer): void {
     this.offCommand?.();
     this.offCommand = server.hooks.command.add((sim, p: Readonly<CommandProposal>) => {
+      if (p.command === "__ui") {
+        const event = p.args[0];
+        const payloadJson = p.args[1] ?? "null";
+        if (typeof event !== "string" || event === "") return { show: false };
+        const listeners = this.book.uiEvents.get(event);
+        if (!listeners || listeners.size === 0) return { show: false };
+        let dispatched = false;
+        for (const script of listeners) {
+          if (script.off !== "") continue;
+          sim.dispatch({ type: "script", op: "call", id: script.id, name: `ui:${event}`, args: [p.soldierId, payloadJson] });
+          dispatched = true;
+        }
+        if (dispatched) server.sync();
+        return { show: false };
+      }
       const c = this.book.commands.get(`!${p.command}`);
       if (!c || c.script.off !== "") return undefined;
       sim.dispatch({ type: "script", op: "call", id: c.script.id, name: `cmd:${c.word}`, args: [p.soldierId, ...p.args.slice(0, 16)] });

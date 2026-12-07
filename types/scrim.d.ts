@@ -2087,6 +2087,53 @@ declare module "scrim" {
       /** One player's private HUD; null clears it. No DOM, HTML, external URLs or code crosses the wire. */
       set(who: Player, view: GameScreen | null): void;
   }>;
+
+  /** Callback invoked when a client's custom UI sends an event via `ScrimUI.send(event, payload)`. */
+  export type UiEventFn = (who: Player, payload: Json) => void;
+  /** Replicated key-value NetTables pushed to clients' sandboxed Panorama UIs. */
+  export interface NetTables {
+      /** Set a public key replicated to all clients. */
+      set(table: string, key: string, value: Json): void;
+      /** Set an owner-private key replicated ONLY to `who`'s client. */
+      setFor(who: Player, table: string, key: string, value: Json): void;
+      /** Set a team-scoped key replicated ONLY to players on `team`. */
+      setTeam(team: number, table: string, key: string, value: Json): void;
+      /** Read a public key from `table` (undefined if absent). */
+      get(table: string, key: string): Json | undefined;
+      /** Read an owner-private key for `who` from `table` (undefined if absent). */
+      getFor(who: Player, table: string, key: string): Json | undefined;
+      /** Read a team-scoped key for `team` from `table` (undefined if absent). */
+      getTeam(team: number, table: string, key: string): Json | undefined;
+      /** Delete a public key from `table`. */
+      delete(table: string, key: string): void;
+      /** Delete an owner-private key for `who` from `table`. */
+      deleteFor(who: Player, table: string, key: string): void;
+      /** Delete a team-scoped key for `team` from `table`. */
+      deleteTeam(team: number, table: string, key: string): void;
+      /** List all public keys currently set in `table`. */
+      keys(table: string): string[];
+      /** Clear all keys in `table` (public, team, and owner-private). */
+      clear(table: string): void;
+      /** Clear all owner-private keys for `who` in `table`. */
+      clearFor(who: Player, table: string): void;
+      /** Clear all team-scoped keys for `team` in `table`. */
+      clearTeam(team: number, table: string): void;
+  }
+  /** Bidirectional typed event channel between server scripts and sandboxed Panorama UIs. */
+  export interface UiApi {
+      /** Send a typed event to one player's custom UI. */
+      send(who: Player, event: string, payload?: Json): void;
+      /** Send a typed event to every player on `team`. */
+      sendTeam(team: number, event: string, payload?: Json): void;
+      /** Broadcast a typed event to every connected client's custom UI. */
+      broadcast(event: string, payload?: Json): void;
+      /** Listen for authenticated events sent from a player's custom UI via `ScrimUI.send(event, payload)`. */
+      on(event: string, fn: UiEventFn): Off;
+  }
+  /** Replicated NetTables API (`tables.set`, `setFor`, `setTeam`, `get`, `delete`, `keys`, `clear`). */
+  export const tables: NetTables;
+  /** Bidirectional custom UI events API (`ui.send`, `sendTeam`, `broadcast`, `on`). */
+  export const ui: UiApi;
 }
 
 /** The API as a global, for a script that does not import it. */

@@ -140,6 +140,7 @@ export {
   packPath,
   sha256Hex,
   unpackClientBundle,
+  type PackClientOptions,
   type PackedBundle,
   type UnpackedPackage,
 } from "./pack";
@@ -157,3 +158,27 @@ export {
   shaderIdFromPath,
   type ValidatedPackageShader,
 } from "./shaders";
+
+export {
+  DEFAULT_UI_ENTRY,
+  defaultUiTsTranspiler,
+  isUiPath,
+  mimeForUiPath,
+  normalizeUiAssetPath,
+  normalizeUiEntryPath,
+  normalizeUiSourcePath,
+  normalizeUiTsPath,
+  resolveUiEntry,
+  resolveUiRelativePath,
+  SCRIM_UI_DTS,
+  UI_DIR_PREFIX,
+  UI_DTS_EXT_RE,
+  UI_ENTRY_EXT_RE,
+  UI_FILE_BYTES_MOST,
+  UI_MIME_TYPES,
+  UI_SAFE_EXT_RE,
+  UI_TS_EXT_RE,
+  type PackageUiBundle,
+  type PackageUiRefs,
+  type UiTsTranspiler,
+} from "./ui";

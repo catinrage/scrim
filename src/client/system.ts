@@ -51,6 +51,8 @@ import type { SpectatePort } from "./spectate";
 import type { DeadWatch } from "./dead-watch";
 import type { WatchAsk } from "../sim/perception/watch";
 import type { TeamPort } from "./team-port";
+import type { UnpackedPackage } from "../packages/pack";
+import type { PackageUiBundle } from "../packages/ui";
 
 /** What the last frame cost and held (debug overlay, perf scenario). */
 export interface FrameStats {
@@ -246,6 +248,11 @@ export interface ClientContext {
   // appended (Zero-VPS Networking: end-of-match map & mode vote — client/net/vote-inbox.ts)
   /** End-of-match map & mode vote inbox. Null or absent in single player or replays. */
   readonly vote?: VoteInbox | null;
+  // appended (Scrim Panorama: sandboxed custom UI from `.scrimpack` or local folder package)
+  /** Validated `.scrimpack` downloaded for this match, if any. */
+  readonly pack?: UnpackedPackage;
+  /** Optional local folder package custom UI bundle (`ui/`) for single-player play. */
+  readonly packageUi?: PackageUiBundle;
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */
