@@ -265,7 +265,7 @@ export class PanoramaHost {
     this.port.onmessage = (ev: MessageEvent<FrameToHostMessage>) => this.onFrameMessage(ev.data);
     this.port.start();
     try {
-      this.iframe.contentWindow.postMessage({ t: "__scrim_connect" }, "*", [ch.port2]);
+      this.iframe.contentWindow.postMessage({ t: "panorama:connect" }, "*", [ch.port2]);
     } catch (err) {
       this.cb.onWarn?.(`Panorama bridge handshake failed: ${err instanceof Error ? err.message : String(err)}`);
     }

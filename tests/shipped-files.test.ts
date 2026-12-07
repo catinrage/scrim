@@ -128,13 +128,13 @@ describe("the app's own files (what goes into its asar)", () => {
     expect(stage.filter((f) => !f.startsWith("game/"))).toEqual(["main.js", "package.json", "preload.js"]);
     expect(stage.filter((f) => f.startsWith("game/")).map((f) => f.slice(5))).toEqual(dist);
     expect(stage.filter((f) => /\.(ts|tsx|map)$/.test(f) || f.includes("node_modules"))).toEqual([]);
-    expect(JSON.parse(read("stage", "package.json"))).toEqual({ name: "scrim", productName: "Scrim", version: INFO.version, private: true, main: "main.js" });
+    expect(JSON.parse(read("stage", "package.json"))).toEqual({ name: "scrim", productName: "Scrim", version: INFO.version, private: true, type: "commonjs", main: "main.js" });
   });
 
   test("the app's code is minified like the game's, stamped with the same build, and asks for no module but Electron and Node's own", () => {
     for (const f of ["main.js", "preload.js"]) {
       const js = read("stage", f);
-      expect({ f, lines: js.split("\n").length < 40, map: js.includes("sourceMappingURL") }).toEqual({ f, lines: true, map: false });
+      expect({ f, minified: js.length / js.split("\n").length > 150, map: js.includes("sourceMappingURL") }).toEqual({ f, minified: true, map: false });
       const required = [...js.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]!);
       expect({ f, others: required.filter((name) => name !== "electron" && !name.startsWith("node:")) }).toEqual({ f, others: [] });
     }

@@ -57,8 +57,8 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo, ch
     define: {
       ...buildDefine(build),
       ...harnessDefine(checks),
-      __SCRIM_API_DTS__: JSON.stringify(scrimApiDts),
-      __SCRIM_UI_DTS__: JSON.stringify(scrimUiDts),
+      __SCRIM_API_DTS__: JSON.stringify(Buffer.from(scrimApiDts, "utf8").toString("base64")),
+      __SCRIM_UI_DTS__: JSON.stringify(Buffer.from(scrimUiDts, "utf8").toString("base64")),
     },
   });
   if (!bundled.success) throw new AggregateError(bundled.logs, "the desktop app's bundle failed");

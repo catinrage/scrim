@@ -137,7 +137,7 @@ function handleMessage(ev) {
 window.addEventListener("message", function(ev) {
   if (port) return;
   var d = ev && ev.data;
-  if (!d || d.t !== "__scrim_connect" || !ev.ports || !ev.ports[0]) return;
+  if (!d || d.t !== "panorama:connect" || !ev.ports || !ev.ports[0]) return;
   port = ev.ports[0];
   port.onmessage = handleMessage;
   port.start();

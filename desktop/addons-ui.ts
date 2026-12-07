@@ -10,11 +10,14 @@ import { TOOLS_FILE_BYTES_MOST } from "../src/client/desktop-api";
 import {
   DEFAULT_UI_ENTRY,
   MAX_PACKAGE_PATH_DEPTH,
+  MAX_PACKAGE_SHADERS,
   normalizeUiAssetPath,
   normalizeUiSourcePath,
   normalizeUiTsPath,
   PACK_FILES_MAX,
+  PACKAGE_SHADER_BYTES_MOST,
   SCRIM_UI_DTS,
+  SHADER_FILE_RE,
   UI_FILE_BYTES_MOST,
   type PackageManifest,
 } from "../src/packages";
@@ -27,10 +30,11 @@ let cachedScrimUiDts: string | null = null;
 
 /** Full Scrim Panorama UI SDK declarations (`types/scrim-ui.d.ts`) for IDE autocomplete. */
 export function scrimUiDts(): string {
-  if (typeof __SCRIM_UI_DTS__ === "string" && __SCRIM_UI_DTS__.length > 0) {
-    return __SCRIM_UI_DTS__;
-  }
   if (cachedScrimUiDts !== null) return cachedScrimUiDts;
+  if (typeof __SCRIM_UI_DTS__ === "string" && __SCRIM_UI_DTS__.length > 0) {
+    cachedScrimUiDts = Buffer.from(__SCRIM_UI_DTS__, "base64").toString("utf8");
+    return cachedScrimUiDts;
+  }
   try {
     const dtsPath = resolve(process.cwd(), "types", "scrim-ui.d.ts");
     cachedScrimUiDts = readFileSync(dtsPath, "utf8");
@@ -236,4 +240,42 @@ export function readToolsUiSnapshot(
     uiFiles,
     ...(Object.keys(uiSources).length > 0 ? { uiSources } : {}),
   };
+}
+
+/** Read bounded, non-symlink `shaders/*.frag` sources from a local folder package for single-player play. */
+export function readPackageShadersPayload(
+  pkgDir: string,
+  fs: AddonFs,
+  join: (...parts: string[]) => string,
+): Readonly<Record<string, string>> | undefined {
+  const shadersDir = join(pkgDir, "shaders");
+  if (fs.isSymlink?.(shadersDir)) return undefined;
+  if (!(fs.isDir ? fs.isDir(shadersDir) : fs.exists(shadersDir))) return undefined;
+  let names: readonly string[];
+  try {
+    names = fs.files(shadersDir);
+  } catch {
+    return undefined;
+  }
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const name of [...names].sort()) {
+    if (count >= MAX_PACKAGE_SHADERS) break;
+    const rel = `shaders/${name}`;
+    if (!SHADER_FILE_RE.test(rel)) continue;
+    const full = join(shadersDir, name);
+    if (fs.isSymlink?.(full)) continue;
+    try {
+      const sz = fs.size(full);
+      if (!Number.isFinite(sz) || sz <= 0 || sz > PACKAGE_SHADER_BYTES_MOST) continue;
+      const text = fs.read(full, PACKAGE_SHADER_BYTES_MOST);
+      if (text !== null) {
+        out[rel] = text;
+        count++;
+      }
+    } catch {
+      // Ignore unreadable shader file.
+    }
+  }
+  return count > 0 ? out : undefined;
 }

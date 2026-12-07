@@ -350,6 +350,7 @@ export function setupPlan(setup: MatchSetup, game: GameEntry, base: SetupBaselin
     ...(Object.keys(pkgRules).length > 0 ? { packageRules: pkgRules } : {}),
     ...(game.packageData ? { packageData: game.packageData } : {}),
     ...(game.packageUi ? { packageUi: game.packageUi } : {}),
+    ...(game.packageShaders ? { packageShaders: game.packageShaders } : {}),
     mode: form?.mode ?? modeOf(game),
     ...(Object.keys(pkgModeOptions).length > 0 ? { modeOptions: pkgModeOptions } : {}),
     ...(useCustomMap ? { map: game.customMapDef } : setup.map !== game.map || game.baseMode !== undefined ? { map: mapById(setup.map) } : {}),

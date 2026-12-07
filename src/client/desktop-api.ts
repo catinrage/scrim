@@ -326,6 +326,8 @@ export interface AddonPackagePayload {
   readonly uiEntry?: string;
   /** Base64-encoded client-safe `ui/` files (TS already stripped to JS), keyed by normalized path. */
   readonly uiFiles?: Readonly<Record<string, string>>;
+  /** UTF-8 custom post-processing GLSL sources under `shaders/*.frag`, keyed by normalized path. */
+  readonly shaderFiles?: Readonly<Record<string, string>>;
 }
 
 /** Request to scaffold a new Dota-style Custom Game folder inside `%APPDATA%\Scrim\addons\`. */

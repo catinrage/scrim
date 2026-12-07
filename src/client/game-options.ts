@@ -10,6 +10,7 @@ import type { AudioCore } from "../audio/engine";
 import type { InputSource } from "../core/input";
 import type { PackageDataBundle } from "../packages/data";
 import type { UnpackedPackage } from "../packages/pack";
+import type { ValidatedPackageShader } from "../packages/shaders";
 import type { PackageUiBundle } from "../packages/ui";
 import type { MapDef } from "../sim/map-types";
 import type { BotRoster, MatchRecipe } from "../sim/recipe";
@@ -177,4 +178,6 @@ export interface GameOptions {
   pack?: UnpackedPackage;
   /** Optional local folder package custom UI bundle (`ui/`) for single-player play. */
   packageUi?: PackageUiBundle;
+  /** Optional local folder package validated custom GLSL shaders (`shaders/*.frag`) for single-player play. */
+  packageShaders?: ReadonlyMap<string, ValidatedPackageShader>;
 }

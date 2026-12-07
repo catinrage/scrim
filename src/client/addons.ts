@@ -10,6 +10,7 @@ import { applyPackageDataToSim, parseAttributesData, parseTeamsData, type Packag
 import { parseItemsData, type CustomItemSpec } from "../packages/items";
 import { parseModelsData, type PackageModelsData } from "../packages/models";
 import { parseVfxData, type VfxRecipe } from "../packages/vfx";
+import { parsePackageShaders, type ValidatedPackageShader } from "../packages/shaders";
 import { normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiBundle } from "../packages/ui";
 import type { ScriptHost, ScriptSource } from "../script/host/host";
 import type { SavedStores } from "../script/host/options";
@@ -26,6 +27,7 @@ export interface LocalAddonPackageData {
   readonly customMap?: MapDef;
   readonly data?: PackageDataBundle;
   readonly ui?: PackageUiBundle;
+  readonly shaders?: ReadonlyMap<string, ValidatedPackageShader>;
 }
 
 /** The addons the folder had when it was last read. */
@@ -125,7 +127,17 @@ export function parseLocalPackagePayload(payload: AddonPackagePayload): LocalAdd
       if (files.has(entry)) ui = { entry, files };
     }
   }
-  return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}), ...(ui ? { ui } : {}) };
+  let shaders: ReadonlyMap<string, ValidatedPackageShader> | undefined;
+  if (payload.shaderFiles) {
+    const enc = new TextEncoder();
+    const rawMap = new Map<string, Uint8Array>();
+    for (const [k, src] of Object.entries(payload.shaderFiles)) {
+      if (typeof src === "string") rawMap.set(k, enc.encode(src));
+    }
+    const parsed = parsePackageShaders(rawMap);
+    if (parsed.size > 0) shaders = parsed;
+  }
+  return { ...(customMap ? { customMap } : {}), ...(data ? { data } : {}), ...(ui ? { ui } : {}), ...(shaders ? { shaders } : {}) };
 }
 
 /** Read the folder's list, metadata, and package maps/data again (page boot and Custom tab). */

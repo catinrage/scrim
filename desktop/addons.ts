@@ -32,7 +32,7 @@ import { parseJsonMap, serializeMapDef } from "../src/maps/json-map";
 import { MAP_BYTES_MOST } from "../src/maps/transfer";
 import { isPackageMapPath, PACKAGE_DATA_BYTES_MOST, parseAttributesData, parseItemsData, parseModelsData, parseTeamsData, parseVfxData, type PackageManifest } from "../src/packages";
 import { modes } from "../src/sim/teams/modes";
-import { ensureAddonUiTypeSupport, readPackageUiPayload, readToolsUiSnapshot } from "./addons-ui";
+import { ensureAddonUiTypeSupport, readPackageShadersPayload, readPackageUiPayload, readToolsUiSnapshot } from "./addons-ui";
 
 /** What the folder is read/written through (the app's: Node's; a test's: its own). */
 export interface AddonFs {
@@ -195,10 +195,11 @@ let cachedScrimDts: string | null = null;
 
 /** Full generated Scrim Script SDK declarations (`types/scrim.d.ts`) for IDE autocomplete. */
 export function scrimApiDts(): string {
-  if (typeof __SCRIM_API_DTS__ === "string" && __SCRIM_API_DTS__.length > 0) {
-    return __SCRIM_API_DTS__;
-  }
   if (cachedScrimDts !== null) return cachedScrimDts;
+  if (typeof __SCRIM_API_DTS__ === "string" && __SCRIM_API_DTS__.length > 0) {
+    cachedScrimDts = Buffer.from(__SCRIM_API_DTS__, "base64").toString("utf8");
+    return cachedScrimDts;
+  }
   try {
     const dtsPath = resolve(process.cwd(), "types", "scrim.d.ts");
     cachedScrimDts = readFileSync(dtsPath, "utf8");
@@ -591,6 +592,7 @@ export class AddonFolder {
       return null;
     }
     const uiPayload = readPackageUiPayload(pkg.pkgDir, pkg.packageManifest, this.fs, this.join, this.strip);
+    const shaderFiles = readPackageShadersPayload(pkg.pkgDir, this.fs, this.join);
     return {
       ...(mapJson !== undefined ? { mapJson } : {}),
       ...(attributesJson !== undefined ? { attributesJson } : {}),
@@ -599,6 +601,7 @@ export class AddonFolder {
       ...(modelsJson !== undefined ? { modelsJson } : {}),
       ...(vfxJson !== undefined ? { vfxJson } : {}),
       ...(uiPayload ? { uiEntry: uiPayload.uiEntry, uiFiles: uiPayload.uiFiles } : {}),
+      ...(shaderFiles ? { shaderFiles } : {}),
     };
   }
 
