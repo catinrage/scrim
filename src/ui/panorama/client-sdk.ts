@@ -134,15 +134,26 @@ function handleMessage(ev) {
   }
 }
 
-window.addEventListener("message", function(ev) {
-  if (port) return;
-  var d = ev && ev.data;
-  if (!d || d.t !== "panorama:connect" || !ev.ports || !ev.ports[0]) return;
-  port = ev.ports[0];
+function bindPort(p) {
+  if (!p || port) return;
+  port = p;
   port.onmessage = handleMessage;
   port.start();
   post({ t: "ready" });
   while (outQueue.length > 0) post(outQueue.shift());
+}
+
+if (window.__PANORAMA_PORT__) {
+  var initialPort = window.__PANORAMA_PORT__;
+  try { delete window.__PANORAMA_PORT__; } catch (_) { window.__PANORAMA_PORT__ = null; }
+  bindPort(initialPort);
+}
+
+window.addEventListener("message", function(ev) {
+  if (port) return;
+  var d = ev && ev.data;
+  if (!d || d.t !== "panorama:connect" || !ev.ports || !ev.ports[0]) return;
+  bindPort(ev.ports[0]);
 });
 
 window.addEventListener("keydown", function(e) {

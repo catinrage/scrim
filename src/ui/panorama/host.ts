@@ -198,7 +198,9 @@ export class PanoramaHost {
     this.iframe.setAttribute("sandbox", "allow-scripts");
     this.iframe.setAttribute("referrerpolicy", "no-referrer");
     this.iframe.setAttribute("title", "Scrim Custom UI");
-    this.iframe.srcdoc = this.assets.entryHtml;
+    this.iframe.src = typeof window !== "undefined" && window.location && /^https?:|^app:/i.test(window.location.protocol)
+      ? new URL("./__panorama", window.location.href).href
+      : this.assets.entryUrl;
 
     this.badge = document.createElement("div");
     this.badge.className = "panorama-badge";
@@ -284,13 +286,13 @@ export class PanoramaHost {
 
   private readonly onFrameLoad = (): void => {
     if (this.disposed || !this.iframe.contentWindow) return;
-    this.closePort();
+    if (this.port) return;
     const ch = new MessageChannel();
     this.port = ch.port1;
     this.port.onmessage = (ev: MessageEvent<FrameToHostMessage>) => this.onFrameMessage(ev.data);
     this.port.start();
     try {
-      this.iframe.contentWindow.postMessage({ t: "panorama:connect" }, "*", [ch.port2]);
+      this.iframe.contentWindow.postMessage({ t: "panorama:boot", html: this.assets.entryHtml }, "*", [ch.port2]);
     } catch (err) {
       this.cb.onWarn?.(`Panorama bridge handshake failed: ${err instanceof Error ? err.message : String(err)}`);
     }

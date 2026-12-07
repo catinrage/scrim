@@ -32,8 +32,8 @@ export const PAGE_POLICY: readonly (readonly [directive: string, ...sources: str
   ["worker-src", "'self'"],
   ["object-src", "'none'"],
   ["base-uri", "'none'"],
-  // Sandboxed Panorama custom game UI iframe (`src/ui/panorama/host.ts`: `sandbox="allow-scripts"`, `blob:` only, zero external origins).
-  ["frame-src", "blob:"],
+  // Sandboxed Panorama custom game UI iframe (`src/ui/panorama/host.ts`: `sandbox="allow-scripts"`, `/__panorama` shell with its own locked-down CSP).
+  ["frame-src", "'self'"],
   ["form-action", "'none'"],
 ];
 

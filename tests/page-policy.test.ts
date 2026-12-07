@@ -20,7 +20,7 @@ const SRC = join(import.meta.dir, "../src");
 describe("the page's content security policy", () => {
   test("the header's text", () => {
     expect(CONTENT_SECURITY_POLICY).toBe(
-      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src blob:; form-action 'none'",
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'self'; form-action 'none'",
     );
     expect(PAGE_HEADERS).toEqual({ "content-security-policy": CONTENT_SECURITY_POLICY, "x-content-type-options": "nosniff" });
   });
@@ -47,7 +47,7 @@ describe("the page's content security policy", () => {
       }
     }
     for (const closed of ["object-src", "base-uri", "form-action"]) expect(of(closed)).toEqual(["'none'"]);
-    expect(of("frame-src")).toEqual(["blob:"]);
+    expect(of("frame-src")).toEqual(["'self'"]);
   });
 
   describe("the desktop app's protocol handler", () => {
