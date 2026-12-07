@@ -68,3 +68,4 @@ export type { PanelSpec, MenuSpec, DialogSpec, WidgetBar, WidgetButton } from ".
 
 export { actors, type ActorSpec, type ItemSpec } from "./content";
 export { bot, type BotApi, type BotMoveOptions, type BotRole, type BotScriptOrder } from "./bot";
+export { graphics, type PostOverride, type AtmosphereOverride, type CameraOverride, type ShaderUniformValue, type ShaderUniforms } from "./graphics";

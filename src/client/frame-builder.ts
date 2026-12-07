@@ -24,6 +24,9 @@ import type {
   FrostView,
   HeatStamp,
   DarkView,
+  CustomPostView,
+  CustomAtmosphereView,
+  CustomShaderView,
 } from "../render/frame";
 import type { WindowRequest } from "./sub-views";
 import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES } from "../render/frame-uniforms";
@@ -173,6 +176,10 @@ export interface DrawLists {
   // appended (grass that grows)
   /** The grass in view this frame (client/systems/grass.ts sets it; render/grass.ts draws it); null: none. */
   grass: GrassView | null;
+  // appended (scriptable Tier 1 & Tier 4 graphics: client/systems/script-graphics.ts)
+  customPost: CustomPostView | null;
+  customAtmosphere: CustomAtmosphereView | null;
+  customShader: CustomShaderView | null;
 }
 
 /**
@@ -242,6 +249,9 @@ export function createDrawLists(post: PostParams): DrawLists {
       frosts: [],
       columns: [],
       grass: null,
+      customPost: null,
+      customAtmosphere: null,
+      customShader: null,
     };
   }
 
@@ -279,6 +289,9 @@ export class FrameBuilder {
     L.frosts.length = 0;
     L.columns.length = 0;
     L.grass = null;
+    L.customPost = null;
+    L.customAtmosphere = null;
+    L.customShader = null;
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
@@ -288,6 +301,9 @@ export class FrameBuilder {
     const overhead = L.overheadTop === -Infinity ? Infinity : L.overheadTop;
     // (Set by a system's draw, above: the type cannot tell.)
     const grass = L.grass as GrassView | null;
+    const customPost = L.customPost as CustomPostView | null;
+    const customAtmosphere = L.customAtmosphere as CustomAtmosphereView | null;
+    const customShader = L.customShader as CustomShaderView | null;
     // Through the thermal view the smoke is thin: its veil all but gone, the eye's row not stopped by it.
     const smokes = this.smokesNear(ctx.sim.world.sightBlockers(), camera.x, camera.y, 1 - (1 - THERMAL_SMOKE) * Math.min(1, L.post.thermal ?? 0), ctx.sim.map);
     // Which lights cross smoke (smoke-lights round): only those get smoke rows on the GPU.
@@ -315,6 +331,9 @@ export class FrameBuilder {
       frosts: L.frosts,
       columns: L.columns,
       ...(grass && grass.count > 0 ? { grass } : {}),
+      ...(customPost ? { customPost } : {}),
+      ...(customAtmosphere ? { customAtmosphere } : {}),
+      ...(customShader ? { customShader } : {}),
     };
     // Portals' windows (the portal gun, client/sub-views.ts): each a view of its own round the other end.
     const asked = ctx.subViews?.windows;

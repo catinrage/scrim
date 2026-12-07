@@ -15,8 +15,9 @@ import { lookoutSystem } from "./lookout";
 import { mapLightsSystem } from "./map-lights";
 import { propsSystem } from "./props";
 import { roofsSystem } from "./roofs";
+import { scriptGraphicsSystem } from "./script-graphics";
 import { skySystem } from "./sky";
 import { snowMeltSystem } from "./snow-melt";
 import { weatherSystem } from "./weather";
 
-export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, weatherSystem, snowMeltSystem, grassSystem, fogSystem, mapLightsSystem, propsSystem, roofsSystem, ambienceSystem, lookoutSystem];
+export const WORLD_SYSTEMS: readonly SystemFactory[] = [skySystem, weatherSystem, scriptGraphicsSystem, snowMeltSystem, grassSystem, fogSystem, mapLightsSystem, propsSystem, roofsSystem, ambienceSystem, lookoutSystem];

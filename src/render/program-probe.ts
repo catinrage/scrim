@@ -51,7 +51,7 @@ const NO_DEPTH_ENTITIES = new Set(["entity:soldier-shadow", "entity:pool"]);
  */
 export function probeHintFor(label: string): ProbeHint {
   const base = label.split("!")[0]!.replace(/:clear$/, "");
-  if (base === "composite") return { topology: "triangles", blend: "none", depth: "none", target: "rgba8" };
+  if (base === "composite" || base === "custom-grade") return { topology: "triangles", blend: "none", depth: "none", target: "rgba8" };
   if (base === "bloomDown" || base === "shock" || base === "occlusion" || base === "grass-light") {
     return { topology: "triangles", blend: "none", depth: "none", target: "rgba16f" };
   }

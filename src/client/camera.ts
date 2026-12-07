@@ -80,6 +80,9 @@ export class Camera {
    */
   leadX = 0;
   leadY = 0;
+  /** Script-driven camera offset (world m; client/systems/script-graphics.ts). */
+  scriptOffsetX = 0;
+  scriptOffsetY = 0;
   /**
    * The window's shape (width / height; the game sets it each frame): `viewHeight` is a box's, 16:9, which `view()`
    * scales to cover the window — a wider window shows less of its height, never more of the world (client/view-box.ts).
@@ -138,8 +141,8 @@ export class Camera {
     const k = this.shakeScale;
     const o = this.override;
     return {
-      x: o?.x ?? this.x + this.offX + this.kickX * k,
-      y: o?.y ?? this.y + this.offY + this.kickY * k,
+      x: o?.x ?? this.x + this.scriptOffsetX + this.offX + this.kickX * k,
+      y: o?.y ?? this.y + this.scriptOffsetY + this.offY + this.kickY * k,
       viewHeight: shownViewHeight(o?.viewHeight ?? this.viewHeight, this.aspect),
       height: o?.height ?? this.height,
     };

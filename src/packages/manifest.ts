@@ -37,6 +37,7 @@ export const MAP_EXT_RE = /\.scrimmap\.json$/i;
 export const JSON_EXT_RE = /\.json$/i;
 export const IMAGE_EXT_RE = /\.(?:png|webp|jpg)$/i;
 export const AUDIO_EXT_RE = /\.(?:mp3|ogg|wav)$/i;
+export const SHADER_EXT_RE = /\.frag$/i;
 export const CLIENT_SAFE_EXT_RE = /\.(?:json|png|webp|jpg|mp3|ogg|wav)$/i;
 
 /** Optional package static JSON data references (`data/*.json`). */
@@ -134,6 +135,12 @@ export const normalizeMapPath = (raw: unknown): string | null => normalizePackag
 export const normalizeDataPath = (raw: unknown): string | null => normalizePackagePath(raw, JSON_EXT_RE);
 export const normalizeImagePath = (raw: unknown): string | null => normalizePackagePath(raw, IMAGE_EXT_RE);
 export const normalizeAudioPath = (raw: unknown): string | null => normalizePackagePath(raw, AUDIO_EXT_RE);
+export function normalizeShaderPath(raw: unknown): string | null {
+  const normalized = normalizePackagePath(raw, SHADER_EXT_RE);
+  if (!normalized) return null;
+  const parts = normalized.split("/");
+  return parts.length === 2 && parts[0] === "shaders" ? normalized : null;
+}
 
 /** True if a normalized path points into the server-only `scripts/` tree. */
 export function isServerScriptPath(relPath: string): boolean {
@@ -144,8 +151,10 @@ export function isServerScriptPath(relPath: string): boolean {
 /** Local IDE / TypeScript config files kept beside server scripts, never shipped in `.scrimpack`. */
 const DEV_CONFIG_FILES = new Set(["tsconfig.json", "jsconfig.json"]);
 
-/** Validate a client-safe relative path inside `.scrimpack` (strict allowlist, never `scripts/**`). */
+/** Validate a client-safe relative path inside `.scrimpack` (strict allowlist, never `scripts/**`; `.frag` only under `shaders/`). */
 export function normalizeClientPackPath(raw: unknown): string | null {
+  const shaderPath = normalizeShaderPath(raw);
+  if (shaderPath) return shaderPath;
   const normalized = normalizePackagePath(raw, CLIENT_SAFE_EXT_RE);
   if (!normalized) return null;
   if (isServerScriptPath(normalized)) return null;

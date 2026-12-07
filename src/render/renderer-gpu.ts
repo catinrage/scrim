@@ -9,6 +9,7 @@ import { compilesWithFxc } from "./backend";
 import { BloomChain } from "./bloom";
 import { BodyScratch } from "./body-scratch";
 import { ColumnPass } from "./column";
+import { CustomPostPass } from "./custom-post";
 import { DarkPass } from "./dark";
 import { DecalMap } from "./decals";
 import { FrostPass } from "./frost";
@@ -67,6 +68,7 @@ export interface RendererGpu {
   readonly shockTarget: RenderTarget;
   readonly afterimage: RenderTarget;
   readonly bloom: BloomChain;
+  readonly customPost: CustomPostPass;
 }
 
 /** Build every GL object, pass, render target and program registry on `gl`. */
@@ -140,6 +142,7 @@ export function createRendererGpu(
   const column = new ColumnPass(gl, registry);
   const frost = new FrostPass(gl, registry);
   const heat = new HeatMap(gl, registry);
+  const customPost = new CustomPostPass(gl, registry);
   const models = new ModelAtlas(gl, MODELS.all, MATERIALS.all);
   const bodyScratch = new BodyScratch(gl);
   const sceneVariants = new SceneVariants(gl, bindWorldSamplers);
@@ -185,5 +188,6 @@ export function createRendererGpu(
     shockTarget,
     afterimage,
     bloom,
+    customPost,
   };
 }

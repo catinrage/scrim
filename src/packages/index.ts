@@ -25,6 +25,7 @@ export {
   normalizeMapPath,
   normalizePackagePath,
   normalizeScriptPath,
+  normalizeShaderPath,
   PACKAGE_MANIFEST,
   PACKAGE_MANIFEST_BYTES_MOST,
   parseClientPackageManifest,
@@ -32,6 +33,7 @@ export {
   parseSafeJson,
   sanitizeManifestForClient,
   SCRIPT_EXT_RE,
+  SHADER_EXT_RE,
   type ClientPackageManifest,
   type PackageAssetRefs,
   type PackageDataRefs,
@@ -83,3 +85,17 @@ export {
   type PackedBundle,
   type UnpackedPackage,
 } from "./pack";
+
+export {
+  clearInstalledCustomShaders,
+  customShaderRegistryVersion,
+  getInstalledCustomShader,
+  installCustomShaders,
+  isPackageShaderPath,
+  MAX_PACKAGE_SHADERS,
+  PACKAGE_SHADER_BYTES_MOST,
+  parsePackageShaders,
+  SHADER_FILE_RE,
+  shaderIdFromPath,
+  type ValidatedPackageShader,
+} from "./shaders";
