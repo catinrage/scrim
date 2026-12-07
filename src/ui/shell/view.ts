@@ -33,12 +33,13 @@ import { PLAYER_NAME_MAX } from "../../net/protocol";
 
 /** The longest password the Join screen takes (a server's `sv.password` is no longer). */
 const PASSWORD_MAX = 64;
+import { CustomToolsBar } from "./custom-tools";
 import { discordLink } from "./discord";
 import { HostPanel } from "./host-view";
 import { LanServerList } from "./lan-view";
 import { RULES_FIELD } from "./rules";
 import { RulesColumn } from "./rules-view";
-import { blurbOf, draftOf, focusOf, gameOf, hostRowsOf, hostTabOf, JOIN_ROW, joinHelp, joinName, lanOf, LEVELS, playTabOf, recentOf, rowsOf, sectionOf, visibleGames, visibleHosts, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
+import { blurbOf, customPageInfo, draftOf, focusOf, gameOf, hostRowsOf, hostTabOf, JOIN_ROW, joinHelp, joinName, lanOf, LEVELS, playTabOf, recentOf, rowsOf, sectionOf, type Level, type ShellAction, type ShellData, type ShellState } from "./model";
 
 export interface ViewHandlers {
   /** The pointer did something to the menu. */
@@ -68,6 +69,7 @@ export class ShellView {
   private readonly panels: Record<Level, HTMLElement>;
   private readonly main: KitList;
   private readonly playTabs: KitTabs;
+  private readonly playCustomTools: CustomToolsBar;
   private readonly games: KitList;
   private readonly customBar: HTMLElement;
   private gamesKey = "";
@@ -83,6 +85,7 @@ export class ShellView {
   private readonly blurbs: Record<"main" | "games" | "join" | "hosts", HTMLElement>;
   /** Host a game: the games that can be hosted, and the setup of the one picked (host-view.ts). */
   private readonly hostTabs: KitTabs;
+  private readonly hostCustomTools: CustomToolsBar;
   private readonly hosts: KitList;
   private readonly hostCustomBar: HTMLElement;
   private hostsKey = "";
@@ -159,9 +162,9 @@ export class ShellView {
         const openBtn = el("button", "shell-addons-btn k-label", "Open addons folder");
         openBtn.type = "button";
         openBtn.addEventListener("click", () => act({ type: "openAddons" }));
-        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Drop addon packages or .ts / .js scripts here, or build them in Scrim Tools"));
+        bar.append(openBtn, el("span", "shell-addons-note k-label k-label--dim", "Packs & scripts · Scrim Tools"));
       } else {
-        bar.append(el("span", "shell-addons-note k-label k-label--dim", "Desktop app loads custom scripts from your addons folder"));
+        bar.append(el("span", "shell-addons-note k-label k-label--dim", "Desktop app loads addons from disk"));
       }
       return bar;
     };
@@ -169,10 +172,12 @@ export class ShellView {
     this.main = new KitList("shell-list shell-list--main", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.main.setItems(data.main.map((e, i) => ({ index: two(i + 1), label: e.label })));
     this.playTabs = makeTabs();
+    this.playCustomTools = new CustomToolsBar({ search: (text) => act({ type: "search", text }), page: (dir) => act({ type: "page", dir }) });
     this.games = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.customBar = makeCustomBar();
     this.blurbs = { main: el("p", "shell-blurb"), games: el("p", "shell-blurb"), join: el("p", "shell-blurb shell-blurb--join"), hosts: el("p", "shell-blurb") };
     this.hostTabs = makeTabs();
+    this.hostCustomTools = new CustomToolsBar({ search: (text) => act({ type: "search", text }), page: (dir) => act({ type: "page", dir }) });
     this.hosts = new KitList("shell-list shell-list--games", { point: (row) => act({ type: "point", row }), press: (row) => act({ type: "press", row }) });
     this.hostCustomBar = makeCustomBar();
     this.host = new HostPanel({
@@ -231,10 +236,10 @@ export class ShellView {
     };
     this.panels = {
       main: panel("main", this.main.root, this.blurbs.main),
-      games: panel("games", this.playTabs.root, this.games.root, this.blurbs.games, this.facts.games, this.customBar),
+      games: panel("games", this.playTabs.root, this.playCustomTools.root, this.games.root, this.blurbs.games, this.facts.games, this.customBar),
       setup: panel("setup", this.rows, this.start, this.facts.setup, this.rules.root),
       join: panel("join", lines, this.connect, this.blurbs.join, recent, this.lanList.root, ...(help !== "" ? [margin] : [])),
-      hosts: panel("hosts", this.hostTabs.root, this.hosts.root, this.blurbs.hosts, this.facts.hosts, this.hostCustomBar),
+      hosts: panel("hosts", this.hostTabs.root, this.hostCustomTools.root, this.hosts.root, this.blurbs.hosts, this.facts.hosts, this.hostCustomBar),
       host: panel("host", ...this.host.parts),
     };
     const stage = el("div", "shell-stage shell-rise");
@@ -285,23 +290,37 @@ export class ShellView {
     if (level === "main") this.main.setFocus(row, grab);
     if (level === "games") {
       const tab = playTabOf(state);
-      const list = visibleGames(state, this.data);
-      this.syncList(this.games, list, "games");
+      const isCustom = tab === "custom";
+      const info = customPageInfo(state, this.data, "games");
+      const list = info.items;
+      this.panels.games.classList.toggle("is-custom", isCustom);
+      this.games.root.classList.toggle("shell-list--custom", isCustom);
+      this.playCustomTools.render(isCustom, info);
+      this.syncList(this.games, list, "games", info.startIndex);
       this.playTabs.setKeys(...tabKeys);
       this.playTabs.setActive(tabIndex(tab), false);
-      this.customBar.hidden = tab !== "custom";
-      if (list.length > 0) this.games.setFocus(Math.min(row, list.length - 1), grab);
+      this.customBar.hidden = !isCustom;
+      if (list.length > 0) this.games.setFocus(Math.min(row, list.length - 1), grab && !this.playCustomTools.typing);
       this.printFacts(this.facts.games, list[row]);
+    } else {
+      this.playCustomTools.blur();
     }
     if (level === "hosts") {
       const tab = hostTabOf(state);
-      const list = visibleHosts(state, this.data);
-      this.syncList(this.hosts, list, "hosts");
+      const isCustom = tab === "custom";
+      const info = customPageInfo(state, this.data, "hosts");
+      const list = info.items;
+      this.panels.hosts.classList.toggle("is-custom", isCustom);
+      this.hosts.root.classList.toggle("shell-list--custom", isCustom);
+      this.hostCustomTools.render(isCustom, info);
+      this.syncList(this.hosts, list, "hosts", info.startIndex);
       this.hostTabs.setKeys(...tabKeys);
       this.hostTabs.setActive(tabIndex(tab), false);
-      this.hostCustomBar.hidden = tab !== "custom";
-      if (list.length > 0) this.hosts.setFocus(Math.min(row, list.length - 1), grab);
+      this.hostCustomBar.hidden = !isCustom;
+      if (list.length > 0) this.hosts.setFocus(Math.min(row, list.length - 1), grab && !this.hostCustomTools.typing);
       this.printFacts(this.facts.hosts, list[row]);
+    } else {
+      this.hostCustomTools.blur();
     }
     if (level === "setup") this.printSetup(state, stepped, grab);
     if (level !== "setup" && level !== "host") this.writer.text(this.blurbs[level], blurbOf(state, this.data));
@@ -358,9 +377,9 @@ export class ShellView {
     for (const l of LEVELS) this.panels[l].inert = true;
   }
 
-  /** A line of Join a server has the keyboard: what is typed is its text, and the menu's own keys stand back. */
+  /** A text input has the keyboard: what is typed is its text, and the menu's own keys stand back. */
   get typing(): boolean {
-    return this.address.typing || this.name.typing || this.password.typing || this.host.typing;
+    return this.address.typing || this.name.typing || this.password.typing || this.host.typing || this.playCustomTools.typing || this.hostCustomTools.typing;
   }
 
   /** The menu itself, or a page over it: Settings, Replays (ui/shell/pages.ts). */
@@ -444,8 +463,8 @@ export class ShellView {
     node.replaceChildren(...(game?.facts ?? []).map((f) => el("span", "k-label", f)));
   }
 
-  private syncList(list: KitList, items: readonly GameEntry[], which: "games" | "hosts"): void {
-    const key = items.map((g) => `${g.id}:${g.title}:${g.mark ?? ""}`).join("|");
+  private syncList(list: KitList, items: readonly GameEntry[], which: "games" | "hosts", startIndex = 0): void {
+    const key = `${startIndex}|` + items.map((g) => `${g.id}:${g.title}:${g.mark ?? ""}`).join("|");
     if (which === "games") {
       if (key === this.gamesKey) return;
       this.gamesKey = key;
@@ -453,7 +472,7 @@ export class ShellView {
       if (key === this.hostsKey) return;
       this.hostsKey = key;
     }
-    list.setItems(items.map((g, i) => ({ index: two(i + 1), label: g.title, ...(g.mark ? { mark: g.mark } : {}) })));
+    list.setItems(items.map((g, i) => ({ index: two(startIndex + i + 1), label: g.title, ...(g.mark ? { mark: g.mark } : {}) })));
   }
 
   /** The keys of the device in hand, for the level shown. */

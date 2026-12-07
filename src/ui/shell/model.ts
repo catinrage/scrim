@@ -166,6 +166,14 @@ export interface ShellState {
   readonly playTab?: GameCategory;
   /** Active Host tab (`Modes`, `Scenarios`, `Custom`); defaults to `"mode"`. */
   readonly hostTab?: GameCategory;
+  /** Search query filtering Play → Custom. */
+  readonly playQuery?: string;
+  /** Zero-based page index in Play → Custom (10 items per page). */
+  readonly playPage?: number;
+  /** Search query filtering Host → Custom. */
+  readonly hostQuery?: string;
+  /** Zero-based page index in Host → Custom (10 items per page). */
+  readonly hostPage?: number;
 }
 
 export const initialState = (): ShellState => ({ level: "main", focus: { main: 0, games: 0, setup: 0, join: 0, hosts: 0, host: 0 }, setup: null, playTab: "mode", hostTab: "mode" });
@@ -188,15 +196,62 @@ export const hostsOf = (data: ShellData): readonly GameEntry[] => data.hosts ?? 
 export const playTabOf = (state: ShellState): GameCategory => state.playTab ?? "mode";
 /** The active Host tab. */
 export const hostTabOf = (state: ShellState): GameCategory => state.hostTab ?? "mode";
-/** The Play games visible in the active tab (falls back to all games if none carry categories). */
-export function visibleGames(state: ShellState, data: ShellData): readonly GameEntry[] {
-  const tab = playTabOf(state);
-  return data.games.filter((g) => (g.category ?? "mode") === tab);
+/** Custom games shown per page in Play → Custom and Host → Custom. */
+export const CUSTOM_PAGE_SIZE = 10;
+
+export interface CustomPageInfo {
+  readonly items: readonly GameEntry[];
+  readonly page: number;
+  readonly pageCount: number;
+  readonly total: number;
+  readonly startIndex: number;
+  readonly query: string;
 }
-/** The Host games visible in the active tab. */
+
+/** Current search query for Play → Custom (`games`) or Host → Custom (`hosts`). */
+export const customQueryOf = (state: ShellState, which: "games" | "hosts"): string =>
+  (which === "games" ? state.playQuery : state.hostQuery) ?? "";
+
+function matchesCustomQuery(g: GameEntry, needle: string): boolean {
+  if (g.title.toLowerCase().includes(needle)) return true;
+  if (g.id.toLowerCase().includes(needle)) return true;
+  if (g.blurb.toLowerCase().includes(needle)) return true;
+  if (g.mark && g.mark.toLowerCase().includes(needle)) return true;
+  return g.facts.some((f) => f.toLowerCase().includes(needle));
+}
+
+/** Filtered & paginated slice for the active tab of Play (`games`) or Host (`hosts`). */
+export function customPageInfo(state: ShellState, data: ShellData, which: "games" | "hosts"): CustomPageInfo {
+  const tab = which === "games" ? playTabOf(state) : hostTabOf(state);
+  const pool = which === "games" ? data.games : hostsOf(data);
+  const inTab = pool.filter((g) => (g.category ?? "mode") === tab);
+  if (tab !== "custom") {
+    return { items: inTab, page: 0, pageCount: 1, total: inTab.length, startIndex: 0, query: "" };
+  }
+  const query = customQueryOf(state, which);
+  const needle = query.trim().toLowerCase();
+  const filtered = needle === "" ? inTab : inTab.filter((g) => matchesCustomQuery(g, needle));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / CUSTOM_PAGE_SIZE));
+  const rawPage = which === "games" ? (state.playPage ?? 0) : (state.hostPage ?? 0);
+  const page = Math.max(0, Math.min(pageCount - 1, rawPage));
+  const startIndex = page * CUSTOM_PAGE_SIZE;
+  return {
+    items: filtered.slice(startIndex, startIndex + CUSTOM_PAGE_SIZE),
+    page,
+    pageCount,
+    total: filtered.length,
+    startIndex,
+    query,
+  };
+}
+
+/** The Play games visible on the active tab (and current page when on Custom). */
+export function visibleGames(state: ShellState, data: ShellData): readonly GameEntry[] {
+  return customPageInfo(state, data, "games").items;
+}
+/** The Host games visible on the active tab (and current page when on Custom). */
 export function visibleHosts(state: ShellState, data: ShellData): readonly GameEntry[] {
-  const tab = hostTabOf(state);
-  return hostsOf(data).filter((g) => (g.category ?? "mode") === tab);
+  return customPageInfo(state, data, "hosts").items;
 }
 /** The game being set up to host (the draft's mode), or undefined. */
 export const hostGameOf = (state: ShellState, data: ShellData): GameEntry | undefined => (state.host ? hostsOf(data).find((g) => g.id === state.host!.setup.mode) : undefined);
@@ -217,6 +272,10 @@ export type ShellAction =
   | { readonly type: "step"; readonly row: number; readonly dir: 1 | -1 }
   /** Switch tab in Play (`games`) or Host (`hosts`). */
   | { readonly type: "tab"; readonly tab: GameCategory }
+  /** Filter custom games in Play → Custom or Host → Custom. */
+  | { readonly type: "search"; readonly text: string }
+  /** Step page (−1 / +1) in Play → Custom or Host → Custom. */
+  | { readonly type: "page"; readonly dir: 1 | -1 }
   /** Open the profile's `addons/` folder in the OS file manager. */
   | { readonly type: "openAddons" }
   /** Open the in-game visual Map Editor (M12). */
@@ -293,9 +352,19 @@ export function sectionOf(state: ShellState, data: ShellData): { readonly mark: 
 /** The one line under the list for what is in focus: an entry's or a game's blurb (none in a setup). */
 export function blurbOf(state: ShellState, data: ShellData): string {
   if (state.level === "main") return data.main[focusOf(state)]?.blurb ?? "";
-  if (state.level === "games") return visibleGames(state, data)[focusOf(state)]?.blurb ?? "Drop .ts or .js scripts into your addons folder to play community games.";
+  if (state.level === "games") {
+    const info = customPageInfo(state, data, "games");
+    const hit = info.items[focusOf(state)];
+    if (hit) return hit.blurb;
+    return info.query.trim() !== "" ? `No custom games match "${info.query.trim()}".` : "Drop addon packages or scripts into your addons folder to play community games.";
+  }
   if (state.level === "join") return draftOf(state).error || JOIN_HINT;
-  if (state.level === "hosts") return visibleHosts(state, data)[focusOf(state)]?.blurb ?? "Drop .ts or .js scripts into your addons folder to host community games.";
+  if (state.level === "hosts") {
+    const info = customPageInfo(state, data, "hosts");
+    const hit = info.items[focusOf(state)];
+    if (hit) return hit.blurb;
+    return info.query.trim() !== "" ? `No custom games match "${info.query.trim()}".` : "Drop addon packages or scripts into your addons folder to host community games.";
+  }
   return "";
 }
 
@@ -470,9 +539,42 @@ function point(state: ShellState, row: number, data: ShellData): Step {
   return { state: withFocus(state, row), effects: [sound("move")] };
 }
 
+/** Update the Custom tab search filter (`games` or `hosts`), resetting to page 0 and row 0. */
+function setCustomSearch(state: ShellState, text: string): Step {
+  if (state.level === "games") {
+    if (playTabOf(state) !== "custom") return same(state);
+    if ((state.playQuery ?? "") === text && (state.playPage ?? 0) === 0) return same(state);
+    return { state: { ...state, playQuery: text, playPage: 0, focus: { ...state.focus, games: 0 } }, effects: [] };
+  }
+  if (state.level === "hosts") {
+    if (hostTabOf(state) !== "custom") return same(state);
+    if ((state.hostQuery ?? "") === text && (state.hostPage ?? 0) === 0) return same(state);
+    return { state: { ...state, hostQuery: text, hostPage: 0, focus: { ...state.focus, hosts: 0 } }, effects: [] };
+  }
+  return same(state);
+}
+
+/** Step the Custom tab page by `dir` (−1 / +1), clamping within `[0, pageCount - 1]`. */
+function stepCustomPage(state: ShellState, dir: 1 | -1, data: ShellData): Step {
+  if (state.level !== "games" && state.level !== "hosts") return same(state);
+  const which = state.level;
+  const tab = which === "games" ? playTabOf(state) : hostTabOf(state);
+  if (tab !== "custom") return same(state);
+  const info = customPageInfo(state, data, which);
+  const nextPage = Math.max(0, Math.min(info.pageCount - 1, info.page + dir));
+  if (nextPage === info.page) return same(state, sound("deny"));
+  const next: ShellState =
+    which === "games"
+      ? { ...state, playPage: nextPage, focus: { ...state.focus, games: 0 } }
+      : { ...state, hostPage: nextPage, focus: { ...state.focus, hosts: 0 } };
+  return { state: next, effects: [sound("move")] };
+}
+
 /** The next state and what to carry out, for an action. */
 export function reduce(state: ShellState, action: ShellAction, data: ShellData): Step {
   if (action.type === "tab") return selectTab(state, action.tab);
+  if (action.type === "search") return setCustomSearch(state, action.text);
+  if (action.type === "page") return stepCustomPage(state, action.dir, data);
   if (action.type === "openAddons") return same(state, sound("confirm"), { type: "openAddons" });
   if (action.type === "openEditor") return same(state, sound("confirm"), { type: "openEditor" });
   if (action.type === "newCustomGame") return same(state, sound("confirm"), { type: "newCustomGame" });

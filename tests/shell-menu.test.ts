@@ -19,7 +19,7 @@ import { FEED_REST, FeedSwitch } from "../src/ui/shell/feed";
 import { customGames, gameSources, goalFacts, mainPlay, menuGames, modeOf, tutorialGame, type GameSources } from "../src/ui/shell/games";
 import { menuRequested } from "../src/ui/shell/gate";
 import { hostSetup, defaultHost } from "../src/ui/shell/host";
-import { blurbOf, focusOf, gameOf, hostTabOf, initialState, mainEntries, playTabOf, reduce, rowCount, rowsOf, sectionOf, shellData, visibleGames, visibleHosts, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
+import { blurbOf, CUSTOM_PAGE_SIZE, customPageInfo, focusOf, gameOf, hostTabOf, initialState, mainEntries, playTabOf, reduce, rowCount, rowsOf, sectionOf, shellData, visibleGames, visibleHosts, type ShellAction, type ShellData, type ShellEffect, type ShellState } from "../src/ui/shell/model";
 import { prepareShell, userSettings } from "../src/ui/shell/open";
 import { SettingsHost } from "../src/client/config/host";
 import { SettingsStore, V1_KEY } from "../src/client/config/store";
@@ -569,6 +569,61 @@ describe("Main vs Dev (core/dev-gate.ts) and the 3-tab Play / Host structure", (
     expect(hostTabOf(hostCustom.state)).toBe("custom");
     expect(hostCustom.effects).toContainEqual({ type: "refreshAddons" });
     expect(visibleHosts(hostCustom.state, data).map((g) => g.id)).toContain("custom:gun-game.ts");
+  });
+
+  test("Custom tab paginates 10 games per page and filters live by search query in both Play and Host", () => {
+    const addons = Array.from({ length: 14 }, (_, i) => ({
+      file: `pack-${i + 1}`,
+      title: i === 11 ? "PRISM Visual Showcase" : `Custom Pack ${i + 1}`,
+      blurb: i === 11 ? "Neon shaders and Surface HUD." : `Addon pack number ${i + 1}.`,
+      mode: "tdm",
+      map: "dust-yard",
+      isPackage: true,
+    }));
+    const data = shellData(true, undefined, undefined, true, false, addons.map((a) => a.file), addons, true);
+    const games = reduce(initialState(), { type: "nav", action: "accept" }, data).state;
+    const custom = reduce(games, { type: "tab", tab: "custom" }, data).state;
+
+    // 14 packages + 6 shipped starter examples = 20 total -> 2 pages of 10.
+    expect(CUSTOM_PAGE_SIZE).toBe(10);
+    const p0 = customPageInfo(custom, data, "games");
+    expect(p0.total).toBe(20);
+    expect(p0.pageCount).toBe(2);
+    expect(p0.page).toBe(0);
+    expect(p0.items.length).toBe(10);
+    expect(p0.startIndex).toBe(0);
+
+    // Stepping backward on page 0 is denied; stepping forward goes to page 1 (items 11..20).
+    expect(reduce(custom, { type: "page", dir: -1 }, data).effects).toContainEqual({ type: "sound", sound: "deny" });
+    const next = reduce(custom, { type: "page", dir: 1 }, data);
+    expect(next.effects).toContainEqual({ type: "sound", sound: "move" });
+    const p1 = customPageInfo(next.state, data, "games");
+    expect(p1.page).toBe(1);
+    expect(p1.startIndex).toBe(10);
+    expect(p1.items.length).toBe(10);
+    expect(p1.items.map((g) => g.title)).toContain("PRISM Visual Showcase");
+
+    // Searching resets back to page 0 and matches title/blurb/mark case-insensitively.
+    const searched = reduce(next.state, { type: "search", text: "prism" }, data).state;
+    const ps = customPageInfo(searched, data, "games");
+    expect(ps.page).toBe(0);
+    expect(ps.pageCount).toBe(1);
+    expect(ps.items.map((g) => g.title)).toEqual(["PRISM Visual Showcase"]);
+
+    // No-match search shows a clear empty-state blurb.
+    const none = reduce(searched, { type: "search", text: "nonexistent-xyz" }, data).state;
+    expect(visibleGames(none, data)).toEqual([]);
+    expect(blurbOf(none, data)).toContain('No custom games match "nonexistent-xyz"');
+
+    // Host → Custom shares the same search & pagination behavior.
+    const hostIdx = data.main.findIndex((e) => e.id === "host");
+    let st = initialState();
+    for (let i = 0; i < hostIdx; i++) st = reduce(st, { type: "nav", action: "down" }, data).state;
+    const hosts = reduce(st, { type: "nav", action: "accept" }, data).state;
+    const hCustom = reduce(hosts, { type: "tab", tab: "custom" }, data).state;
+    expect(customPageInfo(hCustom, data, "hosts").items.length).toBe(10);
+    const hSearch = reduce(hCustom, { type: "search", text: "knife arena" }, data).state;
+    expect(visibleHosts(hSearch, data).map((g) => g.title)).toEqual(["Knife Arena"]);
   });
 
   test("parseAddonMeta reads optional header tags and customGames wires starter & user scripts into Play and Host plans", () => {
