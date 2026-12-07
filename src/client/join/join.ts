@@ -51,6 +51,7 @@ import { PROTOCOL, type HelloMessage, type RefusedMessage, type ServerInfo } fro
 import { cleanServerPack } from "../../net/wire/messages";
 import { CLOSE, dropped } from "../../net/ws-link";
 import { installCustomItems } from "../../packages/items";
+import { installCustomVfx } from "../../packages/vfx";
 import type { UnpackedPackage } from "../../packages/pack";
 import { contentHash } from "../../sim/content";
 import { hashValue } from "../../sim/hash";
@@ -311,9 +312,12 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   let download: AbortController | null = null;
   /** One word to whoever asked, once; `after`: what to do once it is said. */
   let cleanupItems: (() => void) | null = null;
+  let cleanupVfx: (() => void) | null = null;
   const releaseItems = (): void => {
     cleanupItems?.();
     cleanupItems = null;
+    cleanupVfx?.();
+    cleanupVfx = null;
   };
   const fail = (why: JoinFailure): void => {
     if (over) return;
@@ -404,8 +408,18 @@ export function joinServer(request: JoinRequest, hear: JoinHearers, env: JoinEnv
   const loaded = (end: JoinLink, message: HelloMessage, lane: Lane, map: MapDef, pack?: UnpackedPackage): void => {
     if (over || current !== end) return;
     if (pack?.data?.items && pack.data.items.length > 0) {
-      releaseItems();
+      cleanupItems?.();
       cleanupItems = installCustomItems(pack.data.items);
+    } else {
+      cleanupItems?.();
+      cleanupItems = null;
+    }
+    if (pack?.data?.vfx && pack.data.vfx.length > 0) {
+      cleanupVfx?.();
+      cleanupVfx = installCustomVfx(pack.data.vfx);
+    } else {
+      cleanupVfx?.();
+      cleanupVfx = null;
     }
     parsed = parseMap(map);
     tap.handler?.(message, lane);

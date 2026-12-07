@@ -44,6 +44,7 @@ export interface PackageDataRefs {
   readonly attributes?: string;
   readonly teams?: string;
   readonly items?: string;
+  readonly vfx?: string;
 }
 
 /** Optional client-safe package asset references (`assets/*`). */
@@ -205,6 +206,7 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
   let attributes: string | undefined;
   let teams: string | undefined;
   let items: string | undefined;
+  let vfx: string | undefined;
   for (const [key, val] of Object.entries(raw)) {
     if (key === "attributes") {
       const p = normalizeDataPath(val);
@@ -218,11 +220,20 @@ function parseDataRefs(raw: unknown): PackageDataRefs | null {
       const p = normalizeDataPath(val);
       if (!p || isServerScriptPath(p)) return null;
       items = p;
+    } else if (key === "vfx") {
+      const p = normalizeDataPath(val);
+      if (!p || isServerScriptPath(p)) return null;
+      vfx = p;
     } else {
       return null;
     }
   }
-  return { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) };
+  return {
+    ...(attributes ? { attributes } : {}),
+    ...(teams ? { teams } : {}),
+    ...(items ? { items } : {}),
+    ...(vfx ? { vfx } : {}),
+  };
 }
 
 function parseAssetRefs(raw: unknown): PackageAssetRefs | null {
@@ -388,8 +399,8 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
   let data: PackageDataRefs | undefined;
   if (r.data !== undefined) {
     const parsedData = parseDataRefs(r.data);
-    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams/items` };
-    if (parsedData.attributes || parsedData.teams || parsedData.items) data = parsedData;
+    if (!parsedData) return { ok: false, error: `${PACKAGE_MANIFEST} "data" must only contain safe relative .json paths for attributes/teams/items/vfx` };
+    if (parsedData.attributes || parsedData.teams || parsedData.items || parsedData.vfx) data = parsedData;
   }
 
   let assets: PackageAssetRefs | undefined;

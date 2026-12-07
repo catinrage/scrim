@@ -26,6 +26,7 @@ import { parseJsonMap } from "../maps/json-map";
 import type { MapDef } from "../sim/map-types";
 import { parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "./data";
 import { parseItemsData, type CustomItemSpec } from "./items";
+import { parseVfxData, type VfxRecipe } from "./vfx";
 import {
   isPackageMapPath,
   normalizeClientPackPath,
@@ -349,9 +350,21 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
     items = parseItemsData(dec.decode(itemBytes));
   }
 
+  let vfx: readonly VfxRecipe[] | undefined;
+  if (manifest.data?.vfx) {
+    const vfxBytes = files.get(manifest.data.vfx);
+    if (!vfxBytes) badPack(`declared vfx data "${manifest.data.vfx}" is missing from pack`);
+    vfx = parseVfxData(dec.decode(vfxBytes));
+  }
+
   const data: PackageDataBundle | undefined =
-    attributes || teams || items
-      ? { ...(attributes ? { attributes } : {}), ...(teams ? { teams } : {}), ...(items ? { items } : {}) }
+    attributes || teams || items || vfx
+      ? {
+          ...(attributes ? { attributes } : {}),
+          ...(teams ? { teams } : {}),
+          ...(items ? { items } : {}),
+          ...(vfx ? { vfx } : {}),
+        }
       : undefined;
 
   const assets = new Map<string, Uint8Array>();

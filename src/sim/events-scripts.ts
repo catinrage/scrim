@@ -15,5 +15,7 @@ export interface ScriptEvents {
   /** Bounded cosmetic presentation, with explicit script-selected recipients. */
   scriptMedia: { script:string;kind:string;id:string;x:number;y:number;z:number;volume:number;scale:number;to:number;team:number;
     // appended (hero games): an effect's colour (0xrrggbb, sRGB; absent: its recipe's own) and the far end of a line (a trail, a beam)
-    color?:number;tx?:number;ty?:number };
+    color?:number;tx?:number;ty?:number;
+    // appended (Track 3: data-driven custom VFX): far end height (m) and orientation angle (rad)
+    tz?:number;angle?:number };
 }

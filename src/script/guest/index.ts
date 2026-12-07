@@ -64,6 +64,22 @@ export type { RayPoint, RayHit, TileInfo, TileEdit, ProjectileOptions, BuildingO
 
 export { input, type ActionSpec } from "./input";
 export { audio, effects, type SoundId, type EffectId, type MediaOptions } from "./media";
+export {
+  vfx,
+  type VfxParticleShape,
+  type VfxDecalStyle,
+  type VfxParticleLayerSpec,
+  type VfxShockLayerSpec,
+  type VfxLightLayerSpec,
+  type VfxBeamLayerSpec,
+  type VfxDecalLayerSpec,
+  type VfxLayerSpec,
+  type VfxRecipeSpec,
+  type VfxEmitOptions,
+  type DynamicLightSpec,
+  type PersistentBeamSpec,
+  type PersistentDecalSpec,
+} from "./vfx";
 export type { PanelSpec, MenuSpec, DialogSpec, WidgetBar, WidgetButton } from "./widgets";
 
 export { actors, type ActorSpec, type ItemSpec } from "./content";
