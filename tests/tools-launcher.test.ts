@@ -101,10 +101,22 @@ describe("2. Tools project I/O validation, traversal & symlink rejection (deskto
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    // Starter scrim.d.ts is generated for external editors; data/teams.json remains optional.
+    // Full generated scrim.d.ts + tsconfig.json are written for IDE autocomplete; data/teams.json remains optional.
     expect(existsSync(join(created.dir, "scrim.d.ts"))).toBe(true);
-    expect(readFileSync(join(created.dir, "scrim.d.ts"), "utf8")).toContain('declare module "scrim"');
+    const dts = readFileSync(join(created.dir, "scrim.d.ts"), "utf8");
+    expect(dts).toContain('declare module "scrim"');
+    expect(dts).toContain("export class Player");
+    expect(dts).toContain("export const bot:");
+    expect(dts).toContain("export interface ScrimEvents");
+    expect(existsSync(join(created.dir, "tsconfig.json"))).toBe(true);
+    const tsconfig = JSON.parse(readFileSync(join(created.dir, "tsconfig.json"), "utf8"));
+    expect(tsconfig.include).toEqual(["scrim.d.ts", "scripts/**/*.ts"]);
     expect(existsSync(join(created.dir, "data", "teams.json"))).toBe(false);
+
+    // Opening an existing package upgrades an outdated scrim.d.ts without overwriting a customized tsconfig.json.
+    nodeFs.writeFileSync(join(created.dir, "scrim.d.ts"), "// outdated stub\n", "utf8");
+    const customTsconfig = JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, strict: false } }, null, 2);
+    nodeFs.writeFileSync(join(created.dir, "tsconfig.json"), customTsconfig, "utf8");
 
     const folder = new AddonFolder(addonsDir, fs, join, (c) => c);
     expect(folder.projectDir("neon-brawl")).toBe(created.dir);
@@ -113,6 +125,8 @@ describe("2. Tools project I/O validation, traversal & symlink rejection (deskto
 
     const proj = folder.readProject("neon-brawl");
     expect(proj).not.toBeNull();
+    expect(readFileSync(join(created.dir, "scrim.d.ts"), "utf8")).toContain("export class Player");
+    expect(readFileSync(join(created.dir, "tsconfig.json"), "utf8")).toBe(customTsconfig);
     expect(proj!.id).toBe("neon-brawl");
     expect(proj!.dir).toBe(created.dir);
     expect(proj!.mapPath).toBe("maps/main.scrimmap.json");

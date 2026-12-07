@@ -141,11 +141,15 @@ export function isServerScriptPath(relPath: string): boolean {
   return parts[0]?.toLowerCase() === "scripts" || SCRIPT_EXT_RE.test(relPath);
 }
 
+/** Local IDE / TypeScript config files kept beside server scripts, never shipped in `.scrimpack`. */
+const DEV_CONFIG_FILES = new Set(["tsconfig.json", "jsconfig.json"]);
+
 /** Validate a client-safe relative path inside `.scrimpack` (strict allowlist, never `scripts/**`). */
 export function normalizeClientPackPath(raw: unknown): string | null {
   const normalized = normalizePackagePath(raw, CLIENT_SAFE_EXT_RE);
   if (!normalized) return null;
   if (isServerScriptPath(normalized)) return null;
+  if (DEV_CONFIG_FILES.has(normalized.toLowerCase())) return null;
   return normalized;
 }
 

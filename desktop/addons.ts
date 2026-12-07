@@ -9,6 +9,8 @@
  *   static data (`data/*.json`), client-safe assets (`assets/*`), and server-only scripts (`scripts/*.ts|js`).
  * - Scaffolding new folder packages via `createAddonPackage({ id, title, baseMode, baseMap })`.
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { ADDON_MANIFEST, ADDON_MANIFEST_BYTES_MOST, parseAddonManifest, parseAddonMeta, type AddonManifest, type AddonMeta } from "../src/client/addon-meta";
 import {
   ADDON_BYTES_MOST,
@@ -166,37 +168,75 @@ export function nodeStrip(): Strip | null {
   return strip ? (code) => strip(code, { mode: "strip" }) : null;
 }
 
-/** Compact ambient type reference written alongside new Custom Game packages for IDE autocomplete. */
-const STARTER_SCRIM_DTS = [
+/** Embedded at desktop bundle time by `desktop/stage.ts` from `types/scrim.d.ts`. */
+declare const __SCRIM_API_DTS__: string | undefined;
+
+/** Minimal fallback if `types/scrim.d.ts` cannot be read in an unusual test harness. */
+const FALLBACK_SCRIM_DTS = [
   `// Scrim Script API starter type definitions (never shipped to clients).`,
   `declare module "scrim" {`,
   `  export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };`,
   `  export type Off = () => void;`,
-  `  export type Visibility = "public" | "team" | "owner" | "presence" | "server";`,
-  `  export interface Stamp { readonly tick: number; readonly seq: number; }`,
-  `  export const TICK_RATE: number;`,
-  `  export function tick(): number;`,
-  `  export function seconds(): number;`,
-  `  export function scriptId(): string;`,
-  `  export function on(event: string, handler: (payload: Record<string, unknown>, stamp: Stamp) => void): Off;`,
-  `  export function after(seconds: number, fn: () => void): Off;`,
-  `  export function every(seconds: number, fn: () => void): Off;`,
-  `  export const store: {`,
-  `    get(key: string): Json | undefined;`,
-  `    set(key: string, value: Json, visibility?: Visibility): void;`,
-  `    delete(key: string): void;`,
-  `  };`,
-  `  export function say(message: string): void;`,
-  `  export const dice: {`,
-  `    random(): number;`,
-  `    range(min: number, max: number): number;`,
-  `    int(min: number, max: number): number;`,
-  `    chance(p: number): boolean;`,
-  `    pick<T>(list: readonly T[]): T | undefined;`,
-  `  };`,
+  `  export function on(event: string, handler: (payload: Record<string, unknown>) => void): Off;`,
   `}`,
   ``,
 ].join("\n");
+
+let cachedScrimDts: string | null = null;
+
+/** Full generated Scrim Script SDK declarations (`types/scrim.d.ts`) for IDE autocomplete. */
+export function scrimApiDts(): string {
+  if (cachedScrimDts !== null) return cachedScrimDts;
+  if (typeof __SCRIM_API_DTS__ === "string" && __SCRIM_API_DTS__.length > 0) {
+    cachedScrimDts = __SCRIM_API_DTS__;
+    return cachedScrimDts;
+  }
+  try {
+    const dtsPath = resolve(dirname(import.meta.filename), "..", "types", "scrim.d.ts");
+    cachedScrimDts = readFileSync(dtsPath, "utf8");
+    return cachedScrimDts;
+  } catch {
+    return FALLBACK_SCRIM_DTS;
+  }
+}
+
+/** Zero-config `tsconfig.json` so VS Code / Cursor / TS servers resolve `import { ... } from "scrim"` out of the box. */
+export const ADDON_TSCONFIG_JSON = `${JSON.stringify(
+  {
+    compilerOptions: {
+      target: "ES2022",
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      lib: ["ES2022"],
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+    },
+    include: ["scrim.d.ts", "scripts/**/*.ts"],
+  },
+  null,
+  2,
+)}\n`;
+
+/** Keep `scrim.d.ts` synced with the full SDK and ensure `tsconfig.json` exists in a custom game package. */
+export function ensureAddonTypeSupport(pkgDir: string, fs: AddonFs, join: (...parts: string[]) => string): void {
+  if (!fs.write) return;
+  try {
+    const dtsPath = join(pkgDir, "scrim.d.ts");
+    if (!fs.isSymlink?.(dtsPath) && !fs.isDir?.(dtsPath)) {
+      const want = scrimApiDts();
+      const existing = fs.exists(dtsPath) ? fs.read(dtsPath, TOOLS_FILE_BYTES_MOST) : null;
+      if (existing !== want) fs.write(dtsPath, want);
+    }
+    const tsconfigPath = join(pkgDir, "tsconfig.json");
+    if (!fs.exists(tsconfigPath) && !fs.isSymlink?.(tsconfigPath) && !fs.isDir?.(tsconfigPath)) {
+      fs.write(tsconfigPath, ADDON_TSCONFIG_JSON);
+    }
+  } catch {
+    // Non-fatal: type-helper refresh must never block opening a project.
+  }
+}
 
 /** Scaffold a new Dota-style Custom Game package in `addonsDir/<id>/` with map, data, and starter script. */
 export function createAddonPackage(
@@ -281,7 +321,7 @@ export function createAddonPackage(
     fs.write(join(pkgDir, "maps", "main.scrimmap.json"), `${JSON.stringify(customMap, null, 2)}\n`);
     fs.write(join(pkgDir, "data", "attributes.json"), `${JSON.stringify(attributes, null, 2)}\n`);
     fs.write(join(pkgDir, "scripts", "main.ts"), starterScript);
-    fs.write(join(pkgDir, "scrim.d.ts"), STARTER_SCRIM_DTS);
+    ensureAddonTypeSupport(pkgDir, fs, join);
     return { ok: true, id: clean.id, dir: pkgDir };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Could not scaffold package files." };
@@ -559,6 +599,7 @@ export class AddonFolder {
   readProject(name: string): ToolsPackageFiles | null {
     const pkgDir = this.projectDir(name);
     if (!pkgDir) return null;
+    ensureAddonTypeSupport(pkgDir, this.fs, this.join);
     const manifestPath = this.join(pkgDir, ADDON_MANIFEST);
     let manifestJson: string | null;
     try {
