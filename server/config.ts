@@ -281,6 +281,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
                [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
+               [--version] [--check-update] [--update]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
 
@@ -294,6 +295,9 @@ export interface ParsedArgs {
   readonly values: Readonly<Record<string, string | readonly string[]>>;
   readonly errors: readonly string[];
   readonly help: boolean;
+  readonly version: boolean;
+  readonly checkUpdate: boolean;
+  readonly update: boolean;
 }
 
 /** The command line as options (`--key=value`, `--key value`, a switch alone). */
@@ -301,10 +305,25 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   const values: Record<string, string | string[]> = {};
   const errors: string[] = [];
   let help = false;
+  let version = false;
+  let checkUpdate = false;
+  let update = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === "--help" || arg === "-h") {
       help = true;
+      continue;
+    }
+    if (arg === "--version" || arg === "-v") {
+      version = true;
+      continue;
+    }
+    if (arg === "--check-update") {
+      checkUpdate = true;
+      continue;
+    }
+    if (arg === "--update") {
+      update = true;
       continue;
     }
     const eq = arg.indexOf("=");
@@ -328,7 +347,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     if (key === "origin" || key === "script") ((values[key] ??= []) as string[]).push(value);
     else values[key] = value;
   }
-  return { values, errors, help };
+  return { values, errors, help, version, checkUpdate, update };
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);

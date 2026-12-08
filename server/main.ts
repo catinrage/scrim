@@ -68,6 +68,7 @@ import { lookup } from "../src/server/admin/defs";
 import { replayDisk } from "./replay-disk";
 import { startLanBeacon, type LanBeaconHandle } from "./lan-beacon";
 import { listenUdp, type UdpHost } from "./udp-host";
+import { checkServerUpdate, runServerUpdate, serverVersionBanner } from "./updater";
 import { isLoopbackRequest, listenWs, type WsHost } from "./ws-host";
 
 import { sqliteWorker } from "./sqlite-worker";
@@ -104,6 +105,34 @@ async function readConfig(argv: readonly string[]): Promise<{ readonly config: S
   if (args.help) {
     console.log(USAGE);
     process.exit(0);
+  }
+  if (args.version) {
+    console.log(serverVersionBanner());
+    process.exit(0);
+  }
+  if (args.checkUpdate) {
+    const res = await checkServerUpdate();
+    if (res.status === "available") {
+      console.log(`scrim-server update available: ${res.current} -> ${res.latest} (${res.url})`);
+      console.log("Run 'scrim-server --update' to download and install.");
+      process.exit(0);
+    }
+    if (res.status === "up-to-date") {
+      console.log(`scrim-server is up to date (${res.current}).`);
+      process.exit(0);
+    }
+    console.error(`scrim-server: update check failed: ${res.message}`);
+    process.exit(1);
+  }
+  if (args.update) {
+    const res = await runServerUpdate();
+    if (res.status === "updated") process.exit(0);
+    if (res.status === "up-to-date") {
+      console.log(`scrim-server is already up to date (${res.current}).`);
+      process.exit(0);
+    }
+    console.error(`scrim-server: update failed: ${res.message}`);
+    process.exit(1);
   }
   const named = typeof args.values.config === "string" ? args.values.config : null;
   // (A game hosted from the app is what the app asked for and nothing else: no file that happens to lie beside it.)

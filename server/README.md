@@ -3,6 +3,18 @@
 `bun run server` (or `scrim-server`, built by `bun run server:build`) hosts one match and lets players in by address.
 `--help` lists its options; `server.json` beside it (or `--config=FILE`) holds the same as a file.
 
+## Updating a standalone server
+
+Compiled `scrim-server` / `scrim-server.exe` binaries (Linux x64 and Windows x64) can check for and install GitHub Releases directly:
+
+```bash
+./scrim-server --version        # print the installed version and build commit
+./scrim-server --check-update   # query GitHub Releases without modifying files
+./scrim-server --update         # download, verify SHA-256 against SHA256SUMS.txt, and swap the binary
+```
+
+Downloads enforce a strict GitHub HTTPS allowlist and fail closed on checksum mismatch or symlink escapes. On Linux the binary is replaced atomically with a `.old` rollback backup (restart your `systemd` service afterward); on Windows a detached PowerShell helper swaps `scrim-server.exe` once the process exits. When running from a source checkout (`bun run server`), update with `git pull && bun install && bun run server:build`.
+
 ## Its console (CS2 is the yardstick)
 
 One registry of commands and variables (`src/server/admin/defs.ts`), run by the server itself (`server/admin/`) from
