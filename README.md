@@ -91,9 +91,9 @@ command("!hello", (who) => {
 
 Security and competitive integrity are built into the engine architecture rather than bolted on afterward:
 
-- **Anti-Wallhack by Construction**: Every match runs on an authoritative `MatchServer` with strict per-client Fog-of-War interest filtering (`src/sim/field-groups.ts`, `src/sim/interest/`). Hidden enemies, server-only state, and bot minds are stripped before serialization and never leave the server; client code reads a strictly typed, read-only replica.
+- **Anti-Wallhack & Fair 16:9 Framing by Construction**: Every match runs on an authoritative `MatchServer` with strict per-client Fog-of-War interest filtering (`src/sim/field-groups.ts`, `src/sim/interest/`). Hidden enemies, server-only state, and bot minds are stripped before serialization and never leave the server; client code reads a strictly typed, read-only replica. Across all monitor aspect ratios (`4:3`, `16:10`, `16:9`, `21:9`, `32:9`), **Settings › Video › Display › Viewport** enforces the exact same 16:9 combat sightlines and match zoom caps — smoothly feathering darkened static terrain into extra edges (**Fog-masked fill**, default) or framing with matte bars (**Fit 16:9**) while sealing all dynamic entities, decals, lights, shockwaves, grass trails, and thermal heat inside 16:9.
 - **Data-Only Clients & Sandboxed Modding**: Joining a modded server never downloads or executes untrusted native or server scripts. Server scripts execute inside interrupt-counted, memory-capped QuickJS-NG WebAssembly sandboxes. Custom **Scrim Surface** UIs run inside a strict-CSP `<iframe>` (`sandbox="allow-scripts"`, `connect-src 'none'`) with zero network or host access, and custom GLSL post shaders pass a static safety validator (no `while` loops, bounded iterations and texture taps) plus a runtime GPU watchdog.
-- **Client Install Integrity & `sv.pure`**: Packaged Electron desktop builds enable native **FuseV1 hardening** (`EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar`, disabled `RunAsNode`, `NODE_OPTIONS`, and `--inspect`) and verify SHA-256 digests in `resources/integrity.json` on startup. Server operators can enforce unmodified clients at the door with `sv.pure` / `sv.pure_hash` (`--pure`, `--pure-hash`).
+- **Client Install Integrity, Verified Auto-Updates & `sv.pure`**: Packaged Electron desktop builds enable native **FuseV1 hardening** (`EnableEmbeddedAsarIntegrityValidation`, `OnlyLoadAppFromAsar`, disabled `RunAsNode`, `NODE_OPTIONS`, and `--inspect`), verify SHA-256 digests in `resources/integrity.json` on startup, and support one-click **GitHub Releases auto-updates** (strict HTTPS host allowlist, `SHA256SUMS.txt` verification, staged integrity check, and rollback-safe swap; standalone servers support the same via `scrim-server --check-update` / `--update`). Server operators can enforce unmodified clients at the door with `sv.pure` / `sv.pure_hash` (`--pure`, `--pure-hash`).
 - **Hardened Networking & Zero Telemetry**: The UDP datagram lane uses 48-bit session tokens and peer path-validation challenges; binary wire unpackers and lag-compensation `rewindCap` are strictly bounded; `RconGuard` rate-limits authentication attempts; and Scrim collects **zero telemetry** — optional diagnostics are exported strictly locally via **Settings › Game › Export bug report** with automatic credential/token redaction.
 
 ---
@@ -129,7 +129,7 @@ bun run server --addon=examples/packages/prism-showcase --port=4477
 bun run server:build         # Compile standalone binary: release/server/scrim-server(.exe)
 ```
 
-Forward **TCP** (WebSocket) and **UDP** (desktop datagrams) on the same port for internet play. See [server/README.md](server/README.md) for `server.cfg`, `rcon`, `sv.pure`, and console commands.
+Forward **TCP** (WebSocket) and **UDP** (desktop datagrams) on the same port for internet play. Standalone binaries support `scrim-server --version`, `--check-update`, and SHA-256-verified `--update`. See [server/README.md](server/README.md) for `server.cfg`, `rcon`, `sv.pure`, and console commands.
 
 ---
 
@@ -153,7 +153,7 @@ scrim/
 │   ├── editor/ & tools-app/  # Scrim Hammer live WebGL2 map editor & Scrim Tools studio UI
 │   └── ui/                   # Main menu shell, settings, console, HUD, radar, scoreboard, Surface iframe host
 ├── server/                   # Headless dedicated server CLI, config loader, RCON & UDP host
-├── desktop/                  # Electron main process, FuseV1, integrity check, UPnP, bug-report export, packager
+├── desktop/                  # Electron main process, FuseV1, integrity check, auto-updater, UPnP, bug-report export, packager
 ├── examples/                 # Reference addon packages (prism-showcase, arena-duel), custom games & scripts
 ├── types/                    # Public TypeScript SDK declarations (scrim.d.ts, scrim-ui.d.ts)
 ├── tools/                    # Production bundler, release CLI, replay CLI, Playwright GPU shot harness

@@ -104,16 +104,16 @@ Run at least one live two-machine session (LAN + internet/UPnP when available):
 - [ ] Commit the version bump and refreshed Main Menu screenshot, create an annotated tag on the verified commit, and push:
   ```bash
   git add package.json CHANGELOG.md docs/media/main-menu.png
-  git commit -m "chore(release): v<X.Y.Z>"
-  git tag -a v<X.Y.Z> -m "Scrim v<X.Y.Z>"
+  git commit -m "chore(release): v<A.B.C.D>"
+  git tag -a v<A.B.C.D> -m "Scrim v<A.B.C.D>"
   git push origin main --follow-tags
   ```
 - [ ] Watch `.github/workflows/release.yml` until all jobs pass: `verify`, `build-linux`, `build-windows`, and `publish`.
-- [ ] Verify the **GitHub Release** (`https://github.com/catinrage/scrim/releases/tag/v<X.Y.Z>`) contains:
-  - `Scrim-<X.Y.Z>-win32-x64.zip`
-  - `Scrim-<X.Y.Z>-linux-x64.tar.gz`
-  - `scrim-server-<X.Y.Z>-win32-x64.zip`
-  - `scrim-server-<X.Y.Z>-linux-x64.tar.gz`
+- [ ] Verify the **GitHub Release** (`https://github.com/catinrage/scrim/releases/tag/v<A.B.C.D>`) contains:
+  - `Scrim-<A.B.C.D>-win32-x64.zip`
+  - `Scrim-<A.B.C.D>-linux-x64.tar.gz`
+  - `scrim-server-<A.B.C.D>-win32-x64.zip`
+  - `scrim-server-<A.B.C.D>-linux-x64.tar.gz`
   - `SHA256SUMS.txt`
   - Complete release notes (and `Pre-release` badge set automatically if `-rc` / `-beta` / `-alpha`).
 - [ ] For stable releases (non-prerelease), verify **itch.io** (`https://catinrage.itch.io/scrim`) butler push updated all four channels: `windows`, `linux`, `server-windows`, and `server-linux`.
@@ -128,4 +128,4 @@ Run at least one live two-machine session (LAN + internet/UPnP when available):
   sha256sum -c SHA256SUMS.txt --ignore-missing
   ```
 - [ ] Boot the downloaded build, verify `integrity verified` in `main.log`, and launch a quick solo match + Tutorial.
-- [ ] Launch the previous release build (if available) and confirm the Main Menu footer shows the non-blocking `v<X.Y.Z> available` update badge linking to the new release.
+- [ ] Launch the previous release build (if available), confirm the Main Menu footer shows `UPDATE TO v<A.B.C.D>` (or trigger **Settings › Game › Diagnostics › Check for updates**), and verify click-to-update downloads, verifies SHA-256/integrity, swaps cleanly, and relaunches onto `v<A.B.C.D>` (and confirm `scrim-server --check-update` / `--update` on standalone servers).

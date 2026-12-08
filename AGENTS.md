@@ -34,10 +34,10 @@ bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless
                        # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477
 bun run server:build   # the server as a program of its own: release/server/scrim-server.exe (Windows), scrim-server (Linux)
 bun run desktop:net    # two apps join one server and report what each sees of the other
-bun run server:build    # the server as a program of its own: release/server/scrim-server(.exe); the app ships the Windows one
-bun run desktop:host    # one app hosts through its menu, a second joins the address it shows
-bun run desktop:sound    # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
-bun run desktop:host   # one app hosts through its menu, the other joins the address it shows
+bun run desktop:host   # one app hosts through its menu, a second joins the address it shows
+bun run desktop:sound  # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
+bun run media:menu     # refresh docs/media/main-menu.png for the current version (required on every release)
+bun tools/release.ts bump <hotfix|patch|minor|major|pre>  # machine-enforced 4-segment release bump (docs/VERSIONING.md)
 ```
 
 ## The rules, in short (full text: docs/plan/README.md §5)

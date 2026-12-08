@@ -68,10 +68,13 @@ flags and `server.json` set the same as the server starts (`--name`, `--password
 | `sv.restart_after` | | live: seconds a match that ends and stands (a heist) waits to start over |
 | `sv.replays_keep` | | live: how many replays its folder keeps, the newest (0: none written) |
 | `sv.replays_public` | | live: anyone may fetch any of them (off: a player, those it played in) |
+| `sv.map_vote` | `sv_map_vote` | live: open a 15-second end-of-match map & mode vote when a match ends |
+| `sv.pure` | `sv_pure` | live: require joining clients to run a verified Scrim desktop install (`--pure`) |
+| `sv.pure_hash` | `sv_pure_hash` | live: optional 64-hex SHA-256 bundle hash required when `sv.pure` is on (`--pure-hash`) |
 | `sv.admin_token`, `sv.port`, `sv.udp`, `sv.host`, `sv.origins`, `sv.compress`, `sv.exact`, `sv.log_every` | | set only at the start (refused while running, with the flag that sets it) |
 | `bot.quota` | `bot_quota` | soldiers kept, shared among the sides: bots come and go |
 | `bot.difficulty` | `bot_difficulty` | easy, normal, hard, expert (0–3) |
-| `mp.<rule>` (every match rule: `mp.friendly_fire`, `mp.round_time` …) | `mp_friendlyfire`, `mp_roundtime` (minutes), `mp_freezetime`, `mp_buytime`, `mp_startmoney`, `mp_maxmoney`, `mp_winlimit`, `mp_timelimit`, `mp_fraglimit`, `mp_respawn_immunitytime`, `mp_free_armor`, `sv_infinite_ammo`, `ff_damage_reduction_bullets` … | a rule of the sim's: at once; a match's limits: at once; Strike's round knobs: from the next round; the rest: from the next match |
+| `mp.<rule>` (every match rule: `mp.friendly_fire`, `mp.round_time`, `mp.seat_hold_s` …) | `mp_friendlyfire`, `mp_roundtime` (minutes), `mp_freezetime`, `mp_buytime`, `mp_startmoney`, `mp_maxmoney`, `mp_winlimit`, `mp_timelimit`, `mp_fraglimit`, `mp_respawn_immunitytime`, `mp_free_armor`, `sv_infinite_ammo`, `ff_damage_reduction_bullets` … | a rule of the sim's: at once; a match's limits: at once; Strike's round knobs: from the next round; the rest: from the next match |
 
 Everything that changes the match goes to the sim as a tick-stamped, logged action (a replay plays it again).
 
@@ -108,11 +111,11 @@ A server runs scripts (TypeScript or JavaScript, written against `types/scrim.d.
 from "scrim"`) on its matches, in an engine of their own each (QuickJS in WebAssembly): server-side only, inside the
 match's tick, deterministic — a match with scripts replays exactly, its replay carrying each script's code.
 
-- **Which**: `--script=FILE` (again for more), `"scripts": ["gun-game.ts"]` in `server.json`, and `script.load FILE`
+- **Which**: `--script=FILE` (again for more), `--addon=DIR` (folder package with `scrim.json`, bundled as a SHA-256-verified `.scrimpack` for joining clients), `"scripts": ["gun-game.ts"]` in `server.json`, and `script.load FILE`
   at its console while it runs (a line of `server.cfg` too). A bare name is looked for in `addons/` beside the server
-  first. `examples/scripts/` has two to start from: gun game, one in the chamber.
+  first. `examples/scripts/` and `examples/packages/` have starter scripts and packages to build from.
 - **Its console**: `scripts` lists them (running, or why stopped; their failures, commands and rules),
-  `script.unload <id>` takes one off. A script's own commands (`command("gg.reset", …)`) and rules
+  `script.reload <name>` reloads a script or package live from disk, and `script.unload <id>` takes one off. A script's own commands (`command("gg.reset", …)`) and rules
   (`defineRule("gg.levels", …)`) are the console's too: `gg.levels 5`, in `server.cfg` as well — set for the match
   that runs and kept for the next. Chat commands (`command("!level", …)`) are a player's: `!level` in chat.
 - **Its log**: what a script says (`log`, `console.log`), and every failure with its file and line.
