@@ -233,6 +233,7 @@ export function buildWinServerSwapScript(opts: {
     `$stagedExe = '${opts.stagedExe}'`,
     `$backupExe = '${backupExe}'`,
     `$stagingDir = '${opts.stagingDir}'`,
+    "try { $tmp = [System.IO.Path]::GetTempPath(); [System.Environment]::CurrentDirectory = $tmp; Set-Location -LiteralPath $tmp } catch {}",
     "for ($i = 0; $i -lt 40; $i++) {",
     "  if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { break }",
     "  Start-Sleep -Milliseconds 500",
@@ -495,7 +496,7 @@ export async function runServerUpdate(opts: ServerUpdaterOptions = {}): Promise<
     if (opts.spawnDetached) {
       opts.spawnDetached("powershell.exe", spawnArgs, scriptPath);
     } else {
-      const child = spawn("powershell.exe", spawnArgs, { detached: true, stdio: "ignore", windowsHide: true });
+      const child = spawn("powershell.exe", spawnArgs, { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true });
       child.unref();
     }
     keepStaging = true;

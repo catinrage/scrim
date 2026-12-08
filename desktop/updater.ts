@@ -11,7 +11,7 @@ import { execFile, spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { lstat, open, readdir, realpath } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import type { DesktopUpdateState } from "../src/client/desktop-api";
 import { isNewerVersion, parseReleasePayload, UPDATE_RELEASE_URL, type UpdateNotice } from "../src/client/update-check";
 import type { IntegrityReport } from "../src/core/integrity";
@@ -49,6 +49,7 @@ export interface SpawnDetachedOptions {
   readonly command: string;
   readonly args: readonly string[];
   readonly scriptPath: string;
+  readonly cwd?: string;
 }
 
 export interface DesktopUpdaterOptions {
@@ -221,6 +222,7 @@ async function defaultExtractArchive(archivePath: string, destDir: string, platf
 
 function defaultSpawnDetached(req: SpawnDetachedOptions): void {
   const child = spawn(req.command, [...req.args], {
+    ...(req.cwd ? { cwd: req.cwd } : {}),
     detached: true,
     stdio: "ignore",
     windowsHide: true,
@@ -304,6 +306,9 @@ export class DesktopUpdater {
     const { version, url, workDir, stagedRoot } = this.staged;
     const scriptName = platform === "win32" ? "apply-update.ps1" : "apply-update.sh";
     const scriptPath = join(this.updatesDir, scriptName);
+    const logPath = join(this.opts.userDataDir, "updater.log");
+    // Spawn outside `installDir` and `workDir` so Windows never holds a CWD lock on the folder being moved.
+    const spawnCwd = dirname(this.opts.installDir);
     try {
       mkdirSync(this.updatesDir, { recursive: true });
       const generated = generateSwapScript({
@@ -313,6 +318,7 @@ export class DesktopUpdater {
         stagedDir: stagedRoot,
         workDir,
         scriptPath,
+        logPath,
       });
       writeFileSync(scriptPath, generated.content, "utf8");
       if (platform === "linux") chmodSync(scriptPath, 0o700);
@@ -323,9 +329,9 @@ export class DesktopUpdater {
         platform === "win32"
           ? ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath]
           : [scriptPath];
-      spawner({ command, args, scriptPath });
+      spawner({ command, args, scriptPath, cwd: spawnCwd });
 
-      this.opts.log(`updater: installing v${version} via detached swap script`);
+      this.opts.log(`updater: installing v${version} via detached swap script (log: ${logPath})`);
       this.emit({ phase: "installing", version, url, canInstall: true });
       this.opts.onQuit();
       return true;

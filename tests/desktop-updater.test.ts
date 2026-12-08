@@ -209,17 +209,23 @@ describe("detached swap-and-relaunch script generation", () => {
       stagedDir: "C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updates\\v0.5.0\\staged\\Scrim-win32-x64",
       workDir: "C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updates\\v0.5.0",
       scriptPath: "C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updates\\apply-update.ps1",
+      logPath: "C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updater.log",
     });
     expect(win.filename).toBe("apply-update.ps1");
     for (const frag of [
       "$targetPid = 4242",
+      "$parentDir = 'C:\\Users\\Ada Smith'",
       "$backupDir = 'C:\\Users\\Ada Smith\\Scrim.old'",
+      "$logPath = 'C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updater.log'",
+      "[System.Environment]::CurrentDirectory = $parentDir",
+      "Set-Location -LiteralPath $parentDir",
       "Get-Process -Id $targetPid",
+      "Get-Process -Name $exeBase",
       "Move-Item -LiteralPath $installDir -Destination $backupDir",
       "Move-Item -LiteralPath $stagedDir -Destination $installDir",
       "Test-Path -LiteralPath $exePath -PathType Leaf",
       "Move-Item -LiteralPath $backupDir -Destination $installDir",
-      "Start-Process -FilePath $exePath",
+      "Start-Process -FilePath $exePath -WorkingDirectory $installDir -WindowStyle Normal",
     ]) expect(win.content).toContain(frag);
 
     const lin = generateSwapScript({
@@ -229,12 +235,16 @@ describe("detached swap-and-relaunch script generation", () => {
       stagedDir: "/home/ada/.config/Scrim/updates/v0.5.0/staged/Scrim-linux-x64",
       workDir: "/home/ada/.config/Scrim/updates/v0.5.0",
       scriptPath: "/home/ada/.config/Scrim/updates/apply-update.sh",
+      logPath: "/home/ada/.config/Scrim/updater.log",
     });
     expect(lin.filename).toBe("apply-update.sh");
     expect(lin.content.startsWith("#!/bin/sh\n")).toBe(true);
     for (const frag of [
       "TARGET_PID=9876",
+      "PARENT_DIR='/home/ada'",
       "BACKUP_DIR='/home/ada/Scrim.old'",
+      "LOG_PATH='/home/ada/.config/Scrim/updater.log'",
+      'cd "$PARENT_DIR"',
       'kill -0 "$TARGET_PID"',
       'mv "$INSTALL_DIR" "$BACKUP_DIR"',
       'mv "$STAGED_DIR" "$INSTALL_DIR"',
@@ -263,6 +273,7 @@ describe("detached swap-and-relaunch script generation", () => {
       expect(() => generateSwapScript({ platform: "linux", pid: 100, installDir: p, stagedDir: "/tmp/staged", workDir: "/tmp/work", scriptPath: "/tmp/apply.sh" })).toThrow();
     }
     expect(() => generateSwapScript({ platform: "linux", pid: 0, installDir: "/home/ada/Scrim", stagedDir: "/tmp/staged", workDir: "/tmp/work", scriptPath: "/tmp/apply.sh" })).toThrow();
+    expect(() => generateSwapScript({ platform: "linux", pid: 100, installDir: "/home/ada/Scrim", stagedDir: "/tmp/staged", workDir: "/tmp/work", scriptPath: "/tmp/apply.sh", logPath: "/tmp/bad'log" })).toThrow();
   });
 });
 
@@ -385,7 +396,10 @@ describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
     expect(quits).toBe(1);
     expect(spawned).toHaveLength(1);
     expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "powershell.exe" : "/bin/sh");
-    expect(readFileSync(spawned[0]!.scriptPath, "utf8")).toContain(hostPlatform === "win32" ? "$targetPid = 7777" : "TARGET_PID=7777");
+    expect(spawned[0]!.cwd).toBe(root);
+    const scriptContent = readFileSync(spawned[0]!.scriptPath, "utf8");
+    expect(scriptContent).toContain(hostPlatform === "win32" ? "$targetPid = 7777" : "TARGET_PID=7777");
+    expect(scriptContent).toContain(join(root, "profile", "updater.log"));
     expect(updater.state().phase).toBe("installing");
   });
 
