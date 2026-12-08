@@ -7,6 +7,13 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.4.3.2] - 2026-12-08
+
+### Fixed
+
+- **LAN Discovery Multi-NIC Deduplication**: Fixed hosted games appearing multiple times under **Join a server › Local Network (LAN)** on machines with virtual network adapters (WSL, Docker, Hyper-V, VMware). Servers now skip virtual adapters when real LAN interfaces exist and stamp a stable per-process `sid` into UDP beacons; the desktop listener deduplicates by `sid`, deterministically prefers real LAN host IPs over virtual `.1` gateways with zero flicker, and fails over cleanly if an interface drops.
+- **Host Setup UI Alignment & Overflow**: Split the UPnP toggle into a two-line **Port forward / auto UPnP** row with label overflow guards so it never collides with `ON`, aligned the **Port** input (`4477`) pixel-for-pixel with all option rows above it, restored `29 RULES` small-caps styling, and gave two-line labels clean vertical breathing room.
+
 ## [0.4.3.1] - 2026-12-08
 
 ### Fixed
@@ -195,7 +202,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.1...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.2...HEAD
+[0.4.3.2]: https://github.com/catinrage/scrim/compare/v0.4.3.1...v0.4.3.2
 [0.4.3.1]: https://github.com/catinrage/scrim/compare/v0.4.3.0...v0.4.3.1
 [0.4.3.0]: https://github.com/catinrage/scrim/compare/v0.4.2.0...v0.4.3.0
 [0.4.2.0]: https://github.com/catinrage/scrim/compare/v0.4.1.2...v0.4.2.0
