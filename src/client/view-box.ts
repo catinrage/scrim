@@ -14,9 +14,9 @@
  */
 import type { SimRules } from "../sim/state";
 import { DEFAULT_MODE } from "../sim/teams/modes";
+import { BOX_ASPECT, playBoxScissor } from "../render/view-box";
 
-/** The view box's shape (width / height): the match's screen's (DEFAULT_RULES' botViewHalfWidth / botViewHalfHeight). */
-export const BOX_ASPECT = 16 / 9;
+export { BOX_ASPECT, playBoxScissor };
 
 /** Tolerance below which a viewport's aspect ratio is treated as exact 16:9 (no play-box clipping needed). */
 const ASPECT_EPS = 1e-4;
@@ -60,17 +60,6 @@ export function playBoxUv(aspect: number): { readonly halfU: number; readonly ha
 export function inPlayBoxUv(u: number, v: number, aspect: number, padU = 0, padV = 0): boolean {
   const box = playBoxUv(aspect);
   return Math.abs(u - 0.5) <= box.halfU + padU && Math.abs(v - 0.5) <= box.halfV + padV;
-}
-
-/** Pixel scissor rectangle `[x, y, w, h]` for the centered 16:9 playable box inside a `width × height` target, or null when full-frame. */
-export function playBoxScissor(width: number, height: number, halfU: number, halfV: number): readonly [number, number, number, number] | null {
-  if (halfU >= 0.4999 && halfV >= 0.4999) return null;
-  const w = Math.max(1, Math.min(width, Math.round(width * halfU * 2)));
-  const h = Math.max(1, Math.min(height, Math.round(height * halfV * 2)));
-  if (w >= width && h >= height) return null;
-  const x = Math.max(0, Math.floor((width - w) / 2));
-  const y = Math.max(0, Math.floor((height - h) / 2));
-  return [x, y, w, h];
 }
 
 /** The tallest box the zoom may ask for under these rules (m): the match's screen at rest. */

@@ -29,7 +29,7 @@
  * halo reaches (a share of its radius) · uDarkD how much its halo dims, how fast its tendrils crawl, its veins' own
  * glow (in the sun's units), 0.
  */
-import { VEIL } from "../../client/smoke-veil";
+import { VEIL } from "../render-constants";
 import { HEADER, NOISE, WORLD } from "./common";
 import { SMOKE_FLOOD } from "./smoke-flood";
 

@@ -11,7 +11,7 @@ import { describe, expect, test } from "bun:test";
 import { ACTOR_LOOKS } from "../src/client/looks/actor-looks";
 import { SUITS } from "../src/client/looks/armour/suits";
 import { actorRow, bodyRow, paletteBase, paletteRow, paletteRows, pickedSkin, teamCss, teamLook, TEAM_LOOKS } from "../src/client/looks/team-looks";
-import { SKIN_GLSL } from "../src/render/glsl/entity-soldier-skins";
+import { skinGlsl } from "../src/render/glsl/entity-soldier-skins";
 import { TEAMS } from "../src/sim/content";
 import { TEAM_DEFS, TEST_TEAM_DEFS } from "../src/sim/content/teams";
 import { Sim } from "../src/sim/sim";
@@ -58,13 +58,14 @@ describe("the team looks (client/looks/team-looks.ts)", () => {
   });
 
   test("the soldier shader's palette has the militia's rows in its own colour (not the raiders' or the task force's)", () => {
-    const rows = Number(SKIN_GLSL.match(/#define PALETTE_ROWS (\d+)/)![1]);
+    const skinShader = skinGlsl();
+    const rows = Number(skinShader.match(/#define PALETTE_ROWS (\d+)/)![1]);
     expect(rows).toBe(paletteRows().length);
-    const team = SKIN_GLSL.match(/const vec3 SK_TEAM\[\d+\] = vec3\[\d+\]\((.*)\);/)![1]!;
+    const team = skinShader.match(/const vec3 SK_TEAM\[\d+\] = vec3\[\d+\]\((.*)\);/)![1]!;
     const colours = [...team.matchAll(/vec3\(([^)]*)\)/g)].map((m) => m[1]!.split(",").map(Number));
     expect(colours).toEqual(paletteRows().map((r) => [...r.look.color]));
     expect(colours[8]).toEqual([...TEAM_LOOKS.get("test-militia").color]);
-    expect(SKIN_GLSL).not.toContain("RAIDER");
+    expect(skinShader).not.toContain("RAIDER");
   });
 
   test("the player picks a kit only on the sandbox's teams (a team without a pick wears its classic look)", () => {

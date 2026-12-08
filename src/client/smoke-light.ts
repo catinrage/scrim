@@ -29,40 +29,12 @@
  */
 import type { SmokeView } from "../render/frame";
 import { SMOKE_ROW_TEXELS } from "../render/occlusion-layout";
+import { rowStep, SMOKE_LIGHT } from "../render/render-constants";
 import { smoothstep } from "../core/math";
 import { VEIL } from "./smoke-veil";
 import { floodSoft } from "./smoke-flood";
 
-export const SMOKE_LIGHT = {
-  /**
-   * Extinction of light crossing the cloud's smoke at full density (per metre). Well under the view's
-   * VEIL.extinction (7): smoke scatters most of the light it stops forward, on along the beam
-   * (7 × (1 − albedo 0.9 × forward share 0.7) ≈ 2.6).
-   */
-  extinction: 2.5,
-  /** Steps of the stored optical depth between where a ray enters and leaves the smoke (rowStep). */
-  samples: 10,
-  /** The steps lie at (k / samples)^spread of the way: short where the light enters the smoke, longer deep in it. */
-  spread: 1.5,
-  /** Midpoint sub-steps per step (the row pass's integration). */
-  substeps: 2,
-  /** The smoke's share of the light it scatters toward the camera (its albedo × the side-scatter phase). */
-  glow: 0.7,
-  /**
-   * The smoke's own glow also takes the light scattered on inside it, many times over (it spreads the
-   * glow deeper into the cloud, with a soft tail, where the unscattered beam has died): this share of
-   * the light, dimming `diffuseReach` times slower than the beam.
-   */
-  diffuse: 0.45,
-  diffuseReach: 4,
-  /**
-   * The most light the smoke shows (HDR), approached softly (glowKnee): a cloud by a lamp or a flash
-   * glows, but does not flatten into a white plateau with a hard edge where the light falls off.
-   */
-  glowMax: 1.6,
-  /** The fading band above VEIL.full counts this much of its smoke (the smoothstep's mean). */
-  fade: 0.5,
-} as const;
+export { rowStep, SMOKE_LIGHT };
 
 /** A light as the smoke rows see it (FrameView.lights: LightView). */
 export interface SmokeLitLight {
@@ -152,13 +124,6 @@ export function rowDensity(smokes: readonly SmokeView[], mask: number, x: number
 
 /** Floats per angle of a smoke row (render/occlusion-layout.ts SMOKE_ROW_TEXELS texels): s0, s1, then τ1 … τ10. */
 export const ROW_FLOATS = SMOKE_ROW_TEXELS * 4;
-
-/**
- * Where step k (0..samples) of a smoke row lies, as a share of s0..s1: (k / samples)^spread, so the
- * steps are short where the light enters the smoke (the rim a beam lights up, the ball round a lamp
- * inside a cloud) and longer deep in it, where little light is left to get wrong.
- */
-export const rowStep = (k: number): number => (k / SMOKE_LIGHT.samples) ** SMOKE_LIGHT.spread;
 
 /**
  * One angle of light `l`'s smoke row, as the GPU writes it (glsl/smoke-light.ts smokeRowTexel): along

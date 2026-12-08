@@ -19,7 +19,8 @@ export type { FloodView } from "../render/frame";
  * (0.5 at a flooded tile's face onto one it does not fill), through this
  * smoothstep — none at the face, whole `to − 0.5` m (0.3) before it.
  */
-export const FLOOD_EDGE = { from: 0.5, to: 0.8 } as const;
+import { FLOOD_EDGE } from "../render/render-constants";
+export { FLOOD_EDGE };
 
 const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

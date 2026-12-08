@@ -39,7 +39,8 @@ import { probeHintFor, type ProbeHint } from "./program-probe";
 import { variantOf } from "./shader-features";
 import type { ProgramEnv, ProgramNeed, ProgramRegistry, ProgramWhen, RendererOptions } from "./program-options";
 import { WEATHER_EFFECT } from "./program-options";
-import type { ProgramTiming } from "../client/boot/timeline";
+import { resolveSkinPalette } from "./glsl/entity-soldier-skins";
+import type { ProgramTiming } from "./gpu-types";
 
 export type { ProgramEnv, ProgramNeed, ProgramRegistry, ProgramWhen, RendererOptions } from "./program-options";
 export { WEATHER_EFFECT } from "./program-options";
@@ -341,7 +342,7 @@ export class RendererPrograms implements ProgramRegistry {
     probe?: ProbeHint,
   ): ProgramBuild<Program> {
     const build = this.builds.add(
-      { label, vs, fs },
+      { label, vs, fs: resolveSkinPalette(fs) },
       (p) => {
         this.bindWorldSamplers(p);
         assign(p);

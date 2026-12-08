@@ -15,12 +15,8 @@
  */
 import type { V3 } from "./vec";
 
-export const DRAW_SCALE = {
-  /** Across the floor (the footprint the camera sees from above). */
-  xy: 1.18,
-  /** Height (how far a body leans away from the centre of the screen). */
-  z: 1.06,
-} as const;
+import { DRAW_SCALE } from "../../render/render-constants";
+export { DRAW_SCALE };
 
 /** A world floor coordinate in body space. */
 export const toBody = (v: number): number => v / DRAW_SCALE.xy;

@@ -24,10 +24,10 @@ import { ball, box, disc, P, ring, tube } from "../model-parts";
 import type { ModelDef, PartDef } from "../model-types";
 
 /** The motors' offset from the centre along x and y (m): a 50 cm diagonal. */
-export const ARM = 0.175;
+import { DRONE_ARM as ARM, DRONE_ROTOR_R as ROTOR_R } from "../../../render/render-constants";
+export { ARM, ROTOR_R };
 /** The rotors: their plane over the arms, their radius. */
 export const ROTOR_Z = 0.037;
-export const ROTOR_R = 0.125;
 /** Where the grenades hang in the clamp (the quad's frame): either side of the belly. */
 export const CLAMP = { x: -0.015, y: 0.058, z: -0.045 } as const;
 /** The nav lights and the strobe (the quad's frame): the effects' glows sit on them. */

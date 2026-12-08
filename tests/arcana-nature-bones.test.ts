@@ -15,7 +15,7 @@ import { actorRow, paletteRow, paletteRows } from "../src/client/looks/team-look
 import { GLOW_KIND, LIT_KIND } from "../src/client/particles";
 import { DEBUG_EXT } from "../src/client/debug-ext";
 import { BONE_THIN, HEAD, TORSO } from "../src/client/rig/skins";
-import { SKIN_GLSL } from "../src/render/glsl/entity-soldier-skins";
+import { skinGlsl } from "../src/render/glsl/entity-soldier-skins";
 import { BUTTON } from "../src/sim/command";
 import { BONECALLER, BONECALLER_RAISES, SKELETON } from "../src/sim/content/arcana/nature";
 import { applyDamage } from "../src/sim/damage/damage";
@@ -86,9 +86,10 @@ describe("the Bonecaller's look", () => {
     expect(actorRow(SKELETON.id)).toBe(paletteRows().length - SUITS.all.length - ACTOR_LOOKS.all.length + ACTOR_LOOKS.all.indexOf(bones));
     expect(paletteRows()[actorRow(SKELETON.id)]!.skin).toBe(bones.skin);
     // The shader knows the shapes: a skull, ribs, thin limbs for the rows that are bare bones.
-    expect(SKIN_GLSL).toContain(`#define HEAD_SKULL ${HEAD.Skull}`);
-    expect(SKIN_GLSL).toContain(`#define TORSO_RIBS ${TORSO.Ribs}`);
-    expect(SKIN_GLSL).toContain(String(BONE_THIN));
+    const skinShader = skinGlsl();
+    expect(skinShader).toContain(`#define HEAD_SKULL ${HEAD.Skull}`);
+    expect(skinShader).toContain(`#define TORSO_RIBS ${TORSO.Ribs}`);
+    expect(skinShader).toContain(String(BONE_THIN));
     expect(actorLookOf("soldier")).toBeUndefined();
   });
 });

@@ -88,6 +88,17 @@ describe("project conventions", () => {
     }
   });
 
+  test("the renderer never imports upward from client, ui, audio, or server (M4.4 layer boundary)", async () => {
+    for (const { path, text } of await sources("src/render/**/*.ts")) {
+      for (const spec of importsOf(text)) {
+        const target = resolveImport(path, spec);
+        if (target && ["src/client/", "src/ui/", "src/audio/", "src/server/", "src/maps/"].some((dir) => target.startsWith(dir))) {
+          throw new Error(`${path} imports "${spec}" (${target}) — src/render/ must stay independent of client/ui/audio/server/maps`);
+        }
+      }
+    }
+  });
+
   test("no console.log in game code (tools may log)", async () => {
     for (const { path, text } of await sources("src/**/*.ts")) expect({ path, log: text.includes("console.log") }).toEqual({ path, log: false });
   });

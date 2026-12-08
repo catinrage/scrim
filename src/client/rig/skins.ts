@@ -16,69 +16,8 @@
  * hour. The kits stay dark or cool (never sand-coloured: a raider in khaki
  * vanished on sand, soldier track, PLAN §10), the arctic kit's white aside.
  */
-/** A colour in linear light (the shader's albedo). */
-export type Rgb = readonly [number, number, number];
-
-/** Headgear, as the shader numbers it (entity-soldier-heads.ts). */
-export const HEAD = { Shemagh: 0, Hood: 1, Headwrap: 2, Cap: 3, Helmet: 4, Visor: 5, FurHood: 6, Boonie: 7, Balaclava: 8, Peak: 9, Skull: 10 } as const;
-/** What is worn over the torso (entity-soldier-parts.ts vestColor); `Suit`: a suit's own cloth, all over (an armour's: client/looks/armour/suits.ts). */
-export const TORSO = { Bandolier: 0, Hoodie: 1, ChestRig: 2, TanCarrier: 3, Carrier: 4, Heavy: 5, Parka: 6, LightRig: 7, Sneak: 8, Jacket: 9, Ribs: 10, Suit: 11 } as const;
-/** On the back. */
-export const PACK = { None: 0, Satchel: 1, Bedroll: 2, Assault: 3, Ruck: 4 } as const;
-/**
- * The cloth's pattern (tops, sleeves, trousers); appended for the armours' suits: `Hex`, a fine hexagonal weave (the
- * stealth suit), and `Quilt`, padded channels stitched round the limbs (the bomb suit).
- */
-export const CAMO = { None: 0, Tiger: 1, Woodland: 2, Snow: 3, Denim: 4, Hex: 5, Quilt: 6 } as const;
-
-export interface SkinLook {
-  /** Settings id (remembered in the preferences): unique across every team. */
-  readonly id: string;
-  readonly name: string;
-  /** A line for the settings menu. */
-  readonly note: string;
-  readonly head: number;
-  readonly torso: number;
-  readonly pack: number;
-  /** Pattern on the top and sleeves, and on the trousers. */
-  readonly camo: number;
-  readonly legCamo: number;
-  /** Sleeves rolled up (bare forearms). */
-  readonly rolled: boolean;
-  /** Knee pads. */
-  readonly knees: boolean;
-  /** The torso's half extents (m: chest out, across, up the spine); the classic kits are (0.17, 0.26, 0.28). */
-  readonly torsoSize: Rgb;
-  /** Top and sleeves, trousers, vest or rig, webbing, boots, gloves (bare hands: skin), pack, the face (skin, balaclava or paint). */
-  readonly cloth: Rgb;
-  readonly pants: Rgb;
-  readonly vest: Rgb;
-  readonly strap: Rgb;
-  readonly boot: Rgb;
-  readonly glove: Rgb;
-  readonly packColor: Rgb;
-  readonly face: Rgb;
-  /** The camo's two overlay colours (its base is the cloth or the trousers). */
-  readonly camoA: Rgb;
-  readonly camoB: Rgb;
-  /** The one colour of the headgear that is not the team's (a cap's shades, a visor, fur, a brim), and the neck's. */
-  readonly gear: Rgb;
-  readonly neck: Rgb;
-  // appended (Heist: the thief and the guard)
-  /** How much of the team's colour its shoulders wear (1 when absent: a patch on each; 0: none — plain sleeves). */
-  readonly patch?: number;
-  /** Soft shoes: slim, laceless, quiet (absent: boots). */
-  readonly soft?: boolean;
-  // appended (the actors' looks, client/looks/actor-looks.ts: a skeleton)
-  /** Bare bones: its limbs, shoulders and hands drawn thin (the shader's BONES). Absent: a body in its clothes. */
-  readonly bones?: boolean;
-  // appended (the armours' suits: client/looks/armour/suits.ts)
-  /** How thick its limbs, shoulders, hands and neck are drawn against a body in its clothes (a padded suit's: over 1). Absent: 1. */
-  readonly bulk?: number;
-}
-
-/** How thin a bare-bones body's limbs are drawn against a clothed one's (the shader's BONE_THIN, and its shadow's capsules). */
-export const BONE_THIN = 0.46;
+import { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../render/skin-codes";
+export { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook };
 
 /**
  * The teams' colours where the camera looks (a team look's `color`: the soldier shader's TEAM; the ring's paint is

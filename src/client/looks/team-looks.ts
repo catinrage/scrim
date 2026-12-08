@@ -17,6 +17,7 @@
  * is in TEAMS only for a test or a `?testdefs` page — its look stays here, as
  * its kits are four of the soldier shader's palette rows.
  */
+import { registerPaletteProvider } from "../../render/skin-codes";
 import { Registry } from "../../sim/registry";
 import { ACTORS } from "../../sim/content";
 import type { TeamsView } from "../../sim/teams/teams";
@@ -232,6 +233,8 @@ export function suitRow(id: string | undefined): number {
 
 /** Every palette row in order — each team look's kits, looks in registry order, then each actor look's, then each suit's: what the soldier shader's tables hold. */
 export const paletteRows = (): readonly PaletteRow[] => paletteOf();
+
+registerPaletteProvider(paletteRows);
 
 /** The palette row of actor `actor`'s own look, or -1: it has none (its team dresses it). */
 export function actorRow(actor: string): number {

@@ -10,6 +10,7 @@
  * tools/scenarios/looks-showcase.ts — are not here: the page they are shown
  * on is handed them, client/systems/looks.ts `add`.)
  */
+import { registerModelAtlasProvider } from "../../render/model-source";
 import { Registry } from "../../sim/registry";
 import { ARSENAL_MODELS } from "./arsenal/models";
 import { GRENADE_MODELS } from "./model-grenades";
@@ -171,3 +172,9 @@ export function modelAt(row: number): ModelDef | undefined {
 }
 
 export type { MaterialDef, ModelDef, ModelId, PartDef } from "./model-types";
+
+registerModelAtlasProvider({
+  models: activeModels,
+  materials: activeMaterials,
+  version: modelAtlasVersion,
+});

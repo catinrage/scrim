@@ -24,7 +24,7 @@
  *
  * Requires HEADER and WORLD (the ground a cloud stands on).
  */
-import { VEIL } from "../../client/smoke-veil";
+import { VEIL } from "../render-constants";
 import { SMOKE_FLOOD } from "./smoke-flood";
 
 const f = (v: number): string => v.toFixed(4);

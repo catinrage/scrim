@@ -23,7 +23,7 @@
  * uGasFloodA / uGasFloodB its
  * flood as the smoke's (glsl/smoke-flood.ts): window x0, y0, w, h (w 0: its whole disc) and 16 rows of tile bits.
  */
-import { FLOOD_EDGE } from "../../client/smoke-flood";
+import { FLOOD_EDGE } from "../render-constants";
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 

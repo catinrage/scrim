@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { compilesWithFxc } from "../src/render/backend";
 import { BODY_LIGHT_FS } from "../src/render/glsl/body-light";
+import { resolveSkinPalette } from "../src/render/glsl/entity-soldier-skins";
 import { MODEL_FS } from "../src/render/glsl/entity-model";
 import { SOLDIER_WHOLE_FS } from "../src/render/glsl/entity-soldier";
 import { SCENE_AIR_CLEAR_FS, SCENE_AIR_FS, SCENE_CLEAR_FS, SCENE_FS, SCENE_PART_CLEAR_FS, SCENE_PART_FS, SCENE_PART_NAMES, SCENE_TRACE_FS } from "../src/render/glsl/scene";
@@ -58,7 +59,7 @@ describe("the program set by backend (render/backend.ts)", () => {
       expect(labels.has(label)).toBe(true);
     }
     for (const label of ["scene", "scene:clear", "entity:soldier", "entity:model"]) expect(labels.has(label)).toBe(false);
-    expect(specs.find((s) => s.label === "entity:body-light")?.fs).toBe(BODY_LIGHT_FS);
+    expect(specs.find((s) => s.label === "entity:body-light")?.fs).toBe(resolveSkinPalette(BODY_LIGHT_FS));
   });
 
   test("everywhere else: the whole scene, the whole soldier and the whole model, one program each", () => {
@@ -67,8 +68,8 @@ describe("the program set by backend (render/backend.ts)", () => {
       const fs = new Map(specs.map((s) => [s.label, s.fs]));
       expect(fs.get("scene")).toBe(SCENE_FS);
       expect(fs.get("scene:clear")).toBe(SCENE_CLEAR_FS);
-      expect(fs.get("entity:soldier")).toBe(SOLDIER_WHOLE_FS);
-      expect(fs.get("entity:soldier:clear")).toBe(withoutWeather(SOLDIER_WHOLE_FS));
+      expect(fs.get("entity:soldier")).toBe(resolveSkinPalette(SOLDIER_WHOLE_FS));
+      expect(fs.get("entity:soldier:clear")).toBe(resolveSkinPalette(withoutWeather(SOLDIER_WHOLE_FS)));
       expect(fs.get("entity:model")).toBe(MODEL_FS);
       expect(fs.get("entity:model:clear")).toBe(withoutWeather(MODEL_FS));
       for (const label of fs.keys()) expect(/^scene-|#\d+$|^entity:body-light/.test(label)).toBe(false);

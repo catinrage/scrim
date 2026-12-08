@@ -42,7 +42,7 @@
  * error that names what broke it; tests/looks-atlas-limits.test.ts packs the game's own content and holds every one
  * of them to a share of its limit, so the room runs out in a test long before it does at boot.
  */
-import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "../client/looks/model-types";
+import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE, type MaterialDef, type ModelDef, type PartDef } from "./model-types";
 import { createTexture, type GL } from "./gl";
 import { TEX_UNIT } from "./glsl/common";
 import { modelBounds, originReach, partBox, partExtent, partRadius, turnQuat } from "./model-bounds";

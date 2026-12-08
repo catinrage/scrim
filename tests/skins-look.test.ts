@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { paletteRows, skinIndex, skinOf, TEAM_LOOKS } from "../src/client/looks/team-looks";
 import { CAMO, HEAD, PACK, RAIDERS, TASK_FORCE, TORSO } from "../src/client/rig/skins";
-import { SKIN_GLSL } from "../src/render/glsl/entity-soldier-skins";
+import { skinGlsl } from "../src/render/glsl/entity-soldier-skins";
 import { TEAMS } from "../src/sim/content";
 
 const inRange = (ids: Readonly<Record<string, number>>, v: number) => Object.values(ids).includes(v);
@@ -49,13 +49,14 @@ describe("the skin table (client/rig/skins.ts)", () => {
   });
 
   test("the shader's tables are the palette: every look's kits in registry order, the sandbox's two first", () => {
+    const skinShader = skinGlsl();
     const rows = paletteRows().map((r) => r.skin);
     expect(rows.slice(0, 8)).toEqual(SANDBOX);
     const n = rows.length;
-    const styles = [...SKIN_GLSL.matchAll(/ivec4\((\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1, 5).map(Number));
+    const styles = [...skinShader.matchAll(/ivec4\((\d+), (\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1, 5).map(Number));
     expect(styles.slice(0, n)).toEqual(rows.map((s) => [s.head, s.torso, s.pack, s.camo]));
     expect(styles.slice(n, 2 * n)).toEqual(rows.map((s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0]));
-    const cloth = SKIN_GLSL.match(new RegExp(`const vec3 SK_CLOTH\\[${n}\\] = vec3\\[${n}\\]\\((.*)\\);`))![1]!;
+    const cloth = skinShader.match(new RegExp(`const vec3 SK_CLOTH\\[${n}\\] = vec3\\[${n}\\]\\((.*)\\);`))![1]!;
     const values = [...cloth.matchAll(/vec3\(([^)]*)\)/g)].map((m) => m[1]!.split(",").map(Number));
     expect(values).toEqual(rows.map((s) => [...s.cloth]));
     // The team colours stay where they were (the classic looks keep their identity).

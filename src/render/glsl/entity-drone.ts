@@ -15,7 +15,7 @@
  * In shadow mode uP[2].w > 0 selects that many uExtra ellipses (x/y centre, half extents); zero keeps the quad.
  */
 import { ENTITY_PRELUDE } from "./entity-common";
-import { ARM, ROTOR_R } from "../../client/looks/drone/models";
+import { DRONE_ARM as ARM, DRONE_ROTOR_R as ROTOR_R } from "../render-constants";
 
 export const DRONE_FS = /* glsl */ `${ENTITY_PRELUDE}
 #define ARM ${ARM.toFixed(4)}

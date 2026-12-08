@@ -16,8 +16,8 @@ export const OVERHEAD = { enabled: true };
 export const OVERHEAD_ORDER = { lantern: 70, roof: 71, awning: 72, crown: 73 } as const;
 
 /** What a roof is made of (the roof layer's skin and frame, glsl/entity-roof.ts). APPEND-ONLY: the ids are baked into the shader. */
-export const ROOF_MATERIAL = { tiles: 0, planks: 1, tin: 2, canvas: 3 } as const;
-export type RoofMaterialName = keyof typeof ROOF_MATERIAL;
+import { ROOF_MATERIAL, type RoofMaterialName } from "../render/render-constants";
+export { ROOF_MATERIAL, type RoofMaterialName };
 
 /**
  * A roof's material by the floor it covers (data, not a rule per map): paved arcades and halls under clay tiles,

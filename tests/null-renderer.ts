@@ -3,6 +3,8 @@
  * own and its hooks' — without a browser. The GL reports `rendererString` as its GPU (WEBGL_debug_renderer_info's
  * unmasked renderer), which picks the program set (render/backend.ts).
  */
+import "../src/client/looks/models";
+import "../src/client/looks/team-looks";
 import { Renderer, type RendererOptions } from "../src/render/renderer";
 
 /** A GL renderer string of ANGLE's Direct3D 11 backend: FXC builds the programs (Chrome and Firefox on Windows). */

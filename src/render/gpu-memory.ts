@@ -6,7 +6,7 @@
  * the context's own state (getParameter on a binding: the browser answers from its cache, no GPU round trip).
  * The bookkeeping (`GpuMemory`, `texelBytes`) is pure and tested.
  */
-import type { GpuBytes } from "../client/boot/timeline";
+import type { GpuBytes } from "./gpu-types";
 
 type Kind = "textures" | "renderbuffers" | "buffers";
 

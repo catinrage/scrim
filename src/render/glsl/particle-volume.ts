@@ -23,7 +23,7 @@
  * a Puff but not a volume. Solid bits (brass, chips, droplets, a muzzle flash's star, tracers, wall marks) are depth-
  * tested at their own height, as before.
  */
-import { GLOW_KIND, LIT_KIND } from "../../client/particles";
+import { GLOW_KIND, LIT_KIND } from "../render-constants";
 import { SOLID, SOLID_HEIGHT } from "../../sim/map-types";
 
 export const VOLUME = {

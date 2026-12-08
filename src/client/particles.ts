@@ -1,5 +1,7 @@
 import type { RGB } from "../core/math";
 import type { ParticleBatch } from "../render/frame";
+import { GLOW_KIND, LIT_KIND } from "../render/render-constants";
+export { GLOW_KIND, LIT_KIND };
 
 /**
  * Glow batch kinds (additive): see render/glsl/particles.ts. APPEND-ONLY.
@@ -8,45 +10,6 @@ import type { ParticleBatch } from "../render/frame";
  * the laser rifle, client/systems/beams.ts) a stretch of a beam's glow — from
  * its head back `stretch` metres, round caps, the energy running along it.
  */
-export const GLOW_KIND = { Glow: 0, Spark: 1, Ring: 2, Streak: 3, Star: 4, Tracer: 5, Flame: 6, Front: 7, Beam: 8 } as const;
-/**
- * Lit batch kinds (alpha, lit): see render/glsl/particles.ts. APPEND-ONLY.
- * Casing: a brass cylinder that glints; Slab: a flat chip (stone, wood, straw,
- * a magazine); WallMark: a bullet hole standing on a wall face (its "velocity"
- * is the face normal); Smoke: a billowing puff lit per vertex, never fogged;
- * Brick: a rounded box (a dropped magazine, a block of debris); Flare: the
- * muzzle flash's star drawn emissive over the scene (it keeps its colour on
- * sunlit sand, where an additive glow washes out); Tracer: a tracer's
- * emissive core, a segment like the glow tracer (spawnTracer), drawn over the
- * scene so it reads by day; Fire: a boiling ball of flame drawn over the scene
- * (emissive), cooling from white-hot to a sooty red as it fades (its colour's
- * red channel is its brightness); CarvedSmoke: a smoke cloud's own puff (the
- * Smoke look), cut where bullets and blasts carved holes through the cloud
- * (the frame's uCarve holes, feedback round); Gas: a toxic cloud's wisp
- * (foundation P5: a low, flat, wispy haze whose fine lumps flow on the wind
- * and turn, lit per vertex as smoke is); Flames and Fuel: a burning pool's
- * flames in slices and its fuel, once — nothing emits them now (the pools are
- * fire volumes, client/fire-volume.ts); the shader draws them as Fire. Core:
- * a burning core of its own colour (a flare's; HDR), sputtering at its rim,
- * emissive; alpha is how white-hot its heart is. Beam (Phase 4: the laser
- * rifle): a stretch of a beam's core, placed as the glow Beam, emissive over
- * the scene — white-hot along its middle, its colour saturating toward its
- * edges. Molten: a molten spot standing on a wall face (placed as a WallMark:
- * its direction the face normal), emissive, its colour the heat the CPU gives
- * it, hotter at its heart, a ragged molten rim. Stream (Phase 4: the
- * flamethrower): a blob of burning fuel, stretched along its flight (its
- * direction), cooling to black smoke at its rim: red is its brightness, green
- * its heat, blue its soot, alpha how opaque it is; emissive. Wire (Phase 4:
- * the taser, client/systems/taser.ts): a thin wire, placed as the Beam (from
- * its head back `stretch` metres, round caps), lit as a thin cylinder with a
- * sheen along it — its colour is its albedo; draw it a pixel or so wide.
- * Shade: a soft disc lying on the floor (an incoming shell's shadow, a
- * warning's glow on the ground), drawn as a Puff but flat: the smoke, dust
- * and fire kinds are volumes, depth-tested at their top so they veil whoever
- * stands in them (render/glsl/particle-volume.ts); a Shade stays under them.
- */
-export const LIT_KIND = { Puff: 0, Dust: 1, Chunk: 2, Droplet: 3, Casing: 4, Slab: 5, WallMark: 6, Smoke: 7, Brick: 8, Flare: 9, Tracer: 10, Fire: 11, CarvedSmoke: 12, Gas: 13, Flames: 14, Fuel: 15, Core: 16, Beam: 17, Molten: 18, Stream: 19, Wire: 20, Shade: 21 } as const;
-
 /** What particles collide with: the tile height field (GameMap has it). */
 export interface ParticleWorld {
   /** Tile height in metres (0 floor; outside the map counts as a tall solid). */

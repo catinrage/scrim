@@ -20,7 +20,7 @@
  * much it keeps to its rim (0 all over .. 1 its outer third only: the rime round a sheet of ice) ·
  * uFrostFloodA / uFrostFloodB its flood (glsl/smoke-flood.ts's: window x0, y0, w, h; 16 rows of tile bits).
  */
-import { FLOOD_EDGE } from "../../client/smoke-flood";
+import { FLOOD_EDGE } from "../render-constants";
 import { HEADER, NOISE, WORLD } from "./common";
 import { LIGHTING } from "./lighting";
 

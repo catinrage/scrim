@@ -16,7 +16,7 @@
  * Requires HEADER (the frame block). Guarded: included by the veil and the
  * eye's row alike.
  */
-import { FLOOD_EDGE } from "../../client/smoke-flood";
+import { FLOOD_EDGE } from "../render-constants";
 
 export const SMOKE_FLOOD = /* glsl */ `
 #ifndef SMOKE_FLOOD_DONE

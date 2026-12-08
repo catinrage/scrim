@@ -31,7 +31,7 @@
  * Free when dry: one uniform test. Requires HEADER, NOISE, WORLD, LIGHTING
  * and MATERIALS (the Mat struct) before it.
  */
-import { LEE_HEIGHT, LEE_REACH, LEE_STEPS } from "../../client/weather-cover";
+import { LEE_HEIGHT, LEE_REACH, LEE_STEPS } from "../render-constants";
 import { FLOOR, WALL } from "../../sim/map-types";
 
 /** How low spots are laid out across the ground (splashes read it too, glsl/weather-precip.ts). */

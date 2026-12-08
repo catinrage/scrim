@@ -12,50 +12,61 @@
  * the style numbers set here: the branches are uniform per draw, so a skin
  * costs what its own parts cost.
  */
-import { paletteRows, type PaletteRow } from "../../client/looks/team-looks";
-import { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../client/rig/skins";
-
-/** Every palette row: each team look's kits, looks in registry order. */
-const ROWS: readonly PaletteRow[] = paletteRows();
-const N = ROWS.length;
+import { BONE_THIN, CAMO, getPaletteRows, HEAD, PACK, TORSO, type PaletteRow, type Rgb, type SkinLook } from "../skin-codes";
 
 const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const vec3 = (c: Rgb): string => `vec3(${n(c[0])}, ${n(c[1])}, ${n(c[2])})`;
-const table = (name: string, pick: (s: SkinLook) => Rgb): string => `const vec3 ${name}[${N}] = vec3[${N}](${ROWS.map((r) => vec3(pick(r.skin))).join(", ")});`;
-const ints = (name: string, pick: (s: SkinLook) => readonly number[]): string => `const ivec4 ${name}[${N}] = ivec4[${N}](${ROWS.map((r) => `ivec4(${pick(r.skin).join(", ")})`).join(", ")});`;
 const defines = (prefix: string, ids: Readonly<Record<string, number>>): string =>
   Object.entries(ids)
     .map(([k, v]) => `#define ${prefix}_${k.toUpperCase()} ${v}`)
     .join("\n");
+
+/** Placeholder expanded lazily by `resolveSkinPalette` at program-build time so shader import order never matters. */
+export const SKIN_PALETTE_TOKEN = "__SCRIM_SKIN_PALETTE__";
+
+/** Generate the GLSL constant arrays (`PALETTE_ROWS`, `SK_*`) for the given palette rows. */
+export function skinPaletteGlsl(rows: readonly PaletteRow[] = getPaletteRows()): string {
+  const N = rows.length;
+  const table = (name: string, pick: (s: SkinLook) => Rgb): string => `const vec3 ${name}[${N}] = vec3[${N}](${rows.map((r) => vec3(pick(r.skin))).join(", ")});`;
+  const ints = (name: string, pick: (s: SkinLook) => readonly number[]): string => `const ivec4 ${name}[${N}] = ivec4[${N}](${rows.map((r) => `ivec4(${pick(r.skin).join(", ")})`).join(", ")});`;
+  return [
+    `#define PALETTE_ROWS ${N}`,
+    `const vec3 SK_TEAM[${N}] = vec3[${N}](${rows.map((r) => vec3(r.look.color)).join(", ")});`,
+    `const float SK_SLEEVE[${N}] = float[${N}](${rows.map((r) => n(r.look.sleeve)).join(", ")});`,
+    `const float SK_PATCH[${N}] = float[${N}](${rows.map((r) => n(r.skin.patch ?? 1)).join(", ")});`,
+    `const float SK_THIN[${N}] = float[${N}](${rows.map((r) => n(r.skin.bones ? BONE_THIN : (r.skin.bulk ?? 1))).join(", ")});`,
+    table("SK_CLOTH", (s) => s.cloth),
+    table("SK_PANTS", (s) => s.pants),
+    table("SK_VEST", (s) => s.vest),
+    table("SK_STRAP", (s) => s.strap),
+    table("SK_BOOT", (s) => s.boot),
+    table("SK_GLOVE", (s) => s.glove),
+    table("SK_PACK", (s) => s.packColor),
+    table("SK_FACE", (s) => s.face),
+    table("SK_CAMO_A", (s) => s.camoA),
+    table("SK_CAMO_B", (s) => s.camoB),
+    table("SK_GEAR", (s) => s.gear),
+    table("SK_NECK", (s) => s.neck),
+    table("SK_TORSO", (s) => s.torsoSize),
+    ints("SK_STYLE", (s) => [s.head, s.torso, s.pack, s.camo]),
+    ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0]),
+  ].join("\n");
+}
+
+/** Expand `SKIN_PALETTE_TOKEN` inside any fragment shader source using the currently registered palette rows. */
+export function resolveSkinPalette(src: string, rows?: readonly PaletteRow[]): string {
+  return src.includes(SKIN_PALETTE_TOKEN) ? src.replaceAll(SKIN_PALETTE_TOKEN, skinPaletteGlsl(rows)) : src;
+}
+
+/** Return the fully expanded character-skin GLSL block for `rows` (defaults to the registered palette). */
+export const skinGlsl = (rows?: readonly PaletteRow[]): string => resolveSkinPalette(SKIN_GLSL, rows);
 
 export const SKIN_GLSL = /* glsl */ `
 ${defines("HEAD", HEAD)}
 ${defines("TORSO", TORSO)}
 ${defines("PACK", PACK)}
 ${defines("CAMO", CAMO)}
-#define PALETTE_ROWS ${N}
-/** Each row's team colour (its look's: headgear, shoulders, ID panels) and its sleeves' shade against the cloth. */
-const vec3 SK_TEAM[${N}] = vec3[${N}](${ROWS.map((r) => vec3(r.look.color)).join(", ")});
-const float SK_SLEEVE[${N}] = float[${N}](${ROWS.map((r) => n(r.look.sleeve)).join(", ")});
-/** How much of the team's colour each row's shoulders wear (a patch on each; none: plain sleeves). */
-const float SK_PATCH[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.patch ?? 1)).join(", ")});
-/** How thin each row's limbs are drawn: 1, or — bare bones (an actor's look: a skeleton) — BONE_THIN; a padded suit's, thicker. */
-const float SK_THIN[${N}] = float[${N}](${ROWS.map((r) => n(r.skin.bones ? BONE_THIN : (r.skin.bulk ?? 1))).join(", ")});
-${table("SK_CLOTH", (s) => s.cloth)}
-${table("SK_PANTS", (s) => s.pants)}
-${table("SK_VEST", (s) => s.vest)}
-${table("SK_STRAP", (s) => s.strap)}
-${table("SK_BOOT", (s) => s.boot)}
-${table("SK_GLOVE", (s) => s.glove)}
-${table("SK_PACK", (s) => s.packColor)}
-${table("SK_FACE", (s) => s.face)}
-${table("SK_CAMO_A", (s) => s.camoA)}
-${table("SK_CAMO_B", (s) => s.camoB)}
-${table("SK_GEAR", (s) => s.gear)}
-${table("SK_NECK", (s) => s.neck)}
-${table("SK_TORSO", (s) => s.torsoSize)}
-${ints("SK_STYLE", (s) => [s.head, s.torso, s.pack, s.camo])}
-${ints("SK_STYLE2", (s) => [s.legCamo, s.rolled ? 1 : 0, s.knees ? 1 : 0, s.soft ? 1 : 0])}
+${SKIN_PALETTE_TOKEN}
 
 vec3 TEAM;
 /**

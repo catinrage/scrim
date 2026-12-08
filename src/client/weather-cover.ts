@@ -14,9 +14,8 @@
 import type { GameMap } from "../sim/game-map";
 
 /** How far upwind (m) a solid still shelters a spot, the samples the shader takes along it, and how tall counts. */
-export const LEE_REACH = 2.6;
-export const LEE_STEPS = [0.7, 1.4, 2.1] as const;
-export const LEE_HEIGHT = 1.1;
+import { LEE_HEIGHT, LEE_REACH, LEE_STEPS } from "../render/render-constants";
+export { LEE_HEIGHT, LEE_REACH, LEE_STEPS };
 
 /** 0..1: how much a spot at (x, y), `z` high, lies in the lee of the solids upwind of it (wind blowing along (wx, wy)). */
 export function leeOf(map: GameMap, x: number, y: number, z: number, wx: number, wy: number): number {

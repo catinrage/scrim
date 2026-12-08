@@ -12,7 +12,7 @@
  * any part uses its new entry. The shader's readers (CODE_GLSL) are generated from the same table, so the two cannot
  * drift.
  */
-import { ANIM, DETAIL, PART_FLAG, SHAPE } from "../client/looks/model-types";
+import { ANIM, DETAIL, PART_FLAG, SHAPE } from "./model-types";
 
 /** The bits of a float that hold a whole number and still do after + 0.5 (below 2^23 a float steps by a half or less). */
 export const WORD_BITS = 23;

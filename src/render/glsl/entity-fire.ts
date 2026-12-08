@@ -36,7 +36,7 @@
  *   wall or a block stands within reach (each step then tests the tile height field: the ray ends at a face), its
  *   steps (at most FIRE_STEPS: fewer for a small fire)
  */
-import { FLOOD_EDGE } from "../../client/smoke-flood";
+import { FLOOD_EDGE } from "../render-constants";
 import { WALLDIST_MAX } from "../level-textures";
 import { ENTITY_PRELUDE } from "./entity-common";
 import { FIRE_RAMP } from "./particle-fire";

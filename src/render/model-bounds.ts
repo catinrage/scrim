@@ -4,7 +4,7 @@
  * (its headers, its parts' cull boxes and spheres, its bins); the client lays models on the floor and sizes their
  * quads by them (client/looks/model-draw.ts).
  */
-import type { ModelDef, PartDef } from "../client/looks/model-types";
+import type { ModelDef, PartDef } from "./model-types";
 
 /** A part's turn (yaw about z, pitch its +x end up, roll its +y side up) as a quaternion: Rz(yaw)·Ry(−pitch)·Rx(roll). */
 export function turnQuat(yaw: number, pitch: number, roll: number): [number, number, number, number] {

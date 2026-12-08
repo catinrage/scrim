@@ -5,7 +5,7 @@
  * details, finishes and part flags (client/looks/model-types.ts), and the
  * atlas sampler with its fetch.
  */
-import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE } from "../../client/looks/model-types";
+import { ANIM, DETAIL, FINISH, PART_FLAG, SHAPE } from "../model-types";
 import { BIN_TEXEL, MAT_TEXELS, MAT_X, MODEL_BINS, MODEL_HEADER, PAGE_PARTS, PAGE_SHIFT, PART_TEXELS } from "../model-atlas";
 import { CODE_GLSL } from "../model-code";
 

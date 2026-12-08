@@ -32,34 +32,12 @@
  */
 import { smokeExtent, type SmokeExtent } from "../sim/smoke";
 import { floodSoft } from "./smoke-flood";
-import { CARVE, carveRadius } from "../sim/smoke-carve";
+import { VEIL } from "../render/render-constants";
+import { carveRadius } from "../sim/smoke-carve";
 import type { SmokeCarve, SmokeCloud } from "../sim/state";
 import { EYE_HEIGHT } from "../sim/types";
 
-export const VEIL = {
-  /** Extinction of the cloud's smoke at full density (per metre of the view ray). */
-  extinction: 7,
-  /** Across the cloud (share of its radius): full density out to `inner`, none from `outer`. */
-  inner: 0.5,
-  outer: 1.0,
-  /** Up the cloud (m over the ground it stands on): full density to `full`, none from `top`. */
-  full: 1.9,
-  top: 2.8,
-  /** A carved hole's soft rim (m), half open at its open radius (the sim's CARVE.edge). */
-  carveEdge: CARVE.edge,
-  /**
-   * A bullet's tunnel dug from inside its cloud (the sim carves from the shooter's centre) stays shut
-   * round its root, opening from `in` to `out` m along it: whoever fires from inside a cloud is not
-   * shown by his own tunnel (his flashes and tracers still are). A tunnel dug from outside opens at the rim.
-   */
-  root: { in: 0.45, out: 0.95 },
-  /** The local player never fades below this: you always know where you are. */
-  localMin: 0.55,
-  /** Round the local eye the smoke thins by `thin`, fully within `inner` m, not at all from `outer` m. */
-  bubble: { inner: 0.5, outer: 1.3, thin: 0.6 },
-  /** Bodies whose veil lets less than this through stop writing their depth (the cloud's puffs cover them). */
-  depthCut: 0.85,
-} as const;
+export { VEIL };
 
 /** Name tags: hidden below `hide` (the body a mere ghost), fully shown from `full`. */
 export const TAG_VEIL = { hide: 0.15, full: 0.6 } as const;

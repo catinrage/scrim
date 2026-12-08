@@ -8,38 +8,11 @@
  * hand with the left free; the look's `holdOffset` moves the grip a little
  * (a longer gun sits further forward and up).
  */
+import type { WeaponGeometry, WPoint } from "../../render/model-types";
 import { lookOf, type HoldStyleId, type ItemLook } from "../looks";
 import { LEGACY_ANCHORS } from "../looks/anchors-legacy";
 
-/** A point in the weapon frame (forward along the barrel, right, up). */
-export interface WPoint {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}
-
-export interface WeaponGeometry {
-  /** Back of the stock (or grip) and the muzzle, along the barrel. */
-  readonly butt: number;
-  readonly muzzle: number;
-  /** Bore height above the grip point (the barrel sits over the hand). */
-  readonly bore: number;
-  /** Where the off hand holds it (rifles: the handguard or pump; pistol: wrapped round the grip). */
-  readonly support: WPoint | null;
-  /** Ejection port (casings leave to the right). */
-  readonly port: WPoint;
-  /** Magazine well (reloads), or the loading port for shells. */
-  readonly magWell: WPoint;
-  /** Charging handle, bolt handle or slide serrations (the reload's last stage). */
-  readonly handle: WPoint;
-  /** How far the pump, bolt or slide travels back (m). */
-  readonly travel: number;
-  /** Half the recoil kick (m) the gun comes back per shot. */
-  readonly kick: number;
-  // appended (Phase 5: the launchers)
-  /** How far forward it reaches when that is past its muzzle (m): an RPG's warhead sitting in its mouth. */
-  readonly tip?: number;
-}
+export type { WeaponGeometry, WPoint };
 
 const P = (x: number, y: number, z: number): WPoint => ({ x, y, z });
 

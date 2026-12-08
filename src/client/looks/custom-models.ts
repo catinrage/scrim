@@ -7,7 +7,8 @@
  * in headless/server environments). Cleanup restores the exact base model atlas cleanly.
  */
 import type { CameraView } from "../../render/frame";
-import { packAtlas, type AtlasData } from "../../render/model-atlas";
+import { packAtlas } from "../../render/model-atlas";
+import { attachModelAtlasTarget, notifyModelAtlasTargets, type ModelAtlasTarget } from "../../render/model-source";
 import { compileCustomModels, type PackageModelsData } from "../../packages/models";
 import { ACTORS } from "../../sim/content";
 import { clearCustomModelIds, hasCustomModelId, installCustomModelIds } from "../../sim/custom-models";
@@ -25,10 +26,7 @@ import {
   type ModelDef,
 } from "./models";
 
-/** Minimal renderer contract for live model atlas re-upload (headless/null renderers simply omit it). */
-export interface ModelAtlasTarget {
-  updateModelAtlas(atlasData: AtlasData): void;
-}
+export { attachModelAtlasTarget, type ModelAtlasTarget };
 
 interface CustomModelRegistration {
   readonly models: readonly ModelDef[];
@@ -37,25 +35,6 @@ interface CustomModelRegistration {
 }
 
 const registrations: CustomModelRegistration[] = [];
-const liveRenderers = new Set<WeakRef<ModelAtlasTarget>>();
-const rendererRefs = new WeakMap<ModelAtlasTarget, WeakRef<ModelAtlasTarget>>();
-
-/** Attach a live `Renderer` weakly so `registerCustomModels` / `clearCustomModels` push atlas updates automatically. */
-export function attachModelAtlasTarget(target: ModelAtlasTarget): () => void {
-  let ref = rendererRefs.get(target);
-  if (!ref) {
-    ref = new WeakRef(target);
-    rendererRefs.set(target, ref);
-    liveRenderers.add(ref);
-  }
-  return () => {
-    const cur = rendererRefs.get(target);
-    if (cur) {
-      liveRenderers.delete(cur);
-      rendererRefs.delete(target);
-    }
-  };
-}
 
 function collectLayer(
   stack: readonly CustomModelRegistration[],
@@ -72,24 +51,6 @@ function collectLayer(
     for (const m of extra.models) modelMap.set(m.id, m);
   }
   return { models: [...modelMap.values()], materials: [...matMap.values()] };
-}
-
-function notifyTargets(atlasData: AtlasData, explicit?: ModelAtlasTarget | null): void {
-  const seen = new Set<ModelAtlasTarget>();
-  if (explicit) {
-    seen.add(explicit);
-    explicit.updateModelAtlas(atlasData);
-  }
-  for (const ref of [...liveRenderers]) {
-    const target = ref.deref();
-    if (!target) {
-      liveRenderers.delete(ref);
-      continue;
-    }
-    if (seen.has(target)) continue;
-    seen.add(target);
-    target.updateModelAtlas(atlasData);
-  }
 }
 
 /**
@@ -130,7 +91,7 @@ export function registerCustomModels(bundle: PackageModelsData, renderer?: Model
   };
   registrations.push(entry);
   setCustomModelLayer(preview.models, preview.materials);
-  notifyTargets(atlasData, renderer);
+  notifyModelAtlasTargets(atlasData, renderer);
 
   let active = true;
   return () => {
@@ -142,7 +103,7 @@ export function registerCustomModels(bundle: PackageModelsData, renderer?: Model
     const next = collectLayer(registrations);
     setCustomModelLayer(next.models, next.materials);
     const restored = packAtlas(activeModels(), activeMaterials());
-    notifyTargets(restored, renderer);
+    notifyModelAtlasTargets(restored, renderer);
   };
 }
 
@@ -159,7 +120,7 @@ export function clearCustomModels(renderer?: ModelAtlasTarget | null): void {
   setCustomModelLayer([], []);
   if (hadAny || renderer) {
     const baseAtlas = packAtlas(MODELS.all, MATERIALS.all);
-    notifyTargets(baseAtlas, renderer);
+    notifyModelAtlasTargets(baseAtlas, renderer);
   }
 }
 

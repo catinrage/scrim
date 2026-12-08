@@ -22,8 +22,7 @@
  *
  * Free without smoke: SMOKE_LIT (uSmokeLit.x, lights with smoke rows) is 0.
  */
-import { rowStep, SMOKE_LIGHT } from "../../client/smoke-light";
-import { VEIL } from "../../client/smoke-veil";
+import { rowStep, SMOKE_LIGHT, VEIL } from "../render-constants";
 import { OCC_ANGLES, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../occlusion-layout";
 
 const f = (v: number): string => v.toFixed(4);

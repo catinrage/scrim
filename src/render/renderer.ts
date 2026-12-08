@@ -22,8 +22,7 @@ import { lightsCrossSmoke, type WeatherFreePrograms } from "./weather-free";
 import type { RendererOptions } from "./renderer-programs";
 import type { BuildFailure } from "./program-builds";
 import type { GpuPass, GpuTimer } from "./gpu-timer";
-import { activeMaterials, activeModels, modelAtlasVersion } from "../client/looks/models";
-import { attachModelAtlasTarget } from "../client/looks/custom-models";
+import { attachModelAtlasTarget, getActiveMaterials, getActiveModels, getModelAtlasVersion } from "./model-source";
 import type { AtlasData } from "./model-atlas";
 import { ENTITY_GROUP } from "./entity-list";
 import { ElementSize } from "../core/element-size";
@@ -33,9 +32,9 @@ import { ContextLostError, type GlErrorEntry } from "./gl-errors";
 import { BLOOM_LEVELS, heldChain } from "./bloom";
 import { drawParticles, uploadParticles } from "./particle-streams";
 import { bucketVisibleEntities, createEntityBuckets, drawEntityBucket, type EntityDrawEnv } from "./renderer-entities";
-import { playBoxScissor } from "../client/view-box";
+import { playBoxScissor } from "./view-box";
 import { createRendererGpu, type RendererGpu } from "./renderer-gpu";
-import type { ProgramTiming } from "../client/boot/timeline";
+import type { ProgramTiming } from "./gpu-types";
 
 export type { CameraView, EntityDraw, FrameView, ParticleBatch, PostParams } from "./frame";
 export type { ProgramRegistry, RendererOptions } from "./renderer-programs";
@@ -390,7 +389,7 @@ export class Renderer {
   /** Upload a freshly packed custom/base model atlas texture directly (no-op if context is lost). */
   updateModelAtlas(atlasData: AtlasData): void {
     if (this.contextLostFlag || this.gl.isContextLost()) return;
-    this.gpu.models.upload(atlasData, activeModels().length, activeMaterials().length, modelAtlasVersion());
+    this.gpu.models.upload(atlasData, getActiveModels().length, getActiveMaterials().length, getModelAtlasVersion());
   }
 
   render(view: FrameView): void {
@@ -405,7 +404,7 @@ export class Renderer {
     const gpu = this.gpu;
     const decals = gpu.decals;
     // (A model added or custom package swapped since the last frame is in the atlas before anything draws it.)
-    gpu.models.sync(activeModels(), activeMaterials(), modelAtlasVersion());
+    gpu.models.sync(getActiveModels(), getActiveMaterials(), getModelAtlasVersion());
     const programs = gpu.programs;
     const misses = programs.misses;
     // Nothing is drawn until the frame's core programs (the post chain, the hooks' passes) and a scene are built.

@@ -22,7 +22,7 @@
  * (sim/map-types.ts), and the ones named in OTHER_FEATURES. Adding one: docs/ARCHITECTURE.md, "Shader features and
  * the FXC budget".
  */
-import { HEAD, PACK, TORSO } from "../client/rig/skins";
+import { HEAD, PACK, TORSO } from "./skin-codes";
 import { FLOOR, WALL } from "../sim/map-types";
 import { liveSwitches } from "./glsl-preprocess";
 

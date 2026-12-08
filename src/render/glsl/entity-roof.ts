@@ -23,7 +23,7 @@
  */
 import { COVERED_ROOF_HEIGHT } from "../../sim/map-types";
 import { AIM_HEIGHT } from "../../sim/types";
-import { ROOF_MATERIAL } from "../../client/overhead";
+import { ROOF_MATERIAL } from "../render-constants";
 import { PROP_PRELUDE } from "./entity-props";
 import { OVERHEAD_GLSL } from "./overhead";
 

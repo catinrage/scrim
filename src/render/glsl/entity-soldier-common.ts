@@ -28,7 +28,7 @@
  * keeps its natural size; bodyOut() takes the surface back to the world to
  * light it and write its depth. Dummies stay at life size (no setupBody).
  */
-import { DRAW_SCALE } from "../../client/rig/space";
+import { DRAW_SCALE } from "../render-constants";
 import { ENTITY_PRELUDE } from "./entity-common";
 
 const f = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));

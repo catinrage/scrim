@@ -37,7 +37,7 @@
  * coveredAt, lightShadow) before it. MIST_PROFILE and mistVeilAt are its
  * numbers and their CPU twin (tests/weather-mist.test.ts).
  */
-import { EXTINCTION } from "../../client/weather";
+import { EXTINCTION } from "../../sim/weather-mix";
 
 /** The mist's profile; the GLSL below is generated from it. */
 export const MIST_PROFILE = {
