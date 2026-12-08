@@ -107,6 +107,9 @@ export interface SoldierLook {
   // appended (the armours)
   /** The armour it wears, as it shows now (client/armour-wear.ts; rig/armour-draw.ts draws it). Absent or null: none. */
   armour?: ArmourShown | null;
+  // appended (the menu backdrop)
+  /** Hide the tactical ground ring round the feet (the main menu's live backdrop). Absent or false: show as normal. */
+  noRing?: boolean;
 }
 
 const SX = DRAW_SCALE.xy;
@@ -154,7 +157,7 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
 
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
-  const ring = pose.fallen > 0.5 ? RING.None : look.local ? RING.Local : RING.Team;
+  const ring = pose.fallen > 0.5 || look.noRing ? RING.None : look.local ? RING.Local : RING.Team;
   const mark = look.local ? MARK.Own : (look.mark ?? MARK.None);
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;

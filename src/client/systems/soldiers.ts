@@ -469,6 +469,7 @@ export function soldierSystem(): ClientSystem {
     look.worn = s.alive ? wornRow(s) : 0;
     look.kit = packKit(kitWorn.pack(s, kit), kitPacked);
     look.armour = b.armour.shown;
+    look.noRing = ctx.backdrop === true;
     return look;
   }
 
@@ -730,6 +731,7 @@ export function soldierSystem(): ClientSystem {
       look.spin = look.heat = look.worn = 0;
       look.kit = null;
       look.armour = body.armour.shown;
+      look.noRing = ctx.backdrop === true;
       drawSoldier(out, cam, body.shown, look, body.buf, frame.time, ORDER.corpse);
       markCorpse(out, c.key, body, c.side.id, c.side.team, first);
       stats.corpses++;

@@ -10,6 +10,7 @@ import { CameraLoop } from "../src/client/backdrop/path";
 import { SENTRY } from "../src/client/backdrop/sentries";
 import { BACKDROPS, MENU_STAGE, type BackdropDef, type StageDef } from "../src/client/looks/backdrops";
 import { MODE_HUDS } from "../src/client/looks/mode-huds";
+import { RING } from "../src/client/rig/draw";
 import { LAMP_LIGHT } from "../src/client/rig/lamp-light";
 import { DEFAULT_SETTINGS } from "../src/client/settings";
 import { mapById } from "../src/maps";
@@ -182,6 +183,17 @@ describe("the match behind the menu", () => {
     expect(fastest).toBeLessThan(2.6);
     expect(guards.every((s) => s.alive && s.flashlight && s.hp === guards[0]!.hp)).toBe(true);
     expect(SENTRY.pace).toBeLessThanOrEqual(1);
+  });
+
+  test("the backdrop's guards cast shadows without the tactical ground ring beneath their feet", () => {
+    const { game, renderer } = stageGame();
+    const director = new BackdropDirector(game, MENU_STAGE);
+    play(game, director, 0.5, true);
+    const frame = renderer.frames.at(-1)!;
+    const shadows = frame.entities.filter((e) => e.shader === "soldier-shadow");
+    expect(shadows.length).toBeGreaterThan(0);
+    // uP[0].w is the ring kind (RING.None = 0) while shadows still draw.
+    expect(shadows.every((e) => e.params[3] === RING.None)).toBe(true);
   });
 });
 

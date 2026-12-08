@@ -82,6 +82,7 @@ export class Gunners {
     const look = this.look;
     look.row = paletteRow(ctx.sim.state, team, id % 4);
     look.seed = m.rig.seed;
+    look.noRing = ctx.backdrop === true;
     drawSoldier(out, cam, pose, look, m.buf, f.time, ORDER.soldier);
   }
 
