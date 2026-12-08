@@ -8,8 +8,10 @@
  * fails in restricted environments. Pure encode/parse helpers are shared with
  * the desktop listener and tested without sockets.
  */
+import { randomBytes } from "node:crypto";
 import { createSocket, type Socket } from "node:dgram";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
+import { isVirtualAdapter } from "./announce";
 
 /** UDP port LAN beacons are broadcast to and listened on. */
 export const LAN_DISCOVERY_PORT = 44780;
@@ -36,6 +38,8 @@ export interface LanBeacon {
   readonly port: number;
   readonly version: string;
   readonly passworded: boolean;
+  /** Stable per-process server instance ID so multi-NIC clients deduplicate one server heard on several interfaces. */
+  readonly sid?: string;
 }
 
 /** Input passed to `encodeLanBeacon` (the constant `"scrim"` tag is added automatically). */
@@ -61,6 +65,7 @@ export function encodeLanBeacon(info: LanBeaconInfo): Uint8Array {
   const maxPlayers = Math.max(1, Math.min(MAX_PLAYERS, Math.trunc(info.maxPlayers)));
   const players = Math.max(0, Math.min(MAX_PLAYERS, Math.trunc(info.players)));
   const port = Math.max(1, Math.min(65535, Math.trunc(info.port)));
+  const sid = typeof info.sid === "string" ? cleanText(info.sid, MAX_ID_LEN) : "";
   const payload: LanBeacon = {
     game: "scrim",
     name: cleanText(info.name, MAX_NAME_LEN) || "Scrim server",
@@ -71,6 +76,7 @@ export function encodeLanBeacon(info: LanBeaconInfo): Uint8Array {
     port,
     version: cleanText(info.version, MAX_VERSION_LEN) || "0.0.0",
     passworded: info.passworded === true,
+    ...(sid && SAFE_ID.test(sid) ? { sid } : {}),
   };
   return new TextEncoder().encode(JSON.stringify(payload));
 }
@@ -108,6 +114,13 @@ export function parseLanBeacon(raw: Uint8Array | string): LanBeacon | null {
   const map = cleanText(r.map, MAX_ID_LEN);
   const version = cleanText(r.version, MAX_VERSION_LEN);
   if (name === "" || !SAFE_ID.test(mode) || !SAFE_ID.test(map) || version === "") return null;
+  let sid: string | undefined;
+  if (r.sid !== undefined) {
+    if (typeof r.sid !== "string") return null;
+    const cleaned = cleanText(r.sid, MAX_ID_LEN);
+    if (!SAFE_ID.test(cleaned)) return null;
+    sid = cleaned;
+  }
   return {
     game: "scrim",
     name,
@@ -118,6 +131,7 @@ export function parseLanBeacon(raw: Uint8Array | string): LanBeacon | null {
     port: r.port,
     version,
     passworded: r.passworded,
+    ...(sid !== undefined ? { sid } : {}),
   };
 }
 
@@ -136,18 +150,21 @@ export function ipv4Broadcast(address: string, netmask: string): string | null {
   return out.join(".");
 }
 
-/** Broadcast destinations for all active non-internal IPv4 interfaces, plus the limited broadcast address. */
+/** Broadcast destinations for active non-internal IPv4 interfaces (skipping virtual switches when real NICs exist), plus 255.255.255.255. */
 export function broadcastTargets(ifaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): string[] {
-  const targets = new Set<string>(["255.255.255.255"]);
-  for (const entries of Object.values(ifaces)) {
+  const real = new Set<string>();
+  const virtual = new Set<string>();
+  for (const [adapter, entries] of Object.entries(ifaces)) {
     if (!entries) continue;
+    const bucket = isVirtualAdapter(adapter) ? virtual : real;
     for (const info of entries) {
       if (info.internal || info.family !== "IPv4") continue;
       const bcast = ipv4Broadcast(info.address, info.netmask);
-      if (bcast && bcast !== "0.0.0.0") targets.add(bcast);
+      if (bcast && bcast !== "0.0.0.0") bucket.add(bcast);
     }
   }
-  return [...targets];
+  const chosen = real.size > 0 ? real : virtual;
+  return ["255.255.255.255", ...chosen];
 }
 
 export interface LanBeaconOptions {
@@ -173,6 +190,7 @@ export function startLanBeacon(options: LanBeaconOptions): LanBeaconHandle {
   const port = options.port ?? LAN_DISCOVERY_PORT;
   const intervalMs = options.intervalMs ?? LAN_BEACON_INTERVAL_MS;
   const getTargets = options.targets ?? broadcastTargets;
+  const instanceSid = randomBytes(6).toString("hex");
   let socket: Socket | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
@@ -199,7 +217,8 @@ export function startLanBeacon(options: LanBeaconOptions): LanBeaconHandle {
     if (stopped || !socket) return;
     let bytes: Uint8Array;
     try {
-      bytes = encodeLanBeacon(options.snapshot());
+      const snap = options.snapshot();
+      bytes = encodeLanBeacon({ ...snap, sid: snap.sid ?? instanceSid });
     } catch {
       return;
     }

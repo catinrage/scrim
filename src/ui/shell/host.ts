@@ -92,7 +92,7 @@ export function hostRows(draft: HostDraft, game: GameEntry, choices: SetupChoice
     { field: "hour", label: "Time", note: "", value: `${clockText(setup.hour)} · ${dayPart(setup.hour)}`, less: true, more: true },
     { field: "weather", label: "Weather", note: "", value: nameOf(c.weathers, setup.weather), less: c.weathers.length > 1, more: c.weathers.length > 1 },
     { field: "players", label: "Players", note: "at most", value: String(draft.players), less: draft.players > 1, more: draft.players < HOST_LIMITS.players },
-    { field: "upnp", label: "Auto port-forward (UPnP)", note: "", value: draft.upnp !== false ? "On" : "Off", less: true, more: true },
+    { field: "upnp", label: "Port forward", note: "auto UPnP", value: draft.upnp !== false ? "On" : "Off", less: true, more: true },
     ...(game.script ? [] : scriptsRows(setup, c)),
     ...ruleRows(setup, game, true),
   ];

@@ -90,6 +90,8 @@ export interface InterfaceAddress {
 
 /** An adapter that is a machine's own invention — a virtual switch, a tunnel to itself —: a friend on the network reaches nobody by it. */
 const VIRTUAL = /^(?:vEthernet|VirtualBox|VMware|Hyper-V|docker|br-|veth|virbr|vboxnet|vmnet|WSL|Loopback|Bluetooth|utun)/i;
+/** True when an OS network adapter name is a local virtual switch / container bridge / tunnel. */
+export const isVirtualAdapter = (adapter: string): boolean => VIRTUAL.test(adapter);
 /** A network its players made over the internet with a program of theirs: friends who are on it reach the machine by its address there. */
 const OVERLAY = /^(?:tailscale|ZeroTier|Hamachi|Radmin)/i;
 /** The rank from which an address is a virtual adapter's: one nobody else reaches. */

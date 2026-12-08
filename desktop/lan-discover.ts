@@ -10,6 +10,8 @@
  * degrades to an empty list if UDP bind fails in restricted environments.
  */
 import { createSocket, type Socket } from "node:dgram";
+import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
+import { isVirtualAdapter } from "../server/announce";
 import { LAN_DISCOVERY_PORT, LAN_SERVER_TTL_MS, parseLanBeacon } from "../server/lan-beacon";
 import { LAN_SERVERS_MAX, type LanServerInfo } from "../src/client/desktop-api";
 import type { Log } from "./log";
@@ -18,6 +20,8 @@ import type { Log } from "./log";
 export const LAN_PRUNE_INTERVAL_MS = 1000;
 
 interface TrackedServer {
+  /** Active sender addresses seen for this server -> lastSeen timestamp. */
+  readonly addresses: Map<string, number>;
   info: LanServerInfo;
   lastSeen: number;
 }
@@ -26,6 +30,51 @@ interface TrackedServer {
 export function normalizeLanAddress(raw: string): string {
   const trimmed = raw.trim();
   return trimmed.startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
+}
+
+/** Collect IPv4 addresses belonging to local virtual adapters (WSL, Docker, Hyper-V, VMware, etc.). */
+export function localVirtualAddresses(ifaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const [adapter, entries] of Object.entries(ifaces)) {
+    if (!entries || !isVirtualAdapter(adapter)) continue;
+    for (const info of entries) {
+      if (!info.internal && info.family === "IPv4") out.add(info.address);
+    }
+  }
+  return out;
+}
+
+/**
+ * Rank candidate sender addresses for the same server (lower is preferred):
+ * real LAN host IPs ahead of `.1` virtual host-only gateways, `172.16-31` bridges,
+ * known local virtual adapters, link-local, and loopback.
+ */
+function lanAddressRank(address: string, virtualAddresses?: ReadonlySet<string>): number {
+  let score = 0;
+  if (virtualAddresses?.has(address)) score += 100;
+  if (address === "::1" || address.startsWith("127.")) return score + 200;
+  if (address.startsWith("192.168.")) score += 0;
+  else if (address.startsWith("10.")) score += 1;
+  else if (/^172\.(?:1[6-9]|2\d|3[01])\./.test(address)) score += 2;
+  else if (address.startsWith("169.254.")) score += 9;
+  else score += 3;
+  // Virtual host-only adapters (WSL/Hyper-V/Docker/VMware) almost always bind `.1` on the host.
+  if (address.endsWith(".1")) score += 10;
+  return score;
+}
+
+/** Pick the single best, deterministic sender address from active candidates so the displayed IP never flickers. */
+function pickBestAddress(addresses: Iterable<string>, virtualAddresses?: ReadonlySet<string>): string {
+  let best = "";
+  let bestRank = Number.POSITIVE_INFINITY;
+  for (const addr of addresses) {
+    const r = lanAddressRank(addr, virtualAddresses);
+    if (best === "" || r < bestRank || (r === bestRank && addr.localeCompare(best) < 0)) {
+      best = addr;
+      bestRank = r;
+    }
+  }
+  return best;
 }
 
 const SAME_SERVER = (a: LanServerInfo, b: LanServerInfo): boolean =>
@@ -51,6 +100,7 @@ export class LanServerTracker {
     private readonly now: () => number = () => Date.now(),
     private readonly ttlMs: number = LAN_SERVER_TTL_MS,
     private readonly onChange?: (servers: readonly LanServerInfo[]) => void,
+    private readonly virtualAddresses?: ReadonlySet<string>,
   ) {}
 
   /** Ingest one raw UDP packet from `remoteAddress`. Returns true if accepted as a valid Scrim beacon. */
@@ -59,21 +109,10 @@ export class LanServerTracker {
     if (!beacon) return false;
     const address = normalizeLanAddress(remoteAddress);
     if (!address || !/^[0-9a-fA-F:.]{2,45}$/.test(address)) return false;
-    const id = `${address}:${beacon.port}`;
-    const info: LanServerInfo = {
-      id,
-      address,
-      port: beacon.port,
-      name: beacon.name,
-      mode: beacon.mode,
-      map: beacon.map,
-      players: beacon.players,
-      maxPlayers: beacon.maxPlayers,
-      version: beacon.version,
-      passworded: beacon.passworded,
-    };
+    const key = beacon.sid ? `sid:${beacon.sid}` : `${address}:${beacon.port}`;
     const at = this.now();
-    const existing = this.servers.get(id);
+    const cutoff = at - this.ttlMs;
+    const existing = this.servers.get(key);
     if (!existing && this.servers.size >= LAN_SERVERS_MAX) {
       // Evict the oldest server if the table is full.
       let oldestKey: string | null = null;
@@ -86,24 +125,50 @@ export class LanServerTracker {
       }
       if (oldestKey !== null) this.servers.delete(oldestKey);
     }
+    const addresses = existing ? existing.addresses : new Map<string, number>();
+    addresses.set(address, at);
+    for (const [addr, seenAt] of addresses) {
+      if (seenAt < cutoff) addresses.delete(addr);
+    }
+    const bestAddress = pickBestAddress(addresses.keys(), this.virtualAddresses);
+    const id = `${bestAddress}:${beacon.port}`;
+    const info: LanServerInfo = {
+      id,
+      address: bestAddress,
+      port: beacon.port,
+      name: beacon.name,
+      mode: beacon.mode,
+      map: beacon.map,
+      players: beacon.players,
+      maxPlayers: beacon.maxPlayers,
+      version: beacon.version,
+      passworded: beacon.passworded,
+    };
     const changed = !existing || !SAME_SERVER(existing.info, info);
-    this.servers.set(id, { info, lastSeen: at });
+    this.servers.set(key, { addresses, info, lastSeen: at });
     if (changed) this.onChange?.(this.list());
     return true;
   }
 
-  /** Expire servers whose last beacon is older than `ttlMs`. Returns true if any server was removed. */
+  /** Expire servers (and stale interfaces on multi-NIC servers) older than `ttlMs`. Returns true if the list changed. */
   prune(): boolean {
     const cutoff = this.now() - this.ttlMs;
-    let removed = false;
-    for (const [id, entry] of this.servers) {
-      if (entry.lastSeen < cutoff) {
-        this.servers.delete(id);
-        removed = true;
+    let changed = false;
+    for (const [key, entry] of this.servers) {
+      for (const [addr, seenAt] of entry.addresses) {
+        if (seenAt < cutoff) entry.addresses.delete(addr);
+      }
+      if (entry.addresses.size === 0 || entry.lastSeen < cutoff) {
+        this.servers.delete(key);
+        changed = true;
+      } else if (!entry.addresses.has(entry.info.address)) {
+        const bestAddress = pickBestAddress(entry.addresses.keys(), this.virtualAddresses);
+        entry.info = { ...entry.info, id: `${bestAddress}:${entry.info.port}`, address: bestAddress };
+        changed = true;
       }
     }
-    if (removed) this.onChange?.(this.list());
-    return removed;
+    if (changed) this.onChange?.(this.list());
+    return changed;
   }
 
   /** Remove all tracked servers. */
@@ -148,9 +213,14 @@ export class LanDiscover {
   private active = false;
 
   constructor(private readonly o: LanDiscoverOptions) {
-    this.tracker = new LanServerTracker(o.now ?? (() => Date.now()), o.ttlMs ?? LAN_SERVER_TTL_MS, (servers) => {
-      if (this.active) this.o.deliver(servers);
-    });
+    this.tracker = new LanServerTracker(
+      o.now ?? (() => Date.now()),
+      o.ttlMs ?? LAN_SERVER_TTL_MS,
+      (servers) => {
+        if (this.active) this.o.deliver(servers);
+      },
+      localVirtualAddresses(),
+    );
   }
 
   /** Whether the listener is currently active. */

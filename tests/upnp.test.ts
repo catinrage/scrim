@@ -414,7 +414,7 @@ describe("GameHost, Desktop API, and Host/Pause UI UPnP wiring", () => {
     const tdm = menuGames().find((g) => g.id === "tdm")!;
     const draft = defaultHost(tdm);
     expect(draft.upnp).toBe(true);
-    expect(hostRows(draft, tdm).find((r) => r.field === "upnp")).toMatchObject({ label: "Auto port-forward (UPnP)", value: "On" });
+    expect(hostRows(draft, tdm).find((r) => r.field === "upnp")).toMatchObject({ label: "Port forward", note: "auto UPnP", value: "On" });
     expect(hostSetup(draft, "Ada", tdm).setup?.upnp).toBe(true);
 
     const toggled = adjustHost(draft, "upnp", 1);

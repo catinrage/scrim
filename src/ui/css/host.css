@@ -10,6 +10,7 @@
 
 /* (The rows and the port's line are one block: the line follows the last row at the rows' own pitch.) */
 .shell-host-lines {
+  --host-label-col: 11.4em;
   margin-top: -0.5em;
 }
 
@@ -18,30 +19,55 @@
 }
 
 /* Host a game has more rows than Play's (a game's forms, seats, UPnP, scripts, Rules, port): each row sits compactly
-   so the Host slab keeps clear air over `.shell-foot` even with every optional row shown. */
+   so the Host slab keeps clear air over `.shell-foot` even with every optional row shown, while sharing one exact
+   label column width across `.k-option` and `.k-input` so Port aligns with every value above it. */
 .shell-host-lines .k-option,
 .shell-host-lines .k-input {
-  height: 1.68em;
+  height: 1.78em;
 }
 
 .shell-host-lines .k-option {
-  grid-template-columns: 11.4em minmax(0, 1fr) 1.5em 1.5em;
+  grid-template-columns: var(--host-label-col) minmax(0, 1fr) 1.5em 1.5em;
 }
 
-.shell-host-lines .k-option-label {
+.shell-host-lines .k-input {
+  grid-template-columns: var(--host-label-col) minmax(0, 1fr);
+}
+
+.shell-host-lines .k-option-label,
+.shell-host-lines .k-input-label {
+  min-width: 0;
+  padding-right: 0.9em;
   letter-spacing: 0.16em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.shell-host-lines .k-option-value,
+.shell-host-lines .k-option-label {
+  gap: 0.08em;
+  line-height: 1.05;
+}
+
+.shell-host-lines .k-option-label > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-host-lines .k-option-note {
+  font-size: 0.76em;
+  letter-spacing: 0.16em;
+}
+
+.shell-host-lines .k-option:not(.shell-rules-head) .k-option-value,
 .shell-host-lines .k-input-text {
   font-size: 1.38em;
 }
 
 .shell-host-lines .shell-rules-head {
-  height: 1.48em;
+  height: 1.56em;
 }
 
 .shell-host-start {

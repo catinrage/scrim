@@ -10,7 +10,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { CHANNEL, serveBridge, type BridgeIpc, type BridgeSender } from "../desktop/bridge";
-import { LanServerTracker, normalizeLanAddress } from "../desktop/lan-discover";
+import { LanServerTracker, localVirtualAddresses, normalizeLanAddress } from "../desktop/lan-discover";
 import { configOf, parseArgs } from "../server/config";
 import { broadcastTargets, encodeLanBeacon, ipv4Broadcast, LAN_PACKET_MAX, LAN_SERVER_TTL_MS, parseLanBeacon } from "../server/lan-beacon";
 import { cleanLanServer, cleanLanServers, type DesktopBridge, type LanServerInfo } from "../src/client/desktop-api";
@@ -54,6 +54,20 @@ describe("LAN beacon serialization and parsing (server/lan-beacon.ts)", () => {
       version: "0.3.0",
       passworded: true,
     });
+    const withSid = encodeLanBeacon({
+      name: "Friday Night LAN",
+      mode: "tdm",
+      map: "dust-yard",
+      players: 4,
+      maxPlayers: 10,
+      port: 4477,
+      version: "0.3.0",
+      passworded: false,
+      sid: "a1b2c3d4e5f6",
+    });
+    expect(parseLanBeacon(withSid)?.sid).toBe("a1b2c3d4e5f6");
+    expect(parseLanBeacon(JSON.stringify({ ...parsed, sid: "bad sid!" }))).toBeNull();
+    expect(parseLanBeacon(JSON.stringify({ ...parsed, sid: 123 }))).toBeNull();
   });
 
   test("sanitizes control characters and excess whitespace on encode and parse", () => {
@@ -122,6 +136,31 @@ describe("LAN beacon serialization and parsing (server/lan-beacon.ts)", () => {
       ],
     });
     expect(targets).toEqual(["255.255.255.255", "192.168.1.255"]);
+
+    // Virtual adapters (WSL, Docker, VMware) are skipped when a real LAN adapter exists.
+    const mixed = broadcastTargets({
+      "Wi-Fi": [
+        { address: "10.95.76.153", netmask: "255.255.255.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "10.95.76.153/24" },
+      ],
+      "vEthernet (WSL)": [
+        { address: "172.28.32.1", netmask: "255.255.240.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "172.28.32.1/20" },
+      ],
+      docker0: [
+        { address: "172.19.0.1", netmask: "255.255.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "172.19.0.1/16" },
+      ],
+      "VMware Network Adapter VMnet8": [
+        { address: "192.168.64.1", netmask: "255.255.255.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "192.168.64.1/24" },
+      ],
+    });
+    expect(mixed).toEqual(["255.255.255.255", "10.95.76.255"]);
+
+    // Falls back to virtual adapters when a machine has no real non-internal IPv4 adapter.
+    const onlyVirtual = broadcastTargets({
+      docker0: [
+        { address: "172.19.0.1", netmask: "255.255.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "172.19.0.1/16" },
+      ],
+    });
+    expect(onlyVirtual).toEqual(["255.255.255.255", "172.19.255.255"]);
 
     const def = configOf(undefined);
     expect([def.errors, def.config.lan]).toEqual([[], true]);
@@ -199,6 +238,59 @@ describe("desktop LAN server tracker and TTL expiry (desktop/lan-discover.ts)", 
     expect(tracker.prune()).toBe(true);
     expect(tracker.list()).toEqual([]);
     expect(snapshots.at(-1)).toEqual([]);
+  });
+
+  test("deduplicates one server heard across multiple NICs by sid, prefers real LAN IP, and fails over cleanly", () => {
+    let clock = 1000;
+    const snapshots: (readonly LanServerInfo[])[] = [];
+    const virtuals = localVirtualAddresses({
+      "Wi-Fi": [
+        { address: "10.95.76.153", netmask: "255.255.255.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "10.95.76.153/24" },
+      ],
+      "vEthernet (WSL)": [
+        { address: "172.28.32.1", netmask: "255.255.240.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "172.28.32.1/20" },
+      ],
+      docker0: [
+        { address: "172.19.0.1", netmask: "255.255.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: false, cidr: "172.19.0.1/16" },
+      ],
+    });
+    const tracker = new LanServerTracker(() => clock, 6000, (s) => snapshots.push(s), virtuals);
+
+    // Virtual adapters arrive first, then the real LAN IP: collapses into 1 row showing the real LAN IP.
+    const sameServer = packet({ name: "ra1n's game", mode: "sandbox", sid: "abc123def456" });
+    tracker.ingest(sameServer, "172.19.0.1");
+    tracker.ingest(sameServer, "172.28.32.1");
+    tracker.ingest(sameServer, "192.168.64.1");
+    tracker.ingest(sameServer, "10.95.76.153");
+    expect(tracker.list()).toHaveLength(1);
+    expect(tracker.list()[0]).toMatchObject({ id: "10.95.76.153:4477", address: "10.95.76.153", name: "ra1n's game" });
+
+    // Subsequent heartbeats from virtual adapters do not flicker the chosen address or emit redundant UI updates.
+    const beforeCount = snapshots.length;
+    clock = 3000;
+    tracker.ingest(sameServer, "172.19.0.1");
+    tracker.ingest(sameServer, "172.28.32.1");
+    tracker.ingest(sameServer, "192.168.64.1");
+    expect(tracker.list()).toHaveLength(1);
+    expect(tracker.list()[0]!.address).toBe("10.95.76.153");
+    expect(snapshots).toHaveLength(beforeCount);
+
+    // Distinct server with a different sid (even identical name and port) stays a separate entry.
+    const otherServer = packet({ name: "ra1n's game", mode: "sandbox", sid: "999888777666" });
+    tracker.ingest(otherServer, "10.95.76.200");
+    expect(tracker.list()).toHaveLength(2);
+
+    // If the primary interface stops responding while a secondary stays fresh, prune fails over cleanly.
+    clock = 7500;
+    expect(tracker.prune()).toBe(true);
+    const remaining = tracker.list().filter((s) => s.address !== "10.95.76.200");
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]!.address).toBe("192.168.64.1");
+
+    // Once all interfaces expire, the server is removed.
+    clock = 9500;
+    expect(tracker.prune()).toBe(true);
+    expect(tracker.list()).toEqual([]);
   });
 
   test("bridge sanitizes LAN server payloads and enforces origin checks", async () => {
