@@ -175,6 +175,33 @@ describe("project conventions", () => {
     expect(simCycleFiles).toBeLessThanOrEqual(77);
   });
 
+  test("the engine <- kits <- games layer boundaries only point downward (M4.4 / D9)", async () => {
+    for (const { path, text } of await sources("src/engine/**/*.ts")) {
+      for (const spec of importsOf(text)) {
+        const target = resolveImport(path, spec);
+        if (target && ["src/kits/", "src/games/", "src/maps/", "src/custom-games/", "src/client/", "src/ui/"].some((dir) => target.startsWith(dir))) {
+          throw new Error(`${path} imports "${spec}" (${target}) — src/engine/ must never depend on kits, games, maps, client, or ui`);
+        }
+      }
+    }
+    for (const { path, text } of await sources("src/kits/**/*.ts")) {
+      for (const spec of importsOf(text)) {
+        const target = resolveImport(path, spec);
+        if (target && ["src/games/", "src/maps/", "src/custom-games/", "src/client/", "src/ui/"].some((dir) => target.startsWith(dir))) {
+          throw new Error(`${path} imports "${spec}" (${target}) — src/kits/ must never depend on games, maps, client, or ui`);
+        }
+      }
+    }
+    for (const { path, text } of await sources("src/games/**/*.ts")) {
+      for (const spec of importsOf(text)) {
+        const target = resolveImport(path, spec);
+        if (target && ["src/render/", "src/client/", "src/ui/"].some((dir) => target.startsWith(dir))) {
+          throw new Error(`${path} imports "${spec}" (${target}) — src/games/ definitions must stay client/renderer-agnostic`);
+        }
+      }
+    }
+  });
+
   test("no console.log in game code (tools may log)", async () => {
     for (const { path, text } of await sources("src/**/*.ts")) expect({ path, log: text.includes("console.log") }).toEqual({ path, log: false });
   });
