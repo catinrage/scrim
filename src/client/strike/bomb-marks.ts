@@ -22,12 +22,12 @@ const COLOR = { planted: "#ff4655", dropped: "#ffd23f" } as const;
 const ICON = "M2.5 9.5h19v9h-19zM5 12h6.4v3.6H5zM14 12.3h2.4v2.4H14zM17.4 5.2H19v3.3h-1.6zM5.5 6.3h8.2v1.6H5.5z";
 
 /** The marks of the bomb as the local eye at `from` knows it, at sim time `now`: none while it is carried, or defused. */
-export function bombMarks(sim: SimView, from: { readonly x: number; readonly y: number }, now: number): PingMark[] {
+export function bombMarks(sim: SimView, from: { readonly x: number; readonly y: number }, now: number, spectator = false): PingMark[] {
   const out: PingMark[] = [];
   for (const e of sim.world.all(BOMB) as readonly Known<BombEntity>[]) {
     if (e.state === BOMB_STATE.Planted) {
-      const left = Math.max(0, e.until - now);
-      out.push(mark(e, "bomb", `Bomb ${e.site} · ${Math.ceil(left)}`, COLOR.planted, from, now - e.plantedAt));
+      const label = spectator ? `Bomb ${e.site} · ${Math.ceil(Math.max(0, e.until - now))}` : `Bomb ${e.site}`;
+      out.push(mark(e, "bomb", label, COLOR.planted, from, now - e.plantedAt));
     } else if (e.state === BOMB_STATE.Dropped) out.push(mark(e, "bomb-dropped", "Bomb dropped", COLOR.dropped, from, now));
   }
   return out;

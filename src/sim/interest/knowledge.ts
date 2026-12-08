@@ -290,7 +290,7 @@ export function learnThings(at: Looking, ear: Readonly<Ear> | null, k: Knowledge
   let ghosts = false;
   for (const [id, rec] of things) {
     if (ctx.world.get(id)) continue;
-    if (viewReaches(ctx, view, rec.x, rec.y, padOf(ctx, rec)) && entitySeen(at, rec)) things.delete(id);
+    if (interestOf(rec.kind).keepGone === false || (viewReaches(ctx, view, rec.x, rec.y, padOf(ctx, rec)) && entitySeen(at, rec))) things.delete(id);
     else {
       out.push(rec);
       ghosts = true;

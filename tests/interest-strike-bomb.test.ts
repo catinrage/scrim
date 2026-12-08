@@ -121,29 +121,47 @@ describe("a dropped bomb", () => {
 });
 
 describe("a planted bomb", () => {
-  function planted() {
+  function planted(moveDefendersAway = false) {
     const s = scene();
-    const { sim, served, carrier } = s;
+    const { sim, served, carrier, d, e } = s;
     stand(sim, carrier, SPOT.site.x, SPOT.site.y);
+    if (moveDefendersAway) {
+      stand(sim, d, WEST.x - 4, WEST.y);
+      stand(sim, e, WEST.x - 4, WEST.y + 3);
+    }
     served.step();
     plantServed(served, carrier, PLANT + 0.1);
     return { ...s, bomb: bombOf(sim) };
   }
 
-  test("everyone knows where it is and how long it has — the defender who is nowhere near it, a spectator, the side that planted it", () => {
-    const { served, bomb, carrier, mate, d, e, sim } = planted();
+  test("CS rules: attackers and spectators know the planted bomb everywhere; defenders must spot it in LOS (and remember it once spotted), and neither side gets objective.until", () => {
+    const { served, bomb, carrier, mate, d, e, sim } = planted(true);
     expect(bomb.state).toBe(BOMB_STATE.Planted);
-    stand(sim, d, WEST.x - 4, WEST.y);
-    stand(sim, e, WEST.x - 4, WEST.y + 3);
     served.step();
-    for (const id of [carrier.id, mate.id, d.id, e.id, -1]) {
+    // Attackers and spectators know where the planted bomb is; defenders far out of sight do not yet.
+    for (const id of [carrier.id, mate.id, -1]) {
       const known = bombIn(served, id);
-      expect([id, known?.state, known?.x, known?.y, known?.until, known?.by, known?.site]).toEqual([id, BOMB_STATE.Planted, bomb.x, bomb.y, bomb.until, carrier.id, "A"]);
+      expect([id, known?.state, known?.x, known?.y, known?.by, known?.site]).toEqual([id, BOMB_STATE.Planted, bomb.x, bomb.y, carrier.id, "A"]);
     }
+    expect(bombIn(served, d.id)).toBeUndefined();
+    expect(bombIn(served, e.id)).toBeUndefined();
+    // Neither side receives the exact fuse timestamp in StrikeState.objective; spectators keep it.
+    expect((served.frame(carrier.id).state.mode.state as { objective: { what: string; until: number } }).objective).toMatchObject({ what: "planted", until: -1 });
+    expect((served.frame(d.id).state.mode.state as { objective: { what: string; until: number } }).objective).toMatchObject({ what: "planted", until: -1 });
+    expect((served.frame(-1).state.mode.state as { objective: { what: string; until: number } }).objective.until).toBeCloseTo(bomb.until, 6);
+
+    // Once defender d spots the planted bomb in line of sight, d learns its site/position and remembers it after walking away.
+    stand(sim, d, bomb.x - 1, bomb.y);
+    served.step();
+    expect(bombIn(served, d.id)).toMatchObject({ state: BOMB_STATE.Planted, x: bomb.x, y: bomb.y, site: "A" });
+    expect(bombIn(served, e.id)).toBeUndefined();
+    stand(sim, d, WEST.x - 4, WEST.y);
+    served.step();
+    expect(bombIn(served, d.id)).toMatchObject({ state: BOMB_STATE.Planted, x: bomb.x, y: bomb.y, site: "A" });
     expect(strike(sim).objective).toMatchObject({ what: "planted", by: carrier.id });
   });
 
-  test("its planting is told to everyone as it happens; so are its defusing and its blast; a defender hears its beeps from where he is", () => {
+  test("its planting is told to everyone (site/spot veiled from defenders); a defender hears its beeps from where he is; explosion clears remembered bomb", () => {
     const sim = strikeSim(QUICK);
     const x = addAt(sim, 3.5, 2.5, { team: 0, name: "x" });
     const d = addAt(sim, 30.5, 2.5, { team: 1, name: "d", aim: Math.PI });
@@ -154,15 +172,26 @@ describe("a planted bomb", () => {
     const told: string[] = [];
     let heard = 0;
     plantServed(served, x, PLANT + 0.1, () => {
-      for (const id of [x.id, d.id, -1]) told.push(...got(served.frame(id), "bomb").map((b) => `${id}:${b.what}`));
+      for (const id of [x.id, d.id, -1]) {
+        for (const b of got(served.frame(id), "bomb")) {
+          told.push(`${id}:${b.what}:${b.note}`);
+          if (id === d.id && b.what === "planted") expect([b.by, b.x, b.y]).toEqual([-1, 0, 0]);
+        }
+      }
     });
-    expect(told.sort()).toEqual([`${x.id}:planted`, `${d.id}:planted`, "-1:planted"].sort());
+    expect(told.sort()).toEqual([`${x.id}:planted:A`, `${d.id}:planted:`, "-1:planted:A"].sort());
     // The defender, nine metres off in the open and in sight of nothing, still hears it beep.
     for (let i = 0; i < ticks(3); i++) {
       served.step();
       heard += got(served.frame(d.id), "noise").length + got(served.frame(d.id), "heard").filter((h) => h.of === "noise").length;
     }
     expect(heard).toBeGreaterThan(2);
+    // Let d spot the planted bomb, then walk away and let it explode: no phantom bomb lingers after detonation.
+    const bomb = bombOf(sim);
+    stand(sim, d, bomb.x - 1, bomb.y);
+    served.step();
+    expect(bombIn(served, d.id)?.state).toBe(BOMB_STATE.Planted);
+    stand(sim, d, 30.5, 2.5);
     // Run it out: the end is told to all.
     const ends: string[] = [];
     for (let i = 0; i < ticks(FUSE) && strike(sim).phase === STRIKE_PHASE.Live; i++) {
@@ -170,6 +199,8 @@ describe("a planted bomb", () => {
       for (const id of [x.id, d.id, -1]) ends.push(...got(served.frame(id), "bomb").map((b) => `${id}:${b.what}`));
     }
     expect(ends.sort()).toEqual([`${x.id}:exploded`, `${d.id}:exploded`, "-1:exploded"].sort());
+    served.step();
+    expect(bombIn(served, d.id)).toBeUndefined();
     expect(TICK_DT).toBeGreaterThan(0);
   });
 });

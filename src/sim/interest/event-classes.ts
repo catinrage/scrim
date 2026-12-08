@@ -446,8 +446,16 @@ export const EVENT_RULES: Rules = {
   // A match of rounds moving on is everyone's news; what a soldier is paid, and what it pays, is its own.
   strike: PUBLIC,
   money: { to: "owner", of: (e) => [e.soldierId] },
-  // The bomb: who has it is its side's to know, where it fell is seen by whoever sees the place; its planting and its end are everyone's.
-  bomb: { to: bombClass, of: (e) => [e.by], side: (e) => ({ id: e.by, team: e.team }), at: (e, o) => put(o, e.x, e.y, BOMB_Z), sound: 0 },
+  // The bomb: who has it is its side's to know, where it fell is seen by whoever sees the place; its planting and its
+  // end are everyone's — for defenders, the planting announcement omits the site, spot and planter (as in CS).
+  bomb: {
+    to: bombClass,
+    of: (e) => [e.by],
+    side: (e) => ({ id: e.by, team: e.team }),
+    at: (e, o) => put(o, e.x, e.y, BOMB_Z),
+    sound: 0,
+    veil: (e) => (e.what === "planted" ? { side: e.team, fields: { by: NOBODY, x: 0, y: 0, note: "" } } : null),
+  },
   // A round's world reset is everyone's: every client forgets the round before's marks with it.
   roundReset: PUBLIC,
   round: PUBLIC,

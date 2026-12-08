@@ -17,6 +17,13 @@ import type { StrikeState } from "./types";
 export function strikeFor(st: StrikeState, viewer: { readonly team: number; readonly all: boolean }, teams: TeamsView): StrikeState {
   if (viewer.all) return st;
   const sidesWith = (team: number): boolean => team === viewer.team || teamRelation(teams, viewer.team, team) === REL.Ally;
-  if (st.funds.every((f, team) => f === 0 || sidesWith(team))) return st;
-  return { ...st, funds: st.funds.map((f, team) => (sidesWith(team) ? f : 0)) };
+  const hideFunds = !st.funds.every((f, team) => f === 0 || sidesWith(team));
+  // As in CS, neither side sees an exact bomb countdown timer (players read remaining time from the beep tempo).
+  const hideFuse = st.objective.what === "planted" && (st.objective.until >= 0 || st.objective.by >= 0);
+  if (!hideFunds && !hideFuse) return st;
+  return {
+    ...st,
+    ...(hideFunds ? { funds: st.funds.map((f, team) => (sidesWith(team) ? f : 0)) } : {}),
+    ...(hideFuse ? { objective: { ...st.objective, until: -1, by: -1 } } : {}),
+  };
 }

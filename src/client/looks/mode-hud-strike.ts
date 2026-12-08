@@ -70,11 +70,14 @@ export function phaseLine(v: ModeView, st: Readonly<StrikeState>): string {
   }
 }
 
-/** The clock of the phase: the freeze's and the round's count down; the round's is urgent at its end; none where no clock runs. */
-function clockOf(v: ModeView, st: Readonly<StrikeState>): ModeHudModel["clock"] {
+/** The clock of the phase: the freeze's and the round's count down; planted bomb hides its exact clock from players (CS rules). */
+function clockOf(v: ModeView, st: Readonly<StrikeState>, localId: number): ModeHudModel["clock"] {
   if (st.phase === STRIKE_PHASE.End) return null;
-  // An objective holds the round: its own clock, where it says one.
-  if (st.phase === STRIKE_PHASE.Live && st.objective.side >= 0) return st.objective.until >= 0 ? { seconds: Math.max(0, st.objective.until - v.time), urgent: true } : null;
+  // An objective holds the round: for a planted bomb, players read time from the beep tempo (spectators keep the clock).
+  if (st.phase === STRIKE_PHASE.Live && st.objective.side >= 0) {
+    if (st.objective.what === "planted" && localId >= 0) return null;
+    return st.objective.until >= 0 ? { seconds: Math.max(0, st.objective.until - v.time), urgent: true } : null;
+  }
   const seconds = phaseLeft(v.time, st);
   if (!Number.isFinite(seconds)) return null;
   return { seconds, urgent: st.phase === STRIKE_PHASE.Live && seconds <= ROUND_URGENT };
@@ -146,7 +149,7 @@ export function strikeHud(v: ModeView, localId: number): ModeHudModel | null {
   return {
     title: st.freeMoney !== 0 ? "Strike · Practice" : "Strike",
     goal: phaseLine(v, st),
-    clock: clockOf(v, st),
+    clock: clockOf(v, st, localId),
     scores,
     board: [],
     banner,

@@ -28,7 +28,7 @@ describe("the HUD's line for the bomb", () => {
     expect(bombLine(sim, undefined, sim.state.time)?.tone).toBe("carry");
   });
 
-  test("dropped: how far from the viewer; planted: the site and the seconds, then urgent; being defused; defused", () => {
+  test("dropped: how far from the viewer; planted: no exact countdown for players (spectators keep seconds + urgent); being defused; defused", () => {
     const { sim, carrier, mate, def } = liveRound(2);
     stand(sim, carrier, SPOT.site.x, SPOT.site.y);
     stand(sim, mate!, SPOT.site.x - 10, SPOT.site.y);
@@ -37,15 +37,21 @@ describe("the HUD's line for the bomb", () => {
     expect(bombLine(sim, mate!, sim.state.time)).toEqual({ text: "Bomb dropped · 10 m", tone: "drop" });
     const planted = plantedRound(2);
     const { sim: s, bomb, def: d } = planted;
-    expect(bombLine(s, planted.mate!, s.state.time)).toEqual({ text: `Bomb planted · A · ${(bomb.until - s.state.time).toFixed(1)} s`, tone: "planted" });
+    // Players see the site without any numeric countdown (CS rules); spectators still see the exact seconds.
+    expect(bombLine(s, planted.mate!, s.state.time)).toEqual({ text: "Bomb planted · A", tone: "planted" });
+    expect(bombLine(s, undefined, s.state.time)).toEqual({ text: `Bomb planted · A · ${(bomb.until - s.state.time).toFixed(1)} s`, tone: "planted" });
     stand(s, d[0]!, bomb.x + 0.8, bomb.y);
     holdUse(s, d[0]!, 0.2);
-    expect(bombLine(s, planted.mate!, s.state.time)?.text).toMatch(/ · being defused$/);
+    expect(bombLine(s, planted.mate!, s.state.time)).toEqual({ text: "Bomb planted · A · being defused", tone: "planted" });
     runTicks(s, Math.round((FUSE - BOMB_URGENT - 3) * 64));
     holdUse(s, d[0]!, 0.05);
-    // (The defuse started 3 s into the fuse and ran for most of it: the last seconds' tone, when they come.)
     bomb.until = s.state.time + BOMB_URGENT - 1;
-    expect(bombLine(s, planted.mate!, s.state.time)?.tone).toBe("urgent");
+    // Spectators get urgent tone under BOMB_URGENT; players keep non-leaking planted tone and judge by beep tempo.
+    expect(bombLine(s, planted.mate!, s.state.time)?.tone).toBe("planted");
+    expect(bombLine(s, undefined, s.state.time)?.tone).toBe("urgent");
+    // Unspotted bomb (absent from a defender's replica) still announces "Bomb planted" without leaking the site.
+    const unspotted = { state: s.state, world: { all: () => [] } } as unknown as typeof s;
+    expect(bombLine(unspotted, d[0]!, s.state.time)).toEqual({ text: "Bomb planted", tone: "planted" });
     bomb.state = BOMB_STATE.Defused;
     expect(bombLine(s, planted.mate!, s.state.time)).toEqual({ text: "Bomb defused", tone: "safe" });
   });
@@ -59,12 +65,15 @@ describe("the bomb's icon", () => {
 });
 
 describe("the match's bar", () => {
-  test("planted: the round's line says so and its clock is the fuse's; the end of it in the bomb's own words", () => {
+  test("planted: the round's line says so without leaking the countdown clock to players (spectators keep the clock); the end in the bomb's words", () => {
     const { sim, bomb, def, carrier } = plantedRound(2);
     const bar = strikeHud(sim.state, carrier.id)!;
     expect(bar.goal).toBe("Round 1 · Bomb planted");
-    expect(bar.clock!.seconds).toBeCloseTo(bomb.until - sim.state.time, 6);
-    expect(bar.clock!.urgent).toBe(true);
+    expect(bar.clock).toBeNull();
+    expect(strikeHud(sim.state, def[0]!.id)!.clock).toBeNull();
+    const specBar = strikeHud(sim.state, -1)!;
+    expect(specBar.clock!.seconds).toBeCloseTo(bomb.until - sim.state.time, 6);
+    expect(specBar.clock!.urgent).toBe(true);
     const d = def[0]!;
     stand(sim, d, bomb.x + 0.8, bomb.y);
     holdUse(sim, d, DEFUSE + 0.2);
@@ -125,7 +134,9 @@ describe("the bomb's markers", () => {
     expect(dropped!.dist).toBeCloseTo(Math.hypot(SPOT.site.x - at.x, SPOT.site.y - at.y), 9);
     const planted = plantedRound(2);
     const [mark] = bombMarks(planted.sim, at, planted.sim.state.time);
-    expect(mark).toMatchObject({ kind: "bomb", label: `Bomb A · ${Math.ceil(planted.bomb.until - planted.sim.state.time)}`, x: planted.bomb.x, y: planted.bomb.y, pulse: false });
+    expect(mark).toMatchObject({ kind: "bomb", label: "Bomb A", x: planted.bomb.x, y: planted.bomb.y, pulse: false });
+    const [specMark] = bombMarks(planted.sim, at, planted.sim.state.time, true);
+    expect(specMark).toMatchObject({ kind: "bomb", label: `Bomb A · ${Math.ceil(planted.bomb.until - planted.sim.state.time)}` });
     expect(mark!.id).toBeLessThan(0);
     expect(mate).toBeDefined();
   });

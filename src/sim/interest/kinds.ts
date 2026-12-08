@@ -91,6 +91,8 @@ export interface KindInterest<E extends Entity = Entity> {
   readonly may?: (at: Looking, e: E) => boolean;
   /** Kept as last seen once known, while this holds. Absent: known only while perceived. */
   readonly keeps?: (e: E) => boolean;
+  /** Keep a remembered copy as a ghost after the entity is removed from the world until the spot is seen again. Default: true. */
+  readonly keepGone?: boolean;
   /** How far the sound it makes all along carries now (m, in the open; 0: it makes none). Absent: none. */
   readonly hum?: (ctx: SimWhole, e: E) => number;
   /** How far it throws light now (m; 0: none): it is known where a place within that is seen (`lightSeen`). Absent: none. */
@@ -329,11 +331,13 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [WINDOW.id]: kind<WindowEntity>({ keeps: always, sees: (at, e) => tileSeen(at.ctx, at.view, e.tx, e.ty) }),
   [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
   // Lying, it is seen where it lies, and nobody keeps what it saw: it may be picked up out of sight (its own side knows
-  // it wherever it is: a side always knows its things). Planted or defused, it is everyone's — wherever it is. (Carried,
-  // it is an item on its carrier's back: what is carried shows on a body to whoever knows the body, as in CS.)
+  // it wherever it is: a side always knows its things). Planted, its own side (attackers) knows it everywhere while
+  // defenders must spot it in line of sight (and remember it once spotted, as in CS). Defused, everyone knows.
   [BOMB_KIND]: kind<BombEntity>({
-    sees: (at, e) => (e.state === BOMB_STATE.Dropped ? point(at, e.x, e.y, e.z + MID) : true),
-    everywhere: (_at, e) => e.state === BOMB_STATE.Planted || e.state === BOMB_STATE.Defused,
+    sees: (at, e) => (e.state === BOMB_STATE.Defused ? true : point(at, e.x, e.y, e.z + MID)),
+    everywhere: (_at, e) => e.state === BOMB_STATE.Defused,
+    keeps: (e) => e.state === BOMB_STATE.Planted,
+    keepGone: false,
     veil: (at, e) => (e.defuser >= 0 && !at.eyes.has(e.defuser) ? { defuser: -1 } : null),
   }),
   [BUILDING.id]: kind<BuildingEntity>({

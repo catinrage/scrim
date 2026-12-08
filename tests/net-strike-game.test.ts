@@ -229,10 +229,11 @@ describe("Strike in a game joined over a link of ping 100 ± 10", () => {
     const w = joined({ bots: "1v1", maxPlayers: 2, rules: { botsAi: true, botsFire: false }, modeOptions: { freezeTime: 1, roundTime: 115, overTime: 1, buyTime: 5 } }, 1);
     const { game, input, sim } = w;
     const me = game.localId;
-    // Out of the way meanwhile, in the south tunnel.
+    // Out of the way meanwhile, in the south tunnel: hears that it is planted without leaking its entity/site until spotted.
     w.framesUntil(() => strike(game.sim).phase === STRIKE_PHASE.Live, 200);
     sim.dispatch({ type: "teleport", id: me, x: 24.5, y: 30.5 });
-    w.framesUntil(() => game.sim.state.entities.some((e) => e.kind === BOMB_KIND && (e as unknown as { state: string }).state === BOMB_STATE.Planted), 60 * FPS);
+    w.framesUntil(() => strike(game.sim).objective.what === "planted", 60 * FPS);
+    expect(game.sim.state.entities.some((e) => e.kind === BOMB_KIND)).toBe(false);
     const bomb = sim.state.entities.find((e) => e.kind === BOMB_KIND)!;
     // Beside it, facing it; the planter sent away.
     const planter = sim.state.soldiers.find((s) => s.team === 0)!;

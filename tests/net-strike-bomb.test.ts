@@ -121,20 +121,20 @@ describe("the bomb over a link", () => {
     expect(channel.length).toBeGreaterThan(190);
     expect(channel.every((b) => b.total === channel[0]!.total)).toBe(true);
     expect(channel.every((b, i) => i === 0 || b.left <= channel[i - 1]!.left)).toBe(true);
-    for (const c of [ada, bo]) {
-      const known = bombIn(c.sim);
-      // (Where it lies travels at a thing's precision: a centimetre.)
-      expect([c.name, known?.state, Math.abs(known!.x - bomb.x) < 0.01, Math.abs(known!.y - bomb.y) < 0.01, known?.until, known?.site]).toEqual([c.name, BOMB_STATE.Planted, true, true, bomb.until, "A"]);
-    }
+    // Attacker Ada knows where her side planted it immediately; defender Bo in the arcade does not see it until spotted (CS rules).
+    const adaBomb = bombIn(ada.sim);
+    expect([adaBomb?.state, Math.abs(adaBomb!.x - bomb.x) < 0.01, Math.abs(adaBomb!.y - bomb.y) < 0.01, adaBomb?.site]).toEqual([BOMB_STATE.Planted, true, true, "A"]);
+    expect(bombIn(bo.sim)).toBeUndefined();
     expect([told.ada.filter((t) => t.e.what === "planted").length, told.bo.filter((t) => t.e.what === "planted").length]).toEqual([1, 1]);
     // Its beeps reach Bo through the arcade's walls, eighteen metres off.
     const beeps = { noise: heard<{ source: string }>(bo, "noise"), heard: heard<{ of: string }>(bo, "heard") };
     await shared(s, players, Math.round(3 / TICK_DT));
     expect(beeps.noise.filter((n) => n.e.source === "c4").length + beeps.heard.length).toBeGreaterThanOrEqual(3);
-    // Bo comes and holds E at it, bare-handed: ten seconds, and the round is the defenders'.
+    // Bo comes to Site A, spots the planted bomb, and holds E at it bare-handed: ten seconds, and the round is the defenders'.
     put(sim, bo.you, { x: bomb.x + 0.8, y: bomb.y });
     put(sim, ada.you, { x: 36.5, y: 6.5 });
     await shared(s, players, 2);
+    expect(bombIn(bo.sim)).toMatchObject({ state: BOMB_STATE.Planted, site: "A" });
     const won = heard<{ what: string; note: string; team: number }>(ada, "strike");
     m.does.bo = { buttons: BUTTON.Use, aimAngle: Math.PI };
     await ticksUntil(s, players, () => strikeIn(sim).phase === STRIKE_PHASE.Over, "the defuse", 11);

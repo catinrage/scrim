@@ -40,6 +40,8 @@ export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | 
   if (!st || st.phase === STRIKE_PHASE.End) return null;
   switch (e?.state) {
     case undefined: {
+      // Planted out of a defender's sight: CS announces that the bomb is planted without revealing the site or timer.
+      if (st.phase === STRIKE_PHASE.Live && st.objective.what === "planted") return { text: "Bomb planted", tone: "planted" };
       // Carried (its item on a body: what is carried shows to whoever knows the body) — told to its own side alone.
       const carrier = sim.state.soldiers.find((s) => bombCarried(s) !== undefined);
       if (!carrier) return null;
@@ -50,6 +52,11 @@ export function bombLine(sim: SimView, viewer: Readonly<Pick<OwnSoldier, "id" | 
     case BOMB_STATE.Dropped:
       return { text: viewer ? `Bomb dropped · ${metres(Math.hypot(e.x - viewer.x, e.y - viewer.y))}` : "Bomb dropped", tone: "drop" };
     case BOMB_STATE.Planted: {
+      // As in CS, players never see an exact fuse countdown (they read it from the beep tempo); spectators do.
+      if (viewer) {
+        const text = `Bomb planted · ${e.site}${e.defuser >= 0 ? " · being defused" : ""}`;
+        return { text, tone: "planted" };
+      }
       const left = Math.max(0, e.until - now);
       const text = `Bomb planted · ${e.site} · ${left.toFixed(1)} s${e.defuser >= 0 ? " · being defused" : ""}`;
       return { text, tone: left <= BOMB_URGENT ? "urgent" : "planted" };
