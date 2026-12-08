@@ -91,6 +91,8 @@ async function main(): Promise<void> {
         windowMode: async () => "windowed",
         setWindowMode: async () => "windowed",
         onWindowMode: () => () => {},
+        host: async () => ({ ok: false, error: "capture" }),
+        stopHost: () => {},
         verifyIntegrity: async () => ({ ok: true, verified: true, build: "capture", bundleHash: "0".repeat(64), missing: [], mismatched: [] }),
       };
       Object.defineProperty(window, globalKey, { value: stub, configurable: true });

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+### Added
+
+- **In-App Click-to-Update Auto-Updater (Windows & Linux)**: Desktop builds now update directly from GitHub Releases via the Main Menu footer (`UPDATE TO vX.Y.Z` → live download progress → `RESTART TO UPDATE`). Downloads enforce a strict GitHub HTTPS allowlist, verify the archive against `SHA256SUMS.txt`, verify the staged build's `resources/integrity.json` before swapping, and apply a rollback-safe atomic folder swap (automatically falling back to the GitHub Releases link on dev/check, read-only, or itch.io-managed installs).
+- **Local Zero-Telemetry Bug-Report Export**: Added **Settings › Game › Diagnostics › Export bug report** in the desktop app. Writes a local archive (`<userData>/bug-reports/scrim-bug-report-<timestamp>.zip`) bundling `README.txt` (with GitHub Issues submission instructions), `report.json` (version, GPU, integrity, and sanitized settings), a redacted 128 KB `scrim.log` tail, and the latest `.scrim-replay` (up to 2 MB), reveals it in the file manager, and provides a one-click **Open GitHub Issues ↗** link.
+- **Release Workflow & Main Menu Screenshot Automation**: Added [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) and `bun run media:menu` (`tools/capture-main-menu.ts`) wired into `tools/release.ts` so every release refreshes the README Main Menu hero screenshot.
+
+### Changed
+
+- Refocused [README.md](README.md) around Scrim's custom engine, custom-game platform/creator studio, and security architecture (removing mode/map/keybinding manual tables), refreshed [docs/media/main-menu.png](docs/media/main-menu.png), and synced [docs/plan/README.md](docs/plan/README.md) with shipped v0.4.0 milestones.
+
+### Fixed
+
+- Fixed layout and footer overlap edge cases across **Host Setup**, **Play Setup**, **Join a Server** (LAN/recents list), and **Settings** at `1280×720` and `1920×1080`.
+- Fixed `ViewerBar.dispose()` leaking its `DEBUG_EXT.viewer` debug registration across sessions.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
@@ -127,7 +144,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/catinrage/scrim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/catinrage/scrim/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/catinrage/scrim/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/catinrage/scrim/compare/v0.2.0...v0.3.0
