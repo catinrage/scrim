@@ -8,7 +8,8 @@ export function executeSqlite(file: string, request: string): string {
   const statements = statementsOf(request);
   const db = new Database(file, { create: true, strict: true });
   try {
-    db.exec("PRAGMA hard_heap_limit=16777216; PRAGMA temp_store=MEMORY; PRAGMA synchronous=NORMAL; PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=50; PRAGMA max_page_count=16384; PRAGMA cache_size=-1024");
+    // Keep the on-disk DELETE rollback journal for atomic SIGKILL/crash recovery, without per-commit fsync stalls.
+    db.exec("PRAGMA hard_heap_limit=16777216; PRAGMA temp_store=MEMORY; PRAGMA synchronous=OFF; PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=50; PRAGMA max_page_count=16384; PRAGMA cache_size=-1024");
     return db.transaction(() => {
       const results: SqlResult[] = [];
       for (const { sql, params } of statements) {

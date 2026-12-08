@@ -36,10 +36,10 @@ describe("built-in SQLite", () => {
    // Use the same production factory/options and lifecycle (attachSet + close), with real QuickJS.
    const { createMatch } = await import("../src/sim/recipe");
    const a = createMatch({ ...recipe, map: mapById(recipe.map) });
-   first.attachSet(a.sim, await first.prepare(), true); a.sim.step(NONE); first.close();
+   first.attachSet(a.sim, await first.prepare(), true); expect(a.sim.scripts.has("visits")).toBe(true); a.sim.step(NONE); first.close();
    const second = await make(); hosts.push(second);
    const b = createMatch({ ...recipe, map: mapById(recipe.map) });
-   second.attachSet(b.sim, await second.prepare(), true); b.sim.step(NONE);
+   second.attachSet(b.sim, await second.prepare(), true); expect(b.sim.scripts.has("visits")).toBe(true); b.sim.step(NONE);
    expect(b.sim.state.scripts!.bags.visits!.data.visits).toBe(2);
    const db = openDb(join(root, "script-data/sqlite"));
    expect(query(db, "other", "SELECT * FROM players").error).toBeDefined();
@@ -77,6 +77,7 @@ describe("built-in SQLite", () => {
  test("recorded results replay after live database deletion, even with a hostile supplied executor; snapshots resume", async () => {
    const dir = directory(); const database = openDb(dir);
    const h = await hostedMatch(recipe, [source("visits", code)], { database }); hosts.push(h.host);
+   expect(h.sim.scripts.has("visits")).toBe(true);
    const recorder = new ReplayRecorder(h.sim, recipe);
    for (let i=0;i<5;i++) { h.sim.step(NONE); recorder.record(NONE); }
    const early = recorder.replay();
