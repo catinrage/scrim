@@ -99,6 +99,15 @@ vec4 projectWorld(vec2 w, float z) {
 
 /** World point on the floor plane under a fullscreen NDC position. */
 vec2 floorAtNdc(vec2 ndc) { return uCam.xy + vec2(ndc.x, -ndc.y) * uCam.zw; }
+
+/** Per-fragment 16:9 play-box mask (1 inside, feathered to 0 at boundary, 0 outside). */
+float gPlayMask = 1.0;
+
+/** 1 inside the 16:9 play box, feathered to 0 at its edge (0 everywhere past it; unclipped axes carry 2.0 in uPlayBox.xy). */
+float playBoxMaskUv(vec2 uv) {
+  vec2 b = (abs(uv - 0.5) - uPlayBox.xy) * uCam.zw / uCam3.x;
+  return 1.0 - smoothstep(-7.0, 0.0, max(b.x, b.y));
+}
 `;
 
 /**
@@ -128,8 +137,9 @@ struct Tile { float height; float variant; int floorMat; int wallMat; int flags;
 Tile tileAt(ivec2 t) {
   // One fetch either way (FXC inlines every tileAt: one texel read in each copy, not two): inside the map the
   // clamped tile is the tile itself.
-  bool outside = t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y);
-  vec4 v = texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0);
+  ivec2 m = ivec2(MAP_SIZE);
+  bool outside = any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, m));
+  vec4 v = texelFetch(uTiles, clamp(t, ivec2(0), m - 1), 0);
   int b = int(v.b * 255.0 + 0.5);
   int flags = int(v.a * 255.0 + 0.5);
   Tile ti;
@@ -146,13 +156,14 @@ Tile tileAt(ivec2 t) {
  * instruction of a copy before it drops what the caller does not read; most callers want only this.)
  */
 float heightAt(ivec2 t) {
-  bool outside = t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y);
-  return outside ? MAX_H : floor(texelFetch(uTiles, clamp(t, ivec2(0), ivec2(MAP_SIZE) - 1), 0).r * 255.0 + 0.5) / HEIGHT_UNITS;
+  ivec2 m = ivec2(MAP_SIZE);
+  bool outside = any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, m));
+  return outside ? MAX_H : floor(texelFetch(uTiles, clamp(t, ivec2(0), m - 1), 0).r * 255.0 + 0.5) / HEIGHT_UNITS;
 }
 
 /** The floor material of open tile t, or -1 where a solid stands (outside the map one does): tileAt's, alone. */
 int openFloorAt(ivec2 t) {
-  if (t.x < 0 || t.y < 0 || t.x >= int(MAP_SIZE.x) || t.y >= int(MAP_SIZE.y)) return -1;
+  if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, ivec2(MAP_SIZE)))) return -1;
   vec4 v = texelFetch(uTiles, t, 0);
   return v.r * 255.0 + 0.5 < 1.0 ? int(v.b * 255.0 + 0.5) >> 4 : -1;
 }

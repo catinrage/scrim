@@ -38,7 +38,7 @@ describe("the first word", () => {
     const master = c.core.complete("master", 6);
     expect([values(master), master.leading, ghostOf(master)]).toEqual([["audio.master"], 0, ""]);
     const fog = c.core.complete("fog", 3);
-    expect(values(fog)).toEqual(["rules.fog", "mp.fog_of_war"]);
+    expect(values(fog)).toEqual(["rules.fog", "mp.fog_of_war", "video.viewport"]);
     // "re": the commands that begin with it, then a variable with a part that does, then what only holds it.
     const re = values(c.core.complete("re", 2));
     expect(re.slice(0, 5)).toEqual(["restart", "record", "replay", "refill", "reset"]);

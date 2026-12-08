@@ -120,7 +120,7 @@ export function lampLights(
       const radius = light.radius * p.scale;
       if (far(p.x, p.y, radius + STREET_ARM)) continue;
       const k = LAMP_POWER.street * flood * on * lampFlicker(time * 0.3, p.seed, false);
-      out.push({ x: p.x + Math.cos(p.rot) * STREET_ARM * p.scale, y: p.y + Math.sin(p.rot) * STREET_ARM * p.scale, z: light.height * p.scale, color: scaled(light.color, k), radius, shadows: true });
+      out.push({ x: p.x + Math.cos(p.rot) * STREET_ARM * p.scale, y: p.y + Math.sin(p.rot) * STREET_ARM * p.scale, z: light.height * p.scale, color: scaled(light.color, k), radius, shadows: true, scenery: true });
       continue;
     }
     const tired = p.scale < TIRED_SCALE;
@@ -139,13 +139,14 @@ export function lampLights(
         radius: radius * 1.2,
         cone: { x: Math.cos(p.rot) * FLOOD_LEVEL, y: Math.sin(p.rot) * FLOOD_LEVEL, inner: FLOOD_COS.inner, outer: FLOOD_COS.outer },
         shadows: true,
+        scenery: true,
       });
       continue;
     }
     const k = (tired ? LAMP_POWER.tiredLantern : LAMP_POWER.lantern * shape.gain) * lantern * on * lampFlicker(time, p.seed, tired);
     // A bulkhead burns as a lantern does, out from the wall it hangs on (sim/lamps/lamps.ts: where the dark rule has it).
     const hung = p.kind === "bulkhead" ? BULKHEAD_OUT : 0;
-    out.push({ x: p.x + Math.cos(p.rot) * hung, y: p.y + Math.sin(p.rot) * hung, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF });
+    out.push({ x: p.x + Math.cos(p.rot) * hung, y: p.y + Math.sin(p.rot) * hung, z: light.height, color: scaled(light.color, k), radius, shadows: true, falloff: night ? shape.falloff : LIGHT_FALLOFF, scenery: true });
   }
   return out;
 }

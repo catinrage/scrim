@@ -170,10 +170,12 @@ ${FACE_DECALS}
 ${weather ? WEATHER_SURFACE : ""}
 
 in vec2 vNdc;
+in vec2 vUv;
 out vec4 outColor;
 
 ${SCENE_RAY}
 void main() {
+  gPlayMask = playBoxMaskUv(vUv);
   vec2 F = floorAtNdc(vNdc);
   Hit h = raycast(F);
 #if SCENE_PART < 0
@@ -214,7 +216,7 @@ void main() {
   // where they are thick; between them, the same light shows).
 #if SCENE_PART >= 0
 #ifndef NO_SMOKE_LIGHT
-  if (SMOKE_LIT > 0) gLightVeil = smokeVeil(h.pos);
+  if (SMOKE_LIT > 0) gLightVeil = mix(1.0, smokeVeil(h.pos), gPlayMask);
 #endif
   // The lit surface, and how sunlit it is, exactly (a float target): the air pass takes it from here.
   outColor = vec4(shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive, gSunVis);
@@ -225,7 +227,7 @@ void main() {
 #else
   float veil = 1.0;
   if (SMOKE_LIT > 0) {
-    veil = smokeVeil(h.pos);
+    veil = mix(1.0, smokeVeil(h.pos), gPlayMask);
     gLightVeil = veil;
   }
   vec3 col = shade(h.pos, m.n, m.albedo, m.spec, m.gloss, ao) + m.emissive;
@@ -263,10 +265,12 @@ uniform sampler2D uSceneLit;
 /** The scene's depth the trace kept. */
 uniform sampler2D uSceneDepth;
 in vec2 vNdc;
+in vec2 vUv;
 out vec4 outColor;
 
 ${SCENE_RAY}
 void main() {
+  gPlayMask = playBoxMaskUv(vUv);
   Hit h = raycast(floorAtNdc(vNdc));
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec4 lit = texelFetch(uSceneLit, px, 0);
@@ -274,7 +278,7 @@ void main() {
   vec3 col = applyFogSurface(lit.rgb, h.pos, h.n);
 #ifndef NO_SMOKE_LIGHT
   if (SMOKE_LIT > 0) {
-    float veil = smokeVeil(h.pos);
+    float veil = mix(1.0, smokeVeil(h.pos), gPlayMask);
     if (veil < 0.999) col += smokeGlow(h.pos) * (1.0 - veil) * smokeLumps(h.pos.xy);
   }
 #endif

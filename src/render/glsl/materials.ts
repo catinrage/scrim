@@ -377,7 +377,7 @@ Mat solidMat(bool isTop, vec3 pos, vec3 n, ivec2 t, Tile ti) {
 
 /** HOOK (M3): world decals over floors and roofs (premultiplied RGBA). */
 void applyDecals(inout Mat m, vec2 p) {
-  vec4 d = textureLod(uDecals, p / MAP_SIZE, 0.0);
+  vec4 d = textureLod(uDecals, p / MAP_SIZE, 0.0) * gPlayMask;
   m.albedo = m.albedo * (1.0 - d.a) + d.rgb;
 }
 
@@ -398,8 +398,8 @@ float mudRelief(vec2 p) {
  */
 void pressMud(inout Mat m, vec2 p) {
   const float e = 0.045;
-  float c = mudRelief(p);
-  vec2 g = vec2(mudRelief(p + vec2(e, 0.0)) - mudRelief(p - vec2(e, 0.0)), mudRelief(p + vec2(0.0, e)) - mudRelief(p - vec2(0.0, e))) / (2.0 * e);
+  float c = mudRelief(p) * gPlayMask;
+  vec2 g = vec2(mudRelief(p + vec2(e, 0.0)) - mudRelief(p - vec2(e, 0.0)), mudRelief(p + vec2(0.0, e)) - mudRelief(p - vec2(0.0, e))) * (gPlayMask / (2.0 * e));
   m.n = normalize(m.n - vec3(g * 0.55, 0.0));
   float pool = smoothstep(-0.05, -0.1, c);
   m.spec = mix(m.spec, 0.8, pool);

@@ -543,7 +543,6 @@ export class Renderer {
       .f4("uPost9", p.feed ?? 0, p.feedStatic ?? 0, p.feedGain ?? 0, p.feedCut ?? 0)
       .f4("uPost10", thermal, thermal > 0 ? (p.thermalFlare ?? 0) : 0, hold, chain.share)
       .f4("uZone", p.zone?.x ?? 0, p.zone?.y ?? 0, p.zone?.radius ?? 0, p.zone ? 1 : 0)
-      .f4("uPlayBox", p.playBox?.halfU ?? 0.5, p.playBox?.halfV ?? 0.5, p.playBox ? (p.playBox.mode === "fit" ? 2 : 1) : 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (customTarget) {

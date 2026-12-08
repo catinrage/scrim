@@ -64,10 +64,10 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     tab: "video",
     group: "Display",
     label: "Viewport",
-    help: "How non-16:9 screens frame the 16:9 match arena. Fit 16:9 adds matte bars so every display sees the exact same view; Fog-masked fill extends darkened terrain into extra edges with no enemies or combat info outside 16:9.",
+    help: "How non-16:9 screens frame the 16:9 match arena. Fog-masked fill softly fades darkened static terrain into extra edges with no enemies or combat info outside 16:9; Fit 16:9 frames the 16:9 arena with matte bars.",
     choices: [
-      { value: "fit", label: "Fit 16:9" },
       { value: "fill", label: "Fog-masked fill" },
+      { value: "fit", label: "Fit 16:9" },
     ],
   }),
   windowChoice({

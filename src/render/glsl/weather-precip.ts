@@ -67,8 +67,12 @@ bool openAir(vec2 xy, float z) {
  */
 vec3 precipLight(vec3 p) {
   vec3 c = uSky.rgb * 1.35 + uGround.rgb * 0.35 + uSunCol.rgb * max(uSunDir.z, 0.0) * 0.22;
+  float playOut = 1.0 - playBoxMaskUv(projectWorld(p.xy, p.z).xy * 0.5 + 0.5);
   int n = min(LIGHT_COUNT, MAX_LIGHTS);
+  uint dynBits = uint(uSmokeLit.z + 0.5);
   for (int i = 0; i < n; i++) {
+    float lp = 1.0 - playOut * float((dynBits >> uint(i)) & 1u);
+    if (lp <= 0.001) continue;
     vec3 d = lightFrom(i, p) - p;
     float r = length(d);
     float R = lightReach(i);
@@ -77,7 +81,7 @@ vec3 precipLight(vec3 p) {
     float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + r * r * uLightD[i].x) * coneAt(i, -d / max(r, 1e-4));
     if (fall <= 0.0) continue;
     // Walls and tall blocks stop it (its occlusion row): nothing beyond a wall is lit through it.
-    fall *= lightShadow(i, p);
+    fall *= lightShadow(i, p) * lp;
     c += uLightB[i].rgb * fall * 1.6;
   }
   return c + vec3(0.8, 0.86, 1.0) * uWeather3.z * 1.6;

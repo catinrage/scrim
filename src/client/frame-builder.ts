@@ -127,6 +127,8 @@ export interface LightInput {
    * length), `radius` m round it; omni. Its shadow row is its middle's.
    */
   line?: { x: number; y: number; z: number };
+  /** True for static map scenery lamps so they still illuminate Fog-Masked Fill outer margins. */
+  scenery?: boolean;
 }
 
 /** Lights requested this frame; culled to the view and budgeted to MAX_LIGHTS. */

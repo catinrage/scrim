@@ -77,11 +77,12 @@ const LAYOUT = [
   ["uWeather3", null], // blowing sand, blowing snow (0..1), lightning flash (0..~1.5), storm (0..1)
   ["uWeather4", null], // lightning: unit vector toward the strike (xyz, z up), overcast (0..1)
   ["uWeather5", null], // drift of the mist's pattern xy (m), of the blowing sand and snow xy (m)
-  ["uSmokeLit", null], // lights whose light crosses smoke (their smoke rows: uLightD.y), the clouds that swallow light (bits of uSmoke), 0, 0
+  ["uSmokeLit", null], // lights whose light crosses smoke (their smoke rows: uLightD.y), the clouds that swallow light (bits of uSmoke), dynamic-light bitmask (bits of uLight), 0
   ["uSmokeFloodA", "MAX_SMOKES"], // smoke flood window: x0, y0 (tiles), w, h (0: no flood, the whole disc)
   ["uSmokeFloodB", "MAX_FLOOD_ROWS"], // smoke flood rows: cloud i's rows 4j..4j+3 at 4i + j, each a row's tile bits as a whole number
   ["uMelt", null], // heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies
   ["uEyeView", null], // the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)
+  ["uPlayBox", null], // fair 16:9 viewport play box: xy UV half-extents (0..0.5), z mode (0 off, 1 fog-masked fill, 2 matte fit), w reserved
 ] as const satisfies readonly (readonly [string, ArraySize | null])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -141,6 +142,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   d.set([fog.aim, fog.focusDim, smokes, 0], o.uFog2);
   d.set([sky.windX, sky.windY, sky.gust, sky.heat], o.uEnv);
   let smokeLit = 0;
+  let dynamicLights = 0;
   for (let i = 0; i < lights; i++) {
     const l = view.lights[i]!;
     d.set([l.x, l.y, l.z, l.radius], o.uLightA + i * 4);
@@ -149,6 +151,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
     else d.set([l.coneX, l.coneY, l.coneInner, l.coneOuter], o.uLightC + i * 4);
     const mask = l.smokeMask ?? 0;
     if (mask !== 0) smokeLit++;
+    if (!l.scenery) dynamicLights |= 1 << i;
     d.set([l.falloff ?? LIGHT_FALLOFF, mask !== 0 ? 1 : 0, l.smokeGround ?? 0, mask], o.uLightD + i * 4);
   }
   d[o.uSmokeLit] = smokeLit;
@@ -156,6 +159,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   let swallowing = 0;
   for (let i = 0; i < smokes; i++) if (view.smokes[i]!.swallows) swallowing |= 1 << i;
   d[o.uSmokeLit + 1] = swallowing;
+  d[o.uSmokeLit + 2] = dynamicLights;
   for (let i = 0; i < shocks; i++) {
     const s = view.shocks[i]!;
     d.set([s.x, s.y, s.radius, s.strength], o.uShockA + i * 4);
@@ -207,4 +211,7 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   const v = fog.view;
   if (v) d.set([v.x, v.y, v.halfWidth, v.halfHeight], o.uEyeView);
   else d.fill(0, o.uEyeView, o.uEyeView + 4);
+  const pb = view.post.playBox;
+  if (pb) d.set([pb.halfU < 0.499 ? pb.halfU : 2, pb.halfV < 0.499 ? pb.halfV : 2, pb.mode === "fit" ? 2 : 1, 0], o.uPlayBox);
+  else d.set([2, 2, 0, 0], o.uPlayBox);
 }

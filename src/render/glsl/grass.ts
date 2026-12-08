@@ -34,6 +34,7 @@ out vec4 outColor;
 void main() {
   vec2 p = uGrassArea.xy + vUv * uGrassArea.zw;
   vec3 pos = vec3(p, 0.04);
+  gPlayMask = playBoxMaskUv(projectWorld(p, 0.04).xy * 0.5 + 0.5);
   vec3 n = vec3(0.0, 0.0, 1.0);
   vec3 diff = ambientLight(pos, n) * wallAO(pos);
   vec3 spec = vec3(0.0);
@@ -101,10 +102,11 @@ void main() {
   // ground's patches: materials-terrain.ts grassMat).
   float dry = smoothstep(0.48, 0.78, vnoise(root * 0.48 + 17.0));
   float clump = vnoise(root * 1.9 + 3.0);
+  float pMask = playBoxMaskUv(projectWorld(root, 0.0).xy * 0.5 + 0.5);
   vec4 field = texture(uGrassBend, root * uGrassField.z / uGrassField.xy);
-  vec2 pressed = (field.xy * 255.0 - 128.0) / 127.0;
-  float crush = field.z;
-  float burn = field.w;
+  vec2 pressed = (field.xy * 255.0 - 128.0) / 127.0 * pMask;
+  float crush = field.z * pMask;
+  float burn = field.w * pMask;
   float snow = uWeather2.z;
   float wet = uWeather2.x;
   float h = mix(0.24, 0.46, rH * rH) * mix(0.7, 1.25, clump) * mix(1.0, 0.78, dry) * grow;
@@ -124,16 +126,16 @@ void main() {
   float gust = vnoise((root - wd * TIME * (1.1 + ws * 0.3)) * 0.33);
   float flutter = sin(TIME * (4.0 + rBeat * 3.0 + ws * 0.35) + rBeat * 40.0 + dot(root, wd) * 1.8);
   vec2 sway = wd * breeze * (0.3 + 1.1 * gust * gust + 0.25 * flutter) + vec2(-wd.y, wd.x) * flutter * breeze * 0.22;
-  // The blasts' rings: thrown outward as the front passes.
+  // The blasts' rings: thrown outward as the front passes (clipped outside 16:9 play box).
   vec2 shock = vec2(0.0);
-  int shocks = min(SHOCK_COUNT, MAX_SHOCKS);
+  int shocks = pMask > 0.001 ? min(SHOCK_COUNT, MAX_SHOCKS) : 0;
   for (int i = 0; i < shocks; i++) {
     if (uShockB[i].y > 0.5) continue;
     vec2 d = root - uShockA[i].xy;
     float dist = length(d);
     float w = max(uShockB[i].x, 0.5);
     float u = (dist - uShockA[i].z) / w;
-    shock += d / max(dist, 1e-3) * exp(-u * u) * uShockA[i].w * 2.4;
+    shock += d / max(dist, 1e-3) * exp(-u * u) * uShockA[i].w * 2.4 * pMask;
   }
   float pressedBy = length(pressed);
   vec2 D = lean * max(0.0, 1.0 - 1.2 * pressedBy) + sway * (1.0 - 0.75 * crush) * (1.0 - 0.6 * snow) + pressed * 1.7 + shock;

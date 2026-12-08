@@ -90,7 +90,7 @@ export class Camera {
    */
   aspect = BOX_ASPECT;
   /** Viewport framing mode (Settings › Video › Viewport): "fit" (matte bars) or "fill" (fog-masked outer terrain). */
-  viewportMode: ViewportMode = "fit";
+  viewportMode: ViewportMode = "fill";
   /** True during played matches so the 16:9 arena is never cropped and non-16:9 outer margins are clipped/masked. */
   clipPlayBox = false;
   private ledX = 0;

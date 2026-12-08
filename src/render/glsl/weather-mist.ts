@@ -181,6 +181,8 @@ vec3 mistLight(vec3 pos) {
 vec3 mistLamps(vec3 pos, float dens) {
   vec3 sum = vec3(0.0);
   int count = min(LIGHT_COUNT, MAX_LIGHTS);
+  uint dynBits = uint(uSmokeLit.z + 0.5);
+  float playOut = 1.0 - gPlayMask;
   for (int i = 0; i < count; i++) {
     // From its position, or a line light's nearest point (a beam's glow in the mist along its length).
     vec3 lp = lightFrom(i, pos);
@@ -213,7 +215,7 @@ vec3 mistLamps(vec3 pos, float dens) {
     vec3 q = vec3(pos.xy, clamp(zq, pos.z, top));
     // Walls cut its shafts, and a smoke cloud on its way dims them (smoke-light.ts). A line light (a beam) is a line of
     // lamps: its halo along it, fainter.
-    win *= lightShadow(i, q) * lightSmoke(i, q) * (C.w < -3.0 ? MIST_LINE : 1.0);
+    win *= lightShadow(i, q) * lightSmoke(i, q) * (C.w < -3.0 ? MIST_LINE : 1.0) * (1.0 - playOut * float((dynBits >> uint(i)) & 1u));
     sum += uLightB[i].rgb * win * column;
   }
   return sum * dens * MIST_LAMP;

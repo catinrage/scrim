@@ -106,6 +106,8 @@ export interface LightView {
    * glsl/common.ts `lightFrom`).
    */
   line?: readonly [number, number, number];
+  /** True for static map scenery lamps (streetlights, floodlights, lanterns) that illuminate Fog-Masked Fill margins. */
+  scenery?: boolean;
 }
 
 /** Line of sight / fog of war (M6). */

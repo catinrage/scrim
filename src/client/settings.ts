@@ -209,5 +209,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   playerName: "Player",
   showFoeTags: false,
   customShaders: true,
-  viewportMode: "fit",
+  viewportMode: "fill",
 };

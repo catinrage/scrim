@@ -63,7 +63,7 @@ uniform sampler2D uMeltMap;
 float meltAt(vec3 pos) {
   if (uMelt.y <= 0.0) return 0.0;
   float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).r;
-  return clamp(b - uMelt.x, 0.0, 1.0) * (1.0 - smoothstep(1.2, 2.4, pos.z));
+  return clamp(b - uMelt.x, 0.0, 1.0) * (1.0 - smoothstep(1.2, 2.4, pos.z)) * gPlayMask;
 }
 
 /**
@@ -74,7 +74,7 @@ float meltAt(vec3 pos) {
 float stampAt(vec3 pos) {
   if (uMelt.w <= 0.0) return 0.0;
   float b = textureLod(uMeltMap, pos.xy / MAP_SIZE, 0.0).g;
-  return sign(b) * clamp(abs(b) - uMelt.z, 0.0, 2.0) * (1.0 - smoothstep(0.3, 0.9, pos.z));
+  return sign(b) * clamp(abs(b) - uMelt.z, 0.0, 2.0) * (1.0 - smoothstep(0.3, 0.9, pos.z)) * gPlayMask;
 }
 
 /** The water an area left on this pixel, 0..2 (applySnow reads the stamp; applyWeatherSurface wets the ground and floods it). */

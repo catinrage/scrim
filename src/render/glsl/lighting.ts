@@ -136,6 +136,8 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
   // Lights crossing smoke (smoke-light.ts; compiled out of the lean copies, render/weather-free.ts).
   bool smoky = SMOKE_LIT > 0;
 #endif
+  uint dynBits = uint(uSmokeLit.z);
+  float playOut = 1.0 - gPlayMask;
   for (int i = 0; i < count; i++) {
     // From its position, or a line light's nearest point (common.ts lightFrom).
     vec3 toL = lightFrom(i, pos) - pos;
@@ -146,8 +148,9 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     float ndl = dot(n, L);
     if (ndl <= 0.0) continue;
     float u = d / R;
+    float w = 1.0 - u * u;
     // Its falloff, and its soft cone (core/light-cone.ts: a spot's core, penumbra and spill; 1 all round).
-    float fall = (1.0 - u * u) * (1.0 - u * u) / (1.0 + d * d * uLightD[i].x) * coneAt(i, -L);
+    float fall = w * w / (1.0 + d * d * uLightD[i].x) * coneAt(i, -L);
     if (fall <= 0.0) continue;
     fall *= lightShadow(i, P);
     if (fall <= 0.0) continue;
@@ -155,7 +158,7 @@ void pointLights(vec3 pos, vec3 n, float gloss, inout vec3 diff, inout vec3 spec
     // The smoke on the way (smoke-light.ts), and over the point for the camera (gLightVeil, the scene's).
     if (smoky) fall *= lightSmoke(i, P) * gLightVeil;
 #endif
-    vec3 col = uLightB[i].rgb * fall;
+    vec3 col = uLightB[i].rgb * (fall * (1.0 - playOut * float((dynBits >> uint(i)) & 1u)));
     diff += col * ndl;
     vec3 H = normalize(L + V);
     spec += col * specLobe(n, H, L, V, gloss);

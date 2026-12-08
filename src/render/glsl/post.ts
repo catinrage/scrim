@@ -80,7 +80,6 @@ uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up fla
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
 uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash; the frame held behind a menu (0..1), the bloom chain's share of it
 uniform vec4 uZone;   // Battle Royale safe zone: xy centre (m), z radius (m), w active (0/1)
-uniform vec4 uPlayBox; // Fair 16:9 viewport box: xy UV half-extents (0..0.5), z mode (0 off, 1 fog-masked fill, 2 matte fit), w reserved
 uniform sampler2D uHeat;
 uniform vec2 uRes;
 in vec2 vUv;
@@ -230,7 +229,7 @@ vec3 thermalView(vec2 uv, vec2 vv) {
   vec4 sc = texture(uScene, uv);
   float x = dot(sc.rgb, vec3(0.2126, 0.7152, 0.0722)) * uPost.x * THERMAL_GAIN;
   float t = THERMAL_COLD + THERMAL_SPAN * x / (1.0 + x);
-  vec2 h = texture(uHeat, uv).rg;
+  vec2 h = texture(uHeat, uv).rg * playBoxMaskUv(uv);
   t += h.r + h.g * mix(THERMAL_HALO, 1.0, clamp(sc.a * 1.5, 0.0, 1.0)) + uPost3.a * 0.4;
   ivec2 px = ivec2(gl_FragCoord.xy);
   int f = int(TIME * 30.0);
@@ -428,23 +427,24 @@ void main() {
   if (uPost9.x > 0.001 || uPost9.w > 0.001) col = droneFeed(col, vv);
 
   // Fair 16:9 viewport framing (Settings › Video › Viewport):
-  // Mode 1 (Fog-masked fill): darkens static outer terrain past the 16:9 arena with a subtle hairline frame (dynamic
-  // gameplay entities/particles are already hardware-scissored to the 16:9 box).
+  // Mode 1 (Fog-masked fill, default): smoothly feathers static outer terrain past the 16:9 arena into dark fog
+  // with no sharp border line (dynamic gameplay entities/particles are hardware-scissored to the 16:9 box).
   // Mode 2 (Fit 16:9 GPU fallback): draws clean matte bars whenever the framebuffer itself is non-16:9.
   if (uPlayBox.z > 0.5) {
     vec2 boxPx = (abs(vUv - 0.5) - uPlayBox.xy) * uRes;
     float outPx = max(boxPx.x, boxPx.y);
-    float hairline = (1.0 - smoothstep(0.0, 1.35, abs(outPx))) * step(max(boxPx.x, boxPx.y), 1.5);
     if (uPlayBox.z > 1.5) {
       float matte = smoothstep(-0.5, 0.5, outPx);
+      float hairline = (1.0 - smoothstep(0.0, 1.35, abs(outPx))) * step(outPx, 1.5);
       col = mix(col, vec3(0.004, 0.0028, 0.0018), matte);
       col = mix(col, vec3(0.11, 0.085, 0.055), hairline * 0.45);
-    } else if (outPx > -1.5) {
-      float edgeMask = smoothstep(0.0, 26.0, outPx);
-      float outerLuma = dot(col, vec3(0.299, 0.587, 0.114));
-      vec3 shaded = mix(col, vec3(outerLuma) * vec3(0.72, 0.76, 0.84), 0.72) * 0.16 + vec3(0.005, 0.004, 0.003);
-      col = mix(col, shaded, clamp(step(0.0, outPx) * (0.58 + 0.42 * edgeMask), 0.0, 1.0));
-      col = mix(col, vec3(0.22, 0.17, 0.11), hairline * 0.55);
+    } else {
+      float fade = smoothstep(-16.0, 38.0, outPx);
+      if (fade > 0.001) {
+        float outerLuma = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 shaded = mix(col, vec3(outerLuma) * vec3(0.74, 0.78, 0.86), 0.72) * 0.16 + vec3(0.005, 0.004, 0.003);
+        col = mix(col, shaded, fade);
+      }
     }
   }
 
@@ -471,7 +471,8 @@ void main() {
   vec2 p = floorAtNdc(vNdc);
   vec2 off = vec2(0.0);
   vec2 haze = vec2(0.0);
-  int n = min(SHOCK_COUNT, MAX_SHOCKS);
+  float pm = playBoxMaskUv(vNdc * 0.5 + 0.5);
+  int n = pm > 0.001 ? min(SHOCK_COUNT, MAX_SHOCKS) : 0;
   for (int i = 0; i < n; i++) {
     vec4 A = uShockA[i];
     vec4 B = uShockB[i];
@@ -484,12 +485,12 @@ void main() {
       // A ring cut down to a fan (B.zw: the way it points over the cosine of its half angle; zero: the whole ring),
       // soft past its edges.
       float fan = dot(B.zw, B.zw) > 0.0 ? smoothstep(0.9, 1.0, dot(dp, B.zw) / max(d, 1e-3)) : 1.0;
-      off += dp / max(d, 1e-3) * x * exp(-x * x / (w * w)) * A.w * fan;
+      off += dp / max(d, 1e-3) * x * exp(-x * x / (w * w)) * A.w * fan * pm;
     } else {
       float k = 1.0 - smoothstep(0.0, A.z, d);
       if (k <= 0.0) continue;
       vec2 q = p * 3.0 + vec2(0.0, -TIME * 2.2);
-      haze += vec2(gnoise(q), gnoise(q + 17.0)) * k * A.w * 0.05;
+      haze += vec2(gnoise(q), gnoise(q + 17.0)) * k * A.w * 0.05 * pm;
     }
   }
   if (uEnv.w > 0.0) {

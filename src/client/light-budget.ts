@@ -127,5 +127,6 @@ function viewOf(l: LightInput, weight: number, i: number): LightView {
     shadowRow: l.shadows ? 1 + i : -1,
     falloff: l.falloff,
     ...(l.line ? { line: [l.line.x, l.line.y, l.line.z] as const } : {}),
+    ...(l.scenery ? { scenery: true } : {}),
   };
 }

@@ -1,9 +1,9 @@
 /**
  * Fair 16:9 viewport framing and zoom limits (client/view-box.ts):
  * - Every display aspect ratio sees the exact same 16:9 combat arena (`26.67 × 15.0 m` at rest) with zero cropping on
- *   either axis: `fit` (default, Strict Fit 16:9) frames the view with matte bars; `fill` (opt-in, Fog-Masked Fill)
- *   extends darkened static terrain into extra edges while hardware-clipping dynamic entities/particles and hiding HUD
- *   tags outside the 16:9 play box.
+ *   either axis: `fill` (default, Fog-Masked Fill) softly feathers darkened static terrain into extra edges while
+ *   hardware-clipping dynamic entities/particles and hiding HUD tags outside the 16:9 play box; `fit` (Strict Fit 16:9)
+ *   frames the view with matte bars.
  * - `game.view` zoom-out is capped to `zoomLimit(rules)` in all non-Sandbox matches even when Fog of War is off, and
  *   exiting a vehicle/seat/drone preserves that clamp.
  */
@@ -20,6 +20,8 @@ import {
   zoomedViewHeight,
   zoomLimit,
 } from "../src/client/view-box";
+import { DEFAULT_SETTINGS } from "../src/client/settings";
+import { packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/frame-uniforms";
 import { worldProjector } from "../src/ui/hud-world";
 import { DUST_YARD } from "../src/maps/dust-yard";
 import { leaveSeat, takeSeat } from "../src/sim/seats/seats";
@@ -116,6 +118,31 @@ describe("the box a window shows", () => {
     expect(proj.toScreen(cam.x + 15.5, cam.y, 0)).toBeNull();
     expect(inPlayBoxUv(0.05, 0.5, 3440 / 1440)).toBe(false);
     expect(inPlayBoxUv(0.5, 0.5, 3440 / 1440)).toBe(true);
+  });
+
+  test("defaults to Fog-masked fill and packs uPlayBox + scenery light bitmask into the Frame UBO", () => {
+    expect(DEFAULT_SETTINGS.viewportMode).toBe("fill");
+    const { game, renderer } = games.make({ map: DUST_YARD });
+    renderer.width = 3440;
+    renderer.height = 1440;
+    game.advance(1 / 60, true);
+    const frame = renderer.frames.at(-1)!;
+    expect(frame.post.playBox?.mode).toBe("fill");
+    const d = new Float32Array(UBO_FLOATS);
+    const viewWithLights = {
+      ...frame,
+      lights: [
+        { x: 10, y: 10, z: 3, color: [1, 1, 1] as const, radius: 6, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: -1, scenery: true },
+        { x: 12, y: 10, z: 1, color: [3, 1, 0.2] as const, radius: 8, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: -1 },
+        { x: 14, y: 10, z: 3, color: [1, 1, 1] as const, radius: 6, coneX: 1, coneY: 0, coneInner: -2, coneOuter: -2, shadowRow: -1, scenery: true },
+      ],
+    };
+    packFrame(viewWithLights, d, { width: 3440, height: 1440, mapW: 64, mapH: 64 });
+    // Bit 1 set (dynamic gameplay flash); bits 0 and 2 clear (static map scenery lamps).
+    expect(d[UBO_OFFSET.uSmokeLit + 2]).toBe(2);
+    expect(d[UBO_OFFSET.uPlayBox + 2]).toBe(1);
+    expect(d[UBO_OFFSET.uPlayBox]!).toBeCloseTo(frame.post.playBox!.halfU, 5);
+    expect(d[UBO_OFFSET.uPlayBox + 1]!).toBe(2);
   });
 
   test("unclipped standalone Camera (editor/backdrop) keeps cover-crop framing", () => {

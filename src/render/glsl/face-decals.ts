@@ -283,7 +283,7 @@ void applyFaceDecals(inout Mat m, vec3 pos, vec3 n, ivec2 t) {
   float u = alongY ? pos.y - float(t.y) : pos.x - float(t.x);
   vec2 origin = vec2(float(slot % ${FACE_COLS}), float(slot / ${FACE_COLS})) * vec2(${f(FACE_SLOT_W)}, ${f(FACE_SLOT_H)});
   vec2 texel = origin + clamp(vec2(u * ${f(FACE_RES_U)}, pos.z * ${f(FACE_RES_Z)}), vec2(0.5), vec2(${f(FACE_SLOT_W - 0.5)}, ${f(FACE_SLOT_H - 0.5)}));
-  vec4 d = textureLod(uFaceAtlas, texel / vec2(${f(FACE_ATLAS_W)}, ${f(FACE_ATLAS_H)}), 0.0);
+  vec4 d = textureLod(uFaceAtlas, texel / vec2(${f(FACE_ATLAS_W)}, ${f(FACE_ATLAS_H)}), 0.0) * gPlayMask;
   m.albedo = m.albedo * (1.0 - d.a) + d.rgb;
 }
 `;
