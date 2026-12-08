@@ -332,10 +332,11 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [CUFFS.id]: kind<CuffsEntity>({ sees: (at, e) => at.soldiers.has(e.on) }),
   // Lying, it is seen where it lies, and nobody keeps what it saw: it may be picked up out of sight (its own side knows
   // it wherever it is: a side always knows its things). Planted, its own side (attackers) knows it everywhere while
-  // defenders must spot it in line of sight (and remember it once spotted, as in CS). Defused, everyone knows.
+  // defenders must spot it in line of sight (remembered once spotted, or revealed when a teammate is defusing, as in CS).
+  // Defused, everyone knows.
   [BOMB_KIND]: kind<BombEntity>({
     sees: (at, e) => (e.state === BOMB_STATE.Defused ? true : point(at, e.x, e.y, e.z + MID)),
-    everywhere: (_at, e) => e.state === BOMB_STATE.Defused,
+    everywhere: (at, e) => e.state === BOMB_STATE.Defused || (e.state === BOMB_STATE.Planted && e.defuser >= 0 && at.eyes.has(e.defuser)),
     keeps: (e) => e.state === BOMB_STATE.Planted,
     keepGone: false,
     veil: (at, e) => (e.defuser >= 0 && !at.eyes.has(e.defuser) ? { defuser: -1 } : null),
