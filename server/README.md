@@ -45,7 +45,7 @@ the app's, with dots; CS2's spellings work too, and so does any name with its fi
 | `mp.restartgame [seconds]` (`mp_restartgame`) | The match again with every rule as it stands, after the seconds (1), told to all |
 | `mp.pause_match`, `mp.unpause_match` | Pause and unpause; in Strike from the next freeze |
 | `kick <player> [reason]` | By name or `#n` (status's number) |
-| `ban <player\|address> [reason]`, `unban <address\|#n>`, `banlist` | By address, for the server's life (`banip`, `removeip`, `listip`) |
+| `ban <player\|address> [reason]`, `unban <address\|#n>`, `banlist` | By address, persisted to `bans.json` (`--bans=FILE\|off`; aliases `banip`, `removeip`, `listip`) |
 | `bot.add [side]`, `bot.kick [name\|all]` (`bot_add`, `bot_kick`) | A seat more or fewer on a side |
 | `exec <file>` | A file of commands beside the server, a line each (`//` and `#` start a comment) |
 | `echo <text>`, `quit` (`exit`) | Print a line; stop the server cleanly (everyone told) |

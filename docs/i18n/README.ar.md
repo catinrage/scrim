@@ -4,10 +4,11 @@
 
 # Scrim
 
-**لعبة تصويب تكتيكية حديثة بمنظور علوي 2.5D ومنصّة ألعاب قابلة للبرمجة على الخادم، مبنية بالكامل من الصفر باستخدام TypeScript وBun مع محرّكي WebGL2 وWebAudio مكتوبَين يدويًا — دون أي محرّك ألعاب خارجي.**
+**لعبة تكتيكية حديثة بمنظور علوي 2.5D ومنصّة ألعاب مخصّصة قابلة للبرمجة على الخادم — مبنية من الصفر بلغة TypeScript وBun مع WebGL2 وWebAudio مكتوبَين يدويًا، ودون أي محرّك ألعاب خارجي.**
 
 [![CI](https://github.com/catinrage/scrim/actions/workflows/ci.yml/badge.svg)](https://github.com/catinrage/scrim/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/catinrage/scrim?include_prereleases)](https://github.com/catinrage/scrim/releases)
+[![Download on itch.io](https://img.shields.io/badge/itch.io-Download-fa5c5c?logo=itchdotio&logoColor=white)](https://catinrage.itch.io/scrim)
 [![Watch Teaser](https://img.shields.io/badge/YouTube-Watch%20Teaser-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=_R-aph8DnRc)
 ![Bun 1.4.2](https://img.shields.io/badge/Bun-1.4.2-fbf0df?logo=bun&logoColor=14151a)
 ![TypeScript 7](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
@@ -20,167 +21,65 @@
 
 ![القائمة الرئيسية في Scrim](../../docs/media/main-menu.png)
 
+<p align="center" dir="rtl">
+  <strong>⬇ <a href="https://catinrage.itch.io/scrim">التنزيل من itch.io</a></strong>
+  &nbsp;·&nbsp;
+  <strong>📦 <a href="https://github.com/catinrage/scrim/releases">إصدارات GitHub</a></strong>
+  &nbsp;·&nbsp;
+  <strong>▶ <a href="https://www.youtube.com/watch?v=_R-aph8DnRc">مشاهدة العرض التشويقي</a></strong>
+</p>
+
 ---
 
 <div dir="rtl">
 
-## لماذا Scrim؟
+## ما هي Scrim؟
 
-تجمع Scrim بين الوضوح التكتيكي لألعاب التصويب العلوية الكلاسيكية وبين خطّ تصيير 2.5D مخصّص، وتوليف صوتي مكاني، ومحاكاة حتمية متطابقة على مستوى البتّات، وحزمة تطوير برمجيات (SDK) معزولة للبرمجة النصية على الخادم. كل مباراة — سواءً فردية أو عبر الشبكة المحلية أو على خادم مخصّص — تعمل عبر البنية الخادمية الموثوقة نفسها.
+تجمع Scrim بين الوضوح التكتيكي الحاد لألعاب التصويب العلوية الكلاسيكية وبين محرّك تصيير 2.5D وصوت مكاني مخصّص، ومحاكاة حتمية متطابقة على مستوى البتّات، ومنصّة كاملة للألعاب المخصّصة بروح CS2D وSourceMod. العب فرديًا عبر **Tutorial** التفاعلي داخل اللعبة والأوضاع التكتيكية المدمجة — من إبطال القنبلة التنافسي والتسلّل الليلي إلى Battle Royale بـ 64 مقاتلًا — أو استضف المباريات مباشرةً لأصدقائك دون حاجة إلى VPS أو حسابات، أو ابنِ وانشر ألعابًا مخصّصة جديدة بالكامل باستخدام **Scrim Tools**.
 
-| الركيزة | ما تقدّمه Scrim |
+كل مباراة — فردية، أو عبر الشبكة المحلية، أو مستضافة من سطح المكتب، أو على خادم مخصّص — تعمل عبر البنية الخادمية الموثوقة نفسها بالضبط.
+
+---
+
+## محرّك مخصّص مكتوب يدويًا
+
+لا وجود لـ Unity أو Unreal أو Godot أو Three.js. كل نظام فرعي مكتوب من الصفر بلغة TypeScript:
+
+| النظام الفرعي | أبرز المزايا |
 | --- | --- |
-| **محرّك WebGL2 2.5D مكتوب يدويًا** | كاميرا منظور علوي مع إسقاط الجدران بتقنية تتبّع الأشعة عبر حقل ارتفاعات للبلاطات، وقواعد موحّدة لخطّ الرؤية والساتر والانحناء في 2.5D (إطلاق النار وقوفًا فوق الحواجز المنخفضة بارتفاع 0.95 م والاحتماء الكامل خلفها عند الانحناء)، وإضاءة شمس فورية ومصادر ضوء ديناميكية بظلال، وطقس متغيّر (رياح، ضباب، مطر، عاصفة، ثلج، عاصفة ثلجية) ودورات ليل ونهار مع ضوء القمر، وشخصيات وخامات إجرائية بتقنية SDF، وتوهّج (Bloom) سداسي المستويات، وتخطيط لوني ACES، وتشويه موجة الصدمة، وتحبيب سينمائي، واستعادة تلقائية عند فقدان سياق WebGL. |
-| **محرّك صوت مكاني WebAudio مكتوب يدويًا** | توليد فوري لأصوات الأسلحة والإصابات والبيئة أثناء التشغيل مع توزيع ثلاثي الأبعاد عبر HRTF مُدار بمجمّع موارد (خطوات اتجاهية وإشارات مكانية)، وحجب صوتي وارتداد صدى الجدران، وتأخير المسافة وامتصاص الهواء، وطبقات طقس وأجواء متغيّرة، وحارس صوت ذاتي الإصلاح (`src/audio/guard.ts`) يرصد القيم غير المنتهية أو المرشّحات المنفلتة ويعيد بناء السلسلة الرئيسية تلقائيًا. |
-| **محاكاة حتمية 64 Hz متطابقة بالبت** | محاكاة نقية تعتمد على بذور عشوائية صريحة دون أي استخدام لـ `Math.random` أو `Date` أو `performance.now`، ومبنية على `smath` (`src/core/smath.ts`، نقل IEEE-754 لمكتبة `fdlibm`) لضمان تطابق الفيزياء والقتال بتًّا ببتّ بين Bun/JavaScriptCore وV8. تتيح تسجيلات `.scrim-replay` مضغوطة بـ gzip مع التنقّل عبر الخطّ الزمني ومجموعة اختبارات تراجع مرجعية (*golden master*) مطابقة بايت ببايت. |
-| **لعب جماعي بسلطة الخادم وإدارة متقدّمة** | بروتوكول ثنائي فوق قناة WebSocket موثوقة مقترنة بقناة رزم UDP غير موثوقة في تطبيق سطح المكتب مع رموز جلسة بطول 48 بت وتحديات التحقّق من المسار (مع تراجع سلس إلى WebSocket عند حجب UDP)، وتنبؤ ومصالحة على العميل، وتعويض زمن الاستجابة، وتصفية صارمة لضباب الحرب لكل عميل على الخادم، بالإضافة إلى وحدة تحكّم خادم بأسلوب CS وملف `server.cfg` و`rcon`. |
-| **حزمة تطوير TypeScript على الخادم** | بيئة عزل QuickJS-NG WebAssembly مستقلة لكل سكربت مع ميزانيات معالج حتمية تُقاس بالمقاطعات وحدود ذاكرة صارمة. صمّم أسلحة وقواعد مخصّصة، واستفد من 64 خطافًا من نوع `before*`/`after*`، وعناصر واجهة HUD، وأوامر مخصّصة، ومنطق بوتات، وطلبات HTTP غير متزامنة اختيارية، وقاعدة بيانات SQLite دائمة لكل سكربت. لا يتلقّى العملاء سوى بيانات مُحقَّقة — دون إرسال أي شيفرة غير موثوقة مطلقًا. |
+| **مصيّر WebGL2 2.5D** | كاميرا منظور علوي مع إسقاط الجدران بتقنية تتبّع الأشعة عبر حقل ارتفاعات للبلاطات، وقواعد موحّدة لخطّ الرؤية وساتر الانحناء في 2.5D (إطلاق النار وقوفًا فوق الساتر بارتفاع 0.95 م؛ والاختباء الكامل تحته عند الانحناء)، وشمس فورية وأضواء ديناميكية بظلال، وطقس ديناميكي (رياح، ضباب، مطر، عاصفة، ثلج، عاصفة ثلجية) ودورات ليل ونهار مع ضوء القمر، وشخصيات وخامات إجرائية بتقنية SDF، وتوهّج (Bloom) سداسي المستويات، وتخطيط لوني ACES، وتشويه موجة الصدمة، وتحبيب سينمائي، واستعادة تلقائية عند فقدان سياق WebGL. |
+| **محرّك WebAudio المكاني** | توليد فوري لأصوات الأسلحة والإصابات والبيئة أثناء التشغيل مع توزيع ثلاثي الأبعاد عبر HRTF مُدار بمجمّع موارد (خطوات اتجاهية وإشارات صوتية)، وحجب صوتي وارتداد صدى الجدران، وتأخير المسافة وامتصاص الهواء، وطبقات طقس وأجواء ديناميكية، وحارس صوت ذاتي الإصلاح (`src/audio/guard.ts`) يرصد القيم غير المنتهية أو المرشّحات المنفلتة ويعيد بناء السلسلة الرئيسية تلقائيًا. |
+| **محاكاة 64 Hz متطابقة بالبت** | محاكاة نقية ببذرة حتمية دون أي استخدام لـ `Math.random` أو `Date` أو `performance.now`، مبنية على `smath` (`src/core/smath.ts`، نقل IEEE-754 لمكتبة `fdlibm`) لتتطابق الفيزياء والقتال بتًّا ببتّ بين Bun/JavaScriptCore وV8. تتوسّع حتى عوالم بمساحة 768 × 768 م مع توجيه HPA* بدقّة 32 × 32، وتدعم تسجيلات `.scrim-replay` المضغوطة بـ gzip والقابلة للتنقّل، ومجموعة اختبارات مرجعية (*golden-master*) مطابقة بايت ببايت. |
+| **لعب جماعي دون VPS** | مرمّز شبكي ثنائي فوق قناة WebSocket موثوقة مقترنة بقناة رزم UDP غير موثوقة على سطح المكتب (مع تراجع سلس إلى WebSocket)، وتنبؤ ومصالحة على العميل، وتعويض زمن الاستجابة، و**توجيه منافذ UPnP** تلقائي على سطح المكتب، و**اكتشاف LAN عبر UDP** دون أي إعداد، وميزة **Reconnect & Seat Hold** (`mp.seat_hold_s`)، و**التصويت على الخريطة/الوضع نهاية المباراة** (`sv.map_vote`)، ووحدة تحكّم بأسلوب CS وملف `server.cfg` و`rcon`. |
 
 ---
 
-## أوضاع اللعب والألعاب المخصّصة
+## منصّة الألعاب المخصّصة واستوديو الإنشاء
 
-تأتي Scrim محمّلة بأوضاع تكتيكية مدمجة إلى جانب ألعاب مخصّصة كاملة مبنية باستخدام حزمة التطوير العامة.
+يحوّل **SDK v1.15.0** في Scrim كل خادم إلى منصّة ألعاب قابلة للبرمجة. حزّم الخرائط والقواعد والعناصر والمظلّلات والمؤثرات البصرية والنماذج ثلاثية الأبعاد وواجهات المستخدم ومنطق TypeScript على الخادم داخل مجلّدات مستقلّة (`addons/<id>/scrim.json`) تقوم الخوادم تلقائيًا بتجميعها في حزم `.scrimpack` مُتحقَّق منها عبر SHA-256 لتنزيلها من قِبل اللاعبين المنضمّين.
 
-### الأوضاع المدمجة
-
-| الوضع | المعرّف | الخريطة الافتراضية | الملخّص |
-| --- | --- | --- | --- |
-| **Tutorial** | `tutorial` | `dust-yard` | دورة فردية موجَّهة من 14 درسًا تغطّي الحركة، والارتداد، والقنابل، والساتر 2.5D، والرؤية والصوت، والعتاد الخاص. |
-| **Sandbox** | `sandbox` | `dust-valley` | ساحة مفتوحة للأسلحة المشتركة تضم كامل الترسانة، والمركبات، والمواقع الثابتة، والطائرات المسيّرة، والبناء، وعناصر Arcana، ولوحة القواعد والعتاد `F1`. |
-| **Team Deathmatch** | `tdm` | `dust-yard` | فريقان يتنافسان للوصول إلى حدّ الإقصاءات أو نهاية الوقت (افتراضيًا 25 إقصاءً / 10 دقائق) بعتاد قتالي كامل. |
-| **Deathmatch** | `dm` | `dust-yard` | قتال فردي مفتوح مع إعادة انتشار ديناميكية على كامل الخريطة بعيدًا عن خطوط رؤية الخصوم (افتراضيًا 15 إقصاءً). |
-| **Elimination** | `elimination` | `dust-yard` | جولات جماعية بحياة واحدة في كل جولة (القياسي حتى 8 جولات / القصير حتى 4) — الأساس لأوضاع الجولات. |
-| **Strike** | `strike` | `dust-strike` | وضع زرع وإبطال القنبلة التنافسي 5 ضد 5 مع اقتصاد جولات، ومناطق وقائمة شراء، وتبديل الأدوار في الشوط الثاني، ودون أدوات Sandbox (يتيح `strike-practice` الأدوات والمال غير المحدود). |
-| **Heist** | `heist` | `depot` | تسلّل ليلي فردي: لصّ مزوّد بأداة فتح أقفال وقنبلة دخانية وأجهزة تشويش صوتي يتسلّل إلى مستودع يحرسه تسعة حراس، مع خزائن يتغيّر موقعها في كل محاولة ورصد بالضوء والصوت ثم الهروب. |
-| **Capture the Flag** | `ctf` | `dust-yard` | الاستيلاء على العلم 4 ضد 4 (قياسي حتى 3 / سريع / طويل) مع تتبّع حامل العلم، وإعادة العلم باللمس، وبوتات تكتيكية حسب الدور. |
-| **Nightfall** | `nightfall` | `depot` | الصمود من الغسق حتى الفجر (7 دقائق) مع تحوّل بعض الناجين إلى مصابي Hollow؛ الضوء يبطئهم، والمشاعل تحرقهم، والظلام يشفيهم. |
-| **Beacon** | `beacon` | `dust-yard` | السيطرة عند الغسق على هالة ضوء ساطعة تنتقل كل 60 ثانية — البقاء داخل الضوء يمنح النقاط لكنه يكشف موقعك من بعيد. |
-| **Base War** | `basewar` | `old-town` | وضع القائد من الأعلى: ابنِ مولّدات الوحدات وأبراج الدفاع، وأرسل حتى 200 وحدة لكل جانب عبر ثلاثة مسارات، وسيطر على المنصات الأمامية لتحطيم درع المقر المعادي، أو تقمّص أي وحدة حليفة مباشرة. |
-
-### الألعاب المخصّصة المضمَّنة بالسكربت
-
-| اللعبة المخصّصة | المعرّف | الخريطة | نظرة عامة |
-| --- | --- | --- | --- |
-| **Deadwatch** | `deadwatch` | `quarantine` | بقاء لا نهائي ضد موجات المصابين من لاعب واحد إلى 4 لاعبين، مع مستودع يضم 103 عروض، وشجرة مهارات من 76 عقدة، ومخطّط ترقية من 24 وحدة، وخمس فئات من الطائرات المرافقة، وعناصر Operative قابلة للتجنيد ([التفاصيل](../../examples/deadwatch/README.md)). |
-| **Wildcard** | `wildcard` | `wildcard` | حلبة إقصاء جماعية 8 ضد 8 تسحب في كل جولة واحدة من 22 لعبة مصغّرة مختلفة عبر ساحات مخصّصة في *The Circuit* — مثل Frag Factory وGolden Shot وRocket Rumble وArms Race وKingpin وHot Potato ([التفاصيل](../../examples/wildcard/README.md)). |
-| **Shardfall** | `shardfall` | `meridian` | لعبة تصويب أبطال 5 ضد 5 بنظام الجولات مع 10 أبطال (Duelist وInitiator وController وSentinel)، ومتجر عناصر من 3 أعمدة، وهدف السيطرة على الشظية، بالإضافة إلى ساحة التدريب `shardfall-demo` ([التفاصيل](../../examples/shardfall/README.md)). |
-| **Doghouse** | `doghouse` | `doghouse` | ساحة إقصاء 8 ضد 8 للخوادم المخصّصة تضم 96 خلية توزيع عتاد عشوائي، والاحتفاظ بعتاد الناجين بين الجولات، وهدف قنبلة C4 لفريق Raiders ([التفاصيل](../../examples/doghouse/README.md)). |
-
-### الخرائط المضمَّنة
-
-`dust-valley` (192 × 128 م، الافتراضية) · `dust-yard` (64 × 48 م) · `dust-strike` (90 × 80 م) · `depot` (128 × 48 م) · `old-town` (208 × 120 م) · `quarantine` (82 × 70 م) · `wildcard` (150 × 201 م) · `meridian` (72 × 48 م) · `doghouse` (63 × 57 م)
-
----
-
-## البدء السريع
-
-### المتطلّبات الأساسية
-
-- **[Bun](https://bun.sh/) `1.4.2`** — مثبّت بدقّة في ملف `.bun-version` (يتحقّق الاختبار `tests/toolchain.test.ts` من تطابق الإصدار).
-
-### التطوير عبر المتصفّح
-
-<div dir="ltr">
-
-```bash
-bun install
-bun run dev
-```
-
-</div>
-
-افتح `http://localhost:3000` (أو المنفذ المحدّد في `PORT` ضمن `.env`) في أي متصفّح مكتبي يدعم WebGL2. تفتح الصفحة افتراضيًا على **القائمة الرئيسية**، ويمكنك تمرير معاملات استعلام في الرابط للدخول مباشرة إلى مباراة مضبوطة مسبقًا:
-
-<div dir="ltr">
-
-```text
-http://localhost:3000/?mode=strike&map=dust-strike&bots=4v5
-http://localhost:3000/?mode=tdm&map=dust-yard&bots=3v3&difficulty=hard&weather=rain&time=22
-http://localhost:3000/?menu=0                                  # Skip menu into default sandbox match
-http://localhost:3000/?menu=1                                  # Force main menu regardless of other flags
-http://localhost:3000/?join=ws://192.168.1.20:4477&name=Ada    # Join a server directly
-```
-
-</div>
-
-### تطبيق سطح المكتب (العميل الرئيسي)
-
-**تطبيق Electron لسطح المكتب** (`desktop/`) هو العميل الرئيسي للعبة. يعمل على **ANGLE Vulkan** في Windows (حيث يبني المظلّلات خلال 4–7 ثوانٍ بدلًا من دقائق تحت Chrome D3D11/FXC، مع انتقال تلقائي إلى D3D11 إن تعذّر ربط سلسلة التبديل على بطاقة الرسوميات)، وعلى **ANGLE OpenGL** في Linux، وعلى **ANGLE Metal** في macOS، ويعرض بمعدّل التحديث الأصلي لشاشتك.
-
-<div dir="ltr">
-
-```bash
-bun run desktop:build             # Build game + server + package Windows x64 (release/Scrim-win32-x64/)
-bun run desktop:install           # Install to %USERPROFILE%\Scrim\ with desktop shortcuts (Windows / WSL)
-bun run desktop:build:linux       # Package Linux x64 release (release/Scrim-linux-x64/Scrim)
-bun run desktop:build:demo        # Package Windows demo build (omits standalone server binary)
-bun run desktop:build:demo:linux  # Package Linux demo build
-```
-
-</div>
-
-> **نصيحة:** شغّل تطبيق سطح المكتب مع `--dev` لربطه مباشرة بخادم التطوير `bun run dev` عبر Vulkan، أو مرّر `--query=mode=strike&map=dust-strike` للدخول فورًا في المباراة.
-
-### الخادم المخصّص واستضافة المباريات
-
-لا حاجة لحسابات أو خوادم مطابقة خارجية؛ يتّصل اللاعبون مباشرة عبر العنوان.
-
-- **الاستضافة من تطبيق سطح المكتب:** افتح **Main Menu › Host a game**، واختر الوضع والخريطة وعدد اللاعبين والمنفذ (الافتراضي `4477`) ثم اضغط **Host**. تعرض قائمة الإيقاف المؤقت (`Esc`) عنوان الشبكة القابل للمشاركة مع زر نسخ بنقرة واحدة، وينضم الأصدقاء عبر **Main Menu › Join a server**.
-- **تشغيل خادم مخصّص بلا واجهة:**
-
-<div dir="ltr">
-
-```bash
-bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5
-bun run server --config=examples/doghouse/server.json
-bun run server:build              # Compile standalone binary: release/server/scrim-server(.exe)
-```
-
-</div>
-
-للعب عبر الإنترنت، قم بتوجيه منفذي **TCP** (قناة WebSocket الموثوقة) و**UDP** (قناة الرزم لتطبيق سطح المكتب) على رقم المنفذ نفسه؛ وإن كان UDP مغلقًا يتراجع عملاء سطح المكتب والمتصفّح بسلاسة إلى WebSocket. يوفّر الخادم حالة JSON فورية على `http://<host>:<port>/status` ويدعم `server.cfg` و`SCRIM_ADMIN_TOKEN` و`rcon` والتسجيل التلقائي للإعادات المضغوطة بـ gzip. راجع الدليل الكامل لإدارة الخوادم في [server/README.md](../../server/README.md).
-
----
-
-## عناصر التحكّم الأساسية
-
-يمكن إعادة تخصيص جميع الأزرار من **Settings › Controls** (مع دعم كامل للوحة المفاتيح والفأرة ويد التحكّم).
-
-| الإدخال | الوظيفة |
-| --- | --- |
-| `W A S D` / الفأرة | الحركة / التصويب (تميل الكاميرا تلقائيًا نحو المؤشّر) |
-| الزر الأيسر / الزر الأيمن | إطلاق النار أو رمي القنابل / الوظيفة الثانوية (منظار، نمط إطلاق، كاتم صوت، ضربة قتال قريب قوية، وضعية درع الشغب) |
-| `1`–`4`، `6`، `7`، `Q`، العجلة | السلاح الرئيسي، المسدّس، القتال القريب، القنابل، المعدّات القابلة للنشر (ألغام، عبوة ناسفة، صندوق ذخيرة، طائرة مسيّرة)، المستهلكات (ضمادة، حقيبة إسعاف)، تبديل السلاح |
-| `R` / `E` / `G` | إعادة التذخير / التفاعل (أسلحة، أبواب، رشاشات ثقيلة، هاون، مركبات، طائرة مسيّرة، إبطال القنبلة) / إسقاط العنصر |
-| `C` / `Shift` | الانحناء خلف الساتر المنخفض (صامت وأكثر ثباتًا) / المشي بصمت |
-| `F` / `N` / `X` | المصباح اليدوي / نظارات الرؤية الليلية أو الحرارية / قناع الغاز |
-| `Z` أو الزر الأوسط | إشارة تكتيكية وعجلة الإشارات (مرئية للفريق ويستجيب لها البوتات الحلفاء) |
-| `B` / `M` / `Tab` / `P` | قائمة الشراء (Strike وDeadwatch وShardfall) / قائمة الفريق والمشاهدة / لوحة النتائج / تكبير الرادار |
-| `F1` / `` ` `` / `Esc` | لوحة Sandbox / وحدة التحكّم / الإيقاف المؤقت والإعدادات |
-
----
-
-## البرمجة النصية والألعاب المخصّصة
-
-تشغّل **حزمة التطوير SDK v1.15.0** شيفرات TypeScript أو JavaScript على جانب الخادم داخل بيئة **QuickJS-NG WebAssembly** معزولة. تُنفَّذ السكربتات بحتمية تامة داخل نبضة المحاكاة 64 Hz وتُدمج تلقائيًا داخل ملفات الإعادة لضمان التشغيل المطابق، ولا يُرسَل أي كود قابل للتنفيذ إلى العملاء أبدًا.
+- **بيئة تشغيل TypeScript على الخادم**: تعمل داخل بيئة عزل **QuickJS-NG WebAssembly** مستقلّة لكل سكربت على نبضة 64 Hz مع 64 خطافًا للعب من نوع `before*`/`after*`، وواجهة برمجة ذكاء البوتات (`bot.*`)، وتخزين SQLite دائم لكل سكربت، وطلبات HTTP غير متزامنة اختيارية، ودمج مطابق تمامًا داخل الإعادات.
+- **Scrim Surface وSyncTables**: ابنِ واجهات HUD كاملة بـ HTML/CSS/TypeScript (`ui/`) داخل إطار `iframe` شفاف معزول مع تمرير المؤشّر، ومفتاح تبديل `Shift+F8`، وأحداث مُنمّطة ثنائية الاتجاه (`ui.send` / `ui.on`)، وإسقاط ثلاثي الأبعاد (`worldToScreen`)، وجداول **SyncTables** مفلترة حسب نطاق الاهتمام (`tables.set` / `setFor` / `setTeam`).
+- **خطّ تعديل ثلاثي الأبعاد من 4 مستويات**:
+  1. **الأجواء والكاميرا وتدريج الألوان (`graphics.*`)**: معالجة لاحقة على مستوى المباراة أو اللاعب، وتجاوزات الضباب والشمس والإضاءة المحيطة، وتكبير/إمالة/اهتزاز/وميض الكاميرا.
+  2. **مظلّلات GLSL لاحقة مخصّصة (`shaders/*.frag`)**: مظلّلات Fragment بملء الشاشة مع فحص أمان ثابت وخيار التبديل `video.custom_shaders`.
+  3. **مؤثرات VFX وأضواء ثلاثية الأبعاد وأشعّة وملصقات مخصّصة (`data/vfx.json`، `vfx.*`)**: وصفات جسيمات وموجات صدمة متعدّدة الطبقات مع أضواء نقطية/كشّافة ثلاثية الأبعاد وأشعّة وملصقات دائمة.
+  4. **نماذج 3D SDF وعناصر مخصّصة (`data/models.json`، `data/items.json`، `models.*`)**: أسلحة ومجسمات وممثّلون ومبانٍ إجرائية ثلاثية الأبعاد بتقنية SDF تُجمَّع ديناميكيًا في أطلس نماذج WebGL2.
+- **Scrim Tools وScrim Hammer (`--tools`)**: استوديو إنشاء مستقلّ مرفق مع كل إصدار لسطح المكتب، يضمّ محرّر الخرائط الحيّ على WebGL2 **Scrim Hammer** (التماثل/الانعكاس، النسخ واللصق بالتحديد المتعدّد، الإضاءة، المركبات)، ومحرّري **3D Models** و**Custom Items**، وباني `.scrimpack` بنقرة واحدة، و**Test Play** جنبًا إلى جنب.
 
 <div dir="ltr">
 
 ```ts
 import { command, hook, on, say } from "scrim";
 
-// Intercept and modify gameplay before it commits
 hook("beforeDamage", (ctx) => {
   if (ctx.source === "knife") return { damage: ctx.damage * 2 };
 });
 
-// React to completed simulation events
 on("death", (e) => {
   if (e.headshot) say(`Headshot elimination by #${e.killerId}!`);
 });
 
-// Register chat or operator commands
 command("!hello", (who) => {
   if (who) say(`Welcome to the match, ${who.name}.`);
 });
@@ -188,19 +87,63 @@ command("!hello", (who) => {
 
 </div>
 
-لتشغيل أي سكربت على خادم مخصّص:
+- **النموذج المرجعي:** [examples/packages/prism-showcase](../../examples/packages/prism-showcase/README.md) — يستعرض Scrim Surface وSyncTables وجميع مستويات التعديل ثلاثي الأبعاد الأربعة، و3 مظلّلات GLSL مخصّصة، و3 أسلحة 3D SDF مخصّصة، وقيادة فرقة البوتات.
+- **تعريفات SDK:** [types/scrim.d.ts](../../types/scrim.d.ts) · [types/scrim-ui.d.ts](../../types/scrim-ui.d.ts)
+- **الأدلة:** [64 خطافًا](../../docs/scripting-hooks.md) · [واجهة الأوامر والويدجات والمحتوى](../../docs/scripting-power-api.md) · [تخزين SQLite الدائم](../../docs/scripting-sqlite.md) · [HTTP غير المتزامن](../../docs/scripting-http.md) · [الأهداف](../../docs/scripting-objectives.md) · [الأمثلة](../../examples/)
+
+---
+
+## الأمان واللعب النظيف من صميم التصميم
+
+الأمان والنزاهة التنافسية مبنيان في صلب معمارية المحرّك بدلًا من إضافتهما لاحقًا:
+
+- **منع كشف الجدران وتأطير 16:9 عادل بالتصميم**: تعمل كل مباراة على `MatchServer` موثوق مع تصفية صارمة لضباب الحرب لكل عميل (`src/sim/field-groups.ts`، `src/sim/interest/`). تُزال بيانات الأعداء المخفيين وحالة الخادم وعقول البوتات قبل التسلسل ولا تغادر الخادم أبدًا؛ ولا يقرأ كود العميل سوى نسخة مقروءة فقط ومُنمّطة بدقّة. وعبر جميع نسب عرض الشاشات (`4:3`، `16:10`، `16:9`، `21:9`، `32:9`)، يفرض خيار **Settings › Video › Display › Viewport** خطوط الرؤية القتالية 16:9 وحدود التكبير نفسها بالضبط — إمّا بتنعيم تضاريس ثابتة معتمة في الحواف الإضافية (**Fog-masked fill**، الافتراضي) أو بالتأطير بأشرطة داكنة (**Fit 16:9**) مع إبقاء جميع الكيانات الديناميكية والملصقات والأضواء وموجات الصدمة وآثار العشب والحرارة الحرارية محصورة داخل إطار 16:9.
+- **عملاء للبيانات فقط وتعديل معزول**: الانضمام إلى خادم معدّل لا ينزّل ولا ينفّذ مطلقًا أي سكربتات أصلية أو خادمية غير موثوقة. تعمل سكربتات الخادم داخل بيئات عزل QuickJS-NG WebAssembly محكومة بعدّاد مقاطعات وسقف ذاكرة. وتعمل واجهات **Scrim Surface** المخصّصة داخل `<iframe>` بسياسة CSP صارمة (`sandbox="allow-scripts"`، `connect-src 'none'`) دون أي وصول للشبكة أو المضيف، كما تجتاز مظلّلات GLSL اللاحقة المخصّصة مدقّق أمان ثابتًا (بلا حلقات `while`، وبحدود للتكرارات وقراءات الخامات) إضافةً إلى مراقب GPU أثناء التشغيل.
+- **سلامة تثبيت العميل والتحديثات التلقائية المُتحقَّق منها و`sv.pure`**: تفعّل نسخ Electron لسطح المكتب تحصين **FuseV1** الأصلي (`EnableEmbeddedAsarIntegrityValidation` و`OnlyLoadAppFromAsar` وتعطيل `RunAsNode` و`NODE_OPTIONS` و`--inspect`)، وتتحقّق من بصمات SHA-256 في `resources/integrity.json` عند الإقلاع، وتدعم **التحديثات التلقائية من GitHub Releases** بنقرة واحدة (قائمة سماح صارمة لمضيفي HTTPS، والتحقّق من `SHA256SUMS.txt`، وفحص سلامة مرحلي، وتبديل آمن قابل للتراجع؛ وتدعم الخوادم المستقلّة الآلية نفسها عبر `scrim-server --check-update` / `--update`). ويمكن لمشغّلي الخوادم فرض عملاء غير معدّلين عند الدخول عبر `sv.pure` / `sv.pure_hash` (`--pure`، `--pure-hash`).
+- **شبكة محصّنة وصفر تتبّع**: تستخدم قناة رزم UDP رموز جلسة بطول 48 بت وتحديات التحقّق من مسار النظير؛ كما أن مفكّكات البروتوكول الثنائي وحدّ `rewindCap` لتعويض التأخير مقيّدان بصرامة؛ ويحدّ `RconGuard` من معدّل محاولات المصادقة؛ ولا تجمع Scrim **أي بيانات تتبّع أو تليميتري** — فالتشخيصات الاختيارية تُصدَّر محليًا حصرًا عبر **Settings › Game › Export bug report** مع تنقيح تلقائي لبيانات الاعتماد والرموز.
+
+---
+
+## البدء السريع
+
+### التنزيل واللعب (تطبيق سطح المكتب — العميل الرئيسي)
+
+نزّل الحزم الجاهزة لنظامي **Windows x64** و**Linux x64** (شاملةً **Scrim** و**Scrim Tools** والخادم المستقلّ **scrim-server**) من [itch.io](https://catinrage.itch.io/scrim) أو [GitHub Releases](https://github.com/catinrage/scrim/releases).
+
+يعمل تطبيق Electron لسطح المكتب على **ANGLE Vulkan** في Windows (حيث يبني المظلّلات خلال ثوانٍ مع تراجع تلقائي إلى D3D11 عند فشل التعريف)، و**ANGLE OpenGL** في Linux، و**ANGLE Metal** في macOS.
+
+- **الاستضافة للأصدقاء:** افتح **Main Menu › Host a game**، واختر أي وضع أو حزمة مخصّصة واضغط **Host**. تحاول الاستضافة على سطح المكتب إجراء **توجيه منافذ تلقائي عبر UPnP** وتعرض عناوين LAN والعناوين العامة القابلة للمشاركة في قائمة الإيقاف المؤقت (`Esc`). ينضم الأصدقاء عبر **Join a server** أو قائمة **Local network** الحية.
+- **تشغيل Scrim Tools:** شغّل `Scrim-Tools.cmd` (على Windows)، أو `./Scrim-Tools` (على Linux)، أو مرّر `--tools`.
+
+### البناء والتطوير من المصدر
+
+يتطلّب **[Bun](https://bun.sh/) `1.4.2`** بالضبط (مثبّت في `.bun-version` ومفروض عبر `tests/toolchain.test.ts`).
 
 <div dir="ltr">
 
 ```bash
-bun run server --mode=dm --map=dust-yard --script=examples/scripts/gun-game.ts
+bun install
+bun run dev                  # Local browser dev server (http://localhost:3000)
+bun run desktop:build        # Build game + server + Windows x64 package (release/Scrim-win32-x64/)
+bun run desktop:install      # Install to %USERPROFILE%\Scrim\ with Scrim & Scrim Tools shortcuts
+bun run desktop:build:linux  # Build Linux x64 package (release/Scrim-linux-x64/Scrim)
 ```
 
 </div>
 
-- **تعريفات TypeScript الكاملة:** [types/scrim.d.ts](../../types/scrim.d.ts)
-- **أدلة SDK:** [64 خطافًا لدورة الحياة واللعب](../../docs/scripting-hooks.md) · [واجهة الأوامر والويدجات ومتغيّرات المحتوى](../../docs/scripting-power-api.md) · [التخزين الدائم SQLite لكل سكربت](../../docs/scripting-sqlite.md) · [طلبات HTTP غير المتزامنة من الخادم](../../docs/scripting-http.md) · [أهداف القنبلة والتحكّم بالبيئة](../../docs/scripting-objectives.md)
-- **الأمثلة:** [examples/](../../examples/) — تشمل أوضاعًا كاملة ([deadwatch](../../examples/deadwatch/)، [wildcard](../../examples/wildcard/)، [shardfall](../../examples/shardfall/)، [doghouse](../../examples/doghouse/)) وسكربتات بداية مستقلة ([examples/scripts/](../../examples/scripts/)).
+### الخادم المخصّص بلا واجهة
+
+<div dir="ltr">
+
+```bash
+bun run server --port=4477 --mode=tdm --map=harbor --bots=5v5
+bun run server --addon=examples/packages/prism-showcase --port=4477
+bun run server:build         # Compile standalone binary: release/server/scrim-server(.exe)
+```
+
+</div>
+
+وجّه **TCP** (لـ WebSocket) و**UDP** (لرزم سطح المكتب) على المنفذ نفسه للعب عبر الإنترنت. تدعم الملفات التنفيذية المستقلّة `scrim-server --version` و`--check-update` و`--update` المُتحقَّق منه عبر SHA-256. راجع [server/README.md](../../server/README.md) لتفاصيل `server.cfg` و`rcon` و`sv.pure` وأوامر وحدة التحكّم.
 
 ---
 
@@ -212,32 +155,31 @@ bun run server --mode=dm --map=dust-yard --script=examples/scripts/gun-game.ts
 scrim/
 ├── index.ts                  # Bun dev & production static HTTP entry point
 ├── src/
-│   ├── sim/                  # Pure, deterministic 64 Hz simulation (state, physics, 2.5D LOS, modes, bots, interest)
-│   ├── core/                 # smath (fdlibm), seeded RNG streams, event emitter, input, build gates
-│   ├── render/               # Hand-written WebGL2 renderer, GLSL shaders, occlusion, lighting, bloom/ACES
+│   ├── sim/                  # Pure, deterministic 64 Hz simulation (physics, 2.5D LOS, modes, bots, interest)
+│   ├── core/                 # smath (fdlibm), seeded RNG streams, events, integrity manifest, build gates
+│   ├── render/               # Hand-written WebGL2 renderer, GLSL shaders, lighting, bloom/ACES, custom VFX/models
 │   ├── audio/                # Procedural WebAudio engine, HRTF spatializer, wall echoes, self-healing guard
-│   ├── client/               # Read-only replica driver, client systems, IK rig, looks, prediction & smoothing
+│   ├── client/               # Read-only replica driver, IK rig, looks, prediction & smoothing, desktop bridge
 │   ├── net/                  # Binary wire codec, delta compression, WebSocket & UDP datagram lanes
 │   ├── server/               # Authoritative MatchServer, interest projection, seating, chat, admin console
-│   ├── script/               # QuickJS-NG WASM sandbox, host bridge, guest SDK library, SQLite & HTTP bridges
+│   ├── script/               # QuickJS-NG WASM sandbox, host bridge, guest SDK, SQLite & HTTP bridges
+│   ├── packages/             # .scrimpack bundler, SHA-256 verifier, Surface UI & custom asset validation
 │   ├── maps/                 # Data-driven map registry & procedural map builders
-│   ├── custom-games/         # Bundled SDK scripts for shipped custom games
 │   ├── replay/               # .scrim-replay gzipped tape encoder, header validation & seeking
-│   └── ui/                   # Main menu shell, settings, console, HUD, radar, scoreboard, buy menus
+│   ├── editor/ & tools-app/  # Scrim Hammer live WebGL2 map editor & Scrim Tools studio UI
+│   └── ui/                   # Main menu shell, settings, console, HUD, radar, scoreboard, Surface iframe host
 ├── server/                   # Headless dedicated server CLI, config loader, RCON & UDP host
-├── desktop/                  # Electron main process, ANGLE GPU selector/fallback, host bridge, packager
-├── examples/                 # Shipped custom game sources & starter scripts
-├── types/                    # Generated public scripting SDK declarations (scrim.d.ts)
-├── tools/                    # Production bundler, replay CLI, Playwright GPU shot harness, merge gate
-├── tests/                    # Full test suite + byte-exact golden-master regression recordings
-└── docs/                     # Architecture contracts, platform plan, scripting docs, i18n READMEs
+├── desktop/                  # Electron main process, FuseV1, integrity check, auto-updater, UPnP, bug-report export, packager
+├── examples/                 # Reference addon packages (prism-showcase, arena-duel), custom games & scripts
+├── types/                    # Public TypeScript SDK declarations (scrim.d.ts, scrim-ui.d.ts)
+├── tools/                    # Production bundler, release CLI, replay CLI, Playwright GPU shot harness
+├── tests/                    # Automated test suite + byte-exact golden-master regression recordings
+└── docs/                     # Architecture contracts, platform plan, release checklist, scripting guides
 ```
 
 </div>
 
-- **عقود البنية ومواصفات المحرّك:** [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)
-- **خطة المنصّة وقرارات التصميم:** [docs/plan/README.md](../../docs/plan/README.md)
-- **الخريطة المرجعية لقاعدة الشيفرة:** [docs/plan/repo-map.md](../../docs/plan/repo-map.md)
+- **العقود والمواصفات:** [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) · **خطة المنصّة:** [docs/plan/README.md](../../docs/plan/README.md) · **خريطة قاعدة الشيفرة:** [docs/plan/repo-map.md](../../docs/plan/repo-map.md)
 
 ---
 
@@ -245,29 +187,28 @@ scrim/
 
 | الأمر | الغرض |
 | --- | --- |
-| `bun run check` | بوابة التحقّق الكاملة: فحص الأنواع + كامل حزمة الاختبارات + حزمة الإنتاج (`dist/`). |
-| `bun run typecheck` | فحص TypeScript 7 على اللعبة و`desktop/` وأمثلة الألعاب المخصّصة. |
+| `bun run check` | البوابة الكاملة: فحص الأنواع + كامل مجموعة الاختبارات + حزمة الإنتاج (`dist/`). |
+| `bun run typecheck` | فحوصات TypeScript 7 على اللعبة و`desktop/` وأمثلة الألعاب المخصّصة المضمَّنة. |
 | `bun run test` | تشغيل كامل مجموعة الاختبارات عبر 8 مسارات متوازية (~5 ثوانٍ). |
-| `bun run test:wire` | تشغيل اختبارات التكامل الكاملة لبروتوكول الشبكة الثنائي المسلسل. |
-| `bun run desktop:build:check && bun run desktop:check` | بناء واختبار إقلاع تطبيق سطح المكتب (التحقّق من تركيب GPU والمظلّلات ومعدّل الإطارات). |
+| `bun run test:wire` | تشغيل اختبارات التكامل لبروتوكول الشبكة الثنائي المسلسل والاتصال. |
+| `bun run desktop:build:check && bun run desktop:check` | بناء واختبار إقلاع تطبيق سطح المكتب (التحقّق من تركيب GPU والمظلّلات ومعدّل الإطارات الأصلي). |
 | `bun run desktop:sound` | تشغيل دقيقة مبرمجة صامتة في تطبيق سطح المكتب لقياس قنوات الصوت والتحقّق من حارس الصوت. |
-| `bun run desktop:net` / `bun run desktop:host` | اختبارات شاملة للعب الشبكي بين عدّة تطبيقات واستضافة/انضمام مباشر من القائمة. |
-| `bun tools/replay.ts record <file> [mode] [map] [bots] [sec]` | تسجيل إعادة مباراة حتمية بلا واجهة. |
-| `bun tools/replay.ts check <file>` | إعادة تشغيل ملف `.json` أو `.scrim-replay` والتحقّق من تطابق كل بصمات الحالة المسجّلة. |
-| `bun tools/shot.ts <scenario> <outDir>` | التقاط لقطات شاشة مصيَّرة عبر GPU للتحقّق البصري باستخدام Playwright. |
+| `bun run desktop:net` / `bun run desktop:host` | التحقّق الشامل من اللعب الشبكي بين عدّة تطبيقات والاستضافة/الانضمام داخل التطبيق. |
+| `bun tools/replay.ts record/check <file>` | تسجيل إعادة مباراة حتمية أو التحقّق منها بايت ببايت. |
+| `bun tools/shot.ts <scenario> <outDir>` | التقاط لقطات شاشة مصيَّرة عبر GPU للتحقّق باستخدام Playwright. |
 
 ---
 
-## المساهمة، الأمان، سجل التغييرات والترخيص
+## المساهمة، الإصدارات، الأمان والترخيص
 
-- **المساهمة:** راجع [CONTRIBUTING.md](../../CONTRIBUTING.md) للاطّلاع على سير العمل ومعايير كتابة الشيفرة واتفاقية ترخيص المساهمين المطلوبة لطلبات الدمج (Pull Requests).
-- **مدوّنة السلوك:** تخضع المشاركة المجتمعية لـ [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md).
-- **الأمان:** يُرجى الإبلاغ عن الثغرات الأمنية بمسؤولية وفقًا لـ [SECURITY.md](../../SECURITY.md).
-- **سجل التغييرات:** يُوثَّق تاريخ الإصدارات وأبرز التعديلات في [CHANGELOG.md](../../CHANGELOG.md).
-- **إشعارات الجهات الخارجية:** ترد نسب الحقوق للتبعيات والخطوط المضمَّنة في [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).
+- **المساهمة:** راجع [CONTRIBUTING.md](../../CONTRIBUTING.md) لإرشادات سير العمل والثوابت الهندسية ومنحة ترخيص المساهمين.
+- **الإصدارات والترقيم:** راجع [docs/VERSIONING.md](../../docs/VERSIONING.md) لنظام الترقيم رباعي الأجزاء (`MAJOR.MINOR.PATCH.HOTFIX`) و[docs/RELEASE-CHECKLIST.md](../../docs/RELEASE-CHECKLIST.md) لقائمة التحقّق والنشر قبل الوسم.
+- **سجل التغييرات:** يُتابَع تاريخ الإصدارات في [CHANGELOG.md](../../CHANGELOG.md).
+- **الأمان:** أبلغ عن الثغرات الأمنية بخصوصية وفقًا لـ [SECURITY.md](../../SECURITY.md).
+- **مدوّنة السلوك والإشعارات:** [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) · [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)
 
 ### الترخيص
 
-**الكود المصدري متاح — جميع الحقوق محفوظة (Source-Available — All Rights Reserved).** يحقّ لك استنساخ Scrim وبناؤها وتشغيلها محليًا للاستخدام الشخصي غير التجاري، وكذلك عمل Fork للمستودع لتقديم طلبات دمج (Pull Requests). أمّا إعادة التوزيع أو الاستخدام التجاري أو استضافة نسخ تجارية مشتقّة أو تغيير العلامة التجارية فتتطلّب إذنًا كتابيًا مسبقًا من `catinrage`. راجع الشروط الكاملة في [LICENSE](../../LICENSE).
+**الكود المصدري متاح — جميع الحقوق محفوظة (Source-Available — All Rights Reserved).** يحقّ لك استنساخ Scrim وبناؤها وتشغيلها محليًا للاستخدام الشخصي غير التجاري، وعمل Fork للمستودع لتقديم طلبات دمج (Pull Requests). أمّا إعادة التوزيع أو الاستخدام التجاري أو استضافة نسخ تجارية مشتقّة أو تغيير العلامة التجارية فتتطلّب إذنًا كتابيًا مسبقًا من `catinrage`. راجع [LICENSE](../../LICENSE) للشروط الكاملة.
 
 </div>

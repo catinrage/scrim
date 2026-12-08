@@ -56,6 +56,7 @@ import type { Game } from "../game";
 import type { GameOptions } from "../game-options";
 import type { Hosted } from "../join/host";
 import type { JoinFailure, JoinRequest } from "../join/join";
+import { freshDraw } from "../match-recipe";
 import type { MatchChange, MatchHost } from "../system";
 import { homeOf } from "../../sim/teams/modes";
 import { Joiner } from "./joining";
@@ -419,8 +420,14 @@ export class Session implements MatchHost {
     const o = this.o;
     const ed = spec === null ? this.editorPending : null;
     if (ed) this.editorPending = null;
+    // Live solo matches started or restarted without an explicit `?seed=` draw a fresh seed each run so
+    // bot decisions, Deathmatch spawns, Nightfall Hollow picks, and BR loot never repeat identically.
+    const matchOpts =
+      spec && !o.manual && spec.options.seed === undefined && !spec.options.match && !spec.options.open && !spec.options.join && !spec.options.hosting
+        ? { ...spec.options, seed: freshDraw() }
+        : spec?.options;
     const game = this.worlds.make(
-      spec ? spec.options : ed ? { ...ed.options, backdrop: true, bots: [], spawnProtection: 0, record: false, deferLevel: false } : { ...o.menu!.backdrop(), backdrop: true },
+      matchOpts ? matchOpts : ed ? { ...ed.options, backdrop: true, bots: [], spawnProtection: 0, record: false, deferLevel: false } : { ...o.menu!.backdrop(), backdrop: true },
       spec !== null,
     );
     if (!game) return;

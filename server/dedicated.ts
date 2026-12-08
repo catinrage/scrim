@@ -93,6 +93,7 @@ import { comesLate, homeOf, isFrozen, modeById, modes } from "../src/sim/teams/m
 import { changeTeam, watchPlace } from "../src/server/team-change";
 import { teamDef } from "../src/sim/teams/teams";
 import { Bans, printed, RconGuard, runLine, TERMINAL, type AdminHost, type Caller, type PauseWhen, type Printer, type ServerSettings } from "./admin";
+import type { BansStore } from "./bans-file";
 import { RemoteConsole } from "./admin/remote";
 import type { ServerConfig } from "./config";
 import { oneLine } from "./log-line";
@@ -148,6 +149,9 @@ export interface DedicatedOptions {
   readonly defaultMapVote?: boolean;
   /** Override vote duration in seconds (default MAP_VOTE_SECONDS = 15). */
   readonly mapVoteSeconds?: number;
+  // appended (persistent ban list — server/bans-file.ts)
+  /** Optional persistence backing for `bans` (`bans.json` in `server/main.ts`; in-memory only in unit tests). */
+  readonly bansStore?: BansStore;
 }
 
 /** What a server says of itself to whoever asks (the status page; a server browser, later). */
@@ -205,7 +209,7 @@ export class Dedicated implements AdminHost {
   /** Each client's link, by its seat. */
   private readonly links = new Map<SeatView, Link>();
   readonly settings: ServerSettings;
-  readonly bans = new Bans();
+  readonly bans: Bans;
   /** The ports it listens on (server/main.ts says, once it does). */
   listening: { readonly port: number; readonly udp: number | null } | null = null;
   /** The clients' console lines (server/admin/remote.ts), run between two ticks. */
@@ -244,6 +248,9 @@ export class Dedicated implements AdminHost {
     const reconnectTime = config.matchRules.seatHoldS !== undefined ? Number(config.matchRules.seatHoldS) : config.reconnectTime;
     const mapVote = config.mapVote ?? (o.defaultMapVote === true);
     this.settings = { name: config.name, password: config.password, maxPlayers: config.maxPlayers, cheats: config.cheats, idle: config.idle, restartAfter: config.restartAfter, reconnectTime, replaysKeep: config.replaysKeep, replaysPublic: config.replaysPublic, mapVote, pure: config.pure, pureHash: config.pureHash };
+    this.bans = new Bans({
+      ...(o.bansStore ? { initial: o.bansStore.load(), onChange: (all) => o.bansStore!.save(all), now: () => new Date().toISOString() } : {}),
+    });
     this.replays = new ServerReplays(config.replays !== "" && o.replayDisk ? o.replayDisk(config.replays) : null, { keep: () => this.settings.replaysKeep, log: (line) => this.o.log(line) });
     this.guard = new RconGuard(o.now ?? (() => this.elapsed));
     this.remote = new RemoteConsole(this.guard);

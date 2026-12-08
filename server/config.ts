@@ -180,6 +180,9 @@ export interface ServerConfig {
   readonly pure: boolean;
   /** Optional 64-char SHA-256 bundle hash required when `sv.pure` is enabled (`sv.pure_hash`). */
   readonly pureHash: string;
+  // appended (persistent ban list — server/bans-file.ts)
+  /** File path for persisted bans (`"bans.json"` by default; `""` when `"off"`). */
+  readonly bans: string;
 }
 
 /** The longest a dropped player's seat may be kept (s). */
@@ -226,6 +229,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   mapVote: null,
   pure: false,
   pureHash: "",
+  bans: "bans.json",
 };
 
 /** The options of the command line, by the configuration's key each sets. */
@@ -272,6 +276,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--no-map-vote": "noMapVote",
   "--pure": "pure",
   "--pure-hash": "pureHash",
+  "--bans": "bans",
 };
 /** Those that are said without a value. */
 const SWITCHES: ReadonlySet<string> = new Set(["--compress", "--exact", "--hosted", "--stop-with-parent", "--console", "--cheats", "--replays-public", "--no-lan", "--map-vote", "--no-map-vote", "--pure"]);
@@ -280,7 +285,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--bans=FILE|off] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
                [--version] [--check-update] [--update]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
@@ -615,8 +620,19 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     mapVote,
     pure,
     pureHash: isSha256Hex(pureHashRaw) ? pureHashRaw : "",
+    bans: bansOf(from, bad),
   };
   return { config, errors };
+}
+
+/** Where persistent bans are stored: a file path (`"bans.json"` by default), or `""` when `"off"`. */
+function bansOf(from: Record<string, unknown>, bad: (key: string, what: string) => void): string {
+  const raw = from.bans;
+  if (raw === undefined) return DEFAULT_CONFIG.bans;
+  if (raw === false || raw === "off" || raw === null) return "";
+  if (typeof raw === "string" && raw.trim() !== "" && raw.length <= 1024 && !raw.includes("\0")) return raw.trim();
+  bad("bans", 'a file path (or "off")');
+  return DEFAULT_CONFIG.bans;
 }
 
 /** Where the replays go and how many stay: a folder (a name or a path; "off": none), and a count. */

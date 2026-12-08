@@ -61,6 +61,8 @@ import { oneLine } from "./log-line";
 import { startLoop, TICK_MS, TickTimes } from "./loop";
 import { watchParent } from "./parent";
 import { watchTerminal } from "./terminal";
+import { resolve } from "node:path";
+import { fileBansStore } from "./bans-file";
 import { readCommandFile } from "./command-file";
 import { hostScripts, readScript, scriptPath } from "./scripts";
 import { applyAddonToConfig, loadAddonPackage, type LoadedServerPackage } from "./packages";
@@ -197,6 +199,8 @@ const dedicated = new Dedicated(config, {
   readFile: (name) => readCommandFile(process.cwd(), name),
   // Its replays: a folder beside it (`--replays`), of files whose names it makes (server/replay-disk.ts).
   replayDisk,
+  // Persistent ban list (`--bans=FILE|off`, default `bans.json` beside the server / profile).
+  ...(config.bans !== "" ? { bansStore: fileBansStore(resolve(process.cwd(), config.bans), log) } : {}),
   // Its scripts, and the way its console loads another (`script.load`).
   scripts,
   readScript: (name) => readScript(scriptPath(process.cwd(), name)),

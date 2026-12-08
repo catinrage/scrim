@@ -307,6 +307,31 @@ describe("the match again, and another in its place", () => {
 });
 
 describe("on the live loop", () => {
+  test("live solo matches draw a fresh seed on start and restart unless pinned", () => {
+    raf = manualRaf();
+    const h = headlessSession({ manual: false, menu: true });
+    h.session.boot();
+    until(h, "menu");
+    h.menu!.start({ mode: "tdm", map: mapById("dust-yard") });
+    until(h, "playing");
+    const s1 = h.session.game.authority.seed;
+    h.session.restart();
+    until(h, "playing");
+    const s2 = h.session.game.authority.seed;
+    h.session.restart();
+    until(h, "playing");
+    const s3 = h.session.game.authority.seed;
+    // Across three live runs, fresh draws vary (not stuck on one constant seed).
+    expect(new Set([s1, s2, s3]).size).toBeGreaterThan(1);
+    // Explicit seed is honored verbatim across restarts.
+    h.session.play({ mode: "tdm", map: mapById("dust-yard"), seed: 123456 });
+    until(h, "playing");
+    expect(h.session.game.authority.seed).toBe(123456);
+    h.session.restart();
+    until(h, "playing");
+    expect(h.session.game.authority.seed).toBe(123456);
+  });
+
   test("a world is made behind the curtain: the old one runs until it is down, the new one loads, then plays from its first tick as the curtain lifts", () => {
     raf = manualRaf();
     const h = headlessSession({ menu: true, manual: false });
