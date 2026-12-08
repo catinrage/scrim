@@ -7,6 +7,21 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.4.3.0] - 2026-12-08
+
+### Added
+
+- **Persistent Dedicated Server Ban List (`bans.json`)**: `scrim-server` now persists operator bans atomically to `bans.json` across restarts (configurable via `--bans=FILE|off`), recovering safely if the file is missing or corrupt.
+
+### Changed
+
+- **Internationalized READMEs Synced (`docs/i18n/`)**: Brought all 10 translated READMEs (`zh-CN`, `es`, `ja`, `ko`, `ru`, `de`, `fr`, `pt-BR`, `ar`, `fa`) up to date with the English `README.md` (itch.io release badge, Fair 16:9 viewport framing, verified desktop & `scrim-server --update` auto-updates).
+
+### Fixed
+
+- **Windows Detached Click-to-Update Swap**: Fixed PowerShell 5.1 silently exiting with code `0` without running `-File` when spawned directly with `detached: true` (`DETACHED_PROCESS`). Both desktop and standalone server Windows updaters now launch the swap script via `cmd.exe /d /c powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File <script>` so updates actually swap, write `updater.log`, and relaunch.
+- **Live Solo Match RNG Seeding**: Solo matches started or restarted from the main menu now draw a fresh RNG seed each time instead of repeating the default seed, while still honoring explicit `?seed=N` URLs, replays, remote servers, and harness runs.
+
 ## [0.4.2.0] - 2026-12-08
 
 ### Added
@@ -170,7 +185,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.2.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.0...HEAD
+[0.4.3.0]: https://github.com/catinrage/scrim/compare/v0.4.2.0...v0.4.3.0
 [0.4.2.0]: https://github.com/catinrage/scrim/compare/v0.4.1.2...v0.4.2.0
 [0.4.1.2]: https://github.com/catinrage/scrim/compare/v0.4.1.1...v0.4.1.2
 [0.4.1.1]: https://github.com/catinrage/scrim/compare/v0.4.1...v0.4.1.1
