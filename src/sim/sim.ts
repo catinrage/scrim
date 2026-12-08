@@ -87,6 +87,7 @@ import { cleanSalt } from "./random";
 import { itemOffered } from "./items/offered";
 import { ScriptSet } from "./scripts/host";
 import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
+import { defaultContentSet, type ContentSet } from "./content-set";
 import { installScriptContent, contentAllowed } from "./script-content";
 import { setGod, teleport } from "./soldier-tools";
 import { clearPackMiddles } from "./units/pack";
@@ -115,6 +116,8 @@ export interface SimOptions {
   // appended (M8b hardening: sim/random.ts `spreadJitter`)
   /** The match's spread key (`SimState.salt`: SALT_WORDS words of its server's dice); absent or not one: none. Kept through a restart. */
   salt?: readonly number[];
+  /** Per-match content set (`M4.1`: defaults to `defaultContentSet()`). */
+  content?: ContentSet;
 }
 
 /** The teams a sim is made with: the mode's (the sandbox's two by default) unless `opts` names others. */
@@ -166,6 +169,7 @@ const NO_ACTIONS: readonly SimAction[] = [];
 
 export class Sim implements SimContext {
   readonly map: GameMap;
+  readonly content: ContentSet;
   /** The whole simulation state. The object is kept for the sim's lifetime (reset() refills it in place). */
   readonly state: SimState;
   /** Where listeners hear what happened: once the tick is whole, each one isolated, each event with its stamp (core/events.ts). */
@@ -212,6 +216,7 @@ export class Sim implements SimContext {
 
   constructor(mapData: MapData, opts: SimOptions = {}) {
     this.map = new GameMap(mapData);
+    this.content = opts.content ?? defaultContentSet();
     this.seedValue = (opts.seed ?? DEFAULT_SEED) >>> 0;
     const mode = modeById(opts.mode ?? DEFAULT_MODE);
     this.knobs = { ...mode.options, ...opts.modeOptions };

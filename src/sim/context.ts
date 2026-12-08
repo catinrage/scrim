@@ -5,6 +5,7 @@
  * directly.
  */
 import type { AreaEntity } from "./areas/types";
+import type { ContentSet } from "./content-set";
 import type { SimEvent, SimEventMap } from "./events";
 import type { GameMap } from "./game-map";
 import type { SimHooks } from "./hooks";
@@ -89,6 +90,8 @@ export interface SimContext {
   // appended (Buildings batch 4: acoustic sensors read the tick's emitted sounds)
   /** Events emitted so far in the current tick, in emission order (Sim.log; absent on prediction contexts). */
   readonly log?: readonly SimEvent[];
+  /** Active content set for this match (`M4.1`: defaults to `defaultContentSet()` on `Sim`). */
+  readonly content?: ContentSet;
 }
 
 /** Is `ctx` a prediction's: one that must leave everything but its own soldier as it is (`SimContext.predicting`)? */
