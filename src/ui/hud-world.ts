@@ -149,6 +149,7 @@ export function drawRadar(
     darkGlare: ctx.settings.reduceFlashes,
     // The team's pings (client/systems/pings.ts): the world markers' list.
     marks: shownPings(),
+    sharedEyes: out.fog.sharedEyes,
     ...(() => {
       const br = brStateOf(st);
       if (!br) return {};

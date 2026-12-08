@@ -98,6 +98,8 @@ export interface RadarFrame {
   darkGlare?: boolean;
   /** The team's pings (appended, team pings: ui/ping-model.ts), drawn over everything (ui/radar-pings.ts). */
   marks?: readonly PingMark[];
+  /** Extra living allies' eyes sharing sight in Dota-style `rules.sharedVision` mode. */
+  sharedEyes?: readonly { readonly x: number; readonly y: number; readonly z?: number }[];
   /** Battle Royale zone, plane and airdrop markers (appended, M17). */
   br?: {
     readonly zoneX: number;
@@ -125,6 +127,8 @@ export class Radar {
   private readonly reach = new Float32Array(SIGHT_RAYS);
   private readonly from = new Float32Array(SIGHT_RAYS);
   private readonly to = new Float32Array(SIGHT_RAYS);
+  private readonly sharedCasts: { x: number; y: number; reach: Float32Array; from: Float32Array; to: Float32Array }[] = [];
+  private sharedCount = 0;
   private readonly sight: Reach = { hard: 0, near: 0, far: 0, height: 0 };
   private readonly discs: SmokeDisc[] = [];
   private sinceSight = Infinity;
@@ -257,37 +261,42 @@ export class Radar {
     }
     // Out past the rim (the sweep reads the fan's edge), never beyond what the eye can see.
     const cap = Math.min(this.nearRange * (this.zoom === "near" ? 1.5 : RADAR_FAR * 1.5), EYE_SIGHT_MAX);
-    for (let i = 0; i < SIGHT_RAYS; i++) {
-      const a = (i / SIGHT_RAYS) * Math.PI * 2;
-      const eyeZ = f.eyeZ ?? EYE_HEIGHT;
-      const s = sightAlong(this.map, f.x, f.y, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight, eyeZ);
-      const hard = Math.min(cap, s.hard);
-      this.reach[i] = hard;
-      this.from[i] = s.height > 0 ? Math.min(s.near, hard) : hard;
-      this.to[i] = s.height > 0 ? Math.min(shadowEnd(s, eyeZ), hard) : hard;
+    const castOne = (ox: number, oy: number, eyeZ: number, reach: Float32Array, from: Float32Array, to: Float32Array): void => {
+      for (let i = 0; i < SIGHT_RAYS; i++) {
+        const a = (i / SIGHT_RAYS) * Math.PI * 2;
+        const s = sightAlong(this.map, ox, oy, Math.cos(a), Math.sin(a), this.discs, this.sight, undefined, f.sight, eyeZ);
+        const hard = Math.min(cap, s.hard);
+        reach[i] = hard;
+        from[i] = s.height > 0 ? Math.min(s.near, hard) : hard;
+        to[i] = s.height > 0 ? Math.min(shadowEnd(s, eyeZ), hard) : hard;
+      }
+    };
+    castOne(f.x, f.y, f.eyeZ ?? EYE_HEIGHT, this.reach, this.from, this.to);
+    const allies = f.fog ? f.sharedEyes : undefined;
+    const count = allies ? allies.length : 0;
+    this.sharedCount = count;
+    for (let k = 0; k < count; k++) {
+      const se = allies![k]!;
+      const slot =
+        this.sharedCasts[k] ??
+        (this.sharedCasts[k] = {
+          x: 0,
+          y: 0,
+          reach: new Float32Array(SIGHT_RAYS),
+          from: new Float32Array(SIGHT_RAYS),
+          to: new Float32Array(SIGHT_RAYS),
+        });
+      slot.x = se.x;
+      slot.y = se.y;
+      castOne(se.x, se.y, se.z ?? EYE_HEIGHT, slot.reach, slot.from, slot.to);
     }
   }
 
-  private drawSight(g: CanvasRenderingContext2D, f: RadarFrame, scale: number, range: number): void {
-    const glow = Math.min(range, this.nearRange * RADAR_FAR);
-    const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, glow);
-    grad.addColorStop(0, "rgba(255, 190, 110, 0.42)");
-    grad.addColorStop(0.6, "rgba(255, 170, 80, 0.2)");
-    grad.addColorStop(1, "rgba(255, 160, 70, 0.08)");
-    g.fillStyle = grad;
-    if (!f.fog) {
-      g.fillRect(f.x - glow, f.y - glow, glow * 2, glow * 2);
-      return;
-    }
-    // Wedge by wedge: the floor seen up to a low wall's shadow, and again from its end to the reach (a wedge
-    // on the shadow's side edge, where one of its rays meets no low wall, is lit whole).
-    const x0 = this.castX;
-    const y0 = this.castY;
+  private drawSightPoly(g: CanvasRenderingContext2D, x0: number, y0: number, reach: Float32Array, from: Float32Array, to: Float32Array, scale: number, stroke: string): void {
     const at = (i: number, r: number): [number, number] => {
       const a = (i / SIGHT_RAYS) * Math.PI * 2;
       return [x0 + Math.cos(a) * r, y0 + Math.sin(a) * r];
     };
-    const { from, to, reach } = this;
     g.beginPath();
     for (let i = 0; i < SIGHT_RAYS; i++) {
       const j = (i + 1) % SIGHT_RAYS;
@@ -306,13 +315,37 @@ export class Radar {
     g.fill();
     g.beginPath();
     for (let i = 0; i <= SIGHT_RAYS; i++) {
-      const p = at(i % SIGHT_RAYS, this.reach[i % SIGHT_RAYS]!);
+      const p = at(i % SIGHT_RAYS, reach[i % SIGHT_RAYS]!);
       if (i === 0) g.moveTo(...p);
       else g.lineTo(...p);
     }
     g.lineWidth = 1 / scale;
-    g.strokeStyle = "rgba(255, 196, 120, 0.35)";
+    g.strokeStyle = stroke;
     g.stroke();
+  }
+
+  private drawSight(g: CanvasRenderingContext2D, f: RadarFrame, scale: number, range: number): void {
+    const glow = Math.min(range, this.nearRange * RADAR_FAR);
+    const grad = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, glow);
+    grad.addColorStop(0, "rgba(255, 190, 110, 0.42)");
+    grad.addColorStop(0.6, "rgba(255, 170, 80, 0.2)");
+    grad.addColorStop(1, "rgba(255, 160, 70, 0.08)");
+    g.fillStyle = grad;
+    if (!f.fog) {
+      g.fillRect(f.x - glow, f.y - glow, glow * 2, glow * 2);
+      return;
+    }
+    // Wedge by wedge: the floor seen up to a low wall's shadow, and again from its end to the reach.
+    this.drawSightPoly(g, this.castX, this.castY, this.reach, this.from, this.to, scale, "rgba(255, 196, 120, 0.35)");
+    for (let k = 0; k < this.sharedCount; k++) {
+      const c = this.sharedCasts[k]!;
+      const ag = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, glow);
+      ag.addColorStop(0, "rgba(180, 225, 255, 0.3)");
+      ag.addColorStop(0.6, "rgba(150, 205, 245, 0.14)");
+      ag.addColorStop(1, "rgba(130, 190, 235, 0.05)");
+      g.fillStyle = ag;
+      this.drawSightPoly(g, c.x, c.y, c.reach, c.from, c.to, scale, "rgba(170, 220, 255, 0.26)");
+    }
   }
 
   /** The plan: the close one while a tile is several pixels across, the overview beyond. */

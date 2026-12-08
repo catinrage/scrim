@@ -31,13 +31,17 @@
  * Requires the helpers of LIGHTING (rowLight, heightAt).
  */
 export const FOG = /* glsl */ `
-/** 1 where the eye sees the point p, z above the floor (soft edges), 0 where it cannot — nor outside its own view (uEyeView). */
+/** 1 where the eye (or any shared ally eye) sees the point p, z above the floor (soft edges), 0 where none can. */
 float visibilityAt(vec2 p, float z) {
   if (uEye.w <= 0.0) return 1.0;
-  if (length(p - uEye.xy) < 0.35) return 1.0;
-  vec2 room = uEyeView.zw - abs(p - uEyeView.xy);
-  float framed = uEyeView.z > 0.0 ? smoothstep(-0.3, 0.3, min(room.x, room.y)) : 1.0;
-  return framed <= 0.0 ? 0.0 : framed * rowLight(0.0, uEye.xy, uEye.z, vec3(p, z));
+  float vis = 0.0;
+  for (int i = -1; i < int(uFog2.w); i++) {
+    vec4 e = i < 0 ? uEye : uSharedEye[i], v = i < 0 ? uEyeView : uSharedEyeView[i];
+    vec2 r = v.zw - abs(p - v.xy);
+    float f = v.z > 0.0 ? smoothstep(-0.3, 0.3, min(r.x, r.y)) : 1.0;
+    vis = max(vis, length(p - e.xy) < 0.35 ? 1.0 : f * rowLight(i < 0 ? 0.0 : -SHARED_EYE_ROW0 - float(i), e.xy, e.z, vec3(p, z)));
+  }
+  return vis;
 }
 
 /** 1 where the eye sees the floor point p, 0 where it cannot (soft edge). */

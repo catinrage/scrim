@@ -48,7 +48,7 @@ import type { Pose } from "../interpolate";
 import { teamCss } from "../looks/team-looks";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { setFog } from "./fog";
+import { fillSharedEyes, setFog } from "./fog";
 
 /** How far ahead of the one watched the camera leans where it looks, with no pointer on the screen (m: the camera goes a share of it). */
 const WATCH_LEAD = 4;
@@ -268,6 +268,7 @@ export function spectateSystem(): ClientSystem {
       frame.interp.pose(eye.id, eye.x, eye.y, eye.crouch, eye.aim, frame.alpha, pose);
       setFog(out.fog, rules.fogOfWar, pose.x, pose.y, pose.angle, eyeHeight(eye));
       out.fog.view = rules.fogOfWar ? playerScreen(ctx.sim, eye, screen) : null;
+      fillSharedEyes(ctx, frame, eye, out.fog);
     },
     dispose() {
       bar?.dispose();

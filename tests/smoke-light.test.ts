@@ -27,7 +27,8 @@ import { LIGHT_FALLOFF, packFrame, UBO_FLOATS, UBO_OFFSET } from "../src/render/
 import { OCCLUSION_FS } from "../src/render/glsl/occlusion";
 import { LIGHTING } from "../src/render/glsl/lighting";
 import { SMOKE_LIGHT_GLOW, SMOKE_LIGHT_READ, SMOKE_LIGHT_ROWS } from "../src/render/glsl/smoke-light";
-import { OCC_ROWS, OCC_TEX_ROWS, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../src/render/occlusion-layout";
+import { OCC_ROWS, OCC_TEX_ROWS, SHARED_EYE_ROW0, SMOKE_ROW0, SMOKE_ROW_TEXELS } from "../src/render/occlusion-layout";
+import { MAX_SHARED_EYES } from "../src/render/frame-uniforms";
 import { SCENE_CLEAR_FS, SCENE_FS } from "../src/render/glsl/scene";
 import { lightsCrossSmoke, withoutWeather } from "../src/render/weather-free";
 import { MAX_LIGHTS } from "../src/render/frame-uniforms";
@@ -252,7 +253,8 @@ describe("the smoke's own glow", () => {
 describe("the GLSL twin and the frame", () => {
   test("the rows sit above the occlusion rows, three texels per light: s0, s1 and ten steps", () => {
     expect(SMOKE_ROW0).toBe(OCC_ROWS);
-    expect(OCC_TEX_ROWS).toBe(OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS);
+    expect(SHARED_EYE_ROW0).toBe(OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS);
+    expect(OCC_TEX_ROWS).toBe(SHARED_EYE_ROW0 + MAX_SHARED_EYES);
     expect(ROW_FLOATS).toBe(SMOKE_ROW_TEXELS * 4);
     expect(SMOKE_LIGHT.samples + 2).toBe(ROW_FLOATS);
   });
@@ -291,7 +293,7 @@ describe("the GLSL twin and the frame", () => {
     expect(lightsCrossSmoke([{}, { smokeMask: 0 }])).toBe(false);
     expect(lightsCrossSmoke([{}, { smokeMask: 2 }])).toBe(true);
     const occlusion = await Bun.file(new URL("../src/render/occlusion.ts", import.meta.url)).text();
-    expect(occlusion).toContain("if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);");
+    expect(occlusion).toContain("if (!lightsCrossSmoke(view.lights) && !hasShared) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);");
   });
 
   test("packFrame hands each light's smoke rows, clouds and ground to the shaders, and counts them", () => {

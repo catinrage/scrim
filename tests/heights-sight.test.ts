@@ -267,6 +267,6 @@ describe("the fog of war's eye row is a light's row from eye height", () => {
 
   test("the GPU builds row 0 from the eye's height and reads it like a light's row", () => {
     expect(OCCLUSION_FS).toContain("marchRow(uEye.xy, d, eyeSightMax(), uEye.z)");
-    expect(LIGHTING).toContain("rowLight(0.0, uEye.xy, uEye.z, vec3(p, z))");
+    expect(LIGHTING).toContain("rowLight(i < 0 ? 0.0 : -SHARED_EYE_ROW0 - float(i), e.xy, e.z, vec3(p, z))");
   });
 });

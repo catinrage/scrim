@@ -14,6 +14,8 @@ export const MAX_SMOKES = 16;
 export const MAX_CASTERS = 16;
 /** Damage arcs on the screen edge at once (effects track). */
 export const MAX_ARCS = 4;
+/** Extra ally vision eyes lifted in the GPU fog-of-war pass when `rules.sharedVision` is active. */
+export const MAX_SHARED_EYES = 8;
 /** Holes carved through smoke clouds the frame carries (feedback round): the newest, over all clouds. */
 export const MAX_CARVES = 32;
 /** Rows of the clouds' floods the frame carries (smoke stays out of walls): four vec4s a cloud, a row of up to 16 tiles each. */
@@ -39,7 +41,7 @@ export const LINE_LIGHT = -4;
 export const EYE_SIGHT_LIMIT = 48;
 
 /** Array sizes, by the GLSL #define that names them. */
-const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS } as const;
+const ARRAY_SIZES = { MAX_LIGHTS, MAX_SHOCKS, MAX_SMOKES, MAX_CASTERS, MAX_ARCS, MAX_CARVES, MAX_FLOOD_ROWS, MAX_SHARED_EYES } as const;
 type ArraySize = keyof typeof ARRAY_SIZES;
 
 /**
@@ -56,7 +58,7 @@ const LAYOUT = [
   ["uGround", null], // ground bounce rgb, AO strength
   ["uEye", null], // eye xyz (fog of war), fog enabled 0..1
   ["uFog", null], // outside: dim, desaturate, cool; focus cone cos
-  ["uFog2", null], // aim angle, focus dim, smoke count, 0
+  ["uFog2", null], // aim angle, focus dim, smoke count, shared ally eye count
   ["uEnv", null], // wind xy (m/s), gust 0..1, heat shimmer 0..1
   ["uLightA", "MAX_LIGHTS"], // position xy, height, radius
   ["uLightB", "MAX_LIGHTS"], // colour rgb (HDR), occlusion row (-1 = unshadowed)
@@ -83,6 +85,8 @@ const LAYOUT = [
   ["uMelt", null], // heat melting the snow: the regrowth clock less its base (render/melt-layout.ts), 1 if anything melted; frost and water stamped on the ground: their clock, 1 if any lies
   ["uEyeView", null], // the eye's own view while the camera shows more (a mortar's targeting view): centre xy, half extents xy (m; 0: none)
   ["uPlayBox", null], // fair 16:9 viewport play box: xy UV half-extents (0..0.5), z mode (0 off, 1 fog-masked fill, 2 matte fit), w reserved
+  ["uSharedEye", "MAX_SHARED_EYES"], // shared ally vision eyes (Dota-style): xy, eyeZ, active (1)
+  ["uSharedEyeView", "MAX_SHARED_EYES"], // shared ally eye screen box: centre xy, half extents xy (m; 0: none)
 ] as const satisfies readonly (readonly [string, ArraySize | null])[];
 
 type FieldName = (typeof LAYOUT)[number][0];
@@ -137,9 +141,11 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   d.set([sky.skyColor[0], sky.skyColor[1], sky.skyColor[2], sky.coveredAmbient], o.uSky);
   d.set([sky.groundColor[0], sky.groundColor[1], sky.groundColor[2], sky.aoStrength], o.uGround);
   const fog = view.fog;
+  const sharedEyes = fog.enabled > 0 ? fog.sharedEyes : undefined;
+  const sharedCount = sharedEyes ? Math.min(sharedEyes.length, MAX_SHARED_EYES) : 0;
   d.set([fog.eyeX, fog.eyeY, fog.eyeZ, fog.enabled], o.uEye);
   d.set([fog.outsideDim, fog.desaturate, fog.cool, fog.focusCos], o.uFog);
-  d.set([fog.aim, fog.focusDim, smokes, 0], o.uFog2);
+  d.set([fog.aim, fog.focusDim, smokes, sharedCount], o.uFog2);
   d.set([sky.windX, sky.windY, sky.gust, sky.heat], o.uEnv);
   let smokeLit = 0;
   let dynamicLights = 0;
@@ -214,4 +220,9 @@ export function packFrame(view: FrameView, d: Float32Array, dims: PackDims): voi
   const pb = view.post.playBox;
   if (pb) d.set([pb.halfU < 0.499 ? pb.halfU : 2, pb.halfV < 0.499 ? pb.halfV : 2, pb.mode === "fit" ? 2 : 1, 0], o.uPlayBox);
   else d.set([2, 2, 0, 0], o.uPlayBox);
+  for (let i = 0; i < sharedCount; i++) {
+    const se = sharedEyes![i]!;
+    d.set([se.x, se.y, se.z, 1], o.uSharedEye + i * 4);
+    if (se.view) d.set([se.view.x, se.view.y, se.view.halfWidth, se.view.halfHeight], o.uSharedEyeView + i * 4);
+  }
 }

@@ -15,7 +15,7 @@
  * reference): written only for the lights the CPU found touching smoke.
  */
 import { HEADER, WORLD } from "./common";
-import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
+import { EYE_SIGHT_MAX, OCC_ANGLES, OCC_FAR, SHARED_EYE_ROW0, SIGHT_STEPS, SMOKE_SEE_INTO } from "../occlusion-layout";
 import { SMOKE_BLOCKS_SIGHT } from "../../sim/smoke";
 import { SMOKE_CARVE_SIGHT } from "./smoke-carve";
 import { SMOKE_LIGHT_ROWS } from "./smoke-light";
@@ -30,6 +30,7 @@ ${WORLD}
 #define SMOKE_SEE_INTO ${SMOKE_SEE_INTO.toFixed(3)}
 #define SMOKE_BLOCKS ${SMOKE_BLOCKS_SIGHT.toFixed(3)}
 #define SIGHT_STEPS ${SIGHT_STEPS}
+#define SHARED_EYE_ROW0 ${SHARED_EYE_ROW0}
 // Thin posts for sight: casters at least as tall as a standing eye (the sim's stems), crouched or not.
 #define STEM_H ${EYE_HEIGHT.toFixed(3)}
 ${SMOKE_CARVE_SIGHT}
@@ -181,6 +182,18 @@ void main() {
   int row = int(gl_FragCoord.y);
   float a = gl_FragCoord.x / OCC_ANGLES * TAU - PI;
   vec2 d = vec2(cos(a), sin(a));
+  if (row >= SHARED_EYE_ROW0) {
+    int k = row - SHARED_EYE_ROW0;
+    if (uEye.w <= 0.0 || k >= min(int(uFog2.w + 0.5), MAX_SHARED_EYES)) {
+      outColor = vec4(OCC_FAR, OCC_FAR, OCC_FAR, 0.0);
+      return;
+    }
+    vec4 se = uSharedEye[k];
+    vec4 m = marchRow(se.xy, d, eyeSightMax(), se.z);
+    float hard = smokeCut(se.xy, d, stemCut(se.xy, d, STEM_H, m.x), 0xffffffffu);
+    outColor = m.w <= 0.0 || m.y >= hard ? vec4(hard, hard, hard, 0.0) : vec4(hard, m.y, min(m.z, hard), m.w);
+    return;
+  }
   if (row >= SL_ROW0) {
     // A light's smoke rows: only for a light whose reach touches a cloud (the CPU's cull, uLightD.y).
     int j = row - SL_ROW0;

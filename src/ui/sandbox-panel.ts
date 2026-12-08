@@ -63,7 +63,7 @@ export interface PanelHandlers {
 }
 
 /** The rules of the match the settings page lists too: here they stand with the world's. */
-const WORLD_RULES: readonly string[] = ["rules.fog", "rules.sound_pings"];
+const WORLD_RULES: readonly string[] = ["rules.fog", "rules.shared_vision", "rules.sound_pings"];
 
 /**
  * How the panel prints a number where it says more than the registry's plain one: the hour with its part of the day,

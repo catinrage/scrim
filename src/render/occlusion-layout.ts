@@ -36,7 +36,7 @@
  * smokeRow, glsl/smoke-light.ts). The texture is OCC_TEX_ROWS tall.
  */
 import { SMOKE_SEE_DEPTH } from "../sim/los";
-import { EYE_SIGHT_LIMIT, MAX_LIGHTS } from "./frame-uniforms";
+import { EYE_SIGHT_LIMIT, MAX_LIGHTS, MAX_SHARED_EYES } from "./frame-uniforms";
 
 /** Angles per row. */
 export const OCC_ANGLES = 512;
@@ -46,8 +46,10 @@ export const OCC_ROWS = 1 + MAX_LIGHTS;
 export const SMOKE_ROW_TEXELS = 3;
 /** The first smoke row: light i's start at SMOKE_ROW0 + SMOKE_ROW_TEXELS · i. */
 export const SMOKE_ROW0 = OCC_ROWS;
-/** The occlusion texture's height: the occlusion rows, then every light's smoke rows. */
-export const OCC_TEX_ROWS = OCC_ROWS + SMOKE_ROW_TEXELS * MAX_LIGHTS;
+/** First occlusion row for shared ally vision eyes (above the lights' smoke rows). */
+export const SHARED_EYE_ROW0 = SMOKE_ROW0 + SMOKE_ROW_TEXELS * MAX_LIGHTS;
+/** The occlusion texture's height: the occlusion rows, every light's smoke rows, and shared ally eye rows. */
+export const OCC_TEX_ROWS = SHARED_EYE_ROW0 + MAX_SHARED_EYES;
 /** "Nothing in the way" for rows with no light (and the eye row while fog of war is off). */
 export const OCC_FAR = 1000;
 /**

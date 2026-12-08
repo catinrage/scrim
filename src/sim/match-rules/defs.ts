@@ -215,6 +215,7 @@ export const RULE_DEFS: readonly MatchRuleDef[] = [
   },
   // ---- World
   { id: "fogOfWar", name: "Fog of war", help: "Off: everyone is sent and sees everything.", group: "World", type: "toggle", rule: "fogOfWar", except: COMPETITIVE, host: true },
+  { id: "sharedVision", name: "Shared ally vision", help: "Living allies lift your fog of war and share live line of sight (Dota style).", group: "World", type: "toggle", rule: "sharedVision", except: COMPETITIVE, host: true },
   { id: "soundPings", name: "Sound pings", help: "Unseen shots show as rings where they rang out.", group: "World", type: "toggle", rule: "soundPings", host: true },
   { id: "radar", name: "Radar", help: "Off: no radar, and nothing a team spots reaches its players.", group: "World", type: "toggle", rule: "radar", host: true },
   { id: "nameTags", name: "Allies' name tags", help: "Names and health over teammates.", group: "World", type: "toggle", rule: "nameTags", host: true },

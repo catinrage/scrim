@@ -197,6 +197,16 @@ const watching: Watching = { follow: -1, free: false };
  */
 export const nobodys = (v: Readonly<Pick<PlayerView, "id" | "team">>): boolean => v.id < 0 && v.team === NO_TEAM;
 
+/** Add eyes of every living non-blinded ally when Dota-style `rules.sharedVision` is enabled. */
+function addSharedAllyEyes(ctx: SimRead, out: PlayerView, anchor: Readonly<KnownSoldier>): void {
+  const st = ctx.state;
+  if (!st.rules.sharedVision || !sharesSight(st, anchor.team)) return;
+  for (const s of st.soldiers) {
+    if (!s.alive || s.id === anchor.id || s.summon || !friendly(st, anchor, s) || blindness(s) >= WHITEOUT) continue;
+    addEyesOf(ctx, out, s);
+  }
+}
+
 /**
  * The view of the player who is soldier `id` (-1, or no such soldier: a spectator — or, `side` a team in play where the
  * mode's watchers know a side's alone, one who watches with that side), into `out` (made afresh when none is handed
@@ -222,6 +232,7 @@ export function playerView(ctx: SimRead, id: number, out: PlayerView = newPlayer
   if (!me || out.all) return out;
   if (!me.alive) return watchView(ctx, out, me, ask);
   addEyesOf(ctx, out, me);
+  addSharedAllyEyes(ctx, out, me);
   return out;
 }
 
@@ -236,6 +247,7 @@ function watchView(ctx: SimRead, out: PlayerView, me: Readonly<KnownSoldier>, as
     out.blind = blindness(followed) >= WHITEOUT;
     out.hears.push(followed.id);
     addEyesOf(ctx, out, followed);
+    addSharedAllyEyes(ctx, out, followed);
     return out;
   }
   if (w.free && spectateOf(st) === SPECTATE.Everyone) {
@@ -244,7 +256,10 @@ function watchView(ctx: SimRead, out: PlayerView, me: Readonly<KnownSoldier>, as
     return out;
   }
   addEyesOf(ctx, out, me);
-  if (!w.free) return out;
+  if (!w.free) {
+    addSharedAllyEyes(ctx, out, me);
+    return out;
+  }
   // A free camera that watches its side: its own fallen eyes and ears, and every living friend's.
   out.free = true;
   out.hears.push(me.id);
@@ -282,6 +297,7 @@ function sideWatchView(ctx: SimRead, out: PlayerView, team: number, ask: Readonl
     out.blind = blindness(followed) >= WHITEOUT;
     out.hears.push(followed.id);
     addEyesOf(ctx, out, followed);
+    addSharedAllyEyes(ctx, out, followed);
     return out;
   }
   if (!w.free) return out;

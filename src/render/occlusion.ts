@@ -69,8 +69,9 @@ export class OcclusionMap {
     // the last frame's, or as open.
     this.clearBlocked();
     if (!program) return;
-    // The smoke rows only while a light crosses smoke (nothing reads them otherwise).
-    if (!lightsCrossSmoke(view.lights)) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);
+    // Skip the smoke and shared-eye rows when neither is active this frame.
+    const hasShared = (view.fog?.enabled ?? 0) > 0 && (view.fog?.sharedEyes?.length ?? 0) > 0;
+    if (!lightsCrossSmoke(view.lights) && !hasShared) gl.viewport(0, 0, OCC_ANGLES, OCC_ROWS);
     program.use();
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

@@ -197,6 +197,7 @@ export const RULE_ALIASES: Readonly<Record<string, readonly AdminAlias[]>> = {
   startMoney: [{ name: "mp_startmoney" }],
   maxMoney: [{ name: "mp_maxmoney" }],
   fogOfWar: [{ name: "sv_fow" }],
+  sharedVision: [{ name: "sv_shared_vision" }],
 };
 
 /** Match rule `def` as a variable of the server's (`mp.friendly_fire`): the CS2 names it answers to — this table's, and its own (`mp_forcecamera` is `mp.spectate`). */

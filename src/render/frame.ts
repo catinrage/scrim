@@ -132,7 +132,12 @@ export interface FogView {
    * outside it is seen (uEyeView). Absent or null: no bound but the eye's sight.
    */
   view?: { readonly x: number; readonly y: number; readonly halfWidth: number; readonly halfHeight: number } | null;
+  /** Extra living allies' eyes that also carve out the GPU fog of war (up to MAX_SHARED_EYES). */
+  sharedEyes?: readonly SharedEyeView[];
 }
+
+/** One living ally's eye in shared-vision mode (FogView.sharedEyes). */
+export interface SharedEyeView { x: number; y: number; z: number; view?: { readonly x: number; readonly y: number; readonly halfWidth: number; readonly halfHeight: number } | null; }
 
 /**
  * A smoke cloud as sight sees it (radius and density from sim/smoke.ts). Up to

@@ -50,11 +50,10 @@ float rowLight(float row, vec2 o, float hl, vec3 pos) {
   if (dist < 1e-3) return 1.0;
   float u = (atan(d.y, d.x) / TAU + 0.5) * OCC_ANGLES - 0.5;
   float u0 = floor(u);
-  int y = int(row);
-  bool eye = y == 0;
+  int y = int(abs(row));
   vec4 ta = texelFetch(uOcclusion, ivec2(int(mod(u0, OCC_ANGLES)), y), 0);
   vec4 tb = texelFetch(uOcclusion, ivec2(int(mod(u0 + 1.0, OCC_ANGLES)), y), 0);
-  vec2 v = rowShadow2(ta, tb, dist, hl, pos.z, eye);
+  vec2 v = rowShadow2(ta, tb, dist, hl, pos.z, row <= 0.0);
   return mix(v.x, v.y, u - u0);
 }
 

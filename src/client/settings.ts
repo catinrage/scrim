@@ -129,6 +129,8 @@ export interface SandboxSettings {
   customShaders: boolean;
   /** Video: how non-16:9 displays frame the 16:9 match arena — fit with matte bars (default, fair) or fill with fog-masked outer margins. */
   viewportMode: ViewportMode;
+  /** Match rule: Dota-style shared ally vision — living teammates lift your fog of war and share live sight. */
+  sharedVision: boolean;
 }
 
 /** How non-16:9 displays frame the 16:9 match arena (client/view-box.ts). */
@@ -210,4 +212,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   showFoeTags: false,
   customShaders: true,
   viewportMode: "fill",
+  sharedVision: false,
 };

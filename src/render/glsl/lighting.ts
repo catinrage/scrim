@@ -21,7 +21,7 @@
  *
  * Requires HEADER, NOISE and WORLD before it.
  */
-import { OCC_ANGLES, OCC_TEX_ROWS } from "../occlusion-layout";
+import { OCC_ANGLES, OCC_TEX_ROWS, SHARED_EYE_ROW0 } from "../occlusion-layout";
 import { WALLDIST_MAX } from "../level-textures";
 import { COVERED_ROOF_HEIGHT, SOLID, SOLID_HEIGHT } from "../../sim/map-types";
 import { EYE_HEIGHT } from "../../sim/types";
@@ -35,6 +35,7 @@ import { MIST } from "./weather-mist";
 export const LIGHTING = /* glsl */ `
 #define OCC_ANGLES ${OCC_ANGLES.toFixed(1)}
 #define OCC_TEX_ROWS ${OCC_TEX_ROWS.toFixed(1)}
+#define SHARED_EYE_ROW0 ${SHARED_EYE_ROW0.toFixed(1)}
 #define WALLDIST_MAX ${WALLDIST_MAX.toFixed(1)}
 #define ROOF_H ${COVERED_ROOF_HEIGHT.toFixed(3)}
 #define LOW_H ${SOLID_HEIGHT[SOLID.Low]!.toFixed(3)}
