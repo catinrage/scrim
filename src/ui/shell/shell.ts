@@ -135,6 +135,9 @@ export interface ShellOptions {
 export const versionLine = (desktop: boolean, build = BUILD, dev = DEV): string =>
   `Scrim ${buildLabel(build)}${dev ? " · Dev" : ""}${build ? "" : ` · Content ${contentHash().toString(16).toUpperCase().padStart(8, "0")}`} · ${desktop ? "Desktop" : "Web"}`;
 
+/** Whether this app launch has already performed its fresh boot-time GitHub update check. */
+let bootUpdateChecked = false;
+
 export class Shell implements MenuHandle {
   private state: ShellState;
   /** The match behind the menu, the stage it is, and the director of its scene: null between two stages (`unstage`). */
@@ -225,7 +228,9 @@ export class Shell implements MenuHandle {
           })
           .catch(() => undefined);
       }
-      const check = opts.checkUpdate ?? (() => checkForUpdate({ still: opts.still }));
+      const isFirstBootMenu = !bootUpdateChecked;
+      bootUpdateChecked = true;
+      const check = opts.checkUpdate ?? (() => checkForUpdate({ still: opts.still, bypassCache: isFirstBootMenu }));
       void check()
         .then((notice) => {
           if (!this.disposed && notice) {
