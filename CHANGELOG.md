@@ -7,6 +7,16 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.4.3.1] - 2026-12-08
+
+### Fixed
+
+- **Silent Windows Click-to-Update & Detached Relaunch**: Eliminated the lingering Windows Terminal / PowerShell window after **RESTART TO UPDATE** (where closing the terminal also terminated Scrim). Both desktop and standalone server Windows updaters now launch the swap script silently via GUI-subsystem `wscript.exe //B //NoLogo` (`SW_HIDE`) and relaunch `Scrim.exe` through `Shell.Application.ShellExecute` so PowerShell exits immediately with zero console attached.
+
+### Changed
+
+- **Engine / Kits / Games Layer Separation (`M4`/`M5`)**: Decoupled `src/render/` from `src/client/` via render-owned contracts and lazy atlas/palette providers, extracted 5 pluggable leaf code registries (`kind-registry`, `mode-registry`, `work-registry`, `behaviour-registry`, `brain-registry`), eliminated all non-sim runtime import cycles, added `ContentSet` / `GamePackage` composition and `validateSimContent` / `validateClientLooks`, and established CI-enforced `src/engine/` ← `src/kits/` ← `src/games/` layer boundaries with a standalone non-shooter reference package.
+
 ## [0.4.3.0] - 2026-12-08
 
 ### Added
@@ -185,7 +195,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.1...HEAD
+[0.4.3.1]: https://github.com/catinrage/scrim/compare/v0.4.3.0...v0.4.3.1
 [0.4.3.0]: https://github.com/catinrage/scrim/compare/v0.4.2.0...v0.4.3.0
 [0.4.2.0]: https://github.com/catinrage/scrim/compare/v0.4.1.2...v0.4.2.0
 [0.4.1.2]: https://github.com/catinrage/scrim/compare/v0.4.1.1...v0.4.1.2
