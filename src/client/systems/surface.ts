@@ -113,8 +113,8 @@ export function surfaceSystem(): ClientSystem {
       const who = ctx.localId;
       const view = ctx.camera.view();
       const aspect = ctx.aspect();
-      const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
-      const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 720;
+      const viewportWidth = ctx.input.viewWidth > 0 ? ctx.input.viewWidth : typeof window !== "undefined" ? window.innerWidth : 1280;
+      const viewportHeight = ctx.input.viewHeight > 0 ? ctx.input.viewHeight : typeof window !== "undefined" ? window.innerHeight : 720;
 
       host.sync(
         {

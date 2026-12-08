@@ -355,6 +355,13 @@ export interface PostParams {
   // appended (Battle Royale shrinking zone, M17: glsl/post.ts uZone)
   /** Active Battle Royale safe zone circle (world metres): shaded haze outside and glowing boundary ring. */
   zone?: { readonly x: number; readonly y: number; readonly radius: number };
+  // appended (fair 16:9 viewport framing: client/view-box.ts, glsl/post.ts uPlayBox)
+  /**
+   * Centered 16:9 playable box in normalised screen UVs (half-extents 0..0.5) when a match renders to a non-16:9
+   * framebuffer: "fill" dims static outer margins and hardware-clips dynamic entities/particles to the 16:9 box;
+   * "fit" draws dark matte bars as a GPU fallback if CSS framing is absent.
+   */
+  playBox?: { readonly halfU: number; readonly halfV: number; readonly mode: "fit" | "fill" };
 }
 
 /** A red arc on the edge of the screen toward where a blow came from. */
@@ -406,6 +413,8 @@ export interface EntityDraw {
   /** Cosmetic instance scale and opacity (1 by default), including the body's surface passes. */
   visualScale?: number;
   opacity?: number;
+  /** True for static map scenery (props, roofs) that renders into Fog-Masked Fill outer margins while gameplay entities clip to 16:9. */
+  scenery?: boolean;
 }
 
 /** Instanced particles: 12 floats each — pos (x, y, z, size), colour (rgb, alpha), vel (vx, vy, stretch, kind). */

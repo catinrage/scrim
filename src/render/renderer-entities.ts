@@ -63,6 +63,8 @@ export interface EntityDrawEnv {
   readonly timer: GpuTimer;
   readonly weatherShows: boolean;
   readonly skipEntities: ReadonlySet<string> | null;
+  /** Optional 16:9 play-box scissor `[x, y, w, h]` clipping dynamic gameplay entities while static scenery draws full-screen. */
+  playScissor?: readonly [number, number, number, number] | null;
 }
 
 /** Draw one pre-bucketed entity group in order; `hide`: an entity id left out (FrameView.hide). */
@@ -82,6 +84,8 @@ export function drawEntityBucket(
   const detail = main && timer.detailed && timer.enabled;
   const skip = env.skipEntities;
   const aloft = group === ENTITY_GROUP.aloft;
+  const playScissor = main ? (env.playScissor ?? null) : null;
+  let scissorOn = false;
   for (let i = 0; i < list.length; i++) {
     const e = list[i]!;
     const pair = programs.entityPrograms.get(e.shader);
@@ -92,6 +96,20 @@ export function drawEntityBucket(
     // Its passes are asked for with its own program, so they all build at once.
     if (passes) for (const pass of passes) pass.get();
     if (!prog) continue;
+    if (playScissor) {
+      const want = e.scenery !== true;
+      if (want !== scissorOn) {
+        scissorOn = want;
+        if (want) {
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(playScissor[0], playScissor[1], playScissor[2], playScissor[3]);
+          bodyScratch.restoreScissor = playScissor;
+        } else {
+          bodyScratch.restoreScissor = null;
+          gl.disable(gl.SCISSOR_TEST);
+        }
+      }
+    }
     if (passes && !drawPrePasses(gl, bodyScratch, e, passes, cam, aspect, target, bodyBox)) continue;
     if (detail) timer.begin(GROUP_PASS[group], `${GROUP_TAG[group]}:${e.shader}`);
     prog.use();
@@ -103,6 +121,10 @@ export function drawEntityBucket(
     if (aloft) gl.blendFunc(gl.ONE, e.additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(!e.additive && e.depth === true);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  if (scissorOn) {
+    bodyScratch.restoreScissor = null;
+    gl.disable(gl.SCISSOR_TEST);
   }
   gl.depthMask(false);
 }

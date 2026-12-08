@@ -33,6 +33,7 @@ import { ContextLostError, type GlErrorEntry } from "./gl-errors";
 import { BLOOM_LEVELS, heldChain } from "./bloom";
 import { drawParticles, uploadParticles } from "./particle-streams";
 import { bucketVisibleEntities, createEntityBuckets, drawEntityBucket, type EntityDrawEnv } from "./renderer-entities";
+import { playBoxScissor } from "../client/view-box";
 import { createRendererGpu, type RendererGpu } from "./renderer-gpu";
 import type { ProgramTiming } from "../client/boot/timeline";
 
@@ -542,6 +543,7 @@ export class Renderer {
       .f4("uPost9", p.feed ?? 0, p.feedStatic ?? 0, p.feedGain ?? 0, p.feedCut ?? 0)
       .f4("uPost10", thermal, thermal > 0 ? (p.thermalFlare ?? 0) : 0, hold, chain.share)
       .f4("uZone", p.zone?.x ?? 0, p.zone?.y ?? 0, p.zone?.radius ?? 0, p.zone ? 1 : 0)
+      .f4("uPlayBox", p.playBox?.halfU ?? 0.5, p.playBox?.halfV ?? 0.5, p.playBox ? (p.playBox.mode === "fit" ? 2 : 1) : 0, 0)
       .f2("uRes", this.width, this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (customTarget) {
@@ -629,12 +631,26 @@ export class Renderer {
     const pass = (name: GpuPass): void => {
       if (main) this.pass(name);
     };
+    const aspect = target.width / Math.max(1, target.height);
+    const pb = main ? view.post.playBox : undefined;
+    const playScissor = pb ? playBoxScissor(target.width, target.height, pb.halfU, pb.halfV) : null;
+    const setPlayScissor = (on: boolean): void => {
+      if (!playScissor) return;
+      if (on) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(playScissor[0], playScissor[1], playScissor[2], playScissor[3]);
+      } else {
+        gl.disable(gl.SCISSOR_TEST);
+      }
+    };
+    this.entityEnv.playScissor = playScissor;
     alpha();
     if (afterScene) {
+      setPlayScissor(true);
       pass("windows");
       afterScene();
+      setPlayScissor(false);
     }
-    const aspect = target.width / Math.max(1, target.height);
     // Single-pass bucketing across all four entity groups (counts culled entities in the same pass).
     const halfH = this.cullEntities ? view.camera.viewHeight / 2 : Infinity;
     const culled = bucketVisibleEntities(view.entities, view.camera, halfH * aspect, halfH, this.entityBuckets);
@@ -647,32 +663,43 @@ export class Renderer {
     }
     pass("entities");
     // Frost on the ground under the bodies standing on it (the freeze grenade).
+    setPlayScissor(true);
     gpu.frost.draw(view.frosts);
+    setPlayScissor(false);
     drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.alpha], ENTITY_GROUP.alpha, view.camera, aspect, target, main, view.hide);
     pass("lit");
     // Toxic clouds over the bodies in them (hazed where the gas is over them), under the particles.
+    setPlayScissor(true);
     gpu.gas.draw(view.gases);
     drawParticles(gl, gpu.litStream, lit, 0, litLow);
+    setPlayScissor(false);
     add();
     pass("glow");
     drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.additive], ENTITY_GROUP.additive, view.camera, aspect, target, main, view.hide);
+    setPlayScissor(true);
     drawParticles(gl, gpu.glowStream, glow, 0, glowLow);
     // Darkness over whatever stands, burns or glows in it (light and shadow: render/dark.ts), under the overhead layer.
     gpu.dark.draw(view.smokes);
     // Columns of light over that: the one light a darkness does not swallow (render/column.ts).
     gpu.column.draw(view.columns);
+    setPlayScissor(false);
     alpha();
     pass("overhead");
     drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.overhead], ENTITY_GROUP.overhead, view.camera, aspect, target, main, view.hide);
     // (A detailed timing gave each entity its own query: what flies above is the pass's own again.)
     if (timer.detailed) pass("overhead");
+    setPlayScissor(true);
     drawParticles(gl, gpu.litStream, lit, litLow, view.lit.count - litLow);
     add();
     drawParticles(gl, gpu.glowStream, glow, glowLow, view.glow.count - glowLow);
+    setPlayScissor(false);
     alpha();
     // What flies over all of it (a drone in the air: EntityDraw.aloft), at its own height: no wall, roof, canopy or
     // particle under it covers it.
     drawEntityBucket(this.entityEnv, this.entityBuckets[ENTITY_GROUP.aloft], ENTITY_GROUP.aloft, view.camera, aspect, target, main, view.hide);
+    this.entityEnv.playScissor = null;
+    gpu.bodyScratch.restoreScissor = null;
+    setPlayScissor(false);
     alpha();
     // The precipitation waits, whole, with the rest of the weather (render: weatherShows) while its programs build.
     if (weather && (this.weatherShows || !weatherOnScene(view.weather))) {

@@ -11,6 +11,7 @@ import { scopeShows } from "../client/post";
 import { livePunch, punchedPoint } from "../client/shown-punch";
 import { smokeDisc } from "../client/sight-carve";
 import { tagVeil } from "../client/smoke-veil";
+import { inPlayBoxUv, isNonStandardAspect } from "../client/view-box";
 import type { ClientContext, FrameInfo } from "../client/system";
 import { shownPings } from "../client/systems/pings";
 import { eyeSight } from "../client/visibility";
@@ -59,12 +60,14 @@ export function createWorldHudScratch(): WorldHudScratch {
   };
 }
 
-/** World → CSS px on a w × h view (null well off screen). */
+/** World → CSS px on a w × h view (null well off screen, or outside the 16:9 play box in Fog-Masked Fill). */
 export function worldProjector(ctx: ClientContext, w: number, h: number): Projector {
   const aspect = ctx.aspect();
+  const clipBox = ctx.camera.clipPlayBox && !ctx.camera.override && isNonStandardAspect(aspect);
   return {
     toScreen: (x, y, z) => {
       const p = ctx.camera.worldToScreen(x, y, aspect, z);
+      if (clipBox && !inPlayBoxUv(p.x, p.y, aspect)) return null;
       const sx = p.x * w;
       const sy = p.y * h;
       if (sx < -SCREEN_MARGIN || sy < -SCREEN_MARGIN || sx > w + SCREEN_MARGIN || sy > h + SCREEN_MARGIN) return null;

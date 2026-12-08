@@ -23,6 +23,7 @@ import { modelRow } from "../looks/models";
 import { floodlightPower, floodlightsOn, lanternPower } from "./map-lights";
 import { lampPower } from "../lamp-power";
 import { lampFlicker, type ViewRect, awningDir, casterFor, cullCasters, palmCrown, palmSway, palmTop, PALM_TRUNK, viewRect } from "../world-props";
+import { inPlayBoxUv, isNonStandardAspect } from "../view-box";
 import { OVERHEAD, OVERHEAD_ORDER, overheadDraw } from "../overhead";
 import type { ClientContext, ClientSystem } from "../system";
 import { worldStats } from "./world-debug";
@@ -149,7 +150,9 @@ export function propsSystem(): ClientSystem {
   };
   const add = (_ctx: ClientContext, out: Parameters<NonNullable<ClientSystem["draw"]>>[2], shader: EntityShaderId, b: Bounds, z: number, order: number, p0: number[], p1: number[], p2?: number[]) => {
     worldStats.props++;
-    return out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
+    const d = out.entities.add(shader, b.cx, b.cy, z, 0, b.hw, b.hh, order, p0, p1, p2);
+    d.scenery = true;
+    return d;
   };
   return {
     name: "props",
@@ -216,9 +219,15 @@ export function propsSystem(): ClientSystem {
           continue;
         }
         let under = false;
+        const aspect = ctx.aspect();
+        const clipOuter = ctx.camera.clipPlayBox && !ctx.camera.override && isNonStandardAspect(aspect);
         for (let j = 0; j < nearSoldiers.length; j++) {
           const s = nearSoldiers[j]!;
           if (Math.abs(s.x - a.cx) < 1.1 && Math.abs(s.y - a.cy) < 1.1 && (s.id === ctx.localId || ctx.visibility.canSeeSoldier(s.x, s.y, eyeHeight(s), s.id))) {
+            if (clipOuter) {
+              const sp = ctx.camera.worldToScreen(s.x, s.y, aspect, eyeHeight(s));
+              if (!inPlayBoxUv(sp.x, sp.y, aspect)) continue;
+            }
             under = true;
             break;
           }
@@ -312,7 +321,9 @@ export function propsSystem(): ClientSystem {
             fixture.baseX = p.x + Math.cos(p.rot) * BULKHEAD_SEEN_OUT;
             fixture.baseY = p.y + Math.sin(p.rot) * BULKHEAD_SEEN_OUT;
             fixture.floor = light.height;
+            const before = out.entities.items.length;
             drawModel(out, cam, modelRow(look.model), fixture, ORDER.lamp);
+            for (let k = before; k < out.entities.items.length; k++) out.entities.items[k]!.scenery = true;
             worldStats.props++;
             continue;
           }

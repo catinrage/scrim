@@ -227,6 +227,25 @@ body.ui-cursor #view {
   user-select: none;
 }
 
+/* Fair 16:9 match viewport (Settings › Video › Viewport: Fit 16:9). Menus, Map Editor and Tools keep the full window. */
+body.viewport-fit:not(.editor-on):not(.tools-on):not(.shell-on) {
+  background: var(--ink-deep);
+}
+
+body.viewport-fit:not(.editor-on):not(.tools-on):not(.shell-on) #view,
+body.viewport-fit:not(.editor-on):not(.tools-on):not(.shell-on) #ui {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+}
+
+body.viewport-fit:not(.editor-on):not(.tools-on):not(.shell-on) #view {
+  box-shadow: 0 0 0 1px var(--line-soft);
+}
+
 .eyebrow {
   margin: 0 0 1rem;
   font-size: var(--text-small);

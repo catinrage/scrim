@@ -59,6 +59,17 @@ export const VIDEO_SETTINGS: readonly SettingDef[] = [
     help: "Frames a second at most. Display: as fast as the screen takes them.",
     choices: FRAME_CAPS.map((v) => ({ value: v, label: v === 0 ? "Display" : `${v} fps` })),
   }),
+  choice("viewportMode", {
+    id: "video.viewport",
+    tab: "video",
+    group: "Display",
+    label: "Viewport",
+    help: "How non-16:9 screens frame the 16:9 match arena. Fit 16:9 adds matte bars so every display sees the exact same view; Fog-masked fill extends darkened terrain into extra edges with no enemies or combat info outside 16:9.",
+    choices: [
+      { value: "fit", label: "Fit 16:9" },
+      { value: "fill", label: "Fog-masked fill" },
+    ],
+  }),
   windowChoice({
     id: "video.window",
     tab: "video",
@@ -99,7 +110,7 @@ const kits = (): SettingDef[] =>
 
 export const GAME_SETTINGS: readonly SettingDef[] = [
   text("playerName", { id: "game.name", tab: "game", group: "Player", label: "Name", help: "The name you go by on a server. The join screen starts from it.", max: PLAYER_NAME_MAX }),
-  range("viewHeight", { id: "game.view", tab: "game", group: "Camera", label: "View", help: "How much of the ground the screen shows, top to bottom of a 16:9 view (another window shape crops it). With the fog of war on, no more than the match's own view.", min: 9, max: 26, step: 0.5, format: "tiles" }),
+  range("viewHeight", { id: "game.view", tab: "game", group: "Camera", label: "View", help: "How much of the ground the screen shows, top to bottom of the 16:9 arena. Outside the sandbox (or with fog of war on), zoom-out is capped to the match's own view.", min: 9, max: 26, step: 0.5, format: "tiles" }),
   range("cameraHeight", { id: "game.camera_height", tab: "game", group: "Camera", label: "Height", help: "How high the camera hangs: lower, and walls lean further.", min: 12, max: 34, step: 0.2, format: "metres" }),
   toggle("screenShake", { id: "game.shake", tab: "game", group: "Camera", label: "Camera shake", help: "The camera kicks with shots and blasts." }),
   choice("crosshairStyle", { id: "game.crosshair", tab: "game", group: "Crosshair", label: "Shape", help: "Four ticks round a dot, the ticks alone, or the dot alone.", choices: named(CROSSHAIR_STYLES, { cross: "Cross", open: "Open cross", dot: "Dot" }), figure: "crosshair" }),

@@ -189,6 +189,11 @@ export class Input implements InputSource {
     window.addEventListener("blur", this.onBlur);
     target.addEventListener("pointermove", this.onPointerMove);
     target.addEventListener("pointerdown", this.onPointerDown);
+    const parent = target.parentElement;
+    if (parent) {
+      parent.addEventListener("pointermove", this.onMattePointerMove);
+      parent.addEventListener("pointerdown", this.onMattePointerDown);
+    }
     window.addEventListener("pointerup", this.onPointerUp);
     target.addEventListener("pointerleave", () => (this.mouseInside = false));
     target.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -403,6 +408,23 @@ export class Input implements InputSource {
 
   private onPointerDown = (e: PointerEvent): void => {
     this.onPointerMove(e);
+  };
+
+  /** In Fit 16:9 mode, flicking or clicking in the outer matte bars clamps cleanly to the 16:9 arena edge. */
+  private onMattePointerMove = (e: PointerEvent): void => {
+    if (e.target !== this.target.parentElement) return;
+    if (!this.target.parentElement?.classList?.contains("viewport-fit")) return;
+    const rect = this.target.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    this.mouseX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    this.mouseY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    this.mouseInside = true;
+    this.mouseMoved = true;
+    this.syncMouseButtons(e.buttons, e.altKey);
+  };
+
+  private onMattePointerDown = (e: PointerEvent): void => {
+    this.onMattePointerMove(e);
   };
 
   private onPointerUp = (e: PointerEvent): void => {

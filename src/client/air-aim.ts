@@ -12,6 +12,7 @@ import { DRONE, flying } from "../sim/drone/drone";
 import { ownSoldier, type SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
 import type { Camera } from "./camera";
+import { inPlayBoxUv, isNonStandardAspect } from "./view-box";
 import type { Interpolator, Pose } from "./interpolate";
 import { DRONE_LOOKS } from "./looks/drone-looks";
 import type { VisibilityQuery } from "./visibility";
@@ -41,6 +42,7 @@ export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery
   const me = ownSoldier(sim, localId);
   if (!me?.alive || me.seat >= 0) return null;
   const aspect = w / Math.max(1, h);
+  const clipBox = camera.clipPlayBox && !camera.override && isNonStandardAspect(aspect);
   let best = Infinity;
   for (const e of sim.world.all(DRONE)) {
     if (!flying(e.mode) && e.mode !== "fall") continue;
@@ -48,6 +50,7 @@ export function pickAirTarget(sim: SimView, camera: Camera, vis: VisibilityQuery
     interp.pose(e.id, e.x, e.y, e.z, e.angle, alpha, pose);
     if (!vis.canSee(pose.x, pose.y, pose.z)) continue;
     const at = camera.worldToScreen(pose.x, pose.y, aspect, pose.z);
+    if (clipBox && !inPlayBoxUv(at.x, at.y, aspect)) continue;
     const edge = camera.worldToScreen(pose.x + SPAN * (DRONE_LOOKS.find(e.def)?.scale ?? 1), pose.y, aspect, pose.z);
     const reach = Math.max(LOCK_PX, Math.abs(edge.x - at.x) * w);
     const d = Math.hypot(at.x * w - px, at.y * h - py);

@@ -127,7 +127,13 @@ export interface SandboxSettings {
   showFoeTags: boolean;
   /** Video: allow custom game packages to run statically validated Tier 4 post-processing shaders. */
   customShaders: boolean;
+  /** Video: how non-16:9 displays frame the 16:9 match arena — fit with matte bars (default, fair) or fill with fog-masked outer margins. */
+  viewportMode: ViewportMode;
 }
+
+/** How non-16:9 displays frame the 16:9 match arena (client/view-box.ts). */
+export type ViewportMode = "fit" | "fill";
+export const VIEWPORT_MODES: readonly ViewportMode[] = ["fit", "fill"];
 
 /** A detail level of one part of the picture. */
 export type Detail = "low" | "medium" | "high";
@@ -203,4 +209,5 @@ export const DEFAULT_SETTINGS: SandboxSettings = {
   playerName: "Player",
   showFoeTags: false,
   customShaders: true,
+  viewportMode: "fit",
 };

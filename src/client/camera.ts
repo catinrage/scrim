@@ -6,7 +6,8 @@
 import { clamp, damp } from "../core/math";
 import { gnoise1 } from "../core/noise";
 import type { CameraView } from "../render/frame";
-import { BOX_ASPECT, shownViewHeight } from "./view-box";
+import type { ViewportMode } from "./settings";
+import { BOX_ASPECT, containViewHeight, shownViewHeight } from "./view-box";
 
 /** Camera height above the floor (m). Sonic Sense uses 17 over a 12.5-tile view (~40° vertical FOV). */
 export const CAMERA_HEIGHT = 20.4;
@@ -84,10 +85,14 @@ export class Camera {
   scriptOffsetX = 0;
   scriptOffsetY = 0;
   /**
-   * The window's shape (width / height; the game sets it each frame): `viewHeight` is a box's, 16:9, which `view()`
-   * scales to cover the window — a wider window shows less of its height, never more of the world (client/view-box.ts).
+   * The window's shape (width / height; the game sets it each frame): during play (`clipPlayBox`), `view()` contains
+   * the full 16:9 box without cropping either axis; backdrop/editor/spectator views cover the window (`shownViewHeight`).
    */
   aspect = BOX_ASPECT;
+  /** Viewport framing mode (Settings › Video › Viewport): "fit" (matte bars) or "fill" (fog-masked outer terrain). */
+  viewportMode: ViewportMode = "fit";
+  /** True during played matches so the 16:9 arena is never cropped and non-16:9 outer margins are clipped/masked. */
+  clipPlayBox = false;
   private ledX = 0;
   private ledY = 0;
   private trauma = 0;
@@ -140,10 +145,11 @@ export class Camera {
   view(): CameraView {
     const k = this.shakeScale;
     const o = this.override;
+    const rawH = o?.viewHeight ?? this.viewHeight;
     return {
       x: o?.x ?? this.x + this.scriptOffsetX + this.offX + this.kickX * k,
       y: o?.y ?? this.y + this.scriptOffsetY + this.offY + this.kickY * k,
-      viewHeight: shownViewHeight(o?.viewHeight ?? this.viewHeight, this.aspect),
+      viewHeight: this.clipPlayBox && !o ? containViewHeight(rawH, this.aspect) : shownViewHeight(rawH, this.aspect),
       height: o?.height ?? this.height,
     };
   }

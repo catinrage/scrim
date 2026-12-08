@@ -80,6 +80,7 @@ uniform vec4 uPost8;  // P7d: a wound's pulse (0..1), night vision's warm-up fla
 uniform vec4 uPost9;  // Phase 7: a drone's feed — its look (0..1), its static, its night gain, a cut's flash of snow
 uniform vec4 uPost10; // thermal goggles: the thermal view (0..1), its calibration's flash; the frame held behind a menu (0..1), the bloom chain's share of it
 uniform vec4 uZone;   // Battle Royale safe zone: xy centre (m), z radius (m), w active (0/1)
+uniform vec4 uPlayBox; // Fair 16:9 viewport box: xy UV half-extents (0..0.5), z mode (0 off, 1 fog-masked fill, 2 matte fit), w reserved
 uniform sampler2D uHeat;
 uniform vec2 uRes;
 in vec2 vUv;
@@ -425,6 +426,27 @@ void main() {
 
   // A drone's feed over everything (Phase 7).
   if (uPost9.x > 0.001 || uPost9.w > 0.001) col = droneFeed(col, vv);
+
+  // Fair 16:9 viewport framing (Settings › Video › Viewport):
+  // Mode 1 (Fog-masked fill): darkens static outer terrain past the 16:9 arena with a subtle hairline frame (dynamic
+  // gameplay entities/particles are already hardware-scissored to the 16:9 box).
+  // Mode 2 (Fit 16:9 GPU fallback): draws clean matte bars whenever the framebuffer itself is non-16:9.
+  if (uPlayBox.z > 0.5) {
+    vec2 boxPx = (abs(vUv - 0.5) - uPlayBox.xy) * uRes;
+    float outPx = max(boxPx.x, boxPx.y);
+    float hairline = (1.0 - smoothstep(0.0, 1.35, abs(outPx))) * step(max(boxPx.x, boxPx.y), 1.5);
+    if (uPlayBox.z > 1.5) {
+      float matte = smoothstep(-0.5, 0.5, outPx);
+      col = mix(col, vec3(0.004, 0.0028, 0.0018), matte);
+      col = mix(col, vec3(0.11, 0.085, 0.055), hairline * 0.45);
+    } else if (outPx > -1.5) {
+      float edgeMask = smoothstep(0.0, 26.0, outPx);
+      float outerLuma = dot(col, vec3(0.299, 0.587, 0.114));
+      vec3 shaded = mix(col, vec3(outerLuma) * vec3(0.72, 0.76, 0.84), 0.72) * 0.16 + vec3(0.005, 0.004, 0.003);
+      col = mix(col, shaded, clamp(step(0.0, outPx) * (0.58 + 0.42 * edgeMask), 0.0, 1.0));
+      col = mix(col, vec3(0.22, 0.17, 0.11), hairline * 0.55);
+    }
+  }
 
   float g = hash1(ivec2(gl_FragCoord.xy) + ivec2(int(TIME * 60.0) * 131, int(TIME * 60.0) * 71)) - 0.5;
   col += g * uPost.w * (0.3 + 0.7 * smoothstep(0.0, 0.1, luma));

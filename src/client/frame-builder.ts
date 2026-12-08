@@ -41,6 +41,7 @@ import { resetTransientPost } from "./post";
 import { skyAt } from "./sky";
 import type { ClientContext, ClientSystem, FrameInfo } from "./system";
 import type { DevourTarget } from "./systems/arcana/devour-target";
+import { isNonStandardAspect, playBoxUv } from "./view-box";
 
 /** Pooled entity draw calls. */
 export class EntityList {
@@ -88,6 +89,7 @@ export class EntityList {
     d.depth = false;
     d.overhead = false;
     d.aloft = false;
+    d.scenery = false;
     d.entityId = undefined;
     d.visualScale = d.opacity = undefined;
     d.params.fill(0);
@@ -295,6 +297,11 @@ export class FrameBuilder {
     resetTransientPost(L.post);
     for (const s of systems) s.draw?.(ctx, frame, L);
     const camera = ctx.camera.view();
+    const aspect = ctx.aspect();
+    if (ctx.camera.clipPlayBox && !ctx.camera.override && isNonStandardAspect(aspect)) {
+      const box = playBoxUv(aspect);
+      L.post.playBox = { halfU: box.halfU, halfV: box.halfV, mode: ctx.camera.viewportMode };
+    }
     const clearDecals = this.clearDecalsNext;
     this.clearDecalsNext = false;
     const lights = this.budgetLights(camera.x, camera.y, camera.viewHeight * ctx.aspect(), camera.viewHeight, frame.realDt);

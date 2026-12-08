@@ -82,7 +82,7 @@ import type { ClientContext, ClientSystem, FrameInfo, FrameStats, MatchHost } fr
 import { SYSTEM_FACTORIES } from "./systems";
 import { followRounds } from "./round-clean";
 import { installCustomShaders } from "../packages/shaders";
-import { zoomedViewHeight } from "./view-box";
+import { footViewHeight } from "./view-box";
 import { Visibility } from "./visibility";
 import { WeatherState } from "./weather";
 
@@ -332,7 +332,16 @@ export class Game implements ClientContext {
     // (A match that is watched runs at its viewer's pace: held, or as fast as its bar says — client/spectate.ts.)
     this.driver.timeScale = this.watching ? this.watching.pace(this.pausedFlag) : this.pausedFlag && !this.remote ? 0 : s.slowMotion;
     this.camera.shakeScale = s.screenShake ? 1 : 0;
-    this.camera.baseViewHeight = this.watching ? this.watching.viewHeight(s.viewHeight) : s.viewHeight;
+    this.camera.viewportMode = s.viewportMode;
+    this.camera.clipPlayBox = !this.backdrop && !this.watching;
+    if (typeof document !== "undefined" && document.body) {
+      const wantFit = !this.backdrop && !this.watching && s.viewportMode === "fit";
+      if (document.body.classList.contains("viewport-fit") !== wantFit) {
+        document.body.classList.toggle("viewport-fit", wantFit);
+        this.renderer.resize?.(true);
+      }
+    }
+    this.camera.baseViewHeight = this.watching ? this.watching.viewHeight(s.viewHeight) : footViewHeight(s.viewHeight, this.sim.state, this.visibility.enabled);
     this.camera.height = s.cameraHeight;
     this.camera.baseHeight = s.cameraHeight;
     // Crouch and walk: their keys held, or toggled (Settings › Controls); a change of mode stands the player up.
@@ -459,6 +468,7 @@ export class Game implements ClientContext {
    */
   restart(fade = true): void {
     this.followed.restart(fade);
+    if (typeof document !== "undefined" && document.body) document.body.classList.remove("viewport-fit");
     this.puppets.clear();
   }
 
@@ -581,6 +591,7 @@ export class Game implements ClientContext {
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }
+    if (typeof document !== "undefined" && document.body) document.body.classList.remove("viewport-fit");
     this.puppets.clear();
     this.glow.clear();
     this.lit.clear();
@@ -653,9 +664,9 @@ export class Game implements ClientContext {
     const side = watching ? undefined : this.driver.watcher?.side;
     if (eye) this.visibility.update(this.sim, eyes, eye, true, ask, side);
     else this.visibility.update(this.sim, eyes, this.watchedPose(frame) ?? this.local.pose(), false, ask, side);
-    // The settings' zoom on foot, no further out than the match's screen while the fog hides anything (client/view-box.ts);
+    // The settings' zoom on foot, capped to the match's screen outside Sandbox (or while fog of war is on);
     // a seat's view, a vehicle's, a drone's feed set their own in their systems' update, below.
-    if (!watching) this.camera.baseViewHeight = zoomedViewHeight(this.settings.viewHeight, this.visibility.enabled ? this.sim.rules : null);
+    if (!watching) this.camera.baseViewHeight = footViewHeight(this.settings.viewHeight, this.sim.state, this.visibility.enabled);
     // The systems ask for the frame's extra views afresh (the portals' windows).
     this.subViews.clear();
     for (const s of this.systems) s.update?.(this, frame);

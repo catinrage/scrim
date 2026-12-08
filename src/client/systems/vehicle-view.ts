@@ -6,6 +6,7 @@
  */
 import { VEHICLES } from "../../sim/content";
 import { debugOp, registerDebug } from "../debug-ext";
+import { footViewHeight } from "../view-box";
 import type { VehicleEntity } from "../../sim/vehicles/types";
 import { VEHICLE } from "../../sim/vehicles/vehicle";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
@@ -48,10 +49,11 @@ export function vehicleViewSystem(): ClientSystem {
       const s = ctx.settings;
       const ride = riding(ctx);
       const look = ride ? VEHICLE_LOOKS.find(ride.e.def) : undefined;
+      const footH = footViewHeight(s.viewHeight, ctx.sim.state, ctx.visibility.enabled);
       if (ride && look) {
         const view = look.view;
         cam.baseViewHeight = view.height;
-        cam.baseHeight = s.cameraHeight * (view.height / s.viewHeight);
+        cam.baseHeight = s.cameraHeight * (view.height / footH);
         const driving = VEHICLES.get(ride.e.def).seats[ride.seat]?.control === "drive";
         cam.lookAhead = driving ? DRIVER_LEAN : LOOK_AHEAD;
         cam.lookAheadMax = LOOK_AHEAD_MAX;
@@ -67,7 +69,7 @@ export function vehicleViewSystem(): ClientSystem {
         cam.leadY = ly;
         inside = true;
       } else if (inside) {
-        cam.baseViewHeight = s.viewHeight;
+        cam.baseViewHeight = footH;
         cam.baseHeight = s.cameraHeight;
         cam.lookAhead = LOOK_AHEAD;
         cam.lookAheadMax = LOOK_AHEAD_MAX;

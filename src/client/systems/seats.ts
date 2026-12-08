@@ -11,6 +11,7 @@
 import { seatWeapon } from "../../sim/seats/seats";
 import type { EmplacementEntity } from "../../sim/seats/types";
 import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
+import { footViewHeight } from "../view-box";
 import { registerDebug } from "../debug-ext";
 import { EMPLACEMENT_LOOKS, type EmplacementLook } from "../looks/emplacement-looks";
 import type { ClientContext, ClientSystem } from "../system";
@@ -45,15 +46,16 @@ export function seatsSystem(): ClientSystem {
       const cam = ctx.camera;
       const s = ctx.settings;
       const manned = mannedLook(ctx);
+      const footH = footViewHeight(s.viewHeight, ctx.sim.state, ctx.visibility.enabled);
       if (manned) {
         const view = manned.look.view;
         cam.baseViewHeight = view.height;
-        cam.baseHeight = s.cameraHeight * (view.height / s.viewHeight);
+        cam.baseHeight = s.cameraHeight * (view.height / footH);
         cam.lookAhead = view.targeting ? TARGETING_LEAN.share : LOOK_AHEAD;
         cam.lookAheadMax = view.targeting ? TARGETING_LEAN.max : LOOK_AHEAD_MAX;
         seated = true;
       } else if (seated) {
-        cam.baseViewHeight = s.viewHeight;
+        cam.baseViewHeight = footH;
         cam.baseHeight = s.cameraHeight;
         cam.lookAhead = LOOK_AHEAD;
         cam.lookAheadMax = LOOK_AHEAD_MAX;

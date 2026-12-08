@@ -106,6 +106,7 @@ export function roofsSystem(): ClientSystem {
         P2[1] = ctx.camera.sky;
         const extra = outlines.get(r);
         const d = out.entities.add("roof-layer", (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, COVERED_ROOF_HEIGHT, 0, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2, OVERHEAD_ORDER.roof, P0, P1, P2, undefined, extra);
+        d.scenery = true;
         overheadDraw(d, COVERED_ROOF_HEIGHT, out);
         stats.drawn++;
       }

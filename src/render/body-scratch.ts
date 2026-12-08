@@ -78,6 +78,9 @@ export class BodyScratch {
   private windowPeakW = 0;
   private windowPeakH = 0;
 
+  /** Optional target scissor restored after each scratch pass (fair 16:9 play-box clip in Fog-Masked Fill). */
+  restoreScissor: readonly [number, number, number, number] | null = null;
+
   constructor(private readonly gl: GL) {}
 
   /** Current allocated scratch dimensions (0 × 0 until first draw). */
@@ -109,7 +112,13 @@ export class BodyScratch {
   }
 
   end(): void {
-    this.gl.disable(this.gl.SCISSOR_TEST);
+    const s = this.restoreScissor;
+    if (s) {
+      this.gl.enable(this.gl.SCISSOR_TEST);
+      this.gl.scissor(s[0], s[1], s[2], s[3]);
+    } else {
+      this.gl.disable(this.gl.SCISSOR_TEST);
+    }
   }
 
   /**
