@@ -373,8 +373,8 @@ body.shell-on #view {
  * pager above it and blurb + facts + addons bar kept strictly clear of `.shell-foot`.
  */
 .shell-list--games {
-  --k-row: 1.24em;
-  font-size: clamp(1.36em, calc(12.2em / var(--k-n, 3)), 2.25em);
+  --k-row: 1.18em;
+  font-size: clamp(1.24em, calc(11.4em / var(--k-n, 3)), 2.15em);
 }
 
 .shell-panel.is-custom {
@@ -482,8 +482,12 @@ body.shell-on #view {
   margin-top: 0.56em;
 }
 
+.shell-panel[data-level="setup"] .k-option {
+  height: 2.02em;
+}
+
 .shell-panel[data-level="setup"] .shell-facts {
-  margin-top: 1.3em;
+  margin-top: 0.85em;
 }
 
 /* ------------------------------------------------------------- join a server */
@@ -493,9 +497,13 @@ body.shell-on #view {
   margin-top: -0.5em;
 }
 
+.shell-panel[data-level="join"] .k-input {
+  height: 2.1em;
+}
+
 .shell-blurb--join {
-  min-height: 2.9em;
-  margin-top: 1.1em;
+  min-height: 2.4em;
+  margin-top: 0.85em;
 }
 
 /* An address that is none: said in the alarm's colour, where the hint stood. */
@@ -503,10 +511,17 @@ body.shell-on #view {
   color: var(--k-alarm);
 }
 
-/* (Clear of the hint above it: a block of its own, under a little air.) */
+/* (Clear of the hint above it: a bounded block of its own so recent entries never touch `.shell-foot`.) */
 .shell-recents {
-  margin: 1.5em 0 0 0.3em;
+  margin: 1.1em 0 0 0.3em;
+  max-height: 8.6em;
+  overflow-y: auto;
+  scrollbar-width: none;
   text-shadow: var(--k-legible);
+}
+
+.shell-recents::-webkit-scrollbar {
+  display: none;
 }
 
 .shell-recents-title {
@@ -563,10 +578,24 @@ body.shell-on #view {
   color: var(--k-gold-hot);
 }
 
-/* Local Network (LAN) discovered servers (ui/shell/lan-view.ts): right below Last joined, desktop only. */
+/* Local Network (LAN) discovered servers (ui/shell/lan-view.ts): right margin beside Join inputs, desktop only, keeping clear of `.shell-foot`. */
 .shell-lan {
-  margin: 1.4em 0 0 0.3em;
+  position: absolute;
+  left: 34.4em;
+  top: 0.15em;
+  width: 22em;
+  margin: 0;
+  z-index: 0;
   text-shadow: var(--k-legible);
+}
+
+.shell-lan::before {
+  content: "";
+  position: absolute;
+  inset: -4em -5.5em -4.5em -5em;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side at 50% 50%, rgba(var(--k-ink-rgb), 0.74), rgba(var(--k-ink-rgb), 0.52) 48%, rgba(var(--k-ink-rgb), 0.18) 80%, rgba(var(--k-ink-rgb), 0) 100%);
 }
 
 .shell-lan[hidden],
@@ -587,9 +616,10 @@ body.shell-on #view {
   display: flex;
   flex-direction: column;
   gap: 0.35em;
-  max-height: 9.2em;
+  max-height: 17.5em;
   overflow-y: auto;
   scrollbar-width: none;
+  pointer-events: auto;
 }
 
 .shell-lan-list::-webkit-scrollbar {
@@ -790,6 +820,7 @@ body.shell-on #view {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 1.5em;
 }
 
 .shell-foot p {
@@ -800,6 +831,7 @@ body.shell-on #view {
   display: flex;
   align-items: center;
   gap: 1em;
+  min-width: 0;
 }
 
 /* Subtle release update badge beside the version line (client/update-check.ts). */

@@ -12,6 +12,7 @@ import type { ReplayStore } from "../../client/replays/store";
 import type { NavAction, NavDevice } from "../kit/nav";
 import type { UiSounds } from "../kit/sounds";
 import { ReplaysScreen } from "../replays/screen";
+import { bugReportExporter } from "../settings/bug-report";
 import { videoFacts } from "../settings/gpu";
 import { SettingsScreen } from "../settings/screen";
 
@@ -104,6 +105,7 @@ export class ShellPages {
 
   private makeSettings(): SettingsScreen {
     const o = this.o;
+    const exportReport = bugReportExporter(o.profile, videoFacts);
     return new SettingsScreen(o.root, {
       profile: o.profile,
       sounds: o.sounds,
@@ -117,6 +119,7 @@ export class ShellPages {
       },
       preview: (bus) => o.preview(bus),
       facts: videoFacts,
+      ...(exportReport ? { exportBugReport: exportReport } : {}),
     });
   }
 

@@ -12,6 +12,7 @@
  *
  * Built when first asked for, and it ends with whoever made it (`dispose`).
  */
+import type { BugReportResult } from "../../client/desktop-api";
 import type { PreviewBus } from "../../audio/ui-bus";
 import { SETTING_TABS, type SettingDef, type SettingValue } from "../../client/config";
 import type { SettingsHost } from "../../client/config/host";
@@ -40,6 +41,8 @@ export interface SettingsScreenOptions {
   preview?(bus: PreviewBus): void;
   /** The Video tab's small print: the GPU, its backend, what is drawn. */
   facts?(): readonly string[];
+  /** Local zero-telemetry bug-report export (present only inside desktop builds whose bridge exposes it). */
+  exportBugReport?(): Promise<BugReportResult>;
 }
 
 export class SettingsScreen {
@@ -54,13 +57,14 @@ export class SettingsScreen {
   private readonly offDebug: () => void;
   /** An action is being carried out: what the host says meanwhile is printed once, at its end. */
   private applying = false;
+  private exportingReport = false;
   private disposed = false;
 
   constructor(
     parent: HTMLElement,
     private readonly o: SettingsScreenOptions,
   ) {
-    const env = { desktop: o.desktop };
+    const env = { desktop: o.desktop, bugReport: typeof o.exportBugReport === "function" };
     this.data = {
       tabs: SETTING_TABS,
       rows: (tab) => {
@@ -211,9 +215,28 @@ export class SettingsScreen {
         if (effect.on) (this.capture ??= this.makeCapture()).start(firstPad());
         else this.capture?.stop();
         return;
+      case "action":
+        if (effect.id === "export-bug-report") void this.runBugReportExport();
+        return;
       case "close":
         o.close();
         return;
+    }
+  }
+
+  private async runBugReportExport(): Promise<void> {
+    if (this.exportingReport || this.disposed || !this.o.exportBugReport) return;
+    this.exportingReport = true;
+    this.view.setActionStatus("export-bug-report", "Exporting…", false);
+    try {
+      const res = await this.o.exportBugReport();
+      if (this.disposed) return;
+      if (res.ok) this.view.setActionStatus("export-bug-report", `Saved to ${res.path}`, false);
+      else this.view.setActionStatus("export-bug-report", res.error, true);
+    } catch (err) {
+      if (!this.disposed) this.view.setActionStatus("export-bug-report", err instanceof Error ? err.message : "Export failed.", true);
+    } finally {
+      this.exportingReport = false;
     }
   }
 

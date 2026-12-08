@@ -17,15 +17,36 @@
   margin-top: 0;
 }
 
-/* Host a game has more rows than Play's (a game's forms, the most players, the Rules, the port's line): each a little
-   closer, so Host keeps its air over the version line. (The rules' own rows stand in the margin, at theirs.) */
+/* Host a game has more rows than Play's (a game's forms, seats, UPnP, scripts, Rules, port): each row sits compactly
+   so the Host slab keeps clear air over `.shell-foot` even with every optional row shown. */
 .shell-host-lines .k-option,
 .shell-host-lines .k-input {
-  height: 1.95em;
+  height: 1.68em;
+}
+
+.shell-host-lines .k-option {
+  grid-template-columns: 11.4em minmax(0, 1fr) 1.5em 1.5em;
+}
+
+.shell-host-lines .k-option-label {
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-host-lines .k-option-value,
+.shell-host-lines .k-input-text {
+  font-size: 1.38em;
 }
 
 .shell-host-lines .shell-rules-head {
-  height: 1.6em;
+  height: 1.48em;
+}
+
+.shell-host-start {
+  margin-top: 0.48em;
+  font-size: 1.98em;
 }
 
 /* The margin beside the rows: over the scene itself, on a pool of shade as the feed's print is. (Join a server has one

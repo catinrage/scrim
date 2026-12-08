@@ -63,6 +63,8 @@ Most architectural invariants are enforced by automated tests (`tests/convention
 4. Run `bun run check` and confirm there are no type errors, test failures, or build errors.
 5. Open a Pull Request against `catinrage/scrim`, fill out the Pull Request template completely, and confirm the **License & Contributor Grant** checkbox.
 
+For maintainers cutting a tagged release, follow [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
+
 ---
 
 ## Contributor License Grant

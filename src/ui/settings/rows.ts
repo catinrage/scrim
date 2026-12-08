@@ -14,33 +14,46 @@ import type { FieldKind, FieldView } from "../kit/field";
 import type { KeySlotView } from "../kit/keys";
 import { figureOf, type ValueOf } from "./figures";
 
-/** A row of a tab: a setting on a line, a line to type on, an action's keys, or the tab's reset. */
+/** A row of a tab: a setting on a line, a line to type on, an action's keys, a desktop utility action, or the tab's reset. */
 export type SettingsRow =
   | { readonly kind: "field"; readonly def: SettingDef }
   | { readonly kind: "text"; readonly def: SettingDef }
   | { readonly kind: "keys"; readonly def: SettingDef }
   /** The keys that run console lines (client/config/command-binds.ts): a list, each with its way to take it away. */
   | { readonly kind: "binds"; readonly def: SettingDef }
+  /** A one-shot local utility action (e.g., exporting a local bug report zip in the desktop app). */
+  | { readonly kind: "action"; readonly id: string; readonly group: string; readonly label: string; readonly help: string }
   | { readonly kind: "reset"; readonly label: string };
 
 /** What the page knows of where it runs. */
 export interface PageEnv {
   /** Inside the desktop app, its bridge there: the window's rows show. */
   readonly desktop: boolean;
+  /** Desktop bridge supports exporting a local zero-telemetry bug report zip. */
+  readonly bugReport?: boolean;
 }
 
-/** The rows of `tab`: its settings (the desktop app's own only there), then its reset. */
+/** The rows of `tab`: its settings (the desktop app's own only there), any local desktop actions, then its reset. */
 export function rowsOf(tab: PageTab, env: PageEnv): SettingsRow[] {
   const rows: SettingsRow[] = settingsOf(tab)
     .filter((d) => env.desktop || d.desktop !== true)
     .map((def) => ({ kind: def.type === "key" ? "keys" : def.type === "text" ? "text" : def.type === "binds" ? "binds" : "field", def }));
+  if (tab === "game" && env.bugReport === true) {
+    rows.push({
+      kind: "action",
+      id: "export-bug-report",
+      group: "Diagnostics",
+      label: "Export bug report",
+      help: "Save a local zip with diagnostics, sanitized log, and latest replay (zero telemetry).",
+    });
+  }
   const title = SETTING_TABS.find((t) => t.id === tab)?.title ?? tab;
   rows.push({ kind: "reset", label: tab === "controls" ? "Reset all controls" : `Reset ${title.toLowerCase()}` });
   return rows;
 }
 
 /** The ids a tab's reset puts back (the window's mode is the app's own, and is left). */
-export const resetIds = (rows: readonly SettingsRow[]): string[] => rows.flatMap((r) => (r.kind !== "reset" && r.def.apply !== "window" ? [r.def.id] : []));
+export const resetIds = (rows: readonly SettingsRow[]): string[] => rows.flatMap((r) => (r.kind !== "reset" && r.kind !== "action" && r.def.apply !== "window" ? [r.def.id] : []));
 
 /** The kit's field a setting is shown with. */
 export const fieldKind = (def: SettingDef): FieldKind => (def.type === "toggle" ? "switch" : def.type === "range" ? "range" : "step");

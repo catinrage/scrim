@@ -150,7 +150,7 @@ describe("the window's mode, as the settings hold it (DesktopWindow)", () => {
   });
 
   test("the window's row shows on the settings page only where the bridge is", () => {
-    const ids = (desktop: boolean): string[] => rowsOf("video", { desktop }).flatMap((r) => (r.kind === "reset" ? [] : [r.def.id]));
+    const ids = (desktop: boolean): string[] => rowsOf("video", { desktop }).flatMap((r) => ("def" in r ? [r.def.id] : []));
     expect(ids(true)).toContain("video.window");
     expect(ids(false)).not.toContain("video.window");
   });

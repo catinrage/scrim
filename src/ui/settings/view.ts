@@ -52,6 +52,8 @@ interface Built {
   readonly keys?: KitKeys;
   readonly binds?: BindList;
   readonly label?: HTMLElement;
+  readonly actionButton?: HTMLButtonElement;
+  readonly actionStatus?: HTMLElement;
 }
 
 /** The row in focus is kept this far (px share of a row) clear of the viewport's edges. */
@@ -156,6 +158,8 @@ export class SettingsView {
         b.binds.render(bindViews(value, on ? state.slot : -1));
         setFocusMark(b.node, on);
         b.node.classList.toggle("is-changed", value !== b.row.def.default);
+      } else if (b.actionButton) {
+        setFocusMark(b.actionButton, on);
       } else setFocusMark(b.node, on);
     });
     this.writer.text(this.help, helpOf(state, data));
@@ -163,7 +167,7 @@ export class SettingsView {
     this.root.classList.toggle("is-asking", state.modal !== null);
     if (grab && !state.modal) {
       const at = built[focus];
-      focusQuietly(focus === TABS ? this.tabs.root : (at?.keys?.slot(state.slot) ?? at?.node));
+      focusQuietly(focus === TABS ? this.tabs.root : (at?.keys?.slot(state.slot) ?? at?.actionButton ?? at?.node));
       this.reveal(at?.node, at?.heading);
     }
     this.printHints(state);
@@ -175,6 +179,19 @@ export class SettingsView {
     this.device = device;
     this.root.dataset.nav = device;
     this.hinted = "";
+  }
+
+  /** Set inline feedback text beside a one-shot action row (e.g. "Saved to ..."). */
+  setActionStatus(id: string, text: string, alarm = false): void {
+    for (const rows of this.built.values()) {
+      for (const b of rows) {
+        if (b.row.kind === "action" && b.row.id === id && b.actionStatus) {
+          b.actionStatus.textContent = text;
+          b.actionStatus.title = text;
+          b.actionStatus.classList.toggle("is-alarm", alarm);
+        }
+      }
+    }
   }
 
   /** The small print at the foot of the Video tab: the GPU, its backend, what is drawn (ui/settings/gpu.ts). */
@@ -226,7 +243,7 @@ export class SettingsView {
     if (!built) {
       let group = "";
       built = this.data.rows(tab).map((row, i) => {
-        const at = row.kind === "reset" ? "" : row.def.group;
+        const at = row.kind === "reset" ? "" : row.kind === "action" ? row.group : row.def.group;
         const heading = at !== "" && at !== group ? el("p", "settings-group k-label k-label--gold", at) : null;
         group = at;
         return this.build(row, i, heading);
@@ -279,6 +296,18 @@ export class SettingsView {
       const binds = new BindList(row.def.label, { point: (slot) => act({ type: "point", row: i, slot }), remove: (slot) => act({ type: "clear", row: i, slot }) });
       binds.root.dataset.setting = row.def.id;
       return { row, node: binds.root, heading, binds };
+    }
+    if (row.kind === "action") {
+      const node = el("div", "settings-action-row");
+      const btn = el("button", "k-text settings-action", row.label);
+      (btn as HTMLButtonElement).type = "button";
+      btn.tabIndex = -1;
+      btn.dataset.action = row.id;
+      btn.addEventListener("pointermove", () => act({ type: "point", row: i }));
+      btn.addEventListener("click", () => act({ type: "press", row: i }));
+      const status = el("span", "settings-action-status k-label");
+      node.append(btn, status);
+      return { row, node, heading, actionButton: btn as HTMLButtonElement, actionStatus: status };
     }
     const node = el("button", "k-text settings-reset", row.label);
     (node as HTMLButtonElement).type = "button";
@@ -354,6 +383,7 @@ export class SettingsView {
       if (what === "keys") hints.push(keyHint([pad ? "A" : "Enter"], "Rebind"), keyHint([pad ? "X" : "Del"], "Clear"));
       if (what === "binds") hints.push(keyHint(pad ? ["D-pad"] : ["left", "right"], "Select"), keyHint([pad ? "X" : "Del"], "Remove"));
       if (what === "reset") hints.push(keyHint([pad ? "A" : "Enter"], "Reset"));
+      if (what === "action") hints.push(keyHint([pad ? "A" : "Enter"], "Run"));
       if (what === "text") hints.push(keyHint([], "Type"));
       if (what === "field" || what === "keys" || what === "binds") hints.push(keyHint([pad ? "Y" : "R"], what === "binds" ? "Remove all" : "Default"));
       hints.push(keyHint([pad ? "B" : "Esc"], "Back"));

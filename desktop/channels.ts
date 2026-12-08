@@ -50,6 +50,8 @@ export const CHANNEL = {
   toolsTestStatus: "scrim:tools-test-status",
   /** Client install integrity verification against `resources/integrity.json` (`desktop/integrity.ts`). */
   verifyIntegrity: "scrim:verify-integrity",
+  /** Local opt-in bug-report zip export (`desktop/bug-report.ts`). */
+  exportBugReport: "scrim:export-bug-report",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

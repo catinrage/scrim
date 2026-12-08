@@ -629,6 +629,65 @@ export function cleanLaunchTestResult(raw: unknown): LaunchTestResult | null {
   return null;
 }
 
+/** Client-supplied snapshot passed to `DesktopBridge.exportBugReport` (bounded and sanitized on both sides). */
+export interface BugReportClientContext {
+  readonly settings?: Readonly<Record<string, string | number | boolean>>;
+  readonly gpuFacts?: readonly string[];
+}
+
+/** Result of exporting a local zero-telemetry bug-report zip archive (`desktop/bug-report.ts`). */
+export type BugReportResult =
+  | { readonly ok: true; readonly path: string; readonly filename: string; readonly bytes: number }
+  | { readonly ok: false; readonly error: string };
+
+/** Validate and bound a `BugReportClientContext` crossing the IPC bridge. */
+export function cleanBugReportContext(raw: unknown): BugReportClientContext {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const r = raw as Record<string, unknown>;
+  const settings: Record<string, string | number | boolean> = {};
+  if (r.settings && typeof r.settings === "object" && !Array.isArray(r.settings)) {
+    let count = 0;
+    for (const [k, v] of Object.entries(r.settings as Record<string, unknown>)) {
+      if (count >= 256) break;
+      if (k.length === 0 || k.length > 64) continue;
+      if (typeof v === "boolean") {
+        settings[k] = v;
+        count++;
+      } else if (typeof v === "number" && Number.isFinite(v)) {
+        settings[k] = v;
+        count++;
+      } else if (typeof v === "string") {
+        settings[k] = v.slice(0, 512);
+        count++;
+      }
+    }
+  }
+  const gpuFacts: string[] = [];
+  if (Array.isArray(r.gpuFacts)) {
+    for (const item of r.gpuFacts) {
+      if (gpuFacts.length >= 8) break;
+      if (typeof item === "string" && item.trim() !== "") gpuFacts.push(item.slice(0, 200));
+    }
+  }
+  return {
+    ...(Object.keys(settings).length > 0 ? { settings } : {}),
+    ...(gpuFacts.length > 0 ? { gpuFacts } : {}),
+  };
+}
+
+/** Validate and sanitize a `BugReportResult` crossing from main to renderer. */
+export function cleanBugReportResult(raw: unknown): BugReportResult {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "Could not export bug report." };
+  const r = raw as Record<string, unknown>;
+  if (r.ok === true && typeof r.path === "string" && r.path !== "" && typeof r.filename === "string" && r.filename !== "" && typeof r.bytes === "number" && Number.isFinite(r.bytes) && r.bytes >= 0) {
+    return { ok: true, path: r.path.slice(0, 1024), filename: r.filename.slice(0, 128), bytes: Math.floor(r.bytes) };
+  }
+  if (r.ok === false && typeof r.error === "string" && r.error !== "") {
+    return { ok: false, error: r.error.slice(0, 300) };
+  }
+  return { ok: false, error: "Could not export bug report." };
+}
+
 export interface DesktopBridge {
   /** Close the app. */
   quit(): void;
@@ -663,4 +722,7 @@ export interface DesktopBridge {
   // appended (client install integrity check — `resources/integrity.json`)
   /** Verify installed desktop files against `resources/integrity.json` (cached from boot). */
   verifyIntegrity?(): Promise<IntegrityReport | null>;
+  // appended (local zero-telemetry opt-in bug report archive — `desktop/bug-report.ts`)
+  /** Export a local bug-report zip under `<userData>/bug-reports/` and reveal it in the OS file manager. */
+  exportBugReport?(ctx?: BugReportClientContext): Promise<BugReportResult>;
 }

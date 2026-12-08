@@ -42,6 +42,7 @@ import { PauseView } from "./pause/view";
 import { QuitConfirm } from "./quit-ask";
 import { initialResults, reduceResults, resultOptions, sameOptions, type ResultChoice, type ResultOption, type ResultsAction, type ResultsState } from "./results";
 import { voteHotkeyIndex } from "./results/map-vote";
+import { bugReportExporter } from "./settings/bug-report";
 import { videoFacts } from "./settings/gpu";
 import { SettingsScreen } from "./settings/screen";
 import { TeamMenu } from "./team-menu";
@@ -380,6 +381,7 @@ export class MatchScreens {
 
   /** The settings page, over the match: the same one the main menu opens (ui/settings). */
   private makeSettings(): SettingsScreen {
+    const exportReport = bugReportExporter(this.o.profile, videoFacts);
     return new SettingsScreen(this.root, {
       profile: this.o.profile,
       sounds: this.sounds,
@@ -391,6 +393,7 @@ export class MatchScreens {
       // (On the interface's own bus: heard while the match — and its sound — is paused.)
       preview: (bus) => void this.previews.play(bus, levelsOf(this.ctx.settings)),
       facts: videoFacts,
+      ...(exportReport ? { exportBugReport: exportReport } : {}),
     });
   }
 

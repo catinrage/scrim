@@ -14,6 +14,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 import {
   BRIDGE_GLOBAL,
+  cleanBugReportContext,
+  cleanBugReportResult,
   cleanCreateAddonPackage,
   cleanHostSetup,
   cleanIntegrityReport,
@@ -176,6 +178,7 @@ const bridge: DesktopBridge = {
   },
   ...(toolsMode ? { tools: toolsBridgeApi } : {}),
   verifyIntegrity: () => (ipcRenderer.invoke(CHANNEL.verifyIntegrity) as Promise<unknown>).then(cleanIntegrityReport),
+  exportBugReport: (ctx) => (ipcRenderer.invoke(CHANNEL.exportBugReport, cleanBugReportContext(ctx)) as Promise<unknown>).then(cleanBugReportResult),
 };
 
 // Only the game's own page gets the bridge: a page the window shows meanwhile (a message when a load failed, the old

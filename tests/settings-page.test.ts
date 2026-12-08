@@ -55,7 +55,7 @@ function run(p: ReturnType<typeof page>, state: SettingsState, actions: readonly
 }
 
 const nav = (action: "up" | "down" | "left" | "right" | "accept" | "back" | "prev" | "next" | "reset" | "clear"): SettingsAction => ({ type: "nav", action });
-const rowIndex = (p: ReturnType<typeof page>, tab: string, id: string): number => p.data.rows(tabAt(tab)).findIndex((r) => r.kind !== "reset" && r.def.id === id);
+const rowIndex = (p: ReturnType<typeof page>, tab: string, id: string): number => p.data.rows(tabAt(tab)).findIndex((r) => "def" in r && r.def.id === id);
 const at = (p: ReturnType<typeof page>, tab: string, id: string): SettingsState => {
   const t = tabAt(tab);
   const s = initialSettings(SETTING_TABS.length);
@@ -66,9 +66,9 @@ const sounds = (effects: readonly SettingsEffect[]): string[] => effects.flatMap
 describe("what the page lists", () => {
   test("a tab's rows are its settings in the registry's order, then its reset; the window's row only inside the desktop app", () => {
     const video = rowsOf("video", { desktop: false });
-    expect(video.map((r) => (r.kind === "reset" ? r.label : r.def.id))).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.custom_shaders", "video.fps", "Reset video"]);
-    expect(rowsOf("video", { desktop: true }).map((r) => (r.kind === "reset" ? "" : r.def.id))).toContain("video.window");
-    expect(rowsOf("audio", { desktop: false }).map((r) => (r.kind === "reset" ? r.label : r.def.label))).toEqual(["Master", "Effects", "Ambience", "Interface", "Reset audio"]);
+    expect(video.map((r) => ("def" in r ? r.def.id : r.label))).toEqual(["video.quality", "video.scale", "video.adaptive", "video.lights", "video.particles", "video.weather", "video.bloom", "video.grain", "video.custom_shaders", "video.fps", "Reset video"]);
+    expect(rowsOf("video", { desktop: true }).map((r) => ("def" in r ? r.def.id : ""))).toContain("video.window");
+    expect(rowsOf("audio", { desktop: false }).map((r) => ("def" in r ? r.def.label : r.label))).toEqual(["Master", "Effects", "Ambience", "Interface", "Reset audio"]);
     // Controls: how the stance keys work, then every action a player may bind — each a row of keys.
     const controls = rowsOf("controls", { desktop: false });
     expect(controls.filter((r) => r.kind === "keys").map((r) => (r as { def: SettingDef }).def.action)).toEqual([...BINDABLE]);

@@ -95,6 +95,8 @@ export type SettingsEffect =
   | { readonly type: "preview"; readonly bus: PreviewBus }
   /** Start, or stop, waiting for a key. */
   | { readonly type: "capture"; readonly on: boolean }
+  /** Run a local utility action row (e.g., export-bug-report). */
+  | { readonly type: "action"; readonly id: string }
   /** The page asks to be closed. */
   | { readonly type: "close" };
 
@@ -114,6 +116,7 @@ export function helpOf(state: SettingsState, data: SettingsData): string {
   const row = rowOf(state, data);
   if (!row) return data.tabs[state.tab]?.blurb ?? "";
   if (row.kind === "reset") return state.tab === data.tabs.findIndex((t) => t.id === "controls") ? "Every action back to the keys it had at first." : "Every setting on this tab back to what it was at first.";
+  if (row.kind === "action") return row.help;
   return row.def.help;
 }
 
@@ -135,7 +138,7 @@ export function modalView(state: SettingsState, data: SettingsData): ModalView |
     };
   }
   const row = data.rows(state.tab)[m.row];
-  const mine = row && row.kind !== "reset" ? row.def.label : "";
+  const mine = row && row.kind !== "reset" && row.kind !== "action" ? row.def.label : "";
   const theirs = m.others.map((a) => labelOf(data, a)).join(", ");
   return {
     note: "Key in use",
@@ -186,8 +189,8 @@ function turn(state: SettingsState, tab: number, data: SettingsData, onTabs: boo
 function adjust(state: SettingsState, dir: 1 | -1, data: SettingsData): SettingsStep {
   if (focusOf(state) === TABS) return turn(state, state.tab + dir, data, true);
   const row = rowOf(state, data);
-  // (A line of text has nothing to step: left and right are its caret's.)
-  if (!row || row.kind === "reset" || row.kind === "text") return same(state);
+  // (A line of text or one-shot action has nothing to step: left and right do nothing.)
+  if (!row || row.kind === "reset" || row.kind === "action" || row.kind === "text") return same(state);
   if (row.kind === "binds") {
     const n = bindCount(data.get(row.def.id));
     const slot = Math.min(n - 1, Math.max(0, Math.min(n - 1, state.slot) + dir));
@@ -207,6 +210,7 @@ function accept(state: SettingsState, data: SettingsData): SettingsStep {
   const row = rowOf(state, data);
   if (!row) return same(state);
   if (row.kind === "reset") return { state: { ...state, modal: { kind: "reset", focus: 1 } }, effects: [sound("confirm")] };
+  if (row.kind === "action") return same(state, sound("confirm"), { type: "action", id: row.id });
   if (row.kind === "keys") return { state: { ...state, capture: { row: focusOf(state), slot: state.slot } }, effects: [sound("confirm"), { type: "capture", on: true }] };
   // (Enter on a line of text accepts what is typed: it is set as it is typed, so there is nothing more to do.)
   if (row.kind === "text") return same(state, sound("confirm"));
@@ -226,7 +230,7 @@ function accept(state: SettingsState, data: SettingsData): SettingsStep {
 /** The row in focus back to its default. */
 function reset(state: SettingsState, data: SettingsData): SettingsStep {
   const row = rowOf(state, data);
-  if (!row || row.kind === "reset" || row.def.apply === "window") return same(state);
+  if (!row || row.kind === "reset" || row.kind === "action" || row.def.apply === "window") return same(state);
   return data.get(row.def.id) === row.def.default ? same(state, sound("deny")) : changed(state, row.def, row.def.default);
 }
 

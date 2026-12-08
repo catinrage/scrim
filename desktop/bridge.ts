@@ -18,6 +18,7 @@
  * `SenderEvent`, `SenderWindow`), so it is tested without the app.
  */
 import {
+  cleanBugReportContext,
   cleanCreateAddonPackage,
   cleanHostSetup,
   cleanLaunchTestRequest,
@@ -29,6 +30,8 @@ import {
   TOOLS_FILE_BYTES_MOST,
   type AddonPackagePayload,
   type AddonScriptEntry,
+  type BugReportClientContext,
+  type BugReportResult,
   type CreateAddonPackageRequest,
   type CreateAddonPackageResult,
   type HostAnswer,
@@ -122,6 +125,9 @@ export interface BridgeOptions {
   // appended (client install integrity check — desktop/integrity.ts)
   /** Verify installed files against `resources/integrity.json`. Absent: unverified. */
   verifyIntegrity?(): Promise<IntegrityReport>;
+  // appended (local opt-in bug report archive — desktop/bug-report.ts)
+  /** Export a local bug report zip and reveal it in the file manager. Absent: unavailable. */
+  exportBugReport?(ctx: BugReportClientContext): Promise<BugReportResult>;
   // appended (Scrim Tools desktop split — active only in `--tools` mode)
   /** Custom Game Studio project I/O and local test-game spawner. Absent in player `Scrim.exe`. */
   readonly tools?: ToolsKeeper;
@@ -171,6 +177,8 @@ export const PICK_GAP_MS = 1000;
 export const LANE_GAP_MS = 500;
 /** Minimum gap between local test-game launches from Scrim Tools (ms). */
 export const TOOLS_LAUNCH_GAP_MS = 500;
+/** Minimum gap between local bug-report exports (ms). */
+export const BUG_REPORT_GAP_MS = 2000;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
@@ -452,6 +460,22 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       return null;
     }
   });
+  let bugReportAt = Number.NEGATIVE_INFINITY;
+  ipc.handle(CHANNEL.exportBugReport, async (sender, raw): Promise<BugReportResult> => {
+    if (!trusted(sender, CHANNEL.exportBugReport) || !o.exportBugReport) return { ok: false, error: "Bug report export is unavailable." };
+    const at = now();
+    if (at - bugReportAt < BUG_REPORT_GAP_MS) return { ok: false, error: "A bug report was just exported: wait a moment." };
+    bugReportAt = at;
+    try {
+      const result = await o.exportBugReport(cleanBugReportContext(raw));
+      if (result.ok) log("bug report", `bridge: exported bug report ${result.filename} (${result.bytes} bytes)`);
+      else log("bug report err", `bridge: exportBugReport failed (${result.error})`);
+      return result;
+    } catch (err) {
+      log("bug report err", `bridge: exportBugReport failed (${err instanceof Error ? err.name : typeof err})`);
+      return { ok: false, error: "Could not export bug report." };
+    }
+  });
   return () => {
     lane?.close();
     lan?.stop();
@@ -488,6 +512,7 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       CHANNEL.toolsLaunchTest,
       CHANNEL.toolsStopTest,
       CHANNEL.verifyIntegrity,
+      CHANNEL.exportBugReport,
     ]) ipc.remove(channel);
   };
 }

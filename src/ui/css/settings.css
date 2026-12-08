@@ -258,6 +258,47 @@
   color: var(--k-bone-dim);
 }
 
+/* One-shot local utility actions (e.g., Export bug report on the Game tab in desktop builds). */
+.settings-action-row {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  min-height: 2.15em;
+  padding: 0.45em 0;
+  border-bottom: var(--k-hair) solid var(--k-rule);
+}
+
+.settings-action {
+  flex: none;
+}
+
+.settings-action::before {
+  transform: none;
+}
+
+.settings-action:hover::before,
+.settings-action.is-focus::before {
+  transform: translateX(0.3em);
+}
+
+.settings-action.is-focus {
+  color: var(--k-gold);
+}
+
+.settings-action-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--k-bone-soft);
+}
+
+.settings-action-status.is-alarm {
+  color: var(--k-alarm);
+}
+
 /* The tab's reset: a line of print under the rows (the kit's text button, its chevron pointing on). */
 .settings-reset {
   margin: 0.9em 0 0.2em;
@@ -347,6 +388,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 1.5em;
   text-shadow: var(--k-legible);
 }
 

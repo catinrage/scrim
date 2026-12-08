@@ -15,12 +15,16 @@
 import type { DatagramSocket } from "../net/lane";
 import {
   BRIDGE_GLOBAL,
+  cleanBugReportContext,
+  cleanBugReportResult,
   cleanHostAnswer,
   cleanLanServers,
   cleanLaunchTestResult,
   cleanTestGameStatus,
   isLaneDatagram,
   isWindowMode,
+  type BugReportClientContext,
+  type BugReportResult,
   type DesktopBridge,
   type HostAnswer,
   type HostSetup,
@@ -37,6 +41,8 @@ import type { WindowPort } from "./config/apply";
 
 export {
   BRIDGE_GLOBAL,
+  type BugReportClientContext,
+  type BugReportResult,
   type DesktopBridge,
   type LanBridge,
   type LanServerInfo,
@@ -85,6 +91,20 @@ export function stopHosting(bridge: DesktopBridge | null = desktopBridge()): voi
     bridge?.stopHost?.();
   } catch {
     // (An app that is going has nobody to stop.)
+  }
+}
+
+/** Can this page export a local bug report zip? Only inside the desktop app when the bridge exposes `exportBugReport`. */
+export const canExportBugReport = (bridge: DesktopBridge | null = desktopBridge()): boolean =>
+  bridge !== null && typeof bridge.exportBugReport === "function";
+
+/** Ask the desktop app to write a local sanitized bug-report zip and reveal it in the file manager. */
+export async function exportBugReport(ctx: BugReportClientContext = {}, bridge: DesktopBridge | null = desktopBridge()): Promise<BugReportResult> {
+  if (!bridge || !canExportBugReport(bridge)) return { ok: false, error: "Bug report export is only available in the desktop app." };
+  try {
+    return cleanBugReportResult(await bridge.exportBugReport!(cleanBugReportContext(ctx)));
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 

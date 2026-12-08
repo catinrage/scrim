@@ -217,7 +217,7 @@ describe("on the Controls tab", () => {
   test("their own group, last: each key and its line; Del takes the one in focus away; a key given to an action there runs its line no more", () => {
     const rows = rowsOf("controls", { desktop: false });
     const binds = rows.at(-2)!;
-    expect([binds.kind, binds.kind !== "reset" && binds.def.id]).toEqual(["binds", BINDS_ID]);
+    expect([binds.kind, "def" in binds && binds.def.id]).toEqual(["binds", BINDS_ID]);
     const values = new Map<string, string>([[BINDS_ID, writeBinds([{ token: "KeyF", line: "say hi" }, { token: "Mouse4", line: "spectate" }])]]);
     expect(bindViews(values.get(BINDS_ID)!, 1)).toEqual([
       { key: "F", line: "say hi", focus: false },

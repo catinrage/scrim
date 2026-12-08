@@ -31,6 +31,7 @@ import { DEBUG_API } from "../src/core/debug-gate";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, iconFileFor, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TOOLS_APP_ID, TOOLS_TITLE, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
+import { exportLocalBugReport } from "./bug-report";
 import { GPU_FALLBACK_FILE, gpuPlan, parseFallback, switchText } from "./gpu-config";
 import { GameHost } from "./host";
 import { createUpnpForwarder } from "./upnp";
@@ -82,7 +83,8 @@ const userData = tools && !opts.profile ? join(profileDir, "tools-profile") : pr
 // changed): asked now, while the profile holds only what earlier runs left in it.
 const carry = dev || tools ? "done" : carryState(userData, existsSync, join);
 app.setPath("userData", userData);
-const log = fileLog(join(userData, "main.log"));
+const logFile = join(userData, "main.log");
+const log = fileLog(logFile);
 const url = startUrl(opts);
 log(`start ${tools ? TOOLS_TITLE : APP_NAME} ${BUILD} (Electron ${process.versions.electron}, Chromium ${process.versions.chrome}): ${urlForLog(url)}; profile ${userData}`);
 if (moved?.note) log(moved.note);
@@ -180,6 +182,7 @@ function start(): void {
     : Promise.resolve({ ok: false, verified: false, build: BUILD, bundleHash: "", missing: [], mismatched: [], reason: "Unpackaged dev session." });
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
   let carried: Promise<void> = Promise.resolve();
+  const replayFolder = new ReplayFolder(join(profileDir, REPLAYS_DIR), NODE_REPLAY_FS, join);
   const win = createGameWindow({
     title: tools ? TOOLS_TITLE : dev ? `${APP_NAME}${DEV_SUFFIX}` : APP_NAME,
     icon: existsSync(icon) ? icon : undefined,
@@ -194,7 +197,7 @@ function start(): void {
     before: carry === "due" ? (w) => (carried = carrySettings(w)) : undefined,
     host: gameHost,
     // The player's replays: files in the profile, beside its settings (replays.ts).
-    replays: new ReplayFolder(join(profileDir, REPLAYS_DIR), NODE_REPLAY_FS, join),
+    replays: replayFolder,
     // The scripts & custom game packages: shared `%APPDATA%\Scrim\addons\` so Scrim Tools edits appear immediately in Scrim.
     addons: new AddonFolder(join(profileDir, "addons"), nodeAddonFs(nodeFs), join),
     // The datagram socket of the page's link to a server (lane.ts): the app's, pinned to the server the page joined.
@@ -202,6 +205,31 @@ function start(): void {
     // On-demand UDP LAN server discovery (lan-discover.ts): binds only while the Join screen is open.
     lan: (deliver) => new LanDiscover({ deliver, log }),
     verifyIntegrity: () => integrityPromise,
+    exportBugReport: async (client) => {
+      const integrity = await integrityPromise.catch(() => null);
+      let gpuFeatures: ReturnType<typeof app.getGPUFeatureStatus> | null = null;
+      try {
+        gpuFeatures = app.getGPUFeatureStatus();
+      } catch {
+        gpuFeatures = null;
+      }
+      return exportLocalBugReport({
+        userDataDir: userData,
+        logFile,
+        replays: replayFolder,
+        version: PACKAGED?.version ?? app.getVersion(),
+        commit: PACKAGED?.commit ?? "dev",
+        built: PACKAGED?.built ?? "",
+        buildLabel: BUILD,
+        packaged: app.isPackaged,
+        toolsMode: tools,
+        gpuPlan: gpu,
+        gpuFallback: parseFallback(readText(fallbackFile)),
+        gpuFeatures,
+        integrity,
+        client,
+      });
+    },
     // Scrim Tools studio mode (`--tools`): project I/O and local test-game spawner (server + live Scrim.exe window).
     ...(tools
       ? {
