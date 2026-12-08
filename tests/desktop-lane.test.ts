@@ -322,7 +322,7 @@ describe("the app's socket and its question to the server, on this machine", () 
   const stops: (() => void)[] = [];
   afterEach(async () => {
     for (const stop of stops.splice(0).reverse()) stop();
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
 
   test("a connected socket sends to its server alone and hears from it alone, its bytes its own", async () => {

@@ -117,12 +117,17 @@ export async function askUdpPort(host: string, port: number, secure: boolean, pi
         }
         const parts: Uint8Array[] = [];
         let size = 0;
+        let overflow = false;
         res.on("data", (chunk: Uint8Array | string) => {
+          if (overflow) return;
           const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
           size += buf.length;
           if (size > STATUS_BYTES_MOST) {
-            res.destroy();
+            overflow = true;
+            parts.length = 0;
             finish(() => resolve(0));
+            // Defer socket teardown until after the native data callback unwinds (avoids Bun 1.4.2 Win32 UAF).
+            queueMicrotask(() => req.destroy());
             return;
           }
           parts.push(buf);
