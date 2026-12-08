@@ -267,22 +267,28 @@ describe("detached swap-and-relaunch script generation", () => {
 // ---------------------------------------------------------------- 4. End-to-End Orchestrator & IPC
 
 describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
+  const hostPlatform = process.platform === "win32" ? "win32" : "linux";
+  const hostExe = hostPlatform === "win32" ? "Scrim.exe" : "Scrim";
+  const hostServer = hostPlatform === "win32" ? "scrim-server.exe" : "scrim-server";
+  const hostDirName = hostPlatform === "win32" ? "Scrim-win32-x64" : "Scrim-linux-x64";
+  const hostAssetName = hostPlatform === "win32" ? "Scrim-0.5.0-win32-x64.zip" : "Scrim-0.5.0-linux-x64.tar.gz";
+
   async function createStagedFixture(rootDir: string, tamperAsar = false): Promise<void> {
     const distDir = join(rootDir, "fake-dist");
-    const appDir = join(rootDir, "Scrim-linux-x64");
+    const appDir = join(rootDir, hostDirName);
     const resDir = join(appDir, "resources");
     mkdirSync(distDir, { recursive: true });
     mkdirSync(resDir, { recursive: true });
     writeFileSync(join(distDir, "index.html"), "<html>ok</html>");
-    writeFileSync(join(appDir, "Scrim"), "#!/bin/sh\necho ok\n");
+    writeFileSync(join(appDir, hostExe), "#!/bin/sh\necho ok\n");
     writeFileSync(join(resDir, "app.asar"), "valid-asar-content-0.5.0");
-    writeFileSync(join(resDir, "scrim-server"), "valid-server-content-0.5.0");
-    await writeInstallIntegrityManifest(appDir, distDir, "0.5.0 (abcd1234)", "scrim-server");
+    writeFileSync(join(resDir, hostServer), "valid-server-content-0.5.0");
+    await writeInstallIntegrityManifest(appDir, distDir, "0.5.0 (abcd1234)", hostServer);
     if (tamperAsar) writeFileSync(join(resDir, "app.asar"), "TAMPERED-asar-content-0.5.0");
   }
 
   function makeMockFetch(opts: { archiveBytes: Uint8Array; checksumOverride?: string; redirectTo?: string }): typeof fetch {
-    const name = "Scrim-0.5.0-linux-x64.tar.gz";
+    const name = hostAssetName;
     const assetUrl = `https://github.com/catinrage/scrim/releases/download/v0.5.0/${name}`;
     const cdnUrl = opts.redirectTo ?? `https://objects.githubusercontent.com/github-production-release-asset/${name}`;
     const sumsUrl = "https://github.com/catinrage/scrim/releases/download/v0.5.0/SHA256SUMS.txt";
@@ -316,13 +322,13 @@ describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
     const installDir = join(root, "Scrim");
     const userDataDir = join(root, "profile");
     mkdirSync(installDir, { recursive: true });
-    writeFileSync(join(installDir, "Scrim"), "#!/bin/sh\n");
+    writeFileSync(join(installDir, hostExe), "#!/bin/sh\n");
     return {
       currentVersion: "0.4.0",
       isPackaged: true,
       dev: false,
       debugApi: false,
-      platform: "linux",
+      platform: hostPlatform,
       arch: "x64",
       installDir,
       userDataDir,
@@ -376,8 +382,8 @@ describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
     expect(await updater.install()).toBe(true);
     expect(quits).toBe(1);
     expect(spawned).toHaveLength(1);
-    expect(spawned[0]!.command).toBe("/bin/sh");
-    expect(readFileSync(spawned[0]!.scriptPath, "utf8")).toContain("TARGET_PID=7777");
+    expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "powershell.exe" : "/bin/sh");
+    expect(readFileSync(spawned[0]!.scriptPath, "utf8")).toContain(hostPlatform === "win32" ? "$targetPid = 7777" : "TARGET_PID=7777");
     expect(updater.state().phase).toBe("installing");
   });
 
