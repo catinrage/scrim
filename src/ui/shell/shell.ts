@@ -37,8 +37,8 @@
 import { addonNames, addonPackageBundle, createNewAddonPackage } from "../../client/addons";
 import type { EditorOpenTarget } from "../../editor/host";
 import type { AddonMeta } from "../../client/addon-meta";
-import type { LanBridge, LanServerInfo } from "../../client/desktop-api";
-import { desktopBridge } from "../../client/desktop-bridge";
+import type { DesktopUpdateState, LanBridge, LanServerInfo, UpdaterBridge } from "../../client/desktop-api";
+import { desktopBridge, desktopUpdater } from "../../client/desktop-bridge";
 import { setDesktopIntegrityClaim } from "../../client/join/join";
 import { checkForUpdate, type UpdateNotice } from "../../client/update-check";
 import type { HourClock } from "../../client/backdrop/clock";
@@ -125,6 +125,8 @@ export interface ShellOptions {
   readonly lan?: LanBridge;
   /** Optional update check override (defaults to `checkForUpdate`). */
   readonly checkUpdate?: () => Promise<UpdateNotice | null>;
+  /** Optional desktop updater override (defaults to `desktopUpdater()`). */
+  readonly updater?: UpdaterBridge | null;
   /** Open the in-game visual Map Editor (M12), optionally targeting a map or Custom Game package. */
   readonly openEditor?: (target?: EditorOpenTarget) => void;
 }
@@ -154,6 +156,10 @@ export class Shell implements MenuHandle {
   private lanServers: readonly LanServerInfo[] = [];
   private lanActive = false;
   private offLan: (() => void) | null = null;
+  private readonly updater: UpdaterBridge | null;
+  private updateNotice: UpdateNotice | null = null;
+  private updaterState: DesktopUpdateState | null = null;
+  private offUpdater: (() => void) | null = null;
   private readonly view: ShellView;
   /** Through the page's audio engine (the game's: `Game.audio`), on its UI bus. */
   private readonly sounds: UiSounds;
@@ -190,14 +196,44 @@ export class Shell implements MenuHandle {
     this.previews = new Previews(() => this.audio ?? null);
     this.scripts = opts.scripts ?? [];
     this.addons = opts.addons ?? [];
+    this.updater = opts.updater !== undefined ? opts.updater : desktopUpdater();
     this.data = this.buildData();
     this.feed = new FeedSwitch(opts.stage.backdrop);
-    this.view = new ShellView(document.body, this.data, { logo: opts.logo, version: versionLine(opts.desktop) }, { act: (a) => this.pointer(a), back: () => this.pointer({ type: "nav", action: "back" }) });
+    this.view = new ShellView(
+      document.body,
+      this.data,
+      { logo: opts.logo, version: versionLine(opts.desktop) },
+      {
+        act: (a) => this.pointer(a),
+        back: () => this.pointer({ type: "nav", action: "back" }),
+        updateAction: (action) => this.handleUpdateAction(action),
+      },
+    );
     if (!opts.still) {
+      if (this.updater) {
+        this.offUpdater = this.updater.onState((state) => {
+          if (this.disposed) return;
+          this.updaterState = state;
+          this.syncUpdateBadge();
+        });
+        void this.updater
+          .state()
+          .then((state) => {
+            if (this.disposed) return;
+            this.updaterState = state;
+            this.syncUpdateBadge();
+          })
+          .catch(() => undefined);
+      }
       const check = opts.checkUpdate ?? (() => checkForUpdate({ still: opts.still }));
-      void check().then((notice) => {
-        if (!this.disposed && notice) this.view.setUpdate(notice);
-      }).catch(() => undefined);
+      void check()
+        .then((notice) => {
+          if (!this.disposed && notice) {
+            this.updateNotice = notice;
+            this.syncUpdateBadge();
+          }
+        })
+        .catch(() => undefined);
       const bridge = desktopBridge();
       if (bridge?.verifyIntegrity) {
         void bridge.verifyIntegrity().then((report) => {
@@ -390,6 +426,8 @@ export class Shell implements MenuHandle {
     if (this.disposed) return;
     this.disposed = true;
     this.stopLan();
+    this.offUpdater?.();
+    this.offUpdater = null;
     stopThemeMusic();
     this.opts.keep?.(this.state, this.watched);
     this.offDebug();
@@ -612,6 +650,26 @@ export class Shell implements MenuHandle {
     this.reloadAddons();
     const bundle = addonPackageBundle(res.id);
     this.opts.openEditor?.(bundle?.customMap ? { pkgName: res.id, map: bundle.customMap } : { pkgName: res.id, mapId: baseMap });
+  }
+
+  private syncUpdateBadge(): void {
+    this.view.setUpdate(this.updateNotice, this.updaterState);
+  }
+
+  private handleUpdateAction(action: "download" | "install"): void {
+    if (this.disposed || !this.updater) return;
+    if (action === "download") {
+      void this.updater
+        .download()
+        .then((state) => {
+          if (this.disposed) return;
+          this.updaterState = state;
+          this.syncUpdateBadge();
+        })
+        .catch(() => undefined);
+      return;
+    }
+    void this.updater.install().catch(() => undefined);
   }
 
   private startUrl(): string | null {

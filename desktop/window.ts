@@ -18,6 +18,7 @@ import type { LanDiscover } from "./lan-discover";
 import type { ReplayFolder } from "./replays";
 import type { AddonFolder } from "./addons";
 import type { ToolsLauncher } from "./tools-launch";
+import type { DesktopUpdater } from "./updater";
 import type { BugReportClientContext, BugReportResult, HostAnswer, HostSetup, IntegrityReport, LanServerInfo, TestGameStatus } from "../src/client/desktop-api";
 import type { Log } from "./log";
 import { urlForLog } from "./log-url";
@@ -88,6 +89,8 @@ export interface GameWindowOptions {
   readonly verifyIntegrity?: () => Promise<IntegrityReport>;
   /** Export a local bug-report archive and return its path; `window.ts` reveals it unless running in a test run. */
   readonly exportBugReport?: (ctx: BugReportClientContext) => Promise<BugReportResult>;
+  /** Desktop click-to-update auto-updater (`desktop/updater.ts`). */
+  readonly updater?: DesktopUpdater;
 }
 
 /** The game's window: the window itself, and the game's page in it (its title bar is the window's own: title-bar.ts). */
@@ -303,6 +306,18 @@ function toolsSpawner(win: GameWindow, o: GameWindowOptions): ToolsLauncher | nu
   return launcher;
 }
 
+/** Desktop click-to-update state push relay for this window (inactive during automated test runs). */
+function updaterRelay(win: GameWindow, o: GameWindowOptions): DesktopUpdater | null {
+  if (!o.updater || o.testRun !== false) return null;
+  const contents = win.webContents;
+  const off = o.updater.subscribe((state) => {
+    if (win.isDestroyed() || contents.isDestroyed()) return;
+    if (originOf(contents.mainFrame.url) === originOf(o.url)) contents.send(CHANNEL.updateProgress, state);
+  });
+  win.window.on("close", off);
+  return o.updater;
+}
+
 /** The window's mode and the page's bridge to it and to quitting (window-mode.ts, bridge.ts). */
 function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOptions, state: WindowState): WindowModes {
   const modes = new WindowModes(modeWindow, {
@@ -319,6 +334,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
   const relay = laneRelay(win, o);
   const lan = lanListener(win, o);
   const launcher = toolsSpawner(win, o);
+  const updater = updaterRelay(win, o);
   const release = serveBridge(bridgeIpc(win), {
     origin: o.url,
     mode: () => modes.mode,
@@ -373,6 +389,7 @@ function bridgeWindow(win: GameWindow, modeWindow: ModeWindow, o: GameWindowOpti
           },
         }
       : {}),
+    ...(updater ? { updater } : {}),
   });
   win.window.on("close", release);
   if (host) {

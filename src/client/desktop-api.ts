@@ -515,6 +515,89 @@ export interface WriteProjectFileResult {
   readonly error?: string;
 }
 
+/** Phases of the desktop click-to-update auto-updater (`desktop/updater.ts`). */
+export const UPDATE_PHASES = [
+  "idle",
+  "checking",
+  "available",
+  "downloading",
+  "verifying",
+  "extracting",
+  "ready",
+  "installing",
+  "error",
+] as const;
+
+export type DesktopUpdatePhase = (typeof UPDATE_PHASES)[number];
+
+/** Live state pushed from the desktop auto-updater to the Main Menu footer. */
+export interface DesktopUpdateState {
+  readonly phase: DesktopUpdatePhase;
+  readonly version?: string;
+  readonly url?: string;
+  readonly percent?: number;
+  readonly message?: string;
+  readonly canInstall: boolean;
+}
+
+/** Click-to-update desktop auto-updater bridge (`desktop/updater.ts`). */
+export interface UpdaterBridge {
+  state(): Promise<DesktopUpdateState>;
+  download(): Promise<DesktopUpdateState>;
+  install(): Promise<boolean>;
+  onState(listener: (state: DesktopUpdateState) => void): () => void;
+}
+
+const UPDATE_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+function cleanUpdateUrl(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 512) return undefined;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:") return undefined;
+    if (u.hostname === "github.com" && u.pathname.startsWith("/catinrage/scrim/releases")) return u.toString();
+    if (u.hostname === "itch.io" || u.hostname.endsWith(".itch.io")) return u.toString();
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/** Validate and sanitize a `DesktopUpdateState` payload crossing from main to renderer; null if malformed. */
+export function cleanDesktopUpdateState(raw: unknown): DesktopUpdateState | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Partial<Record<keyof DesktopUpdateState, unknown>>;
+  if (typeof r.phase !== "string" || !(UPDATE_PHASES as readonly string[]).includes(r.phase)) return null;
+  if (typeof r.canInstall !== "boolean") return null;
+  let version: string | undefined;
+  if (r.version !== undefined) {
+    if (typeof r.version !== "string" || r.version.length > 64 || !UPDATE_VERSION_RE.test(r.version)) return null;
+    version = r.version;
+  }
+  const url = r.url !== undefined ? cleanUpdateUrl(r.url) : undefined;
+  let percent: number | undefined;
+  if (r.percent !== undefined) {
+    if (typeof r.percent !== "number" || !Number.isFinite(r.percent)) return null;
+    percent = Math.max(0, Math.min(100, Math.round(r.percent)));
+  }
+  let message: string | undefined;
+  if (r.message !== undefined) {
+    if (typeof r.message !== "string") return null;
+    let out = "";
+    for (const ch of r.message) out += ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch;
+    const cleaned = out.replace(/\s+/g, " ").trim().slice(0, 300).trim();
+    if (cleaned !== "") message = cleaned;
+  }
+  return {
+    phase: r.phase as DesktopUpdatePhase,
+    ...(version !== undefined ? { version } : {}),
+    ...(url !== undefined ? { url } : {}),
+    ...(percent !== undefined ? { percent } : {}),
+    ...(message !== undefined ? { message } : {}),
+    canInstall: r.canInstall,
+  };
+}
+
 /**
  * Scrim Tools desktop bridge (only exposed when running in `--tools` mode):
  * safe project file I/O inside `%APPDATA%\Scrim\addons\<name>\` and spawning a local test server + `Scrim.exe` window.
@@ -725,4 +808,7 @@ export interface DesktopBridge {
   // appended (local zero-telemetry opt-in bug report archive — `desktop/bug-report.ts`)
   /** Export a local bug-report zip under `<userData>/bug-reports/` and reveal it in the OS file manager. */
   exportBugReport?(ctx?: BugReportClientContext): Promise<BugReportResult>;
+  // appended (click-to-update desktop auto-updater — `desktop/updater.ts`)
+  /** Cryptographically verified GitHub Release click-to-update bridge; absent in browser builds. */
+  readonly updater?: UpdaterBridge;
 }

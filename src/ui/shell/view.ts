@@ -26,7 +26,8 @@ import { KitTabs } from "../kit/tabs";
 import { swapPanels, type Direction } from "../kit/transitions";
 import { skyText } from "../weather-format";
 import type { BackdropReadout } from "../../client/backdrop/director";
-import type { UpdateNotice } from "../../client/update-check";
+import type { DesktopUpdatePhase, DesktopUpdateState } from "../../client/desktop-api";
+import { UPDATE_RELEASES_PAGE, type UpdateNotice } from "../../client/update-check";
 import { PLAY_TABS, type GameCategory, type GameEntry } from "./games";
 import { ADDRESS_MAX, shownAddress } from "../../net/address";
 import { PLAYER_NAME_MAX } from "../../net/protocol";
@@ -46,6 +47,151 @@ export interface ViewHandlers {
   act(action: ShellAction): void;
   /** The way back was clicked. */
   back(): void;
+  /** User clicked the interactive desktop update footer control (`download` or `install`). */
+  updateAction?(action: "download" | "install"): void;
+}
+
+export type UpdateBadgeSpec =
+  | { readonly mode: "hidden" }
+  | {
+      readonly mode: "link";
+      readonly phase: DesktopUpdatePhase;
+      readonly label: string;
+      readonly href: string;
+      readonly title?: string;
+      readonly ariaLabel: string;
+    }
+  | {
+      readonly mode: "button";
+      readonly phase: DesktopUpdatePhase;
+      readonly label: string;
+      readonly disabled: boolean;
+      readonly action: "download" | "install" | null;
+      readonly title?: string;
+      readonly ariaLabel: string;
+    };
+
+/** Compute the Main Menu footer update badge presentation from a release notice and live desktop updater state. */
+export function formatUpdateBadge(notice: UpdateNotice | null, state: DesktopUpdateState | null): UpdateBadgeSpec {
+  if (state && state.phase !== "idle" && state.phase !== "checking") {
+    const version = state.version ?? notice?.version ?? "";
+    const vTag = version ? `v${version}` : "";
+    const href = state.url ?? notice?.url ?? UPDATE_RELEASES_PAGE;
+    if (state.phase === "error") {
+      const tip = state.message ?? "Update failed.";
+      if (state.canInstall) {
+        return {
+          mode: "button",
+          phase: "error",
+          label: "UPDATE FAILED — RETRY",
+          disabled: false,
+          action: "download",
+          title: tip,
+          ariaLabel: `Update failed: ${tip} — click to retry`,
+        };
+      }
+      return {
+        mode: "link",
+        phase: "error",
+        label: "UPDATE FAILED — RETRY",
+        href,
+        title: tip,
+        ariaLabel: `Update failed: ${tip} — open releases page`,
+      };
+    }
+    if (state.canInstall) {
+      switch (state.phase) {
+        case "available":
+          return {
+            mode: "button",
+            phase: "available",
+            label: `UPDATE TO ${vTag}`,
+            disabled: false,
+            action: "download",
+            ariaLabel: `Download and install update ${vTag}`,
+          };
+        case "downloading": {
+          const pct = Math.max(0, Math.min(100, Math.round(state.percent ?? 0)));
+          return {
+            mode: "button",
+            phase: "downloading",
+            label: `DOWNLOADING ${vTag} · ${pct}%`,
+            disabled: true,
+            action: null,
+            ariaLabel: `Downloading update ${vTag}, ${pct} percent`,
+          };
+        }
+        case "verifying":
+          return {
+            mode: "button",
+            phase: "verifying",
+            label: `VERIFYING ${vTag}…`,
+            disabled: true,
+            action: null,
+            ariaLabel: `Verifying update ${vTag}`,
+          };
+        case "extracting":
+          return {
+            mode: "button",
+            phase: "extracting",
+            label: `PREPARING ${vTag}…`,
+            disabled: true,
+            action: null,
+            ariaLabel: `Preparing update ${vTag}`,
+          };
+        case "ready":
+          return {
+            mode: "button",
+            phase: "ready",
+            label: `RESTART TO UPDATE (${vTag})`,
+            disabled: false,
+            action: "install",
+            ariaLabel: `Restart Scrim to apply update ${vTag}`,
+          };
+        case "installing":
+          return {
+            mode: "button",
+            phase: "installing",
+            label: "RESTARTING…",
+            disabled: true,
+            action: null,
+            ariaLabel: "Restarting to apply update",
+          };
+      }
+    }
+    if (version) {
+      const label = `v${version} available`;
+      return {
+        mode: "link",
+        phase: "available",
+        label,
+        href,
+        ariaLabel: `Update ${label} — open releases page`,
+      };
+    }
+    return { mode: "hidden" };
+  }
+
+  if (!notice) return { mode: "hidden" };
+  if (state?.canInstall === true) {
+    const vTag = `v${notice.version}`;
+    return {
+      mode: "button",
+      phase: "available",
+      label: `UPDATE TO ${vTag}`,
+      disabled: false,
+      action: "download",
+      ariaLabel: `Download and install update ${vTag}`,
+    };
+  }
+  const label = `v${notice.version} available`;
+  return {
+    mode: "link",
+    phase: "available",
+    label,
+    href: notice.url,
+    ariaLabel: `Update ${label} — open releases page`,
+  };
 }
 
 export interface ViewOptions {
@@ -102,6 +248,8 @@ export class ShellView {
   private readonly facts: Record<"games" | "setup" | "hosts", HTMLElement>;
   private readonly feed: { cam: HTMLElement; place: HTMLElement; data: HTMLElement };
   private readonly updateBadge: HTMLAnchorElement;
+  private readonly updateButton: HTMLButtonElement;
+  private updateActionKind: "download" | "install" | null = null;
   private readonly integrityBadge: HTMLElement;
   private readonly hints: HTMLElement;
   private readonly writer = new Writer();
@@ -264,9 +412,17 @@ export class ShellView {
     this.updateBadge.tabIndex = -1;
     this.updateBadge.draggable = false;
     this.updateBadge.addEventListener("click", () => this.updateBadge.blur());
+    this.updateButton = el("button", "shell-update k-label");
+    this.updateButton.type = "button";
+    this.updateButton.hidden = true;
+    this.updateButton.tabIndex = -1;
+    this.updateButton.addEventListener("click", () => {
+      this.updateButton.blur();
+      if (this.updateActionKind) this.handlers.updateAction?.(this.updateActionKind);
+    });
     this.integrityBadge = el("span", "shell-integrity-warn k-label");
     this.integrityBadge.hidden = true;
-    footLeft.append(el("p", "shell-version k-label k-label--dim", opts.version), this.updateBadge, this.integrityBadge);
+    footLeft.append(el("p", "shell-version k-label k-label--dim", opts.version), this.updateBadge, this.updateButton, this.integrityBadge);
     this.hints = el("p", "shell-hints");
     foot.append(footLeft, this.hints);
 
@@ -340,17 +496,35 @@ export class ShellView {
     this.printHints();
   }
 
-  /** Show or hide the subtle footer update badge when a newer release is available. */
-  setUpdate(notice: UpdateNotice | null): void {
-    if (!notice) {
+  /** Show or hide the subtle footer update control when a newer release or desktop updater state is active. */
+  setUpdate(notice: UpdateNotice | null, updaterState: DesktopUpdateState | null = null): void {
+    const spec = formatUpdateBadge(notice, updaterState);
+    if (spec.mode === "hidden") {
       this.updateBadge.hidden = true;
+      this.updateButton.hidden = true;
+      this.updateActionKind = null;
       return;
     }
-    const label = `v${notice.version} available`;
-    this.updateBadge.href = notice.url;
-    this.updateBadge.textContent = label;
-    this.updateBadge.setAttribute("aria-label", `Update ${label} — open releases page`);
-    this.updateBadge.hidden = false;
+    if (spec.mode === "link") {
+      this.updateButton.hidden = true;
+      this.updateActionKind = null;
+      this.updateBadge.href = spec.href;
+      this.updateBadge.textContent = spec.label;
+      this.updateBadge.dataset.phase = spec.phase;
+      this.updateBadge.title = spec.title ?? "";
+      this.updateBadge.setAttribute("aria-label", spec.ariaLabel);
+      this.updateBadge.hidden = false;
+      return;
+    }
+    this.updateBadge.hidden = true;
+    this.updateActionKind = spec.action;
+    this.updateButton.disabled = spec.disabled;
+    this.updateButton.classList.toggle("is-busy", spec.disabled);
+    this.updateButton.textContent = spec.label;
+    this.updateButton.dataset.phase = spec.phase;
+    this.updateButton.title = spec.title ?? "";
+    this.updateButton.setAttribute("aria-label", spec.ariaLabel);
+    this.updateButton.hidden = false;
   }
 
   /** Show or hide an install integrity warning badge when local files fail verification. */

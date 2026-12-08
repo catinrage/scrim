@@ -24,10 +24,11 @@
 import { app, dialog, Menu, protocol } from "electron";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { serverProgramFor } from "../server/program";
-import { BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
+import { APP_VERSION, BUILD as PACKAGED, buildLabel } from "../src/core/build-info";
 import { DEBUG_API } from "../src/core/debug-gate";
+import { DEV } from "../src/core/dev-gate";
 import { APP_HOST, APP_NAME, APP_ORIGIN, APP_SCHEME, DEV_SUFFIX, iconFileFor, parseArgs, PRELOAD_FILE, profilePlan, startUrl, TOOLS_APP_ID, TOOLS_TITLE, TRACE_FILE } from "./args";
 import { launchedAt, runBootReport } from "./boot-report";
 import { bundleHandler, withPageHeaders } from "./bundle";
@@ -51,6 +52,7 @@ import * as nodeFs from "node:fs";
 import { ReplayFolder, REPLAYS_DIR } from "./replays";
 import { CARRIED_FILE, carryOverSettings, carryState, withSettingsPage } from "./settings-carry";
 import { ToolsLauncher } from "./tools-launch";
+import { DesktopUpdater } from "./updater";
 import { BACKGROUND, bringOnScreen, createGameWindow, type GameWindow } from "./window";
 
 /** Which build this is: the number of the game's build it was packaged round (core/build-info.ts; desktop/stage.ts stamps it in). */
@@ -180,6 +182,23 @@ function start(): void {
         return report;
       })
     : Promise.resolve({ ok: false, verified: false, build: BUILD, bundleHash: "", missing: [], mismatched: [], reason: "Unpackaged dev session." });
+  const desktopUpdater =
+    !opts.bootReport && !tools
+      ? new DesktopUpdater({
+          currentVersion: PACKAGED?.version ?? APP_VERSION,
+          isPackaged: app.isPackaged,
+          dev: dev || DEV,
+          debugApi: DEBUG_API,
+          platform: process.platform,
+          arch: process.arch,
+          installDir: dirname(process.execPath),
+          userDataDir: userData,
+          pid: process.pid,
+          onQuit: () => app.quit(),
+          log,
+        })
+      : undefined;
+  desktopUpdater?.cleanupStaleUpdates();
   // Done once the window is the game's alone: at once, unless the settings are carried over in it first.
   let carried: Promise<void> = Promise.resolve();
   const replayFolder = new ReplayFolder(join(profileDir, REPLAYS_DIR), NODE_REPLAY_FS, join);
@@ -230,6 +249,7 @@ function start(): void {
         client,
       });
     },
+    ...(desktopUpdater ? { updater: desktopUpdater } : {}),
     // Scrim Tools studio mode (`--tools`): project I/O and local test-game spawner (server + live Scrim.exe window).
     ...(tools
       ? {

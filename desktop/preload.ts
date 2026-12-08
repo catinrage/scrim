@@ -17,6 +17,7 @@ import {
   cleanBugReportContext,
   cleanBugReportResult,
   cleanCreateAddonPackage,
+  cleanDesktopUpdateState,
   cleanHostSetup,
   cleanIntegrityReport,
   cleanLanServers,
@@ -35,6 +36,7 @@ import {
   type AddonScriptEntry,
   type CreateAddonPackageResult,
   type DesktopBridge,
+  type DesktopUpdateState,
   type HostAnswer,
   type LanServerInfo,
   type LaunchTestResult,
@@ -179,6 +181,27 @@ const bridge: DesktopBridge = {
   ...(toolsMode ? { tools: toolsBridgeApi } : {}),
   verifyIntegrity: () => (ipcRenderer.invoke(CHANNEL.verifyIntegrity) as Promise<unknown>).then(cleanIntegrityReport),
   exportBugReport: (ctx) => (ipcRenderer.invoke(CHANNEL.exportBugReport, cleanBugReportContext(ctx)) as Promise<unknown>).then(cleanBugReportResult),
+  updater: {
+    state: () =>
+      (ipcRenderer.invoke(CHANNEL.updateState) as Promise<unknown>).then(
+        (s) => cleanDesktopUpdateState(s) ?? ({ phase: "idle", canInstall: false } satisfies DesktopUpdateState),
+      ),
+    download: () =>
+      (ipcRenderer.invoke(CHANNEL.updateDownload) as Promise<unknown>).then(
+        (s) => cleanDesktopUpdateState(s) ?? ({ phase: "error", message: "Updater unavailable.", canInstall: false } satisfies DesktopUpdateState),
+      ),
+    install: () => (ipcRenderer.invoke(CHANNEL.updateInstall) as Promise<unknown>).then((ok) => ok === true),
+    onState(listener) {
+      const heard = (_event: unknown, state: unknown): void => {
+        const clean = cleanDesktopUpdateState(state);
+        if (clean) listener(clean);
+      };
+      ipcRenderer.on(CHANNEL.updateProgress, heard);
+      return () => {
+        ipcRenderer.removeListener(CHANNEL.updateProgress, heard);
+      };
+    },
+  },
 };
 
 // Only the game's own page gets the bridge: a page the window shows meanwhile (a message when a load failed, the old

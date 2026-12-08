@@ -11,7 +11,7 @@
 import { cp, mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BuildInfo } from "../src/core/build-info";
-import { buildDefine, harnessDefine, type PackageInfo } from "../tools/build-info";
+import { buildDefine, devDefine, harnessDefine, type PackageInfo } from "../tools/build-info";
 import { copyrightHolder, copyrightLine } from "../tools/copyright";
 import { APP_FILES, filesUnder, refuseStrangers } from "../tools/shipped";
 import { APP_NAME, PRELOAD_FILE } from "./args";
@@ -39,7 +39,7 @@ export function exeDetails(build: BuildInfo, author: PackageInfo["author"]): { a
  * check build (tools/build.ts --checks: the debug harness in it), and the main process is told so — a release's says,
  * in a test run, that it has nothing for a check to drive (src/core/debug-gate.ts; desktop/boot-report.ts).
  */
-export async function stageApp(stage: string, dist: string, build: BuildInfo, checks = false): Promise<void> {
+export async function stageApp(stage: string, dist: string, build: BuildInfo, checks = false, dev = false): Promise<void> {
   const out = resolve(stage);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -57,6 +57,7 @@ export async function stageApp(stage: string, dist: string, build: BuildInfo, ch
     define: {
       ...buildDefine(build),
       ...harnessDefine(checks),
+      ...devDefine(checks || dev),
       __SCRIM_API_DTS__: JSON.stringify(Buffer.from(scrimApiDts, "utf8").toString("base64")),
       __SCRIM_UI_DTS__: JSON.stringify(Buffer.from(scrimUiDts, "utf8").toString("base64")),
     },

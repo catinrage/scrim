@@ -17,6 +17,7 @@ import {
   BRIDGE_GLOBAL,
   cleanBugReportContext,
   cleanBugReportResult,
+  cleanDesktopUpdateState,
   cleanHostAnswer,
   cleanLanServers,
   cleanLaunchTestResult,
@@ -26,6 +27,8 @@ import {
   type BugReportClientContext,
   type BugReportResult,
   type DesktopBridge,
+  type DesktopUpdatePhase,
+  type DesktopUpdateState,
   type HostAnswer,
   type HostSetup,
   type LanBridge,
@@ -35,6 +38,7 @@ import {
   type TestGameStatus,
   type ToolsBridge,
   type ToolsPackageFiles,
+  type UpdaterBridge,
   type WindowMode,
 } from "./desktop-api";
 import type { WindowPort } from "./config/apply";
@@ -44,6 +48,8 @@ export {
   type BugReportClientContext,
   type BugReportResult,
   type DesktopBridge,
+  type DesktopUpdatePhase,
+  type DesktopUpdateState,
   type LanBridge,
   type LanServerInfo,
   type LaunchTestRequest,
@@ -51,6 +57,7 @@ export {
   type TestGameStatus,
   type ToolsBridge,
   type ToolsPackageFiles,
+  type UpdaterBridge,
   type WindowMode,
 };
 
@@ -208,6 +215,61 @@ export function toolsBridge(bridge: DesktopBridge | null = desktopBridge()): Too
       try {
         return tools.onTestStatus((raw) => {
           const clean = cleanTestGameStatus(raw);
+          if (clean) listener(clean);
+        });
+      } catch {
+        return () => {};
+      }
+    },
+  };
+}
+
+/** Can this page use the desktop click-to-update auto-updater? Only inside the desktop app with its updater bridge. */
+export const canUseUpdater = (bridge: DesktopBridge | null = desktopBridge()): boolean => {
+  const u = bridge?.updater;
+  return (
+    u !== undefined &&
+    typeof u.state === "function" &&
+    typeof u.download === "function" &&
+    typeof u.install === "function" &&
+    typeof u.onState === "function"
+  );
+};
+
+/**
+ * The desktop click-to-update auto-updater bridge (`desktop/updater.ts`) with sanitized payloads and error guards;
+ * null in browser builds.
+ */
+export function desktopUpdater(bridge: DesktopBridge | null = desktopBridge()): UpdaterBridge | null {
+  if (!canUseUpdater(bridge)) return null;
+  const u = bridge!.updater!;
+  const fallbackIdle: DesktopUpdateState = { phase: "idle", canInstall: false };
+  return {
+    async state(): Promise<DesktopUpdateState> {
+      try {
+        return cleanDesktopUpdateState(await u.state()) ?? fallbackIdle;
+      } catch {
+        return fallbackIdle;
+      }
+    },
+    async download(): Promise<DesktopUpdateState> {
+      try {
+        return cleanDesktopUpdateState(await u.download()) ?? { phase: "error", message: "Update download failed.", canInstall: false };
+      } catch (err) {
+        return { phase: "error", message: err instanceof Error ? err.message : String(err), canInstall: false };
+      }
+    },
+    async install(): Promise<boolean> {
+      try {
+        return (await u.install()) === true;
+      } catch {
+        return false;
+      }
+    },
+    onState(listener: (state: DesktopUpdateState) => void): () => void {
+      try {
+        return u.onState((raw) => {
+          const clean = cleanDesktopUpdateState(raw);
           if (clean) listener(clean);
         });
       } catch {

@@ -846,6 +846,7 @@ body.shell-on #view {
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
+  margin: 0;
   padding: 0.24em 0.65em;
   color: var(--k-gold);
   text-decoration: none;
@@ -854,6 +855,7 @@ body.shell-on #view {
   cursor: pointer;
   pointer-events: auto;
   outline: none;
+  font-variant-numeric: tabular-nums;
   transition:
     background var(--k-fast) ease,
     border-color var(--k-fast) ease,
@@ -872,11 +874,52 @@ body.shell-on #view {
   background: var(--k-gold);
 }
 
-.shell-update:hover,
-.shell-update:focus-visible {
+.shell-update:not(:disabled):hover,
+.shell-update:not(:disabled):focus-visible {
   color: var(--k-bone);
   border-color: var(--k-gold);
   background: rgba(255, 179, 92, 0.16);
+}
+
+.shell-update:disabled,
+.shell-update.is-busy {
+  cursor: default;
+  opacity: 0.86;
+}
+
+.shell-update[data-phase="downloading"]::before,
+.shell-update[data-phase="verifying"]::before,
+.shell-update[data-phase="extracting"]::before,
+.shell-update[data-phase="installing"]::before {
+  animation: shell-live 1.4s ease-in-out infinite;
+}
+
+.shell-update[data-phase="ready"] {
+  color: var(--k-bone);
+  border-color: var(--k-gold);
+  background: rgba(255, 179, 92, 0.16);
+}
+
+.shell-update[data-phase="ready"]:not(:disabled):hover,
+.shell-update[data-phase="ready"]:not(:disabled):focus-visible {
+  background: rgba(255, 179, 92, 0.26);
+}
+
+.shell-update[data-phase="error"] {
+  border-color: rgba(var(--k-alarm-rgb), 0.72);
+  color: var(--k-alarm);
+  background: rgba(var(--k-alarm-rgb), 0.12);
+}
+
+.shell-update[data-phase="error"]::before {
+  background: var(--k-alarm);
+}
+
+.shell-update[data-phase="error"]:not(:disabled):hover,
+.shell-update[data-phase="error"]:not(:disabled):focus-visible {
+  border-color: var(--k-alarm);
+  color: var(--k-bone);
+  background: rgba(var(--k-alarm-rgb), 0.22);
 }
 
 .shell-hints {

@@ -52,6 +52,11 @@ export const CHANNEL = {
   verifyIntegrity: "scrim:verify-integrity",
   /** Local opt-in bug-report zip export (`desktop/bug-report.ts`). */
   exportBugReport: "scrim:export-bug-report",
+  /** Click-to-update desktop auto-updater (`desktop/updater.ts`). */
+  updateState: "scrim:update-state",
+  updateDownload: "scrim:update-download",
+  updateInstall: "scrim:update-install",
+  updateProgress: "scrim:update-progress",
 } as const;
 
 /** How the app tells the preload the origin of the game's own page (`webPreferences.additionalArguments`). */

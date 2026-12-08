@@ -126,7 +126,7 @@ async function main(): Promise<void> {
 
   // What earlier builds left: the stage, the icon, and what was packaged under the app's old name.
   for (const stale of [STAGE, ICON_DIR, LEGACY_PACKAGED_DIR]) await rm(stale, { recursive: true, force: true });
-  await stageApp(STAGE, DIST, build, checks).catch((err: unknown) => {
+  await stageApp(STAGE, DIST, build, checks, dev).catch((err: unknown) => {
     for (const log of err instanceof AggregateError ? err.errors : []) console.error(log);
     giveUp(err instanceof Error ? err.message : String(err));
   });

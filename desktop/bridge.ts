@@ -34,6 +34,7 @@ import {
   type BugReportResult,
   type CreateAddonPackageRequest,
   type CreateAddonPackageResult,
+  type DesktopUpdateState,
   type HostAnswer,
   type HostSetup,
   type IntegrityReport,
@@ -131,6 +132,16 @@ export interface BridgeOptions {
   // appended (Scrim Tools desktop split — active only in `--tools` mode)
   /** Custom Game Studio project I/O and local test-game spawner. Absent in player `Scrim.exe`. */
   readonly tools?: ToolsKeeper;
+  // appended (click-to-update desktop auto-updater — desktop/updater.ts)
+  /** Desktop auto-updater controller. Absent in tests or Tools mode. */
+  readonly updater?: UpdaterKeeper;
+}
+
+/** Desktop click-to-update auto-updater, as the bridge asks it (`desktop/updater.ts`). */
+export interface UpdaterKeeper {
+  state(): DesktopUpdateState;
+  download(): Promise<DesktopUpdateState>;
+  install(): Promise<boolean>;
 }
 
 /** Scrim Tools project I/O & local test-game spawner, as the bridge asks it (only wired in `--tools` mode). */
@@ -476,6 +487,38 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       return { ok: false, error: "Could not export bug report." };
     }
   });
+  const updater = o.updater;
+  ipc.handle(CHANNEL.updateState, (sender): DesktopUpdateState | null => {
+    if (!trusted(sender, CHANNEL.updateState)) return null;
+    if (!updater) return { phase: "idle", canInstall: false };
+    try {
+      return updater.state();
+    } catch (err) {
+      log("update state err", `bridge: updateState failed (${err instanceof Error ? err.name : typeof err})`);
+      return { phase: "idle", canInstall: false };
+    }
+  });
+  ipc.handle(CHANNEL.updateDownload, async (sender): Promise<DesktopUpdateState | null> => {
+    if (!trusted(sender, CHANNEL.updateDownload)) return null;
+    if (!updater) return { phase: "error", message: "Updater is unavailable.", canInstall: false };
+    log("update download", "bridge: the page asked to download an update");
+    try {
+      return await updater.download();
+    } catch (err) {
+      log("update download err", `bridge: updateDownload failed (${err instanceof Error ? err.name : typeof err})`);
+      return { phase: "error", message: "Update download failed.", canInstall: false };
+    }
+  });
+  ipc.handle(CHANNEL.updateInstall, async (sender): Promise<boolean> => {
+    if (!trusted(sender, CHANNEL.updateInstall) || !updater) return false;
+    log("update install", "bridge: the page asked to install the staged update");
+    try {
+      return (await updater.install()) === true;
+    } catch (err) {
+      log("update install err", `bridge: updateInstall failed (${err instanceof Error ? err.name : typeof err})`);
+      return false;
+    }
+  });
   return () => {
     lane?.close();
     lan?.stop();
@@ -513,6 +556,9 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       CHANNEL.toolsStopTest,
       CHANNEL.verifyIntegrity,
       CHANNEL.exportBugReport,
+      CHANNEL.updateState,
+      CHANNEL.updateDownload,
+      CHANNEL.updateInstall,
     ]) ipc.remove(channel);
   };
 }
