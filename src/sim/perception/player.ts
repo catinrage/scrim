@@ -57,12 +57,12 @@ import { NO_SMOKE, seesHeat } from "../thermal-sight";
 import { veilReach } from "../veil";
 import { EYE_HEIGHT, NO_TEAM } from "../types";
 import { lineBlockers } from "../world/blockers";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { flownBy, playerScreen } from "./screen";
 import type { BotView } from "./view";
 import { inArc, type Viewer } from "./viewer";
 import { resolveWatch, sideRule, SPECTATE, spectateOf, type WatchAsk, type Watching } from "./watch";
-import { watchersOf } from "../teams/modes";
+import { watchersOf } from "../teams/mode-registry";
 import type { KnownSoldier } from "../known";
 
 /** One eye of a player's view. */

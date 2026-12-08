@@ -28,7 +28,7 @@ import { TILES_ONLY, traceLine } from "../hitscan";
 import { makeNoise } from "../noise";
 import { blastReaches } from "../projectiles/blast-reach";
 import { LAYER } from "../world/entity";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { spendRound } from "./reload";
 import { botPressOf, pullTrigger } from "./trigger";

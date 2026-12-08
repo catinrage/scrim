@@ -25,7 +25,7 @@ import type { TileChange } from "./damage/types";
 import { leaveSeat } from "./seats/seats";
 import { clonePlain } from "./snapshot";
 import { gone, type Entity } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 import { startOf } from "./world/start";
 
 /** The map back as its match began (see the header). How many things it set back, put back or took away. */

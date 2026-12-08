@@ -14,7 +14,7 @@
 import type { SimContext } from "../context";
 import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 import { phaseDue } from "./machine";
 import { standBy } from "./standby";
 import { headcount } from "./state";

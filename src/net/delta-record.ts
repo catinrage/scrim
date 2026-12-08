@@ -29,11 +29,34 @@
  * quicker). A tick's walk reads some two hundred records once each: what it costs is the memory it touches, and a
  * hundred kilobytes of code run once a tick costs more of that than the one loop here.
  */
-import { along1, held, NO_VIEW, OP, pathOf, stepped, type Layout, type View } from "./delta-plan";
-import { diffSlot, REORDERED, rounded, setAt, stamp, type Kept, type ObjectPatch, type PatchNode, type Plain } from "./delta";
+import { along1, held, NO_VIEW, OP, pathOf, stepped, type Layout, type Nest, type View } from "./delta-plan";
+import type { Kept, ObjectPatch, PatchNode, Plain } from "./delta";
 
 type Rec = { [key: string]: Plain };
 type Fields = { [key: string]: PatchNode };
+
+/** What `diffObject` answers for a live object the shadow cannot take in place: it goes whole. */
+export const REORDERED = Symbol("reordered");
+
+/** `v` to `scale` steps to the unit (a power of two): the nearest of them. */
+export const rounded = (v: number, scale: number): number => Math.round(v * scale) / scale;
+
+/** The walk said something of `kept`'s field at place `i` (while stamps are kept: `walk.now`). */
+export function stamp(kept: Kept, i: number): void {
+  const now = walk.now;
+  let t = kept.t;
+  if (t === null || t.length !== kept.k.length) {
+    t = kept.t = new Array<number>(kept.k.length).fill(0);
+  }
+  t[i] = now;
+  kept.m = now;
+}
+
+/** Callbacks supplied by `delta.ts` so `delta-record.ts` never imports `delta.ts` at runtime. */
+export interface RecordDiffHooks {
+  diffSlot(holder: unknown[], index: number, a: unknown, b: Plain, nest: Nest | undefined): PatchNode | undefined;
+  setAt(holder: unknown[], index: number, b: Plain, nest: Nest | undefined): PatchNode;
+}
 
 /** What a walk is made for (set by `shadowOf` and `diffInto` for as long as they run), and how far its stacks are taken. */
 export const walk = {
@@ -75,14 +98,14 @@ function room(steps: number): void {
 }
 
 /** A field of the first pass whose live value `b` is not the shadow's `a`: what the patch says of it (undefined: nothing). */
-function field(kept: Kept, layout: Layout, i: number, a: unknown, b: Plain): PatchNode | undefined {
+function field(kept: Kept, layout: Layout, i: number, a: unknown, b: Plain, hooks: RecordDiffHooks): PatchNode | undefined {
   const vals = kept.v;
   if (layout.ops[i] === OP.Round && typeof b === "number" && typeof a === "number") {
     // (Within half a step of what the client has, it keeps that.)
     const sent = held(a, b, layout.slack[i]!, layout.scale[i]!) as number;
     return sent !== a && (sent === sent || a === a) ? (vals[i] = sent) : undefined;
   }
-  return diffSlot(vals, i, a, b, layout.nests[i]);
+  return hooks.diffSlot(vals, i, a, b, layout.nests[i]);
 }
 
 /** A stepping field's live value, at its place on the stack. */
@@ -140,7 +163,7 @@ function behind(layout: Layout, j: number, t: readonly number[], since: number):
 }
 
 /** The second pass (see the header): the record's stepping fields, their live values on the stack from `base`. */
-function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined): Fields | undefined {
+function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined, hooks: RecordDiffHooks): Fields | undefined {
   const at = layout.stepAt;
   const vals = kept.v;
   const ticks = walk.ticks;
@@ -182,7 +205,7 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
     if (forced) {
       // (Said whatever its step makes of it: at its precision, like anything said.)
       if (slack !== 0 && typeof b === "number" && b === b) sent = vals[p] = rounded(b, layout.scale[p]!);
-      else sent = setAt(vals, p, b, undefined);
+      else sent = hooks.setAt(vals, p, b, undefined);
     } else {
       if (want === b || (want !== want && b !== b)) {
         if (a !== b) {
@@ -201,7 +224,7 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
           continue;
         }
         sent = vals[p] = rounded(b, layout.scale[p]!);
-      } else sent = setAt(vals, p, b, undefined);
+      } else sent = hooks.setAt(vals, p, b, undefined);
     }
     kept.q &= ~(bit | layout.stepDeps[j]!);
     flag8[base + j] = flag8[base + j]! | SENT;
@@ -216,7 +239,7 @@ function steps(kept: Kept, layout: Layout, base: number, o: Fields | undefined):
 }
 
 /** The record read by its keys: the first pass, its stepping fields put on the stack from `base`. REORDERED: its keys are not the shadow's. */
-function byKeys(kept: Kept, layout: Layout, live: Rec, base: number): Fields | typeof REORDERED | undefined {
+function byKeys(kept: Kept, layout: Layout, live: Rec, base: number, hooks: RecordDiffHooks): Fields | typeof REORDERED | undefined {
   const { keys, ops, slot } = layout;
   const vals = kept.v;
   const had = keys.length;
@@ -231,7 +254,7 @@ function byKeys(kept: Kept, layout: Layout, live: Rec, base: number): Fields | t
     else if (op !== OP.Skip) {
       const a = vals[i];
       if (a !== b) {
-        const node = field(kept, layout, i, a, b);
+        const node = field(kept, layout, i, a, b, hooks);
         if (node !== undefined) {
           (o ??= {})[k] = node;
           if (walk.now !== 0) stamp(kept, i);
@@ -247,17 +270,17 @@ function byKeys(kept: Kept, layout: Layout, live: Rec, base: number): Fields | t
  * The difference between a live record and what the shadow keeps of it, by its plan (see the header), written into
  * the shadow. REORDERED: its keys are no longer the shadow's — it goes whole.
  */
-export function diffRecord(kept: Kept, live: Rec): ObjectPatch | typeof REORDERED | undefined {
+export function diffRecord(kept: Kept, live: Rec, hooks: RecordDiffHooks): ObjectPatch | typeof REORDERED | undefined {
   if (kept.of !== live) kept.of = live;
   const layout = kept.l!;
   const stepping = layout.stepAt.length;
   if (walk.top + stepping > live64.length) room(stepping);
   const base = walk.top;
   walk.top = base + stepping;
-  let o = byKeys(kept, layout, live, base);
+  let o = byKeys(kept, layout, live, base, hooks);
   // (Something of the record changed: any of its steps may move it now.)
   if (o !== undefined) kept.q = 0;
-  if (o !== REORDERED && stepping > 0) o = steps(kept, layout, base, o);
+  if (o !== REORDERED && stepping > 0) o = steps(kept, layout, base, o, hooks);
   if (odd.size > 0) for (let j = base; j < walk.top; j++) odd.delete(j);
   walk.top = base;
   return o === REORDERED ? REORDERED : o ? { o } : undefined;

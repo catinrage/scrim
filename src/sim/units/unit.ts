@@ -11,7 +11,7 @@
 import { UNITS } from "../content";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
-import { unitDiedFor } from "../teams/modes";
+import { unitDiedFor } from "../teams/mode-registry";
 import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type BodyShape, type EntityKindDef } from "../world/entity";

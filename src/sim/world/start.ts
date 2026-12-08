@@ -12,7 +12,7 @@ import type { TileChange } from "../damage/types";
 import { clonePlain } from "../snapshot";
 import type { SimState } from "../state";
 import type { Entity } from "./entity";
-import { kindOf } from "./kinds";
+import { kindOf } from "./kind-registry";
 import type { World } from "./world";
 
 /** The world's start: its pieces by id (copies, in id order), its tile changes by tile index, its lamps. */

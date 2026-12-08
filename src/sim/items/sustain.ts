@@ -20,7 +20,7 @@ import type { AreaEntity } from "../areas/types";
 import { AREAS } from "../content";
 import { isPrediction, type SimContext } from "../context";
 import { TICK_DT } from "../types";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { spendRound } from "./reload";
 import { pullTrigger } from "./trigger";

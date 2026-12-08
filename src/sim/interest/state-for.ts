@@ -32,7 +32,7 @@ import { GROUPS, STATE_GROUPS, type FieldGroup } from "../field-groups";
 import { nobodys, type PlayerView } from "../perception/player";
 import { pingSeenBy } from "../pings";
 import type { SimState, Soldier } from "../state";
-import { modeById, type ModeState } from "../teams/modes";
+import { modeById, type ModeState } from "../teams/mode-registry";
 import type { Entity } from "../world/entity";
 import { bodyGroups, LATELY, LATELY_TICKS, UNSEEN } from "./bodies";
 import { earOf } from "./ear";

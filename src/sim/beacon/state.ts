@@ -4,7 +4,7 @@
  * event, everyone's — sim/events-beacon.ts).
  */
 import type { SimContext } from "../context";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import { MATCH } from "../teams/match";
 import { RING, type BeaconState } from "./types";
 

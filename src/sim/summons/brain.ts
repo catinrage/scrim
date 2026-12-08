@@ -25,7 +25,7 @@ import { navigate, walkClear } from "../bot-nav";
 import { unstick } from "../bot-traffic";
 import { BUTTON, idleCommand, type Command } from "../command";
 import type { SimContext } from "../context";
-import { behaviourOf } from "../items/behaviours";
+import { behaviourOf } from "../items/behaviour-registry";
 import { wieldedDef } from "../items/inventory";
 import { guarded } from "../spawn-guard";
 import type { Soldier } from "../state";

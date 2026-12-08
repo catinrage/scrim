@@ -5,7 +5,7 @@
  * `setShield`), never the building's own.
  */
 import type { BuildingEntity, ShieldWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 import type { SimContext } from "../context";
 import type { DamageInfo } from "../damage/types";
 

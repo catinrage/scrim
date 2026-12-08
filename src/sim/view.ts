@@ -44,7 +44,7 @@ import type { WorldRead } from "./context";
 import type { GameMap } from "./game-map";
 import type { Known, KnownEntity, KnownSoldier, KnownState, Own, OwnSoldier } from "./known";
 import type { SimRules } from "./state";
-import type { ModeOptions } from "./teams/modes";
+import type { ModeOptions } from "./teams/mode-registry";
 import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
 

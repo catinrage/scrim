@@ -21,7 +21,7 @@ import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
 import { clearScores, endMatch, matchOver, startMatch } from "../teams/match";
 import { teamLead } from "../teams/mode-tdm";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 import { spawnFlag } from "./flag";
 import { baseOfTeam } from "./map";
 import { inOvertime } from "./state";

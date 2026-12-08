@@ -12,7 +12,7 @@ import type { KnownEntity, KnownSoldier } from "../known";
 import { SOLDIER_RADIUS } from "../types";
 import { segmentEnters, type BodyHit } from "./bodies";
 import { LAYER, type BodyShape, type Entity } from "./entity";
-import { kindOf } from "./kinds";
+import { kindOf } from "./kind-registry";
 import { circleOut, localU, localV, obb, rayObb, type Obb, type Push, type Span } from "./obb";
 import { topAlong } from "./steps";
 

@@ -15,7 +15,7 @@
  */
 import { BUTTON, pressedNow, type Command } from "../command";
 import type { SimContext } from "../context";
-import { behaviourOf, type ButtonState } from "../items/behaviours";
+import { behaviourOf, type ButtonState } from "../items/behaviour-registry";
 import type { ItemInstance } from "../items/inventory";
 import type { ItemDef } from "../items/types";
 import type { Wielder } from "../items/wielder";

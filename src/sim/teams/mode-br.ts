@@ -14,7 +14,7 @@ import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { clearScores } from "./match";
 import { scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef, ModeOptions } from "./modes";
+import type { GameModeDef, ModeOptions } from "./mode-registry";
 import { REL } from "./teams";
 import { players } from "../summons/bond";
 import { BR_BRAIN_ID, BR_MODE, type BrState } from "../br/types";

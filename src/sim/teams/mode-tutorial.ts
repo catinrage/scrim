@@ -22,7 +22,7 @@ import { spawnGroupOf } from "./teams";
 import { courseFor, courseOn, playerOf, startCourse, tickCourse, TUTORIAL_SIDE } from "../tutorial/course";
 import { TUTORIAL_MODE, type TutorialState } from "../tutorial/types";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 /** The afternoon a course is walked in: high sun, long enough shadows to read the yard. */
 export const TUTORIAL_HOUR = 15;

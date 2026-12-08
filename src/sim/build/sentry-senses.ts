@@ -34,7 +34,7 @@ import type { MountDef } from "../seats/types";
 import type { Sighting, Soldier } from "../state";
 import { hostile } from "../teams/teams";
 import { LAYER } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import type { EyeSense, RadarSense, SenseDef, SenseKind, SentryWork, SkySense } from "./sentry-types";
 import type { BuildingEntity } from "./types";
 

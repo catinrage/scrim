@@ -8,7 +8,7 @@
  *
  * APPEND-ONLY, like every content list.
  */
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 
 /** The mode's knobs (its `options`): rounds that win (0: none), the most played (0: no end), and a round's freeze, play (0: no clock) and end (s). */
 export const ELIMINATION_OPTIONS = { scoreLimit: 8, rounds: 15, freezeTime: 5, roundTime: 120, overTime: 5 } as const satisfies ModeOptions;

@@ -19,7 +19,7 @@
 import type { SimContext } from "../context";
 import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
-import type { ModeOptions, ModeState } from "./modes";
+import type { ModeOptions, ModeState } from "./mode-registry";
 import { askMatchEnd } from "../hooks/match";
 
 /** A match's phases. */

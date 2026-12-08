@@ -26,7 +26,7 @@ import type { KnownEntity, KnownSoldier } from "../known";
 import type { Soldier } from "../state";
 import { hostile, type Side } from "../teams/teams";
 import { LAYER, type BodyShape, type Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { obb, obbNearest, rayObb } from "../world/obb";
 import type { BeamTrigger, MineEntity, MineTrigger, MineTriggerKind, ProximityTrigger, WeightTrigger } from "./types";
 

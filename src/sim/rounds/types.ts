@@ -11,7 +11,7 @@
  * snapshotted, every field always present. A child's state is a `RoundsState` with fields of its own.
  */
 import type { SimContext } from "../context";
-import type { GameModeDef, ModeOptions } from "../teams/modes";
+import type { GameModeDef, ModeOptions } from "../teams/mode-registry";
 
 /**
  * A round's phases: `freeze` (everyone stands where it was put), `live` (the round is played), `over` (it is won, or

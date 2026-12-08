@@ -25,7 +25,7 @@ import { LAYER } from "../world/entity";
 import { BUILDING } from "./building";
 import { say } from "./say";
 import type { BuildingDef, BuildingEntity, PadWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 import type { Known } from "../known";
 
 export interface PadState extends WorkState {

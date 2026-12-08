@@ -26,7 +26,7 @@ import { applyDamage } from "../damage/damage";
 import { applyStatus } from "../damage/status";
 import { traceLine } from "../hitscan";
 import { spreadJitter } from "../random";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { castStream, landOf, streamRay, type StreamRay } from "./stream-arc";
 import { botPressOf, pullTrigger } from "./trigger";

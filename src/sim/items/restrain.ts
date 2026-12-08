@@ -34,7 +34,7 @@ import { announce } from "../heist/state";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
 import { hostile } from "../teams/teams";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { cancelChannel, startChannel } from "./channel";
 import type { Busy, ItemInstance } from "./inventory";
 import type { ItemDef, RestrainAction, RestrainBehind } from "./types";

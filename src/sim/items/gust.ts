@@ -28,7 +28,7 @@ import { pushable } from "../projectiles/motions";
 import { PROJECTILE } from "../projectiles/projectile";
 import { LAYER } from "../world/entity";
 import { coneShare } from "./backblast";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { botPressOf } from "./trigger";
 import type { GustAction, ItemDef } from "./types";
 import { mountOf, type Wielder } from "./wielder";

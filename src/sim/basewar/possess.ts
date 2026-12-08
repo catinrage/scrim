@@ -26,7 +26,7 @@ import { hpMax } from "../scripts/tune";
 import type { Soldier } from "../state";
 import { actorOf } from "../teams/actors";
 import { friendly } from "../teams/teams";
-import { loadoutFor, type JsonValue } from "../teams/modes";
+import { loadoutFor, type JsonValue } from "../teams/mode-registry";
 import { LANE_KIND, spawnSquad, UNIT, UNIT_KIND, type LaneEntity, type UnitDef, type UnitEntity } from "../units";
 import { roomNear, unseat, warpSoldier } from "../warp";
 import { gone } from "../world/entity";

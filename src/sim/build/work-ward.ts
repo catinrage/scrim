@@ -9,7 +9,7 @@ import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { say } from "./say";
 import type { WardWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 export interface WardState extends WorkState {
   /** Seconds until the next aura refresh. */

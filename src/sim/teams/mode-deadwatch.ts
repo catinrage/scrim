@@ -3,7 +3,7 @@ import { DEADWATCH_SPAWN_KIT, DEADWATCH_INFECTED_KIT, DEADWATCH_BUILDINGS } from
 import { NIGHTFALL_TEAMS } from "../content/nightfall";
 import { spawnInTurn } from "../respawn";
 import { scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 export const DEADWATCH: GameModeDef = {
   id: "deadwatch", name: "Deadwatch", map: "quarantine", teams: NIGHTFALL_TEAMS,

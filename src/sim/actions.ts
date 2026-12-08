@@ -27,7 +27,7 @@ import { ACTORS, ITEMS, VEHICLES } from "./content";
 import type { SimRules, SoldierInit } from "./state";
 import { cleanGround, cleanMix, type GroundState, type WeatherMix } from "./weather-mix";
 import { cleanRules } from "./rules-check";
-import type { JsonValue } from "./teams/modes";
+import type { JsonValue } from "./teams/mode-registry";
 
 /** A soldier joining: `Sim.addSoldier`'s (where it stands is its mode's unless given). */
 export type JoinInit = Omit<SoldierInit, "x" | "y"> & {

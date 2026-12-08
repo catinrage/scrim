@@ -34,7 +34,7 @@ import type { MapData, MapDef } from "./map-types";
 import { DEFAULT_SEED, Sim } from "./sim";
 import { gameSpawnProtection } from "./spawn-guard";
 import type { SimRules } from "./state";
-import { DEFAULT_MODE, modeById, type ModeOptions } from "./teams/modes";
+import { DEFAULT_MODE, modeById, type ModeOptions } from "./teams/mode-registry";
 import { freeForAll, teamDef, type TeamsView } from "./teams/teams";
 import type { TeamId } from "./types";
 import { weatherSettings, type GroundState, type WeatherSettings } from "./weather-mix";

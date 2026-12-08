@@ -5,7 +5,7 @@
  */
 import type { SimContext } from "../context";
 import { playing } from "../teams/match";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import type { CtfState, CtfTally, FlagEntity } from "./types";
 
 /** What reads a match of Capture the Flag: a sim's state. */

@@ -11,7 +11,7 @@ import { traceTiles } from "../hitscan";
 import { TICK_DT } from "../types";
 import { say } from "./say";
 import type { SmokeStackWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 export interface SmokeStackState extends WorkState {
   /** Seconds until the next puff / cloud renewal. */

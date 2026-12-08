@@ -29,7 +29,7 @@ import { makeNoise, movesLoudly } from "../noise";
 import type { Soldier } from "../state";
 import { TICK_DT } from "../types";
 import { LAYER, PHASE, type EntityKindDef, type HoldDef } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import type { DoorDef, DoorEntity } from "./types";
 import type { Known, KnownSoldier } from "../known";
 

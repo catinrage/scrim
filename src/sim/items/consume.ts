@@ -15,7 +15,7 @@ import type { SimContext } from "../context";
 import { heal } from "../damage/heal";
 import { applyStatus, cleanse } from "../damage/status";
 import type { Soldier } from "../state";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { startChannel } from "./channel";
 import { refillReserves, stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";

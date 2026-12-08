@@ -33,7 +33,7 @@ import { endBuilding } from "./harm";
 import { say } from "./say";
 import { riseRefusal, syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type WorkName } from "./types";
-import { workOf, type Fitting } from "./works";
+import { workOf, type Fitting } from "./work-registry";
 import type { Known, KnownSoldier } from "../known";
 
 /** A channel's clock never runs out by itself while its crew works (the building ends it): it keeps this much (s). */

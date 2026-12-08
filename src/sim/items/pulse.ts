@@ -13,7 +13,7 @@
 import type { SimContext } from "../context";
 import { makeNoise } from "../noise";
 import { startPulse } from "../pulse";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { spendRound } from "./reload";
 import { botPressOf, pullTrigger } from "./trigger";

@@ -16,7 +16,7 @@ import { isPrediction, type SimContext } from "../context";
 import type { Soldier } from "../state";
 import { bodyFor, type BodyFound } from "../summons/remains";
 import { raise as raiseSummon } from "../summons/summon";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
 import { spendRound } from "./reload";

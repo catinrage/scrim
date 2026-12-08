@@ -20,7 +20,7 @@ import type { BotDifficultyDef } from "./bot-difficulty";
 import { see } from "./bot-memory";
 import { BUILDING, buildings } from "./build/building";
 import { boxOf, tilesIn } from "./build/geometry";
-import { workOf } from "./build/works";
+import { workOf } from "./build/work-registry";
 import { ownerOf } from "./damage/owned-tiles";
 import type { BuildingDef, BuildingEntity } from "./build/types";
 import { BUTTON } from "./command";
@@ -38,7 +38,7 @@ import type { BotBrain, Soldier } from "./state";
 import { hostile } from "./teams/teams";
 import { AIM_HEIGHT, SOLDIER_RADIUS, TICK_DT } from "./types";
 import type { Entity } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 import { circleOut, obb, rayObb, type Push, type Span } from "./world/obb";
 import type { Known, KnownSoldier } from "./known";
 

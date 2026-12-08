@@ -38,7 +38,7 @@ import { SMOKE_AREA } from "./content/areas";
 import { linePostsOf, TILES_ONLY, traceLine, type HeightQuery, type LineBlockers, type LinePost } from "./hitscan";
 import { roofBetween } from "./roofs";
 import { SMOKE_BLOCKS_SIGHT, smokeExtent, type SmokeExtent } from "./smoke";
-import { DENSE_END, DENSE_START, denseSpans } from "./smoke-carve";
+import { DENSE_END, DENSE_START, denseSpans } from "./smoke-dense";
 import type { SmokeCloud } from "./state";
 import { EYE_HEIGHT } from "./types";
 

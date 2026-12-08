@@ -9,7 +9,7 @@
  * "presence" of an entity the player knows. Its dice are 0, and nothing of the events still to be heard nor of who
  * stands in which zone is sent. The zones scripts made are the map's kind of thing: everyone's.
  */
-import { GROUPS } from "../field-groups";
+import { GROUPS } from "../field-group-codes";
 import type { ScriptBag, ScriptShown, ScriptsState, ScriptValues } from "./types";
 
 /** The groups a player knows soldier `id` by (0: not at all), whether it knows entity `id`, and its team for team-scoped bags. */

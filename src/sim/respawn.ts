@@ -21,7 +21,7 @@ import { placeAtSpawn } from "./soldiers";
 import { guardAtSpawn } from "./spawn-guard";
 import { createBotBrain, type Soldier } from "./state";
 import { actorOf, crowdOf, spacing, type HasActor } from "./teams/actors";
-import { loadoutFor, modeHurries, respawnDelayOf, spawnFor } from "./teams/modes";
+import { loadoutFor, modeHurries, respawnDelayOf, spawnFor } from "./teams/mode-registry";
 import { spawnGroupOf } from "./teams/teams";
 import { TICK_DT, type TeamId } from "./types";
 import { restartHistory } from "./history";

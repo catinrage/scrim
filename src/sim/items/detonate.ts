@@ -8,8 +8,8 @@
  * off (sim/items/inventory.ts `carried`).
  */
 import { isPrediction } from "../context";
-import { entityKinds } from "../world/kinds";
-import type { ActionBehaviour } from "./behaviours";
+import { entityKinds } from "../world/kind-registry";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { DetonateAction } from "./types";
 
 /** On a press: set off everything of its kind the wielder owns. */

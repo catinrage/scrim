@@ -15,7 +15,7 @@ import type { SimContext } from "../context";
 import { respawn } from "../respawn";
 import { resetForRound } from "../round-reset";
 import { clearScores, endMatch, MATCH } from "../teams/match";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 import { teamLead } from "../teams/mode-tdm";
 import { darkenAll, firstLight, putOutLanterns, stepLight } from "./cycle";
 import { darkRing, stepRing } from "./score";

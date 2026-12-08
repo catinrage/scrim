@@ -15,9 +15,8 @@
  *   it; what a push bats back slaps where it was turned (`bat`: whatever held the push).
  */
 import { lookOf } from "../client/looks";
-import type { SimEventMap } from "../sim/events";
+import type { SimEventMap, SimEventType } from "../sim/events";
 import { makeCue, type Cue, type CueWorld } from "./cue-table";
-import { cuesOf, reloadCues } from "./cues";
 
 /** The notes an echo may take (audio/synth-bell.ts ECHO_SCALE): which one, by whom the wave found. */
 const ECHO_NOTES = 5;
@@ -44,15 +43,20 @@ function bodiless(w: CueWorld): CueWorld {
 /** No soldier's id: what the cues of a bodiless sound take for the local player. */
 const NOBODY = -2;
 
-export function soundCues(e: SimEventMap["sound"], w: CueWorld, out: Cue[]): void {
+export interface SoundCueDispatch {
+  cuesOf<K extends SimEventType>(type: K, payload: SimEventMap[K], w: CueWorld, out: Cue[]): void;
+  reloadCues(weapon: string, stage: string, at: { readonly x: number; readonly y: number }, local: boolean, w: CueWorld, out: Cue[], source?: number): void;
+}
+
+export function soundCues(e: SimEventMap["sound"], w: CueWorld, out: Cue[], dispatch: SoundCueDispatch): void {
   const world = bodiless(w);
   if (e.of === "shot") {
     // The gun's shot, its pump or bolt, its casing landing beside where it rang out: the `shot` handler's own.
-    cuesOf("shot", { soldierId: e.by, weapon: e.item ?? "", x: e.x, y: e.y, z: e.z, angle: e.angle ?? 0, burst: 1, mag: 1, ...(e.mode !== undefined ? { mode: e.mode } : {}) }, world, out);
+    dispatch.cuesOf("shot", { soldierId: e.by, weapon: e.item ?? "", x: e.x, y: e.y, z: e.z, angle: e.angle ?? 0, burst: 1, mag: 1, ...(e.mode !== undefined ? { mode: e.mode } : {}) }, world, out);
   } else if (e.of === "step") {
-    cuesOf("step", { soldierId: e.by, x: e.x, y: e.y, foot: e.foot ?? 0, surface: e.surface ?? w.floorSurface(e.x, e.y), speed: e.speed ?? 0, loud: true }, world, out);
+    dispatch.cuesOf("step", { soldierId: e.by, x: e.x, y: e.y, foot: e.foot ?? 0, surface: e.surface ?? w.floorSurface(e.x, e.y), speed: e.speed ?? 0, loud: true }, world, out);
   } else if (e.of === "reload") {
-    reloadCues(e.item ?? "", e.stage ?? "", e, false, world, out, e.by);
+    dispatch.reloadCues(e.item ?? "", e.stage ?? "", e, false, world, out, e.by);
   }
 }
 

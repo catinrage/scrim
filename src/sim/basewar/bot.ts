@@ -16,7 +16,7 @@ import { BUILDING } from "../build/building";
 import { inRegion, regionsOf, type Region } from "../map-regions";
 import { botRandom } from "../random";
 import type { Soldier } from "../state";
-import { modeOf } from "../teams/modes";
+import { modeOf } from "../teams/mode-registry";
 import { spawnGroupOf } from "../teams/teams";
 import { gone } from "../world/entity";
 import { lanePaths } from "./map";

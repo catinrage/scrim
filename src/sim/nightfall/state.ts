@@ -5,7 +5,7 @@
  */
 import type { SimContext } from "../context";
 import type { KnownSoldier } from "../known";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import { NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, type NightfallState } from "./types";
 
 /** What reads a night: a sim's state. */

@@ -62,7 +62,7 @@ import { HEIST_MODE, HEIST_OBJECTIVE, HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, typ
 import type { EntityPlacement } from "../map-placements";
 import { spawnInTurn, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
-import type { GameModeDef, ModeOptions } from "./modes";
+import type { GameModeDef, ModeOptions } from "./mode-registry";
 import { spawnGroupOf } from "./teams";
 
 /** The heist's night: one in the morning, a sliver of moon (the rules that follow: `dark` 1, `gloom` 0.85). */

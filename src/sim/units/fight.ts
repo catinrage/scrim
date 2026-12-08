@@ -22,7 +22,7 @@ import { gunWielder } from "../build/sentry-gun";
 import { hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { STANCE, UNIT_KIND, type Stance, type UnitDef, type UnitEntity } from "./types";
 import { UNITS } from "../content";
 

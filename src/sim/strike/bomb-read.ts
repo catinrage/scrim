@@ -12,7 +12,7 @@ import { STANDBY } from "./reset";
 import { siteAt, STRIKE_SIDE } from "./map";
 import { roundLive, sideOf, strikeOf } from "./state";
 import { TICK_DT } from "../types";
-import { modeOf } from "../teams/modes";
+import { modeOf } from "../teams/mode-registry";
 import { matchOf, playing } from "../teams/match";
 import { roundOn as roundsLive, roundsOf } from "../rounds/state";
 import { BOMB_STATE, type BombDef, type BombEntity } from "./bomb-types";

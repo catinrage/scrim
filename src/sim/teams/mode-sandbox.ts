@@ -31,7 +31,7 @@ import { dropOnDeath } from "../death";
 import { kitLoadout } from "../items/inventory";
 import { spawnInTurn } from "../respawn";
 import type { Soldier } from "../state";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 import { hostile, score } from "./teams";
 import type { KnownSoldier } from "../known";
 

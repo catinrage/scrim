@@ -26,7 +26,8 @@ import { BUILDINGS } from "../../sim/content";
 import { eyeHeight } from "../../sim/stance";
 import { drawCanvas, drawLantern } from "../build/canvas";
 import { WORK_DRAWERS } from "../build/drawers";
-import type { BuildingView, ModelAnim, WorkDrawer } from "../build/view";
+import { BUILDING_ORDER, type BuildingView, type ModelAnim, type WorkDrawer } from "../build/view";
+export { BUILDING_ORDER };
 import { BUILDING_LOOKS, type BuildingLook } from "../looks/buildings";
 import { drawModel, NO_ANIM2, placeOf } from "../looks/model-draw";
 import { modelAt, modelRow } from "../looks/models";
@@ -37,8 +38,6 @@ import { hullSeenByEye } from "./fog";
 import type { EntityRenderer } from "./types";
 import type { Known } from "../../sim/known";
 
-/** Draw orders: the site's stakes and the building among the bodies (a vehicle's body is 4.9). */
-export const BUILDING_ORDER = { site: 4.6, body: 4.85 } as const;
 /** How much of a canvas is left while someone the player sees stands under it, and how fast it goes (1/s). */
 const SEEN_THROUGH = { there: 0.2, rate: 8 } as const;
 /** A blow's shake: how fast it settles (1/s), how far it rocks a metre-wide thing (rad), how fast (rad/s). */

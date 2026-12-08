@@ -31,7 +31,7 @@ import { placeAtSpawn } from "./soldiers";
 import { guardAtSpawn } from "./spawn-guard";
 import { createBotBrain, type Soldier, type WatcherRow } from "./state";
 import { bereave, strike } from "./summons/summon";
-import { loadoutFor, modeOf, spawnFor } from "./teams/modes";
+import { loadoutFor, modeOf, spawnFor } from "./teams/mode-registry";
 import { isTeam } from "./teams/teams";
 import { NO_TEAM } from "./types";
 

@@ -7,7 +7,7 @@
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import { entityKinds } from "../world/kinds";
+import { entityKinds } from "../world/kind-registry";
 import { NO_ITEM, unstow, type ItemInstance } from "./inventory";
 
 /** Does item `id` lie as a thing of its own when let go of? */

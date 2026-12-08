@@ -31,7 +31,7 @@ import { BUILDINGS } from "../content";
 import type { SimRead } from "../context";
 import type { Lookout } from "../map-types";
 import type { CrewDef, CrewedEntity } from "../seats/types";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { VIEW, type BotView } from "./view";
 import type { KnownSoldier } from "../known";
 

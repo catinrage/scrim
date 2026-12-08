@@ -99,6 +99,82 @@ describe("project conventions", () => {
     }
   });
 
+  test("no runtime import cycles outside src/sim and leaf registries stay acyclic (M4.5)", async () => {
+    const all = await sources("src/**/*.ts");
+    const fileSet = new Set(all.map((f) => f.path));
+    const resolveFile = (from: string, spec: string): string | null => {
+      const base = resolveImport(from, spec);
+      if (!base) return null;
+      if (fileSet.has(`${base}.ts`)) return `${base}.ts`;
+      if (fileSet.has(`${base}/index.ts`)) return `${base}/index.ts`;
+      return null;
+    };
+    const adj = new Map<string, string[]>();
+    for (const { path, text } of all) {
+      const clean = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      const edges: string[] = [];
+      for (const m of clean.matchAll(/(?:import|export)\s+(?!type\b)[^;]*?from\s+"([^"]+)"/g)) {
+        const tgt = resolveFile(path, m[1]!);
+        if (tgt) edges.push(tgt);
+      }
+      adj.set(path, edges);
+    }
+    let idx = 0;
+    const index = new Map<string, number>();
+    const low = new Map<string, number>();
+    const onStack = new Set<string>();
+    const stack: string[] = [];
+    const sccs: string[][] = [];
+    const dfs = (v: string): void => {
+      index.set(v, idx);
+      low.set(v, idx);
+      idx++;
+      stack.push(v);
+      onStack.add(v);
+      for (const w of adj.get(v) ?? []) {
+        if (!index.has(w)) {
+          dfs(w);
+          low.set(v, Math.min(low.get(v)!, low.get(w)!));
+        } else if (onStack.has(w)) {
+          low.set(v, Math.min(low.get(v)!, index.get(w)!));
+        }
+      }
+      if (low.get(v) === index.get(v)) {
+        const comp: string[] = [];
+        while (true) {
+          const w = stack.pop()!;
+          onStack.delete(w);
+          comp.push(w);
+          if (w === v) break;
+        }
+        if (comp.length > 1) sccs.push(comp.sort());
+      }
+    };
+    for (const { path } of all) if (!index.has(path)) dfs(path);
+
+    const leafRegistries = new Set([
+      "src/sim/world/kind-registry.ts",
+      "src/sim/teams/mode-registry.ts",
+      "src/sim/build/work-registry.ts",
+      "src/sim/items/behaviour-registry.ts",
+      "src/sim/brain-registry.ts",
+    ]);
+    const outsideSimCycles: string[] = [];
+    const leafCycles: string[] = [];
+    let simCycleFiles = 0;
+    for (const comp of sccs) {
+      for (const f of comp) {
+        if (!f.startsWith("src/sim/")) outsideSimCycles.push(f);
+        else simCycleFiles++;
+        if (leafRegistries.has(f)) leafCycles.push(f);
+      }
+    }
+    expect(outsideSimCycles).toEqual([]);
+    expect(leafCycles).toEqual([]);
+    // Ratchet ceiling for remaining internal sim cycles (down from 293 files across 8 SCCs).
+    expect(simCycleFiles).toBeLessThanOrEqual(77);
+  });
+
   test("no console.log in game code (tools may log)", async () => {
     for (const { path, text } of await sources("src/**/*.ts")) expect({ path, log: text.includes("console.log") }).toEqual({ path, log: false });
   });

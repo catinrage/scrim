@@ -29,7 +29,7 @@ import { spawnInTurn } from "../respawn";
 import { matchOver, playing } from "./match";
 import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 export const BEACON: GameModeDef<BeaconState> = {
   id: BEACON_MODE,

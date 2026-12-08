@@ -21,8 +21,26 @@
  * them changes its members.
  */
 import { pathOf, planOf, stepped, type Plan, type PlanPick, type View } from "./delta-plan";
-import { rosterChanged } from "./delta-apply";
-import type { PatchNode, Plain } from "./delta";
+import type { ArrayPatch, KeyedPatch, ObjectPatch, PatchNode, Plain, SetNode } from "./delta";
+
+/**
+ * Did a list's patch change which records it holds — its members or their order, a record replaced whole, a record
+ * that is another `kind` now — as opposed to changing fields of the records where they are?
+ */
+export function rosterChanged(node: PatchNode | undefined): boolean {
+  if (node === undefined) return false;
+  if (node === null || typeof node !== "object") return true;
+  const p = node as Partial<SetNode & ObjectPatch & ArrayPatch & KeyedPatch>;
+  if (p.a === undefined || p.n !== undefined) return true;
+  const a = p.a;
+  for (let j = 1; j < a.length; j += 2) {
+    const item = a[j] as PatchNode;
+    if (item === null || typeof item !== "object") return true;
+    const o = (item as Partial<ObjectPatch>).o;
+    if (o === undefined || o.kind !== undefined || o.id !== undefined) return true;
+  }
+  return false;
+}
 
 type Rec = { [key: string]: Plain };
 type Fields = { [key: string]: PatchNode };

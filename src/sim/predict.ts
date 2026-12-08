@@ -71,7 +71,7 @@ import { createHooks, type SimHooks } from "./hooks";
 import { missingCommand, standStill, stepSoldier } from "./soldier-step";
 import { endGuardOn } from "./spawn-guard";
 import type { SimState, Soldier } from "./state";
-import { isFrozen } from "./teams/modes";
+import { isFrozen } from "./teams/mode-registry";
 import { TICK_DT } from "./types";
 import type { Entity } from "./world/entity";
 import { World } from "./world/world";

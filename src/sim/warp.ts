@@ -29,7 +29,7 @@ import { leaveSeat } from "./seats/seats";
 import type { Soldier } from "./state";
 import { roomAt, solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 import type { Obb } from "./world/obb";
 
 /** How far round a landing spot the things in a body's way are gathered (m): a nudge, two radii and a margin. */

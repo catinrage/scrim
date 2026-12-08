@@ -27,7 +27,7 @@ import { spawnInTurn } from "../respawn";
 import { matchOver, playing } from "./match";
 import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 /** What an order may put up: the tier 1 spawners (a tier up is an upgrade's), and the sentries as turrets. */
 export const BASEWAR_BUILDS: readonly string[] = [

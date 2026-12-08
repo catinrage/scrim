@@ -11,7 +11,8 @@
  *   before packing into `.scrimpack`; raw `.ts` files are never accepted by the client unpacker.
  * - Server-only `scripts/**` and executable extensions outside `ui/` remain strictly excluded.
  */
-import { MAX_PACKAGE_PATH_DEPTH } from "./manifest";
+/** Maximum directory nesting depth allowed inside a `.scrimpack` archive. */
+export const MAX_PACKAGE_PATH_DEPTH = 8;
 
 /** Default HTML entry point when a package ships `ui/` without specifying `ui.entry`. */
 export const DEFAULT_UI_ENTRY = "ui/index.html";

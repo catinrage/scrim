@@ -20,7 +20,7 @@ import { control } from "../hooks/control";
 import * as smath from "../../core/smath";
 import { BUILDINGS } from "../content";
 import { isPrediction, type SimContext, type SimRead } from "../context";
-import type { ActionBehaviour } from "../items/behaviours";
+import type { ActionBehaviour } from "../items/behaviour-registry";
 import type { ItemInstance } from "../items/inventory";
 import type { BuildAction } from "../items/types";
 import type { Soldier } from "../state";

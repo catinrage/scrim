@@ -22,7 +22,7 @@ import { FLOOR, type FloorName } from "../map-types";
 import { SOLDIER_RADIUS } from "../types";
 import { solidBox } from "../world/blockers";
 import { LAYER } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { circleOut, obb, obbOverlap, tileOut, type Push } from "../world/obb";
 import { BUILDING, buildings, spawnBuilding } from "./building";
 import { boxAt, boxOf, reachOf, snapSpot, SNUG, tilesIn, turnAngle } from "./geometry";

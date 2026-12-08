@@ -36,7 +36,7 @@ import { veilReach } from "../veil";
 import { clonePlain } from "../snapshot";
 import { friendly } from "../teams/teams";
 import type { Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { hums, type Ear } from "./ear";
 import { entitySeen, interestOf, type Looking } from "./kinds";
 import { briefsOf, newPass, thingCopy, type Brief, type Pass } from "./pass";

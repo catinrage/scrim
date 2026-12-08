@@ -15,7 +15,7 @@ import { spawnBuilding } from "../build/building";
 import { snapSpot } from "../build/geometry";
 import type { Soldier } from "../state";
 import { clearScores, endMatch, matchOver, nextMatch, playing, startMatch, type Standings } from "../teams/match";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 import { hostile, REL, spawnGroupOf, teamRelation } from "../teams/teams";
 import { bench, fillSides } from "./bench";
 import { stepBots } from "./bot";

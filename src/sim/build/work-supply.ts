@@ -14,7 +14,7 @@ import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { LAYER } from "../world/entity";
 import type { BuildingEntity, SupplyWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 /** A store's state: seconds to its next round of restocks. */
 export interface StoreState extends WorkState {

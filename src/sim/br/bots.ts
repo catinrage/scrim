@@ -15,7 +15,7 @@ import * as smath from "../../core/smath";
 import { navigate } from "../bot-nav";
 import { firm, loose, type BotPlan, type Errand } from "../bot-plan";
 import { soldierThink, type Intent } from "../bots";
-import type { BrainDef } from "../brains";
+import type { BrainDef } from "../brain-registry";
 import { BUTTON, idleCommand, type Command } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";

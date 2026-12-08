@@ -21,7 +21,7 @@
 import type { SimWhole } from "../context";
 import { nobodys, type PlayerView } from "../perception/player";
 import type { RosterRow } from "../state";
-import { modeById } from "../teams/modes";
+import { modeById } from "../teams/mode-registry";
 import { friendly } from "../teams/teams";
 import type { KnownState } from "../known";
 

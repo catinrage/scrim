@@ -38,7 +38,7 @@ import { dismantle, fit, gatherCrews, isLabour, labouring, stepLabour, workLeft,
 import { powered } from "./power";
 import { syncTiles } from "./tiles";
 import { SITE, WORK, type BuildingDef, type BuildingEntity, type BuildSpot, type WorkDef, type WorkState } from "./types";
-import { initWorks, mountsOf, workOf, type WorkBehaviour } from "./works";
+import { initWorks, mountsOf, workOf, type WorkBehaviour } from "./work-registry";
 import type { Known, KnownSoldier } from "../known";
 
 /** The farthest any building is worked from, centre to soldier (m): each one's own reach is tested in `can`. */

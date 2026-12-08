@@ -13,14 +13,14 @@
 import { cleanRules } from "../sim/rules-check";
 import type { SimRules } from "../sim/state";
 import { WEATHER_KINDS, type WeatherKind } from "../sim/weather-mix";
-import { DEFAULT_UI_ENTRY, isUiPath, normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiRefs } from "./ui";
+import { DEFAULT_UI_ENTRY, isUiPath, MAX_PACKAGE_PATH_DEPTH, normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiRefs } from "./ui";
+export { MAX_PACKAGE_PATH_DEPTH };
 
 /** Manifest filename at the root of every addon package folder. */
 export const PACKAGE_MANIFEST = "scrim.json";
 /** Maximum manifest byte size accepted. */
 export const PACKAGE_MANIFEST_BYTES_MOST = 64 * 1024;
 
-export const MAX_PACKAGE_PATH_DEPTH = 8;
 export const MAX_PACKAGE_SCRIPTS = 16;
 export const MAX_PACKAGE_SOUNDS = 64;
 export const MAX_PACKAGE_BOT_TEAMS = 8;

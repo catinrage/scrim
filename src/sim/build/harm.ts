@@ -20,7 +20,7 @@ import { release } from "./labour";
 import { placeRuin } from "./ruin";
 import { clearTiles, syncTiles } from "./tiles";
 import type { BuildingDef, BuildingEntity } from "./types";
-import { workOf } from "./works";
+import { workOf } from "./work-registry";
 import type { Known } from "../known";
 
 /** How high over the floor a wrecked building's explosion goes off (m). */

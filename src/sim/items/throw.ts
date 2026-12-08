@@ -32,7 +32,7 @@ import { PROJECTILE, trySpawnProjectile as spawnProjectile, type ProjectileEntit
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { carried, held, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { ItemDef, ThrowAction } from "./types";

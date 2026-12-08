@@ -12,7 +12,7 @@ import { unitRoom } from "../basewar/cap";
 import { spawnSquad, squadOf } from "../units";
 import { TICK_DT } from "../types";
 import type { SpawnerWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 /** A spawner's state. */
 export interface SpawnerState extends WorkState {

@@ -19,7 +19,7 @@ import { newSentry, stepSentry, type SentryState } from "./sentry-brain";
 import { releaseGun } from "./sentry-gun";
 import type { SentryModule, SentryWork, SpotDef } from "./sentry-types";
 import type { BuildingDef, BuildingEntity } from "./types";
-import { mountIndexOf, type WorkBehaviour } from "./works";
+import { mountIndexOf, type WorkBehaviour } from "./work-registry";
 import type { Known } from "../known";
 import { lampCone } from "../lamps/cone";
 

@@ -13,7 +13,7 @@ import { friendly, hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { say } from "./say";
 import type { BuildingEntity, ListenerWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 const SPOTTED = "spotted";
 

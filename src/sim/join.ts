@@ -8,7 +8,7 @@ import { createSoldier } from "./state";
 import { botSkin, validSkin } from "./skins";
 import { placeAtSpawn } from "./soldiers";
 import { guardAtSpawn } from "./spawn-guard";
-import { joinedMode, loadoutFor, spawnFor } from "./teams/modes";
+import { joinedMode, loadoutFor, spawnFor } from "./teams/mode-registry";
 import { isTeam, skinsOf, teamDef } from "./teams/teams";
 
 export function joinSoldier(ctx: SimContext & { readonly seed: number }, init: JoinInit): number {

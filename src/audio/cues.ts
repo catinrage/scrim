@@ -689,7 +689,7 @@ const HANDLERS: Handlers = {
   echo: echoCues,
   // appended (sound: sim/sounds.ts, sim/decoys/decoy.ts) — a sound with no body to it, as the event it sounds as; a
   // decoy waking and falling silent, for its owner's side (audio/cues-sonic.ts).
-  sound: soundCues,
+  sound: (e, w, out) => soundCues(e, w, out, { cuesOf, reloadCues }),
   decoy: decoyCues,
   // appended (sound: sim/items/scream.ts; forces: sim/forces/forces.ts) — a scream, as its item sounds, and the slap of
   // what a push bats back (audio/cues-sonic.ts).

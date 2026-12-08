@@ -25,7 +25,7 @@ import type { Soldier } from "../state";
 import type { Entity } from "../world/entity";
 import { roomAt } from "../world/blockers";
 import { tilesClear } from "../los";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { inFrame, seatSpot } from "./mount";
 import { readyHands } from "./hands-seat";
 import type { CrewDef, CrewedEntity, SeatDef } from "./types";

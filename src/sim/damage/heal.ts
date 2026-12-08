@@ -13,7 +13,7 @@
 import type { SimContext } from "../context";
 import { hpMax } from "../scripts/tune";
 import type { Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 
 /** An amount there is to heal: a number, more than nothing. */
 const real = (amount: number): boolean => amount > 0 && Number.isFinite(amount);

@@ -10,7 +10,7 @@ import { applyStatus } from "../damage/status";
 import { viewerFoes, type Viewer } from "../perception/viewer";
 import { chestHeight } from "../stance";
 import type { Soldier } from "../state";
-import { isFrozen } from "../teams/modes";
+import { isFrozen } from "../teams/mode-registry";
 import { TICK_DT } from "../types";
 import { flyMotion, CLEAR_HEIGHT } from "./flight";
 import { setDown } from "./set-down";

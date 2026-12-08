@@ -7,7 +7,7 @@
  */
 import type { SimRead } from "../context";
 import type { AnyKindDef, KindLamp } from "../world/entity";
-import { entityKinds } from "../world/kinds";
+import { entityKinds } from "../world/kind-registry";
 
 const NONE: readonly KindLamp[] = [];
 

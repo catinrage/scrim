@@ -14,7 +14,7 @@ import { friendly } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { say } from "./say";
 import type { BuildingEntity, CameraWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 /** The status a camera doses on spotted enemies (sim/team-sight.ts SPOTTED). */
 const SPOTTED = "spotted";

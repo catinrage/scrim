@@ -24,7 +24,7 @@ import { nearestOn, toBox } from "./geometry";
 import { say } from "./say";
 import { syncTiles } from "./tiles";
 import type { BuildingDef, BuildingEntity, GateWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 import type { Known } from "../known";
 
 /**

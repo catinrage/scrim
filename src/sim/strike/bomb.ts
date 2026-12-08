@@ -33,7 +33,7 @@ import { fuseOut, stepPlanted } from "./bomb-fuse";
 import { attacks, bombCarried, bombDef, bombOfItem, defusable, defuseTime, plantRefusal, roundOn } from "./bomb-read";
 import { BOMB_KIND, BOMB_STATE, DEFUSE_BOMB, type BombEntity } from "./bomb-types";
 import { siteAt, STRIKE_SIDE } from "./map";
-import { modeOf } from "../teams/modes";
+import { modeOf } from "../teams/mode-registry";
 
 /** How near a soldier's centre must be to the bomb's (m) for E to act on it: an arm's reach, as for a safe. */
 export const BOMB_REACH = 1.3;

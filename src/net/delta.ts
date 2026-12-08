@@ -72,7 +72,8 @@
  */
 import { clonePlain } from "../sim/snapshot";
 import { NO_VIEW, OP, planOf, type Layout, type Nest, type Plan, type View } from "./delta-plan";
-import { diffRecord, walk } from "./delta-record";
+import { diffRecord, REORDERED, rounded, stamp, walk, type RecordDiffHooks } from "./delta-record";
+export { REORDERED, rounded, stamp };
 import { fast } from "./fast";
 
 export { applyPatch, rosterChanged } from "./delta-apply";
@@ -158,20 +159,6 @@ function stampsOf(list: unknown[]): ListStamps {
   return stamps;
 }
 
-/** The walk said something of `kept`'s field at place `i` (while stamps are kept: `walk.now`). */
-export function stamp(kept: Kept, i: number): void {
-  const now = walk.now;
-  let t = kept.t;
-  if (t === null || t.length !== kept.k.length) {
-    t = kept.t = new Array<number>(kept.k.length).fill(0);
-  }
-  t[i] = now;
-  kept.m = now;
-}
-
-/** `v` to `scale` steps to the unit (a power of two): the nearest of them. */
-export const rounded = (v: number, scale: number): number => Math.round(v * scale) / scale;
-
 /** An object with no plan, as a shadow keeps it. */
 function keepPlain(value: Rec): Kept {
   const k: string[] = [];
@@ -250,8 +237,7 @@ export function plainOf(shadow: unknown): unknown {
   return fast(out, k.length);
 }
 
-/** What `diffObject` answers for a live object the shadow cannot take in place (its keys came in another order; a record with a plan whose keys changed): it goes whole. */
-export const REORDERED = Symbol("reordered");
+const RECORD_HOOKS: RecordDiffHooks = { diffSlot, setAt };
 
 /** `b` kept anew at `holder[index]`, and the node that sets it in the client's copy. */
 export function setAt(holder: unknown[], index: number, b: Plain, nest: Nest | undefined): PatchNode {
@@ -276,7 +262,7 @@ export function diffSlot(holder: unknown[], index: number, a: unknown, b: Plain,
   if (Array.isArray(b)) {
     if (Array.isArray(a)) return diffArray(a, b, nest?.member);
   } else if (a instanceof Kept) {
-    const node = a.l === null ? diffObject(a, b) : diffRecord(a, b);
+    const node = a.l === null ? diffObject(a, b) : diffRecord(a, b, RECORD_HOOKS);
     if (node !== REORDERED) return node;
   }
   // Another kind of thing than it was, or an object whose keys turned: whole.
@@ -425,7 +411,7 @@ function diffKeyed(shadow: unknown[], live: Plain[], key: "id" | "uid", member: 
   for (let i = 0; i < n; i++) {
     const b = live[i] as Rec;
     const was = old.get(l[i]!);
-    const node = was ? (was.l === null ? diffObject(was, b) : diffRecord(was, b)) : REORDERED;
+    const node = was ? (was.l === null ? diffObject(was, b) : diffRecord(was, b, RECORD_HOOKS)) : REORDERED;
     if (node !== REORDERED) {
       if (node) u.push(l[i]!, node);
       next[i] = was;
@@ -458,7 +444,7 @@ function diffArray(shadow: unknown[], live: Plain[], member: Nest | undefined): 
     for (let i = 0; i < n; i++) {
       const kept = shadow[i] as Kept;
       const b = live[i] as Rec;
-      let node: PatchNode | typeof REORDERED | undefined = kept.l === null ? diffObject(kept, b) : diffRecord(kept, b);
+      let node: PatchNode | typeof REORDERED | undefined = kept.l === null ? diffObject(kept, b) : diffRecord(kept, b, RECORD_HOOKS);
       if (node === REORDERED) node = setAt(shadow, i, b, member);
       if (node !== undefined) (a ??= []).push(i, node);
     }
@@ -507,7 +493,7 @@ export function diffInto(shadow: Shadow, live: object, gone = 0, whose: View = N
   walk.now = now;
   walk.base = now === 0 ? 0 : Math.min(base, now - 1);
   try {
-    const node = shadow.l === null ? diffObject(shadow, live as Rec) : diffRecord(shadow, live as Rec);
+    const node = shadow.l === null ? diffObject(shadow, live as Rec) : diffRecord(shadow, live as Rec, RECORD_HOOKS);
     if (node !== REORDERED) return node ?? null;
     // The root's own keys turned: it cannot be replaced, so it is kept anew and sent whole.
     const fresh = keep(live as Rec, shadow.l ? { one: shadow.l.plan } : undefined) as Kept;

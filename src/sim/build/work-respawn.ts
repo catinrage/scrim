@@ -18,7 +18,7 @@ import { BUILDING } from "./building";
 import { powered as hasPower } from "./power";
 import { say } from "./say";
 import type { BuildingEntity, RespawnWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 const RING_DIRS = 8;
 

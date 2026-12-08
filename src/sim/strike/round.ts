@@ -33,7 +33,7 @@ import { removeRacks } from "../drops";
 import { afterRound as turnRound, endRound as finishRound, endRounds, firstRound, goLive as startLive, phaseDue, tickRounds } from "../rounds/machine";
 import type { RoundCall, RoundSpec } from "../rounds/types";
 import type { Soldier } from "../state";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 import { clearBombs, issueBomb } from "./bomb-issue";
 import { botsBuy } from "./bots";
 import { countFunds, halfMoney, payRound, startMoney } from "./economy";

@@ -20,7 +20,7 @@ import type { SimContext, SimRead } from "../context";
 import { canSeePoint } from "../perception";
 import { launchProjectile } from "../projectiles/launch";
 import type { Soldier } from "../state";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { startChannel } from "./channel";
 import { stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";

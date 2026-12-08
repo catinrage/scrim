@@ -32,7 +32,7 @@ import { kitLoadout } from "../items/inventory";
 import { matchOver, playing } from "./match";
 import { MATCH_RETUNES } from "./retunes";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 export const CTF: GameModeDef<CtfState> = {
   id: CTF_MODE,

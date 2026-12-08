@@ -14,7 +14,7 @@
 import { Registry } from "../registry";
 import { gameSpawnProtection } from "../spawn-guard";
 import { DEFAULT_RULES, type SimRules } from "../state";
-import { knobTakes, modes, type GameModeDef, type ModeOptions } from "../teams/modes";
+import { knobTakes, modes, type GameModeDef, type ModeOptions } from "../teams/mode-registry";
 import { RULE_DEFS } from "./defs";
 import type { MatchRuleDef, RuleFormat, RuleValue, RuleValues } from "./types";
 

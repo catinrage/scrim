@@ -32,7 +32,7 @@
 import { angleDiff } from "../core/math";
 import * as smath from "../core/smath";
 import { difficultyOf } from "./bot-difficulty";
-import { brainOf } from "./brains";
+import { brainOf } from "./brain-registry";
 import { ITEMS } from "./content";
 import { blurOf, hear, MEMORY, type HeardKind } from "./bot-memory";
 import type { SimContext } from "./context";

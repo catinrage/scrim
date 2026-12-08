@@ -5,7 +5,7 @@
  * rolls off it. Made fresh each call from where the hull is now (a handful of records, only near a grenade in flight).
  */
 import * as smath from "../../core/smath";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import type { Entity } from "../world/entity";
 import { topAlong } from "../world/steps";
 import type { Post } from "./posts";

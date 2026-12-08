@@ -13,12 +13,12 @@ import { BUTTON } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import type { ButtonState } from "./behaviours";
+import type { ButtonState } from "./behaviour-registry";
 import { detonateBehaviour } from "./detonate";
 import { boundThrow, setOffBound } from "./throw";
 import type { DetonateAction, ItemDef } from "./types";
 import { wielderOf } from "./wielder";
-import { entityKinds } from "../world/kinds";
+import { entityKinds } from "../world/kind-registry";
 
 /** The press that works a detonator from the belt. */
 const PRESS: ButtonState = { held: true, pressed: true, cycling: false, bit: BUTTON.Gadget };

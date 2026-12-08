@@ -20,7 +20,7 @@ import type { ItemId } from "./items/types";
 import { COMMAND_HOLD_TICKS, type TeamId } from "./types";
 import { validSkin } from "./skins";
 import { actorOf, DEFAULT_ACTOR } from "./teams/actors";
-import { DEFAULT_MODE, type ModeInPlay } from "./teams/modes";
+import { DEFAULT_MODE, type ModeInPlay } from "./teams/mode-registry";
 import { checkRelations, teamStates, versus } from "./teams/teams";
 import { SANDBOX_TEAMS } from "./content/teams";
 import { MAP_IDS, type Entity } from "./world/entity";

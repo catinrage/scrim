@@ -6,7 +6,7 @@
  * the phase it moves on from.
  */
 import type { SimContext } from "../context";
-import { modeOf } from "../teams/modes";
+import { modeOf } from "../teams/mode-registry";
 import { afterRound, endRound, endRounds, goLive } from "./machine";
 import { roundsOf } from "./state";
 import { ROUND_PHASE, type RoundSpec, type RoundsState } from "./types";

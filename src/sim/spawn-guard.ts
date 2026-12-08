@@ -18,7 +18,7 @@ import type { SimContext } from "./context";
 import type { DamageInfo, StatusDef } from "./damage/types";
 import type { SimEvent, SimEventType } from "./events";
 import type { Soldier } from "./state";
-import type { GameModeDef } from "./teams/modes";
+import type { GameModeDef } from "./teams/mode-registry";
 import { TICK_DT } from "./types";
 import type { KnownSoldier } from "./known";
 

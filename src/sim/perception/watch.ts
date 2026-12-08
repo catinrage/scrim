@@ -26,7 +26,7 @@
  * Pure questions: nothing written but the answer handed in.
  */
 import { DEFAULT_RULES, type SimRules } from "../state";
-import { modes } from "../teams/modes";
+import { modes } from "../teams/mode-registry";
 import { friendly, type TeamsView } from "../teams/teams";
 import { SPECTATE, type SpectateRule } from "./spectate-values";
 

@@ -20,7 +20,7 @@ import { control } from "../hooks/control";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import type { Soldier } from "../state";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import { startChannel } from "./channel";
 import type { Carrying, ItemInstance, ItemLike } from "./inventory";
 import { canSwitchOn } from "./regen";

@@ -5,7 +5,7 @@ import { control } from "../hooks/control";
  * a reload, a switch and death put it down.
  */
 import type { SimContext } from "../context";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ZoomAction } from "./types";
 import { mountOf, type Hands } from "./wielder";
 

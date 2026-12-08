@@ -19,7 +19,7 @@ import type { SimWhole } from "../context";
 import { STATE_GROUPS, type FieldGroup } from "../field-groups";
 import { NOBODY_LOOKING, scriptsFor } from "../scripts/shown";
 import type { RosterRow, SimState } from "../state";
-import { modeById } from "../teams/modes";
+import { modeById } from "../teams/mode-registry";
 import { NO_TEAM } from "../types";
 import type { Knowledge } from "./knowledge";
 import { rowOf } from "./roster";

@@ -22,7 +22,7 @@ import { itemOf, NO_ITEM, type Busy } from "../items/inventory";
 import { tilesClear } from "../los";
 import type { Soldier } from "../state";
 import { LAYER, type Entity, type HoldDef, type InteractDef } from "./entity";
-import { entityKinds, kindOf } from "./kinds";
+import { entityKinds, kindOf } from "./kind-registry";
 import type { KnownEntity, KnownSoldier, OwnSoldier } from "../known";
 import { askInteract } from "../hooks/items";
 

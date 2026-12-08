@@ -16,7 +16,7 @@ import * as smath from "../../core/smath";
 import type { SimContext } from "../context";
 import { bodyTop } from "../stance";
 import { LAYER, type BodyShape, type BodyStep } from "./entity";
-import { kindOf } from "./kinds";
+import { kindOf } from "./kind-registry";
 
 /** Where a segment enters a body: the fraction along it (0..1), the point, the body's outward normal there. */
 export interface BodyHit {

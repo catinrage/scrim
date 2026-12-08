@@ -14,7 +14,7 @@
  * of its content, and its content where it has one: sim/replay.ts) and attaches the same again before it plays.
  */
 import type { SimAction } from "../actions";
-import type { JsonValue } from "../teams/modes";
+import type { JsonValue } from "../teams/mode-registry";
 import type { SimContext } from "../context";
 import type { SimEventType } from "../events";
 import type { HookOf, HookPoint, SimHooks } from "../hooks";

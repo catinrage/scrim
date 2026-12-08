@@ -11,7 +11,7 @@ import { friendly, hostile } from "../teams/teams";
 import { TICK_DT } from "../types";
 import { say } from "./say";
 import type { ObeliskWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 export interface ObeliskState extends WorkState {
   /** Seconds until the next arcane pulse. */

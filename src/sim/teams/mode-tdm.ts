@@ -17,7 +17,7 @@ import { spawnInTurn } from "../respawn";
 import { MATCH_RETUNES } from "./retunes";
 import { clearScores, matchOver, playing, startMatch, tickMatch, type MatchState, type Standing, type Standings } from "./match";
 import { flingGun, rulesDelay, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef } from "./modes";
+import type { GameModeDef } from "./mode-registry";
 
 /** The team ahead (the first of them on a tie) and its score. */
 export function teamLead(ctx: Pick<SimContext, "state">): Standing {

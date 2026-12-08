@@ -10,7 +10,7 @@ import { BUILDINGS } from "../content";
 import type { SimContext } from "../context";
 import { BUILDING } from "../build/building";
 import type { BuildingEntity } from "../build/types";
-import { stateOf } from "../build/works";
+import { stateOf } from "../build/work-registry";
 import type { ShieldState } from "../build/work-shield";
 import type { BaseWarState } from "./types";
 import { gone } from "../world/entity";

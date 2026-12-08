@@ -33,7 +33,7 @@ import type { SimContext } from "../context";
 import type { SimEventMap } from "../events";
 import type { SimState, Soldier } from "../state";
 import { LAYER, type Entity, type EntityFields, type EntityKindDef, type EntityKindId, type Phase } from "./entity";
-import { entityKinds, kindOf } from "./kinds";
+import { entityKinds, kindOf } from "./kind-registry";
 import { HASH_PAD, SpatialHash, type HashSlot } from "./spatial-hash";
 
 /** What the store needs from the sim: the state it lives in, the map's size, and the event channel. */

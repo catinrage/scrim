@@ -66,7 +66,7 @@ import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import type { Entity } from "../world/entity";
 import { friendly } from "../teams/teams";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { LIGHT } from "./bodies";
 import { tileSeen } from "./tiles";
 

@@ -36,7 +36,7 @@ import type { SimContext } from "../context";
 import { TICK_DT } from "../types";
 import { heatUp } from "./heat";
 import { canReload, startReload, stopReload } from "./reload";
-import type { ButtonState } from "./behaviours";
+import type { ButtonState } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import type { ItemDef, TriggerDef } from "./types";
 import { mountOf, type Hands, type HandState, type Wielder } from "./wielder";

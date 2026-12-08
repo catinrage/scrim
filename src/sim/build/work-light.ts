@@ -18,7 +18,7 @@ import { TICK_DT } from "../types";
 import { BUILDING } from "./building";
 import { say } from "./say";
 import type { BuildingEntity, LightWork, WorkState } from "./types";
-import { workOf, type WorkBehaviour } from "./works";
+import { workOf, type WorkBehaviour } from "./work-registry";
 import { lampCone, type LampCone } from "../lamps/cone";
 
 /** A lamp's state: its switch, how warm it is (0 dark .. 1 full), and what its head has left. */

@@ -25,7 +25,7 @@ import { isPrediction, type SimContext, type SimRead, type SimWhole } from "../c
 import { DOOR } from "../doors/door";
 import { SOLID, SOLID_HEIGHT, WALL, type SolidKind, type WallName } from "../map-types";
 import { LAYER, type Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { obb, tileOut, type Push } from "../world/obb";
 import { changeTile, resetTile, tileChange } from "./tiles";
 import type { DamageInfo, OwnedTile, TileChange } from "./types";

@@ -6,7 +6,7 @@
  */
 import { say } from "./say";
 import type { PowerWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 export interface PowerState extends WorkState {
   /** Running (standing whole). */

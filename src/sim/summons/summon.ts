@@ -21,7 +21,7 @@ import { letGoOfAll } from "../items/lies";
 import { leaveSeat } from "../seats/seats";
 import { createSoldier, type Soldier } from "../state";
 import { TICK_DT } from "../types";
-import { entityKinds } from "../world/kinds";
+import { entityKinds } from "../world/kind-registry";
 import { summonsOf } from "./bond";
 import type { SummonDef } from "./types";
 import type { KnownSoldier } from "../known";

@@ -35,7 +35,7 @@ import type { ItemId, ProjectileId } from "../items/types";
 import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { devoured, drawRemains } from "../forces/devour";
 import { followAttachment } from "./sticky";
 import { openFields, pullLoose, type Bat, type Field } from "../forces/forces";

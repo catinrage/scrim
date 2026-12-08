@@ -2,7 +2,7 @@
  * Battle Royale mode types & constants (M17, D29).
  * Plain JSON state (`BrState extends ModeState`) so snapshots, hashing, networking and replays work natively.
  */
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import type { SimState } from "../state";
 
 export const BR_MODE = "battle-royale";

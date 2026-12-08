@@ -37,7 +37,7 @@ import { NIGHTFALL_MODE, NIGHTFALL_PHASE, NIGHTFALL_RESULT, NIGHTFALL_SIDE, type
 import { spawnInTurn, type SpawnSpot } from "../respawn";
 import type { Soldier } from "../state";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef, ModeOptions } from "./modes";
+import type { GameModeDef, ModeOptions } from "./mode-registry";
 
 /** A knob of the night: the options' over NIGHTFALL_OPTIONS. */
 const knob = (o: ModeOptions, k: keyof typeof NIGHTFALL_OPTIONS): number => {

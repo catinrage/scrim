@@ -75,13 +75,8 @@ import type { FlagEntity } from "./ctf/types";
 import type { Entity } from "./world/entity";
 import type { LaneEntity, UnitEntity } from "./units/types";
 
-export type FieldGroup = "public" | "presence" | "team" | "owner" | "server";
-
-/** The groups as bits: a set of them is a sum (`GROUPS.public | GROUPS.presence`). */
-export const GROUPS = { public: 1, presence: 2, owner: 4, server: 8, team: 16 } as const satisfies Record<FieldGroup, number>;
-
-/** Every group: the state whole. */
-export const ALL_GROUPS = GROUPS.public | GROUPS.presence | GROUPS.team | GROUPS.owner | GROUPS.server;
+import { ALL_GROUPS, GROUPS, type FieldGroup } from "./field-group-codes";
+export { ALL_GROUPS, GROUPS, type FieldGroup };
 
 /**
  * A group for every field of `T` — none missing, none more. (Each table `satisfies` it and keeps the groups as they

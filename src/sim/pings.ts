@@ -34,7 +34,7 @@ import type { SimState, Soldier } from "./state";
 import { teamSees } from "./team-sight";
 import { friendly, hostile, sharesSight, type Side, type TeamsView } from "./teams/teams";
 import type { Entity } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 
 export const PING = {
   /** At most `burst` pings in `window` s per soldier. */

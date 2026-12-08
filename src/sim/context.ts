@@ -11,7 +11,7 @@ import type { SimHooks } from "./hooks";
 import type { Known, KnownEntity, KnownSoldier, KnownState } from "./known";
 import type { Judging } from "./rewind";
 import type { SimState } from "./state";
-import type { ModeOptions } from "./teams/modes";
+import type { ModeOptions } from "./teams/mode-registry";
 import type { Entity, EntityKindDef } from "./world/entity";
 import type { World } from "./world/world";
 

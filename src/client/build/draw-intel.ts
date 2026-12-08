@@ -23,7 +23,7 @@ import { drawModel, placeOf } from "../looks/model-draw";
 import { modelRow } from "../looks/models";
 import { teamLook } from "../looks/team-looks";
 import { GLOW_KIND, type FrameParticle, type Particles } from "../particles";
-import { BUILDING_ORDER } from "../renderers/building";
+import { BUILDING_ORDER } from "./view";
 import { darkness } from "../sky";
 import { planLine } from "./ghost";
 import type { WorkDrawer } from "./view";

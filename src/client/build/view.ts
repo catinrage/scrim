@@ -12,6 +12,9 @@ import type { BuildingLook } from "../looks/buildings";
 import type { ClientContext, FrameInfo } from "../system";
 import type { Known } from "../../sim/known";
 
+/** Draw orders: the site's stakes and the building among the bodies (a vehicle's body is 4.9). */
+export const BUILDING_ORDER = { site: 4.6, body: 4.85 } as const;
+
 /** A building as it is drawn this frame (the renderer's scratch: read at once). */
 export interface BuildingView {
   e: Readonly<Known<BuildingEntity>>;

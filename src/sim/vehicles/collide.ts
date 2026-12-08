@@ -27,7 +27,7 @@ import type { Soldier } from "../state";
 import { friendly } from "../teams/teams";
 import { solidBoxesNear } from "../world/blockers";
 import { LAYER, type Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { circleOut, FACE, obb, obbDistance, obbNearest, obbOverlap, tileOut, type Obb, type Push } from "../world/obb";
 import type { VehicleDef, VehicleEntity } from "./types";
 import type { Known } from "../known";

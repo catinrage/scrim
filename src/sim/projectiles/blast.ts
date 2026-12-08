@@ -42,7 +42,7 @@ import { thawBlast } from "../areas/apply";
 import { friendly, type Side } from "../teams/teams";
 import { lineBlockers } from "../world/blockers";
 import { LAYER, type Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { localU, obb, obbNearest } from "../world/obb";
 import { topAlong } from "../world/steps";
 import { blastFacing, blastRadiusToward, blastReachOf } from "./blast-cone";

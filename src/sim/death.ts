@@ -34,7 +34,7 @@ import { NO_RESPAWN } from "./respawn";
 import type { Soldier } from "./state";
 import { creditOf } from "./summons/bond";
 import { noteFall } from "./summons/remains";
-import { modeOf, respawnDelayOf } from "./teams/modes";
+import { modeOf, respawnDelayOf } from "./teams/mode-registry";
 import { disarmAtDeath } from "./armour/wear";
 import { askDeath, askRespawnDelay } from "./hooks/life";
 

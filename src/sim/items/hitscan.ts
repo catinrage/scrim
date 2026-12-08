@@ -32,7 +32,7 @@ import { traceShot } from "../shot-line";
 import { carveBullet } from "../smoke-carve";
 import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { listeners, shotTargets, standing } from "./targets";
 import { botPressOf, pullTrigger } from "./trigger";

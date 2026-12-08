@@ -17,7 +17,7 @@
 import { BUTTON } from "../command";
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
-import { behaviourOf, type ButtonState } from "../items/behaviours";
+import { behaviourOf, type ButtonState } from "../items/behaviour-registry";
 import { coolDown } from "../items/heat";
 import { fireOf } from "../items/modes";
 import { regenerate } from "../items/regen";

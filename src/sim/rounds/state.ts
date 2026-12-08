@@ -3,7 +3,7 @@
  * questions they ask of it.
  */
 import type { KnownSoldier } from "../known";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import { ROUND_PHASE, type RoundsState } from "./types";
 
 /** The match of rounds in play (its state: Elimination's, Strike's, Wildcard's …), or null: another mode. */

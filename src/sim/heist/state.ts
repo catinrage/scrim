@@ -4,7 +4,7 @@
  * modules say what happened (`announce`: the `heist` event).
  */
 import type { SimContext } from "../context";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import { HEIST_PHASE, HEIST_RESULT, HEIST_SIDE, type HeistState } from "./types";
 import type { KnownSoldier } from "../known";
 

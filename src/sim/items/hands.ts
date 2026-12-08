@@ -31,7 +31,7 @@ import { recoverAccuracy } from "./spread";
 import type { Soldier } from "../state";
 import { handleSwitching, holster, equip } from "./switching";
 import { TICK_DT } from "../types";
-import { behaviourOf, behaviourOfKind, type ButtonState } from "./behaviours";
+import { behaviourOf, behaviourOfKind, type ButtonState } from "./behaviour-registry";
 import { carryItems } from "./carry";
 import { RUNNING, stepChannel } from "./channel";
 import { finishHold, keepHold } from "../world/interact";

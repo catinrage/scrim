@@ -43,7 +43,7 @@ import { roundLive, sideOf } from "../strike/state";
 import { STRIKE_MODE, STRIKE_PHASE, STRIKE_PRACTICE_MODE, type StrikeState } from "../strike/types";
 import { SPECTATE } from "../perception/spectate-values";
 import { flingGun, scoreEnemyKill } from "./mode-sandbox";
-import type { GameModeDef, ModeOptions } from "./modes";
+import type { GameModeDef, ModeOptions } from "./mode-registry";
 
 /** Five a side with the player: four friends, five enemies. */
 const STRIKE_BOTS: readonly number[] = [4, 5];

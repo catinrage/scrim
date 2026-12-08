@@ -28,7 +28,7 @@ import { placeAtSpawn } from "../soldiers";
 import { guardAtSpawn } from "../spawn-guard";
 import { askSpawned } from "../hooks/life";
 import { createBotBrain, type Soldier } from "../state";
-import { loadoutFor, spawnFor } from "../teams/modes";
+import { loadoutFor, spawnFor } from "../teams/mode-registry";
 import { standBy } from "../rounds/standby";
 import type { StrikeState } from "./types";
 

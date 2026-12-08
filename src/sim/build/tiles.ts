@@ -22,7 +22,7 @@ import { TILE_FLAG } from "../map-types";
 import { obb } from "../world/obb";
 import { boxOf, tilesIn } from "./geometry";
 import type { BuildingDef, BuildingEntity } from "./types";
-import { workOf } from "./works";
+import { workOf } from "./work-registry";
 import type { Known } from "../known";
 
 /** A tile building rises in steps this tall (m): a tile change every step, not every tick. */

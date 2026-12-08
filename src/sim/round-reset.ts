@@ -37,7 +37,7 @@ import { leaveSeat } from "./seats/seats";
 import { SINCE_SHOT_CAP, type Soldier } from "./state";
 import { dismissSummons } from "./summons/summon";
 import { gone } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 
 /** Everything round-scoped leaves the world (see the header). How many things went. */
 export function clearRound(ctx: SimContext): number {

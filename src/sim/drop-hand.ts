@@ -33,7 +33,7 @@ import { wornIn } from "./items/toggle";
 import type { ItemDef } from "./items/types";
 import { setScope } from "./loadout";
 import type { Soldier } from "./state";
-import { entityKinds } from "./world/kinds";
+import { entityKinds } from "./world/kind-registry";
 import { noteWear } from "./armour/wear";
 
 /** Throw speeds (m/s): G tosses what is in hand forward, and what is worn a little less far (it is taken off first). */

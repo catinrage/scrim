@@ -21,7 +21,7 @@ import { LAYER } from "../world/entity";
 import { inBox, reachOf } from "./geometry";
 import { say } from "./say";
 import type { BuildingDef, BuildingEntity, SnareWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 const near: number[] = [];
 

@@ -20,7 +20,7 @@
 import { ITEMS } from "../content";
 import type { SimContext } from "../context";
 import { swing } from "../melee/swing";
-import type { ActionBehaviour, ButtonState } from "./behaviours";
+import type { ActionBehaviour, ButtonState } from "./behaviour-registry";
 import { startChannel } from "./channel";
 import type { ItemInstance } from "./inventory";
 import { botPressOf, dryFire, pullTrigger } from "./trigger";

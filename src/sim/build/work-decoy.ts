@@ -13,7 +13,7 @@ import { SOUND_OF } from "../sounds";
 import { friendly } from "../teams/teams";
 import { AIM_HEIGHT, TICK_DT } from "../types";
 import type { BuildingEntity, DecoyWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 const STEP_GAP = 0.36;
 const SHOT_GAP = 0.14;

@@ -18,7 +18,7 @@ import { traceLine } from "../hitscan";
 import { aimedLaunch, launchProjectile } from "../projectiles/launch";
 import { dispersionOffset } from "./dispersion";
 import { fireBackblast } from "./backblast";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { ItemInstance } from "./inventory";
 import { runSpeedOf } from "./scoped-speed";
 import { afterShot, coneOf, shotDirections } from "./spread";

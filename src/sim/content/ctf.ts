@@ -13,7 +13,7 @@
  */
 import type { StatusDef } from "../damage/types";
 import type { FlagDef } from "../ctf/types";
-import type { ModeOptions } from "../teams/modes";
+import type { ModeOptions } from "../teams/mode-registry";
 
 /** The mode's knobs (its `options`): captures that win (0: none), the clock (s; 0: none), overtime (s), the pause between matches (s), the dead's wait (s). */
 export const CTF_OPTIONS: ModeOptions = { scoreLimit: 3, timeLimit: 600, overtime: 180, intermission: 10, respawn: 5 };

@@ -26,7 +26,7 @@ import { holdNow, putIn } from "./loadout";
 import { blast } from "./projectiles/blast";
 import { launchProjectile, type Launch } from "./projectiles/launch";
 import type { Soldier } from "./state";
-import type { JsonValue } from "./teams/modes";
+import type { JsonValue } from "./teams/mode-registry";
 import { VEHICLE } from "./vehicles/vehicle";
 import { BUILD_DEBUG_OPS } from "./build/debug";
 import { fillMouth, SAFE } from "./heist/safe";

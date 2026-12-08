@@ -51,7 +51,7 @@ import type { Soldier } from "./state";
 import { TICK_DT } from "./types";
 import { solidBoxesNear } from "./world/blockers";
 import { LAYER } from "./world/entity";
-import { kindOf } from "./world/kinds";
+import { kindOf } from "./world/kind-registry";
 import { wornLamp } from "./lamp";
 import type { Obb } from "./world/obb";
 import type { KnownSoldier } from "./known";

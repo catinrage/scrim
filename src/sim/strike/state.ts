@@ -5,7 +5,7 @@
  * the `strike` event).
  */
 import type { SimContext } from "../context";
-import type { ModeState } from "../teams/modes";
+import type { ModeState } from "../teams/mode-registry";
 import { spawnGroupOf, teamOfGroup, type TeamsView } from "../teams/teams";
 import { STRIKE_PHASE, type ObjectiveWord, type StrikeState } from "./types";
 

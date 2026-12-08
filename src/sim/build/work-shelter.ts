@@ -16,7 +16,7 @@ import { friendly } from "../teams/teams";
 import { LAYER } from "../world/entity";
 import { inBox, reachOf } from "./geometry";
 import type { BuildingDef, BuildingEntity, ShelterWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 
 /** The status a shelter's care is: its amount is hit points a second (content/statuses.ts). */
 const MENDING = "mending";

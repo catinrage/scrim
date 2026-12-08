@@ -11,7 +11,7 @@ import { judgingFor, poseThen, poseThenScratch } from "../rewind";
 import type { Soldier } from "../state";
 import { friendly, type Side } from "../teams/teams";
 import { LAYER, type Entity } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 
 /** Who fires or swings: the soldier credited, and its team. */
 export type Shooter = Side;

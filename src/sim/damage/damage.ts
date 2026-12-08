@@ -49,7 +49,7 @@ import { kickPunch } from "../punch";
 import { nextRandom } from "../random";
 import type { Soldier } from "../state";
 import { creditedId } from "../summons/bond";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import { actorOf } from "../teams/actors";
 import { guardBlow } from "../melee/shield";
 import { struckBy } from "../bot-buildings";

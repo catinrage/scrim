@@ -16,7 +16,7 @@ import { bodyTop } from "../stance";
 import { friendly, type Side } from "../teams/teams";
 import { segmentEnters, type BodyHit } from "../world/bodies";
 import { LAYER } from "../world/entity";
-import { kindOf } from "../world/kinds";
+import { kindOf } from "../world/kind-registry";
 import type { StreamAction } from "./types";
 
 /** Segments a ray is flown in (its bow is a parabola: eight straight runs follow it within a few centimetres). */

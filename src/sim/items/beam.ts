@@ -35,7 +35,7 @@ import { throughPoint, turnOf } from "../portals/transit";
 import { traceAlong, traceShot, type ShotLine } from "../shot-line";
 import type { Surface } from "../map-types";
 import { TICK_DT } from "../types";
-import type { ActionBehaviour } from "./behaviours";
+import type { ActionBehaviour } from "./behaviour-registry";
 import type { BeamContact, ItemInstance } from "./inventory";
 import { runSpeedOf } from "./scoped-speed";
 import { movingFactor } from "./spread";

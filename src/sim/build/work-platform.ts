@@ -26,7 +26,7 @@ import { localU, localV, obb } from "../world/obb";
 import { boxOf } from "./geometry";
 import { say } from "./say";
 import type { BuildingDef, BuildingEntity, PlatformWork, WorkState } from "./types";
-import type { WorkBehaviour } from "./works";
+import type { WorkBehaviour } from "./work-registry";
 import type { Known, KnownSoldier } from "../known";
 
 /** What its held E is called (`Soldier.busy.what`, the `busy` event): up, and down. */

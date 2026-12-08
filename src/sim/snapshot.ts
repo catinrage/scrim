@@ -22,7 +22,7 @@
  */
 import type { SimAction } from "./actions";
 import type { SimState } from "./state";
-import type { ModeOptions } from "./teams/modes";
+import type { ModeOptions } from "./teams/mode-registry";
 
 /** The snapshot format: raised when what is beside the state changes. */
 export const SNAPSHOT_VERSION = 1;
