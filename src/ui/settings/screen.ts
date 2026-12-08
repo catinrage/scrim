@@ -14,6 +14,8 @@
  */
 import type { BugReportResult } from "../../client/desktop-api";
 import type { UpdateCheckDetail } from "../../client/update-check";
+import { APP_VERSION, BUILD, buildLabel } from "../../core/build-info";
+import { buildBugReportIssueUrl, issuePlatformFor } from "../../core/bug-report-url";
 import type { PreviewBus } from "../../audio/ui-bus";
 import { SETTING_TABS, type SettingDef, type SettingValue } from "../../client/config";
 import type { SettingsHost } from "../../client/config/host";
@@ -237,11 +239,19 @@ export class SettingsScreen {
       const res = await this.o.exportBugReport();
       if (this.disposed) return;
       if (res.ok) {
+        const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+        const gpuFacts = this.o.facts ? this.o.facts() : [];
+        const issueUrl = buildBugReportIssueUrl({
+          platform: issuePlatformFor({ desktop: this.o.desktop, userAgent: ua }),
+          version: BUILD ? buildLabel(BUILD) : APP_VERSION,
+          filename: res.filename,
+          ...(gpuFacts.length > 0 ? { gpuFacts } : {}),
+        });
         this.view.setActionStatus(
           "export-bug-report",
           `Saved ${res.filename} — create a GitHub issue & attach it:`,
           false,
-          { label: "Open GitHub Issues ↗", href: "https://github.com/catinrage/scrim/issues/new" },
+          { label: "Open GitHub Issues ↗", href: issueUrl },
           `Saved to ${res.path}`,
         );
       } else this.view.setActionStatus("export-bug-report", res.error, true);

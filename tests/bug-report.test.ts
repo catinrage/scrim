@@ -243,7 +243,10 @@ describe("exportLocalBugReport end-to-end", () => {
 
     const files = parseStoreZip(zipBytes);
     expect(files.has("README.txt")).toBe(true);
-    expect(utf8Decode.decode(files.get("README.txt")!)).toContain("https://github.com/catinrage/scrim/issues/new");
+    const readmeText = utf8Decode.decode(files.get("README.txt")!);
+    expect(readmeText).toContain("https://github.com/catinrage/scrim/issues/new?template=bug_report.yml");
+    expect(readmeText).toContain("version=0.4.0");
+    expect(readmeText).toContain("scrim-bug-report-20261208-123456.zip");
     expect(files.has("report.json")).toBe(true);
     expect(files.has("scrim.log")).toBe(true);
     expect(files.has(savedName!)).toBe(true);
@@ -393,6 +396,7 @@ describe("desktop bridge & Settings UI wiring", () => {
       desktop: true,
       still: true,
       close: () => {},
+      facts: () => ["NVIDIA GeForce RTX 3080", "Vulkan · 1920 × 1080"],
       exportBugReport: async () => {
         exported++;
         return { ok: true, path: "/home/user/.config/Scrim/bug-reports/scrim-bug-report-test.zip", filename: "scrim-bug-report-test.zip", bytes: 4200 };
@@ -413,7 +417,14 @@ describe("desktop bridge & Settings UI wiring", () => {
     expect(status?.classList.contains("is-alarm")).toBe(false);
     const link = d.document.querySelector<FakeElement>(".settings-action-link");
     expect(link?.hidden).toBe(false);
-    expect((link as unknown as { href?: string } | null)?.href).toBe("https://github.com/catinrage/scrim/issues/new");
+    const href = (link as unknown as { href?: string } | null)?.href ?? "";
+    const parsedUrl = new URL(href);
+    expect(`${parsedUrl.origin}${parsedUrl.pathname}`).toBe("https://github.com/catinrage/scrim/issues/new");
+    expect(parsedUrl.searchParams.get("template")).toBe("bug_report.yml");
+    expect(parsedUrl.searchParams.get("platform")).toContain("Desktop App");
+    expect(parsedUrl.searchParams.get("version")).toBeTruthy();
+    expect(parsedUrl.searchParams.get("attachments")).toContain("scrim-bug-report-test.zip");
+    expect(parsedUrl.searchParams.get("attachments")).toContain("NVIDIA GeForce RTX 3080");
     expect(link?.textContent).toContain("Open GitHub Issues");
     // Avoid unused import warning for fakeEvent if needed.
     expect(typeof fakeEvent).toBe("function");

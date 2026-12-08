@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1.2] - 2026-12-08
+
+### Fixed
+
+- Always query GitHub Releases live on fresh app boot (instead of serving a stale 12-hour cache across restarts), shortened in-session update-check caching to 15 minutes without caching transient HTTP failures, and added a manual **Settings › Game › Diagnostics › Check for updates** action.
+- Pointed the **Export bug report** link (and bundled `README.txt`) directly to the `bug_report.yml` GitHub Issue Form prefilled with platform, build version, GPU summary, and archive filename.
+
 ## [0.4.1.1] - 2026-12-08
 
 ### Changed
@@ -150,7 +157,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1.1...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1.2...HEAD
+[0.4.1.2]: https://github.com/catinrage/scrim/compare/v0.4.1.1...v0.4.1.2
 [0.4.1.1]: https://github.com/catinrage/scrim/compare/v0.4.1...v0.4.1.1
 [0.4.1]: https://github.com/catinrage/scrim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/catinrage/scrim/compare/v0.3.1...v0.4.0

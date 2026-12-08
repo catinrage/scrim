@@ -10,9 +10,9 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import { join } from "node:path";
 import type { BugReportClientContext, BugReportResult, IntegrityReport } from "../src/client/desktop-api";
 import {
-  BUG_REPORT_README,
   bugReportFilename,
   buildBugReportJson,
+  buildBugReportReadme,
   createStoreZip,
   LOG_TAIL_MAX_BYTES,
   prepareLogTail,
@@ -141,8 +141,16 @@ export function exportLocalBugReport(opts: BugReportCollectOptions): BugReportRe
       },
     });
 
+    const baseName = bugReportFilename(now);
     const reportBytes = utf8.encode(`${JSON.stringify(reportObj, null, 2)}\n`);
-    const readmeBytes = utf8.encode(BUG_REPORT_README);
+    const readmeBytes = utf8.encode(
+      buildBugReportReadme({
+        platform: process.platform,
+        version: opts.buildLabel || opts.version,
+        filename: baseName,
+        ...(opts.client.gpuFacts ? { gpuFacts: opts.client.gpuFacts } : {}),
+      }),
+    );
     const entries: ZipEntry[] = [
       { name: "README.txt", data: readmeBytes, mtime: now },
       { name: "report.json", data: reportBytes, mtime: now },
@@ -156,7 +164,6 @@ export function exportLocalBugReport(opts: BugReportCollectOptions): BugReportRe
     const outDir = join(opts.userDataDir, BUG_REPORTS_DIR);
     mkdirSync(outDir, { recursive: true });
 
-    const baseName = bugReportFilename(now);
     let filename = baseName;
     let outPath = join(outDir, filename);
     let written = false;
