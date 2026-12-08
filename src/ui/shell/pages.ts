@@ -9,6 +9,7 @@ import type { PreviewBus } from "../../audio/ui-bus";
 import type { SettingsHost } from "../../client/config/host";
 import type { WatchedTape } from "../../client/replay-driver";
 import type { ReplayStore } from "../../client/replays/store";
+import type { UpdateCheckDetail } from "../../client/update-check";
 import type { NavAction, NavDevice } from "../kit/nav";
 import type { UiSounds } from "../kit/sounds";
 import { ReplaysScreen } from "../replays/screen";
@@ -39,6 +40,8 @@ export interface ShellPagesOptions {
   preview(bus: PreviewBus): void;
   /** Watch a tape in the place of the menu (the session's). False: not now. */
   watch(tape: WatchedTape): boolean;
+  /** Manual live update check triggered from Settings › Game › Check for updates. */
+  checkForUpdates?(): Promise<UpdateCheckDetail>;
 }
 
 export class ShellPages {
@@ -120,6 +123,7 @@ export class ShellPages {
       preview: (bus) => o.preview(bus),
       facts: videoFacts,
       ...(exportReport ? { exportBugReport: exportReport } : {}),
+      ...(o.checkForUpdates ? { checkForUpdates: o.checkForUpdates } : {}),
     });
   }
 

@@ -31,6 +31,8 @@ export interface PageEnv {
   readonly desktop: boolean;
   /** Desktop bridge supports exporting a local zero-telemetry bug report zip. */
   readonly bugReport?: boolean;
+  /** Settings page offers a manual "Check for updates" button (Main Menu Settings). */
+  readonly checkUpdates?: boolean;
 }
 
 /** The rows of `tab`: its settings (the desktop app's own only there), any local desktop actions, then its reset. */
@@ -38,6 +40,15 @@ export function rowsOf(tab: PageTab, env: PageEnv): SettingsRow[] {
   const rows: SettingsRow[] = settingsOf(tab)
     .filter((d) => env.desktop || d.desktop !== true)
     .map((def) => ({ kind: def.type === "key" ? "keys" : def.type === "text" ? "text" : def.type === "binds" ? "binds" : "field", def }));
+  if (tab === "game" && env.checkUpdates === true) {
+    rows.push({
+      kind: "action",
+      id: "check-updates",
+      group: "Diagnostics",
+      label: "Check for updates",
+      help: "Check GitHub Releases right now for a newer version of Scrim.",
+    });
+  }
   if (tab === "game" && env.bugReport === true) {
     rows.push({
       kind: "action",

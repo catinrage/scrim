@@ -419,4 +419,41 @@ describe("desktop bridge & Settings UI wiring", () => {
     expect(typeof fakeEvent).toBe("function");
     screen.dispose();
   });
+
+  test("Settings Game tab Check for updates row queries live and displays status + release link", async () => {
+    const d = (dom = installFakeDom());
+    const host = new SettingsHost(new SettingsStore(null), { input: { setBindings: () => {} }, root: d.document.documentElement as never });
+    let checks = 0;
+    const screen = new SettingsScreen(d.document.body as unknown as HTMLElement, {
+      profile: host,
+      sounds: new UiSounds(() => null),
+      back: "Main",
+      mark: "§ 06",
+      desktop: true,
+      still: true,
+      close: () => {},
+      checkForUpdates: async () => {
+        checks++;
+        return {
+          status: "available",
+          notice: { version: "0.4.1.2", url: "https://github.com/catinrage/scrim/releases/tag/v0.4.1.2" },
+        };
+      },
+    });
+    screen.show();
+    screen.go("game");
+
+    const btn = d.document.querySelector<FakeElement>('[data-action="check-updates"]');
+    expect(btn).not.toBeNull();
+    btn!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(checks).toBe(1);
+    const status = d.document.querySelector<FakeElement>(".settings-action-status");
+    expect(status?.textContent).toBe("v0.4.1.2 available — update from the Main Menu footer");
+    const link = d.document.querySelector<FakeElement>(".settings-action-link");
+    expect(link?.hidden).toBe(false);
+    expect((link as unknown as { href?: string } | null)?.href).toBe("https://github.com/catinrage/scrim/releases/tag/v0.4.1.2");
+    screen.dispose();
+  });
 });

@@ -13,6 +13,7 @@
  * Built when first asked for, and it ends with whoever made it (`dispose`).
  */
 import type { BugReportResult } from "../../client/desktop-api";
+import type { UpdateCheckDetail } from "../../client/update-check";
 import type { PreviewBus } from "../../audio/ui-bus";
 import { SETTING_TABS, type SettingDef, type SettingValue } from "../../client/config";
 import type { SettingsHost } from "../../client/config/host";
@@ -43,6 +44,8 @@ export interface SettingsScreenOptions {
   facts?(): readonly string[];
   /** Local zero-telemetry bug-report export (present only inside desktop builds whose bridge exposes it). */
   exportBugReport?(): Promise<BugReportResult>;
+  /** Manual live update check against GitHub Releases (bypassing the 15-minute cache). */
+  checkForUpdates?(): Promise<UpdateCheckDetail>;
 }
 
 export class SettingsScreen {
@@ -58,13 +61,14 @@ export class SettingsScreen {
   /** An action is being carried out: what the host says meanwhile is printed once, at its end. */
   private applying = false;
   private exportingReport = false;
+  private checkingUpdates = false;
   private disposed = false;
 
   constructor(
     parent: HTMLElement,
     private readonly o: SettingsScreenOptions,
   ) {
-    const env = { desktop: o.desktop, bugReport: typeof o.exportBugReport === "function" };
+    const env = { desktop: o.desktop, bugReport: typeof o.exportBugReport === "function", checkUpdates: typeof o.checkForUpdates === "function" };
     this.data = {
       tabs: SETTING_TABS,
       rows: (tab) => {
@@ -217,6 +221,7 @@ export class SettingsScreen {
         return;
       case "action":
         if (effect.id === "export-bug-report") void this.runBugReportExport();
+        else if (effect.id === "check-updates") void this.runUpdateCheck();
         return;
       case "close":
         o.close();
@@ -244,6 +249,32 @@ export class SettingsScreen {
       if (!this.disposed) this.view.setActionStatus("export-bug-report", err instanceof Error ? err.message : "Export failed.", true);
     } finally {
       this.exportingReport = false;
+    }
+  }
+
+  private async runUpdateCheck(): Promise<void> {
+    if (this.checkingUpdates || this.disposed || !this.o.checkForUpdates) return;
+    this.checkingUpdates = true;
+    this.view.setActionStatus("check-updates", "Checking GitHub Releases…", false);
+    try {
+      const res = await this.o.checkForUpdates();
+      if (this.disposed) return;
+      if (res.status === "available") {
+        this.view.setActionStatus(
+          "check-updates",
+          `v${res.notice.version} available — update from the Main Menu footer`,
+          false,
+          { label: "Release notes ↗", href: res.notice.url },
+        );
+      } else if (res.status === "up-to-date") {
+        this.view.setActionStatus("check-updates", `Up to date (v${res.current})`, false);
+      } else {
+        this.view.setActionStatus("check-updates", res.message, true);
+      }
+    } catch (err) {
+      if (!this.disposed) this.view.setActionStatus("check-updates", err instanceof Error ? err.message : "Update check failed.", true);
+    } finally {
+      this.checkingUpdates = false;
     }
   }
 

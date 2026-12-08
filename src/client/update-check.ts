@@ -16,7 +16,7 @@ import { browserStorage, type SettingStorage } from "./config/store";
 export const UPDATE_RELEASE_URL = "https://api.github.com/repos/catinrage/scrim/releases/latest";
 export const UPDATE_RELEASES_PAGE = "https://github.com/catinrage/scrim/releases/latest";
 export const UPDATE_CACHE_KEY = "scrim:update-check:v1";
-export const UPDATE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+export const UPDATE_CACHE_TTL_MS = 15 * 60 * 1000;
 export const UPDATE_TIMEOUT_MS = 4000;
 
 export interface Semver {
@@ -209,34 +209,48 @@ export interface UpdateCheckOptions {
   readonly ttlMs?: number;
   /** Override fetch timeout (ms, default 4 s). */
   readonly timeoutMs?: number;
+  /** Override cache read so a manual "Check for updates" always queries GitHub live. */
+  readonly bypassCache?: boolean;
   /** Override fetch implementation (tests). */
   readonly fetchFn?: typeof fetch;
   /** Override API endpoint URL (tests). */
   readonly endpoint?: string;
 }
 
+export type UpdateCheckDetail =
+  | { readonly status: "available"; readonly notice: UpdateNotice }
+  | { readonly status: "up-to-date"; readonly current: string }
+  | { readonly status: "error"; readonly message: string };
+
 /**
- * Check for a newer Scrim release on GitHub Releases (cached for 12 hours).
- * Returns an `UpdateNotice` only when a newer stable semver version exists; otherwise null.
+ * Check GitHub Releases for a newer Scrim version with a detailed result for manual checks
+ * (Settings › Game › Check for updates). Uses the 15-minute cache unless `bypassCache` is true.
  */
-export async function checkForUpdate(options: UpdateCheckOptions = {}): Promise<UpdateNotice | null> {
-  if (!options.force && !shouldCheckForUpdates({ still: options.still })) return null;
+export async function checkForUpdateDetailed(options: UpdateCheckOptions = {}): Promise<UpdateCheckDetail> {
   const current = options.currentVersion ?? APP_VERSION;
+  if (!options.force && !shouldCheckForUpdates({ still: options.still })) {
+    return { status: "up-to-date", current };
+  }
   const now = options.now ?? (() => Date.now());
   const ttlMs = options.ttlMs ?? UPDATE_CACHE_TTL_MS;
   const timeoutMs = options.timeoutMs ?? UPDATE_TIMEOUT_MS;
   const storage = options.storage !== undefined ? options.storage : browserStorage();
 
-  const cached = readCache(storage);
-  if (cached !== null) {
-    const age = now() - cached.checkedAt;
-    if (age >= 0 && age < ttlMs) {
-      return cached.latest && isNewerVersion(cached.latest.version, current) ? cached.latest : null;
+  if (!options.bypassCache) {
+    const cached = readCache(storage);
+    if (cached !== null) {
+      const age = now() - cached.checkedAt;
+      if (age >= 0 && age < ttlMs) {
+        if (cached.latest && isNewerVersion(cached.latest.version, current)) {
+          return { status: "available", notice: cached.latest };
+        }
+        return { status: "up-to-date", current };
+      }
     }
   }
 
   const fetchImpl = options.fetchFn ?? (typeof fetch === "function" ? fetch : null);
-  if (!fetchImpl) return null;
+  if (!fetchImpl) return { status: "error", message: "Network fetch unavailable." };
 
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -246,17 +260,24 @@ export async function checkForUpdate(options: UpdateCheckOptions = {}): Promise<
       headers: { accept: "application/vnd.github+json" },
       ...(controller ? { signal: controller.signal } : {}),
     });
-    if (!res.ok) {
-      writeCache(storage, { checkedAt: now(), latest: null });
-      return null;
-    }
+    if (!res.ok) return { status: "error", message: `GitHub Releases returned HTTP ${res.status}.` };
     const payload = (await res.json()) as unknown;
     const latest = parseReleasePayload(payload);
     writeCache(storage, { checkedAt: now(), latest });
-    return latest && isNewerVersion(latest.version, current) ? latest : null;
+    if (latest && isNewerVersion(latest.version, current)) return { status: "available", notice: latest };
+    return { status: "up-to-date", current };
   } catch {
-    return null;
+    return { status: "error", message: "Could not reach GitHub Releases." };
   } finally {
     if (timer !== null) clearTimeout(timer);
   }
+}
+
+/**
+ * Check for a newer Scrim release on GitHub Releases (cached for 15 minutes).
+ * Returns an `UpdateNotice` only when a newer stable version exists; otherwise null.
+ */
+export async function checkForUpdate(options: UpdateCheckOptions = {}): Promise<UpdateNotice | null> {
+  const detail = await checkForUpdateDetailed(options);
+  return detail.status === "available" ? detail.notice : null;
 }

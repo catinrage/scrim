@@ -40,7 +40,7 @@ import type { AddonMeta } from "../../client/addon-meta";
 import type { DesktopUpdateState, LanBridge, LanServerInfo, UpdaterBridge } from "../../client/desktop-api";
 import { desktopBridge, desktopUpdater } from "../../client/desktop-bridge";
 import { setDesktopIntegrityClaim } from "../../client/join/join";
-import { checkForUpdate, type UpdateNotice } from "../../client/update-check";
+import { checkForUpdate, checkForUpdateDetailed, type UpdateCheckDetail, type UpdateNotice } from "../../client/update-check";
 import type { HourClock } from "../../client/backdrop/clock";
 import { BackdropDirector } from "../../client/backdrop/director";
 import { registerDebug } from "../../client/debug-ext";
@@ -279,6 +279,7 @@ export class Shell implements MenuHandle {
         this.opts.play(replayOptions(tape.replay, tape.marks));
         return true;
       },
+      ...(opts.still ? {} : { checkForUpdates: () => this.manualCheckUpdates() }),
     });
     // (While the settings page waits for a key to bind, the keys are its alone; while the session's join screen is up —
     // a server is being asked, or would not have it — they are that screen's; and what is typed on a line is the line's.)
@@ -650,6 +651,15 @@ export class Shell implements MenuHandle {
     this.reloadAddons();
     const bundle = addonPackageBundle(res.id);
     this.opts.openEditor?.(bundle?.customMap ? { pkgName: res.id, map: bundle.customMap } : { pkgName: res.id, mapId: baseMap });
+  }
+
+  private async manualCheckUpdates(): Promise<UpdateCheckDetail> {
+    const detail = await checkForUpdateDetailed({ force: true, bypassCache: true });
+    if (!this.disposed && detail.status === "available") {
+      this.updateNotice = detail.notice;
+      this.syncUpdateBadge();
+    }
+    return detail;
   }
 
   private syncUpdateBadge(): void {

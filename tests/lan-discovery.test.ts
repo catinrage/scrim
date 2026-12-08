@@ -18,6 +18,7 @@ import { canDiscoverLan, lanDiscovery } from "../src/client/desktop-bridge";
 import type { SettingStorage } from "../src/client/config/store";
 import {
   checkForUpdate,
+  checkForUpdateDetailed,
   compareSemver,
   isNewerVersion,
   parseReleasePayload,
@@ -406,7 +407,23 @@ describe("non-intrusive update check (src/client/update-check.ts)", () => {
     expect(third).toEqual({ version: "0.4.2", url: "https://github.com/catinrage/scrim/releases/tag/v0.4.2" });
     expect(calls).toBe(2);
 
-    // Network failure degrades silently to null.
+    // Bypass cache forces an immediate live fetch even within TTL.
+    tag = "v0.4.2.1";
+    const forced = await checkForUpdateDetailed({
+      force: true,
+      bypassCache: true,
+      currentVersion: "0.4.2.0",
+      storage,
+      now: () => clock,
+      fetchFn: fakeFetch,
+    });
+    expect(forced).toEqual({
+      status: "available",
+      notice: { version: "0.4.2.1", url: "https://github.com/catinrage/scrim/releases/tag/v0.4.2.1" },
+    });
+    expect(calls).toBe(3);
+
+    // Network failure degrades silently to null without poisoning the cache.
     clock += UPDATE_CACHE_TTL_MS + 1;
     const failed = await checkForUpdate({
       force: true,
