@@ -242,6 +242,8 @@ describe("exportLocalBugReport end-to-end", () => {
     expect(zipBytes.length).toBe(res.bytes);
 
     const files = parseStoreZip(zipBytes);
+    expect(files.has("README.txt")).toBe(true);
+    expect(utf8Decode.decode(files.get("README.txt")!)).toContain("https://github.com/catinrage/scrim/issues/new");
     expect(files.has("report.json")).toBe(true);
     expect(files.has("scrim.log")).toBe(true);
     expect(files.has(savedName!)).toBe(true);
@@ -307,7 +309,7 @@ describe("exportLocalBugReport end-to-end", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const files = parseStoreZip(new Uint8Array(readFileSync(res.path)));
-    expect([...files.keys()]).toEqual(["report.json", "scrim.log"]);
+    expect([...files.keys()]).toEqual(["README.txt", "report.json", "scrim.log"]);
     const report = JSON.parse(utf8Decode.decode(files.get("report.json")!)) as { attachments: { replayIncluded: string | null; replaySkippedReason?: string } };
     expect(report.attachments.replayIncluded).toBeNull();
     expect(report.attachments.replaySkippedReason).toContain("exceeds 2 MB cap");
@@ -406,8 +408,13 @@ describe("desktop bridge & Settings UI wiring", () => {
     await Promise.resolve();
     expect(exported).toBe(1);
     const status = d.document.querySelector<FakeElement>(".settings-action-status");
-    expect(status?.textContent).toBe("Saved to /home/user/.config/Scrim/bug-reports/scrim-bug-report-test.zip");
+    expect(status?.textContent).toBe("Saved scrim-bug-report-test.zip — create a GitHub issue & attach it:");
+    expect(status?.title).toBe("Saved to /home/user/.config/Scrim/bug-reports/scrim-bug-report-test.zip");
     expect(status?.classList.contains("is-alarm")).toBe(false);
+    const link = d.document.querySelector<FakeElement>(".settings-action-link");
+    expect(link?.hidden).toBe(false);
+    expect((link as unknown as { href?: string } | null)?.href).toBe("https://github.com/catinrage/scrim/issues/new");
+    expect(link?.textContent).toContain("Open GitHub Issues");
     // Avoid unused import warning for fakeEvent if needed.
     expect(typeof fakeEvent).toBe("function");
     screen.dispose();

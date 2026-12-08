@@ -44,7 +44,7 @@ export function rowsOf(tab: PageTab, env: PageEnv): SettingsRow[] {
       id: "export-bug-report",
       group: "Diagnostics",
       label: "Export bug report",
-      help: "Save a local zip with diagnostics, sanitized log, and latest replay (zero telemetry).",
+      help: "Save a local diagnostic zip (zero telemetry), then create a GitHub issue at github.com/catinrage/scrim/issues and attach the file.",
     });
   }
   const title = SETTING_TABS.find((t) => t.id === tab)?.title ?? tab;

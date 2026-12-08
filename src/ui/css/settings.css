@@ -299,6 +299,23 @@
   color: var(--k-alarm);
 }
 
+.settings-action-link {
+  flex: 0 0 auto;
+  color: var(--k-gold);
+  text-decoration: none;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.settings-action-link:hover,
+.settings-action-link:focus-visible {
+  text-decoration: underline;
+}
+
+.settings-action-link[hidden] {
+  display: none;
+}
+
 /* The tab's reset: a line of print under the rows (the kit's text button, its chevron pointing on). */
 .settings-reset {
   margin: 0.9em 0 0.2em;

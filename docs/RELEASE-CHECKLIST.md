@@ -18,7 +18,11 @@ Actionable checklist for cutting, verifying, and shipping a Scrim release (`vX.Y
   bun tools/release.ts bump <patch|minor|major|pre|X.Y.Z>
   bun tools/release.ts notes <X.Y.Z>    # Verify extracted release notes are non-empty and clean
   ```
-- [ ] Confirm `package.json` `"version"` matches the intended tag (`v<version>`) and `git diff` touches only `package.json` and `CHANGELOG.md`.
+- [ ] Refresh the README Main Menu hero screenshot for the new version and visually inspect it:
+  ```bash
+  bun run media:menu
+  ```
+- [ ] Confirm `package.json` `"version"` matches the intended tag (`v<version>`) and `git diff` touches only `package.json`, `CHANGELOG.md`, and `docs/media/main-menu.png`.
 
 ---
 
@@ -97,9 +101,9 @@ Run at least one live two-machine session (LAN + internet/UPnP when available):
 
 ## 6. Tagging, GitHub Release & itch.io Publishing
 
-- [ ] Commit the version bump, create an annotated tag on the verified commit, and push:
+- [ ] Commit the version bump and refreshed Main Menu screenshot, create an annotated tag on the verified commit, and push:
   ```bash
-  git add package.json CHANGELOG.md
+  git add package.json CHANGELOG.md docs/media/main-menu.png
   git commit -m "chore(release): v<X.Y.Z>"
   git tag -a v<X.Y.Z> -m "Scrim v<X.Y.Z>"
   git push origin main --follow-tags

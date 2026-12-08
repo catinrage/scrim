@@ -231,8 +231,15 @@ export class SettingsScreen {
     try {
       const res = await this.o.exportBugReport();
       if (this.disposed) return;
-      if (res.ok) this.view.setActionStatus("export-bug-report", `Saved to ${res.path}`, false);
-      else this.view.setActionStatus("export-bug-report", res.error, true);
+      if (res.ok) {
+        this.view.setActionStatus(
+          "export-bug-report",
+          `Saved ${res.filename} — create a GitHub issue & attach it:`,
+          false,
+          { label: "Open GitHub Issues ↗", href: "https://github.com/catinrage/scrim/issues/new" },
+          `Saved to ${res.path}`,
+        );
+      } else this.view.setActionStatus("export-bug-report", res.error, true);
     } catch (err) {
       if (!this.disposed) this.view.setActionStatus("export-bug-report", err instanceof Error ? err.message : "Export failed.", true);
     } finally {

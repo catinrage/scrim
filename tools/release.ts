@@ -218,7 +218,8 @@ async function main(argv: readonly string[]): Promise<void> {
     const tag = `v${next}`;
     console.log(`${dryRun ? "[dry-run] " : ""}Release ${current} -> ${next} (${isPrerelease(next) ? "pre-release" : "stable"}, ${date})`);
     console.log("\nNext steps:");
-    console.log("  git add package.json CHANGELOG.md");
+    console.log("  bun run media:menu   # refresh docs/media/main-menu.png for the new version");
+    console.log("  git add package.json CHANGELOG.md docs/media/main-menu.png");
     console.log(`  git commit -m "chore(release): ${tag}"`);
     console.log(`  git tag -a ${tag} -m "Scrim ${tag}"`);
     console.log("  git push origin main --follow-tags");

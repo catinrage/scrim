@@ -10,6 +10,22 @@ import type { GpuFallback, GpuFeatures, GpuPlan } from "./gpu-config";
 export const LOG_TAIL_MAX_BYTES = 128 * 1024;
 /** Maximum size of the latest `.scrim-replay` file attached automatically (2 MB). */
 export const REPLAY_ATTACH_MAX_BYTES = 2 * 1024 * 1024;
+/** GitHub URL where players create bug reports and attach this diagnostic archive. */
+export const BUG_REPORT_ISSUES_URL = "https://github.com/catinrage/scrim/issues/new";
+/** Plain-text instructions bundled as `README.txt` inside every exported bug-report zip. */
+export const BUG_REPORT_README = [
+  "Scrim Diagnostic Bug Report",
+  "===========================",
+  "",
+  "To report a bug, please open a GitHub issue and attach this .zip file:",
+  `  ${BUG_REPORT_ISSUES_URL}`,
+  "",
+  "Please include:",
+  "  1. What happened and what you expected to happen",
+  "  2. Steps to reproduce (mode, map, solo or multiplayer)",
+  "  3. This .zip archive (contains report.json, sanitized scrim.log, and latest replay if <= 2 MB)",
+  "",
+].join("\n");
 /** Maximum total entries allowed in one archive. */
 const MAX_ZIP_ENTRIES = 16;
 

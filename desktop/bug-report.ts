@@ -10,6 +10,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import { join } from "node:path";
 import type { BugReportClientContext, BugReportResult, IntegrityReport } from "../src/client/desktop-api";
 import {
+  BUG_REPORT_README,
   bugReportFilename,
   buildBugReportJson,
   createStoreZip,
@@ -141,7 +142,9 @@ export function exportLocalBugReport(opts: BugReportCollectOptions): BugReportRe
     });
 
     const reportBytes = utf8.encode(`${JSON.stringify(reportObj, null, 2)}\n`);
+    const readmeBytes = utf8.encode(BUG_REPORT_README);
     const entries: ZipEntry[] = [
+      { name: "README.txt", data: readmeBytes, mtime: now },
       { name: "report.json", data: reportBytes, mtime: now },
       { name: "scrim.log", data: logBytes, mtime: now },
     ];

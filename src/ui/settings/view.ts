@@ -54,6 +54,7 @@ interface Built {
   readonly label?: HTMLElement;
   readonly actionButton?: HTMLButtonElement;
   readonly actionStatus?: HTMLElement;
+  readonly actionLink?: HTMLAnchorElement;
 }
 
 /** The row in focus is kept this far (px share of a row) clear of the viewport's edges. */
@@ -181,14 +182,24 @@ export class SettingsView {
     this.hinted = "";
   }
 
-  /** Set inline feedback text beside a one-shot action row (e.g. "Saved to ..."). */
-  setActionStatus(id: string, text: string, alarm = false): void {
+  /** Set inline feedback text (and optional external follow-up link) beside a one-shot action row. */
+  setActionStatus(id: string, text: string, alarm = false, link?: { readonly label: string; readonly href: string }, tooltip?: string): void {
     for (const rows of this.built.values()) {
       for (const b of rows) {
         if (b.row.kind === "action" && b.row.id === id && b.actionStatus) {
           b.actionStatus.textContent = text;
-          b.actionStatus.title = text;
+          b.actionStatus.title = tooltip ?? text;
           b.actionStatus.classList.toggle("is-alarm", alarm);
+          if (b.actionLink) {
+            if (link) {
+              b.actionLink.textContent = link.label;
+              b.actionLink.href = link.href;
+              b.actionLink.hidden = false;
+            } else {
+              b.actionLink.textContent = "";
+              b.actionLink.hidden = true;
+            }
+          }
         }
       }
     }
@@ -306,8 +317,12 @@ export class SettingsView {
       btn.addEventListener("pointermove", () => act({ type: "point", row: i }));
       btn.addEventListener("click", () => act({ type: "press", row: i }));
       const status = el("span", "settings-action-status k-label");
-      node.append(btn, status);
-      return { row, node, heading, actionButton: btn as HTMLButtonElement, actionStatus: status };
+      const link = el("a", "settings-action-link k-label") as HTMLAnchorElement;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.hidden = true;
+      node.append(btn, status, link);
+      return { row, node, heading, actionButton: btn as HTMLButtonElement, actionStatus: status, actionLink: link };
     }
     const node = el("button", "k-text settings-reset", row.label);
     (node as HTMLButtonElement).type = "button";
