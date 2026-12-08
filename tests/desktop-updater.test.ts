@@ -395,7 +395,8 @@ describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
     expect(await updater.install()).toBe(true);
     expect(quits).toBe(1);
     expect(spawned).toHaveLength(1);
-    expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "powershell.exe" : "/bin/sh");
+    expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "cmd.exe" : "/bin/sh");
+    if (hostPlatform === "win32") expect(spawned[0]!.args.slice(0, 3)).toEqual(["/d", "/c", "powershell.exe"]);
     expect(spawned[0]!.cwd).toBe(root);
     const scriptContent = readFileSync(spawned[0]!.scriptPath, "utf8");
     expect(scriptContent).toContain(hostPlatform === "win32" ? "$targetPid = 7777" : "TARGET_PID=7777");

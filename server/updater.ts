@@ -492,11 +492,11 @@ export async function runServerUpdate(opts: ServerUpdaterOptions = {}): Promise<
     const scriptPath = join(tmpdir(), `scrim-server-swap-${pid}-${Date.now()}.ps1`);
     const scriptText = buildWinServerSwapScript({ targetExe: execPath, stagedExe: stagedBin, stagingDir, pid });
     writeFileSync(scriptPath, scriptText, "utf8");
-    const spawnArgs = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath];
+    const spawnArgs = ["/d", "/c", "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath];
     if (opts.spawnDetached) {
-      opts.spawnDetached("powershell.exe", spawnArgs, scriptPath);
+      opts.spawnDetached("cmd.exe", spawnArgs, scriptPath);
     } else {
-      const child = spawn("powershell.exe", spawnArgs, { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true });
+      const child = spawn("cmd.exe", spawnArgs, { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true });
       child.unref();
     }
     keepStaging = true;
