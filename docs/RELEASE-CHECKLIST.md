@@ -1,6 +1,6 @@
 # Scrim Release Checklist & Smoke Protocol
 
-Actionable checklist for cutting, verifying, and shipping a Scrim release (`vX.Y.Z` or pre-release `vX.Y.Z-rc.N`). Every release is built from a clean tagged commit via [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+Actionable checklist for cutting, verifying, and shipping a Scrim release (`vA.B.C.D` or pre-release `vA.B.C.D-rc.N`, per [`docs/VERSIONING.md`](VERSIONING.md)). Every release is built from a clean tagged commit via [`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 ---
 
@@ -9,14 +9,14 @@ Actionable checklist for cutting, verifying, and shipping a Scrim release (`vX.Y
 - [ ] Confirm `main` is clean, up to date, and **CI** (`.github/workflows/ci.yml`) is green on both **Linux** and **Windows** for the target commit.
 - [ ] Review `CHANGELOG.md` under `## [Unreleased]`: ensure all user-facing additions, changes, fixes, protocol bumps, and breaking changes are documented accurately.
 - [ ] Sync user-facing docs (`README.md`, `docs/plan/README.md`, `server/README.md`) if modes, maps, flags, or SDK versions changed.
-- [ ] Dry-run the version bump and inspect output:
+- [ ] Choose the bump level strictly following [`docs/VERSIONING.md`](VERSIONING.md) (`hotfix`, `patch`, `minor`, `major`, or `pre`) and dry-run it:
   ```bash
-  bun tools/release.ts bump <patch|minor|major|pre|X.Y.Z> --dry-run
+  bun tools/release.ts bump <hotfix|patch|minor|major|pre|A.B.C.D> --dry-run
   ```
-- [ ] Run the real bump, which updates `package.json` and promotes `## [Unreleased]` in `CHANGELOG.md`:
+- [ ] Run the real bump, which enforces monotonic +1 rules, updates `package.json`, and promotes `## [Unreleased]` in `CHANGELOG.md`:
   ```bash
-  bun tools/release.ts bump <patch|minor|major|pre|X.Y.Z>
-  bun tools/release.ts notes <X.Y.Z>    # Verify extracted release notes are non-empty and clean
+  bun tools/release.ts bump <hotfix|patch|minor|major|pre|A.B.C.D>
+  bun tools/release.ts notes <A.B.C.D>    # Verify extracted release notes are non-empty and clean
   ```
 - [ ] Refresh the README Main Menu hero screenshot for the new version and visually inspect it:
   ```bash

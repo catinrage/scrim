@@ -37,7 +37,7 @@ export interface UpdaterBridge {
   onState(listener: (state: DesktopUpdateState) => void): () => void;
 }
 
-const UPDATE_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const UPDATE_VERSION_RE = /^\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?$/;
 
 function cleanUpdateUrl(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > 512) return undefined;

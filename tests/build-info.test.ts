@@ -48,7 +48,7 @@ describe("the number of a build made now (tools/build-info.ts)", () => {
   test("package.json's version, the tree's commit, the time to the minute in UTC", async () => {
     const info = await readBuildInfo(undefined, new Date(Date.UTC(2026, 9, 2, 11, 8, 59)));
     const pkg = await readPackage();
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(info.version).toBe(pkg.version!);
     expect(info.commit).toMatch(/^([0-9a-f]{7,40}\+?|unknown)$/);
     expect(info.commit).toBe(await treeCommit());

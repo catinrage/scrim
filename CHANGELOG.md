@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1.1] - 2026-12-08
+
+### Changed
+
+- Adopted the machine-enforced 4-segment versioning rulebook (`MAJOR.MINOR.PATCH.HOTFIX`, documented in [docs/VERSIONING.md](docs/VERSIONING.md)) across `tools/release.ts`, `.github/workflows/release.yml`, the desktop auto-updater, and version checks (with full backward comparison compatibility for legacy `0.1.0`–`0.4.1` releases).
+
 ## [0.4.1] - 2026-12-08
 
 ### Added
@@ -144,7 +150,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1.1...HEAD
+[0.4.1.1]: https://github.com/catinrage/scrim/compare/v0.4.1...v0.4.1.1
 [0.4.1]: https://github.com/catinrage/scrim/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/catinrage/scrim/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/catinrage/scrim/compare/v0.3.0...v0.3.1

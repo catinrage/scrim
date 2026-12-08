@@ -23,20 +23,22 @@ export interface Semver {
   readonly major: number;
   readonly minor: number;
   readonly patch: number;
+  readonly hotfix: number;
+  readonly parts: 3 | 4;
   readonly pre: string | null;
 }
 
 export interface UpdateNotice {
-  /** Normalized semver string without leading `"v"`, e.g. `"0.4.0"`. */
+  /** Normalized version string without leading `"v"`, e.g. `"0.4.1.1"` (or legacy `"0.4.0"`). */
   readonly version: string;
   /** Safe HTTPS URL for the release page. */
   readonly url: string;
 }
 
-const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i;
+const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i;
 const MAX_PART = 999_999;
 
-/** Parse a semver tag (`"v0.4.0"`, `"0.4.0"`, `"1.2.3-rc.1"`). Returns null for invalid strings. */
+/** Parse a 4-segment `A.B.C.D[-pre]` or legacy 3-segment `A.B.C[-pre]` tag. Returns null for invalid strings. */
 export function parseSemver(raw: string): Semver | null {
   const trimmed = raw.trim();
   if (trimmed === "" || trimmed.length > 64) return null;
@@ -45,16 +47,20 @@ export function parseSemver(raw: string): Semver | null {
   const major = Number(m[1]);
   const minor = Number(m[2]);
   const patch = Number(m[3]);
-  if (!Number.isInteger(major) || !Number.isInteger(minor) || !Number.isInteger(patch)) return null;
-  if (major > MAX_PART || minor > MAX_PART || patch > MAX_PART) return null;
-  const pre = m[4] ? m[4].trim() : null;
+  const hasHotfix = m[4] !== undefined;
+  const hotfix = hasHotfix ? Number(m[4]) : 0;
+  if (!Number.isInteger(major) || !Number.isInteger(minor) || !Number.isInteger(patch) || !Number.isInteger(hotfix)) return null;
+  if (major > MAX_PART || minor > MAX_PART || patch > MAX_PART || hotfix > MAX_PART) return null;
+  const pre = m[5] ? m[5].trim() : null;
   if (pre !== null && (pre === "" || pre.startsWith(".") || pre.endsWith(".") || pre.includes(".."))) return null;
-  return { major, minor, patch, pre };
+  return { major, minor, patch, hotfix, parts: hasHotfix ? 4 : 3, pre };
 }
 
-/** Format a parsed `Semver` cleanly without leading `"v"`. */
-export const formatSemver = (v: Semver): string =>
-  `${v.major}.${v.minor}.${v.patch}${v.pre ? `-${v.pre}` : ""}`;
+/** Format a parsed version cleanly without leading `"v"` (preserving 4-segment `A.B.C.D` vs legacy 3-segment `A.B.C` so GitHub asset names match exactly). */
+export const formatSemver = (v: Semver): string => {
+  const core = v.parts === 4 || v.hotfix > 0 ? `${v.major}.${v.minor}.${v.patch}.${v.hotfix}` : `${v.major}.${v.minor}.${v.patch}`;
+  return `${core}${v.pre ? `-${v.pre}` : ""}`;
+};
 
 function comparePrerelease(a: string, b: string): -1 | 0 | 1 {
   const ap = a.split(".");
@@ -79,11 +85,12 @@ function comparePrerelease(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
-/** Compare two parsed `Semver` values per SemVer 2.0.0 (`-1`: a < b, `0`: equal, `1`: a > b). */
+/** Compare two parsed versions (`-1`: a < b, `0`: equal, `1`: a > b). Legacy 3-segment `A.B.C` equals `A.B.C.0`. */
 export function compareSemver(a: Semver, b: Semver): -1 | 0 | 1 {
   if (a.major !== b.major) return a.major < b.major ? -1 : 1;
   if (a.minor !== b.minor) return a.minor < b.minor ? -1 : 1;
   if (a.patch !== b.patch) return a.patch < b.patch ? -1 : 1;
+  if (a.hotfix !== b.hotfix) return a.hotfix < b.hotfix ? -1 : 1;
   if (a.pre === b.pre) return 0;
   if (a.pre === null) return 1;
   if (b.pre === null) return -1;

@@ -63,6 +63,8 @@ describe("updater core: assets, release parsing, HTTPS allowlist, and SHA256SUMS
   test("resolves supported platform assets and rejects unsupported targets/prereleases", () => {
     expect(platformAssetName("0.5.0", "win32", "x64")).toBe("Scrim-0.5.0-win32-x64.zip");
     expect(platformAssetName("v0.5.0", "linux", "x64")).toBe("Scrim-0.5.0-linux-x64.tar.gz");
+    expect(platformAssetName("v0.4.1.1", "win32", "x64")).toBe("Scrim-0.4.1.1-win32-x64.zip");
+    expect(platformAssetName("v0.4.1.1", "linux", "x64")).toBe("Scrim-0.4.1.1-linux-x64.tar.gz");
     for (const [ver, os, arch] of [["0.5.0", "darwin", "x64"], ["0.5.0", "linux", "arm64"], ["0.5.0-rc.1", "win32", "x64"], ["bad", "linux", "x64"]] as const) {
       expect(platformAssetName(ver, os, arch)).toBeNull();
     }

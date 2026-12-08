@@ -289,20 +289,28 @@ describe("desktop LAN server tracker and TTL expiry (desktop/lan-discover.ts)", 
 });
 
 describe("non-intrusive update check (src/client/update-check.ts)", () => {
-  test("parses and compares semver versions accurately", () => {
-    expect(parseSemver("v0.4.0")).toEqual({ major: 0, minor: 4, patch: 0, pre: null });
-    expect(parseSemver("1.2.3-beta.2+meta")).toEqual({ major: 1, minor: 2, patch: 3, pre: "beta.2" });
-    for (const bad of ["", "dev", "0.3", "v1.2.3.4", "1.-2.3", "v0.3.0-"]) expect(parseSemver(bad)).toBeNull();
+  test("parses and compares 4-segment and legacy 3-segment versions accurately", () => {
+    expect(parseSemver("v0.4.0")).toEqual({ major: 0, minor: 4, patch: 0, hotfix: 0, parts: 3, pre: null });
+    expect(parseSemver("v0.4.1.1")).toEqual({ major: 0, minor: 4, patch: 1, hotfix: 1, parts: 4, pre: null });
+    expect(parseSemver("1.2.3-beta.2+meta")).toEqual({ major: 1, minor: 2, patch: 3, hotfix: 0, parts: 3, pre: "beta.2" });
+    expect(parseSemver("1.2.3.4-rc.1")).toEqual({ major: 1, minor: 2, patch: 3, hotfix: 4, parts: 4, pre: "rc.1" });
+    for (const bad of ["", "dev", "0.3", "v1.2.3.4.5", "1.-2.3", "v0.3.0-"]) expect(parseSemver(bad)).toBeNull();
 
     expect(compareSemver(parseSemver("0.4.0")!, parseSemver("0.3.0")!)).toBe(1);
     expect(compareSemver(parseSemver("0.3.0")!, parseSemver("0.3.0")!)).toBe(0);
+    expect(compareSemver(parseSemver("0.4.1")!, parseSemver("0.4.1.0")!)).toBe(0);
+    expect(compareSemver(parseSemver("0.4.1.1")!, parseSemver("0.4.1")!)).toBe(1);
+    expect(compareSemver(parseSemver("0.4.1.1")!, parseSemver("0.4.2.0")!)).toBe(-1);
     expect(compareSemver(parseSemver("0.3.0")!, parseSemver("0.3.1")!)).toBe(-1);
     expect(compareSemver(parseSemver("0.4.0")!, parseSemver("0.4.0-rc.1")!)).toBe(1);
     expect(compareSemver(parseSemver("0.4.0-rc.2")!, parseSemver("0.4.0-rc.10")!)).toBe(-1);
 
     expect(isNewerVersion("v0.4.0", "0.3.0")).toBe(true);
     expect(isNewerVersion("v0.3.1", "0.3.0")).toBe(true);
-    expect(isNewerVersion("v1.0.0", "0.9.9")).toBe(true);
+    expect(isNewerVersion("v0.4.1.1", "0.4.1")).toBe(true);
+    expect(isNewerVersion("v0.4.1.1", "0.4.1.0")).toBe(true);
+    expect(isNewerVersion("v0.4.1.0", "0.4.1")).toBe(false);
+    expect(isNewerVersion("v1.0.0.0", "0.9.9.9")).toBe(true);
     expect(isNewerVersion("v0.3.0", "0.3.0")).toBe(false);
     expect(isNewerVersion("v0.2.9", "0.3.0")).toBe(false);
     expect(isNewerVersion("not-a-tag", "0.3.0")).toBe(false);

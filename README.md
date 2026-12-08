@@ -184,7 +184,7 @@ scrim/
 ## Contributing, Releases, Security & License
 
 - **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow guidelines, engineering invariants, and the contributor license grant.
-- **Releases:** See [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) for the pre-tag verification, smoke protocol, and publishing checklist.
+- **Releases & Versioning:** See [docs/VERSIONING.md](docs/VERSIONING.md) for the 4-segment (`MAJOR.MINOR.PATCH.HOTFIX`) versioning rulebook and [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md) for the pre-tag verification and publishing checklist.
 - **Changelog:** Release history is tracked in [CHANGELOG.md](CHANGELOG.md).
 - **Security:** Report vulnerabilities privately following [SECURITY.md](SECURITY.md).
 - **Code of Conduct & Notices:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
