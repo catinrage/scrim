@@ -3,9 +3,22 @@
 All notable changes to Scrim are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [docs/VERSIONING.md](docs/VERSIONING.md).
 
 ## [Unreleased]
+
+## [0.4.2.0] - 2026-12-08
+
+### Added
+
+- **Fair 16:9 Viewport Framing (`Settings › Video › Display › Viewport`)**: Eliminated aspect-ratio cropping and sightline disparities across `4:3`, `16:10`, `16:9`, `21:9`, and `32:9` displays. Defaults to **Fog-masked fill** — rendering the full 16:9 combat arena with a smooth atmospheric fog fade into darkened static outer terrain while sealing all dynamic gameplay signals (entities, particles, footsteps, vehicle tracks, explosion/bullet decals, mud impressions, dynamic snow melt/freeze stamps, dynamic lights/flashes, smoke veil/glow, grass trails/blast waves, shockwave ripples, thermal heat signatures, and HUD tags) inside the 16:9 boundary. Includes an opt-in **Fit 16:9** matte-bar mode.
+- **Standalone Dedicated Server Self-Updater (`scrim-server`)**: Added `--version` (`-v`), `--check-update`, and `--update` CLI flags to compiled `scrim-server` / `scrim-server.exe` binaries (Linux x64 & Windows x64), enforcing the GitHub HTTPS host allowlist, `SHA256SUMS.txt` verification, symlink/path-escape checks, and rollback-safe binary swaps.
+
+### Fixed
+
+- **Desktop Click-to-Update Swap on Windows**: Fixed **RESTART TO UPDATE** closing the app without applying the update when launched from desktop shortcuts or Explorer (`WorkingDirectory = installDir` caused PowerShell to lock `$installDir` against `Move-Item`). Now spawns outside the install directory, escapes CWD inside the swap script, waits for Chromium child processes, preserves `Scrim Tools.lnk`, launches with `-WindowStyle Normal`, and writes diagnostic progress to `%APPDATA%\Scrim\updater.log`.
+- **Zoom-Out Cap Consistency**: Enforced `game.view` zoom-out caps in all non-Sandbox matches even when Fog of War is disabled, and fixed exiting a vehicle, manned emplacement, or drone bypassing the foot-view zoom cap.
+- **Script SQLite Worker Latency**: Avoided per-commit `fsync` stalls in the script SQLite worker while keeping atomic rollback journaling intact.
 
 ## [0.4.1.2] - 2026-12-08
 
@@ -157,7 +170,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.1.2...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.2.0...HEAD
+[0.4.2.0]: https://github.com/catinrage/scrim/compare/v0.4.1.2...v0.4.2.0
 [0.4.1.2]: https://github.com/catinrage/scrim/compare/v0.4.1.1...v0.4.1.2
 [0.4.1.1]: https://github.com/catinrage/scrim/compare/v0.4.1...v0.4.1.1
 [0.4.1]: https://github.com/catinrage/scrim/compare/v0.4.0...v0.4.1
