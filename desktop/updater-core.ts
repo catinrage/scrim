@@ -309,6 +309,26 @@ export interface GeneratedSwapScript {
 }
 
 /**
+ * Generate a tiny Windows Script Host (`wscript.exe`, GUI subsystem) launcher that invokes the
+ * PowerShell swap script with `SW_HIDE` (`0`) and deletes itself. Because `wscript.exe` has no
+ * console, Windows 11 never pops a Windows Terminal or PowerShell window and never attaches a
+ * console handle to the relaunched `Scrim.exe`.
+ */
+export function generateWinLauncherVbs(psScriptPath: string): GeneratedSwapScript {
+  if (!isSafeScriptPath(psScriptPath, "win32")) {
+    throw new Error("Unsafe path for psScriptPath");
+  }
+  const content = [
+    'Set sh = CreateObject("WScript.Shell")',
+    `sh.Run "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & "${psScriptPath}" & """", 0, False`,
+    "On Error Resume Next",
+    'CreateObject("Scripting.FileSystemObject").DeleteFile WScript.ScriptFullName, True',
+    "",
+  ].join("\r\n");
+  return { filename: "apply-update.vbs", content };
+}
+
+/**
  * Generate a detached OS swap-and-relaunch script (Windows PowerShell `.ps1`, Linux POSIX `.sh`).
  * Throws if any path or PID fails strict safety validation.
  */
@@ -448,7 +468,11 @@ export function generateSwapScript(params: SwapScriptParams): GeneratedSwapScrip
       "}",
       "",
       "Write-UpdateLog \"swap succeeded, launching $exePath\"",
-      "Start-Process -FilePath $exePath -WorkingDirectory $installDir -WindowStyle Normal",
+      "try {",
+      "  (New-Object -ComObject Shell.Application).ShellExecute($exePath, '', $installDir, 'open', 1)",
+      "} catch {",
+      "  Start-Process -FilePath $exePath -WorkingDirectory $installDir -WindowStyle Normal",
+      "}",
       "Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue",
       "Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue",
       "Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue",

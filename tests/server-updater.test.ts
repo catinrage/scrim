@@ -13,6 +13,7 @@ import { parseArgs } from "../server/config";
 import {
   ALLOWED_SERVER_UPDATE_HOSTS,
   assertSafeServerTree,
+  buildWinServerLauncherVbs,
   buildWinServerSwapScript,
   checkServerUpdate,
   compareServerVersion,
@@ -108,6 +109,10 @@ describe("server updater parsing, allowlist, and CLI flags", () => {
     });
     expect(ps1).toContain("$targetPid = 4242");
     expect(ps1).toContain(".old");
+    const vbs = buildWinServerLauncherVbs("C:\\Temp\\scrim-server-swap.ps1");
+    expect(vbs).toContain('CreateObject("WScript.Shell")');
+    expect(vbs).toContain('scrim-server-swap.ps1" & """", 0, False');
+    expect(() => buildWinServerLauncherVbs("C:\\Temp\\bad\"quote.ps1")).toThrow(/Unsafe Windows path/);
     expect(() =>
       buildWinServerSwapScript({
         targetExe: "C:\\Scrim\\bad'quote\\scrim-server.exe",

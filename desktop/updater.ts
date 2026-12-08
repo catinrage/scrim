@@ -20,6 +20,7 @@ import type { Log } from "./log";
 import {
   canSelfUpdate,
   generateSwapScript,
+  generateWinLauncherVbs,
   isAllowedDownloadUrl,
   lookupSha256Sum,
   parseReleaseUpdate,
@@ -324,14 +325,19 @@ export class DesktopUpdater {
       if (platform === "linux") chmodSync(scriptPath, 0o700);
 
       const spawner = this.opts.spawnDetached ?? defaultSpawnDetached;
-      // On Windows, `spawn("powershell.exe", ..., { detached: true })` passes DETACHED_PROCESS (no console), causing
-      // Windows PowerShell 5.1 ConsoleHost to exit 0 immediately without executing `-File`. Launching through
-      // `cmd.exe /d /c` allocates a hidden console host that survives `app.quit()` and runs the `.ps1` cleanly.
-      const command = platform === "win32" ? "cmd.exe" : "/bin/sh";
-      const args =
-        platform === "win32"
-          ? ["/d", "/c", "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath]
-          : [scriptPath];
+      // On Windows, spawning `powershell.exe` directly with `detached: true` passes DETACHED_PROCESS
+      // (causing PowerShell 5.1 to exit 0 without running `-File`), while wrapping with `cmd.exe` pops
+      // a visible Windows Terminal tab that stays attached to the relaunched app. Launching via
+      // `wscript.exe` (GUI subsystem) runs PowerShell completely hidden (`SW_HIDE`) with zero console.
+      let command = "/bin/sh";
+      let args: readonly string[] = [scriptPath];
+      if (platform === "win32") {
+        const launcher = generateWinLauncherVbs(scriptPath);
+        const vbsPath = join(this.updatesDir, launcher.filename);
+        writeFileSync(vbsPath, launcher.content, "utf8");
+        command = "wscript.exe";
+        args = ["//B", "//NoLogo", vbsPath];
+      }
       spawner({ command, args, scriptPath, cwd: spawnCwd });
 
       this.opts.log(`updater: installing v${version} via detached swap script (log: ${logPath})`);

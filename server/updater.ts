@@ -214,6 +214,18 @@ function isSafeWinPath(raw: string): boolean {
   return WIN_ABS_RE.test(raw);
 }
 
+/** Generate a silent Windows Script Host (`wscript.exe`) launcher for a `.ps1` swap script. */
+export function buildWinServerLauncherVbs(psScriptPath: string): string {
+  if (!isSafeWinPath(psScriptPath)) throw new Error(`Unsafe Windows path for launcher script: "${psScriptPath}"`);
+  return [
+    'Set sh = CreateObject("WScript.Shell")',
+    `sh.Run "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & "${psScriptPath}" & """", 0, False`,
+    "On Error Resume Next",
+    'CreateObject("Scripting.FileSystemObject").DeleteFile WScript.ScriptFullName, True',
+    "",
+  ].join("\r\n");
+}
+
 /** Generate a detached Windows PowerShell swap script for `scrim-server.exe` with `.old` rollback. */
 export function buildWinServerSwapScript(opts: {
   readonly targetExe: string;
@@ -489,14 +501,17 @@ export async function runServerUpdate(opts: ServerUpdaterOptions = {}): Promise<
       return { status: "updated", from: current, to: info.version, deferredSwap: false };
     }
 
-    const scriptPath = join(tmpdir(), `scrim-server-swap-${pid}-${Date.now()}.ps1`);
+    const stamp = `${pid}-${Date.now()}`;
+    const scriptPath = join(tmpdir(), `scrim-server-swap-${stamp}.ps1`);
+    const vbsPath = join(tmpdir(), `scrim-server-swap-${stamp}.vbs`);
     const scriptText = buildWinServerSwapScript({ targetExe: execPath, stagedExe: stagedBin, stagingDir, pid });
     writeFileSync(scriptPath, scriptText, "utf8");
-    const spawnArgs = ["/d", "/c", "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath];
+    writeFileSync(vbsPath, buildWinServerLauncherVbs(scriptPath), "utf8");
+    const spawnArgs = ["//B", "//NoLogo", vbsPath];
     if (opts.spawnDetached) {
-      opts.spawnDetached("cmd.exe", spawnArgs, scriptPath);
+      opts.spawnDetached("wscript.exe", spawnArgs, scriptPath);
     } else {
-      const child = spawn("cmd.exe", spawnArgs, { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true });
+      const child = spawn("wscript.exe", spawnArgs, { cwd: tmpdir(), detached: true, stdio: "ignore", windowsHide: true });
       child.unref();
     }
     keepStaging = true;

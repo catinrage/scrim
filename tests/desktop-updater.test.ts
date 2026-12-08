@@ -16,6 +16,7 @@ import {
   ALLOWED_DOWNLOAD_HOSTS,
   canSelfUpdate,
   generateSwapScript,
+  generateWinLauncherVbs,
   isAllowedDownloadUrl,
   isSafeScriptPath,
   lookupSha256Sum,
@@ -225,8 +226,16 @@ describe("detached swap-and-relaunch script generation", () => {
       "Move-Item -LiteralPath $stagedDir -Destination $installDir",
       "Test-Path -LiteralPath $exePath -PathType Leaf",
       "Move-Item -LiteralPath $backupDir -Destination $installDir",
+      "(New-Object -ComObject Shell.Application).ShellExecute($exePath, '', $installDir, 'open', 1)",
       "Start-Process -FilePath $exePath -WorkingDirectory $installDir -WindowStyle Normal",
     ]) expect(win.content).toContain(frag);
+
+    const vbs = generateWinLauncherVbs("C:\\Users\\Ada Smith\\AppData\\Roaming\\Scrim\\updates\\apply-update.ps1");
+    expect(vbs.filename).toBe("apply-update.vbs");
+    expect(vbs.content).toContain('CreateObject("WScript.Shell")');
+    expect(vbs.content).toContain('apply-update.ps1" & """", 0, False');
+    expect(vbs.content).toContain("DeleteFile WScript.ScriptFullName, True");
+    expect(() => generateWinLauncherVbs("C:\\Users\\Ada\\bad\"quote\\apply-update.ps1")).toThrow(/Unsafe path/);
 
     const lin = generateSwapScript({
       platform: "linux",
@@ -395,8 +404,12 @@ describe("DesktopUpdater state machine, verification, and IPC bridge", () => {
     expect(await updater.install()).toBe(true);
     expect(quits).toBe(1);
     expect(spawned).toHaveLength(1);
-    expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "cmd.exe" : "/bin/sh");
-    if (hostPlatform === "win32") expect(spawned[0]!.args.slice(0, 3)).toEqual(["/d", "/c", "powershell.exe"]);
+    expect(spawned[0]!.command).toBe(hostPlatform === "win32" ? "wscript.exe" : "/bin/sh");
+    if (hostPlatform === "win32") {
+      expect(spawned[0]!.args.slice(0, 2)).toEqual(["//B", "//NoLogo"]);
+      expect(spawned[0]!.args[2]!.endsWith("apply-update.vbs")).toBe(true);
+      expect(readFileSync(spawned[0]!.args[2]!, "utf8")).toContain("apply-update.ps1");
+    }
     expect(spawned[0]!.cwd).toBe(root);
     const scriptContent = readFileSync(spawned[0]!.scriptPath, "utf8");
     expect(scriptContent).toContain(hostPlatform === "win32" ? "$targetPid = 7777" : "TARGET_PID=7777");
