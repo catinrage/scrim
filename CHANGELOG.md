@@ -7,6 +7,20 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.5.0.0] - 2026-12-09
+
+### Added
+
+- **Scrim v0.5.0 Platform Architecture**: Transformed Scrim into a script-first 2.5D multiplayer game platform powered by the blank `"scripted"` engine, server-only QuickJS-NG WASM gameplay scripts, and sandboxed Scrim Surface HUDs (`<iframe sandbox="allow-scripts">`).
+- **100% First-Party Scripted Game Parity (11/11 Modes)**: Rebuilt every shipped mode (`tdm`, `dm`, `elimination`, `sandbox`, `ctf`, `beacon`, `nightfall`, `strike`, `battle-royale`, `heist`, `basewar`) as standalone pure scripted packages under `games/` using exclusively the public `"scrim"` and `"scrim/std"` SDKs, and promoted Main Menu Play & Host (`?game=<id>` / `--game=<id>`) to launch them by default.
+- **Scrim SDK `v1.16`–`v1.19` & Standard Library (`scrim/std`)**: Added generic scriptable 3D entities (`world.spawnEntity`, carrier attachment, `E` interaction channels, custom 3D SDF models), player control modes (`"soldier"`, `"cursor"`, `"raw"`, `cursorClick`), 2D/2.5D camera overrides (`lockX`, `lockY`, `followEntity`, `followSoldier`, `lookAhead`), map-authored placement discovery (`world.map().placements`), and reusable `scrim/std` kits (`runScoreMatch`, `runRoundMatch`, `runEconomy`, `defaultShopCatalog`, `runStormZone`, `runWaveSurvival`, `useSandboxLoadout`, `useDmSpawns`).
+- **100% Scrim Surface Standard HUD (`std/hud`)**: Replaced the hardcoded match HUD with a forkable, sandboxed Scrim Surface HTML/CSS/JS standard HUD featuring fog-of-war-safe objective chips & radar markers, live storm/safe-zone radar rings, `$money` badge, and an interactive categorized Armory Buy Menu modal (`B`).
+- **Official VitePress SDK Documentation Site**: Published searchable SDK guides, API references, and full examples at `https://catinrage.github.io/scrim/` with automated GitHub Pages deployment.
+
+### Changed
+
+- **Client Replica Boundary Strictness**: Enforced `Known<CustomEntity>` across Surface HUD snapshot projection (`src/ui/surface/hud-bridge.ts`) so client-side HUD bridges remain strictly replica-safe and fog-of-war-isolated.
+
 ## [0.4.5.0] - 2026-12-09
 
 ### Added
@@ -234,7 +248,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.5.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.0.0...HEAD
+[0.5.0.0]: https://github.com/catinrage/scrim/compare/v0.4.5.0...v0.5.0.0
 [0.4.5.0]: https://github.com/catinrage/scrim/compare/v0.4.4.0...v0.4.5.0
 [0.4.4.0]: https://github.com/catinrage/scrim/compare/v0.4.3.2...v0.4.4.0
 [0.4.3.2]: https://github.com/catinrage/scrim/compare/v0.4.3.1...v0.4.3.2
