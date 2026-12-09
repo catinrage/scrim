@@ -82,6 +82,14 @@ declare module "scrim/ui" {
     match(): MatchSnapshot;
     /** Current replica-safe roster (fog-of-war safe: hidden enemies omit x/y). */
     roster(): readonly RosterEntry[];
+    /** Current replica-safe tactical HUD snapshot (vitals, arms, objectives, radar, feed, banners). */
+    hud(): Record<string, unknown> | null;
+    /** Compact static wall grid sent once on init for custom canvas radar rendering. */
+    radarMap(): { readonly w: number; readonly h: number; readonly cols: number; readonly rows: number; readonly tiles: string } | null;
+    /** Current player keybind label map honoring custom rebinds. */
+    keys(): Record<string, string>;
+    /** Subscribe to per-frame HUD, self, match, and roster snapshots. */
+    onFrame(fn: (hud: Record<string, unknown> | null, self: SelfSnapshot | null, match: MatchSnapshot, roster: readonly RosterEntry[]) => void): Unsubscribe;
     /** Project a world coordinate (meters) into viewport CSS pixels using the current camera. */
     worldToScreen(x: number, y: number, z?: number): ScreenPoint;
     /** Resolve a local `ui/` package asset path (e.g. `"icons/gold.svg"`) to its sandboxed URL. */

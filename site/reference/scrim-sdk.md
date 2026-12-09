@@ -1,117 +1,149 @@
-# `"scrim"` Module Reference <span class="scrim-badge">v1.17.0</span>
+# `scrim` Core Reference (`v1.19.0`)
 
-Complete reference for the server-side `"scrim"` module (`types/scrim.d.ts`). Everything runs deterministically at **64 Hz** inside QuickJS-NG WASM.
+Every server-side gameplay script imports its API from `"scrim"` (typed by `types/scrim.d.ts`). Scripts run inside a deterministic, sandboxed **QuickJS-NG WASM** runtime at a fixed **64 Hz** tick rate.
 
-## Core, Clock, RNG & Math
+## Reference Modules
 
-| Symbol | Signature | Description |
+| Module Page | Covers |
+| --- | --- |
+| **Core Globals (this page)** | `tick`, `seconds`, `TICK_RATE`, `API_VERSION`, `scriptId`, `after`, `every`, `timer`, `dice`, `math`, `log`, `warn`, `say`, `sayTeam`, `announce`, `centerPrint`, `command`, `defineRule` |
+| [Players & Bots](/reference/players-and-bots) | `player(id)`, `players.*`, `Player` class, `PlayerTune`, `ControlMode`, `bot.*` |
+| [World & 3D Entities](/reference/world-and-entities) | `world.*`, `Entity` class, `spawnEntity`, `CustomEntitySpec`, `MapInfo`, `placements`, raycasts, pathfinding, tiles |
+| [Match, Rules & Content](/reference/match-and-content) | `match.*`, `rules.*`, `items.*`, `actors.*`, `models.*` |
+| [Events & Hooks Catalog](/reference/events-and-hooks) | All 23 `on()` events (`ScrimEvents`) and all 60+ `hook()` points (`TimedHooks`) with every field and cancellation rule |
+| [Graphics, VFX & Audio](/reference/graphics-vfx-audio) | `graphics.*`, `PostOverride`, `AtmosphereOverride`, `CameraOverride`, `vfx.*`, `audio.play`, `effects.emit` |
+| [Networking, UI & Storage](/reference/networking-and-storage) | `tables.*`, `ui.*`, `input.registerAction`, `screen.*`, `store`, `saved`, `show`, `database.*`, `fetch` |
+| [Standard Library (`scrim/std`)](/reference/scrim-std) | `runScoreMatch`, `runRoundMatch`, `runEconomy`, `runStormZone`, `runWaveSurvival`, `kitLoadout`, `useDmSpawns` |
+| [Surface Client API (`window.ScrimUI`)](/reference/surface-api) | Complete sandboxed iframe UI API and `SurfaceHudSnapshot` schemas |
+
+---
+
+## Core Constants & Clock
+
+| Export | Type / Signature | Description |
 | --- | --- | --- |
-| `API_VERSION` | `"1.17.0"` | SDK semantic version string |
-| `TICK_RATE` | `64` | Fixed simulation tick rate (Hz) |
-| `tick()` | `() => number` | Current simulation tick counter |
-| `seconds()` | `() => number` | Elapsed match seconds (`tick / 64`) |
-| `scriptId()` | `() => string` | Active script identifier |
-| `dice` | `{ random, range, int, chance, pick, shuffle }` | Deterministic seeded PRNG isolated to this script |
-| `math` | `{ sin, cos, tan, asin, acos, atan, atan2, exp, log, pow, cbrt, hypot, hypot3 }` | Bit-exact cross-engine transcendental `smath` |
-| `log(...args)` / `warn(...args)` | `(...words: unknown[]) => void` | Output to server log and operator console |
+| `API_VERSION` | `const API_VERSION = "1.19.0"` | Semver version of the `"scrim"` SDK. Scripts written for `1.x` remain compatible on any `1.y` (`y >= x`). |
+| `TICK_RATE` | `const TICK_RATE = 64` | Fixed simulation tick rate (64 ticks/second, `dt = 1/64 s`). |
+| `tick()` | `() => number` | Current simulation tick counter (starts at `0`, monotonically increases, resets on match restart). |
+| `seconds()` | `() => number` | Elapsed match time in seconds (`tick() / TICK_RATE`). Never use `Date.now()` or `performance.now()`. |
+| `scriptId()` | `() => string` | This script's identifier (filename without extension). |
 
-## `match` — Match Lifecycle, Teams, Score & HUD
+### Shared Primitives
 
-| Method / Property | Description |
-| --- | --- |
-| `match.mode` | Active mode id (`"scripted"`, `"tdm"`, etc.) |
-| `match.teams()` | Array of `TeamInfo`: `{ index, id, name, score }` |
-| `match.score(team)` / `match.setScore(team, n)` | Read or write a team's score |
-| `match.enemies(a, b)` | True if team `a` and team `b` are hostile (including self in FFA) |
-| `match.setRelation(a, b, rel)` | Set relation (`"ally" \| "enemy" \| "neutral"`) dynamically |
-| `match.option(name)` | Read a numeric match knob (`scoreLimit`, `timeLimit`, `rounds`, etc.) |
-| `match.defaultKit()` | Base tactical loadout item ids from Scrim's content registry |
-| `match.state()` / `match.setState(patch)` | Read/update public `MatchStateInfo` (`phase`, `match`, `round`, `startedAt`, `endedAt`, `scoreLimit`, `timeLimit`, `intermission`, `winner`, `endedBy`, `frozen`, `botsThink`, `dropOnDeath`, `hurry`, `hudMode`, `hudHide`, `crosshair`, `title`, `goal`, `banner`, `ffa`) |
-| `match.frozen` / `match.setFrozen(on)` | Freeze or unfreeze all player/bot gameplay |
-| `match.setBotsThink(on)` | Pause or resume bot AI thinking |
-| `match.setDropOnDeath(on)` | Control whether dead soldiers drop their held weapon |
-| `match.setHurry(on)` | Allow dead players to press Space to skip respawn wait |
-| `match.setHud(mode, opts?)` | Configure Surface HUD: `mode` (`"default" \| "replace" \| "overlay" \| "none"`), `opts` (`{ hide?, crosshair? }`) |
-| `match.clearScores()` | Reset all team scores and player K/A/D to `0` |
-| `match.cleanArena()` | Clear round-scoped world entities (drops, projectiles, custom entities) while keeping players & script state |
-| `match.resetRound(respawnAll?)` | Clean arena and optionally respawn every player with fresh kits |
-| `match.emitMode(what, winner?, matchNum?)` | Emit standard `"mode"` event (`"start"`, `"end"`, `"round"`) for audio, results screen, and replays |
-| `match.hour` / `match.setTimeOfDay(hour, moonlight?)` | Read or set map time of day (`0..24`) and moonlight (`0..1`) |
-| `match.round` / `match.phase` / `match.over` | Read round number, current phase string, and match-over flag |
-| `match.startRound()` / `endRound(team, reason?)` / `nextRound()` / `end(team, reason?)` | Drive round/match transitions on round modes |
+| Type | Definition | Notes |
+| --- | --- | --- |
+| `Json` | `null \| boolean \| number \| string \| readonly Json[] \| { readonly [k: string]: Json }` | Plain JSON-serializable data used by `store`, `saved`, `tables`, `ui`, `data`, and timer args. |
+| `Vec` | `{ readonly x: number; readonly y: number }` | 2D map coordinates in metres (`+x` east, `+y` south). |
+| `Off` | `() => void` | Unsubscribe function returned by `on()`, `onAny()`, `hook()`, and `ui.on()`. |
+| `Stamp` | `{ readonly tick: number; readonly seq: number }` | Exact simulation tick and per-tick sequence number passed as the 2nd argument to event listeners. |
+| `Visibility` | `"public" \| "team" \| "owner" \| "presence" \| "server"` | Who receives replicated `store` / `player.data` / `entity.data` keys via `show(key, visibility)`. |
+| `RuleValue` | `number \| boolean \| string` | Value type for built-in (`rules.*`) and custom (`defineRule`) rules. |
 
-## `players` & `Player`
+---
 
-### Queries & Spawning
+## Timers (`after`, `every`, `timer`)
 
-- `player(id: number): Player | null`
-- `players.all(filter?: { team?, alive?, bots? }): Player[]`
-- `players.alive(team?): Player[]`, `players.ofTeam(team): Player[]`
-- `players.near(x, y, r, filter?): Player[]`
-- `players.named(name): Player | null`, `players.count(filter?): number`
-- `players.spawn(team, actor, name, x, y): Player | null` (up to 64 script-owned bots)
-- `players.remove(who: Player | number): boolean`
+All timers are **tick-based and deterministic** (persisted cleanly in snapshots and replays).
 
-### `Player` Properties & Methods
+| Function | Signature | Parameters | Returns |
+| --- | --- | --- | --- |
+| `after` | `after(seconds, fnOrName, arg?)` | `seconds: number` — delay in sim seconds<br>`fnOrName: (() => void) \| string` — inline closure or registered timer name<br>`arg?: Json` — optional JSON payload passed to named timer | `Timer` (`{ id: number, cancel(): void }`) |
+| `every` | `every(seconds, fnOrName, arg?)` | `seconds: number` — interval in sim seconds<br>`fnOrName: (() => void) \| string` — inline closure or registered timer name<br>`arg?: Json` — optional JSON payload passed to named timer | `Timer` (`{ id: number, cancel(): void }`) |
+| `timer` | `timer(name, fn)` | `name: string` — unique timer handler name (register at module top level)<br>`fn: (arg: Json) => void` — callback invoked when `after(s, name, arg)` or `every(s, name, arg)` fires | `void` |
 
-| Category | Members |
-| --- | --- |
-| **Identity & State** | `id`, `exists`, `name`, `team`, `isBot`, `isSummon`, `alive`, `actor`, `skin`, `radius`, `spawnPrimary` |
-| **Vitals & Stats** | `hp`, `hpMax`, `armour`, `kills`, `deaths`, `assists`, `money`, `protection` |
-| **Transform & Input** | `x`, `y`, `position`, `aim`, `aimDist`, `aimPoint`, `crouch`, `held`, `controlMode`, `setControlMode("soldier" \| "cursor" \| "raw")` |
-| **Combat & Lifecycle** | `heal(amt)`, `damage(amt, by?, type?)`, `kill(by?)`, `respawn()`, `setRespawnTimer(sec)`, `standBy(on)`, `teleport(x, y)`, `applyImpulse(vx, vy)`, `freeze(sec?)`, `unfreeze()`, `status(id, amt?, hold?, by?)`, `clearStatus(id)` |
-| **Inventory** | `items()`, `has(item)`, `give(item)`, `take(item)`, `strip(keep?)`, `refill()`, `ammo(item, mag, reserve?)`, `equip(uid)`, `drop(uid)`, `reload()`, `transferTo(other, uid)`, `throwProjectile(def, item?, range?)` |
-| **Tuning & Stealth** | `tune(PlayerTune)`, `tuning()`, `hide(within?, stealth?)`, `resize(radius)`, `become(actor)`, `setTeam(team)`, `rename(name)`, `sees(other)`, `order(BotDirective \| null)` |
-| **Messaging & Data** | `data` (`get`/`set`/`keys`), `tell(text)`, `centerPrint(text)` |
+```ts
+import { after, every, timer, announce } from "scrim";
 
-## `world` & `Entity`
+// Named timer survives snapshot/replay cleanly with JSON payload
+timer("supplyDrop", (arg) => {
+  const wave = Number(arg ?? 1);
+  announce(`Supply drop #${wave} inbound!`);
+});
 
-### `world` Methods
+after(15, "supplyDrop", 1);
 
-| Method | Description |
-| --- | --- |
-| `world.spawnEntity(spec)` | Spawn a generic scriptable 3D entity (`"flag"`, `"beacon"`, `"orb"`, `"crate"`, `"pillar"`, `"pad"`, or custom 3D SDF model id) |
-| `world.entity(id)` / `world.entities(kind?)` | Get one entity by id or all entities (optionally filtered by kind) |
-| `world.entitiesByTag(tag)` | Query all custom entities matching `tag` |
-| `world.near(x, y, r, kind?)` | Nearest entities within `r` metres |
-| `world.map()` | `MapInfo`: `{ id, name, width, height, spawns, zones, regions, placements }` |
-| `world.findDmSpawn(playerId)` / `world.findTeamSpawn(playerId, joining?)` | Resolve safe DM or team spawn `{ x, y, angle }` |
-| `world.raycast(from, to)` / `world.lineOfSight(ax, ay, bx, by)` | Raycast against world geometry or check eye-height LOS |
-| `world.findPath(from, to, maxNodes?)` / `world.isWalkable(x, y)` | Pathfinding & walkability checks |
-| `world.tile(x, y)` / `world.setTile(x, y, edit)` | Read or mutate map tiles dynamically |
-| `world.spawnItem(item, x, y)` / `world.spawnVehicle(def, x, y, angle?)` | Spawn loose items or vehicles (`"pickup"`, `"humvee"`, `"quad"`) |
-| `world.spawnProjectile(def, x, y, opts?)` / `world.spawnBuilding(def, x, y, opts)` | Spawn projectiles or buildings |
-| `world.place(kind, x, y, angle?, params?)` | Place map fixtures (`"mg"`, `"mortar"`, `"drone-station"`, `"switch"`, `"door"`, `"safe"`) |
-| `world.blast(x, y, radius, damage, owner?)` | Trigger real occluded radial explosion |
-| `world.zone(id, shape)` / `world.unzone(id)` | Create or remove script trigger zones |
+const heartbeat = every(1, () => {
+  // Runs deterministically once per simulation second
+});
+// Later: heartbeat.cancel();
+```
 
-### `Entity` Properties & Mutators
+---
 
-- **Read**: `id`, `exists`, `kind`, `state`, `tag`, `label`, `color`, `shape`, `carrier`, `interactable`, `prompt`, `x`, `y`, `position`, `owner`, `team`, `def`, `data`
-- **Mutate**: `remove()`, `moveTo(x, y)`, `attachTo(playerId, slot?)`, `detach(x?, y?)`, `setState(s)`, `setLabel(l)`, `setColor(hex)`, `setShape(shape)`, `setInteract(opts)`, `setLight(radius, intensity?)`, `setEverywhere(on)`
+## Deterministic RNG (`dice`)
 
-## `bot`, `rules`, `items`, `actors`, `models`
+Every script receives its own seeded PRNG stream derived from `(matchSeed, scriptId)`. Never call `Math.random()`.
 
-- **`bot`**: `moveTo(id, x, y, opts?)`, `attack(id, targetId)`, `hold(id, x, y, angle?)`, `follow(id, leaderId, dist?)`, `setRole(id, role)`, `clearOrder(id)`, `getOrder(id)`, `getRole(id)`
-- **`rules`**: `get(name)`, `set(name, value)`, `all()`, plus top-level `defineRule(name, { value, help?, min?, max? })`
-- **`items`**: `define(name, ItemSpec)`, `list()`, `def(id)`, `tune(id, ItemTune)`, `tuneFor(playerId, id, ItemTune)`, `tuning(id, playerId?)`
-- **`actors`**: `define(name, ActorSpec)`, `list()`
-- **`models`**: `list()`, `exists(id)`
+| Method | Signature | Description |
+| --- | --- | --- |
+| `dice.random()` | `() => number` | Uniform float in `[0, 1)`. |
+| `dice.range(min, max)` | `(min: number, max: number) => number` | Uniform float in `[min, max)`. |
+| `dice.int(min, max)` | `(min: number, max: number) => number` | Uniform integer in `[min, max]` (both ends inclusive). |
+| `dice.chance(p)` | `(p: number) => boolean` | Returns `true` with probability `p` (`0..1`). |
+| `dice.pick(list)` | `<T>(list: readonly T[]) => T \| undefined` | Random element from `list`, or `undefined` if empty. |
+| `dice.shuffle(list)` | `<T>(list: readonly T[]) => T[]` | Returns a new deterministically shuffled copy of `list`. |
 
-## `graphics`, `vfx`, `audio`, `effects`
+---
 
-- **`graphics`**: `setPost`, `setPostFor`, `setPostTeam`, `setAtmosphere`, `setCamera`, `setCameraFor`, `shake`, `flash`, `setShader`, `setShaderFor`, `setUniform`
-- **`vfx`**: `define`, `emit`, `addLight`, `removeLight`, `addBeam`, `removeBeam`, `addDecal`, `removeDecal`, `clear`
-- **`audio.play(soundId, MediaOptions)`** & **`effects.emit(effectId, MediaOptions)`**
+## Cross-Engine Deterministic Math (`math`)
 
-## `tables`, `ui`, `screen`, `store`, `saved`, `database`, `fetch`, `command`, `input`
+Basic JS math (`Math.abs`, `Math.sqrt`, `Math.floor`, `Math.ceil`, `Math.round`, `Math.min`, `Math.max`) is IEEE-754 exact everywhere. Transcendentals differ across JS engines — always use `math.*` instead of `Math.sin`/`Math.cos`/`Math.pow`/`**`.
 
-- **`tables`**: `set` / `setFor` / `setTeam`, `get` / `getFor` / `getTeam`, `delete` / `deleteFor` / `deleteTeam`, `keys`, `clear` / `clearFor` / `clearTeam`
-- **`ui`**: `send(who, event, payload?)`, `sendTeam(team, event, payload?)`, `broadcast(event, payload?)`, `on(event, (who, payload) => void)`
-- **`screen`**: `panel(who, id, spec)`, `menu(who, id, spec)`, `dialog(who, id, spec)`, `set(who, GameScreen | null)`
-- **`store`** / **`saved`**: `get`, `set`, `has`, `keys`, plus `show(key, visibility)`
-- **`database`**: `query(sql, params?)`, `execute(sql, params?)`, `transaction(statements)`
-- **`fetch(url, callbackName, options?, data?)`**, `onFetch(name, fn)`, `cancelFetch(id)`
-- **`command(name, fn, help?)`**, `say(text)`, `sayTeam(team, text)`, `centerPrint(text, team?)`, `announce(text)`
-- **`input.registerAction(name, ActionSpec, (who) => void)`**
-- **Timers**: `after(sec, fnOrName, arg?)`, `every(sec, fnOrName, arg?)`, `timer(name, fn)`
+| Method | Signature | Description |
+| --- | --- | --- |
+| `math.sin(x)` / `math.cos(x)` / `math.tan(x)` | `(x: number) => number` | Deterministic trig functions (radians). |
+| `math.asin(x)` / `math.acos(x)` / `math.atan(x)` | `(x: number) => number` | Deterministic inverse trig functions. |
+| `math.atan2(y, x)` | `(y: number, x: number) => number` | Two-argument arctangent (`0` east, `π/2` south). |
+| `math.exp(x)` / `math.log(x)` | `(x: number) => number` | Deterministic exponential `e^x` and natural log `ln(x)`. |
+| `math.pow(x, y)` / `math.cbrt(x)` | `(x: number, y: number) => number` | Deterministic power `x^y` and cube root. |
+| `math.hypot(x, y)` | `(x: number, y: number) => number` | 2D Euclidean length `√(x² + y²)`. |
+| `math.hypot3(x, y, z)` | `(x: number, y: number, z: number) => number` | 3D Euclidean length `√(x² + y² + z²)`. |
+
+---
+
+## Messaging, Logging & Commands
+
+| Function | Signature | Parameters | Description |
+| --- | --- | --- | --- |
+| `log` | `log(...words: unknown[]) => void` | Variadic values | Prints to server log and operator console prefixed with `[scriptId]`. |
+| `warn` | `warn(...words: unknown[]) => void` | Variadic values | Prints a warning to server log and operator console. |
+| `say` | `say(text: string) => void` | `text` — chat line | Sends a server chat line to every connected player. |
+| `sayTeam` | `sayTeam(team: number, text: string) => void` | `team` — team index (`0`, `1`, …)<br>`text` — chat line | Sends a server chat line only to players on `team`. |
+| `announce` | `announce(text: string) => void` | `text` — feed line | Posts a headline event line to the HUD kill/event feed for everyone. |
+| `centerPrint` | `centerPrint(text: string, team?: number) => void` | `text` — banner message<br>`team` — optional team filter | Displays a brief center-screen callout to everyone (or only `team`). |
+| `command` | `command(name: string, fn: CommandFn, help?: string) => void` | `name` — `"!word"` or `"/word"` for player chat commands; `"word"` (`[a-z0-9_.]`) for server console / RCON commands<br>`fn: (who: Player \| null, args: string[]) => string \| void` (`who` is `null` for server console; returned string replies privately to caller)<br>`help` — optional `help` line | Registers a chat or console command (call at module top level). |
+
+```ts
+import { command, say } from "scrim";
+
+command("!roll", (who, args) => {
+  if (!who) return "Players only.";
+  const sides = Math.max(2, Math.min(100, Number(args[0]) || 6));
+  const result = dice.int(1, sides);
+  say(`${who.name} rolled a ${result} (d${sides})`);
+}, "Roll a die: !roll [sides]");
+```
+
+---
+
+## Custom Script Rules (`defineRule`)
+
+`defineRule` creates a typed console / `server.cfg` rule whose value is stored in match state and replayed deterministically. Call at module top level.
+
+```ts
+export function defineRule<T extends RuleValue>(name: string, spec: RuleSpec<T>): ScriptRule<T>;
+```
+
+| `RuleSpec<T>` Field | Type | Description |
+| --- | --- | --- |
+| `value` | `T` (`number \| boolean \| string`) | Default value unless overridden by console or `server.cfg`. |
+| `help` | `string?` | One-line description shown by console `help`. |
+| `min` | `number?` | Minimum numeric clamp (for numeric rules). |
+| `max` | `number?` | Maximum numeric clamp (for numeric rules). |
+
+| `ScriptRule<T>` Member | Type | Description |
+| --- | --- | --- |
+| `name` | `readonly string` | Rule identifier (lowercase letters, digits, `_`, `.`). |
+| `value` | `readonly T` | Current rule value. |
+| `set(value: T)` | `(value: T) => boolean` | Programmatically update rule (returns `false` on type mismatch). |
+| `onChange(fn)` | `(fn: (value: T) => void) => void` | Invoked whenever the rule changes via console, `server.cfg`, or `.set()`. |

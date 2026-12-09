@@ -90,12 +90,22 @@ export default defineConfig({
       ],
       "/reference/": [
         {
-          text: "API Reference",
+          text: "scrim SDK (v1.19.0)",
           items: [
-            { text: "scrim Module (v1.17.0)", link: "/reference/scrim-sdk" },
-            { text: "scrim/std Module", link: "/reference/scrim-std" },
-            { text: "window.ScrimUI (Surface)", link: "/reference/surface-api" },
+            { text: "Core Globals, Timers & Math", link: "/reference/scrim-sdk" },
+            { text: "Players & Bots", link: "/reference/players-and-bots" },
+            { text: "World & 3D Entities", link: "/reference/world-and-entities" },
+            { text: "Match, Rules & Content", link: "/reference/match-and-content" },
             { text: "Events & Hooks Catalog", link: "/reference/events-and-hooks" },
+            { text: "Graphics, VFX & Audio", link: "/reference/graphics-vfx-audio" },
+            { text: "Networking, Input & Storage", link: "/reference/networking-and-storage" },
+          ],
+        },
+        {
+          text: "Libraries, UI & Packages",
+          items: [
+            { text: "scrim/std Standard Library", link: "/reference/scrim-std" },
+            { text: "window.ScrimUI (Surface)", link: "/reference/surface-api" },
             { text: "scrim.json Schema", link: "/reference/manifest" },
           ],
         },
@@ -119,7 +129,7 @@ export default defineConfig({
     },
     footer: {
       message: "Built for Scrim's deterministic 64 Hz QuickJS-NG & Scrim Surface platform.",
-      copyright: "Scrim SDK v1.17.0",
+      copyright: "Scrim SDK v1.19.0",
     },
     outline: {
       level: [2, 3],

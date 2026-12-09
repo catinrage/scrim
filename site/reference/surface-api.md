@@ -1,109 +1,85 @@
-# `window.ScrimUI` (Surface Client API)
+# `window.ScrimUI` (Surface Client API) Reference
 
-Every sandboxed Scrim Surface `<iframe>` receives a frozen global `window.ScrimUI` object communicating over an isolated `MessagePort`. All data delivered to `ScrimUI` is **strictly replica-safe and fog-of-war filtered**.
+Every custom UI (`ui/index.html`) — including Scrim's own 100% Surface Standard HUD (`std/hud`) — runs inside a hardened `<iframe sandbox="allow-scripts">` with strict CSP (`default-src 'none'; connect-src 'none'`). It communicates with the game host exclusively through the frozen global `window.ScrimUI` over a private `MessagePort`.
 
-## Methods Summary
+---
+
+## Methods Overview
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| `ScrimUI.tables.get` | `(table: string, key: string) => Json \| undefined` | Read a replicated key from a SyncTable |
-| `ScrimUI.tables.all` | `(table: string) => Record<string, Json>` | Shallow copy of all visible keys in a SyncTable |
-| `ScrimUI.tables.subscribe` | `(table: string, fn: (table, data) => void) => () => void` | Subscribe to table updates (fires immediately if already populated) |
-| `ScrimUI.send` | `(event: string, payload?: Json) => void` | Send an authenticated UI event to server `ui.on(event, ...)` |
-| `ScrimUI.on` | `(event: string, fn: (payload) => void) => () => void` | Listen for events sent by `ui.send` / `sendTeam` / `broadcast` |
-| `ScrimUI.onFrame` | `(fn: (hud, self, match, roster) => void) => () => void` | Subscribe to per-frame synchronized HUD & replica snapshots |
-| `ScrimUI.hud()` | `() => SurfaceHudSnapshot \| null` | Latest full tactical HUD snapshot |
-| `ScrimUI.radarMap()` | `() => SurfaceRadarMap \| null` | Static map geometry grid for canvas radar rendering (sent once on init) |
-| `ScrimUI.keys()` | `() => Record<string, string>` | Player's actual rebound key labels (e.g. `{ move: "WASD", use: "E", reload: "R", scoreboard: "TAB" }`) |
-| `ScrimUI.self()` | `() => SelfSnapshot \| null` | Local soldier snapshot (`id`, `name`, `team`, `alive`, `hp`, `hpMax`, `armour`, `x`, `y`, `aim`, `money`, `kills`, `deaths`, `held`) |
-| `ScrimUI.match()` | `() => MatchSnapshot` | `{ mode, map, phase, round, time, scores }` |
-| `ScrimUI.roster()` | `() => RosterEntry[]` | Public/visible player roster (`id`, `name`, `team`, `alive`, `kills`, `deaths`, `assists`, `ping`, `isBot`) |
-| `ScrimUI.worldToScreen` | `(x: number, y: number, z?: number) => { x, y, visible }` | Project 3D world metres onto viewport CSS pixels |
-| `ScrimUI.assetUrl` | `(relPath: string) => string \| null` | Resolve a `blob:` URL for a bundled asset inside `ui/` (e.g. `"icons/star.png"`) |
-| `ScrimUI.setInteractive` | `(on: boolean) => void` | Lock/unlock full pointer & keyboard capture for modal screens (`Esc` always releases) |
-| `ScrimUI.setHitRegions` | `(rects: { x, y, w, h }[]) => void` | Manually register interactive click regions in addition to `[data-interactive]` elements |
+| `ScrimUI.tables.get(table, key)` | `<T>(table: string, key: string) => T \| undefined` | Reads one replicated key from `table` (precedence: owner > team > public). |
+| `ScrimUI.tables.all(table)` | `(table: string) => Record<string, Json>` | Returns a shallow copy of all currently visible keys in `table`. |
+| `ScrimUI.tables.subscribe(table, fn)` | `(table: string, fn: (table: string, data: Record<string, Json>) => void) => Unsubscribe` | Invoked immediately if `table` already has data, and on every server update. |
+| `ScrimUI.send(event, payload?)` | `(event: string, payload?: Json) => void` | Sends a typed JSON event (`<= 4 KB`, rate-limited) to the server's `ui.on(event, ...)`. |
+| `ScrimUI.on(event, fn)` | `<T>(event: string, fn: (payload: T) => void) => Unsubscribe` | Listens for server-sent events from `ui.send`, `ui.sendTeam`, or `ui.broadcast`. |
+| `ScrimUI.self()` | `() => SelfSnapshot \| null` | Replica-safe snapshot of the local soldier (`null` while spectating). |
+| `ScrimUI.match()` | `() => MatchSnapshot` | Current `{ mode, map, phase, round, time, scores }`. |
+| `ScrimUI.roster()` | `() => readonly RosterEntry[]` | Replica-safe scoreboard & visible roster (**fog-of-war safe**: hidden enemies omit `x`/`y`). |
+| `ScrimUI.hud()` | `() => SurfaceHudSnapshot \| null` | Full replica-safe tactical HUD snapshot (vitals, weapon/ammo/slots, killfeed, objectives, radar frame, banners, channel rings, respawn timer). |
+| `ScrimUI.radarMap()` | `() => SurfaceRadarMap \| null` | Compact static map geometry sent once on init for drawing custom canvas minimaps. |
+| `ScrimUI.keys()` | `() => Record<string, string>` | Map of keybind labels honoring the player's custom rebinds (e.g. `{ C: "C", R: "R", Tab: "Tab" }`). |
+| `ScrimUI.onFrame(fn)` | `(fn: (hud, self, match, roster) => void) => Unsubscribe` | Runs once per animation frame with the latest HUD, self, match, and roster snapshots. |
+| `ScrimUI.worldToScreen(x, y, z?)` | `(x: number, y: number, z?: number) => { x: number; y: number; visible: boolean }` | Projects a 3D world position (metres) into viewport CSS pixels using the live camera. |
+| `ScrimUI.assetUrl(relPath)` | `(relPath: string) => string \| null` | Resolves a local `ui/` asset path (e.g. `"icons/coin.svg"`) to its sandboxed `blob:` URL. |
+| `ScrimUI.setInteractive(on)` | `(on: boolean) => void` | Captures full pointer & keyboard focus for modals/menus (`Escape` always releases to Pause). |
+| `ScrimUI.setHitRegions(rects)` | `(rects: readonly { x, y, w, h }[]) => void` | Registers manual clickable screen rects while empty space passes mouse clicks straight to the game. Any DOM element with `data-interactive` is tracked automatically! |
 
-## `SurfaceHudSnapshot` (`ScrimUI.hud()`)
+---
 
-Everything Scrim's standard HUD renders is available to every custom Surface UI:
+## Snapshot Schemas
 
-```ts
-interface SurfaceHudSnapshot {
-  alive: boolean;
-  spectating: boolean;
-  hp: number;
-  hpMax: number;
-  hpFill: number;          // 0..1
-  armour: number;
-  armourFill: number;      // 0..1
-  crouch: number;          // 0..1
-  mending: boolean;
-  glare: number;           // 0..1 flashbang whiteout
-  weapon: string;
-  weaponName: string;
-  weaponMode: string;      // e.g. "AUTO", "SEMI", "SUPPRESSED"
-  hasAmmo: boolean;
-  ammoState: string;
-  magText: string;
-  reserveText: string;
-  reload: number;          // 0..1 reload progress
-  heat: number;            // 0..1 weapon heat
-  overheated: boolean;
-  spin: number;
-  slots: SurfaceSlotItem[];
-  statuses: { id: string; label: string; color: string; left: number; stacks: number }[];
-  worn: { key: string; label: string; on: boolean; battery: number; flat: boolean }[];
-  hull: { name: string; seat: string; hull: number; state: string; lights: boolean | null; engine: boolean } | null;
-  hint: string;            // Contextual [E] interact prompt
-  channel: { label: string; progress: number } | null;
-  respawn: { seconds: number; progress: number; canSkip: boolean; killerName: string; killerSource: string; killerColor: string | null } | null;
-  matchTitle: string;
-  matchGoal: string;
-  phase: string;
-  round: number;
-  timeLeft: number | null;
-  urgent: boolean;
-  ffa: boolean;
-  teams: { index: number; id: string; name: string; color: string; score: number; mine: boolean; lead: boolean; alive: number; total: number }[];
-  banner: { eyebrow: string; title: string; color: string | null; outcome: "win" | "loss" | "draw"; detail: string; next: number | null } | null;
-  objectives: { id: number; x: number; y: number; z: number; label: string; color: string; shape: string; state: string; team: number; carrier: number }[];
-  feed: SurfaceFeedItem[];
-  radar: {
-    enabled: boolean;
-    zoom: number;
-    playerX: number;
-    playerY: number;
-    playerAim: number;
-    glare: number;
-    friends: { x: number; y: number; color: string }[];
-    enemies: { x: number; y: number; color: string }[];  // Fog-of-war filtered!
-    ghosts: { x: number; y: number; fade: number; color: string }[];
-    pings: { x: number; y: number; fade: number; color: string }[];
-  };
-  scoreboardOpen: boolean;
-  hide: string[];          // Active hidden sections from match.setHud / scrim.json
-}
-```
+### `SelfSnapshot` (`ScrimUI.self()`)
 
-## `SurfaceRadarMap` (`ScrimUI.radarMap()`)
+| Field | Type | Description |
+| --- | --- | --- |
+| `id`, `name`, `team` | `number`, `string`, `number` | Local soldier identity. |
+| `alive` | `boolean` | Living status. |
+| `hp`, `hpMax`, `armour` | `number` | Health and kevlar points. |
+| `x`, `y`, `angle` | `number` | World coordinates (m) and aim angle (rad). |
+| `held` | `string \| null` | Held item ID or `null`. |
+| `ammo`, `reserve` | `number` | Loaded magazine and reserve counts. |
+| `money`, `kills`, `deaths` | `number` | Economy & score counters. |
 
-```ts
-interface SurfaceRadarMap {
-  w: number;      // Map width in metres
-  h: number;      // Map height in metres
-  cols: number;   // Tile columns
-  rows: number;   // Tile rows
-  tiles: string;  // Row-major string: "0" open, "1" low cover, "2" wall/tall, "3" water
-}
-```
+### `RosterEntry` (`ScrimUI.roster()`)
 
-## Sandbox Security & CSP
+| Field | Type | Description |
+| --- | --- | --- |
+| `id`, `name`, `team`, `alive` | `number`, `string`, `number`, `boolean` | Soldier identity and status. |
+| `kills`, `deaths`, `assists`, `ping?` | `number` | Scoreboard statistics. |
+| `x?`, `y?` | `number \| undefined` | **Strictly fog-of-war filtered**: ONLY populated for teammates and enemies currently in sight. |
 
-Every Surface iframe runs under:
+### `SurfaceHudSnapshot` (`ScrimUI.hud()`)
 
-```text
-default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob:; img-src blob: data:; font-src blob: data:; connect-src 'none';
-```
+| Category | Fields |
+| --- | --- |
+| **Vitals & Stance** | `alive`, `spectating`, `hp`, `hpMax`, `hpFill` (`0..1`), `armour`, `armourFill` (`0..1`), `crouch` (`0..1`), `mending`, `glare` |
+| **Weapon & Loadout** | `weapon`, `weaponName`, `weaponMode`, `hasAmmo`, `ammoState`, `magText`, `reserveText`, `reload` (`-1` or `0..1`), `heat` (`-1` or `0..1`), `overheated`, `spin`, `slots: SurfaceSlotItem[]` |
+| **Statuses, Gear & Vehicle** | `statuses[]` (`id`, `label`, `color`, `left`, `stacks`), `worn[]` (`key`, `label`, `on`, `battery`, `flat`), `hull` (`name`, `seat`, `hull`, `state`, `lights`, `engine` or `null`) |
+| **Prompts & Timers** | `hint`, `channel` (`{ label, progress }` or `null`), `respawn` (`{ seconds, progress, canSkip, killerName, killerSource, killerColor }` or `null`) |
+| **Match Bar & Teams** | `matchTitle`, `matchGoal`, `phase`, `round`, `timeLeft` (`number \| null`), `urgent`, `ffa`, `teams: SurfaceTeamSummary[]`, `banner: SurfaceBanner \| null`, `statusChips: string[]` |
+| **Objectives (Fog-Safe)** | `objectives: SurfaceObjectiveItem[]` — `{ id, x, y, z, label, color, shape, state, team, carrier }` for `everywhere` or visible `world.spawnEntity` objects |
+| **Killfeed & Radar** | `feed: SurfaceFeedItem[]`, `radar: SurfaceRadarFrame` (`enabled`, `zoom`, `playerX`, `playerY`, `playerAim`, `glare`, `friends[]`, `enemies[]`, `ghosts[]`, `pings[]`) |
+| **UI State & Config** | `scoreboardOpen`, `keysFade`, `sandboxKey`, `briefKey`, `config: { mode, hide, crosshair }` |
 
-- External `http://` / `https://` requests, cookies, storage, and parent DOM access are strictly blocked.
-- Include `[hidden] { display: none !important; }` in your CSS when using `el.hidden = true` on flex/grid containers.
+### `SurfaceRadarMap` (`ScrimUI.radarMap()`)
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `w`, `h` | `number` | Full map dimensions in metres. |
+| `cols`, `rows` | `number` | Downsampled grid dimensions (up to `128 × 128`). |
+| `tiles` | `string` | Row-major character grid: `"0"` open floor, `"1"` low cover, `"2"` wall/tall, `"3"` water. |
+
+---
+
+## Standard Library SyncTable Protocols (`std/hud`)
+
+If you fork or replace the Standard HUD, these SyncTables are published automatically by `"scrim/std"` helpers:
+
+- **`std_shop` (`key: "state"`)** — Published per-player by `runEconomy()`:
+  `{ open: boolean, money: number, canBuy: boolean, offers: { id, name, category, price, owned }[] }`.
+  Send `ScrimUI.send("std:buy", { id })` to purchase or `ScrimUI.send("std:shopClose", null)` to close.
+- **`std_storm` (`key: "zone"`)** — Published publicly by `runStormZone()`:
+  `{ phase, active, shrinking, x, y, radius, targetX, targetY, targetRadius, dps, nextChangeAt }`.
+- **`std_waves` (`key: "state"`)** — Published publicly by `runWaveSurvival()`:
+  `{ phase, wave, maxWaves, aliveEnemies, totalEnemies, prepLeft }`.
