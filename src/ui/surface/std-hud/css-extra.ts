@@ -154,4 +154,21 @@ export const STD_HUD_EXTRA_CSS = `
   color: #6ee090;
 }
 .shop-item.is-owned .shop-price { color: var(--amber); }
+
+/* Overlay-only mode: Scrim's real Standard HUD renders vitals/arms/radar/mode-bar at full quality;
+ * Surface only renders scripted objective chips, $money badge, and the interactive Buy Menu modal. */
+.is-overlay-only .match-bar,
+.is-overlay-only .status-chips,
+.is-overlay-only .hull-box,
+.is-overlay-only .status-row,
+.is-overlay-only .vitals-row,
+.is-overlay-only .bars-col {
+  display: none !important;
+}
+.is-overlay-only .matchbar-wrap {
+  top: 88px;
+}
+.is-overlay-only .vitals-box {
+  bottom: 92px;
+}
 `;

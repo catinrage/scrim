@@ -41,9 +41,15 @@ function resolvePackageUi(ctx: ClientContext): PackageUiBundle | null {
   return null;
 }
 
+const HUD_SECTIONS = ["vitals", "arms", "hint", "status", "respawn", "keys", "radar", "channel", "killfeed", "scoreboard", "matchbar", "banner"] as const;
+
+function forceIframeHud(): boolean {
+  return typeof location !== "undefined" && new URLSearchParams(location.search).get("surfaceHud") === "1";
+}
+
 function wantsStandardSurfaceHud(ctx: ClientContext): boolean {
   if (ctx.sim.state.mode.id === SCRIPTED_MODE) return true;
-  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("surfaceHud") === "1") return true;
+  if (forceIframeHud()) return true;
   const bags = ctx.sim.state.scripts?.bags;
   if (bags) {
     for (const bag of Object.values(bags)) {
@@ -132,7 +138,7 @@ export function surfaceSystem(): ClientSystem {
         interactiveCapture = false;
         claims.release(claimOwner);
         seenEvents.clear();
-        mount.classList.remove("is-surface-hud", "is-no-crosshair");
+        mount.classList.remove("is-surface-hud", "is-no-crosshair", ...HUD_SECTIONS.map((s) => `hud-hide-${s}`));
         host?.dispose();
         host = null;
         pkgBundle = null;
@@ -158,12 +164,15 @@ export function surfaceSystem(): ClientSystem {
           }
         : null;
       const cfg = resolveHudConfig(ctx.sim, pkgHudCfg);
-      const surfaceOwnsHud =
-        host !== null &&
+      const replaceNative =
         !emergencyHidden &&
-        (isDefaultHud || cfg.mode === "replace" || cfg.mode === "none");
-      mount.classList.toggle("is-surface-hud", surfaceOwnsHud);
-      mount.classList.toggle("is-no-crosshair", surfaceOwnsHud && cfg.crosshair === false);
+        (cfg.mode === "replace" || cfg.mode === "none" || (isDefaultHud && forceIframeHud()));
+      mount.classList.toggle("is-surface-hud", replaceNative);
+      mount.classList.toggle("is-no-crosshair", !emergencyHidden && cfg.crosshair === false);
+      const hideSet = new Set(cfg.hide);
+      for (const sec of HUD_SECTIONS) {
+        mount.classList.toggle(`hud-hide-${sec}`, !emergencyHidden && hideSet.has(sec));
+      }
 
       if (!host) return;
 
@@ -204,6 +213,7 @@ export function surfaceSystem(): ClientSystem {
         statusChips: mirror?.statusChips(),
         keys: mirror?.keyLabels(),
         pkgHud: pkgHudCfg,
+        overlayOnly: isDefaultHud && !replaceNative,
       });
 
       host.sync(

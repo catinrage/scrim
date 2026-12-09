@@ -29,6 +29,7 @@ export interface SurfaceHudConfig {
   readonly mode: ScriptedHudMode;
   readonly hide: readonly string[];
   readonly crosshair: boolean;
+  readonly overlayOnly?: boolean;
 }
 
 /** Compact static map wall grid sent ONCE on Surface `init` for canvas radar rendering. */
@@ -245,6 +246,7 @@ export interface HudSnapshotInputs {
   readonly statusChips?: readonly string[];
   readonly keys?: KeyLabels;
   readonly pkgHud?: { readonly hud?: ScriptedHudMode; readonly hideHud?: readonly string[]; readonly crosshair?: boolean } | null;
+  readonly overlayOnly?: boolean;
 }
 
 /** Format a hint string replacing `[Key]` tokens with actual rebound key labels. */
@@ -578,7 +580,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     keysFade: inp.keysFade === true,
     sandboxKey: inp.sandboxKey === true,
     briefKey: inp.briefKey === true,
-    config,
+    config: inp.overlayOnly ? { ...config, overlayOnly: true } : config,
   };
 }
 export { matchElapsed };

@@ -18,7 +18,9 @@ import { eyeSight } from "../client/visibility";
 import { sightScale } from "../sim/bot-blind";
 import { seesInDark } from "../sim/dark-sight";
 import { blindness } from "../sim/damage/status";
-import type { KnownSoldier } from "../sim/known";
+import type { Known, KnownSoldier } from "../sim/known";
+import { CUSTOM_ENTITY_KIND, type CustomEntity } from "../sim/world/custom-entity";
+import { extractSyncTables } from "./surface/bridge";
 import { eyeHeight } from "../sim/stance";
 import { brStateOf } from "../sim/br/types";
 import type { RosterRow } from "../sim/state";
@@ -152,19 +154,44 @@ export function drawRadar(
     sharedEyes: out.fog.sharedEyes,
     ...(() => {
       const br = brStateOf(st);
-      if (!br) return {};
+      if (br) {
+        return {
+          br: {
+            zoneX: br.zone.x,
+            zoneY: br.zone.y,
+            zoneR: br.zone.radius,
+            nextX: br.zone.nextX,
+            nextY: br.zone.nextY,
+            nextR: br.zone.nextRadius,
+            plane: br.plane.active ? br.plane : null,
+            airdrops: br.airdrops,
+          },
+        };
+      }
+      const storm = extractSyncTables(ctx.sim, me.id).std_storm?.zone as
+        | { active?: boolean; x?: number; y?: number; radius?: number; targetX?: number; targetY?: number; targetRadius?: number }
+        | undefined;
+      if (!storm || !storm.active) return {};
       return {
         br: {
-          zoneX: br.zone.x,
-          zoneY: br.zone.y,
-          zoneR: br.zone.radius,
-          nextX: br.zone.nextX,
-          nextY: br.zone.nextY,
-          nextR: br.zone.nextRadius,
-          plane: br.plane.active ? br.plane : null,
-          airdrops: br.airdrops,
+          zoneX: Number(storm.x ?? 0),
+          zoneY: Number(storm.y ?? 0),
+          zoneR: Number(storm.radius ?? 0),
+          nextX: Number(storm.targetX ?? 0),
+          nextY: Number(storm.targetY ?? 0),
+          nextR: Number(storm.targetRadius ?? 0),
         },
       };
+    })(),
+    objectives: (() => {
+      const list: { x: number; y: number; color: string; shape: string }[] = [];
+      for (const e of st.entities) {
+        if (e.kind !== CUSTOM_ENTITY_KIND) continue;
+        const ce = e as Known<CustomEntity>;
+        if (!ce.everywhere && !ctx.visibility.canSee(ce.x, ce.y, ce.z + 0.35)) continue;
+        list.push({ x: ce.x, y: ce.y, color: ce.color, shape: ce.shape });
+      }
+      return list;
     })(),
   });
 }

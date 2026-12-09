@@ -33,6 +33,8 @@ import { NIGHTFALL_HUD } from "./nightfall/hud";
 import { ctfHud } from "./mode-hud-ctf";
 import { brHud } from "./mode-hud-br";
 import { BR_MODE } from "../../sim/br/types";
+import { SCRIPTED_MODE } from "../../sim/teams/mode-scripted";
+import { scriptedHud } from "./mode-hud-scripted";
 import { CTF_LONG, CTF_QUICK } from "../../sim/content/ctf";
 import { CTF_MODE } from "../../sim/ctf/types";
 import type { ModeAlert, ModeCameraLock, ModeCarry, ModeEye, ModeGem, ModeObjective, ModeWatcher } from "./mode-stealth";
@@ -437,7 +439,8 @@ export const MODE_HUDS: Readonly<Record<string, ModeHud>> = {
 };
 
 /** The HUD of mode `id` (a mode without one shows nothing, as the sandbox). */
-export const modeHudOf = (id: string): ModeHud => MODE_HUDS[id] ?? { id, bots: SANDBOX_HUD.bots, model: SANDBOX_HUD.model };
+export const modeHudOf = (id: string): ModeHud =>
+  MODE_HUDS[id] ?? (id === SCRIPTED_MODE ? { id: SCRIPTED_MODE, bots: [3, 3], model: scriptedHud } : { id, bots: SANDBOX_HUD.bots, model: SANDBOX_HUD.model });
 
 /** The modes a page can play, in the order a picker lists them: id and name (the sim's). */
 export const modeChoices = (): readonly { readonly id: string; readonly name: string }[] =>

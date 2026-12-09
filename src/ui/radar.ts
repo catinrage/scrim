@@ -111,6 +111,8 @@ export interface RadarFrame {
     readonly plane?: { readonly x: number; readonly y: number; readonly angle: number; readonly startX: number; readonly startY: number; readonly endX: number; readonly endY: number } | null;
     readonly airdrops?: readonly { readonly x: number; readonly y: number; readonly landed: boolean }[];
   };
+  /** Fog-of-war-safe scriptable objective markers (`world.spawnEntity`) drawn on the radar. */
+  objectives?: readonly { readonly x: number; readonly y: number; readonly color: string; readonly shape: string }[];
 }
 
 export class Radar {
@@ -198,6 +200,7 @@ export class Radar {
     this.drawSight(g, f, scale, view.range);
     this.drawMap(g, scale);
     if (f.br) this.drawBr(g, f.br, scale);
+    if (f.objectives && f.objectives.length > 0) this.drawObjectives(g, f.objectives, scale);
     this.drawPings(g, f.pings, scale);
     for (const gh of f.ghosts ?? []) this.drawGhost(g, gh, scale);
     for (const b of f.friends) this.drawBlip(g, b, scale, false);
@@ -411,6 +414,33 @@ export class Radar {
       g.lineTo(d.x - s, d.y);
       g.closePath();
       g.fill();
+    }
+  }
+
+  /** Scripted objective markers (bomb sites, flags, beacons, vaults, HQs) on the radar. */
+  private drawObjectives(g: CanvasRenderingContext2D, objectives: NonNullable<RadarFrame["objectives"]>, scale: number): void {
+    for (const ob of objectives) {
+      g.save();
+      g.fillStyle = ob.color || "#f3b63a";
+      g.strokeStyle = "#0e0c0a";
+      g.lineWidth = 1.4 / scale;
+      if (ob.shape === "pad" || ob.shape === "beacon") {
+        g.beginPath();
+        g.arc(ob.x, ob.y, 4.4 / scale, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      } else {
+        const s = 4.6 / scale;
+        g.beginPath();
+        g.moveTo(ob.x, ob.y - s);
+        g.lineTo(ob.x + s, ob.y);
+        g.lineTo(ob.x, ob.y + s);
+        g.lineTo(ob.x - s, ob.y);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+      g.restore();
     }
   }
 

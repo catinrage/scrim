@@ -239,11 +239,44 @@ function render(hud, _self, match, roster) {
     return;
   }
   root.hidden = false;
+  var overlayOnly = Boolean(cfg.overlayOnly);
+  root.classList.toggle("is-overlay-only", overlayOnly);
 
   var hiddenSet = Object.create(null);
   var hideList = cfg.hide || [];
   for (var i = 0; i < hideList.length; i++) hiddenSet[hideList[i]] = true;
   var secHidden = function(name) { return Boolean(hiddenSet[name]); };
+
+  // When Scrim's full native Standard HUD is active (overlayOnly), render ONLY scripted overlay
+  // extras (objective chips under the native mode-bar, $money + [B] BUY badge, and Armory Buy Menu).
+  if (overlayOnly) {
+    $("sec-radar").hidden = true;
+    $("sec-feed").hidden = true;
+    $("sec-arms").hidden = true;
+    $("sec-channel").hidden = true;
+    $("sec-hint").hidden = true;
+    $("sec-respawn").hidden = true;
+    $("sec-banner").hidden = true;
+    $("sec-scoreboard").hidden = true;
+    $("sec-keys").hidden = true;
+    $("sec-matchbar").hidden = secHidden("matchbar");
+    $("sec-vitals").hidden = secHidden("vitals");
+    var objsOnly = hud.objectives || [];
+    var oOnlyKey = JSON.stringify(objsOnly);
+    if (oOnlyKey !== lastObjKey) {
+      lastObjKey = oOnlyKey;
+      var oOnlyHtml = "";
+      for (var oi = 0; oi < objsOnly.length; oi++) {
+        var ob = objsOnly[oi];
+        if (!ob.label) continue;
+        oOnlyHtml += '<span class="obj-chip" style="--obj-col:' + esc(ob.color || "#f3b63a") + '">' +
+          '<i class="obj-dot"></i><span>' + esc(ob.label) + "</span>" +
+          (ob.state ? '<span class="obj-state">' + esc(ob.state) + "</span>" : "") + "</span>";
+      }
+      $("obj-chips").innerHTML = oOnlyHtml;
+    }
+    return;
+  }
 
   root.classList.toggle("is-dead", !hud.alive);
   root.classList.toggle("is-spectating", Boolean(hud.spectating));

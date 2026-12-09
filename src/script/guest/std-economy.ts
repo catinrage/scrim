@@ -217,7 +217,7 @@ export function runEconomy(config: EconomyConfig = {}): EconomyHandle {
 
   const toggleKey = config.toggleKey ?? "KeyB";
   if (toggleKey !== "") {
-    input.registerAction("shop", { label: "Buy Menu", defaultKey: toggleKey, cooldown: 0.15 }, (who) => {
+    input.registerAction("shop", { label: "Buy Menu", defaultKey: toggleKey, cooldown: 0.15, listed: false }, (who) => {
       toggleShop(who);
     });
   }
