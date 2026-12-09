@@ -22,14 +22,17 @@ bun run dev          # Starts the local dev server (http://localhost:3000)
 Before opening a Pull Request, run the full verification checks:
 
 ```bash
-bun run check            # Full green check: typecheck + test suite + production bundle
-bun run typecheck        # Type-check main app, desktop/, and examples/
-bunx tsc --noEmit        # Quick root TypeScript check
-bun run test             # Full test suite (8 parallel workers)
-bun test <file>          # Run a single test file
-bun test --timeout 20000 # Run every test in one process (checks test isolation)
-bun tools/build.ts       # Build production bundle into dist/
+bun run check                  # Full green check: typecheck + test suite + production bundle
+bun run typecheck              # Type-check main app, desktop/, and examples/
+bunx tsc --noEmit              # Quick root TypeScript check
+bun run test                   # Full test suite (8 parallel workers)
+bun test <file>                # Run a single test file
+bun test --timeout 20000       # Run every test in one process (checks test isolation)
+bun tools/build.ts             # Build production bundle into dist/
+bun --cwd site run build       # Build the VitePress SDK docs site (https://catinrage.github.io/scrim/)
 ```
+
+> **Building a custom game or addon instead of modifying the engine?** See the [Official Scrim SDK Documentation](https://catinrage.github.io/scrim/) and the 11 first-party scripted packages in [`games/`](games/README.md).
 
 ## Core engineering rules
 

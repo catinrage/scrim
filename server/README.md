@@ -71,6 +71,7 @@ flags and `server.json` set the same as the server starts (`--name`, `--password
 | `sv.map_vote` | `sv_map_vote` | live: open a 15-second end-of-match map & mode vote when a match ends |
 | `sv.pure` | `sv_pure` | live: require joining clients to run a verified Scrim desktop install (`--pure`) |
 | `sv.pure_hash` | `sv_pure_hash` | live: optional 64-hex SHA-256 bundle hash required when `sv.pure` is on (`--pure-hash`) |
+| `sv.shared_vision` | `sv_shared_vision` | live: teammates share live line-of-sight vision (`rules.shared_vision`) |
 | `sv.admin_token`, `sv.port`, `sv.udp`, `sv.host`, `sv.origins`, `sv.compress`, `sv.exact`, `sv.log_every` | | set only at the start (refused while running, with the flag that sets it) |
 | `bot.quota` | `bot_quota` | soldiers kept, shared among the sides: bots come and go |
 | `bot.difficulty` | `bot_difficulty` | easy, normal, hard, expert (0–3) |
@@ -105,15 +106,15 @@ bot_quota 10
 bot_difficulty hard
 ```
 
-## Scripts
+## Games & Scripts (SDK `v1.19` + `scrim/std`)
 
-A server runs scripts (TypeScript or JavaScript, written against `types/scrim.d.ts`: `import { on, hook, players }
-from "scrim"`) on its matches, in an engine of their own each (QuickJS in WebAssembly): server-side only, inside the
-match's tick, deterministic — a match with scripts replays exactly, its replay carrying each script's code.
+Scrim runs all **11 first-party games** ([`games/`](../games/README.md)) and community addons on the exact same server-side TypeScript runtime (`import { on, hook, players, world } from "scrim"` and `import { runScoreMatch, runEconomy } from "scrim/std"`), executing inside an isolated QuickJS-NG WebAssembly sandbox per script on the 64 Hz tick — deterministic and embedded verbatim into `.scrim-replay` files.
 
-- **Which**: `--script=FILE` (again for more), `--addon=DIR` (folder package with `scrim.json`, bundled as a SHA-256-verified `.scrimpack` for joining clients), `"scripts": ["gun-game.ts"]` in `server.json`, and `script.load FILE`
+> **Full SDK Documentation:** See **[https://catinrage.github.io/scrim/](https://catinrage.github.io/scrim/)** for complete guides, worked examples, and API references covering every `scrim` v1.19 function, 64 hooks, `scrim/std`, SyncTables, and `window.ScrimUI`.
+
+- **Which**: `--game=<id>` (launch any of the 11 built-in scripted games under `games/`: `tdm`, `dm`, `elimination`, `sandbox`, `ctf`, `beacon`, `nightfall`, `strike`, `battle-royale`, `heist`, `basewar`), `--addon=DIR` (folder package with `scrim.json`, bundled as a SHA-256-verified `.scrimpack` for joining clients), `--script=FILE` (repeatable), `"scripts": ["gun-game.ts"]` in `server.json`, and `script.load FILE`
   at its console while it runs (a line of `server.cfg` too). A bare name is looked for in `addons/` beside the server
-  first. `examples/scripts/` and `examples/packages/` have starter scripts and packages to build from.
+  first. `games/`, `examples/scripts/`, and `examples/packages/` have full reference packages to build from.
 - **Its console**: `scripts` lists them (running, or why stopped; their failures, commands and rules),
   `script.reload <name>` reloads a script or package live from disk, and `script.unload <id>` takes one off. A script's own commands (`command("gg.reset", …)`) and rules
   (`defineRule("gg.levels", …)`) are the console's too: `gg.levels 5`, in `server.cfg` as well — set for the match

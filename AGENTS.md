@@ -14,7 +14,7 @@ client; the browser build is best effort.
 ```bash
 bun install            # Bun 1.4.2 exactly (.bun-version); TypeScript and @types/bun are pinned in package.json
 bun run dev            # the game; port 4433 on the owner's machine (PORT in .env), 3000 without it
-                       # the page opens on the main menu; a URL with game options (?map=, ?mode=, ?bots= …) or ?menu=0
+                       # the page opens on the main menu; a URL with game options (?game=, ?map=, ?mode=, ?bots= …) or ?menu=0
                        # opens the match directly, ?menu=1 the menu whatever else it names (src/ui/shell/gate.ts)
 bun run test           # the whole suite, 8 workers (about 5 s)
 bun test <file>        # one file
@@ -30,9 +30,10 @@ bun tools/replay.ts record <file> [mode] [map] [bots] [seconds]   # a bot match 
 bun run desktop:build && bun run desktop:install    # the desktop app, a release (no window.__scrim: src/core/debug-gate.ts)
 bun run desktop:build:linux    # the same app for Linux x64: release/Scrim-linux-x64/Scrim (a launcher script)
 bun run desktop:build:check && bun run desktop:check    # a check app (release/check/, the harness in it), booted and reported
-bun run server --port=4477 --mode=tdm --map=dust-yard --bots=5v5    # a headless match server (--help lists the rest);
+bun run server --port=4477 --game=tdm --map=dust-yard --bots=5v5    # a headless match server (--help lists the rest);
                        # join it: the menu's "Join a server", ?join=ws://HOST:4477&name=Ada, or Scrim.exe --query=join=ws://HOST:4477
 bun run server:build   # the server as a program of its own: release/server/scrim-server.exe (Windows), scrim-server (Linux)
+bun --cwd site run build       # build the VitePress SDK docs site (site/ → https://catinrage.github.io/scrim/)
 bun run desktop:net    # two apps join one server and report what each sees of the other
 bun run desktop:host   # one app hosts through its menu, a second joins the address it shows
 bun run desktop:sound  # the app, muted, plays a scripted minute and its sound is metered (finite, in bounds, the rain heard)
@@ -65,6 +66,10 @@ bun tools/release.ts bump <hotfix|patch|minor|major|pre>  # machine-enforced 4-s
 - A test's own definitions, entity kinds and modes (`test-` ids) go through `withTestDefs`, `withTestKind` and
   `withTestMode` (`tests/test-defs.ts`, `tests/test-kinds.ts`), which take them out again: the suite must pass in one
   process too (plain `bun test`).
+- All 11 first-party games (`games/`: `tdm`, `dm`, `elimination`, `sandbox`, `ctf`, `beacon`, `nightfall`, `strike`,
+  `battle-royale`, `heist`, `basewar`) run on the blank `"scripted"` runtime via `"scrim"` v1.19 + `"scrim/std"`, and
+  Scrim's default HUD (`src/ui/surface/std-hud/`) runs 100% inside the sandboxed Scrim Surface iframe (`window.ScrimUI`).
+  SDK docs live in `site/` (`https://catinrage.github.io/scrim/`).
 - Never lower the visual quality. Small modules (200–400 lines). No `console.log` in game code.
 - Report in 10 lines or fewer.
 
