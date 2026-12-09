@@ -20,6 +20,10 @@ import { WeatherState } from "../src/client/weather";
 import type { InputSource } from "../src/core/input";
 import type { FrameView, HeatStamp } from "../src/render/frame";
 import { wornIn } from "../src/sim/items/toggle";
+import { BUILDING } from "../src/sim/build/building";
+import { DRONE } from "../src/sim/drone/drone";
+import { PROJECTILE } from "../src/sim/projectiles/projectile";
+import { newMount } from "../src/sim/seats/mount";
 import { Sim } from "../src/sim/sim";
 import type { SimAction } from "../src/sim/actions";
 import { EYE_HEIGHT } from "../src/sim/types";
@@ -173,5 +177,107 @@ describe("through thermal goggles", () => {
     expect(bodies.some((s) => Math.abs((s.x + s.x2) / 2 - 16.5) < 0.2 && Math.abs((s.y + s.y2) / 2 - 4.5) < 0.2)).toBe(true);
     // The cloud itself: a thin warm haze, all that shows of it.
     expect((hot.heat ?? []).some((s) => !s.body && s.heat > 0 && s.heat <= THERMAL.smoke.heat && s.x === 16.5)).toBe(true);
+  });
+
+  test("muzzle flashes, in-flight rockets/molotovs, running generators/sentries/floodlights, flying drones, and lit lamps emit thermal signatures", () => {
+    const mapWithLamp = {
+      ...RANGE,
+      props: [...RANGE.props, { id: 999, kind: "lantern" as const, x: 11.5, y: 3.5, rot: 0, scale: 1, seed: 1 }],
+    };
+    const sim = new Sim(mapWithLamp, { seed: 1 });
+    const me = addAt(sim, 8.5, 4.5, { team: 0 });
+    sim.give(me.id, "thermal");
+    wornIn(sim.soldier(me.id)!, 1)!.on = true;
+    const camera = new Camera();
+    camera.snap(12.5, 4.5);
+    const ctx = {
+      sim,
+      camera,
+      settings: { ...DEFAULT_SETTINGS, fogOfWar: true, timeOfDay: 0 },
+      glow: new Particles(16),
+      lit: new Particles(16),
+      localId: me.id,
+      input: idleInput,
+      paused: false,
+      visibility: new Visibility(),
+      weather: new WeatherState(),
+      stats: { frameTime: 0, renderScale: 1, ticks: 0, lights: 0, entities: 0, particles: 0 },
+      aspect: () => 16 / 9,
+      setPaused: () => {},
+      setControlsEnabled: () => {},
+      applySettings: () => {},
+      restart: () => sim.reset(),
+      dispatch: <A extends SimAction>(action: A) => sim.dispatch(action),
+    };
+    const systems = SYSTEM_FACTORIES.map((f) => f());
+    for (const s of systems) s.attach?.(ctx);
+    const builder = new FrameBuilder(createPost());
+    const info: FrameInfo = { dt: 1 / 60, realDt: 1 / 60, time: 1, alpha: 1, ticks: 1, interp: new Interpolator(), aim: { x: 14, y: 4.5 } };
+    // Ease goggles fully on.
+    for (let i = 0; i < 60; i++) {
+      ctx.visibility.update(sim, me.id);
+      for (const s of systems) s.update?.(ctx, info);
+      builder.build(ctx, info, systems);
+    }
+
+    const v0 = { vx: 0, vy: 0, vz: 0 };
+    // Spawn an in-flight rocket, a flying molotov, and a cold HE grenade.
+    sim.world.spawn(PROJECTILE, { ...v0, x: 12, y: 4.5, z: 1.2, angle: 0, owner: me.id, team: 0, def: "rpg-rocket", item: "rpg7", fuse: 4, spinRate: 0, resting: false, bounces: 0, travelled: 2, armed: true, age: 0.1, dudAt: -1, strike: -1, mirrored: 0 });
+    sim.world.spawn(PROJECTILE, { ...v0, x: 13.5, y: 5.5, z: 1.4, angle: 0, owner: me.id, team: 0, def: "molotov", item: "molotov", fuse: 4, spinRate: 0, resting: false, bounces: 0, travelled: 1, armed: true, age: 0.1, dudAt: -1, strike: -1, mirrored: 0 });
+    sim.world.spawn(PROJECTILE, { ...v0, x: 14.5, y: 6.5, z: 1.0, angle: 0, owner: me.id, team: 0, def: "he", item: "he", fuse: 2, spinRate: 0, resting: false, bounces: 0, travelled: 1, armed: true, age: 0.1, dudAt: -1, strike: -1, mirrored: 0 });
+
+    // Spawn a built Generator, an active Sentry with a hot barrel, a lit Floodlight, and a flying Quad drone.
+    sim.world.spawn(BUILDING, { ...v0, x: 10.5, y: 6.5, z: 0, angle: 0, owner: me.id, team: 0, def: "generator", progress: 1, hp: 200, work: [{}], lastBy: -1, lastSource: "", raised: 0, seats: [], mounts: [] });
+    const sentryMount = newMount(sim.state, { item: "sentry-gun", at: { x: 0, y: 0, z: 1 }, arc: Math.PI, turn: 4, reach: 0.65 }, 0);
+    sentryMount.item.heat = 0.7;
+    sim.world.spawn(BUILDING, {
+      ...v0,
+      x: 11.5,
+      y: 6.5,
+      z: 0,
+      angle: 0,
+      owner: me.id,
+      team: 0,
+      def: "sentry-turret",
+      progress: 1,
+      hp: 200,
+      work: [{ state: 1, aim: 0 }],
+      lastBy: -1,
+      lastSource: "",
+      raised: 0,
+      seats: [],
+      mounts: [sentryMount],
+    });
+    sim.world.spawn(BUILDING, { ...v0, x: 12.5, y: 6.5, z: 0, angle: 0, owner: me.id, team: 0, def: "floodlight", progress: 1, hp: 100, work: [{ on: true, warm: 1, hp: 40 }], lastBy: -1, lastSource: "", raised: 0, seats: [], mounts: [] });
+    sim.world.spawn(DRONE, { ...v0, x: 13.5, y: 3.5, z: 4, angle: 0, owner: me.id, team: 0, def: "quad", mode: "fly", alt: 4, battery: 60, bombs: 2, hp: 60, maxHp: 60, signal: 1, beyond: 0, station: -1, homeX: 8.5, homeY: 4.5, homeZ: 0, stickX: 0, stickY: 0, face: 0, drop: false, ax: 0, ay: 0, timer: 0, spotIn: 1, dropIn: 0, spin: 0, downedBy: -1, seats: [], mounts: [] });
+
+    // Emit an unsuppressed muzzle flash at (9.2, 4.5).
+    sim.events.emit("shot", { soldierId: me.id, weapon: "carbine", x: 9.2, y: 4.5, z: 1.3, angle: 0, burst: 0, mag: 29 });
+
+    ctx.visibility.update(sim, me.id);
+    for (const s of systems) s.update?.(ctx, info);
+    const hot = builder.build(ctx, info, systems).heat ?? [];
+    const near = (x: number, y: number, r = 0.5) => hot.filter((s) => Math.hypot(s.x - x, s.y - y) < r);
+
+    // Muzzle flash plume near (9.2, 4.5).
+    expect(near(9.2, 4.5).some((s) => !s.body && s.heat > 1.0)).toBe(true);
+    // Rocket plume + motor at (12, 4.5).
+    expect(near(12, 4.5).some((s) => !s.body && s.heat >= THERMAL.projectile.rocketHeat * 0.9)).toBe(true);
+    expect(near(12, 4.5).some((s) => s.body && s.heat >= THERMAL.projectile.motorHeat * 0.9)).toBe(true);
+    // Flying Molotov ember at (13.5, 5.5); cold HE grenade at (14.5, 6.5) emits nothing.
+    expect(near(13.5, 5.5).some((s) => !s.body && s.heat >= THERMAL.projectile.fireHeat * 0.9)).toBe(true);
+    expect(near(14.5, 6.5)).toHaveLength(0);
+    // Generator core + exhaust at (10.5, 6.5).
+    expect(near(10.5, 6.5).some((s) => s.body && s.heat >= THERMAL.building.genHeat * 0.9)).toBe(true);
+    expect(near(10.5, 6.5).some((s) => !s.body && s.heat >= THERMAL.building.genExhaust * 0.9)).toBe(true);
+    // Active Sentry housing + hot barrel at (11.5, 6.5).
+    expect(near(11.5, 6.5).some((s) => s.body && Math.abs(s.heat - THERMAL.building.sentryHeat) < 0.05)).toBe(true);
+    expect(near(11.68, 6.5).some((s) => s.body && s.heat > 0.5)).toBe(true);
+    // Built Floodlight lamp head at (12.82, 6.5).
+    expect(near(12.82, 6.5).some((s) => !s.body && s.heat >= THERMAL.building.lampHeat * 0.9)).toBe(true);
+    // Flying Quad drone at (13.5, 3.5).
+    expect(near(13.5, 3.5).some((s) => s.body && Math.abs(s.heat - THERMAL.drone.heat) < 0.05)).toBe(true);
+    // Lit map lantern prop at (11.5, 3.5).
+    expect(near(11.5, 3.5).some((s) => !s.body && s.heat > 0.3)).toBe(true);
   });
 });

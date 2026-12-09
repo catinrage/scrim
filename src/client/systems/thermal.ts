@@ -25,12 +25,14 @@ import type { Pose } from "../interpolate";
 import { hullSeenByEye } from "../renderers/fog";
 import { areaLookOf } from "../looks/area-looks";
 import { actorLookOf } from "../looks/actor-looks";
+import { lookOf } from "../looks";
 import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
 import { FULL_FALL_ROOM } from "../rig/fall-room";
 import { livePose, muzzleAnchor, type Anchor } from "../rig/anchors";
 import { BONE_THIN } from "../rig/skins";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
 import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL, type RigThermalOpts } from "../thermal-heat";
+import { stampBuildings, stampDrones, stampLamps, stampProjectiles } from "./thermal-world";
 import { chillOf } from "./status-ice";
 import { handsOn } from "../mounts";
 import type { KnownSoldier } from "../../sim/known";
@@ -73,6 +75,7 @@ export function thermalSystem(): ClientSystem {
   const pops: Moment[] = [];
   const beams: Moment[] = [];
   const steps: Moment[] = [];
+  const flashes: Moment[] = [];
   const fallen = new Map<number, Fallen>();
   /** Each soldier's barrel heat from its shots (0..1), and each vehicle's engine warmth (0..1). */
   const shots = new Map<number, number>();
@@ -97,7 +100,7 @@ export function thermalSystem(): ClientSystem {
 
   /** What a restart, or a new round, takes (client/round-clean.ts): the heat left behind: blasts, shots, beams, steps, the fallen, the engines. */
   const clear = (): void => {
-    for (const list of [blasts, pops, beams, steps]) list.length = 0;
+    for (const list of [blasts, pops, beams, steps, flashes]) list.length = 0;
     fallen.clear();
     shots.clear();
     engines.clear();
@@ -122,6 +125,11 @@ export function thermalSystem(): ClientSystem {
         ev.on("shot", (e) => {
           // (Its own gun's barrel: a sentry's rounds, which name their owner, warm nothing in its hands.)
           if (handsOn(ctx.sim, e.soldierId, e.mountId)) shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot));
+          const suppressed = lookOf(e.weapon)?.fire === "suppressed";
+          const dx = Math.cos(e.angle);
+          const dy = Math.sin(e.angle);
+          const len = suppressed ? THERMAL.muzzle.plume * 0.45 : THERMAL.muzzle.plume;
+          moment(flashes, e.x, e.y, e.z, e.x + dx * len, e.y + dy * len, e.z, suppressed ? 0 : 1, e.soldierId, THERMAL.muzzle.max);
         }),
         ev.on("death", (e) => {
           if (e.victimKind === "soldier") fallen.set(e.victimId, { x: e.x, y: e.y, angle: e.angle, at: ctx.sim.state.time });
@@ -141,6 +149,7 @@ export function thermalSystem(): ClientSystem {
       age(pops, dt, THERMAL.pop.time);
       age(beams, dt, THERMAL.beam.fade);
       age(steps, dt, THERMAL.step.life);
+      age(flashes, dt, THERMAL.muzzle.life);
       for (const [id, h] of shots) {
         const left = h - THERMAL.barrel.cool * dt;
         if (left > 0) shots.set(id, left);
@@ -195,6 +204,20 @@ export function thermalSystem(): ClientSystem {
       }
       areas();
       vehicles();
+      const worldEnv = { ctx, frame, writer, pose, open, oursId: (id: number) => id === ctx.localId };
+      stampProjectiles(worldEnv);
+      stampBuildings(worldEnv);
+      stampDrones(worldEnv);
+      stampLamps(worldEnv);
+      const M = THERMAL.muzzle;
+      for (const m of flashes) {
+        if (!(m.by === ctx.localId || vis.canSee(m.x, m.y, m.z)) || !open(m.x, m.y, m.z)) continue;
+        const k = 1 - m.age / M.life;
+        const loud = m.size > 0.5;
+        const r = loud ? M.r : M.suppressedR;
+        const heat = (loud ? M.heat : M.suppressedHeat) * k;
+        writer.capsule(m.x, m.y, m.x2, m.y2, m.z, r, heat, false, m.z2, r * 0.55);
+      }
       for (const m of blasts) {
         if (!open(m.x, m.y, 0)) continue;
         const h = blastHeat(m.age, m.size);

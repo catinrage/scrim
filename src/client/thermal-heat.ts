@@ -77,6 +77,16 @@ export const THERMAL = {
   engine: { heat: 0.55, warm: 8, cool: 40, nose: 0.32, exhaust: 0.8, exhaustR: 0.3 },
   /** A burning hull or wreck: how hot on it and on the ground round it; a smouldering wreck's heat. */
   hull: { heat: 1.2, ground: 0.5, smoulder: 0.45 },
+  /** Instant muzzle flash gas burst on each shot (unsuppressed vs suppressed: heat, radius, plume length, lifetime s). */
+  muzzle: { heat: 1.55, suppressedHeat: 0.55, r: 0.28, suppressedR: 0.14, plume: 0.42, life: 0.09, max: 64 },
+  /** In-flight hot projectiles: burning rocket exhaust plume, coasting rocket motor, burning/glowing thrown ordnance. */
+  projectile: { rocketHeat: 1.85, rocketR: 0.14, plume: 0.55, motorHeat: 0.95, coastHeat: 0.55, motorR: 0.09, fireHeat: 1.25, fireR: 0.17, glowHeat: 0.95, glowR: 0.15 },
+  /** Running buildings & machinery: generator core/exhaust, active sentry housing, built lamp head, chimney flue, energy core, smouldering ruin. */
+  building: { genHeat: 0.68, genR: 0.34, genExhaust: 0.28, genExhaustR: 0.52, sentryHeat: 0.44, sentryR: 0.24, lampHeat: 0.88, lampR: 0.26, stackHeat: 0.66, stackR: 0.32, energyHeat: 0.40, energyR: 0.24, ruinHeat: 0.52 },
+  /** Active drones: warm battery/motor housing in flight, and cooling battery wreck on the ground. */
+  drone: { heat: 0.58, r: 0.21, wreckHeat: 0.52, wreckR: 0.25 },
+  /** Lit map lamps (lanterns, bulkheads, streetlights, floodlights): bulb/housing warmth and radius (m). */
+  lamp: { lanternHeat: 0.62, lanternR: 0.19, streetHeat: 0.68, streetR: 0.23, floodHeat: 0.88, floodR: 0.28 },
 } as const;
 
 export interface RigThermalOpts {
