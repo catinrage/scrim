@@ -1,0 +1,26 @@
+{
+  "id": "scrim-nightfall",
+  "title": "Nightfall",
+  "blurb": "Survive 10 escalating nocturnal waves of the Hollow. Buy weapons and stims between waves with B.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["raiders", "taskforce"],
+  "relations": "versus",
+  "map": "depot",
+  "defaultHour": 23.0,
+  "defaultWeather": "rain",
+  "bots": [3, 0],
+  "rules": {
+    "infiniteAmmo": false,
+    "spawnProtection": 1.5
+  },
+  "modeOptions": {
+    "rounds": 10,
+    "freezeTime": 8,
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

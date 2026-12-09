@@ -21,7 +21,7 @@ export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
 const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "bot", "world-tools", "widgets", "content", "input", "media", "graphics", "vfx", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen", "ui"];
-const STD_PUBLIC = ["std"];
+const STD_PUBLIC = ["std", "std-economy", "std-storm", "std-waves"];
 
 const SHARED = ["sim/script-content-spec", "sim/content/vfx-shapes"];
 
@@ -38,7 +38,7 @@ export const libraryModule = (js: string): string =>
 
 /** One emitted declaration file as part of the ambient module: no imports (the module is one scope), no `declare` (it is ambient already). */
 function ambient(dts: string): string {
-  for (const file of PUBLIC) dts = dts.split(`import("./${file}").`).join("");
+  for (const file of [...PUBLIC, ...STD_PUBLIC]) dts = dts.split(`import("./${file}").`).join("");
   return dts
     .split("\n")
     .filter((line) => !/^import\b/.test(line) && !/^export (type )?\{[^}]*\} from "\./.test(line) && line.trim() !== "export {};")
@@ -77,7 +77,7 @@ ${body}
 }
 
 declare module "scrim/std" {
-  import type { ScrimEvents } from "scrim";
+  import type { Player, ScrimEvents, Vec } from "scrim";
 ${stdBody}
 }
 

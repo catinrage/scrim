@@ -1,0 +1,27 @@
+{
+  "id": "scrim-strike",
+  "title": "Strike",
+  "blurb": "5v5 tactical bomb defusal with round economy, interactive A/B bomb sites, and Surface Buy Menu (B).",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["raiders", "taskforce"],
+  "relations": "versus",
+  "map": "dust-strike",
+  "bots": [4, 5],
+  "rules": {
+    "infiniteAmmo": false,
+    "spawnProtection": 0
+  },
+  "modeOptions": {
+    "scoreLimit": 13,
+    "rounds": 24,
+    "freezeTime": 6,
+    "roundTime": 115,
+    "endDelay": 5,
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

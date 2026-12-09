@@ -247,6 +247,7 @@ export interface RoundMatchConfig {
   /** Match-over intermission in seconds (default 10). */
   readonly intermission?: number;
   /** Optional callbacks. */
+  readonly onFreeze?: (round: number) => void;
   readonly onRoundStart?: (round: number) => void;
   readonly onRoundEnd?: (round: number, winner: number, reason: string) => void;
   readonly onMatchEnd?: (winner: number, reason: string) => void;
@@ -340,7 +341,8 @@ export function runRoundMatch(config: RoundMatchConfig): () => void {
     });
     if (resetWorld) match.resetRound(true);
     setAllStandBy(r.phase === "freeze");
-    if (r.phase === "live") config.onRoundStart?.(roundNum);
+    if (r.phase === "freeze") config.onFreeze?.(roundNum);
+    else config.onRoundStart?.(roundNum);
   };
 
   const goLive = (r: RoundInternal, now: number): void => {
@@ -490,3 +492,7 @@ export function runRoundMatch(config: RoundMatchConfig): () => void {
     offStep();
   };
 }
+
+export { defaultShopCatalog, runEconomy, type EconomyConfig, type EconomyHandle, type ShopOffer } from "./std-economy";
+export { runStormZone, type StormPhase, type StormZoneConfig, type StormZoneHandle, type StormZoneSnapshot } from "./std-storm";
+export { runWaveSurvival, type WaveEnemySpec, type WaveSurvivalConfig } from "./std-waves";

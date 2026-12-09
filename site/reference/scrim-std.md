@@ -116,3 +116,32 @@ Manages the complete round-based elimination lifecycle:
 - **`live`**: Releases standby, disables mid-round respawns (`respawnDelay => -1`), detects single-team survivor wipeouts or round clock expiry.
 - **`roundOver`**: Credits winning team +1, waits `endDelay` seconds, then advances to the next round or ends the match.
 - **`over`**: Freezes match, waits `intermission` seconds, clears scores, and begins a fresh match.
+
+## `runEconomy(config?)` & `defaultShopCatalog()` <span class="scrim-badge">SDK v1.18</span>
+
+```ts
+function defaultShopCatalog(): ShopOffer[]
+function runEconomy(config?: EconomyConfig): EconomyHandle
+```
+
+Complete tactical economy and interactive **Scrim Surface Buy Menu** (`KeyB` by default, `tables: "std_shop"`, `ui: "std:buy"`):
+- Tracks per-player money (`startMoney`, `maxMoney`), automatic hostile kill rewards (`killReward`), and escalating loss-streak round bonuses (`awardRound(winnerTeam)`).
+- Automatically renders a live cash badge + categorized Armory Buy Menu modal inside Scrim's 100% Surface Standard HUD (`std/hud`).
+
+## `runStormZone(config?)` <span class="scrim-badge">SDK v1.18</span>
+
+```ts
+function runStormZone(config?: StormZoneConfig): StormZoneHandle
+```
+
+Multi-phase deterministic shrinking safe zone (Battle Royale):
+- Picks nested target safe zones via `dice`, smoothly shrinks across configurable `{ wait, shrink, radiusRatio, dps }` phases, deals continuous storm damage outside the circle, renders the map ring decal (`vfx.addDecal`), and replicates `tables: "std_storm"` so `std/hud` draws both the active storm ring and dashed next safe circle on the Surface Radar.
+
+## `runWaveSurvival(config)` <span class="scrim-badge">SDK v1.18</span>
+
+```ts
+function runWaveSurvival(config: WaveSurvivalConfig): () => void
+```
+
+Complete PvE wave-survival loop (Nightfall / Horde modes):
+- Prep phase (with survivor revives & healing) → spawns custom actor waves (`players.spawn`) → 1 Hz hunting AI (`bot.moveTo` + `bot.attack`) → per-archetype kill cash rewards → wave clear bonuses → victory or defeat.

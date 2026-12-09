@@ -12,6 +12,9 @@ var radarCanvas = $("radar-canvas");
 var radarCtx = radarCanvas ? radarCanvas.getContext("2d") : null;
 var mapBuffer = null;
 var mapBuiltKey = "";
+var stormZone = null;
+var shopState = null;
+var shopInteractive = false;
 
 var esc = function(s) {
   return String(s == null ? "" : s)
@@ -87,6 +90,26 @@ function drawRadar(radar, rm, objectives) {
   if (buf) {
     radarCtx.imageSmoothingEnabled = false;
     radarCtx.drawImage(buf, toX(0), toY(0), rm.w * scale, rm.h * scale);
+  }
+
+  // Shrinking storm safe zone rings (std:storm SyncTable)
+  if (stormZone && stormZone.active && stormZone.radius > 0) {
+    radarCtx.save();
+    if (stormZone.targetRadius >= 0 && stormZone.targetRadius < stormZone.radius) {
+      radarCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      radarCtx.lineWidth = 1.2;
+      radarCtx.setLineDash([4, 3]);
+      radarCtx.beginPath();
+      radarCtx.arc(toX(stormZone.targetX), toY(stormZone.targetY), Math.max(2, stormZone.targetRadius * scale), 0, Math.PI * 2);
+      radarCtx.stroke();
+      radarCtx.setLineDash([]);
+    }
+    radarCtx.strokeStyle = stormZone.shrinking ? "#ff6854" : "#3ec8ff";
+    radarCtx.lineWidth = 2;
+    radarCtx.beginPath();
+    radarCtx.arc(toX(stormZone.x), toY(stormZone.y), Math.max(2, stormZone.radius * scale), 0, Math.PI * 2);
+    radarCtx.stroke();
+    radarCtx.restore();
   }
 
   // Subtle range ring
@@ -517,6 +540,84 @@ function render(hud, _self, match, roster) {
     }
   }
 }
+
+function renderShop() {
+  var moneyRow = $("money-row");
+  var secShop = $("sec-shop");
+  if (!shopState) {
+    if (moneyRow) moneyRow.hidden = true;
+    if (secShop) secShop.hidden = true;
+    if (shopInteractive) {
+      shopInteractive = false;
+      window.ScrimUI.setInteractive(false);
+    }
+    return;
+  }
+  if (moneyRow) {
+    moneyRow.hidden = false;
+    $("money-val").textContent = "$" + String(shopState.money || 0);
+    $("money-hint").hidden = !shopState.canBuy;
+  }
+  var wantOpen = Boolean(shopState.open);
+  if (secShop) secShop.hidden = !wantOpen;
+  if (wantOpen !== shopInteractive) {
+    shopInteractive = wantOpen;
+    window.ScrimUI.setInteractive(wantOpen);
+  }
+  if (!wantOpen || !secShop) return;
+  $("shop-money").textContent = "$" + String(shopState.money || 0);
+  var groups = Object.create(null);
+  var order = [];
+  var offers = Array.isArray(shopState.offers) ? shopState.offers : [];
+  for (var i = 0; i < offers.length; i++) {
+    var o = offers[i];
+    var cat = o.category || "Items";
+    if (!groups[cat]) { groups[cat] = []; order.push(cat); }
+    groups[cat].push(o);
+  }
+  var html = "";
+  for (var gi = 0; gi < order.length; gi++) {
+    var cname = order[gi];
+    var list = groups[cname];
+    html += '<div><div class="shop-cat-title">' + esc(cname) + '</div><div class="shop-grid">';
+    for (var oi = 0; oi < list.length; oi++) {
+      var it = list[oi];
+      var dis = !shopState.canBuy || (shopState.money || 0) < (it.price || 0);
+      html += '<button class="shop-item' + (it.owned ? " is-owned" : "") + '" type="button" data-interactive data-offer="' + esc(it.id) + '"' + (dis ? " disabled" : "") + '>'
+        + '<span>' + esc(it.name) + '</span><span class="shop-price">' + (it.owned ? "OWNED" : "$" + it.price) + "</span></button>";
+    }
+    html += "</div></div>";
+  }
+  $("shop-body").innerHTML = html;
+}
+
+var shopCloseBtn = $("shop-close");
+if (shopCloseBtn) {
+  shopCloseBtn.addEventListener("click", function() {
+    window.ScrimUI.send("std:shopClose", null);
+  });
+}
+var shopBodyEl = $("shop-body");
+if (shopBodyEl) {
+  shopBodyEl.addEventListener("click", function(ev) {
+    var target = ev.target && ev.target.closest ? ev.target.closest("[data-offer]") : null;
+    if (!target || target.disabled) return;
+    window.ScrimUI.send("std:buy", { id: target.getAttribute("data-offer") });
+  });
+}
+window.addEventListener("keydown", function(ev) {
+  if ((ev.key === "Escape" || ev.code === "Escape") && shopInteractive) {
+    window.ScrimUI.send("std:shopClose", null);
+  }
+});
+
+window.ScrimUI.tables.subscribe("std_storm", function(_t, data) {
+  stormZone = data && data.zone ? data.zone : null;
+});
+window.ScrimUI.tables.subscribe("std_shop", function(_t, data) {
+  shopState = data && data.state ? data.state : null;
+  renderShop();
+});
 
 window.ScrimUI.onFrame(render);
 })();

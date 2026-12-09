@@ -1,0 +1,22 @@
+{
+  "id": "scrim-battle-royale",
+  "title": "Battle Royale",
+  "blurb": "Last soldier standing wins! Scavenge supply crates and outrun the shrinking storm zone.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["everyone"],
+  "relations": "ffa",
+  "map": "riverbend",
+  "bots": [11],
+  "rules": {
+    "infiniteAmmo": false,
+    "spawnProtection": 2
+  },
+  "modeOptions": {
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

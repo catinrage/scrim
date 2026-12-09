@@ -699,38 +699,4 @@ kbd {
 }
 .keys-bar.is-faded { opacity: 0; }
 .key-hint { display: inline-flex; align-items: center; gap: 4px; }
-
-/* ---- Generic Scriptable Objective Chips (under match bar) ---- */
-.obj-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-.obj-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-  border-radius: 2px;
-  background: rgba(12, 9, 6, 0.78);
-  border: 1px solid rgba(238, 228, 210, 0.14);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--bone-soft);
-  text-shadow: var(--legible);
-}
-.obj-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--obj-col, var(--amber));
-  box-shadow: 0 0 6px var(--obj-col, var(--amber));
-}
-.obj-state {
-  color: var(--bone-dim);
-  font-weight: 600;
-}
 `;

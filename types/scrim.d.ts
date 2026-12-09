@@ -64,7 +64,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.17.0";
+  export const API_VERSION = "1.18.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -2340,7 +2340,7 @@ declare module "scrim" {
 }
 
 declare module "scrim/std" {
-  import type { ScrimEvents } from "scrim";
+  import type { Player, ScrimEvents, Vec } from "scrim";
   /** Build a standard tactical loadout honoring a player's chosen primary weapon (`player.spawnPrimary`). */
   export function kitLoadout(primary?: string, base?: readonly string[]): string[];
   /** Leading side (team index or player id), its score, and whether another side ties it. */
@@ -2413,6 +2413,7 @@ declare module "scrim/std" {
       /** Match-over intermission in seconds (default 10). */
       readonly intermission?: number;
       /** Optional callbacks. */
+      readonly onFreeze?: (round: number) => void;
       readonly onRoundStart?: (round: number) => void;
       readonly onRoundEnd?: (round: number, winner: number, reason: string) => void;
       readonly onMatchEnd?: (winner: number, reason: string) => void;
@@ -2422,6 +2423,136 @@ declare module "scrim/std" {
    * freeze (standby) -> live (no mid-round respawn, wipeout or clock win) -> roundOver -> next round -> match end -> intermission.
    */
   export function runRoundMatch(config: RoundMatchConfig): () => void;
+
+  /** A purchasable entry shown in the Surface Buy Menu (`std:shop`). */
+  export interface ShopOffer {
+      readonly id: string;
+      readonly name: string;
+      readonly category: string;
+      readonly price: number;
+      /** Item id to grant via `player.give(item)`. */
+      readonly item?: string;
+      /** Set kevlar armour to at least this value. */
+      readonly armour?: number;
+      /** Heal up to this amount of HP. */
+      readonly heal?: number;
+      /** Refill all carried weapons' magazines and reserves. */
+      readonly refill?: boolean;
+      /** Restrict purchase to a specific team index (-1 or omitted: any team). */
+      readonly team?: number;
+  }
+  /** Configuration for `runEconomy`. */
+  export interface EconomyConfig {
+      readonly startMoney?: number;
+      readonly maxMoney?: number;
+      readonly killReward?: number;
+      readonly roundWinReward?: number;
+      readonly roundLossBase?: number;
+      readonly roundLossStep?: number;
+      readonly maxLossStreak?: number;
+      /** Keybind for toggling the Surface Buy Menu (default `"KeyB"`). Set `""` to disable keybind. */
+      readonly toggleKey?: string;
+      /** Static or dynamic shop catalog (defaults to `defaultShopCatalog()`). */
+      readonly catalog?: readonly ShopOffer[];
+      /** Optional guard controlling when a player may buy (e.g. during freeze/prep phase). */
+      readonly canBuy?: (who: Player) => boolean;
+      /** Optional callback fired after a successful purchase. */
+      readonly onBuy?: (who: Player, offer: ShopOffer) => void;
+  }
+  /** Handle returned by `runEconomy` to drive round payouts and shop visibility. */
+  export interface EconomyHandle {
+      openShop(who: Player): void;
+      closeShop(who: Player): void;
+      toggleShop(who: Player): void;
+      sync(who: Player): void;
+      syncAll(): void;
+      resetAll(): void;
+      awardRound(winnerTeam: number): void;
+      pay(who: Player, amount: number): number;
+      setCatalog(offers: readonly ShopOffer[]): void;
+      stop(): void;
+  }
+  /** Build a registry-driven shop catalog from `items.list()` plus Kevlar Vest, Ammo Refill, and Med Stim. */
+  export function defaultShopCatalog(): ShopOffer[];
+  /**
+   * Run a complete multiplayer economy & interactive Scrim Surface Buy Menu (`tables: "std:shop"`, `ui: "std:buy"`).
+   */
+  export function runEconomy(config?: EconomyConfig): EconomyHandle;
+
+  /** One phase of a shrinking storm zone. */
+  export interface StormPhase {
+      /** Hold duration before shrinking begins (seconds). */
+      readonly wait: number;
+      /** Shrink duration from previous radius to next radius (seconds). */
+      readonly shrink: number;
+      /** Target radius as a fraction of the initial radius (0..1). */
+      readonly radiusRatio: number;
+      /** Damage per second dealt to players outside the circle. */
+      readonly dps: number;
+  }
+  /** Configuration for `runStormZone`. */
+  export interface StormZoneConfig {
+      readonly phases?: readonly StormPhase[];
+      readonly center?: Vec;
+      readonly initialRadius?: number;
+      readonly color?: string;
+      readonly onPhase?: (phase: number, snap: StormZoneSnapshot) => void;
+  }
+  /** Replicated storm zone state published to `tables.get("std:storm", "zone")`. */
+  export interface StormZoneSnapshot {
+      readonly phase: number;
+      readonly active: boolean;
+      readonly shrinking: boolean;
+      readonly x: number;
+      readonly y: number;
+      readonly radius: number;
+      readonly targetX: number;
+      readonly targetY: number;
+      readonly targetRadius: number;
+      readonly dps: number;
+      readonly nextChangeAt: number;
+  }
+  /** Handle returned by `runStormZone`. */
+  export interface StormZoneHandle {
+      state(): StormZoneSnapshot;
+      reset(): void;
+      stop(): void;
+  }
+  /**
+   * Run a deterministic multi-phase shrinking safe zone with damage outside the circle, map decals,
+   * and automatic Scrim Surface Radar visualization (`std:storm`).
+   */
+  export function runStormZone(config?: StormZoneConfig): StormZoneHandle;
+
+  /** One enemy group spawned during a survival wave. */
+  export interface WaveEnemySpec {
+      readonly actor: string;
+      readonly name: string;
+      readonly count: number;
+      readonly weapon?: string;
+      readonly hpMax?: number;
+      readonly speed?: number;
+      readonly reward?: number;
+  }
+  /** Configuration for `runWaveSurvival`. */
+  export interface WaveSurvivalConfig {
+      readonly title: string;
+      readonly maxWaves?: number;
+      readonly prepTime?: number;
+      readonly intermission?: number;
+      readonly survivorTeam?: number;
+      readonly enemyTeam?: number;
+      readonly waves: (waveNum: number) => readonly WaveEnemySpec[];
+      readonly onWaveStart?: (waveNum: number) => void;
+      readonly onWaveClear?: (waveNum: number) => void;
+      readonly onVictory?: () => void;
+      readonly onDefeat?: () => void;
+  }
+  /**
+   * Run a deterministic PvE wave-survival lifecycle:
+   * prep countdown -> wave spawn -> enemies hunt survivors -> wave clear revive & bonus -> victory / defeat -> restart.
+   */
+  export function runWaveSurvival(config: WaveSurvivalConfig): () => void;
 }
 
 /** The API as a global, for a script that does not import it. */

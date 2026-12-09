@@ -6,6 +6,7 @@
  */
 import type { PackageUiBundle } from "../../../packages/ui";
 import { STD_HUD_CSS } from "./css";
+import { STD_HUD_EXTRA_CSS } from "./css-extra";
 import { STD_HUD_HTML } from "./html";
 import { STD_HUD_JS } from "./js";
 
@@ -18,7 +19,7 @@ export function defaultHudBundle(): PackageUiBundle {
   if (!cachedBundle) {
     const files = new Map<string, Uint8Array>([
       ["ui/index.html", enc.encode(STD_HUD_HTML)],
-      ["ui/hud.css", enc.encode(STD_HUD_CSS)],
+      ["ui/hud.css", enc.encode(STD_HUD_CSS + STD_HUD_EXTRA_CSS)],
       ["ui/hud.js", enc.encode(STD_HUD_JS)],
     ]);
     cachedBundle = {

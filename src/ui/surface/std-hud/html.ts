@@ -80,6 +80,16 @@ export const STD_HUD_HTML = `<!doctype html>
       <div id="sb-body" class="sb-body"></div>
     </section>
 
+    <!-- Center Modal: Reusable Scrim Surface Buy Menu (std:shop) -->
+    <section id="sec-shop" class="shop-box" data-hud-section="shop" hidden>
+      <div class="shop-head">
+        <span class="shop-title">ARMORY</span>
+        <span id="shop-money" class="shop-money">$0</span>
+        <button id="shop-close" class="shop-close" type="button" data-interactive>ESC</button>
+      </div>
+      <div id="shop-body" class="shop-body"></div>
+    </section>
+
     <!-- Bottom-Left: Vitals, Status Effects, Vehicle Hull -->
     <section id="sec-vitals" class="vitals-box" data-hud-section="vitals">
       <div id="hull-box" class="hull-box" hidden>
@@ -94,6 +104,10 @@ export const STD_HUD_HTML = `<!doctype html>
         </div>
       </div>
       <div id="status-row" class="status-row"></div>
+      <div id="money-row" class="money-row" hidden>
+        <span id="money-val" class="money-val">$0</span>
+        <span id="money-hint" class="money-hint"><kbd>B</kbd> buy</span>
+      </div>
       <div class="vitals-row">
         <span id="hp-wrap" class="vital vital--hp">
           <svg class="vital-icon" viewBox="0 0 24 24"><path d="M9.2 2.5h5.6v6.7h6.7v5.6h-6.7v6.7H9.2v-6.7H2.5V9.2h6.7z"/></svg>

@@ -585,7 +585,7 @@ describe("v0.5.0 Phase 4: Scripted Beacon, Surface HUD objectives & Main Menu Pl
     const entries = menuGames();
     const ctf = entries.find((g) => g.id === "ctf")!;
     const dm = entries.find((g) => g.id === "dm")!;
-    const strike = entries.find((g) => g.id === "strike")!;
+    const heist = entries.find((g) => g.id === "heist")!;
 
     const ctfSetup = { ...defaultSetup(ctf), rules: { ...defaultSetup(ctf).rules, regen: true } };
     const promotedCtf = promotePlayPlan(setupPlan(ctfSetup, ctf), ctf, ctfSetup);
@@ -599,10 +599,10 @@ describe("v0.5.0 Phase 4: Scripted Beacon, Surface HUD objectives & Main Menu Pl
     expect(promotedDm.freeForAll).toBe(true);
     expect(promotedDm.scripts).toEqual(["first-party:dm"]);
 
-    // Strike is not yet migrated -> stays native
-    const strikeSetup = defaultSetup(strike);
-    const untouchedStrike = promotePlayPlan(setupPlan(strikeSetup, strike), strike, strikeSetup);
-    expect(untouchedStrike.mode).toBe("strike");
+    // Heist is not yet migrated -> stays native
+    const heistSetup = defaultSetup(heist);
+    const untouchedHeist = promotePlayPlan(setupPlan(heistSetup, heist), heist, heistSetup);
+    expect(untouchedHeist.mode).toBe("heist");
 
     // Host promotion passes --game=ctf cleanly through cleanHostSetup -> hostArgs -> configOf
     const hosted = promoteHostSetup(
@@ -631,5 +631,93 @@ describe("v0.5.0 Phase 4: Scripted Beacon, Surface HUD objectives & Main Menu Pl
     expect(parsed.config.game).toBe("ctf");
     expect(parsed.config.mode).toBe(SCRIPTED_MODE);
     expect(parsed.config.rules.friendlyFire).toBe(true);
+  });
+});
+
+describe("v0.5.0 Phase 5: Economy, StormZone & WaveSurvival stdlib + scripted Nightfall, Strike & Battle Royale", () => {
+  test("Scripted Strike runs freeze -> live, initializes $800 economy, spawns A/B bomb sites, and is deterministic", async () => {
+    const src = firstPartyScript("strike")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-strike", bots: [2, 2], seed: 101, options: { modeOptions: { freezeTime: 0.25, roundTime: 60 } } },
+      [src],
+    );
+    run(sim, 3);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("freeze");
+    // Bots start with $800 and auto-buy $650 Kevlar during freeze time
+    expect(sim.state.soldiers[0]!.money).toBe(150);
+    expect(sim.state.soldiers[0]!.armour).toBe(100);
+    const freezeSites = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag.startsWith("strike-site-"));
+    expect(freezeSites.length).toBeGreaterThanOrEqual(2);
+
+    // Advance past freeze -> live, bomb sites spawned
+    run(sim, 20);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("live");
+    const sites = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag.startsWith("strike-site-"));
+    expect(sites.length).toBeGreaterThanOrEqual(2);
+    expect(sites.every((s) => s.interactable && s.interactTime === 3)).toBe(true);
+    host.close();
+
+    // Determinism across independent runs
+    const a = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-strike", bots: [2, 2], seed: 202 }, [src]);
+    const b = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-strike", bots: [2, 2], seed: 202 }, [src]);
+    run(a.sim, 64);
+    run(b.sim, 64);
+    expect(hashValue(a.sim.state)).toBe(hashValue(b.sim.state));
+    a.host.close();
+    b.host.close();
+  });
+
+  test("Scripted Nightfall spawns Wave 1 Hollow enemies, tracks wave clears, and awards wave economy", async () => {
+    const src = firstPartyScript("nightfall")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [2, 0], seed: 303, options: { rules: { botsAi: false }, modeOptions: { freezeTime: 2, rounds: 3 } } },
+      [src],
+    );
+    run(sim, 4);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("prep");
+
+    // Advance past 2s prep -> Wave 1 spawns Hollow on team 1
+    run(sim, 132);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("live");
+    const enemies = sim.state.soldiers.filter((s) => s.team === 1 && s.alive);
+    expect(enemies.length).toBeGreaterThanOrEqual(5);
+
+    // Kill all Wave 1 Hollow -> advances to Wave 2 prep and scores 1 wave
+    const survivor = sim.state.soldiers.find((s) => s.team === 0)!;
+    for (const enemy of enemies) killSoldier(sim, enemy, blow(survivor.id));
+    run(sim, 4);
+    expect(sim.state.teams[0]!.score).toBe(1);
+    expect(scriptedStateOf(sim.state)!.round).toBe(2);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("prep");
+    host.close();
+  });
+
+  test("Scripted Battle Royale sets FFA, spawns loot crates, shrinks storm with outside damage, and crowns last survivor", async () => {
+    const src = firstPartyScript("battle-royale")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [3], seed: 404, options: { rules: { botsAi: false } } },
+      [src],
+    );
+    run(sim, 4);
+    expect(teamRelation(sim.state, 0, 0)).toBe(REL.Enemy);
+    const crates = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag === "br-crate");
+    expect(crates.length).toBeGreaterThanOrEqual(8);
+
+    // Move one soldier to the outer corner (outside the initial storm ring) -> takes storm damage
+    const [p0, p1, p2] = sim.state.soldiers;
+    p0!.spawnGuard = 0;
+    p0!.x = 1;
+    p0!.y = 1;
+    const hpBefore = p0!.hp;
+    run(sim, 24);
+    expect(p0!.hp).toBeLessThan(hpBefore);
+
+    // Eliminate p0 and p1 -> p2 is last survivor and wins!
+    killSoldier(sim, p0!, blow(p2!.id));
+    killSoldier(sim, p1!, blow(p2!.id));
+    run(sim, 4);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("over");
+    expect(scriptedStateOf(sim.state)!.winner).toBe(p2!.id);
+    host.close();
   });
 });
