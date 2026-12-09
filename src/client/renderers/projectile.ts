@@ -37,13 +37,14 @@ import type { Pose } from "../interpolate";
 import { CLOUD_CANISTER, lookOf, projectileLookOf } from "../looks";
 import { cloudLookOf } from "../looks/area-looks";
 import { itemModelRow } from "../looks/model-items";
+import { NO_ANIM2, drawModel, placeOf } from "../looks/model-draw";
 import { LIT_KIND, type FrameParticle } from "../particles";
 import type { ClientContext } from "../system";
 import { seenByEye } from "./fog";
 import { fromTurn, quat, toTurn, type Turn } from "./orient";
 import { drawFlying, flyingRow, flyingTail } from "./flying";
 import { drawShell, shellSize } from "./shell";
-import { drawThrown, ThrownPose, type ThrownState } from "./thrown";
+import { THROWN_ORDER, drawThrown, ThrownPose, type ThrownState } from "./thrown";
 import type { EntityRenderer } from "./types";
 import type { Known, KnownEntity } from "../../sim/known";
 
@@ -53,6 +54,10 @@ const scaleOf = (item: string): number => lookOf(item)?.grenade?.scale ?? 1;
 const state: ThrownState = { vx: 0, vy: 0, vz: 0, angle: 0, lying: false };
 const turn: Turn = { yaw: 0, pitch: 0, roll: 0 };
 const still = quat();
+const wallPlace = placeOf();
+const WALL_ANIM: [number, number, number, number] = [0, 0, 0, 0];
+wallPlace.anim = WALL_ANIM;
+wallPlace.anim2 = NO_ANIM2;
 /** Where a projectile is drawn this frame: its pose, at the height it is shown at (client/altitude.ts). */
 const shown: Pose = { x: 0, y: 0, z: 0, angle: 0 };
 /** A body high in its flight, out of focus: a soft haze round it, this many times its length across at full blur. */
@@ -148,6 +153,26 @@ export function projectileRenderer(): EntityRenderer<Known<ProjectileEntity>> {
       const row = flies ? flyingRow(flies, e.age) : itemModelRow(e.item);
       if (row === 0) {
         drawShell(out, e, PROJECTILES.get(e.def), shown, ground);
+        return;
+      }
+      if (e.resting && e.wallMount) {
+        // Mounted flat on a vertical wall/car/prop/body: model's +Z front (straps, receiver, LED) points out along `pose.angle`.
+        const def = PROJECTILES.get(e.def);
+        const nx = Math.cos(pose.angle);
+        const ny = Math.sin(pose.angle);
+        wallPlace.x = shown.x - nx * def.radius;
+        wallPlace.y = shown.y - ny * def.radius;
+        wallPlace.z = shown.z;
+        wallPlace.yaw = pose.angle + Math.PI / 2;
+        wallPlace.pitch = 0;
+        wallPlace.roll = Math.PI / 2;
+        wallPlace.scale = flies ? flies.scale : scaleOf(e.item);
+        WALL_ANIM[1] = def.trigger === "command" && (frame.time + (e.id % 5) * 0.21) % 1.1 < 0.14 ? 1 : 0;
+        wallPlace.baseX = shown.x;
+        wallPlace.baseY = shown.y;
+        wallPlace.floor = shown.z;
+        wallPlace.shadow = 0;
+        drawModel(out, cam, row, wallPlace, THROWN_ORDER.body);
         return;
       }
       state.vx = e.vx;

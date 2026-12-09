@@ -263,9 +263,21 @@ function satchelLeds(ctx: ClientContext, time: number): void {
     side.team = p.team;
     if (me && !friendly(ctx.sim.state, me, side) && ctx.visibility.enabled && !ctx.visibility.canSee(p.x, p.y, p.z + 0.1)) continue;
     const scale = lookOf(p.item)?.grenade?.scale ?? 1;
-    led.x = p.x;
-    led.y = p.y;
-    led.z = p.z + SATCHEL_LED.up * scale;
+    if (p.wallMount) {
+      // Mounted flat on a vertical wall/car: the LED sits on the outward-facing front at local (0.092, -0.028, 0.113).
+      const r = PROJECTILES.get(p.def).radius;
+      const nx = Math.cos(p.angle);
+      const ny = Math.sin(p.angle);
+      const bx = p.x - nx * r;
+      const by = p.y - ny * r;
+      led.x = bx + (-ny * 0.092 + nx * 0.12) * scale;
+      led.y = by + (nx * 0.092 + ny * 0.12) * scale;
+      led.z = p.z - 0.028 * scale;
+    } else {
+      led.x = p.x;
+      led.y = p.y;
+      led.z = p.z + SATCHEL_LED.up * scale;
+    }
     ctx.glow.emit(led);
   }
 }

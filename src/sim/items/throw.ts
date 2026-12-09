@@ -27,8 +27,9 @@ import { ammoChange } from "../hooks/control-values";
  */
 import * as smath from "../../core/smath";
 import { ITEMS, PROJECTILES } from "../content";
-import type { SimContext, SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead } from "../context";
 import { PROJECTILE, trySpawnProjectile as spawnProjectile, type ProjectileEntity } from "../projectiles/projectile";
+import { findStickContact } from "../projectiles/sticky";
 import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
@@ -52,7 +53,7 @@ export const throwBehaviour: ActionBehaviour<ThrowAction> = {
       if (button.pressed) setOffBound(ctx, w.id, def, action);
       return false;
     }
-    stepGrenadeHand(ctx, w, item, button.held, action);
+    stepGrenadeHand(ctx, w, item, button.held, action, button.pressed);
     return false;
   },
   botPress: () => "tap",
@@ -80,13 +81,30 @@ export function setOffBound(ctx: SimContext, owner: number, def: ItemDef, action
   return true;
 }
 
-/** One tick of a grenade in hand (`item`, its stack): Fire (`held`) pulls the pin, hold to aim, let go to throw. */
-export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance | null, held: boolean, action: ThrowAction): void {
+/** One tick of a grenade in hand (`item`, its stack): Fire (`held`) pulls the pin, hold to aim, let go to throw; or sticks directly when really close to a wall/car/object. */
+export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance | null, held: boolean, action: ThrowAction, pressed = false): void {
   const s = w.soldier;
   if (!s || !item) return;
   const h = w.hands;
   if (h.grenadeHold === 0) {
     if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carried(item, ctx.state.rules)) return;
+    if (action.stick !== undefined && PROJECTILE.stick) {
+      if (pressed) {
+        const placed = PROJECTILE.stick(ctx, s, action.projectile, item.def, action.stick);
+        if (placed) {
+          ctx.emit("deploy", { soldierId: w.id, item: item.def, entityId: placed.entityId, kind: PROJECTILE.id, x: placed.x, y: placed.y, z: placed.z, angle: placed.angle });
+          if (!isPrediction(ctx)) {
+            if (action.maxOwned !== undefined) replaceOldest(ctx, w.id, action.projectile, action.maxOwned);
+            if (!action.bound) useUp(ctx, s, item, action.redraw);
+          }
+          h.actionTimer = action.swing;
+          return;
+        }
+      } else if (findStickContact(ctx, s, action.stick)) {
+        // Still holding Fire right against a surface after sticking: wait for a fresh click instead of throwing into the wall.
+        return;
+      }
+    }
     h.grenadeHold = 1;
     h.actionTimer = action.pin;
     ctx.emit("pin", { soldierId: w.id, kind: item.def, ...mountOf(w) });

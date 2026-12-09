@@ -10,6 +10,8 @@ test("a satchel sticks on its first wall contact instead of sliding down", () =>
   const p = charge(sim, 3, 4, 1.4, -10);
   runTicks(sim, 20);
   expect(p.resting).toBe(true);
+  expect(p.wallMount).toBe(true);
+  expect(Math.cos(p.angle)).toBeCloseTo(1, 3);
   expect(p.z).toBeGreaterThan(0.8);
   const at = [p.x, p.y, p.z];
   runTicks(sim, 100);
@@ -21,6 +23,7 @@ test("a satchel sticks to the floor without sliding", () => {
   const p = charge(sim, 10, 4, 0.1, 9, 0, -2);
   runTicks(sim, 5);
   expect(p.resting).toBe(true);
+  expect(p.wallMount).toBeUndefined();
   const at = [p.x, p.y, p.z];
   runTicks(sim, 30);
   expect([p.x, p.y, p.z]).toEqual(at);

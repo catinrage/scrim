@@ -313,7 +313,7 @@ const DUMMY = { facing: B, radius: B, hp: B, maxHp: B, lastHit: B, resetTimer: B
 // by one, and whether it has armed follows from how far and how long it has flown — and shows, as the field it holds
 // from then on: `bounces` and `armed` are what whoever watches it knows, and what a strike is predicted from. When it
 // goes off by itself stays the server's: `fuse`.)
-const PROJECTILE = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, bounces: B, armed: B, fuse: S, strike: S, mirrored: S, attachment: S } as const satisfies Own<ProjectileEntity>;
+const PROJECTILE = { def: B, item: B, spinRate: B, resting: B, age: B, travelled: B, dudAt: B, bounces: B, armed: B, wallMount: B, fuse: S, strike: S, mirrored: S, attachment: S } as const satisfies Own<ProjectileEntity>;
 const AREA = { def: B, item: B, age: B, duration: B, radius: B, carves: B, originX: B, originY: B, strength: B, source: B, flood: B, doseIn: S } as const satisfies Own<AreaEntity>;
 const PORTAL = { end: B, nx: B, ny: B, tx: B, ty: B, half: B, bottom: B, top: B, reach: B, wide: B, lo: B, hi: B, since: B, gun: B } as const satisfies Own<PortalEntity>;
 const EMPLACEMENT = { def: B, seats: B, mounts: B } as const satisfies Own<EmplacementEntity>;

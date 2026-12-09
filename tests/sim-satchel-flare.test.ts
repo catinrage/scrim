@@ -106,45 +106,57 @@ describe("the satchel charge", () => {
     expect(of(log, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 7 })]);
   });
 
-  test("Alt near a wall sticks a satchel onto the wall without throwing or detonating earlier satchels; V still detonates", () => {
+  test("Fire close to and facing a wall sticks it flush on the wall facing outward; Alt always detonates even next to a wall", () => {
     const sim = rangeSim({ map: WALLED });
-    const s = carrier(sim, "satchel", 18.2, 4.5, 2);
-    // Wall is at x = 19 (face at x = 19.0): soldier at x = 18.2 is 0.8 m from the wall.
-    const first = hold(sim, s.id, cmd({ aimAngle: 0, buttons: BUTTON.Alt }), TICK_DT * 2);
+    const s = carrier(sim, "satchel", 18.2, 4.5, 3);
+    // Wall is at x = 19 (west face at x = 19.0, outward normal (-1, 0)): soldier at x = 18.2 is 0.8 m away facing east (0).
+    const first = hold(sim, s.id, cmd({ aimAngle: 0, buttons: BUTTON.Fire }), TICK_DT * 2);
     expect(of(first, "deploy")).toEqual([expect.objectContaining({ soldierId: s.id, item: "satchel", kind: "projectile" })]);
     expect(of(first, "throw")).toHaveLength(0);
-    expect(of(first, "detonate")).toHaveLength(0);
-    expect(held(s)!.count).toBe(1);
+    expect(held(s)!.count).toBe(2);
     const [c] = satchels(sim);
     expect(c).toBeDefined();
     expect(c!.resting).toBe(true);
+    expect(c!.wallMount).toBe(true);
+    // Outward normal of x = 19 west face is (-1, 0) -> angle = ±π (facing the player).
+    expect(Math.cos(c!.angle)).toBeCloseTo(-1, 3);
     expect(c!.x).toBeGreaterThan(18.7);
     expect(c!.x).toBeLessThanOrEqual(19.0);
-    // V always detonates even when standing next to the wall with charges still left.
-    const boom = hold(sim, s.id, cmd({ buttons: BUTTON.Gadget }), TICK_DT * 2);
-    expect(of(boom, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 1 })]);
+    // Facing AWAY from the wall (west, π) into open space throws normally instead of sticking behind you.
+    hold(sim, s.id, cmd({ aimAngle: Math.PI }), 0.75);
+    toss(sim, s, Math.PI, 6);
+    expect(satchels(sim)).toHaveLength(2);
+    // Right-click (Alt) ALWAYS detonates even while standing right against a wall with charges still left.
+    hold(sim, s.id, cmd({ aimAngle: 0 }), 0.75);
+    const boom = hold(sim, s.id, cmd({ aimAngle: 0, buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(boom, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 2 })]);
     expect(satchels(sim)).toHaveLength(0);
   });
 
-  test("Alt near a vehicle sticks the satchel onto the vehicle hull so it rides with the vehicle; when empty Alt detonates", () => {
+  test("Fire close to and facing a vehicle sticks onto its flank (wallMount) so it rides and rotates with the vehicle", () => {
     const sim = rangeSim();
     const car = spawnVehicle(sim, VEHICLES.get("pickup"), 10, 4.5, 0);
     expect(car).not.toBeNull();
-    // Stand right beside the pickup's south flank (half-width ~1.0 m, so y = 6.2 is ~0.7 m off the door).
-    const s = carrier(sim, "satchel", 10, 6.2, 1);
-    const placed = hold(sim, s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Alt }), TICK_DT * 2);
+    // Stand right beside the pickup's south flank (half-width ~1.0 m, so y = 6.0 is ~0.5 m off the door) facing north (-π/2).
+    const s = carrier(sim, "satchel", 10, 6.0, 2);
+    const placed = hold(sim, s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Fire }), TICK_DT * 2);
     expect(of(placed, "deploy")).toHaveLength(1);
-    expect(of(placed, "detonate")).toHaveLength(0);
-    expect(held(s)!.count).toBe(0);
+    expect(of(placed, "throw")).toHaveLength(0);
+    expect(held(s)!.count).toBe(1);
     const [c] = satchels(sim);
+    expect(c!.wallMount).toBe(true);
     expect(c!.attachment?.target).toBe(car!.id);
-    // Move the vehicle forward 2 m: the stuck satchel moves with it.
+    // South flank outward normal is (0, +1) -> sin(angle) = +1.
+    expect(Math.sin(c!.angle)).toBeCloseTo(1, 3);
+    // Move and rotate the vehicle: the stuck satchel moves and rotates its outward face with it.
     const startX = c!.x;
     car!.x += 2;
+    car!.angle += Math.PI / 2;
     runTicks(sim, 2);
-    expect(c!.x).toBeCloseTo(startX + 2, 1);
-    // Stack is now 0, so pressing Alt even next to the vehicle detonates once redraw finishes.
-    hold(sim, s.id, cmd(), 0.7);
+    expect(c!.x).toBeGreaterThan(startX);
+    expect(Math.cos(c!.angle)).toBeCloseTo(-1, 3);
+    // Right-click (Alt) immediately detonates even with a charge still in hand next to the vehicle.
+    hold(sim, s.id, cmd(), 0.75);
     const det = hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), TICK_DT * 2);
     expect(of(det, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 1 })]);
     expect(sim.world.all(VEHICLE).length).toBeLessThanOrEqual(1);

@@ -78,6 +78,8 @@ export function findStickContact(ctx: SimRead, s: Readonly<KnownSoldier>, reach:
     const toY = y - s.y;
     const len = smath.hypot(toX, toY);
     const align = len > 1e-5 ? (toX * aimX + toY * aimY) / len : 1;
+    // Must be facing toward the object (so standing beside/with back to cover while aiming into the room still throws).
+    if (align < 0.35) return;
     const score = dist - align * 0.04;
     if (score >= bestScore) return;
     const checkX = x + nx * 0.03;
@@ -160,6 +162,13 @@ export function stick(ctx: SimContext, p: ProjectileEntity, def: ProjectileDef, 
   p.z = contact.z + (contact.nz < 0 ? -0.002 : 0);
   p.vx = p.vy = p.vz = p.spinRate = 0;
   p.resting = true;
+  if (Math.abs(contact.nz) < 0.5 && (contact.nx !== 0 || contact.ny !== 0)) {
+    // Vertical surface (wall, vehicle flank, building, prop, body): `angle` is the outward normal yaw so the model sits flat facing outward.
+    p.angle = smath.atan2(contact.ny, contact.nx);
+    p.wallMount = true;
+  } else {
+    delete p.wallMount;
+  }
   const target = contact.targetId === undefined ? null : frame(ctx, contact.targetId, contact.corpse);
   if (!target) {
     p.attachment = { target: -1, x: p.x, y: p.y, z: p.z, angle: p.angle };
@@ -187,6 +196,7 @@ export function followAttachment(ctx: SimContext, p: ProjectileEntity): void {
   const target = frame(ctx, at.target, at.corpse);
   if (!target || (at.life !== undefined && target.life !== at.life)) {
     delete p.attachment;
+    delete p.wallMount;
     p.resting = false;
     return;
   }

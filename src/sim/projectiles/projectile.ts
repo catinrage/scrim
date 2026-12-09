@@ -82,6 +82,8 @@ export interface ProjectileEntity extends Entity {
   mirrored: number;
   /** Adhesive contact, in the target body’s local coordinates (-1: fixed world surface). */
   attachment?: { target: number; x: number; y: number; z: number; angle: number; life?: number; corpse?: boolean };
+  /** Mounted flush on a vertical surface (wall, vehicle flank, prop, body): `angle` is the outward normal yaw. */
+  wallMount?: boolean;
 }
 
 /** s a dud stays once it rests, after it went dud (a spent round lying there), before it is gone. */

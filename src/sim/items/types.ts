@@ -301,6 +301,8 @@ export interface ThrowAction {
   readonly swing: number;
   /** s until the next one is in hand. */
   readonly redraw: number;
+  /** Close-range stick reach (m): pressing Fire this close to and facing a wall, vehicle, prop, or body mounts it directly instead of throwing. */
+  readonly stick?: number;
   // appended (Phase 5: the satchel charge)
   /** The most of what it throws a soldier has out at once: another takes the oldest's place (absent: no cap — satchels). */
   readonly maxOwned?: number;
@@ -388,11 +390,10 @@ export interface ZoomAction {
   readonly speed?: number;
 }
 
-/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels); optional `stick` presses one onto a nearby surface on Alt. */
+/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels). */
 export interface DetonateAction {
   readonly kind: "detonate";
   readonly entity: EntityKindId;
-  readonly stick?: { readonly projectile: ProjectileId; readonly reach: number; readonly swing: number; readonly redraw: number };
 }
 
 /**
