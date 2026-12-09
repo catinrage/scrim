@@ -7,6 +7,17 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.5.0.1] - 2026-12-09
+
+### Changed
+
+- **Pixel-Parity 100% Scrim Surface Standard HUD (`std/hud`)**: Upgraded Scrim's built-in sandboxed Surface HUD to match the handcrafted native HUD pixel-for-pixel while running exclusively inside `<iframe sandbox="allow-scripts">` via `window.ScrimUI` — inheriting live Cinzel/Jost typography and design tokens, circular compass bezel radar with pre-rendered `drawPlan` architectural floorplan, ray-casted visibility & shared-ally cones, sound ripples, ghosts, storm ring, mode bar with alive pips & FFA leaderboard pill, SVG weapon silhouettes with fire-mode badge, animated multi-row sliding tile bar, worn kit chips, vitals, killfeed, scoreboard, and Armory Buy Menu.
+- **Exhaustive Scrim SDK Documentation**: Expanded the VitePress SDK docs at `https://catinrage.github.io/scrim/` into 10 complete reference pages documenting every `scrim` v1.19 function, event, hook, argument, `scrim/std` helper, and `window.ScrimUI` API.
+
+### Fixed
+
+- **Legacy HUD Double-Render & Economy Box**: Suppressed top-level native `.mode-bar`, `.killfeed`, `.scoreboard`, and `.mode-banner` nodes cleanly when Surface owns the HUD (`sandbox.css`), fixed `std-hud` DOM ID mismatches, and hid `runEconomy`'s `B` Buy Menu bind (`listed: false`) from the generic `Game actions` popup box.
+
 ## [0.5.0.0] - 2026-12-09
 
 ### Added
@@ -248,7 +259,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.0.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.0.1...HEAD
+[0.5.0.1]: https://github.com/catinrage/scrim/compare/v0.5.0.0...v0.5.0.1
 [0.5.0.0]: https://github.com/catinrage/scrim/compare/v0.4.5.0...v0.5.0.0
 [0.4.5.0]: https://github.com/catinrage/scrim/compare/v0.4.4.0...v0.4.5.0
 [0.4.4.0]: https://github.com/catinrage/scrim/compare/v0.4.3.2...v0.4.4.0
