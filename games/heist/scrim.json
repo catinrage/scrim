@@ -1,0 +1,25 @@
+{
+  "id": "scrim-heist",
+  "title": "Heist",
+  "blurb": "Stealth night heist: Thieves crack safes and extract glowing loot bags before Guards raise the alarm and Police arrive.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["thieves", "guards"],
+  "relations": "versus",
+  "map": "depot",
+  "bots": [3, 6],
+  "rules": {
+    "infiniteAmmo": false,
+    "spawnProtection": 0,
+    "fogOfWar": true
+  },
+  "modeOptions": {
+    "lootGoal": 2,
+    "policeTime": 90,
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

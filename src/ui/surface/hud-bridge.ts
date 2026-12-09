@@ -14,6 +14,7 @@ import { scriptedStateOf, type ScriptedHudMode } from "../../sim/teams/mode-scri
 import { hostile, teamDef, teamRelation, REL } from "../../sim/teams/teams";
 import { FLOOR } from "../../sim/map-types";
 import { ownSoldier, type SimView } from "../../sim/view";
+import type { Known } from "../../sim/known";
 import { CUSTOM_ENTITY_KIND, type CustomEntity } from "../../sim/world/custom-entity";
 import { channelOf } from "../channel-bar";
 import { ammoHint, countText, hudModel, killedBy, respawnModel } from "../format";
@@ -501,7 +502,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
   const objectives: SurfaceObjectiveItem[] = [];
   for (const e of st.entities) {
     if (e.kind !== CUSTOM_ENTITY_KIND) continue;
-    const ce = e as CustomEntity;
+    const ce = e as Known<CustomEntity>;
     if (!ce.everywhere && !(visibility as Partial<VisibilityQuery>).canSee?.(ce.x, ce.y, ce.z + 0.35)) continue;
     objectives.push({
       id: ce.id,

@@ -74,7 +74,7 @@ Complete reference for the server-side `"scrim"` module (`types/scrim.d.ts`). Ev
 | `world.entity(id)` / `world.entities(kind?)` | Get one entity by id or all entities (optionally filtered by kind) |
 | `world.entitiesByTag(tag)` | Query all custom entities matching `tag` |
 | `world.near(x, y, r, kind?)` | Nearest entities within `r` metres |
-| `world.map()` | `MapInfo`: `{ id, name, width, height, spawns, zones, regions }` |
+| `world.map()` | `MapInfo`: `{ id, name, width, height, spawns, zones, regions, placements }` |
 | `world.findDmSpawn(playerId)` / `world.findTeamSpawn(playerId, joining?)` | Resolve safe DM or team spawn `{ x, y, angle }` |
 | `world.raycast(from, to)` / `world.lineOfSight(ax, ay, bx, by)` | Raycast against world geometry or check eye-height LOS |
 | `world.findPath(from, to, maxNodes?)` / `world.isWalkable(x, y)` | Pathfinding & walkability checks |

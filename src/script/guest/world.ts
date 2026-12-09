@@ -177,6 +177,15 @@ export interface SpawnPoint {
   readonly angle: number;
 }
 
+/** A map-authored entity placement (hq, pad, extraction, safe, loot, guard-post, etc.). */
+export interface MapPlacement {
+  readonly kind: string;
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly params: Readonly<Record<string, string | number | boolean>>;
+}
+
 /** The map as a script may know it. */
 export interface MapInfo {
   readonly id: string;
@@ -189,6 +198,8 @@ export interface MapInfo {
   readonly zones: readonly string[];
   /** Authored regions and their geometry, so scripts can use map data for objectives and teleports. */
   readonly regions: readonly MapRegion[];
+  /** Authored map placements (`hq`, `pad`, `extraction`, `safe`, `loot`, `guard-post`, etc.). */
+  readonly placements: readonly MapPlacement[];
 }
 
 const entitiesOf = (json: string): Entity[] => parsed<number[]>(json, []).map((id) => new Entity(id));
@@ -249,7 +260,7 @@ export const world = Object.freeze({
   },
   /** The map (its id, size, spawns and zones). */
   map(): MapInfo {
-    return parsed<MapInfo>(N.map(), { id: "", name: "", width: 0, height: 0, spawns: [], zones: [], regions: [] });
+    return parsed<MapInfo>(N.map(), { id: "", name: "", width: 0, height: 0, spawns: [], zones: [], regions: [], placements: [] });
   },
   /** Find a safe random walkable Deathmatch spawn away from enemy sight and reach, or null if none fits. */
   findDmSpawn(playerId: number): SpawnPoint | null {

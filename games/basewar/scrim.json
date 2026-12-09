@@ -1,0 +1,24 @@
+{
+  "id": "scrim-basewar",
+  "title": "Base War",
+  "blurb": "Two rival HQs clash across three lanes: capture Forward Pads to drop enemy HQ shields, deploy squads (B), and destroy the enemy HQ.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["raiders", "taskforce"],
+  "relations": "versus",
+  "map": "old-town",
+  "bots": [5, 5],
+  "rules": {
+    "fogOfWar": false,
+    "infiniteAmmo": true,
+    "building": true,
+    "offscreenDamage": true
+  },
+  "modeOptions": {
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

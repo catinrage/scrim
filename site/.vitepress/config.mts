@@ -19,7 +19,7 @@ export default defineConfig({
       {
         property: "og:description",
         content:
-          "Official documentation for Scrim SDK v1.17: blank scripted engine, scrim/std, generic 3D entities, Scrim Surface HUDs, and .scrimpack packages.",
+          "Official documentation for Scrim SDK v1.19: blank scripted engine, scrim/std, generic 3D entities, Scrim Surface HUDs, and .scrimpack packages.",
       },
     ],
   ],
@@ -44,7 +44,7 @@ export default defineConfig({
       { text: "API Reference", link: "/reference/scrim-sdk", activeMatch: "/reference/" },
       { text: "Examples", link: "/examples/tdm-dm-elimination", activeMatch: "/examples/" },
       {
-        text: "v1.17.0",
+        text: "v1.19.0",
         items: [
           { text: "Platform Architecture (v0.5)", link: "/guide/architecture" },
           { text: "GitHub Repository", link: "https://github.com/catinrage/scrim" },

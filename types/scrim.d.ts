@@ -64,7 +64,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.18.0";
+  export const API_VERSION = "1.19.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1782,6 +1782,14 @@ declare module "scrim" {
       readonly y: number;
       readonly angle: number;
   }
+  /** A map-authored entity placement (hq, pad, extraction, safe, loot, guard-post, etc.). */
+  export interface MapPlacement {
+      readonly kind: string;
+      readonly x: number;
+      readonly y: number;
+      readonly angle: number;
+      readonly params: Readonly<Record<string, string | number | boolean>>;
+  }
   /** The map as a script may know it. */
   export interface MapInfo {
       readonly id: string;
@@ -1794,6 +1802,8 @@ declare module "scrim" {
       readonly zones: readonly string[];
       /** Authored regions and their geometry, so scripts can use map data for objectives and teleports. */
       readonly regions: readonly MapRegion[];
+      /** Authored map placements (`hq`, `pad`, `extraction`, `safe`, `loot`, `guard-post`, etc.). */
+      readonly placements: readonly MapPlacement[];
   }
   export const world: Readonly<{
       raycast(from: RayPoint, to: RayPoint): RayHit | null;

@@ -1,5 +1,5 @@
 /**
- * Bundle first-party scripted game packages (`games/{tdm,dm,elimination,sandbox,ctf,beacon,nightfall,strike,battle-royale}/`) against the public
+ * Bundle all 11 first-party scripted game packages (`games/{tdm,dm,elimination,sandbox,ctf,beacon,nightfall,strike,battle-royale,heist,basewar}/`) against the public
  * `"scrim"` and `"scrim/std"` SDKs into `src/custom-games/first-party.gen.ts`.
  *
  * Every first-party game package has a standard `scrim.json` manifest (no `baseMode`, running on `"scripted"`)
@@ -9,7 +9,7 @@ import { parsePackageManifest, type PackageManifest } from "../src/packages/mani
 
 const root = `${import.meta.dir}/..`;
 
-export const FIRST_PARTY_GAME_IDS = ["tdm", "dm", "elimination", "sandbox", "ctf", "beacon", "nightfall", "strike", "battle-royale"] as const;
+export const FIRST_PARTY_GAME_IDS = ["tdm", "dm", "elimination", "sandbox", "ctf", "beacon", "nightfall", "strike", "battle-royale", "heist", "basewar"] as const;
 
 export interface BundledFirstPartyGame {
   readonly id: string;

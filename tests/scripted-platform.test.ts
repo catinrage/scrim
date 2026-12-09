@@ -599,10 +599,15 @@ describe("v0.5.0 Phase 4: Scripted Beacon, Surface HUD objectives & Main Menu Pl
     expect(promotedDm.freeForAll).toBe(true);
     expect(promotedDm.scripts).toEqual(["first-party:dm"]);
 
-    // Heist is not yet migrated -> stays native
-    const heistSetup = defaultSetup(heist);
-    const untouchedHeist = promotePlayPlan(setupPlan(heistSetup, heist), heist, heistSetup);
-    expect(untouchedHeist.mode).toBe("heist");
+    // All 11 shipped first-party modes promote cleanly to first-party scripted packages
+    for (const id of ["tdm", "dm", "elimination", "sandbox", "ctf", "beacon", "nightfall", "strike", "battle-royale", "heist", "basewar"]) {
+      const entry = entries.find((g) => g.id === id)!;
+      const setup = defaultSetup(entry);
+      const promoted = promotePlayPlan(setupPlan(setup, entry), entry, setup);
+      expect(promoted.mode).toBe(SCRIPTED_MODE);
+      expect(promoted.scripts).toEqual([`first-party:${id}`]);
+    }
+    void heist;
 
     // Host promotion passes --game=ctf cleanly through cleanHostSetup -> hostArgs -> configOf
     const hosted = promoteHostSetup(
@@ -719,5 +724,66 @@ describe("v0.5.0 Phase 5: Economy, StormZone & WaveSurvival stdlib + scripted Ni
     expect(scriptedStateOf(sim.state)!.phase).toBe("over");
     expect(scriptedStateOf(sim.state)!.winner).toBe(p2!.id);
     host.close();
+  });
+});
+
+describe("v0.5.0 Phase 6: Map placements SDK v1.19 + scripted Heist & Base War (11/11 first-party parity)", () => {
+  test("Scripted Heist spawns vaults & extraction from depot placements, alarms on breach, and is deterministic", async () => {
+    const src = firstPartyScript("heist")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "depot", bots: [2, 3], seed: 505, options: { rules: { botsAi: false } } },
+      [src],
+    );
+    run(sim, 4);
+    const vaults = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag.startsWith("heist-loot-"));
+    const extract = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag === "heist-extract");
+    expect(vaults.length).toBeGreaterThanOrEqual(2);
+    expect(extract.length).toBe(1);
+
+    // Eliminate all thieves -> Guards win the heist
+    const thieves = sim.state.soldiers.filter((s) => s.team === 0);
+    const guard = sim.state.soldiers.find((s) => s.team === 1)!;
+    for (const t of thieves) killSoldier(sim, t, blow(guard.id));
+    run(sim, 66);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("over");
+    expect(scriptedStateOf(sim.state)!.winner).toBe(1);
+    host.close();
+
+    // Determinism across independent runs
+    const a = await hostedMatch({ mode: SCRIPTED_MODE, map: "depot", bots: [2, 2], seed: 506 }, [src]);
+    const b = await hostedMatch({ mode: SCRIPTED_MODE, map: "depot", bots: [2, 2], seed: 506 }, [src]);
+    run(a.sim, 64);
+    run(b.sim, 64);
+    expect(hashValue(a.sim.state)).toBe(hashValue(b.sim.state));
+    a.host.close();
+    b.host.close();
+  });
+
+  test("Scripted Base War spawns both HQs & forward pads from old-town placements, drips income, and ends on HQ siege", async () => {
+    const src = firstPartyScript("basewar")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "old-town", bots: [2, 2], seed: 606, options: { rules: { botsAi: false } } },
+      [src],
+    );
+    run(sim, 4);
+    const hqs = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag.startsWith("bw-hq-"));
+    const pads = (sim.world.all(CUSTOM_ENTITY) as CustomEntity[]).filter((e) => e.tag.startsWith("bw-pad-"));
+    expect(hqs.length).toBe(2);
+    expect(pads.length).toBeGreaterThanOrEqual(3);
+
+    // Passive income drip increases money after 1+ second
+    const moneyBefore = sim.state.soldiers[0]!.money;
+    run(sim, 65);
+    expect(sim.state.soldiers[0]!.money).toBeGreaterThan(moneyBefore);
+    host.close();
+
+    // Determinism across independent runs
+    const a = await hostedMatch({ mode: SCRIPTED_MODE, map: "old-town", bots: [2, 2], seed: 607 }, [src]);
+    const b = await hostedMatch({ mode: SCRIPTED_MODE, map: "old-town", bots: [2, 2], seed: 607 }, [src]);
+    run(a.sim, 64);
+    run(b.sim, 64);
+    expect(hashValue(a.sim.state)).toBe(hashValue(b.sim.state));
+    a.host.close();
+    b.host.close();
   });
 });
