@@ -7,6 +7,23 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.4.5.0] - 2026-12-09
+
+### Added
+
+- **Realistic 3D Articulated FLIR Thermal Goggles**: Replaced overhead thermal head markers with full-body 3D articulated FLIR rendering (head, torso, arms, hands, legs, and smooth anatomical contours) alongside heat signatures for muzzle flash cones anchored to visual barrel tips, in-flight hot projectiles (rockets, Molotovs, flares, meteors, orbs), running machinery (generators, sentries, floodlights, smokestacks, spires, ruins), active drones, and lit map lamps.
+- **Satchel Close-Range Surface Mounting**: Pressing Fire (`LMB`) while close to and facing a wall, vehicle, building, prop, or soldier now mounts the satchel flush onto that surface with a two-handed reach animation instead of throwing it; farther away or aiming into open space throws normally, while Right-click (`Alt`) and `V` always detonate all owned satchels.
+- **Automatic Reload on Empty Magazine**: All reloadable weapons (rifles, sidearms, shotguns, snipers, tasers, and single-shot launchers such as the RPG-7) now automatically begin reloading once emptied when reserve ammo remains, with single-shot launchers starting reload after a brief 0.35 s recoil beat.
+
+### Changed
+
+- **Wall-Mounted Satchel Orientation**: Satchels planted or thrown onto vertical walls, vehicle flanks, props, or bodies now sit flat against the surface with their front face (straps, blasting cap, receiver, and blinking LED) pointing outward toward players and rotate naturally with moving vehicles.
+- **Simultaneous RPG Smoke Clouds**: Increased the rocket smoke pool cap (`ROCKET_SMOKE_AREA.max`) from 16 to 64 so firing multiple RPGs preserves earlier smoke trails and backblast clouds instead of deleting the previous rocket's cloud.
+
+### Fixed
+
+- **Windows Desktop Socket Stability**: Made `pinnedLookup` asynchronous and deferred overflow socket teardown to a macrotask in `desktop/lane-socket.ts` to prevent Bun 1.4.2 Win32 use-after-free crashes.
+
 ## [0.4.4.0] - 2026-12-09
 
 ### Added
@@ -217,7 +234,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.4.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.5.0...HEAD
+[0.4.5.0]: https://github.com/catinrage/scrim/compare/v0.4.4.0...v0.4.5.0
 [0.4.4.0]: https://github.com/catinrage/scrim/compare/v0.4.3.2...v0.4.4.0
 [0.4.3.2]: https://github.com/catinrage/scrim/compare/v0.4.3.1...v0.4.3.2
 [0.4.3.1]: https://github.com/catinrage/scrim/compare/v0.4.3.0...v0.4.3.1
