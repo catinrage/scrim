@@ -64,7 +64,7 @@ function buildMapBuffer(rm) {
   return c;
 }
 
-function drawRadar(radar, rm) {
+function drawRadar(radar, rm, objectives) {
   if (!radarCtx || !radarCanvas) return;
   var cw = radarCanvas.width;
   var ch = radarCanvas.height;
@@ -151,6 +151,41 @@ function drawRadar(radar, rm) {
     radarCtx.fill();
   }
 
+  // Generic scriptable objective markers (flags, beacons, pads, relics; clamped to radar edge)
+  var objs = objectives || [];
+  for (var oi = 0; oi < objs.length; oi++) {
+    var ob = objs[oi];
+    var ox = toX(ob.x), oy = toY(ob.y);
+    var pad = 8;
+    if (ox < pad || ox > cw - pad || oy < pad || oy > ch - pad) {
+      var ang = Math.atan2(oy - cy, ox - cx);
+      var edge = Math.min(cw, ch) * 0.5 - pad;
+      ox = cx + Math.cos(ang) * edge;
+      oy = cy + Math.sin(ang) * edge;
+    }
+    radarCtx.save();
+    radarCtx.translate(ox, oy);
+    radarCtx.fillStyle = ob.color || "#f3b63a";
+    radarCtx.strokeStyle = "#0e0c0a";
+    radarCtx.lineWidth = 1.5;
+    if (ob.shape === "pad" || ob.shape === "beacon") {
+      radarCtx.beginPath();
+      radarCtx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      radarCtx.fill();
+      radarCtx.stroke();
+    } else {
+      radarCtx.beginPath();
+      radarCtx.moveTo(0, -6);
+      radarCtx.lineTo(5.5, 0);
+      radarCtx.lineTo(0, 6);
+      radarCtx.lineTo(-5.5, 0);
+      radarCtx.closePath();
+      radarCtx.fill();
+      radarCtx.stroke();
+    }
+    radarCtx.restore();
+  }
+
   // Local player triangle at center
   radarCtx.save();
   radarCtx.translate(cx, cy);
@@ -170,6 +205,7 @@ var lastFeedKey = "";
 var lastSlotsKey = "";
 var lastKeysKey = "";
 var lastChipsKey = "";
+var lastObjKey = "";
 var lastSbKey = "";
 
 function render(hud, _self, match, roster) {
@@ -194,7 +230,7 @@ function render(hud, _self, match, roster) {
   var showRadar = !secHidden("radar") && Boolean(hud.radar && hud.radar.enabled);
   secRadar.hidden = !showRadar;
   if (showRadar) {
-    drawRadar(hud.radar, window.ScrimUI.radarMap());
+    drawRadar(hud.radar, window.ScrimUI.radarMap(), hud.objectives);
     $("radar-zoom").textContent = Math.round(hud.radar.zoom || 26) + "M";
     $("radar-glare").style.opacity = String(Math.max(0, Math.min(1, hud.radar.glare || 0)));
   }
@@ -232,6 +268,19 @@ function render(hud, _self, match, roster) {
       } else {
         clk.hidden = true;
       }
+    }
+    var objs = hud.objectives || [];
+    var objHtml = "";
+    for (var oi = 0; oi < objs.length; oi++) {
+      var o = objs[oi];
+      if (!o.label) continue;
+      var stTxt = o.state ? ' <span class="obj-state">' + esc(o.state) + "</span>" : "";
+      objHtml += '<span class="obj-chip" style="--obj-col:' + esc(o.color || "#f3b63a") + '"><i class="obj-dot"></i>' + esc(o.label) + stTxt + "</span>";
+    }
+    if (objHtml !== lastObjKey) {
+      lastObjKey = objHtml;
+      var objEl = $("objective-chips");
+      if (objEl) objEl.innerHTML = objHtml;
     }
     var chips = hud.statusChips || [];
     var chipsKey = chips.join("|");

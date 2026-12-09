@@ -67,6 +67,7 @@ import { focusOf, gameOf, hostGameOf, hostTabOf, initialState, playTabOf, reduce
 import { QuitConfirm } from "../quit-ask";
 import { ShellPages } from "./pages";
 import { baselineOf, matchUrl, setupPlan } from "./setup";
+import { promoteHostSetup, promotePlayPlan } from "./first-party-launch";
 import { ShellView } from "./view";
 
 export interface ShellOptions {
@@ -612,7 +613,7 @@ export class Shell implements MenuHandle {
       case "start":
         // The session takes it from here: the curtain, the backdrop's end (and this menu's with it), the match.
         this.leaving = true;
-        this.opts.play(setupPlan(effect.setup, effect.game, this.data.baseline, this.opts.page));
+        this.opts.play(promotePlayPlan(setupPlan(effect.setup, effect.game, this.data.baseline, this.opts.page), effect.game, effect.setup));
         return;
       case "join":
         // The session asks the server (client/session `join`): the menu stands behind its join screen until the
@@ -625,7 +626,7 @@ export class Shell implements MenuHandle {
         // until the game is up, and is here again if it does not come up. What the host's own page shows of it — the
         // hour, the weather, the difficulty — is its setup's, as a match started with Play.
         const { settings } = setupPlan(effect.draft.setup, effect.game, this.data.baseline, this.opts.page);
-        this.opts.play({ ...this.opts.page, ...(settings ? { settings } : {}), hosting: { setup: effect.setup, ...(this.data.name ? { name: this.data.name } : {}) } });
+        this.opts.play({ ...this.opts.page, ...(settings ? { settings } : {}), hosting: { setup: promoteHostSetup(effect.setup, effect.game), ...(this.data.name ? { name: this.data.name } : {}) } });
         return;
       }
     }

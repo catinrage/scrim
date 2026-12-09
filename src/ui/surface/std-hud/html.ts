@@ -31,6 +31,7 @@ export const STD_HUD_HTML = `<!doctype html>
         <div id="match-scores" class="match-scores"></div>
         <div id="match-clock" class="match-clock" hidden></div>
       </div>
+      <div id="objective-chips" class="obj-chips"></div>
       <div id="status-chips" class="rule-chips"></div>
     </header>
 

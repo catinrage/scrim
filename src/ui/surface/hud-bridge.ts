@@ -14,6 +14,7 @@ import { scriptedStateOf, type ScriptedHudMode } from "../../sim/teams/mode-scri
 import { hostile, teamDef, teamRelation, REL } from "../../sim/teams/teams";
 import { FLOOR } from "../../sim/map-types";
 import { ownSoldier, type SimView } from "../../sim/view";
+import { CUSTOM_ENTITY_KIND, type CustomEntity } from "../../sim/world/custom-entity";
 import { channelOf } from "../channel-bar";
 import { ammoHint, countText, hudModel, killedBy, respawnModel } from "../format";
 import { actionHint } from "../hud-hints";
@@ -98,6 +99,19 @@ export interface SurfaceBanner {
   readonly next: number | null;
 }
 
+export interface SurfaceObjectiveItem {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly label: string;
+  readonly color: string;
+  readonly shape: string;
+  readonly state: string;
+  readonly team: number;
+  readonly carrier: number;
+}
+
 /** Complete replica-safe tactical HUD snapshot delivered to `window.ScrimUI.hud()`. */
 export interface SurfaceHudSnapshot {
   readonly alive: boolean;
@@ -137,6 +151,7 @@ export interface SurfaceHudSnapshot {
   readonly ffa: boolean;
   readonly teams: readonly SurfaceTeamSummary[];
   readonly banner: SurfaceBanner | null;
+  readonly objectives: readonly SurfaceObjectiveItem[];
   readonly statusChips: readonly string[];
   readonly feed: readonly SurfaceFeedItem[];
   readonly radar: SurfaceRadarFrame;
@@ -217,7 +232,7 @@ export function buildRadarMap(sim: SimView): SurfaceRadarMap {
 /** Additional live client-only HUD inputs passed into `buildHudSnapshot`. */
 export interface HudSnapshotInputs {
   readonly sim: SimView;
-  readonly visibility: Pick<VisibilityQuery, "canSeeSoldier">;
+  readonly visibility: Pick<VisibilityQuery, "canSeeSoldier"> & Partial<Pick<VisibilityQuery, "canSee">>;
   readonly localId: number;
   readonly feed?: readonly FeedEntry[];
   readonly radarZoom?: number;
@@ -482,6 +497,26 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     said: f.said ?? null,
   }));
 
+  // Fog-of-war-safe scriptable 3D objective entities (flags, beacons, capture pads, relics).
+  const objectives: SurfaceObjectiveItem[] = [];
+  for (const e of st.entities) {
+    if (e.kind !== CUSTOM_ENTITY_KIND) continue;
+    const ce = e as CustomEntity;
+    if (!ce.everywhere && !(visibility as Partial<VisibilityQuery>).canSee?.(ce.x, ce.y, ce.z + 0.35)) continue;
+    objectives.push({
+      id: ce.id,
+      x: ce.x,
+      y: ce.y,
+      z: ce.z,
+      label: ce.label,
+      color: ce.color || "#f3b63a",
+      shape: ce.shape,
+      state: ce.state,
+      team: ce.team,
+      carrier: ce.carrier,
+    });
+  }
+
   const matchTitle = sc?.title || (st.mode.id === "tdm" ? "Team Deathmatch" : st.mode.id === "dm" ? "Deathmatch" : st.mode.id === "elimination" ? "Elimination" : st.mode.id === "sandbox" ? "Sandbox" : st.mode.id.toUpperCase());
   const matchGoal = sc?.goal || (m && m.scoreLimit > 0 ? `First to ${m.scoreLimit}` : "");
 
@@ -523,6 +558,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     ffa,
     teams,
     banner,
+    objectives,
     statusChips: inp.statusChips ?? [],
     feed,
     radar: {

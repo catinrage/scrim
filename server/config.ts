@@ -505,7 +505,8 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     else modeOptions.timeLimit = minutes * 60;
   }
   // The match rules: the file's "rules" (by id; another field of the sim's rules as before) under the command line's flags.
-  const read = readRules(mode, from.rules, from);
+  const ruleMode = game && Object.hasOwn(modes(), game) ? game : mode;
+  const read = readRules(ruleMode, from.rules, from);
   errors.push(...read.errors);
   const rules: Partial<SimRules> = { ...(gameBundle?.manifest.rules ?? {}), ...read.rules };
   Object.assign(modeOptions, read.modeOptions);

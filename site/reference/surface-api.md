@@ -66,6 +66,7 @@ interface SurfaceHudSnapshot {
   ffa: boolean;
   teams: { index: number; id: string; name: string; color: string; score: number; mine: boolean; lead: boolean; alive: number; total: number }[];
   banner: { eyebrow: string; title: string; color: string | null; outcome: "win" | "loss" | "draw"; detail: string; next: number | null } | null;
+  objectives: { id: number; x: number; y: number; z: number; label: string; color: string; shape: string; state: string; team: number; carrier: number }[];
   feed: SurfaceFeedItem[];
   radar: {
     enabled: boolean;

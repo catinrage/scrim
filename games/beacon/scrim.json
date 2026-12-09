@@ -1,0 +1,24 @@
+{
+  "id": "scrim-beacon",
+  "title": "Beacon",
+  "blurb": "Hold the moving light at dusk. Score 1 pt/sec uncontested (2 with 3+ teammates). First team to 200 wins.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["raiders", "taskforce"],
+  "relations": "versus",
+  "map": "dust-yard",
+  "defaultHour": 19.5,
+  "bots": [4, 5],
+  "rules": {
+    "infiniteAmmo": false
+  },
+  "modeOptions": {
+    "scoreLimit": 200,
+    "timeLimit": 600,
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

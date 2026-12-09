@@ -14,7 +14,7 @@ import { cloth, drawCloth } from "../ctf/flag-cloth";
 import { FLAG_LOOKS } from "../looks/ctf/looks";
 import { COLLAR, POLE } from "../looks/ctf/models";
 import { drawModel, placeOf } from "../looks/model-draw";
-import { modelRow } from "../looks/models";
+import { modelRow, MODELS } from "../looks/models";
 import { GLOW_KIND } from "../particles";
 import { ORDER } from "../rig/draw";
 import { seenByLocal } from "../seen";
@@ -136,8 +136,8 @@ export function customEntityRenderer(): EntityRenderer<Known<CustomEntity>> {
       }
 
       // 2. Registered 3D SDF model (`models.define(...)` or built-in model atlas id)
-      const row = modelRow(e.shape);
-      if (row >= 0) {
+      if (MODELS.has(e.shape)) {
+        const row = modelRow(e.shape);
         const scale = Math.max(0.25, Math.min(4, e.radius / 0.35));
         setPlace(pose.x, pose.y, Math.max(ground, pose.z), pose.angle, 0, scale, ground, 0.35);
         drawModel(out, cam, row, place, ORDER.drop + AFTER);
@@ -148,14 +148,18 @@ export function customEntityRenderer(): EntityRenderer<Known<CustomEntity>> {
       const pulse = 0.85 + 0.15 * Math.sin(t * 3.6 + e.id);
       const r = Math.max(0.22, e.radius);
       const zCore = Math.max(ground + 0.15, pose.z + (e.shape === "pad" ? 0.05 : e.height * 0.5));
+      if (e.shape === "beacon" && MODELS.has("beacon-lantern")) {
+        setPlace(pose.x, pose.y, ground, pose.angle, 0, 1, ground, 0.45);
+        drawModel(out, cam, modelRow("beacon-lantern"), place, ORDER.drop + AFTER);
+      }
       ctx.glow.spawn({
         x: pose.x,
         y: pose.y,
         z: ground + 0.04,
         life: 0.05,
-        size: r * (e.shape === "beacon" || e.shape === "pad" ? 2.4 : 1.7),
+        size: r * (e.shape === "beacon" || e.shape === "pad" ? 2.1 : 1.7),
         color: rgb,
-        alpha: e.shape === "pad" ? 0.65 * pulse : 0.42 * pulse,
+        alpha: e.shape === "pad" || e.shape === "beacon" ? 0.55 * pulse : 0.42 * pulse,
         kind: GLOW_KIND.Ring,
       });
       if (e.shape !== "pad") {
@@ -164,9 +168,9 @@ export function customEntityRenderer(): EntityRenderer<Known<CustomEntity>> {
           y: pose.y,
           z: zCore,
           life: 0.05,
-          size: r * 1.15,
+          size: e.shape === "beacon" ? 1.1 : r * 1.15,
           color: [rgb[0] * 1.25, rgb[1] * 1.25, rgb[2] * 1.25],
-          alpha: 0.9 * pulse,
+          alpha: 0.85 * pulse,
           kind: GLOW_KIND.Glow,
         });
       }

@@ -65,6 +65,8 @@ export interface HostSetup {
   // appended (Dota-style Custom Game addon package — server's `--addon=<name>`)
   /** Folder addon package name in `addons/` to boot as a self-contained Custom Game; absent: none. */
   readonly addon?: string;
+  /** First-party pure-scripted game id (`--game=ID`: tdm, dm, elimination, sandbox, ctf, beacon). */
+  readonly game?: string;
   /** True when `addon` supplies its own custom `.scrimmap.json` map (server uses the package map instead of `--map`). */
   readonly customMap?: boolean;
   // appended (Zero-VPS Networking: desktop UPnP IGD auto port-forwarding — desktop/upnp.ts)
@@ -133,6 +135,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
   const scripts = r.scripts === undefined ? [] : r.scripts;
   if (!Array.isArray(scripts) || scripts.length > HOST_LIMITS.scripts || !scripts.every(isAddonName)) return null;
   if (r.addon !== undefined && !isAddonPackageName(r.addon)) return null;
+  if (r.game !== undefined && !idOf(r.game)) return null;
   if (r.customMap !== undefined && typeof r.customMap !== "boolean") return null;
   if (r.upnp !== undefined && typeof r.upnp !== "boolean") return null;
   return {
@@ -149,6 +152,7 @@ export function cleanHostSetup(raw: unknown): HostSetup | null {
     ...(Object.keys(rules).length > 0 ? { rules } : {}),
     ...(scripts.length > 0 ? { scripts: [...new Set(scripts as string[])] } : {}),
     ...(r.addon !== undefined ? { addon: r.addon } : {}),
+    ...(r.game !== undefined ? { game: r.game } : {}),
     ...(r.customMap === true ? { customMap: true } : {}),
     ...(r.upnp !== undefined ? { upnp: r.upnp } : {}),
   };

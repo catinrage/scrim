@@ -104,7 +104,7 @@ export function hostArgs(setup: HostSetup, bind?: string): string[] {
     "--hosted",
     `--port=${setup.port}`,
     ...(bind ? [`--host=${bind}`] : []),
-    `--mode=${setup.mode}`,
+    ...(setup.game && !setup.addon ? [`--game=${setup.game}`] : [`--mode=${setup.mode}`]),
     ...(setup.customMap === true && setup.addon ? [] : [`--map=${setup.map}`]),
     `--bots=${setup.bots.join("v")}`,
     `--difficulty=${setup.difficulty}`,

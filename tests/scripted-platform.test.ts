@@ -11,6 +11,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { configOf, parseArgs } from "../server/config";
 import { recipeOf } from "../server/match-make";
+import { hostArgs } from "../desktop/host";
+import { cleanHostSetup } from "../src/client/desktop-api";
 import { optionsFromQuery } from "../src/client/url-options";
 import { resolveScriptGraphics } from "../src/client/systems/script-graphics";
 import { FIRST_PARTY_GAMES, firstPartyScript } from "../src/custom-games/catalog";
@@ -23,6 +25,9 @@ import { createMatch } from "../src/sim/recipe";
 import { SCRIPTED_MODE, scriptedStateOf } from "../src/sim/teams/mode-scripted";
 import { teamRelation, REL } from "../src/sim/teams/teams";
 import { CUSTOM_ENTITY, type CustomEntity } from "../src/sim/world/custom-entity";
+import { promoteHostSetup, promotePlayPlan } from "../src/ui/shell/first-party-launch";
+import { menuGames } from "../src/ui/shell/games";
+import { defaultSetup, setupPlan } from "../src/ui/shell/setup";
 import { SURFACE_CSP } from "../src/ui/surface/bridge";
 import { buildHudSnapshot, buildRadarMap, resolveHudConfig } from "../src/ui/surface/hud-bridge";
 import { createSurfaceAssets } from "../src/ui/surface/host";
@@ -501,5 +506,130 @@ describe("v0.5.0 Phase 3: generic 3D entities, control modes, camera control & s
     expect(rec.options?.teams).toEqual(["everyone"]);
 
     expect(configOf(undefined, parseArgs(["--game=nope"]).values).errors.length).toBe(1);
+  });
+});
+
+describe("v0.5.0 Phase 4: Scripted Beacon, Surface HUD objectives & Main Menu Play/Host default promotion", () => {
+  test("Scripted Beacon spawns glowing light, scores uncontested (+1/+2), contests when both teams enter, and is deterministic", async () => {
+    const src = firstPartyScript("beacon")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [3, 1], seed: 88, options: { rules: { botsAi: false }, modeOptions: { scoreLimit: 50 } } },
+      [src],
+    );
+    run(sim, 4);
+    const beacon = sim.world.all(CUSTOM_ENTITY)[0] as CustomEntity;
+    expect(beacon).toBeTruthy();
+    expect(beacon.shape).toBe("beacon");
+    expect(beacon.everywhere).toBe(true);
+
+    const team0 = sim.state.soldiers.filter((s) => s.team === 0);
+    const team1 = sim.state.soldiers.filter((s) => s.team === 1);
+    // Keep team1 away, put 1 team0 soldier on the beacon -> +1 pt after 1s
+    team1[0]!.x = 2;
+    team1[0]!.y = 2;
+    team0[0]!.x = beacon.x;
+    team0[0]!.y = beacon.y;
+    team0[1]!.x = 2;
+    team0[1]!.y = 2;
+    team0[2]!.x = 2;
+    team0[2]!.y = 2;
+    run(sim, 66);
+    expect(sim.state.teams[0]!.score).toBeGreaterThanOrEqual(1);
+
+    // Put all 3 team0 soldiers on the beacon -> +2 pts on the next 1s tick
+    const before = sim.state.teams[0]!.score;
+    for (const s of team0) {
+      s.x = beacon.x;
+      s.y = beacon.y;
+    }
+    team1[0]!.x = 2;
+    team1[0]!.y = 2;
+    run(sim, 66);
+    expect(sim.state.teams[0]!.score - before).toBeGreaterThanOrEqual(2);
+
+    // Put enemy team1 soldier on beacon too -> contested!
+    team1[0]!.x = beacon.x;
+    team1[0]!.y = beacon.y;
+    const scoreAtContest = sim.state.teams[0]!.score;
+    run(sim, 66);
+    expect(beacon.state).toBe("contested");
+    expect(sim.state.teams[0]!.score).toBe(scoreAtContest);
+    host.close();
+
+    // Determinism across independent runs
+    const a = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-yard", bots: [2, 2], seed: 901 }, [src]);
+    const b = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-yard", bots: [2, 2], seed: 901 }, [src]);
+    run(a.sim, 96);
+    run(b.sim, 96);
+    expect(hashValue(a.sim.state)).toBe(hashValue(b.sim.state));
+    a.host.close();
+    b.host.close();
+  });
+
+  test("Surface HUD snapshot includes everywhere custom objectives and hides unseen local custom entities", async () => {
+    const src = firstPartyScript("ctf")!;
+    const { sim, host } = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-yard", bots: [1, 1], seed: 19 }, [src]);
+    run(sim, 3);
+    const me = sim.state.soldiers[0]!;
+    const snap = buildHudSnapshot({
+      sim,
+      visibility: { canSeeSoldier: () => false, canSee: () => false },
+      localId: me.id,
+    });
+    expect(snap.objectives.length).toBe(2);
+    expect(snap.objectives.every((o) => o.shape === "flag" && o.state === "home")).toBe(true);
+    host.close();
+  });
+
+  test("Main Menu Play & Host promote migrated first-party games to scripted packages while keeping legacy modes intact", () => {
+    const entries = menuGames();
+    const ctf = entries.find((g) => g.id === "ctf")!;
+    const dm = entries.find((g) => g.id === "dm")!;
+    const strike = entries.find((g) => g.id === "strike")!;
+
+    const ctfSetup = { ...defaultSetup(ctf), rules: { ...defaultSetup(ctf).rules, regen: true } };
+    const promotedCtf = promotePlayPlan(setupPlan(ctfSetup, ctf), ctf, ctfSetup);
+    expect(promotedCtf.mode).toBe(SCRIPTED_MODE);
+    expect(promotedCtf.scripts).toEqual(["first-party:ctf"]);
+    expect(promotedCtf.packageRules?.regen).toBe(true);
+
+    const dmSetup = defaultSetup(dm);
+    const promotedDm = promotePlayPlan(setupPlan(dmSetup, dm), dm, dmSetup);
+    expect(promotedDm.mode).toBe(SCRIPTED_MODE);
+    expect(promotedDm.freeForAll).toBe(true);
+    expect(promotedDm.scripts).toEqual(["first-party:dm"]);
+
+    // Strike is not yet migrated -> stays native
+    const strikeSetup = defaultSetup(strike);
+    const untouchedStrike = promotePlayPlan(setupPlan(strikeSetup, strike), strike, strikeSetup);
+    expect(untouchedStrike.mode).toBe("strike");
+
+    // Host promotion passes --game=ctf cleanly through cleanHostSetup -> hostArgs -> configOf
+    const hosted = promoteHostSetup(
+      {
+        mode: "ctf",
+        map: "dust-yard",
+        bots: [3, 3],
+        difficulty: "normal",
+        hour: 18,
+        weather: "clear",
+        maxPlayers: 8,
+        port: 4477,
+        name: "CTF Night",
+        rules: { "friendly-fire": true },
+      },
+      ctf,
+    );
+    expect(hosted.game).toBe("ctf");
+    const cleaned = cleanHostSetup(hosted)!;
+    expect(cleaned.game).toBe("ctf");
+    const argv = hostArgs(cleaned);
+    expect(argv).toContain("--game=ctf");
+    expect(argv).not.toContain("--mode=ctf");
+    const parsed = configOf(undefined, parseArgs(argv).values);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.config.game).toBe("ctf");
+    expect(parsed.config.mode).toBe(SCRIPTED_MODE);
+    expect(parsed.config.rules.friendlyFire).toBe(true);
   });
 });

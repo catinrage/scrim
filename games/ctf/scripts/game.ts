@@ -3,7 +3,7 @@
  * using generic scriptable 3D entities (`world.spawnEntity({ shape: "flag", ... })`), carrier attachment,
  * SyncTables, and the 100% Scrim Surface Standard HUD.
  */
-import { announce, hook, match, math, on, players, rules, seconds, store, tables, world } from "scrim";
+import { announce, bot, every, hook, match, math, on, players, rules, seconds, store, tables, world } from "scrim";
 import { runScoreMatch, scoreEnemyKill, useSandboxLoadout } from "scrim/std";
 
 const TEAM_COLORS = ["#e04c3c", "#3f8de0", "#3ec97a", "#e8b438"] as const;
@@ -160,6 +160,47 @@ on("death", (e) => {
   if (changed) saveFlags(flags);
 });
 
+// Deterministic 1 Hz CTF Bot AI using the public `bot` tactical command API.
+every(1, () => {
+  if (match.state().phase !== "play") return;
+  const flags = loadFlags();
+  if (flags.length < 2) return;
+  const bots = players.all({ alive: true, bots: true }).filter((b) => !b.isSummon);
+
+  for (const b of bots) {
+    const myTeam = b.team;
+    const ownFlag = flags.find((f) => f.team === myTeam);
+    const enemyFlag = flags.find((f) => match.enemies(myTeam, f.team));
+    if (!ownFlag || !enemyFlag) continue;
+
+    // 1. Carrying the enemy flag -> sprint straight home!
+    if (enemyFlag.state === "carried" && enemyFlag.carrierId === b.id) {
+      bot.moveTo(b.id, ownFlag.homeX, ownFlag.homeY, { sprint: true });
+      continue;
+    }
+    // 2. Own flag is dropped -> recover it!
+    if (ownFlag.state === "dropped") {
+      const ent = world.entity(ownFlag.entityId);
+      if (ent) {
+        bot.moveTo(b.id, ent.x, ent.y, { sprint: true });
+        continue;
+      }
+    }
+    // 3. Friendly carrier has the enemy flag -> escort them back home!
+    if (enemyFlag.state === "carried" && enemyFlag.carrierId >= 0) {
+      bot.follow(b.id, enemyFlag.carrierId, 3.5);
+      continue;
+    }
+    // 4. Split attackers vs one base defender deterministically by soldier id
+    if (b.id % 3 === 0) {
+      bot.hold(b.id, ownFlag.homeX, ownFlag.homeY);
+    } else {
+      const target = world.entity(enemyFlag.entityId);
+      if (target) bot.moveTo(b.id, target.x, target.y, { sprint: true });
+    }
+  }
+});
+
 hook("postStep", (step) => {
   if (match.state().phase !== "play") return;
   const flags = loadFlags();
@@ -234,4 +275,45 @@ hook("postStep", (step) => {
   }
 
   if (changed) saveFlags(flags);
+});
+
+// Deterministic 1 Hz CTF Bot AI using the public `bot` tactical command API.
+every(1, () => {
+  if (match.state().phase !== "play") return;
+  const flags = loadFlags();
+  if (flags.length < 2) return;
+  const bots = players.all({ alive: true, bots: true }).filter((b) => !b.isSummon);
+
+  for (const b of bots) {
+    const myTeam = b.team;
+    const ownFlag = flags.find((f) => f.team === myTeam);
+    const enemyFlag = flags.find((f) => match.enemies(myTeam, f.team));
+    if (!ownFlag || !enemyFlag) continue;
+
+    // 1. Carrying the enemy flag -> sprint straight home!
+    if (enemyFlag.state === "carried" && enemyFlag.carrierId === b.id) {
+      bot.moveTo(b.id, ownFlag.homeX, ownFlag.homeY, { sprint: true });
+      continue;
+    }
+    // 2. Own flag is dropped -> recover it!
+    if (ownFlag.state === "dropped") {
+      const ent = world.entity(ownFlag.entityId);
+      if (ent) {
+        bot.moveTo(b.id, ent.x, ent.y, { sprint: true });
+        continue;
+      }
+    }
+    // 3. Friendly carrier has the enemy flag -> escort them back home!
+    if (enemyFlag.state === "carried" && enemyFlag.carrierId >= 0) {
+      bot.follow(b.id, enemyFlag.carrierId, 3.5);
+      continue;
+    }
+    // 4. Split attackers vs one base defender deterministically by soldier id
+    if (b.id % 3 === 0) {
+      bot.hold(b.id, ownFlag.homeX, ownFlag.homeY);
+    } else {
+      const target = world.entity(enemyFlag.entityId);
+      if (target) bot.moveTo(b.id, target.x, target.y, { sprint: true });
+    }
+  }
 });
