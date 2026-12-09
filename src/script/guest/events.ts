@@ -78,6 +78,10 @@ export interface ScrimEvents {
   round: { readonly what: string; readonly round: number; readonly team: number; readonly by: number; readonly value: number; readonly note: string };
   /** The match began again from its first tick (a restart). */
   reset: { readonly seed: number };
+  /** A player interacted (pressed or held E) with a script-spawned custom entity (`world.spawnEntity`). */
+  entityInteract: { readonly entityId: number; readonly soldierId: number; readonly tag: string; readonly label: string; readonly x: number; readonly y: number };
+  /** A player in `"cursor"` control mode clicked the world. */
+  cursorClick: { readonly soldierId: number; readonly button: number; readonly x: number; readonly y: number; readonly entityId: number };
 }
 
 /** A typed event's type. */

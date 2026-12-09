@@ -17,8 +17,22 @@ export class Entity {
   get kind(): string {
     return (N.eGet(this.id, "kind") as string | undefined) ?? "";
   }
-  /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused"), or "" for other things. */
+  /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused", or a custom entity's state), or "". */
   get state(): string { return (N.eGet(this.id, "state") as string | undefined) ?? ""; }
+  /** Script-assigned tag on a custom entity (`world.spawnEntity`), or "". */
+  get tag(): string { return (N.eGet(this.id, "tag") as string | undefined) ?? ""; }
+  /** Display label on a custom entity, or "". */
+  get label(): string { return (N.eGet(this.id, "label") as string | undefined) ?? ""; }
+  /** Hex color tint on a custom entity, or "". */
+  get color(): string { return (N.eGet(this.id, "color") as string | undefined) ?? ""; }
+  /** Visual shape or 3D SDF model id on a custom entity, or "". */
+  get shape(): string { return (N.eGet(this.id, "shape") as string | undefined) ?? ""; }
+  /** Soldier id carrying/attached to this entity (-1 if not carried). */
+  get carrier(): number { return (N.eGet(this.id, "carrier") as number | undefined) ?? -1; }
+  /** True when players can press/hold E to interact with this custom entity. */
+  get interactable(): boolean { return N.eGet(this.id, "interactable") === true; }
+  /** Interaction prompt shown in the HUD when in reach, or "". */
+  get prompt(): string { return (N.eGet(this.id, "prompt") as string | undefined) ?? ""; }
   get x(): number {
     return (N.eGet(this.id, "x") as number | undefined) ?? 0;
   }
@@ -47,6 +61,42 @@ export class Entity {
   moveTo(x: number, y: number): boolean {
     return N.eDo(this.id, "move", x, y) === true;
   }
+  /** Attach a custom entity to a living player (e.g. carried flag on `"back"`). Automatically detaches on death. */
+  attachTo(playerId: number, slot: EntityAttachSlot = "back"): boolean {
+    return N.eDo(this.id, "attach", playerId, slot) === true;
+  }
+  /** Detach a custom entity from its carrier, optionally placing it at `(x, y)`. */
+  detach(x?: number, y?: number): boolean {
+    return N.eDo(this.id, "detach", x, y) === true;
+  }
+  /** Update a custom entity's state string (e.g. `"home"`, `"carried"`, `"dropped"`). */
+  setState(state: string): boolean {
+    return N.eDo(this.id, "setState", state) === true;
+  }
+  /** Update a custom entity's display label. */
+  setLabel(label: string): boolean {
+    return N.eDo(this.id, "setLabel", label) === true;
+  }
+  /** Update a custom entity's hex color (`"#rrggbb"`). */
+  setColor(hex: string): boolean {
+    return N.eDo(this.id, "setColor", hex) === true;
+  }
+  /** Update a custom entity's shape (`"flag"`, `"beacon"`, `"orb"`, `"crate"`, `"pillar"`, `"pad"`) or 3D SDF model id. */
+  setShape(shape: string): boolean {
+    return N.eDo(this.id, "setShape", shape) === true;
+  }
+  /** Configure E-interaction on a custom entity. */
+  setInteract(opts: EntityInteractOptions): boolean {
+    return N.eDo(this.id, "setInteract", JSON.stringify(opts)) === true;
+  }
+  /** Configure dynamic point light on a custom entity (`radius <= 0` disables). */
+  setLight(radius: number, intensity = 1): boolean {
+    return N.eDo(this.id, "setLight", radius, intensity) === true;
+  }
+  /** Toggle map-wide objective visibility on a custom entity. */
+  setEverywhere(on: boolean): boolean {
+    return N.eDo(this.id, "setEverywhere", on) === true;
+  }
   /** What this script keeps of it (see `show`: "presence" lets whoever sees it know). */
   get data(): { get(key: string): Json | undefined; set(key: string, value: Json | undefined): void } {
     const id = this.id;
@@ -55,6 +105,44 @@ export class Entity {
       set: (key, value) => N.dSet("entity", id, key, value === undefined ? undefined : JSON.stringify(value)),
     };
   }
+}
+
+/** Attachment slot for a carried custom entity (`entity.attachTo`). */
+export type EntityAttachSlot = "back" | "hand" | "head" | "overhead";
+
+/** Interactive configuration for a custom entity (`entity.setInteract`). */
+export interface EntityInteractOptions {
+  readonly interactable?: boolean;
+  readonly prompt?: string;
+  readonly radius?: number;
+  readonly time?: number;
+}
+
+/** Specification for spawning a generic scriptable 3D entity (`world.spawnEntity`). */
+export interface CustomEntitySpec {
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number;
+  readonly angle?: number;
+  /** Built-in shape ("flag" | "beacon" | "crate" | "orb" | "pillar" | "pad") OR registered 3D SDF model id. */
+  readonly shape?: string;
+  readonly tag?: string;
+  readonly label?: string;
+  /** Hex color tint ("#rrggbb"). */
+  readonly color?: string;
+  readonly state?: string;
+  readonly team?: number;
+  readonly owner?: number;
+  readonly radius?: number;
+  readonly height?: number;
+  readonly solid?: boolean;
+  readonly interactable?: boolean;
+  readonly prompt?: string;
+  readonly interactRadius?: number;
+  readonly interactTime?: number;
+  readonly lightRadius?: number;
+  readonly lightIntensity?: number;
+  readonly everywhere?: boolean;
 }
 
 /** A zone of the script's own: a disc of `r`, or a `w` × `h` box turned `angle`. */
@@ -118,6 +206,15 @@ export const world = Object.freeze({
   /** Every thing (of `kind`). */
   entities(kind = ""): Entity[] {
     return entitiesOf(N.eIds(kind));
+  },
+  /** Every script-spawned custom entity matching `tag`. */
+  entitiesByTag(tag: string): Entity[] {
+    return entitiesOf(N.eIds(`tag:${tag}`));
+  },
+  /** Spawn a generic scriptable 3D entity (flag, beacon, crate, orb, pad, pillar, or custom 3D SDF model). */
+  spawnEntity(spec: CustomEntitySpec): Entity | null {
+    const id = N.spawn("custom", spec.shape ?? "orb", spec.x, spec.y, JSON.stringify(spec));
+    return id >= 0 ? new Entity(id) : null;
   },
   /** The things within `r` m of (x, y) (of `kind`), nearest first. */
   near(x: number, y: number, r: number, kind = ""): Entity[] {

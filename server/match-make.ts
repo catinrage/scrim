@@ -5,11 +5,13 @@
  * the weather. The first match is the configuration's; a `changelevel` makes the next from the same, on its own map
  * and mode. Pure.
  */
+import { firstPartyGame } from "../src/custom-games/catalog";
 import { mapById } from "../src/maps";
 import type { MapDef } from "../src/sim/map-types";
 import { ruleParts, type RuleValue } from "../src/sim/match-rules";
 import type { MatchRecipe } from "../src/sim/recipe";
 import type { SimRules } from "../src/sim/state";
+import { SCRIPTED_MODE } from "../src/sim/teams/mode-scripted";
 import { modeById } from "../src/sim/teams/modes";
 import { PRESET_WIND } from "../src/sim/weather-mix";
 import type { ServerConfig } from "./config";
@@ -28,8 +30,9 @@ export interface MatchMaking {
   readonly customMap?: MapDef;
 }
 
-/** The keys of `o` that mode `mode` has among its knobs. */
+/** The keys of `o` that mode `mode` has among its knobs (or every numeric knob for the open `"scripted"` mode). */
 function knobsOf(mode: string, o: Readonly<Record<string, number>>): Record<string, number> {
+  if (mode === SCRIPTED_MODE) return { ...o };
   const own = modeById(mode).options ?? {};
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(o)) if (Object.hasOwn(own, k)) out[k] = v;
@@ -40,6 +43,7 @@ function knobsOf(mode: string, o: Readonly<Record<string, number>>): Record<stri
 export function recipeOf(config: ServerConfig, m: MatchMaking): MatchRecipe {
   const parts = ruleParts(m.mode, m.rules);
   const modeOptions = { ...knobsOf(m.mode, config.modeOptions), ...parts.modeOptions };
+  const gameManifest = config.game ? firstPartyGame(config.game)?.manifest : undefined;
   return {
     mode: m.mode,
     map: m.customMap ?? mapById(m.map),
@@ -49,6 +53,8 @@ export function recipeOf(config: ServerConfig, m: MatchMaking): MatchRecipe {
     options: {
       players: [],
       rules: { ...configRules(config), ...parts.rules },
+      ...(gameManifest?.teams && gameManifest.teams.length > 0 ? { teams: [...gameManifest.teams] } : {}),
+      ...(gameManifest?.relations === "ffa" ? { freeForAll: true } : {}),
       ...(Object.keys(modeOptions).length > 0 ? { modeOptions } : {}),
       ...(config.hour !== null ? { hour: config.hour } : {}),
       // (A preset brings its own wind, as picking it in the game does.)

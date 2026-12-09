@@ -4,10 +4,11 @@
  * flies (thrown grenades). A new kind's renderer is one file beside these and
  * one line here (or in its track's own list).
  */
+import { customEntityRenderer } from "./custom-entity";
 import { dummyRenderer } from "./dummy";
 import { pickupRenderer } from "./pickup";
 import { projectileRenderer } from "./projectile";
 import { mineRenderer } from "./mine";
 import type { RendererFactory } from "./types";
 
-export const LOOKS_RENDERERS: readonly RendererFactory[] = [dummyRenderer, pickupRenderer, projectileRenderer, mineRenderer];
+export const LOOKS_RENDERERS: readonly RendererFactory[] = [customEntityRenderer, dummyRenderer, pickupRenderer, projectileRenderer, mineRenderer];

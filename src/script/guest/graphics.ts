@@ -74,7 +74,7 @@ export interface AtmosphereOverride {
   readonly transition?: number;
 }
 
-/** Match-wide or per-player camera zoom, offset, and roll override. */
+/** Match-wide or per-player 2D/2.5D camera override (zoom, offset, fixed lock, entity follow, look-ahead). */
 export interface CameraOverride {
   /** Zoom factor (`0.45..2.2`; `>1` zooms in, `<1` zooms out). */
   readonly zoom?: number;
@@ -84,6 +84,16 @@ export interface CameraOverride {
   readonly offsetY?: number;
   /** Camera roll angle in degrees (`-15..15`). */
   readonly roll?: number;
+  /** Lock camera horizontally to a fixed world X coordinate (metres). */
+  readonly lockX?: number;
+  /** Lock camera vertically to a fixed world Y coordinate (metres). */
+  readonly lockY?: number;
+  /** Follow a world entity id instead of the local soldier (-1 clears). */
+  readonly followEntity?: number;
+  /** Follow another soldier id instead of the local soldier (-1 clears). */
+  readonly followSoldier?: number;
+  /** Enable or disable cursor look-ahead offset (false for fixed arena/RTS framing). */
+  readonly lookAhead?: boolean;
   /** Seconds to smoothly transition into this override (default `0.25`). */
   readonly transition?: number;
 }

@@ -24,7 +24,10 @@ import {
 } from "../../script/graphics-protocol";
 import type { AtmosphereOverride, CameraOverride, PostOverride } from "../../script/guest/graphics";
 import type { SimEventMap } from "../../sim/events";
+import { soldierControlMode } from "../../sim/scripts/control-mode";
 import type { ScriptsState } from "../../sim/scripts/types";
+import { cursorClaimsFor } from "../../ui/cursor-claim";
+import { LOOK_AHEAD, LOOK_AHEAD_MAX } from "../camera";
 import { flashGain, raiseFlash } from "../post";
 import type { ClientContext, ClientSystem } from "../system";
 import { gustOf } from "../weather-sky";
@@ -433,6 +436,8 @@ export function scriptGraphicsSystem(): ClientSystem {
   let bloomIn = 0.3;
   let bloomOut = Number.NaN;
   let attachedCtx: ClientContext | null = null;
+  let suppressedLookAhead = false;
+  const cursorOwner = {};
 
   const postView: CustomPostView = {
     saturation: 1,
@@ -471,6 +476,12 @@ export function scriptGraphicsSystem(): ClientSystem {
     if (attachedCtx) {
       attachedCtx.camera.scriptOffsetX = 0;
       attachedCtx.camera.scriptOffsetY = 0;
+      if (suppressedLookAhead) {
+        attachedCtx.camera.lookAhead = LOOK_AHEAD;
+        attachedCtx.camera.lookAheadMax = LOOK_AHEAD_MAX;
+        suppressedLookAhead = false;
+      }
+      cursorClaimsFor(attachedCtx).release(cursorOwner);
     }
   };
 
@@ -547,8 +558,48 @@ export function scriptGraphicsSystem(): ClientSystem {
       if (Math.abs(cam.zoom - 1) > 1e-4) {
         ctx.camera.baseViewHeight = ctx.camera.baseViewHeight / cam.zoom;
       }
-      ctx.camera.scriptOffsetX = cam.offsetX;
-      ctx.camera.scriptOffsetY = cam.offsetY;
+      let extraX = cam.offsetX;
+      let extraY = cam.offsetY;
+      const specCam = resolved.cam;
+      if (specCam) {
+        const local = id >= 0 ? ctx.sim.soldier(id) : undefined;
+        let anchorX: number | null = null;
+        let anchorY: number | null = null;
+        if (typeof specCam.followEntity === "number" && specCam.followEntity >= 0) {
+          const ent = ctx.sim.world.get(specCam.followEntity);
+          if (ent) {
+            anchorX = ent.x;
+            anchorY = ent.y;
+          }
+        } else if (typeof specCam.followSoldier === "number" && specCam.followSoldier >= 0) {
+          const target = ctx.sim.soldier(specCam.followSoldier);
+          if (target) {
+            anchorX = target.x;
+            anchorY = target.y;
+          }
+        }
+        if (typeof specCam.lockX === "number") anchorX = specCam.lockX;
+        if (typeof specCam.lockY === "number") anchorY = specCam.lockY;
+        if (local && anchorX !== null) extraX += anchorX - local.x;
+        if (local && anchorY !== null) extraY += anchorY - local.y;
+      }
+      ctx.camera.scriptOffsetX = extraX;
+      ctx.camera.scriptOffsetY = extraY;
+      if (specCam?.lookAhead === false) {
+        ctx.camera.lookAhead = 0;
+        ctx.camera.lookAheadMax = 0;
+        suppressedLookAhead = true;
+      } else if (suppressedLookAhead) {
+        ctx.camera.lookAhead = LOOK_AHEAD;
+        ctx.camera.lookAheadMax = LOOK_AHEAD_MAX;
+        suppressedLookAhead = false;
+      }
+
+      // Free cursor visibility for `"cursor"` control mode (RTS / point-and-click games).
+      const ctrlMode = id >= 0 ? soldierControlMode(ctx.sim.state.scripts, id) : "soldier";
+      const claims = cursorClaimsFor(ctx);
+      if (ctrlMode === "cursor") claims.set(cursorOwner, { cursor: true, controls: false });
+      else claims.release(cursorOwner);
 
       // Advance one-shot shakes & flashes.
       for (let i = shakes.length - 1; i >= 0; i--) {

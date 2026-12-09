@@ -45,8 +45,8 @@ export {
   type TimedHooks,
   type ZoneCrossing,
 } from "./hooks";
-export { Player, player, players, type CarriedItem, type PlayerData, type PlayerFilter, type PlayerTune, type BotDirective } from "./players";
-export { Entity, world, type MapInfo, type MapRegion, type SpawnPoint, type ZoneShape } from "./world";
+export { Player, player, players, type CarriedItem, type ControlMode, type PlayerData, type PlayerFilter, type PlayerTune, type BotDirective } from "./players";
+export { Entity, world, type CustomEntitySpec, type EntityAttachSlot, type EntityInteractOptions, type MapInfo, type MapRegion, type SpawnPoint, type ZoneShape } from "./world";
 export { match, type HudMode, type HudOptions, type MatchStateInfo, type MatchStatePatch, type TeamInfo, type TeamRelation } from "./match";
 export { defineRule, items, rules, type ItemTune, type RuleSpec, type ScriptRule } from "./rules";
 export { fetch, onFetch, cancelFetch, type FetchOptions, type FetchResult, type FetchResponse } from "./fetch";

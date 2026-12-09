@@ -55,11 +55,14 @@
  *    being asked (the team pick: `auto` is the server's choice, N a team in play — 0 the first).
  */
 import { mapById } from "../maps";
+import { firstPartyGame } from "../custom-games/catalog";
 import { BOT_DIFFICULTIES, TEAMS } from "../sim/content";
 import { TEST_TEAM_DEFS } from "../sim/content/teams";
+import { SCRIPTED_MODE } from "../sim/teams/mode-scripted";
 import { modes } from "../sim/teams/modes";
 import { isNoneWord } from "../sim/match-rules";
 import { capRoster } from "../sim/recipe";
+import { FIRST_PARTY_PREFIX } from "./addons";
 import type { GameOptions } from "./game";
 import { readRulesText, rulesPlan } from "./match-rules";
 import { isAddonName } from "./desktop-api";
@@ -70,7 +73,7 @@ import { PRESET_WIND, WEATHER_KINDS, type WeatherKind } from "./weather";
  * of them the page opens that match directly; with none it opens on the main menu (ui/shell/gate.ts). An option that
  * only looks at the page (`?boot=1`, `?gldebug=1`) is not one.
  */
-export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "limit", "minutes", "time", "weather", "record", "replay", "ping", "join", "rules", "scripts"] as const;
+export const GAME_OPTIONS = ["manual", "live", "ai", "bots", "map", "teams", "ffa", "testdefs", "difficulty", "solid", "noreload", "mode", "game", "limit", "minutes", "time", "weather", "record", "replay", "ping", "join", "rules", "scripts"] as const;
 
 /** A number from the query, if it is one (≥ 0). */
 function count(params: URLSearchParams, key: string): number | null {
@@ -107,10 +110,24 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (noReload !== null) opts.settings = { ...opts.settings, noReloads: noReload !== "0" && noReload !== "off" && noReload !== "false" };
   const mode = params.get("mode");
   if (mode && modes()[mode]) opts.mode = mode;
+  // First-party pure-scripted game package (`?game=tdm|dm|elimination|sandbox|ctf`): runs on the blank
+  // `"scripted"` runtime using the exact same SDK & manifest contract as any community custom game.
+  const gameId = params.get("game");
+  const firstParty = gameId ? firstPartyGame(gameId) : undefined;
+  if (firstParty) {
+    const mf = firstParty.manifest;
+    opts.mode = SCRIPTED_MODE;
+    if (!opts.map && mf.map) opts.map = mapById(mf.map);
+    if (!opts.teams && mf.teams && mf.teams.length > 0) opts.teams = [...mf.teams];
+    if (mf.relations === "ffa") opts.freeForAll = true;
+    if (!opts.bots && mf.bots && mf.bots.length > 0) opts.bots = capRoster([...mf.bots]);
+    if (mf.modeOptions && Object.keys(mf.modeOptions).length > 0) opts.modeOptions = { ...mf.modeOptions };
+    if (mf.rules && Object.keys(mf.rules).length > 0) opts.packageRules = { ...mf.rules };
+  }
   // (A limit that is none — `?minutes=none`, `?limit=off` — is its 0: sim/match-rules `NONE_WORDS`.)
   const limit = isNoneWord(params.get("limit") ?? "") ? 0 : count(params, "limit");
   const minutes = isNoneWord(params.get("minutes") ?? "") ? 0 : count(params, "minutes");
-  if (limit !== null || minutes !== null) opts.modeOptions = { ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
+  if (limit !== null || minutes !== null) opts.modeOptions = { ...opts.modeOptions, ...(limit !== null ? { scoreLimit: Math.round(limit) } : {}), ...(minutes !== null ? { timeLimit: minutes * 60 } : {}) };
   // A heist's layout (`?shuffle=0`: the level as drawn; any other number, the run it keys — sim/heist/shuffle.ts).
   const shuffle = count(params, "shuffle");
   if (shuffle !== null) opts.modeOptions = { ...opts.modeOptions, shuffle: Math.round(shuffle) };
@@ -124,11 +141,12 @@ export function optionsFromQuery(params: URLSearchParams): GameOptions {
   if (rules) {
     const plan = rulesPlan(readRulesText(rules));
     if (Object.keys(plan.settings).length > 0) opts.settings = { ...opts.settings, ...plan.settings };
-    if (Object.keys(plan.rules).length > 0) opts.rules = plan.rules;
+    if (Object.keys(plan.rules).length > 0) opts.rules = { ...opts.rules, ...plan.rules };
   }
-  // The scripts it hosts (client/addons.ts): addons' names, each of an addon's shape.
+  // The scripts it hosts (client/addons.ts): addons' names, each of an addon's shape (plus any `?game=` bundle).
   const scripts = (params.get("scripts") ?? "").split(",").filter(isAddonName);
-  if (scripts.length > 0) opts.scripts = [...new Set(scripts)];
+  const allScripts = firstParty ? [`${FIRST_PARTY_PREFIX}${firstParty.id}`, ...scripts] : scripts;
+  if (allScripts.length > 0) opts.scripts = [...new Set(allScripts)];
   if (params.get("record") === "1") opts.record = true;
   if (params.get("local") === "1") opts.local = true;
   if (params.get("filtered") === "1") opts.filtered = true;

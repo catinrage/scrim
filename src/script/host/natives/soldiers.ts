@@ -104,6 +104,10 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return s.actor;
       case "spawnPrimary":
         return s.spawnPrimary;
+      case "controlMode": {
+        const cm = hs.api.env.soldierGet(s.id, "$ctrl_mode");
+        return cm === "cursor" || cm === "raw" ? cm : "soldier";
+      }
       case "hpMax":
         return hpMax(s);
       case "held":
@@ -218,6 +222,16 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return a
           ? applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: FOREVER }) !== null
           : endStatus(ctx(), s, FROZEN, "script");
+      case "controlMode": {
+        if (a !== "soldier" && a !== "cursor" && a !== "raw") return false;
+        hs.api.env.show("$ctrl_mode", "owner");
+        hs.api.env.soldierSet(s.id, "$ctrl_mode", a === "soldier" ? undefined : a);
+        if (s.alive) {
+          if (a === "soldier") endStatus(ctx(), s, FROZEN, "script");
+          else applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: FOREVER });
+        }
+        return true;
+      }
       case "teleport": {
         const map = ctx().map;
         if (!finite(a) || !finite(b) || a < 0 || b < 0 || a >= map.w || b >= map.h) return false;

@@ -64,7 +64,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.16.0";
+  export const API_VERSION = "1.17.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -281,6 +281,23 @@ declare module "scrim" {
       /** The match began again from its first tick (a restart). */
       reset: {
           readonly seed: number;
+      };
+      /** A player interacted (pressed or held E) with a script-spawned custom entity (`world.spawnEntity`). */
+      entityInteract: {
+          readonly entityId: number;
+          readonly soldierId: number;
+          readonly tag: string;
+          readonly label: string;
+          readonly x: number;
+          readonly y: number;
+      };
+      /** A player in `"cursor"` control mode clicked the world. */
+      cursorClick: {
+          readonly soldierId: number;
+          readonly button: number;
+          readonly x: number;
+          readonly y: number;
+          readonly entityId: number;
       };
   }
   /** A typed event's type. */
@@ -1006,6 +1023,8 @@ declare module "scrim" {
       readonly radius?: number;
       readonly offset?: number;
   };
+  /** Player control mode (`player.setControlMode`). */
+  export type ControlMode = "soldier" | "cursor" | "raw";
   /** What a player's data holds: its own per-player values, under the script's keys (see `show` for who may know them). */
   export interface PlayerData {
       get(key: string): Json | undefined;
@@ -1061,6 +1080,10 @@ declare module "scrim" {
       set assists(v: number);
       /** The primary weapon id the player chose to spawn with (e.g. "m4a1", or "" for default). */
       get spawnPrimary(): string;
+      /** Current player control mode ("soldier", "cursor", or "raw"). */
+      get controlMode(): ControlMode;
+      /** Switch how this player controls the game ("soldier" = tactical shooter, "cursor" = free cursor/RTS, "raw" = script-driven). */
+      setControlMode(mode: ControlMode): boolean;
       /** Its money (a mode with a shop: Strike). */
       get money(): number;
       set money(v: number);
@@ -1432,7 +1455,7 @@ declare module "scrim" {
       /** Seconds to smoothly transition into this override (default `0.25`). */
       readonly transition?: number;
   }
-  /** Match-wide or per-player camera zoom, offset, and roll override. */
+  /** Match-wide or per-player 2D/2.5D camera override (zoom, offset, fixed lock, entity follow, look-ahead). */
   export interface CameraOverride {
       /** Zoom factor (`0.45..2.2`; `>1` zooms in, `<1` zooms out). */
       readonly zoom?: number;
@@ -1442,6 +1465,16 @@ declare module "scrim" {
       readonly offsetY?: number;
       /** Camera roll angle in degrees (`-15..15`). */
       readonly roll?: number;
+      /** Lock camera horizontally to a fixed world X coordinate (metres). */
+      readonly lockX?: number;
+      /** Lock camera vertically to a fixed world Y coordinate (metres). */
+      readonly lockY?: number;
+      /** Follow a world entity id instead of the local soldier (-1 clears). */
+      readonly followEntity?: number;
+      /** Follow another soldier id instead of the local soldier (-1 clears). */
+      readonly followSoldier?: number;
+      /** Enable or disable cursor look-ahead offset (false for fixed arena/RTS framing). */
+      readonly lookAhead?: boolean;
       /** Seconds to smoothly transition into this override (default `0.25`). */
       readonly transition?: number;
   }
@@ -1633,8 +1666,22 @@ declare module "scrim" {
       get exists(): boolean;
       /** Its kind ("pickup", "grenade", "smoke", "vehicle", "door" …). */
       get kind(): string;
-      /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused"), or "" for other things. */
+      /** Its public objective state (e.g. a bomb's "dropped", "planted", "defused", or a custom entity's state), or "". */
       get state(): string;
+      /** Script-assigned tag on a custom entity (`world.spawnEntity`), or "". */
+      get tag(): string;
+      /** Display label on a custom entity, or "". */
+      get label(): string;
+      /** Hex color tint on a custom entity, or "". */
+      get color(): string;
+      /** Visual shape or 3D SDF model id on a custom entity, or "". */
+      get shape(): string;
+      /** Soldier id carrying/attached to this entity (-1 if not carried). */
+      get carrier(): number;
+      /** True when players can press/hold E to interact with this custom entity. */
+      get interactable(): boolean;
+      /** Interaction prompt shown in the HUD when in reach, or "". */
+      get prompt(): string;
       get x(): number;
       get y(): number;
       get position(): Vec;
@@ -1647,11 +1694,64 @@ declare module "scrim" {
       remove(): boolean;
       /** Put it at (x, y). */
       moveTo(x: number, y: number): boolean;
+      /** Attach a custom entity to a living player (e.g. carried flag on `"back"`). Automatically detaches on death. */
+      attachTo(playerId: number, slot?: EntityAttachSlot): boolean;
+      /** Detach a custom entity from its carrier, optionally placing it at `(x, y)`. */
+      detach(x?: number, y?: number): boolean;
+      /** Update a custom entity's state string (e.g. `"home"`, `"carried"`, `"dropped"`). */
+      setState(state: string): boolean;
+      /** Update a custom entity's display label. */
+      setLabel(label: string): boolean;
+      /** Update a custom entity's hex color (`"#rrggbb"`). */
+      setColor(hex: string): boolean;
+      /** Update a custom entity's shape (`"flag"`, `"beacon"`, `"orb"`, `"crate"`, `"pillar"`, `"pad"`) or 3D SDF model id. */
+      setShape(shape: string): boolean;
+      /** Configure E-interaction on a custom entity. */
+      setInteract(opts: EntityInteractOptions): boolean;
+      /** Configure dynamic point light on a custom entity (`radius <= 0` disables). */
+      setLight(radius: number, intensity?: number): boolean;
+      /** Toggle map-wide objective visibility on a custom entity. */
+      setEverywhere(on: boolean): boolean;
       /** What this script keeps of it (see `show`: "presence" lets whoever sees it know). */
       get data(): {
           get(key: string): Json | undefined;
           set(key: string, value: Json | undefined): void;
       };
+  }
+  /** Attachment slot for a carried custom entity (`entity.attachTo`). */
+  export type EntityAttachSlot = "back" | "hand" | "head" | "overhead";
+  /** Interactive configuration for a custom entity (`entity.setInteract`). */
+  export interface EntityInteractOptions {
+      readonly interactable?: boolean;
+      readonly prompt?: string;
+      readonly radius?: number;
+      readonly time?: number;
+  }
+  /** Specification for spawning a generic scriptable 3D entity (`world.spawnEntity`). */
+  export interface CustomEntitySpec {
+      readonly x: number;
+      readonly y: number;
+      readonly z?: number;
+      readonly angle?: number;
+      /** Built-in shape ("flag" | "beacon" | "crate" | "orb" | "pillar" | "pad") OR registered 3D SDF model id. */
+      readonly shape?: string;
+      readonly tag?: string;
+      readonly label?: string;
+      /** Hex color tint ("#rrggbb"). */
+      readonly color?: string;
+      readonly state?: string;
+      readonly team?: number;
+      readonly owner?: number;
+      readonly radius?: number;
+      readonly height?: number;
+      readonly solid?: boolean;
+      readonly interactable?: boolean;
+      readonly prompt?: string;
+      readonly interactRadius?: number;
+      readonly interactTime?: number;
+      readonly lightRadius?: number;
+      readonly lightIntensity?: number;
+      readonly everywhere?: boolean;
   }
   /** A zone of the script's own: a disc of `r`, or a `w` × `h` box turned `angle`. */
   export interface ZoneShape {
@@ -1709,6 +1809,10 @@ declare module "scrim" {
       entity(id: number): Entity | null;
       /** Every thing (of `kind`). */
       entities(kind?: string): Entity[];
+      /** Every script-spawned custom entity matching `tag`. */
+      entitiesByTag(tag: string): Entity[];
+      /** Spawn a generic scriptable 3D entity (flag, beacon, crate, orb, pad, pillar, or custom 3D SDF model). */
+      spawnEntity(spec: CustomEntitySpec): Entity | null;
       /** The things within `r` m of (x, y) (of `kind`), nearest first. */
       near(x: number, y: number, r: number, kind?: string): Entity[];
       /** Does a line from (ax, ay) to (bx, by), at eye height, pass walls and smoke? */

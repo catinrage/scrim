@@ -9,14 +9,20 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { configOf, parseArgs } from "../server/config";
+import { recipeOf } from "../server/match-make";
+import { optionsFromQuery } from "../src/client/url-options";
+import { resolveScriptGraphics } from "../src/client/systems/script-graphics";
 import { FIRST_PARTY_GAMES, firstPartyScript } from "../src/custom-games/catalog";
 import { mapById } from "../src/maps";
 import { parsePackageManifest } from "../src/packages/manifest";
+import { BUTTON, idleCommand } from "../src/sim/command";
 import { killSoldier } from "../src/sim/death";
 import { hashValue } from "../src/sim/hash";
 import { createMatch } from "../src/sim/recipe";
 import { SCRIPTED_MODE, scriptedStateOf } from "../src/sim/teams/mode-scripted";
 import { teamRelation, REL } from "../src/sim/teams/teams";
+import { CUSTOM_ENTITY, type CustomEntity } from "../src/sim/world/custom-entity";
 import { SURFACE_CSP } from "../src/ui/surface/bridge";
 import { buildHudSnapshot, buildRadarMap, resolveHudConfig } from "../src/ui/surface/hud-bridge";
 import { createSurfaceAssets } from "../src/ui/surface/host";
@@ -296,5 +302,204 @@ describe("v0.5.0 platform: 100% Scrim Surface Standard HUD & manifest", () => {
         crosshair: false,
       });
     }
+  });
+});
+
+describe("v0.5.0 Phase 3: generic 3D entities, control modes, camera control & scripted CTF", () => {
+  test("world.spawnEntity supports carrier attachment, auto-drop on death, dynamic mutators, and E-interact events", async () => {
+    const code = `
+      import { world, players, on, store } from "scrim";
+      const p0 = players.all()[0];
+      const relic = world.spawnEntity({
+        x: (p0 ? p0.x : 10) + 0.6, y: p0 ? p0.y : 10, shape: "orb", tag: "relic", label: "Relic", color: "#44ddff",
+        state: "idle", radius: 0.5, height: 1.2, interactable: true, prompt: "Claim Relic",
+        lightRadius: 4, lightIntensity: 0.7, everywhere: true,
+      });
+      store.set("spawnedId", relic ? relic.id : -1);
+      store.set("byTagCount", world.entitiesByTag("relic").length);
+      on("entityInteract", (e) => {
+        store.set("interacted", { entityId: e.entityId, soldierId: e.soldierId, tag: e.tag });
+        const ent = world.entity(e.entityId);
+        if (ent) {
+          ent.attachTo(e.soldierId, "back");
+          ent.setState("carried");
+          ent.setLabel("Carried Relic");
+          ent.setColor("#ffaa22");
+          ent.setLight(6, 0.9);
+        }
+      });
+    `;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [1, 1], seed: 31 },
+      [source("relic-test", code)],
+    );
+    run(sim, 2);
+    const bag = sim.state.scripts!.bags["relic-test"]!.data;
+    expect(bag.byTagCount).toBe(1);
+    const ent = sim.world.get(bag.spawnedId as number) as CustomEntity;
+    expect(ent.kind).toBe("custom");
+    expect(ent.tag).toBe("relic");
+    expect(ent.shape).toBe("orb");
+    expect(ent.interactable).toBe(true);
+
+    // Move soldier next to the relic and press Use (E)
+    const p = sim.state.soldiers[0]!;
+    p.x = ent.x + 0.6;
+    p.y = ent.y;
+    const cmds = new Map([[p.id, { ...idleCommand(), buttons: BUTTON.Use }]]);
+    sim.step(cmds);
+    sim.step(new Map([[p.id, idleCommand()]]));
+    expect(bag.interacted).toEqual({ entityId: ent.id, soldierId: p.id, tag: "relic" });
+    expect(ent.carrier).toBe(p.id);
+    expect(ent.state).toBe("carried");
+    expect(ent.label).toBe("Carried Relic");
+
+    // Move carrier -> custom entity follows carrier position
+    p.x = 18;
+    p.y = 14;
+    run(sim, 2);
+    expect(Math.hypot(ent.x - p.x, ent.y - p.y)).toBeLessThan(0.5);
+
+    // Kill carrier -> entity automatically detaches at carrier's drop spot
+    killSoldier(sim, p, blow(sim.state.soldiers[1]!.id));
+    run(sim, 2);
+    expect(ent.carrier).toBe(-1);
+    host.close();
+  });
+
+  test("cursor & raw control modes emit cursorClick and suppress firing/movement; camera supports lockX/lockY/followEntity/lookAhead", async () => {
+    const code = `
+      import { players, world, graphics, on, store } from "scrim";
+      const marker = world.spawnEntity({ x: 15, y: 12, shape: "beacon", tag: "unit" });
+      const p0 = players.all()[0];
+      if (p0 && marker) {
+        p0.setControlMode("cursor");
+        store.set("ctrl", p0.controlMode);
+        graphics.setCamera({ lockX: 15, lockY: 12, followEntity: marker.id, lookAhead: false, zoom: 0.85 }, p0.id);
+      }
+      on("cursorClick", (e) => {
+        store.set("click", { soldierId: e.soldierId, button: e.button, x: Math.round(e.x), y: Math.round(e.y), entityId: e.entityId });
+      });
+    `;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [1, 1], seed: 33 },
+      [source("rts-test", code)],
+    );
+    run(sim, 2);
+    const bag = sim.state.scripts!.bags["rts-test"]!.data;
+    expect(bag.ctrl).toBe("cursor");
+
+    const p0 = sim.state.soldiers[0]!;
+    const marker = sim.world.all(CUSTOM_ENTITY)[0]!;
+    const resolved = resolveScriptGraphics(sim.state.scripts, p0.id, p0.team);
+    expect(resolved.cam).toMatchObject({ lockX: 15, lockY: 12, followEntity: marker.id, lookAhead: false, zoom: 0.85 });
+
+    // Place p0 at (10, 12) and left-click 5m east (15, 12) right on the marker entity
+    p0.x = 10;
+    p0.y = 12;
+    const magBefore = p0.items[0]?.mag ?? 0;
+    sim.step(new Map([[p0.id, { ...idleCommand(), aimAngle: 0, aimDist: 5, buttons: BUTTON.Fire }]]));
+    sim.step(new Map([[p0.id, idleCommand()]]));
+    expect(bag.click).toEqual({ soldierId: p0.id, button: 0, x: 15, y: 12, entityId: marker.id });
+    // Cursor mode suppressed weapon fire
+    expect(p0.items[0]?.mag ?? 0).toBe(magBefore);
+    host.close();
+  });
+
+  test("Scripted CTF spawns flags, handles pickup/drop/return/capture/win, and is bit-exact deterministic", async () => {
+    const src = firstPartyScript("ctf")!;
+    const { sim, host } = await hostedMatch(
+      { mode: SCRIPTED_MODE, map: "dust-yard", bots: [1, 1], seed: 55, options: { modeOptions: { scoreLimit: 1, intermission: 1 } } },
+      [src],
+    );
+    run(sim, 3);
+    const flags = sim.world.all(CUSTOM_ENTITY) as CustomEntity[];
+    expect(flags.length).toBe(2);
+    const flag0 = flags.find((f) => f.team === 0)!;
+    const flag1 = flags.find((f) => f.team === 1)!;
+    expect(flag0.shape).toBe("flag");
+    expect(flag1.shape).toBe("flag");
+
+    const s0 = sim.state.soldiers.find((s) => s.team === 0)!;
+    const s1 = sim.state.soldiers.find((s) => s.team === 1)!;
+
+    // 1. s0 touches enemy flag1 -> picks it up on back
+    s0.x = flag1.x;
+    s0.y = flag1.y;
+    run(sim, 2);
+    expect(flag1.carrier).toBe(s0.id);
+    expect(flag1.state).toBe("carried");
+
+    // 2. s0 dies -> flag1 drops on the ground
+    killSoldier(sim, s0, blow(s1.id));
+    run(sim, 2);
+    expect(flag1.carrier).toBe(-1);
+    expect(flag1.state).toBe("dropped");
+
+    // 3. Teammate s1 touches dropped flag1 -> returns home
+    s1.x = flag1.x;
+    s1.y = flag1.y;
+    run(sim, 2);
+    expect(flag1.state).toBe("home");
+
+    // 4. Respawn s0, steal flag1 again, and carry back to flag0's home -> capture & win!
+    s0.respawnTimer = 0;
+    run(sim, 4);
+    s0.x = flag1.x;
+    s0.y = flag1.y;
+    run(sim, 2);
+    expect(flag1.carrier).toBe(s0.id);
+    s0.x = flag0.x;
+    s0.y = flag0.y;
+    run(sim, 3);
+    expect(sim.state.teams[0]!.score).toBe(1);
+    expect(scriptedStateOf(sim.state)!.phase).toBe("over");
+    expect(scriptedStateOf(sim.state)!.winner).toBe(0);
+    host.close();
+
+    // Determinism check across two independent QuickJS runs
+    const a = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-yard", bots: [2, 2], seed: 777 }, [src]);
+    const b = await hostedMatch({ mode: SCRIPTED_MODE, map: "dust-yard", bots: [2, 2], seed: 777 }, [src]);
+    run(a.sim, 96);
+    run(b.sim, 96);
+    expect(hashValue(a.sim.state)).toBe(hashValue(b.sim.state));
+    a.host.close();
+    b.host.close();
+  });
+
+  test("?game=<id> URL query and --game=<id> server CLI launch first-party scripted packages cleanly", () => {
+    const ctfUrl = optionsFromQuery(new URLSearchParams("game=ctf&limit=5"));
+    expect(ctfUrl.mode).toBe(SCRIPTED_MODE);
+    expect(ctfUrl.scripts).toEqual(["first-party:ctf"]);
+    expect(ctfUrl.teams).toEqual(["raiders", "taskforce"]);
+    expect(ctfUrl.modeOptions).toMatchObject({ scoreLimit: 5, timeLimit: 600 });
+
+    const dmUrl = optionsFromQuery(new URLSearchParams("game=dm"));
+    expect(dmUrl.mode).toBe(SCRIPTED_MODE);
+    expect(dmUrl.freeForAll).toBe(true);
+    expect(dmUrl.scripts).toEqual(["first-party:dm"]);
+
+    const srvArgs = parseArgs(["--game=ctf", "--limit=4"]);
+    expect(srvArgs.errors).toEqual([]);
+    const srv = configOf(undefined, srvArgs.values);
+    expect(srv.errors).toEqual([]);
+    expect(srv.config.game).toBe("ctf");
+    expect(srv.config.mode).toBe(SCRIPTED_MODE);
+    expect(srv.config.modeOptions).toMatchObject({ scoreLimit: 4, timeLimit: 600 });
+
+    const dmSrv = configOf(undefined, parseArgs(["--game=dm"]).values);
+    expect(dmSrv.errors).toEqual([]);
+    const rec = recipeOf(dmSrv.config, {
+      mode: dmSrv.config.mode,
+      map: dmSrv.config.map,
+      seats: dmSrv.config.bots,
+      rules: dmSrv.config.matchRules,
+      difficulty: dmSrv.config.difficulty,
+      seed: 1,
+    });
+    expect(rec.options?.freeForAll).toBe(true);
+    expect(rec.options?.teams).toEqual(["everyone"]);
+
+    expect(configOf(undefined, parseArgs(["--game=nope"]).values).errors.length).toBe(1);
   });
 });

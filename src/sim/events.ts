@@ -780,6 +780,9 @@ export interface SimEventMap extends SonicEvents, LightEvents, NatureEvents, Air
   vehicleSwitch: { soldierId: number; entityId: number; def: string; what: string; on: boolean; x: number; y: number };
   // appended (a shield escort spent real health protecting this body; no hidden drone coordinates travel with it)
   shieldAbsorb: { droneId: number; soldierId: number; damage: number; angle: number; x: number; y: number; z: number };
+  // appended (v0.5.0 platform: generic scriptable 3D entity E-interaction and cursor-mode world clicks)
+  entityInteract: { entityId: number; soldierId: number; tag: string; label: string; x: number; y: number };
+  cursorClick: { soldierId: number; button: number; x: number; y: number; entityId: number };
 }
 
 export type SimEventType = keyof SimEventMap;

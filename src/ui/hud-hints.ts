@@ -5,6 +5,7 @@
  * building, ground weapon pickup), deployable prompt, and builder's kit prompt.
  */
 import { PICKUP, type PickupEntity } from "../sim/drops";
+import { CUSTOM_ENTITY_KIND, type CustomEntity } from "../sim/world/custom-entity";
 import type { Known, OwnSoldier } from "../sim/known";
 import type { SimView } from "../sim/view";
 import { interactable } from "../sim/world/interact";
@@ -45,6 +46,10 @@ export function pickupHint(sim: SimView, me: OwnSoldier): string {
   // A building in reach (ui/build-hints.ts): a site to help with, one to take down, a lamp's switch.
   const building = buildingHint(sim, me, e);
   if (building) return building;
+  if (e?.kind === CUSTOM_ENTITY_KIND) {
+    const ce = e as Known<CustomEntity>;
+    return `[E] ${ce.prompt || ce.label || "Interact"}`;
+  }
   return e?.kind === PICKUP.id ? pickupText(me, (e as Known<PickupEntity>).item.def) : "";
 }
 

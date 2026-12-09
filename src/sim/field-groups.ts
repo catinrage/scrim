@@ -69,6 +69,7 @@ import { scriptsFor, type ScriptsLooking } from "./scripts/shown";
 import type { SimState, Soldier } from "./state";
 import type { SupplyEntity } from "./supply/types";
 import type { VehicleEntity, WreckEntity } from "./vehicles/types";
+import type { CustomEntity } from "./world/custom-entity";
 import type { BombEntity } from "./strike/bomb-types";
 import type { BeaconEntity } from "./beacon/types";
 import type { FlagEntity } from "./ctf/types";
@@ -411,6 +412,7 @@ const UNIT = { def: B, hp: B, maxHp: B, squad: B, lane: B, wp: B, target: B, sea
 // A lane, its rally point and its stance are everyone's: the commander's orders are drawn on the map for both sides.
 const LANE = { index: P, path: P, rally: P, stance: P, routes: P } as const satisfies Own<LaneEntity>;
 const FLAG = { def: B, state: B, carrier: B, homeX: B, homeY: B, homeAngle: B, since: B, until: B, by: B, dropHeld: S } as const satisfies Own<FlagEntity>;
+const CUSTOM = { shape: B, tag: B, label: B, color: B, state: B, radius: B, height: B, solid: B, carrier: B, slot: B, interactable: B, prompt: B, interactRadius: B, interactTime: B, lightRadius: B, lightIntensity: B, everywhere: B } as const satisfies Own<CustomEntity>;
 
 /**
  * Each entity kind's record, by the kind's id (sim/world/kinds.ts): a new kind names its record here and brings its
@@ -447,6 +449,7 @@ export interface KindRecords {
   unit: UnitEntity;
   lane: LaneEntity;
   window: WindowEntity;
+  custom: CustomEntity;
 }
 
 /** Each entity kind's own fields, by the kind's id: its table, with every field's group as it was written (the types read them). */
@@ -480,6 +483,7 @@ export const KIND_TABLES = {
   unit: UNIT,
   lane: LANE,
   window: WINDOW,
+  custom: CUSTOM,
 } as const satisfies { readonly [K in keyof KindRecords]: Own<KindRecords[K]> };
 
 /** Each entity kind's own fields, by the kind's id (sim/world/kinds.ts): a new kind brings its table. */

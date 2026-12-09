@@ -65,6 +65,7 @@ import type { VehicleEntity } from "../vehicles/types";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
 import type { Entity } from "../world/entity";
+import { CUSTOM_ENTITY_KIND, type CustomEntity } from "../world/custom-entity";
 import { friendly } from "../teams/teams";
 import { kindOf } from "../world/kind-registry";
 import { LIGHT } from "./bodies";
@@ -364,6 +365,13 @@ export const KIND_INTEREST: Readonly<Record<string, KindInterest>> = {
   [LANE_KIND]: { sees: always, everywhere: always },
   // A unit is a body: seen where it stands (a drone where it flies), and not kept once it is out of sight.
   [UNIT_KIND]: { sees: (at, e) => point(at, e.x, e.y, e.z + MID) },
+  // Generic scriptable 3D entity: honors objective-wide visibility (`everywhere`), dynamic lights, and floor memory.
+  [CUSTOM_ENTITY_KIND]: kind<CustomEntity>({
+    sees: (at, e) => (e.everywhere ? true : e.carrier >= 0 ? at.soldiers.has(e.carrier) : point(at, e.x, e.y, e.z + MID)),
+    everywhere: (_at, e) => e.everywhere,
+    light: (_ctx, e) => (e.lightRadius > 0 ? e.lightRadius : 0),
+    keeps: (e) => e.carrier < 0,
+  }),
 };
 
 const NO_RULE: KindInterest = {};

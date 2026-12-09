@@ -4,7 +4,7 @@
  * `addonPackageBundle`, read as the page boots: `refreshAddons`), what single player hosts on the page's own server
  * (`hostAddons`: client/listen.ts), and live script hot-reloading (`reloadAddon`: `script.reload <name>`).
  */
-import { customGameScripts, starterCustomScript } from "../custom-games/catalog";
+import { customGameScripts, firstPartyScript, starterCustomScript } from "../custom-games/catalog";
 import { parseJsonMap } from "../maps/json-map";
 import { applyPackageDataToSim, parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "../packages/data";
 import { parseItemsData, type CustomItemSpec } from "../packages/items";
@@ -246,13 +246,22 @@ export function closeAddons(server: object): void {
   host.close();
 }
 
-/** Read all server scripts for one addon (single file, multi-script folder package, or shipped starter fallback). */
+/** Prefix identifying a bundled first-party scripted game (`first-party:ctf`, `first-party:tdm`, ...). */
+export const FIRST_PARTY_PREFIX = "first-party:";
+
+function resolveFirstPartyScript(name: string): ScriptSource | null {
+  return name.startsWith(FIRST_PARTY_PREFIX) ? firstPartyScript(name.slice(FIRST_PARTY_PREFIX.length)) : null;
+}
+
+/** Read all server scripts for one addon (first-party game, single file, multi-script folder package, or shipped starter fallback). */
 async function readAddonSources(
   bridge: DesktopBridge | null,
   name: string,
   idOf: (file: string) => string,
   validId: RegExp,
 ): Promise<ScriptSource[]> {
+  const firstParty = resolveFirstPartyScript(name);
+  if (firstParty) return [firstParty];
   if (bridge?.addons && isAddonName(name)) {
     const meta = bridge.addons.meta ? await bridge.addons.meta(name).catch(() => null) : null;
     const baseId = meta?.id && validId.test(meta.id) ? meta.id : idOf(name);
@@ -317,7 +326,7 @@ export function hostAddons(
     }
   }
   const builtins = customGameScripts(server.sim.state.mode.id);
-  const hasRequested = names.length > 0 && (Boolean(bridge?.addons) || names.some((n) => starterCustomScript(n) !== null));
+  const hasRequested = names.length > 0 && (Boolean(bridge?.addons) || names.some((n) => starterCustomScript(n) !== null || resolveFirstPartyScript(n) !== null));
   if (builtins.length === 0 && !hasRequested) return;
   const key = [server.sim.state.mode.id, ...names].join("\n");
   const turn = ++nextTurn;

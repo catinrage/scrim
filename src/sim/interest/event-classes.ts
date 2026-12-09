@@ -483,6 +483,9 @@ export const EVENT_RULES: Rules = {
   // The river (sim/water.ts): a thing sinking in deep water, a vehicle stalled and lost.
   sink: { to: "heard", at: (e, o) => put(o, e.x, e.y, 0.2), sound: 25 },
   vehicleSunk: { to: "heard", at: (e, o) => put(o, e.x, e.y, 0.6), sound: 44 },
+  // v0.5.0 platform: generic scriptable 3D entity interactions & cursor-mode world clicks.
+  entityInteract: { to: "seen", of: (e) => [e.soldierId], thing: (e) => e.entityId, at: (e, o) => put(o, e.x, e.y, 0.8), sound: 0 },
+  cursorClick: { to: "owner", of: (e) => [e.soldierId] },
   // The filter's own (sim/interest/events-for.ts): the sim never emits them, and nothing passes them on.
   heard: SERVER,
   kill: SERVER,

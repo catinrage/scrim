@@ -86,6 +86,7 @@ import { World } from "./world/world";
 import { cleanSalt } from "./random";
 import { itemOffered } from "./items/offered";
 import { ScriptSet } from "./scripts/host";
+import { applyControlMode } from "./scripts/control-mode";
 import { restartScripts, scriptsBegin, scriptsEnd } from "./scripts/phase";
 import { defaultContentSet, type ContentSet } from "./content-set";
 import { installScriptContent, contentAllowed } from "./script-content";
@@ -765,8 +766,7 @@ export class Sim implements SimContext {
       this.judging = this.judged;
     }
     if (frozen) standStill(this, s);
-    else if (s.alive) stepSoldier(this, s, cmd);
-    else if (!wasAlive) stepDead(this, s, cmd);
+    else (s.alive ? stepSoldier : !wasAlive ? stepDead : () => {})(this, s, applyControlMode(this, s, cmd));
     this.judging = null;
     s.buttons = cmd.buttons;
     this.world.touch(s);

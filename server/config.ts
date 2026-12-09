@@ -62,6 +62,7 @@
  * errors out.
  */
 import { isSha256Hex } from "../src/core/integrity";
+import { FIRST_PARTY_GAMES, firstPartyGame } from "../src/custom-games/catalog";
 import { mapById, mapForMode, mapSuits, MAPS } from "../src/maps";
 import { DEFAULT_PORT } from "../src/net/address";
 import { DEFAULT_ORIGINS } from "../src/server/door";
@@ -72,6 +73,7 @@ import { isNoneWord } from "../src/sim/match-rules";
 import { MAX_PLAYERS } from "../src/sim/recipe";
 import type { RuleValues } from "../src/sim/match-rules";
 import type { SimRules } from "../src/sim/state";
+import { SCRIPTED_MODE } from "../src/sim/teams/mode-scripted";
 import { modes } from "../src/sim/teams/modes";
 import { WEATHER_KINDS, type WeatherKind } from "../src/sim/weather-mix";
 import { readRules, ruleFlagKey, ruleSwitch, ruleUsage, switchWord } from "./rule-flags";
@@ -169,6 +171,9 @@ export interface ServerConfig {
   // appended (Dota-style self-contained Custom Game addon package — server/packages.ts)
   /** Folder addon package name or path (`--addon=NAME`, `"addon"` in server.json); "": none. */
   readonly addon: string;
+  // appended (v0.5.0 Platform Architecture: first-party pure-scripted game package — `--game=ctf|tdm|dm|elimination|sandbox`)
+  /** First-party scripted game id (`--game=ID`, `"game"` in server.json); "": none. */
+  readonly game: string;
   // appended (LAN discovery beacon — server/lan-beacon.ts)
   /** Broadcast UDP LAN discovery beacons on the local network (default true; `--no-lan` disables). */
   readonly lan: boolean;
@@ -225,6 +230,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   replaysPublic: false,
   scripts: [],
   addon: "",
+  game: "",
   lan: true,
   mapVote: null,
   pure: false,
@@ -270,6 +276,7 @@ const FLAGS: Readonly<Record<string, string>> = {
   "--replays-public": "replaysPublic",
   "--script": "script",
   "--addon": "addon",
+  "--game": "game",
   "--lan": "lan",
   "--no-lan": "noLan",
   "--map-vote": "mapVote",
@@ -285,7 +292,7 @@ export const USAGE = `scrim-server [--config=FILE] [--port=${DEFAULT_PORT}] [--m
                [--difficulty=normal] [--limit=SCORE|none] [--minutes=M|none] [--seed=N] [--admin-token=WORD] [--origin=https://a.page]… [--compress] [--exact]
                [--time=HOUR] [--weather=clear|rain|…] [--host=0.0.0.0] [--idle=pause|run] [--restart-after=SECONDS] [--reconnect-time=SECONDS] [--log-every=SECONDS]
                [--udp=PORT|off] [--udp-loss=SHARE] [--bases=expected|acknowledged] [--password=WORD] [--cheats] [--console[=off]]
-               [--trusted-proxy=ADDRESS] [--bans=FILE|off] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
+               [--trusted-proxy=ADDRESS] [--bans=FILE|off] [--replays=DIR|off] [--replays-keep=20] [--replays-public] [--game=ID] [--addon=PACKAGE] [--script=FILE]… [--no-lan] [--stop-with-parent] [--hosted]
                [--version] [--check-update] [--update]
 (From the repository: bun run server, with the same options.) The admin token may be given as SCRIM_ADMIN_TOKEN in the
 environment instead of on the command line.
@@ -425,7 +432,16 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     return n ?? d[key];
   };
 
-  let mode = d.mode;
+  let game = d.game;
+  if (from.game !== undefined && from.game !== null && from.game !== "") {
+    if (typeof from.game === "string" && firstPartyGame(from.game.trim())) {
+      game = from.game.trim();
+    } else {
+      bad("game", `a first-party game (${Object.keys(FIRST_PARTY_GAMES).join(", ")})`);
+    }
+  }
+  const gameBundle = game ? firstPartyGame(game) : undefined;
+  let mode = gameBundle ? SCRIPTED_MODE : d.mode;
   if (from.mode !== undefined) {
     if (typeof from.mode === "string" && Object.hasOwn(modes(), from.mode)) mode = from.mode;
     else bad("mode", `a game mode (${Object.keys(modes()).join(", ")})`);
@@ -440,18 +456,23 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     }
   }
   const scripts = scriptsOf(from.scripts, args.script, bad);
-  let map: MapDef = mapForMode(mode);
+  let map: MapDef = gameBundle?.manifest.map ? mapById(gameBundle.manifest.map) : mapForMode(mode);
   if (from.map !== undefined) {
     const named = typeof from.map === "string" ? MAPS.find((m) => m.id === from.map) : undefined;
     if (!named) bad("map", `a map (${MAPS.map((m) => m.id).join(", ")})`);
     // A scripted-only map (modes: []) is selected explicitly by a custom game's server preset.
-    else if (!mapSuits(named, mode, scripts.length > 0 || addon !== "")) errors.push(`map: ${def.name} is not played on "${named.id}"`);
+    else if (!mapSuits(named, mode, scripts.length > 0 || addon !== "" || game !== "")) errors.push(`map: ${def.name} is not played on "${named.id}"`);
     else map = mapById(named.id);
   }
   // Seats a side: one count a team in play (a count for every side, or one for all of them). Nobody saying: the
-  // default's five a side for the default mode, another mode's own roster.
-  const teams = def.teams.length;
-  let bots: number[] = mode === d.mode ? [...d.bots] : Array.from({ length: teams }, (_, t) => def.bots?.[t] ?? 0);
+  // default's five a side for the default mode, another mode's own roster (or the first-party game's manifest).
+  const teams = gameBundle?.manifest.teams?.length ?? def.teams.length;
+  let bots: number[] =
+    gameBundle?.manifest.bots && gameBundle.manifest.bots.length > 0
+      ? [...gameBundle.manifest.bots]
+      : mode === d.mode
+        ? [...d.bots]
+        : Array.from({ length: teams }, (_, t) => def.bots?.[t] ?? 0);
   if (from.bots !== undefined) {
     const given = parseBots(from.bots);
     if (!given) bad("bots", 'seats a side ("5v5", "6", [5, 5])');
@@ -468,7 +489,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     if (typeof from.difficulty === "string" && BOT_DIFFICULTIES.has(from.difficulty)) difficulty = from.difficulty;
     else bad("difficulty", `a difficulty (${BOT_DIFFICULTIES.all.map((x) => x.id).join(", ")})`);
   }
-  const modeOptions: Record<string, number> = {};
+  const modeOptions: Record<string, number> = { ...(gameBundle?.manifest.modeOptions ?? {}) };
   if (from.modeOptions !== undefined) {
     if (isRecord(from.modeOptions) && Object.values(from.modeOptions).every((v) => typeof v === "number" && Number.isFinite(v))) Object.assign(modeOptions, from.modeOptions);
     else bad("modeOptions", "an object of numbers");
@@ -486,7 +507,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
   // The match rules: the file's "rules" (by id; another field of the sim's rules as before) under the command line's flags.
   const read = readRules(mode, from.rules, from);
   errors.push(...read.errors);
-  const rules: Partial<SimRules> = read.rules;
+  const rules: Partial<SimRules> = { ...(gameBundle?.manifest.rules ?? {}), ...read.rules };
   Object.assign(modeOptions, read.modeOptions);
   let seed: number | null = d.seed;
   if (from.seed !== undefined && from.seed !== null) {
@@ -616,6 +637,7 @@ export function configOf(file: unknown, args: ParsedArgs["values"] = {}): Config
     replaysPublic: flag("replaysPublic"),
     scripts,
     addon,
+    game,
     lan,
     mapVote,
     pure,

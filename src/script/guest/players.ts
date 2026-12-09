@@ -49,6 +49,9 @@ export interface CarriedItem {
 
 export type BotDirective=({readonly kind:"follow";readonly target:number}|{readonly kind:"defend"|"hold";readonly x:number;readonly y:number})&{readonly radius?:number;readonly offset?:number};
 
+/** Player control mode (`player.setControlMode`). */
+export type ControlMode = "soldier" | "cursor" | "raw";
+
 /** What a player's data holds: its own per-player values, under the script's keys (see `show` for who may know them). */
 export interface PlayerData {
   get(key: string): Json | undefined;
@@ -155,6 +158,14 @@ export class Player {
   /** The primary weapon id the player chose to spawn with (e.g. "m4a1", or "" for default). */
   get spawnPrimary(): string {
     return (N.sGet(this.id, "spawnPrimary") as string | undefined) ?? "";
+  }
+  /** Current player control mode ("soldier", "cursor", or "raw"). */
+  get controlMode(): ControlMode {
+    return ((N.sGet(this.id, "controlMode") as string | undefined) ?? "soldier") as ControlMode;
+  }
+  /** Switch how this player controls the game ("soldier" = tactical shooter, "cursor" = free cursor/RTS, "raw" = script-driven). */
+  setControlMode(mode: ControlMode): boolean {
+    return N.sDo(this.id, "controlMode", mode) === true;
   }
   /** Its money (a mode with a shop: Strike). */
   get money(): number {

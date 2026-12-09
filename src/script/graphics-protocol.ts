@@ -124,7 +124,7 @@ export function sanitizeAtmosphereOverride(raw: unknown): AtmosphereOverride | n
 /** Validate and clamp a `CameraOverride` payload. Returns `null` if not an object. */
 export function sanitizeCameraOverride(raw: unknown): CameraOverride | null {
   if (!isRecord(raw)) return null;
-  const out: Record<string, number> = {};
+  const out: Record<string, number | boolean> = {};
   const setN = (k: string, lo: number, hi: number): void => {
     const v = optNum(raw, k, lo, hi);
     if (v !== undefined) out[k] = v;
@@ -133,6 +133,11 @@ export function sanitizeCameraOverride(raw: unknown): CameraOverride | null {
   setN("offsetX", -30, 30);
   setN("offsetY", -30, 30);
   setN("roll", -15, 15);
+  setN("lockX", -2000, 2000);
+  setN("lockY", -2000, 2000);
+  if (finite(raw.followEntity) && Number.isInteger(raw.followEntity)) out.followEntity = Math.max(-1, raw.followEntity);
+  if (finite(raw.followSoldier) && Number.isInteger(raw.followSoldier)) out.followSoldier = Math.max(-1, raw.followSoldier);
+  if (typeof raw.lookAhead === "boolean") out.lookAhead = raw.lookAhead;
   setN("transition", 0, 30);
   return out as CameraOverride;
 }

@@ -128,6 +128,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
         api.env.soldierSet(s.id, "$screen", undefined);
         api.env.soldierSet(s.id, "$widgets", undefined);
         api.env.soldierSet(s.id, "$ui_ev_o", undefined);
+        api.env.soldierSet(s.id, "$ctrl_mode", undefined);
         api.env.soldierSet(s.id, GFX_KEYS.postOwn, undefined);
         api.env.soldierSet(s.id, GFX_KEYS.camOwn, undefined);
         api.env.soldierSet(s.id, GFX_KEYS.shaderOwn, undefined);

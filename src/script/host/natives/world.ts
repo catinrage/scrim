@@ -19,6 +19,8 @@ import { EYE_HEIGHT } from "../../../sim/types";
 import { spawnVehicle, VEHICLE } from "../../../sim/vehicles/vehicle";
 import { WRECK } from "../../../sim/vehicles/wreck";
 import type { Entity } from "../../../sim/world/entity";
+import { CUSTOM_ENTITIES_MOST, CUSTOM_ENTITY, CUSTOM_ENTITY_KIND, type CustomEntity } from "../../../sim/world/custom-entity";
+import { HEX_COLOR_RE } from "../../graphics-protocol";
 import type { GuestValue, NativeFn } from "../../engine/quickjs";
 import type { HostedScript } from "../script";
 import {blast} from "../../../sim/projectiles/blast";
@@ -62,7 +64,14 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
       hs.spendNativeWork(4);
       return finite(ax) && finite(ay) && finite(bx) && finite(by) && lineOfSight(ctx().map, ctx().world.sightBlockers(), ax, ay, bx, by, EYE_HEIGHT, EYE_HEIGHT);
     },
-    eIds: (kind) => JSON.stringify(live().filter((e) => kind === "" || e.kind === kind).map((e) => e.id)),
+    eIds: (kind) => {
+      const k = String(kind ?? "");
+      if (k.startsWith("tag:")) {
+        const tag = k.slice(4);
+        return JSON.stringify(live().filter((e) => e.kind === CUSTOM_ENTITY_KIND && (e as CustomEntity).tag === tag).map((e) => e.id));
+      }
+      return JSON.stringify(live().filter((e) => k === "" || e.kind === k).map((e) => e.id));
+    },
     eNear: (x, y, r, kind) => {
       if (!finite(x) || !finite(y) || !finite(r)) return "[]";
       const near = live()
@@ -88,6 +97,20 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
           return defOf(e);
         case "state":
           return typeof (e as Entity & { state?: unknown }).state === "string" ? (e as Entity & { state: string }).state : "";
+        case "tag":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).tag : "";
+        case "label":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).label : "";
+        case "color":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).color : "";
+        case "shape":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).shape : "";
+        case "carrier":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).carrier : -1;
+        case "interactable":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).interactable : false;
+        case "prompt":
+          return e.kind === CUSTOM_ENTITY_KIND ? (e as CustomEntity).prompt : "";
         default:
           throw new Error(`a thing has no "${String(field)}"`);
       }
@@ -107,6 +130,73 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
           e.y = b;
           ctx().world.moved(e);
           return true;
+        case "attach": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || !finite(a) || !Number.isInteger(a)) return false;
+          const s = ctx().state.soldiers.find((o) => o.id === a && o.alive);
+          if (!s) return false;
+          const ce = e as CustomEntity;
+          const slot = b === "hand" || b === "head" || b === "overhead" ? b : "back";
+          ce.carrier = s.id;
+          ce.slot = slot;
+          ce.x = s.x;
+          ce.y = s.y;
+          ctx().world.moved(ce);
+          return true;
+        }
+        case "detach": {
+          if (e.kind !== CUSTOM_ENTITY_KIND) return false;
+          const ce = e as CustomEntity;
+          ce.carrier = -1;
+          ce.z = 0;
+          if (finite(a) && finite(b) && inBounds(a, b)) {
+            ce.x = a;
+            ce.y = b;
+          }
+          ctx().world.moved(ce);
+          return true;
+        }
+        case "setState": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "string") return false;
+          (e as CustomEntity).state = a.trim().slice(0, 32);
+          return true;
+        }
+        case "setLabel": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "string") return false;
+          (e as CustomEntity).label = a.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 48);
+          return true;
+        }
+        case "setColor": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "string" || !HEX_COLOR_RE.test(a)) return false;
+          (e as CustomEntity).color = a.toLowerCase();
+          return true;
+        }
+        case "setShape": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "string" || a.trim() === "") return false;
+          (e as CustomEntity).shape = a.trim().slice(0, 48);
+          return true;
+        }
+        case "setInteract": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "string") return false;
+          const ce = e as CustomEntity;
+          const opts = JSON.parse(a) as { interactable?: unknown; prompt?: unknown; radius?: unknown; time?: unknown };
+          if (typeof opts.interactable === "boolean") ce.interactable = opts.interactable;
+          if (typeof opts.prompt === "string") ce.prompt = opts.prompt.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 48);
+          if (typeof opts.radius === "number" && Number.isFinite(opts.radius)) ce.interactRadius = Math.min(5, Math.max(0.5, opts.radius));
+          if (typeof opts.time === "number" && Number.isFinite(opts.time)) ce.interactTime = Math.min(30, Math.max(0, opts.time));
+          return true;
+        }
+        case "setLight": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || !finite(a)) return false;
+          const ce = e as CustomEntity;
+          ce.lightRadius = Math.min(20, Math.max(0, a));
+          if (finite(b)) ce.lightIntensity = Math.min(4, Math.max(0, b));
+          return true;
+        }
+        case "setEverywhere": {
+          if (e.kind !== CUSTOM_ENTITY_KIND || typeof a !== "boolean") return false;
+          (e as CustomEntity).everywhere = a;
+          return true;
+        }
         default:
           throw new Error(`a thing cannot "${String(op)}"`);
       }
@@ -135,6 +225,45 @@ export function worldNatives(hs: HostedScript): Record<string, NativeFn> {
           const v = VEHICLES.find(def);
           if (!v || !c.state.rules.vehicles || live().length >= ENTITIES_MOST || c.world.all(VEHICLE).length + c.world.all(WRECK).length >= VEHICLES_MOST) return -1;
           return spawnVehicle(c, v, x, y, angle).id;
+        }
+        case "custom": {
+          if (live().length >= ENTITIES_MOST) return -1;
+          if (c.world.all(CUSTOM_ENTITY).length >= CUSTOM_ENTITIES_MOST) return -1;
+          const spec = o as Record<string, unknown>;
+          const str = (k: string, fb: string, max: number): string =>
+            typeof spec[k] === "string" ? (spec[k] as string).replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, max) : fb;
+          const num = (k: string, fb: number, lo: number, hi: number): number =>
+            typeof spec[k] === "number" && Number.isFinite(spec[k]) ? Math.min(hi, Math.max(lo, spec[k] as number)) : fb;
+          const rawColor = typeof spec.color === "string" && HEX_COLOR_RE.test(spec.color) ? spec.color.toLowerCase() : "#f3b63a";
+          const ent = c.world.spawn(CUSTOM_ENTITY, {
+            x,
+            y,
+            z: num("z", 0, 0, 20),
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            angle,
+            owner: typeof spec.owner === "number" && Number.isInteger(spec.owner) ? spec.owner : -1,
+            team: typeof spec.team === "number" && Number.isInteger(spec.team) ? spec.team : -1,
+            shape: str("shape", def || "orb", 48) || "orb",
+            tag: str("tag", "", 48),
+            label: str("label", "", 48),
+            color: rawColor,
+            state: str("state", "idle", 32),
+            radius: num("radius", 0.4, 0.1, 4),
+            height: num("height", 1.2, 0.1, 6),
+            solid: spec.solid === true,
+            carrier: -1,
+            slot: "back",
+            interactable: spec.interactable === true,
+            prompt: str("prompt", "Interact", 48),
+            interactRadius: num("interactRadius", 1.8, 0.5, 5),
+            interactTime: num("interactTime", 0, 0, 30),
+            lightRadius: num("lightRadius", 0, 0, 20),
+            lightIntensity: num("lightIntensity", 1, 0, 4),
+            everywhere: spec.everywhere === true,
+          });
+          return ent.id;
         }
         case "place": {
           if (live().length >= ENTITIES_MOST) return -1;

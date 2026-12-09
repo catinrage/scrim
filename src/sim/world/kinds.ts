@@ -30,6 +30,7 @@ import { LANE } from "../units/lane";
 import { UNIT } from "../units/unit";
 import { VEHICLE } from "../vehicles/vehicle";
 import { WRECK } from "../vehicles/wreck";
+import { CUSTOM_ENTITY } from "./custom-entity";
 import { registerEntityKind, setEntityKindLoader } from "./kind-registry";
 
 export { addTestKind, entityKinds, kindOf, registerEntityKind, removeTestKind, setEntityKindLoader } from "./kind-registry";
@@ -65,6 +66,7 @@ setEntityKindLoader(() => {
     UNIT,
     LANE,
     WINDOW,
+    CUSTOM_ENTITY,
   ]) {
     registerEntityKind(def);
   }
