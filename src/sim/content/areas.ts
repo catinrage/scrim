@@ -184,8 +184,8 @@ export const EXTRACTION_AREA = {
  * blasts carve it (4 holes a puff); it fills the space it is in, never through a wall — only small and brief, laid
  * puff by puff: each puff's size and life are what laid it says (its projectile's `trail`, its tube's
  * `backblast.smoke`), 1 m and 4.5 s when it says nothing; it swells in 0.35 s and thins over its last 1.5 s. No
- * canister feeds it: it rides the wind more freely than a grenade's cloud (a quarter of it, ≤ 0.8 m/s). 16 puffs at
- * once over every rocket in the world (the GPU's budget, as the grenade's): the oldest goes first.
+ * canister feeds it: it rides the wind more freely than a grenade's cloud (a quarter of it, ≤ 0.8 m/s). 64 puffs at
+ * once over every rocket in the world (~4 simultaneous RPG trails + backblasts): the oldest goes first.
  */
 export const ROCKET_SMOKE_AREA = {
   id: "rocket-smoke",
@@ -197,7 +197,7 @@ export const ROCKET_SMOKE_AREA = {
   drift: { share: 0.25, max: 0.8 },
   sight: SMOKE_AREA.sight,
   carve: { bullet: SMOKE_AREA.carve.bullet, blast: SMOKE_AREA.carve.blast, max: 4 },
-  max: 16,
+  max: 64,
 } as const satisfies AreaDef;
 
 /** Every area, in the registry's order. */

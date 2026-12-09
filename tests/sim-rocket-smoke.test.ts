@@ -258,6 +258,25 @@ describe("a rocket's trail is smoke", () => {
     const last = of(log, "launch").at(-1)!.projectileId;
     expect(smokes(sim).filter((p) => p.source === last)).toHaveLength(Math.floor(RPG_ROCKET.trail!.reach / RPG_ROCKET.trail!.every));
   });
+
+  test("shooting two RPGs keeps both smoke clouds alive without deleting the first", () => {
+    const sim = yard();
+    const a = gunner(sim, 5.5, 4.5);
+    const b = gunner(sim, 5.5, 8.5);
+    const log = runTicks(sim, ticks(1.2), (i) =>
+      new Map([
+        [a.id, cmd({ aimAngle: 0, aimDist: 40, buttons: i === 0 ? BUTTON.Fire : 0 })],
+        [b.id, cmd({ aimAngle: 0, aimDist: 40, buttons: i === 12 ? BUTTON.Fire : 0 })],
+      ]),
+    );
+    const launches = of(log, "launch");
+    expect(launches).toHaveLength(2);
+    const evicted = of(log, "areaEnd").filter((e) => e.def === ROCKET_SMOKE_AREA.id && e.reason === "evicted");
+    expect(evicted).toHaveLength(0);
+    const expectedPerRocket = Math.floor(RPG_ROCKET.trail!.reach / RPG_ROCKET.trail!.every);
+    expect(smokes(sim).filter((p) => p.source === launches[0]!.projectileId)).toHaveLength(expectedPerRocket);
+    expect(smokes(sim).filter((p) => p.source === launches[1]!.projectileId)).toHaveLength(expectedPerRocket);
+  });
 });
 
 /** A test rocket: the RPG's, its trail of wide puffs (2.5 m) over its first 40 m. */

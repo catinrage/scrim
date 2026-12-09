@@ -53,7 +53,7 @@ export interface RigCue {
   readonly z: number;
 }
 
-export type CueStyleId = "lift" | "put";
+export type CueStyleId = "lift" | "put" | "stick";
 
 export interface WorkDef {
   /** How far down on a knee it goes (0..1). */
@@ -163,6 +163,31 @@ export const CUES: Readonly<Record<CueStyleId, CueDef>> = {
       [0, 0],
       [0.45, 1],
       [0.6, 0.8],
+      [1, 0],
+    ],
+  },
+  // Reach out with both hands at chest/waist height to press a charge flat onto a car or wall, then pull back.
+  stick: {
+    time: 0.45,
+    reach: [
+      [0, 0],
+      [0.3, 1],
+      [0.55, 1],
+      [0.9, 0],
+      [1, 0],
+    ],
+    kneel: [
+      [0, 0],
+      [0.3, 0.12],
+      [0.55, 0.12],
+      [0.9, 0],
+      [1, 0],
+    ],
+    twist: [
+      [0, 0],
+      [0.25, 1],
+      [0.6, 0.85],
+      [0.94, 0.02],
       [1, 0],
     ],
   },

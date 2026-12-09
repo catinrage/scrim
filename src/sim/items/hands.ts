@@ -196,6 +196,13 @@ export function useHeld(
     else if (fire.pressed && ready(h)) fireBehaviour.use(ctx, w, item, def, onFire, fire);
   }
   // Alt's own action (the knife's stab) only while Fire is up and did nothing.
-  if (fired || fire.held || !def.alt || !onAlt || onAlt.onPress) return fired;
-  return onAlt.use(ctx, w, item, def, def.alt, alt);
+  let acted = fired;
+  if (!fired && !fire.held && def.alt && onAlt && !onAlt.onPress) {
+    acted = onAlt.use(ctx, w, item, def, def.alt, alt);
+  }
+  // Automatic reload when a reloadable weapon is empty and has reserve ammo (once draw & shot cycle finish).
+  if (item && def.ammo && item.mag <= 0 && ready(h) && h.fireCooldown <= 0 && !w.soldier?.busy && canReload(item, def.ammo, ctx.state.rules)) {
+    startReload(ctx, w, def, item);
+  }
+  return acted;
 }

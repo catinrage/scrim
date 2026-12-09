@@ -388,10 +388,11 @@ export interface ZoomAction {
   readonly speed?: number;
 }
 
-/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels). */
+/** On a press (sim/items/detonate.ts): set off every entity of a kind the soldier owns (its satchels); optional `stick` presses one onto a nearby surface on Alt. */
 export interface DetonateAction {
   readonly kind: "detonate";
   readonly entity: EntityKindId;
+  readonly stick?: { readonly projectile: ProjectileId; readonly reach: number; readonly swing: number; readonly redraw: number };
 }
 
 /**

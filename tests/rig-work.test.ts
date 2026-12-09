@@ -274,7 +274,8 @@ describe("a cued reach (client/rig/work.ts CUES)", () => {
         kneel = Math.max(kneel, now.kneel);
       }
       expect(reach).toBe(1);
-      expect(kneel).toBeGreaterThan(0.5);
+      if (style === "stick") expect(kneel).toBeGreaterThan(0);
+      else expect(kneel).toBeGreaterThan(0.5);
       // Just before its end it is nearly back at nothing: no step as it stops.
       cueAt(cue, 10 + def.time - DT, now);
       expect(now.reach + now.kneel + now.twist).toBeLessThan(0.05);

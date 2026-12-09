@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import { AREA, type AreaEntity } from "../src/sim/areas/area";
 import { BUTTON } from "../src/sim/command";
+import { VEHICLES } from "../src/sim/content";
 import { statusAmount } from "../src/sim/damage/status";
 import { held } from "../src/sim/items/inventory";
 import { PROJECTILE, type ProjectileEntity } from "../src/sim/projectiles/projectile";
@@ -17,6 +18,7 @@ import type { Sim } from "../src/sim/sim";
 import type { Soldier } from "../src/sim/state";
 import { TICK_DT } from "../src/sim/types";
 import { parseMap } from "../src/sim/map-parser";
+import { spawnVehicle, VEHICLE } from "../src/sim/vehicles/vehicle";
 import { addAt, cmd, hold, of, RANGE, RANGE_DEF, rangeSim, runTicks } from "./sim-fixtures";
 
 const ticks = (seconds: number): number => Math.round(seconds / TICK_DT);
@@ -102,6 +104,50 @@ describe("the satchel charge", () => {
     expect(satchels(sim).map((c) => c.id)).toEqual(ids);
     const log = hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), TICK_DT * 2);
     expect(of(log, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 7 })]);
+  });
+
+  test("Alt near a wall sticks a satchel onto the wall without throwing or detonating earlier satchels; V still detonates", () => {
+    const sim = rangeSim({ map: WALLED });
+    const s = carrier(sim, "satchel", 18.2, 4.5, 2);
+    // Wall is at x = 19 (face at x = 19.0): soldier at x = 18.2 is 0.8 m from the wall.
+    const first = hold(sim, s.id, cmd({ aimAngle: 0, buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(first, "deploy")).toEqual([expect.objectContaining({ soldierId: s.id, item: "satchel", kind: "projectile" })]);
+    expect(of(first, "throw")).toHaveLength(0);
+    expect(of(first, "detonate")).toHaveLength(0);
+    expect(held(s)!.count).toBe(1);
+    const [c] = satchels(sim);
+    expect(c).toBeDefined();
+    expect(c!.resting).toBe(true);
+    expect(c!.x).toBeGreaterThan(18.7);
+    expect(c!.x).toBeLessThanOrEqual(19.0);
+    // V always detonates even when standing next to the wall with charges still left.
+    const boom = hold(sim, s.id, cmd({ buttons: BUTTON.Gadget }), TICK_DT * 2);
+    expect(of(boom, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 1 })]);
+    expect(satchels(sim)).toHaveLength(0);
+  });
+
+  test("Alt near a vehicle sticks the satchel onto the vehicle hull so it rides with the vehicle; when empty Alt detonates", () => {
+    const sim = rangeSim();
+    const car = spawnVehicle(sim, VEHICLES.get("pickup"), 10, 4.5, 0);
+    expect(car).not.toBeNull();
+    // Stand right beside the pickup's south flank (half-width ~1.0 m, so y = 6.2 is ~0.7 m off the door).
+    const s = carrier(sim, "satchel", 10, 6.2, 1);
+    const placed = hold(sim, s.id, cmd({ aimAngle: -Math.PI / 2, buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(placed, "deploy")).toHaveLength(1);
+    expect(of(placed, "detonate")).toHaveLength(0);
+    expect(held(s)!.count).toBe(0);
+    const [c] = satchels(sim);
+    expect(c!.attachment?.target).toBe(car!.id);
+    // Move the vehicle forward 2 m: the stuck satchel moves with it.
+    const startX = c!.x;
+    car!.x += 2;
+    runTicks(sim, 2);
+    expect(c!.x).toBeCloseTo(startX + 2, 1);
+    // Stack is now 0, so pressing Alt even next to the vehicle detonates once redraw finishes.
+    hold(sim, s.id, cmd(), 0.7);
+    const det = hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(det, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, count: 1 })]);
+    expect(sim.world.all(VEHICLE).length).toBeLessThanOrEqual(1);
   });
 });
 

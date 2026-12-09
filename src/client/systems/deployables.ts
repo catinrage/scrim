@@ -21,6 +21,8 @@ import { knows } from "../../sim/deployables/spotting";
 import { deployRefusal, deploySpot } from "../../sim/items/deploy";
 import { held, heldDef } from "../../sim/items/inventory";
 import { PROJECTILE } from "../../sim/projectiles/projectile";
+import { cueBody } from "../rig/cues";
+import { DRAW_SCALE, toBody } from "../rig/space";
 import { PROJECTILES } from "../../sim/content";
 import type { SimEventMap } from "../../sim/events";
 import { friendly } from "../../sim/teams/teams";
@@ -161,8 +163,13 @@ function puffs(fx: FxEnv, x: number, y: number, z: number, n: number, clods: num
   }
 }
 
-/** It went down: a last puff of dust (the dirt patted over it); off a wall's foot for a tripwire. */
+/** It went down: a last puff of dust (the dirt patted over it); or a charge pressed flat onto a surface (hands reach cue). */
 function onDeploy(fx: FxEnv, e: SimEventMap["deploy"], stats: DeployableStats): void {
+  if (e.kind === PROJECTILE.id) {
+    cueBody(e.soldierId, { style: "stick", at: fx.ctx.sim.state.time, x: toBody(e.x), y: toBody(e.y), z: e.z / DRAW_SCALE.z });
+    stats.planted++;
+    return;
+  }
   const m = mineOf(fx.ctx, e.entityId);
   if (!m || !shown(fx.ctx, m, e.x, e.y, e.z)) return;
   stats.planted++;

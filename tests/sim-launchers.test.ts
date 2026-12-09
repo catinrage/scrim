@@ -215,13 +215,17 @@ describe("the RPG-7", () => {
     expect(boom.at * TICK_DT).toBeLessThan(4.6);
   });
 
-  test("its reload loads one rocket at the muzzle in 3 s, in its own stages", () => {
+  test("its reload loads one rocket at the muzzle in 3 s, in its own stages (and starts automatically once empty)", () => {
     const sim = yard();
     const s = addAt(sim, 5.5, 5.5);
     arm(sim, s, RPG7.id);
-    fire(sim, s.id, 0.5);
-    const log = runTicks(sim, Math.round(3.2 / TICK_DT), (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Reload : 0 })]]));
-    const stages = of(log, "reload").map((e) => [e.stage, Math.round((e.at - log[0]!.at) * TICK_DT * 20) / 20]);
+    // Fire once and wait without pressing R: auto-reload kicks in after the brief 0.35 s recoil beat.
+    const log = fire(sim, s.id, 3.6);
+    const reloads = of(log, "reload");
+    expect(reloads.length).toBeGreaterThan(0);
+    const startedAt = reloads[0]!.at;
+    expect(startedAt * TICK_DT).toBeLessThan(0.5);
+    const stages = reloads.map((e) => [e.stage, Math.round((e.at - startedAt) * TICK_DT * 20) / 20]);
     expect(stages).toEqual([
       ["start", 0],
       ["magOut", 0.6],
@@ -231,6 +235,24 @@ describe("the RPG-7", () => {
     ]);
     expect(held(s)!.mag).toBe(1);
     expect(held(s)!.reserve).toBe(1);
+  });
+
+  test("empty weapons auto-reload when reserve remains, and do not loop reloads when reserve is 0", () => {
+    const sim = yard();
+    const s = addAt(sim, 5.5, 5.5);
+    arm(sim, s, RPG7.id);
+    // Drain reserve down to 0 so firing the last rocket leaves mag=0, reserve=0.
+    held(s)!.reserve = 0;
+    const log = fire(sim, s.id, 2.2);
+    expect(held(s)!.mag).toBe(0);
+    expect(of(log, "reload")).toHaveLength(0);
+    // Pressing Fire once its cycle finishes with 0 mag and 0 reserve still emits dryfire.
+    const dry = runTicks(sim, 2, (i) => new Map([[s.id, cmd({ buttons: i === 0 ? BUTTON.Fire : 0 })]]));
+    expect(of(dry, "dryfire")).toHaveLength(1);
+    // Switching to an already-empty weapon with reserve auto-reloads once draw finishes.
+    held(s)!.reserve = 1;
+    const auto = runTicks(sim, 4, () => new Map([[s.id, cmd()]]));
+    expect(of(auto, "reload")[0]).toMatchObject({ stage: "start", weapon: RPG7.id });
   });
 });
 

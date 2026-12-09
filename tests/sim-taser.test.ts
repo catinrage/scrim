@@ -185,15 +185,15 @@ describe("the drive stun (Alt)", () => {
 });
 
 describe("the cartridge's reload", () => {
-  test("fired, it is empty; the next press swaps the cartridge in 2 s — three spare, then none", () => {
+  test("fired, it is empty and automatically swaps the cartridge in 2 s — three spare, then none", () => {
     const { sim, s, foe } = duel(3);
     const it = held(s)!;
-    fire(sim, s, foe, 1.1);
+    // Fire once and wait past the 0.35 s recoil beat + 2 s cartridge swap: it reloads automatically.
+    const log = fire(sim, s, foe, 2.2);
+    const reloads = of(log, "reload");
+    expect(reloads.map((e) => e.stage)).toEqual(["start", "magOut", "magIn", "bolt"]);
     expect(it.mag).toBe(0);
-    const log = [...runTicks(sim, 1, both(s, foe, BUTTON.Fire)), ...runTicks(sim, ticks(1.95), both(s, foe, 0))];
-    expect(of(log, "reload").map((e) => e.stage)).toEqual(["start", "magOut", "magIn", "bolt"]);
-    expect(it.mag).toBe(0);
-    const done = runTicks(sim, ticks(0.1), both(s, foe, 0));
+    const done = runTicks(sim, ticks(0.3), both(s, foe, 0));
     expect(of(done, "reload").map((e) => e.stage)).toEqual(["done"]);
     expect({ mag: it.mag, reserve: it.reserve }).toEqual({ mag: 1, reserve: 2 });
   });

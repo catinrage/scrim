@@ -146,6 +146,10 @@ export function pullTrigger<A extends { readonly trigger: TriggerDef }>(
     return true;
   }
   h.fireCooldown = cycle(w, trigger.rpm) + carry;
+  // Single-shot reloadable weapons (e.g. RPG-7) begin reloading after a brief recoil beat instead of waiting a long cycle.
+  if (def.ammo?.magazine === 1 && item.mag <= 0 && canReload(item, def.ammo, ctx.state.rules)) {
+    h.fireCooldown = Math.min(h.fireCooldown, 0.35);
+  }
   return true;
 }
 

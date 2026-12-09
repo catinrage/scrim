@@ -256,8 +256,8 @@ const HANDLERS: Handlers = {
   deploy(e, w, out) {
     // Phase 6: an ammo box's crate set on the floor.
     if (lookOf(e.item)?.sound.use === "crate") out.push(cue("equip", e.x, e.y, { weapon: e.item, variant: "crate-down", local: e.soldierId === w.localId }));
-    // Phase 5: a mine set down (a tripwire's box clipped to its wall).
-    else if (lookOf(e.item)?.fire === "deploy") out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "set", local: e.soldierId === w.localId }));
+    // Phase 5: a mine set down (a tripwire's box clipped to its wall) or a charge pressed onto a surface.
+    else if (lookOf(e.item)?.fire === "deploy" || e.kind === "projectile") out.push(cue("mine", e.x, e.y, { z: e.z, weapon: e.item, variant: "set", local: e.soldierId === w.localId }));
   },
   // Phase 5: a detonator squeezed (what it sets off sounds as it goes off).
   detonate(e, w, out) {

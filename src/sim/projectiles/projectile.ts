@@ -28,16 +28,17 @@ import { control } from "../hooks/control";
  * (`field`) until it is gone (`fieldEnd`). One batted back by a push (`bat`)
  * is its batter's from then on.
  */
+import * as smath from "../../core/smath";
 import { sear, searsNow } from "../areas/swallow";
 import { PROJECTILES } from "../content";
-import type { SimContext, SimRead } from "../context";
+import { isPrediction, type SimContext, type SimRead } from "../context";
 import type { ItemId, ProjectileId } from "../items/types";
 import { bodyTop } from "../stance";
 import { TICK_DT, type Team } from "../types";
 import { LAYER, PHASE, type Entity, type EntityKindDef } from "../world/entity";
 import { kindOf } from "../world/kind-registry";
 import { devoured, drawRemains } from "../forces/devour";
-import { followAttachment } from "./sticky";
+import { findStickContact, followAttachment, stick as attachToContact } from "./sticky";
 import { openFields, pullLoose, type Bat, type Field } from "../forces/forces";
 import { armedBy } from "./flight";
 import { MOTIONS, motionOf, type Strike } from "./motions";
@@ -113,6 +114,30 @@ export const PROJECTILE: EntityKindDef<ProjectileEntity> = {
   detonate: (ctx, p) => {
     const def = PROJECTILES.get(p.def);
     if (ready(ctx, p, def.payload)) goOff(ctx, p, def);
+  },
+  stick: (ctx, s, def, item, reach) => {
+    const contact = findStickContact(ctx, s, reach);
+    if (!contact) return null;
+    const angle = smath.atan2(contact.ny, contact.nx);
+    if (isPrediction(ctx)) return { entityId: -1, x: contact.x, y: contact.y, z: contact.z, angle };
+    const flies = PROJECTILES.get(def);
+    const g = trySpawnProjectile(ctx, {
+      def: flies.id,
+      item,
+      owner: s.id,
+      team: s.team,
+      x: contact.x,
+      y: contact.y,
+      z: contact.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      spinRate: 0,
+    });
+    if (!g) return null;
+    g.angle = angle;
+    attachToContact(ctx, g, flies, contact);
+    return { entityId: g.id, x: g.x, y: g.y, z: g.z, angle: g.angle };
   },
 };
 

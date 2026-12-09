@@ -250,7 +250,7 @@ export const SATCHEL_ITEM: ItemDef = {
   stack: 5,
   aim: "floor",
   fire: { kind: "throw", projectile: "satchel", pin: 0.1, swing: 0.45, redraw: 0.7 },
-  alt: { kind: "detonate", entity: "projectile" },
+  alt: { kind: "detonate", entity: "projectile", stick: { projectile: "satchel", reach: 1.75, swing: 0.45, redraw: 0.6 } },
 };
 
 export const FLARE_ITEM: ItemDef = {

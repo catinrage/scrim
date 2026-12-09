@@ -293,6 +293,18 @@ export interface EntityKindDef<E extends Entity = Entity, V = Known<E>> {
    * whoever's rounds meet it (unless it is a soldier: friendly fire's rule).
    */
   readonly friendsPass?: boolean;
+  // appended (satchel close-range placement: Alt presses directly onto a nearby surface instead of throwing)
+  /**
+   * Stick one of `def` (from item `item`) directly onto the closest stickable surface within `reach` m. Returns the
+   * placed point and entity id (`-1` on client prediction), or `null` when nothing is in reach.
+   */
+  stick?(
+    ctx: SimContext,
+    s: Soldier,
+    def: string,
+    item: string,
+    reach: number,
+  ): { readonly entityId: number; readonly x: number; readonly y: number; readonly z: number; readonly angle: number } | null;
 }
 
 /** A lamp an entity is (`EntityKindDef.lamp`): as the dark rule reads a map's lamp (sim/lamps/lamps.ts `MapLamp`). */
