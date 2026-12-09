@@ -12,7 +12,7 @@ export const STD_HUD_HTML = `<!doctype html>
   <link rel="stylesheet" href="hud.css">
 </head>
 <body>
-  <div id="std-hud" class="std-hud">
+  <div id="std-hud" class="std-hud" hidden>
     <!-- Top-Left: Tactical Radar -->
     <section id="sec-radar" class="radar-box" data-hud-section="radar" hidden>
       <canvas id="radar-canvas" width="212" height="212"></canvas>

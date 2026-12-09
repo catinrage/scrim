@@ -250,17 +250,15 @@ function render(hud, _self, match, roster) {
   // When Scrim's full native Standard HUD is active (overlayOnly), render ONLY scripted overlay
   // extras (objective chips under the native mode-bar, $money + [B] BUY badge, and Armory Buy Menu).
   if (overlayOnly) {
-    $("sec-radar").hidden = true;
-    $("sec-feed").hidden = true;
-    $("sec-arms").hidden = true;
-    $("sec-channel").hidden = true;
-    $("sec-hint").hidden = true;
-    $("sec-respawn").hidden = true;
-    $("sec-banner").hidden = true;
-    $("sec-scoreboard").hidden = true;
-    $("sec-keys").hidden = true;
-    $("sec-matchbar").hidden = secHidden("matchbar");
-    $("sec-vitals").hidden = secHidden("vitals");
+    var hideIds = ["sec-radar", "sec-killfeed", "sec-arms", "sec-channel", "sec-hint", "sec-respawn", "sec-banner", "sec-scoreboard", "sec-keys"];
+    for (var hi = 0; hi < hideIds.length; hi++) {
+      var hel = $(hideIds[hi]);
+      if (hel) hel.hidden = true;
+    }
+    var sm = $("sec-matchbar");
+    if (sm) sm.hidden = secHidden("matchbar");
+    var sv = $("sec-vitals");
+    if (sv) sv.hidden = secHidden("vitals");
     var objsOnly = hud.objectives || [];
     var oOnlyKey = JSON.stringify(objsOnly);
     if (oOnlyKey !== lastObjKey) {
@@ -273,7 +271,8 @@ function render(hud, _self, match, roster) {
           '<i class="obj-dot"></i><span>' + esc(ob.label) + "</span>" +
           (ob.state ? '<span class="obj-state">' + esc(ob.state) + "</span>" : "") + "</span>";
       }
-      $("obj-chips").innerHTML = oOnlyHtml;
+      var objWrap = $("objective-chips");
+      if (objWrap) objWrap.innerHTML = oOnlyHtml;
     }
     return;
   }

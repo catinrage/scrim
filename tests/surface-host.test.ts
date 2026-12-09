@@ -23,6 +23,8 @@ import {
   worldToScreenPx,
 } from "../src/ui/surface/bridge";
 import { buildClientSdkScript } from "../src/ui/surface/client-sdk";
+import { STD_HUD_HTML } from "../src/ui/surface/std-hud/html";
+import { STD_HUD_JS } from "../src/ui/surface/std-hud/js";
 import { createSurfaceAssets, type BlobUrlApi } from "../src/ui/surface/host";
 
 const enc = new TextEncoder();
@@ -245,5 +247,19 @@ describe("Replica-safe snapshots, fog-of-war isolation, worldToScreen, hit regio
     expect(okCount).toBe(SURFACE_OUT_BURST);
     // Tokens refill over time.
     expect(limiter.take("click", { i: 99 }, 2000)).toBe('{"i":99}');
+  });
+
+  test("STD_HUD_JS parses cleanly and every DOM id it references exists in STD_HUD_HTML", () => {
+    expect(() => new Function(STD_HUD_JS)).not.toThrow();
+    const htmlIds = new Set([...STD_HUD_HTML.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]!));
+    const missing: string[] = [];
+    for (const m of STD_HUD_JS.matchAll(/\$\("([^"]+)"\)/g)) {
+      if (!htmlIds.has(m[1]!)) missing.push(m[1]!);
+    }
+    const hideArr = STD_HUD_JS.match(/hideIds\s*=\s*\[([^\]]+)\]/)?.[1] ?? "";
+    for (const m of hideArr.matchAll(/"([^"]+)"/g)) {
+      if (!htmlIds.has(m[1]!)) missing.push(m[1]!);
+    }
+    expect(missing).toEqual([]);
   });
 });

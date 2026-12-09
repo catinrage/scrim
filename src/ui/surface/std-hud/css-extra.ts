@@ -157,18 +157,29 @@ export const STD_HUD_EXTRA_CSS = `
 
 /* Overlay-only mode: Scrim's real Standard HUD renders vitals/arms/radar/mode-bar at full quality;
  * Surface only renders scripted objective chips, $money badge, and the interactive Buy Menu modal. */
-.is-overlay-only .match-bar,
-.is-overlay-only .status-chips,
+.std-hud.is-overlay-only::before,
+.is-overlay-only #sec-radar,
+.is-overlay-only #sec-killfeed,
+.is-overlay-only #sec-arms,
+.is-overlay-only #sec-channel,
+.is-overlay-only #sec-hint,
+.is-overlay-only #sec-respawn,
+.is-overlay-only #sec-banner,
+.is-overlay-only #sec-scoreboard,
+.is-overlay-only #sec-keys,
+.is-overlay-only #match-bar,
+.is-overlay-only #status-chips,
 .is-overlay-only .hull-box,
 .is-overlay-only .status-row,
 .is-overlay-only .vitals-row,
-.is-overlay-only .bars-col {
+.is-overlay-only .bar--hp,
+.is-overlay-only .bar--armour {
   display: none !important;
 }
-.is-overlay-only .matchbar-wrap {
-  top: 88px;
+.is-overlay-only .match-wrap {
+  top: 104px;
 }
 .is-overlay-only .vitals-box {
-  bottom: 92px;
+  bottom: calc(var(--gutter) + 78px);
 }
 `;
