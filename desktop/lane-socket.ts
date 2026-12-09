@@ -64,15 +64,16 @@ export function connectUdp(host: string, port: number, data: (bytes: Uint8Array)
   });
 }
 
-/** A `net.connect` lookup callback that always returns the already-resolved IP literal without another DNS query. */
+/** A `net.connect` lookup callback that always returns the already-resolved IP literal asynchronously without another DNS query. */
 function pinnedLookup(address: string, family: 4 | 6): NonNullable<RequestOptions["lookup"]> {
   return ((_hostname: string, options: unknown, callback?: unknown) => {
     const done = (typeof options === "function" ? options : callback) as (err: NodeJS.ErrnoException | null, addr: unknown, fam?: number) => void;
-    if (typeof options === "object" && options !== null && (options as { all?: boolean }).all) {
-      done(null, [{ address, family }]);
-    } else {
-      done(null, address, family);
-    }
+    const all = typeof options === "object" && options !== null && Boolean((options as { all?: boolean }).all);
+    // Real dns.lookup is always async; invoking the callback synchronously re-enters Bun's Win32 socket connect.
+    process.nextTick(() => {
+      if (all) done(null, [{ address, family }]);
+      else done(null, address, family);
+    });
   }) as NonNullable<RequestOptions["lookup"]>;
 }
 
@@ -95,65 +96,82 @@ export async function askUdpPort(host: string, port: number, secure: boolean, pi
       clearTimeout(timer);
       fn();
     };
-    const req = request(
-      {
-        hostname: host,
-        port,
-        path: "/status",
-        method: "GET",
-        agent: false,
-        headers: { accept: "application/json" },
-        lookup: pinnedLookup(ip, family),
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        if (status >= 300 && status < 400) {
+    const reqOpts: RequestOptions = {
+      hostname: host,
+      port,
+      path: "/status",
+      method: "GET",
+      agent: false,
+      headers: { accept: "application/json" },
+    };
+    if (host !== ip) reqOpts.lookup = pinnedLookup(ip, family);
+    let killTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelKill = (): void => {
+      if (killTimer) {
+        clearTimeout(killTimer);
+        killTimer = null;
+      }
+    };
+    const req = request(reqOpts, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        res.resume();
+        return finish(() => reject(new Error(`redirect (${status})`)));
+      }
+      if (status < 200 || status >= 300) {
+        res.resume();
+        return finish(() => resolve(0));
+      }
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      let overflow = false;
+      res.on("data", (chunk: Uint8Array | string) => {
+        if (overflow) return;
+        const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        size += buf.length;
+        if (size > STATUS_BYTES_MOST) {
+          overflow = true;
+          parts.length = 0;
           res.resume();
-          return finish(() => reject(new Error(`redirect (${status})`)));
+          finish(() => resolve(0));
+          // Destroy on a macrotask only if the response is still open (avoids Bun 1.4.2 Win32 IOCP UAF while still bounding hostile streams).
+          killTimer = setTimeout(() => {
+            killTimer = null;
+            if (!req.destroyed) req.destroy();
+          }, 0);
+          killTimer.unref?.();
+          return;
         }
-        if (status < 200 || status >= 300) {
-          res.resume();
-          return finish(() => resolve(0));
-        }
-        const parts: Uint8Array[] = [];
-        let size = 0;
-        let overflow = false;
-        res.on("data", (chunk: Uint8Array | string) => {
-          if (overflow) return;
-          const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-          size += buf.length;
-          if (size > STATUS_BYTES_MOST) {
-            overflow = true;
-            parts.length = 0;
-            finish(() => resolve(0));
-            // Defer socket teardown until after the native data callback unwinds (avoids Bun 1.4.2 Win32 UAF).
-            queueMicrotask(() => req.destroy());
-            return;
+        parts.push(buf);
+      });
+      res.on("end", () => {
+        cancelKill();
+        finish(() => {
+          const bytes = new Uint8Array(size);
+          let at = 0;
+          for (const part of parts) {
+            bytes.set(part, at);
+            at += part.length;
           }
-          parts.push(buf);
+          let said: unknown;
+          try {
+            said = JSON.parse(new TextDecoder().decode(bytes));
+          } catch {
+            return resolve(0);
+          }
+          const udp = said !== null && typeof said === "object" ? (said as { udp?: unknown }).udp : undefined;
+          resolve(typeof udp === "number" && Number.isInteger(udp) && udp >= LANE_PORT_MIN && udp <= 65535 ? udp : 0);
         });
-        res.on("end", () => {
-          finish(() => {
-            const bytes = new Uint8Array(size);
-            let at = 0;
-            for (const part of parts) {
-              bytes.set(part, at);
-              at += part.length;
-            }
-            let said: unknown;
-            try {
-              said = JSON.parse(new TextDecoder().decode(bytes));
-            } catch {
-              return resolve(0);
-            }
-            const udp = said !== null && typeof said === "object" ? (said as { udp?: unknown }).udp : undefined;
-            resolve(typeof udp === "number" && Number.isInteger(udp) && udp >= LANE_PORT_MIN && udp <= 65535 ? udp : 0);
-          });
-        });
-        res.on("error", (err) => finish(() => reject(err)));
-        res.on("close", () => finish(() => resolve(0)));
-      },
-    );
+      });
+      res.on("error", (err) => {
+        cancelKill();
+        finish(() => reject(err));
+      });
+      res.on("close", () => {
+        cancelKill();
+        finish(() => resolve(0));
+      });
+    });
     const timer = setTimeout(() => {
       const err = new Error("status request timed out");
       req.destroy(err);
