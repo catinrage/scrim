@@ -62,6 +62,10 @@
 .is-surface-hud .hud > .hud-keys,
 .is-surface-hud .hud > .radar,
 .is-surface-hud .hud > .channel,
+.is-surface-hud > .killfeed,
+.is-surface-hud > .scoreboard,
+.is-surface-hud > .mode-bar,
+.is-surface-hud > .mode-banner,
 .is-surface-hud .hud > .killfeed,
 .is-surface-hud .hud > .scoreboard,
 .is-surface-hud .hud > .mode-bar,
@@ -79,10 +83,10 @@
 .hud-hide-keys .hud > .hud-keys { display: none !important; }
 .hud-hide-radar .hud > .radar { display: none !important; }
 .hud-hide-channel .hud > .channel { display: none !important; }
-.hud-hide-killfeed .hud > .killfeed { display: none !important; }
-.hud-hide-scoreboard .hud > .scoreboard { display: none !important; }
-.hud-hide-matchbar .hud > .mode-bar { display: none !important; }
-.hud-hide-banner .hud > .mode-banner { display: none !important; }
+.hud-hide-killfeed > .killfeed, .hud-hide-killfeed .hud > .killfeed { display: none !important; }
+.hud-hide-scoreboard > .scoreboard, .hud-hide-scoreboard .hud > .scoreboard { display: none !important; }
+.hud-hide-matchbar > .mode-bar, .hud-hide-matchbar .hud > .mode-bar { display: none !important; }
+.hud-hide-banner > .mode-banner, .hud-hide-banner .hud > .mode-banner { display: none !important; }
 
 /* When a game/HUD explicitly disables the native cursor crosshair (`match.setHud(..., { crosshair: false })`). */
 .is-no-crosshair > .crosshair {

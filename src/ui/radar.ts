@@ -254,6 +254,25 @@ export class Radar {
     return { x: this.castX, y: this.castY, reach: [...this.reach], from: [...this.from], to: [...this.to] };
   }
 
+  /** Shared-ally sight casts from the last frame (for Surface Radar pixel parity). */
+  get sharedSights(): readonly { x: number; y: number; reach: number[]; from: number[]; to: number[] }[] {
+    const out: { x: number; y: number; reach: number[]; from: number[]; to: number[] }[] = [];
+    for (let k = 0; k < this.sharedCount; k++) {
+      const c = this.sharedCasts[k]!;
+      out.push({ x: c.x, y: c.y, reach: [...c.reach], from: [...c.from], to: [...c.to] });
+    }
+    return out;
+  }
+
+  /** Zoom range in metres (matching the native radar's half-width) and its text label. */
+  get viewRange(): number {
+    return this.zoom === "map" ? Math.max(this.map.w, this.map.h) / 2 : this.zoom === "near" ? this.nearRange : this.nearRange * RADAR_FAR;
+  }
+
+  get zoomLabelText(): string {
+    return zoomText(this.zoom, this.nearRange);
+  }
+
   private castSight(f: RadarFrame): void {
     this.castX = f.x;
     this.castY = f.y;

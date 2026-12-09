@@ -166,7 +166,7 @@ export function surfaceSystem(): ClientSystem {
       const cfg = resolveHudConfig(ctx.sim, pkgHudCfg);
       const replaceNative =
         !emergencyHidden &&
-        (cfg.mode === "replace" || cfg.mode === "none" || (isDefaultHud && forceIframeHud()));
+        (isDefaultHud || cfg.mode === "replace" || cfg.mode === "none");
       mount.classList.toggle("is-surface-hud", replaceNative);
       mount.classList.toggle("is-no-crosshair", !emergencyHidden && cfg.crosshair === false);
       const hideSet = new Set(cfg.hide);
@@ -199,6 +199,11 @@ export function surfaceSystem(): ClientSystem {
       const viewportHeight = ctx.input.viewHeight > 0 ? ctx.input.viewHeight : typeof window !== "undefined" ? window.innerHeight : 720;
 
       const mirror = ctx.hudMirror;
+      const hudScaleRaw =
+        typeof document !== "undefined" && typeof getComputedStyle === "function"
+          ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hud-scale"))
+          : 1;
+      const hudScale = Number.isFinite(hudScaleRaw) && hudScaleRaw > 0 ? hudScaleRaw : 1;
       const hud = buildHudSnapshot({
         sim: ctx.sim,
         visibility: ctx.visibility,
@@ -206,6 +211,13 @@ export function surfaceSystem(): ClientSystem {
         feed: mirror?.feed(),
         radarGhosts: mirror?.radarGhosts(),
         radarZoom: mirror?.radarZoom(),
+        radarZoomLabel: mirror?.radarZoomLabel(),
+        radarZoomMode: mirror?.radarZoomMode(),
+        radarSight: mirror?.radarSight(),
+        radarSharedSights: mirror?.radarSharedSights(),
+        radarSoundPings: mirror?.radarSoundPings(),
+        darkGlare: ctx.settings.reduceFlashes === true,
+        hudScale,
         scoreboardOpen: mirror?.scoreboardOpen(),
         keysFade: mirror?.keysFade(),
         sandboxKey: mirror?.sandboxKey(),
@@ -213,7 +225,6 @@ export function surfaceSystem(): ClientSystem {
         statusChips: mirror?.statusChips(),
         keys: mirror?.keyLabels(),
         pkgHud: pkgHudCfg,
-        overlayOnly: isDefaultHud && !replaceNative,
       });
 
       host.sync(

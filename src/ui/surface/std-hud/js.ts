@@ -1,7 +1,9 @@
 /**
  * Scrim Standard Tactical HUD — Runtime Script (`ui/hud.js`).
  *
- * Uses ONLY the public sandboxed `window.ScrimUI` API (zero native DOM privileges).
+ * Uses ONLY the public sandboxed `window.ScrimUI` API (zero native DOM privileges),
+ * rendering Scrim's full-quality circular compass radar, Cinzel/Jost mode bar with alive pips,
+ * SVG weapon silhouettes, animated sliding tile bar, vitals, killfeed, scoreboard, and Buy Menu.
  */
 export const STD_HUD_JS = `(function() {
 "use strict";
@@ -9,12 +11,10 @@ export const STD_HUD_JS = `(function() {
 var $ = function(id) { return document.getElementById(id); };
 var root = $("std-hud");
 var radarCanvas = $("radar-canvas");
-var radarCtx = radarCanvas ? radarCanvas.getContext("2d") : null;
-var mapBuffer = null;
-var mapBuiltKey = "";
 var stormZone = null;
 var shopState = null;
 var shopInteractive = false;
+var fittedGlyphs = Object.create(null);
 
 var esc = function(s) {
   return String(s == null ? "" : s)
@@ -26,7 +26,7 @@ var esc = function(s) {
 
 var fmtClock = function(sec) {
   if (sec == null || !isFinite(sec)) return "∞";
-  var s = Math.max(0, Math.ceil(sec));
+  var s = Math.max(0, Math.ceil(sec - 1e-9));
   var m = Math.floor(s / 60);
   var r = s % 60;
   return m + ":" + (r < 10 ? "0" : "") + r;
@@ -36,200 +36,53 @@ var fmtHint = function(text) {
   return esc(text).replace(/\\[([^\\]]+)\\]/g, "<kbd>$1</kbd>");
 };
 
-function buildMapBuffer(rm) {
-  if (!rm || !rm.cols || !rm.rows || !rm.tiles) return null;
-  var key = rm.w + "x" + rm.h + ":" + rm.cols + "x" + rm.rows;
-  if (mapBuffer && mapBuiltKey === key) return mapBuffer;
-  var c = document.createElement("canvas");
-  c.width = rm.cols;
-  c.height = rm.rows;
-  var g = c.getContext("2d");
-  if (!g) return null;
-  var img = g.createImageData(rm.cols, rm.rows);
-  var d = img.data;
-  var t = rm.tiles;
-  for (var i = 0; i < t.length; i++) {
-    var ch = t.charCodeAt(i);
-    var p = i * 4;
-    if (ch === 50) { // '2' tall wall
-      d[p] = 178; d[p + 1] = 152; d[p + 2] = 114; d[p + 3] = 220;
-    } else if (ch === 49) { // '1' low cover
-      d[p] = 116; d[p + 1] = 100; d[p + 2] = 78; d[p + 3] = 175;
-    } else if (ch === 51) { // '3' water
-      d[p] = 36; d[p + 1] = 74; d[p + 2] = 104; d[p + 3] = 190;
-    } else { // '0' open floor
-      d[p] = 24; d[p + 1] = 22; d[p + 2] = 19; d[p + 3] = 255;
+function fitTileGlyphs(container) {
+  if (!container) return;
+  var svgs = container.querySelectorAll("svg.tile-glyph");
+  for (var i = 0; i < svgs.length; i++) {
+    var svg = svgs[i];
+    var kind = svg.parentElement ? svg.parentElement.getAttribute("data-kind") || "" : "";
+    if (kind && fittedGlyphs[kind]) {
+      svg.setAttribute("viewBox", fittedGlyphs[kind]);
+      continue;
     }
+    try {
+      var b = svg.getBBox();
+      if (b && b.width > 0 && b.height > 0) {
+        var pad = Math.max(b.width, b.height) * 0.08;
+        var vb = (b.x - pad).toFixed(2) + " " + (b.y - pad).toFixed(2) + " " + (b.width + pad * 2).toFixed(2) + " " + (b.height + pad * 2).toFixed(2);
+        svg.setAttribute("viewBox", vb);
+        if (kind) fittedGlyphs[kind] = vb;
+      }
+    } catch (_) {}
   }
-  g.putImageData(img, 0, 0);
-  mapBuffer = c;
-  mapBuiltKey = key;
-  return c;
 }
 
-function drawRadar(radar, rm, objectives) {
-  if (!radarCtx || !radarCanvas) return;
-  var cw = radarCanvas.width;
-  var ch = radarCanvas.height;
-  radarCtx.clearRect(0, 0, cw, ch);
-  radarCtx.fillStyle = "#12100e";
-  radarCtx.fillRect(0, 0, cw, ch);
-  if (!rm || !rm.w || !rm.h) return;
+function pipsMarkup(pips) {
+  if (!pips || !pips.of) return "";
+  if (pips.of > 12) return '<span class="mode-pips mode-pips--count">' + pips.lit + "/" + pips.of + "</span>";
+  var html = '<span class="mode-pips">';
+  for (var i = 0; i < pips.of; i++) html += '<i class="mode-pip' + (i < pips.lit ? " is-lit" : "") + '"></i>';
+  return html + "</span>";
+}
 
-  var span = Math.max(12, radar.zoom || 26);
-  var scale = cw / span;
-  var cx = cw * 0.5;
-  var cy = ch * 0.5;
-  var px = radar.playerX;
-  var py = radar.playerY;
-
-  var toX = function(wx) { return cx + (wx - px) * scale; };
-  var toY = function(wy) { return cy + (wy - py) * scale; };
-
-  var buf = buildMapBuffer(rm);
-  if (buf) {
-    radarCtx.imageSmoothingEnabled = false;
-    radarCtx.drawImage(buf, toX(0), toY(0), rm.w * scale, rm.h * scale);
-  }
-
-  // Shrinking storm safe zone rings (std:storm SyncTable)
-  if (stormZone && stormZone.active && stormZone.radius > 0) {
-    radarCtx.save();
-    if (stormZone.targetRadius >= 0 && stormZone.targetRadius < stormZone.radius) {
-      radarCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-      radarCtx.lineWidth = 1.2;
-      radarCtx.setLineDash([4, 3]);
-      radarCtx.beginPath();
-      radarCtx.arc(toX(stormZone.targetX), toY(stormZone.targetY), Math.max(2, stormZone.targetRadius * scale), 0, Math.PI * 2);
-      radarCtx.stroke();
-      radarCtx.setLineDash([]);
-    }
-    radarCtx.strokeStyle = stormZone.shrinking ? "#ff6854" : "#3ec8ff";
-    radarCtx.lineWidth = 2;
-    radarCtx.beginPath();
-    radarCtx.arc(toX(stormZone.x), toY(stormZone.y), Math.max(2, stormZone.radius * scale), 0, Math.PI * 2);
-    radarCtx.stroke();
-    radarCtx.restore();
-  }
-
-  // Subtle range ring
-  radarCtx.strokeStyle = "rgba(238, 228, 210, 0.10)";
-  radarCtx.lineWidth = 1;
-  radarCtx.beginPath();
-  radarCtx.arc(cx, cy, cw * 0.34, 0, Math.PI * 2);
-  radarCtx.stroke();
-
-  // Player sight cone
-  var aim = radar.playerAim || 0;
-  radarCtx.fillStyle = "rgba(243, 182, 58, 0.12)";
-  radarCtx.beginPath();
-  radarCtx.moveTo(cx, cy);
-  radarCtx.arc(cx, cy, cw * 0.42, aim - 0.62, aim + 0.62);
-  radarCtx.closePath();
-  radarCtx.fill();
-
-  // Team pings
-  var pings = radar.pings || [];
-  for (var i = 0; i < pings.length; i++) {
-    var pg = pings[i];
-    var rx = toX(pg.x), ry = toY(pg.y);
-    radarCtx.strokeStyle = pg.color || "#f3b63a";
-    radarCtx.globalAlpha = Math.max(0.15, pg.fade || 0.5);
-    radarCtx.lineWidth = 2;
-    radarCtx.beginPath();
-    radarCtx.arc(rx, ry, 7, 0, Math.PI * 2);
-    radarCtx.stroke();
-  }
-  radarCtx.globalAlpha = 1;
-
-  // Last-seen enemy ghosts
-  var ghosts = radar.ghosts || [];
-  for (var g = 0; g < ghosts.length; g++) {
-    var gh = ghosts[g];
-    radarCtx.globalAlpha = Math.max(0.1, (gh.fade || 0.5) * 0.7);
-    radarCtx.fillStyle = gh.color || "#e85c4a";
-    radarCtx.beginPath();
-    radarCtx.arc(toX(gh.x), toY(gh.y), 3.2, 0, Math.PI * 2);
-    radarCtx.fill();
-  }
-  radarCtx.globalAlpha = 1;
-
-  // Teammates
-  var friends = radar.friends || [];
-  for (var f = 0; f < friends.length; f++) {
-    var fr = friends[f];
-    radarCtx.fillStyle = fr.color || "#7ac78c";
-    radarCtx.beginPath();
-    radarCtx.arc(toX(fr.x), toY(fr.y), 3.6, 0, Math.PI * 2);
-    radarCtx.fill();
-  }
-
-  // Visible enemies
-  var enemies = radar.enemies || [];
-  for (var e = 0; e < enemies.length; e++) {
-    var en = enemies[e];
-    radarCtx.fillStyle = en.color || "#ff5a4f";
-    radarCtx.beginPath();
-    radarCtx.arc(toX(en.x), toY(en.y), 4.0, 0, Math.PI * 2);
-    radarCtx.fill();
-  }
-
-  // Generic scriptable objective markers (flags, beacons, pads, relics; clamped to radar edge)
-  var objs = objectives || [];
-  for (var oi = 0; oi < objs.length; oi++) {
-    var ob = objs[oi];
-    var ox = toX(ob.x), oy = toY(ob.y);
-    var pad = 8;
-    if (ox < pad || ox > cw - pad || oy < pad || oy > ch - pad) {
-      var ang = Math.atan2(oy - cy, ox - cx);
-      var edge = Math.min(cw, ch) * 0.5 - pad;
-      ox = cx + Math.cos(ang) * edge;
-      oy = cy + Math.sin(ang) * edge;
-    }
-    radarCtx.save();
-    radarCtx.translate(ox, oy);
-    radarCtx.fillStyle = ob.color || "#f3b63a";
-    radarCtx.strokeStyle = "#0e0c0a";
-    radarCtx.lineWidth = 1.5;
-    if (ob.shape === "pad" || ob.shape === "beacon") {
-      radarCtx.beginPath();
-      radarCtx.arc(0, 0, 5.2, 0, Math.PI * 2);
-      radarCtx.fill();
-      radarCtx.stroke();
-    } else {
-      radarCtx.beginPath();
-      radarCtx.moveTo(0, -6);
-      radarCtx.lineTo(5.5, 0);
-      radarCtx.lineTo(0, 6);
-      radarCtx.lineTo(-5.5, 0);
-      radarCtx.closePath();
-      radarCtx.fill();
-      radarCtx.stroke();
-    }
-    radarCtx.restore();
-  }
-
-  // Local player triangle at center
-  radarCtx.save();
-  radarCtx.translate(cx, cy);
-  radarCtx.rotate(aim);
-  radarCtx.fillStyle = "#f3b63a";
-  radarCtx.beginPath();
-  radarCtx.moveTo(6.5, 0);
-  radarCtx.lineTo(-4.5, -4);
-  radarCtx.lineTo(-2.5, 0);
-  radarCtx.lineTo(-4.5, 4);
-  radarCtx.closePath();
-  radarCtx.fill();
-  radarCtx.restore();
+function tileMarkup(t) {
+  var cls = "mode-tile" + (t.mine ? " is-mine" : "") + (t.lead ? " is-lead" : "");
+  var style = t.color ? ' style="--team:' + esc(t.color) + '"' : "";
+  var name = '<span class="mode-tile-name">' + esc(t.name) + "</span>";
+  var label = t.pips ? '<span class="mode-tile-side">' + name + pipsMarkup(t.pips) + "</span>" : name;
+  return '<span class="' + cls + '"' + style + ">" + label + '<span class="mode-tile-score">' + t.value + "</span></span>";
 }
 
 var lastFeedKey = "";
-var lastSlotsKey = "";
+var lastTileShape = "";
 var lastKeysKey = "";
 var lastChipsKey = "";
 var lastObjKey = "";
 var lastSbKey = "";
+var lastWornKey = "";
+var lastWeaponGlyph = "";
+var lastScale = "";
 
 function render(hud, _self, match, roster) {
   if (!hud) return;
@@ -239,110 +92,105 @@ function render(hud, _self, match, roster) {
     return;
   }
   root.hidden = false;
-  var overlayOnly = Boolean(cfg.overlayOnly);
-  root.classList.toggle("is-overlay-only", overlayOnly);
+  if (typeof hud.hudScale === "number" && hud.hudScale > 0) {
+    var scStr = String(hud.hudScale);
+    if (scStr !== lastScale) {
+      lastScale = scStr;
+      document.documentElement.style.setProperty("--hud-scale", scStr);
+    }
+  }
 
   var hiddenSet = Object.create(null);
   var hideList = cfg.hide || [];
   for (var i = 0; i < hideList.length; i++) hiddenSet[hideList[i]] = true;
   var secHidden = function(name) { return Boolean(hiddenSet[name]); };
 
-  // When Scrim's full native Standard HUD is active (overlayOnly), render ONLY scripted overlay
-  // extras (objective chips under the native mode-bar, $money + [B] BUY badge, and Armory Buy Menu).
-  if (overlayOnly) {
-    var hideIds = ["sec-radar", "sec-killfeed", "sec-arms", "sec-channel", "sec-hint", "sec-respawn", "sec-banner", "sec-scoreboard", "sec-keys"];
-    for (var hi = 0; hi < hideIds.length; hi++) {
-      var hel = $(hideIds[hi]);
-      if (hel) hel.hidden = true;
-    }
-    var sm = $("sec-matchbar");
-    if (sm) sm.hidden = secHidden("matchbar");
-    var sv = $("sec-vitals");
-    if (sv) sv.hidden = secHidden("vitals");
-    var objsOnly = hud.objectives || [];
-    var oOnlyKey = JSON.stringify(objsOnly);
-    if (oOnlyKey !== lastObjKey) {
-      lastObjKey = oOnlyKey;
-      var oOnlyHtml = "";
-      for (var oi = 0; oi < objsOnly.length; oi++) {
-        var ob = objsOnly[oi];
-        if (!ob.label) continue;
-        oOnlyHtml += '<span class="obj-chip" style="--obj-col:' + esc(ob.color || "#f3b63a") + '">' +
-          '<i class="obj-dot"></i><span>' + esc(ob.label) + "</span>" +
-          (ob.state ? '<span class="obj-state">' + esc(ob.state) + "</span>" : "") + "</span>";
-      }
-      var objWrap = $("objective-chips");
-      if (objWrap) objWrap.innerHTML = oOnlyHtml;
-    }
-    return;
-  }
-
   root.classList.toggle("is-dead", !hud.alive);
-  root.classList.toggle("is-spectating", Boolean(hud.spectating));
+  root.classList.toggle("is-bodiless", Boolean(hud.spectating));
 
   // ---- Radar ----
   var secRadar = $("sec-radar");
   var showRadar = !secHidden("radar") && Boolean(hud.radar && hud.radar.enabled);
   secRadar.hidden = !showRadar;
   if (showRadar) {
-    drawRadar(hud.radar, window.ScrimUI.radarMap(), hud.objectives);
-    $("radar-zoom").textContent = Math.round(hud.radar.zoom || 26) + "M";
-    $("radar-glare").style.opacity = String(Math.max(0, Math.min(1, hud.radar.glare || 0)));
+    var gl = Math.max(0, Math.min(1, hud.radar.glare || 0));
+    secRadar.style.setProperty("--glare", gl.toFixed(3));
+    secRadar.style.setProperty("--glare-glow", hud.radar.darkGlare ? "0" : gl.toFixed(3));
+    if (typeof window.__drawStdRadar === "function") {
+      window.__drawStdRadar(radarCanvas, hud.radar, window.ScrimUI.radarMap(), hud.objectives, stormZone);
+    }
+    $("radar-zoom").textContent = hud.radar.zoomLabel || (Math.round(hud.radar.zoom || 22) + " m");
   }
 
-  // ---- Match Bar ----
+  // ---- Match Bar + Objective Chips + Status Chips ----
   var secMatch = $("sec-matchbar");
-  secMatch.hidden = secHidden("matchbar");
-  if (!secMatch.hidden) {
-    var hasBar = Boolean(hud.matchTitle && (hud.teams.length > 0 || hud.timeLeft !== null || hud.round > 0));
-    var isBareSandbox = match && match.mode === "sandbox" && !hud.matchGoal && hud.timeLeft === null;
-    $("match-bar").hidden = !hasBar || isBareSandbox;
-    if (!$("match-bar").hidden) {
-      $("match-title").textContent = hud.round > 0 ? hud.matchTitle + " · R" + hud.round : hud.matchTitle;
-      $("match-goal").textContent = hud.matchGoal || "";
-      var scoresHtml = "";
-      if (hud.ffa && Array.isArray(roster)) {
-        var top = roster.slice().sort(function(a, b) { return b.kills - a.kills; }).slice(0, 3);
-        for (var ti = 0; ti < top.length; ti++) {
-          var r = top[ti];
-          var mine = _self && _self.id === r.id;
-          scoresHtml += '<div class="score-pill' + (mine ? " is-mine" : "") + (ti === 0 ? " is-lead" : "") + '"><span class="score-name">' + esc(r.name) + '</span><span class="score-num">' + r.kills + "</span></div>";
-        }
-      } else {
-        for (var si = 0; si < hud.teams.length; si++) {
-          var t = hud.teams[si];
-          scoresHtml += '<div class="score-pill' + (t.mine ? " is-mine" : "") + (t.lead ? " is-lead" : "") + '" style="--team:' + esc(t.color) + '"><span class="score-name">' + esc(t.name) + '</span><span class="score-num">' + t.score + "</span></div>";
-        }
+  var hasBar = !secHidden("matchbar") && Boolean(hud.matchTitle || hud.matchGoal || hud.timeLeft !== null);
+  secMatch.hidden = !hasBar;
+  if (hasBar) {
+    $("match-title").textContent = hud.round > 0 ? hud.matchTitle + " · R" + hud.round : hud.matchTitle;
+    var goalEl = $("match-goal");
+    goalEl.hidden = !hud.matchGoal;
+    goalEl.textContent = hud.matchGoal || "";
+
+    var scoreHtml = "";
+    if (hud.ffa && roster && roster.length > 0) {
+      var sorted = roster.slice().sort(function(a, b) { return (b.kills - a.kills) || (a.deaths - b.deaths) || (a.id - b.id); });
+      var meId = _self ? _self.id : -1;
+      var boardHtml = '<ol class="mode-board">';
+      for (var fi = 0; fi < Math.min(3, sorted.length); fi++) {
+        var r = sorted[fi];
+        var isMe = r.id === meId;
+        boardHtml += '<li class="mode-place' + (isMe ? " is-mine" : "") + '">' +
+          '<span class="mode-rank">' + (fi + 1) + "</span>" +
+          '<span class="mode-place-name">' + esc(isMe ? "You" : r.name) + "</span>" +
+          '<span class="mode-place-score">' + r.kills + "</span></li>";
       }
-      $("match-scores").innerHTML = scoresHtml;
-      var clk = $("match-clock");
+      boardHtml += "</ol>";
       if (hud.timeLeft !== null) {
-        clk.hidden = false;
-        clk.textContent = fmtClock(hud.timeLeft);
-        clk.classList.toggle("is-urgent", Boolean(hud.urgent));
+        scoreHtml = '<span class="mode-clock' + (hud.urgent ? " is-urgent" : "") + '">' + esc(fmtClock(hud.timeLeft)) + "</span>" + boardHtml;
       } else {
-        clk.hidden = true;
+        scoreHtml = boardHtml;
       }
+    } else {
+      var teams = hud.teams || [];
+      var entries = [];
+      for (var ti = 0; ti < teams.length; ti++) {
+        var tm = teams[ti];
+        entries.push({ name: tm.name, value: tm.score, color: tm.color, mine: tm.mine, lead: tm.lead, pips: tm.pips || null });
+      }
+      var half = Math.ceil(entries.length / 2);
+      var clockHtml = hud.timeLeft === null
+        ? '<span class="mode-clock mode-clock--none">·</span>'
+        : '<span class="mode-clock' + (hud.urgent ? " is-urgent" : "") + '">' + esc(fmtClock(hud.timeLeft)) + "</span>";
+      for (var s0 = 0; s0 < half; s0++) scoreHtml += tileMarkup(entries[s0]);
+      scoreHtml += clockHtml;
+      for (var s1 = half; s1 < entries.length; s1++) scoreHtml += tileMarkup(entries[s1]);
     }
+    $("match-scores").innerHTML = scoreHtml;
+
     var objs = hud.objectives || [];
-    var objHtml = "";
-    for (var oi = 0; oi < objs.length; oi++) {
-      var o = objs[oi];
-      if (!o.label) continue;
-      var stTxt = o.state ? ' <span class="obj-state">' + esc(o.state) + "</span>" : "";
-      objHtml += '<span class="obj-chip" style="--obj-col:' + esc(o.color || "#f3b63a") + '"><i class="obj-dot"></i>' + esc(o.label) + stTxt + "</span>";
+    var oKey = JSON.stringify(objs);
+    if (oKey !== lastObjKey) {
+      lastObjKey = oKey;
+      var oHtml = "";
+      for (var oi = 0; oi < objs.length; oi++) {
+        var ob = objs[oi];
+        if (!ob.label) continue;
+        oHtml += '<span class="obj-chip" style="--obj-col:' + esc(ob.color || "#ffb35c") + '">' +
+          '<i class="obj-dot"></i><span>' + esc(ob.label) + "</span>" +
+          (ob.state ? '<span class="obj-state">' + esc(ob.state) + "</span>" : "") + "</span>";
+      }
+      $("objective-chips").innerHTML = oHtml;
     }
-    if (objHtml !== lastObjKey) {
-      lastObjKey = objHtml;
-      var objEl = $("objective-chips");
-      if (objEl) objEl.innerHTML = objHtml;
-    }
-    var chips = hud.statusChips || [];
-    var chipsKey = chips.join("|");
-    if (chipsKey !== lastChipsKey) {
-      lastChipsKey = chipsKey;
-      $("status-chips").innerHTML = chips.map(function(c) { return '<span class="rule-chip">' + esc(c) + "</span>"; }).join("");
-    }
+  }
+
+  var chips = hud.statusChips || [];
+  var stEl = $("status-chips");
+  var cKey = chips.join("|");
+  if (cKey !== lastChipsKey) {
+    lastChipsKey = cKey;
+    stEl.hidden = secHidden("status") || chips.length === 0;
+    stEl.innerHTML = chips.map(function(c) { return '<span class="status-chip">' + esc(c) + "</span>"; }).join("");
   }
 
   // ---- Killfeed ----
@@ -354,18 +202,18 @@ function render(hud, _self, match, roster) {
     if (fKey !== lastFeedKey) {
       lastFeedKey = fKey;
       var fHtml = "";
-      for (var fi = 0; fi < feed.length; fi++) {
-        var it = feed[fi];
+      for (var ki = 0; ki < feed.length; ki++) {
+        var it = feed[ki];
         if (it.said !== null) {
-          fHtml += '<div class="feed-row"><span class="feed-said">' + esc(it.said) + "</span></div>";
+          fHtml += '<li class="feed-row feed-row--said"><span class="feed-said">' + esc(it.said) + "</span></li>";
         } else {
-          var kStyle = it.killerColor ? ' style="color:' + esc(it.killerColor) + '"' : "";
-          var vStyle = it.victimColor ? ' style="color:' + esc(it.victimColor) + '"' : "";
-          var assist = it.assister ? ' <span class="feed-src">+ ' + esc(it.assister) + "</span>" : "";
-          fHtml += '<div class="feed-row' + (it.local ? " is-local" : "") + '">' +
-            (it.killer ? '<span class="feed-who"' + kStyle + ">" + esc(it.killer) + "</span>" + assist : "") +
+          var kStyle = it.killerColor ? ' style="--team:' + esc(it.killerColor) + '"' : "";
+          var vStyle = it.victimColor ? ' style="--team:' + esc(it.victimColor) + '"' : "";
+          var assist = it.assister ? ' <span class="feed-note">+ ' + esc(it.assister) + "</span>" : "";
+          fHtml += '<li class="feed-row' + (it.local ? " is-local" : "") + '">' +
+            (it.killer ? '<span class="feed-name"' + kStyle + ">" + esc(it.killer) + "</span>" + assist : "") +
             '<span class="feed-src">' + esc(it.note || it.source || "•") + "</span>" +
-            '<span class="feed-who"' + vStyle + ">" + esc(it.victim) + "</span></div>";
+            '<span class="feed-name"' + vStyle + ">" + esc(it.victim) + "</span></li>";
         }
       }
       secFeed.innerHTML = fHtml;
@@ -377,23 +225,30 @@ function render(hud, _self, match, roster) {
   secVitals.hidden = secHidden("vitals");
   if (!secVitals.hidden) {
     var low = hud.alive && hud.hp <= 30;
+    var hpFill = Math.max(0, Math.min(1, hud.hpFill));
+    var armFill = Math.max(0, Math.min(1, hud.armourFill));
     $("hp-val").textContent = String(Math.max(0, Math.round(hud.hp)));
     $("armour-val").textContent = String(Math.max(0, Math.round(hud.armour)));
     $("hp-wrap").classList.toggle("is-low", low);
     $("hp-wrap").classList.toggle("is-mending", Boolean(hud.mending));
     $("armour-wrap").classList.toggle("is-empty", hud.armour <= 0);
-    $("hp-bar").style.width = Math.round(Math.max(0, Math.min(1, hud.hpFill)) * 100) + "%";
-    $("hp-bar").parentElement.classList.toggle("is-low", low);
-    $("hp-bar").parentElement.classList.toggle("is-mending", Boolean(hud.mending));
-    $("armour-bar").style.width = Math.round(Math.max(0, Math.min(1, hud.armourFill)) * 100) + "%";
-    $("stance-wrap").classList.toggle("is-down", (hud.crouch || 0) >= 0.5);
+    var hpBarBox = $("hp-bar").parentElement;
+    hpBarBox.style.setProperty("--fill", String(hpFill));
+    hpBarBox.classList.toggle("is-low", low);
+    hpBarBox.classList.toggle("is-mending", Boolean(hud.mending));
+    var armBarBox = $("armour-bar").parentElement;
+    armBarBox.style.setProperty("--fill", String(armFill));
+    armBarBox.classList.toggle("is-empty", hud.armour <= 0);
+    var stWrap = $("stance-wrap");
+    stWrap.style.setProperty("--crouch", String(hud.crouch || 0));
+    stWrap.classList.toggle("is-down", (hud.crouch || 0) >= 0.5);
     var keys = window.ScrimUI.keys();
     $("stance-key").textContent = keys.C || "C";
 
     var stHtml = "";
     var statuses = hud.statuses || [];
-    for (var stI = 0; stI < statuses.length; stI++) {
-      var st = statuses[stI];
+    for (var sti = 0; sti < statuses.length; sti++) {
+      var st = statuses[sti];
       stHtml += '<span class="status-badge" style="--st-color:' + esc(st.color) + '">' + esc(st.label) + (st.stacks > 1 ? " ×" + st.stacks : "") + "</span>";
     }
     $("status-row").innerHTML = stHtml;
@@ -403,16 +258,18 @@ function render(hud, _self, match, roster) {
       hullBox.hidden = false;
       $("hull-name").textContent = hud.hull.name;
       $("hull-seat").textContent = hud.hull.seat;
-      var pct = Math.round(Math.max(0, Math.min(1, hud.hull.hull)) * 100);
-      $("hull-fill").style.width = pct + "%";
-      $("hull-fill").parentElement.classList.toggle("is-burning", hud.hull.state === "burning");
+      var hFrac = Math.max(0, Math.min(1, hud.hull.hull));
+      var pct = Math.round(hFrac * 100);
+      var hullBar = $("hull-fill").parentElement;
+      hullBar.style.setProperty("--fill", String(hFrac));
+      hullBar.classList.toggle("is-burning", hud.hull.state === "burning");
       $("hull-pct").textContent = pct + "%";
     } else {
       hullBox.hidden = true;
     }
   }
 
-  // ---- Arms ----
+  // ---- Arms & Sliding Tile Bar ----
   var secArms = $("sec-arms");
   secArms.hidden = secHidden("arms");
   if (!secArms.hidden) {
@@ -422,42 +279,101 @@ function render(hud, _self, match, roster) {
     $("ammo-mag").textContent = hud.magText || "—";
     $("ammo-reserve").textContent = hud.reserveText || "";
     $("weapon-name").textContent = hud.weaponName || "—";
+    if (hud.weaponGlyph !== lastWeaponGlyph) {
+      lastWeaponGlyph = hud.weaponGlyph || "";
+      $("weapon-glyph").innerHTML = lastWeaponGlyph;
+    }
     var modeEl = $("weapon-mode");
-    modeEl.hidden = !hud.weaponMode;
+    modeEl.classList.toggle("is-on", Boolean(hud.weaponMode));
     modeEl.textContent = hud.weaponMode || "";
 
     var relBar = $("reload-bar");
-    relBar.hidden = !(hud.reload >= 0);
-    if (!relBar.hidden) $("reload-fill").style.width = Math.round(hud.reload * 100) + "%";
+    relBar.classList.toggle("is-on", hud.reload >= 0);
+    if (hud.reload >= 0) relBar.style.setProperty("--fill", String(Math.max(0, Math.min(1, hud.reload))));
 
     var heatBar = $("heat-bar");
-    heatBar.hidden = !(hud.heat >= 0);
-    if (!heatBar.hidden) {
+    var hasHeat = hud.heat >= 0;
+    heatBar.classList.toggle("is-on", hasHeat);
+    if (hasHeat) {
       heatBar.classList.toggle("is-hot", Boolean(hud.overheated));
-      $("heat-fill").style.width = Math.round(hud.heat * 100) + "%";
+      heatBar.style.setProperty("--fill", String(Math.max(0, Math.min(1, hud.heat))));
     }
 
-    var wornHtml = "";
     var worn = hud.worn || [];
-    for (var wi = 0; wi < worn.length; wi++) {
-      var w = worn[wi];
-      wornHtml += '<span class="worn-chip' + (w.on ? " is-on" : "") + '"><kbd>' + esc(w.key) + "</kbd>" + esc(w.label) + "</span>";
-    }
-    $("worn-row").innerHTML = wornHtml;
-
-    var slots = hud.slots || [];
-    var sKey = JSON.stringify(slots);
-    if (sKey !== lastSlotsKey) {
-      lastSlotsKey = sKey;
-      var sHtml = "";
-      for (var sl = 0; sl < slots.length; sl++) {
-        var tile = slots[sl];
-        sHtml += '<div class="slot-tile' + (tile.owned ? " is-owned" : "") + (tile.selected ? " is-selected" : "") + '">' +
-          "<kbd>" + esc(tile.key) + "</kbd>" +
-          (tile.selected && tile.label ? '<span class="slot-name">' + esc(tile.label) + "</span>" : "") +
-          "</div>";
+    var wKey = JSON.stringify(worn);
+    if (wKey !== lastWornKey) {
+      lastWornKey = wKey;
+      var wHtml = "";
+      for (var wi = 0; wi < worn.length; wi++) {
+        var w = worn[wi];
+        var bat = w.battery !== null && w.battery !== undefined ? '<span class="worn-battery"></span>' : "";
+        var bStyle = w.battery !== null && w.battery !== undefined ? ' style="--battery:' + Math.max(0, Math.min(1, w.battery)).toFixed(3) + '"' : "";
+        wHtml += '<span class="worn' + (w.on ? " is-on" : "") + (w.flat ? " is-flat" : "") + '"' + bStyle + ">" +
+          (w.iconSvg || "") + '<span class="worn-label">' + esc(w.label) + "</span><kbd>" + esc(w.key) + "</kbd>" + bat + "</span>";
       }
-      $("slots-row").innerHTML = sHtml;
+      $("worn-row").innerHTML = wHtml;
+    }
+
+    // Native grouped sliding tile-bar
+    var rows = hud.tileRows || [];
+    var shapeParts = [];
+    for (var ri = 0; ri < rows.length; ri++) {
+      var grps = rows[ri].groups || [];
+      for (var gii = 0; gii < grps.length; gii++) {
+        var grp = grps[gii];
+        var ids = grp.tiles.map(function(t) { return t.uid; }).join(".");
+        shapeParts.push(grp.slot + ":" + ids);
+      }
+    }
+    var shape = shapeParts.join("|");
+    var slotsEl = $("slots-row");
+    if (shape !== lastTileShape) {
+      lastTileShape = shape;
+      var rHtml = "";
+      for (var rj = 0; rj < rows.length; rj++) {
+        var rGroups = rows[rj].groups || [];
+        rHtml += '<div class="bar-row">';
+        for (var gj = 0; gj < rGroups.length; gj++) {
+          var gObj = rGroups[gj];
+          rHtml += '<div class="bar-group' + (gObj.active ? " is-active" : "") + (!gObj.owned ? " is-empty" : "") + '" data-slot="' + gObj.slot + '">' +
+            "<kbd>" + esc(gObj.key) + '</kbd><div class="bar-tiles">';
+          for (var tj = 0; tj < gObj.tiles.length; tj++) {
+            var tl = gObj.tiles[tj];
+            rHtml += '<span class="tile tile--' + esc(tl.kind) + (tl.selected ? " is-selected" : "") + (tl.empty ? " is-empty" : "") + (tl.countText ? " has-count" : "") + '" data-uid="' + tl.uid + '" data-kind="' + esc(tl.kind) + '" title="' + esc(tl.name) + '">' +
+              (tl.glyphSvg || "") +
+              '<span class="tile-name"><span class="tile-label">' + esc(tl.name) + '</span><span class="tile-count">' + esc(tl.countText) + "</span></span>" +
+              '<span class="tile-badge">' + esc(tl.countText) + "</span></span>";
+          }
+          rHtml += "</div></div>";
+        }
+        rHtml += "</div>";
+      }
+      slotsEl.innerHTML = rHtml;
+      fitTileGlyphs(slotsEl);
+    } else {
+      for (var rk = 0; rk < rows.length; rk++) {
+        var kGroups = rows[rk].groups || [];
+        for (var gk = 0; gk < kGroups.length; gk++) {
+          var gItem = kGroups[gk];
+          var gNode = slotsEl.querySelector('.bar-group[data-slot="' + gItem.slot + '"]');
+          if (gNode) {
+            gNode.classList.toggle("is-active", Boolean(gItem.active));
+            gNode.classList.toggle("is-empty", !gItem.owned);
+          }
+          for (var tk = 0; tk < gItem.tiles.length; tk++) {
+            var tItem = gItem.tiles[tk];
+            var tNode = slotsEl.querySelector('.tile[data-uid="' + tItem.uid + '"]');
+            if (!tNode) continue;
+            tNode.classList.toggle("is-selected", Boolean(tItem.selected));
+            tNode.classList.toggle("is-empty", Boolean(tItem.empty));
+            tNode.classList.toggle("has-count", Boolean(tItem.countText));
+            var cEl = tNode.querySelector(".tile-count");
+            if (cEl) cEl.textContent = tItem.countText;
+            var bEl = tNode.querySelector(".tile-badge");
+            if (bEl) bEl.textContent = tItem.countText;
+          }
+        }
+      }
     }
   }
 
@@ -465,29 +381,28 @@ function render(hud, _self, match, roster) {
   var secCh = $("sec-channel");
   if (!secHidden("channel") && hud.channel) {
     secCh.hidden = false;
+    secCh.setAttribute("data-phase", "running");
     $("channel-label").textContent = hud.channel.label;
     $("channel-ring").setAttribute("stroke-dashoffset", String((169.65 * (1 - hud.channel.progress)).toFixed(2)));
   } else {
     secCh.hidden = true;
+    secCh.setAttribute("data-phase", "");
   }
 
   var secHint = $("sec-hint");
-  if (!secHidden("hint") && hud.hint && hud.alive) {
-    secHint.hidden = false;
-    secHint.innerHTML = fmtHint(hud.hint);
-  } else {
-    secHint.hidden = true;
-  }
+  var showHint = !secHidden("hint") && Boolean(hud.hint && hud.alive);
+  secHint.classList.toggle("is-visible", showHint);
+  if (showHint) secHint.innerHTML = fmtHint(hud.hint);
 
   var secRespawn = $("sec-respawn");
   if (!secHidden("respawn") && hud.respawn && !hud.banner) {
     secRespawn.hidden = false;
     $("respawn-count").textContent = hud.respawn.seconds.toFixed(1);
-    $("respawn-ring").setAttribute("stroke-dashoffset", String((282.74 * (1 - hud.respawn.progress)).toFixed(2)));
+    $("respawn-ring").setAttribute("stroke-dashoffset", String((289.03 * (1 - hud.respawn.progress)).toFixed(2)));
     $("respawn-skip").classList.toggle("is-ready", Boolean(hud.respawn.canSkip));
     var kEl = $("respawn-killer");
     kEl.innerHTML = hud.respawn.killerName
-      ? 'By <strong style="color:' + esc(hud.respawn.killerColor || "#eee4d2") + '">' + esc(hud.respawn.killerName) + "</strong>" +
+      ? 'By <strong class="respawn-name" style="color:' + esc(hud.respawn.killerColor || "#f3e6d3") + '">' + esc(hud.respawn.killerName) + "</strong>" +
         (hud.respawn.killerSource ? " · " + esc(hud.respawn.killerSource) : "")
       : "";
   } else {
@@ -497,16 +412,16 @@ function render(hud, _self, match, roster) {
   var secBanner = $("sec-banner");
   if (!secHidden("banner") && hud.banner) {
     secBanner.hidden = false;
-    secBanner.style.setProperty("--banner-color", hud.banner.color || "#f3b63a");
+    secBanner.style.setProperty("--team", hud.banner.color || "#ffb35c");
     $("banner-eyebrow").textContent = hud.banner.eyebrow || "";
     $("banner-title").textContent = hud.banner.title || "";
     $("banner-detail").textContent = hud.banner.detail || "";
-    var nextEl = $("banner-next");
+    var nxt = $("banner-next");
     if (hud.banner.next !== null && hud.banner.next !== undefined) {
-      nextEl.hidden = false;
-      nextEl.textContent = "Next match in " + Math.ceil(hud.banner.next) + "s";
+      nxt.hidden = false;
+      nxt.textContent = "Next match in " + Math.max(0, Math.ceil(hud.banner.next)) + "s";
     } else {
-      nextEl.hidden = true;
+      nxt.hidden = true;
     }
   } else {
     secBanner.hidden = true;
@@ -516,40 +431,43 @@ function render(hud, _self, match, roster) {
   var secSb = $("sec-scoreboard");
   var showSb = !secHidden("scoreboard") && Boolean(hud.scoreboardOpen);
   secSb.hidden = !showSb;
-  if (showSb && Array.isArray(roster)) {
-    var sbKey = hud.matchTitle + "|" + JSON.stringify(roster) + "|" + JSON.stringify(hud.teams);
+  if (showSb) {
+    var sbKey = JSON.stringify({ t: hud.matchTitle, m: match ? match.map : "", r: roster || [] });
     if (sbKey !== lastSbKey) {
       lastSbKey = sbKey;
       $("sb-title").textContent = hud.matchTitle || "Scoreboard";
-      $("sb-map").textContent = match ? match.map : "";
-      var bodyHtml = "";
-      var groups = hud.ffa
-        ? [{ name: "Free-For-All", color: "#f3b63a", score: null, rows: roster.slice().sort(function(a, b) { return b.kills - a.kills || a.deaths - b.deaths; }) }]
-        : hud.teams.map(function(t) {
-            return {
-              name: t.name,
-              color: t.color,
-              score: t.score,
-              rows: roster.filter(function(r) { return r.team === t.index; }).sort(function(a, b) { return b.kills - a.kills || a.deaths - b.deaths; }),
-            };
-          });
-      for (var gi = 0; gi < groups.length; gi++) {
-        var grp = groups[gi];
-        bodyHtml += '<div class="sb-group"><div class="sb-group-head" style="--team:' + esc(grp.color) + '"><span>' + esc(grp.name) + "</span>" +
-          (grp.score !== null ? "<span>" + grp.score + "</span>" : "") + "</div>" +
-          '<table class="sb-table"><thead><tr><th>Player</th><th class="num">K</th><th class="num">A</th><th class="num">D</th><th class="num">Ping</th></tr></thead><tbody>';
-        for (var ri = 0; ri < grp.rows.length; ri++) {
-          var p = grp.rows[ri];
-          var isMe = _self && _self.id === p.id;
-          bodyHtml += '<tr class="' + (isMe ? "is-me " : "") + (!p.alive ? "is-dead" : "") + '"><td>' + esc(p.name) + '</td><td class="num">' + p.kills + '</td><td class="num">' + p.assists + '</td><td class="num">' + p.deaths + '</td><td class="num">' + (p.ping != null ? p.ping : "—") + "</td></tr>";
-        }
-        bodyHtml += "</tbody></table></div>";
+      $("sb-map").textContent = match && match.map ? match.map : "";
+      var meId2 = _self ? _self.id : -1;
+      var groups = Object.create(null);
+      var list = roster || [];
+      for (var ri2 = 0; ri2 < list.length; ri2++) {
+        var row = list[ri2];
+        var key = hud.ffa ? "all" : String(row.team);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(row);
       }
-      $("sb-body").innerHTML = bodyHtml;
+      var sbHtml = "";
+      var gKeys = Object.keys(groups);
+      for (var gki = 0; gki < gKeys.length; gki++) {
+        var gk2 = gKeys[gki];
+        var members = groups[gk2].slice().sort(function(a, b) { return (b.kills - a.kills) || (a.deaths - b.deaths) || (a.id - b.id); });
+        var tObj = !hud.ffa ? (hud.teams || []).find(function(x) { return String(x.index) === gk2; }) : null;
+        sbHtml += '<table class="sb-table"><thead><tr><th style="color:' + esc(tObj ? tObj.color : "#ffb35c") + '">' +
+          esc(tObj ? tObj.name + " · " + tObj.score : "Players") +
+          '</th><th class="num">K</th><th class="num">A</th><th class="num">D</th><th class="num">MS</th></tr></thead><tbody>';
+        for (var mi = 0; mi < members.length; mi++) {
+          var mRow = members[mi];
+          sbHtml += '<tr class="' + (mRow.id === meId2 ? "is-me " : "") + (!mRow.alive ? "is-dead" : "") + '">' +
+            "<td>" + esc(mRow.name) + '</td><td class="num">' + mRow.kills + '</td><td class="num">' + mRow.assists +
+            '</td><td class="num">' + mRow.deaths + '</td><td class="num">' + (mRow.ping != null ? mRow.ping : "—") + "</td></tr>";
+        }
+        sbHtml += "</tbody></table>";
+      }
+      $("sb-body").innerHTML = sbHtml;
     }
   }
 
-  // ---- Keys Bar ----
+  // ---- Key Reminder Strip ----
   var secKeys = $("sec-keys");
   secKeys.hidden = secHidden("keys");
   if (!secKeys.hidden) {
@@ -559,16 +477,17 @@ function render(hud, _self, match, roster) {
     if (kKey !== lastKeysKey) {
       lastKeysKey = kKey;
       var parts = [
-        '<span class="key-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>',
-        '<span class="key-hint"><kbd>' + esc(kMap.C || "C") + "</kbd> crouch</span>",
-        '<span class="key-hint"><kbd>' + esc(kMap.R || "R") + "</kbd> reload</span>",
-        '<span class="key-hint"><kbd>' + esc(kMap.Tab || "Tab") + "</kbd> score</span>",
-        '<span class="key-hint"><kbd>' + esc(kMap.Z || "Z") + "</kbd> ping</span>",
+        "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move",
+        "<kbd>Shift</kbd> walk",
+        "<kbd>" + esc(kMap.C || "C") + "</kbd> crouch",
+        "<kbd>" + esc(kMap.R || "R") + "</kbd> reload",
+        "<kbd>" + esc(kMap.Tab || "Tab") + "</kbd> score",
+        "<kbd>" + esc(kMap.Z || "Z") + "</kbd> ping",
       ];
-      if (hud.sandboxKey) parts.push('<span class="key-hint"><kbd>F1</kbd> sandbox</span>');
-      if (hud.briefKey) parts.push('<span class="key-hint"><kbd>F2</kbd> guide</span>');
-      parts.push('<span class="key-hint"><kbd>Esc</kbd> menu</span>');
-      secKeys.innerHTML = parts.join("");
+      if (hud.sandboxKey) parts.push("<kbd>F1</kbd> sandbox");
+      if (hud.briefKey) parts.push("<kbd>F2</kbd> guide");
+      parts.push("<kbd>Esc</kbd> menu");
+      secKeys.innerHTML = parts.join(" ");
     }
   }
 }
@@ -615,8 +534,8 @@ function renderShop() {
     for (var oi = 0; oi < list.length; oi++) {
       var it = list[oi];
       var dis = !shopState.canBuy || (shopState.money || 0) < (it.price || 0);
-      html += '<button class="shop-item' + (it.owned ? " is-owned" : "") + '" type="button" data-interactive data-offer="' + esc(it.id) + '"' + (dis ? " disabled" : "") + '>'
-        + '<span>' + esc(it.name) + '</span><span class="shop-price">' + (it.owned ? "OWNED" : "$" + it.price) + "</span></button>";
+      html += '<button class="shop-item' + (it.owned ? " is-owned" : "") + '" type="button" data-interactive data-offer="' + esc(it.id) + '"' + (dis ? " disabled" : "") + ">" +
+        "<span>" + esc(it.name) + '</span><span class="shop-price">' + (it.owned ? "OWNED" : "$" + it.price) + "</span></button>";
     }
     html += "</div></div>";
   }

@@ -5,7 +5,11 @@
  * through the exact same sandboxed `MessagePort` protocol — zero privileged DOM access.
  */
 import { teamCss } from "../../client/looks/team-looks";
+import { teamOfGroup } from "../../sim/teams/teams";
+import { lookOf } from "../../client/looks";
 import type { VisibilityQuery } from "../../client/visibility";
+import { glyphSvg } from "../glyphs";
+import { drawPlan, PLAN_PX } from "../radar-map";
 import { blindness } from "../../sim/damage/status";
 import { rosterOf } from "../../sim/interest/roster";
 import { modeHurries, respawnDelayOf } from "../../sim/teams/mode-registry";
@@ -29,10 +33,9 @@ export interface SurfaceHudConfig {
   readonly mode: ScriptedHudMode;
   readonly hide: readonly string[];
   readonly crosshair: boolean;
-  readonly overlayOnly?: boolean;
 }
 
-/** Compact static map wall grid sent ONCE on Surface `init` for canvas radar rendering. */
+/** Compact static map wall grid + pre-rendered architectural floorplan sent ONCE on Surface `init`. */
 export interface SurfaceRadarMap {
   readonly w: number;
   readonly h: number;
@@ -40,20 +43,61 @@ export interface SurfaceRadarMap {
   readonly rows: number;
   /** Row-major single-char tile classes: "0" open, "1" low cover, "2" wall/tall, "3" water. */
   readonly tiles: string;
+  /** Pre-rendered native architectural floorplan PNG data URL (roads, walls, roofs, doors, placements). */
+  readonly planUrl?: string;
+  readonly nearRange?: number;
+}
+
+export interface SurfaceRadarSight {
+  readonly x: number;
+  readonly y: number;
+  readonly reach: readonly number[];
+  readonly from: readonly number[];
+  readonly to: readonly number[];
 }
 
 /** Per-frame fog-of-war-filtered radar contact list. */
 export interface SurfaceRadarFrame {
   readonly enabled: boolean;
   readonly zoom: number;
+  readonly zoomLabel?: string;
+  readonly zoomMode?: "near" | "far" | "map";
+  readonly fog?: boolean;
+  readonly darkGlare?: boolean;
   readonly playerX: number;
   readonly playerY: number;
   readonly playerAim: number;
   readonly glare: number;
-  readonly friends: readonly { readonly x: number; readonly y: number; readonly color: string }[];
-  readonly enemies: readonly { readonly x: number; readonly y: number; readonly color: string }[];
+  readonly friends: readonly { readonly x: number; readonly y: number; readonly aim?: number; readonly alive?: boolean; readonly color: string }[];
+  readonly enemies: readonly { readonly x: number; readonly y: number; readonly aim?: number; readonly alive?: boolean; readonly color: string }[];
   readonly ghosts: readonly { readonly x: number; readonly y: number; readonly fade: number; readonly color: string }[];
   readonly pings: readonly { readonly x: number; readonly y: number; readonly fade: number; readonly color: string }[];
+  readonly soundPings?: readonly { readonly x: number; readonly y: number; readonly kind: string; readonly progress: number; readonly fake: boolean }[];
+  readonly sight?: SurfaceRadarSight | null;
+  readonly sharedSights?: readonly SurfaceRadarSight[];
+}
+
+export interface SurfaceTileItem {
+  readonly uid: number;
+  readonly kind: string;
+  readonly name: string;
+  readonly glyphSvg: string;
+  readonly countText: string;
+  readonly empty: boolean;
+  readonly selected: boolean;
+}
+
+export interface SurfaceTileGroup {
+  readonly slot: number;
+  readonly key: string;
+  readonly active: boolean;
+  readonly owned: boolean;
+  readonly tiles: readonly SurfaceTileItem[];
+}
+
+export interface SurfaceTileRow {
+  readonly row: number;
+  readonly groups: readonly SurfaceTileGroup[];
 }
 
 export interface SurfaceSlotItem {
@@ -90,6 +134,7 @@ export interface SurfaceTeamSummary {
   readonly lead: boolean;
   readonly alive: number;
   readonly total: number;
+  readonly pips?: { readonly lit: number; readonly of: number };
 }
 
 export interface SurfaceBanner {
@@ -128,6 +173,7 @@ export interface SurfaceHudSnapshot {
   readonly glare: number;
   readonly weapon: string;
   readonly weaponName: string;
+  readonly weaponGlyph: string;
   readonly weaponMode: string;
   readonly hasAmmo: boolean;
   readonly ammoState: string;
@@ -138,8 +184,9 @@ export interface SurfaceHudSnapshot {
   readonly overheated: boolean;
   readonly spin: number;
   readonly slots: readonly SurfaceSlotItem[];
+  readonly tileRows: readonly SurfaceTileRow[];
   readonly statuses: readonly { readonly id: string; readonly label: string; readonly color: string; readonly left: number; readonly stacks: number }[];
-  readonly worn: readonly { readonly key: string; readonly label: string; readonly on: boolean; readonly battery: number; readonly flat: boolean }[];
+  readonly worn: readonly { readonly key: string; readonly label: string; readonly iconSvg: string; readonly on: boolean; readonly battery: number; readonly flat: boolean }[];
   readonly hull: { readonly name: string; readonly seat: string; readonly hull: number; readonly state: string; readonly lights: boolean | null; readonly engine: boolean } | null;
   readonly hint: string;
   readonly channel: { readonly label: string; readonly progress: number } | null;
@@ -161,6 +208,7 @@ export interface SurfaceHudSnapshot {
   readonly keysFade: boolean;
   readonly sandboxKey: boolean;
   readonly briefKey: boolean;
+  readonly hudScale?: number;
   readonly config: SurfaceHudConfig;
 }
 
@@ -228,17 +276,33 @@ export function buildRadarMap(sim: SimView): SurfaceRadarMap {
       else tiles += "0";
     }
   }
-  return { w: map.w, h: map.h, cols, rows, tiles };
+  const planCanvas = drawPlan(map, PLAN_PX.detail, (group) => teamCss(sim.state, teamOfGroup(sim.state, group)));
+  let planUrl: string | undefined;
+  if (planCanvas) {
+    try {
+      planUrl = planCanvas.toDataURL("image/png");
+    } catch {
+      planUrl = undefined;
+    }
+  }
+  return { w: map.w, h: map.h, cols, rows, tiles, ...(planUrl ? { planUrl } : {}), nearRange: map.data.def.radarRange ?? 22 };
 }
 
 /** Additional live client-only HUD inputs passed into `buildHudSnapshot`. */
 export interface HudSnapshotInputs {
   readonly sim: SimView;
-  readonly visibility: Pick<VisibilityQuery, "canSeeSoldier"> & Partial<Pick<VisibilityQuery, "canSee">>;
+  readonly visibility: Pick<VisibilityQuery, "canSeeSoldier"> & Partial<Pick<VisibilityQuery, "canSee" | "enabled">>;
   readonly localId: number;
   readonly feed?: readonly FeedEntry[];
   readonly radarZoom?: number;
+  readonly radarZoomLabel?: string;
+  readonly radarZoomMode?: "near" | "far" | "map";
+  readonly radarSight?: SurfaceRadarSight | null;
+  readonly radarSharedSights?: readonly SurfaceRadarSight[];
+  readonly radarSoundPings?: readonly { readonly x: number; readonly y: number; readonly kind: string; readonly progress: number; readonly fake: boolean }[];
   readonly radarGhosts?: readonly { readonly x: number; readonly y: number; readonly fade: number; readonly team: number }[];
+  readonly darkGlare?: boolean;
+  readonly hudScale?: number;
   readonly scoreboardOpen?: boolean;
   readonly keysFade?: boolean;
   readonly sandboxKey?: boolean;
@@ -246,7 +310,6 @@ export interface HudSnapshotInputs {
   readonly statusChips?: readonly string[];
   readonly keys?: KeyLabels;
   readonly pkgHud?: { readonly hud?: ScriptedHudMode; readonly hideHud?: readonly string[]; readonly crosshair?: boolean } | null;
-  readonly overlayOnly?: boolean;
 }
 
 /** Format a hint string replacing `[Key]` tokens with actual rebound key labels. */
@@ -308,11 +371,19 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
   const me = ownSoldier(sim, localId);
   const config = resolveHudConfig(sim, inp.pkgHud);
 
+  const sc = scriptedStateOf(st);
+  const m = sc ? null : matchOf(st);
+  const ffa = sc ? sc.ffa : (st.teams.length === 1 && teamRelation(st, 0, 0) === REL.Enemy);
+  const phase = sc ? sc.phase : (m?.phase ?? (typeof st.mode.state.phase === "string" ? st.mode.state.phase : "play"));
+  const round = sc ? sc.round : (typeof st.mode.state.round === "number" ? st.mode.state.round : 0);
+  const showPips = round > 0 && (phase === "freeze" || phase === "live" || phase === "roundOver");
+
   const roster = rosterOf(st);
   const maxScore = Math.max(0, ...st.teams.map((t) => t.score));
   const leadCount = st.teams.filter((t) => t.score === maxScore && maxScore > 0).length;
   const teams: SurfaceTeamSummary[] = st.teams.map((t, index) => {
     const members = roster.filter((r) => r.team === index);
+    const aliveCount = members.filter((r) => r.alive).length;
     return {
       index,
       id: t.def,
@@ -321,16 +392,11 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
       score: t.score,
       mine: me !== undefined && me.team === index,
       lead: leadCount === 1 && t.score === maxScore,
-      alive: members.filter((r) => r.alive).length,
+      alive: aliveCount,
       total: members.length,
+      ...(showPips && members.length > 0 ? { pips: { lit: aliveCount, of: members.length } } : {}),
     };
   });
-
-  const sc = scriptedStateOf(st);
-  const m = sc ? null : matchOf(st);
-  const ffa = sc ? sc.ffa : (st.teams.length === 1 && teamRelation(st, 0, 0) === REL.Enemy);
-  const phase = sc ? sc.phase : (m?.phase ?? (typeof st.mode.state.phase === "string" ? st.mode.state.phase : "play"));
-  const round = sc ? sc.round : (typeof st.mode.state.round === "number" ? st.mode.state.round : 0);
   const tLeftRaw = sc
     ? (sc.timeLimit > 0 ? Math.max(0, sc.timeLimit - Math.max(0, st.time - sc.startedAt)) : null)
     : m
@@ -352,6 +418,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
   let glare = 0;
   let weapon = "";
   let weaponName = "—";
+  let weaponGlyph = "";
   let weaponMode = "";
   let hasAmmo = false;
   let ammoState = "none";
@@ -362,6 +429,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
   let overheated = false;
   let spin = -1;
   const slots: SurfaceSlotItem[] = [];
+  const tileRows: SurfaceTileRow[] = [];
   let statuses: SurfaceHudSnapshot["statuses"] = [];
   let worn: SurfaceHudSnapshot["worn"] = [];
   let hull: SurfaceHudSnapshot["hull"] = null;
@@ -382,6 +450,8 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     glare = blindness(me);
     weapon = model.weapon ?? "";
     weaponName = model.weaponName;
+    const weaponIcon = model.weapon ? lookOf(model.weapon)?.icon : null;
+    weaponGlyph = weaponIcon ? glyphSvg(weaponIcon, "weapon-glyph-svg") : "";
     weaponMode = model.mode;
     hasAmmo = model.hasAmmo;
     ammoState = model.ammo;
@@ -395,10 +465,14 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     overheated = model.overheated;
     spin = model.spin;
 
+    const rowOrder = [0, 0, 0, 1, 2, 2];
+    const rowMap = new Map<number, SurfaceTileGroup[]>();
     for (const sk of model.strip) {
-      const tile = model.bar.find((t) => t.slot === sk.index && t.selected) ?? model.bar.find((t) => t.slot === sk.index);
+      const mine = model.bar.filter((t) => t.slot === sk.index);
+      const tile = mine.find((t) => t.selected) ?? mine[0];
+      const keyLabel = keys.get(sk.key) ?? sk.key;
       slots.push({
-        key: keys.get(sk.key) ?? sk.key,
+        key: keyLabel,
         index: sk.index,
         label: tile?.name ?? "",
         def: tile?.kind ?? "",
@@ -406,12 +480,35 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
         selected: model.slot === sk.index,
         owned: sk.owned,
       });
+      if (mine.length === 0) continue;
+      const rIdx = rowOrder[sk.index] ?? 3;
+      const list = rowMap.get(rIdx) ?? [];
+      list.push({
+        slot: sk.index,
+        key: keyLabel,
+        active: model.slot === sk.index,
+        owned: sk.owned,
+        tiles: mine.map((t) => ({
+          uid: t.uid,
+          kind: t.kind,
+          name: t.name,
+          glyphSvg: t.glyph ? glyphSvg(t.glyph, "tile-glyph") : "",
+          countText: t.count === null ? "" : countText(t.count),
+          empty: t.count === 0,
+          selected: t.selected,
+        })),
+      });
+      rowMap.set(rIdx, list);
+    }
+    for (const [row, groups] of [...rowMap.entries()].sort(([a], [b]) => a - b)) {
+      tileRows.push({ row, groups });
     }
 
     statuses = statusChips(me).map((c) => ({ id: c.id, label: c.label, color: c.color, left: c.left, stacks: c.stacks }));
     worn = wornChips(me).map((w) => ({
       key: keys.get(w.key) ?? w.key,
       label: w.label,
+      iconSvg: w.icon ? glyphSvg(w.icon, "worn-icon") : "",
       on: w.on,
       battery: w.battery,
       flat: w.flat,
@@ -459,15 +556,15 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
   }
 
   // Strictly fog-of-war-filtered radar contacts.
-  const friends: { x: number; y: number; color: string }[] = [];
-  const enemies: { x: number; y: number; color: string }[] = [];
+  const friends: { x: number; y: number; aim: number; alive: boolean; color: string }[] = [];
+  const enemies: { x: number; y: number; aim: number; alive: boolean; color: string }[] = [];
   if (me && sim.rules.radar) {
     for (const s of st.soldiers) {
-      if (!s.alive || s.id === me.id) continue;
+      if (s.id === me.id) continue;
       if (!hostile(st, me, s)) {
-        friends.push({ x: s.x, y: s.y, color: teamCss(st, s.team) ?? "#7ac78c" });
-      } else if (visibility.canSeeSoldier(s.x, s.y, undefined, s.id)) {
-        enemies.push({ x: s.x, y: s.y, color: teamCss(st, s.team) ?? "#e85c4a" });
+        friends.push({ x: s.x, y: s.y, aim: s.aim, alive: s.alive, color: teamCss(st, s.team) ?? "#7ac78c" });
+      } else if (s.alive && visibility.canSeeSoldier(s.x, s.y, undefined, s.id)) {
+        enemies.push({ x: s.x, y: s.y, aim: s.aim, alive: true, color: teamCss(st, s.team) ?? "#e85c4a" });
       }
     }
   }
@@ -536,6 +633,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     glare,
     weapon,
     weaponName,
+    weaponGlyph,
     weaponMode,
     hasAmmo,
     ammoState,
@@ -546,6 +644,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     overheated,
     spin,
     slots,
+    tileRows,
     statuses,
     worn,
     hull,
@@ -557,7 +656,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     phase,
     round,
     timeLeft: tLeft,
-    urgent: tLeft !== null && tLeft <= 15 && tLeft > 0,
+    urgent: tLeft !== null && (phase === "freeze" || (tLeft <= 15 && tLeft > 0)),
     ffa,
     teams,
     banner,
@@ -566,7 +665,11 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
     feed,
     radar: {
       enabled: sim.rules.radar && me !== undefined,
-      zoom: inp.radarZoom ?? 26,
+      zoom: inp.radarZoom ?? (sim.map.data.def.radarRange ?? 22),
+      zoomLabel: inp.radarZoomLabel ?? `${Math.round(sim.map.data.def.radarRange ?? 22)} m`,
+      zoomMode: inp.radarZoomMode ?? "near",
+      fog: visibility.enabled !== false,
+      darkGlare: inp.darkGlare === true,
       playerX: me?.x ?? 0,
       playerY: me?.y ?? 0,
       playerAim: me?.aim ?? 0,
@@ -575,12 +678,16 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
       enemies,
       ghosts,
       pings,
+      soundPings: inp.radarSoundPings ?? [],
+      sight: inp.radarSight ?? null,
+      sharedSights: inp.radarSharedSights ?? [],
     },
     scoreboardOpen: inp.scoreboardOpen === true,
     keysFade: inp.keysFade === true,
     sandboxKey: inp.sandboxKey === true,
     briefKey: inp.briefKey === true,
-    config: inp.overlayOnly ? { ...config, overlayOnly: true } : config,
+    ...(inp.hudScale !== undefined ? { hudScale: inp.hudScale } : {}),
+    config,
   };
 }
 export { matchElapsed };

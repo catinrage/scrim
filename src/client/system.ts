@@ -258,6 +258,11 @@ export interface ClientContext {
     readonly feed: () => readonly import("../ui/ui-events").FeedEntry[];
     readonly radarGhosts: () => readonly { readonly x: number; readonly y: number; readonly fade: number; readonly team: number }[];
     readonly radarZoom: () => number;
+    readonly radarZoomLabel: () => string;
+    readonly radarZoomMode: () => "near" | "far" | "map";
+    readonly radarSight: () => { readonly x: number; readonly y: number; readonly reach: readonly number[]; readonly from: readonly number[]; readonly to: readonly number[] } | null;
+    readonly radarSharedSights: () => readonly { readonly x: number; readonly y: number; readonly reach: readonly number[]; readonly from: readonly number[]; readonly to: readonly number[] }[];
+    readonly radarSoundPings: () => readonly { readonly x: number; readonly y: number; readonly kind: string; readonly progress: number; readonly fake: boolean }[];
     readonly scoreboardOpen: () => boolean;
     readonly keysFade: () => boolean;
     readonly keyLabels: () => import("../ui/key-labels").KeyLabels;

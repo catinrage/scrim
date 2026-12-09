@@ -61,11 +61,18 @@ export function hudSystem(): ClientSystem {
       if (root && !ctx.backdrop) ui = new GameUi(root, ctx, events);
       const ev = events;
       playedSec = 0;
-      const radarZoomMeters: Record<string, number> = { near: 20, far: 36, whole: Math.max(ctx.sim.map.w, ctx.sim.map.h) };
       ctx.hudMirror = {
         feed: () => ev.feed,
         radarGhosts: () => ui?.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade, team: g.team })) ?? [],
-        radarZoom: () => radarZoomMeters[ui?.radar.zoom ?? "near"] ?? 26,
+        radarZoom: () => ui?.radar.viewRange ?? (ctx.sim.map.data.def.radarRange ?? 22),
+        radarZoomLabel: () => ui?.radar.zoomLabelText ?? `${Math.round(ctx.sim.map.data.def.radarRange ?? 22)} m`,
+        radarZoomMode: () => ui?.radar.zoom ?? "near",
+        radarSight: () => ui?.radar.lastSight ?? null,
+        radarSharedSights: () => ui?.radar.sharedSights ?? [],
+        radarSoundPings: () =>
+          ctx.sim.rules.soundPings
+            ? ev.pings.map((p) => ({ x: p.x, y: p.y, kind: p.kind, progress: Math.min(1, p.age / Math.max(0.01, p.life)), fake: p.fake === true }))
+            : [],
         scoreboardOpen: () => ctx.input.isDown("scoreboard") && (ui?.layer ?? "none") === "none",
         keysFade: () => playedSec >= 14,
         keyLabels: () => (ctx.profile ? keyLabels(ctx.profile.bindings()) : NO_KEY_LABELS),
