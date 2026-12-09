@@ -420,10 +420,9 @@
 355 view 50eb3bfc
 356 view 50eb3bfc
 357 view 50eb3bfc
+358 reload soldierId=4 weapon=sidearm stage=start
 358 view 50eb3bfc
 359 view 50eb3bfc
-360 dryfire soldierId=4 weapon=sidearm
-360 reload soldierId=4 weapon=sidearm stage=start
 360 view 50eb3bfc
 361 view 50eb3bfc
 362 view 50eb3bfc
@@ -440,9 +439,9 @@
 373 view 50eb3bfc
 374 view 50eb3bfc
 375 view 50eb3bfc
+376 reload soldierId=4 weapon=sidearm stage=magOut
 376 view 50eb3bfc
 377 view 50eb3bfc
-378 reload soldierId=4 weapon=sidearm stage=magOut
 378 view 50eb3bfc
 379 view 50eb3bfc
 380 view 50eb3bfc
@@ -497,9 +496,9 @@
 425 view 50eb3bfc
 426 view 50eb3bfc
 427 view 50eb3bfc
+428 reload soldierId=4 weapon=sidearm stage=magIn
 428 view 50eb3bfc
 429 view 50eb3bfc
-430 reload soldierId=4 weapon=sidearm stage=magIn
 430 view 50eb3bfc
 431 view 50eb3bfc
 432 view 50eb3bfc
@@ -525,9 +524,9 @@
 448 O 3 drop:longshot x=2.5 y=14.5 z=0.9 vx=0 vy=0 vz=0
 449 view 50eb3bfc
 450 view 50eb3bfc
+451 reload soldierId=4 weapon=sidearm stage=bolt
 451 view 50eb3bfc
 452 view 50eb3bfc
-453 reload soldierId=4 weapon=sidearm stage=bolt
 453 view 50eb3bfc
 454 view 50eb3bfc
 455 view 50eb3bfc
@@ -549,9 +548,9 @@
 471 view 50eb3bfc
 472 view 50eb3bfc
 473 view 50eb3bfc
-474 view 50eb3bfc
-475 view 50eb3bfc
-476 reload soldierId=4 weapon=sidearm stage=done
+474 reload soldierId=4 weapon=sidearm stage=done
+474 view fd4f0713
+475 view fd4f0713
 476 view fd4f0713
 477 view fd4f0713
 478 view fd4f0713

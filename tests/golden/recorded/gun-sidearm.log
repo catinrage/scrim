@@ -519,9 +519,8 @@
 413 view 748d3a5f
 414 view 748d3a5f
 415 view 748d3a5f
+416 reload soldierId=4 weapon=sidearm stage=start
 416 view 748d3a5f
-417 dryfire soldierId=4 weapon=sidearm
-417 reload soldierId=4 weapon=sidearm stage=start
 417 view 748d3a5f
 418 view 748d3a5f
 419 view 748d3a5f
@@ -539,8 +538,8 @@
 431 view 748d3a5f
 432 view 748d3a5f
 433 view 748d3a5f
+434 reload soldierId=4 weapon=sidearm stage=magOut
 434 view 748d3a5f
-435 reload soldierId=4 weapon=sidearm stage=magOut
 435 view 748d3a5f
 436 view 748d3a5f
 437 view 748d3a5f
@@ -596,8 +595,8 @@
 483 view 748d3a5f
 484 view 748d3a5f
 485 view 748d3a5f
+486 reload soldierId=4 weapon=sidearm stage=magIn
 486 view 748d3a5f
-487 reload soldierId=4 weapon=sidearm stage=magIn
 487 view 748d3a5f
 488 view 748d3a5f
 489 view 748d3a5f
@@ -620,8 +619,8 @@
 506 view 748d3a5f
 507 view 748d3a5f
 508 view 748d3a5f
+509 reload soldierId=4 weapon=sidearm stage=bolt
 509 view 748d3a5f
-510 reload soldierId=4 weapon=sidearm stage=bolt
 510 view 748d3a5f
 511 view 748d3a5f
 512 view 748d3a5f
@@ -648,8 +647,8 @@
 529 view 748d3a5f
 530 view 748d3a5f
 531 view 748d3a5f
-532 view 748d3a5f
-533 reload soldierId=4 weapon=sidearm stage=done
+532 reload soldierId=4 weapon=sidearm stage=done
+532 view f643a988
 533 view f643a988
 534 view f643a988
 535 view f643a988
