@@ -124,12 +124,26 @@ export function thermalSystem(): ClientSystem {
         }),
         ev.on("shot", (e) => {
           // (Its own gun's barrel: a sentry's rounds, which name their owner, warm nothing in its hands.)
-          if (handsOn(ctx.sim, e.soldierId, e.mountId)) shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot));
-          const suppressed = lookOf(e.weapon)?.fire === "suppressed";
-          const dx = Math.cos(e.angle);
-          const dy = Math.sin(e.angle);
+          const onHands = handsOn(ctx.sim, e.soldierId, e.mountId);
+          if (onHands) shots.set(e.soldierId, Math.min(1, (shots.get(e.soldierId) ?? 0) + THERMAL.barrel.perShot));
+          const s = ctx.sim.soldier(e.soldierId);
+          const suppressed = lookOf(e.weapon, e.mode)?.fire === "suppressed";
+          // Anchor the thermal muzzle burst to the visual rig muzzle (matching effects-guns.ts), not the unscaled sim centerline.
+          let mx = e.x;
+          let my = e.y;
+          let mz = e.z;
+          let dx = Math.cos(e.angle);
+          let dy = Math.sin(e.angle);
+          if (onHands && s && Math.hypot(e.x - s.x, e.y - s.y) >= 0.5) {
+            muzzleAnchor(s, e.weapon, e.angle, undefined, at);
+            mx = at.x;
+            my = at.y;
+            mz = at.z;
+            dx = at.dirX;
+            dy = at.dirY;
+          }
           const len = suppressed ? THERMAL.muzzle.plume * 0.45 : THERMAL.muzzle.plume;
-          moment(flashes, e.x, e.y, e.z, e.x + dx * len, e.y + dy * len, e.z, suppressed ? 0 : 1, e.soldierId, THERMAL.muzzle.max);
+          moment(flashes, mx, my, mz, mx + dx * len, my + dy * len, mz, suppressed ? 0 : 1, e.soldierId, THERMAL.muzzle.max);
         }),
         ev.on("death", (e) => {
           if (e.victimKind === "soldier") fallen.set(e.victimId, { x: e.x, y: e.y, angle: e.angle, at: ctx.sim.state.time });
@@ -215,8 +229,9 @@ export function thermalSystem(): ClientSystem {
         const k = 1 - m.age / M.life;
         const loud = m.size > 0.5;
         const r = loud ? M.r : M.suppressedR;
+        const r2 = loud ? M.r2 : M.suppressedR2;
         const heat = (loud ? M.heat : M.suppressedHeat) * k;
-        writer.capsule(m.x, m.y, m.x2, m.y2, m.z, r, heat, false, m.z2, r * 0.55);
+        writer.capsule(m.x, m.y, m.x2, m.y2, m.z, r, heat, false, m.z2, r2);
       }
       for (const m of blasts) {
         if (!open(m.x, m.y, 0)) continue;

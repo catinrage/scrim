@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { ClientContext, FrameInfo } from "../src/client/system";
 import { SYSTEM_FACTORIES } from "../src/client/systems";
 import { blastHeat, corpseHeat, HeatWriter, THERMAL } from "../src/client/thermal-heat";
+import { muzzleAnchor } from "../src/client/rig/anchors";
 import { restPose } from "../src/client/rig/body";
 import { Visibility } from "../src/client/visibility";
 import { WeatherState } from "../src/client/weather";
@@ -66,8 +67,8 @@ describe("what is hot", () => {
     rig.weapon.id = "carbine";
     w.begin(out);
     w.rigBody(rig, 1, 0, { armored: false, weapon: true });
-    // Full body: boots (2), shins (2), thighs (2), pelvis, torso, shoulders, upper arms (2), forearms (2), hands (2), neck, face, crown, cold weapon = 19.
-    expect(out.length).toBe(19);
+    // Full body: boots (2), shins (2), thighs (2), pelvis, torso, shoulders, upper arms (2), forearms (2), hands (2), neck, head, face, crown, cold weapon = 20.
+    expect(out.length).toBe(20);
     expect(out.every((s) => s.body)).toBe(true);
     // Warmest spots are neck/face/core (> body.heat); boots are cooler; held weapon is cold (< 0).
     const heats = out.map((s) => s.heat);
@@ -82,7 +83,7 @@ describe("what is hot", () => {
     const armored: HeatStamp[] = [];
     w.begin(armored);
     w.rigBody(rig, 1, 0, { armored: true, weapon: false });
-    expect(armored.length).toBe(18);
+    expect(armored.length).toBe(19);
     expect(armored.some((s) => Math.abs(s.heat - THERMAL.body.heat * THERMAL.part.torsoArmored) < 1e-5)).toBe(true);
 
     // Frozen body reads negative (colder than ambient) across every limb.
@@ -259,8 +260,9 @@ describe("through thermal goggles", () => {
     const hot = builder.build(ctx, info, systems).heat ?? [];
     const near = (x: number, y: number, r = 0.5) => hot.filter((s) => Math.hypot(s.x - x, s.y - y) < r);
 
-    // Muzzle flash plume near (9.2, 4.5).
-    expect(near(9.2, 4.5).some((s) => !s.body && s.heat > 1.0)).toBe(true);
+    // Muzzle flash plume anchored to the visual rig muzzle (not the unscaled sim centerline).
+    const muzzle = muzzleAnchor(me, "carbine", 0);
+    expect(near(muzzle.x, muzzle.y, 0.2).some((s) => !s.body && s.heat > 1.0)).toBe(true);
     // Rocket plume + motor at (12, 4.5).
     expect(near(12, 4.5).some((s) => !s.body && s.heat >= THERMAL.projectile.rocketHeat * 0.9)).toBe(true);
     expect(near(12, 4.5).some((s) => s.body && s.heat >= THERMAL.projectile.motorHeat * 0.9)).toBe(true);

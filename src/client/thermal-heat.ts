@@ -33,7 +33,8 @@ export const THERMAL = {
   part: {
     neck: 1.08,
     face: 1.05,
-    crown: 0.78,
+    head: 0.94,
+    crown: 0.85,
     torso: 1.02,
     torsoArmored: 0.92,
     shoulders: 0.94,
@@ -77,8 +78,8 @@ export const THERMAL = {
   engine: { heat: 0.55, warm: 8, cool: 40, nose: 0.32, exhaust: 0.8, exhaustR: 0.3 },
   /** A burning hull or wreck: how hot on it and on the ground round it; a smouldering wreck's heat. */
   hull: { heat: 1.2, ground: 0.5, smoulder: 0.45 },
-  /** Instant muzzle flash gas burst on each shot (unsuppressed vs suppressed: heat, radius, plume length, lifetime s). */
-  muzzle: { heat: 1.55, suppressedHeat: 0.55, r: 0.28, suppressedR: 0.14, plume: 0.42, life: 0.09, max: 64 },
+  /** Instant muzzle flash gas cone on each shot (unsuppressed vs suppressed: heat, start/end radii, plume length, lifetime s). */
+  muzzle: { heat: 1.65, suppressedHeat: 0.55, r: 0.13, r2: 0.23, suppressedR: 0.07, suppressedR2: 0.11, plume: 0.46, life: 0.085, max: 64 },
   /** In-flight hot projectiles: burning rocket exhaust plume, coasting rocket motor, burning/glowing thrown ordnance. */
   projectile: { rocketHeat: 1.85, rocketR: 0.14, plume: 0.55, motorHeat: 0.95, coastHeat: 0.55, motorR: 0.09, fireHeat: 1.25, fireR: 0.17, glowHeat: 0.95, glowR: 0.15 },
   /** Running buildings & machinery: generator core/exhaust, active sentry housing, built lamp head, chimney flue, energy core, smouldering ruin. */
@@ -284,19 +285,20 @@ export class HeatWriter {
       0.056 * SX * thin,
     );
     const bob = 1 + pose.bob;
+    this.disc(pose.head.x * SX, pose.head.y * SX, pose.head.z * SZ, 0.098 * bob * SX, h(P.head), true);
     this.disc(
       (pose.head.x + fx * 0.032) * SX,
       (pose.head.y + fy * 0.032) * SX,
       (pose.head.z + fz * 0.032) * SZ,
-      0.094 * bob * SX,
+      0.082 * bob * SX,
       h(P.face),
       true,
     );
     this.disc(
-      (pose.head.x + ux * 0.042 - fx * 0.014) * SX,
-      (pose.head.y + uy * 0.042 - fy * 0.014) * SX,
-      (pose.head.z + uz * 0.042 - fz * 0.014) * SZ,
-      0.106 * bob * SX,
+      (pose.head.x + ux * 0.038 - fx * 0.012) * SX,
+      (pose.head.y + uy * 0.038 - fy * 0.012) * SX,
+      (pose.head.z + uz * 0.038 - fz * 0.012) * SZ,
+      0.102 * bob * SX,
       h(P.crown),
       true,
     );
