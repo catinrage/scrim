@@ -22,7 +22,7 @@ import { modeHurries, respawnDelayOf } from "../sim/teams/modes";
 export function respawnReady(ctx: SimRead, me: Readonly<KnownSoldier>): boolean {
   if (me.alive || me.respawnTimer === undefined || me.respawnTimer < 0) return false;
   const delay = respawnDelayOf(ctx, me);
-  return delay !== null && modeHurries(ctx.state.mode.id) && delay - me.respawnTimer >= MIN_DEAD_TIME;
+  return delay !== null && modeHurries(ctx.state.mode.id, ctx.state.mode.state) && delay - me.respawnTimer >= MIN_DEAD_TIME;
 }
 
 export class DeadWatch {

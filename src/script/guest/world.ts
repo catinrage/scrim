@@ -82,6 +82,13 @@ export interface MapRegion {
   readonly radius: number;
 }
 
+/** A resolved spawn position and facing angle (radians). */
+export interface SpawnPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+}
+
 /** The map as a script may know it. */
 export interface MapInfo {
   readonly id: string;
@@ -146,5 +153,13 @@ export const world = Object.freeze({
   /** The map (its id, size, spawns and zones). */
   map(): MapInfo {
     return parsed<MapInfo>(N.map(), { id: "", name: "", width: 0, height: 0, spawns: [], zones: [], regions: [] });
+  },
+  /** Find a safe random walkable Deathmatch spawn away from enemy sight and reach, or null if none fits. */
+  findDmSpawn(playerId: number): SpawnPoint | null {
+    return parsed<SpawnPoint | null>(N.mDo("findDmSpawn", playerId) as string | undefined, null);
+  },
+  /** Find the next available team spawn point for `playerId`, or null if none fits. */
+  findTeamSpawn(playerId: number, joining = false): SpawnPoint | null {
+    return parsed<SpawnPoint | null>(N.mDo("findTeamSpawn", playerId, joining) as string | undefined, null);
   },
 });

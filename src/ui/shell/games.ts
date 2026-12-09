@@ -22,6 +22,7 @@ import { TEAMS } from "../../sim/content";
 import type { MapDef } from "../../sim/map-types";
 import type { SimRules } from "../../sim/state";
 import { modes, type GameModeDef } from "../../sim/teams/modes";
+import { SCRIPTED_MODE } from "../../sim/teams/mode-scripted";
 import { TUTORIAL_MODE } from "../../sim/tutorial/types";
 
 /** The three Play / Host tabs. */
@@ -187,7 +188,13 @@ function buildCustomEntry(
     readonly pkgBundle?: LocalAddonPackageData | null;
   },
 ): GameEntry | null {
-  const modeId = src.modes[rawMode] ? rawMode : src.modes.dm ? "dm" : Object.keys(src.modes)[0];
+  const modeId = rawMode && src.modes[rawMode]
+    ? rawMode
+    : extra?.isPackage && src.modes[SCRIPTED_MODE]
+      ? SCRIPTED_MODE
+      : src.modes.dm
+        ? "dm"
+        : Object.keys(src.modes)[0];
   if (!modeId) return null;
   const mode = src.modes[modeId]!;
   const hud = src.huds[modeId] ?? Object.values(src.huds)[0];

@@ -12,6 +12,7 @@ import { held } from "../../sim/items/inventory";
 import { hpMax } from "../../sim/scripts/tune";
 import type { Json } from "../../sim/scripts/types";
 import type { SimView } from "../../sim/view";
+import type { SurfaceHudSnapshot, SurfaceRadarMap } from "./hud-bridge";
 
 /** Strict Content Security Policy injected at the top of every sandboxed Surface iframe document. */
 export const SURFACE_CSP =
@@ -107,6 +108,9 @@ export type HostToFrameMessage =
       readonly match: SurfaceMatchSnapshot;
       readonly roster: readonly SurfaceRosterEntry[];
       readonly camera: SurfaceCameraState;
+      readonly hud?: SurfaceHudSnapshot | null;
+      readonly radarMap?: SurfaceRadarMap | null;
+      readonly keys?: Readonly<Record<string, string>>;
     }
   | {
       readonly t: "frame";
@@ -114,6 +118,8 @@ export type HostToFrameMessage =
       readonly match: SurfaceMatchSnapshot;
       readonly roster: readonly SurfaceRosterEntry[];
       readonly camera: SurfaceCameraState;
+      readonly hud?: SurfaceHudSnapshot | null;
+      readonly keys?: Readonly<Record<string, string>>;
     }
   | { readonly t: "table"; readonly table: string; readonly data: Readonly<Record<string, Json>> | null }
   | { readonly t: "event"; readonly event: string; readonly payload: Json }

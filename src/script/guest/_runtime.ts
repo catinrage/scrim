@@ -147,4 +147,7 @@ export const ENTRIES = {
   exports(): string {
     return Object.keys((globalThis as unknown as { scrim: object }).scrim).join(",");
   },
+  stdExports(): string {
+    return Object.keys((globalThis as unknown as { scrimStd: object }).scrimStd).join(",");
+  },
 };

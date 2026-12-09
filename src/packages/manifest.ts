@@ -13,7 +13,7 @@
 import { cleanRules } from "../sim/rules-check";
 import type { SimRules } from "../sim/state";
 import { WEATHER_KINDS, type WeatherKind } from "../sim/weather-mix";
-import { DEFAULT_UI_ENTRY, isUiPath, MAX_PACKAGE_PATH_DEPTH, normalizeUiAssetPath, normalizeUiEntryPath, type PackageUiRefs } from "./ui";
+import { DEFAULT_UI_ENTRY, isUiPath, MAX_PACKAGE_PATH_DEPTH, normalizeUiAssetPath, normalizeUiEntryPath, type PackageHudMode, type PackageUiRefs } from "./ui";
 export { MAX_PACKAGE_PATH_DEPTH };
 
 /** Manifest filename at the root of every addon package folder. */
@@ -64,8 +64,12 @@ export interface PackageManifest {
   readonly blurb?: string;
   readonly version: string;
   readonly author?: string;
-  /** Underlying sim mode id (v2 `baseMode` or v1 `mode`). */
+  /** Underlying sim mode id (v2 `baseMode` or v1 `mode`; defaults to `"scripted"` when omitted). */
   readonly baseMode?: string;
+  /** Optional team definition ids (`TEAMS`, e.g. `["raiders", "taskforce"]` or `["everyone"]`). */
+  readonly teams?: readonly string[];
+  /** Optional team relation preset (`"versus"` default, or `"ffa"` for free-for-all). */
+  readonly relations?: "versus" | "ffa";
   /** Built-in map id (e.g. `"dust-yard"`) OR package map path (`"maps/arena.scrimmap.json"`). */
   readonly map?: string;
   readonly defaultHour?: number;
@@ -302,19 +306,44 @@ function parseAssetRefs(raw: unknown): PackageAssetRefs | null {
   };
 }
 
+const HUD_MODES = new Set<string>(["default", "replace", "overlay", "none"]);
+const HUD_HIDE_RE = /^[a-z0-9_-]{1,24}$/;
+
 function parseUiRefs(raw: unknown): PackageUiRefs | null {
   if (!isRecord(raw)) return null;
   let entry: string | undefined;
+  let hud: PackageHudMode | undefined;
+  let hideHud: string[] | undefined;
+  let crosshair: boolean | undefined;
   for (const [key, val] of Object.entries(raw)) {
     if (key === "entry") {
       const p = normalizeUiEntryPath(val);
       if (!p) return null;
       entry = p;
+    } else if (key === "hud") {
+      if (typeof val !== "string" || !HUD_MODES.has(val)) return null;
+      hud = val as PackageHudMode;
+    } else if (key === "hideHud") {
+      if (!Array.isArray(val) || val.length > 16) return null;
+      const list: string[] = [];
+      for (const item of val) {
+        if (typeof item !== "string" || !HUD_HIDE_RE.test(item)) return null;
+        if (!list.includes(item)) list.push(item);
+      }
+      hideHud = list;
+    } else if (key === "crosshair") {
+      if (typeof val !== "boolean") return null;
+      crosshair = val;
     } else {
       return null;
     }
   }
-  return { entry: entry ?? DEFAULT_UI_ENTRY };
+  return {
+    ...(entry || (!hud && !hideHud && crosshair === undefined) ? { entry: entry ?? DEFAULT_UI_ENTRY } : {}),
+    ...(hud ? { hud } : {}),
+    ...(hideHud ? { hideHud } : {}),
+    ...(crosshair !== undefined ? { crosshair } : {}),
+  };
 }
 
 /** Derive a canonical lowercase package id from a folder name. */
@@ -364,6 +393,29 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
     const cleaned = rawMode.trim().toLowerCase();
     if (!BUILTIN_ID_RE.test(cleaned)) return { ok: false, error: `${PACKAGE_MANIFEST} "baseMode" is invalid` };
     baseMode = cleaned;
+  }
+
+  let teams: readonly string[] | undefined;
+  if (r.teams !== undefined) {
+    if (!Array.isArray(r.teams) || r.teams.length < 1 || r.teams.length > MAX_PACKAGE_BOT_TEAMS) {
+      return { ok: false, error: `${PACKAGE_MANIFEST} "teams" must be an array of 1..${MAX_PACKAGE_BOT_TEAMS} team ids` };
+    }
+    const parsedTeams: string[] = [];
+    for (const item of r.teams) {
+      if (typeof item !== "string") return { ok: false, error: `${PACKAGE_MANIFEST} "teams" entries must be strings` };
+      const cleaned = item.trim().toLowerCase();
+      if (!BUILTIN_ID_RE.test(cleaned)) return { ok: false, error: `${PACKAGE_MANIFEST} "teams" entry "${item}" is invalid` };
+      parsedTeams.push(cleaned);
+    }
+    teams = parsedTeams;
+  }
+
+  let relations: "versus" | "ffa" | undefined;
+  if (r.relations !== undefined) {
+    if (r.relations !== "versus" && r.relations !== "ffa") {
+      return { ok: false, error: `${PACKAGE_MANIFEST} "relations" must be "versus" or "ffa"` };
+    }
+    relations = r.relations;
   }
 
   let map: string | undefined;
@@ -474,6 +526,8 @@ function parseManifestObject(folderName: string, r: Record<string, unknown>, all
     version,
     ...(author ? { author } : {}),
     ...(baseMode ? { baseMode } : {}),
+    ...(teams ? { teams } : {}),
+    ...(relations ? { relations } : {}),
     ...(map ? { map } : {}),
     ...(defaultHour !== undefined ? { defaultHour } : {}),
     ...(defaultWeather ? { defaultWeather } : {}),

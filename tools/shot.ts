@@ -31,6 +31,7 @@
  *   SHOT_UNCAPPED=1  no vsync / frame-rate cap (live frame times show the real cost, not 16.7 ms)
  */
 import { chromium, type Video } from "playwright-core";
+import { SURFACE_FRAME_PATH, surfaceFrameResponse } from "../desktop/bundle";
 import index from "../src/index.html";
 import { pageMapFor, pageOptionsFor, SCENARIOS } from "./scenarios";
 import { openGame, pageQuery, PAGE_TIMEOUT, renderProblems } from "./scenarios/common";
@@ -40,7 +41,7 @@ const outDir = process.argv[3] ?? "/tmp/scrim-shots";
 const scenario = SCENARIOS[name];
 if (!scenario) throw new Error(`Unknown scenario "${name}". Known: ${Object.keys(SCENARIOS).join(", ")}`);
 
-const server = Bun.serve({ port: 0, routes: { "/": index }, development: { hmr: false, console: false } });
+const server = Bun.serve({ port: 0, routes: { "/": index, [SURFACE_FRAME_PATH]: (req) => surfaceFrameResponse(req.method) }, development: { hmr: false, console: false } });
 const width = Number(process.env.SHOT_W ?? 1280);
 const height = Number(process.env.SHOT_H ?? 720);
 // Under WSL the real GPU is reachable through Mesa's d3d12 driver; elsewhere (or with SHOT_GPU=0) use SwiftShader.

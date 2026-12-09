@@ -32,16 +32,28 @@ export const UI_DTS_EXT_RE = /\.d\.ts$/i;
 
 const PATH_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
 
+/** How a package's UI interacts with Scrim's standard tactical Surface HUD. */
+export type PackageHudMode = "default" | "replace" | "overlay" | "none";
+
 /** Optional `ui` section inside `scrim.json`. */
 export interface PackageUiRefs {
   /** Safe relative path to the HTML entry under `ui/` (default `"ui/index.html"`). */
   readonly entry?: string;
+  /** How this package's UI relates to Scrim's standard Surface HUD ("overlay" default when custom `ui/` is present; "replace" replaces std/hud; "none" hides all gameplay HUD). */
+  readonly hud?: PackageHudMode;
+  /** Sections of the default tactical HUD to hide (e.g. `["radar", "arms", "killfeed"]`). */
+  readonly hideHud?: readonly string[];
+  /** Show or hide the native cursor crosshair (default true). */
+  readonly crosshair?: boolean;
 }
 
 /** Validated custom UI bundle extracted from a `.scrimpack` or local folder package. */
 export interface PackageUiBundle {
   readonly entry: string;
   readonly files: ReadonlyMap<string, Uint8Array>;
+  readonly hud?: PackageHudMode;
+  readonly hideHud?: readonly string[];
+  readonly crosshair?: boolean;
 }
 
 /** Safe MIME types for `ui/` assets served via sandboxed object URLs. */
@@ -258,6 +270,14 @@ declare module "scrim/ui" {
     match(): MatchSnapshot;
     /** Current replica-safe roster (fog-of-war safe: hidden enemies omit x/y). */
     roster(): readonly RosterEntry[];
+    /** Current replica-safe tactical HUD snapshot (vitals, arms, slots, radar, feed, match bar, respawn, config). */
+    hud(): Record<string, Json> | null;
+    /** Static compact radar wall grid for canvas radar rendering (sent once on init). */
+    radarMap(): { readonly w: number; readonly h: number; readonly cols: number; readonly rows: number; readonly tiles: string } | null;
+    /** Current player keybinding labels (automatically updates when player rebinds controls). */
+    keys(): Readonly<Record<string, string>>;
+    /** Subscribe to ~30 Hz HUD/frame snapshot updates. */
+    onFrame(fn: (hud: Record<string, Json> | null, self: SelfSnapshot | null, match: MatchSnapshot, roster: readonly RosterEntry[]) => void): Unsubscribe;
     /** Project a world coordinate (meters) into viewport CSS pixels using the current camera. */
     worldToScreen(x: number, y: number, z?: number): ScreenPoint;
     /** Resolve a local \`ui/\` package asset path (e.g. \`"icons/gold.svg"\`) to its sandboxed URL. */

@@ -10,6 +10,9 @@ import { registerDebug } from "../debug-ext";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
 import { modeHudOf } from "../looks/mode-huds";
+import { keyLabels, NO_KEY_LABELS } from "../../ui/key-labels";
+import { sandboxStatus } from "../../ui/format";
+import { toolsOn } from "../../sim/teams/modes";
 import { spawnPingRings } from "./hud-pings";
 import { OwnNoiseRings } from "./own-noise";
 import { ownSoldier } from "../../sim/view";
@@ -45,6 +48,7 @@ export function hudSystem(): ClientSystem {
   let events: UiEvents | null = null;
   let ui: GameUi | null = null;
   let rings = 0;
+  let playedSec = 0;
   /** The local player's own noise, each ring at its true reach (systems/own-noise.ts). */
   const own = new OwnNoiseRings();
   let offReset: () => void = () => {};
@@ -56,8 +60,24 @@ export function hudSystem(): ClientSystem {
       // Behind the shell's menus (a backdrop) there is no HUD: no crosshair, no pause, no panel, nothing remembered.
       if (root && !ctx.backdrop) ui = new GameUi(root, ctx, events);
       const ev = events;
+      playedSec = 0;
+      const radarZoomMeters: Record<string, number> = { near: 20, far: 36, whole: Math.max(ctx.sim.map.w, ctx.sim.map.h) };
+      ctx.hudMirror = {
+        feed: () => ev.feed,
+        radarGhosts: () => ui?.contacts.ghosts.map((g) => ({ x: g.x, y: g.y, fade: g.fade, team: g.team })) ?? [],
+        radarZoom: () => radarZoomMeters[ui?.radar.zoom ?? "near"] ?? 26,
+        scoreboardOpen: () => ctx.input.isDown("scoreboard") && (ui?.layer ?? "none") === "none",
+        keysFade: () => playedSec >= 14,
+        keyLabels: () => (ctx.profile ? keyLabels(ctx.profile.bindings()) : NO_KEY_LABELS),
+        statusChips: () => sandboxStatus(ctx.settings),
+        sandboxKey: () => (!ctx.guest || ctx.admin?.cheats === true) && !ctx.watch && toolsOn(ctx.sim.state),
+        briefKey: () => false,
+      };
       // A restart takes the rings with it.
-      offReset = ctx.sim.events.on("reset", () => own.clear());
+      offReset = ctx.sim.events.on("reset", () => {
+        own.clear();
+        playedSec = 0;
+      });
       registerDebug("ui", {
         /** Counters and list sizes of the HUD's event memory. */
         stats: () => ({ ...ev.counts, feed: ev.feed.length, numbers: ev.numbers.length, pings: ev.pings.length, rays: ev.rays.length, rings, ownRings: own.count }),
@@ -108,6 +128,7 @@ export function hudSystem(): ClientSystem {
     },
     update(ctx, frame) {
       if (!events) return;
+      if (!ctx.paused) playedSec += frame.realDt;
       events.update(ctx.paused ? 0 : frame.realDt, frame.dt);
       if (ctx.sim.rules.soundPings) {
         rings += spawnPingRings(ctx.glow, events.newPings);

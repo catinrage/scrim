@@ -4,8 +4,10 @@
  * `__guest` (./_runtime.ts). Evaluated in each script's engine after the prelude (./prelude.ts), before the script.
  */
 import * as api from "./index";
+import * as std from "./std";
 import { ENTRIES } from "./_runtime";
 
 const g = globalThis as unknown as Record<string, unknown>;
 Object.defineProperty(g, "scrim", { value: Object.freeze({ ...api }) });
+Object.defineProperty(g, "scrimStd", { value: Object.freeze({ ...std }) });
 Object.defineProperty(g, "__guest", { value: Object.freeze(ENTRIES) });

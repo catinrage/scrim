@@ -19,7 +19,7 @@ import { ScriptFetch } from "./fetch";
 import { sqlNative } from "./database";
 import { Bridge } from "./bridge";
 import { botNatives } from "./bot";
-import { matchNatives } from "./natives/match";
+import { HUD_CFG_KEY, matchNatives } from "./natives/match";
 import { ownNatives, type Registrar } from "./natives/own";
 import { soldierNatives } from "./natives/soldiers";
 import { strike } from "../../sim/summons/summon";
@@ -58,6 +58,8 @@ export interface Prepared {
 
 /** The module "scrim": the library's exports, by name. */
 const scrimModule = (names: readonly string[]): string => `const s = globalThis.scrim;\nexport default s;\nexport const { ${names.join(", ")} } = s;\n`;
+/** The module "scrim/std": the standard library's exports, by name. */
+const stdModule = (names: readonly string[]): string => `const s = globalThis.scrimStd;\nexport default s;\nexport const { ${names.join(", ")} } = s;\n`;
 
 /** Make `code` ready (see the file's comment); `index` is its place among its host's scripts. Throws for a library that does not load. */
 export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions, index: number, reg: Registrar): Promise<Prepared> {
@@ -69,7 +71,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   const natives = { http: (value: import("../engine/quickjs").GuestValue) => http.request(value), httpCancel: (value: import("../engine/quickjs").GuestValue) => http.cancel(value), sql: sqlNative(hs, o.database, o.playback === true), ...ownNatives(hs, bridge, reg), ...soldierNatives(hs), ...botNatives(hs), ...actorNatives(hs), ...worldNatives(hs), ...worldToolNatives(hs), ...presentationNatives(hs), ...graphicsNatives(hs), ...vfxNatives(hs), ...uiNatives(hs, reg), ...contentNatives(hs), ...matchNatives(hs, bridge) };
   const reads = new Set(["contentQuery", "wQuery", "botGet", "id", "log", "tick", "time", "dGet", "dKeys", "stGet", "stKeys", "sIds", "sNear", "sGet", "sees", "los", "eIds", "eNear", "eGet", "map", "mGet", "rGet", "rAll", "ruleOwn", "iDef", "iList", "iTuned"]);
   for (const [name, fn] of Object.entries(natives)) engine.native(name, (...args) => {
-    const queryOperation = name === "mDo" ? ["score", "enemies", "option"].includes(String(args[0])) : name === "sDo" && ["items", "has", "tuning"].includes(String(args[1]));
+    const queryOperation = name === "mDo" ? ["score", "enemies", "option", "state"].includes(String(args[0])) : name === "sDo" && ["items", "has", "tuning"].includes(String(args[1]));
     if (hs.queryDepth > 0 && !reads.has(name) && !queryOperation) throw new Error(`${name} is not allowed inside visibilityCheck`);
     return (fn as import("../engine/quickjs").NativeFn)(...args);
   });
@@ -77,8 +79,11 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
   engine.evalScript(PRELUDE, "prelude.js", load);
   engine.evalScript(GUEST_LIBRARY, "scrim.js", load);
   const names = String(engine.call("exports", [], load)).split(",");
+  const stdNames = String(engine.call("stdExports", [], load)).split(",").filter(Boolean);
   const scrim = scrimModule(names);
-  const modules = (name: string): string | null => (name === "scrim" ? scrim : (code.modules?.(name) ?? null));
+  const scrimStd = stdModule(stdNames);
+  const modules = (name: string): string | null =>
+    name === "scrim" ? scrim : name === "scrim/std" ? scrimStd : (code.modules?.(name) ?? null);
   const setup = (api: ScriptApi, input: ScriptInput | undefined): void => {
     const bag = api.sim.state.scripts?.bags[hs.id];
     // A fresh host part, its saved store as the server kept it (a part there already — a restart's — keeps its own;
@@ -112,6 +117,7 @@ export async function prepare(code: Omit<ScriptCode, "runtime">, o: HostOptions,
       api.env.set(VFX_KEY_BEAMS, undefined);
       api.env.set(VFX_KEY_DECALS, undefined);
       api.env.set("$ui_ev", undefined);
+      api.env.set(HUD_CFG_KEY, undefined);
       const detachBag = api.sim.state.scripts?.bags[hs.id];
       if (detachBag) {
         for (const k of Object.keys(detachBag.data)) {

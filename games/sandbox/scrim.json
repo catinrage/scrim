@@ -1,0 +1,20 @@
+{
+  "id": "scrim-sandbox",
+  "title": "Sandbox",
+  "blurb": "Every weapon, vehicle and tool, and a panel to bend the rules. No clock, no score.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["raiders", "taskforce"],
+  "relations": "versus",
+  "map": "dust-yard",
+  "bots": [0, 1],
+  "rules": {
+    "building": true,
+    "tools": true
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default",
+    "hideHud": ["matchbar"]
+  }
+}

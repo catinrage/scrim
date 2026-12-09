@@ -49,3 +49,27 @@
   border-color: rgba(235, 87, 87, 0.8);
   color: #ffd5d5;
 }
+
+/* When Scrim Surface owns the gameplay HUD (std/hud, custom replace, or none), suppress legacy
+ * native gameplay HUD panels while preserving ALL Host Chrome (Pause, Settings, Console, Chat,
+ * SandboxPanel, ViewerBar, DebugOverlay, and zero-latency Crosshair). */
+.is-surface-hud .hud::before,
+.is-surface-hud .hud > .hud-vitals,
+.is-surface-hud .hud > .hud-arms,
+.is-surface-hud .hud > .hud-hint,
+.is-surface-hud .hud > .hud-status,
+.is-surface-hud .hud > .respawn,
+.is-surface-hud .hud > .hud-keys,
+.is-surface-hud .hud > .radar,
+.is-surface-hud .hud > .channel,
+.is-surface-hud > .killfeed,
+.is-surface-hud > .scoreboard,
+.is-surface-hud > .mode-bar,
+.is-surface-hud > .mode-banner {
+  display: none !important;
+}
+
+/* When a game/HUD explicitly disables the native cursor crosshair (`match.setHud(..., { crosshair: false })`). */
+.is-no-crosshair > .crosshair {
+  display: none !important;
+}

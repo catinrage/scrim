@@ -253,6 +253,18 @@ export interface ClientContext {
   readonly pack?: UnpackedPackage;
   /** Optional local folder package custom UI bundle (`ui/`) for single-player play. */
   readonly packageUi?: PackageUiBundle;
+  /** Read-only HUD feed/radar/key state published by `hudSystem` for `surfaceSystem` (zero extra listeners). */
+  hudMirror?: {
+    readonly feed: () => readonly import("../ui/ui-events").FeedEntry[];
+    readonly radarGhosts: () => readonly { readonly x: number; readonly y: number; readonly fade: number; readonly team: number }[];
+    readonly radarZoom: () => number;
+    readonly scoreboardOpen: () => boolean;
+    readonly keysFade: () => boolean;
+    readonly keyLabels: () => import("../ui/key-labels").KeyLabels;
+    readonly statusChips: () => readonly string[];
+    readonly sandboxKey: () => boolean;
+    readonly briefKey: () => boolean;
+  };
   /** Drawing-buffer aspect ratio (width / height). */
   aspect(): number;
   /** Stop / restart the sim clock (menus). Slow motion resumes from settings. */

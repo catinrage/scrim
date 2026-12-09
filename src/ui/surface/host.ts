@@ -25,6 +25,7 @@ import {
   type SurfaceUiEvent,
 } from "./bridge";
 import { buildClientSdkScript } from "./client-sdk";
+import type { SurfaceHudSnapshot, SurfaceRadarMap } from "./hud-bridge";
 
 /** Minimal URL object-URL API (injectable for headless unit tests). */
 export interface BlobUrlApi {
@@ -145,6 +146,9 @@ export interface SurfaceFrameSync {
   readonly camera: SurfaceCameraState;
   readonly tables: Readonly<Record<string, Readonly<Record<string, Json>>>>;
   readonly events: readonly SurfaceUiEvent[];
+  readonly hud?: SurfaceHudSnapshot | null;
+  readonly radarMap?: SurfaceRadarMap | null;
+  readonly keys?: Readonly<Record<string, string>>;
 }
 
 const HEARTBEAT_MS = 3000;
@@ -281,7 +285,15 @@ export class SurfaceHost {
     // 3. Frame snapshot (capped at ~30 Hz to keep structured-clone overhead negligible).
     if (nowMs - this.lastFrameSentMs >= 32) {
       this.lastFrameSentMs = nowMs;
-      this.post({ t: "frame", self: snap.self, match: snap.match, roster: snap.roster, camera: snap.camera });
+      this.post({
+        t: "frame",
+        self: snap.self,
+        match: snap.match,
+        roster: snap.roster,
+        camera: snap.camera,
+        ...(snap.hud !== undefined ? { hud: snap.hud } : {}),
+        ...(snap.keys !== undefined ? { keys: snap.keys } : {}),
+      });
     }
   }
 
@@ -320,6 +332,9 @@ export class SurfaceHost {
           match: initSnap?.match ?? { mode: "", map: "", phase: "live", round: 1, time: 0, scores: [] },
           roster: initSnap?.roster ?? [],
           camera: initSnap?.camera ?? { x: 0, y: 0, viewHeight: 15, height: 20.4, aspect: 16 / 9, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight },
+          ...(initSnap?.hud !== undefined ? { hud: initSnap.hud } : {}),
+          ...(initSnap?.radarMap !== undefined ? { radarMap: initSnap.radarMap } : {}),
+          ...(initSnap?.keys !== undefined ? { keys: initSnap.keys } : {}),
         });
         if (initSnap) {
           for (const ev of initSnap.events) this.post({ t: "event", event: ev.event, payload: ev.payload });

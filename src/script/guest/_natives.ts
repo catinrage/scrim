@@ -73,7 +73,7 @@ export interface Natives {
   blast(x:number,y:number,radius:number,damage:number,owner:number):boolean;
   // ---- the match
   mGet(field: string): Plain;
-  mDo(op: string, a?: Plain, b?: Plain): Plain;
+  mDo(op: string, a?: Plain, b?: Plain, c?: Plain): Plain;
   // ---- bot AI orders (M11)
   botDo(op: string, soldierId: number, json: string): boolean;
   botGet(op: string, soldierId: number): string;

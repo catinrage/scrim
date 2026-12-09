@@ -25,6 +25,10 @@ var eventSubs = Object.create(null);
 var selfSnap = null;
 var matchSnap = { mode: "", map: "", phase: "live", round: 1, time: 0, scores: [] };
 var rosterSnap = [];
+var hudSnap = null;
+var radarMapSnap = null;
+var keysSnap = Object.create(null);
+var frameSubs = [];
 var camSnap = { x: 0, y: 0, viewHeight: 15, height: 20.4, aspect: 16 / 9, viewportWidth: window.innerWidth || 1280, viewportHeight: window.innerHeight || 720 };
 var manualRegions = [];
 var domRegions = [];
@@ -117,6 +121,14 @@ function notifyEvent(name, payload) {
   }
 }
 
+function notifyFrame() {
+  if (frameSubs.length === 0) return;
+  var copy = frameSubs.slice();
+  for (var i = 0; i < copy.length; i++) {
+    try { copy[i](hudSnap, selfSnap, matchSnap, rosterSnap); } catch (e) { reportError(e); }
+  }
+}
+
 function reportError(err) {
   var msg = err && err.message ? String(err.message) : String(err || "Unknown UI error");
   post({ t: "error", message: msg.slice(0, 300) });
@@ -143,12 +155,19 @@ function handleMessage(ev) {
     if (msg.match) matchSnap = msg.match;
     if (Array.isArray(msg.roster)) rosterSnap = msg.roster;
     if (msg.camera) camSnap = msg.camera;
+    if (msg.hud !== undefined) hudSnap = msg.hud;
+    if (msg.radarMap !== undefined) radarMapSnap = msg.radarMap;
+    if (msg.keys && typeof msg.keys === "object") keysSnap = msg.keys;
+    notifyFrame();
     scanInteractiveDom();
   } else if (msg.t === "frame") {
     selfSnap = msg.self || null;
     if (msg.match) matchSnap = msg.match;
     if (Array.isArray(msg.roster)) rosterSnap = msg.roster;
     if (msg.camera) camSnap = msg.camera;
+    if (msg.hud !== undefined) hudSnap = msg.hud;
+    if (msg.keys && typeof msg.keys === "object") keysSnap = msg.keys;
+    notifyFrame();
   } else if (msg.t === "table") {
     if (msg.data === null || msg.data === undefined) delete tables[msg.table];
     else tables[msg.table] = msg.data;
@@ -282,6 +301,20 @@ var api = Object.freeze({
   self: function() { return selfSnap; },
   match: function() { return matchSnap; },
   roster: function() { return rosterSnap; },
+  hud: function() { return hudSnap; },
+  radarMap: function() { return radarMapSnap; },
+  keys: function() { return cloneObj(keysSnap); },
+  onFrame: function(fn) {
+    if (typeof fn !== "function") return function() {};
+    frameSubs.push(fn);
+    if (hudSnap !== null) {
+      try { fn(hudSnap, selfSnap, matchSnap, rosterSnap); } catch (e) { reportError(e); }
+    }
+    return function() {
+      var idx = frameSubs.indexOf(fn);
+      if (idx >= 0) frameSubs.splice(idx, 1);
+    };
+  },
   worldToScreen: function(x, y, z) {
     var h = Math.max(0.2, camSnap.height);
     var cz = Math.max(0, Math.min(typeof z === "number" && isFinite(z) ? z : 0, h - 0.1));

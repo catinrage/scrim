@@ -102,6 +102,8 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         return s[field];
       case "actor":
         return s.actor;
+      case "spawnPrimary":
+        return s.spawnPrimary;
       case "hpMax":
         return hpMax(s);
       case "held":
@@ -128,8 +130,9 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         s.money = moneyValue(ctx(), s, v, "script");
         return true;
       case "kills":
+      case "assists":
       case "deaths":
-        s[field] = field === "kills" ? scoreValue(ctx(), -1, s.id, field, s[field], Math.round(v)) : Math.round(v);
+        s[field] = field === "kills" || field === "assists" ? scoreValue(ctx(), -1, s.id, field, s[field], Math.round(v)) : Math.round(v);
         return true;
       case "aim":
         s.aim = v;
@@ -206,6 +209,15 @@ export function soldierNatives(hs: HostedScript): Record<string, NativeFn> {
         if (s.alive) return false;
         respawn(ctx(), s);
         return s.alive;
+      case "respawnTimer":
+        if (s.alive || !finite(a)) return false;
+        s.respawnTimer = a < 0 ? -1 : a;
+        return true;
+      case "standBy":
+        if (!s.alive || typeof a !== "boolean") return false;
+        return a
+          ? applyStatus(ctx(), s, FROZEN, 1, { source: `script:${hs.id}`, by: -1, hold: FOREVER }) !== null
+          : endStatus(ctx(), s, FROZEN, "script");
       case "teleport": {
         const map = ctx().map;
         if (!finite(a) || !finite(b) || a < 0 || b < 0 || a >= map.w || b >= map.h) return false;

@@ -142,8 +142,9 @@ export const modeHasTools = (id: string): boolean => modes()[id]?.tools !== fals
 /** Are the sandbox's tools offered in the match `state` holds? */
 export const toolsOn = (state: Pick<SimState, "mode" | "rules">): boolean => modeHasTools(state.mode.id) && state.rules.tools;
 
-/** May the dead of mode `id` cut their wait short with Space (`GameModeDef.hurry`)? A mode nobody knows lets them. */
-export const modeHurries = (id: string): boolean => modes()[id]?.hurry !== false;
+/** May the dead of mode `id` cut their wait short with Space (`GameModeDef.hurry` or scripted `state.hurry`)? A mode nobody knows lets them. */
+export const modeHurries = (id: string, modeState?: Readonly<ModeState>): boolean =>
+  modes()[id]?.hurry !== false && modeState?.hurry !== false;
 
 /** Can mode `id` be played over a link (`GameModeDef.link`)? A mode nobody knows cannot. */
 export const modeLinks = (id: string): boolean => modes()[id]?.link === true;

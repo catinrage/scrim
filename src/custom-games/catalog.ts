@@ -1,5 +1,6 @@
 /** Shipped scenarios and starter custom game scripts run in the same isolated SDK sandbox as community scripts. Source is embedded in replays. */
 import type { ScriptSource } from "../script/host/host";
+import { FIRST_PARTY_GAMES, type FirstPartyGameBundle } from "./first-party.gen";
 import {
   DEADWATCH_SCRIPT,
   GUN_GAME_SCRIPT,
@@ -22,6 +23,17 @@ export const CUSTOM_GAMES: Readonly<Record<string, readonly ScriptSource[]>> = {
 };
 
 export const customGameScripts = (mode: string): readonly ScriptSource[] => CUSTOM_GAMES[mode] ?? [];
+
+export { FIRST_PARTY_GAMES, type FirstPartyGameBundle };
+
+/** Look up a first-party pure-scripted game bundle ("tdm", "dm", "elimination", "sandbox"). */
+export const firstPartyGame = (id: string): FirstPartyGameBundle | undefined => FIRST_PARTY_GAMES[id];
+
+/** Return the ScriptSource for a first-party pure-scripted game running on the blank `"scripted"` runtime. */
+export function firstPartyScript(id: string): ScriptSource | null {
+  const g = FIRST_PARTY_GAMES[id];
+  return g ? { id: g.manifest.id, file: `games/${g.id}/scripts/game.ts`, code: g.code } : null;
+}
 
 /** Shipped starter custom game example shown in Play → Custom (and Host → Custom) alongside user files in `addons/`. */
 export interface StarterCustomGame {

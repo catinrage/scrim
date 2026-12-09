@@ -411,7 +411,7 @@ export class GameUi {
       this.hud.render(model, {
         hint: actionHint(ctx.sim, me, this.handsUp.text),
         hintFade: glare,
-        respawn: delay === null ? null : respawnModel(me, delay, modeHurries(ctx.sim.state.mode.id)),
+        respawn: delay === null ? null : respawnModel(me, delay, modeHurries(ctx.sim.state.mode.id, ctx.sim.state.mode.state)),
         killer: delay === null ? null : killedBy(me, (id) => this.whoIs(ctx, id)),
       });
       this.channel.render(me, frame.alpha);

@@ -12,6 +12,7 @@ import { ELIMINATION } from "./mode-elimination";
 import { HEIST } from "./mode-heist";
 import { NIGHTFALL } from "./mode-nightfall";
 import { SANDBOX } from "./mode-sandbox";
+import { SCRIPTED } from "./mode-scripted";
 import { SHARDFALL_DEMO_MODE, SHARDFALL_MODE } from "./mode-shardfall";
 import { STRIKE, STRIKE_PRACTICE } from "./mode-strike";
 import { TDM } from "./mode-tdm";
@@ -79,6 +80,7 @@ setModesLoader(() => {
     TUTORIAL,
     BASEWAR,
     BATTLE_ROYALE,
+    SCRIPTED,
   ]) {
     registerMode(m);
   }

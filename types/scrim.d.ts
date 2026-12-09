@@ -64,7 +64,7 @@ declare module "scrim" {
   export type RuleValue = number | boolean | string;
 
   /** The API's version (semver), apart from the rest so that the host reads it without the guest's natives. */
-  export const API_VERSION = "1.15.0";
+  export const API_VERSION = "1.16.0";
 
   /** This API's version (semver): a script written for 1.x runs on any 1.y with y ≥ x. */
   /** Ticks a second: the match is stepped at this rate, always. */
@@ -1058,6 +1058,9 @@ declare module "scrim" {
       get deaths(): number;
       set deaths(v: number);
       get assists(): number;
+      set assists(v: number);
+      /** The primary weapon id the player chose to spawn with (e.g. "m4a1", or "" for default). */
+      get spawnPrimary(): string;
       /** Its money (a mode with a shop: Strike). */
       get money(): number;
       set money(v: number);
@@ -1085,6 +1088,10 @@ declare module "scrim" {
       kill(by?: number): boolean;
       /** Bring it back now, where its mode spawns it (a dead one). False: it is alive, or there is no room. */
       respawn(): boolean;
+      /** Set a dead player's respawn countdown in seconds (< 0: stay dead until respawned by script). */
+      setRespawnTimer(seconds: number): boolean;
+      /** Put a living player into or out of round-freeze standby. */
+      standBy(on: boolean): boolean;
       /** Put it at (x, y), at rest. */
       teleport(x: number, y: number): boolean;
       /** Give it a fresh `item` (raised): false for no such item, or a dead player. */
@@ -1669,6 +1676,12 @@ declare module "scrim" {
       /** Positive for a disc; zero for a box. */
       readonly radius: number;
   }
+  /** A resolved spawn position and facing angle (radians). */
+  export interface SpawnPoint {
+      readonly x: number;
+      readonly y: number;
+      readonly angle: number;
+  }
   /** The map as a script may know it. */
   export interface MapInfo {
       readonly id: string;
@@ -1717,6 +1730,10 @@ declare module "scrim" {
       unzone(id: string): boolean;
       /** The map (its id, size, spawns and zones). */
       map(): MapInfo;
+      /** Find a safe random walkable Deathmatch spawn away from enemy sight and reach, or null if none fits. */
+      findDmSpawn(playerId: number): SpawnPoint | null;
+      /** Find the next available team spawn point for `playerId`, or null if none fits. */
+      findTeamSpawn(playerId: number, joining?: boolean): SpawnPoint | null;
   }>;
 
   /** A team in play. */
@@ -1728,6 +1745,62 @@ declare module "scrim" {
       readonly name: string;
       readonly score: number;
   }
+  /** Relation between two teams (`match.setRelation`). */
+  export type TeamRelation = "ally" | "enemy" | "neutral";
+  /** HUD presentation mode (`match.setHud`). */
+  export type HudMode = "default" | "replace" | "overlay" | "none";
+  /** Options for `match.setHud`. */
+  export interface HudOptions {
+      /** Sections of the default tactical HUD to hide (e.g. `"radar"`, `"arms"`, `"vitals"`, `"killfeed"`, `"scoreboard"`, `"matchbar"`, `"keys"`). */
+      readonly hide?: readonly string[];
+      /** Show or hide the native cursor crosshair (default true). */
+      readonly crosshair?: boolean;
+  }
+  /** Public match state shared with the HUD, results screen, and replays. */
+  export interface MatchStateInfo {
+      readonly phase: string;
+      readonly match: number;
+      readonly round: number;
+      readonly startedAt: number;
+      readonly endedAt: number;
+      readonly scoreLimit: number;
+      readonly timeLimit: number;
+      readonly intermission: number;
+      readonly winner: number;
+      readonly endedBy: string;
+      readonly frozen: boolean;
+      readonly botsThink: boolean;
+      readonly dropOnDeath: boolean;
+      readonly hurry: boolean;
+      readonly hudMode: HudMode;
+      readonly hudHide: readonly string[];
+      readonly crosshair: boolean;
+      readonly title: string;
+      readonly goal: string;
+      readonly banner: string;
+      readonly ffa: boolean;
+  }
+  /** Patch accepted by `match.setState`. */
+  export interface MatchStatePatch {
+      readonly phase?: string;
+      readonly match?: number;
+      readonly round?: number;
+      readonly startedAt?: number;
+      readonly endedAt?: number;
+      readonly scoreLimit?: number;
+      readonly timeLimit?: number;
+      readonly intermission?: number;
+      readonly winner?: number;
+      readonly endedBy?: string;
+      readonly frozen?: boolean;
+      readonly botsThink?: boolean;
+      readonly dropOnDeath?: boolean;
+      readonly hurry?: boolean;
+      readonly title?: string;
+      readonly goal?: string;
+      readonly banner?: string;
+      readonly ffa?: boolean;
+  }
   export const match: Readonly<{
       /** The map's current hour (0..24), or undefined when it has no environment. */
       readonly hour: number | undefined;
@@ -1735,7 +1808,11 @@ declare module "scrim" {
       setTimeOfDay(hour: number, moonlight?: number): boolean;
       /** Reset round-scoped world pieces and presentation, preserving players and script data. For a fresh run. */
       cleanArena(): boolean;
-      /** The mode in play ("tdm", "dm", "strike", "sandbox" …). */
+      /** Reset round-scoped world pieces and optionally respawn every player with a fresh loadout. */
+      resetRound(respawnAll?: boolean): boolean;
+      /** Clear every team's score and every player's kills, assists, and deaths back to 0. */
+      clearScores(): boolean;
+      /** The mode in play ("scripted", "tdm", "dm", "strike", "sandbox" …). */
       readonly mode: string;
       /** The teams in play. */
       teams(): TeamInfo[];
@@ -1745,12 +1822,34 @@ declare module "scrim" {
       setScore(team: number, score: number): boolean;
       /** Are the teams `a` and `b` enemies (in a free-for-all a team is its own enemy)? */
       enemies(a: number, b: number): boolean;
+      /** Set how team `a` stands toward team `b` ("ally", "enemy", or "neutral"). Replayed deterministically. */
+      setRelation(a: number, b: number, rel: TeamRelation): boolean;
       /** A mode's knob as the match plays it (a score limit, a round's time …), or undefined: the mode has none. */
       option(name: string): number | undefined;
+      /** The base tactical loadout item ids from Scrim's content registry. */
+      defaultKit(): string[];
       /** The round (a mode of rounds), its number from 1 (0: none). */
       readonly round: number;
-      /** The round's phase ("freeze", "live", "over"), or "" in a mode without rounds. */
+      /** The round's phase ("freeze", "live", "over", "play" …), or "". */
       readonly phase: string;
+      /** True when the match is currently frozen (no movement, firing, or bot AI). */
+      readonly frozen: boolean;
+      /** Freeze or unfreeze play (scripted games). */
+      setFrozen(on: boolean): boolean;
+      /** Enable or pause bot AI thinking without freezing players (e.g. round freeze). */
+      setBotsThink(on: boolean): boolean;
+      /** Toggle whether dying soldiers fling their held weapon onto the floor. */
+      setDropOnDeath(on: boolean): boolean;
+      /** Toggle whether dead players can press Space to skip remaining respawn wait. */
+      setHurry(on: boolean): boolean;
+      /** Configure the match's Surface HUD ("default", "replace", "overlay", or "none") and optional hidden sections. */
+      setHud(mode: HudMode, opts?: HudOptions): boolean;
+      /** Read the current public match state (phase, clock limits, winner, HUD config, etc.). */
+      state(): MatchStateInfo;
+      /** Update public match state fields (phase, round, match, limits, winner, banner, title, etc.). */
+      setState(patch: MatchStatePatch): boolean;
+      /** Emit a standard `mode` event ("start", "end", "round", etc.) for audio, results UI, and replays. */
+      emitMode(what: string, winner?: number, matchNum?: number): boolean;
       /** The freeze over now: the round live. False: not in a freeze. */
       startRound(): boolean;
       /** The live round over now, won by `team` (for `reason`; -1: drawn, where the game has draws — not Strike). False: no live round. */
@@ -1758,7 +1857,7 @@ declare module "scrim" {
       /** The round's end over now: the next round's freeze (or the match's end, after the last). */
       nextRound(): boolean;
       /** End the match now, won by `team` (-1: a draw). The `matchEnd` hooks are asked, as when the mode ends it. */
-      end(team: number): boolean;
+      end(team: number, reason?: string): boolean;
       /** Has the match ended (and not yet begun again)? */
       readonly over: boolean;
   }>;
@@ -2134,6 +2233,91 @@ declare module "scrim" {
   export const tables: SyncTables;
   /** Bidirectional custom UI events API (`ui.send`, `sendTeam`, `broadcast`, `on`). */
   export const ui: UiApi;
+}
+
+declare module "scrim/std" {
+  import type { ScrimEvents } from "scrim";
+  /** Build a standard tactical loadout honoring a player's chosen primary weapon (`player.spawnPrimary`). */
+  export function kitLoadout(primary?: string, base?: readonly string[]): string[];
+  /** Leading side (team index or player id), its score, and whether another side ties it. */
+  export interface Standing {
+      readonly leader: number;
+      readonly score: number;
+      readonly tied: boolean;
+  }
+  /** Find the leading team across `match.teams()`. */
+  export function teamLead(): Standing;
+  /** Find the leading non-summon player by kills across `players.all()`. */
+  export function soldierLead(): Standing;
+  /** Options for `scoreEnemyKill`. */
+  export interface ScoreKillOptions {
+      /** Also increment the killer's team score (default true; set false for FFA/round modes). */
+      readonly teamScore?: boolean;
+      /** Points per kill (default 1). */
+      readonly points?: number;
+  }
+  /**
+   * Score a standard hostile kill from a `"death"` event:
+   * ignores summons, team-switch deaths, self-kills, and friendly kills; credits killer kills,
+   * optional team score, and assister assists.
+   */
+  export function scoreEnemyKill(e: ScrimEvents["death"], opts?: ScoreKillOptions): boolean;
+  /** Hook `spawn` so every spawning soldier receives the standard tactical loadout honoring `spawnPrimary`. */
+  export function useSandboxLoadout(extra?: readonly string[]): () => void;
+  /** Hook `spawn` so every respawn picks a safe random walkable Deathmatch spot away from enemies. */
+  export function useDmSpawns(): () => void;
+  /** Configuration for `runScoreMatch` (used by TDM, DM, and custom score-limit games). */
+  export interface ScoreMatchConfig {
+      /** Display title on the Surface HUD. */
+      readonly title: string;
+      /** Score target (0 = no score limit). Falls back to `match.option("scoreLimit")`. */
+      readonly scoreLimit?: number;
+      /** Time limit in seconds (0 = no clock limit). Falls back to `match.option("timeLimit")`. */
+      readonly timeLimit?: number;
+      /** Pause in seconds after match end before restarting. Falls back to `match.option("intermission")`. */
+      readonly intermission?: number;
+      /** True for individual FFA standings (DM); false for team standings (TDM). */
+      readonly ffa?: boolean;
+      /** True to automatically score hostile kills while playing (default true). */
+      readonly scoreKills?: boolean;
+      /** Optional custom standings evaluator (defaults to `soldierLead` when `ffa`, else `teamLead`). */
+      readonly lead?: () => Standing;
+      /** Optional callback fired whenever a new match starts. */
+      readonly onStart?: (matchNumber: number) => void;
+      /** Optional callback fired when a match ends. */
+      readonly onEnd?: (winner: number, reason: string) => void;
+  }
+  /**
+   * Run a complete score-and-time match lifecycle on the blank scripted engine:
+   * live play -> score/time limit -> frozen end banner -> intermission -> score clear & full arena reset.
+   */
+  export function runScoreMatch(config: ScoreMatchConfig): () => void;
+  /** Configuration for `runRoundMatch` (used by Elimination and custom round-based games). */
+  export interface RoundMatchConfig {
+      /** Display title on the Surface HUD. */
+      readonly title: string;
+      /** Rounds needed to win the match (default 8). */
+      readonly scoreLimit?: number;
+      /** Maximum rounds before match ends (default 15). */
+      readonly maxRounds?: number;
+      /** Pre-round freeze time in seconds (default 4). */
+      readonly freezeTime?: number;
+      /** Live round clock in seconds (default 90). */
+      readonly roundTime?: number;
+      /** Post-round celebration time in seconds (default 4). */
+      readonly endDelay?: number;
+      /** Match-over intermission in seconds (default 10). */
+      readonly intermission?: number;
+      /** Optional callbacks. */
+      readonly onRoundStart?: (round: number) => void;
+      readonly onRoundEnd?: (round: number, winner: number, reason: string) => void;
+      readonly onMatchEnd?: (winner: number, reason: string) => void;
+  }
+  /**
+   * Run a complete round-based elimination lifecycle on the blank scripted engine:
+   * freeze (standby) -> live (no mid-round respawn, wipeout or clock win) -> roundOver -> next round -> match end -> intermission.
+   */
+  export function runRoundMatch(config: RoundMatchConfig): () => void;
 }
 
 /** The API as a global, for a script that does not import it. */

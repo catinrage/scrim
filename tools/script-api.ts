@@ -21,6 +21,7 @@ export const DTS_FILE = join(ROOT, "types/scrim.d.ts");
 
 /** The public files of the API, in the order the d.ts lists them (the `_` ones are the library's own). */
 const PUBLIC = ["types", "version", "core", "events", "control-hooks", "hooks", "players", "bot", "world-tools", "widgets", "content", "input", "media", "graphics", "vfx", "world", "match", "rules", "store", "database", "fetch", "timers", "chat", "screen", "ui"];
+const STD_PUBLIC = ["std"];
 
 const SHARED = ["sim/script-content-spec", "sim/content/vfx-shapes"];
 
@@ -50,7 +51,7 @@ function ambient(dts: string): string {
 export async function makeDts(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "scrim-dts-"));
   try {
-    const files = [...PUBLIC.map((f) => join(GUEST, `${f}.ts`)), ...SHARED.map(f => join(ROOT,"src",`${f}.ts`))];
+    const files = [...PUBLIC.map((f) => join(GUEST, `${f}.ts`)), ...STD_PUBLIC.map((f) => join(GUEST, `${f}.ts`)), ...SHARED.map(f => join(ROOT,"src",`${f}.ts`))];
     const tsc = Bun.spawnSync([join(ROOT, "node_modules/.bin/tsc"), ...files, "--declaration", "--emitDeclarationOnly", "--outDir", dir, "--rootDir", join(ROOT, "src"), "--target", "esnext", "--module", "preserve", "--moduleResolution", "bundler", "--strict", "--skipLibCheck", "--lib", "esnext", "--types", "", "--ignoreConfig"], { cwd: ROOT });
     if (tsc.exitCode !== 0) throw new Error(`tsc could not declare the API:\n${tsc.stdout.toString()}${tsc.stderr.toString()}`);
     const parts: string[] = [];
@@ -61,11 +62,23 @@ export async function makeDts(): Promise<string> {
       .split("\n")
       .map((l) => (l === "" ? l : `  ${l}`))
       .join("\n");
+    const stdParts: string[] = [];
+    for (const f of STD_PUBLIC) stdParts.push(ambient(await readFile(join(dir, "script/guest", `${f}.d.ts`), "utf8")));
+    const stdBody = stdParts
+      .join("\n\n")
+      .split("\n")
+      .map((l) => (l === "" ? l : `  ${l}`))
+      .join("\n");
     return `// Made by tools/script-api.ts from src/script/guest/ (the API's own source) — do not edit.
 // Scrim's script API v1: put this file beside your scripts (or name it in your tsconfig's "types").
 
 declare module "scrim" {
 ${body}
+}
+
+declare module "scrim/std" {
+  import type { ScrimEvents } from "scrim";
+${stdBody}
 }
 
 /** The API as a global, for a script that does not import it. */

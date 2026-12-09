@@ -1,0 +1,25 @@
+{
+  "id": "scrim-dm",
+  "title": "Deathmatch",
+  "blurb": "Everyone for themselves. No friends, no shared sight, and a spawn far from the guns.",
+  "version": "0.5.0",
+  "author": "Scrim",
+  "teams": ["everyone"],
+  "relations": "ffa",
+  "map": "dust-yard",
+  "bots": [5],
+  "rules": {
+    "infiniteAmmo": false,
+    "respawnDelay": 2,
+    "botRespawnDelay": 2
+  },
+  "modeOptions": {
+    "scoreLimit": 15,
+    "timeLimit": 600,
+    "intermission": 10
+  },
+  "scripts": ["scripts/game.ts"],
+  "ui": {
+    "hud": "default"
+  }
+}

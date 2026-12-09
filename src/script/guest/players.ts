@@ -149,6 +149,13 @@ export class Player {
   get assists(): number {
     return (N.sGet(this.id, "assists") as number | undefined) ?? 0;
   }
+  set assists(v: number) {
+    N.sSet(this.id, "assists", v);
+  }
+  /** The primary weapon id the player chose to spawn with (e.g. "m4a1", or "" for default). */
+  get spawnPrimary(): string {
+    return (N.sGet(this.id, "spawnPrimary") as string | undefined) ?? "";
+  }
   /** Its money (a mode with a shop: Strike). */
   get money(): number {
     return (N.sGet(this.id, "money") as number | undefined) ?? 0;
@@ -206,6 +213,14 @@ export class Player {
   /** Bring it back now, where its mode spawns it (a dead one). False: it is alive, or there is no room. */
   respawn(): boolean {
     return N.sDo(this.id, "respawn") === true;
+  }
+  /** Set a dead player's respawn countdown in seconds (< 0: stay dead until respawned by script). */
+  setRespawnTimer(seconds: number): boolean {
+    return N.sDo(this.id, "respawnTimer", seconds) === true;
+  }
+  /** Put a living player into or out of round-freeze standby. */
+  standBy(on: boolean): boolean {
+    return N.sDo(this.id, "standBy", on) === true;
   }
   /** Put it at (x, y), at rest. */
   teleport(x: number, y: number): boolean {

@@ -1,13 +1,14 @@
 /**
- * Client system hosting Scrim Surface (`src/ui/surface/host.ts`) for custom game packages
- * that ship a `ui/` directory (via downloaded `.scrimpack` or local single-player folder package).
+ * Client system hosting Scrim Surface (`src/ui/surface/host.ts`) for BOTH:
+ * - Scrim's 100% Surface Standard Tactical HUD (`std/hud`, for `"scripted"` games, `?surfaceHud=1`, or `match.setHud`), AND
+ * - Custom game packages that ship a `ui/` directory (via `.scrimpack` or local folder package, in `"replace"`, `"overlay"`, or `"none"` mode).
  *
- * - Mounts ONLY when a package supplies `uiFiles` + `uiEntry` (zero cost for stock modes).
- * - Syncs replica-safe self/match/roster snapshots, camera projection, SyncTables, and UI events.
- * - Enforces Shift+F8 emergency toggle, `settings.customUi`, pause/console menu priority, and
- *   complete teardown (iframe removal, MessageChannel close, `blob:` URL revocation) on match end.
+ * - Syncs replica-safe self/match/roster/HUD snapshots, static radar map, key labels, camera projection, SyncTables, and UI events.
+ * - Suppresses legacy native gameplay HUD DOM (`.is-surface-hud`) whenever Surface owns the HUD while preserving Host Chrome.
+ * - Enforces Shift+F8 emergency toggle, `settings.customUi`, pause/console menu priority, and complete teardown on match end.
  */
-import type { PackageUiBundle } from "../../packages/ui";
+import type { PackageHudMode, PackageUiBundle } from "../../packages/ui";
+import { SCRIPTED_MODE } from "../../sim/teams/mode-scripted";
 import { cursorClaimsFor } from "../../ui/cursor-claim";
 import {
   buildMatchSnapshot,
@@ -16,14 +17,23 @@ import {
   extractSyncTables,
   extractUiEvents,
 } from "../../ui/surface/bridge";
+import { buildHudSnapshot, buildRadarMap, resolveHudConfig, type SurfaceRadarMap } from "../../ui/surface/hud-bridge";
 import { SurfaceHost } from "../../ui/surface/host";
+import { defaultHudBundle } from "../../ui/surface/std-hud";
 import { GAME_LOG } from "../console/log";
 import { matchLayer } from "../match-layer";
 import type { ClientContext, ClientSystem } from "../system";
 
 function resolvePackageUi(ctx: ClientContext): PackageUiBundle | null {
   if (ctx.pack?.uiEntry && ctx.pack.uiFiles && ctx.pack.uiFiles.size > 0) {
-    return { entry: ctx.pack.uiEntry, files: ctx.pack.uiFiles };
+    const uiRefs = ctx.pack.manifest.ui;
+    return {
+      entry: ctx.pack.uiEntry,
+      files: ctx.pack.uiFiles,
+      ...(uiRefs?.hud ? { hud: uiRefs.hud } : {}),
+      ...(uiRefs?.hideHud ? { hideHud: uiRefs.hideHud } : {}),
+      ...(uiRefs?.crosshair !== undefined ? { crosshair: uiRefs.crosshair } : {}),
+    };
   }
   if (ctx.packageUi && ctx.packageUi.files.size > 0 && ctx.packageUi.files.has(ctx.packageUi.entry)) {
     return ctx.packageUi;
@@ -31,52 +41,87 @@ function resolvePackageUi(ctx: ClientContext): PackageUiBundle | null {
   return null;
 }
 
+function wantsStandardSurfaceHud(ctx: ClientContext): boolean {
+  if (ctx.sim.state.mode.id === SCRIPTED_MODE) return true;
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("surfaceHud") === "1") return true;
+  const bags = ctx.sim.state.scripts?.bags;
+  if (bags) {
+    for (const bag of Object.values(bags)) {
+      if (bag.data.$hud_cfg !== undefined) return true;
+    }
+  }
+  return false;
+}
+
+function keyLabelsRecord(ctx: ClientContext): Record<string, string> {
+  const out: Record<string, string> = {};
+  const map = ctx.hudMirror?.keyLabels();
+  if (map) {
+    for (const [k, v] of map.entries()) out[k] = v;
+  }
+  return out;
+}
+
 export function surfaceSystem(): ClientSystem {
   let host: SurfaceHost | null = null;
+  let pkgBundle: PackageUiBundle | null = null;
+  let isDefaultHud = false;
+  let radarMap: SurfaceRadarMap | null = null;
   let emergencyHidden = false;
   let interactiveCapture = false;
   const seenEvents = new Map<string, number>();
   const claimOwner = {};
 
+  const mountHost = (ctx: ClientContext, mount: HTMLElement, bundle: PackageUiBundle, claims: ReturnType<typeof cursorClaimsFor>): void => {
+    host = new SurfaceHost(mount, bundle, {
+      onSendToServer: (event, payloadJson) => {
+        ctx.chat?.sendUi(event, payloadJson);
+      },
+      onInputCaptureChange: ({ interactive, hit }) => {
+        interactiveCapture = interactive;
+        claims.set(claimOwner, { cursor: interactive || hit, controls: interactive });
+      },
+      onEscape: () => {
+        interactiveCapture = false;
+        claims.release(claimOwner);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+      },
+      onWarn: (msg) => GAME_LOG.warn(msg, "Surface"),
+    });
+  };
+
   return {
     name: "surface",
     attach(ctx) {
       if (ctx.backdrop) return;
-      const uiBundle = resolvePackageUi(ctx);
-      if (!uiBundle) return;
       const mount = matchLayer();
       if (!mount || typeof document === "undefined") return;
+
+      pkgBundle = resolvePackageUi(ctx);
+      const wantStd = !pkgBundle && wantsStandardSurfaceHud(ctx);
+      radarMap = buildRadarMap(ctx.sim);
 
       const claims = cursorClaimsFor(ctx);
       const offKeys = ctx.input.claimKeys?.((e) => interactiveCapture && e.code !== "Escape") ?? (() => {});
 
-      host = new SurfaceHost(mount, uiBundle, {
-        onSendToServer: (event, payloadJson) => {
-          ctx.chat?.sendUi(event, payloadJson);
-        },
-        onInputCaptureChange: ({ interactive, hit }) => {
-          interactiveCapture = interactive;
-          claims.set(claimOwner, { cursor: interactive || hit, controls: interactive });
-        },
-        onEscape: () => {
-          interactiveCapture = false;
-          claims.release(claimOwner);
-          // Re-dispatch Escape so the pause menu opens cleanly if nothing else took it.
-          window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
-        },
-        onWarn: (msg) => GAME_LOG.warn(msg, "Surface"),
-      });
+      if (pkgBundle) {
+        isDefaultHud = false;
+        mountHost(ctx, mount, pkgBundle, claims);
+      } else if (wantStd) {
+        isDefaultHud = true;
+        mountHost(ctx, mount, defaultHudBundle(), claims);
+      }
 
       const onKeyDown = (e: KeyboardEvent): void => {
         if (e.repeat) return;
-        if (e.shiftKey && e.code === "F8") {
+        if (e.shiftKey && e.code === "F8" && host) {
           e.preventDefault();
           emergencyHidden = !emergencyHidden;
-          host?.setHidden(
-            emergencyHidden || ctx.settings.customUi === false,
-            emergencyHidden ? "Custom UI hidden (Shift+F8 to show)" : undefined,
+          host.setHidden(
+            emergencyHidden || (!isDefaultHud && ctx.settings.customUi === false),
+            emergencyHidden ? "Surface UI hidden (Shift+F8 to show)" : undefined,
           );
-          GAME_LOG.note("Surface", emergencyHidden ? "Custom UI hidden (Shift+F8 to restore)." : "Custom UI shown.");
+          GAME_LOG.note("Surface", emergencyHidden ? "Surface UI hidden (Shift+F8 to restore)." : "Surface UI shown.");
         }
       };
       window.addEventListener("keydown", onKeyDown);
@@ -87,26 +132,54 @@ export function surfaceSystem(): ClientSystem {
         interactiveCapture = false;
         claims.release(claimOwner);
         seenEvents.clear();
+        mount.classList.remove("is-surface-hud", "is-no-crosshair");
         host?.dispose();
         host = null;
+        pkgBundle = null;
+        isDefaultHud = false;
+        radarMap = null;
       };
     },
     update(ctx) {
-      if (!host) return;
       const mount = matchLayer();
+      if (!mount) return;
+
+      // Dynamically mount standard Surface HUD if a script calls `match.setHud(...)` mid-match.
+      if (!host && !pkgBundle && wantsStandardSurfaceHud(ctx)) {
+        isDefaultHud = true;
+        mountHost(ctx, mount, defaultHudBundle(), cursorClaimsFor(ctx));
+      }
+
+      const pkgHudCfg = pkgBundle
+        ? {
+            ...(pkgBundle.hud ? { hud: pkgBundle.hud as PackageHudMode } : {}),
+            ...(pkgBundle.hideHud ? { hideHud: pkgBundle.hideHud } : {}),
+            ...(pkgBundle.crosshair !== undefined ? { crosshair: pkgBundle.crosshair } : {}),
+          }
+        : null;
+      const cfg = resolveHudConfig(ctx.sim, pkgHudCfg);
+      const surfaceOwnsHud =
+        host !== null &&
+        !emergencyHidden &&
+        (isDefaultHud || cfg.mode === "replace" || cfg.mode === "none");
+      mount.classList.toggle("is-surface-hud", surfaceOwnsHud);
+      mount.classList.toggle("is-no-crosshair", surfaceOwnsHud && cfg.crosshair === false);
+
+      if (!host) return;
+
       const menuUp =
         ctx.paused ||
-        Boolean(mount?.classList.contains("has-screen")) ||
-        Boolean(mount?.classList.contains("has-panel")) ||
-        Boolean(mount?.classList.contains("has-console"));
+        Boolean(mount.classList.contains("has-screen")) ||
+        Boolean(mount.classList.contains("has-panel")) ||
+        Boolean(mount.classList.contains("has-console"));
       host.setMenuSuppressed(menuUp);
 
-      const settingOff = ctx.settings.customUi === false;
-      const wantHidden = emergencyHidden || settingOff;
+      const settingOff = !isDefaultHud && ctx.settings.customUi === false;
+      const wantHidden = emergencyHidden || settingOff || cfg.mode === "none";
       if (wantHidden !== host.isHidden) {
         host.setHidden(
           wantHidden,
-          emergencyHidden ? "Custom UI hidden (Shift+F8 to show)" : settingOff ? "Custom UI disabled in Settings" : undefined,
+          emergencyHidden ? "Surface UI hidden (Shift+F8 to show)" : settingOff ? "Custom UI disabled in Settings" : undefined,
         );
       }
 
@@ -115,6 +188,23 @@ export function surfaceSystem(): ClientSystem {
       const aspect = ctx.aspect();
       const viewportWidth = ctx.input.viewWidth > 0 ? ctx.input.viewWidth : typeof window !== "undefined" ? window.innerWidth : 1280;
       const viewportHeight = ctx.input.viewHeight > 0 ? ctx.input.viewHeight : typeof window !== "undefined" ? window.innerHeight : 720;
+
+      const mirror = ctx.hudMirror;
+      const hud = buildHudSnapshot({
+        sim: ctx.sim,
+        visibility: ctx.visibility,
+        localId: who,
+        feed: mirror?.feed(),
+        radarGhosts: mirror?.radarGhosts(),
+        radarZoom: mirror?.radarZoom(),
+        scoreboardOpen: mirror?.scoreboardOpen(),
+        keysFade: mirror?.keysFade(),
+        sandboxKey: mirror?.sandboxKey(),
+        briefKey: mirror?.briefKey(),
+        statusChips: mirror?.statusChips(),
+        keys: mirror?.keyLabels(),
+        pkgHud: pkgHudCfg,
+      });
 
       host.sync(
         {
@@ -132,6 +222,9 @@ export function surfaceSystem(): ClientSystem {
           },
           tables: extractSyncTables(ctx.sim, who),
           events: extractUiEvents(ctx.sim, who, seenEvents),
+          hud,
+          radarMap,
+          keys: keyLabelsRecord(ctx),
         },
         typeof performance !== "undefined" ? performance.now() : 0,
       );

@@ -9,7 +9,7 @@
 import type { MapDef } from "../sim/map-types";
 
 /** The modes an open fighting ground suits: the sandbox, the deathmatches and Elimination. A new mode fought on any ground joins them here. */
-export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm", "elimination"];
+export const FIGHT_MODES: readonly string[] = ["sandbox", "tdm", "dm", "elimination", "scripted"];
 
 /** Strike and its practice (sim/teams/mode-strike.ts): a map that marks out their spawns, buy zones and sites names them (sim/strike/map.ts). */
 export const STRIKE_MODES: readonly string[] = ["strike", "strike-practice"];

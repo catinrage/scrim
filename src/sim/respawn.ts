@@ -143,7 +143,7 @@ export function stepDead(ctx: SimContext, s: Soldier, cmd: Command): void {
   const delay = ruled ?? 0;
   s.respawnTimer = Math.max(0, s.respawnTimer - TICK_DT);
   // (A mode may have the wait served whole: `GameModeDef.hurry`.)
-  const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME && modeHurries(ctx.state.mode.id);
+  const asked = pressedNow(cmd.buttons, s.buttons, BUTTON.Respawn) && delay - s.respawnTimer >= MIN_DEAD_TIME && modeHurries(ctx.state.mode.id, ctx.state.mode.state);
   if (s.respawnTimer > 0 && !asked) return;
   respawn(ctx, s);
 }
