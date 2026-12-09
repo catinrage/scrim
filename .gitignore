@@ -51,3 +51,7 @@ release
 
 # custom-game runtime saves and SQLite databases (created by the server)
 /script-data/
+
+# VitePress SDK documentation build & cache (site/)
+site/.vitepress/dist
+site/.vitepress/cache

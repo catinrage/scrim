@@ -1,0 +1,132 @@
+/* Scrim Tactical Dark Theme — warm amber/gold highlights on deep charcoal slate */
+
+:root {
+  --vp-c-brand-1: #d4891c;
+  --vp-c-brand-2: #e69d2c;
+  --vp-c-brand-3: #b87312;
+  --vp-c-brand-soft: rgba(240, 169, 58, 0.14);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(125deg, #ffd17a 10%, #f0a93a 52%, #e06b34 95%);
+  --vp-home-hero-image-background-image: radial-gradient(
+    circle at center,
+    rgba(240, 169, 58, 0.28) 0%,
+    rgba(224, 92, 60, 0.14) 45%,
+    transparent 72%
+  );
+  --vp-home-hero-image-filter: blur(52px);
+
+  --vp-button-brand-bg: #e09624;
+  --vp-button-brand-hover-bg: #f0a93a;
+  --vp-button-brand-active-bg: #c98117;
+  --vp-button-brand-text: #111317;
+  --vp-button-brand-hover-text: #0b0d10;
+  --vp-button-brand-border: transparent;
+}
+
+.dark {
+  --vp-c-bg: #0e1014;
+  --vp-c-bg-alt: #13161c;
+  --vp-c-bg-elv: #171b22;
+  --vp-c-bg-soft: #181c24;
+
+  --vp-c-border: rgba(255, 255, 255, 0.09);
+  --vp-c-divider: rgba(255, 255, 255, 0.08);
+  --vp-c-gutter: #0a0c0f;
+
+  --vp-c-brand-1: #f4b247;
+  --vp-c-brand-2: #ffc466;
+  --vp-c-brand-3: #d99124;
+  --vp-c-brand-soft: rgba(244, 178, 71, 0.15);
+
+  --vp-code-block-bg: #12151b;
+  --vp-code-tab-bg: #151920;
+  --vp-code-tab-active-text-color: #f4b247;
+}
+
+/* Subtle tactical grid backdrop behind the hero */
+.VPHomeHero {
+  position: relative;
+}
+
+.VPHomeHero .image-src {
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+/* Feature cards: crisp tactical border & warm hover elevation */
+.VPFeatures .VPFeature {
+  border: 1px solid var(--vp-c-border);
+  background: var(--vp-c-bg-soft);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.VPFeatures .VPFeature:hover {
+  border-color: rgba(244, 178, 71, 0.45);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+/* Inline API badges */
+.scrim-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  margin-left: 6px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  border: 1px solid rgba(244, 178, 71, 0.3);
+}
+
+.scrim-hero-shot {
+  margin: 2rem auto 0;
+  max-width: 1080px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(244, 178, 71, 0.25);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.scrim-hero-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scrim-hero-caption {
+  padding: 12px 18px;
+  background: rgba(18, 21, 27, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scrim-hero-caption strong {
+  color: var(--vp-c-brand-1);
+}
+
+/* Cleaner tables for API references */
+.vp-doc table {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.vp-doc th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.vp-doc code {
+  font-size: 0.875em;
+}
