@@ -7,6 +7,21 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.4.4.0] - 2026-12-09
+
+### Added
+
+- **Shared Ally Vision (`rules.shared_vision` / `sv_shared_vision`)**: Added an optional Dota-style fog-of-war rule where living teammates share live vision across simulation perception, server interest filtering, GPU multi-eye fog occlusion, and radar sight cones (excluding dead/blinded allies and FFA hostiles).
+
+### Changed
+
+- **Authentic Counter-Strike Strike (`de_`) Bomb Rules**: Hid the exact planted-bomb detonation countdown from players on both teams (spectators keep the live fuse clock) and hid the planted bomb's site and position from defenders until spotted in line of sight or until a defending teammate begins defusing.
+- **Main Menu Backdrop Polish**: Removed tactical ground circles beneath wandering soldiers in the main menu camera backdrop.
+
+### Fixed
+
+- **Windows Desktop Socket Stability**: Deferred HTTP request destruction out of the response `data` callback in `desktop/lane-socket.ts` to avoid a Bun 1.4.2 Win32 use-after-free crash when closing oversized status responses.
+
 ## [0.4.3.2] - 2026-12-08
 
 ### Fixed
@@ -202,7 +217,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.3.2...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.4.4.0...HEAD
+[0.4.4.0]: https://github.com/catinrage/scrim/compare/v0.4.3.2...v0.4.4.0
 [0.4.3.2]: https://github.com/catinrage/scrim/compare/v0.4.3.1...v0.4.3.2
 [0.4.3.1]: https://github.com/catinrage/scrim/compare/v0.4.3.0...v0.4.3.1
 [0.4.3.0]: https://github.com/catinrage/scrim/compare/v0.4.2.0...v0.4.3.0
