@@ -672,6 +672,9 @@ export interface HeatStamp {
   r: number;
   heat: number;
   body: boolean;
+  /** Second endpoint's height (m; absent: `z`) and radius (m; absent: `r`), for 3D tapered body limbs. */
+  z2?: number;
+  r2?: number;
 }
 
 /**

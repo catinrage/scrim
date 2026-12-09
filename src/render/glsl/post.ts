@@ -205,17 +205,16 @@ vec3 nightVision(vec3 hdr, vec2 vv) {
 }
 
 /**
- * Thermal (thermal goggles; a drone's thermal camera): heat, not light. The world is cold — its light read as a little
- * warmth (sunlit sand warmer than the shade), squeezed into a band of dim greys and blues —; the
- * heat map (render/heat.ts) lies on it: what is hot on everything (fires, blasts, footprints), and a body's heat where
- * the scene drew something (its coverage: the silhouette), a faint halo round it. An iron palette: blue-grey, violet,
- * orange, yellow, white at the top. The sensor's grain and faint columns; its calibration's flat grey flash as it
- * comes on (uPost10.y); an eyepiece's falling-off edge (not on a drone's feed).
+ * Thermal (thermal goggles; a drone's thermal camera): heat, not light. The world is cold — its light read as passive
+ * thermal contrast (walls, doorways, sunlit sand warmer than deep shade), compressed into cool dark blues and greys —;
+ * the full-res heat map (render/heat.ts) supplies ambient world heat (R: fires, blasts, footprints, exhaust, frost)
+ * and 3D articulated body/weapon/vehicle thermal signatures (G: signed thermal delta, B: exact outer-AA body coverage)
+ * depth-tested against walls, cover, and roofs. An ironbow palette: indigo-black, steel-blue, violet, fiery orange,
+ * golden-yellow, white-hot at the peak.
  */
-#define THERMAL_GAIN 1.6
+#define THERMAL_GAIN 2.6
 #define THERMAL_COLD 0.04
 #define THERMAL_SPAN 0.26
-#define THERMAL_HALO 0.35
 
 vec3 thermalPalette(float t) {
   vec3 c = mix(vec3(0.01, 0.013, 0.03), vec3(0.17, 0.2, 0.29), smoothstep(0.0, 0.4, t));
@@ -227,13 +226,26 @@ vec3 thermalPalette(float t) {
 
 vec3 thermalView(vec2 uv, vec2 vv) {
   vec4 sc = texture(uScene, uv);
-  float x = dot(sc.rgb, vec3(0.2126, 0.7152, 0.0722)) * uPost.x * THERMAL_GAIN;
-  float t = THERMAL_COLD + THERMAL_SPAN * x / (1.0 + x);
-  vec2 h = texture(uHeat, uv).rg * playBoxMaskUv(uv);
-  t += h.r + h.g * mix(THERMAL_HALO, 1.0, clamp(sc.a * 1.5, 0.0, 1.0)) + uPost3.a * 0.4;
+  float x = max(dot(sc.rgb, vec3(0.2126, 0.7152, 0.0722)) * uPost.x * THERMAL_GAIN, 0.0);
+  float worldT = THERMAL_COLD + THERMAL_SPAN * pow(x / (1.0 + x), 0.55);
+  float play = playBoxMaskUv(uv);
+  vec4 h = texture(uHeat, uv);
+  float bodyCov = clamp(h.b, 0.0, 1.0) * play;
+  // Subtle microbolometer lens PSF (~1.25 px) softens synthetic edges into realistic FLIR optical radiation bleed
+  // without smearing any halo blob onto the surrounding floor.
+  vec2 pxOff = 1.25 / max(uRes, vec2(1.0));
+  vec4 h1 = texture(uHeat, uv + vec2(pxOff.x, pxOff.y));
+  vec4 h2 = texture(uHeat, uv + vec2(-pxOff.x, pxOff.y));
+  vec4 h3 = texture(uHeat, uv + vec2(pxOff.x, -pxOff.y));
+  vec4 h4 = texture(uHeat, uv + vec2(-pxOff.x, -pxOff.y));
+  float psfHeat = 0.25 * (max(h1.g, 0.0) * h1.b + max(h2.g, 0.0) * h2.b + max(h3.g, 0.0) * h3.b + max(h4.g, 0.0) * h4.b) * play;
+  // Positive body heat rises cleanly above ambient (so cooling corpses & warming engines blend into sunlit sand);
+  // negative body heat cools below ambient (frozen targets and cold metal guns held across a warm chest).
+  float bodyT = h.g >= 0.0 ? max(worldT, THERMAL_COLD + 0.04 + h.g) : max(0.0, worldT + h.g);
+  float t = mix(worldT, bodyT, bodyCov) + psfHeat * (1.0 - bodyCov) * 0.28 + h.r * play + uPost3.a * 0.4;
   ivec2 px = ivec2(gl_FragCoord.xy);
   int f = int(TIME * 30.0);
-  t += (hash1(px + ivec2(f * 97, f * 61)) - 0.5) * 0.035 + (hash1(ivec2(px.x, 7)) - 0.5) * 0.012;
+  t += (hash1(px + ivec2(f * 97, f * 61)) - 0.5) * 0.028 + (hash1(ivec2(px.x, 7)) - 0.5) * 0.010;
   vec3 c = mix(thermalPalette(t), vec3(0.55, 0.58, 0.62), clamp(uPost10.y, 0.0, 1.0));
   return c * mix(1.0 - 0.55 * smoothstep(0.62, 1.25, length(vv * vec2(0.8, 1.0))), 1.0, clamp(uPost9.x, 0.0, 1.0));
 }

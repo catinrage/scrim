@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS } from "../src/client/settings";
 import type { ClientContext, FrameInfo } from "../src/client/system";
 import { SYSTEM_FACTORIES } from "../src/client/systems";
 import { blastHeat, corpseHeat, HeatWriter, THERMAL } from "../src/client/thermal-heat";
+import { restPose } from "../src/client/rig/body";
 import { Visibility } from "../src/client/visibility";
 import { WeatherState } from "../src/client/weather";
 import type { InputSource } from "../src/core/input";
@@ -52,6 +53,45 @@ describe("what is hot", () => {
     w.disc(1, 2, 0, 0.5, 0, false);
     expect(out).toHaveLength(1);
     expect(out[0]).toBe(first);
+  });
+
+  test("rigBody emits a full articulated 3D thermal signature (limbs, head, core, boots, cold weapon) and scales for burning, frozen, and cooling corpses", () => {
+    const w = new HeatWriter();
+    const out: HeatStamp[] = [];
+    const rig = restPose(10, 5, 0);
+    rig.weapon.id = "carbine";
+    w.begin(out);
+    w.rigBody(rig, 1, 0, { armored: false, weapon: true });
+    // Full body: boots (2), shins (2), thighs (2), pelvis, torso, shoulders, upper arms (2), forearms (2), hands (2), neck, face, crown, cold weapon = 19.
+    expect(out.length).toBe(19);
+    expect(out.every((s) => s.body)).toBe(true);
+    // Warmest spots are neck/face/core (> body.heat); boots are cooler; held weapon is cold (< 0).
+    const heats = out.map((s) => s.heat);
+    expect(Math.max(...heats)).toBeCloseTo(THERMAL.body.heat * THERMAL.part.neck, 5);
+    expect(Math.min(...heats)).toBeCloseTo(THERMAL.weapon.cold, 5);
+    expect(heats.some((h) => Math.abs(h - THERMAL.body.heat * THERMAL.part.boot) < 1e-5)).toBe(true);
+    // 3D tapered limbs carry distinct endpoint heights/radii.
+    expect(out.some((s) => s.z2 !== undefined && Math.abs(s.z - s.z2) > 0.1)).toBe(true);
+    expect(out.some((s) => s.r2 !== undefined && Math.abs(s.r - s.r2) > 0.005)).toBe(true);
+
+    // Armored torso is slightly more insulated than unarmored.
+    const armored: HeatStamp[] = [];
+    w.begin(armored);
+    w.rigBody(rig, 1, 0, { armored: true, weapon: false });
+    expect(armored.length).toBe(18);
+    expect(armored.some((s) => Math.abs(s.heat - THERMAL.body.heat * THERMAL.part.torsoArmored) < 1e-5)).toBe(true);
+
+    // Frozen body reads negative (colder than ambient) across every limb.
+    const frozen: HeatStamp[] = [];
+    w.begin(frozen);
+    w.rigBody(rig, 1, -1.05, { weapon: false });
+    expect(frozen.every((s) => s.heat < 0)).toBe(true);
+
+    // Cooling corpse scales every limb proportionally without a weapon silhouette.
+    const cooling: HeatStamp[] = [];
+    w.begin(cooling);
+    w.rigBody(rig, 0.4, 0, { weapon: false });
+    expect(Math.max(...cooling.map((s) => s.heat))).toBeCloseTo(THERMAL.body.heat * 0.4 * THERMAL.part.neck, 5);
   });
 });
 

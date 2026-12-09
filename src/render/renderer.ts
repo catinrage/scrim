@@ -516,7 +516,7 @@ export class Renderer {
     // 8. Composite to screen — with the thermal view, its heat first (render/heat.ts; it waits, whole, until built).
     this.pass("composite");
     const p = view.post;
-    const thermal = (p.thermal ?? 0) > 0.001 && gpu.heat.draw(view.heat ?? NO_HEAT, this.width, this.height) ? p.thermal! : 0;
+    const thermal = (p.thermal ?? 0) > 0.001 && gpu.heat.draw(view.heat ?? NO_HEAT, this.width, this.height, gpu.hdr) ? p.thermal! : 0;
     gl.bindVertexArray(gpu.emptyVao);
     const customTarget = gpu.customPost.beginComposite(view, this.width, this.height);
     if (customTarget) customTarget.bind();

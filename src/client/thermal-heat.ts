@@ -2,33 +2,57 @@
  * What is hot, as the thermal view sees it (thermal goggles; a drone's thermal camera): heat stamps
  * (render/frame.ts HeatStamp) from what the sim already has, by data, never by id. The thermal system
  * (client/systems/thermal.ts) sends them while the view shows; render/heat.ts draws them and glsl/post.ts thermalView
- * lays them on the cold world. On the view's scale (THERMAL): the world sits at ~0.05–0.3, a body at +0.8.
+ * lays them on the cold world. On the view's scale (THERMAL): the world sits at ~0.04–0.30, a body at +0.38–+0.88.
  *
- *  - a living soldier: its body warm, across its shoulders at its chest's height — shown on its silhouette with a faint
- *    halo; burning (a status whose StatusDef.heat > 0), blazing, the ground round it too;
- *  - a fallen one: as warm, along its fall, cooling to nothing over ~20 s;
+ *  - a living soldier: its whole articulated 3D body from its live RigPose — boots, shins, thighs, pelvis, torso,
+ *    shoulders, upper arms, forearms, hands, neck, face, helmet crown, and cold held weapon silhouette — with
+ *    anatomical thermal variation (hottest at neck/face/core, warm limbs, slightly insulated armor/helmet/boots, cold
+ *    metal gun); burning (StatusDef.heat > 0), blazing white-hot with ground fire; iced over (an ice status look's
+ *    `thermal`), cold blue-black across the whole articulated silhouette;
+ *  - a fallen one: its articulated fallen body cooling over ~20 s;
  *  - a gun's barrel after firing: its shots, the sim's heat for one that heats (the minigun, a mounted MG, the laser)
- *    and a machine gun's shown heat (client/barrels.ts);
+ *    and a machine gun's shown heat (client/barrels.ts), glowing hot right over the cold weapon silhouette;
  *  - a beam (the laser's) and a flamethrower's stream: their line and where they strike, a moment;
  *  - a hot area (AreaDef.heat: a fire, a Molotov's pool, a patch, a flare) round itself as it is now; gas (an area drawn
- *    as gas) a faint cool haze, smoke (drawn as a cloud) a thin warm one; frost (drawn as frost) very cold, and a body
- *    iced over (an ice status look's `thermal`) cold;
+ *    as gas) a faint cool haze, smoke (drawn as a cloud) a thin warm one; frost (drawn as frost) very cold;
  *  - a blast: a flash, then a hot spot fading; a flashbang's pop a small white flash;
  *  - a footprint: warm, gone in a couple of seconds;
  *  - a vehicle's engine warm while it runs (cooling after), its exhaust; a burning hull, a burning wreck, a
  *    smouldering one.
  */
 import type { HeatStamp } from "../render/frame";
+import { DRAW_SCALE } from "../render/render-constants";
+import { itemAnchors } from "./looks";
+import type { RigPose } from "./rig/body";
+import type { V3 } from "./rig/vec";
 
 export const THERMAL = {
-  /** A living body: its heat, the capsule across its shoulders (half its length, its radius: m), seen this far under its eyes (m). */
+  /** A living body: base heat, fallback shoulder capsule (half length, radius, eyes-below offset: m). */
   body: { heat: 0.8, half: 0.15, r: 0.33, below: 0.35 },
-  /** A fallen body: as warm as a living one at first, cooling (e-folding `cool` s: nothing left by ~20 s); its radius and height (m). */
+  /** Anatomical thermal multipliers per body part (× `body.heat`), for realistic FLIR contrast across flesh, gear, and boots. */
+  part: {
+    neck: 1.08,
+    face: 1.05,
+    crown: 0.78,
+    torso: 1.02,
+    torsoArmored: 0.92,
+    shoulders: 0.94,
+    pelvis: 0.88,
+    upperArm: 0.86,
+    forearm: 0.82,
+    hand: 0.84,
+    thigh: 0.82,
+    shin: 0.72,
+    boot: 0.48,
+  },
+  /** An unfired weapon held in hand: cold metal/polymer silhouette that occludes chest warmth behind it. */
+  weapon: { cold: -0.06, r: 0.036 },
+  /** A fallen body: as warm as a living one at first, cooling (e-folding `cool` s: nothing left by ~20 s); fallback radius and height (m). */
   corpse: { heat: 0.8, cool: 6.5, r: 0.3, z: 0.2, least: 0.04 },
   /** Burning (a status with StatusDef.heat): the body this much hotter, and the ground round it (out to its heat m) this hot. */
   burning: { body: 0.6, ground: 0.7 },
   /** A gun's barrel: heat a shot and cooling a second (0..1), how hot at the top, its length back from the muzzle and radius (m). */
-  barrel: { perShot: 0.07, cool: 0.12, heat: 0.75, length: 0.45, r: 0.08, least: 0.03 },
+  barrel: { perShot: 0.09, cool: 0.12, heat: 0.95, length: 0.45, r: 0.052, least: 0.03 },
   /**
    * A beam or a stream: its line's heat and radius (m), its strike's, how long either shows (s); an enemy's is judged
    * for the fog of war in pieces this long (m), as a beam is drawn.
@@ -55,6 +79,18 @@ export const THERMAL = {
   hull: { heat: 1.2, ground: 0.5, smoulder: 0.45 },
 } as const;
 
+export interface RigThermalOpts {
+  /** Soldier wears ballistic armor (slightly insulates chest core vs neck/arms). */
+  armored?: boolean;
+  /** Limb radius multiplier (e.g. BONE_THIN for skeleton actors; default 1). */
+  thin?: number;
+  /** Emit a cold weapon silhouette for the item in hand (default true). */
+  weapon?: boolean;
+}
+
+const SX = DRAW_SCALE.xy;
+const SZ = DRAW_SCALE.z;
+
 /** How warm a body is `age` s after it fell (0: gone). */
 export function corpseHeat(age: number): number {
   const C = THERMAL.corpse;
@@ -77,7 +113,7 @@ export const engineWarmth = (warmth: number, running: boolean, dt: number): numb
 
 /**
  * Writes a frame's stamps into a list, from a pool of its own (no garbage once warm): `begin` each frame with the
- * frame's list, then `disc` and `capsule`.
+ * frame's list, then `disc`, `capsule`, `limb`, `body`, and `rigBody`.
  */
 export class HeatWriter {
   private readonly pool: HeatStamp[] = [];
@@ -89,32 +125,198 @@ export class HeatWriter {
     this.used = 0;
   }
 
-  /** A capsule from (x, y) to (x2, y2), `r` m round the line, seen `z` m up, `heat` at its core (`body`: on bodies only). */
-  capsule(x: number, y: number, x2: number, y2: number, z: number, r: number, heat: number, body: boolean): void {
-    if (heat === 0 || !(r > 0)) return;
+  /** A capsule from (x, y, z) to (x2, y2, z2) with radii (r, r2), `heat` at its core (`body`: 3D depth-tested solid). */
+  capsule(x: number, y: number, x2: number, y2: number, z: number, r: number, heat: number, body: boolean, z2 = z, r2 = r): void {
+    if (heat === 0 || !(r > 0) || !(r2 > 0)) return;
     let s = this.pool[this.used];
-    if (!s) this.pool.push((s = { x: 0, y: 0, x2: 0, y2: 0, z: 0, r: 0, heat: 0, body: false }));
+    if (!s) this.pool.push((s = { x: 0, y: 0, x2: 0, y2: 0, z: 0, r: 0, heat: 0, body: false, z2: 0, r2: 0 }));
     this.used++;
     s.x = x;
     s.y = y;
     s.x2 = x2;
     s.y2 = y2;
     s.z = z;
+    s.z2 = z2;
     s.r = r;
+    s.r2 = r2;
     s.heat = heat;
     s.body = body;
     this.out.push(s);
   }
 
   disc(x: number, y: number, z: number, r: number, heat: number, body: boolean): void {
-    this.capsule(x, y, x, y, z, r, heat, body);
+    this.capsule(x, y, x, y, z, r, heat, body, z, r);
   }
 
-  /** A living body at (x, y) facing `angle`, its eyes `eye` m up: warm across its shoulders (`extra`: hotter, burning). */
+  /** Fallback single-capsule body (used when no RigPose is published yet). */
   body(x: number, y: number, angle: number, eye: number, extra = 0): void {
     const B = THERMAL.body;
     const px = -Math.sin(angle) * B.half;
     const py = Math.cos(angle) * B.half;
     this.capsule(x - px, y - py, x + px, y + py, Math.max(0.3, eye - B.below), B.r, B.heat + extra, true);
+  }
+
+  /** Helper: 3D tapered body-space capsule scaled to world coordinates. */
+  private bodyLimb(a: V3, b: V3, ra: number, rb: number, heat: number): void {
+    this.capsule(a.x * SX, a.y * SX, b.x * SX, b.y * SX, a.z * SZ, ra * SX, heat, true, b.z * SZ, rb * SX);
+  }
+
+  /**
+   * Full articulated 3D human thermal signature from a live `RigPose` (standing, crouched, aiming, sprinting, or fallen):
+   * boots, shins, thighs, pelvis, torso, shoulders, upper arms, forearms, hands, neck, face, insulated headgear crown,
+   * and cold held weapon silhouette. `scale` is 1 for living soldiers and `corpseHeat / body.heat` for cooling corpses;
+   * `extra` shifts temperature for burning (> 0) or chilled/frozen (< 0).
+   */
+  rigBody(pose: RigPose, scale = 1, extra = 0, opts?: RigThermalOpts): void {
+    const P = THERMAL.part;
+    const base = THERMAL.body.heat * scale;
+    const thin = opts?.thin ?? 1;
+    const h = (mult: number): number => base * mult + extra;
+
+    // Spine axis U (pelvis -> chest) and head facing fh (mirrors render/glsl/entity-soldier.ts).
+    let ux = pose.chest.x - pose.pelvis.x;
+    let uy = pose.chest.y - pose.pelvis.y;
+    let uz = pose.chest.z - pose.pelvis.z + 1e-4;
+    const ul = Math.hypot(ux, uy, uz);
+    ux /= ul;
+    uy /= ul;
+    uz /= ul;
+    const hfx = Math.cos(pose.headYaw) * (1 - pose.fallen) + pose.chestForward.x * pose.fallen;
+    const hfy = Math.sin(pose.headYaw) * (1 - pose.fallen) + pose.chestForward.y * pose.fallen;
+    const hfz = pose.chestForward.z * pose.fallen;
+    const fd = hfx * ux + hfy * uy + hfz * uz;
+    let fx = hfx - ux * fd + 1e-4;
+    let fy = hfy - uy * fd;
+    let fz = hfz - uz * fd;
+    const fl = Math.hypot(fx, fy, fz);
+    fx /= fl;
+    fy /= fl;
+    fz /= fl;
+
+    // Boots (cool insulated footwear extending slightly forward along footYaw).
+    const bootH = h(P.boot);
+    const blx = Math.cos(pose.footYawL) * 0.13;
+    const bly = Math.sin(pose.footYawL) * 0.13;
+    this.capsule(
+      pose.ankleL.x * SX,
+      pose.ankleL.y * SX,
+      (pose.ankleL.x + blx) * SX,
+      (pose.ankleL.y + bly) * SX,
+      pose.ankleL.z * SZ,
+      0.056 * SX * thin,
+      bootH,
+      true,
+      Math.max(0.03, pose.ankleL.z - 0.02) * SZ,
+      0.046 * SX * thin,
+    );
+    const brx = Math.cos(pose.footYawR) * 0.13;
+    const bry = Math.sin(pose.footYawR) * 0.13;
+    this.capsule(
+      pose.ankleR.x * SX,
+      pose.ankleR.y * SX,
+      (pose.ankleR.x + brx) * SX,
+      (pose.ankleR.y + bry) * SX,
+      pose.ankleR.z * SZ,
+      0.056 * SX * thin,
+      bootH,
+      true,
+      Math.max(0.03, pose.ankleR.z - 0.02) * SZ,
+      0.046 * SX * thin,
+    );
+
+    // Legs: shins and thighs.
+    const shinH = h(P.shin);
+    this.bodyLimb(pose.kneeL, pose.ankleL, 0.062 * thin, 0.052 * thin, shinH);
+    this.bodyLimb(pose.kneeR, pose.ankleR, 0.062 * thin, 0.052 * thin, shinH);
+    const thighH = h(P.thigh);
+    this.bodyLimb(pose.hipL, pose.kneeL, 0.084 * thin, 0.066 * thin, thighH);
+    this.bodyLimb(pose.hipR, pose.kneeR, 0.084 * thin, 0.066 * thin, thighH);
+
+    // Pelvis / hips, torso core, and shoulders.
+    this.bodyLimb(pose.hipL, pose.hipR, 0.12 * thin, 0.12 * thin, h(P.pelvis));
+    this.capsule(
+      (pose.pelvis.x + ux * 0.03) * SX,
+      (pose.pelvis.y + uy * 0.03) * SX,
+      (pose.chest.x + ux * 0.09) * SX,
+      (pose.chest.y + uy * 0.09) * SX,
+      (pose.pelvis.z + uz * 0.03) * SZ,
+      0.145 * SX * thin,
+      h(opts?.armored ? P.torsoArmored : P.torso),
+      true,
+      (pose.chest.z + uz * 0.09) * SZ,
+      0.174 * SX * thin,
+    );
+    this.bodyLimb(pose.shoulderL, pose.shoulderR, 0.096 * thin, 0.096 * thin, h(P.shoulders));
+
+    // Upper arms, forearms, and warm hands.
+    const upArmH = h(P.upperArm);
+    this.bodyLimb(pose.shoulderL, pose.elbowL, 0.068 * thin, 0.056 * thin, upArmH);
+    this.bodyLimb(pose.shoulderR, pose.elbowR, 0.068 * thin, 0.056 * thin, upArmH);
+    const foreH = h(P.forearm);
+    this.bodyLimb(pose.elbowL, pose.handL, 0.055 * thin, 0.046 * thin, foreH);
+    this.bodyLimb(pose.elbowR, pose.handR, 0.055 * thin, 0.046 * thin, foreH);
+    const handH = h(P.hand);
+    const handR = 0.048 * SX * thin;
+    this.disc(pose.handL.x * SX, pose.handL.y * SX, (pose.handL.z + 0.015) * SZ, handR, handH, true);
+    this.disc(pose.handR.x * SX, pose.handR.y * SX, (pose.handR.z + 0.015) * SZ, handR, handH, true);
+
+    // Neck (hot exposed skin), face (hot front of head), and headgear crown (slightly insulated).
+    this.capsule(
+      (pose.chest.x + ux * 0.17) * SX,
+      (pose.chest.y + uy * 0.17) * SX,
+      (pose.head.x - ux * 0.02) * SX,
+      (pose.head.y - uy * 0.02) * SX,
+      (pose.chest.z + uz * 0.17) * SZ,
+      0.06 * SX * thin,
+      h(P.neck),
+      true,
+      (pose.head.z - uz * 0.02) * SZ,
+      0.056 * SX * thin,
+    );
+    const bob = 1 + pose.bob;
+    this.disc(
+      (pose.head.x + fx * 0.032) * SX,
+      (pose.head.y + fy * 0.032) * SX,
+      (pose.head.z + fz * 0.032) * SZ,
+      0.094 * bob * SX,
+      h(P.face),
+      true,
+    );
+    this.disc(
+      (pose.head.x + ux * 0.042 - fx * 0.014) * SX,
+      (pose.head.y + uy * 0.042 - fy * 0.014) * SX,
+      (pose.head.z + uz * 0.042 - fz * 0.014) * SZ,
+      0.106 * bob * SX,
+      h(P.crown),
+      true,
+    );
+
+    // Cold weapon silhouette in hand (occludes chest heat behind the gun; hot fired barrel overlays it from thermal.ts).
+    if (opts?.weapon !== false && pose.weapon.id) {
+      const g = itemAnchors(pose.weapon.id, pose.weapon.mode);
+      if (g && g.muzzle > 0.1) {
+        const w = pose.weapon;
+        const cp = Math.cos(w.pitch);
+        const sp = Math.sin(w.pitch);
+        const cy = Math.cos(w.yaw);
+        const sy = Math.sin(w.yaw);
+        const alongA = g.butt;
+        const alongB = Math.max(g.muzzle, g.tip ?? g.muzzle);
+        const fA = alongA * cp - g.bore * sp;
+        const fB = alongB * cp - g.bore * sp;
+        this.capsule(
+          (w.origin.x + cy * fA) * SX,
+          (w.origin.y + sy * fA) * SX,
+          (w.origin.x + cy * fB) * SX,
+          (w.origin.y + sy * fB) * SX,
+          (w.origin.z + alongA * sp + g.bore * cp) * SZ,
+          THERMAL.weapon.r * SX,
+          THERMAL.weapon.cold,
+          true,
+          (w.origin.z + alongB * sp + g.bore * cp) * SZ,
+          THERMAL.weapon.r * 0.85 * SX,
+        );
+      }
+    }
   }
 }

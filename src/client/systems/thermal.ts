@@ -24,11 +24,13 @@ import { barrelOf } from "../barrels";
 import type { Pose } from "../interpolate";
 import { hullSeenByEye } from "../renderers/fog";
 import { areaLookOf } from "../looks/area-looks";
+import { actorLookOf } from "../looks/actor-looks";
 import { VEHICLE_LOOKS } from "../looks/vehicle-looks";
 import { FULL_FALL_ROOM } from "../rig/fall-room";
-import { muzzleAnchor, type Anchor } from "../rig/anchors";
+import { livePose, muzzleAnchor, type Anchor } from "../rig/anchors";
+import { BONE_THIN } from "../rig/skins";
 import type { ClientContext, ClientSystem, FrameInfo } from "../system";
-import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL } from "../thermal-heat";
+import { blastHeat, corpseHeat, engineWarmth, HeatWriter, THERMAL, type RigThermalOpts } from "../thermal-heat";
 import { chillOf } from "./status-ice";
 import { handsOn } from "../mounts";
 import type { KnownSoldier } from "../../sim/known";
@@ -78,6 +80,7 @@ export function thermalSystem(): ClientSystem {
   const offs: (() => void)[] = [];
   const pose: Pose = { x: 0, y: 0, z: 0, angle: 0 };
   const at: Anchor = { x: 0, y: 0, z: 0, dirX: 1, dirY: 0, dirZ: 0 };
+  const rigOpts: RigThermalOpts = { armored: false, thin: 1, weapon: true };
 
   const moment = (list: Moment[], x: number, y: number, z: number, x2: number, y2: number, z2: number, size: number, by = -1, max = 256): void => {
     if (list.length >= max) list.shift();
@@ -171,7 +174,16 @@ export function thermalSystem(): ClientSystem {
         let burn = 0;
         for (const inst of s.status) burn = Math.max(burn, (STATUSES.find(inst.id)?.heat ?? 0) * Math.min(1, inst.amount));
         // Burning, it blazes; iced over (frozen, chilled: client/systems/status-ice.ts), it reads cold.
-        writer.body(pose.x, pose.y, pose.angle, eyeZ, burn > 0 ? THERMAL.burning.body : chillOf(s));
+        const extra = burn > 0 ? THERMAL.burning.body : chillOf(s);
+        const rig = livePose(s.id);
+        if (rig) {
+          rigOpts.armored = (s.armour ?? 0) > 20;
+          rigOpts.thin = actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1;
+          rigOpts.weapon = true;
+          writer.rigBody(rig, 1, extra, rigOpts);
+        } else {
+          writer.body(pose.x, pose.y, pose.angle, eyeZ, extra);
+        }
         if (burn > 0) writer.disc(pose.x, pose.y, 0.2, burn, THERMAL.burning.ground, false);
         barrel(s);
       }
@@ -232,7 +244,7 @@ export function thermalSystem(): ClientSystem {
         }
       }
 
-      /** A fallen soldier's body, cooling along its fall — where the local eye sees it. */
+      /** A fallen soldier's body, cooling along its articulated fall — where the local eye sees it. */
       function corpse(s: KnownSoldier): void {
         const f = fallen.get(s.id);
         const heat = f ? corpseHeat(st.time - f.at) : 0;
@@ -242,7 +254,15 @@ export function thermalSystem(): ClientSystem {
         const mx = f.x + dx * FULL_FALL_ROOM * 0.5;
         const my = f.y + dy * FULL_FALL_ROOM * 0.5;
         if (!(ours(s) || vis.canSeeSoldier(mx, my)) || !open(mx, my, THERMAL.corpse.z)) return;
-        writer.capsule(f.x + dx * 0.1, f.y + dy * 0.1, f.x + dx * (FULL_FALL_ROOM - 0.05), f.y + dy * (FULL_FALL_ROOM - 0.05), THERMAL.corpse.z, THERMAL.corpse.r, heat, true);
+        const rig = livePose(s.id);
+        if (rig && rig.fallen > 0.05) {
+          rigOpts.armored = (s.armour ?? 0) > 20;
+          rigOpts.thin = actorLookOf(s.actor)?.skin.bones ? BONE_THIN : 1;
+          rigOpts.weapon = false;
+          writer.rigBody(rig, heat / THERMAL.body.heat, 0, rigOpts);
+        } else {
+          writer.capsule(f.x + dx * 0.1, f.y + dy * 0.1, f.x + dx * (FULL_FALL_ROOM - 0.05), f.y + dy * (FULL_FALL_ROOM - 0.05), THERMAL.corpse.z, THERMAL.corpse.r, heat, true);
+        }
       }
 
       /** The barrel of the gun in `s`'s hands, hot from its shots (or the sim's heat, or a machine gun's shown heat). */
@@ -254,7 +274,9 @@ export function thermalSystem(): ClientSystem {
         const R = THERMAL.barrel;
         if (h < R.least) return;
         muzzleAnchor(s, undefined, pose.angle, undefined, at);
-        writer.capsule(at.x - at.dirX * R.length, at.y - at.dirY * R.length, at.x, at.y, at.z, R.r, R.heat * h, true);
+        // Lifted slightly (+0.04 m) above the cold weapon capsule so a fired barrel glows cleanly over it.
+        const z = at.z + 0.04;
+        writer.capsule(at.x - at.dirX * R.length, at.y - at.dirY * R.length, at.x, at.y, z, R.r, R.heat * h, true, z, R.r * 0.85);
       }
 
       /** Hot areas round themselves (a fire, a pool, a flare), gas a faint cool haze, smoke a thin warm one, frost very cold. */
@@ -288,7 +310,7 @@ export function thermalSystem(): ClientSystem {
           const w = engines.get(v.id) ?? 0;
           if (w > 0.02) {
             const nose = def.hull.length * E.nose;
-            writer.disc(pose.x + c * nose, pose.y + sn * nose, def.hull.height * 0.75, def.hull.width * 0.42, E.heat * w, true);
+            writer.disc(pose.x + c * nose, pose.y + sn * nose, def.hull.height * 0.85, def.hull.width * 0.42, E.heat * w, true);
             const ex = VEHICLE_LOOKS.find(v.def)?.exhaust.at;
             if (ex) writer.disc(pose.x + c * ex.x - sn * ex.y, pose.y + sn * ex.x + c * ex.y, ex.z, E.exhaustR, E.exhaust * w, false);
           }
@@ -307,7 +329,7 @@ export function thermalSystem(): ClientSystem {
       function hull(x: number, y: number, angle: number, h: { length: number; width: number; height: number }, heat: number, ground: boolean): void {
         const dx = Math.cos(angle) * h.length * 0.3;
         const dy = Math.sin(angle) * h.length * 0.3;
-        writer.capsule(x - dx, y - dy, x + dx, y + dy, h.height * 0.6, h.width * 0.5, heat, true);
+        writer.capsule(x - dx, y - dy, x + dx, y + dy, h.height * 0.8, h.width * 0.5, heat, true);
         if (ground) writer.disc(x, y, 0.2, Math.hypot(h.length, h.width) * 0.55, THERMAL.hull.ground, false);
       }
     },
