@@ -281,3 +281,71 @@ jobs:
           "$BUTLER_DIR/butler" push "$STAGE_DIR/scrim-server-${VERSION}-linux-x64" "${ITCH_TARGET}:server-linux" --userversion "$VERSION"
 
           "$BUTLER_DIR/butler" status "${ITCH_TARGET}"
+
+      - name: Post release announcement to Discord
+        shell: bash
+        env:
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${DISCORD_RELEASE_WEBHOOK}" ]]; then
+            echo "::notice::DISCORD_RELEASE_WEBHOOK secret is not configured; skipping Discord release announcement."
+            exit 0
+          fi
+
+          bun -e '
+            const tag = process.env.TAG!;
+            const version = process.env.VERSION!;
+            const prerelease = process.env.PRERELEASE === "true";
+            const proc = Bun.spawnSync(["bun", "tools/release.ts", "notes", version], { stdout: "pipe", stderr: "pipe" });
+            let notes = proc.stdout.toString("utf8").trim();
+            if (!notes) notes = `Scrim ${tag} is now available for Windows and Linux.`;
+            if (notes.length > 3500) notes = `${notes.slice(0, 3490)}\n\n…*(see full changelog on GitHub)*`;
+
+            const releaseUrl = `https://github.com/catinrage/scrim/releases/tag/${tag}`;
+            const title = prerelease ? `Scrim ${tag} (Pre-release)` : `Scrim ${tag} Released`;
+            const payload = {
+              username: "Scrim Releases",
+              avatar_url: `https://raw.githubusercontent.com/catinrage/scrim/${tag}/assets/branding/icons/scrim-256.png`,
+              embeds: [
+                {
+                  title,
+                  url: releaseUrl,
+                  color: 0xffb35c,
+                  description: notes,
+                  fields: [
+                    {
+                      name: "Downloads & Links",
+                      value: [
+                        `• [GitHub Release (${tag})](${releaseUrl})`,
+                        "• [Download on itch.io](https://catinrage.itch.io/scrim)",
+                        "• [Scrim SDK Docs](https://catinrage.github.io/scrim/)",
+                      ].join("\n"),
+                      inline: false,
+                    },
+                  ],
+                  image: {
+                    url: `https://raw.githubusercontent.com/catinrage/scrim/${tag}/docs/media/main-menu.png`,
+                  },
+                  footer: {
+                    text: `Scrim ${tag} • Windows & Linux desktop builds + scrim-server`,
+                  },
+                  timestamp: new Date().toISOString(),
+                },
+              ],
+            };
+
+            const res = await fetch(process.env.DISCORD_RELEASE_WEBHOOK!, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+              console.error(`Discord webhook failed (${res.status}): ${await res.text()}`);
+              process.exit(1);
+            }
+            console.log(`Posted ${title} announcement to Discord.`);
+          '

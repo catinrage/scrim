@@ -9,6 +9,7 @@
 [![CI](https://github.com/catinrage/scrim/actions/workflows/ci.yml/badge.svg)](https://github.com/catinrage/scrim/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/catinrage/scrim?include_prereleases)](https://github.com/catinrage/scrim/releases)
 [![SDK Docs](https://img.shields.io/badge/SDK%20Docs-v1.19-ffb35c?logo=vitepress&logoColor=14151a)](https://catinrage.github.io/scrim/)
+[![Discord](https://img.shields.io/discord/1580501137671458939?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/vnHCYHsHek)
 [![Download on itch.io](https://img.shields.io/badge/itch.io-Download-fa5c5c?logo=itchdotio&logoColor=white)](https://catinrage.itch.io/scrim)
 [![Watch Teaser](https://img.shields.io/badge/YouTube-Watch%20Teaser-ff0000?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=_R-aph8DnRc)
 ![Bun 1.4.2](https://img.shields.io/badge/Bun-1.4.2-fbf0df?logo=bun&logoColor=14151a)
@@ -28,6 +29,8 @@
   <strong>📦 <a href="https://github.com/catinrage/scrim/releases">GitHub Releases</a></strong>
   &nbsp;·&nbsp;
   <strong>📘 <a href="https://catinrage.github.io/scrim/">Scrim SDK Docs</a></strong>
+  &nbsp;·&nbsp;
+  <strong>💬 <a href="https://discord.gg/vnHCYHsHek">Join Discord</a></strong>
   &nbsp;·&nbsp;
   <strong>▶ <a href="https://www.youtube.com/watch?v=_R-aph8DnRc">Watch the Gameplay Teaser</a></strong>
 </p>

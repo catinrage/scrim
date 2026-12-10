@@ -122,7 +122,10 @@ export default defineConfig({
         },
       ],
     },
-    socialLinks: [{ icon: "github", link: "https://github.com/catinrage/scrim" }],
+    socialLinks: [
+      { icon: "discord", link: "https://discord.gg/vnHCYHsHek" },
+      { icon: "github", link: "https://github.com/catinrage/scrim" },
+    ],
     editLink: {
       pattern: "https://github.com/catinrage/scrim/edit/main/site/:path",
       text: "Edit this page on GitHub",
