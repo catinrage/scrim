@@ -74,6 +74,27 @@ describe("the satchel charge", () => {
     expect(satchels(sim)).toHaveLength(0);
   });
 
+  test("with 0 charges left (finite ammo), Fire cannot throw or wall-mount extra satchels, while Alt still detonates", () => {
+    const sim = rangeSim({ map: WALLED });
+    const s = carrier(sim, "satchel", 18.2, 4.5, 1);
+    // Stick the 1 carried charge onto the wall at x = 19.
+    hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire }), TICK_DT * 2);
+    hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1 }), 1.0);
+    expect(held(s)).toMatchObject({ def: "satchel", count: 0 });
+    expect(satchels(sim)).toHaveLength(1);
+    // Try sticking again and throwing into open space at count === 0: neither may spawn another charge.
+    hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1, buttons: BUTTON.Fire }), TICK_DT * 2);
+    hold(sim, s.id, cmd({ aimAngle: 0, aimDist: 1 }), 0.8);
+    toss(sim, s, Math.PI, 6);
+    hold(sim, s.id, cmd(), 0.8);
+    expect(satchels(sim)).toHaveLength(1);
+    expect(held(s)).toMatchObject({ def: "satchel", count: 0 });
+    // Detonator still works at count === 0.
+    const log = hold(sim, s.id, cmd({ buttons: BUTTON.Alt }), TICK_DT * 2);
+    expect(of(log, "detonate")).toEqual([expect.objectContaining({ soldierId: s.id, item: "satchel", count: 1 })]);
+    expect(satchels(sim)).toHaveLength(0);
+  });
+
   test("V sets them off whatever is in hand; a grenade of its own in flight and another soldier's satchel wait", () => {
     const sim = rangeSim({ rules: { infiniteAmmo: true } });
     const s = carrier(sim, "satchel", 5, 4.5);

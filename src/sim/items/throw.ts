@@ -34,7 +34,7 @@ import { THROW, throwLaunch } from "../projectiles/throw";
 import { throwHeight } from "../stance";
 import type { Soldier } from "../state";
 import type { ActionBehaviour } from "./behaviour-registry";
-import { carried, held, type ItemInstance } from "./inventory";
+import { held, stocked, type ItemInstance } from "./inventory";
 import { useUp } from "./switching";
 import type { ItemDef, ThrowAction } from "./types";
 import { mountOf, type Wielder } from "./wielder";
@@ -87,7 +87,7 @@ export function stepGrenadeHand(ctx: SimContext, w: Wielder, item: ItemInstance 
   if (!s || !item) return;
   const h = w.hands;
   if (h.grenadeHold === 0) {
-    if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !carried(item, ctx.state.rules)) return;
+    if (h.drawTimer > 0 || h.actionTimer > 0 || !held || !stocked(item, ctx.state.rules)) return;
     if (action.stick !== undefined && PROJECTILE.stick) {
       if (pressed) {
         const placed = PROJECTILE.stick(ctx, s, action.projectile, item.def, action.stick);
@@ -154,7 +154,7 @@ export function letGoOnDeath(ctx: SimContext, s: Soldier): ProjectileEntity | nu
   if (s.grenadeHold === 0) return null;
   const item = held(s);
   const action = item ? throwOf(ITEMS.get(item.def)) : null;
-  if (!item || !action || !carried(item, ctx.state.rules)) return null;
+  if (!item || !action || !stocked(item, ctx.state.rules)) return null;
   const flies = PROJECTILES.get(action.projectile);
   const g = spawnProjectile(ctx, { def: flies.id, item: item.def, owner: s.id, team: s.team, x: s.x, y: s.y, z: throwHeight(s, THROW.height), vx: 0, vy: 0, vz: 0 });
   if (!g) return null;
