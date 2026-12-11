@@ -378,6 +378,7 @@ export function unpackHelloHead(u: Unpacker): HelloHead {
 const PACK_HASH_RE = /^[0-9a-f]{64}$/;
 const PACK_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const PACK_SIZE_MAX = 16 * 1024 * 1024;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e]/;
 
 /** Validated `ServerInfo.pack` metadata carried in `HelloMessage` / `InfoMessage`. */
 export interface WireServerPack {
@@ -393,8 +394,8 @@ export function cleanServerPack(raw: unknown): WireServerPack | null {
   if (!plain(raw)) return null;
   const { id, title, version, hash, size } = raw;
   if (typeof id !== "string" || !PACK_ID_RE.test(id)) return null;
-  if (typeof title !== "string" || title.length === 0 || title.length > 64) return null;
-  if (typeof version !== "string" || version.length === 0 || version.length > 32) return null;
+  if (typeof title !== "string" || title.length === 0 || title.length > 64 || CONTROL_CHAR_RE.test(title)) return null;
+  if (typeof version !== "string" || version.length === 0 || version.length > 32 || CONTROL_CHAR_RE.test(version)) return null;
   if (typeof hash !== "string" || !PACK_HASH_RE.test(hash)) return null;
   if (!count(size) || size < 1 || size > PACK_SIZE_MAX) return null;
   return { id, title, version, hash, size };
@@ -477,7 +478,24 @@ export function unpackVoteStart(u: Unpacker): Rec {
     const mapName = u.value(1);
     const mode = u.value(1);
     const modeName = u.value(1);
-    if (typeof map !== "string" || typeof mapName !== "string" || typeof mode !== "string" || typeof modeName !== "string") {
+    if (
+      typeof map !== "string" ||
+      typeof mapName !== "string" ||
+      typeof mode !== "string" ||
+      typeof modeName !== "string" ||
+      map.length === 0 ||
+      map.length > 64 ||
+      mapName.length === 0 ||
+      mapName.length > 96 ||
+      mode.length === 0 ||
+      mode.length > 64 ||
+      modeName.length === 0 ||
+      modeName.length > 96 ||
+      CONTROL_CHAR_RE.test(map) ||
+      CONTROL_CHAR_RE.test(mapName) ||
+      CONTROL_CHAR_RE.test(mode) ||
+      CONTROL_CHAR_RE.test(modeName)
+    ) {
       throw new WireFault("invalid vote candidate fields");
     }
     candidates[i] = flags === 1 ? { id: cid, map, mapName, mode, modeName, replay: true } : { id: cid, map, mapName, mode, modeName };

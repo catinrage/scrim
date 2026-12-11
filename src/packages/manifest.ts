@@ -30,6 +30,7 @@ export const MAX_PACKAGE_MODE_OPTIONS = 32;
 const MANIFEST_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const BUILTIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const PATH_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
+const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
 const MODE_OPTION_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const SOUND_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -132,7 +133,18 @@ export function normalizePackagePath(raw: unknown, allowedExt?: RegExp): string 
   const parts = stripped.split("/");
   if (parts.length < 1 || parts.length > MAX_PACKAGE_PATH_DEPTH) return null;
   for (const seg of parts) {
-    if (seg === "" || seg === "." || seg === ".." || seg.includes("..") || !PATH_SEGMENT_RE.test(seg)) return null;
+    if (
+      seg === "" ||
+      seg === "." ||
+      seg === ".." ||
+      seg.includes("..") ||
+      seg.endsWith(".") ||
+      seg.endsWith(" ") ||
+      WINDOWS_RESERVED_RE.test(seg) ||
+      !PATH_SEGMENT_RE.test(seg)
+    ) {
+      return null;
+    }
   }
   const normalized = parts.join("/");
   if (allowedExt && !allowedExt.test(parts[parts.length - 1]!)) return null;

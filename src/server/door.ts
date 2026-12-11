@@ -126,13 +126,13 @@ const guessing = (m: Partial<JoinMessage> | null): boolean => !!m && ((typeof m.
 /** What a server makes of a client's first message (see the header). */
 export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "adminToken" | "room" | "closing" | "password" | "banned" | "pure" | "pureHash">): Verdict {
   const m = message as Partial<JoinMessage> | null;
-  if (!m || typeof m !== "object" || m.t !== "hello" || typeof m.protocol !== "number") return refuse("hello", "The server did not understand this game: it is not a version it knows.");
+  if (!m || typeof m !== "object" || m.t !== "hello" || typeof m.protocol !== "number" || !Number.isSafeInteger(m.protocol)) return refuse("hello", "The server did not understand this game: it is not a version it knows.");
   if (o.closing?.()) return refuse("closing", "The server is shutting down.");
   if (m.protocol !== PROTOCOL) {
     const older = m.protocol < PROTOCOL ? "Your game is the older one: update it." : "The server is the older one: it needs an update.";
     return refuse("protocol", `The server and your game are different versions (protocol ${PROTOCOL} there, ${m.protocol} here). ${older}`);
   }
-  if (m.content !== o.content) {
+  if (typeof m.content !== "number" || !Number.isFinite(m.content) || m.content !== o.content) {
     return refuse("content", `The server and your game hold different content (${hex(o.content)} there, ${typeof m.content === "number" ? hex(m.content) : "none"} here): one of them is another version.`);
   }
   const token = o.adminToken ?? "";
@@ -154,7 +154,11 @@ export function judgeHello(message: unknown, o: Pick<DoorOptions, "content" | "a
     }
   }
   // One that comes back for its seat has its place already: the room is not asked.
-  if (m.resume !== undefined) return typeof m.resume === "string" ? { admitted: { name: cleanName(m.name), operator, resume: m.resume } } : refuse("resume", NOT_KEPT);
+  if (m.resume !== undefined) {
+    return typeof m.resume === "string" && m.resume.length > 0 && m.resume.length <= 256
+      ? { admitted: { name: cleanName(m.name), operator, resume: m.resume } }
+      : refuse("resume", NOT_KEPT);
+  }
   if (!operator && !o.room()) return refuse("full", "The server is full.");
   return { admitted: { name: cleanName(m.name), operator } };
 }

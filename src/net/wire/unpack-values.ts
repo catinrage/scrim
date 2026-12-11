@@ -34,8 +34,8 @@ export class Unpacker {
     const n = this.size;
     if (k <= n) return this.word(k - 1);
     const key = k === n + 1 ? r.text(r.count(2) * 2, TEXT.Units) : r.text(k - n - 2, TEXT.Utf8);
-    // (Written into a plain object, this key would set its prototype.)
-    if (key === "__proto__") throw new WireFault("a key no message has");
+    // (Written into a plain object, these keys would tamper with its prototype chain.)
+    if (key === "__proto__" || key === "constructor" || key === "prototype") throw new WireFault("a key no message has");
     return key;
   }
 

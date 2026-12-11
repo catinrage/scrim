@@ -35,7 +35,7 @@ export function stripTickCommands(commands: TickCommands): TickCommands {
 /** Is `v` a tick's commands as a message carries them: pairs of a soldier's id and a record? Strips server-only fields (`steps`, `rewind`) when mutable. */
 export function isCommands(v: unknown): v is TickCommands {
   if (!Array.isArray(v) || v.length > COMMANDS_MOST) return false;
-  for (const pair of v) if (!Array.isArray(pair) || pair.length !== 2 || !Number.isInteger(pair[0]) || !isRecord(pair[1])) return false;
+  for (const pair of v) if (!Array.isArray(pair) || pair.length !== 2 || !Number.isSafeInteger(pair[0]) || pair[0] < 0 || !isRecord(pair[1])) return false;
   for (let i = 0; i < v.length; i++) {
     const pair = v[i] as unknown[];
     const rec = pair[1] as Record<string, unknown>;

@@ -45,9 +45,16 @@ import { modeOf, seatOf } from "../sim/teams/modes";
 import { teamDef } from "../sim/teams/teams";
 import { PLAYER_NAME_MAX, type SideCount, type SidesInfo } from "../net/protocol";
 
-/** A player's name as the roster takes it: trimmed, its spaces single, no longer than a name may be; "Player" for none. */
+/** Control chars (C0, DEL, C1), bidi overrides/isolates, line separators, and zero-width invisible marks. */
+const UNSAID_NAME = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb]", "g");
+const NAME_RAW_MOST = PLAYER_NAME_MAX * 8;
+
+/** A player's name as the roster takes it: controls/bidi stripped, spaces single, bounded by code points; "Player" for none. */
 export function cleanName(raw: unknown): string {
-  const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, PLAYER_NAME_MAX).trim() : "";
+  if (typeof raw !== "string" || raw.length === 0) return "Player";
+  const bounded = raw.length > NAME_RAW_MOST ? raw.slice(0, NAME_RAW_MOST) : raw;
+  const cleaned = bounded.replace(UNSAID_NAME, " ").replace(/\s+/g, " ").trim();
+  const name = Array.from(cleaned).slice(0, PLAYER_NAME_MAX).join("").trim();
   return name === "" ? "Player" : name;
 }
 

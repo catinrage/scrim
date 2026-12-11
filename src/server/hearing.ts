@@ -28,7 +28,7 @@ export interface Queueing {
 
 /** `seat`'s commands for a tick: what it says it holds of its states, then the commands, kept under their ticks (server/command-buffer.ts). */
 export function queue(seat: Seat, message: CommandsMessage, o: Queueing): void {
-  if (!Number.isSafeInteger(message.tick) || !isCommands(message.commands)) return;
+  if (!Number.isSafeInteger(message.tick) || message.tick < 0 || !isCommands(message.commands)) return;
   const back = message.back;
   if (back !== undefined && (!Array.isArray(back) || back.length > REPEATS_MOST || !back.every(isCommands))) return;
   // What it says it holds of its states and their events (server/sending.ts): never more than it was sent, and

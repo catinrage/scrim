@@ -3,6 +3,7 @@
  * same-origin bounded streaming download with live progress updates.
  */
 import type { ServerPackInfo } from "../../net/protocol";
+import { cleanManifestText } from "../../packages/manifest";
 import { isPackHash, PACK_COMPRESSED_MAX, packPath, unpackClientBundle, type UnpackedPackage } from "../../packages/pack";
 import { downloadedPacks, type PackCache } from "./pack-cache";
 
@@ -16,8 +17,13 @@ export interface PackDownloadOptions {
 
 /** Never follow a server-supplied URL: derive `/packs/<sha256>.scrimpack` from the server's own HTTP(S) origin. */
 export function packDownloadUrl(server: string, hash: string): string {
+  if (!isPackHash(hash)) throw new Error("Invalid addon pack hash.");
   const url = new URL(server);
-  url.protocol = url.protocol === "wss:" ? "https:" : "http:";
+  if (url.protocol !== "ws:" && url.protocol !== "wss:" && url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`Unsupported server protocol "${url.protocol}" for addon pack download.`);
+  }
+  url.protocol = url.protocol === "wss:" || url.protocol === "https:" ? "https:" : "http:";
+  url.username = url.password = "";
   url.pathname = packPath(hash);
   url.search = url.hash = "";
   return url.href;
@@ -25,11 +31,13 @@ export function packDownloadUrl(server: string, hash: string): string {
 
 /** Format human-readable live download progress (`"Downloading <title> v<version> · XX KB / YY KB (NN%)"`). */
 export function formatPackProgress(title: string, version: string, loaded: number, total: number): string {
+  const safeTitle = cleanManifestText(String(title ?? ""), 48) || "Addon pack";
+  const safeVersion = cleanManifestText(String(version ?? ""), 24) || "0";
   const safeTotal = Math.max(1, total);
   const loadedKb = Math.round(loaded / 1024);
   const totalKb = Math.max(1, Math.round(safeTotal / 1024));
   const pct = Math.min(100, Math.max(0, Math.round((loaded / safeTotal) * 100)));
-  return `Downloading ${title} v${version} · ${loadedKb} KB / ${totalKb} KB (${pct}%)`;
+  return `Downloading ${safeTitle} v${safeVersion} · ${loadedKb} KB / ${totalKb} KB (${pct}%)`;
 }
 
 async function streamPackBytes(
@@ -40,7 +48,8 @@ async function streamPackBytes(
 ): Promise<Uint8Array> {
   if (!response.ok) throw new Error(`The server could not send its addon pack (HTTP ${response.status}).`);
   const declaredHeader = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declaredHeader) && declaredHeader > PACK_COMPRESSED_MAX) {
+  const maxAllowed = Math.min(PACK_COMPRESSED_MAX, info.size);
+  if (Number.isFinite(declaredHeader) && declaredHeader > maxAllowed) {
     throw new Error("The server's addon pack is too large.");
   }
   if (!response.body) throw new Error("The server sent no addon pack data.");
@@ -55,12 +64,15 @@ async function streamPackBytes(
       const { done, value } = await reader.read();
       if (done) break;
       received += value.byteLength;
-      if (received > PACK_COMPRESSED_MAX) throw new Error("The server's addon pack is too large.");
+      if (received > maxAllowed) throw new Error("The server's addon pack is too large.");
       chunks.push(value);
       onProgress?.(received, Math.max(expectedTotal, received));
     }
   } finally {
     await reader.cancel().catch(() => {});
+  }
+  if (received !== info.size) {
+    throw new Error("The server's addon pack size did not match what it advertised.");
   }
   const bytes = new Uint8Array(received);
   let at = 0;
@@ -95,17 +107,20 @@ export async function serverPack(
   }
   signal.throwIfAborted();
 
+  const safeTitle = cleanManifestText(String(info.title ?? ""), 48) || "Addon pack";
+  const safeVersion = cleanManifestText(String(info.version ?? ""), 24) || "0";
+
   if (held) {
     try {
       const unpacked = await unpackClientBundle(held, info.hash);
-      options.progress?.(`Loading ${info.title} v${info.version} (cached)`);
+      options.progress?.(`Loading ${safeTitle} v${safeVersion} (cached)`);
       return unpacked;
     } catch {
       await cache.remove(info.hash).catch(() => {});
     }
   }
 
-  options.progress?.(formatPackProgress(info.title, info.version, 0, info.size));
+  options.progress?.(formatPackProgress(safeTitle, safeVersion, 0, info.size));
   const response = await (options.fetch ?? fetch)(packDownloadUrl(server, info.hash), {
     signal,
     credentials: "omit",
@@ -113,7 +128,7 @@ export async function serverPack(
     cache: "no-store",
   });
   const bytes = await streamPackBytes(response, info, signal, (loaded, total) => {
-    options.progress?.(formatPackProgress(info.title, info.version, loaded, total));
+    options.progress?.(formatPackProgress(safeTitle, safeVersion, loaded, total));
   });
   const unpacked = await unpackClientBundle(bytes, info.hash);
   signal.throwIfAborted();
