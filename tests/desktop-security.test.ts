@@ -10,15 +10,36 @@ import * as nodeFs from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  CHANNEL,
+  CREATE_GAP_MS,
+  originOf,
+  REVEAL_GAP_MS,
+  safeExternalUrl,
+  serveBridge,
+  UPDATE_GAP_MS,
+  type BridgeIpc,
+  type BridgeSender,
+} from "../desktop/bridge";
 import { AddonFolder, nodeAddonFs } from "../desktop/addons";
 import { parseArgs } from "../desktop/args";
+import { gpuPlan } from "../desktop/gpu-config";
 import { hostArgs } from "../desktop/host";
 import { LaneRelay, type RelaySocket } from "../desktop/lane";
 import { askUdpPort, connectUdp, resolveHost } from "../desktop/lane-socket";
 import { NODE_REPLAY_FS } from "../desktop/replay-fs";
 import { ReplayFolder } from "../desktop/replays";
 import { configOf, parseArgs as serverArgs } from "../server/config";
-import { ADDON_BYTES_MOST, cleanHostSetup, HOST_RULE_FLAGS, type HostSetup } from "../src/client/desktop-api";
+import {
+  ADDON_BYTES_MOST,
+  cleanHostName,
+  cleanHostSetup,
+  cleanToolsProjectPath,
+  HOST_RULE_FLAGS,
+  isAddonFileName,
+  isAddonPackageName,
+  type HostSetup,
+} from "../src/client/desktop-api";
 import { flagOf, MATCH_RULES } from "../src/sim/match-rules";
 import { tapeFile } from "./replay-fixtures";
 
@@ -328,5 +349,182 @@ describe("4. Symlink and bounded fd read hardening (replay-fs & addons)", () => 
     expect(fs.read(huge)).toBeNull();
     expect(fs.read(good, 5)).toBeNull();
     expect(fs.read(good, 64)).toBe("export const ok = 1;");
+  });
+});
+
+// ---------------------------------------------------------------- 5. IPC validators, rate limits, URL & subframe isolation
+
+describe("5. Desktop IPC validators, URL safety, subframe isolation, and BrowserWindow sandbox", () => {
+  test("originOf rejects non-app/http(s) schemes and empty hosts", () => {
+    expect(originOf("app://scrim/index.html")).toBe("app://scrim");
+    expect(originOf("http://localhost:4433/")).toBe("http://localhost:4433");
+    expect(originOf("https://scrim.example/")).toBe("https://scrim.example");
+    for (const bad of ["data:text/html,hi", "file:///etc/passwd", "javascript:alert(1)", "blob:https://example/1", "about:blank", "not a url"]) {
+      expect(originOf(bad)).toBe("");
+    }
+  });
+
+  test("safeExternalUrl allows clean http(s) URLs and rejects schemes, credentials, control chars, and oversized URLs", () => {
+    expect(safeExternalUrl("https://discord.gg/scrim")).toBe("https://discord.gg/scrim");
+    expect(safeExternalUrl("http://example.com/docs")).toBe("http://example.com/docs");
+    for (const bad of [
+      "file:///C:/Windows/System32/calc.exe",
+      "javascript:alert(1)",
+      "app://scrim/",
+      "https://user:pass@evil.example/",
+      "https://evil.example/a\nb",
+      "https://evil.example/\x00",
+      `https://evil.example/${"a".repeat(3000)}`,
+      "",
+      null,
+    ]) {
+      expect(safeExternalUrl(bad)).toBeNull();
+    }
+  });
+
+  test("addon names, project paths, and host names reject Windows reserved names, trailing dots, and bidi/control chars", () => {
+    for (const bad of ["CON", "nul", "COM1", "LPT9", "aux", "../evil", "a/b"]) {
+      expect(isAddonPackageName(bad)).toBe(false);
+    }
+    for (const bad of ["con.js", "NUL.ts", "bad..js", "a/b.ts"]) {
+      expect(isAddonFileName(bad)).toBe(false);
+    }
+    for (const bad of ["scripts/CON.ts", "ui/aux.html", "maps/foo.scrimmap.json ", "ui/a..b.js", "../scrim.json"]) {
+      expect(cleanToolsProjectPath(bad)).toBeNull();
+    }
+    expect(isAddonPackageName("my-mod")).toBe(true);
+    expect(isAddonFileName("my-script.ts")).toBe(true);
+    expect(cleanToolsProjectPath("scripts/main.ts")).toBe("scripts/main.ts");
+    expect(cleanHostName("\u202eMy\x00Game\x1b[31m")).toBe("My Game [31m");
+  });
+
+  test("serveBridge validates addonWriteMap package names, rejects empty replaySave, and enforces rate limits", async () => {
+    const handlers = new Map<string, (sender: BridgeSender, ...args: unknown[]) => unknown>();
+    const ipc: BridgeIpc = {
+      on() {},
+      handle(channel, handler) {
+        handlers.set(channel, handler);
+      },
+      remove(channel) {
+        handlers.delete(channel);
+      },
+    };
+    let clock = 10_000;
+    let mapWrites = 0;
+    let reveals = 0;
+    let creates = 0;
+    let downloads = 0;
+    let installs = 0;
+    const stop = serveBridge(ipc, {
+      origin: "app://scrim/index.html",
+      mode: () => "windowed",
+      setMode: (m) => m,
+      quit() {},
+      log() {},
+      now: () => clock,
+      replays: {
+        list: () => [],
+        read: () => null,
+        save: () => "20261002-201600-tdm-dust-yard.scrim-replay",
+        remove: () => false,
+        reveal: () => false,
+        pick: async () => null,
+      },
+      addons: {
+        list: () => [],
+        read: () => null,
+        writePackageMap: () => {
+          mapWrites++;
+          return true;
+        },
+        createPackage: (req) => {
+          creates++;
+          return { ok: true, id: req.id, dir: "/tmp/x" };
+        },
+        reveal: async () => {
+          reveals++;
+          return true;
+        },
+      },
+      updater: {
+        state: () => ({ phase: "idle", canInstall: false }),
+        download: async () => {
+          downloads++;
+          return { phase: "ready", version: "0.6.0", canInstall: true };
+        },
+        install: async () => {
+          installs++;
+          return true;
+        },
+      },
+    });
+
+    const okSender: BridgeSender = { url: "app://scrim/index.html", main: true };
+    const subSender: BridgeSender = { url: "app://scrim/__surface", main: false };
+
+    // addonWriteMap rejects single-file script names, empty JSON, and subframe senders
+    expect(handlers.get(CHANNEL.addonWriteMap)!(okSender, "script.ts", "{}")).toBe(false);
+    expect(handlers.get(CHANNEL.addonWriteMap)!(okSender, "my-pkg", "")).toBe(false);
+    expect(handlers.get(CHANNEL.addonWriteMap)!(subSender, "my-pkg", "{}")).toBe(false);
+    expect(handlers.get(CHANNEL.addonWriteMap)!(okSender, "my-pkg", "{}")).toBe(true);
+    expect(mapWrites).toBe(1);
+
+    // replaySave rejects empty buffer
+    expect(handlers.get(CHANNEL.replaySave)!(okSender, new Uint8Array(0))).toBeNull();
+    expect(handlers.get(CHANNEL.replaySave)!(okSender, new Uint8Array([1, 2, 3]))).toBe("20261002-201600-tdm-dust-yard.scrim-replay");
+
+    // addonReveal rate-limited
+    expect(await handlers.get(CHANNEL.addonReveal)!(okSender)).toBe(true);
+    expect(await handlers.get(CHANNEL.addonReveal)!(okSender)).toBe(false);
+    clock += REVEAL_GAP_MS;
+    expect(await handlers.get(CHANNEL.addonReveal)!(okSender)).toBe(true);
+    expect(reveals).toBe(2);
+
+    // addonCreatePackage rate-limited
+    const req = { id: "my-mod", title: "My Mod", baseMode: "tdm", baseMap: "dust-yard" };
+    expect((await handlers.get(CHANNEL.addonCreatePackage)!(okSender, req)) as { ok: boolean }).toMatchObject({ ok: true });
+    expect((await handlers.get(CHANNEL.addonCreatePackage)!(okSender, req)) as { ok: boolean }).toMatchObject({ ok: false });
+    clock += CREATE_GAP_MS;
+    expect((await handlers.get(CHANNEL.addonCreatePackage)!(okSender, req)) as { ok: boolean }).toMatchObject({ ok: true });
+    expect(creates).toBe(2);
+
+    // updater download & install independently rate-limited
+    expect(await handlers.get(CHANNEL.updateDownload)!(okSender)).toMatchObject({ phase: "ready" });
+    expect(await handlers.get(CHANNEL.updateDownload)!(okSender)).toMatchObject({ phase: "idle" });
+    expect(await handlers.get(CHANNEL.updateInstall)!(okSender)).toBe(true);
+    expect(await handlers.get(CHANNEL.updateInstall)!(okSender)).toBe(false);
+    clock += UPDATE_GAP_MS;
+    expect(await handlers.get(CHANNEL.updateDownload)!(okSender)).toMatchObject({ phase: "ready" });
+    expect(await handlers.get(CHANNEL.updateInstall)!(okSender)).toBe(true);
+    expect([downloads, installs]).toEqual([2, 2]);
+    stop();
+  });
+
+  test("preload requires top-level window, BrowserViews keep sandbox/isolation, and Windows keeps disable-gpu-sandbox (D24)", async () => {
+    const preloadSrc = await readSrc("desktop/preload.ts");
+    const frameSrc = await readSrc("desktop/window-frame.ts");
+    const titleBarSrc = await readSrc("desktop/title-bar.ts");
+    const windowSrc = await readSrc("desktop/window.ts");
+
+    expect(preloadSrc).toContain("window === window.top");
+    expect(frameSrc).toContain("contextIsolation: true");
+    expect(frameSrc).toContain("nodeIntegration: false");
+    expect(frameSrc).toContain("sandbox: true");
+    expect(frameSrc).toContain("webviewTag: false");
+    expect(titleBarSrc).toContain("contextIsolation: true");
+    expect(titleBarSrc).toContain("sandbox: true");
+    expect(windowSrc).toContain("will-attach-webview");
+    expect(windowSrc).toContain("setPermissionRequestHandler");
+    expect(windowSrc).toContain("setPermissionCheckHandler");
+
+    // Verify D24 invariant: disable-gpu-sandbox stays enabled on Windows Vulkan.
+    const plan = gpuPlan({
+      override: null,
+      commandLine: { has: () => false, value: () => "" },
+      fallback: null,
+      build: "0.5.0",
+      platform: "win32",
+    });
+    expect(plan.switches.some(([k]) => k === "disable-gpu-sandbox")).toBe(true);
   });
 });

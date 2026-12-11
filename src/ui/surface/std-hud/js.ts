@@ -21,7 +21,23 @@ var esc = function(s) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+};
+
+var HEX_COL = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+var RGB_COL = /^rgba?\\(\\s*(?:\\d{1,3}(?:\\.\\d+)?%?)\\s*(?:,\\s*|\\s+)(?:\\d{1,3}(?:\\.\\d+)?%?)\\s*(?:,\\s*|\\s+)(?:\\d{1,3}(?:\\.\\d+)?%?)(?:\\s*[,\\/]\\s*(?:0|1|0?\\.\\d+|\\d{1,3}%))?\\s*\\)$/i;
+var HSL_COL = /^hsla?\\(\\s*(?:\\d{1,3}(?:\\.\\d+)?(?:deg|rad|turn)?)\\s*(?:,\\s*|\\s+)(?:\\d{1,3}(?:\\.\\d+)?%)\\s*(?:,\\s*|\\s+)(?:\\d{1,3}(?:\\.\\d+)?%)(?:\\s*[,\\/]\\s*(?:0|1|0?\\.\\d+|\\d{1,3}%))?\\s*\\)$/i;
+var safeColor = function(raw, fallback) {
+  if (typeof raw === "string") {
+    var s = raw.trim();
+    if (s.length > 0 && s.length <= 64) {
+      if (HEX_COL.test(s) || RGB_COL.test(s) || HSL_COL.test(s)) return s;
+      var low = s.toLowerCase();
+      if (low === "transparent" || low === "currentcolor") return s;
+    }
+  }
+  return fallback || "";
 };
 
 var fmtClock = function(sec) {
@@ -60,18 +76,21 @@ function fitTileGlyphs(container) {
 
 function pipsMarkup(pips) {
   if (!pips || !pips.of) return "";
-  if (pips.of > 12) return '<span class="mode-pips mode-pips--count">' + pips.lit + "/" + pips.of + "</span>";
+  var of = Math.max(0, Math.min(64, Math.floor(Number(pips.of) || 0)));
+  var lit = Math.max(0, Math.min(of, Math.floor(Number(pips.lit) || 0)));
+  if (of > 12) return '<span class="mode-pips mode-pips--count">' + lit + "/" + of + "</span>";
   var html = '<span class="mode-pips">';
-  for (var i = 0; i < pips.of; i++) html += '<i class="mode-pip' + (i < pips.lit ? " is-lit" : "") + '"></i>';
+  for (var i = 0; i < of; i++) html += '<i class="mode-pip' + (i < lit ? " is-lit" : "") + '"></i>';
   return html + "</span>";
 }
 
 function tileMarkup(t) {
   var cls = "mode-tile" + (t.mine ? " is-mine" : "") + (t.lead ? " is-lead" : "");
-  var style = t.color ? ' style="--team:' + esc(t.color) + '"' : "";
+  var col = safeColor(t.color);
+  var style = col ? ' style="--team:' + col + '"' : "";
   var name = '<span class="mode-tile-name">' + esc(t.name) + "</span>";
   var label = t.pips ? '<span class="mode-tile-side">' + name + pipsMarkup(t.pips) + "</span>" : name;
-  return '<span class="' + cls + '"' + style + ">" + label + '<span class="mode-tile-score">' + t.value + "</span></span>";
+  return '<span class="' + cls + '"' + style + ">" + label + '<span class="mode-tile-score">' + esc(t.value) + "</span></span>";
 }
 
 var lastFeedKey = "";
@@ -143,7 +162,7 @@ function render(hud, _self, match, roster) {
         boardHtml += '<li class="mode-place' + (isMe ? " is-mine" : "") + '">' +
           '<span class="mode-rank">' + (fi + 1) + "</span>" +
           '<span class="mode-place-name">' + esc(isMe ? "You" : r.name) + "</span>" +
-          '<span class="mode-place-score">' + r.kills + "</span></li>";
+          '<span class="mode-place-score">' + esc(r.kills) + "</span></li>";
       }
       boardHtml += "</ol>";
       if (hud.timeLeft !== null) {
@@ -176,7 +195,7 @@ function render(hud, _self, match, roster) {
       for (var oi = 0; oi < objs.length; oi++) {
         var ob = objs[oi];
         if (!ob.label) continue;
-        oHtml += '<span class="obj-chip" style="--obj-col:' + esc(ob.color || "#ffb35c") + '">' +
+        oHtml += '<span class="obj-chip" style="--obj-col:' + safeColor(ob.color, "#ffb35c") + '">' +
           '<i class="obj-dot"></i><span>' + esc(ob.label) + "</span>" +
           (ob.state ? '<span class="obj-state">' + esc(ob.state) + "</span>" : "") + "</span>";
       }
@@ -207,8 +226,10 @@ function render(hud, _self, match, roster) {
         if (it.said !== null) {
           fHtml += '<li class="feed-row feed-row--said"><span class="feed-said">' + esc(it.said) + "</span></li>";
         } else {
-          var kStyle = it.killerColor ? ' style="--team:' + esc(it.killerColor) + '"' : "";
-          var vStyle = it.victimColor ? ' style="--team:' + esc(it.victimColor) + '"' : "";
+          var kCol = safeColor(it.killerColor);
+          var vCol = safeColor(it.victimColor);
+          var kStyle = kCol ? ' style="--team:' + kCol + '"' : "";
+          var vStyle = vCol ? ' style="--team:' + vCol + '"' : "";
           var assist = it.assister ? ' <span class="feed-note">+ ' + esc(it.assister) + "</span>" : "";
           fHtml += '<li class="feed-row' + (it.local ? " is-local" : "") + '">' +
             (it.killer ? '<span class="feed-name"' + kStyle + ">" + esc(it.killer) + "</span>" + assist : "") +
@@ -249,7 +270,7 @@ function render(hud, _self, match, roster) {
     var statuses = hud.statuses || [];
     for (var sti = 0; sti < statuses.length; sti++) {
       var st = statuses[sti];
-      stHtml += '<span class="status-badge" style="--st-color:' + esc(st.color) + '">' + esc(st.label) + (st.stacks > 1 ? " ×" + st.stacks : "") + "</span>";
+      stHtml += '<span class="status-badge" style="--st-color:' + safeColor(st.color, "#ffb35c") + '">' + esc(st.label) + (st.stacks > 1 ? " ×" + esc(st.stacks) : "") + "</span>";
     }
     $("status-row").innerHTML = stHtml;
 
@@ -335,11 +356,13 @@ function render(hud, _self, match, roster) {
         rHtml += '<div class="bar-row">';
         for (var gj = 0; gj < rGroups.length; gj++) {
           var gObj = rGroups[gj];
-          rHtml += '<div class="bar-group' + (gObj.active ? " is-active" : "") + (!gObj.owned ? " is-empty" : "") + '" data-slot="' + gObj.slot + '">' +
+          var gSlot = Number(gObj.slot) | 0;
+          rHtml += '<div class="bar-group' + (gObj.active ? " is-active" : "") + (!gObj.owned ? " is-empty" : "") + '" data-slot="' + gSlot + '">' +
             "<kbd>" + esc(gObj.key) + '</kbd><div class="bar-tiles">';
           for (var tj = 0; tj < gObj.tiles.length; tj++) {
             var tl = gObj.tiles[tj];
-            rHtml += '<span class="tile tile--' + esc(tl.kind) + (tl.selected ? " is-selected" : "") + (tl.empty ? " is-empty" : "") + (tl.countText ? " has-count" : "") + '" data-uid="' + tl.uid + '" data-kind="' + esc(tl.kind) + '" title="' + esc(tl.name) + '">' +
+            var tUid = Number(tl.uid) | 0;
+            rHtml += '<span class="tile tile--' + esc(tl.kind) + (tl.selected ? " is-selected" : "") + (tl.empty ? " is-empty" : "") + (tl.countText ? " has-count" : "") + '" data-uid="' + tUid + '" data-kind="' + esc(tl.kind) + '" title="' + esc(tl.name) + '">' +
               (tl.glyphSvg || "") +
               '<span class="tile-name"><span class="tile-label">' + esc(tl.name) + '</span><span class="tile-count">' + esc(tl.countText) + "</span></span>" +
               '<span class="tile-badge">' + esc(tl.countText) + "</span></span>";
@@ -355,14 +378,14 @@ function render(hud, _self, match, roster) {
         var kGroups = rows[rk].groups || [];
         for (var gk = 0; gk < kGroups.length; gk++) {
           var gItem = kGroups[gk];
-          var gNode = slotsEl.querySelector('.bar-group[data-slot="' + gItem.slot + '"]');
+          var gNode = slotsEl.querySelector('.bar-group[data-slot="' + (Number(gItem.slot) | 0) + '"]');
           if (gNode) {
             gNode.classList.toggle("is-active", Boolean(gItem.active));
             gNode.classList.toggle("is-empty", !gItem.owned);
           }
           for (var tk = 0; tk < gItem.tiles.length; tk++) {
             var tItem = gItem.tiles[tk];
-            var tNode = slotsEl.querySelector('.tile[data-uid="' + tItem.uid + '"]');
+            var tNode = slotsEl.querySelector('.tile[data-uid="' + (Number(tItem.uid) | 0) + '"]');
             if (!tNode) continue;
             tNode.classList.toggle("is-selected", Boolean(tItem.selected));
             tNode.classList.toggle("is-empty", Boolean(tItem.empty));
@@ -402,7 +425,7 @@ function render(hud, _self, match, roster) {
     $("respawn-skip").classList.toggle("is-ready", Boolean(hud.respawn.canSkip));
     var kEl = $("respawn-killer");
     kEl.innerHTML = hud.respawn.killerName
-      ? 'By <strong class="respawn-name" style="color:' + esc(hud.respawn.killerColor || "#f3e6d3") + '">' + esc(hud.respawn.killerName) + "</strong>" +
+      ? 'By <strong class="respawn-name" style="color:' + safeColor(hud.respawn.killerColor, "#f3e6d3") + '">' + esc(hud.respawn.killerName) + "</strong>" +
         (hud.respawn.killerSource ? " · " + esc(hud.respawn.killerSource) : "")
       : "";
   } else {
@@ -412,7 +435,7 @@ function render(hud, _self, match, roster) {
   var secBanner = $("sec-banner");
   if (!secHidden("banner") && hud.banner) {
     secBanner.hidden = false;
-    secBanner.style.setProperty("--team", hud.banner.color || "#ffb35c");
+    secBanner.style.setProperty("--team", safeColor(hud.banner.color, "#ffb35c"));
     $("banner-eyebrow").textContent = hud.banner.eyebrow || "";
     $("banner-title").textContent = hud.banner.title || "";
     $("banner-detail").textContent = hud.banner.detail || "";
@@ -452,14 +475,14 @@ function render(hud, _self, match, roster) {
         var gk2 = gKeys[gki];
         var members = groups[gk2].slice().sort(function(a, b) { return (b.kills - a.kills) || (a.deaths - b.deaths) || (a.id - b.id); });
         var tObj = !hud.ffa ? (hud.teams || []).find(function(x) { return String(x.index) === gk2; }) : null;
-        sbHtml += '<table class="sb-table"><thead><tr><th style="color:' + esc(tObj ? tObj.color : "#ffb35c") + '">' +
+        sbHtml += '<table class="sb-table"><thead><tr><th style="color:' + safeColor(tObj ? tObj.color : "", "#ffb35c") + '">' +
           esc(tObj ? tObj.name + " · " + tObj.score : "Players") +
           '</th><th class="num">K</th><th class="num">A</th><th class="num">D</th><th class="num">MS</th></tr></thead><tbody>';
         for (var mi = 0; mi < members.length; mi++) {
           var mRow = members[mi];
           sbHtml += '<tr class="' + (mRow.id === meId2 ? "is-me " : "") + (!mRow.alive ? "is-dead" : "") + '">' +
-            "<td>" + esc(mRow.name) + '</td><td class="num">' + mRow.kills + '</td><td class="num">' + mRow.assists +
-            '</td><td class="num">' + mRow.deaths + '</td><td class="num">' + (mRow.ping != null ? mRow.ping : "—") + "</td></tr>";
+            "<td>" + esc(mRow.name) + '</td><td class="num">' + esc(mRow.kills) + '</td><td class="num">' + esc(mRow.assists) +
+            '</td><td class="num">' + esc(mRow.deaths) + '</td><td class="num">' + (mRow.ping != null ? esc(mRow.ping) : "—") + "</td></tr>";
         }
         sbHtml += "</tbody></table>";
       }
@@ -535,7 +558,7 @@ function renderShop() {
       var it = list[oi];
       var dis = !shopState.canBuy || (shopState.money || 0) < (it.price || 0);
       html += '<button class="shop-item' + (it.owned ? " is-owned" : "") + '" type="button" data-interactive data-offer="' + esc(it.id) + '"' + (dis ? " disabled" : "") + ">" +
-        "<span>" + esc(it.name) + '</span><span class="shop-price">' + (it.owned ? "OWNED" : "$" + it.price) + "</span></button>";
+        "<span>" + esc(it.name) + '</span><span class="shop-price">' + (it.owned ? "OWNED" : "$" + esc(it.price)) + "</span></button>";
     }
     html += "</div></div>";
   }

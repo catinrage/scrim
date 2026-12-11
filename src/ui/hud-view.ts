@@ -8,7 +8,7 @@
  * hints; the respawn prompt. It prints a HudModel (format.ts) and writes the DOM only when a value moves.
  */
 import { iconOf } from "../client/looks";
-import { escapeHtml, formatKeys, fromHtml, part, replay, show, Writer } from "./dom";
+import { escapeHtml, formatKeys, fromHtml, part, replay, show, styleColorAttr, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import { ammoHint, countText, type HudModel, type Killer, type RespawnModel } from "./format";
 import { glyphSvg } from "./glyphs";
@@ -212,7 +212,7 @@ export class HudView {
     this.w.prop(p["respawn-ring"]!, "stroke-dashoffset", (RING * (1 - r.progress)).toFixed(2));
     p["respawn-skip"]!.classList.toggle("is-ready", r.canSkip);
     const k = x.killer;
-    const color = k?.color ? ` style="--team:${k.color}"` : "";
+    const color = styleColorAttr("--team", k?.color);
     const by = k ? `<span class="respawn-name"${color}>${escapeHtml(k.name === "yourself" ? "Your own" : k.name)}</span>${glyphSvg(iconOf(k.source))}` : "";
     this.w.html(p["respawn-by"]!, by);
   }

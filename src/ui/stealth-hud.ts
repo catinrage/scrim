@@ -65,7 +65,7 @@ export function jobHtml(o: ModeObjective): string {
   const done = o.steps.filter((s) => s.state === "done").length;
   // "02 / 04" while a step is in hand; a job done reads as all of it.
   const at = o.steps.length === 0 ? "" : `<span class="st-job-count">${two(now >= 0 ? now + 1 : done)} / ${two(o.steps.length)}</span>`;
-  const ticks = o.steps.length === 0 ? "" : `<ol class="st-steps">${o.steps.map((s) => `<li class="st-step is-${s.state}" title="${escapeHtml(s.label)}"></li>`).join("")}</ol>`;
+  const ticks = o.steps.length === 0 ? "" : `<ol class="st-steps">${o.steps.map((s) => `<li class="st-step is-${escapeHtml(s.state)}" title="${escapeHtml(s.label)}"></li>`).join("")}</ol>`;
   return `<p class="k-label st-job-eyebrow"><span>${escapeHtml(o.eyebrow)}</span>${at}</p><p class="st-job-line">${escapeHtml(o.line)}</p>${ticks}`;
 }
 
@@ -77,7 +77,7 @@ export function alertHtml(a: ModeAlert): string {
 
 /** The loot carried: the bag, how many, what it is. */
 export function carryHtml(c: ModeCarry): string {
-  return `${BAG_SVG}<span class="st-carry-count">${c.count}</span><span class="k-label st-carry-label">${escapeHtml(c.label)}</span>`;
+  return `${BAG_SVG}<span class="st-carry-count">${escapeHtml(String(c.count))}</span><span class="k-label st-carry-label">${escapeHtml(c.label)}</span>`;
 }
 
 /** Compact camera-lock / spotted warning indicator markup. */

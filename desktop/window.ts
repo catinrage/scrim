@@ -12,7 +12,7 @@
 import { mkdirSync } from "node:fs";
 import { app, dialog, screen, shell, type BaseWindow, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { APP_NAME } from "./args";
-import { CHANNEL, originOf, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
+import { CHANNEL, originOf, safeExternalUrl, senderOf, serveBridge, type BridgeIpc, type BridgeSender, type ReplayKeeper } from "./bridge";
 import type { LaneRelay } from "./lane";
 import type { LanDiscover } from "./lan-discover";
 import type { ReplayFolder } from "./replays";
@@ -103,11 +103,14 @@ export interface GameWindow {
   isFilled(): boolean;
 }
 
+const ALLOWED_SITE_PROTOCOLS = new Set(["app:", "http:", "https:"]);
+const ALLOWED_PERMISSIONS = new Set(["pointerLock", "fullscreen", "clipboard-sanitized-write"]);
+
 const sameSite = (a: string, b: string): boolean => {
   try {
     const x = new URL(a);
     const y = new URL(b);
-    return x.protocol === y.protocol && x.host === y.host;
+    return ALLOWED_SITE_PROTOCOLS.has(x.protocol) && x.host !== "" && x.protocol === y.protocol && x.host === y.host;
   } catch {
     return false;
   }
@@ -151,10 +154,11 @@ function handleKeys(win: GameWindow, url: string, modes: WindowModes, allowDevTo
   });
 }
 
-/** The window stays on the game's site; http(s) links anywhere else open in the default browser. */
+/** The window stays on the game's site; validated http(s) links open in the default browser; unexpected permissions & webviews are denied. */
 function keepOnSite(win: GameWindow, url: string): void {
   const openOutside = (target: string): void => {
-    if (/^https?:\/\//i.test(target)) void shell.openExternal(target);
+    const safe = safeExternalUrl(target);
+    if (safe) void shell.openExternal(safe);
   };
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     openOutside(target);
@@ -168,6 +172,16 @@ function keepOnSite(win: GameWindow, url: string): void {
   win.webContents.on("will-navigate", stay);
   // (A redirect off the site is a navigation off it too.)
   win.webContents.on("will-redirect", stay);
+  // Defense-in-depth alongside webPreferences.webviewTag = false.
+  win.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  // Restrict Chromium permissions strictly to game-needed capabilities on the game's own origin.
+  const sess = win.webContents.session;
+  sess.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(wc === win.webContents && sameSite(wc.getURL(), url) && ALLOWED_PERMISSIONS.has(permission));
+  });
+  sess.setPermissionCheckHandler((wc, permission, requestingOrigin) => {
+    return wc === win.webContents && sameSite(requestingOrigin, url) && ALLOWED_PERMISSIONS.has(permission);
+  });
   // A page cannot keep the window from closing (the bridge's quit, the window's own close).
   win.webContents.on("will-prevent-unload", (event) => event.preventDefault());
 }

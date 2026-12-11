@@ -18,7 +18,7 @@ import { teamCss } from "../client/looks/team-looks";
 import { rosterOf, rosterRow } from "../sim/interest/roster";
 import { teamDef } from "../sim/teams/teams";
 import { AIM_HEIGHT, type TeamId } from "../sim/types";
-import { el } from "./dom";
+import { el, safeCssColor } from "./dom";
 import type { Control } from "./form";
 import type { KnownSoldier, KnownState } from "../sim/known";
 import type { SimView } from "../sim/view";
@@ -162,7 +162,7 @@ export class ControlPicker {
     this.lists.replaceChildren(
       ...controlList(st, ctx.localId, home).map((t) => {
         const box = el("div", "pick-team");
-        const color = teamCss(st, t.team);
+        const color = safeCssColor(teamCss(st, t.team));
         if (color) box.style.setProperty("--team", color);
         box.append(el("p", "pick-team-name", t.name));
         const grid = el("div", "pick-grid");
@@ -198,7 +198,7 @@ export class ControlPicker {
     const pose = frame.interp.pose(target.id, target.x, target.y, 0, target.aim, frame.alpha, POSE);
     const at = ctx.camera.worldToScreen(pose.x, pose.y, aspect, AIM_HEIGHT);
     this.ring.style.transform = `translate(${(at.x * w).toFixed(1)}px, ${(at.y * h).toFixed(1)}px)`;
-    const color = teamCss(ctx.sim.state, target.team);
+    const color = safeCssColor(teamCss(ctx.sim.state, target.team));
     if (color) this.ring.style.setProperty("--team", color);
     this.label.textContent = `Play as ${target.name}`;
   }

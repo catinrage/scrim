@@ -1,6 +1,6 @@
 /** A scrollable dependency graph, reusable by any scripted game. Data never supplies HTML or drawing code. */
 import type {ScreenTalent,ScreenTree} from "../script/guest/screen";
-import {el} from "./dom";
+import {el,safeCssColor} from "./dom";
 const NS="http://www.w3.org/2000/svg",WIDTH=300,STEP=94,TOP=72;
 export class ScriptTalents {
  readonly root=el("div","sg-talents");
@@ -25,7 +25,7 @@ export class ScriptTalents {
   const focus=this.root.contains(document.activeElement)?(document.activeElement as HTMLElement)?.dataset.id:undefined;
   if(!nodes.some(n=>n.id===this.selected))this.selected=nodes[0]?.id??"";
   this.nav.replaceChildren(...model.branches.map(b=>{
-   const button=el("button","",b.name);button.style.setProperty("--branch",b.color);
+   const button=el("button","",b.name);const c=safeCssColor(b.color);if(c)button.style.setProperty("--branch",c);
    button.onclick=()=>{const node=nodes.find(n=>n.branch===b.id);if(node)this.jump(node.id);};return button;
   }));
   this.canvas.style.width=`${model.branches.length*WIDTH}px`;this.canvas.style.height=`${TOP+(Math.max(0,...nodes.map(n=>n.tier))+1)*STEP+40}px`;
@@ -38,12 +38,12 @@ export class ScriptTalents {
    path.setAttribute("class",`${from.rank?"sg-edge-earned":"sg-edge-locked"}${node.tier===6?" sg-edge-hybrid":""}`);lines.append(path);
   }
   const headings=model.branches.map((b,i)=>{
-   const header=el("div","sg-branch-title");header.style.left=`${i*WIDTH+12}px`;header.style.setProperty("--branch",b.color);
+   const header=el("div","sg-branch-title");header.style.left=`${i*WIDTH+12}px`;const c=safeCssColor(b.color);if(c)header.style.setProperty("--branch",c);
    const spent=nodes.filter(n=>n.branch===b.id).reduce((n,t)=>n+t.rank,0);header.append(el("strong","",b.name),el("span","",`${spent} ranks · ${b.detail}`));return header;
   });
   this.buttons=nodes.map(node=>{
    const button=el("button","sg-tree-node");button.dataset.id=node.id;const pos=this.position(node);
-   button.style.left=`${pos.x}px`;button.style.top=`${pos.y}px`;button.style.setProperty("--branch",model.branches.find(b=>b.id===node.branch)!.color);
+   button.style.left=`${pos.x}px`;button.style.top=`${pos.y}px`;const bc=safeCssColor(model.branches.find(b=>b.id===node.branch)?.color);if(bc)button.style.setProperty("--branch",bc);
    button.classList.toggle("sg-trained",node.rank>0);button.classList.toggle("sg-available",!node.locked);button.classList.toggle("sg-hybrid",node.tier===6);
    const rank=el("span","sg-rank",`${node.rank}/${node.max}`),name=el("strong","",node.name),cost=el("span","sg-node-cost",node.rank===node.max?"Complete":`${node.price} ${model.currency??"insight"}`);
    button.append(rank,name,cost);button.setAttribute("aria-label",`${node.name}, rank ${node.rank} of ${node.max}. ${node.locked||`${node.price} ${model.currency??"insight"} to train`}`);

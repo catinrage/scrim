@@ -120,6 +120,7 @@ export class CommandBuffer {
    * said) — the repeats' too: a picture ages no faster than the ticks pass.
    */
   put(tick: number, commands: TickCommands, back: readonly TickCommands[], time: number, age = Number.NaN): void {
+    if (!Number.isSafeInteger(tick) || tick < 0) return;
     // A client's first commands, come after their tick: nothing was waited for yet (it had not begun), and it must
     // hear how late it is all the same.
     if (!this.began && tick < this.next) this.note(tick, tick - time);

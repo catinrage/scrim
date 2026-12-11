@@ -13,7 +13,7 @@
  * Each control is named for the scenarios and the console (`data-control`):
  * its label as a slug, a choice's options by theirs ("weather-storm").
  */
-import { el } from "./dom";
+import { el, safeCssColor } from "./dom";
 import { STEP_EVENT } from "./focus";
 import { KitChoice } from "./kit/choice";
 import { KitSlider } from "./kit/slider";
@@ -175,7 +175,8 @@ export function choice<T>(spec: ChoiceSpec<T>): Control {
 export function stepper(spec: StepperSpec): Control {
   const key = slug(spec.label);
   const node = el("div", "field field--stepper");
-  if (spec.color) node.style.setProperty("--team", spec.color);
+  const safeColor = safeCssColor(spec.color);
+  if (safeColor) node.style.setProperty("--team", safeColor);
   const arrow = (dir: 1 | -1, name: string, what: string): HTMLButtonElement => {
     const b = el("button", "k-chev");
     b.type = "button";

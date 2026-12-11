@@ -31,6 +31,14 @@ export const UI_TS_EXT_RE = /(?<!\.d)\.ts$/i;
 export const UI_DTS_EXT_RE = /\.d\.ts$/i;
 
 const PATH_SEGMENT_RE = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}$/;
+const WINDOWS_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+
+function isSafePathSegment(seg: string): boolean {
+  if (seg === "" || seg === "." || seg === ".." || seg.includes("..")) return false;
+  if (seg.endsWith(".") || seg.endsWith(" ")) return false;
+  if (WINDOWS_RESERVED_RE.test(seg)) return false;
+  return PATH_SEGMENT_RE.test(seg);
+}
 
 /** How a package's UI interacts with Scrim's standard tactical Surface HUD. */
 export type PackageHudMode = "default" | "replace" | "overlay" | "none";
@@ -91,7 +99,7 @@ function normalizeUnderUi(raw: unknown): string | null {
   if (parts.length < 2 || parts.length > MAX_PACKAGE_PATH_DEPTH) return null;
   if (parts[0]!.toLowerCase() !== "ui") return null;
   for (const seg of parts) {
-    if (seg === "" || seg === "." || seg === ".." || seg.includes("..") || !PATH_SEGMENT_RE.test(seg)) return null;
+    if (!isSafePathSegment(seg)) return null;
   }
   // Canonicalize top-level segment to lowercase "ui".
   parts[0] = "ui";
@@ -149,7 +157,7 @@ export function resolveUiRelativePath(basePath: string, href: string): string | 
       if (baseParts.length <= 1) return null; // cannot escape ui/
       baseParts.pop();
     } else {
-      if (!PATH_SEGMENT_RE.test(seg) || seg.includes("..")) return null;
+      if (!isSafePathSegment(seg)) return null;
       baseParts.push(seg);
     }
   }

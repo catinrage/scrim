@@ -9,7 +9,7 @@
  *
  * Markup comes from pure functions (tested); the DOM is written only when a value changes.
  */
-import { escapeHtml, fromHtml, part, replay, show, Writer } from "./dom";
+import { escapeHtml, fromHtml, part, replay, safeCssColor, show, styleColorAttr, Writer } from "./dom";
 import type { CtfPanel, FlagCard, FlagHeadline } from "./ctf-model";
 import { FLAG_ICON } from "../client/looks/ctf/looks";
 
@@ -25,7 +25,7 @@ const seconds = (s: number): string => String(Math.ceil(s));
 
 /** A flag's card (see the header). */
 export function flagCardHtml(f: FlagCard): string {
-  const color = f.color ? ` style="--team:${escapeHtml(f.color)}"` : "";
+  const color = styleColorAttr("--team", f.color);
   const clock = f.clock ? `<span class="ctf-flag-clock" style="--left:${f.clock.share.toFixed(3)}"></span>` : "";
   const time = f.clock ? `<span class="ctf-flag-time">${seconds(f.clock.left)}</span>` : "";
   return (
@@ -65,7 +65,8 @@ export class CtfHud {
     this.w.text(this.p["ctf-news-eyebrow"]!, news.eyebrow);
     this.w.text(this.p["ctf-news-line"]!, news.line);
     this.w.data(node, "tone", news.tone);
-    if (news.color) this.w.prop(node, "--team", news.color);
+    const safeNewsColor = safeCssColor(news.color);
+    if (safeNewsColor) this.w.prop(node, "--team", safeNewsColor);
     // A new one steps in.
     replay(node, "is-in");
   }

@@ -22,7 +22,7 @@
  */
 import type { ModeBanner, ModeDeal, ModeHudModel, ModeRoundMark, ModeScore } from "../client/looks/mode-huds";
 import type { MapVoteState } from "../client/net/vote-inbox";
-import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
+import { escapeHtml, fromHtml, part, show, styleColorAttr, Writer } from "./dom";
 import { setFocusMark } from "./kit/button";
 import { LessonCard } from "./lesson-card";
 import type { KeyLabels } from "./key-labels";
@@ -35,7 +35,7 @@ export function clockText(seconds: number): string {
 }
 
 /** A colour for a `--team` custom property (none: the stylesheet's default). */
-const team = (color: string | null): string => (color ? ` style="--team:${escapeHtml(color)}"` : "");
+const team = (color: string | null): string => styleColorAttr("--team", color);
 
 /** A score tile on the bar. */
 function tile(s: ModeScore): string {
@@ -43,7 +43,7 @@ function tile(s: ModeScore): string {
   const note = s.note ? `<span class="mode-tile-note">${escapeHtml(s.note)}</span>` : "";
   const name = `<span class="mode-tile-name">${escapeHtml(s.label)}${note}</span>`;
   const label = s.pips ? `<span class="mode-tile-side">${name}${pipsHtml(s.pips)}</span>` : name;
-  return `<span class="${cls}"${team(s.color)}>${label}<span class="mode-tile-score">${s.value}</span></span>`;
+  return `<span class="${cls}"${team(s.color)}>${label}<span class="mode-tile-score">${escapeHtml(String(s.value))}</span></span>`;
 }
 
 /** The most pips a tile draws; a bigger side is said in figures. */
@@ -69,14 +69,14 @@ export function dealHtml(d: ModeDeal): string {
 
 /** Under the card: what happens now, and the rule while there is time to read it. */
 export function dealNotesHtml(d: ModeDeal): string {
-  const status = d.status ? `<p class="mode-deal-status" data-tone="${d.tone}">${escapeHtml(d.status)}</p>` : "";
+  const status = d.status ? `<p class="mode-deal-status" data-tone="${escapeHtml(d.tone)}">${escapeHtml(d.status)}</p>` : "";
   const rule = d.rule ? `<p class="mode-deal-rule">${escapeHtml(d.rule)}</p>` : "";
   return status + rule;
 }
 
 /** A row of a leaderboard or the podium: place, name, score. */
 function place(s: ModeScore): string {
-  return `<li class="mode-place${s.mine ? " is-mine" : ""}"${team(s.color)}><span class="mode-rank">${s.rank}</span><span class="mode-place-name">${escapeHtml(s.label)}</span><span class="mode-place-score">${s.value}</span></li>`;
+  return `<li class="mode-place${s.mine ? " is-mine" : ""}"${team(s.color)}><span class="mode-rank">${escapeHtml(String(s.rank))}</span><span class="mode-place-name">${escapeHtml(s.label)}</span><span class="mode-place-score">${escapeHtml(String(s.value))}</span></li>`;
 }
 
 /** Round-history / win-reason strip under the score tiles (Strike). */

@@ -17,7 +17,7 @@
 import { teamCss } from "../../client/looks/team-looks";
 import type { PickView } from "../../client/session/pick";
 import { teamDef } from "../../sim/teams/teams";
-import { el } from "../dom";
+import { el, safeCssColor } from "../dom";
 import { keyHint, setFocusMark } from "../kit/button";
 import type { ModalView } from "../kit/modal";
 import { focusQuietly, type NavDevice } from "../kit/nav";
@@ -166,7 +166,8 @@ export class PickPanel {
         b.type = "button";
         b.tabIndex = -1;
         b.dataset.side = markOf(o);
-        if (o.color) b.style.setProperty("--team", o.color);
+        const safeColor = safeCssColor(o.color);
+        if (safeColor) b.style.setProperty("--team", safeColor);
         const counted = el("span", "side-tile-count k-label");
         this.counts.push(counted);
         // (Where the player is now, the team menu's: "Now" in the place of its number.)

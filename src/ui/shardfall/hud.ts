@@ -4,7 +4,7 @@
  * shards (◆) it holds — and **the shard** under the match bar: when it falls, then each side's charge, and whether it
  * is being charged or fought over. Markup once; each frame writes only what changed.
  */
-import { escapeHtml, fromHtml, part, show, Writer } from "../dom";
+import { escapeHtml, fromHtml, part, safeCssColor, show, Writer } from "../dom";
 import { glyph } from "./icons";
 import type { AbilityTile, BarModel, ShardModel } from "./model";
 
@@ -31,7 +31,7 @@ const MARKUP = /* html */ `
 /** What a tile's tooltip tells: its key and name, its cooldown (or its cost in points), what it does. */
 function tipHtml(t: AbilityTile): string {
   const cost = t.ult ? `Ultimate · ${t.ult.cost} points` : `${t.total} s cooldown${t.most > 1 ? ` · ${t.most} charges` : ""}`;
-  return `<p class="sf-tip-head"><kbd>${t.key}</kbd><b>${escapeHtml(t.name)}</b></p><p class="sf-tip-cost">${cost}</p><p class="sf-tip-detail">${escapeHtml(t.detail)}</p>`;
+  return `<p class="sf-tip-head"><kbd>${escapeHtml(t.key)}</kbd><b>${escapeHtml(t.name)}</b></p><p class="sf-tip-cost">${escapeHtml(cost)}</p><p class="sf-tip-detail">${escapeHtml(t.detail)}</p>`;
 }
 
 /** A tile's markup, its numbers aside (written each frame). */
@@ -41,7 +41,7 @@ function tileHtml(t: AbilityTile, i: number): string {
     : t.most > 1 ? Array.from({ length: t.most }, () => "<i></i>").join("") : "";
   return `<li class="sf-tile${t.ult ? " sf-ult" : ""}" data-slot="${i}">
     <span class="sf-tile-face">${glyph(t.icon, t.ult ? 30 : 26)}<b class="sf-tile-left"></b></span>
-    <kbd>${t.key}</kbd>
+    <kbd>${escapeHtml(t.key)}</kbd>
     <span class="sf-pips">${pips}</span>
   </li>`;
 }
@@ -151,7 +151,8 @@ export class ShardfallHud {
     if (!heroChanged && this.rectsDirty && (this.pointer.x >= 0 || this.pointer.y >= 0)) this.measureTiles();
     if (heroChanged) {
       this.hero = bar.hero.id;
-      root.style.setProperty("--hero", bar.hero.color);
+      const safeHeroColor = safeCssColor(bar.hero.color);
+      if (safeHeroColor) root.style.setProperty("--hero", safeHeroColor);
       const list = this.p["sf-tiles"]!;
       list.innerHTML = bar.tiles.map(tileHtml).join("");
       this.tileRefs = Array.from(list.children, (node) => {

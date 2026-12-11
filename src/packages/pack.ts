@@ -24,7 +24,7 @@
  */
 import { parseJsonMap } from "../maps/json-map";
 import type { MapDef } from "../sim/map-types";
-import { parseAttributesData, parseTeamsData, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "./data";
+import { parseAttributesData, parseTeamsData, PACKAGE_DATA_BYTES_MOST, type PackageAttributesData, type PackageDataBundle, type TeamDisplayOverride } from "./data";
 import { parseItemsData, type CustomItemSpec } from "./items";
 import { parsePackageShaders, type ValidatedPackageShader } from "./shaders";
 import { parseModelsData, type PackageModelsData } from "./models";
@@ -33,12 +33,13 @@ import {
   isPackageMapPath,
   normalizeClientPackPath,
   PACKAGE_MANIFEST,
+  PACKAGE_MANIFEST_BYTES_MOST,
   parseClientPackageManifest,
   sanitizeManifestForClient,
   type ClientPackageManifest,
   type PackageManifest,
 } from "./manifest";
-import { defaultUiTsTranspiler, isUiPath, normalizeUiTsPath, resolveUiEntry, type UiTsTranspiler } from "./ui";
+import { defaultUiTsTranspiler, isUiPath, normalizeUiTsPath, resolveUiEntry, UI_FILE_BYTES_MOST, type UiTsTranspiler } from "./ui";
 
 export const PACK_MAGIC = "SCRIMPK1";
 export const PACK_COMPRESSED_MAX = 16 * 1024 * 1024;
@@ -206,13 +207,28 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+function decodeUtf8Strict(bytes: Uint8Array, label: string): string {
+  try {
+    return dec.decode(bytes);
+  } catch {
+    badPack(`invalid UTF-8 in ${label}`);
+  }
+}
+
 /** Encode strictly validated client-safe file entries into the uncompressed `SCRIMPK1` binary framing. */
 export function encodePackArchive(entries: ReadonlyMap<string, Uint8Array>): Uint8Array {
   const sorted: { readonly path: string; readonly pathBytes: Uint8Array; readonly data: Uint8Array }[] = [];
+  const seenLower = new Set<string>();
   let totalSize = 8 + 4;
   for (const [rawPath, data] of entries) {
     const path = normalizeClientPackPath(rawPath);
     if (!path) badPack(`disallowed file path "${rawPath}"`);
+    const lower = path.toLowerCase();
+    if (seenLower.has(lower)) badPack(`duplicate entry "${path}"`);
+    seenLower.add(lower);
+    if (isUiPath(path) && data.byteLength > UI_FILE_BYTES_MOST) {
+      badPack(`UI file "${path}" exceeds size limit (${UI_FILE_BYTES_MOST} bytes)`);
+    }
     const pathBytes = enc.encode(path);
     if (pathBytes.length === 0 || pathBytes.length > 0xffff) badPack(`path too long "${path}"`);
     sorted.push({ path, pathBytes, data });
@@ -253,20 +269,26 @@ export function decodePackArchive(raw: Uint8Array): Map<string, Uint8Array> {
   if (count < 1 || count > PACK_FILES_MAX) badPack(`invalid file count ${count}`);
 
   const files = new Map<string, Uint8Array>();
+  const seenLower = new Set<string>();
   let offset = 12;
   for (let i = 0; i < count; i++) {
     if (offset + 2 > raw.byteLength) badPack("truncated path length");
     const pathLen = view.getUint16(offset, true);
     offset += 2;
     if (pathLen === 0 || offset + pathLen + 4 > raw.byteLength) badPack("truncated file header");
-    const rawPath = dec.decode(raw.subarray(offset, offset + pathLen));
+    const rawPath = decodeUtf8Strict(raw.subarray(offset, offset + pathLen), "entry path");
     offset += pathLen;
     const path = normalizeClientPackPath(rawPath);
     if (!path || path !== rawPath) badPack(`unsafe or disallowed entry path "${rawPath}"`);
-    if (files.has(path)) badPack(`duplicate entry "${path}"`);
+    const lower = path.toLowerCase();
+    if (files.has(path) || seenLower.has(lower)) badPack(`duplicate entry "${path}"`);
+    seenLower.add(lower);
     const dataLen = view.getUint32(offset, true);
     offset += 4;
     if (offset + dataLen > raw.byteLength) badPack(`truncated payload for "${path}"`);
+    if (isUiPath(path) && dataLen > UI_FILE_BYTES_MOST) {
+      badPack(`UI file "${path}" exceeds size limit (${UI_FILE_BYTES_MOST} bytes)`);
+    }
     files.set(path, raw.slice(offset, offset + dataLen));
     offset += dataLen;
   }
@@ -351,7 +373,8 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
 
   const manifestBytes = files.get(PACKAGE_MANIFEST);
   if (!manifestBytes) badPack(`missing ${PACKAGE_MANIFEST}`);
-  const parsedManifest = parseClientPackageManifest(dec.decode(manifestBytes));
+  if (manifestBytes.byteLength > PACKAGE_MANIFEST_BYTES_MOST) badPack(`${PACKAGE_MANIFEST} exceeds size limit`);
+  const parsedManifest = parseClientPackageManifest(decodeUtf8Strict(manifestBytes, PACKAGE_MANIFEST));
   if (!parsedManifest.ok) badPack(parsedManifest.error);
   const manifest = parsedManifest.manifest;
 
@@ -359,42 +382,47 @@ export async function unpackClientBundle(compressed: Uint8Array, expectedHash?: 
   if (isPackageMapPath(manifest.map)) {
     const mapBytes = files.get(manifest.map!);
     if (!mapBytes) badPack(`declared map "${manifest.map}" is missing from pack`);
-    customMap = parseJsonMap(dec.decode(mapBytes));
+    customMap = parseJsonMap(decodeUtf8Strict(mapBytes, manifest.map!));
   }
 
   let attributes: PackageAttributesData | undefined;
   if (manifest.data?.attributes) {
     const attrBytes = files.get(manifest.data.attributes);
     if (!attrBytes) badPack(`declared attributes data "${manifest.data.attributes}" is missing from pack`);
-    attributes = parseAttributesData(dec.decode(attrBytes));
+    if (attrBytes.byteLength > PACKAGE_DATA_BYTES_MOST) badPack(`declared attributes data exceeds size limit`);
+    attributes = parseAttributesData(decodeUtf8Strict(attrBytes, manifest.data.attributes));
   }
 
   let teams: readonly TeamDisplayOverride[] | undefined;
   if (manifest.data?.teams) {
     const teamBytes = files.get(manifest.data.teams);
     if (!teamBytes) badPack(`declared teams data "${manifest.data.teams}" is missing from pack`);
-    teams = parseTeamsData(dec.decode(teamBytes));
+    if (teamBytes.byteLength > PACKAGE_DATA_BYTES_MOST) badPack(`declared teams data exceeds size limit`);
+    teams = parseTeamsData(decodeUtf8Strict(teamBytes, manifest.data.teams));
   }
 
   let items: readonly CustomItemSpec[] | undefined;
   if (manifest.data?.items) {
     const itemBytes = files.get(manifest.data.items);
     if (!itemBytes) badPack(`declared items data "${manifest.data.items}" is missing from pack`);
-    items = parseItemsData(dec.decode(itemBytes));
+    if (itemBytes.byteLength > PACKAGE_DATA_BYTES_MOST) badPack(`declared items data exceeds size limit`);
+    items = parseItemsData(decodeUtf8Strict(itemBytes, manifest.data.items));
   }
 
   let models: PackageModelsData | undefined;
   if (manifest.data?.models) {
     const modelBytes = files.get(manifest.data.models);
     if (!modelBytes) badPack(`declared models data "${manifest.data.models}" is missing from pack`);
-    models = parseModelsData(dec.decode(modelBytes));
+    if (modelBytes.byteLength > PACKAGE_DATA_BYTES_MOST) badPack(`declared models data exceeds size limit`);
+    models = parseModelsData(decodeUtf8Strict(modelBytes, manifest.data.models));
   }
 
   let vfx: readonly VfxRecipe[] | undefined;
   if (manifest.data?.vfx) {
     const vfxBytes = files.get(manifest.data.vfx);
     if (!vfxBytes) badPack(`declared vfx data "${manifest.data.vfx}" is missing from pack`);
-    vfx = parseVfxData(dec.decode(vfxBytes));
+    if (vfxBytes.byteLength > PACKAGE_DATA_BYTES_MOST) badPack(`declared vfx data exceeds size limit`);
+    vfx = parseVfxData(decodeUtf8Strict(vfxBytes, manifest.data.vfx));
   }
 
   const data: PackageDataBundle | undefined =

@@ -50,7 +50,7 @@ export function lessonHtml(l: ModeLesson, labels: KeyLabels = NO_KEY_LABELS): st
   const progress = !l.progress
     ? ""
     : `<p class="ls-progress"><span class="ls-bar"><span class="ls-fill" style="transform: scaleX(${Math.min(1, Math.max(0, l.progress.share)).toFixed(3)})"></span></span><span class="ls-of">${escapeHtml(l.progress.text)}</span></p>`;
-  const ticks = `<ol class="ls-steps">${l.steps.map((s) => `<li class="ls-step is-${s.state}"></li>`).join("")}</ol>`;
+  const ticks = `<ol class="ls-steps">${l.steps.map((s) => `<li class="ls-step is-${escapeHtml(s.state)}"></li>`).join("")}</ol>`;
   return head + body + pass + keys + items + progress + ticks;
 }
 

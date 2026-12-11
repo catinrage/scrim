@@ -171,6 +171,7 @@ const OWN: Readonly<Record<string, Own>> = {
   "sv.compress": startup((h) => onOff(h.config.compress)),
   "sv.exact": startup((h) => onOff(h.config.exact)),
   "sv.log_every": startup((h) => `${h.config.logEvery} s`),
+  "sv.ban_file": startup((h) => (h.config.bans === "" ? "off (memory only)" : h.config.bans)),
   "bot.quota": {
     get: (h) => String(h.seats.reduce((a, b) => a + b, 0)),
     set(c, text) {

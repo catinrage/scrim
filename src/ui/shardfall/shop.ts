@@ -4,7 +4,7 @@
  * shards (◆) to spend and the four slots along the bottom. A card is a button: buy; an item held, in its slot, sells
  * back for half.
  */
-import { escapeHtml, fromHtml, part, Writer } from "../dom";
+import { escapeHtml, fromHtml, part, styleColorAttr, Writer } from "../dom";
 import { glyph } from "./icons";
 import type { ShopModel } from "./model";
 import { shopItemById } from "../../sim/content/shardfall";
@@ -52,9 +52,9 @@ export class ShardfallShop {
     if (!on || !m) return;
     this.w.text(this.p["sf-shop-gold"]!, m.gold.toLocaleString("en-US"));
     this.w.text(this.p["sf-shop-clock"]!, m.open ? `${Math.ceil(m.left)} s` : "Closed while the round is live");
-    this.w.html(this.p["sf-columns"]!, m.columns.map((c) => `<div class="sf-column" style="--tint:${c.color}">
+    this.w.html(this.p["sf-columns"]!, m.columns.map((c) => `<div class="sf-column"${styleColorAttr("--tint", c.color)}>
         <p class="sf-column-head"><b>${escapeHtml(c.name)}</b><span>${escapeHtml(c.detail)}</span></p>
-        ${c.rows.map((r) => `<button class="sf-item" data-item="${r.id}" data-tier="${r.tier}" data-owned="${r.owned ? 1 : 0}" data-can="${r.can ? 1 : 0}">
+        ${c.rows.map((r) => `<button class="sf-item" data-item="${escapeHtml(r.id)}" data-tier="${r.tier}" data-owned="${r.owned ? 1 : 0}" data-can="${r.can ? 1 : 0}">
             <span class="sf-item-glyph">${glyph(r.icon, 24)}</span>
             <span class="sf-item-text"><b>${escapeHtml(r.name)}</b><em>${escapeHtml(r.detail)}</em></span>
             <span class="sf-item-price">${r.owned ? "✓" : `${r.price.toLocaleString("en-US")} ◆`}<i>${"I".repeat(r.tier)}</i></span>
@@ -63,7 +63,7 @@ export class ShardfallShop {
     this.w.html(this.p["sf-slots"]!, m.slots.map((id) => {
       const item = id ? shopItemById(id) : undefined;
       return item
-        ? `<li data-item="${item.id}" data-color="${item.color}" title="Sell ${escapeHtml(item.name)}">${glyph(item.icon, 22)}<b>${escapeHtml(item.name)}</b></li>`
+        ? `<li data-item="${escapeHtml(item.id)}" data-color="${escapeHtml(item.color)}" title="Sell ${escapeHtml(item.name)}">${glyph(item.icon, 22)}<b>${escapeHtml(item.name)}</b></li>`
         : `<li data-empty="1"><b>Empty</b></li>`;
     }).join(""));
   }
