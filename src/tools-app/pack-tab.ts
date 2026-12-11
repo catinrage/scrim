@@ -19,6 +19,7 @@ import { DEFAULT_UI_ENTRY, isUiPath } from "../packages/ui";
 import { el } from "../ui/dom";
 import { buildStarterUiFiles } from "../ui/surface/starter";
 import type { ToolsPackageFiles } from "./bridge";
+import { validateToolsProject, type PackChecklistReport } from "./pack-validator";
 
 export interface PackedFileEntry {
   readonly path: string;
@@ -201,8 +202,13 @@ export class PackTab {
   private readonly revealBtn: HTMLButtonElement;
   private readonly buildBtn: HTMLButtonElement;
   private readonly exportBtn: HTMLButtonElement;
+  private readonly recheckBtn: HTMLButtonElement;
+  private readonly checklistSummary: HTMLElement;
+  private readonly checklistHost: HTMLElement;
+  private readonly cliHintEl: HTMLElement;
   private readonly packResultHost: HTMLElement;
   private lastPreview: StudioPackPreview | null = null;
+  private lastChecklist: PackChecklistReport | null = null;
 
   constructor(private readonly hooks: PackTabHooks) {
     this.root = el("div", "st-panel st-pack-tab");
@@ -253,11 +259,24 @@ export class PackTab {
 
     scriptCard.append(scriptHead, this.folderPathLabel, note, this.scriptList, uiHead, this.uiList);
 
-    // Right: Pack inspector
+    // Right: Pre-Export Checklist + Pack inspector
     const packCard = el("section", "st-card");
-    packCard.append(el("h3", "st-card-title k-label k-label--gold", "Client Bundle (.scrimpack)"));
+    const checkHead = el("div", "st-card-head");
+    const checkTitleWrap = el("div", "st-check-head-left");
+    checkTitleWrap.append(el("h3", "st-card-title k-label k-label--gold", "Pre-Export Validation Checklist"));
+    this.checklistSummary = el("span", "st-tag", "NOT CHECKED");
+    checkTitleWrap.append(this.checklistSummary);
+    this.recheckBtn = el("button", "ed-btn", "Re-check");
+    this.recheckBtn.type = "button";
+    this.recheckBtn.addEventListener("click", () => this.runChecklist());
+    checkHead.append(checkTitleWrap, this.recheckBtn);
+    this.checklistHost = el("ul", "st-checklist");
+    this.cliHintEl = el("code", "st-cli-hint", "bun run pack:check addons/my-game");
+
+    const bundleHead = el("div", "st-card-head st-pack-subhead");
+    bundleHead.append(el("h3", "st-card-title k-label k-label--gold", "Client Bundle (.scrimpack)"));
     this.packResultHost = el("div", "st-pack-result");
-    packCard.append(this.packResultHost);
+    packCard.append(checkHead, this.checklistHost, this.cliHintEl, bundleHead, this.packResultHost);
 
     cols.append(scriptCard, packCard);
     this.root.append(topBar, cols);
@@ -301,9 +320,53 @@ export class PackTab {
     }
 
     this.lastPreview = null;
+    this.cliHintEl.textContent = `CLI: bun run pack:check ${project.dir || `addons/${project.id}`}`;
+    this.renderChecklist(validateToolsProject(project));
     this.packResultHost.replaceChildren(
       el("p", "st-empty-note", 'Click "Build & Inspect .scrimpack" to compress client-safe files and verify SHA-256 & script exclusion.'),
     );
+  }
+
+  /** Most recent pre-export validation checklist report. */
+  get checklist(): PackChecklistReport | null {
+    return this.lastChecklist;
+  }
+
+  /** Run pre-export validation against the latest live project snapshot. */
+  runChecklist(): PackChecklistReport | null {
+    const proj = this.hooks.getLatestProject();
+    if (!proj) return null;
+    const report = validateToolsProject(proj);
+    this.renderChecklist(report);
+    return report;
+  }
+
+  private renderChecklist(report: PackChecklistReport): void {
+    this.lastChecklist = report;
+    this.checklistSummary.className = report.errors > 0
+      ? "st-tag st-tag--err"
+      : report.warnings > 0
+        ? "st-tag st-tag--warn"
+        : "st-tag st-tag--server";
+    this.checklistSummary.textContent = report.errors > 0
+      ? `${report.errors} ERROR${report.errors === 1 ? "" : "S"}`
+      : report.warnings > 0
+        ? `READY · ${report.warnings} WARN`
+        : "READY TO EXPORT";
+
+    this.checklistHost.replaceChildren();
+    for (const item of report.items) {
+      const li = el("li", `st-check-item is-${item.status}`);
+      const icon = item.status === "pass" ? "✓" : item.status === "warn" ? "!" : "✕";
+      const top = el("div", "st-check-row");
+      top.append(
+        el("span", `st-check-icon is-${item.status}`, icon),
+        el("strong", "st-check-label", item.label),
+      );
+      li.append(top, el("div", "st-check-detail", item.detail));
+      if (item.hint) li.append(el("div", "st-check-hint", `Fix: ${item.hint}`));
+      this.checklistHost.append(li);
+    }
   }
 
   private async handleCreateUi(): Promise<void> {
@@ -319,6 +382,7 @@ export class PackTab {
   async runBuild(): Promise<StudioPackPreview | null> {
     const proj = this.hooks.getLatestProject();
     if (!proj) return null;
+    this.renderChecklist(validateToolsProject(proj));
     this.buildBtn.disabled = true;
     this.buildBtn.textContent = "Packing…";
     try {
@@ -336,6 +400,9 @@ export class PackTab {
   async exportScrimpack(): Promise<boolean> {
     const proj = this.hooks.getLatestProject();
     if (!proj) return false;
+    const report = validateToolsProject(proj);
+    this.renderChecklist(report);
+    if (!report.ready) return false;
     const preview = this.lastPreview?.ok ? this.lastPreview : await this.runBuild();
     if (!preview || !preview.ok) return false;
     const a = document.createElement("a");

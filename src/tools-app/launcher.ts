@@ -15,7 +15,13 @@ import { STARTER_CUSTOM_GAMES, type StarterCustomGame } from "../custom-games/ca
 import { templateMaps } from "../editor/palette";
 import { el } from "../ui/dom";
 import { PACKAGE_ID_RE, slugifyPackageId } from "./bridge";
-import { BASE_MODE_OPTIONS, startingMapOptions, type NewProjectSpec } from "./project-factory";
+import {
+  BASE_MODE_OPTIONS,
+  STUDIO_TEMPLATE_OPTIONS,
+  startingMapOptions,
+  type NewProjectSpec,
+  type StudioStarterTemplate,
+} from "./project-factory";
 
 export interface LauncherHooks {
   onRefresh(): Promise<void>;
@@ -38,6 +44,7 @@ export class WorkshopLauncher {
   private readonly titleInput: HTMLInputElement;
   private readonly idInput: HTMLInputElement;
   private readonly authorInput: HTMLInputElement;
+  private readonly templateSelect: HTMLSelectElement;
   private readonly modeSelect: HTMLSelectElement;
   private readonly mapSelect: HTMLSelectElement;
   private readonly modalError: HTMLElement;
@@ -153,6 +160,13 @@ export class WorkshopLauncher {
     this.authorInput.maxLength = 40;
     this.authorInput.placeholder = "Optional author name";
 
+    this.templateSelect = el("select", "st-select");
+    for (const t of STUDIO_TEMPLATE_OPTIONS) {
+      const opt = el("option", "", t.label);
+      opt.value = t.id;
+      this.templateSelect.append(opt);
+    }
+
     this.modeSelect = el("select", "st-select");
     for (const m of BASE_MODE_OPTIONS) {
       const opt = el("option", "", m.label);
@@ -182,6 +196,7 @@ export class WorkshopLauncher {
       this.modalField("Title", this.titleInput),
       this.modalField("Package ID (folder name)", this.idInput),
       this.modalField("Author", this.authorInput),
+      this.modalField("Starter Template", this.templateSelect),
       this.modalField("Base Mode", this.modeSelect),
       this.modalField("Starting Map", this.mapSelect),
       this.modalError,
@@ -244,6 +259,7 @@ export class WorkshopLauncher {
     this.titleInput.value = "";
     this.idInput.value = "";
     this.authorInput.value = "";
+    this.templateSelect.value = "standard";
     this.modeSelect.value = "tdm";
     this.mapSelect.value = "dust-yard";
     this.modalError.hidden = true;
@@ -355,6 +371,7 @@ export class WorkshopLauncher {
       title: this.titleInput.value.trim(),
       id: this.idInput.value.trim(),
       author: this.authorInput.value.trim() || undefined,
+      template: this.templateSelect.value as StudioStarterTemplate,
       baseMode: this.modeSelect.value,
       startingMap: this.mapSelect.value,
     });

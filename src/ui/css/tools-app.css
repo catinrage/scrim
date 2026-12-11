@@ -298,6 +298,18 @@ body.tools-on .shell {
   color: #7ee3b3;
 }
 
+.st-tag--warn {
+  border-color: rgba(252, 193, 55, 0.55);
+  background: rgba(252, 193, 55, 0.14);
+  color: var(--k-gold);
+}
+
+.st-tag--err {
+  border-color: rgba(var(--k-alarm-rgb), 0.7);
+  background: rgba(var(--k-alarm-rgb), 0.16);
+  color: #ff9c8e;
+}
+
 .st-tag--dim {
   color: var(--k-bone-dim);
 }
@@ -940,4 +952,113 @@ body.tools-on .shell {
   background: rgba(var(--k-alarm-rgb), 0.14);
   color: #ff9c8e;
   font-size: 0.72em;
+}
+
+/* ------------------------------------------- Pre-Export Validation Checklist */
+
+.st-check-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55em;
+}
+
+.st-pack-subhead {
+  margin-top: 0.75em;
+  padding-top: 0.75em;
+  border-top: var(--k-hair) solid var(--k-rule);
+}
+
+.st-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.42em;
+}
+
+.st-check-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding: 0.5em 0.68em;
+  background: rgba(8, 9, 11, 0.72);
+  border: var(--k-hair) solid var(--k-rule);
+  border-left: 2px solid var(--k-rule);
+}
+
+.st-check-item.is-pass {
+  border-left-color: #66d19e;
+}
+
+.st-check-item.is-warn {
+  border-left-color: var(--k-gold);
+}
+
+.st-check-item.is-error {
+  border-left-color: #ff7a6b;
+  background: rgba(var(--k-alarm-rgb), 0.08);
+}
+
+.st-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.st-check-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25em;
+  height: 1.25em;
+  font-family: var(--k-mono);
+  font-size: 0.68em;
+  font-weight: 700;
+  border-radius: 2px;
+}
+
+.st-check-icon.is-pass {
+  background: rgba(102, 209, 158, 0.16);
+  color: #7ee3b3;
+}
+
+.st-check-icon.is-warn {
+  background: rgba(252, 193, 55, 0.16);
+  color: var(--k-gold);
+}
+
+.st-check-icon.is-error {
+  background: rgba(var(--k-alarm-rgb), 0.22);
+  color: #ff9c8e;
+}
+
+.st-check-label {
+  font-size: 0.74em;
+  font-weight: 600;
+  color: var(--k-bone);
+}
+
+.st-check-detail {
+  font-size: 0.71em;
+  line-height: 1.4;
+  color: var(--k-bone-soft);
+}
+
+.st-check-hint {
+  font-family: var(--k-mono);
+  font-size: 0.65em;
+  color: var(--k-gold);
+}
+
+.st-cli-hint {
+  display: block;
+  padding: 0.42em 0.62em;
+  background: rgba(6, 7, 9, 0.85);
+  border: var(--k-hair) solid var(--k-rule);
+  font-family: var(--k-mono);
+  font-size: 0.68em;
+  color: var(--k-bone-dim);
+  user-select: text;
+  word-break: break-all;
 }
