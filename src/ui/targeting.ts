@@ -18,7 +18,7 @@ import { predictStrike } from "../sim/projectiles/projectile";
 import { PROJECTILE, type ProjectileEntity } from "../sim/projectiles/projectile";
 import type { SimView } from "../sim/view";
 import { friendly } from "../sim/teams/teams";
-import { fromHtml, part, Writer } from "./dom";
+import { escapeHtml, fromHtml, part, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import { CONTACT_MEMORY, type Inbound, type TargetingModel } from "./targeting-model";
 import type { Known } from "../sim/known";
@@ -149,7 +149,7 @@ export class TargetingView {
       this.roundsFor = rounds;
       p.rounds!.replaceChildren(
         ...m.rounds.map((r) => {
-          const chip = fromHtml(`<span class="tg-round${r.active ? " is-active" : ""}"><kbd>${r.key}</kbd><span></span></span>`);
+          const chip = fromHtml(`<span class="tg-round${r.active ? " is-active" : ""}"><kbd>${escapeHtml(r.key)}</kbd><span></span></span>`);
           chip.querySelector("span")!.textContent = r.name;
           relabelKeys(chip, this.keys);
           return chip;

@@ -9,6 +9,7 @@ import { teamOfGroup } from "../../sim/teams/teams";
 import { lookOf } from "../../client/looks";
 import type { VisibilityQuery } from "../../client/visibility";
 import { glyphSvg } from "../glyphs";
+import { safeCssColor } from "../dom";
 import { drawPlan, PLAN_PX } from "../radar-map";
 import { blindness } from "../../sim/damage/status";
 import { rosterOf } from "../../sim/interest/roster";
@@ -609,7 +610,7 @@ export function buildHudSnapshot(inp: HudSnapshotInputs): SurfaceHudSnapshot {
       y: ce.y,
       z: ce.z,
       label: ce.label,
-      color: ce.color || "#f3b63a",
+      color: safeCssColor(ce.color) ?? "#f3b63a",
       shape: ce.shape,
       state: ce.state,
       team: ce.team,

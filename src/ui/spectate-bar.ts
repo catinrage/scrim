@@ -12,7 +12,7 @@
  * play's, and are rebound apart from them. In the HUD's own print and icons (css/spectate.css).
  */
 import { DEFAULT_BINDINGS, firstToken, tokenLabel, tokensOf, type BindableAction, type Bindings } from "../core/bindings";
-import { escapeHtml, fromHtml, show, Writer } from "./dom";
+import { escapeHtml, fromHtml, show, styleColorAttr, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
 
 /** The one followed, as the bar shows it. */
@@ -105,7 +105,7 @@ export function spectateMarkup(m: SpectateModel, b: Bindings = DEFAULT_BINDINGS)
     return `${note}<p class="spec-head"><span class="spec-what">${m.mode === "free" ? "Free camera" : "Spectating"}</span>${rule}</p>${keys}`;
   }
   const f = m.followed;
-  const color = f.color ? ` style="--team:${escapeHtml(f.color)}"` : "";
+  const color = styleColorAttr("--team", f.color);
   const side = f.side ? `<span class="spec-side">${escapeHtml(f.side)}</span>` : "";
   return `${note}<p class="spec-head"><span class="spec-what">Spectating</span><b class="spec-name"${color}>${escapeHtml(f.name)}</b>${side}${rule}</p>${vitals(f)}${keys}`;
 }

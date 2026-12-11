@@ -11,7 +11,7 @@
  * Every control carries its own key, as the kit's tabs do: there is no line
  * of hints to look away to.
  */
-import { el, Writer } from "../dom";
+import { el, safeCssColor, Writer } from "../dom";
 import { keyCap, setFocusMark } from "../kit/button";
 import { KitChoice } from "../kit/choice";
 import type { NavDevice } from "../kit/nav";
@@ -275,7 +275,7 @@ export class BarView {
         b.dataset.id = String(r.id);
         b.setAttribute("role", "option");
         const swatch = el("i", "spectate-swatch");
-        swatch.style.setProperty("--side", r.color ?? "transparent");
+        swatch.style.setProperty("--side", safeCssColor(r.color) ?? "transparent");
         const cap = r.key === "" ? el("span", "k-key spectate-nokey") : keyCap(r.key);
         b.append(cap, swatch, el("span", "spectate-row-name", r.name), el("span", "spectate-row-side k-label k-label--dim", r.side));
         return b;

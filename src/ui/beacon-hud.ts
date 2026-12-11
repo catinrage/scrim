@@ -12,7 +12,7 @@
  * The DOM is written only when a value changes; what moves, moves by transform and opacity.
  */
 import type { BeaconCallout, BeaconPanel } from "./beacon-model";
-import { fromHtml, part, replay, show, Writer } from "./dom";
+import { fromHtml, part, replay, safeCssColor, show, Writer } from "./dom";
 
 const MARKUP = /* html */ `
 <div class="kit beacon" data-ui="beacon" hidden>
@@ -90,7 +90,7 @@ export class BeaconHud {
       if (!bar) return;
       this.w.data(bar, "fill", String(Math.round(b.fill * 1000) / 1000));
       this.w.data(bar, "mine", b.mine ? "1" : "");
-      this.w.prop(bar, "--team", b.color ?? "var(--k-bone)");
+      this.w.prop(bar, "--team", safeCssColor(b.color) ?? "var(--k-bone)");
       this.w.prop(bar, "--fill", b.fill.toFixed(3));
       const label = `${b.label}: ${b.score}`;
       if (bar.getAttribute("aria-label") !== label) bar.setAttribute("aria-label", label);

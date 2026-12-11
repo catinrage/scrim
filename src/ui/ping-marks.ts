@@ -10,7 +10,7 @@
  */
 import type { Point } from "../client/camera";
 import { pingIconSvg } from "../client/looks/ping-looks";
-import { el, replay, Writer } from "./dom";
+import { el, replay, safeCssColor, Writer } from "./dom";
 import { glyphSvg } from "./glyphs";
 import { distanceText, markPlace, type KeepOut, type PingMark, type ScreenBox } from "./ping-model";
 
@@ -139,7 +139,8 @@ export class PingMarksView {
     if (n) return n;
     const root = el("div", `pingmark${m.mine ? " is-mine" : ""}${m.rides ? " is-rides" : ""}${m.pulse === false ? " is-still" : ""}`);
     root.dataset.kind = m.kind;
-    root.style.setProperty("--ping", m.color);
+    const safePingColor = safeCssColor(m.color);
+    if (safePingColor) root.style.setProperty("--ping", safePingColor);
     const ground = el("div", "pingmark-ground");
     ground.append(el("span", "pingmark-ring"), el("span", "pingmark-ring pingmark-ring--late"), el("span", "pingmark-dot"));
     const tag = el("div", "pingmark-tag");

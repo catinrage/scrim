@@ -11,7 +11,7 @@
  * Markup comes from pure functions (tested); the DOM is written only when a value changes. What moves, moves by
  * transform and opacity.
  */
-import { escapeHtml, fromHtml, part, show, Writer } from "./dom";
+import { escapeHtml, fromHtml, part, show, styleColorAttr, Writer } from "./dom";
 
 /** The sky strip: how much of the night has passed (0 dusk .. 1 dawn), the hour as printed, where the wake falls (0..1). */
 export interface NightSkyModel {
@@ -64,7 +64,7 @@ export function skyHtml(m: NightSkyModel): string {
 
 /** The call's markup. */
 export function callHtml(c: NightCall): string {
-  const color = c.color ? ` style="--nf-tone:${escapeHtml(c.color)}"` : "";
+  const color = styleColorAttr("--nf-tone", c.color);
   return `<p class="nf-call-eyebrow">${escapeHtml(c.eyebrow)}</p><p class="nf-call-title"${color}>${escapeHtml(c.title)}</p>`;
 }
 

@@ -7,6 +7,33 @@
 export const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const RGB_COLOR_RE =
+  /^rgba?\(\s*(?:\d{1,3}(?:\.\d+)?%?)\s*(?:,\s*|\s+)(?:\d{1,3}(?:\.\d+)?%?)\s*(?:,\s*|\s+)(?:\d{1,3}(?:\.\d+)?%?)(?:\s*[,/]\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/i;
+const HSL_COLOR_RE =
+  /^hsla?\(\s*(?:\d{1,3}(?:\.\d+)?(?:deg|rad|turn)?)\s*(?:,\s*|\s+)(?:\d{1,3}(?:\.\d+)?%)\s*(?:,\s*|\s+)(?:\d{1,3}(?:\.\d+)?%)(?:\s*[,/]\s*(?:0|1|0?\.\d+|\d{1,3}%))?\s*\)$/i;
+const SAFE_COLOR_KEYWORDS = new Set(["transparent", "currentcolor"]);
+
+/**
+ * Validate a CSS color value before placing it in a `style` attribute or CSS custom property.
+ * Accepts `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`, numeric `rgb()`/`rgba()`/`hsl()`/`hsla()`,
+ * and `transparent`/`currentColor`. Returns null for anything else.
+ */
+export function safeCssColor(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (s.length === 0 || s.length > 64) return null;
+  if (HEX_COLOR_RE.test(s) || RGB_COLOR_RE.test(s) || HSL_COLOR_RE.test(s)) return s;
+  if (SAFE_COLOR_KEYWORDS.has(s.toLowerCase())) return s;
+  return null;
+}
+
+/** Build a safe ` style="<prop>:<color>"` attribute fragment, or `""` when `color` is missing or invalid. */
+export function styleColorAttr(prop: string, color: string | null | undefined): string {
+  const safe = safeCssColor(color);
+  return safe ? ` style="${prop}:${safe}"` : "";
+}
+
 /**
  * Hint text with [Key] tokens rendered as keycaps (Sonic Sense's formatHint). `labels`: what the bindings print
  * instead of a key's own label (ui/key-labels.ts) — a cap whose key was given away keeps its own label on it

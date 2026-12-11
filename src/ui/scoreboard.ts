@@ -21,7 +21,7 @@ import { LATENCY_AWAY } from "../net/protocol";
 import { rosterOf } from "../sim/interest/roster";
 import { teamDef } from "../sim/teams/teams";
 import type { TeamId } from "../sim/types";
-import { el, fromHtml, part, show, Writer } from "./dom";
+import { el, fromHtml, part, safeCssColor, show, Writer } from "./dom";
 import { pingTone, type NetInfoTone } from "./net-info";
 import type { KnownState } from "../sim/known";
 
@@ -300,7 +300,7 @@ export class Scoreboard {
     this.teamsBox.style.setProperty("--team-count", String(Math.max(1, state.teams.length)));
     state.teams.forEach((_, team) => {
       const box = el("div", "score-team");
-      const color = teamCss(state, team);
+      const color = safeCssColor(teamCss(state, team));
       if (color) box.style.setProperty("--team", color);
       const head = el("div", "score-team-head");
       head.append(el("span", "score-team-name", teamDef(state, team).name));

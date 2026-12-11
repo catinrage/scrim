@@ -10,7 +10,7 @@
  * speaking to everyone (its console's `say`): its words, as they came.
  */
 import { FLASH_ASSIST_ICON, iconOf } from "../client/looks";
-import { el, escapeHtml } from "./dom";
+import { el, escapeHtml, safeCssColor, styleColorAttr } from "./dom";
 import { glyphSvg } from "./glyphs";
 import { FEED_LIFE, type FeedEntry } from "./ui-events";
 
@@ -50,8 +50,9 @@ export class KillFeed {
 
 /** A name in its team's colour; one with no team (a dummy) in the props' plain style. */
 function name(text: string, color: string | null): string {
-  const cls = color ? "feed-name" : "feed-name feed-name--prop";
-  return `<span class="${cls}"${color ? ` style="--team:${color}"` : ""}>${escapeHtml(text)}</span>`;
+  const safe = safeCssColor(color);
+  const cls = safe ? "feed-name" : "feed-name feed-name--prop";
+  return `<span class="${cls}"${styleColorAttr("--team", safe)}>${escapeHtml(text)}</span>`;
 }
 
 /** "+ Assister" after the killer: its name in its team's colour, a small flash icon before it for a flash assist. */
@@ -65,7 +66,7 @@ function assist(e: FeedEntry, colorOf: (team: number) => string | null): string 
 export function rowHtml(e: FeedEntry, colorOf: (team: number) => string | null): string {
   // (The server's own words: escaped, whatever they hold.)
   if (e.said !== undefined) return `<span class="feed-name feed-name--server">${escapeHtml(e.victim)}</span><span class="feed-said">${escapeHtml(e.said)}</span>`;
-  if (e.note) return `${name(e.victim, colorOf(e.victimTeam))}<span class="feed-note">${e.note}</span>`;
+  if (e.note) return `${name(e.victim, colorOf(e.victimTeam))}<span class="feed-note">${escapeHtml(e.note)}</span>`;
   const killer = e.self || !e.killer ? "" : `${name(e.killer, colorOf(e.killerTeam))}${assist(e, colorOf)}`;
   return `${killer}<span class="feed-weapon">${glyphSvg(iconOf(e.source))}</span>${name(e.victim, colorOf(e.victimTeam))}`;
 }

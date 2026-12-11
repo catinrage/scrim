@@ -11,7 +11,7 @@ import type { Point } from "../client/camera";
 import { SIM_VITALS, type VitalsView } from "../client/shown-vitals";
 import { blindness } from "../sim/damage/status";
 import { MAX_HP } from "../sim/types";
-import { el } from "./dom";
+import { el, safeCssColor } from "./dom";
 import { NUMBER_LIFE, type DamageNumber } from "./ui-events";
 import type { KnownSoldier } from "../sim/known";
 
@@ -238,9 +238,10 @@ export class Floaters {
       tag.text = s.name;
       tag.name.textContent = s.name;
     }
-    if (color !== null && tag.color !== color) {
-      tag.color = color;
-      tag.node.style.setProperty("--team", color);
+    const safeColor = safeCssColor(color);
+    if (safeColor !== null && tag.color !== safeColor) {
+      tag.color = safeColor;
+      tag.node.style.setProperty("--team", safeColor);
     }
     return tag;
   }

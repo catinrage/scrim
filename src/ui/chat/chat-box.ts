@@ -12,7 +12,7 @@
 import type { ChatInbox } from "../../client/net/chat-inbox";
 import type { ListenTarget } from "../../core/scope";
 import { CHAT_TEXT_MOST } from "../../net/protocol";
-import { el } from "../dom";
+import { el, safeCssColor } from "../dom";
 import { cancelChat, editChat, linePrefix, lineText, openChat, shownLines, SHUT, submitChat, type ChatMode, type ChatState, type HeldLine } from "./chat-model";
 
 export interface ChatBoxOptions {
@@ -184,7 +184,7 @@ export class ChatBox {
     const prefix = linePrefix(l);
     if (prefix) li.append(el("span", "chat-mark", prefix.trimEnd()));
     const name = el("span", "chat-name", l.name);
-    const color = l.from === "player" ? this.o.colorOf(l.side) : null;
+    const color = l.from === "player" ? safeCssColor(this.o.colorOf(l.side)) : null;
     if (color) name.style.setProperty("--team", color);
     li.append(name, el("span", "chat-colon", ":"), el("span", "chat-text", l.text));
     return li;

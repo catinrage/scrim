@@ -19,7 +19,7 @@ import { canSwitchOn } from "../sim/items/regen";
 import { wornIn } from "../sim/items/toggle";
 import { useReady } from "../sim/items/worn-use";
 import { WORN_SLOTS } from "../sim/items/types";
-import { el, Writer } from "./dom";
+import { el, safeCssColor, Writer } from "./dom";
 import { NO_KEY_LABELS, relabelKeys, type KeyLabels } from "./key-labels";
 import type { OwnSoldier } from "../sim/known";
 
@@ -150,7 +150,8 @@ export class StatusRow {
         const node = el("span", "status");
         node.dataset.status = s.id;
         node.title = s.label;
-        node.style.setProperty("--c", s.color);
+        const safeColor = safeCssColor(s.color);
+        if (safeColor) node.style.setProperty("--c", safeColor);
         node.innerHTML = statusSvg(s.icon);
         const count = el("span", "status-count");
         const time = el("span", "status-time");

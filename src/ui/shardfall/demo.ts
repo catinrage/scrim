@@ -5,7 +5,7 @@
  * the one-shot tools (refresh, heal, bring back the fallen, the shard). Every button is a `!demo` command; the panel
  * folds to its tab. While the pointer is on it the game's controls are held, so a click does not fire the gun.
  */
-import { fromHtml, part, Writer } from "../dom";
+import { escapeHtml, fromHtml, part, styleColorAttr, Writer } from "../dom";
 import { glyph } from "./icons";
 import type { DemoFlags } from "./model";
 import { HEROES } from "../../sim/content/shardfall";
@@ -18,7 +18,7 @@ const SWITCHES: readonly [keyof DemoFlags, string, string][] = [
 ];
 const TOOLS: readonly [string, string][] = [["refresh", "Refresh abilities"], ["heal", "Heal everyone"], ["respawn", "Bring back the fallen"], ["shard", "Drop the shard"]];
 
-const heroButtons = (act: string): string => HEROES.map((h) => `<button type="button" class="sf-demo-hero" data-act="${act}" data-hero="${h.id}" style="--hero:${h.color}" title="${h.name}">${glyph(h.abilities[3].icon, 18)}<span>${h.name}</span></button>`).join("");
+const heroButtons = (act: string): string => HEROES.map((h) => `<button type="button" class="sf-demo-hero" data-act="${escapeHtml(act)}" data-hero="${escapeHtml(h.id)}"${styleColorAttr("--hero", h.color)} title="${escapeHtml(h.name)}">${glyph(h.abilities[3].icon, 18)}<span>${escapeHtml(h.name)}</span></button>`).join("");
 
 const MARKUP = /* html */ `
 <aside class="sf-demo kit" data-ui="sf-demo" aria-label="Demo" hidden>
@@ -29,7 +29,7 @@ const MARKUP = /* html */ `
     <div class="sf-demo-heroes" data-ui="sf-demo-mine">${heroButtons("hero")}</div>
     <h3>Call a bot</h3>
     <div class="sf-demo-row">
-      <select data-ui="sf-demo-bot" aria-label="Bot hero"><option value="">Any hero</option>${HEROES.map((h) => `<option value="${h.id}">${h.name}</option>`).join("")}</select>
+      <select data-ui="sf-demo-bot" aria-label="Bot hero"><option value="">Any hero</option>${HEROES.map((h) => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.name)}</option>`).join("")}</select>
       <button type="button" class="sf-demo-btn" data-act="ally" data-tone="ally">+ Ally</button>
       <button type="button" class="sf-demo-btn" data-act="enemy" data-tone="enemy">+ Enemy</button>
     </div>

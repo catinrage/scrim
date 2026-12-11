@@ -5,7 +5,7 @@
  * clock. A card is a button: pressing it asks for that hero (the script answers by the team's picks). In a game of
  * one person, once that person has picked, "Start now" ends the pick (`!skip`).
  */
-import { escapeHtml, fromHtml, part, show, Writer } from "../dom";
+import { escapeHtml, fromHtml, part, safeCssColor, show, styleColorAttr, Writer } from "../dom";
 import { glyph } from "./icons";
 import type { SelectModel } from "./model";
 import { heroById, type HeroDef } from "../../sim/content/shardfall";
@@ -28,7 +28,7 @@ const MARKUP = /* html */ `
 function detailHtml(h: HeroDef, mine: boolean): string {
   const abilities = h.abilities.map((a) => `<li>
       <span class="sf-ab-glyph">${glyph(a.icon, 26)}</span>
-      <div><p class="sf-ab-name"><kbd>${a.slot.toUpperCase()}</kbd>${escapeHtml(a.name)}${a.slot === "x" ? `<em>${a.cooldown} points</em>` : `<em>${a.cooldown} s${a.charges ? ` · ${a.charges} charges` : ""}</em>`}</p>
+      <div><p class="sf-ab-name"><kbd>${escapeHtml(a.slot.toUpperCase())}</kbd>${escapeHtml(a.name)}${a.slot === "x" ? `<em>${a.cooldown} points</em>` : `<em>${a.cooldown} s${a.charges ? ` · ${a.charges} charges` : ""}</em>`}</p>
       <p class="sf-ab-detail">${escapeHtml(a.detail)}</p></div>
     </li>`).join("");
   return `<p class="sf-eyebrow">${escapeHtml(h.role)} · ${h.hp} health${mine ? " · <b>picked</b>" : ""}</p>
@@ -76,7 +76,7 @@ export class ShardfallSelect {
     show(this.p["sf-skip"]!, m.skip);
     this.w.html(this.p["sf-roles"]!, m.roles.map((r) => `<div class="sf-role">
         <p class="sf-role-name">${glyph(r.id, 16)}${escapeHtml(r.name)}<span>${escapeHtml(r.detail)}</span></p>
-        <div class="sf-cards">${r.cards.map((c) => `<button class="sf-card" data-hero="${c.hero.id}" data-state="${c.state}" style="--hero:${c.hero.color}">
+        <div class="sf-cards">${r.cards.map((c) => `<button class="sf-card" data-hero="${escapeHtml(c.hero.id)}" data-state="${escapeHtml(c.state)}"${styleColorAttr("--hero", c.hero.color)}>
             <span class="sf-card-glyph">${glyph(c.hero.abilities[3].icon, 30)}</span>
             <span class="sf-card-name">${escapeHtml(c.hero.name)}</span>
             <span class="sf-card-by">${c.state === "taken" ? escapeHtml(c.by) : c.state === "mine" ? "You" : ""}</span>
@@ -86,12 +86,13 @@ export class ShardfallSelect {
     const key = `${tell.id}:${m.mine?.id ?? ""}`;
     if (key !== this.shown) {
       this.shown = key;
-      this.p["sf-detail"]!.style.setProperty("--hero", tell.color);
+      const safeColor = safeCssColor(tell.color);
+      if (safeColor) this.p["sf-detail"]!.style.setProperty("--hero", safeColor);
       this.p["sf-detail"]!.innerHTML = detailHtml(tell, m.mine?.id === tell.id);
     }
     this.w.html(this.p["sf-team"]!, m.team.map((t) => {
       const h = heroById(t.hero);
-      return `<li data-me="${t.me ? 1 : 0}" style="--hero:${h?.color ?? "#6b6157"}"><span>${h ? glyph(h.abilities[3].icon, 18) : glyph("shard", 18)}</span><b>${escapeHtml(h?.name ?? "Choosing…")}</b><em>${escapeHtml(t.name)}</em></li>`;
+      return `<li data-me="${t.me ? 1 : 0}"${styleColorAttr("--hero", h?.color ?? "#6b6157")}><span>${h ? glyph(h.abilities[3].icon, 18) : glyph("shard", 18)}</span><b>${escapeHtml(h?.name ?? "Choosing…")}</b><em>${escapeHtml(t.name)}</em></li>`;
     }).join(""));
   }
 
