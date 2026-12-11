@@ -113,7 +113,7 @@ const bridge: DesktopBridge = {
   replays: {
     list: () => ipcRenderer.invoke(CHANNEL.replays) as Promise<readonly ReplayFileInfo[]>,
     read: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRead, name) as Promise<Uint8Array | null>) : Promise.resolve(null)),
-    save: (bytes) => (bytes instanceof Uint8Array && bytes.length <= REPLAY_BYTES_MOST ? (ipcRenderer.invoke(CHANNEL.replaySave, bytes) as Promise<string | null>) : Promise.resolve(null)),
+    save: (bytes) => (bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= REPLAY_BYTES_MOST ? (ipcRenderer.invoke(CHANNEL.replaySave, bytes) as Promise<string | null>) : Promise.resolve(null)),
     remove: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayRemove, name) as Promise<boolean>) : Promise.resolve(false)),
     reveal: (name) => (isReplayName(name) ? (ipcRenderer.invoke(CHANNEL.replayReveal, name) as Promise<boolean>) : Promise.resolve(false)),
     pick: () => ipcRenderer.invoke(CHANNEL.replayPick) as Promise<ReplayPicked>,
@@ -150,7 +150,7 @@ const bridge: DesktopBridge = {
       if (!clean) return Promise.resolve<CreateAddonPackageResult>({ ok: false, error: "Invalid package options." });
       return ipcRenderer.invoke(CHANNEL.addonCreatePackage, clean) as Promise<CreateAddonPackageResult>;
     },
-    writePackageMap: (name, json) => (isAddonName(name) && typeof json === "string" && json.length <= 4_000_000 ? (ipcRenderer.invoke(CHANNEL.addonWriteMap, name, json) as Promise<boolean>) : Promise.resolve(false)),
+    writePackageMap: (name, json) => (isAddonPackageName(name) && typeof json === "string" && json.length > 0 && json.length <= 4_000_000 ? (ipcRenderer.invoke(CHANNEL.addonWriteMap, name, json) as Promise<boolean>) : Promise.resolve(false)),
     reveal: () => ipcRenderer.invoke(CHANNEL.addonReveal) as Promise<boolean>,
   },
   // UDP LAN server discovery (desktop/lan-discover.ts): started on demand while the Join screen is open.
@@ -204,9 +204,9 @@ const bridge: DesktopBridge = {
   },
 };
 
-// Only the game's own page gets the bridge: a page the window shows meanwhile (a message when a load failed, the old
-// origin's settings being carried over) gets nothing.
-if (gameOrigin !== "" && `${location.protocol}//${location.host}` === gameOrigin) {
+// Only the game's own top-level page gets the bridge: subframes (including sandboxed Surface custom UI iframes)
+// and other pages shown meanwhile (load-failure messages, legacy settings carry-over) get nothing.
+if (window === window.top && gameOrigin !== "" && `${location.protocol}//${location.host}` === gameOrigin) {
   contextBridge.exposeInMainWorld(BRIDGE_GLOBAL, bridge);
   ipcRenderer.send(CHANNEL.hello);
 }

@@ -190,17 +190,41 @@ export const LANE_GAP_MS = 500;
 export const TOOLS_LAUNCH_GAP_MS = 500;
 /** Minimum gap between local bug-report exports (ms). */
 export const BUG_REPORT_GAP_MS = 2000;
+/** Minimum gap between OS file-manager reveal requests (ms). */
+export const REVEAL_GAP_MS = 1000;
+/** Minimum gap between addon package scaffold requests (ms). */
+export const CREATE_GAP_MS = 500;
+/** Minimum gap between desktop auto-updater download/install triggers (ms). */
+export const UPDATE_GAP_MS = 2000;
 /** Lines of the log one kind of message may write in a run: a page that repeats itself fills no disk. */
 const LOG_CAP = 16;
 
-/** The origin of an address ("" for one that is none). */
+const ALLOWED_ORIGIN_PROTOCOLS = new Set(["app:", "http:", "https:"]);
+const EXTERNAL_URL_MAX = 2048;
+
+/** The origin of an address ("" for one that is none or uses an unsupported scheme like data:/file:/javascript:). */
 export function originOf(url: string): string {
   try {
     const u = new URL(url);
+    if (!ALLOWED_ORIGIN_PROTOCOLS.has(u.protocol) || u.host === "") return "";
     // (A custom scheme's `origin` reads "null" in some runtimes: scheme and host say it everywhere.)
     return `${u.protocol}//${u.host}`;
   } catch {
     return "";
+  }
+}
+
+/** Validate an external URL before passing it to `shell.openExternal`: strictly http(s), bounded, no controls or embedded credentials. */
+export function safeExternalUrl(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > EXTERNAL_URL_MAX) return null;
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return null;
+  try {
+    const u = new URL(raw);
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || u.hostname === "") return null;
+    if (u.username !== "" || u.password !== "") return null;
+    return u.href;
+  } catch {
+    return null;
   }
 }
 
@@ -313,18 +337,26 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   ipc.handle(CHANNEL.addonReadScripts, (sender, name): readonly AddonScriptEntry[] | null => (trusted(sender, CHANNEL.addonReadScripts) && addons?.readScripts && isAddonName(name) ? quietly("addonReadScripts", null, () => addons.readScripts!(name)) : null));
   ipc.handle(CHANNEL.addonMeta, (sender, name): AddonMeta | null => (trusted(sender, CHANNEL.addonMeta) && addons?.meta && isAddonName(name) ? quietly("addonMeta", null, () => addons.meta!(name)) : null));
   ipc.handle(CHANNEL.addonPackageData, (sender, name): AddonPackagePayload | null => (trusted(sender, CHANNEL.addonPackageData) && addons?.packageData && isAddonName(name) ? quietly("addonPackageData", null, () => addons.packageData!(name)) : null));
+  let createdAddonAt = Number.NEGATIVE_INFINITY;
+  let revealedAt = Number.NEGATIVE_INFINITY;
   ipc.handle(CHANNEL.addonCreatePackage, (sender, raw): CreateAddonPackageResult => {
     if (!trusted(sender, CHANNEL.addonCreatePackage) || !addons?.createPackage) return { ok: false, error: "Package creation is unavailable." };
     const clean = cleanCreateAddonPackage(raw);
     if (!clean) return { ok: false, error: "Invalid package options." };
+    const at = now();
+    if (at - createdAddonAt < CREATE_GAP_MS) return { ok: false, error: "A package was just created: wait a moment." };
+    createdAddonAt = at;
     return quietly("addonCreatePackage", { ok: false, error: "Could not create package." }, () => addons.createPackage!(clean));
   });
   ipc.handle(CHANNEL.addonWriteMap, (sender, name, json): boolean => {
-    if (!trusted(sender, CHANNEL.addonWriteMap) || !addons?.writePackageMap || !isAddonName(name) || typeof json !== "string" || json.length > 4_000_000) return false;
+    if (!trusted(sender, CHANNEL.addonWriteMap) || !addons?.writePackageMap || !isAddonPackageName(name) || typeof json !== "string" || json.length === 0 || json.length > 4_000_000) return false;
     return quietly("addonWriteMap", false, () => addons.writePackageMap!(name, json));
   });
   ipc.handle(CHANNEL.addonReveal, async (sender): Promise<boolean> => {
     if (!trusted(sender, CHANNEL.addonReveal) || !addons?.reveal) return false;
+    const at = now();
+    if (at - revealedAt < REVEAL_GAP_MS) return false;
+    revealedAt = at;
     try {
       return (await addons.reveal()) === true;
     } catch (err) {
@@ -336,7 +368,7 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   ipc.handle(CHANNEL.replayRead, (sender, name): Uint8Array | null => (trusted(sender, CHANNEL.replayRead) && replays && isTapeName(name) ? quietly("read", null, () => replays.read(name)) : null));
   ipc.handle(CHANNEL.replaySave, (sender, bytes): string | null => {
     if (!trusted(sender, CHANNEL.replaySave) || !replays) return null;
-    if (!(bytes instanceof Uint8Array) || bytes.length > TAPE_FILE_MOST) {
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0 || bytes.byteLength > TAPE_FILE_MOST) {
       log("bad replay", `bridge: the page asked to keep a replay that is none (a ${bytes === null ? "null" : typeof bytes})`);
       return null;
     }
@@ -429,6 +461,9 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   });
   ipc.handle(CHANNEL.toolsRevealProject, async (sender, name): Promise<boolean> => {
     if (!trusted(sender, CHANNEL.toolsRevealProject) || !tools || !isAddonPackageName(name)) return false;
+    const at = now();
+    if (at - revealedAt < REVEAL_GAP_MS) return false;
+    revealedAt = at;
     try {
       return (await tools.revealProject(name)) === true;
     } catch (err) {
@@ -498,9 +533,14 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
       return { phase: "idle", canInstall: false };
     }
   });
+  let updateDownloadAt = Number.NEGATIVE_INFINITY;
+  let updateInstallAt = Number.NEGATIVE_INFINITY;
   ipc.handle(CHANNEL.updateDownload, async (sender): Promise<DesktopUpdateState | null> => {
     if (!trusted(sender, CHANNEL.updateDownload)) return null;
     if (!updater) return { phase: "error", message: "Updater is unavailable.", canInstall: false };
+    const at = now();
+    if (at - updateDownloadAt < UPDATE_GAP_MS) return updater.state();
+    updateDownloadAt = at;
     log("update download", "bridge: the page asked to download an update");
     try {
       return await updater.download();
@@ -511,6 +551,9 @@ export function serveBridge(ipc: BridgeIpc, o: BridgeOptions): () => void {
   });
   ipc.handle(CHANNEL.updateInstall, async (sender): Promise<boolean> => {
     if (!trusted(sender, CHANNEL.updateInstall) || !updater) return false;
+    const at = now();
+    if (at - updateInstallAt < UPDATE_GAP_MS) return false;
+    updateInstallAt = at;
     log("update install", "bridge: the page asked to install the staged update");
     try {
       return (await updater.install()) === true;

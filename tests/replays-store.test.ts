@@ -423,7 +423,7 @@ describe("the bridge's replays (desktop/bridge.ts)", () => {
     expect(names.map(isReplayName)).toEqual([true, true, false, false, false, false, false, false, false, false]);
     // The preload checks with the contract's words alone (tests/desktop-bridge.test.ts holds its imports to three).
     const src = await Bun.file(new URL("../desktop/preload.ts", import.meta.url)).text();
-    expect([src.match(/isReplayName\(name\) \?/g)?.length, src.includes("bytes instanceof Uint8Array && bytes.length <= REPLAY_BYTES_MOST ?")]).toEqual([3, true]);
+    expect([src.match(/isReplayName\(name\) \?/g)?.length, src.includes("bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= REPLAY_BYTES_MOST ?")]).toEqual([3, true]);
   });
 
   test("the dialog that picks a file is the app's: one at a time, not in a stream, its answer a name of the app's making", async () => {

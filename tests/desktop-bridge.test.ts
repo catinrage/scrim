@@ -465,8 +465,8 @@ describe("who sent a message (desktop/bridge.ts senderOf)", () => {
 
   test("the preload's source gives the bridge to the game's own page alone, and hands the page nothing of Electron's", async () => {
     const src = await Bun.file(new URL("../desktop/preload.ts", import.meta.url)).text();
-    // Exposed, and said hello, only under the check of the page's origin against the one the app named.
-    const gate = src.indexOf("if (gameOrigin !== \"\" && `${location.protocol}//${location.host}` === gameOrigin) {");
+    // Exposed, and said hello, only under the top-level window + page origin check against the one the app named.
+    const gate = src.indexOf("if (window === window.top && gameOrigin !== \"\" && `${location.protocol}//${location.host}` === gameOrigin) {");
     expect(gate).toBeGreaterThan(0);
     expect(src.indexOf("contextBridge.exposeInMainWorld(BRIDGE_GLOBAL, bridge);")).toBeGreaterThan(gate);
     expect(src.indexOf("ipcRenderer.send(CHANNEL.hello);")).toBeGreaterThan(gate);

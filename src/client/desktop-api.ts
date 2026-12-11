@@ -107,12 +107,17 @@ export const HOST_PORT = 4477;
 const whole = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const idOf = (v: unknown): v is string => typeof v === "string" && HOST_LIMITS.id.test(v);
 
-/** A game's name as an argument and a line of print take it: no control characters, its spaces single, no longer than a name may be. */
+const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+const UNSAID_HOST_NAME = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\ufeff\\ufff9-\\ufffb]", "g");
+
+/** A game's name as an argument and a line of print take it: no control/bidi characters, its spaces single, no longer than a name may be. */
 export function cleanHostName(raw: unknown): string {
-  if (typeof raw !== "string") return "";
-  let out = "";
-  for (const ch of raw) out += ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch;
-  return out.replace(/\s+/g, " ").trim().slice(0, HOST_LIMITS.name).trim();
+  if (typeof raw !== "string" || raw.length === 0) return "";
+  const bounded = raw.length > HOST_LIMITS.name * 8 ? raw.slice(0, HOST_LIMITS.name * 8) : raw;
+  return Array.from(bounded.replace(UNSAID_HOST_NAME, " ").replace(/\s+/g, " ").trim())
+    .slice(0, HOST_LIMITS.name)
+    .join("")
+    .trim();
 }
 
 /** `raw` as a setup, every value of the shape and within the range a setup's is — or null: it is none (nothing of it is taken). */
@@ -310,8 +315,10 @@ export const ADDON_FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts
 export const ADDON_PACKAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9 _-]{0,62}$/;
 export const ADDON_NAME = /^(?:[A-Za-z0-9_][A-Za-z0-9._ -]{0,62}\.(?:m?js|m?ts)|[A-Za-z0-9_][A-Za-z0-9 _-]{0,62})$/;
 export const ADDON_BYTES_MOST = 4_000_000;
-export const isAddonFileName = (v: unknown): v is string => typeof v === "string" && ADDON_FILE_NAME.test(v) && !v.includes("..");
-export const isAddonPackageName = (v: unknown): v is string => typeof v === "string" && ADDON_PACKAGE_NAME.test(v) && v === v.trim();
+export const isAddonFileName = (v: unknown): v is string =>
+  typeof v === "string" && ADDON_FILE_NAME.test(v) && !v.includes("..") && !v.endsWith(".") && !WINDOWS_RESERVED_NAME.test(v);
+export const isAddonPackageName = (v: unknown): v is string =>
+  typeof v === "string" && ADDON_PACKAGE_NAME.test(v) && v === v.trim() && !WINDOWS_RESERVED_NAME.test(v);
 export const isAddonName = (v: unknown): v is string => isAddonFileName(v) || isAddonPackageName(v);
 
 /** One compiled server script from a local folder addon package. */
@@ -571,7 +578,7 @@ export function cleanToolsProjectPath(raw: unknown): string | null {
   }
   if (raw === "scrim.json" || raw === "data/attributes.json" || raw === "data/teams.json" || raw === "data/items.json" || raw === "data/models.json" || raw === "data/vfx.json") return raw;
   const parts = raw.split("/");
-  if (parts.some((seg) => seg === "" || seg === "." || seg === ".." || seg.includes(".."))) return null;
+  if (parts.some((seg) => seg === "" || seg === "." || seg === ".." || seg.includes("..") || seg.endsWith(".") || seg.endsWith(" ") || WINDOWS_RESERVED_NAME.test(seg))) return null;
   if (parts.length === 2 && parts[0] === "maps" && TOOLS_MAP_FILE_RE.test(parts[1]!)) return raw;
   if (parts.length >= 2 && parts.length <= 4 && parts[0] === "scripts") {
     for (let i = 1; i < parts.length - 1; i++) {
