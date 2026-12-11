@@ -31,6 +31,8 @@
     "check": "bun run typecheck && bun run test && bun tools/build.ts",
     "gate": "bash tools/merge-gate.sh",
     "shot": "bun tools/shot.ts",
+    "pack:new": "bun tools/create-pack.ts",
+    "pack:check": "bun tools/check-pack.ts",
     "media:menu": "bun tools/capture-main-menu.ts",
     "desktop:build": "bun run build && bun tools/server-build.ts && bun desktop/build.ts",
     "desktop:build:dev": "bun run build:dev && bun tools/server-build.ts && bun desktop/build.ts --dev",
