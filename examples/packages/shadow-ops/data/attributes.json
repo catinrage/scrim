@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "fogOfWar": true,
+    "spawnProtection": 0
+  },
+  "modeOptions": {
+    "intelGoal": 2,
+    "roundTime": 240,
+    "intermission": 8
+  },
+  "player": {
+    "maxHp": 100,
+    "speedScale": 1
+  },
+  "weapons": {}
+}

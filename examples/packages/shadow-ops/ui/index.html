@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shadow Ops — Stealth HUD</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- Top-Left Stealth Alert & Acoustic Signature Badge -->
+    <section id="stealth-card" class="stealth-card is-hidden" aria-live="polite">
+      <div class="stealth-head">
+        <span class="stealth-dot" id="stealth-dot"></span>
+        <span class="stealth-state" id="stealth-state">HIDDEN</span>
+        <span class="stealth-timer" id="stealth-timer"></span>
+      </div>
+      <div class="noise-row">
+        <span class="noise-lbl">NOISE</span>
+        <div class="noise-track">
+          <div class="noise-fill" id="noise-fill"></div>
+        </div>
+        <span class="noise-pct" id="noise-pct">0%</span>
+      </div>
+      <div class="stealth-reason" id="stealth-reason">Crouch to silence footsteps · Knife from behind for silent takedown</div>
+    </section>
+
+    <!-- Top-Center Objective & Sector Tracker -->
+    <section class="objective-pill">
+      <div class="obj-cell">
+        <span class="obj-lbl">INTEL</span>
+        <strong class="obj-val" id="obj-intel">0 / 2</strong>
+      </div>
+      <div class="obj-sep"></div>
+      <div class="obj-cell">
+        <span class="obj-lbl">TAKEDOWNS</span>
+        <strong class="obj-val is-emerald" id="obj-takedowns">0</strong>
+      </div>
+      <div class="obj-sep"></div>
+      <div class="obj-cell">
+        <span class="obj-lbl">GUARDS</span>
+        <strong class="obj-val" id="obj-guards">0</strong>
+      </div>
+      <div class="obj-sep"></div>
+      <div class="obj-cell">
+        <span class="obj-lbl">WINDOW</span>
+        <strong class="obj-val" id="obj-clock">04:00</strong>
+      </div>
+    </section>
+
+    <!-- Top-Right Silent Takedown Feed -->
+    <aside class="takedown-feed" id="takedown-feed" aria-live="polite"></aside>
+
+    <!-- Subtle Center Callout for Silent Takedowns / Intel Extraction -->
+    <div id="shadow-callout" class="shadow-callout" hidden>
+      <div class="callout-tag" id="callout-tag">SILENT TAKEDOWN</div>
+      <div class="callout-sub" id="callout-sub"></div>
+    </div>
+
+    <script src="./main.js"></script>
+  </body>
+</html>

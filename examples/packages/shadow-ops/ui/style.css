@@ -1,0 +1,233 @@
+/* Shadow Ops — Compact Sandboxed Scrim Surface Stealth HUD */
+:root {
+  --bg: rgba(9, 13, 20, 0.84);
+  --rule: rgba(215, 232, 245, 0.14);
+  --bone: #e8f0f5;
+  --dim: rgba(215, 232, 245, 0.58);
+  --emerald: #26e6a8;
+  --amber: #f5b942;
+  --crimson: #ff5c5c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  color: var(--bone);
+  user-select: none;
+  pointer-events: none;
+}
+
+.stealth-card {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  width: 248px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--emerald);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 180ms ease;
+}
+
+.stealth-card.is-suspicious {
+  border-left-color: var(--amber);
+}
+
+.stealth-card.is-compromised {
+  border-left-color: var(--crimson);
+}
+
+.stealth-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stealth-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
+}
+
+.stealth-card.is-suspicious .stealth-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.stealth-card.is-compromised .stealth-dot {
+  background: var(--crimson);
+  box-shadow: 0 0 10px var(--crimson);
+}
+
+.stealth-state {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--emerald);
+}
+
+.stealth-card.is-suspicious .stealth-state {
+  color: var(--amber);
+}
+
+.stealth-card.is-compromised .stealth-state {
+  color: var(--crimson);
+}
+
+.stealth-timer {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.noise-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.noise-lbl,
+.noise-pct {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+
+.noise-track {
+  flex: 1;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.noise-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--emerald);
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+.stealth-card.is-suspicious .noise-fill {
+  background: var(--amber);
+}
+
+.stealth-card.is-compromised .noise-fill {
+  background: var(--crimson);
+}
+
+.stealth-reason {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+
+.objective-pill {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  backdrop-filter: blur(6px);
+}
+
+.obj-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.obj-lbl {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+}
+
+.obj-val {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--bone);
+}
+
+.obj-val.is-emerald {
+  color: var(--emerald);
+}
+
+.obj-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--rule);
+}
+
+.takedown-feed {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-right: 2px solid var(--emerald);
+  font-size: 11px;
+}
+
+.feed-badge {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  padding: 2px 5px;
+  background: rgba(38, 230, 168, 0.16);
+  color: var(--emerald);
+}
+
+.shadow-callout {
+  position: fixed;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 8px 18px;
+  background: rgba(9, 13, 20, 0.9);
+  border: 1px solid rgba(38, 230, 168, 0.55);
+}
+
+.callout-tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--emerald);
+}
+
+.callout-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--dim);
+}

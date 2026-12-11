@@ -1,0 +1,34 @@
+{
+  "id": "shadow-ops",
+  "title": "Shadow Ops",
+  "blurb": "Stealth night infiltration: silent melee backstab takedowns, crouched silence, patrolling AI guards, intel extraction, and a live Scrim Surface stealth HUD.",
+  "version": "1.0.0",
+  "author": "Scrim",
+  "teams": ["thieves", "guards"],
+  "relations": "versus",
+  "map": "depot",
+  "defaultHour": 23.0,
+  "defaultWeather": "mist",
+  "bots": [1, 5],
+  "maxPlayers": 8,
+  "rules": {
+    "infiniteAmmo": false,
+    "fogOfWar": true,
+    "spawnProtection": 0
+  },
+  "modeOptions": {
+    "intelGoal": 2,
+    "roundTime": 240,
+    "intermission": 8
+  },
+  "scripts": ["scripts/game.ts"],
+  "data": {
+    "teams": "data/teams.json",
+    "attributes": "data/attributes.json"
+  },
+  "ui": {
+    "entry": "ui/index.html",
+    "hud": "overlay",
+    "hideHud": ["killfeed"]
+  }
+}
