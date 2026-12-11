@@ -113,7 +113,7 @@ export const ADMIN_COMMANDS = new Registry<AdminCommandDef>("server command").ad
   cmd({ id: "quit", group: "server", may: OPERATOR, args: [], help: "Stop the server: everyone is told, as when its host leaves.", aliases: ["exit"] }),
   // ---- the players
   cmd({ id: "kick", group: "players", may: OPERATOR, args: [{ name: "player", type: "who" }, { name: "reason", type: "text", rest: true, optional: true }], help: "Put a player out (by name, or # and its number in status)." }),
-  cmd({ id: "ban", group: "players", may: OPERATOR, args: [{ name: "player", type: "who" }, { name: "reason", type: "text", rest: true, optional: true }], help: "Put a player out and keep its address out for the server's life (a player, or an address).", aliases: ["banip", "addip"] }),
+  cmd({ id: "ban", group: "players", may: OPERATOR, args: [{ name: "player", type: "who" }, { name: "reason", type: "text", rest: true, optional: true }], help: "Put a player out and ban its address (persisted to sv.ban_file when enabled).", aliases: ["banip", "addip"] }),
   cmd({ id: "unban", group: "players", may: OPERATOR, args: [{ name: "address", type: "address" }], help: "Let a banned address in again (the address, or # and its number in banlist).", aliases: ["removeip"] }),
   cmd({ id: "banlist", group: "players", may: OPERATOR, args: [], help: "The banned addresses.", aliases: ["listip"] }),
   // ---- the match
@@ -156,6 +156,7 @@ export const ADMIN_VARIABLES = new Registry<AdminVarDef>("server variable").add(
   startup("sv.compress", "What is sent is deflated (--compress).", "set at the start only"),
   startup("sv.exact", "Every field is sent to the bit (--exact).", "set at the start only"),
   startup("sv.log_every", "Seconds between two lines of the log on its ticks and its traffic (--log-every).", "set at the start only"),
+  { ...startup("sv.ban_file", 'File where persistent bans are stored (--bans; "off" keeps bans in memory only).', "set at the start only"), aliases: [{ name: "sv_ban_file" }] },
   sv({ id: "sv.replays_keep", help: "How many replays of its matches the server keeps in its folder, the newest (0: none are written).", takes: "0 to 1000" }),
   sv({ id: "sv.replays_public", help: "Anyone may fetch any of the server's replays (off: a player, only those it played in).", takes: "on or off" }),
   sv({ id: "sv.map_vote", help: "Open a 15-second end-of-match map & mode vote when a match ends.", takes: "on or off", aliases: [{ name: "sv_map_vote" }] }),

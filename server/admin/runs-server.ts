@@ -81,7 +81,7 @@ const ban: AdminRun = (c, [who, reason]) => {
   const out = putOut(c, text, why === "" ? undefined : why, "Banned");
   if (!out) return;
   if (!host.bans.add(out.address, why, out.name)) return c.fail("The ban list is full: unban some first.");
-  c.say(`${JSON.stringify(out.name)} is out, and ${out.address} is banned while the server runs.`);
+  c.say(`${JSON.stringify(out.name)} is out, and ${out.address} is banned.`);
 };
 
 const unban: AdminRun = (c, [which]) => {
