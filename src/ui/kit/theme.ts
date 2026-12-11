@@ -27,6 +27,35 @@ let playGen = 0;
 /** A failed load was said in the console (once: the menus after it try again, quietly). */
 let warned = false;
 
+/** True while menu music is actively playing or loading. */
+export function isThemeMusicActive(): boolean {
+  return currentMediaSource !== null || currentSource !== null || loadPromise !== null;
+}
+
+function isAutoplayError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = (err as { name?: unknown }).name;
+  return name === "NotAllowedError";
+}
+
+function clearStreamNodes(): void {
+  if (currentElement) {
+    currentElement.pause();
+    currentElement.currentTime = 0;
+    currentElement.src = "";
+    currentElement.load?.();
+    currentElement = null;
+  }
+  if (currentMediaSource) {
+    try { currentMediaSource.disconnect(); } catch {}
+    currentMediaSource = null;
+  }
+  if (currentGain) {
+    try { currentGain.disconnect(); } catch {}
+    currentGain = null;
+  }
+}
+
 function canStream(ctx: BaseAudioContext): ctx is AudioContext {
   return typeof Audio === "function" && typeof (ctx as Partial<AudioContext>).createMediaElementSource === "function";
 }
@@ -90,6 +119,7 @@ function startStream(core: AudioCore, ctx: AudioContext): Promise<void> {
   const gen = ++playGen;
   const el = new Audio(themeUrl);
   el.loop = true;
+  el.preload = "auto";
   const media = ctx.createMediaElementSource(el);
   const gain = ctx.createGain();
   gain.gain.value = THEME_GAIN;
@@ -98,20 +128,48 @@ function startStream(core: AudioCore, ctx: AudioContext): Promise<void> {
   currentMediaSource = media;
   currentGain = gain;
   attachHeal(core);
+
+  const fallback = (err: unknown): Promise<void> => {
+    if (gen !== playGen || stopFlag) return Promise.resolve();
+    clearStreamNodes();
+    if (isAutoplayError(err)) {
+      // Autoplay blocked outside a user gesture: leave stopFlag false so the next gesture retries cleanly.
+      activeCore = null;
+      return Promise.resolve();
+    }
+    // Streaming failed (e.g. custom protocol / media error): fall back seamlessly to fetch() + decodeAudioData().
+    if (themeBuffer) {
+      startBufferNode(core, themeBuffer);
+      return Promise.resolve();
+    }
+    loadPromise ??= loadTheme(core, gen).catch((e: unknown) => {
+      loadPromise = null;
+      if (gen !== playGen || stopFlag) return;
+      activeCore = null;
+      if (!warned) console.warn("Theme load failed", e);
+      warned = true;
+    });
+    return loadPromise;
+  };
+
+  if (typeof el.addEventListener === "function") {
+    el.addEventListener(
+      "error",
+      () => {
+        if (currentElement !== el || gen !== playGen || stopFlag) return;
+        void fallback(new Error("Audio element media error"));
+      },
+      { once: true },
+    );
+  }
+
   try {
     const playing = el.play();
     if (playing && typeof playing.then === "function") {
-      return playing.catch((e: unknown) => {
-        if (gen !== playGen || stopFlag) return;
-        stopThemeMusic();
-        if (!warned) console.warn("Theme load failed", e);
-        warned = true;
-      });
+      return playing.catch((e: unknown) => fallback(e));
     }
   } catch (e: unknown) {
-    stopThemeMusic();
-    if (!warned) console.warn("Theme load failed", e);
-    warned = true;
+    return fallback(e);
   }
   return Promise.resolve();
 }

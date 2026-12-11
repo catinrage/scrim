@@ -70,6 +70,27 @@ describe("the bundled game on app://scrim/ (desktop/bundle.ts)", () => {
       expect((await handle(new Request("app://scrim/chunk-a.js"))).headers.get("cache-control")).toBe("no-cache");
     });
 
+    test("serves HTTP byte ranges (206 Partial Content) for audio streaming and rejects out-of-range requests with 416", async () => {
+      const full = await handle(new Request("app://scrim/chunk-a.js"));
+      expect(full.headers.get("accept-ranges")).toBe("bytes");
+      expect(full.headers.get("content-length")).toBe("10");
+
+      const partial = await handle(new Request("app://scrim/chunk-a.js", { headers: { range: "bytes=0-5" } }));
+      expect(partial.status).toBe(206);
+      expect(partial.headers.get("content-range")).toBe("bytes 0-5/10");
+      expect(partial.headers.get("content-length")).toBe("6");
+      expect(await partial.text()).toBe("export");
+
+      const openEnd = await handle(new Request("app://scrim/chunk-a.js", { headers: { range: "bytes=7-" } }));
+      expect(openEnd.status).toBe(206);
+      expect(openEnd.headers.get("content-range")).toBe("bytes 7-9/10");
+      expect(await openEnd.text()).toBe("{};");
+
+      const bad = await handle(new Request("app://scrim/chunk-a.js", { headers: { range: "bytes=99-120" } }));
+      expect(bad.status).toBe(416);
+      expect(bad.headers.get("content-range")).toBe("bytes */10");
+    });
+
     test("with no host named — the production web server's (index.ts) — the bundle answers under any name, and still nothing outside it", async () => {
       const web = bundleHandler(join(root, "game"), null);
       for (const origin of ["http://localhost:3000", "http://192.168.1.20:4433", "https://scrim.example"]) {

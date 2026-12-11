@@ -98,13 +98,13 @@ export function resolveBundleFile(root: string, pathname: string, p: PathApi = p
 }
 
 /** What answers a request for one of the page's files. */
-export type PageHandler = (req: { readonly url: string; readonly method: string }) => Response | Promise<Response>;
+export type PageHandler = (req: { readonly url: string; readonly method: string; readonly headers?: Headers }) => Response | Promise<Response>;
 
 /**
  * `next`, with the page's policy on everything it answers (src/client/page-policy.ts PAGE_HEADERS): the page, its
  * files, and what is refused — whatever a response holds, the window is held to the policy for it.
  */
-export function withPageHeaders(next: PageHandler): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
+export function withPageHeaders(next: PageHandler): (req: { readonly url: string; readonly method: string; readonly headers?: Headers }) => Promise<Response> {
   return async (req) => {
     const res = await next(req);
     for (const [name, value] of Object.entries(PAGE_HEADERS)) {
@@ -123,12 +123,38 @@ export const cacheControl = (file: string): string => (HASHED.test(file) ? "publ
 
 const text = (status: number, body: string): Response => new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
+/** Parse a single HTTP byte-range header (`bytes=start-end`, `bytes=start-`, or `bytes=-suffix`). */
+function parseRange(header: string, total: number): { readonly start: number; readonly end: number } | null {
+  const m = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!m || total <= 0) return null;
+  const [, rawStart, rawEnd] = m;
+  if (rawStart === "" && rawEnd === "") return null;
+  let start: number;
+  let end: number;
+  if (rawStart === "") {
+    const suffix = Number(rawEnd);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = Number(rawStart);
+    end = rawEnd === "" ? total - 1 : Math.min(total - 1, Number(rawEnd));
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) return null;
+  return { start, end };
+}
+
 /**
  * The protocol handler: the file a GET for `host` names (null: for any host — a web server's), with its type and how
  * long it may be kept; 404 for anything else (`onMiss` hears why), 405 for other methods (the dev-only `/__bench`
- * POSTs among them).
+ * POSTs among them). Supports HTTP byte ranges (`206 Partial Content`) so `<audio>` streaming and looping work cleanly
+ * on custom `app://` schemes as well as HTTP.
  */
-export function bundleHandler(root: string, host: string | null, onMiss: (message: string) => void = () => {}): (req: { readonly url: string; readonly method: string }) => Promise<Response> {
+export function bundleHandler(
+  root: string,
+  host: string | null,
+  onMiss: (message: string) => void = () => {},
+): (req: { readonly url: string; readonly method: string; readonly headers?: Headers }) => Promise<Response> {
   return async (req) => {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") return text(405, "Method not allowed");
@@ -142,7 +168,31 @@ export function bundleHandler(root: string, host: string | null, onMiss: (messag
     }
     try {
       const body = await readFile(file);
-      return new Response(req.method === "HEAD" ? null : new Uint8Array(body), { headers: { "content-type": contentType(file), "cache-control": cacheControl(file) } });
+      const total = body.byteLength;
+      const baseHeaders: Record<string, string> = {
+        "content-type": contentType(file),
+        "cache-control": cacheControl(file),
+        "accept-ranges": "bytes",
+      };
+      const rangeHeader = req.headers?.get("range");
+      if (rangeHeader) {
+        const range = parseRange(rangeHeader, total);
+        if (!range) {
+          return new Response(null, { status: 416, headers: { ...baseHeaders, "content-range": `bytes */${total}` } });
+        }
+        const slice = new Uint8Array(body.buffer, body.byteOffset + range.start, range.end - range.start + 1);
+        return new Response(req.method === "HEAD" ? null : slice, {
+          status: 206,
+          headers: {
+            ...baseHeaders,
+            "content-range": `bytes ${range.start}-${range.end}/${total}`,
+            "content-length": String(slice.byteLength),
+          },
+        });
+      }
+      return new Response(req.method === "HEAD" ? null : new Uint8Array(body), {
+        headers: { ...baseHeaders, "content-length": String(total) },
+      });
     } catch (err) {
       onMiss(`not found: ${req.url} (${err instanceof Error ? err.message : String(err)})`);
       return text(404, "Not found");

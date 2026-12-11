@@ -58,7 +58,7 @@ import { BUILD, buildLabel } from "../../core/build-info";
 import { contentHash } from "../../sim/content";
 import { NavDevices, type NavAction, type NavDevice } from "../kit/nav";
 import { UiSounds } from "../kit/sounds";
-import { playThemeMusic, stopThemeMusic } from "../kit/theme";
+import { isThemeMusicActive, playThemeMusic, stopThemeMusic } from "../kit/theme";
 import { levelsOf, Previews } from "../../audio/previews";
 import { prefersReducedMotion } from "../kit/transitions";
 import type { SettingsHost } from "../../client/config/host";
@@ -186,7 +186,8 @@ export class Shell implements MenuHandle {
   private disposed = false;
   /** What the feed last printed, in short. */
   private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
-  private musicStarted = false;
+  private musicPending = false;
+  private musicAttemptedAt = -Infinity;
 
   constructor(
     game: Game,
@@ -369,7 +370,25 @@ export class Shell implements MenuHandle {
     // Back from a tape watched from the Replays page: that page again.
     if (this.opts.onReplays) this.pages.show("replays");
     // The scene comes up out of black behind it.
-    if (!this.opts.still) this.game?.fade.cut({ from: 1, seconds: 1.5 });
+    if (!this.opts.still) {
+      this.game?.fade.cut({ from: 1, seconds: 1.5 });
+      if (this.opts.desktop && this.audio) {
+        this.audio.unlock();
+        this.tryStartMusic(true);
+      }
+    }
+  }
+
+  /** Try starting the main menu theme; retries cleanly after autoplay blocks on user gestures or intervals. */
+  private tryStartMusic(fromGesture = false): void {
+    if (this.leaving || this.disposed || !this.audio || !this.audio.uiReady || this.musicPending || isThemeMusicActive()) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (!fromGesture && now - this.musicAttemptedAt < 1000) return;
+    this.musicAttemptedAt = now;
+    this.musicPending = true;
+    void playThemeMusic(this.audio).finally(() => {
+      this.musicPending = false;
+    });
   }
 
   /** The menu goes (the session's: a match is starting): its parts leave, and it hears no more. */
@@ -388,6 +407,7 @@ export class Shell implements MenuHandle {
 
   /** A device's action. */
   act(action: NavAction): void {
+    this.tryStartMusic(true);
     if (this.leaving || this.disposed || !this.atMenu || this.quitting.act(action) || this.pages.act(action)) return;
     this.apply({ type: "nav", action }, action === "left" ? -1 : action === "right" || action === "accept" ? 1 : 0);
   }
@@ -397,10 +417,7 @@ export class Shell implements MenuHandle {
     const director = this.director;
     if (this.disposed || !director) return;
     
-    if (this.audio && this.audio.uiReady && !this.musicStarted) {
-      this.musicStarted = true;
-      void playThemeMusic(this.audio);
-    }
+    this.tryStartMusic(false);
     
     this.nav.update(ctx.input, frame.realDt);
     this.pages.update();
@@ -460,6 +477,7 @@ export class Shell implements MenuHandle {
   }
 
   private pointer(action: ShellAction): void {
+    this.tryStartMusic(true);
     if (this.leaving || this.disposed || !this.atMenu || this.pages.open !== null || this.quitting.open) return;
     this.apply(action, action.type === "step" ? action.dir : action.type === "press" ? 1 : 0);
   }

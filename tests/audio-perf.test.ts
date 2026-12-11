@@ -28,7 +28,7 @@ import { WeatherSound } from "../src/audio/weather-sound";
 import { lookOf } from "../src/client/looks";
 import { HUMVEE_LOOK, PICKUP_LOOK, QUAD_LOOK } from "../src/client/looks/vehicles/looks";
 import { TICK_DT } from "../src/sim/types";
-import { playThemeMusic, stopThemeMusic } from "../src/ui/kit/theme";
+import { isThemeMusicActive, playThemeMusic, stopThemeMusic } from "../src/ui/kit/theme";
 import { fakeCore, FakeAudioContext, withFakeAudio, type FakeContext, type FakeNode } from "./audio-fake";
 
 const STEP = GUARD.period + 0.01;
@@ -122,6 +122,64 @@ describe("1. theme.mp3 streaming, fallback release, and UiBus heal recovery", ()
         expect(created[0]!.paused).toBe(true);
         expect(created[0]!.pauses).toBe(1);
         expect(face.census().live).toBe(quiet);
+      } finally {
+        stopThemeMusic();
+        if (hadAudio) g.Audio = realAudio;
+        else delete g.Audio;
+        g.fetch = realFetch!;
+      }
+    });
+  });
+
+  test("falls back to fetch+decodeAudioData when HTMLAudioElement stream fails, and allows retry after NotAllowedError", async () => {
+    await withFakeAudio(async () => {
+      const g = globalThis as { Audio?: unknown; fetch?: typeof fetch };
+      const hadAudio = "Audio" in g;
+      const realAudio = g.Audio;
+      const realFetch = g.fetch;
+      let fetches = 0;
+      let mode: "not-allowed" | "not-supported" = "not-allowed";
+      g.fetch = (async () => {
+        fetches++;
+        return new Response(new Uint8Array(16), { status: 200 });
+      }) as unknown as typeof fetch;
+      g.Audio = class FailingAudio {
+        src: string;
+        loop = false;
+        preload = "";
+        paused = true;
+        currentTime = 0;
+        constructor(url = "") {
+          this.src = url;
+        }
+        play() {
+          const err = new Error(mode === "not-allowed" ? "autoplay blocked" : "stream unsupported");
+          err.name = mode === "not-allowed" ? "NotAllowedError" : "NotSupportedError";
+          return Promise.reject(err);
+        }
+        pause() {
+          this.paused = true;
+        }
+        load() {}
+      };
+      try {
+        const core = new AudioCore();
+        core.unlock();
+        const face = FakeAudioContext.made[1]!;
+
+        // Autoplay block should clean up quietly without falling back or locking out future retries.
+        await playThemeMusic(core);
+        expect(fetches).toBe(0);
+        expect(isThemeMusicActive()).toBe(false);
+
+        // Stream failure should fall back to fetch() + decodeAudioData() and play on core.ui.
+        mode = "not-supported";
+        await playThemeMusic(core);
+        expect(fetches).toBe(1);
+        expect(isThemeMusicActive()).toBe(true);
+        const played = face.nodes.filter((n) => n.kind === "bufferSource" && n.startedAt !== undefined);
+        expect(played).toHaveLength(1);
+        expect(reaches(played[0]!, core.ui)).toBe(true);
       } finally {
         stopThemeMusic();
         if (hadAudio) g.Audio = realAudio;

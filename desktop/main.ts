@@ -111,12 +111,13 @@ if (opts.bootReport) {
   // One that plays its minute of sound plays it to nobody, and needs no key pressed to start it.
   if (opts.bootSound) {
     app.commandLine.appendSwitch("mute-audio");
-    app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
   }
 }
+// Desktop players launched the app intentionally: allow menu music and game audio without waiting for a web gesture.
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 // A GPU process that crashed (a driver reset) must not leave WebGL blocked for the game until the app restarts.
 app.disableDomainBlockingFor3DAPIs();
-protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true, stream: true } }]);
 app.on("child-process-gone", (_event, d) => log(`${d.type} process gone: ${d.reason} (exit ${d.exitCode})${d.name ? ` ${d.name}` : ""}`));
 
 const message = (err: unknown): string => (err instanceof Error ? (err.stack ?? err.message) : String(err));
