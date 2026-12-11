@@ -7,9 +7,16 @@ Scrim is a **deterministic 2.5D multiplayer game platform**. Every game — whet
 - **Scrim** desktop app or repository checkout (`bun install`)
 - **TypeScript / VS Code** (recommended for full autocomplete using [`types/scrim.d.ts`](https://github.com/catinrage/scrim/blob/main/types/scrim.d.ts))
 
-## 1. Create a Package Folder
+## 1. Scaffold or Create a Package Folder
 
-Create a folder inside your Scrim profile's `addons/` directory (on Windows: `%APPDATA%\Scrim\addons\my-game\`, or in the repository under `addons/my-game/`):
+The fastest way to start is the built-in scaffolding CLI (`minimal`, `surface-hud`, `stealth`, or `content-pack`):
+
+```bash
+bun run pack:new my-game --template=minimal --author="You"
+bun run pack:check addons/my-game
+```
+
+See the full [Creator Workflow (CLI, Validation & Scrim Tools)](/guide/creator-workflow) guide for every template and option, or create a folder manually inside your Scrim profile's `addons/` directory (on Windows: `%APPDATA%\Scrim\addons\my-game\`, or in the repository under `addons/my-game/`):
 
 ```text
 my-game/

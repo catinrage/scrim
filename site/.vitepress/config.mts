@@ -58,6 +58,7 @@ export default defineConfig({
           text: "Start Here",
           items: [
             { text: "Getting Started", link: "/guide/getting-started" },
+            { text: "Creator Workflow (CLI & Tools)", link: "/guide/creator-workflow" },
             { text: "Platform Architecture", link: "/guide/architecture" },
             { text: "Packages & scrim.json", link: "/guide/packages" },
           ],
@@ -114,6 +115,7 @@ export default defineConfig({
         {
           text: "Annotated Games",
           items: [
+            { text: "Shadow Ops (Stealth & Surface HUD)", link: "/examples/shadow-ops" },
             { text: "TDM, DM & Elimination", link: "/examples/tdm-dm-elimination" },
             { text: "Capture the Flag (3D Entities)", link: "/examples/capture-the-flag" },
             { text: "PRISM (Shaders, Models & Surface UI)", link: "/examples/prism-showcase" },
