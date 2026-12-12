@@ -28,6 +28,17 @@ export function loopLength(sampleRate: number, seconds: number): number {
   return frames;
 }
 
+/** Keep an already synthesized loop on whole frames. Half a frame of
+ * allowance prevents division and flooring from dropping the last sample. */
+export function makeLoop(ctx: BaseAudioContext, pcm: Float32Array): AudioBuffer {
+  const len = loopLength(ctx.sampleRate, (pcm.length + 0.5) / ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const out = buffer.getChannelData(0);
+  out.set(pcm);
+  for (let i = pcm.length; i < len; i++) out[i] = pcm[i - pcm.length]!;
+  return buffer;
+}
+
 /** Three seconds of white noise, or brown (a leaky random walk: rumble). */
 export function makeNoise(ctx: BaseAudioContext, brown: boolean): AudioBuffer {
   const len = loopLength(ctx.sampleRate, 3);

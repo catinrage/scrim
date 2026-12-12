@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Glob } from "bun";
-import { loopLength, loopsWhole, makeImpulse, makeNoise, softClipCurve } from "../src/audio/buffers";
+import { loopLength, loopsWhole, makeLoop, makeImpulse, makeNoise, softClipCurve } from "../src/audio/buffers";
 import { makeRainTexture } from "../src/audio/weather-sound";
 
 describe("soft clipper curve", () => {
@@ -64,6 +64,18 @@ describe("a looped buffer's length", () => {
         expect(frames).toBeGreaterThanOrEqual(asked);
         expect(frames - asked).toBeLessThanOrEqual(8);
         if (loopsWhole(asked, rate)) expect(frames).toBe(asked);
+      }
+    }
+  });
+
+  test("synthesized engine traces keep all samples and wrap on a whole frame", () => {
+    for (const rate of RATES) {
+      for (const length of [8192, 32768, 65536, 129600]) {
+        const samples = new Float32Array(length);
+        samples[length - 1] = 0.5;
+        const buffer = makeLoop(fake(rate), samples);
+        expect(loopsWhole(buffer.length, rate)).toBe(true);
+        expect(buffer.getChannelData(0)[length - 1]).toBe(0.5);
       }
     }
   });

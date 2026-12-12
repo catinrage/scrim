@@ -356,11 +356,6 @@ describe("3. Dirty-checked AudioParam automation (defect F9)", () => {
     // VehicleLoop + VehicleEngineLoop (all three vehicles at steady idle & steady cruise)
     for (const look of [PICKUP_LOOK, HUMVEE_LOOK, QUAD_LOOK]) {
       const { core, ctx } = fakeCore();
-      const origOsc = ctx.createOscillator;
-      Object.assign(ctx, {
-        createPeriodicWave: () => ({}),
-        createOscillator: () => Object.assign(origOsc(), { setPeriodicWave: () => {} }),
-      });
       const mark = ctx.nodes.length;
       const loop = new VehicleLoop(core, look, 0);
       const steady: VehicleSound = { id: 1, x: 0, y: 0, speed: 0, throttle: 0, slip: 0, horn: false, running: true, top: 20, surface: "stone" };

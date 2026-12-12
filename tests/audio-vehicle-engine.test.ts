@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { EngineDrive, engineWave } from "../src/audio/vehicle-engine-model";
+import { combustion, PULSE_SAMPLES } from "../src/audio/vehicle-combustion";
+import { EngineDrive, gearRevs } from "../src/audio/vehicle-engine-model";
 import { HUMVEE_LOOK, PICKUP_LOOK, QUAD_LOOK } from "../src/client/looks/vehicles/looks";
 
 test("each four-stroke engine's firing rate maps to a plausible idle and redline RPM", () => {
@@ -12,15 +13,40 @@ test("each four-stroke engine's firing rate maps to a plausible idle and redline
  }
 });
 
-test("one 720-degree cycle contains the cylinder firing sequence, with no DC and distinct intake/exhaust shapes", () => {
+test("combustion varies between cycles but retains the firing order, with no DC or invalid samples", () => {
  for (const cylinders of [1, 4, 8]) {
-  const exhaust = engineWave(cylinders), intake = engineWave(cylinders, true);
-  const magnitude = (n: number) => Math.hypot(exhaust.real[n]!, exhaust.imag[n]!);
-  expect(exhaust.real[0]).toBe(0); expect(exhaust.imag[0]).toBe(0);
-  expect([...exhaust.real, ...exhaust.imag].every(Number.isFinite)).toBe(true);
+  const pcm = combustion(cylinders, false);
+  const cycle = PULSE_SAMPLES * cylinders;
+  const magnitude = (n: number) => {
+   let real = 0, imag = 0;
+   for (let i = 0; i < pcm.length; i++) {
+    const t = 2 * Math.PI * n * i / cycle;
+    real += pcm[i]! * Math.cos(t);
+    imag += pcm[i]! * Math.sin(t);
+   }
+   return 2 * Math.hypot(real, imag) / pcm.length;
+  };
+  expect(magnitude(0)).toBeLessThan(1e-6);
+  expect(pcm.every(Number.isFinite)).toBe(true);
   expect(magnitude(cylinders)).toBeGreaterThan(0.02);
   if (cylinders > 1) expect(magnitude(cylinders)).toBeGreaterThan(magnitude(1) * 5);
-  expect(Array.from(intake.real)).not.toEqual(Array.from(exhaust.real));
+  expect(pcm.length % cycle).toBe(0);
+  expect(pcm.slice(0, cycle)).not.toEqual(pcm.slice(cycle, 2 * cycle));
+  expect(combustion(cylinders, true).slice(0, cycle)).not.toEqual(pcm.slice(0, cycle));
+ }
+});
+
+test("launch is continuous and braking unloads the motor in both directions", () => {
+ for (const { engine } of [PICKUP_LOOK, HUMVEE_LOOK, QUAD_LOOK]) {
+  const at = (speed: number) => gearRevs(engine, { speed, throttle: 1, top: 16 }, 0);
+  for (const speed of [0.2, 0.6, 1]) expect(Math.abs(at(speed - 0.01) - at(speed + 0.01))).toBeLessThan(0.01);
+  for (const direction of [-1, 1]) {
+   const drive = new EngineDrive();
+   for (let i = 0; i < 80; i++) drive.step(engine, { speed: 3 * direction, throttle: direction, top: 16 }, 1 / 60);
+   expect(drive.load).toBeGreaterThan(0.9);
+   for (let i = 0; i < 30; i++) drive.step(engine, { speed: 2 * direction, throttle: -direction, top: 16 }, 1 / 60);
+   expect(drive.load).toBeLessThan(0.01);
+  }
  }
 });
 
