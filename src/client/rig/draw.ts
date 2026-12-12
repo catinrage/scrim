@@ -167,10 +167,11 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   const x = look.lie ? look.lie.x : pose.x * SX;
   const y = look.lie ? look.lie.y : pose.y * SX;
   const armour = look.armour ?? null;
+  const skin = paletteRows()[look.row]?.skin;
   if (shadow) {
     const n = packShadow(pose, buf.shadow);
     // Bare bones throw thin shadows (each capsule's radius is its fourth float); a bulky suit, thick ones.
-    const thin = (look.thin ?? 1) * (armour?.look.bulk ?? 1);
+    const thin = (skin?.infection ? skin.bulk ?? 1 : look.thin ?? 1) * (armour?.look.bulk ?? 1);
     if (thin !== 1) for (let i = 0; i < n; i++) buf.shadow[i * 8 + 3]! *= thin;
     // (A cloaked body's shadow fades as the body does, and to an enemy it shows no ring: its side's mark would give it
     // away. Its wearer keeps its own ring whole: where it stands.)
@@ -189,7 +190,6 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   else {
     // At mid-stride neither foot reaches the outside of the pack. Include
     // its lid and side pockets even when the head is leaning far forward.
-    const skin = paletteRows()[look.row]?.skin;
     if (skin?.fieldKit && skin.pack !== PACK.None) {
       const { o, f, u } = frameOf(pose, "chest", fieldFrame);
       const roll = skin.pack === PACK.Ruck || skin.pack === PACK.Bedroll;
@@ -201,6 +201,11 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
         quad.point(x * SX, y * SX, h * DRAW_SCALE.z, (roll ? 0.278 : 0.225) * SX);
       }
     }
+  }
+  // Include growths outside the shoulders and the jaw beyond the brow.
+  if (skin?.infection) {
+    quad.bodyPoint(pose.chest, (skin.torsoSize[1] + 0.09) * SX);
+    quad.bodyPoint(pose.head, 0.205 * SX);
   }
   quad.end();
   // A legacy look in the hands (a custom part) is drawn by the soldier program that has it (client/looks/model-custom.ts).

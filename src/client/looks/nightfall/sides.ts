@@ -12,7 +12,7 @@
  *
  * APPEND ONLY (the palette's rows follow the team looks' order).
  */
-import { CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../rig/skins";
+import { CAMO, HEAD, INFECTION, PACK, TORSO, type Rgb, type SkinLook } from "../../rig/skins";
 import type { StatusLook } from "../status-looks";
 import type { TeamLook } from "../team-looks";
 import type { IconDef } from "../types";
@@ -163,11 +163,12 @@ export const HOLLOW_SKINS: readonly SkinLook[] = [
     face: PALLOR,
     camoA: NONE,
     camoB: NONE,
-    gear: PALLOR,
+    gear: [0.52, 0.42, 0.27],
     neck: GRIME,
     patch: 0,
     soft: true,
-    bones: true,
+    infection: INFECTION.Wasted,
+    bulk: 0.74,
   },
   {
     id: "hollow-wretch",
@@ -191,11 +192,12 @@ export const HOLLOW_SKINS: readonly SkinLook[] = [
     face: PALLOR,
     camoA: NONE,
     camoB: NONE,
-    gear: RAG,
+    gear: [0.44, 0.29, 0.14],
     neck: GRIME,
     patch: 0,
     soft: true,
-    bones: true,
+    infection: INFECTION.Wasted,
+    bulk: 0.74,
   },
 ];
 

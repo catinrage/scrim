@@ -6,7 +6,9 @@
  */
 import { describe, expect, test } from "bun:test";
 import { paletteRows, skinIndex, skinOf, TEAM_LOOKS } from "../src/client/looks/team-looks";
-import { CAMO, HEAD, PACK, RAIDERS, TASK_FORCE, TORSO } from "../src/client/rig/skins";
+import { INFECTED } from "../src/sim/content/deadwatch-roster";
+import { HOLLOW_SKINS } from "../src/client/looks/nightfall/sides";
+import { CAMO, HEAD, INFECTION, PACK, RAIDERS, TASK_FORCE, TORSO } from "../src/client/rig/skins";
 import { skinGlsl } from "../src/render/glsl/entity-soldier-skins";
 import { TEAMS } from "../src/sim/content";
 
@@ -45,6 +47,18 @@ describe("the skin table (client/rig/skins.ts)", () => {
     expect(infected.length).toBeGreaterThan(0);
     expect(infected.every(({ skin }) => !skin.fieldKit)).toBe(true);
     expect(skinGlsl()).toContain(`bool[${rows.length}](${rows.map(({ skin }) => !!skin.fieldKit).join(", ")})`);
+  });
+
+  test("every strain and both Hollow kits use the infected anatomy, isolated from other skins", () => {
+    const ids = new Set([...INFECTED, ...HOLLOW_SKINS].map(({ id }) => id));
+    const rows = paletteRows().map(({ skin }) => skin);
+    const infected = rows.filter((s) => s.infection);
+    expect(new Set(infected.map((s) => s.id))).toEqual(ids);
+    for (const skin of infected) {
+      expect(inRange(INFECTION, skin.infection!)).toBe(true);
+      expect(!!skin.bones).toBe(false);
+    }
+    expect(skinGlsl()).toContain(`SK_ROT[${rows.length}] = int[${rows.length}](${rows.map((s) => s.infection ?? 0).join(", ")})`);
   });
 
   test("looks by index and by settings id; an unknown one is the team's classic look", () => {

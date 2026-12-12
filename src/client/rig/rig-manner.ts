@@ -237,7 +237,7 @@ export function stepManner(st: MannerState, inp: RigInput, actions: Readonly<Act
   out.twist -= bs.arm * bearing.counter;
   out.hunch = bearing.lean;
   out.lean += BURDEN.hunch * load + bearing.peer * wary + (bearing.stoop ?? 0);
-  out.headDown = BURDEN.head * load;
+  out.headDown = BURDEN.head * load + (bearing.crane ?? 0);
   out.bob = 1 + BURDEN.bob * load;
   if (wary > 0) out.look += wary * bearing.scan * Math.sin(inp.time * bearing.scanRate * Math.PI * 2 + seed * 6.2832);
   return out;

@@ -24,6 +24,7 @@ import type { ItemId } from "../../sim/items/types";
 import type { SimView } from "../../sim/view";
 import { lookOf, type WorkStyleId } from "../looks";
 import { statusLookOf } from "../looks/status-looks";
+import { actorLookOf } from "../looks/actor-looks";
 import { teamLook } from "../looks/team-looks";
 import { workPoint } from "../renderers/work-points";
 import { livePose } from "../rig/anchors";
@@ -172,7 +173,8 @@ function workOf(sim: SimView, s: Readonly<KnownSoldier>, st: BodyState): boolean
  * nobody; `up`: it still stands (alive, or down in the sim with its fall not shown yet: the soldiers system's).
  */
 export function stepBodyState(sim: SimView, s: Readonly<KnownSoldier>, st: BodyState, by: Readonly<Restraint> | undefined, up = s.alive): BodyState {
-  st.bearing = bearingOf(teamLook(sim.state, s.team)?.bearing);
+  // An infected actor can be on any team, including one with no bearing.
+  st.bearing = bearingOf(actorLookOf(s.actor)?.skin.infection ? "stalker" : teamLook(sim.state, s.team)?.bearing);
   // (A guard's alert is the guards' brain's: sim/guards/alert.ts — 0 calm, 1 suspicious, 2 alarmed.)
   st.alert = up ? s.alert : 0;
   st.lit = up && s.flashlight;

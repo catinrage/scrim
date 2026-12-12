@@ -16,8 +16,8 @@
  * hour. The kits stay dark or cool (never sand-coloured: a raider in khaki
  * vanished on sand, soldier track, PLAN §10), the arctic kit's white aside.
  */
-import { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook } from "../../render/skin-codes";
-export { BONE_THIN, CAMO, HEAD, PACK, TORSO, type Rgb, type SkinLook };
+import { BONE_THIN, CAMO, HEAD, INFECTION, PACK, TORSO, type Rgb, type SkinLook } from "../../render/skin-codes";
+export { BONE_THIN, CAMO, HEAD, INFECTION, PACK, TORSO, type Rgb, type SkinLook };
 
 /**
  * The teams' colours where the camera looks (a team look's `color`: the soldier shader's TEAM; the ring's paint is

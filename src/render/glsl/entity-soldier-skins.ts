@@ -12,7 +12,7 @@
  * the style numbers set here: the branches are uniform per draw, so a skin
  * costs what its own parts cost.
  */
-import { BONE_THIN, CAMO, getPaletteRows, HEAD, PACK, TORSO, type PaletteRow, type Rgb, type SkinLook } from "../skin-codes";
+import { BONE_THIN, CAMO, getPaletteRows, HEAD, INFECTION, PACK, TORSO, type PaletteRow, type Rgb, type SkinLook } from "../skin-codes";
 
 const n = (v: number): string => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 const vec3 = (c: Rgb): string => `vec3(${n(c[0])}, ${n(c[1])}, ${n(c[2])})`;
@@ -36,6 +36,7 @@ export function skinPaletteGlsl(rows: readonly PaletteRow[] = getPaletteRows()):
     `const float SK_PATCH[${N}] = float[${N}](${rows.map((r) => n(r.skin.patch ?? 1)).join(", ")});`,
     `const float SK_THIN[${N}] = float[${N}](${rows.map((r) => n(r.skin.bones ? BONE_THIN : (r.skin.bulk ?? 1))).join(", ")});`,
     `const bool SK_FIELD[${N}] = bool[${N}](${rows.map((r) => !!r.skin.fieldKit).join(", ")});`,
+    `const int SK_ROT[${N}] = int[${N}](${rows.map((r) => r.skin.infection ?? 0).join(", ")});`,
     table("SK_CLOTH", (s) => s.cloth),
     table("SK_PANTS", (s) => s.pants),
     table("SK_VEST", (s) => s.vest),
@@ -64,6 +65,7 @@ export const skinGlsl = (rows?: readonly PaletteRow[]): string => resolveSkinPal
 
 export const SKIN_GLSL = /* glsl */ `
 ${defines("HEAD", HEAD)}
+${defines("ROT", INFECTION)}
 ${defines("TORSO", TORSO)}
 ${defines("PACK", PACK)}
 ${defines("CAMO", CAMO)}
@@ -108,6 +110,8 @@ int SKIN_K;
 #define KNEES (SK_STYLE2[SKIN_K].z != 0)
 /** Soft shoes (slim, laceless), and how much of the team's colour the shoulders wear. */
 #define SOFT_SHOES (SK_STYLE2[SKIN_K].w != 0)
+#define ROT_STYLE SK_ROT[SKIN_K]
+#define INFECTED (ROT_STYLE != 0)
 #define FIELD_KIT SK_FIELD[SKIN_K]
 #define PATCH SK_PATCH[SKIN_K]
 /** Bare bones (an actor's look: a skeleton): how thin its limbs, shoulders and hands are drawn (1: a body in its clothes). */

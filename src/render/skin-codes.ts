@@ -9,6 +9,9 @@
 /** A colour in linear light (the shader's albedo). */
 export type Rgb = readonly [number, number, number];
 
+/** Infected anatomy. Zero keeps the ordinary skin (including bare skeletons). */
+export const INFECTION = { Wasted: 1, Spines: 2, Colony: 3, Plated: 4, Scarred: 5, Crest: 6, Crawling: 7 } as const;
+
 /** Headgear, as the shader numbers it (`render/glsl/entity-soldier-heads.ts`). */
 export const HEAD = { Shemagh: 0, Hood: 1, Headwrap: 2, Cap: 3, Helmet: 4, Visor: 5, FurHood: 6, Boonie: 7, Balaclava: 8, Peak: 9, Skull: 10 } as const;
 /** What is worn over the torso (`render/glsl/entity-soldier-parts.ts`). */
@@ -53,6 +56,8 @@ export interface SkinLook {
   readonly neck: Rgb;
   /** Tailored fatigues, field equipment and team insignia on the animated joints. */
   readonly fieldKit?: boolean;
+  /** Decay, shoulder growths and facial structure. Face and gear tint skin and growths. */
+  readonly infection?: (typeof INFECTION)[keyof typeof INFECTION];
   readonly patch?: number;
   readonly soft?: boolean;
   readonly bones?: boolean;

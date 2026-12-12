@@ -22,6 +22,7 @@
  *        joints' spare w (client/rig/armour-draw.ts): [6].w its suit's palette row (0: none), [8].w its cloak (0..1).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { INFECTED_PARTS } from "./entity-soldier-infected";
 import { SOLDIER_FIELD } from "./entity-soldier-field";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_KIT } from "./entity-soldier-kit";
@@ -73,6 +74,7 @@ ${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
 ${SOLDIER_FIELD}
+${INFECTED_PARTS}
 // (Only in the pass that lays it: a pass holds none of the kits' switches of another's — render/shader-features.ts.)
 #if SEG(5)
 ${SOLDIER_HEADS}
@@ -84,17 +86,22 @@ ${SOLDIER_LIGHT}
 #if SEG(0) || SEG(2) || SEG(4)
 /**
  * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
- * draws its limbs in loops the compiler keeps rolled, so the pattern's code is in the program three times, not eight.
+ * draws its limbs in loops the compiler keeps rolled, so the pattern has one call site per pass.
  */
-void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern, vec3 across, bool cuff) {
+void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern, vec3 across, bool cuff, bool arm) {
   // (Bare bones are thin: THIN, the row's.)
   float thin = THIN;
   if (FIELD_KIT && !cuff) ra *= 1.1;
   Hit h = tube(a, b, ra * thin, rb * thin, px);
   if (h.a < 0.002) return;
-  if (FIELD_KIT) fitSleeve(h, a, b, ra * thin, rb * thin);
+  if (FIELD_KIT || INFECTED) fitSleeve(h, a, b, ra * thin, rb * thin);
   // Creases across the cloth.
   float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
+#if SEG(0)
+  if (INFECTED) {
+    col = infectedLimb(h, b - a, across, uP[1].z, arm, cuff);
+  }
+#endif
   if (pattern != CAMO_NONE) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
   if (FIELD_KIT) col = fatigues(h, a, b, across, col, cuff, cuff && ROLLED);
   layHit(s, h, col * crease * bodyAO(h.z, fallen), vec3(0.0), spec, 10.0);
@@ -161,14 +168,24 @@ void main() {
   // Boots and legs.
   boot(s, uExtra[6].xyz, uExtra[4].w, 0.0, px, fallen);
   boot(s, uExtra[7].xyz, uExtra[5].w, uExtra[7].w, px, fallen);
-  // Shins, then thighs (left, right).
-  for (int i = 0; i < 4 + LOOP_ZERO; i++) {
-    bool left = i == 0 || i == 2;
+  // Share one copy of the cloth and skin code across the leg and arm pairs.
+  // An infected body has bare forearms under its claws. Gloved hands go over carried items in SEG(4).
+  for (int i = 0; i < (INFECTED ? 8 : 6) + LOOP_ZERO; i++) {
+    bool left = (i & 1) == 0;
+    bool arm = i >= 4;
+    bool cuff = i >= 6;
     bool thigh = i >= 2;
     vec3 knee = left ? kneeL : kneeR;
     vec3 a = thigh ? (left ? hipL : hipR) : knee;
     vec3 b = thigh ? knee : (left ? ankleL : ankleR) + vec3(0.0, 0.0, 0.03);
-    limb(s, a, b, thigh ? 0.082 : 0.06, thigh ? 0.064 : 0.05, PANTS, px, fallen, 0.04, CAMO_LEGS, hr, false);
+    vec2 radii = thigh ? vec2(0.082, 0.064) : vec2(0.06, 0.05);
+    if (arm) {
+      vec3 elbow = left ? elL : elR;
+      a = cuff ? elbow : (left ? shL : shR);
+      b = cuff ? (left ? haL : haR) : elbow;
+      radii = cuff ? vec2(0.053, 0.033) : vec2(0.062, 0.052);
+    }
+    limb(s, a, b, radii.x, radii.y, arm ? sleeve : PANTS, px, fallen, 0.04, arm ? CAMO_TOP : CAMO_LEGS, arm ? R : hr, cuff, arm);
   }
   if (KNEES) {
     for (int i = 0; i < 2 + LOOP_ZERO; ++i) {
@@ -191,6 +208,14 @@ void main() {
   float band = smoothstep(0.45, 0.55, belt.q.z);
   float buckle = band * step(0.85, belt.q.x) * step(abs(belt.q.y), 0.2);
   vec3 beltCol = mix(PANTS, STRAP * 1.2, band);
+  if (INFECTED) {
+    vec2 rag = belt.q.xy;
+    float seam = abs(rag.y + 0.065 * sin(4.0 * rag.x));
+    float fold = sin(17.0 * rag.y + 3.1 * sin(5.0 * rag.x + 2.0 * rag.y));
+    beltCol = mottled(PANTS, rag * 0.21) * (0.63 + 0.24 * fold + 0.25 * step(0.08, seam));
+    beltCol *= 0.58 + 0.42 * smoothstep(0.1, 0.9, -rag.x);
+    belt.n = normalize(belt.n + hr * fold * 0.23);
+  }
   layHit(s, belt, mix(beltCol, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
 
   // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below; so does an armour's back unit.)
@@ -209,6 +234,10 @@ void main() {
   float vspec;
   float vteam;
   vec3 vc = vestColor(ch.q, vspec, vteam);
+  if (INFECTED) {
+    vc = infectedTorso(ch, F, R, U);
+    vteam = 0.0;
+  }
   float straps = packStraps(ch.q);
   vc = mix(vc, STRAP, straps);
   if (FIELD_KIT) {
@@ -220,13 +249,13 @@ void main() {
   Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055 * THIN, 0.05 * THIN, px);
   layHit(s, neck, NECK * bodyAO(neck.z, fallen), vec3(0.0), 0.1, 10.0);
   Hit face = sphere(head, 0.088 * (1.0 + bob), px);
-  layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
+  if (!INFECTED || mod(hoodOf(uP[2].z), 2.0) > 0.5) layHit(s, face, FACE, vec3(0.0), 0.2, 16.0);
 #endif
 
 #if SEG(2)
-  // Upper arms, shoulder caps and the chest harness.
-  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP, R, false);
-  if (FIELD_KIT) {
+  if (INFECTED) {
+    infectedHands(s, haL, haR, elL, elR, U, R, px, fallen);
+  } else if (FIELD_KIT) {
     harness(s, chest, mat3(F, R, U), px, fallen);
     fieldShoulders(s, shL, shR, mat3(F, R, U), armour, px, fallen);
   } else {
@@ -241,6 +270,10 @@ void main() {
 #endif
 
 #if SEG(3)
+  if (INFECTED) {
+    infectedShoulders(s, chest, shL, shR, mat3(F, R, U), px, fallen);
+    if (mod(hoodOf(uP[2].z), 2.0) < 0.5) infectedHead(s, head, fh, rh, U, px, fallen, bob);
+  }
   // The weapon in hand (its barrels turned and hot) and what is worn for it (a minigun's ammo pack and its chute),
   // then the forearms and hands round it.
   drawCarried(s, kind, uExtra[14].xyz, uExtra[14].w, uExtra[15].y, uExtra[15].z, uP[2].y, mag, uExtra[13].w, uP[3], chest, F, R, U, haL, px, fallen);
@@ -248,12 +281,12 @@ void main() {
 #endif
 
 #if SEG(4)
-  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP, R, true);
+  if (!INFECTED) for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP, R, true, true);
   // A bandage's wrap on the left forearm (Phase 6: the worn kit).
   if (worn.w > 0.01) wrapArm(s, elL, haL, worn.w, fallen, px);
   if (FIELD_KIT) {
     fieldGloves(s, elL, elR, haL, haR, mat3(F, R, U), px, fallen);
-  } else {
+  } else if (!INFECTED) {
     float fist = 0.043 * mix(0.4, 1.0, THIN);
     Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), fist, px);
     Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), fist, px);
@@ -270,7 +303,7 @@ void main() {
     s.alb *= mix(0.34, 1.0, min(1.0, occlusion));
   }
   // (Under an armour's helmet or hood, none: it is drawn over the head instead.)
-  if (mod(hoodOf(uP[2].z), 2.0) < 0.5) headgear(s, head, fh, rh, U, bob, time, seed, px);
+  if (!INFECTED && mod(hoodOf(uP[2].z), 2.0) < 0.5) headgear(s, head, fh, rh, U, bob, time, seed, px);
 #endif
 #if SEG(6)
   // Worn equipment over it (Phase 6): a gas mask, night vision.
