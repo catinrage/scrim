@@ -38,7 +38,7 @@ import { forgetRide, publishRide } from "../rides";
 import type { Known } from "../../sim/known";
 
 /** Draw orders: its shadow under the soldiers' (4), the wheels and the body among the bodies, the gun over them. */
-export const VEHICLE_ORDER = { shadow: 3.9, wheels: 4.8, body: 4.9, gun: 5.8 } as const;
+export const VEHICLE_ORDER = { shadow: 3.9, wheels: 4.8, body: 4.9, trim: 4.91, gun: 5.8 } as const;
 /** How a mount's gun kicks back per round (m) and comes home (1/s); a hot barrel's shimmer (from heat, strength). */
 const KICK = { back: 0.035, rate: 16 } as const;
 const HAZE = { from: 0.28, strength: 0.9 } as const;
@@ -232,6 +232,7 @@ export function vehicleRenderer(): EntityRenderer<Known<VehicleEntity>> {
       bodyAnim[0] = s.brake;
       bodyAnim[1] = lit ? 1 : 0;
       drawModel(out, cam, modelRow(look.body), body, VEHICLE_ORDER.body);
+      drawModel(out, cam, modelRow(look.trim), body, VEHICLE_ORDER.trim);
       drawMounts(f.interp, f.alpha, f.time, e, def, s, out, cam);
       // Its lamps' light: the headlamps' beams while lit, the tail lamps' glow after dusk (dim lit, bright braking).
       const dusk = Math.min(1, (ctx.sim.rules.dark - TAIL.from) / (1 - TAIL.from));

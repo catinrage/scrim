@@ -36,8 +36,13 @@ function leans(frameDt: number): { pitch: number; roll: number }[] {
   for (let f = 0; f < Math.round(4 / frameDt); f++) {
     for (let i = 0; i < ticks; i++, t += TICK_DT) sim.step(new Map([[me.id, drive(t >= 2 && t < 3 ? -1 : 1, t >= 3 ? 0.6 : 0)]]));
     h.entities!.update?.(h.ctx, h.frame(ticks * TICK_DT));
-    const body = h.build().entities.find((e) => e.order === VEHICLE_ORDER.body);
+    const { entities } = h.build();
+    const body = entities.find((e) => e.order === VEHICLE_ORDER.body);
+    const trim = entities.find((e) => e.order === VEHICLE_ORDER.trim);
     expect(body).toBeDefined();
+    expect(trim).toBeDefined();
+    expect(trim!.params[5]).toBe(body!.params[5]);
+    expect(trim!.params[6]).toBe(body!.params[6]);
     out.push({ pitch: body!.params[5]!, roll: body!.params[6]! });
   }
   expect(car.x - CAR.x).toBeGreaterThan(10);

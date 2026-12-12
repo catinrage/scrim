@@ -27,6 +27,7 @@ import { LASER_COLOUR_MODELS, LASER_MODELS } from "./laser/model";
 import { LASER_COLOUR_MATERIALS } from "./laser/colours";
 import { DRONE_MODELS } from "./drone/models";
 import { ESCORT_MATERIALS } from "./drone/escort-materials";
+import { VEHICLE_TRIM } from "./vehicles/models-trim";
 import { VEHICLE_MODELS } from "./vehicles/models";
 import { FIRE_GAS_MODELS } from "./fire-gas/models";
 import { TASER_MODELS } from "./taser/model";
@@ -131,6 +132,7 @@ MODELS.add(HAMMER_MODEL);
 MODELS.add(...SAP_MODELS);
 // appended (Heist: the loot about the depot, client/looks/heist/loot-models.ts)
 MODELS.add(...LOOT_MODELS);
+MODELS.add(...VEHICLE_TRIM);
 
 let customModels: readonly ModelDef[] = [];
 let customMaterials: readonly MaterialDef[] = [];

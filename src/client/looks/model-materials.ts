@@ -124,7 +124,7 @@ export const MATERIAL_DEFS: readonly MaterialDef[] = [
   mat("livery", rgb(0.94, 0.94, 0.94), { spec: 0.45, gloss: 32, finish: "livery", wear: 0.3, wearTo: rgb(0.36, 0.35, 0.33) }),
   // A car's windows: dark tinted glass, a hard glint of the sky. (Its bright steel is "steel", its headlamps "light",
   // its tail lamps "glow-red" — lit by the part's anim: light, brake.)
-  mat("auto-glass", rgb(0.02, 0.026, 0.032), { spec: 2.4, gloss: 190, finish: "glass", glow: rgb(0.07, 0.09, 0.12) }),
+  mat("auto-glass", rgb(0.02, 0.026, 0.032), { spec: 2.4, gloss: 190, finish: "glass", grain: 74, glow: rgb(0.07, 0.09, 0.12) }),
   // (Arcana, nature and death: client/looks/arcana/nature-models.ts — the atlas holds thousands now)
   // A scroll's parchment — matte, a warm cream browned at its edges — and the ink on it; a meteor's crust, a dark
   // rough rock, paler where its edges have broken.

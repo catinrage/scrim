@@ -72,6 +72,7 @@ export function wreckRenderer(): EntityRenderer<Known<WreckEntity>> {
       for (const [p, model, order, z, shadow] of [
         [wheels, look.wheels, VEHICLE_ORDER.wheels, -drop, 0.7],
         [body, look.body, VEHICLE_ORDER.body, -drop, 0],
+        [body, look.trim, VEHICLE_ORDER.trim, -drop, 0],
       ] as const) {
         p.x = pose.x;
         p.y = pose.y;

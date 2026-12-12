@@ -256,6 +256,7 @@ function drawHull(look: VehicleLook, x: number, y: number, z: number, yaw: numbe
   drawModel(out, cam, modelRow(look.wheels), wheels, VEHICLE_ORDER.wheels);
   placeOn(body, x, y, z, yaw, pitch, roll, ex, 0, size);
   drawModel(out, cam, modelRow(look.body), body, VEHICLE_ORDER.body);
+  drawModel(out, cam, modelRow(look.trim), body, VEHICLE_ORDER.trim);
 }
 
 /**

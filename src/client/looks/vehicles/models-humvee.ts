@@ -68,7 +68,7 @@ export const HUMVEE_BODY: ModelDef = {
     box(-2.3, -1.72, { mat: "livery", w: 0.86, h: 0.02, z: 1.33, bevel: 0.02 }),
     ...[-0.8, -0.55].map((y) => box(-2.32, -2.02, { mat: "paint-olive", w: 0.11, y, h: 0.17, z: 1.48, bevel: 0.03 })),
     box(-2.0, -1.6, { mat: "canvas", w: 0.5, y: 0.3, h: 0.1, z: 1.42, bevel: 0.09 }),
-    ...[-1.9, -1.7].map((x) => box(x - 0.02, x + 0.02, { mat: "black", w: 0.04, y: 0.3, h: 0.012, z: 1.52 })),
+    ...[-1.9, -1.7].map((x) => box(x - 0.015, x + 0.015, { mat: "webbing-coyote", w: 0.48, y: 0.3, h: 0.012, z: 1.52, bevel: 0.01 })),
     ...[-1, 1].map((side) => box(-2.54, -2.42, { mat: "glow-red", w: 0.075, y: side * 0.94, h: 0.08, z: 1.16, bevel: 0.015, anim: "brake" })),
     box(-2.52, -2.38, { mat: "livery", w: 1.04, h: 0.1, z: 0.64, bevel: 0.03 }),
     tube(-2.64, -2.5, { mat: "gunmetal", r: 0.04, z: 0.6, solid: true }),

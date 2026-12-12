@@ -91,11 +91,44 @@ MLook mMaterial(int m, MHit h, vec3 n, int anim, vec4 animA, float px) {
     // The coating's tint, stronger at a glancing look, lit by the sky.
     float glance = 1.0 - clamp(n.z, 0.0, 1.0);
     l.emi = mdl(m, MAT_X + 3).rgb * (0.35 + 1.3 * glance) * (0.25 + dot(uSky.rgb, vec3(0.3, 0.5, 0.2)));
+#ifndef MODEL_HELD
+    // Dust on automotive glass. The reflected band shifts as the pane turns
+    // under the sky, while the rubber seal and grit stay fixed to its rim.
+    if (grain > 0.0) {
+      float uv = q.x + 0.37 * q.y + 0.29 * n.y;
+      float sky = smoothstep(-0.2, 0.24, uv);
+      float band = 1.0 - smoothstep(0.016, 0.087, abs(uv - 0.1));
+      float seal = smoothstep(0.014, 0.027 + px, h.edge);
+      float grit = vnoise(q.xy * grain);
+      l.emi *= seal * (0.32 + 1.38 * sky + 1.1 * band + 0.23 * grit);
+      l.alb *= 0.4 + seal * (0.45 + 0.5 * grit);
+      l.alb += vec3(0.1, 0.068, 0.036) * grit * seal * exp(-h.edge * 23.0);
+    }
+#endif
   } else if (finish == FINISH_EMISSIVE) {
     l.emi = mdl(m, MAT_X + 3).rgb;
   } else if (finish == FINISH_LIVERY) {
     // Paint in the draw's colour (a vehicle's livery: the material's albedo tints it).
     l.alb *= gLivery;
+#ifndef MODEL_HELD
+    // Vehicle panels. Large patches of sun fade, road grit caught in the
+    // seams and the occasional scrape through the paint to the primer.
+    vec2 uv = q.xy + q.z * vec2(0.51, 0.87);
+    float fade = vnoise(uv * 5.2);
+    float dirt = vnoise(uv * 37.0);
+    float fine = 1.0 - smoothstep(0.006, 0.025, px);
+    float grainy = (hashF(uv * 280.0) - 0.5) * fine;
+    float seam = exp(-h.edge * 18.0);
+    float mud = smoothstep(0.46, 1.16, 0.5 * fade + 0.51 * dirt + 0.43 * seam + 0.25 * grainy);
+    float chip = smoothstep(0.81, 0.99, dirt * seam + 0.36 * grainy);
+    float streak = vnoise(uv * vec2(6.0, 174.0));
+    float scrape = smoothstep(0.8, 0.94, streak) * smoothstep(0.58, 0.84, dirt) * fine;
+    l.alb *= 0.76 + 0.36 * fade + 0.17 * grainy;
+    l.alb = mix(l.alb, vec3(0.165, 0.11, 0.063), mud * 0.61);
+    l.alb = mix(l.alb, mdl(m, MAT_X + 2).rgb, max(chip, scrape));
+    l.alb *= 1.0 - 0.36 * seam;
+    l.spec *= 1.0 - 0.77 * mud;
+#endif
   }
   // Worn edges: bare metal where paint chips, a paler edge on polymer, polished steel on blued.
   float wear = m1.z;

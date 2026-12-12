@@ -23,13 +23,13 @@ export interface VehicleEngineVoice {
   readonly cylinders: number;
   readonly exhaust: readonly [number, number];
   readonly intake: number;
-  /** The speeds (m/s) it shifts up at: each gear takes the revs from the bottom again. */
+  /** The speeds (m/s) it shifts up at: the new ratio lowers RPM on each shift. */
   readonly shifts: readonly number[];
   /** How dark its note is (a diesel's low grumble 0.35 .. a petrol's buzz 1), and its level at full revs. */
   readonly tone: number;
   readonly gain: number;
   // appended (the quad)
-  /** A small engine's rasp: an exhaust's buzz an octave over its note, this loud against it (0 or absent: none). */
+  /** A small engine's rasp: the extra share of mechanical clatter (0 or absent: none). */
   readonly rasp?: number;
 }
 
@@ -79,6 +79,8 @@ export interface VehicleLook {
   readonly id: string;
   /** Its body (rolled and pitched on its springs) and its wheels (level on the floor), life size. */
   readonly body: ModelId;
+  /** A second single-page model of fittings that ride on the same springs. */
+  readonly trim: ModelId;
   readonly wheels: ModelId;
   /** Its wheels' radius (m): how fast they turn for its speed. */
   readonly wheelRadius: number;
@@ -137,6 +139,7 @@ const lampPair = (kind: LampLook["kind"], x: number, y: number, z: number): Lamp
 export const PICKUP_LOOK: VehicleLook = {
   id: "pickup",
   body: "pickup-body",
+  trim: "pickup-trim",
   wheels: "pickup-wheels",
   wheelRadius: 0.38,
   contacts: [P(1.5, -0.8, 0), P(1.5, 0.8, 0), P(-1.6, -0.8, 0), P(-1.6, 0.8, 0)],
@@ -178,6 +181,7 @@ const HUMVEE_M2: MountLook = { ...MG_NEST_LOOK.mounts[0]!, brass: [], ahead: 0.3
 export const HUMVEE_LOOK: VehicleLook = {
   id: "humvee",
   body: "humvee-body",
+  trim: "humvee-trim",
   wheels: "humvee-wheels",
   wheelRadius: 0.46,
   contacts: [P(1.65, -0.93, 0), P(1.65, 0.93, 0), P(-1.65, -0.93, 0), P(-1.65, 0.93, 0)],
@@ -213,6 +217,7 @@ export const HUMVEE_LOOK: VehicleLook = {
 export const QUAD_LOOK: VehicleLook = {
   id: "quad",
   body: "quad-body",
+  trim: "quad-trim",
   wheels: "quad-wheels",
   wheelRadius: 0.3,
   contacts: [P(0.62, -0.47, 0), P(0.62, 0.47, 0), P(-0.62, -0.47, 0), P(-0.62, 0.47, 0)],
