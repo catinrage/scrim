@@ -51,6 +51,8 @@ export interface SkinLook {
   readonly camoB: Rgb;
   readonly gear: Rgb;
   readonly neck: Rgb;
+  /** Tailored fatigues, field equipment and team insignia on the animated joints. */
+  readonly fieldKit?: boolean;
   readonly patch?: number;
   readonly soft?: boolean;
   readonly bones?: boolean;

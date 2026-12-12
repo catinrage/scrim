@@ -46,7 +46,29 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     float knot = smoothstep(-0.6, -0.85, w.q.x) * smoothstep(0.5, 0.1, abs(w.q.y));
     vec3 c = TEAM * (0.86 + 0.16 * fold) * (1.0 - 0.2 * knot);
     vec3 n = normalize(w.n + uh * cos(wind * TAU) * 0.25 * (1.0 - knot));
-    lay(s, w.a, w.z, n, c, TEAM_EMI, 0.15, 12.0);
+    if (FIELD_KIT) {
+      // Bias-cut checks bend over a pinned fold across the crown. The return
+      // pleats wind the other way beneath it, held by a double cord.
+      vec3 q = w.q;
+      float crease = q.x + 0.46 * q.y + 0.23 * q.y * q.y;
+      float lap = smoothstep(-0.2, -0.12, crease);
+      float a = mix(q.z + 0.28 * q.y, q.z - 0.21 * q.x + 0.32 * q.y, lap);
+      float phase = 20.0 * a + 1.65 * sin(4.0 * q.x + q.y);
+      float pleat = sin(phase) + 0.4 * cos(phase * 2.0);
+      vec2 uv = vec2(q.x + q.y, q.x - q.y) + vec2(0.06, 0.035) * pleat + lap * 0.23;
+      vec2 grid = abs(fract(uv * 3.2) - 0.5);
+      float check = trim(min(grid.x, grid.y) * 0.02, 0.0026);
+      float thread = trim(abs(max(grid.x, grid.y) - 0.37) * 0.02, 0.0009);
+      float fine = 1.0 - smoothstep(0.003, 0.013, px);
+      c = TEAM * (0.78 + 0.19 * pleat);
+      c *= 1.0 - 0.4 * check * fine;
+      c += vec3(0.157, 0.108, 0.086) * fine * thread * (1.0 - check);
+      c *= clothGrain(uv * 0.1) * (1.0 - 0.62 * trim((crease + 0.21) * 0.12, 0.005));
+      float cord = trim(abs(q.z - 0.49 - 0.16 * q.x) * 0.1 - 0.006, 0.0045);
+      c = mix(c, vec3(0.042, 0.026, 0.021), cord);
+      n = normalize(w.n + (rh - fh * 0.48) * cos(phase) * 0.27 + uh * pleat * 0.21);
+    }
+    lay(s, w.a, w.z, n, c, TEAM_EMI, FIELD_KIT ? 0.035 : 0.15, 12.0);
     // The eyes' slit where the wrap leaves the face open.
     float slit = step(0.6, w.q.x) * (1.0 - smoothstep(0.08, 0.14, abs(w.q.z + 0.05)));
     lay(s, w.a * slit, w.z + 0.001, w.n, SKIN * 0.6, vec3(0.0), 0.2, 20.0);
@@ -66,6 +88,14 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     c = mix(c, TEAM * 0.5, hem);
     float slit = open * (1.0 - smoothstep(0.05, 0.1, abs(h.q.z + 0.12))) * (1.0 - smoothstep(0.26, 0.34, abs(h.q.y)));
     c = mix(c, mix(FACE, SKIN * 0.7, slit), open);
+    if (FIELD_KIT) {
+      vec2 p = h.q.xy * 0.13;
+      float dart = abs(p.y) - 0.056 + 2.8 * p.x * p.x;
+      float crease = sin(dart * 134.0 + 1.4 * sin(p.x * 64.0));
+      c *= clothGrain(p) * (0.9 + 0.13 * crease - 0.49 * trim(dart, 0.002));
+      c += vec3(0.14, 0.12, 0.11) * trim(dart - 0.004, 0.001) * (1.0 - open);
+      h.n = normalize(h.n + rh * crease * 0.21);
+    }
     layHit(s, h, c, TEAM_EMI * (1.0 - open), 0.06, 10.0);
     return;
   }
@@ -86,6 +116,13 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     vec3 c = mix(FACE, TEAM * (0.84 + 0.12 * band), wrap);
     float knotted = smoothstep(-0.65, -0.9, w.q.x) * smoothstep(0.45, 0.1, abs(w.q.y));
     c *= 1.0 - 0.25 * knotted;
+    if (FIELD_KIT) {
+      float ridge = w.q.z * 0.106 + w.q.y * 0.024 + 0.008 * sin(w.q.x * 5.0);
+      float braid = trim(ridge - 0.047, 0.012);
+      c *= clothGrain(w.q.xy * 0.105) * (0.86 + 0.24 * sin(ridge * 338.0));
+      c = mix(c, STRAP * 1.4, braid);
+      c += vec3(0.43, 0.32, 0.17) * trim(ridge - 0.047, 0.003);
+    }
     lay(s, w.a, w.z, w.n, c, TEAM_EMI * wrap, 0.12, 12.0);
     return;
   }
@@ -99,11 +136,19 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     float under = smoothstep(0.1, -0.3, bill.q.z);
     layHit(s, bill, TEAM * mix(0.72, 0.4, under), TEAM_EMI * 0.8, 0.12, 16.0);
     Hit cr = ellipsoid(head + uh * 0.036, fh, rh, uh, vec3(0.104, 0.098, 0.074) * k, px);
-    float panel = 1.0 - smoothstep(0.015, 0.04, abs(fract(atan(cr.q.y, cr.q.x) * (3.0 / PI)) - 0.5) * (1.0 - cr.q.z));
+    float angle = abs(fract(atan(cr.q.y, cr.q.x) * (3.0 / PI)) - 0.5);
+    float panel = 1.0 - smoothstep(0.015, 0.04, angle * (FIELD_KIT ? length(cr.q.xy) : (1.0 - cr.q.z)));
     float button = 1.0 - smoothstep(0.12, 0.2, length(cr.q.xy));
     float band = smoothstep(-0.25, -0.45, cr.q.z);
     vec3 c = TEAM * (0.86 + 0.1 * vnoise(cr.q.xy * 18.0)) * (1.0 - 0.18 * panel * (1.0 - button));
     c = mix(c, TEAM * 0.55, max(button * step(0.8, cr.q.z), band));
+    if (FIELD_KIT) {
+      vec2 p = cr.q.xy * 0.1;
+      float vent = length(abs(p) - vec2(0.044, 0.032));
+      c *= (1.0 - 0.43 * panel) * clothGrain(p);
+      c *= 1.0 - 0.88 * trim(vent, 0.004) + 0.5 * trim(vent - 0.006, 0.0016);
+      c = mix(c, VEST, trim(p.x - 0.073, 0.013) * trim(p.y, 0.033));
+    }
     layHit(s, cr, c, TEAM_EMI, 0.1, 14.0);
     return;
   }
@@ -118,11 +163,23 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     vec3 c = TEAM * (0.8 + 0.2 * vnoise(h.q.xy * 10.0));
     c = mix(c, TEAM * 0.6, ridge * 0.5);
     c = mix(c, vec3(0.02), rim);
+    if (FIELD_KIT) {
+      vec2 p = h.q.xy * 0.145;
+      float channel = abs(p.y) - 0.068 + p.x * p.x;
+      c *= (0.74 - 0.48 * trim(channel, 0.006)) * clothGrain(p);
+      c = mix(c, vec3(0.53, 0.56, 0.58), trim(channel, 0.003) * trim(p.x + 0.045, 0.039));
+    }
     layHit(s, h, c, TEAM_EMI * (1.0 - rim), 0.55, 40.0);
     Hit v = ellipsoid(head + uh * 0.036 + fh * 0.012, fh, rh, uh, vec3(0.16, 0.152, 0.136) * k, px);
     float shield = smoothstep(0.22, 0.34, v.q.x) * smoothstep(-0.3, -0.15, v.q.z);
     float edge = smoothstep(0.22, 0.34, v.q.x) * (1.0 - smoothstep(0.34, 0.46, v.q.x));
-    lay(s, v.a * shield, v.z, v.n, mix(GEAR, STRAP, edge), vec3(0.0), 1.0, 90.0);
+    vec3 tint = mix(GEAR, STRAP, edge);
+    if (FIELD_KIT) {
+      float reflection = trim((v.q.x - v.q.y * 0.25 - 0.64) * 0.15, 0.009);
+      tint += vec3(0.044, 0.063, 0.082) * reflection;
+      tint += vec3(0.18) * trim((v.q.x - 0.38) * 0.15, 0.003);
+    }
+    lay(s, v.a * shield, v.z, v.n, tint, vec3(0.0), 1.0, 90.0);
     return;
   }
 #endif
@@ -131,7 +188,13 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     // The parka's hood in the team's colour; a thick fur ruff round the face (the face shows through its middle).
     Hit h = ellipsoid(head + uh * 0.012 - fh * 0.02, fh, rh, uh, vec3(0.148, 0.14, 0.13) * k, px);
     float seam = 1.0 - smoothstep(0.02, 0.05, abs(h.q.y));
-    layHit(s, h, TEAM * (0.8 + 0.12 * vnoise(h.q.yz * 14.0)) * (1.0 - 0.25 * seam), TEAM_EMI, 0.05, 10.0);
+    vec3 hood = TEAM * (0.8 + 0.12 * vnoise(h.q.yz * 14.0)) * (1.0 - 0.25 * seam);
+    if (FIELD_KIT) {
+      float quilt = cos(27.0 * h.q.x + 4.0 * h.q.y * h.q.y);
+      hood *= clothGrain(h.q.xy * 0.14) * (0.92 - 0.33 * smoothstep(0.4, 1.0, quilt));
+      h.n = normalize(h.n + fh * quilt * 0.22);
+    }
+    layHit(s, h, hood, TEAM_EMI, 0.05, 10.0);
     Hit r = ellipsoid(head + fh * 0.07 - uh * 0.006, fh, rh, uh, vec3(0.07, 0.165, 0.16) * k, px);
     float ring = length(r.q.yz);
     float hole = smoothstep(0.5, 0.62, ring);
@@ -153,6 +216,11 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
     Hit cr = ellipsoid(head + uh * 0.04, fh, rh, uh, vec3(0.108, 0.106, 0.086) * k, px);
     float band = smoothstep(-0.2, -0.4, cr.q.z);
     vec3 c = mix(TEAM * (0.84 + 0.1 * vnoise(cr.q.xy * 20.0)), STRAP, band);
+    if (FIELD_KIT) {
+      float belt = trim((cr.q.z - 0.48) * 0.1, 0.019);
+      float tab = trim(sin(atan(cr.q.x, cr.q.y) * 6.0) * 0.017, 0.007);
+      c = mix(c, mix(STRAP, GEAR * 1.45, tab), belt) * clothGrain(cr.q.xy * 0.1);
+    }
     layHit(s, cr, c, TEAM_EMI * (1.0 - band), 0.05, 10.0);
     return;
   }
@@ -195,6 +263,51 @@ void headgear(inout Surf s, vec3 head, vec3 fh, vec3 rh, vec3 uh, float bob, flo
   vec3 c = TEAM * (0.85 + 0.25 * vnoise(h.q.xy * 12.0));
   c = mix(c, TEAM * 0.45, rim);
   c = mix(c, vec3(0.03), rail);
+  if (FIELD_KIT) {
+    // Sewn cover, dark rubber edging, twin loop panels and identification tape.
+    vec3 q = h.q;
+    vec2 p = vec2(q.x, abs(q.y)) * 0.13;
+    float seam = p.y - 0.05 + p.x * p.x * 2.0;
+    float panel = max(abs(p.x + 0.014) - 0.068, abs(p.y - 0.072) - 0.021);
+    float tape = trim(p.x + 0.064, 0.007) * trim(p.y, 0.035);
+    float slot = trim(p.y - 0.016, 0.006) * trim(p.x - 0.063, 0.021);
+    float piping = trim(panel + 0.005, 0.0016) + trim(seam - 0.005, 0.0015);
+    float wear = vnoise(p * 46.0 + seed);
+    c *= 0.81 - 0.32 * smoothstep(0.46, 0.55, wear) - 0.38 * trim(seam, 0.0025);
+    c += vec3(0.10, 0.085, 0.07) * smoothstep(0.72, 0.83, wear);
+    c = mix(c, STRAP * (1.05 + 0.26 * cos(p.x * 710.0)), cover(panel, px));
+    c = mix(c, vec3(0.015), max(slot, 1.0 - smoothstep(0.21, 0.29, q.z)));
+    c = mix(c, vec3(0.79, 0.74, 0.58), tape);
+    c *= clothGrain(p) * (1.0 + 0.68 * piping);
+    layHit(s, h, c, TEAM_EMI * 0.75, 0.095, 27.0);
+    // Headset cups under the two ribbed rails, the brow bracket and a nape block.
+    mat3 axes = mat3(fh, rh, uh);
+    for (int i = 0; i < 6 + LOOP_ZERO; ++i) {
+      float side = (i == 0 || i == 2) ? -1.0 : 1.0;
+      vec3 centre = i < 2 ? vec3(-0.018, side * 0.122, -0.014)
+                  : i < 4 ? vec3(0.003, side * 0.115, 0.062)
+                  : i == 4 ? vec3(0.121, 0.0, 0.072) : vec3(-0.128, 0.0, 0.053);
+      vec3 extent = i < 2 ? vec3(0.051, 0.034, 0.064)
+                  : i < 4 ? vec3(0.071, 0.015, 0.021)
+                  : i == 4 ? vec3(0.034, 0.038, 0.028) : vec3(0.021, 0.066, 0.029);
+      Hit part = fieldCase(head + axes * centre * k, axes, extent * k, i < 2 ? 0.028 : 0.008, px);
+      if (part.a < 0.002) continue;
+      vec2 u = part.q.xy;
+      float inset = max(abs(u.x) - extent.x, abs(u.y) - extent.y);
+      float bolt = trim(length(vec2(abs(u.x) - 0.056, u.y)), 0.005);
+      float ribs = trim(fract(u.x * 80.0) * 0.012 - 0.006, 0.0025);
+      float latch = trim(abs(u.y) - 0.023, 0.005);
+      vec3 metal = vec3(0.022, 0.025, 0.028);
+      if (i < 2) metal = vec3(0.11, 0.105, 0.076) * (1.0 - 0.7 * trim(inset + 0.012, 0.003));
+      else if (i < 4) metal += 0.072 * ribs + 0.32 * bolt;
+      else {
+        metal += 0.11 * latch + 0.095 * trim(inset + 0.008, 0.0025);
+        metal *= 1.0 - 0.76 * trim(u.y, 0.017) * trim(u.x, 0.016);
+      }
+      layHit(s, part, metal, vec3(0.0), 0.35, 37.0);
+    }
+    return;
+  }
   layHit(s, h, c, TEAM_EMI * (1.0 - rail) * (1.0 - 0.5 * rim), 0.35, 28.0);
   // Night-vision mount on the brow.
   Hit mount = ellipsoid(head + fh * 0.115 + uh * 0.065, fh, rh, uh, vec3(0.03, 0.036, 0.026) * k, px);

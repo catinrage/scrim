@@ -14,7 +14,9 @@ import type { RigPose } from "./body";
 import type { DummyRig } from "./dummy";
 import { boundsOf } from "../looks/model-draw";
 import { coverPack, coverPose, EXTRA_FLOATS, packPose, packShadow, QuadCover } from "./pack";
-import type { Rgb } from "./skins";
+import { PACK, type Rgb } from "./skins";
+import { paletteRows } from "../looks/team-looks";
+import { frameOf, jointFrame } from "./armour-frames";
 import { DRAW_SCALE } from "./space";
 import { soldierShader } from "../looks/model-custom";
 import { armourBuffers, cloakShown, drawArmour, hidesOf, packArmour, type ArmourBuffers, type ArmourShown } from "./armour-draw";
@@ -155,6 +157,9 @@ export function drawShadow(out: DrawLists, cam: CameraView, buf: Float32Array, n
   out.entities.add("soldier-shadow", quad.cx, quad.cy, 0, quad.rot, quad.hw, quad.hh, ORDER.shadow, set4(P0, x, y, contact, ring), set4(P1, n, alpha, glow, crouch), set4(P2, paint[0], paint[1], paint[2], hide), undefined, buf);
 }
 
+const fieldFrame = jointFrame();
+const FIELD_PACK_ENDS = [-0.19, 0.25] as const;
+
 /** A soldier (standing or dead) from its pose (body space, rig/space.ts). */
 export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look: SoldierLook, buf: BodyBuffers, time: number, order: number, shadow = true): void {
   const ring = pose.fallen > 0.5 || look.noRing ? RING.None : look.local ? RING.Local : RING.Team;
@@ -181,6 +186,22 @@ export function drawSoldier(out: DrawLists, cam: CameraView, pose: RigPose, look
   // What it wears on its back for what it carries, which reaches past the joints' cover.
   const pack = look.worn > 0 ? boundsOf(look.worn) : null;
   if (pack) coverPack(quad, pose, pack, PACK_PAD);
+  else {
+    // At mid-stride neither foot reaches the outside of the pack. Include
+    // its lid and side pockets even when the head is leaning far forward.
+    const skin = paletteRows()[look.row]?.skin;
+    if (skin?.fieldKit && skin.pack !== PACK.None) {
+      const { o, f, u } = frameOf(pose, "chest", fieldFrame);
+      const roll = skin.pack === PACK.Ruck || skin.pack === PACK.Bedroll;
+      // The two end sections of the bag in the chest frame (entity-soldier-field.ts).
+      for (const z of FIELD_PACK_ENDS) {
+        const x = o.x - 0.197 * f.x + z * u.x;
+        const y = o.y - 0.197 * f.y + z * u.y;
+        const h = o.z - 0.197 * f.z + z * u.z;
+        quad.point(x * SX, y * SX, h * DRAW_SCALE.z, (roll ? 0.278 : 0.225) * SX);
+      }
+    }
+  }
   quad.end();
   // A legacy look in the hands (a custom part) is drawn by the soldier program that has it (client/looks/model-custom.ts).
   out.entities.add(

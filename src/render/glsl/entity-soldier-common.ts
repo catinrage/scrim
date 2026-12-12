@@ -151,16 +151,16 @@ Hit tube(vec3 A, vec3 B, float ra, float rb, float px) {
 
 /** An ellipsoid at C with unit axes X, Y, Z and radii R. h.q: the hit on the unit sphere (x along X...). */
 Hit ellipsoid(vec3 C, vec3 X, vec3 Y, vec3 Z, vec3 R, float px) {
-  vec3 w = rO - C;
-  vec3 o = vec3(dot(w, X), dot(w, Y), dot(w, Z)) / R;
-  vec3 d = vec3(dot(rD, X), dot(rD, Y), dot(rD, Z)) / R;
+  mat3 axes = mat3(X, Y, Z);
+  vec3 o = ((rO - C) * axes) / R;
+  vec3 d = (rD * axes) / R;
   float a = dot(d, d);
   float b = dot(o, d);
   float c = dot(o, o) - 1.0;
   float t0 = -b / a;
   vec3 v = o + d * t0;
   float dist = length(v);
-  vec3 vw = X * (v.x * R.x) + Y * (v.y * R.y) + Z * (v.z * R.z);
+  vec3 vw = axes * (v * R);
   float unit = dist > 1e-5 ? length(vw) / dist : min(R.x, min(R.y, R.z));
   Hit h;
   h.a = cover((dist - 1.0) * unit, px);
@@ -171,7 +171,7 @@ Hit ellipsoid(vec3 C, vec3 X, vec3 Y, vec3 Z, vec3 R, float px) {
   h.z = t;
   h.q = p;
   h.s = 0.0;
-  h.n = normalize(X * (p.x / R.x) + Y * (p.y / R.y) + Z * (p.z / R.z));
+  h.n = normalize(axes * (p / R));
   return h;
 }
 

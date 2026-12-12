@@ -37,6 +37,16 @@ describe("the skin table (client/rig/skins.ts)", () => {
     expect(new Set(SANDBOX.map((s) => `${s.torso}/${s.pack}`)).size).toBe(8);
   });
 
+  test("field equipment follows the kit, including in free-for-all, and leaves infected actors alone", () => {
+    expect(SANDBOX.every((s) => s.fieldKit)).toBe(true);
+    expect(TEAM_LOOKS.get("everyone").skins.every((s) => s.fieldKit)).toBe(true);
+    const rows = paletteRows();
+    const infected = rows.filter(({ skin }) => skin.id.startsWith("infected-"));
+    expect(infected.length).toBeGreaterThan(0);
+    expect(infected.every(({ skin }) => !skin.fieldKit)).toBe(true);
+    expect(skinGlsl()).toContain(`bool[${rows.length}](${rows.map(({ skin }) => !!skin.fieldKit).join(", ")})`);
+  });
+
   test("looks by index and by settings id; an unknown one is the team's classic look", () => {
     const raiders = TEAM_LOOKS.get("raiders");
     const force = TEAM_LOOKS.get("taskforce");

@@ -22,6 +22,7 @@
  *        joints' spare w (client/rig/armour-draw.ts): [6].w its suit's palette row (0: none), [8].w its cloak (0..1).
  */
 import { SOLDIER_PRELUDE } from "./entity-soldier-common";
+import { SOLDIER_FIELD } from "./entity-soldier-field";
 import { SOLDIER_HEADS } from "./entity-soldier-heads";
 import { SOLDIER_KIT } from "./entity-soldier-kit";
 import { SOLDIER_PARTS } from "./entity-soldier-parts";
@@ -71,6 +72,7 @@ ${from > 0 ? BODY_SCRATCH_IN : ""}
 ${pass < 0 ? "" : BODY_SCRATCH_OUT}
 ${weaponGlsl(custom)}
 ${SOLDIER_PARTS}
+${SOLDIER_FIELD}
 // (Only in the pass that lays it: a pass holds none of the kits' switches of another's — render/shader-features.ts.)
 #if SEG(5)
 ${SOLDIER_HEADS}
@@ -79,19 +81,26 @@ ${SOLDIER_KIT}
 ${SOLDIER_WORN}
 ${SOLDIER_LIGHT}
 
+#if SEG(0) || SEG(2) || SEG(4)
 /**
  * A limb of cloth (creased) in its pattern (camo(): its kind; the cloth's coordinates round and along it). The body
  * draws its limbs in loops the compiler keeps rolled, so the pattern's code is in the program three times, not eight.
  */
-void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern) {
+void limb(inout Surf s, vec3 a, vec3 b, float ra, float rb, vec3 col, float px, float fallen, float spec, int pattern, vec3 across, bool cuff) {
   // (Bare bones are thin: THIN, the row's.)
   float thin = THIN;
+  if (FIELD_KIT && !cuff) ra *= 1.1;
   Hit h = tube(a, b, ra * thin, rb * thin, px);
+  if (h.a < 0.002) return;
+  if (FIELD_KIT) fitSleeve(h, a, b, ra * thin, rb * thin);
   // Creases across the cloth.
   float crease = 0.9 + 0.1 * sin(h.s * 24.0 + dot(h.q, vec3(7.0)));
-  if (pattern != CAMO_NONE && h.a > 0.002) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
+  if (pattern != CAMO_NONE) col = camo(col, pattern, vec2((h.q.x - h.q.y) * 0.7 + h.q.z, h.s * length(b - a)));
+  if (FIELD_KIT) col = fatigues(h, a, b, across, col, cuff, cuff && ROLLED);
   layHit(s, h, col * crease * bodyAO(h.z, fallen), vec3(0.0), spec, 10.0);
 }
+
+#endif
 
 void main() {
   setupRay();
@@ -159,13 +168,23 @@ void main() {
     vec3 knee = left ? kneeL : kneeR;
     vec3 a = thigh ? (left ? hipL : hipR) : knee;
     vec3 b = thigh ? knee : (left ? ankleL : ankleR) + vec3(0.0, 0.0, 0.03);
-    limb(s, a, b, thigh ? 0.082 : 0.06, thigh ? 0.064 : 0.05, PANTS, px, fallen, 0.04, CAMO_LEGS);
+    limb(s, a, b, thigh ? 0.082 : 0.06, thigh ? 0.064 : 0.05, PANTS, px, fallen, 0.04, CAMO_LEGS, hr, false);
   }
   if (KNEES) {
-    Hit kpL = sphere(kneeL + yawFwd(uExtra[4].w) * 0.035, 0.044, px);
-    Hit kpR = sphere(kneeR + yawFwd(uExtra[5].w) * 0.035, 0.044, px);
-    layHit(s, kpL, VEST * bodyAO(kpL.z, fallen), vec3(0.0), 0.3, 20.0);
-    layHit(s, kpR, VEST * bodyAO(kpR.z, fallen), vec3(0.0), 0.3, 20.0);
+    for (int i = 0; i < 2 + LOOP_ZERO; ++i) {
+      vec3 knee = i == 0 ? kneeL : kneeR;
+      float yaw = i == 0 ? uExtra[4].w : uExtra[5].w;
+      vec3 dir = yawFwd(yaw);
+      Hit padHit = sphere(knee + dir * (FIELD_KIT ? 0.045 : 0.035), FIELD_KIT ? 0.06 : 0.044, px);
+      vec3 kneeCol = VEST;
+      if (FIELD_KIT) {
+        vec2 q = vec2(dot(padHit.q, yawRight(yaw)), padHit.q.z) * 0.06;
+        float rim = trim(length(q) - 0.046, 0.004);
+        float ridge = trim(abs(q.y + abs(q.x) * 0.4) - 0.016, 0.004);
+        kneeCol *= 1.65 - 0.9 * rim - 0.76 * ridge;
+      }
+      layHit(s, padHit, kneeCol * bodyAO(padHit.z, fallen), vec3(0.0), 0.3, 20.0);
+    }
   }
   // Belt round the hips.
   Hit belt = ellipsoid(pelvis, yawFwd(hipYaw), hr, vec3(0.0, 0.0, 1.0), vec3(0.13, 0.18, 0.11), px);
@@ -175,7 +194,13 @@ void main() {
   layHit(s, belt, mix(beltCol, vec3(0.5, 0.42, 0.25), buckle) * bodyAO(belt.z, fallen), vec3(0.0), 0.3, 20.0);
 
   // (A minigunner's ammo pack takes the place of the kit's own: drawn with the gun, below; so does an armour's back unit.)
-  if (uP[3].z < 0.5 && hoodOf(uP[2].z) < 1.5) pack(s, chest, F, R, U, px, fallen);
+  if (uP[3].z < 0.5 && hoodOf(uP[2].z) < 1.5) {
+    if (FIELD_KIT && PACK_STYLE != PACK_NONE) fieldPack(s, chest, mat3(F, R, U), px, fallen);
+    else pack(s, chest, F, R, U, px, fallen);
+#if !defined(NO_PACK_RUCK) || !defined(NO_PACK_BEDROLL)
+    packRoll(s, chest, F, R, U, px, fallen);
+#endif
+  }
 #endif
 
 #if SEG(1)
@@ -186,6 +211,10 @@ void main() {
   vec3 vc = vestColor(ch.q, vspec, vteam);
   float straps = packStraps(ch.q);
   vc = mix(vc, STRAP, straps);
+  if (FIELD_KIT) {
+    vc *= clothGrain(ch.q.xy * 0.24);
+    vc *= 0.48 + 0.52 * smoothstep(0.12, 0.205, length((ch.q * TORSO_R).xy));
+  }
   layHit(s, ch, vc * bodyAO(ch.z, fallen), TEAM_EMI * vteam * (1.0 - straps), vspec, 20.0);
   // Neck and a glimpse of the face under the headgear.
   Hit neck = tube(chest + U * 0.2, head - U * 0.04, 0.055 * THIN, 0.05 * THIN, px);
@@ -195,15 +224,20 @@ void main() {
 #endif
 
 #if SEG(2)
-  // Shoulders in team colour (the SWAT's are armoured: bigger, all of it), arms, gloves.
-  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP);
-  Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
-  Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
-  // A team patch on each shoulder (the raiders' scarf ends).
-  float tL = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z)) * PATCH;
-  float tR = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z)) * PATCH;
-  layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
-  layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
+  // Upper arms, shoulder caps and the chest harness.
+  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? shL : shR, i == 0 ? elL : elR, 0.062, 0.052, sleeve, px, fallen, 0.04, CAMO_TOP, R, false);
+  if (FIELD_KIT) {
+    harness(s, chest, mat3(F, R, U), px, fallen);
+    fieldShoulders(s, shL, shR, mat3(F, R, U), armour, px, fallen);
+  } else {
+    Hit sL = sphere(shL - U * (armour ? 0.0 : 0.01), pad, px);
+    Hit sR = sphere(shR - U * (armour ? 0.0 : 0.01), pad, px);
+    // A team patch on each shoulder (the raiders' scarf ends).
+    float tL = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sL.q.z) : smoothstep(-0.5, -0.1, sL.q.z)) * PATCH;
+    float tR = (armour ? 1.0 - 0.35 * smoothstep(-0.2, -0.6, sR.q.z) : smoothstep(-0.5, -0.1, sR.q.z)) * PATCH;
+    layHit(s, sL, mix(sleeve, TEAM, tL) * bodyAO(sL.z, fallen), TEAM_EMI * tL, 0.08, 12.0);
+    layHit(s, sR, mix(sleeve, TEAM, tR) * bodyAO(sR.z, fallen), TEAM_EMI * tR, 0.08, 12.0);
+  }
 #endif
 
 #if SEG(3)
@@ -214,17 +248,27 @@ void main() {
 #endif
 
 #if SEG(4)
-  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP);
+  for (int i = 0; i < 2 + LOOP_ZERO; i++) limb(s, i == 0 ? elL : elR, i == 0 ? haL : haR, 0.05, 0.043, forearm, px, fallen, 0.04, ROLLED ? CAMO_NONE : CAMO_TOP, R, true);
   // A bandage's wrap on the left forearm (Phase 6: the worn kit).
   if (worn.w > 0.01) wrapArm(s, elL, haL, worn.w, fallen, px);
-  float fist = 0.043 * mix(0.4, 1.0, THIN);
-  Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), fist, px);
-  Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), fist, px);
-  layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
-  layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
+  if (FIELD_KIT) {
+    fieldGloves(s, elL, elR, haL, haR, mat3(F, R, U), px, fallen);
+  } else {
+    float fist = 0.043 * mix(0.4, 1.0, THIN);
+    Hit gL = sphere(haL + vec3(0.0, 0.0, 0.012), fist, px);
+    Hit gR = sphere(haR + vec3(0.0, 0.0, 0.012), fist, px);
+    layHit(s, gL, GLOVE * bodyAO(gL.z, fallen), vec3(0.0), 0.12, 16.0);
+    layHit(s, gR, GLOVE * bodyAO(gR.z, fallen), vec3(0.0), 0.12, 16.0);
+  }
 #endif
 
 #if SEG(5)
+  // Soft contact in the recess under the helmet and around the collar.
+  if (FIELD_KIT && s.a > 0.002) {
+    vec3 toHead = rayAt(s.h) - head;
+    float occlusion = smoothstep(0.105, 0.235, length(toHead.xy)) + smoothstep(0.2, 0.54, abs(toHead.z));
+    s.alb *= mix(0.34, 1.0, min(1.0, occlusion));
+  }
   // (Under an armour's helmet or hood, none: it is drawn over the head instead.)
   if (mod(hoodOf(uP[2].z), 2.0) < 0.5) headgear(s, head, fh, rh, U, bob, time, seed, px);
 #endif

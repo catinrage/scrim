@@ -35,6 +35,7 @@ export function skinPaletteGlsl(rows: readonly PaletteRow[] = getPaletteRows()):
     `const float SK_SLEEVE[${N}] = float[${N}](${rows.map((r) => n(r.look.sleeve)).join(", ")});`,
     `const float SK_PATCH[${N}] = float[${N}](${rows.map((r) => n(r.skin.patch ?? 1)).join(", ")});`,
     `const float SK_THIN[${N}] = float[${N}](${rows.map((r) => n(r.skin.bones ? BONE_THIN : (r.skin.bulk ?? 1))).join(", ")});`,
+    `const bool SK_FIELD[${N}] = bool[${N}](${rows.map((r) => !!r.skin.fieldKit).join(", ")});`,
     table("SK_CLOTH", (s) => s.cloth),
     table("SK_PANTS", (s) => s.pants),
     table("SK_VEST", (s) => s.vest),
@@ -107,6 +108,7 @@ int SKIN_K;
 #define KNEES (SK_STYLE2[SKIN_K].z != 0)
 /** Soft shoes (slim, laceless), and how much of the team's colour the shoulders wear. */
 #define SOFT_SHOES (SK_STYLE2[SKIN_K].w != 0)
+#define FIELD_KIT SK_FIELD[SKIN_K]
 #define PATCH SK_PATCH[SKIN_K]
 /** Bare bones (an actor's look: a skeleton): how thin its limbs, shoulders and hands are drawn (1: a body in its clothes). */
 #define THIN SK_THIN[SKIN_K]

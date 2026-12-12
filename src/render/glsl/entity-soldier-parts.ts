@@ -50,9 +50,17 @@ void boot(inout Surf s, vec3 ankle, float yaw, float pitch, float px, float fall
   Hit b = tube(heel, toe, 0.056 - 0.009 * soft, 0.05 - 0.008 * soft, px);
   float lace = (1.0 - smoothstep(0.012, 0.02, abs(dot(b.q.xy, yawRight(yaw).xy)))) * step(0.2, b.s) * step(b.s, 0.75) * step(0.02, b.q.z) * (1.0 - soft);
   vec3 col = BOOT * (1.0 - 0.35 * lace) * bodyAO(b.z + 0.25, fallen);
+  if (FIELD_KIT) {
+    float u = dot(b.q.xy, yawRight(yaw).xy);
+    float stitch = abs(fract(b.s * 7.0) - 0.5);
+    float crossLace = 1.0 - smoothstep(0.08, 0.22, abs(stitch - abs(u) * 13.0));
+    col *= 1.0 + lace * (crossLace * 1.35 - 0.28);
+    col *= 1.0 - 0.47 * (1.0 - smoothstep(0.016, 0.044, abs(b.s - 0.79)));
+    col *= 0.55 + 0.45 * smoothstep(-0.02, 0.023, b.q.z);
+  }
   // Trainers (Street Crew): a dark sole under the white.
   if (TORSO_STYLE == TORSO_HOODIE) col *= mix(0.25, 1.0, smoothstep(-0.02, 0.012, b.q.z));
-  layHit(s, b, col, vec3(0.0), 0.35, 24.0);
+  layHit(s, b, col, vec3(0.0), FIELD_KIT ? 0.11 : 0.35, 24.0);
 }
 
 #endif
@@ -264,7 +272,13 @@ void bedroll(inout Surf s, vec3 a, vec3 b, float r, vec3 col, float px, float fa
   Hit h = tube(a, b, r, r, px);
   float tie = 1.0 - smoothstep(0.03, 0.06, min(abs(h.s - 0.22), abs(h.s - 0.78)));
   vec3 c = col * (0.88 + 0.18 * vnoise(vec2(h.s * 20.0, h.q.z * 30.0)));
-  c = mix(c, STRAP, tie);
+  if (FIELD_KIT) {
+    float wrap = abs(h.s - 0.5) - 0.28;
+    float edge = 1.0 - smoothstep(0.0, 0.012, abs(abs(wrap) - 0.049));
+    c *= 0.8 + 0.18 * cos(35.0 * h.s + 13.0 * h.q.x);
+    c = mix(c, STRAP * 0.43, tie);
+    c = mix(c, vec3(0.29, 0.255, 0.18), edge * 0.75);
+  } else c = mix(c, STRAP, tie);
   layHit(s, h, c * bodyAO(h.z, fallen), vec3(0.0), 0.06, 10.0);
 }
 
@@ -285,8 +299,6 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
     Hit p = ellipsoid(chest - F * 0.165 - U * 0.04, F, R, U, vec3(0.08, 0.14, 0.15), px);
     float flap = smoothstep(0.15, 0.25, p.q.z) * step(p.q.x, 0.3);
     layHit(s, p, mix(PACK, STRAP * 1.3, flap) * (0.9 + 0.2 * vnoise(p.q.yz * 20.0)) * bodyAO(p.z, fallen), vec3(0.0), 0.08, 10.0);
-    vec3 top = chest - F * 0.19 + U * 0.14;
-    bedroll(s, top - R * 0.21, top + R * 0.21, 0.055, GEAR, px, fallen);
     return;
   }
 #endif
@@ -300,8 +312,6 @@ void pack(inout Surf s, vec3 chest, vec3 F, vec3 R, vec3 U, float px, float fall
     c = mix(c, PACK * 0.8, lid);
     c = mix(c, STRAP, straps * (1.0 - lid));
     layHit(s, p, c * bodyAO(p.z, fallen), vec3(0.0), 0.08, 12.0);
-    vec3 top = chest - F * 0.2 + U * 0.23;
-    bedroll(s, top - R * 0.17, top + R * 0.17, 0.05, TORSO_STYLE == TORSO_PARKA ? CAMO_B : VEST * 1.2, px, fallen);
     return;
   }
 #endif
