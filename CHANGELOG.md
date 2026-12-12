@@ -7,6 +7,24 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.5.1.0] - 2026-12-12
+
+### Added
+
+- **Creator CLI (`pack:new` & `pack:check`)**: Added `bun run pack:new` package scaffolder with 4 curated starter templates (`minimal`, `surface-hud`, `stealth`, `content-pack`) and `bun run pack:check` pre-publish validator, plus Scrim Tools pre-export validation checklists and starter templates.
+- **Shadow Ops Stealth Showcase Package**: Added `examples/packages/shadow-ops/` demonstrating stealth infiltration with rear-arc melee takedowns and a custom sandboxed Surface HUD, alongside new Creator Workflow and Shadow Ops walkthrough pages in the VitePress SDK docs.
+- **Persistent Server Bans**: Added persistent ban storage (`sv.ban_file`) with canonical IP normalization so bans survive server restarts.
+- **Community Discord Integration & Release Announcements**: Linked the official Scrim Discord server directly from the main menu and added automated Discord `#announcements` release notifications in CI.
+
+### Changed
+
+- **Multiplayer Security Hardening**: Hardened UI HTML escaping and CSS color validation (`S.4`), tightened `.scrimpack` / network / server payload, path, and codec validation (`S.2`, `S.5`), and strengthened desktop Electron IPC validators, rate limits, URL checks, and subframe isolation.
+
+### Fixed
+
+- **Main Menu Theme Music ("Silent Breach")**: Restored main menu theme playback on the desktop `app://` protocol by enabling custom-scheme streaming (`stream: true`), adding HTTP `206 Partial Content` byte-range serving, and adding automatic `fetch()` + `decodeAudioData()` fallback with gesture retry.
+- **Satchel Charge Zero-Count Guard**: Blocked throwing or sticking satchel charges when the player's remaining satchel count is `0`.
+
 ## [0.5.0.1] - 2026-12-09
 
 ### Changed
@@ -259,7 +277,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.0.1...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.1.0...HEAD
+[0.5.1.0]: https://github.com/catinrage/scrim/compare/v0.5.0.1...v0.5.1.0
 [0.5.0.1]: https://github.com/catinrage/scrim/compare/v0.5.0.0...v0.5.0.1
 [0.5.0.0]: https://github.com/catinrage/scrim/compare/v0.4.5.0...v0.5.0.0
 [0.4.5.0]: https://github.com/catinrage/scrim/compare/v0.4.4.0...v0.4.5.0
