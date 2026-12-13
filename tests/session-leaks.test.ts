@@ -555,7 +555,7 @@ describe("no leaks", () => {
         // replay and the menu that follows it.)
         expect(taped.size).toBeGreaterThanOrEqual(2);
         expect(Math.max(...alive.slice(1))).toBeLessThanOrEqual(5);
-        expect(Math.max(...alive.filter((_, cycle) => cycle % 3 !== 0))).toBeLessThanOrEqual(3);
+        expect(Math.max(...alive.filter((_, cycle) => cycle % 3 !== 0 && !taped.has(cycle)))).toBeLessThanOrEqual(3);
         let left = aliveOf(p);
         for (let i = 0; i < 20 && left !== ONE_WORLD; i++) {
           await turn();

@@ -186,7 +186,6 @@ export class Shell implements MenuHandle {
   private disposed = false;
   /** What the feed last printed, in short. */
   private readonly fed = { id: "", x: Number.NaN, y: Number.NaN, hour: Number.NaN, weather: "", amount: Number.NaN };
-  private musicPending = false;
   private musicAttemptedAt = -Infinity;
 
   constructor(
@@ -381,14 +380,11 @@ export class Shell implements MenuHandle {
 
   /** Try starting the main menu theme; retries cleanly after autoplay blocks on user gestures or intervals. */
   private tryStartMusic(fromGesture = false): void {
-    if (this.leaving || this.disposed || !this.audio || !this.audio.uiReady || this.musicPending || isThemeMusicActive()) return;
+    if (this.leaving || this.disposed || !this.audio || !this.audio.uiReady || isThemeMusicActive()) return;
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (!fromGesture && now - this.musicAttemptedAt < 1000) return;
     this.musicAttemptedAt = now;
-    this.musicPending = true;
-    void playThemeMusic(this.audio).finally(() => {
-      this.musicPending = false;
-    });
+    void playThemeMusic(this.audio);
   }
 
   /** The menu goes (the session's: a match is starting): its parts leave, and it hears no more. */

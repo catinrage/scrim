@@ -16,6 +16,8 @@ const THEME_GAIN = 0.4;
 
 let themeBuffer: AudioBuffer | null = null;
 let loadPromise: Promise<void> | null = null;
+let loadAbort: AbortController | null = null;
+let streamPending = false;
 let currentSource: AudioBufferSourceNode | null = null;
 let currentElement: HTMLAudioElement | null = null;
 let currentMediaSource: MediaElementAudioSourceNode | null = null;
@@ -29,7 +31,7 @@ let warned = false;
 
 /** True while menu music is actively playing or loading. */
 export function isThemeMusicActive(): boolean {
-  return currentMediaSource !== null || currentSource !== null || loadPromise !== null;
+  return currentMediaSource !== null || currentSource !== null || loadPromise !== null || streamPending;
 }
 
 function isAutoplayError(err: unknown): boolean {
@@ -166,23 +168,40 @@ function startStream(core: AudioCore, ctx: AudioContext): Promise<void> {
   try {
     const playing = el.play();
     if (playing && typeof playing.then === "function") {
-      return playing.catch((e: unknown) => fallback(e));
+      streamPending = true;
+      return playing
+        .then(
+          () => {
+            streamPending = false;
+          },
+          (e: unknown) => {
+            streamPending = false;
+            return fallback(e);
+          },
+        );
     }
   } catch (e: unknown) {
+    streamPending = false;
     return fallback(e);
   }
   return Promise.resolve();
 }
 
 async function loadTheme(core: AudioCore, gen: number): Promise<void> {
-  const res = await fetch(themeUrl);
-  if (!res.ok) throw new Error(`Missing theme music (HTTP ${res.status})`);
-  const arrayBuffer = await res.arrayBuffer();
-  if (gen !== playGen || stopFlag) return;
-  const decoded = await core.ui.context.decodeAudioData(arrayBuffer);
-  if (gen !== playGen || stopFlag) return;
-  themeBuffer = decoded;
-  startBufferNode(core, decoded);
+  const abort = typeof AbortController === "function" ? new AbortController() : null;
+  loadAbort = abort;
+  try {
+    const res = await fetch(themeUrl, abort ? { signal: abort.signal } : undefined);
+    if (!res.ok) throw new Error(`Missing theme music (HTTP ${res.status})`);
+    const arrayBuffer = await res.arrayBuffer();
+    if (gen !== playGen || stopFlag) return;
+    const decoded = await core.ui.context.decodeAudioData(arrayBuffer);
+    if (gen !== playGen || stopFlag) return;
+    themeBuffer = decoded;
+    startBufferNode(core, decoded);
+  } finally {
+    if (loadAbort === abort) loadAbort = null;
+  }
 }
 
 function startBufferNode(core: AudioCore, buffer: AudioBuffer) {
@@ -225,6 +244,9 @@ function startBufferNode(core: AudioCore, buffer: AudioBuffer) {
 export function stopThemeMusic() {
   stopFlag = true;
   playGen++;
+  streamPending = false;
+  loadAbort?.abort();
+  loadAbort = null;
   offHeal?.();
   offHeal = null;
   activeCore = null;
