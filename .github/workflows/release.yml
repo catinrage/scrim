@@ -301,41 +301,65 @@ jobs:
             const version = process.env.VERSION!;
             const prerelease = process.env.PRERELEASE === "true";
             const proc = Bun.spawnSync(["bun", "tools/release.ts", "notes", version], { stdout: "pipe", stderr: "pipe" });
-            let notes = proc.stdout.toString("utf8").trim();
+            const rawNotes = proc.stdout.toString("utf8").trim();
+
+            // Extract Markdown images (`![Caption](https://...)`) so Discord renders each as a clean full-width embed image
+            // instead of literal raw Markdown text inside the description.
+            const imageRe = /^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)\s*$/;
+            const showcaseImages: { title: string; url: string }[] = [];
+            const keptLines: string[] = [];
+            for (const line of rawNotes.split(/\r?\n/)) {
+              const m = imageRe.exec(line.trim());
+              if (m) {
+                showcaseImages.push({ title: m[1]!.trim(), url: m[2]!.trim() });
+              } else {
+                keptLines.push(line);
+              }
+            }
+
+            let notes = keptLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+            // Drop any trailing empty section heading left behind after moving images to embeds.
+            notes = notes.replace(/(?:\n|^)#{2,4}\s+[^\n]+$/, "").trim();
             if (!notes) notes = `Scrim ${tag} is now available for Windows and Linux.`;
             if (notes.length > 3500) notes = `${notes.slice(0, 3490)}\n\n…*(see full changelog on GitHub)*`;
 
             const releaseUrl = `https://github.com/catinrage/scrim/releases/tag/${tag}`;
             const title = prerelease ? `Scrim ${tag} (Pre-release)` : `Scrim ${tag} Released`;
+            const mainEmbed = {
+              title,
+              url: releaseUrl,
+              color: 0xffb35c,
+              description: notes,
+              fields: [
+                {
+                  name: "Downloads & Links",
+                  value: [
+                    `• [GitHub Release (${tag})](${releaseUrl})`,
+                    "• [Download on itch.io](https://catinrage.itch.io/scrim)",
+                    "• [Scrim SDK Docs](https://catinrage.github.io/scrim/)",
+                  ].join("\n"),
+                  inline: false,
+                },
+              ],
+              image: {
+                url: `https://raw.githubusercontent.com/catinrage/scrim/${tag}/docs/media/main-menu.png`,
+              },
+              footer: {
+                text: `Scrim ${tag} • Windows & Linux desktop builds + scrim-server`,
+              },
+              timestamp: new Date().toISOString(),
+            };
+
+            const imageEmbeds = showcaseImages.slice(0, 9).map((img) => ({
+              ...(img.title ? { title: img.title } : {}),
+              color: 0xffb35c,
+              image: { url: img.url },
+            }));
+
             const payload = {
               username: "Scrim Releases",
               avatar_url: `https://raw.githubusercontent.com/catinrage/scrim/${tag}/assets/branding/icons/scrim-256.png`,
-              embeds: [
-                {
-                  title,
-                  url: releaseUrl,
-                  color: 0xffb35c,
-                  description: notes,
-                  fields: [
-                    {
-                      name: "Downloads & Links",
-                      value: [
-                        `• [GitHub Release (${tag})](${releaseUrl})`,
-                        "• [Download on itch.io](https://catinrage.itch.io/scrim)",
-                        "• [Scrim SDK Docs](https://catinrage.github.io/scrim/)",
-                      ].join("\n"),
-                      inline: false,
-                    },
-                  ],
-                  image: {
-                    url: `https://raw.githubusercontent.com/catinrage/scrim/${tag}/docs/media/main-menu.png`,
-                  },
-                  footer: {
-                    text: `Scrim ${tag} • Windows & Linux desktop builds + scrim-server`,
-                  },
-                  timestamp: new Date().toISOString(),
-                },
-              ],
+              embeds: [mainEmbed, ...imageEmbeds],
             };
 
             const res = await fetch(process.env.DISCORD_RELEASE_WEBHOOK!, {
@@ -347,5 +371,5 @@ jobs:
               console.error(`Discord webhook failed (${res.status}): ${await res.text()}`);
               process.exit(1);
             }
-            console.log(`Posted ${title} announcement to Discord.`);
+            console.log(`Posted ${title} announcement to Discord (${1 + imageEmbeds.length} embed(s)).`);
           '

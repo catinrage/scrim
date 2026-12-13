@@ -7,6 +7,23 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 
 ## [Unreleased]
 
+## [0.5.2.0] - 2026-12-13
+
+### Changed
+
+- **Detailed Soldier Kits (All 8 Faction Looks)**: Rebuilt all four Raider kits (`Desert Raiders`, `Street Crew`, `Guerrilla`, `Mercenary`) and all four Task Force kits (`Task Force`, `Urban SWAT`, `Arctic`, `Recon`) with fitted clothing creases, sculpted headgear & visors, chevron shoulder patches, and layered tactical packs & webbing.
+- **Hollow & Deadwatch Infected Anatomy Overhaul**: Upgraded Nightfall's Hollow and every Deadwatch infected strain (`Shambler`, `Runner`, `Brute`, `Crawler`, `Plated`, `Reaper`, `Bloater`, `Crimson Mother`, and more) with sculpted faces, hunched rigs, and strain-specific anatomy across all 7 infection types (`Wasted`, `Scarred`, `Plated`, `Crawling`, `Spines`, `Colony`, `Crest`).
+- **Sprung Vehicle Fittings, Weathered Panels & Reflective Automotive Glass**: Added sprung exterior fittings (`pickup-trim`, `humvee-trim`, `quad-trim` — roof racks, expedition case with tie-down straps, wipers, hood vents/grilles, detailed spare wheel, jerry cans, and cargo stowage), weathered panel shading, and reflective automotive glass across the Pickup, Humvee, and Quad.
+- **Multi-Cycle Vehicle Engine Combustion Audio**: Replaced the legacy vehicle engine synthesis with multi-cycle combustion pressure traces (`vehicle-combustion.ts`) and smoother clutch and load transitions across gear shifts.
+
+### Visual Comparisons (Before vs After)
+
+![Soldier Kits — Before vs After](https://raw.githubusercontent.com/catinrage/scrim/v0.5.2.0/docs/media/v0.5.2.0/soldiers-before-after.png)
+
+![Hollow & Deadwatch Infected — Before vs After](https://raw.githubusercontent.com/catinrage/scrim/v0.5.2.0/docs/media/v0.5.2.0/infected-before-after.png)
+
+![Vehicles — Before vs After](https://raw.githubusercontent.com/catinrage/scrim/v0.5.2.0/docs/media/v0.5.2.0/vehicles-before-after.png)
+
 ## [0.5.1.0] - 2026-12-12
 
 ### Added
@@ -277,7 +294,8 @@ and this project follows the 4-segment `MAJOR.MINOR.PATCH.HOTFIX` rulebook in [d
 - QuickJS-NG TypeScript custom-game scripting runtime and SDK with hook points, server-authoritative data delivery, and sample custom games (`deadwatch`, `wildcard`, `shardfall`).
 - Electron desktop client for Windows and Linux with integrated hosting and joining, settings registry, developer console, replay browser, and shipped game modes (Sandbox, Team Deathmatch, Deathmatch, Capture the Flag, Nightfall, Beacon, Strike, Heist, Base War, and Battle Royale).
 
-[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.1.0...HEAD
+[Unreleased]: https://github.com/catinrage/scrim/compare/v0.5.2.0...HEAD
+[0.5.2.0]: https://github.com/catinrage/scrim/compare/v0.5.1.0...v0.5.2.0
 [0.5.1.0]: https://github.com/catinrage/scrim/compare/v0.5.0.1...v0.5.1.0
 [0.5.0.1]: https://github.com/catinrage/scrim/compare/v0.5.0.0...v0.5.0.1
 [0.5.0.0]: https://github.com/catinrage/scrim/compare/v0.4.5.0...v0.5.0.0
