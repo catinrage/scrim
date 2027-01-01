@@ -55,7 +55,7 @@
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "@types/bun": "1.4.2",
     "electron": "^45.6.0",
-    "playwright-core": "^1.65.2",
+    "playwright-core": "^1.66.1",
     "typescript": "7.0.2"
   }
 }
